@@ -3889,6 +3889,57 @@ fn a_difference_cuts_each_target_with_the_tools_reaching_it() {
 }
 
 #[test]
+fn occurrences_of_one_tool_part_share_one_definition_in_the_target() {
+    let mut h = History::new(Document::new());
+    let root = h.document().root();
+    let board = add(&mut h, Primitive::Box { origin: DVec3::ZERO, size: DVec3::new(200.0, 100.0, 18.0) });
+    let drill = add(&mut h, Primitive::Cylinder { origin: DVec3::new(20.0, 50.0, -5.0), radius: 4.0, height: 30.0 });
+    let drill_part = occ(h.document(), &EntityPath::root(drill)).component;
+    let first = occ(h.document(), &EntityPath::root(drill)).transform;
+    let mut tools = vec![drill];
+    for k in 1..4 {
+        let t = DAffine3::from_translation(DVec3::X * (40.0 * k as f64)) * first;
+        tools.push(h.apply(Operation::PlaceOccurrence { context: root, component: drill_part, transform: t }).unwrap().created[0]);
+    }
+    // A drill of another part, drawn alike: a definition of its own.
+    tools.push(add(&mut h, Primitive::Cylinder { origin: DVec3::new(180.0, 50.0, -5.0), radius: 4.0, height: 30.0 }));
+    let one = volume(h.document(), drill_part);
+    let inner = h.document().part(drill_part).unwrap().bodies[0].placement;
+    let wanted: Vec<f64> = tools[..4].iter().map(|t| (occ(h.document(), &EntityPath::root(*t)).transform * inner).translation.x).collect();
+    h.apply(booleans(&[board], &tools, Boolean::Difference, Scope::All, (false, false, false))).unwrap();
+    let doc = h.document();
+    let part = occ(doc, &EntityPath::root(board)).component;
+    let p = doc.part(part).unwrap();
+    let negatives: Vec<&Body> = p.bodies.iter().filter(|b| b.sign == Sign::Negative).collect();
+    assert_eq!(negatives.len(), 5);
+    let defs: Vec<Id> = negatives.iter().map(|b| b.def).collect();
+    assert!(defs[1..4].iter().all(|d| *d == defs[0]), "the four copies share: {defs:?}");
+    assert_ne!(defs[4], defs[0], "another part does not");
+    let xs: Vec<f64> = negatives[..4].iter().map(|b| b.placement.translation.x).collect();
+    // The board stands at the origin: its axes are the world's.
+    assert_eq!(occ(doc, &EntityPath::root(board)).transform, DAffine3::IDENTITY);
+    assert_eq!(xs, wanted, "each copy where its occurrence was");
+    let cut = 200.0 * 100.0 * 18.0 - 5.0 * one * 18.0 / 30.0;
+    assert!((volume(doc, part) - cut).abs() < 1e-3 * cut, "five holes: {} vs {cut}", volume(doc, part));
+
+    // An intersection's group too.
+    let mut h = History::new(Document::new());
+    let root = h.document().root();
+    let board = add(&mut h, Primitive::Box { origin: DVec3::ZERO, size: DVec3::new(200.0, 100.0, 18.0) });
+    let pin = add(&mut h, cube(DVec3::new(10.0, 10.0, -5.0), 20.0));
+    let pin_part = occ(h.document(), &EntityPath::root(pin)).component;
+    let t = DAffine3::from_translation(DVec3::X * 100.0) * occ(h.document(), &EntityPath::root(pin)).transform;
+    let other = h.apply(Operation::PlaceOccurrence { context: root, component: pin_part, transform: t }).unwrap().created[0];
+    h.apply(booleans(&[board], &[pin, other], Boolean::Intersection, Scope::All, (false, false, false))).unwrap();
+    let doc = h.document();
+    let p = doc.part(occ(doc, &EntityPath::root(board)).component).unwrap();
+    let group = p.bodies.iter().find(|b| b.sign == Sign::Intersect).unwrap();
+    let children = p.def_of(group).children();
+    assert_eq!(children.len(), 2);
+    assert_eq!(children[0].def, children[1].def);
+}
+
+#[test]
 fn a_union_takes_one_target_and_nothing_reached_is_refused() {
     let mut h = History::new(Document::new());
     let a = add(&mut h, cube(DVec3::ZERO, 10.0));
