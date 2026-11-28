@@ -24,7 +24,7 @@ fn main() -> ExitCode {
     let extension = input.extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase);
     match extension.as_deref() {
         Some("step" | "stp") => step(&input, &output),
-        Some("skp") => sketchup(&input, &output),
+        Some("skp") => skp(&input, &output),
         _ => {
             eprintln!("{}: not a .skp, .step or .stp file", input.display());
             ExitCode::FAILURE
@@ -46,9 +46,9 @@ fn inserted(fragment: Document) -> Option<Document> {
     }
 }
 
-/// A SketchUp file read as the app reads it (the kernel's `Task::ImportSketchUp`, then
-/// `Document::from_sketchup` and `Operation::Insert` into an empty model), saved, and reported.
-fn sketchup(input: &std::path::Path, output: &std::path::Path) -> ExitCode {
+/// A SketchUp file read as the app reads it (the kernel's `Task::ImportSkp`, then
+/// `Document::from_skp` and `Operation::Insert` into an empty model), saved, and reported.
+fn skp(input: &std::path::Path, output: &std::path::Path) -> ExitCode {
     let ms = |d: std::time::Duration| d.as_secs_f64() * 1e3;
     let t = Instant::now();
     let bytes = match std::fs::read(input) {
@@ -59,9 +59,9 @@ fn sketchup(input: &std::path::Path, output: &std::path::Path) -> ExitCode {
         }
     };
     let load = t.elapsed();
-    let job = Job { inputs: Vec::new(), tasks: vec![Task::ImportSketchUp { bytes }] };
+    let job = Job { inputs: Vec::new(), tasks: vec![Task::ImportSkp { bytes }] };
     let skp = match skraft_kernel::run(&job).map(|mut o| o.pop()) {
-        Ok(Some(Output::SketchUp(s))) => s,
+        Ok(Some(Output::Skp(s))) => s,
         Ok(_) => {
             eprintln!("unexpected kernel output");
             return ExitCode::FAILURE;
@@ -72,7 +72,7 @@ fn sketchup(input: &std::path::Path, output: &std::path::Path) -> ExitCode {
         }
     };
     let name = input.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
-    let (fragment, report) = match Document::from_sketchup(&skp, &name) {
+    let (fragment, report) = match Document::from_skp(&skp, &name) {
         Ok(r) => r,
         Err(e) => {
             eprintln!("{}: {e}", input.display());

@@ -1,7 +1,7 @@
 # Read SketchUp files directly with skpwright, in the kernel
 
 - Status: accepted (2026-11-20); supersedes [0012](0012-sketchup-import-through-json-export.md)
-- Design: [SketchUp import](../io/sketchup-import.md)
+- Design: [SketchUp import](../io/skp-import.md)
 
 ## Context
 
@@ -21,9 +21,9 @@ import through JSON; the file read in 0.5 s. Its `Behaviour::extra` is SketchUp'
 ## Decision
 
 **File › Importer…** takes `.skp` files as STEP ones: the kernel reads the file
-(`Task::ImportSketchUp { bytes }` → `Output::SketchUp`, `crates/kernel/src/sketchup.rs`) with
+(`Task::ImportSkp { bytes }` → `Output::Skp`, `crates/kernel/src/skp.rs`) with
 skpwright, takes each definition at each scale it is placed at and builds the faces of each as
-a solid, in parallel; `Document::from_sketchup` makes the components, and
+a solid, in parallel; `Document::from_skp` makes the components, and
 `Operation::Insert` places them in the model. The Ruby export and its JSON are removed.
 
 **Why in the kernel**: like STEP, the reading and the solids run off the UI thread natively and

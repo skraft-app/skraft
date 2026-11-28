@@ -93,9 +93,9 @@ pub enum Task {
         bytes: Vec<u8>,
     },
     /// Reads a SketchUp file (its bytes): definitions at their scales, their faces built as
-    /// solids (docs/io/sketchup-import.md). Produces no solid of the job's: an
-    /// [`Output::SketchUp`].
-    ImportSketchUp {
+    /// solids (docs/io/skp-import.md). Produces no solid of the job's: an
+    /// [`Output::Skp`].
+    ImportSkp {
         #[serde(with = "serde_bytes_compat")]
         bytes: Vec<u8>,
     },
@@ -185,7 +185,7 @@ pub enum Output {
     /// A STEP file read (boxed: far larger than the others).
     Step(Box<crate::StepImport>),
     /// A SketchUp file read (boxed: far larger than the others).
-    SketchUp(Box<crate::SketchUpImport>),
+    Skp(Box<crate::SkpImport>),
     /// A STEP file written: its text ([`Task::ExportStep`]).
     StepFile(String),
     /// A SketchUp file written, and what its release could not hold ([`Task::ExportSkp`]).

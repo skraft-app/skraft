@@ -15,10 +15,10 @@ fn time<T>(what: &str, f: impl FnOnce() -> T) -> T {
     r
 }
 
-/// A SketchUp model read (what the kernel's `Task::ImportSketchUp` gives) of `defs` boxes, box
+/// A SketchUp model read (what the kernel's `Task::ImportSkp` gives) of `defs` boxes, box
 /// `k` `length(k)` × 50 × 20 mm, each placed 4 times along a grid; their solids built here.
-fn boxes(defs: usize, length: impl Fn(usize) -> f64) -> skraft_kernel::SketchUpImport {
-    use skraft_kernel::{PolyFace, Polyhedron, SketchUpChild, SketchUpDefinition, SketchUpImport, SketchUpNode, SketchUpPart};
+fn boxes(defs: usize, length: impl Fn(usize) -> f64) -> skraft_kernel::SkpImport {
+    use skraft_kernel::{PolyFace, Polyhedron, SkpChild, SkpDefinition, SkpImport, SkpNode, SkpPart};
     let faces: [([f64; 3], [u32; 4]); 6] = [
         ([0.0, 0.0, -1.0], [0, 2, 3, 1]),
         ([0.0, 0.0, 1.0], [4, 5, 7, 6]),
@@ -27,7 +27,7 @@ fn boxes(defs: usize, length: impl Fn(usize) -> f64) -> skraft_kernel::SketchUpI
         ([-1.0, 0.0, 0.0], [0, 4, 6, 2]),
         ([1.0, 0.0, 0.0], [1, 3, 7, 5]),
     ];
-    let mut skp = SketchUpImport::default();
+    let mut skp = SkpImport::default();
     let mut top = Vec::with_capacity(defs * 4);
     for k in 0..defs {
         let size = DVec3::new(length(k), 50.0, 20.0);
@@ -36,15 +36,15 @@ fn boxes(defs: usize, length: impl Fn(usize) -> f64) -> skraft_kernel::SketchUpI
             faces: faces.iter().map(|(n, l)| PolyFace { normal: DVec3::from_array(*n), loops: vec![l.to_vec()] }).collect(),
         };
         let solid = skraft_kernel::Solid::from_polyhedron(&poly).map_err(|e| e.to_string());
-        skp.definitions.push(SketchUpDefinition { name: format!("P{k}"), ..Default::default() });
-        skp.parts.push(SketchUpPart { definition: Some(k), loose: false, faces: 6, solid, painted: Vec::new(), time: Default::default() });
-        skp.nodes.push(SketchUpNode { definition: Some(k), part: Some(k), children: Vec::new() });
+        skp.definitions.push(SkpDefinition { name: format!("P{k}"), ..Default::default() });
+        skp.parts.push(SkpPart { definition: Some(k), loose: false, faces: 6, solid, painted: Vec::new(), time: Default::default() });
+        skp.nodes.push(SkpNode { definition: Some(k), part: Some(k), children: Vec::new() });
         for c in 0..4 {
             let t = DVec3::new((k % 100) as f64 * 300.0, ((k / 100) * 4 + c) as f64 * 80.0, 0.0);
-            top.push(SketchUpChild { node: k, transform: glam::DAffine3::from_translation(t), name: String::new(), material: None });
+            top.push(SkpChild { node: k, transform: glam::DAffine3::from_translation(t), name: String::new(), material: None });
         }
     }
-    skp.nodes.push(SketchUpNode { definition: None, part: None, children: top });
+    skp.nodes.push(SkpNode { definition: None, part: None, children: top });
     skp.root = defs;
     skp
 }
@@ -308,7 +308,7 @@ fn bench_meshes_coming_in() {
     let per_frame: usize = 20;
     // Box `k` is (100 + k mm) × 50 × 20, placed 4 times along a grid.
     let skp = time("solids", || boxes(defs, |k| 100.0 + k as f64));
-    let (doc, _) = time("import", || Document::from_sketchup(&skp, "bench.skp").unwrap());
+    let (doc, _) = time("import", || Document::from_skp(&skp, "bench.skp").unwrap());
     let kernel = Trickle::default();
     let mut e = time("open (stand-ins)", || Editor::new(doc, Box::new(kernel.clone())));
     e.set_viewport_size(DVec2::new(1000.0, 1000.0));
@@ -342,7 +342,7 @@ fn bench_small_edit() {
     let distinct = std::env::var("BENCH_DISTINCT").is_ok();
     let mut e = if distinct {
         let skp = boxes(10_000, |k| 100.0 + k as f64 * 0.01);
-        let (doc, _) = Document::from_sketchup(&skp, "bench.skp").unwrap();
+        let (doc, _) = Document::from_skp(&skp, "bench.skp").unwrap();
         Editor::new(doc, Box::new(skraft_kernel::Inline::default()))
     } else {
         let mut e = Editor::new(Document::new(), Box::new(skraft_kernel::Inline::default()));

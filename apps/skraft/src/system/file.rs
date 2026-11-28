@@ -16,7 +16,7 @@ pub const MATERIALS_EXTENSION: &str = "skraftmat";
 pub const IMAGE_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "PNG", "JPG", "JPEG"];
 
 /// The extensions of the files the app imports (docs/io/step-import.md,
-/// docs/io/sketchup-import.md).
+/// docs/io/skp-import.md).
 pub const IMPORT_EXTENSIONS: &[&str] = &["step", "stp", "skp", "STEP", "STP", "SKP"];
 
 /// What a file dialog ended with. Dialogs never block: a modal one (rfd's `FileDialog`) runs a

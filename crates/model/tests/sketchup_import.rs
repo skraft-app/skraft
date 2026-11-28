@@ -1,5 +1,5 @@
-//! Importing a SketchUp file: the kernel's `Task::ImportSketchUp`, then
-//! `Document::from_sketchup` (docs/io/sketchup-import.md).
+//! Importing a SketchUp file: the kernel's `Task::ImportSkp`, then
+//! `Document::from_skp` (docs/io/skp-import.md).
 //!
 //! `cabinet.skp` was drawn in SketchUp 2026 (through its Ruby API), `cabinet-2017.skp` is the
 //! same model written by skpwright as release 2017 (the older container). It holds:
@@ -20,9 +20,9 @@ const CABINET: &[u8] = include_bytes!("../../kernel/tests/fixtures/cabinet.skp")
 const CABINET_2017: &[u8] = include_bytes!("../../kernel/tests/fixtures/cabinet-2017.skp");
 
 fn import(bytes: &[u8]) -> (Document, ImportReport) {
-    let job = Job { inputs: Vec::new(), tasks: vec![Task::ImportSketchUp { bytes: bytes.to_vec() }] };
-    let Ok(Some(Output::SketchUp(skp))) = skraft_model::kernel::run(&job).map(|mut o| o.pop()) else { panic!("no SketchUp read") };
-    Document::from_sketchup(&skp, "cabinet.skp").unwrap()
+    let job = Job { inputs: Vec::new(), tasks: vec![Task::ImportSkp { bytes: bytes.to_vec() }] };
+    let Ok(Some(Output::Skp(skp))) = skraft_model::kernel::run(&job).map(|mut o| o.pop()) else { panic!("no SketchUp read") };
+    Document::from_skp(&skp, "cabinet.skp").unwrap()
 }
 
 #[test]
@@ -91,8 +91,8 @@ fn faces_beside_instances_make_a_part_in_the_assembly() {
 }
 
 #[test]
-fn a_file_that_is_no_sketchup_model_is_refused() {
-    let job = Job { inputs: Vec::new(), tasks: vec![Task::ImportSketchUp { bytes: b"not a SketchUp file".to_vec() }] };
+fn a_file_that_is_no_skp_model_is_refused() {
+    let job = Job { inputs: Vec::new(), tasks: vec![Task::ImportSkp { bytes: b"not a SketchUp file".to_vec() }] };
     assert!(skraft_model::kernel::run(&job).is_err());
 }
 

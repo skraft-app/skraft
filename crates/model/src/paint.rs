@@ -143,7 +143,7 @@ impl Document {
     }
 
     /// Gives the parts of a document whose occurrences carried items of the catalog (a SketchUp
-    /// file's instances, docs/io/sketchup-import.md) those items, each where its family goes
+    /// file's instances, docs/io/skp-import.md) those items, each where its family goes
     /// (a material, a finish): `painted` by (assembly, occurrence), a part taking the
     /// nearest one above it. A part reached in several keeps the
     /// one most of its placements take; the others get a copy of it each.
