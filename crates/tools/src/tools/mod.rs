@@ -842,6 +842,30 @@ impl Cx<'_> {
         best.map(|b| b.1)
     }
 
+    /// The straight line under `px` for a tool that takes a direction, with no point inferred
+    /// (no vertex, no tracked point): a straight edge seen within the aperture, else a guide
+    /// line, else an axis as drawn ([`Curve::Segment`], [`Curve::Guide`], [`Curve::Axis`]).
+    pub fn straight_at(&self, px: DVec2) -> Option<Curve> {
+        if let Some(e) = infer::edge_at(self.scene, self.camera, self.size, px, &|_| true, &|_| true) {
+            return (e.drawn.len() == 2).then(|| Curve::Segment(e.drawn[0], e.drawn[1]));
+        }
+        if let Some(g) = self.nearest_guide(px, |_| true) {
+            return matches!(g.shape, skraft_model::GuideShape::Line { .. }).then_some(Curve::Guide(g.shape));
+        }
+        if !(self.doc.settings().display.axes || self.open_part.is_some()) {
+            return None;
+        }
+        let (ray, origin) = (self.ray(px), self.to_world(DVec3::ZERO));
+        (0..3)
+            .filter_map(|k| {
+                let p = ray.closest_on_line(origin, self.axis(k));
+                let d = self.camera.project(p, self.size)?.distance(px);
+                (d <= infer::APERTURE_PX).then_some((d, Curve::Axis { origin, dir: self.axis(k) }))
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|(_, c)| c)
+    }
+
     /// The entity of the active context a click of Select takes at `px`: a guide near it,
     /// else the blank or machining under it while they are shown, else the context's occurrence that
     /// leads to the solid under it.

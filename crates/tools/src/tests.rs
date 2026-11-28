@@ -8124,6 +8124,73 @@ fn reorient_moves_the_origin_to_the_point_clicked() {
 }
 
 #[test]
+fn reorient_shift_holds_the_part_and_places_its_origin_anywhere() {
+    let (mut e, occ, part) = reorient_board("origin");
+    let before = world_points(&e);
+    let away = DVec3::new(800.0, 100.0, 0.0);
+    // Off the part, nothing is aimed at.
+    click(&mut e, away);
+    let (_, _, t) = e.document().resolve_part(&EntityPath::root(occ)).unwrap();
+    assert!(close(t.translation, DVec3::ZERO), "{t:?}");
+    // Shift pressed over the part holds it.
+    hover(&mut e, DVec3::new(300.0, 200.0, 18.0));
+    e.set_shift(true);
+    click(&mut e, away);
+    same_world(&before, &world_points(&e));
+    let (_, _, t) = e.document().resolve_part(&EntityPath::root(occ)).unwrap();
+    assert!(close(t.translation, away), "{t:?}");
+    assert!(close(part_size(&e, part), DVec3::new(600.0, 400.0, 18.0)));
+    // The click let it go: Shift still held, a click off the part does nothing.
+    click(&mut e, DVec3::new(900.0, 100.0, 0.0));
+    let (_, _, t) = e.document().resolve_part(&EntityPath::root(occ)).unwrap();
+    assert!(close(t.translation, away), "{t:?}");
+}
+
+#[test]
+fn reorient_shift_holds_the_face_and_adapts_red_to_an_edge_anywhere() {
+    let (mut e, occ, part) = reorient_board("adapt");
+    let root = e.document().root();
+    let primitive = Primitive::Box { origin: DVec3::new(800.0, 0.0, 0.0), size: DVec3::new(100.0, 300.0, 18.0) };
+    let other = e
+        .apply(Operation::AddPrimitive { context: root, primitive, placement: glam::DAffine3::IDENTITY, material: None })
+        .unwrap()
+        .unwrap()
+        .created[0];
+    let before = world_points(&e);
+    // Shift pressed over the board's top face holds it; red then follows the other box's edge
+    // along green.
+    hover(&mut e, DVec3::new(300.0, 200.0, 18.0));
+    e.set_shift(true);
+    // No point is inferred, a vertex no more than another: none is tracked.
+    hover(&mut e, DVec3::new(800.0, 300.0, 18.0));
+    assert!(e.preview().inference.is_none(), "{:?}", e.preview().inference);
+    click(&mut e, DVec3::new(800.0, 150.0, 18.0));
+    same_world(&before, &world_points(&e));
+    assert!(close(part_size(&e, part), DVec3::new(400.0, 600.0, 18.0)), "{}", part_size(&e, part));
+    let (_, _, t) = e.document().resolve_part(&EntityPath::root(occ)).unwrap();
+    assert!(close(t.matrix3.z_axis, DVec3::Z) && t.matrix3.x_axis.y.abs() > 0.999, "{t:?}");
+    // The other box is left as it was.
+    let (_, _, t) = e.document().resolve_part(&EntityPath::root(other)).unwrap();
+    assert!(close(t.matrix3.x_axis, DVec3::X), "{t:?}");
+}
+
+#[test]
+fn reorient_shift_holds_the_face_and_adapts_red_to_a_guide_line() {
+    use skraft_model::GuideShape;
+    let (mut e, occ, part) = reorient_board("adapt");
+    let root = e.document().root();
+    let dir = DVec3::new(1.0, 1.0, 0.0).normalize();
+    e.apply(Operation::AddGuide { component: root, shape: GuideShape::Line { origin: DVec3::new(800.0, 0.0, 0.0), dir } }).unwrap();
+    hover(&mut e, DVec3::new(300.0, 200.0, 18.0));
+    e.set_shift(true);
+    // On the guide, away from the part: red along it, oblique.
+    click(&mut e, DVec3::new(1000.0, 200.0, 0.0));
+    let (_, _, t) = e.document().resolve_part(&EntityPath::root(occ)).unwrap();
+    assert!(close(t.matrix3.z_axis, DVec3::Z) && t.matrix3.x_axis.dot(dir).abs() > 0.999, "{t:?}");
+    assert!(part_size(&e, part).x > 600.0, "{}", part_size(&e, part));
+}
+
+#[test]
 fn reorient_on_an_assembly_leaves_its_parts_axes() {
     let (mut e, occ, part) = reorient_board("swap_length_width");
     let root = e.document().root();

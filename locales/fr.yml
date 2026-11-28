@@ -1339,8 +1339,8 @@ tool:
     hint:
       swap_length_width: "Cliquer une pièce ou un assemblage pour permuter sa longueur et sa largeur · %{alt_key} maintenu : inverser le sens"
       swap_front_back: "Cliquer une pièce ou un assemblage pour permuter sa face et son dos"
-      adapt: "Viser une face et cliquer une arête pour y adapter les axes · %{alt_key} maintenu : inverser le sens"
-      origin: "Cliquer un point pour y placer l'origine"
+      adapt: "Viser une face et cliquer une arête pour y adapter les axes · %{alt_key} maintenu : inverser le sens · Maj maintenu : garder la face visée et prendre une arête n'importe où"
+      origin: "Cliquer un point pour y placer l'origine · Maj maintenu : garder la pièce visée et placer l'origine n'importe où"
     option:
       mode: "Mode"
       mode_tip: "Ce que le clic change dans les axes (Tab : suivant)"

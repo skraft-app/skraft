@@ -1201,8 +1201,8 @@ tool:
     hint:
       swap_length_width: "Click a part or assembly to swap its length and width · hold %{alt_key}: reverse the direction"
       swap_front_back: "Click a part or assembly to swap its front and back"
-      adapt: "Aim at a face and click an edge to adapt the axes to it · hold %{alt_key}: reverse the direction"
-      origin: "Click a point to place the origin there"
+      adapt: "Aim at a face and click an edge to adapt the axes to it · hold %{alt_key}: reverse the direction · Shift held: keep the face aimed at and take an edge anywhere"
+      origin: "Click a point to place the origin there · Shift held: keep the part aimed at and place the origin anywhere"
     option:
       mode: "Mode"
       mode_tip: "What a click changes in the axes (Tab: next)"
