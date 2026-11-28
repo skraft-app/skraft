@@ -54,7 +54,7 @@ use skraft_i18n::t;
 use skraft_model::{Boolean, Document, EntityPath, GuidePath, Id, Operation, Primitive, Scope, Section, Sign, Units};
 
 use crate::camera::{Camera, Ray};
-use crate::infer::{self, EdgeRef, InferKind, Inference, LineKind, Lock, Query};
+use crate::infer::{self, Curve, EdgeRef, InferKind, Inference, LineKind, Lock, Query};
 use crate::scene::{DisplayScene, Hit, Owner, Piece, RecipeMeshes};
 use crate::vcb::{Repeat, Vcb, VcbValue};
 
@@ -1208,6 +1208,30 @@ impl Cx<'_> {
     /// The line a lock holds, if any: Shift's, else the arrow keys' axis.
     pub fn lock(&self) -> Option<Lock> {
         self.shift_lock.or_else(|| self.axis_lock.map(|k| Lock { origin: None, dir: self.axis(k), line: LineKind::Axis(k) }))
+    }
+}
+
+/// A curve aimed at, as drawn and highlighted: an edge bolder in magenta, a guide in magenta
+/// (its dashes where they are), an axis bolder in its own colour along all it shows (hidden
+/// behind faces as drawn).
+pub(super) fn draw_aimed(d: &mut crate::draw::Drawer<'_>, curve: &Curve, cx: &Cx<'_>) {
+    use crate::draw::Pen;
+    match curve {
+        Curve::Segment(a, b) => {
+            d.pen(Pen::new(MAGENTA).over().bold()).line(*a, *b);
+        }
+        Curve::Arc(points) => {
+            d.pen(Pen::new(MAGENTA).over().bold()).curve(points, false);
+        }
+        Curve::Guide(shape) => {
+            d.pen(Pen::guide(MAGENTA)).guide(shape);
+        }
+        Curve::Axis { origin, dir } => {
+            let range = (f64::NEG_INFINITY, f64::INFINITY);
+            if let Some((a, b)) = crate::guides::visible_line(cx.camera, cx.size, *origin, *dir, range) {
+                d.pen(Pen::new(cx.ink_along(*dir, ALONG).unwrap_or(INK)).bold()).line(a, b);
+            }
+        }
     }
 }
 
