@@ -3774,7 +3774,7 @@ fn a_step_file_is_imported_into_the_context_in_one_step() {
 }
 
 /// A SketchUp file goes the same way as a STEP one, told by its extension
-/// (docs/io/sketchup-import.md): read by the kernel, inserted in one step, a toast saying the
+/// (docs/io/skp-import.md): read by the kernel, inserted in one step, a toast saying the
 /// parts and the definitions excluded.
 #[test]
 fn a_skp_file_is_imported_into_the_context_in_one_step() {

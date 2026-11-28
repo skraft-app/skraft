@@ -6,7 +6,7 @@
   default of materials and coverings, decided the same day)
 - Design: [Palette and materials](../render/look.md#palette-and-materials),
   [Parts list](../ui/parts-list.md), [Data model](../model/data-model.md),
-  [STEP import](../io/step-import.md), [SketchUp import](../io/sketchup-import.md)
+  [STEP import](../io/step-import.md), [SketchUp import](../io/skp-import.md)
 - Amends [0005](0005-parts-assemblies-occurrences.md): the part's type comes from the material
   of its definition, no longer of its occurrence.
 

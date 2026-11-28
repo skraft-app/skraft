@@ -93,7 +93,7 @@ pub enum Task {
         bytes: Vec<u8>,
     },
     /// Reads a SketchUp file (its bytes): definitions at their scales, their faces built as
-    /// solids (docs/io/sketchup-import.md). Produces no solid of the job's: an
+    /// solids (docs/io/skp-import.md). Produces no solid of the job's: an
     /// [`Output::Skp`].
     ImportSkp {
         #[serde(with = "serde_bytes_compat")]

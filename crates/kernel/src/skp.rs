@@ -1,4 +1,4 @@
-//! A SketchUp file (`.skp`) read by the kernel (docs/io/sketchup-import.md): what the
+//! A SketchUp file (`.skp`) read by the kernel (docs/io/skp-import.md): what the
 //! model then turns into components ([`SkpImport`]).
 //!
 //! The file is read by skpwright, a clean-room reader of every `.skp` release (3 to 2027).

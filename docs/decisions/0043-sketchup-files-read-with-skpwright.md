@@ -1,7 +1,7 @@
 # Read SketchUp files directly with skpwright, in the kernel
 
 - Status: accepted (2026-11-20); supersedes [0012](0012-sketchup-import-through-json-export.md)
-- Design: [SketchUp import](../io/sketchup-import.md)
+- Design: [SketchUp import](../io/skp-import.md)
 
 ## Context
 

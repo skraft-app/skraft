@@ -36,7 +36,7 @@ solidcore-ops = { git = "https://github.com/tangency-labs/solidcore", rev = "3af
 # `Solid::from_polyhedron`).
 solidcore-step = { git = "https://github.com/tangency-labs/solidcore", rev = "3af0aeac2727e8edf9ed79f1c13e00067e68292b" }
 
-# SketchUp files read (docs/io/sketchup-import.md): a clean-room .skp reader, GPL-3.0-only.
+# SketchUp files read (docs/io/skp-import.md): a clean-room .skp reader, GPL-3.0-only.
 skpwright = "0.6.1"
 
 glam = { version = "0.34", features = ["serde"] }

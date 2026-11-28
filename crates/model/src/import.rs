@@ -1,5 +1,5 @@
 //! A SketchUp file read by the kernel ([`SkpImport`]) as a document fragment
-//! (docs/io/sketchup-import.md), which [`Operation::Insert`](crate::Operation::Insert) then
+//! (docs/io/skp-import.md), which [`Operation::Insert`](crate::Operation::Insert) then
 //! places in the model.
 //!
 //! Each definition at a scale becomes a component: its faces a **part** (built by the kernel,
@@ -32,7 +32,7 @@ enum Laid {
 }
 
 /// The type a SketchUp material takes where it is laid (none: a finish), by OpenCutList's
-/// type when it has one (docs/io/sketchup-import.md#materials): a material on an instance, a
+/// type when it has one (docs/io/skp-import.md#materials): a material on an instance, a
 /// covering on a face where its type is one; else, a finish for what only colours or does
 /// not go there, a generic material on an instance, a finish on a face.
 fn kind_of(ocl: Option<u8>, laid: Laid) -> Option<MaterialKind> {
@@ -132,7 +132,7 @@ impl Document {
         let mut doc = Document::new();
         let root_id = doc.root;
         doc.component_mut(root_id)?.name = name.to_owned();
-        // The catalog's items, made as they are laid (docs/io/sketchup-import.md#materials).
+        // The catalog's items, made as they are laid (docs/io/skp-import.md#materials).
         let mut items = Items::default();
         let name_of = |def: Option<usize>| def.map_or_else(|| t!("default_name.model"), |d| skp.definitions[d].name.clone());
         let named_def = |def: Option<usize>| def.is_some_and(|d| !skp.definitions[d].group);
@@ -255,7 +255,7 @@ impl Document {
         let painted_top = top.iter().skip(top.len() - top_paints.len()).zip(&top_paints);
         painted.extend(painted_top.filter_map(|(o, m)| m.map(|m| ((root_id, o.id), m))));
         *doc.assembly_mut(root_id)?.occurrences_mut() = top;
-        // Instances' materials onto their parts (docs/io/sketchup-import.md): the copies it
+        // Instances' materials onto their parts (docs/io/skp-import.md): the copies it
         // makes are counted.
         let before: std::collections::HashSet<Id> = doc.components.keys().copied().collect();
         doc.settle_occurrence_paints(&painted)?;

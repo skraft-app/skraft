@@ -1,5 +1,5 @@
 //! Importing a SketchUp file: the kernel's `Task::ImportSkp`, then
-//! `Document::from_skp` (docs/io/sketchup-import.md).
+//! `Document::from_skp` (docs/io/skp-import.md).
 //!
 //! `cabinet.skp` was drawn in SketchUp 2026 (through its Ruby API), `cabinet-2017.skp` is the
 //! same model written by skpwright as release 2017 (the older container). It holds:

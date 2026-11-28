@@ -449,7 +449,7 @@ impl Editor {
     }
 
     /// Imports a file (`name`, its `bytes`) into the active context: a SketchUp file (`.skp`,
-    /// docs/io/sketchup-import.md), else a STEP file (docs/io/step-import.md). The kernel reads
+    /// docs/io/skp-import.md), else a STEP file (docs/io/step-import.md). The kernel reads
     /// it, then its content is inserted as one occurrence, selected — one step to undo. The
     /// rest of the editor stays usable meanwhile.
     pub fn import(&mut self, name: String, bytes: Vec<u8>) {
