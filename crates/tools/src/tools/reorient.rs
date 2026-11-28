@@ -3,10 +3,12 @@
 //! and width, swap front and back, adapt the axes to a face and an edge, move the origin. As
 //! SmartAxes, it shows the target **as it is**: its axes, arrows and box; what a click would give
 //! is drawn over it in magenta: the turn of the two swaps, « Adapter »'s axes, « Origine »'s.
+//! In « Adapter » and « Origine », Shift held keeps what is aimed at, red or the origin then
+//! taken anywhere.
 
 use glam::{DAffine3, DMat3, DQuat, DVec2, DVec3};
 use skraft_i18n::t;
-use skraft_model::{Behavior, EntityPath, Id, Operation, Subject};
+use skraft_model::{Behavior, EntityPath, GuideShape, Id, Operation, Subject};
 
 use super::face::Face;
 use super::{
@@ -14,7 +16,7 @@ use super::{
     alt_key,
 };
 use crate::draw::{Brush, Drawer, Drawing, Ends, Pen, Stipple};
-use crate::infer::Inference;
+use crate::infer::{Curve, Inference};
 
 /// The saved choice: the mode.
 pub const MODE: &str = "mode";
@@ -80,8 +82,10 @@ struct Aim {
 #[derive(Clone, Debug)]
 struct Adapted {
     bounds: Option<(DVec3, DVec3)>,
-    triangles: Vec<DVec3>,
-    edge: (DVec3, DVec3),
+    face: Face,
+    /// What red is taken from: a side of the face, or (Shift held) a straight edge, a guide
+    /// line or an axis anywhere.
+    along: Curve,
 }
 
 #[derive(Default)]
@@ -89,6 +93,13 @@ pub struct ReorientTool {
     px: Option<DVec2>,
     aim: Option<Aim>,
     mode: Option<&'static str>,
+    /// « Adapter » or « Origine », Shift held: what was aimed at when it was pressed (the target,
+    /// « Adapter »'s face), red or the origin then taken anywhere (OpenCutList's locked picker
+    /// context).
+    held: Option<Aim>,
+    /// Shift has been used for this press (a target held or none to hold, a click made): it
+    /// holds nothing more until released.
+    shift_spent: bool,
 }
 
 fn mode_of(value: Option<&str>) -> &'static str {
@@ -147,10 +158,9 @@ fn target_of(component: Id, known: Option<&Target>, cx: &Cx<'_>) -> Option<Targe
     Some(Target { key, bounds, count })
 }
 
-/// The axes on the face `hit` is on, in the component's: blue its normal, red the side nearest
-/// the cursor, else its longest (the nearest to the current red on a tie), the face on green's
-/// side.
-fn adapted(face: &Face, px: DVec2, to_world: &DAffine3, reversed: bool, cx: &Cx<'_>) -> Option<(DMat3, (DVec3, DVec3))> {
+/// The side of `face` red is taken from: the one nearest the cursor, else its longest (the
+/// nearest to the current red on a tie).
+fn side_aimed(face: &Face, px: DVec2, to_world: &DAffine3, cx: &Cx<'_>) -> Option<(DVec3, DVec3)> {
     let near = |(a, b): &(DVec3, DVec3)| {
         let (p, q) = (cx.camera.project(*a, cx.size)?, cx.camera.project(*b, cx.size)?);
         let k = ((px - p).dot(q - p) / (q - p).length_squared().max(1e-9)).clamp(0.0, 1.0);
@@ -172,9 +182,15 @@ fn adapted(face: &Face, px: DVec2, to_world: &DAffine3, reversed: bool, cx: &Cx<
             .min_by(|p, q| direction(q).x.abs().total_cmp(&direction(p).x.abs()))
             .copied()
     };
-    let edge = closest.or_else(longest)?;
+    closest.or_else(longest)
+}
+
+/// The axes on `face`, in the component's: blue its normal, red along `edge`, the face on
+/// green's side.
+fn axes_on(face: &Face, edge: (DVec3, DVec3), to_world: &DAffine3, reversed: bool) -> Option<DMat3> {
+    let into = to_world.inverse();
     let z = into.transform_vector3(face.normal).normalize_or_zero();
-    let mut x = direction(&edge);
+    let mut x = into.transform_vector3(edge.1 - edge.0).normalize_or_zero();
     if x == DVec3::ZERO || z == DVec3::ZERO {
         return None;
     }
@@ -186,7 +202,36 @@ fn adapted(face: &Face, px: DVec2, to_world: &DAffine3, reversed: bool, cx: &Cx<
     if reversed {
         x = -x;
     }
-    Some((DMat3::from_cols(x, z.cross(x), z), edge))
+    Some(DMat3::from_cols(x, z.cross(x), z))
+}
+
+/// Two points of the straight `curve`, along it (world).
+fn ends(curve: &Curve) -> Option<(DVec3, DVec3)> {
+    match curve {
+        Curve::Segment(a, b) => Some((*a, *b)),
+        Curve::Axis { origin, dir } | Curve::Guide(GuideShape::Line { origin, dir }) => Some((*origin, *origin + *dir)),
+        _ => None,
+    }
+}
+
+/// « Adapter » on `face` along `along`: the axes, and what shows them.
+fn adapt(face: Face, along: Curve, a: &AimBase<'_>, known: Option<&Aim>, cx: &Cx<'_>) -> Option<(DAffine3, Adapted)> {
+    let axes = DAffine3::from_mat3(axes_on(&face, ends(&along)?, a.to_world, a.reversed)?);
+    // The same axes on the same target: their box is known.
+    let same = known.filter(|k| k.component == a.component && k.target.key == a.target.key && k.axes == axes);
+    let bounds = match same.and_then(|k| k.adapted.as_ref()) {
+        Some(k) => k.bounds,
+        None => bounds_in(a.component, &axes, cx),
+    };
+    Some((axes, Adapted { bounds, face, along }))
+}
+
+/// What « Adapter » needs of the target.
+struct AimBase<'a> {
+    component: Id,
+    to_world: &'a DAffine3,
+    target: &'a Target,
+    reversed: bool,
 }
 
 fn aim(px: DVec2, mode: &'static str, known: Option<&Aim>, cx: &Cx<'_>) -> Option<Aim> {
@@ -208,15 +253,10 @@ fn aim(px: DVec2, mode: &'static str, known: Option<&Aim>, cx: &Cx<'_>) -> Optio
         SWAP_FRONT_BACK => DAffine3::from_mat3(DMat3::from_cols(DVec3::X, -DVec3::Y, -DVec3::Z)),
         ADAPT => {
             let face = Face::at(cx.scene, hit.as_ref()?)?;
-            let (m, edge) = adapted(&face, px, &to_world, reversed, cx)?;
-            let axes = DAffine3::from_mat3(m);
-            // The same axes on the same target: their box is known.
-            let same = known.filter(|k| k.component == component && k.target.key == target.key && k.axes == axes);
-            let bounds = match same.and_then(|k| k.adapted.as_ref()) {
-                Some(a) => a.bounds,
-                None => bounds_in(component, &axes, cx),
-            };
-            face_axes = Some(Adapted { bounds, triangles: face.triangles().iter().flatten().copied().collect(), edge });
+            let (a, b) = side_aimed(&face, px, &to_world, cx)?;
+            let base = AimBase { component, to_world: &to_world, target: &target, reversed };
+            let (axes, adapted) = adapt(face, Curve::Segment(a, b), &base, known, cx)?;
+            face_axes = Some(adapted);
             axes
         }
         _ => {
@@ -227,6 +267,30 @@ fn aim(px: DVec2, mode: &'static str, known: Option<&Aim>, cx: &Cx<'_>) -> Optio
         }
     };
     Some(Aim { mode, reversed, path, component, to_world, axes, target, adapted: face_axes, inference })
+}
+
+/// « Origine » with the target `held`: the point inferred under the cursor anywhere, on the
+/// target or not, becomes its origin.
+fn origin_anywhere(px: DVec2, held: &Aim, cx: &Cx<'_>) -> Option<Aim> {
+    let found = cx.infer(px, |_| true, None)?;
+    let at = held.to_world.inverse().transform_point3(found.point);
+    Some(Aim { axes: DAffine3::from_translation(at), inference: Some(found), ..held.clone() })
+}
+
+/// « Adapter » with the target and face `held`: red along the straight line under the cursor
+/// anywhere (an edge, a guide, an axis; no point is inferred) when it lies in the face's plane,
+/// else along the face's side aimed at.
+fn adapt_anywhere(px: DVec2, held: &Aim, known: Option<&Aim>, cx: &Cx<'_>) -> Option<Aim> {
+    let face = held.adapted.as_ref()?.face.clone();
+    let in_plane = |c: &Curve| ends(c).is_some_and(|(a, b)| a != b && (b - a).normalize_or_zero().dot(face.normal).abs() < 1e-6);
+    let along = match cx.straight_at(px).filter(in_plane) {
+        Some(c) => c,
+        None => side_aimed(&face, px, &held.to_world, cx).map(|(a, b)| Curve::Segment(a, b))?,
+    };
+    let reversed = cx.alt_down;
+    let base = AimBase { component: held.component, to_world: &held.to_world, target: &held.target, reversed };
+    let (axes, adapted) = adapt(face, along, &base, known, cx)?;
+    Some(Aim { reversed, axes, adapted: Some(adapted), inference: None, ..held.clone() })
 }
 
 /// Does `m` leave the axes on one another, a quarter turn?
@@ -332,11 +396,33 @@ fn tip(a: &Aim, cx: &Cx<'_>) -> Option<String> {
 }
 
 impl ReorientTool {
+    /// Shift pressed in « Adapter » or « Origine » holds what is aimed at; released, it lets
+    /// it go.
+    fn hold(&mut self, mode: &'static str, cx: &Cx<'_>) {
+        if !cx.shift_down || !matches!(mode, ADAPT | ORIGIN) {
+            self.held = None;
+            self.shift_spent = cx.shift_down;
+            return;
+        }
+        if !self.shift_spent {
+            self.held = self.aim.clone().filter(|a| a.mode == mode);
+            self.shift_spent = true;
+        }
+    }
+
+    fn aim_at(&self, px: DVec2, mode: &'static str, known: Option<&Aim>, cx: &Cx<'_>) -> Option<Aim> {
+        match &self.held {
+            Some(held) if held.mode == ADAPT => adapt_anywhere(px, held, known, cx),
+            Some(held) => origin_anywhere(px, held, cx),
+            None => aim(px, mode, known, cx),
+        }
+    }
+
     fn current(&self, cx: &Cx<'_>) -> Option<Aim> {
         let mode = mode_of(cx.choice(MODE));
         match &self.aim {
             Some(a) if a.mode == mode && a.reversed == cx.alt_down => Some(a.clone()),
-            known => self.px.and_then(|px| aim(px, mode, known.as_ref(), cx)),
+            known => self.px.and_then(|px| self.aim_at(px, mode, known.as_ref(), cx)),
         }
     }
 }
@@ -360,11 +446,16 @@ impl Tool for ReorientTool {
         match input {
             ToolInput::Hover { px } => {
                 self.px = Some(*px);
-                self.aim = aim(*px, mode, self.aim.as_ref(), cx);
+                self.hold(mode, cx);
+                self.aim = self.aim_at(*px, mode, self.aim.as_ref(), cx);
             }
             ToolInput::Click { px, .. } => {
                 self.px = Some(*px);
-                let Some(a) = aim(*px, mode, None, cx) else {
+                self.hold(mode, cx);
+                let found = self.aim_at(*px, mode, None, cx);
+                // The target changes with the click: Shift holds it no more.
+                self.held = None;
+                let Some(a) = found else {
                     self.aim = None;
                     return match (mode, cx.pick(*px)) {
                         (ADAPT, Some(_)) => vec![super::refuse(t!("tool.reorient.not_flat"))],
@@ -406,8 +497,15 @@ impl Tool for ReorientTool {
             (Some(adapted), _) => {
                 {
                     let d = &mut cx.drawer(&mut drawing);
-                    d.brush(Brush::new(translucent(MAGENTA, 0.2)).over()).fill_triangles(&adapted.triangles);
-                    d.pen(Pen::new(MAGENTA).width(EDGE_WIDTH).over()).line(adapted.edge.0, adapted.edge.1);
+                    let triangles: Vec<DVec3> = adapted.face.triangles().iter().flatten().copied().collect();
+                    d.brush(Brush::new(translucent(MAGENTA, 0.2)).over()).fill_triangles(&triangles);
+                    // An edge as OpenCutList's, a guide or an axis as the tape's.
+                    match &adapted.along {
+                        Curve::Segment(a, b) => {
+                            d.pen(Pen::new(MAGENTA).width(EDGE_WIDTH).over()).line(*a, *b);
+                        }
+                        other => super::draw_aimed(d, other, cx),
+                    }
                 }
                 let d = &mut cx.drawer(&mut drawing).with_frame(a.to_world * a.axes);
                 if let Some(b) = adapted.bounds {
@@ -476,5 +574,6 @@ impl Tool for ReorientTool {
     fn reset(&mut self) {
         self.px = None;
         self.aim = None;
+        self.held = None;
     }
 }

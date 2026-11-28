@@ -15,8 +15,14 @@ The bar's « Mode », saved with the tool; Tab goes to the next.
 - **Adapter**: blue on the normal of the flat face aimed at, red on its side within 8 pixels of the
   cursor, else its longest side (the nearest to the current red on a tie), the face on green's
   side. The other modifier (Command on macOS, Alt elsewhere) held reverses red. The origin stays. A
-  slanted face gives oblique axes; a curved one is refused.
+  slanted face gives oblique axes; a curved one is refused. Shift pressed over a face holds it with
+  its target, as OpenCutList's locked picker: red then goes along the straight line under the
+  cursor anywhere (an edge of another part, a guide line, an axis) when it lies in the face's
+  plane, else along the face's side aimed at as before. Only lines are aimed at: no point is
+  inferred, so none is tracked.
 - **Origine**: the point inferred under the cursor becomes the origin, an outline's corner included.
+  Shift pressed over a target holds it, as OpenCutList's locked picker: the origin then goes on
+  any point inferred, on another part or in space. The click, or Shift released, lets it go.
 
 ## What it shows
 
@@ -32,7 +38,9 @@ What a click would give is drawn over that, in magenta:
 - **Face ↔ Dos**: a ring about red at the arrow's tip, with two heads: a half turn has no
   direction.
 - **Adapter**: the face and the edge aimed at, the new front arrow filled, the new box dashed and
-  the new axes. The current axes are left out, as in OpenCutList.
+  the new axes. A guide line or an axis aimed at is highlighted as the tape's: a guide in
+  magenta, an axis bolder in its colour along all it shows. The current axes are left out, as in
+  OpenCutList.
 - **Origine**: the axes at the point aimed at.
 
 ## Why

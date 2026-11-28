@@ -54,7 +54,7 @@ use skraft_i18n::t;
 use skraft_model::{Boolean, Document, EntityPath, GuidePath, Id, Operation, Primitive, Scope, Section, Sign, Units};
 
 use crate::camera::{Camera, Ray};
-use crate::infer::{self, EdgeRef, InferKind, Inference, LineKind, Lock, Query};
+use crate::infer::{self, Curve, EdgeRef, InferKind, Inference, LineKind, Lock, Query};
 use crate::scene::{DisplayScene, Hit, Owner, Piece, RecipeMeshes};
 use crate::vcb::{Repeat, Vcb, VcbValue};
 
@@ -842,6 +842,30 @@ impl Cx<'_> {
         best.map(|b| b.1)
     }
 
+    /// The straight line under `px` for a tool that takes a direction, with no point inferred
+    /// (no vertex, no tracked point): a straight edge seen within the aperture, else a guide
+    /// line, else an axis as drawn ([`Curve::Segment`], [`Curve::Guide`], [`Curve::Axis`]).
+    pub fn straight_at(&self, px: DVec2) -> Option<Curve> {
+        if let Some(e) = infer::edge_at(self.scene, self.camera, self.size, px, &|_| true, &|_| true) {
+            return (e.drawn.len() == 2).then(|| Curve::Segment(e.drawn[0], e.drawn[1]));
+        }
+        if let Some(g) = self.nearest_guide(px, |_| true) {
+            return matches!(g.shape, skraft_model::GuideShape::Line { .. }).then_some(Curve::Guide(g.shape));
+        }
+        if !(self.doc.settings().display.axes || self.open_part.is_some()) {
+            return None;
+        }
+        let (ray, origin) = (self.ray(px), self.to_world(DVec3::ZERO));
+        (0..3)
+            .filter_map(|k| {
+                let p = ray.closest_on_line(origin, self.axis(k));
+                let d = self.camera.project(p, self.size)?.distance(px);
+                (d <= infer::APERTURE_PX).then_some((d, Curve::Axis { origin, dir: self.axis(k) }))
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|(_, c)| c)
+    }
+
     /// The entity of the active context a click of Select takes at `px`: a guide near it,
     /// else the blank or machining under it while they are shown, else the context's occurrence that
     /// leads to the solid under it.
@@ -1208,6 +1232,30 @@ impl Cx<'_> {
     /// The line a lock holds, if any: Shift's, else the arrow keys' axis.
     pub fn lock(&self) -> Option<Lock> {
         self.shift_lock.or_else(|| self.axis_lock.map(|k| Lock { origin: None, dir: self.axis(k), line: LineKind::Axis(k) }))
+    }
+}
+
+/// A curve aimed at, as drawn and highlighted: an edge bolder in magenta, a guide in magenta
+/// (its dashes where they are), an axis bolder in its own colour along all it shows (hidden
+/// behind faces as drawn).
+pub(super) fn draw_aimed(d: &mut crate::draw::Drawer<'_>, curve: &Curve, cx: &Cx<'_>) {
+    use crate::draw::Pen;
+    match curve {
+        Curve::Segment(a, b) => {
+            d.pen(Pen::new(MAGENTA).over().bold()).line(*a, *b);
+        }
+        Curve::Arc(points) => {
+            d.pen(Pen::new(MAGENTA).over().bold()).curve(points, false);
+        }
+        Curve::Guide(shape) => {
+            d.pen(Pen::guide(MAGENTA)).guide(shape);
+        }
+        Curve::Axis { origin, dir } => {
+            let range = (f64::NEG_INFINITY, f64::INFINITY);
+            if let Some((a, b)) = crate::guides::visible_line(cx.camera, cx.size, *origin, *dir, range) {
+                d.pen(Pen::new(cx.ink_along(*dir, ALONG).unwrap_or(INK)).bold()).line(a, b);
+            }
+        }
     }
 }
 

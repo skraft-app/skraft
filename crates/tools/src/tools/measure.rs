@@ -11,11 +11,8 @@ use glam::{DVec2, DVec3};
 use skraft_i18n::t;
 use skraft_model::{GuideShape, Operation};
 
-use super::{
-    ALONG, Command, Cx, INK, Key, MAGENTA, OptionChoice, OptionValue, Preview, Tool, ToolInput, ToolKind, ToolOption, alt_key, copy_key,
-};
+use super::{ALONG, Command, Cx, INK, Key, OptionChoice, OptionValue, Preview, Tool, ToolInput, ToolKind, ToolOption, alt_key, copy_key};
 use crate::draw::{Drawer, Drawing, Ends, Pen};
-use crate::guides;
 use crate::infer::{Curve, EdgeRef, InferKind, Inference};
 use crate::vcb::{self, Vcb, VcbKind, VcbValue};
 
@@ -451,24 +448,8 @@ impl Tool for MeasureTool {
             }
             _ => None,
         };
-        match reference.map(|(_, c)| c) {
-            Some(Curve::Segment(a, b)) => {
-                d.pen(Pen::new(MAGENTA).over().bold()).line(a, b);
-            }
-            Some(Curve::Arc(points)) => {
-                d.pen(Pen::new(MAGENTA).over().bold()).curve(&points, false);
-            }
-            Some(Curve::Guide(shape)) => {
-                d.pen(Pen::guide(MAGENTA)).guide(&shape);
-            }
-            // An axis: bolder, in its own colour, in the scene (hidden behind faces as drawn).
-            Some(Curve::Axis { origin, dir }) => {
-                let range = (f64::NEG_INFINITY, f64::INFINITY);
-                if let Some((a, b)) = guides::visible_line(cx.camera, cx.size, origin, dir, range) {
-                    d.pen(Pen::new(cx.ink_along(dir, ALONG).unwrap_or(INK)).bold()).line(a, b);
-                }
-            }
-            None => {}
+        if let Some((_, c)) = reference {
+            super::draw_aimed(d, &c, cx);
         }
         match self.state {
             State::Idle => {}
