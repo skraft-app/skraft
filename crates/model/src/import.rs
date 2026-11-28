@@ -1,4 +1,4 @@
-//! A SketchUp file read by the kernel ([`SketchUpImport`]) as a document fragment
+//! A SketchUp file read by the kernel ([`SkpImport`]) as a document fragment
 //! (docs/io/sketchup-import.md), which [`Operation::Insert`](crate::Operation::Insert) then
 //! places in the model.
 //!
@@ -17,7 +17,7 @@ use web_time::Instant;
 
 use crate::Result;
 use crate::document::{Assembly, Behavior, ComponentKind, Document, Family, Id, Material, MaterialKind, Occurrence, StretchMask};
-use skraft_kernel::SketchUpImport;
+use skraft_kernel::SkpImport;
 
 /// How many of the slowest builds the report keeps.
 const SLOWEST: usize = 15;
@@ -62,7 +62,7 @@ impl Items {
     /// texture, its image among the assets: laid at its real size, the image's width along the
     /// part's length (docs/render/look.md#textures). A finish keeps its colour alone, the
     /// image's mean.
-    fn item(&mut self, doc: &mut Document, skp: &SketchUpImport, m: usize, laid: Laid) -> Option<Id> {
+    fn item(&mut self, doc: &mut Document, skp: &SkpImport, m: usize, laid: Laid) -> Option<Id> {
         let source = skp.materials.get(m)?;
         let kind = kind_of(source.ocl_type, laid);
         if let Some(id) = self.made.get(&(m, kind)) {
@@ -120,7 +120,7 @@ impl Document {
     /// The document of a SketchUp file read by the kernel: its root (named `name`) holds what
     /// stands at the model's top. Definitions whose faces make no closed solid are left out
     /// and reported, with the instances only they filled.
-    pub fn from_sketchup(skp: &SketchUpImport, name: &str) -> Result<(Document, ImportReport)> {
+    pub fn from_skp(skp: &SkpImport, name: &str) -> Result<(Document, ImportReport)> {
         let mut report = ImportReport {
             dropped_instances: skp.dropped,
             diagnostics: skp.diagnostics.clone(),

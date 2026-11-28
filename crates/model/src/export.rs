@@ -411,7 +411,7 @@ mod tests {
     /// As a SketchUp file, a mirrored copy places the part itself (SketchUp keeps mirrors):
     /// one product with a body, placed three times, read back as three parts.
     #[test]
-    fn a_sketchup_file_keeps_mirrors() {
+    fn a_skp_file_keeps_mirrors() {
         use skraft_kernel::{Facets, SkpRelease};
         let mut h = History::new(Document::new());
         let first = add_box(&mut h);
@@ -429,8 +429,8 @@ mod tests {
             Some(Output::SkpFile { bytes, .. }) => bytes,
             o => panic!("{o:?}"),
         };
-        let job = skraft_kernel::Job { inputs: vec![], tasks: vec![Task::ImportSketchUp { bytes }] };
-        let Some(Output::SketchUp(skp)) = skraft_kernel::run(&job).unwrap().pop() else { panic!() };
+        let job = skraft_kernel::Job { inputs: vec![], tasks: vec![Task::ImportSkp { bytes }] };
+        let Some(Output::Skp(skp)) = skraft_kernel::run(&job).unwrap().pop() else { panic!() };
         let placed: usize = skp.nodes[skp.root].children.len();
         assert_eq!(placed, 3);
         assert!(skp.parts.iter().all(|p| p.solid.is_ok()));

@@ -463,8 +463,8 @@ impl Editor {
             load.reading = Some(id);
             load.view.reading = Some(skraft_model::kernel::Progress::Reading);
         }
-        let sketchup = std::path::Path::new(&name).extension().is_some_and(|e| e.eq_ignore_ascii_case("skp"));
-        let task = if sketchup { Task::ImportSketchUp { bytes } } else { Task::ImportStep { bytes } };
+        let skp = std::path::Path::new(&name).extension().is_some_and(|e| e.eq_ignore_ascii_case("skp"));
+        let task = if skp { Task::ImportSkp { bytes } } else { Task::ImportStep { bytes } };
         self.importing.insert(id, name);
         self.kernel.submit(id, Job { inputs: Vec::new(), tasks: vec![task] });
         // A kernel run inline has answered already.
@@ -559,8 +559,8 @@ impl Editor {
                     let (fragment, report) = Document::from_step(&step, name);
                     Ok((fragment, report.parts, report.excluded))
                 }
-                Some(Output::SketchUp(skp)) => {
-                    Document::from_sketchup(&skp, name).map(|(f, r)| (f, r.parts, r.excluded.len())).map_err(|e| e.to_string())
+                Some(Output::Skp(skp)) => {
+                    Document::from_skp(&skp, name).map(|(f, r)| (f, r.parts, r.excluded.len())).map_err(|e| e.to_string())
                 }
                 _ => Err(t!("status.unexpected_reply")),
             },

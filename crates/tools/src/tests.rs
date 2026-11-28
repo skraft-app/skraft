@@ -3777,7 +3777,7 @@ fn a_step_file_is_imported_into_the_context_in_one_step() {
 /// (docs/io/sketchup-import.md): read by the kernel, inserted in one step, a toast saying the
 /// parts and the definitions excluded.
 #[test]
-fn a_sketchup_file_is_imported_into_the_context_in_one_step() {
+fn a_skp_file_is_imported_into_the_context_in_one_step() {
     let mut e = top_editor(Document::new());
     e.import("cabinet.skp".into(), include_bytes!("../../kernel/tests/fixtures/cabinet.skp").to_vec());
     assert!(!e.is_importing());

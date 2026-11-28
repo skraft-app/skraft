@@ -1,5 +1,5 @@
 //! A SketchUp file (`.skp`) read by the kernel (docs/io/sketchup-import.md): what the
-//! model then turns into components ([`SketchUpImport`]).
+//! model then turns into components ([`SkpImport`]).
 //!
 //! The file is read by skpwright, a clean-room reader of every `.skp` release (3 to 2027).
 //! Each definition placed is taken **at each scale it is placed at**: an instance's
@@ -23,17 +23,17 @@ use crate::Solid;
 
 /// A SketchUp model read: its definitions taken at their scales (the nodes), their faces built.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
-pub struct SketchUpImport {
+pub struct SkpImport {
     /// The definitions placed, as the file names them.
-    pub definitions: Vec<SketchUpDefinition>,
+    pub definitions: Vec<SkpDefinition>,
     /// The materials painted on instances.
-    pub materials: Vec<SketchUpMaterial>,
+    pub materials: Vec<SkpMaterial>,
     /// Definitions at a scale, each after the nodes it places.
-    pub nodes: Vec<SketchUpNode>,
+    pub nodes: Vec<SkpNode>,
     /// The node of the model's own entities.
     pub root: usize,
     /// The faces of a node, built.
-    pub parts: Vec<SketchUpPart>,
+    pub parts: Vec<SkpPart>,
     /// Instances dropped: of a definition the file does not link, or nested too deep.
     pub dropped: usize,
     /// What the reader noticed (records skipped, a fallback taken), in English.
@@ -46,7 +46,7 @@ pub struct SketchUpImport {
 
 /// A component or group definition.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
-pub struct SketchUpDefinition {
+pub struct SkpDefinition {
     pub name: String,
     /// A group's: its name is SketchUp's own, not the user's.
     pub group: bool,
@@ -56,10 +56,10 @@ pub struct SketchUpDefinition {
 
 /// A material: its name and colour (a texture's average colour), its texture.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
-pub struct SketchUpMaterial {
+pub struct SkpMaterial {
     pub name: String,
     pub color: [u8; 3],
-    pub texture: Option<SketchUpTexture>,
+    pub texture: Option<SkpTexture>,
     /// OpenCutList's type of it (`ladb_opencutlist` › `type`: 1 solid wood, 2 sheet good, 3
     /// dimensional, 4 edge, 5 hardware, 6 veneer, 7 machining), when it has one.
     #[serde(default)]
@@ -69,7 +69,7 @@ pub struct SketchUpMaterial {
 /// A material's texture: its image (PNG or JPEG, as the file holds it) and the real size it is
 /// laid at (mm: width, height).
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
-pub struct SketchUpTexture {
+pub struct SkpTexture {
     #[serde(with = "crate::job::serde_bytes_compat")]
     pub image: Vec<u8>,
     pub size: [f64; 2],
@@ -77,33 +77,33 @@ pub struct SketchUpTexture {
 
 /// A definition (`None`: the model's own entities) at a scale.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
-pub struct SketchUpNode {
+pub struct SkpNode {
     pub definition: Option<usize>,
-    /// The part of its faces (index into [`SketchUpImport::parts`]), when it has faces.
+    /// The part of its faces (index into [`SkpImport::parts`]), when it has faces.
     pub part: Option<usize>,
-    pub children: Vec<SketchUpChild>,
+    pub children: Vec<SkpChild>,
 }
 
 /// An instance: the node it places, by a rigid transform (mm) — its scale is in the node.
 #[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct SketchUpChild {
+pub struct SkpChild {
     pub node: usize,
     pub transform: DAffine3,
     pub name: String,
-    /// Index into [`SketchUpImport::materials`].
+    /// Index into [`SkpImport::materials`].
     pub material: Option<usize>,
 }
 
 /// The faces of a node, built: the solid, or why they make none.
 #[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct SketchUpPart {
+pub struct SkpPart {
     pub definition: Option<usize>,
     /// Its node places instances too: the part is named apart from the assembly.
     pub loose: bool,
     pub faces: usize,
     pub solid: Result<Solid, String>,
     /// Its faces painted: (index of the face in the solid's record, index into
-    /// [`SketchUpImport::materials`]), the material of the side facing out.
+    /// [`SkpImport::materials`]), the material of the side facing out.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub painted: Vec<(u32, usize)>,
     /// How long it took (zero in the browser).
@@ -118,7 +118,7 @@ pub(crate) mod read {
     use glam::{DAffine3, DMat3, DVec3};
     use skpwright::{DefinitionKind, Model};
 
-    use super::{SketchUpChild, SketchUpDefinition, SketchUpImport, SketchUpMaterial, SketchUpNode, SketchUpPart, SketchUpTexture};
+    use super::{SkpChild, SkpDefinition, SkpImport, SkpMaterial, SkpNode, SkpPart, SkpTexture};
     use solidcore_record::brep::Loop;
 
     use crate::polyhedron::untangled;
@@ -154,13 +154,13 @@ pub(crate) mod read {
     struct Entities {
         vertices: Vec<DVec3>,
         faces: Vec<PolyFace>,
-        /// Each face's front and back material, into `SketchUpImport::materials`.
+        /// Each face's front and back material, into `SkpImport::materials`.
         paint: Vec<[Option<usize>; 2]>,
         instances: Vec<Instance>,
     }
 
     struct Instance {
-        /// Index into `Source::entities` (and `SketchUpImport::definitions`).
+        /// Index into `Source::entities` (and `SkpImport::definitions`).
         definition: usize,
         name: String,
         transform: DAffine3,
@@ -176,13 +176,13 @@ pub(crate) mod read {
 
     /// Reads a `.skp` file: see the module. Reports [`Progress::Reading`], then the solids
     /// built as they are ([`Progress::Bodies`]).
-    pub(crate) fn import(bytes: &[u8], report: &(dyn Fn(Progress) + Sync)) -> Result<SketchUpImport> {
+    pub(crate) fn import(bytes: &[u8], report: &(dyn Fn(Progress) + Sync)) -> Result<SkpImport> {
         report(Progress::Reading);
         let clock = Clock::start();
-        let model = crate::engine::guarded("sketchup", || {
-            Model::parse(bytes).map_err(|e| Error::Kernel { call: "sketchup".into(), message: e.to_string() })
+        let model = crate::engine::guarded("skp", || {
+            Model::parse(bytes).map_err(|e| Error::Kernel { call: "skp".into(), message: e.to_string() })
         })?;
-        let mut out = SketchUpImport {
+        let mut out = SkpImport {
             diagnostics: model.diagnostics.iter().filter(|d| d.is_desync()).map(|d| format!("{d:?}")).collect(),
             ..Default::default()
         };
@@ -208,7 +208,7 @@ pub(crate) mod read {
             let solid = Solid::from_polyhedron(&poly).map_err(|e| e.to_string());
             let painted = solid.as_ref().map(|s| painted(entities, &poly, s)).unwrap_or_default();
             report(Progress::Bodies { done: done.fetch_add(1, Ordering::Relaxed) + 1, total });
-            SketchUpPart { definition: r.definition, loose: r.loose, faces: entities.faces.len(), solid, painted, time: t.elapsed() }
+            SkpPart { definition: r.definition, loose: r.loose, faces: entities.faces.len(), solid, painted, time: t.elapsed() }
         });
         // Cancelled: the solids left were refused at once; the job fails.
         if solidcore_ops::cancel::is_cancelled() {
@@ -220,7 +220,7 @@ pub(crate) mod read {
 
     /// The model's entity lists, definitions taken as they are first placed; its definitions
     /// and the materials of its instances into `out`.
-    fn source(model: &Model, ocl: &HashMap<String, u8>, out: &mut SketchUpImport) -> Source {
+    fn source(model: &Model, ocl: &HashMap<String, u8>, out: &mut SkpImport) -> Source {
         let visible_layer = |slot: u16| model.layer_of(slot).is_none_or(|l| l.visible);
         // A definition's run (its entities) by the key instances name it with.
         let run_of: HashMap<usize, usize> = model.geometry.iter().enumerate().filter_map(|(i, r)| r.def_index.map(|d| (d, i))).collect();
@@ -234,7 +234,7 @@ pub(crate) mod read {
         let queue: std::cell::RefCell<Vec<u32>> = Default::default();
         let materials: std::cell::RefCell<HashMap<usize, usize>> = Default::default();
         // A material slot (0: none) into `out.materials`, added when first used.
-        let material_index = |slot: u16, out: &mut SketchUpImport| -> Option<usize> {
+        let material_index = |slot: u16, out: &mut SkpImport| -> Option<usize> {
             let m = *material_of.get(&slot).filter(|_| slot != 0)?;
             Some(*materials.borrow_mut().entry(m).or_insert_with(|| {
                 let mut record = material_record(&model.materials[m]);
@@ -243,8 +243,8 @@ pub(crate) mod read {
                 out.materials.len() - 1
             }))
         };
-        let faces_of = |r: usize, out: &mut SketchUpImport| faces_of(model, r, &mut |slot| material_index(slot, out));
-        let mut placed = |defref: u32, transform: &[f64; 13], material: u16, name: String, out: &mut SketchUpImport| -> Option<Instance> {
+        let faces_of = |r: usize, out: &mut SkpImport| faces_of(model, r, &mut |slot| material_index(slot, out));
+        let mut placed = |defref: u32, transform: &[f64; 13], material: u16, name: String, out: &mut SkpImport| -> Option<Instance> {
             let Some(&k) = definition_of.get(&defref) else {
                 out.dropped += 1;
                 return None;
@@ -254,7 +254,7 @@ pub(crate) mod read {
                 return None;
             }
             let definition = *index.entry(defref).or_insert_with(|| {
-                out.definitions.push(SketchUpDefinition {
+                out.definitions.push(SkpDefinition {
                     name: def.name.clone(),
                     group: def.kind == DefinitionKind::Group,
                     // The u32 after the behaviour bits: the mask, checked against SketchUp.
@@ -307,7 +307,7 @@ pub(crate) mod read {
     }
 
     /// The visible faces of run `r`, in mm, with their materials (`material`: a slot into
-    /// `SketchUpImport::materials`).
+    /// `SkpImport::materials`).
     fn faces_of(model: &Model, r: usize, material: &mut dyn FnMut(u16) -> Option<usize>) -> Entities {
         let visible_layer = |slot: u16| model.layer_of(slot).is_none_or(|l| l.visible);
         let mesh = &model.geometry[r].mesh;
@@ -444,10 +444,10 @@ pub(crate) mod read {
         u8::try_from(n).ok().filter(|t| (1..=7).contains(t))
     }
 
-    fn material_record(m: &skpwright::Material) -> SketchUpMaterial {
+    fn material_record(m: &skpwright::Material) -> SkpMaterial {
         match m {
             skpwright::Material::Solid { name, rgba, .. } => {
-                SketchUpMaterial { name: name.clone(), color: [rgba[0], rgba[1], rgba[2]], texture: None, ocl_type: None }
+                SkpMaterial { name: name.clone(), color: [rgba[0], rgba[1], rgba[2]], texture: None, ocl_type: None }
             }
             skpwright::Material::Textured { name, avg_rgba, image_bytes, applied_size_in, .. } => {
                 let rgba = avg_rgba.unwrap_or([200, 200, 200, 255]);
@@ -456,8 +456,8 @@ pub(crate) mod read {
                     .as_ref()
                     .zip(*applied_size_in)
                     .filter(|(_, (w, h))| *w > 0.0 && *h > 0.0)
-                    .map(|(image, (w, h))| SketchUpTexture { image: image.clone(), size: [w * MM_PER_INCH, h * MM_PER_INCH] });
-                SketchUpMaterial { name: name.clone(), color: [rgba[0], rgba[1], rgba[2]], texture, ocl_type: None }
+                    .map(|(image, (w, h))| SkpTexture { image: image.clone(), size: [w * MM_PER_INCH, h * MM_PER_INCH] });
+                SkpMaterial { name: name.clone(), color: [rgba[0], rgba[1], rgba[2]], texture, ocl_type: None }
             }
         }
     }
@@ -473,7 +473,7 @@ pub(crate) mod read {
 
     #[derive(Default)]
     struct Plan {
-        nodes: Vec<SketchUpNode>,
+        nodes: Vec<SkpNode>,
         parts: Vec<PartRequest>,
         memo: HashMap<(Option<usize>, [i64; 9]), usize>,
         dropped: usize,
@@ -525,9 +525,9 @@ pub(crate) mod read {
                 let (r, d) = split(a * inst.transform.matrix3);
                 let node = self.node(source, Some(inst.definition), d, depth + 1);
                 let transform = DAffine3 { matrix3: r, translation: a * inst.transform.translation };
-                children.push(SketchUpChild { node, transform, name: inst.name.clone(), material: inst.material });
+                children.push(SkpChild { node, transform, name: inst.name.clone(), material: inst.material });
             }
-            self.nodes.push(SketchUpNode { definition, part, children });
+            self.nodes.push(SkpNode { definition, part, children });
             let n = self.nodes.len() - 1;
             self.memo.insert((definition, key(&a)), n);
             n

@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/kernel/src/sketchup.rs, crates/kernel/src/polyhedron.rs, crates/model/src/import.rs, crates/tools/src/editor/document.rs, apps/skraft/src/system/file.rs, apps/import/src/main.rs]
+code: [crates/kernel/src/skp.rs, crates/kernel/src/polyhedron.rs, crates/model/src/import.rs, crates/tools/src/editor/document.rs, apps/skraft/src/system/file.rs, apps/import/src/main.rs]
 ---
 
 # SketchUp import
@@ -15,8 +15,8 @@ Decision record: [Read SketchUp files directly with skpwright, in the kernel](..
 
 ## Reading
 
-**Read by the kernel**, as a job (`Task::ImportSketchUp { bytes }` → `Output::SketchUp`,
-`crates/kernel/src/sketchup.rs`), off the UI thread natively and in the worker on the web, by
+**Read by the kernel**, as a job (`Task::ImportSkp { bytes }` → `Output::Skp`,
+`crates/kernel/src/skp.rs`), off the UI thread natively and in the worker on the web, by
 [skpwright](https://github.com/hew3d/skpwright) (a clean-room `.skp` reader: the 2017-style
 stream container of releases 3 to 2020, the ZIP container of 2021 and later). From its model:
 
@@ -62,7 +62,7 @@ definition of 2668 faces, with SolidCore's former `step-brep`; the count rejects
 
 ## Model
 
-`Document::from_sketchup` (`crates/model/src/import.rs`): a node's faces make a part, its
+`Document::from_skp` (`crates/model/src/import.rs`): a node's faces make a part, its
 instances an assembly; both: an assembly whose first occurrence is the part of its faces
 (« Name (faces) »). The fragment's root, named after the file, holds the model's own faces (a
 part) and its top instances; [`Operation::Insert`](step-import.md#insertion) places it.
@@ -75,7 +75,7 @@ colour (a texture's average colour), and its **texture**, the image (PNG or JPEG
 holds it) among the document's assets laid at the real size SketchUp gives it
 ([Textures](../render/look.md#textures): a box projection in the part's axes, not SketchUp's
 per-face placement) — but for a finish, which has its colour alone. Its family comes from **where it is laid**, and from **OpenCutList's
-type** of it when it has one (`ladb_opencutlist` › `type`, `SketchUpMaterial::ocl_type`):
+type** of it when it has one (`ladb_opencutlist` › `type`, `SkpMaterial::ocl_type`):
 
 | Type (OCL) | On an instance | On a face |
 |---|---|---|
@@ -102,7 +102,7 @@ only when their copies differ. A **face's** goes on its part, its covering or it
 (`Part::coverings`, `Part::faces`, by the face's index in the solid's record): the material of
 its side facing out — a face SketchUp holds reversed shows its back —, none when only its inner
 side is painted (unseen in SketchUp too). The kernel finds each face again in the built solid by
-its vertices (`painted` in `crates/kernel/src/sketchup.rs`).
+its vertices (`painted` in `crates/kernel/src/skp.rs`).
 
 ## In the app
 

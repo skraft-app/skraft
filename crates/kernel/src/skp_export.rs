@@ -659,8 +659,8 @@ mod tests {
             let run = model.geometry.iter().find(|r| r.mesh.faces.iter().any(|f| !f.holes.is_empty())).expect("a face with a hole");
             assert!(run.mesh.edges.iter().any(|e| e.soft && e.smooth), "{release:?}");
 
-            let read = crate::run(&Job { inputs: vec![], tasks: vec![Task::ImportSketchUp { bytes }] }).unwrap();
-            let Some(Output::SketchUp(skp)) = read.into_iter().next() else { panic!() };
+            let read = crate::run(&Job { inputs: vec![], tasks: vec![Task::ImportSkp { bytes }] }).unwrap();
+            let Some(Output::Skp(skp)) = read.into_iter().next() else { panic!() };
             let solids: Vec<&Solid> = skp.parts.iter().map(|p| p.solid.as_ref().expect("a closed solid")).collect();
             let mut volumes: Vec<f64> = solids.iter().map(|s| s.volume().unwrap()).collect();
             volumes.sort_by(f64::total_cmp);
