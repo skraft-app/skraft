@@ -291,18 +291,12 @@ impl Document {
                     self.group_machined(part, shape)?;
                 }
                 let mut ids = Vec::with_capacity(tools.len());
-                for t in tools {
-                    let (defs, mut body) = self.tool_as_body(&t.q, &(to_target * t.world), t.named.clone());
+                for mut body in self.tools_as_bodies(part, tools, &to_target)? {
                     if op == Boolean::Difference {
                         body.sign = Sign::Negative;
                     }
-                    if !t.name.is_empty() {
-                        body.name = t.name.clone();
-                    }
                     ids.push(body.id);
-                    let p = self.part_mut(part)?;
-                    p.defs.extend(defs);
-                    p.bodies.push(body);
+                    self.part_mut(part)?.bodies.push(body);
                 }
                 self.recompute(part, Some(&ids), solver)?;
             }
@@ -310,15 +304,7 @@ impl Document {
             // one tool an intersection itself; several, the children of an intersection group (their
             // union limits, as the tool's `(∪A) ∩ (∪B)`), each as a union's or a difference's are.
             Boolean::Intersection => {
-                let mut bodies = Vec::with_capacity(tools.len());
-                for t in tools {
-                    let (defs, mut body) = self.tool_as_body(&t.q, &(to_target * t.world), t.named.clone());
-                    if !t.name.is_empty() {
-                        body.name = t.name.clone();
-                    }
-                    self.part_mut(part)?.defs.extend(defs);
-                    bodies.push(body);
-                }
+                let mut bodies = self.tools_as_bodies(part, tools, &to_target)?;
                 let intersect = match bodies.len() {
                     1 => Body { sign: Sign::Intersect, ..bodies.remove(0) },
                     _ => {
@@ -337,6 +323,38 @@ impl Document {
             }
         }
         Ok(())
+    }
+
+    /// Each tool as a body of `part` ([`Document::tool_as_body`]), placed by `to_target` (world
+    /// to the part's axes), named after its occurrence; the definitions they need added to the
+    /// part. Occurrences of one tool part share the definitions the first of them brought, as
+    /// copies of a body do (docs/model/bodies.md#body-definitions): tools of different parts,
+    /// even of one shape, do not.
+    fn tools_as_bodies(&mut self, part: Id, tools: &[&ToolPart], to_target: &DAffine3) -> Result<Vec<Body>> {
+        // Per tool part, the body its first occurrence became and that body's placement in the
+        // tool's axes.
+        let mut brought: FastMap<Id, (Body, DAffine3)> = FastMap::default();
+        let mut bodies = Vec::with_capacity(tools.len());
+        for t in tools {
+            let relative = *to_target * t.world;
+            let mut body = match brought.get(&t.part) {
+                Some((first, inner)) => Body { id: self.fresh_id(), placement: relative * *inner, ..first.clone() },
+                None => {
+                    let (defs, body) = self.tool_as_body(&t.q, &relative, t.named.clone());
+                    // A plain tool's body keeps its own placement; a group stands at the tool's
+                    // origin.
+                    let inner = if t.q.is_one_body() { t.q.bodies[0].placement } else { DAffine3::IDENTITY };
+                    brought.insert(t.part, (body.clone(), inner));
+                    self.part_mut(part)?.defs.extend(defs);
+                    body
+                }
+            };
+            if !t.name.is_empty() {
+                body.name = t.name.clone();
+            }
+            bodies.push(body);
+        }
+        Ok(bodies)
     }
 }
 

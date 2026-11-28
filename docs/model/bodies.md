@@ -357,7 +357,11 @@ several targets and tools in one operation, each target with the tools reaching 
 ([Solid tools](../tools/solid-tools.md)).
 A tool that is its single positive body, unplaced (a shape drawn), comes as a copy of that
 body, its profile with it — still editable; any other comes as a group of copies of its bodies
-(`tool_as_body`, its shape the group's: no more kernel work).
+(`tool_as_body`, its shape the group's: no more kernel work). **Occurrences of one tool part**
+reaching a target come as bodies of **one definition** there, each placed as its occurrence
+(`tools_as_bodies`): a part less four copies of a drill holds four machinings of one shape,
+changed together until made unique ([Body definitions](#body-definitions)). Tools of different
+parts keep definitions of their own, even of one shape: they are components of their own.
 
 - **Union**: the tool part's root comes **as a positive sub-group** of the target, its
   structure kept, its negatives reaching that sub-group only; a through-hole meant to drill
@@ -391,7 +395,7 @@ profile, a stretch) shows in every one.
 - **Definitions belong to their part** (not to the document): copies, an array, a paste into
   the part copied from share a definition (`copies_of_bodies` gives another part copies of the
   definitions, still shared between its bodies — a union, a paste elsewhere, a difference's
-  plain tool); a definition no body uses any more is dropped (`drop_unused_defs`).
+  plain tool; the occurrences of one tool part share them too); a definition no body uses any more is dropped (`drop_unused_defs`).
 - **A change to a shape changes the definition**: `SetProfile` edits the definition, every
   copy shows it; the command `edit.make_unique` (« Faire une pièce à part ») in an open part
   (`Operation::MakeBodiesUnique`) gives each body selected a copy of its own.
