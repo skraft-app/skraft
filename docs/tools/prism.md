@@ -63,11 +63,18 @@ height.
   the last corner (red, green, blue, parallels), the arrows lock the axis through it (→ red,
   ← green, ↑ blue, ↓ frees it; a beep — a word in the status bar — when the axis leaves a
   plane already set), Shift held keeps the line inferred. Each corner placed drops the locks.
+  As OCL, an endless guide, dashed, runs from the last corner through the cursor: it takes
+  the axis colour when it runs along one (a faint ink otherwise, translucent), while the side drawn keeps the
+  plane's colour — bold in the colour of the line it is held on when locked (an axis's,
+  magenta for another line Shift keeps).
   The plane, as OCL: with one corner, the box's second-corner rules (an axis plane through
   the first corner the point lies in, an edge or a guide and the first corner, a face the
   first corner lies on, else the upright plane through both); with two, the plane through
   them and the cursor's point; from three on (or from the first arc) it is set, and the
   cursor's point is brought onto it. A plane locked at the first point overrides all of this.
+  The placed corners are the inference's own points ([Inferences](inferences.md), `tool_points`):
+  their axes are inferred from the start, so the cursor aligns on a corner along an axis (a
+  locked one too), that corner ringed as a tracked point.
   From three corners, the cursor within 10 px of a placed corner snaps to it (on the locked
   axis, its foot there); from two, off any feature, it snaps to the foot of a placed corner on
   the line from the last one (OCL's alignment), that corner ringed as a tracked point and the

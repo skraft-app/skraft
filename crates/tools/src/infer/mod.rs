@@ -9,7 +9,9 @@
 //! on screen, then the nearest to the eye; a point hidden behind the scene is skipped.
 //!
 //! A point hovered a while is **tracked**: its axes are inferred too, and where two lines of
-//! different origins cross. The middle of two tracked points is a point to infer.
+//! different origins cross. The middle of two tracked points is a point to infer. The points
+//! a tool has placed itself (the Prism's corners, not geometry yet) are endpoints, tracked
+//! from the start.
 //!
 //! A **lock** (an arrow key, or Shift held on a line) keeps the point on one line: a feature
 //! hovered is then projected onto it ("aligned with that corner"), an edge it crosses gives
@@ -377,6 +379,29 @@ pub struct Query<'a> {
     pub tool_line: Option<(DVec3, DVec3)>,
     /// The corners of the box of what the tool takes (world), offered as [`InferKind::BoxCorner`].
     pub box_corners: &'a [DVec3],
+    /// The points the tool has placed itself (world; the Prism's corners): offered as
+    /// endpoints, their axes inferred as a tracked point's.
+    pub tool_points: &'a [DVec3],
+}
+
+/// Where an axis of a tracked point (or of a point the tool placed) crosses the locked line
+/// `l`, nearest on screen within the aperture to `at` (the cursor's point on the line, so
+/// that it runs along it): the point, and that axis.
+fn locked_crossing(camera: &Camera, size: DVec2, screen: &Projector, at: DVec2, q: &Query<'_>, l: &Line) -> Option<(DVec3, Line)> {
+    let tracked = lines(q, &[]).into_iter().filter(|t| matches!(t.kind, LineKind::TrackedAxis(_)));
+    let tol = |p: DVec3| camera.world_per_pixel(size, p) * CROSSING_PX;
+    tracked
+        .filter_map(|t| {
+            let p = lines::lines_meet(l, &t, tol)?;
+            // Through the locked line's origin: the start point, nothing to align on.
+            if l.starts_at(p, tol(p)) {
+                return None;
+            }
+            let dist = screen.project(p)?.distance(at);
+            (dist <= APERTURE_PX).then_some((dist, p, t))
+        })
+        .min_by(|a, b| a.0.total_cmp(&b.0))
+        .map(|(_, p, t)| (p, t))
 }
 
 /// The point inferred at `px`; `None` only when nothing is under the cursor and the ray
@@ -398,6 +423,14 @@ pub fn infer(scene: &DisplayScene, camera: &Camera, size: DVec2, px: DVec2, q: &
         let point = match &base {
             // A feature hovered: the point of the line nearest to it.
             Some(b) if b.kind.is_feature() => origin + l.dir * (b.point - origin).dot(l.dir),
+            // Where a tracked point's axis crosses the locked line, near the cursor: aligned
+            // with that point.
+            _ if let Some((p, t)) = screen
+                .project(on_line(&ray, &screen, px, &l, hit.as_ref()))
+                .and_then(|at| locked_crossing(camera, size, &screen, at, q, &l)) =>
+            {
+                return Some(Inference::on_lines(p, InferKind::OnTwoLines(l.kind, t.kind), None, hit, &l, Some(&t)));
+            }
             // Where the locked line pierces the face under the cursor.
             _ if let Some(h) = &hit
                 && let Some((_, p, _)) = line_face(scene, camera, size, &screen, px, q, h, &[l]) =>

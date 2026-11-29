@@ -4314,6 +4314,98 @@ fn prism_marks_the_corner_it_aligns_on_as_a_tracked_point() {
 }
 
 #[test]
+fn prism_guide_takes_the_axis_colour_the_side_the_plane_s() {
+    use crate::draw::{BOLD, NORMAL, Pen};
+    use crate::tools::{BLUE, GREEN, INK, RED};
+    let mut e = top_editor(Document::new());
+    e.set_tool(ToolKind::Prism);
+    corners(&mut e, &[(0.0, 0.0), (400.0, 0.0)]);
+    let last = DVec3::new(400.0, 0.0, 0.0);
+    // The endless guide from the last corner through `p`, in `ink`; the side to `p`.
+    let guide = |e: &Editor, p: DVec3, ink: [f32; 4]| {
+        let lines = e.preview().drawing.lines;
+        let on = |q: DVec3| (q - last).cross(p - last).length() < 1e-3 * (p - last).length();
+        let strokes: Vec<_> = lines.iter().filter(|l| l.pen == Pen::guide(ink) && on(l.a) && on(l.b)).collect();
+        assert!(!strokes.is_empty() && strokes.iter().any(|l| l.a.distance(l.b) > 2.0 * p.distance(last)), "{lines:?}");
+    };
+    let side = |e: &Editor, p: DVec3| {
+        let lines = e.preview().drawing.lines;
+        *lines
+            .iter()
+            .find(|l| close(l.a, last) && close(l.b, p) && l.pen.stipple == crate::draw::Stipple::Solid)
+            .unwrap_or_else(|| panic!("{lines:?}"))
+    };
+    // Along the green axis: the guide green, the side the plane's blue.
+    let p = DVec3::new(400.0, 300.0, 0.0);
+    e.input(ToolInput::Hover { px: px(&e, p) });
+    guide(&e, p, GREEN);
+    let l = side(&e, p);
+    assert!(l.pen.color == BLUE.into() && l.pen.width == NORMAL, "{l:?}");
+    // Along no axis: the guide in faint ink.
+    let p = DVec3::new(600.0, 250.0, 0.0);
+    e.input(ToolInput::Hover { px: px(&e, p) });
+    guide(&e, p, [INK[0], INK[1], INK[2], INK[3] * 0.35]);
+    assert!(side(&e, p).pen.color == BLUE.into());
+    // The red axis locked: the side bold and red.
+    e.input(ToolInput::Key { key: Key::Right, mods: Modifiers::default() });
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(700.0, 80.0, 0.0)) });
+    let p = DVec3::new(700.0, 0.0, 0.0);
+    guide(&e, p, RED);
+    let l = side(&e, p);
+    assert!(l.pen.color == RED.into() && l.pen.width == BOLD, "{l:?}");
+}
+
+#[test]
+fn prism_infers_on_the_corners_it_placed() {
+    use crate::tools::PointMarker;
+    // A side from `from` to `to` drawn solid.
+    let side = |e: &Editor, from: DVec3, to: DVec3| {
+        let lines = e.preview().drawing.lines;
+        assert!(
+            lines.iter().any(|l| close(l.a, from) && close(l.b, to) && l.pen.stipple == crate::draw::Stipple::Solid),
+            "{from} → {to}: {lines:?}"
+        );
+    };
+    let mut e = top_editor(Document::new());
+    e.set_tool(ToolKind::Prism);
+    corners(&mut e, &[(0.0, 0.0), (400.0, 0.0), (400.0, 300.0)]);
+    // Along the red axis from the last corner, near the first corner's green axis: where they
+    // cross, the first corner ringed as a tracked point.
+    let (c, cross) = (DVec3::new(400.0, 300.0, 0.0), DVec3::new(0.0, 300.0, 0.0));
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(3.0, 301.0, 0.0)) });
+    side(&e, c, cross);
+    let markers = e.preview().drawing.markers;
+    assert!(markers.iter().any(|m| close(m.at, DVec3::ZERO) && matches!(m.marker, PointMarker::Tracked { .. })), "{markers:?}");
+    // The red axis locked: the same crossing, the cursor off the axis, by the first corner's
+    // green axis.
+    e.input(ToolInput::Key { key: Key::Right, mods: Modifiers::default() });
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(2.0, 200.0, 0.0)) });
+    side(&e, c, cross);
+    let markers = e.preview().drawing.markers;
+    assert!(markers.iter().any(|m| close(m.at, DVec3::ZERO) && matches!(m.marker, PointMarker::Tracked { .. })), "{markers:?}");
+    // Away from it, the cursor's foot on the locked line.
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(150.0, 200.0, 0.0)) });
+    side(&e, c, DVec3::new(150.0, 300.0, 0.0));
+
+    // Two corners, the red axis locked at the last one: a placed corner hovered gives its foot
+    // on the locked line.
+    let mut e = top_editor(Document::new());
+    e.set_tool(ToolKind::Prism);
+    corners(&mut e, &[(0.0, 0.0), (400.0, 200.0)]);
+    e.input(ToolInput::Key { key: Key::Right, mods: Modifiers::default() });
+    e.input(ToolInput::Hover { px: px(&e, DVec3::ZERO) });
+    side(&e, DVec3::new(400.0, 200.0, 0.0), DVec3::new(0.0, 200.0, 0.0));
+    // Unlocked, the first corner is not a point to place a third on.
+    e.input(ToolInput::Key { key: Key::Right, mods: Modifiers::default() });
+    e.input(ToolInput::Hover { px: px(&e, DVec3::ZERO) });
+    let lines = e.preview().drawing.lines;
+    assert!(
+        !lines.iter().any(|l| close(l.a, DVec3::new(400.0, 200.0, 0.0)) && close(l.b, DVec3::ZERO) && l.pen.width == crate::draw::BOLD),
+        "{lines:?}"
+    );
+}
+
+#[test]
 fn prism_follows_the_cursor_right_after_a_click() {
     let mut e = top_editor(Document::new());
     e.set_tool(ToolKind::Prism);

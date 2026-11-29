@@ -25,7 +25,9 @@ every tool. A tool calls `cx.infer(px, keep, plane)`, `cx.infer_from(…)` or
   lines through its centre, those that fix an angle), `axes` (the context's, in the world),
   `reference` (the last edge hovered, `EdgeRef`), `lock`, `tool_line` (a line the tool draws
   itself, the « Tournage » axis: inferred on as the axes as drawn, its origin as an endpoint,
-  [Turned bodies](turned-bodies.md)).
+  [Turned bodies](turned-bodies.md)), `box_corners`, `tool_points` (the points the tool
+  placed itself, not geometry yet — the Prism's corners: endpoints, their axes tracked from
+  the start).
 - `Inference`: `point` (world), `kind` (`InferKind`), `path` (the solid it belongs to, if
   any), `hit` (what the ray hits, whatever was inferred: tools orient themselves on its
   face), `line` / `line2` (the line(s) the point is on: origin and unit direction; the app
@@ -157,6 +159,12 @@ With two tracked points, **their middle** is a point to infer (`TrackedMiddle`),
 small violet dot. It is offered even inside a solid (the centre of a box from two opposite corners)
 and is not tracked itself: it would replace one of the two points it stands on.
 
+A tool's **own points** (`Query::tool_points`, the Prism's placed corners) are tracked from the
+start, as many as there are, their axes `TrackedAxis` too, and offered as endpoints; the tool
+rings the one an inferred line starts from, with its dashed line to the cursor. *Why:* they
+are what the next point aligns on (a rectangle's fourth corner), and they are not geometry
+the cursor could rest on.
+
 ## Thirds
 
 Straight edges and open arcs offer their points at one and two thirds of their length
@@ -192,8 +200,10 @@ the cursor unless the cursor is nearer to the arrow.
 Held by the editor for every tool: arrows → / ← / ↑ = red / green / blue axis, ↓ = free;
 holding Shift locks the current linear inference. The lock (`Lock`) remembers its line's
 origin: Shift also holds a line from a tracked point. A point hovered during a lock is
-projected onto the line (alignment). Locks drop on every applied operation, on Esc, on a
-change of tool and on undo.
+projected onto the line (alignment); where a tracked point's axis (or a tool point's) crosses
+the line, within the aperture of the cursor's point on the line, the point snaps there
+(`OnTwoLines`): aligned with that point without hovering it. Locks drop on every applied
+operation, on Esc, on a change of tool and on undo.
 
 Depending on the tool, the axis lock gives the direction (Move), the rotation axis (Rotate) or
 the normal of the drawing plane (Box, Cylinder: ↑ horizontal, → perpendicular to red, ← to

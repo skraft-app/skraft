@@ -44,7 +44,8 @@ impl Line {
 
 /// The lines inferred on: through the start point, the axes, then those of the reference edge
 /// when not an axis already (parallel and perpendicular — in the tool's plane — to a straight
-/// edge, tangent and radial to an arc); through each tracked point, the axes; the axes as
+/// edge, tangent and radial to an arc); through each tracked point (and each point the tool
+/// placed), the axes; the axes as
 /// drawn; the guide lines of the document; the tool's own line.
 pub(super) fn lines(q: &Query<'_>, guides: &[&SceneGuide]) -> Vec<Line> {
     let mut out = Vec::new();
@@ -64,7 +65,8 @@ pub(super) fn lines(q: &Query<'_>, guides: &[&SceneGuide]) -> Vec<Line> {
             }
         }
     }
-    for (i, t) in q.tracked.iter().enumerate() {
+    let tool_points = q.tool_points.iter().filter(|p| !q.tracked.iter().any(|t| (*t - **p).length() < 1e-9));
+    for (i, t) in q.tracked.iter().chain(tool_points).enumerate() {
         // The start point itself needs no tracking.
         if q.from.is_some_and(|f| (f - *t).length() < 1e-9) {
             continue;
@@ -74,7 +76,7 @@ pub(super) fn lines(q: &Query<'_>, guides: &[&SceneGuide]) -> Vec<Line> {
         }
     }
     // The axes as drawn, but where the start point's run already.
-    let first = 1 + q.tracked.len();
+    let first = 1 + q.tracked.len() + q.tool_points.len();
     if let Some(o) = q.origin.filter(|o| q.model_axes && q.from.is_none_or(|f| (f - *o).length() >= 1e-9)) {
         for k in 0..3 {
             out.push(Line { origin: o, dir: q.axes[k], kind: LineKind::ModelAxis(k), source: first });
