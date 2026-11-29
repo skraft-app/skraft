@@ -1,12 +1,14 @@
-//! Materials and their catalog (docs/decisions/0057-materials-on-the-definition-typed-sources.md).
+//! Materials and their catalog (docs/decisions/0057-materials-on-the-definition-typed-sources.md),
+//! the document's: listed, counted, the images they use kept or pruned.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use serde::{Deserialize, Serialize};
 
 use crate::props::Props;
+use crate::{Error, FastMap, FastSet, Result};
 
-use super::Id;
+use super::{ComponentKind, Document, Id};
 
 /// The three families of the « Matières » card, each a table of the document
 /// (docs/decisions/0057-materials-on-the-definition-typed-sources.md), and where each goes on a
@@ -302,5 +304,144 @@ impl Texture {
     /// Well formed: a size positive and finite, a rotation finite.
     pub fn is_valid(&self) -> bool {
         self.size.iter().all(|s| s.is_finite() && *s > 0.0) && self.rotation.is_finite()
+    }
+}
+
+impl Document {
+    /// Every item of the catalog — materials, coverings, finishes —, family by family.
+    pub fn materials(&self) -> impl Iterator<Item = (Id, &Material)> {
+        self.materials.iter().map(|(id, m)| (*id, m))
+    }
+
+    /// The items of `family`, in id order.
+    pub fn family(&self, family: Family) -> impl Iterator<Item = (Id, &Material)> {
+        self.materials.family(family)
+    }
+
+    pub fn material(&self, id: Id) -> Result<&Material> {
+        self.materials.get(&id).ok_or(Error::NotFound(id))
+    }
+
+    /// The image `id` of the materials' textures.
+    pub fn asset(&self, id: &str) -> Option<&crate::Asset> {
+        self.assets.get(id)
+    }
+
+    pub(crate) fn with_assets_pruned(mut self) -> Self {
+        self.prune_assets();
+        self
+    }
+
+    /// Drops the images no material uses any more.
+    pub(crate) fn prune_assets(&mut self) {
+        let used: BTreeSet<&str> =
+            self.materials.values().filter_map(|m| m.texture.as_ref()).map(|t| t.image.as_str()).chain(self.drawing.images()).collect();
+        if self.assets.keys().any(|id| !used.contains(id.as_str())) {
+            let used: BTreeSet<String> = used.into_iter().map(str::to_owned).collect();
+            self.assets.retain(|id, _| used.contains(id));
+        }
+    }
+
+    /// A document of the materials `ids` alone (all when empty), without geometry: their
+    /// textures' images, every definition of properties (a `.skraftmat`, docs/io/file-format.md).
+    pub fn materials_fragment(&self, ids: &[Id]) -> Result<Document> {
+        let mut out = Document::new();
+        for id in ids {
+            self.material(*id)?;
+        }
+        // The sequences' coats come along.
+        let mut wanted: FastSet<Id> = ids.iter().copied().collect();
+        wanted.extend(ids.iter().filter_map(|id| self.materials.get(id)).flat_map(|m| m.coats.iter().copied()));
+        let mut fresh: HashMap<Id, Id> = HashMap::new();
+        for (id, _) in self.materials.iter().filter(|(id, _)| ids.is_empty() || wanted.contains(id)) {
+            fresh.insert(*id, out.fresh_id());
+        }
+        for (id, m) in self.materials.iter() {
+            if let Some(k) = fresh.get(id) {
+                let mut m = m.clone();
+                m.coats = m.coats.iter().filter_map(|c| fresh.get(c).copied()).collect();
+                out.materials.insert(*k, m);
+            }
+        }
+        out.prop_defs = self.prop_defs.clone();
+        out.assets = self.assets.clone();
+        out.prune_assets();
+        Ok(out)
+    }
+
+    /// How many placed parts of the model show each material (docs/render/look.md): on one of
+    /// their faces, or as the part's own. A part counts once per placement, whatever the
+    /// number of its faces painted; hidden ones count, as in [`Document::counts_in_model`].
+    /// Only the materials shown are in the map.
+    pub fn material_counts(&self) -> FastMap<Id, u64> {
+        fn walk(doc: &Document, c: Id, seen: &mut FastSet<Id>, order: &mut Vec<Id>) {
+            if !seen.insert(c) {
+                return;
+            }
+            if let Ok(a) = doc.assembly(c) {
+                for o in a.occurrences() {
+                    walk(doc, o.component, seen, order);
+                }
+            }
+            order.push(c);
+        }
+        let (mut seen, mut order) = (FastSet::default(), Vec::new());
+        walk(self, self.root, &mut seen, &mut order);
+        // Each component, after all that hold it: how many times it is reached.
+        let mut reached: FastMap<Id, u64> = FastMap::default();
+        reached.insert(self.root, 1);
+        let mut counts: FastMap<Id, u64> = FastMap::default();
+        for &c in order.iter().rev() {
+            let Some(n) = reached.remove(&c) else { continue };
+            let Ok(component) = self.component(c) else { continue };
+            match &component.kind {
+                ComponentKind::Assembly(a) => {
+                    for o in a.occurrences() {
+                        let k = reached.entry(o.component).or_insert(0);
+                        *k = k.saturating_add(n);
+                    }
+                }
+                ComponentKind::Part(p) => {
+                    // A sequence shows its coats too.
+                    let held: Vec<Id> = p.materials_held().collect();
+                    let coats = held.iter().filter_map(|id| self.materials.get(id)).flat_map(|m| m.coats.iter().copied());
+                    let shown: FastSet<Id> = held.iter().copied().chain(coats).collect();
+                    for m in shown {
+                        let k = counts.entry(m).or_insert(0);
+                        *k = k.saturating_add(n);
+                    }
+                }
+            }
+        }
+        counts
+    }
+
+    /// The materials something refers to: a part or a face of any part, placed in the model or
+    /// not, and the coats of the sequences they refer to.
+    pub fn materials_referenced(&self) -> FastSet<Id> {
+        let mut out = FastSet::default();
+        for c in self.components.values() {
+            if let ComponentKind::Part(p) = &c.kind {
+                out.extend(p.materials_held());
+            }
+        }
+        let coats: Vec<Id> = out.iter().filter_map(|id| self.materials.get(id)).flat_map(|m| m.coats.iter().copied()).collect();
+        out.extend(coats);
+        out
+    }
+
+    /// The coats a finish lays, from the bottom up: a sequence's (those still there), a coat
+    /// itself (docs/decisions/0057-materials-on-the-definition-typed-sources.md).
+    pub fn coats_of(&self, finish: Id) -> Vec<(Id, &Material)> {
+        match self.materials.get(&finish) {
+            Some(m) if m.is_sequence() => m.coats.iter().filter_map(|c| self.materials.get(c).map(|m| (*c, m))).collect(),
+            Some(m) => vec![(finish, m)],
+            None => Vec::new(),
+        }
+    }
+
+    /// The sequences laying the coat `coat`.
+    pub fn sequences_with(&self, coat: Id) -> Vec<Id> {
+        self.materials.family(Family::Finish).filter(|(_, m)| m.is_sequence() && m.coats.contains(&coat)).map(|(id, _)| id).collect()
     }
 }
