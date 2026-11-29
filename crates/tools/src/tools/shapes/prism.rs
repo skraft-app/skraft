@@ -598,7 +598,7 @@ impl PrismTool {
             let shape = GuideShape::Line { origin: cx.to_world(a), dir };
             d.pen(Pen::guide(color)).guide(&shape);
         }
-        d.marker(a, PointMarker::OnLine(color));
+        d.marker(a, PointMarker::Point(color));
         if let Some(ax) = self.axis {
             for side in drawn {
                 let mirrored: Vec<DVec3> = side.iter().map(|p| ax.mirror(*p)).collect();

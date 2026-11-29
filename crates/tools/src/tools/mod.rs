@@ -347,8 +347,8 @@ pub struct PreviewMarker {
 /// What a [`PreviewMarker`] tells of its point.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum PointMarker {
-    /// On a line or a guide, in its colour (linear RGBA): a small disc.
-    OnLine([f32; 4]),
+    /// A point, in the colour (linear RGBA) of what it is on: a disc.
+    Point([f32; 4]),
     /// A temporary point the cursor is aligned on (a tracked point's ring), with the dashed
     /// line of the tracked points to `to` (world).
     Tracked { to: Option<DVec3> },

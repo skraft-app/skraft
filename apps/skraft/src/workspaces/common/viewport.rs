@@ -1770,7 +1770,7 @@ fn paint_tool_markers(painter: &egui::Painter, rect: egui::Rect, editor: &Editor
     for m in editor.tool_markers() {
         let Some(at) = screen(m.at) else { continue };
         let marker = match m.marker {
-            PointMarker::OnLine(c) => Marker::OnLine(color(theme.ink(c))),
+            PointMarker::Point(c) => Marker::Point(color(theme.ink(c))),
             PointMarker::Tracked { to } => {
                 if let Some(to) = to.and_then(screen) {
                     tracked_dash(painter, at, to, theme);
@@ -1929,23 +1929,27 @@ fn paint_inference(
         let [r, g, b, _] = skraft_tools::tools::guide_color(k).map(|c| (c * 255.0) as u8);
         Color32::from_rgb(r, g, b)
     };
+    let (edge, face, guide) = (color(theme.on_edge), color(theme.on_face), line_color(InferKind::OnGuide));
     let marker = match kind {
         InferKind::Endpoint => Some(Marker::Point(color(theme.endpoint))),
         InferKind::Midpoint => Some(Marker::Point(color(theme.midpoint))),
         InferKind::Third => Some(Marker::Third(color(theme.third))),
         InferKind::TrackedMiddle => Some(Marker::TrackedMiddle { aimed: true }),
-        InferKind::BoxCorner => Some(Marker::Corner(color(theme.endpoint))),
+        InferKind::BoxCorner => Some(Marker::Point(color(theme.endpoint))),
         InferKind::Center => Some(Marker::Center(color(theme.center))),
         InferKind::Origin => Some(Marker::Origin(color(theme.origin))),
-        InferKind::OnTwoLines(_, second) => Some(Marker::TwoLines(line_color(kind), line_color(InferKind::OnLine(second)))),
-        InferKind::OnEdgeAndLine(_) | InferKind::OnGuideAndLine(_) | InferKind::OnGuideAndEdge | InferKind::OnTwoGuides => {
-            Some(Marker::Crossing(line_color(kind)))
-        }
-        InferKind::OnTwoEdges | InferKind::OnEdgeAndFace => Some(Marker::Intersection(color(theme.on_edge))),
-        InferKind::OnFaceAndLine(_) => Some(Marker::Intersection(line_color(kind))),
-        InferKind::OnEdge => Some(Marker::OnEdge(color(theme.on_edge))),
-        InferKind::OnFace => Some(Marker::OnFace(color(theme.on_face))),
-        InferKind::OnLine(_) | InferKind::OnGuide => Some(Marker::OnLine(line_color(kind))),
+        // Where two cross: an arm in each one's colour.
+        InferKind::OnTwoLines(_, second) => Some(Marker::Cross(line_color(kind), line_color(InferKind::OnLine(second)))),
+        InferKind::OnEdgeAndLine(_) => Some(Marker::Cross(line_color(kind), edge)),
+        InferKind::OnGuideAndLine(_) => Some(Marker::Cross(line_color(kind), guide)),
+        InferKind::OnGuideAndEdge => Some(Marker::Cross(guide, edge)),
+        InferKind::OnTwoGuides => Some(Marker::Cross(guide, guide)),
+        InferKind::OnTwoEdges => Some(Marker::Cross(edge, edge)),
+        InferKind::OnEdgeAndFace => Some(Marker::Cross(edge, face)),
+        InferKind::OnFaceAndLine(_) => Some(Marker::Cross(line_color(kind), face)),
+        InferKind::OnEdge => Some(Marker::OnCurve(edge)),
+        InferKind::OnFace => Some(Marker::OnFace(face)),
+        InferKind::OnLine(_) | InferKind::OnGuide => Some(Marker::OnCurve(line_color(kind))),
         InferKind::OnPlane => None,
     };
     if let Some(m) = marker {

@@ -4117,11 +4117,11 @@ fn turn_s_profile_infers_on_the_axis_and_its_origin() {
     assert!(p.drawing.lengths.is_empty(), "no length: {:?}", p.drawing.lengths.len());
     let origin_only = |p: &crate::tools::Preview| {
         p.drawing.grips.is_empty()
-            && matches!(p.drawing.markers.as_slice(), [m] if close(m.at, a) && matches!(m.marker, crate::tools::PointMarker::OnLine(_)))
+            && matches!(p.drawing.markers.as_slice(), [m] if close(m.at, a) && matches!(m.marker, crate::tools::PointMarker::Point(_)))
     };
-    assert!(origin_only(&p), "the origin only, marked on its line: {:?}", p.drawing.markers);
+    assert!(origin_only(&p), "the origin only, marked as a point: {:?}", p.drawing.markers);
     click(&mut e, b);
-    assert!(origin_only(&e.preview()), "the origin only, marked on its line");
+    assert!(origin_only(&e.preview()), "the origin only, marked as a point");
     // The profile's first point snaps to the axis's origin.
     e.input(ToolInput::Hover { px: px(&e, a + DVec3::new(6.0, -4.0, 0.0)) });
     let inf = e.preview().inference.expect("an inference");
