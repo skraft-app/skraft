@@ -292,6 +292,7 @@ pub(super) fn curve_meets_plane(curve: &SnapCurve, t: &DAffine3, o: DVec3, n: DV
 
 /// Where one of `lines` pierces the planar face `hit` near the cursor: (screen distance, the
 /// point, the line's index). A line through its origin on the face gives nothing there.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn line_face(
     scene: &DisplayScene,
     camera: &Camera,

@@ -559,7 +559,7 @@ mod tests {
         }
         let fine = MAX_DEPTH - 1;
         assert_eq!(n(&format!("{}2{}", "(".repeat(fine), ")".repeat(fine))), 2.0);
-        assert_eq!(n(&format!("{}2", "-".repeat(fine))), if fine % 2 == 0 { 2.0 } else { -2.0 });
+        assert_eq!(n(&format!("{}2", "-".repeat(fine))), if fine.is_multiple_of(2) { 2.0 } else { -2.0 });
     }
 
     #[test]
