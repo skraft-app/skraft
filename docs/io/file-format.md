@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/model/src/file.rs, crates/model/src/settings.rs, apps/skraft/src/system/file.rs, apps/skraft/src/system/opened.rs, packaging/]
+code: [crates/model/src/io/file.rs, crates/model/src/settings.rs, apps/skraft/src/system/file.rs, apps/skraft/src/system/opened.rs, packaging/]
 ---
 
 # File format

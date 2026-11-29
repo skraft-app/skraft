@@ -683,7 +683,7 @@ pub(crate) mod solids {
     /// `textures/<id>.<ext>`.
     pub(crate) mod images {
         use super::*;
-        use crate::assets::{Asset, ImageKind};
+        use crate::io::assets::{Asset, ImageKind};
 
         #[derive(Deserialize)]
         #[serde(untagged)]

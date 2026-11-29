@@ -23,13 +23,13 @@ use skraft_kernel::{BooleanOp, Display, EARLIER, Job, Output, Primitive, Solid, 
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::assets::Asset;
 use crate::clipboard::BodyFragment;
 use crate::document::{
     Assembly, Behavior, BlendMode, Body, BodyDef, ComponentKind, Document, EntityPath, Family, Guide, GuideShape, Id, Material,
     MaterialKind, Occurrence, Part, Sign, Source, Texture, is_identity,
 };
 use crate::drawing::{Border, Container, ElementKind, FieldOn, Paper, Projection};
+use crate::io::assets::Asset;
 use crate::props::{PropDef, PropTarget, Props, Value};
 use crate::settings::Settings;
 use crate::stretch::BodyStretch;

@@ -242,7 +242,7 @@ pub struct Part {
     pub bodies: Vec<Body>,
     /// The part as last computed from its bodies; absent when it is its single positive body,
     /// unplaced (no kernel). A cache saved with the file: the bodies are the source.
-    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::file::solid_opt")]
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::io::file::solid_opt")]
     pub(crate) shape: Option<Arc<Solid>>,
     /// The bodies whose boolean failed when the shape was computed: skipped, the others
     /// computed (docs/model/data-model.md). Part of the same cache.
@@ -578,7 +578,7 @@ pub struct BodyDef {
     /// The name given by the user, not automatic.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub named: bool,
-    #[serde(with = "crate::file::solid")]
+    #[serde(with = "crate::io::file::solid")]
     pub solid: Arc<Solid>,
     /// The profile `solid` is built from (docs/tools/prism.md), in its axes: the solid is then its
     /// cache. None for a free shape (imported, a boolean's result, stretched askew) and a group.
@@ -1434,7 +1434,7 @@ pub struct Document {
     pub(crate) prop_defs: BTreeMap<String, PropDef>,
     /// The images of the materials' textures, by id ([`crate::Asset::id`]): only those a
     /// material uses ([`Document::prune_assets`]).
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty", with = "crate::file::solids::images")]
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty", with = "crate::io::file::solids::images")]
     pub(crate) assets: BTreeMap<String, crate::Asset>,
     /// The sheets of its drawing (docs/ui/drawing.md): shared by the history's snapshots.
     #[serde(default, skip_serializing_if = "crate::drawing::Drawing::is_empty")]

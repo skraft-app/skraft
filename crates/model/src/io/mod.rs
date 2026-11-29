@@ -1,0 +1,9 @@
+//! The document's files and the ones it exchanges: its own format (docs/io/file-format.md), the
+//! images it holds, SketchUp and STEP files read (docs/io/skp-import.md,
+//! docs/io/step-import.md) and written (docs/io/export.md).
+
+pub(crate) mod assets;
+pub(crate) mod export;
+pub(crate) mod file;
+pub(crate) mod skp;
+pub(crate) mod step;

@@ -366,7 +366,7 @@ const SMALL_MANIFEST: &[u8] = br#"{"format":"skraft","version":1,"content":"mode
 
 #[test]
 fn an_entry_is_read_within_what_the_file_may_expand_to() {
-    let read = |bytes: &[u8], declared, left: &mut u64| crate::file::read_entry(bytes, declared, left).unwrap();
+    let read = |bytes: &[u8], declared, left: &mut u64| crate::io::file::read_entry(bytes, declared, left).unwrap();
     let mut left = 10;
     assert_eq!(read(b"abcd", 4, &mut left).as_deref(), Some(&b"abcd"[..]));
     assert_eq!(left, 6);
@@ -399,7 +399,7 @@ fn a_file_lying_about_a_size_is_refused_without_reserving_it() {
 
 #[test]
 fn a_file_expanding_past_its_limit_is_refused() {
-    let blanks = vec![b' '; crate::file::MIN_EXPANDED as usize + 1];
+    let blanks = vec![b' '; crate::io::file::MIN_EXPANDED as usize + 1];
     let file = deflated(&[("manifest.json", SMALL_MANIFEST), ("document.json", &blanks)]);
     assert!(file.len() < 1 << 20, "a small file: {}", file.len());
     assert!(matches!(Document::from_file(&file), Err(Error::File(FileError::TooLarge))));
