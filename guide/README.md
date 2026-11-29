@@ -112,3 +112,7 @@ until it is). Never edit a translation's `<!-- src: … -->` marks by hand.
 - [Copier en ligne, en grille, répartir](fr/copies.md) · [Copying in line, in a grid, distributing](en/copies.md)
 - [Étirer](fr/stretch.md) · [Stretching](en/stretch.md)
 - [Réorienter](fr/reorient.md) · [Reorienting](en/reorient.md)
+- [Unir, soustraire, empreindre](fr/solid-tools.md) · [Union, subtraction, imprint](en/solid-tools.md)
+- [Arrondir et chanfreiner](fr/rounds.md) · [Rounds and chamfers](en/rounds.md)
+- [Grouper les corps](fr/bodies.md) · [Grouping bodies](en/bodies.md)
+- [Les matières](fr/materials.md) · [Materials](en/materials.md)

@@ -1,0 +1,23 @@
+{
+  "summary": "A tabletop's two long top edges rounded, 6 in radius (guide/fr/rounds.md).",
+  "steps": [
+    { "call": "view.camera", "params": { "perspective": true, "eye": [900, -700, 650], "target": [250, 200, 0] } },
+    { "note": "A tabletop, 600 × 400, 20 thick.",
+      "call": "tool.input", "params": { "inputs": [{ "tool": "box" }, { "click": { "at": [0, 0, 0] } }, { "vcb": "600;400" }, { "vcb": "20" }, { "tool": "select" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "call": "context.select", "params": { "ids": [] } },
+    { "call": "tool.input", "params": { "inputs": [{ "tool": "round" }] } },
+    { "shot": "round-01-tool", "around": ["ribbon_label:modelling/build/reshape", "ribbon:tool.round"], "mark": ["ribbon:tool.round"] },
+    { "note": "Its two long top edges clicked, the radius typed: the round previewed.",
+      "call": "tool.input", "params": { "inputs": [{ "click": { "at": [300, 0, 20] } }, { "click": { "at": [300, 400, 20] } }, { "vcb": "6" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "shot": "round-02-edges", "around": "view" },
+    { "note": "Enter: applied.",
+      "call": "tool.input", "params": { "inputs": [{ "key": { "name": "enter" } }, { "tool": "select" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "note": "The tabletop, its two edges rounded: a round node over its blank.",
+      "call": "model.geometry", "expect": { "/parts/0/volume": 4790729.2007, "/parts/0/bodies/0/nature": "round" } },
+    { "call": "context.select", "params": { "ids": [] } },
+    { "shot": "round-03-rounded" }
+  ]
+}

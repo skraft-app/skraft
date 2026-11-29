@@ -21,9 +21,6 @@ edit.paste                  # Coller
 edit.paste_in_place         # Coller sur place
 edit.select_all             # Tout sélectionner
 edit.erase                  # Effacer
-edit.group_bodies           # Grouper les corps
-edit.move_out               # Sortir du groupe
-edit.imprint                # Empreindre
 edit.delete_guides          # Supprimer les guides
 
 components.purge            # Purger les inutilisés
@@ -78,12 +75,6 @@ view.next_tab               # Onglet suivant
 view.previous_tab           # Onglet précédent
 
 tool.erase                  # Effacer
-tool.paint                  # Peindre
-tool.sample                 # Prélever
 tool.section                # Plan de coupe
 tool.measure                # Mesurer
 tool.capture                # Capturer
-tool.union                  # Unir
-tool.difference             # Soustraire
-tool.round                  # Arrondir
-tool.chamfer                # Chanfreiner

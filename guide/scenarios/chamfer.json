@@ -1,0 +1,18 @@
+{
+  "summary": "A tabletop's two short top edges chamfered, 10 (guide/fr/rounds.md).",
+  "steps": [
+    { "call": "view.camera", "params": { "perspective": true, "eye": [900, -700, 650], "target": [250, 200, 0] } },
+    { "note": "A tabletop, 600 × 400, 20 thick.",
+      "call": "tool.input", "params": { "inputs": [{ "tool": "box" }, { "click": { "at": [0, 0, 0] } }, { "vcb": "600;400" }, { "vcb": "20" }, { "tool": "select" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "call": "context.select", "params": { "ids": [] } },
+    { "call": "tool.input", "params": { "inputs": [{ "tool": "chamfer" }] } },
+    { "shot": "chamfer-01-tool", "around": ["ribbon_label:modelling/build/reshape", "ribbon:tool.chamfer"], "mark": ["ribbon:tool.chamfer"] },
+    { "note": "Its two short top edges clicked, the distance typed, Enter.",
+      "call": "tool.input", "params": { "inputs": [{ "click": { "at": [0, 200, 20] } }, { "click": { "at": [600, 200, 20] } }, { "vcb": "10" }, { "key": { "name": "enter" } }, { "tool": "select" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "call": "model.geometry", "expect": { "/parts/0/volume": 4760000, "/parts/0/bodies/0/nature": "chamfer" } },
+    { "call": "context.select", "params": { "ids": [] } },
+    { "shot": "chamfer-02-chamfered" }
+  ]
+}
