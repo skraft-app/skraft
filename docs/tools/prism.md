@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/tools/src/tools/shapes/prism.rs, crates/tools/src/tools/profile.rs, crates/kernel/src/profile.rs, crates/kernel/src/engine.rs, crates/model/src/profile.rs, crates/model/src/ops.rs]
+code: [crates/tools/src/tools/shapes/prism.rs, crates/tools/src/tools/profile.rs, crates/kernel/src/profile.rs, crates/kernel/src/engine.rs, crates/model/src/profile.rs, crates/model/src/ops/]
 ---
 
 # Prism tool and profiled blanks

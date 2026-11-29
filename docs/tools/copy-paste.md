@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/model/src/clipboard.rs, crates/model/src/ops.rs, crates/tools/src/editor/clipboard.rs, crates/tools/src/tools/mover.rs, apps/skraft/src/system/clipboard.rs, apps/skraft/src/app.rs, apps/skraft/src/app/]
+code: [crates/model/src/clipboard.rs, crates/model/src/ops/paste.rs, crates/tools/src/editor/clipboard.rs, crates/tools/src/tools/mover.rs, apps/skraft/src/system/clipboard.rs, apps/skraft/src/app.rs, apps/skraft/src/app/]
 ---
 
 # Copy, cut and paste

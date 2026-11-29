@@ -1,6 +1,6 @@
 ---
 status: partly built
-code: [crates/model/src/document.rs, crates/model/src/ops.rs, crates/kernel/src/engine.rs, crates/tools/src/scene.rs]
+code: [crates/model/src/document.rs, crates/model/src/ops/, crates/kernel/src/engine.rs, crates/tools/src/scene.rs]
 ---
 
 # Data model: parts, assemblies, machinings

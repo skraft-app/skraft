@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/tools/src/tools/blend.rs, crates/tools/src/infer/edges.rs, crates/tools/src/editor/mod.rs, crates/model/src/ops.rs, crates/kernel/src/node.rs, crates/kernel/src/names.rs]
+code: [crates/tools/src/tools/blend.rs, crates/tools/src/infer/edges.rs, crates/tools/src/editor/mod.rs, crates/model/src/ops/nodes.rs, crates/kernel/src/node.rs, crates/kernel/src/names.rs]
 ---
 
 # Rounds and chamfers
