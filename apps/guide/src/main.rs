@@ -36,6 +36,10 @@ impl<T: Target> Target for Showing<T> {
         println!("shot {name}{}", ui.map_or(String::new(), |u| format!(" (around {})", u.around.join(" + "))));
         self.0.shot(name, ui, pointer)
     }
+
+    fn windowed(&self) -> bool {
+        self.0.windowed()
+    }
 }
 
 const USAGE: &str = "usage: skraft-guide check [scenario…] | skraft-guide shots --port <port> [--language <language>] [scenario…] | skraft-guide ping --port <port> | skraft-guide show <scenario> | skraft-guide status <language> | skraft-guide labels <language>";

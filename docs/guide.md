@@ -39,6 +39,11 @@ scenario and number:
   model first, so that nothing shows hovered, unless the shot says `pointer` (what follows the
   pointer is the image: a line being drawn, a protractor, a tool's hover).
 
+A call marked **`window`** is played against the app only, left out headless: what only the
+window answers (`app.run`, `ui.click` — a command, a dialog's button, a panel's tile) and the
+checks of what such a call did. The tests cover the rest of the scenario; `guide-shots.sh`
+plays it all, and fails when a window step no longer works.
+
 **Why** JSON calls of the protocol and not Rust tests: readable beside the page, played alike
 by the tests and against the running app, and independent of the editor's API.
 
@@ -76,7 +81,9 @@ point whatever the screen's density (resampled otherwise).
   "around": ["ribbon_label:modelling/build/draw", "ribbon:tool.box"], "mark": ["ribbon:tool.box"] }
 ```
 
-A ribbon group is framed by its label, as wide as the group, and one of its buttons. `view` is
+A ribbon group is framed by its label, as wide as the group, and one of its buttons. An image of the interface is taken again, 2 s at most, while a handle it names is not
+drawn yet: a region laid out again (the ribbon after a change of tool) may lack it for a
+frame or two. `view` is
 the 3D view's free part, as on screen (`view.camera`'s `free_area` from the `viewport`
 handle), with no margin: what is drawn over the scene — grips, markers, labels, a part moved
 being previewed — is there, which the image of the view, rendered again off screen, leaves

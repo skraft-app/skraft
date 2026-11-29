@@ -22,8 +22,10 @@ pub struct Scenario {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Step {
     /// `method` with `params`; then each JSON pointer of `expect` must give its value in the
-    /// answer (numbers to 1e-6 near, objects by the keys given).
-    Call { method: String, params: Value, expect: Map<String, Value> },
+    /// answer (numbers to 1e-6 near, objects by the keys given). `window`: a call only the app's
+    /// window answers (`app.run`, `ui.click`…), or one that checks what such a call did: played
+    /// against the app, left out headless.
+    Call { method: String, params: Value, expect: Map<String, Value>, window: bool },
     /// An image, `guide/images/<language>/<name>.png`: the 3D view, or with `ui` a part of the
     /// window — where to click. `pointer`: the view's image with the pointer left where the last
     /// input put it — a preview that follows it, a tool's hover —, else moved off the model.
@@ -61,6 +63,8 @@ struct RawStep {
     number: Vec<String>,
     #[serde(default)]
     pointer: bool,
+    #[serde(default)]
+    window: bool,
     /// What the step is for, for whoever reads the file.
     #[allow(dead_code)]
     note: Option<String>,
@@ -107,7 +111,8 @@ impl Scenario {
                 let ui_fields = s.around.is_some() || !s.mark.is_empty() || !s.number.is_empty();
                 match (s.call, s.shot) {
                     (Some(_), None) if ui_fields || s.pointer => Err(format!("step {}: around, mark, number, pointer are a shot's", i + 1)),
-                    (Some(method), None) => Ok(Step::Call { method, params: s.params, expect: s.expect }),
+                    (Some(method), None) => Ok(Step::Call { method, params: s.params, expect: s.expect, window: s.window }),
+                    (None, Some(_)) if s.window => Err(format!("step {}: window is a call's", i + 1)),
                     (None, Some(name)) if s.params.is_null() && s.expect.is_empty() => {
                         if !is_shot_name(&name) {
                             return Err(format!("step {}: shot {name:?}: lowercase letters, digits and - only", i + 1));
@@ -155,6 +160,10 @@ pub trait Target {
     /// Takes the image `name`: the view as it is, or with `ui` the window's region; `pointer`:
     /// the pointer left where it is.
     fn shot(&mut self, name: &str, ui: Option<&UiShot>, pointer: bool) -> Result<(), String>;
+    /// Whether it is the app's window: the steps marked `window` are played only there.
+    fn windowed(&self) -> bool {
+        false
+    }
 }
 
 impl<T: Target + ?Sized> Target for &mut T {
@@ -165,6 +174,10 @@ impl<T: Target + ?Sized> Target for &mut T {
     fn shot(&mut self, name: &str, ui: Option<&UiShot>, pointer: bool) -> Result<(), String> {
         (**self).shot(name, ui, pointer)
     }
+
+    fn windowed(&self) -> bool {
+        (**self).windowed()
+    }
 }
 
 /// Plays `scenario` on `target`, step by step; the first one failing stops it, named.
@@ -172,7 +185,8 @@ pub fn play(scenario: &Scenario, target: &mut dyn Target) -> Result<(), String> 
     for (i, step) in scenario.steps.iter().enumerate() {
         let at = |e: String| format!("{} step {}: {e}", scenario.name, i + 1);
         match step {
-            Step::Call { method, params, expect } => {
+            Step::Call { window: true, .. } if !target.windowed() => {}
+            Step::Call { method, params, expect, .. } => {
                 let call = Call::new(method.clone(), params.clone()).from_client(Some("guide".into()));
                 let answer = match target.call(&call) {
                     Ok(Answer::Json(v)) => v,

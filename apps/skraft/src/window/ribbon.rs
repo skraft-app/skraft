@@ -457,7 +457,10 @@ fn tab_row(ui: &mut egui::Ui, w: &Workspace, tab: &Tab, width: f32, seen: f32, i
     let labels: Vec<String> = w.tabs.iter().map(|t| (t.label)()).collect();
     let shown = w.tabs.iter().position(|t| t.id == tab.id);
     let ids: Vec<_> = w.tabs.iter().map(|t| egui::Id::unique(("ribbon_tab", t.id))).collect();
-    if let Some(k) = tabs_seen(ui, &labels, &ids, shown, (width, seen), inset, Corners::RoundRight, &[]) {
+    // `ribbon_tab:build`, `ribbon_tab:assemble`…: a script shows a tab by its name.
+    let names: Vec<String> = w.tabs.iter().map(|t| format!("ribbon_tab:{}", t.id)).collect();
+    let handles: Vec<&str> = names.iter().map(String::as_str).collect();
+    if let Some(k) = tabs_seen(ui, &labels, &ids, shown, (width, seen), inset, Corners::RoundRight, &handles) {
         actions.push(Action::Ribbon(Change::Tab(w.tabs[k].id)));
     }
 }
@@ -485,7 +488,7 @@ pub fn tab_strip(
     width: f32,
     inset: egui::Margin,
     corners: Corners,
-    handles: &[&'static str],
+    handles: &[&str],
 ) -> Option<usize> {
     tabs_seen(ui, labels, ids, shown, (width, width), inset, corners, handles)
 }
@@ -501,7 +504,7 @@ fn tabs_seen(
     (width, seen): (f32, f32),
     inset: egui::Margin,
     corners: Corners,
-    handles: &[&'static str],
+    handles: &[&str],
 ) -> Option<usize> {
     let (row, _) = ui.allocate_exact_size(vec2(width, TAB_ROW_HEIGHT), Sense::hover());
     let visuals = ui.visuals().clone();

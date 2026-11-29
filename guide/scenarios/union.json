@@ -1,0 +1,21 @@
+{
+  "summary": "Two boards in an L made one part (guide/fr/solid-tools.md).",
+  "steps": [
+    { "call": "view.camera", "params": { "perspective": true, "eye": [700, -520, 650], "target": [140, 120, 0] } },
+    { "note": "Two boards, 300 × 60 and 60 × 300, 18 thick, crossing at a corner.",
+      "call": "tool.input", "params": { "inputs": [{ "tool": "box" }, { "click": { "at": [0, 0, 0] } }, { "vcb": "300;60" }, { "vcb": "18" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "call": "tool.input", "params": { "inputs": [{ "click": { "at": [0, 0, 18] } }, { "click": { "at": [60, 300, 18] } }, { "vcb": "-18" }, { "tool": "select" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "call": "model.geometry", "params": { "volume": false }, "expect": { "/total": 2 } },
+    { "shot": "union-01-boards" },
+    { "call": "tool.input", "params": { "inputs": [{ "tool": "union" }] } },
+    { "shot": "union-02-tool", "around": ["ribbon_label:modelling/build/reshape", "ribbon:tool.union"], "mark": ["ribbon:tool.union"] },
+    { "note": "One board as A, the other as B: done at the click.",
+      "call": "tool.input", "params": { "inputs": [{ "click": { "at": [250, 30, 18] } }, { "click": { "at": [30, 250, 18] } }, { "tool": "select" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "note": "One part, its two blanks joined.",
+      "call": "model.geometry", "expect": { "/total": 1, "/parts/0/volume": 583200, "/parts/0/dims": [300, 300, 18] } },
+    { "shot": "union-03-joined" }
+  ]
+}
