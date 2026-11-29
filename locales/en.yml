@@ -1292,8 +1292,9 @@ tool:
     name: "Prism"
     hint:
       first: "Click the first point · arrows: red, green, blue plane · ↓: the face's plane · hold %{copy_key}: the face's center, + Shift: whole face · %{alt_key}: from a corner"
-      corners: "Click the next point, or type a length · click a point placed, double-click or Enter: close · arrows: lock an axis · Shift: guide · %{copy_key}: reverse · Esc: remove the last point"
-      tangent: "Tangent arc: click its end, or type the radius · come back onto the last point: lines · %{copy_key}: reverse · Esc: remove the last point"
+      corners: "Click the next point, or type a length · drag from the last point: tangent arc · click a point placed, double-click or Enter: close · arrows: lock an axis · Shift: guide · %{copy_key}: reverse · Esc: remove the last point"
+      tangent: "Tangent arc: click its end, or type the radius · %{copy_key}: reverse · Esc: remove the last point"
+      tangent_drag: "Tangent arc: release at its end · Esc: drop the arc"
       arc_end: "2-point arc: click its end, or type the chord's length · %{copy_key}: reverse · Esc: remove the last point"
       bulge: "Click the arc's bulge, or type its height · Esc: abandon the arc"
     vcb:

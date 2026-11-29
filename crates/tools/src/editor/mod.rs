@@ -1106,14 +1106,6 @@ impl Editor {
     /// even without input).
     pub fn tick(&mut self, now: f64) -> bool {
         self.now = now;
-        // A tool waiting on the time (the prism tool's rest on its last corner) follows the cursor
-        // again, which hasn't moved.
-        if self.tool.waiting() {
-            self.rehover();
-            if self.tool.waiting() {
-                return true;
-            }
-        }
         let Some((p, since)) = self.dwell else { return false };
         if self.tracked.contains(&p) {
             return false;

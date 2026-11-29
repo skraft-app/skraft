@@ -4669,31 +4669,41 @@ fn prism_tangent_arc_and_back_to_lines() {
 }
 
 #[test]
-fn prism_rest_on_the_last_corner_switches_to_tangent_arcs() {
+fn prism_drag_from_the_last_corner_draws_a_tangent_arc() {
+    let none = Modifiers::default();
     let mut e = top_editor(Document::new());
     e.set_tool(ToolKind::Prism);
-    e.tick(10.0);
     corners(&mut e, &[(0.0, 0.0), (200.0, 0.0)]);
-    let on = px(&e, DVec3::new(200.0, 0.0, 0.0));
-    // Resting right after the click switches nothing: the cursor must leave first.
-    e.input(ToolInput::Hover { px: on });
-    e.tick(11.0);
-    assert_eq!(trace(&e), Some(OptionValue::Choice("line".into())));
-    // Away (40 px), back onto it, still for 0.35 s.
-    e.input(ToolInput::Hover { px: on + DVec2::new(40.0, 0.0) });
-    e.tick(12.0);
-    e.input(ToolInput::Hover { px: on + DVec2::new(1.0, 0.0) });
-    assert!(e.tick(12.1), "waiting: called again");
-    assert_eq!(trace(&e), Some(OptionValue::Choice("line".into())));
-    e.tick(12.5);
+    // Pressed on the last corner and dragged: a tangent arc while the button is down.
+    let (last, end) = (DVec3::new(200.0, 0.0, 0.0), DVec3::new(300.0, 100.0, 0.0));
+    e.input(ToolInput::Hover { px: px(&e, last) });
+    e.input(ToolInput::DragStart { px: px(&e, last), mods: none });
+    e.input(ToolInput::Drag { px: px(&e, end) });
     assert_eq!(trace(&e), Some(OptionValue::Choice("tangent".into())));
-    // And back the same way.
-    e.input(ToolInput::Hover { px: on + DVec2::new(0.0, 40.0) });
-    e.tick(13.0);
-    e.input(ToolInput::Hover { px: on });
-    e.tick(13.1);
-    e.tick(13.5);
+    assert!(e.status().contains("relâcher"), "{}", e.status());
+    // Released: the quarter circle placed (about (200, 100), radius 100), lines again.
+    e.input(ToolInput::DragEnd { px: px(&e, end), mods: none });
     assert_eq!(trace(&e), Some(OptionValue::Choice("line".into())));
+    let centre = DVec3::new(200.0, 100.0, 0.0);
+    let on_arc = |p: DVec3| (p.distance(centre) - 100.0).abs() < 0.5 && p.x > 200.5 && p.y < 99.5;
+    let lines = e.preview().drawing.lines;
+    assert!(lines.iter().filter(|l| on_arc(l.a) && on_arc(l.b)).count() >= 3, "{lines:?}");
+
+    // Esc during the drag drops the arc only: the corners stay, lines again.
+    e.input(ToolInput::Hover { px: px(&e, end) });
+    e.input(ToolInput::DragStart { px: px(&e, end), mods: none });
+    e.input(ToolInput::Drag { px: px(&e, DVec3::new(200.0, 200.0, 0.0)) });
+    e.input(ToolInput::Key { key: Key::Escape, mods: none });
+    e.input(ToolInput::DragEnd { px: px(&e, DVec3::new(200.0, 200.0, 0.0)), mods: none });
+    assert_eq!(trace(&e), Some(OptionValue::Choice("line".into())));
+    // A drag from elsewhere is a click at the release: a straight side from the arc's end.
+    let next = DVec3::new(0.0, 150.0, 0.0);
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(100.0, 120.0, 0.0)) });
+    e.input(ToolInput::DragStart { px: px(&e, DVec3::new(100.0, 120.0, 0.0)), mods: none });
+    e.input(ToolInput::Drag { px: px(&e, next) });
+    e.input(ToolInput::DragEnd { px: px(&e, next), mods: none });
+    let lines = e.preview().drawing.lines;
+    assert!(lines.iter().any(|l| close(l.a, end) && close(l.b, next) && l.pen.stipple == crate::draw::Stipple::Solid), "{lines:?}");
 }
 
 #[test]
