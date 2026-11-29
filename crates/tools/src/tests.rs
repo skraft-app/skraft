@@ -1270,22 +1270,75 @@ fn rotate_tool_by_clicks_and_typed_angle() {
 }
 
 #[test]
-fn rotate_preview_keeps_only_the_last_tracked_point() {
+fn rotate_preview_keeps_the_last_tracked_point_only_when_copying() {
+    for copy in [false, true] {
+        let mut e = top_editor(Document::new());
+        draw_box(&mut e, DVec3::ZERO, DVec3::new(200.0, 100.0, 0.0), "50");
+        e.set_tool(ToolKind::Rotate);
+        if copy {
+            e.input(ToolInput::Key { key: Key::Copy, mods: Modifiers::default() });
+        }
+        let (first, last) = (DVec3::new(200.0, 0.0, 50.0), DVec3::new(200.0, 100.0, 50.0));
+        e.tick(10.0);
+        hover(&mut e, first);
+        e.tick(10.6);
+        hover(&mut e, last);
+        e.tick(11.2);
+        let is = |e: &Editor, want: &[DVec3]| e.tracked().len() == want.len() && e.tracked().iter().zip(want).all(|(a, b)| close(*a, *b));
+        assert!(is(&e, &[first, last]), "{:?}", e.tracked());
+        click(&mut e, DVec3::new(1.0, 1.0, 50.0));
+        assert!(is(&e, &[first, last]), "both kept while the reference is chosen: {:?}", e.tracked());
+        click(&mut e, DVec3::new(150.0, 0.0, 50.0));
+        // Turned, the points on what turns are left behind; copied, the original stays.
+        let want: &[DVec3] = if copy { &[last] } else { &[] };
+        assert!(is(&e, want), "copy {copy}: {:?}", e.tracked());
+    }
+}
+
+#[test]
+fn rotate_marks_the_reference_point_and_where_it_turns_to() {
     let mut e = top_editor(Document::new());
-    draw_box(&mut e, DVec3::ZERO, DVec3::new(200.0, 100.0, 0.0), "50");
+    draw_box(&mut e, DVec3::new(100.0, -100.0, 0.0), DVec3::new(300.0, 0.0, 0.0), "50");
     e.set_tool(ToolKind::Rotate);
-    let (first, last) = (DVec3::new(200.0, 0.0, 50.0), DVec3::new(200.0, 100.0, 50.0));
+    // The centre outside the box, on the ground; the reference on the box's top corner, off
+    // the protractor's plane.
+    click(&mut e, DVec3::ZERO);
+    let corner = DVec3::new(300.0, 0.0, 50.0);
+    click(&mut e, corner);
+    // Far along the green axis, a quarter turn: the radius to the cursor is longer than the
+    // reference's.
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(0.0, 900.0, 0.0)) });
+    assert_eq!(e.vcb().map(|v| v.1), Some("90°".into()));
+    let markers = e.preview().drawing.markers;
+    let marked = |p: DVec3| markers.iter().any(|m| close(m.at, p) && matches!(m.marker, crate::tools::PointMarker::Point(_)));
+    assert!(marked(corner), "the reference point: {markers:?}");
+    assert!(marked(DVec3::new(0.0, 300.0, 50.0)), "where it turns to: {markers:?}");
+}
+
+#[test]
+fn rotate_angle_takes_no_line_off_the_centre() {
+    let mut e = top_editor(Document::new());
+    // A box that stays, then the one that turns (selected, as just drawn).
+    draw_box(&mut e, DVec3::new(-600.0, 400.0, 0.0), DVec3::new(-500.0, 500.0, 0.0), "20");
+    draw_box(&mut e, DVec3::new(100.0, -100.0, 0.0), DVec3::new(300.0, 0.0, 0.0), "50");
+    e.set_tool(ToolKind::Rotate);
+    click(&mut e, DVec3::ZERO);
+    click(&mut e, DVec3::new(300.0, 0.0, 50.0));
+    // The still box's corner, tracked while the angle is chosen.
+    let tracked = DVec3::new(-500.0, 500.0, 20.0);
     e.tick(10.0);
-    hover(&mut e, first);
+    hover(&mut e, tracked);
     e.tick(10.6);
-    hover(&mut e, last);
-    e.tick(11.2);
-    let is = |e: &Editor, want: &[DVec3]| e.tracked().len() == want.len() && e.tracked().iter().zip(want).all(|(a, b)| close(*a, *b));
-    assert!(is(&e, &[first, last]), "{:?}", e.tracked());
-    click(&mut e, DVec3::new(1.0, 1.0, 50.0));
-    assert!(is(&e, &[first, last]), "both kept while the reference is chosen: {:?}", e.tracked());
-    click(&mut e, DVec3::new(150.0, 0.0, 50.0));
-    assert!(is(&e, &[last]), "{:?}", e.tracked());
+    hover(&mut e, tracked);
+    assert!(e.tracked().iter().any(|t| close(*t, tracked)), "{:?}", e.tracked());
+    // Near the tracked point's red line, which does not pass through the centre: it would
+    // give another angle at each of its points.
+    hover(&mut e, DVec3::new(200.0, 502.0, 20.0));
+    let kind = e.inference().map(|(_, k)| k);
+    assert!(!matches!(kind, Some(InferKind::OnLine(_))), "{kind:?}");
+    // Its point itself fixes a direction.
+    hover(&mut e, tracked + DVec3::new(1.0, 1.0, 0.0));
+    assert_eq!(e.inference().map(|(_, k)| k), Some(InferKind::Endpoint));
 }
 
 #[test]

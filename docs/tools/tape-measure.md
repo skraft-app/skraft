@@ -141,7 +141,7 @@ the first click. `EdgeRef::Arc` carries the arc's centre and radius for this.
   the lines; the guide becomes the reference edge, so the tape offsets a guide from a guide),
   "Edge × guide", "Guide × guide" and crossings with the tool's lines; a point of it hidden
   behind the model is not inferred (it is drawn depth-tested), and only one lying in the
-  protractor's plane counts for the rotate tool.
+  protractor's plane and through its centre counts for the rotate tool.
 - A guide circle is a whole arc: "On the guide" (`InferKind::OnGuide`, its arc as the
   reference), its centre (`Center`, tracked like any) and where a line crosses it
   (`InferKind::OnGuideAndLine`), and where it crosses an edge (`InferKind::OnGuideAndEdge`,

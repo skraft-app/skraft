@@ -21,7 +21,8 @@ every tool. A tool calls `cx.infer(px, keep, plane)`, `cx.infer_from(…)` or
   moving), `plane` (fallback plane, world point and normal), `origin` (a point offered as
   `Origin`), `model_axes` (the axes are drawn: their lines through `origin` are inferred on),
   `from` (the tool's start point), `tracked` (the tracked points), `in_plane` (only lines
-  lying in `plane`: the rotate tool's protractor), `axes` (the context's, in the world),
+  lying in `plane`: the rotate tool's protractor, which then takes only the points and the
+  lines through its centre, those that fix an angle), `axes` (the context's, in the world),
   `reference` (the last edge hovered, `EdgeRef`), `lock`, `tool_line` (a line the tool draws
   itself, the « Tournage » axis: inferred on as the axes as drawn, its origin as an endpoint,
   [Turned bodies](turned-bodies.md)).
@@ -148,7 +149,9 @@ time from the app (`Editor::tick`, called every frame; it asks for a repaint whi
 waiting). `MAX_TRACKED` = 2 are kept, the most recent; each stays marked on screen with a
 ring. Their axes are `LineKind::TrackedAxis(k)` lines ("From point, on red axis"), whose guides
 are dashed from the reference. Tracked points drop with the locks. When a rotation's preview
-starts, only the latest stays, so that the older one and their middle leave the view.
+starts, they drop: taken on what turns, they would stay behind it, their lines offered for
+nothing; when it copies, the original stays, and only the latest is kept, so that the older one
+and their middle leave the view. Resting on a point during the preview tracks it again.
 
 With two tracked points, **their middle** is a point to infer (`TrackedMiddle`), marked by a
 small violet dot. It is offered even inside a solid (the centre of a box from two opposite corners)
@@ -238,7 +241,9 @@ through what lies between — plain where they are seen, translucent dashes wher
 (`Pen::dimension`, [Dimensions](../render/drawer.md#dimensions)); the protractor stays over
 everything, as do the fine dotted lines joining a radius's end to the point inferred off the
 protractor's plane that it is the projection of (the reference's stays while the angle is
-chosen). Move writes its distance at the middle of its line,
+chosen). While the angle is chosen, Rotate also marks the reference point with a disc in the
+protractor's colour, and where it turns to on what turns: the radius to the cursor reaches the
+cursor, not that point. Move writes its distance at the middle of its line,
 Rotate its angle on the bisector of its radii, just past the protractor (`PreviewLabel`, as
 Stretch). Move's line and the tape's are arrows, their head at the cursor (the destination,
 the point measured to, the guide's side): heads `ARROW_PX` long on screen, in the plane facing

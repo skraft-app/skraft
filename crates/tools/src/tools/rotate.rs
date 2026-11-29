@@ -1,8 +1,9 @@
 //! Rotate (SketchUp's protractor): click the centre — the axis is the normal of the face under
 //! it, else the context's Z; the arrow keys lock it (→ red X, ← green Y, ↑ blue Z, ↓ free) —
 //! then a reference direction (0°), then the angle. Inside the protractor, both snap to its
-//! 15° graduations, and the radii reach them; past it, to what is inferred (axes, edges'
-//! parallels, features), and the radii reach the cursor. The angle can be
+//! 15° graduations, and the radii reach them; past it, to what is inferred (points, and the
+//! axes and edges' parallels through the centre), and the radii reach the cursor; the reference point is marked, and
+//! where it turns to. The angle can be
 //! typed in degrees (`360/7`, `@/2`: half the angle so far). A tap of the copy modifier (Option on macOS, Ctrl elsewhere) toggles
 //! copying; right after a copy, `6x` makes a circular array of 6 at the same angle and `/6`
 //! spreads 6 copies over it. What turns is picked first (docs/tools/selection.md, [`Picker`]): the
@@ -13,14 +14,16 @@
 use super::DragClicks;
 use super::box_grips::BoxGrips;
 use super::pick::Picker;
-use crate::infer::Inference;
+use crate::infer::{InferKind, Inference};
 use crate::scene::Owner;
 use crate::vcb::{self, Vcb, VcbKind, VcbValue};
 use glam::{DAffine3, DQuat, DVec2, DVec3};
 use skraft_i18n::t;
 use skraft_model::{EntityPath, GuidePath, Id};
 
-use super::{Command, Cx, INK, Key, LastCopy, Motion, OptionValue, Preview, Tool, ToolInput, ToolKind, ToolOption, guide_color};
+use super::{
+    Command, Cx, INK, Key, LastCopy, Motion, OptionValue, PointMarker, Preview, Tool, ToolInput, ToolKind, ToolOption, guide_color,
+};
 use crate::draw::{Drawer, Drawing, Pen};
 
 /// The protractor's graduations, which the cursor snaps to inside it (radians).
@@ -103,9 +106,9 @@ impl RotateTool {
 
     /// The direction from `center` to the cursor, in the protractor's plane, and how far the
     /// cursor is. Inside the protractor, the direction snaps to its graduations, counted from
-    /// `zero`, and reaches them (the protractor's radius). Past it: towards a feature inferred (its projection on the plane) or along an
-    /// axis or an edge's parallel lying in the plane, else where the cursor's ray meets the
-    /// plane. While turning, what turns is not inferred on, unless copying: then the original
+    /// `zero`, and reaches them (the protractor's radius). Past it: towards a point inferred (its
+    /// projection on the plane) or along a line through the centre lying in the plane (an axis,
+    /// an edge's parallel), else where the cursor's ray meets the plane. While turning, what turns is not inferred on, unless copying: then the original
     /// stays in place.
     fn direction(&self, cx: &Cx<'_>, px: DVec2, center: DVec3, axis: DVec3, zero: DVec3) -> (Option<(DVec3, f64)>, Option<Inference>) {
         let in_plane = |p: DVec3| {
@@ -128,7 +131,7 @@ impl RotateTool {
                         || cx.is_moving_deep(o, &self.moving_paths)
                         || cx.is_moving_guide(o, &self.moving_guides)))
         };
-        let inf = cx.infer_in_plane(px, keep, (center, axis), center).filter(|i| i.kind.is_feature());
+        let inf = cx.infer_in_plane(px, keep, (center, axis), center).filter(|i| gives_direction(i, center, axis));
         let d = match &inf {
             Some(i) => Some(in_plane(i.point)),
             None => hit,
@@ -232,7 +235,7 @@ impl RotateTool {
                 self.grips.clear();
                 self.snap = None;
                 if matches!(self.state, State::Angle { .. }) {
-                    return vec![Command::KeepLastTracked];
+                    return vec![self.tracked_while_turning()];
                 }
             }
             (ToolInput::Click { .. }, State::Reference { center, axis, dir }) => {
@@ -241,7 +244,7 @@ impl RotateTool {
                 };
                 let reference_aim = self.snap.as_ref().map(|i| i.point);
                 self.state = State::Angle { center, axis, reference, reference_reach: reach, reference_aim, angle: 0.0, reach };
-                return vec![Command::KeepLastTracked];
+                return vec![self.tracked_while_turning()];
             }
             (ToolInput::Click { .. }, State::Angle { center, axis, angle, .. }) => {
                 return self.finish(cx, center, axis, angle);
@@ -252,6 +255,14 @@ impl RotateTool {
             _ => {}
         }
         vec![]
+    }
+
+    /// What becomes of the points tracked as the angle starts: turned, they were taken on what
+    /// turns, which leaves them behind — dropped; copied, the original stays — the latest kept,
+    /// so that neither the older one nor their middle clutters the view. Resting on a point
+    /// during the preview tracks it again.
+    fn tracked_while_turning(&self) -> Command {
+        if self.copy { Command::KeepLastTracked } else { Command::DropTracked }
     }
 
     fn color(&self, cx: &Cx<'_>, axis: DVec3) -> [f32; 4] {
@@ -273,6 +284,26 @@ fn protractor_radius(cx: &Cx<'_>, center: DVec3) -> f64 {
 /// point lies off the protractor's plane by more than `tolerance`.
 fn off_plane_link(foot: DVec3, aim: Option<DVec3>, tolerance: f64) -> Option<(DVec3, DVec3)> {
     aim.filter(|a| a.distance(foot) > tolerance).map(|a| (foot, a))
+}
+
+/// Whether the inference `inf` fixes a direction from `center` in the protractor's plane (axis
+/// `axis`): a point, or a line whose projection on the plane passes through the centre. Any
+/// other line, a guide circle or an edge would give another angle at each of its points.
+fn gives_direction(inf: &Inference, center: DVec3, axis: DVec3) -> bool {
+    match inf.kind {
+        InferKind::OnLine(_) => inf.line.is_some_and(|(origin, dir)| {
+            let d = origin - center;
+            (d - axis * d.dot(axis)).cross(dir).length() < 1e-6
+        }),
+        InferKind::OnGuide | InferKind::OnEdge => false,
+        k => k.is_feature(),
+    }
+}
+
+/// The point the reference was given at: the one inferred, which may lie off the protractor's
+/// plane, else the end of its radius.
+fn reference_point(center: DVec3, reference: DVec3, reach: f64, aim: Option<DVec3>) -> DVec3 {
+    aim.unwrap_or(center + reference * reach)
 }
 
 /// The protractor at `center`, its graduations starting from `u`, in its plane; over everything.
@@ -360,6 +391,13 @@ impl Tool for RotateTool {
                 radius(d, center, center + now * reach, color);
                 link(d, center + reference * reference_reach, reference_aim, INK);
                 link(d, center + now * reach, aim, color);
+                // The reference point, and where it goes with what turns: the radius to the
+                // cursor may be longer or shorter than the reference's.
+                let turn = rotation_about(center, axis, angle);
+                let ink = self.color(cx, axis);
+                let from = reference_point(center, reference, reference_reach, reference_aim);
+                d.marker(from, PointMarker::Point(ink));
+                d.marker(turn.transform_point3(from), PointMarker::Point(ink));
                 // The angle, between the two radii, just past the protractor; not turned yet:
                 // only while the angle is typed.
                 let mid = DQuat::from_axis_angle(axis, angle / 2.0) * reference;
