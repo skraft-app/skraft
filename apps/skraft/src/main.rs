@@ -6,13 +6,13 @@
 
 #[cfg(not(target_arch = "wasm32"))]
 fn main() -> eframe::Result {
-    skraft::system::crash::install();
+    skraft_app::system::crash::install();
     env_logger::init();
-    skraft::system::opened::install();
-    let run = eframe::run_native("Skraft", skraft::native_options(), Box::new(|cc| Ok(Box::new(skraft::SkraftApp::new(cc)))));
+    skraft_app::system::opened::install();
+    let run = eframe::run_native("Skraft", skraft_app::native_options(), Box::new(|cc| Ok(Box::new(skraft_app::SkraftApp::new(cc)))));
     // Without a console nobody would see why it ends.
     if let Err(error) = &run {
-        skraft::system::crash::fatal(error);
+        skraft_app::system::crash::fatal(error);
     }
     run
 }
