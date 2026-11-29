@@ -122,19 +122,24 @@ fn projected_views_turn_and_follow_their_base() {
     let front = add(&mut h, s, base(Look::Standard(Direction::Front))).unwrap();
     let right = add(&mut h, s, projected(front, Side::Right)).unwrap();
     let above = add(&mut h, s, projected(front, Side::Above)).unwrap();
+    let below = add(&mut h, s, projected(front, Side::Below)).unwrap();
     let d = h.document().drawing();
     let f = d.resolve(front).unwrap();
     assert!(close(f.frame.forward, DVec3::Y) && close(f.frame.up, DVec3::Z) && close(f.frame.right, DVec3::X));
     // First-angle (European): the view placed right is seen from the left, the one above
-    // from below; the front face beside the front view.
+    // from below; the front face away from the front view.
     let r = d.resolve(right).unwrap();
     assert!(close(r.frame.forward, DVec3::X) && close(r.frame.up, DVec3::Z), "{:?}", r.frame);
     assert!(close(r.frame.right, -DVec3::Y), "the front face on its left, by the front view");
     assert_eq!(r.at, DVec2::new(180.0, 150.0));
     assert_eq!(r.scale, 0.1);
     let a = d.resolve(above).unwrap();
-    assert!(close(a.frame.forward, DVec3::Z) && close(a.frame.up, DVec3::Y), "{:?}", a.frame);
+    assert!(close(a.frame.forward, DVec3::Z) && close(a.frame.up, -DVec3::Y), "the front face up: {:?}", a.frame);
+    assert!(close(a.frame.right, DVec3::X), "not turned: {:?}", a.frame);
     assert_eq!(a.at, DVec2::new(100.0, 230.0));
+    // The top view placed below as the standard top view, not turned (issue #14).
+    let b = d.resolve(below).unwrap();
+    assert!(close(b.frame.forward, -DVec3::Z) && close(b.frame.up, DVec3::Y) && close(b.frame.right, DVec3::X), "{:?}", b.frame);
     // Third-angle: the view placed right is seen from the right.
     let p = d.presentations[0].clone();
     h.apply(Operation::SetPresentation { presentation: p.id, name: p.name, projection: Projection::ThirdAngle }).unwrap();
@@ -143,6 +148,7 @@ fn projected_views_turn_and_follow_their_base() {
     assert!(close(r.frame.forward, -DVec3::X) && close(r.frame.right, DVec3::Y), "{:?}", r.frame);
     let a = d.resolve(above).unwrap();
     assert!(close(a.frame.forward, -DVec3::Z) && close(a.frame.up, DVec3::Y), "the top view, the front face down");
+    assert!(close(a.frame.right, DVec3::X), "not turned: {:?}", a.frame);
     // A projection of a projection: the right view's own right.
     let back = add(&mut h, s, projected(right, Side::Right)).unwrap();
     let b = h.document().drawing().resolve(back).unwrap();
