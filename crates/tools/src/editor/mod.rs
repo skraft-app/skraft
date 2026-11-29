@@ -1848,6 +1848,11 @@ impl Editor {
         self.preview().badges
     }
 
+    /// The points the tool marks as the inferences mark theirs (the app draws them).
+    pub fn tool_markers(&self) -> Vec<tools::PreviewMarker> {
+        self.preview().drawing.markers
+    }
+
     /// The round points the tool draws over everything (the app draws them).
     pub fn overlay_points(&self) -> Vec<tools::PreviewPoint> {
         self.preview().drawing.grips

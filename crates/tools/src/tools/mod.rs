@@ -335,6 +335,25 @@ pub struct PreviewPoint {
     pub shape: PointShape,
 }
 
+/// A point a tool marks as the inferences mark theirs: what the point is, not a grip (the app
+/// draws the kit's marker, docs/tools/inferences.md#visual-feedback).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PreviewMarker {
+    /// Where (world).
+    pub at: DVec3,
+    pub marker: PointMarker,
+}
+
+/// What a [`PreviewMarker`] tells of its point.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum PointMarker {
+    /// On a line or a guide, in its colour (linear RGBA): a small disc.
+    OnLine([f32; 4]),
+    /// A temporary point the cursor is aligned on (a tracked point's ring), with the dashed
+    /// line of the tracked points to `to` (world).
+    Tracked { to: Option<DVec3> },
+}
+
 /// How a [`PreviewPoint`] is drawn.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum PointShape {

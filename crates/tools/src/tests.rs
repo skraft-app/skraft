@@ -4115,9 +4115,13 @@ fn turn_s_profile_infers_on_the_axis_and_its_origin() {
     e.input(ToolInput::Hover { px: px(&e, b) });
     let p = e.preview();
     assert!(p.drawing.lengths.is_empty(), "no length: {:?}", p.drawing.lengths.len());
-    assert_eq!(p.drawing.grips.len(), 1, "the origin only");
+    let origin_only = |p: &crate::tools::Preview| {
+        p.drawing.grips.is_empty()
+            && matches!(p.drawing.markers.as_slice(), [m] if close(m.at, a) && matches!(m.marker, crate::tools::PointMarker::OnLine(_)))
+    };
+    assert!(origin_only(&p), "the origin only, marked on its line: {:?}", p.drawing.markers);
     click(&mut e, b);
-    assert_eq!(e.preview().drawing.grips.len(), 1, "the origin only");
+    assert!(origin_only(&e.preview()), "the origin only, marked on its line");
     // The profile's first point snaps to the axis's origin.
     e.input(ToolInput::Hover { px: px(&e, a + DVec3::new(6.0, -4.0, 0.0)) });
     let inf = e.preview().inference.expect("an inference");
@@ -4238,6 +4242,22 @@ fn prism_by_clicks_closed_on_the_first_corner() {
     // An L prism: 8 faces, 18 edges, 12 vertices.
     let (_, part, _) = e.document().resolve_part(&EntityPath::root(id)).unwrap();
     assert_eq!(part.shape().topology_counts(), (8, 18, 12));
+}
+
+#[test]
+fn prism_marks_the_corner_it_aligns_on_as_a_tracked_point() {
+    use crate::tools::PointMarker;
+    let mut e = top_editor(Document::new());
+    e.set_tool(ToolKind::Prism);
+    corners(&mut e, &[(0.0, 0.0), (400.0, 0.0)]);
+    // Off any feature, at the foot of the first corner on the line from the last one: that
+    // corner ringed as a tracked point, the dashed line from it to the cursor.
+    let foot = DVec3::new(200.0, 200.0, 0.0);
+    e.input(ToolInput::Hover { px: px(&e, foot) });
+    let p = e.preview();
+    let [m] = p.drawing.markers.as_slice() else { panic!("one marker: {:?}", p.drawing.markers) };
+    assert!(close(m.at, DVec3::ZERO), "{}", m.at);
+    assert!(matches!(m.marker, PointMarker::Tracked { to: Some(to) } if close(to, foot)), "{:?}", m.marker);
 }
 
 #[test]

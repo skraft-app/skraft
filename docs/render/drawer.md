@@ -25,7 +25,8 @@ Decision record: [One immediate drawer for everything drawn over the model](../d
   Kuix gives the vocabulary and the styles, not its retained scene.
 - **One output, `Drawing`**: `lines` (segments with their `Pen` and a `phase`), `fills`, `boxes`
   (`BoxEdges`), `grips` (`PreviewPoint`'s shapes, drawn over everything after the fills),
-  `marks` (crosses, which the lengths keep clear of) and `lengths`. Mostly flat lines and
+  `markers` (`PreviewMarker`: a point the tool marks as the inferences mark theirs, the kit's
+  `Marker`), `marks` (crosses; both kept clear of by the lengths) and `lengths`. Mostly flat lines and
   polygons, styled; higher-level primitives where the GPU gains: **boxes** go out as boxes,
   drawn instanced (`render::BoxOutline`), as the selection's.
 - **Everything goes through it**: a tool's preview (`Preview.drawing`; `d.px(p, n)` for pixels
@@ -34,7 +35,7 @@ Decision record: [One immediate drawer for everything drawn over the model](../d
   drawing is appended after the editor's. `viewport.rs` only translates (`Translated`,
   `theme_color`), and still tells the grid where the axes are.
 - The control protocol's `tool.state` gives the preview's `drawing` (lines with their pen,
-  fills, boxes, grips, marks, lengths), [Control protocol](../control-protocol.md).
+  fills, boxes, grips, markers, marks, lengths), [Control protocol](../control-protocol.md).
 
 ## Primitives
 

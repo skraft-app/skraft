@@ -10,7 +10,7 @@ use skraft_render as render;
 use skraft_theme::{Rgba, Theme};
 use skraft_tools::draw;
 use skraft_tools::navigation::{Button, Mods, NavAction, Trigger};
-use skraft_tools::{Editor, InferKind, Look, Mark, Modifiers, PointShape, ToolInput};
+use skraft_tools::{Editor, InferKind, Look, Mark, Modifiers, PointMarker, PointShape, ToolInput};
 
 use crate::kit::overlay::{self, Grip, Marker};
 use crate::prefs::Navigation;
@@ -465,6 +465,7 @@ impl Viewport {
             overlay::capture_frame(ui.painter(), rect, egui::Rect::from_min_max(at(c.min), at(c.max)), handles, &c.label, theme);
         }
         paint_overlay_points(ui.painter(), rect, editor, theme);
+        paint_tool_markers(ui.painter(), rect, editor, theme);
         paint_marks(ui.painter(), rect, editor, theme);
         // The steps' numbers on the parts picked (docs/ui/interface.md#steps-bar).
         let mut clear = Vec::new();
@@ -551,6 +552,7 @@ impl Viewport {
         ctx.move_to_top(marks_layer);
         let marks = ctx.layer_painter(marks_layer).with_clip_rect(seen.shrink(1.0 / LOUPE_ZOOM));
         paint_overlay_points(&marks, rect, editor, theme);
+        paint_tool_markers(&marks, rect, editor, theme);
         paint_marks(&marks, rect, editor, theme);
         paint_inference(&marks, rect, finger, footprint, editor, theme);
         painter.rect_stroke(card, radius, egui::Stroke::new(1.5, ui.visuals().window_stroke.color), egui::StrokeKind::Outside);
@@ -1761,6 +1763,34 @@ fn paint_overlay_points(painter: &egui::Painter, rect: egui::Rect, editor: &Edit
     }
 }
 
+/// The points a tool marks as the inferences mark theirs (docs/tools/inferences.md#visual-feedback).
+fn paint_tool_markers(painter: &egui::Painter, rect: egui::Rect, editor: &Editor, theme: &Theme) {
+    let size = editor.viewport_size();
+    let screen = |p: DVec3| editor.camera.project(p, size).map(|at| rect.min + egui::vec2(at.x as f32, at.y as f32));
+    for m in editor.tool_markers() {
+        let Some(at) = screen(m.at) else { continue };
+        let marker = match m.marker {
+            PointMarker::OnLine(c) => Marker::OnLine(color(theme.ink(c))),
+            PointMarker::Tracked { to } => {
+                if let Some(to) = to.and_then(screen) {
+                    tracked_dash(painter, at, to, theme);
+                }
+                Marker::Tracked
+            }
+        };
+        overlay::marker(painter, at, marker, theme);
+    }
+}
+
+/// The dashed violet line of the tracked points from `a` to `b` (screen), stopped at the
+/// rings of the markers on both.
+fn tracked_dash(painter: &egui::Painter, a: egui::Pos2, b: egui::Pos2, theme: &Theme) {
+    if a.distance(b) > 14.0 {
+        let u = (b - a).normalized();
+        overlay::dashed(painter, &[a + u * 7.0, b - u * 7.0], egui::Stroke::new(1.0, color(theme.tracked)), overlay::TRACKED);
+    }
+}
+
 /// Half the arm of a cross marking a point (points).
 const MARK_ARM: f32 = 6.0;
 
@@ -1796,7 +1826,8 @@ fn paint_labels(painter: &egui::Painter, rect: egui::Rect, editor: &Editor, type
     use egui::{Stroke, vec2};
     let size = editor.viewport_size();
     let screen = |p: DVec3| editor.camera.project(p, size).map(|at| rect.min + vec2(at.x as f32, at.y as f32));
-    clear.extend(editor.marks().into_iter().filter_map(screen).map(|at| egui::Rect::from_center_size(at, vec2(MARK_CLEAR, MARK_CLEAR))));
+    let marked = editor.marks().into_iter().chain(editor.tool_markers().into_iter().map(|m| m.at));
+    clear.extend(marked.filter_map(screen).map(|at| egui::Rect::from_center_size(at, vec2(MARK_CLEAR, MARK_CLEAR))));
     for l in editor.labels(typed) {
         // A side half behind the eye: its middle only.
         let Some((a, b)) = screen(l.a).zip(screen(l.b)).or_else(|| screen((l.a + l.b) / 2.0).map(|m| (m, m))) else { continue };
@@ -1857,7 +1888,7 @@ fn paint_inference(
     editor: &Editor,
     theme: &Theme,
 ) -> Vec<egui::Rect> {
-    use egui::{Color32, Stroke, vec2};
+    use egui::{Color32, vec2};
     let mut drawn = Vec::new();
     let mut mark = |at: egui::Pos2| drawn.push(egui::Rect::from_center_size(at, vec2(MARK_CLEAR, MARK_CLEAR)));
     let to_screen = |p| editor.camera.project(p, editor.viewport_size()).map(|s| rect.min + vec2(s.x as f32, s.y as f32));
@@ -1867,12 +1898,8 @@ fn paint_inference(
         if matches!(inference, Some((_, InferKind::TrackedMiddle))) {
             if let (Some(m), Some(a), Some(b)) = (to_screen((*a + *b) * 0.5), to_screen(*a), to_screen(*b)) {
                 // Stopped at the rings, the marker's and the two points'.
-                let stroke = Stroke::new(1.0, color(theme.tracked));
                 for end in [a, b] {
-                    if m.distance(end) > 14.0 {
-                        let u = (end - m).normalized();
-                        overlay::dashed(painter, &[m + u * 7.0, end - u * 7.0], stroke, overlay::TRACKED);
-                    }
+                    tracked_dash(painter, m, end, theme);
                 }
             }
         } else if let Some(at) = to_screen((*a + *b) * 0.5) {

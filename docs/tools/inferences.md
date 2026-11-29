@@ -215,6 +215,11 @@ shapes are the kit's (`overlay::marker`, one `Marker` each, shown in the kit's g
   of the point hovered there), the middle of two tracked points (a small dot; aimed at, a wide
   ring around the dot, with a dashed line between the two points).
 
+A tool marks the points of its own with the same markers (`Drawer::marker`, a `PointMarker`):
+the Prism's corner it aligns on is ringed as a tracked point, with the dashed line to the
+cursor; « Tournage »'s axis origin is marked on its line. What a click takes and moves is a grip
+instead ([Drawing helpers](../render/drawer.md#screen-overlays)).
+
 ## Lines seen through the model
 
 **The move's line** (start point → cursor) and **the tape's measure** (or its offset) are seen

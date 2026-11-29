@@ -70,7 +70,9 @@ height.
   cursor's point is brought onto it. A plane locked at the first point overrides all of this.
   From three corners, the cursor within 10 px of a placed corner snaps to it (on the locked
   axis, its foot there); from two, off any feature, it snaps to the foot of a placed corner on
-  the line from the last one, drawn dotted magenta from that corner (OCL's alignment).
+  the line from the last one (OCL's alignment), that corner ringed as a tracked point and the
+  tracked points' dashed line from it to the cursor ([Inferences](inferences.md#visual-feedback);
+  OCL draws them magenta).
 - **Closing**: a click on a placed corner (three at least), a double-click (the corner added,
   then closed), or Enter with the measurements box empty (a deviation from OCL). The profile
   then goes to the height.
