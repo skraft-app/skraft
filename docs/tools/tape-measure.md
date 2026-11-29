@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/tools/src/tools/measure.rs, crates/model/src/document.rs, crates/tools/src/guides.rs, crates/tools/src/draw.rs, crates/tools/src/scene.rs, crates/tools/src/infer/curves.rs, crates/tools/src/tools/mod.rs, crates/tools/src/tools/select.rs]
+code: [crates/tools/src/tools/measure.rs, crates/model/src/document/component.rs, crates/tools/src/guides.rs, crates/tools/src/draw.rs, crates/tools/src/scene.rs, crates/tools/src/infer/curves.rs, crates/tools/src/tools/mod.rs, crates/tools/src/tools/select.rs]
 ---
 
 # Tape measure and guides

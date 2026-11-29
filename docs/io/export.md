@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/kernel/src/export.rs, crates/kernel/src/step_export.rs, crates/kernel/src/skp_export.rs, crates/kernel/src/job.rs, crates/model/src/export.rs, crates/model/src/paint.rs, crates/tools/src/editor/document.rs, apps/skraft/src/workspaces/common/dialogs/export.rs, apps/skraft/src/app/dialogs.rs, apps/skraft/src/app/frame.rs]
+code: [crates/kernel/src/export.rs, crates/kernel/src/step_export.rs, crates/kernel/src/skp_export.rs, crates/kernel/src/job.rs, crates/model/src/io/export.rs, crates/model/src/paint.rs, crates/tools/src/editor/document.rs, apps/skraft/src/workspaces/common/dialogs/export.rs, apps/skraft/src/app/dialogs.rs, apps/skraft/src/app/frame.rs]
 ---
 
 # Export
@@ -12,7 +12,7 @@ or as a **SketchUp** file (`.skp`), as faces. Decision record:
 
 ## What goes out
 
-`Document::export` (`crates/model/src/export.rs`) gathers the products of the whole model, or
+`Document::export` (`crates/model/src/io/export.rs`) gathers the products of the whole model, or
 of occurrence paths, the same for both formats (`ExportProduct`, `crates/kernel/src/export.rs`):
 
 - **The whole model**: the root, the top product, named after the document, in the model's axes.

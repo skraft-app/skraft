@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/kernel/src/skp.rs, crates/kernel/src/polyhedron.rs, crates/model/src/import.rs, crates/tools/src/editor/document.rs, apps/skraft/src/system/file.rs, apps/import/src/main.rs]
+code: [crates/kernel/src/skp.rs, crates/kernel/src/polyhedron.rs, crates/model/src/io/skp.rs, crates/tools/src/editor/document.rs, apps/skraft/src/system/file.rs, apps/import/src/main.rs]
 ---
 
 # SketchUp import
@@ -62,7 +62,7 @@ definition of 2668 faces, with SolidCore's former `step-brep`; the count rejects
 
 ## Model
 
-`Document::from_skp` (`crates/model/src/import.rs`): a node's faces make a part, its
+`Document::from_skp` (`crates/model/src/io/skp.rs`): a node's faces make a part, its
 instances an assembly; both: an assembly whose first occurrence is the part of its faces
 (« Name (faces) »). The fragment's root, named after the file, holds the model's own faces (a
 part) and its top instances; [`Operation::Insert`](step-import.md#insertion) places it.
@@ -87,7 +87,7 @@ type** of it when it has one (`ladb_opencutlist` › `type`, `SkpMaterial::ocl_t
 | 6 veneer | finish (its look) | covering « Placage » |
 | 7 machining | finish | finish |
 
-One item per material and type (`Items`, `crates/model/src/import.rs`): a material laid both
+One item per material and type (`Items`, `crates/model/src/io/skp.rs`): a material laid both
 ways is two items of one name. SketchUp 2026 keeps a material's dictionaries in its
 `materials/<name>/material.xml`, which skpwright does not read: the kernel reads the type there
 (`ocl_types_in_xml`), from the records for older files (quirk sheet

@@ -1,0 +1,196 @@
+//! The document: components — parts and assemblies — placed by occurrences
+//! (docs/model/data-model.md).
+//!
+//! The document is immutable piece by piece: components and solids sit behind `Arc`, so a
+//! clone shares everything and an operation copies only what it changes (`Arc::make_mut`).
+
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+use glam::DAffine3;
+use serde::{Deserialize, Serialize};
+
+use crate::props::{PropDef, Props};
+use skraft_i18n::t;
+
+use crate::settings::Settings;
+use skraft_kernel::Solid;
+
+use crate::{Error, Result};
+
+mod assembly;
+mod body;
+mod component;
+mod material;
+mod part;
+mod path;
+mod placed;
+
+pub use assembly::*;
+pub use body::*;
+pub use component::*;
+pub use material::*;
+pub use part::*;
+pub use path::*;
+pub use placed::*;
+
+/// A stable identifier, from one counter: unique across a document for components, within
+/// their assembly for occurrences and within their part for bodies (a copy of a component
+/// keeps them, docs/model/data-model.md).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct Id(pub u64);
+
+impl std::fmt::Display for Id {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "#{}", self.0)
+    }
+}
+
+/// `t` within a hair of the identity.
+pub(crate) fn is_identity(t: &DAffine3) -> bool {
+    t.abs_diff_eq(DAffine3::IDENTITY, 1e-12)
+}
+
+/// The whole model.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Document {
+    pub(crate) components: BTreeMap<Id, Arc<Component>>,
+    /// The root assembly: the model itself, never placed nor counted.
+    pub(crate) root: Id,
+    pub(crate) next_id: u64,
+    /// Display style and units, saved with the model.
+    #[serde(default)]
+    pub(crate) settings: Settings,
+    /// The materials, coverings and finishes parts are painted with, a table each
+    /// (docs/decisions/0057-materials-on-the-definition-typed-sources.md).
+    #[serde(default, rename = "catalog", skip_serializing_if = "Catalog::is_empty")]
+    pub(crate) materials: Catalog,
+    /// The definitions of the properties (docs/model/properties.md), by key: optional, a key
+    /// without one keeps its values as they are.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) prop_defs: BTreeMap<String, PropDef>,
+    /// The images of the materials' textures, by id ([`crate::Asset::id`]): only those a
+    /// material uses ([`Document::prune_assets`]).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty", with = "crate::io::file::solids::images")]
+    pub(crate) assets: BTreeMap<String, crate::Asset>,
+    /// The sheets of its drawing (docs/ui/drawing.md): shared by the history's snapshots.
+    #[serde(default, skip_serializing_if = "crate::drawing::Drawing::is_empty")]
+    pub(crate) drawing: Arc<crate::drawing::Drawing>,
+    /// While an operation runs in a group of bodies a node computes (the group itself or one
+    /// under it), the part standing for that group: its shape is not computed, the node computes
+    /// the group from its children afterwards (docs/model/bodies.md#body-nodes).
+    #[serde(skip)]
+    pub(crate) deferred: Option<Id>,
+}
+
+impl Default for Document {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Document {
+    /// An empty model.
+    pub fn new() -> Self {
+        Self::with_settings(Settings::default())
+    }
+
+    /// An empty model with these settings (the app's defaults for new models).
+    pub fn with_settings(settings: Settings) -> Self {
+        let root = Id(1);
+        let kind = ComponentKind::Assembly(Assembly::default());
+        let c = Component {
+            id: root,
+            name: t!("default_name.model"),
+            named: true,
+            kind,
+            guides: Vec::new(),
+            behavior: Behavior::default(),
+            props: Props::default(),
+            source: Source::Made,
+        };
+        Document {
+            components: BTreeMap::from([(root, Arc::new(c))]),
+            root,
+            next_id: 2,
+            settings,
+            materials: Catalog::default(),
+            prop_defs: BTreeMap::new(),
+            assets: BTreeMap::new(),
+            drawing: Arc::default(),
+            deferred: None,
+        }
+    }
+
+    pub fn settings(&self) -> &Settings {
+        &self.settings
+    }
+
+    pub fn root(&self) -> Id {
+        self.root
+    }
+
+    /// The id the next thing made will take. It goes back with an undo: the ids of the steps
+    /// undone are handed out again.
+    pub fn next_id(&self) -> u64 {
+        self.next_id
+    }
+
+    pub fn root_assembly(&self) -> &Assembly {
+        // The root is always an assembly: `new` makes it, files are checked, no operation
+        // changes it.
+        self.assembly(self.root).expect("the root is an assembly")
+    }
+
+    pub fn component(&self, id: Id) -> Result<&Component> {
+        self.components.get(&id).map(|c| &**c).ok_or(Error::NotFound(id))
+    }
+
+    pub fn assembly(&self, id: Id) -> Result<&Assembly> {
+        self.component(id)?.as_assembly().ok_or(Error::NotAnAssembly(id))
+    }
+
+    pub fn part(&self, id: Id) -> Result<&Part> {
+        self.component(id)?.as_part().ok_or(Error::NotAPart(id))
+    }
+
+    /// Every component but the root, in id order.
+    pub fn components(&self) -> impl Iterator<Item = &Component> {
+        self.components.values().map(|c| &**c).filter(|c| c.id != self.root)
+    }
+
+    pub(crate) fn fresh_id(&mut self) -> Id {
+        let id = Id(self.next_id);
+        self.next_id += 1;
+        id
+    }
+
+    /// A part of the single positive body `solid`, unplaced, its definition and body named
+    /// with fresh ids.
+    pub(crate) fn plain_part(&mut self, solid: Arc<Solid>) -> Part {
+        let def = self.fresh_id();
+        Part::new(def, self.fresh_id(), solid)
+    }
+
+    pub(crate) fn component_mut(&mut self, id: Id) -> Result<&mut Component> {
+        self.components.get_mut(&id).map(Arc::make_mut).ok_or(Error::NotFound(id))
+    }
+
+    pub(crate) fn assembly_mut(&mut self, id: Id) -> Result<&mut Assembly> {
+        match &mut self.component_mut(id)?.kind {
+            ComponentKind::Assembly(a) => Ok(a),
+            ComponentKind::Part(_) => Err(Error::NotAnAssembly(id)),
+        }
+    }
+
+    pub(crate) fn part_mut(&mut self, id: Id) -> Result<&mut Part> {
+        match &mut self.component_mut(id)?.kind {
+            ComponentKind::Part(p) => Ok(p),
+            ComponentKind::Assembly(_) => Err(Error::NotAPart(id)),
+        }
+    }
+}
+
+/// The deepest nesting walked; deeper is treated as a cycle.
+pub const MAX_DEPTH: usize = 64;

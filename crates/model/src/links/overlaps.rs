@@ -9,8 +9,8 @@ use std::sync::Arc;
 use glam::{DAffine3, DVec3};
 use skraft_kernel::{Job, Output, Solid};
 
+use super::imprints::{boxes_meet, placed_box};
 use crate::document::{Document, Id, MAX_DEPTH};
-use crate::imprints::{boxes_meet, placed_box};
 use crate::links::{LinkSource, LinkState};
 use crate::ops::Recorder;
 use crate::{FastMap, FastSet};

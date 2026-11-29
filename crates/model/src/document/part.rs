@@ -1,0 +1,330 @@
+//! A part: its bodies and their definitions, its shape, what paints it (docs/model/bodies.md).
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
+
+use glam::DAffine3;
+use serde::{Deserialize, Serialize};
+
+use skraft_kernel::Solid;
+
+use crate::Error;
+
+use super::{Body, BodyDef, Family, Id, Seen, Sign, is_identity, name_base, numbered_name};
+
+/// A part: the union of its positive bodies minus the union of its negative ones, every body
+/// placed in the part's own axes (docs/model/data-model.md, docs/model/data-model.md, docs/model/bodies.md). A body is an
+/// occurrence of one of the part's body definitions: copies share theirs, a change to its shape
+/// shows in every one.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Part {
+    /// The shapes of the bodies, each used by one body at least.
+    pub defs: Vec<BodyDef>,
+    pub bodies: Vec<Body>,
+    /// The part as last computed from its bodies; absent when it is its single positive body,
+    /// unplaced (no kernel). A cache saved with the file: the bodies are the source.
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::io::file::solid_opt")]
+    pub(crate) shape: Option<Arc<Solid>>,
+    /// The bodies whose boolean failed when the shape was computed: skipped, the others
+    /// computed (docs/model/data-model.md). Part of the same cache.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub(crate) failed: BTreeSet<Id>,
+    /// What the part is made of, a material of a part's type (docs/render/look.md): counted,
+    /// and seen under its finish.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub material: Option<Id>,
+    /// What the part looks like, a finish, over its material.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub finish: Option<Id>,
+    /// The veneers and edges of single faces of the shape, by their index in its record. A
+    /// boolean renumbers faces: an index may then name another face, or none (ignored).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub coverings: BTreeMap<u32, Id>,
+    /// The finishes of single faces, by their index as [`Part::coverings`]: over the face's
+    /// covering, else over the part.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub faces: BTreeMap<u32, Id>,
+}
+
+impl Part {
+    /// A part of the single positive body `solid`, unplaced: its definition `def`, its body
+    /// `id`.
+    pub fn new(def: Id, id: Id, solid: Arc<Solid>) -> Self {
+        Part::of_body(BodyDef::new(def, solid), Body::new(id, def, Sign::Positive, DAffine3::IDENTITY))
+    }
+
+    /// A part of the single positive body `body`, of `def`; computed when it is placed.
+    pub(crate) fn of_body(def: BodyDef, body: Body) -> Self {
+        Part {
+            defs: vec![def],
+            bodies: vec![body],
+            shape: None,
+            failed: BTreeSet::new(),
+            material: None,
+            finish: None,
+            coverings: BTreeMap::new(),
+            faces: BTreeMap::new(),
+        }
+    }
+
+    /// Settles the automatic names of its body definitions (docs/model/bodies.md#body-names): each its
+    /// nature's, numbered from #1, unique in the part — one of another nature (an extrusion
+    /// stretched askew is a free solid now), or taken by an earlier definition (a copy made
+    /// unique), or none yet, numbered anew. Whether one changed.
+    pub(crate) fn settle_names(&mut self) -> bool {
+        if self.names_settled() {
+            return false;
+        }
+        let mut taken: crate::FastSet<String> = self.defs.iter().filter(|d| d.named).map(|d| d.name.clone()).collect();
+        let mut renamed = vec![false; self.defs.len()];
+        for (i, d) in self.defs.iter().enumerate() {
+            if !d.named && !(name_base(&d.name) == d.nature().base() && d.name.contains('#') && taken.insert(d.name.clone())) {
+                renamed[i] = true;
+            }
+        }
+        for (d, renamed) in self.defs.iter_mut().zip(renamed) {
+            if renamed {
+                d.name = numbered_name(&d.nature().base(), 1, |n| taken.contains(n));
+                taken.insert(d.name.clone());
+            }
+        }
+        true
+    }
+
+    /// Whether its automatic names are settled ([`Part::settle_names`]), without allocating
+    /// for the usual few definitions (many: not known, settled again).
+    pub(super) fn names_settled(&self) -> bool {
+        self.defs.len() <= 32
+            && self.defs.iter().enumerate().all(|(i, d)| {
+                d.named
+                    || (d.name.contains('#')
+                        && name_base(&d.name) == d.nature().base()
+                        && !self.defs[..i].iter().any(|e| e.name == d.name)
+                        && !self.defs[i + 1..].iter().any(|e| e.named && e.name == d.name))
+            })
+    }
+
+    /// The part as it is drawn and used: its bodies combined.
+    pub fn shape(&self) -> &Arc<Solid> {
+        match &self.shape {
+            Some(s) => s,
+            // The single positive body is the shape (`is_plain`).
+            None => self.solid_of(&self.bodies[0]),
+        }
+    }
+
+    pub fn def(&self, id: Id) -> Option<&BodyDef> {
+        self.defs.iter().find(|d| d.id == id)
+    }
+
+    /// The definition of `b`, a body of this part (a part read or changed keeps every body's).
+    pub fn def_of(&self, b: &Body) -> &BodyDef {
+        self.def(b.def).expect("a body's definition is in its part")
+    }
+
+    /// The solid of `b`, in its own axes.
+    pub fn solid_of(&self, b: &Body) -> &Arc<Solid> {
+        &self.def_of(b).solid
+    }
+
+    /// The profile `b`'s solid is built from, if any.
+    pub fn profile_of(&self, b: &Body) -> Option<&crate::BodyProfile> {
+        self.def_of(b).profile.as_ref()
+    }
+
+    /// How many bodies use the definition `def`, those of groups included (a group's children
+    /// counted once, however many copies of the group there are).
+    pub fn copies_of(&self, def: Id) -> usize {
+        self.all_bodies().filter(|b| b.def == def).count()
+    }
+
+    /// Every body of the part: its own, then those of the groups they lead to, at any depth
+    /// (each group's once, however many copies of it there are).
+    pub fn all_bodies(&self) -> impl Iterator<Item = &Body> {
+        let used = used_defs(&self.defs, &self.bodies);
+        self.bodies.iter().chain(self.defs.iter().filter(move |d| used.contains(&d.id)).flat_map(|d| d.children()))
+    }
+
+    /// The bodies of the group `def` uses (none for a leaf or an unknown definition).
+    pub fn children_of(&self, def: Id) -> &[Body] {
+        self.def(def).map_or(&[], |d| d.children())
+    }
+
+    /// The group definitions the bodies `group` lead through (the part's own body first, each
+    /// a group's, the next one among its children), and the last one's placement in the part's
+    /// axes.
+    pub fn group_chain(&self, group: &[Id]) -> crate::Result<(Vec<Id>, DAffine3)> {
+        let mut chain = Vec::with_capacity(group.len());
+        let mut placed = DAffine3::IDENTITY;
+        let mut bodies: &[Body] = &self.bodies;
+        for id in group {
+            let b = bodies.iter().find(|b| b.id == *id).ok_or(Error::NotFound(*id))?;
+            let d = self.def(b.def).filter(|d| d.is_group()).ok_or(Error::NotFound(*id))?;
+            placed *= b.placement;
+            chain.push(d.id);
+            bodies = d.children();
+        }
+        Ok((chain, placed))
+    }
+
+    /// The group `def` (one of this part's) seen as a part: its children as the bodies, its
+    /// result as the shape, every definition of the part.
+    pub(crate) fn group_as_part(&self, def: &BodyDef) -> Part {
+        let g = def.group.clone().unwrap_or_default();
+        let mut p = Part {
+            defs: self.defs.clone(),
+            bodies: g.children,
+            shape: None,
+            failed: g.failed,
+            material: self.material,
+            finish: self.finish,
+            coverings: BTreeMap::new(),
+            faces: BTreeMap::new(),
+        };
+        // Only a plain part reads its shape from its body: an emptied group has none to read.
+        if !p.is_plain() {
+            p.shape = Some(def.solid.clone());
+        }
+        p
+    }
+
+    /// Drops the definitions no body uses, through groups.
+    pub(crate) fn drop_unused_defs(&mut self) {
+        let used = used_defs(&self.defs, &self.bodies);
+        self.defs.retain(|d| used.contains(&d.id));
+    }
+
+    /// Is the part its single positive body, unplaced: its own shape, with no kernel?
+    pub fn is_plain(&self) -> bool {
+        matches!(&self.bodies[..], [b] if b.sign == Sign::Positive && is_identity(&b.placement))
+    }
+
+    /// Is the part its single positive body, placed or not: its shape that body's, its faces
+    /// in the same order (docs/decisions/0054-changing-a-components-axes.md)?
+    /// What the part shows where its faces have nothing of their own: its finish over its
+    /// material (docs/render/look.md#palette-and-materials).
+    pub fn shown(&self) -> Seen {
+        Seen { under: self.material, over: self.finish }
+    }
+
+    /// What each face with something of its own (a covering, a finish) shows: its
+    /// finish, else the part's, over its covering, else the part's material.
+    pub fn faces_shown(&self) -> BTreeMap<u32, Seen> {
+        let faces = self.coverings.keys().chain(self.faces.keys());
+        faces
+            .map(|f| {
+                let under = self.coverings.get(f).copied().or(self.material);
+                (*f, Seen { under, over: self.faces.get(f).copied().or(self.finish) })
+            })
+            .collect()
+    }
+
+    /// Every material and finish it holds, each slot's (a material may come twice).
+    pub fn materials_held(&self) -> impl Iterator<Item = Id> + '_ {
+        self.material.into_iter().chain(self.finish).chain(self.coverings.values().copied()).chain(self.faces.values().copied())
+    }
+
+    /// The slot of `layer`, on the part.
+    pub(crate) fn slot_mut(&mut self, layer: Family) -> Option<&mut Option<Id>> {
+        match layer {
+            Family::Material => Some(&mut self.material),
+            Family::Finish => Some(&mut self.finish),
+            Family::Covering => None,
+        }
+    }
+
+    /// The faces' slots of `layer`.
+    pub(crate) fn faces_mut(&mut self, layer: Family) -> Option<&mut BTreeMap<u32, Id>> {
+        match layer {
+            Family::Covering => Some(&mut self.coverings),
+            Family::Finish => Some(&mut self.faces),
+            Family::Material => None,
+        }
+    }
+
+    pub fn is_one_body(&self) -> bool {
+        matches!(&self.bodies[..], [b] if b.sign == Sign::Positive)
+    }
+
+    pub fn body(&self, id: Id) -> Option<&Body> {
+        self.bodies.iter().find(|b| b.id == id)
+    }
+
+    /// The body `id`, the part's own or a group's (ids are unique in the whole part).
+    pub fn any_body(&self, id: Id) -> Option<&Body> {
+        let groups = self.defs.iter().filter_map(|d| d.group.as_ref()).flat_map(|g| g.children.iter());
+        self.bodies.iter().chain(groups).find(|b| b.id == id)
+    }
+
+    /// The body `id`, the part's own or a group's, to change.
+    pub(crate) fn any_body_mut(&mut self, id: Id) -> Option<&mut Body> {
+        let groups = self.defs.iter_mut().filter_map(|d| d.group.as_mut()).flat_map(|g| g.children.iter_mut());
+        self.bodies.iter_mut().chain(groups).find(|b| b.id == id)
+    }
+
+    pub fn positives(&self) -> impl Iterator<Item = &Body> {
+        self.bodies.iter().filter(|b| b.sign == Sign::Positive)
+    }
+
+    pub fn negatives(&self) -> impl Iterator<Item = &Body> {
+        self.bodies.iter().filter(|b| b.sign == Sign::Negative)
+    }
+
+    /// Its intersections (∩ bodies), each limiting it (docs/decisions/0045-intersection-a-third-sign.md).
+    pub fn intersects(&self) -> impl Iterator<Item = &Body> {
+        self.bodies.iter().filter(|b| b.sign == Sign::Intersect)
+    }
+
+    /// The first positive body with a profile: the one the Profile tool edits for now.
+    pub fn profiled(&self) -> Option<&Body> {
+        self.positives().find(|b| self.profile_of(b).is_some())
+    }
+
+    /// Did the body `id` fail, the last time the shape (or its group) was computed?
+    pub fn is_failed(&self, id: Id) -> bool {
+        self.failed.contains(&id)
+            || self.defs.iter().any(|d| d.group.as_ref().is_some_and(|g| g.failed.contains(&id)))
+            || self.refusal_of(id).is_some()
+    }
+
+    /// Why the body node `id` (at any depth) left its children's result as it was, when it did
+    /// (docs/decisions/0042-body-nodes-operators.md).
+    pub fn refusal_of(&self, id: Id) -> Option<&skraft_kernel::names::NodeRefusal> {
+        let body = self.bodies.iter().chain(self.defs.iter().flat_map(|d| d.children())).find(|b| b.id == id)?;
+        self.def(body.def)?.group.as_ref()?.refused.as_ref()
+    }
+
+    /// Is the body `b` computed as it should be, all it holds too (nothing failed, no node
+    /// refused)?
+    pub(crate) fn is_sound(&self, b: &Body) -> bool {
+        fn sound(p: &Part, b: &Body, depth: usize) -> bool {
+            !p.is_failed(b.id) && depth <= crate::MAX_DEPTH && p.def_of(b).children().iter().all(|c| sound(p, c, depth + 1))
+        }
+        sound(self, b, 0)
+    }
+
+    /// Does it hold more than one plain body: several, or a group or node?
+    pub fn has_tree(&self) -> bool {
+        self.bodies.len() > 1 || self.bodies.iter().any(|b| self.def_of(b).is_group())
+    }
+
+    /// How many separate lumps of material the shape holds: a part is one piece, more
+    /// is an error the user has to correct (docs/model/bodies.md).
+    pub fn pieces(&self) -> usize {
+        self.shape().pieces()
+    }
+}
+
+/// The definitions `bodies` use, through groups (`defs` the part's).
+pub(crate) fn used_defs(defs: &[BodyDef], bodies: &[Body]) -> BTreeSet<Id> {
+    let mut used = BTreeSet::new();
+    let mut stack: Vec<Id> = bodies.iter().map(|b| b.def).collect();
+    while let Some(id) = stack.pop() {
+        if used.insert(id)
+            && let Some(d) = defs.iter().find(|d| d.id == id)
+        {
+            stack.extend(d.children().iter().map(|b| b.def));
+        }
+    }
+    used
+}

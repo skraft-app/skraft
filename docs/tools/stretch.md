@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/tools/src/tools/stretch.rs, crates/model/src/stretch.rs, crates/model/src/ops.rs, crates/model/src/document.rs, crates/kernel/src/stretch.rs, crates/tools/src/scene.rs, crates/tools/src/editor/mod.rs]
+code: [crates/tools/src/tools/stretch.rs, crates/model/src/stretch.rs, crates/model/src/ops/stretch.rs, crates/model/src/document/component.rs, crates/kernel/src/stretch.rs, crates/tools/src/scene.rs, crates/tools/src/editor/mod.rs]
 ---
 
 # Stretch

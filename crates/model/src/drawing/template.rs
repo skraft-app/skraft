@@ -22,7 +22,7 @@ fn without_views(elements: &[Element]) -> Vec<Element> {
 /// composition saved twice has the same one, and a document holding it knows it when it comes back.
 fn source_of(b: &Composition) -> Option<String> {
     let kept = Composition { elements: without_views(&b.elements), source: None, ..b.clone() };
-    serde_json::to_vec(&kept).ok().map(|json| crate::assets::id_of(&json))
+    serde_json::to_vec(&kept).ok().map(|json| crate::io::assets::id_of(&json))
 }
 
 impl Document {

@@ -22,7 +22,7 @@ fn read(bytes: &[u8]) -> StepImport {
     }
 }
 
-const ASSEMBLY: &[u8] = include_bytes!("../../kernel/tests/fixtures/assembly.step");
+const ASSEMBLY: &[u8] = include_bytes!("../../../kernel/tests/fixtures/assembly.step");
 
 #[test]
 fn a_step_file_becomes_parts_and_assemblies() {

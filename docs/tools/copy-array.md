@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/tools/src/tools/handle.rs, crates/tools/src/tools/copying.rs, crates/tools/src/tools/copy_line.rs, crates/tools/src/tools/copy_grid.rs, crates/tools/src/tools/distribute.rs, crates/model/src/ops.rs]
+code: [crates/tools/src/tools/handle.rs, crates/tools/src/tools/copying.rs, crates/tools/src/tools/copy_line.rs, crates/tools/src/tools/copy_grid.rs, crates/tools/src/tools/distribute.rs, crates/model/src/ops/]
 ---
 
 # Copy along a line, copy along a grid, distribute

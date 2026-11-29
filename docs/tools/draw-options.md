@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/tools/src/tools/shapes.rs, crates/tools/src/tools/mod.rs, crates/tools/src/editor/mod.rs, crates/model/src/ops.rs]
+code: [crates/tools/src/tools/shapes.rs, crates/tools/src/tools/mod.rs, crates/tools/src/editor/mod.rs, crates/model/src/ops/]
 ---
 
 # Drawing in a part's assembly, with its material

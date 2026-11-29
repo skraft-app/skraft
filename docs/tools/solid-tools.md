@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/tools/src/tools/boolean.rs, crates/model/src/boolean.rs, crates/model/src/ops.rs]
+code: [crates/tools/src/tools/boolean.rs, crates/model/src/boolean.rs, crates/model/src/ops/]
 ---
 
 # Solid tools: union, subtract, intersect

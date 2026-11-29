@@ -16,8 +16,8 @@ use glam::{DMat3, DVec3};
 use skraft_model::kernel::{Job, Output, Task};
 use skraft_model::{Document, Family, ImportReport, MaterialKind};
 
-const CABINET: &[u8] = include_bytes!("../../kernel/tests/fixtures/cabinet.skp");
-const CABINET_2017: &[u8] = include_bytes!("../../kernel/tests/fixtures/cabinet-2017.skp");
+const CABINET: &[u8] = include_bytes!("../../../kernel/tests/fixtures/cabinet.skp");
+const CABINET_2017: &[u8] = include_bytes!("../../../kernel/tests/fixtures/cabinet-2017.skp");
 
 fn import(bytes: &[u8]) -> (Document, ImportReport) {
     let job = Job { inputs: Vec::new(), tasks: vec![Task::ImportSkp { bytes: bytes.to_vec() }] };
@@ -102,7 +102,7 @@ fn a_file_that_is_no_skp_model_is_refused() {
 /// (inside). Its instance painted « Bois », a texture of 100 × 50 mm.
 #[test]
 fn faces_take_the_material_of_their_side_facing_out_and_textures_come_along() {
-    let (doc, report) = import(include_bytes!("../../kernel/tests/fixtures/painted.skp"));
+    let (doc, report) = import(include_bytes!("../../../kernel/tests/fixtures/painted.skp"));
     assert_eq!(report.painted, 2);
     let cube = doc.components().find(|c| c.name == "Cube").unwrap();
     let part = cube.as_part().unwrap();
@@ -142,7 +142,7 @@ fn faces_take_the_material_of_their_side_facing_out_and_textures_come_along() {
 /// « Charnière » (5, hardware) and in « Rainure ».
 #[test]
 fn opencutlist_types_put_materials_where_they_go() {
-    let (doc, _) = import(include_bytes!("../../kernel/tests/fixtures/ocl-materials.skp"));
+    let (doc, _) = import(include_bytes!("../../../kernel/tests/fixtures/ocl-materials.skp"));
     let item = |id: Option<skraft_model::Id>| id.map(|m| doc.material(m).unwrap()).map(|m| (m.name.as_str(), m.kind));
     let parts = |name: &str| {
         let mut v: Vec<_> = doc.components().filter(|c| c.name.starts_with(name)).filter_map(|c| c.as_part()).collect();

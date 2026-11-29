@@ -2,21 +2,16 @@
 //! placed by occurrences, the operations that change it, its undo history and its file
 //! format. See docs/model/data-model.md–docs/model/undo.md and docs/io/file-format.md.
 
-mod assets;
 mod axes;
 mod boolean;
 mod clipboard;
 mod dimensions;
 mod document;
 pub mod drawing;
-mod export;
 pub mod expr;
 mod fast_hash;
-mod file;
 mod history;
-mod import;
-mod imprints;
-mod link_overlaps;
+mod io;
 mod links;
 pub mod measure;
 mod moves;
@@ -25,26 +20,12 @@ mod paint;
 mod profile;
 pub mod props;
 mod settings;
-mod step;
 mod stretch;
 mod weld;
 
 #[cfg(test)]
-mod axes_tests;
-#[cfg(test)]
-mod drawing_tests;
-#[cfg(test)]
-mod intersect_tests;
-#[cfg(test)]
-mod link_tests;
-#[cfg(test)]
-mod moves_tests;
-#[cfg(test)]
-mod node_tests;
-#[cfg(test)]
 mod tests;
 
-pub use assets::{Asset, ImageKind};
 pub use clipboard::BodyFragment;
 pub use dimensions::{Anchor, DimKind, Dimension, Entity, Found, Orient, part_names};
 pub use document::{
@@ -56,13 +37,15 @@ pub use drawing::{
     Border, Composition, Container, Corner, Crop, Direction, Drawing, Element, ElementKind, FieldOn, Frame, Look, Paper, Perspective,
     Place, Placed, Presentation, Projection, Resolved, Sheet, Side, Subject, View, ViewKind, ViewStyle, field_key, text_fields,
 };
-pub use export::{ExportFormat, ExportPlan};
 pub use fast_hash::{FastBuild, FastHasher, FastMap, FastSet};
-pub use file::{Content, EXTENSION, FORMAT, FileView, SeenBoard, SeenCamera, SeenProjection, VERSION};
 pub use history::History;
-pub use import::ImportReport;
-pub use imprints::{ImprintPair, ImprintPlan, ImprintProbe, ImprintRecipe};
-pub use link_overlaps::{LinkOverlap, LinkOverlaps, OverlapMemo, OverlapProbe};
+pub use io::assets::{Asset, ImageKind};
+pub use io::export::{ExportFormat, ExportPlan};
+pub use io::file::{Content, EXTENSION, FORMAT, FileView, SeenBoard, SeenCamera, SeenProjection, VERSION};
+pub use io::skp::ImportReport;
+pub use io::step::StepReport;
+pub use links::imprints::{ImprintPair, ImprintPlan, ImprintProbe, ImprintRecipe};
+pub use links::overlaps::{LinkOverlap, LinkOverlaps, OverlapMemo, OverlapProbe};
 pub use links::{Followed, Link, LinkMap, LinkSource, LinkState, LinkStatus};
 pub use ops::{Applied, BodiesTo, Boolean, MAX_ARRAY, NodeRaw, Operation, Outcome, Prepared, RawAsk, Scope, Warning};
 pub use paint::{Coat, compose};
@@ -72,7 +55,6 @@ pub use settings::{APPROX, Display, LengthUnit, Section, Settings, Units};
 use skraft_i18n::t;
 pub use skraft_kernel as kernel;
 pub use skraft_kernel::Primitive;
-pub use step::StepReport;
 pub use stretch::StretchedPart;
 pub use stretch::{BodyStretch, DefChange};
 pub use weld::{WELD, Weld};
@@ -355,7 +337,7 @@ impl std::fmt::Display for FileError {
             FileError::MissingEntry(entry) => t!("error.file.missing_entry", entry = entry),
             FileError::TooLarge => t!("error.file.too_large"),
             FileError::NotSkraft(format) => t!("error.file.not_skraft", format = format),
-            FileError::TooNew(version) => t!("error.file.too_new", version = version, supported = file::VERSION),
+            FileError::TooNew(version) => t!("error.file.too_new", version = version, supported = io::file::VERSION),
             FileError::RootNotAssembly => t!("error.file.root_not_assembly"),
             FileError::BadComponentId(id) => t!("error.file.bad_component_id", id = id),
             FileError::BadBodyId(id) => t!("error.file.bad_body_id", id = id),
