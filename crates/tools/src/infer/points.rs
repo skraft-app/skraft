@@ -144,6 +144,9 @@ pub(super) fn infer_points(scene: &DisplayScene, camera: &Camera, size: DVec2, p
     for &c in q.box_corners {
         offer(c, InferKind::BoxCorner, None, None, Vec::new());
     }
+    for &c in q.tool_points {
+        offer(c, InferKind::Endpoint, None, None, Vec::new());
+    }
     // The middle of the two tracked points, offered last: a feature at the same place keeps
     // its edge.
     if let [a, b] = q.tracked {

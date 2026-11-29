@@ -9,7 +9,9 @@
 //! on screen, then the nearest to the eye; a point hidden behind the scene is skipped.
 //!
 //! A point hovered a while is **tracked**: its axes are inferred too, and where two lines of
-//! different origins cross. The middle of two tracked points is a point to infer.
+//! different origins cross. The middle of two tracked points is a point to infer. The points
+//! a tool has placed itself (the Prism's corners, not geometry yet) are endpoints, tracked
+//! from the start.
 //!
 //! A **lock** (an arrow key, or Shift held on a line) keeps the point on one line: a feature
 //! hovered is then projected onto it ("aligned with that corner"), an edge it crosses gives
@@ -377,9 +379,12 @@ pub struct Query<'a> {
     pub tool_line: Option<(DVec3, DVec3)>,
     /// The corners of the box of what the tool takes (world), offered as [`InferKind::BoxCorner`].
     pub box_corners: &'a [DVec3],
+    /// The points the tool has placed itself (world; the Prism's corners): offered as
+    /// endpoints, their axes inferred as a tracked point's.
+    pub tool_points: &'a [DVec3],
 }
 
-/// Where an axis of a tracked point crosses the locked line
+/// Where an axis of a tracked point (or of a point the tool placed) crosses the locked line
 /// `l`, nearest on screen within the aperture to `at` (the cursor's point on the line, so
 /// that it runs along it): the point, and that axis.
 fn locked_crossing(camera: &Camera, size: DVec2, screen: &Projector, at: DVec2, q: &Query<'_>, l: &Line) -> Option<(DVec3, Line)> {

@@ -72,6 +72,9 @@ height.
   first corner lies on, else the upright plane through both); with two, the plane through
   them and the cursor's point; from three on (or from the first arc) it is set, and the
   cursor's point is brought onto it. A plane locked at the first point overrides all of this.
+  The placed corners are the inference's own points ([Inferences](inferences.md), `tool_points`):
+  their axes are inferred from the start, so the cursor aligns on a corner along an axis (a
+  locked one too), that corner ringed as a tracked point.
   From three corners, the cursor within 10 px of a placed corner snaps to it (on the locked
   axis, its foot there); from two, off any feature, it snaps to the foot of a placed corner on
   the line from the last one (OCL's alignment), that corner ringed as a tracked point and the

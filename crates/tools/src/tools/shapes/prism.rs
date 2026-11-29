@@ -13,6 +13,7 @@
 //!   corners on (or from the first arc). From three corners, the cursor snaps to a placed corner
 //!   near it, and a click there closes the outline (as a double-click, or Enter); from two, it
 //!   snaps to the foot of a placed corner on the line it draws (OCL's alignment).
+//!   The placed corners are the inference's own points: their axes inferred, a locked line too.
 //! - Sides: the choice « Tracé » (Tab) — a line, an arc tangent to the side before, or an arc
 //!   by two points (its end, then its bulge, SketchUp's). SolidCraft's gesture switches lines
 //!   and tangent arcs: leave the last corner, come back onto it and rest there. The side closing
@@ -667,7 +668,20 @@ impl PrismTool {
             return Some((cursor(q, n, None, None), Some(inf).filter(|i| i.kind != InferKind::OnPlane)));
         }
         let plane = (cx.to_world(a), dir_to_world(cx, c.n));
-        let inf = cx.infer_from(px, |_| true, Some(plane), cx.to_world(a), lock)?;
+        // The placed corners as the inference's points (endpoints, their axes tracked): the
+        // cursor aligns on them along an axis, and a locked line takes their foot.
+        let points: Vec<DVec3> = c.along.iter().filter(|p| **p != a).map(|p| cx.to_world(*p)).collect();
+        let mut inf = cx.infer_from_points(px, |_| true, Some(plane), cx.to_world(a), lock, &points)?;
+        if inf.kind == InferKind::Endpoint
+            && let Some(i) = c.along.iter().position(|p| cx.to_world(*p).distance(inf.point) < 1e-9)
+        {
+            // On a placed corner: closing there, once the outline can close; else not a point
+            // to place (it would come back on a corner).
+            if self.closable(c) {
+                return Some((cursor(c.along[i], c.n, Some(i), None), None));
+            }
+            inf = cx.infer_from(px, |_| true, Some(plane), cx.to_world(a), lock)?;
+        }
         let q = cx.to_axes(inf.point);
         let (mut p, n, snap) = match (k, c.locked) {
             // A plane locked: the point brought onto it.
@@ -1337,6 +1351,15 @@ impl Tool for PrismTool {
                     if let Some(q) = cur.aligned {
                         d.marker(q, PointMarker::Tracked { to: Some(cur.p) });
                         d.mark(cur.p);
+                    }
+                    // On the axis of a placed corner: that corner ringed as a tracked point,
+                    // the dashed line from it to the cursor.
+                    if let Some(i) = &self.snap {
+                        for (origin, _) in [i.line, i.line2].into_iter().flatten() {
+                            if let Some(q) = c.along.iter().find(|q| **q != a && cx.to_world(**q).distance(origin) < 1e-9) {
+                                d.marker(*q, PointMarker::Tracked { to: Some(cur.p) });
+                            }
+                        }
                     }
                     // The mode by the cursor, for an arc (the inference's tip, on a bare point if
                     // nothing is inferred).
