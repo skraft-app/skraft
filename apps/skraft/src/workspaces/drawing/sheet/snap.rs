@@ -9,27 +9,35 @@ pub(super) struct Aim {
     pub(super) at: DVec2,
     /// The same on the sheet, where its marks are drawn; `along_x` and `along_y` are too.
     pub(super) mark: DVec2,
-    /// Snapped on a point (an element's corner or end, a view's vertex or frame corner).
-    pub(super) point: bool,
+    /// Snapped on a point: what it is.
+    pub(super) point: Option<SnapKind>,
     /// The point it is aligned with along the sheet's x (the same y), along its y (the same x).
     pub(super) along_x: Option<DVec2>,
     pub(super) along_y: Option<DVec2>,
 }
 
+/// What a point snapped on is, which its marker tells (docs/ui/drawing.md#snapping).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum SnapKind {
+    /// A rectangle's or an image's corner, a line's end, a view's vertex or frame corner.
+    End,
+    /// A circle's centre, the paper's.
+    Center,
+    /// A circle's right, top, left or bottom point.
+    Quadrant,
+}
+
+/// A point snapped on (on the sheet), and what it is.
+pub(super) type Snap = (DVec2, SnapKind);
+
 /// The points of sheet `sheet` a point snaps on, and those it aligns with: rectangles' and
 /// images' corners, circles' centres and quadrants, lines' ends, views' frame corners (both);
 /// views' vertices (snapped on only: so many would align everywhere), through its occurrences; not
 /// those of `skip` (right in the level `open`), nor what is hidden.
-pub(super) fn snap_points(
-    e: &Editor,
-    d: &Drawing,
-    views: &mut ViewsCache,
-    sheet: Id,
-    open: &[Id],
-    skip: &[Id],
-) -> (Vec<DVec2>, Vec<DVec2>) {
-    let (mut on, mut align) = (Vec::new(), Vec::new());
-    let Some(s) = d.sheet(sheet) else { return (on, align) };
+pub(super) fn snap_points(e: &Editor, d: &Drawing, views: &mut ViewsCache, sheet: Id, open: &[Id], skip: &[Id]) -> (Vec<Snap>, Vec<DVec2>) {
+    // The points aligned with, snapped on too.
+    let (mut on, mut align) = (Vec::new(), Vec::<Snap>::new());
+    let Some(s) = d.sheet(sheet) else { return (on, Vec::new()) };
     let corners = |lo: DVec2, hi: DVec2| [lo, DVec2::new(hi.x, lo.y), hi, DVec2::new(lo.x, hi.y)];
     for shown in d.placed(s.id) {
         if shown.hidden || shown.under(open).is_some_and(|u| skip.contains(&u)) {
@@ -39,38 +47,39 @@ pub(super) fn snap_points(
         let el = shown.element;
         match &el.kind {
             ElementKind::Rect { min, max } | ElementKind::Image { min, max, .. } => {
-                align.extend(corners(*min, *max).map(|q| t.transform_point2(q)));
+                align.extend(corners(*min, *max).map(|q| (t.transform_point2(q), SnapKind::End)));
             }
-            ElementKind::Line { from, to } => align.extend([*from, *to].map(|q| t.transform_point2(q))),
+            ElementKind::Line { from, to } => align.extend([*from, *to].map(|q| (t.transform_point2(q), SnapKind::End))),
             ElementKind::Circle { center, radius } => {
                 let r = *radius;
-                let points = [DVec2::ZERO, DVec2::X * r, DVec2::Y * r, DVec2::NEG_X * r, DVec2::NEG_Y * r];
-                align.extend(points.map(|q| t.transform_point2(*center + q)));
+                align.push((t.transform_point2(*center), SnapKind::Center));
+                let quadrants = [DVec2::X * r, DVec2::Y * r, DVec2::NEG_X * r, DVec2::NEG_Y * r];
+                align.extend(quadrants.map(|q| (t.transform_point2(*center + q), SnapKind::Quadrant)));
             }
             ElementKind::View(_) => {
                 let Some(r) = d.resolve_as(el.id, shown.projection) else { continue };
                 let data = views.get(e, el.id, &r);
                 let (lo, hi) = frame_of(&r, data.bx3.map(|(lo, hi)| (lo.truncate(), hi.truncate())));
-                align.extend(corners(lo, hi).map(|q| t.transform_point2(q)));
+                align.extend(corners(lo, hi).map(|q| (t.transform_point2(q), SnapKind::End)));
                 // Its vertices are placed as seen parallel.
                 if r.perspective.is_none() {
-                    on.extend(data.snaps(e, &r).vertices.iter().map(|v| t.transform_point2(v.3)));
+                    on.extend(data.snaps(e, &r).vertices.iter().map(|v| (t.transform_point2(v.3), SnapKind::End)));
                 }
             }
             _ => {}
         }
     }
     on.extend(align.iter().copied());
-    (on, align)
+    (on, align.into_iter().map(|(q, _)| q).collect())
 }
 
 /// Where a pointer at `p` aims (sheet millimetres, `reach` the snapping distance): the nearest
 /// point within reach; else aligned, along each axis apart, with the nearest point within
 /// reach of it (or `from`, where the shape started); else on the grid (step `grid`, 0: none).
-pub(super) fn aim_at(on: &[DVec2], align: &[DVec2], p: DVec2, reach: f64, from: Option<DVec2>, grid: f64) -> Aim {
-    let nearest = on.iter().map(|q| (*q, q.distance(p))).filter(|(_, dist)| *dist <= reach).min_by(|a, b| a.1.total_cmp(&b.1));
-    if let Some((q, _)) = nearest {
-        return Aim { at: q, point: true, ..Aim::default() };
+pub(super) fn aim_at(on: &[Snap], align: &[DVec2], p: DVec2, reach: f64, from: Option<DVec2>, grid: f64) -> Aim {
+    let nearest = on.iter().map(|q| (*q, q.0.distance(p))).filter(|(_, dist)| *dist <= reach).min_by(|a, b| a.1.total_cmp(&b.1));
+    if let Some(((q, kind), _)) = nearest {
+        return Aim { at: q, point: Some(kind), ..Aim::default() };
     }
     let mut aim = Aim { at: p, ..Aim::default() };
     let cands = || align.iter().copied().chain(from);
@@ -126,7 +135,7 @@ pub(super) fn aim_for(
 }
 
 /// [`aim_at`], `lock` keeping a line horizontal or vertical from `from`.
-fn aim_on_sheet(on: &[DVec2], align: &[DVec2], p: DVec2, reach: f64, from: Option<DVec2>, grid: f64, lock: bool) -> Aim {
+fn aim_on_sheet(on: &[Snap], align: &[DVec2], p: DVec2, reach: f64, from: Option<DVec2>, grid: f64, lock: bool) -> Aim {
     match from {
         Some(f) if lock => {
             // Along the axis through its start: only the other coordinate snaps.
@@ -154,7 +163,7 @@ pub(super) struct Moving {
     /// Its box on the sheet as it was, if it has one.
     pub(super) bounds: Option<(DVec2, DVec2)>,
     /// The sheet's points it snaps on and aligns with, what moves with it left out.
-    pub(super) on: Vec<DVec2>,
+    pub(super) on: Vec<Snap>,
     pub(super) align: Vec<DVec2>,
     /// The paper's centre, which its box's middle snaps on.
     pub(super) centre: Option<DVec2>,
@@ -224,7 +233,7 @@ impl Moving {
 /// axes it can move along. The offset, and the marks to draw.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn aim_box(
-    on: &[DVec2],
+    on: &[Snap],
     align: &[DVec2],
     centre: Option<DVec2>,
     lo: DVec2,
@@ -239,13 +248,13 @@ pub(super) fn aim_box(
     if free == (true, true) {
         let refs = [lo, DVec2::new(hi.x, lo.y), hi, DVec2::new(lo.x, hi.y), middle];
         let best = centre
-            .map(|q| (middle, q, middle.distance(q)))
+            .map(|q| (middle, (q, SnapKind::Center), middle.distance(q)))
             .into_iter()
-            .chain(refs.iter().flat_map(|r| on.iter().map(move |q| (*r, *q, r.distance(*q)))))
+            .chain(refs.iter().flat_map(|r| on.iter().map(move |q| (*r, *q, r.distance(q.0)))))
             .filter(|(_, _, dist)| *dist <= reach)
             .min_by(|a, b| a.2.total_cmp(&b.2));
-        if let Some((r, q, _)) = best {
-            return (offset + q - r, Aim { at: q, mark: q, point: true, ..Aim::default() });
+        if let Some((r, (q, kind), _)) = best {
+            return (offset + q - r, Aim { at: q, mark: q, point: Some(kind), ..Aim::default() });
         }
     }
     // The point of `align` nearest one of `refs` along `of`, then nearest the middle across it.
@@ -301,16 +310,27 @@ pub(super) fn top_on_grid(q: DVec2, place: DAffine2, grid: f64) -> DVec2 {
 /// How near a point the pointer snaps on it (points).
 pub(super) const SNAP_PT: f32 = 8.0;
 
-/// An aim's marks: the point snapped on circled, the alignments dotted — along the sheet's x
-/// red, along its y green, as the 3D view's axes.
-pub(super) fn draw_aim(painter: &egui::Painter, pv: &Paperview, aim: &Aim) {
-    let at = pv.to_screen(aim.mark);
-    if aim.point {
-        painter.circle_stroke(at, 5.0, egui::Stroke::new(2.0, viewport::color(Inks::LIGHT.pick)));
+/// The marker of a point of kind `kind` snapped on, the 3D view's inferences' (on the white
+/// paper whatever the theme: the markers' colours are the same in both).
+pub(super) fn snap_marker(kind: SnapKind, theme: &Theme) -> Marker {
+    match kind {
+        SnapKind::End => Marker::Point(viewport::color(theme.endpoint)),
+        SnapKind::Center => Marker::Center(viewport::color(theme.center)),
+        SnapKind::Quadrant => Marker::Point(viewport::color(theme.midpoint)),
     }
+}
+
+/// An aim's marks: the point snapped on marked as the 3D view's inferences mark theirs, the
+/// alignments dotted — along the sheet's x red, along its y green, as the 3D view's axes (light
+/// inks: the paper is white whatever the theme).
+pub(super) fn draw_aim(painter: &egui::Painter, pv: &Paperview, aim: &Aim, theme: &Theme) {
+    let at = pv.to_screen(aim.mark);
     for (q, ink) in [(aim.along_x, Inks::LIGHT.axis_x), (aim.along_y, Inks::LIGHT.axis_y)] {
         if let Some(q) = q {
             overlay::dashed(painter, &[pv.to_screen(q), at], egui::Stroke::new(1.0, viewport::color(ink)), overlay::ALIGNMENT);
         }
+    }
+    if let Some(kind) = aim.point {
+        overlay::marker(painter, at, snap_marker(kind, theme), theme);
     }
 }

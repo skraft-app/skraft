@@ -486,7 +486,11 @@ circle's or a line's handle dragged (`Aim`, `aim_for`), as the 3D view's inferen
 
 - **on a point** within 8 points: the rectangles' and images' corners, the circles' centres and
   their right, top, left and bottom points, the lines' ends, the views' frame corners and their parts' vertices (`ViewData::snaps`), those in occurrences where
-  they show them; the element dragged left out; circled in orange;
+  they show them; the element dragged left out; marked as the 3D view's inferences
+  ([Inferences](../tools/inferences.md#visual-feedback), `snap_marker`): an end (a corner, a
+  line's end, a vertex) a green disc, a centre (a circle's, the paper's) the pink disc with its
+  cross, a circle's quadrant a cyan disc — their colours are the same in both themes, and the
+  paper is white;
 - else **aligned**, each axis apart, with the nearest such point within 8 points across it (the
   views' vertices left out: so many would align everywhere), or with where the shape started
   (a line's other end for its handle): a dotted line to that point, red along the sheet's x,
@@ -606,7 +610,7 @@ the faces around a vertex or an edge, an edge's line or circle), no kernel.
 
 **Tools** (the ribbon's « Coter » group, `SheetTool::Linear` / `Radius` / `Diameter` /
 `Angle`): the pointer snaps, within 8 points, on the vertices (linear) or edges (a circle face
-on; a straight edge) of a view right in the level open, marked in orange (each view's vertices and edges on the sheet made
+on; a straight edge) of a view right in the level open, a vertex marked as an end ([Snapping](#snapping)), an edge drawn over in orange (each view's vertices and edges on the sheet made
 once, `ViewData::snaps`); a click picks it — the second pick in the first's view —; then the
 dimension follows the pointer and a click places it on the sheet, picked, the tool
 going on. A linear dimension is horizontal when the pointer is past the points' span along y,
