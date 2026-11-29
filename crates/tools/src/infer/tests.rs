@@ -858,6 +858,37 @@ fn the_axes_as_drawn_are_lines() {
 }
 
 #[test]
+fn a_guide_drawn_from_an_axis_crosses_it_where_it_starts() {
+    let mut e = top_editor(DVec3::ZERO);
+    // Issue #12: the guide's origin lies on the green axis.
+    add_guide(&mut e, GuideShape::Line { origin: DVec3::new(0.0, 400.0, 0.0), dir: DVec3::X });
+    let keep = |_: &Owner<'_>| true;
+    // Hovering, then moving from a point elsewhere.
+    for from in [None, Some(DVec3::new(500.0, 100.0, 0.0))] {
+        let q = Query {
+            keep: &keep,
+            plane: (from.unwrap_or(DVec3::ZERO), DVec3::Z),
+            origin: Some(DVec3::ZERO),
+            model_axes: true,
+            from,
+            tracked: &[],
+            in_plane: false,
+            axes: [DVec3::X, DVec3::Y, DVec3::Z],
+            reference: None,
+            lock: None,
+            tool_line: None,
+            box_corners: &[],
+        };
+        for d in [DVec3::new(3.0, 4.0, 0.0), DVec3::new(-6.0, 5.0, 0.0), DVec3::new(10.0, -8.0, 0.0)] {
+            let px = px(&e, DVec3::new(0.0, 400.0, 0.0) + d);
+            let i = infer(e.scene(), &e.camera, e.viewport_size(), px, &q).unwrap();
+            assert_eq!(i.kind, InferKind::OnTwoLines(LineKind::ModelAxis(1), LineKind::Guide), "{from:?} {d}: {i:?}");
+            assert!(near(i.point, DVec3::new(0.0, 400.0, 0.0)), "{}", i.point);
+        }
+    }
+}
+
+#[test]
 fn a_guide_circle_crosses_edges() {
     let mut e = top_editor(DVec3::ZERO);
     // Across the top front edge of a box: 66.33 either side of x = 150.

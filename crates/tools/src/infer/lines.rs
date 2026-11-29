@@ -115,8 +115,10 @@ pub(super) fn two_lines(camera: &Camera, size: DVec2, screen: &Projector, px: DV
             }
             let tol = |p: DVec3| camera.world_per_pixel(size, p) * CROSSING_PX;
             let Some(p) = lines_meet(a, b, tol) else { continue };
-            // Where one line passes through the other's origin, that point is all they give.
-            if [a.origin, b.origin].iter().any(|o| (p - *o).length() <= tol(p)) {
+            // Where one line passes through the other's origin, that point is all they give
+            // (offered itself: the start point, a tracked point, the origin). Not a guide's
+            // origin, no point of its own: a guide drawn from an axis still crosses it there.
+            if [a, b].iter().any(|l| l.kind != LineKind::Guide && (p - l.origin).length() <= tol(p)) {
                 continue;
             }
             let Some(s) = screen.project(p) else { continue };
