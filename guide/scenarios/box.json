@@ -1,5 +1,5 @@
 {
-  "summary": "A box drawn on the ground: 600 × 400, 18 high (guide/fr/boite.md).",
+  "summary": "A box drawn on the ground: 600 × 400, 18 high (guide/fr/box.md).",
   "steps": [
     { "note": "The box tool, its base's first corner at the origin.",
       "call": "tool.input", "params": { "inputs": [{ "tool": "box" }, { "click": { "at": [0, 0, 0] } }] },
@@ -9,6 +9,6 @@
     { "call": "app.wait", "params": { "idle": true } },
     { "call": "model.geometry", "expect": { "/total": 1, "/parts/0/dims": [600, 400, 18] } },
     { "call": "view.camera", "params": { "view": "iso", "fit": true } },
-    { "shot": "boite-01-faite" }
+    { "shot": "box-01-made" }
   ]
 }

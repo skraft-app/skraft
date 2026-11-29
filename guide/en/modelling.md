@@ -7,8 +7,8 @@ a part always knows its volume and its exact dimensions. This page goes through 
 everything rests on, while building a small shelf: two uprights, three shelves and a notch at
 the foot of the uprights.
 
-<!-- src: 7853b6553321 -->
-To find your way around the window: [The Skraft window](ecran.md).
+<!-- src: c34b36f7bdca -->
+To find your way around the window: [The Skraft window](screen.md).
 
 <!-- src: e12c426d544f -->
 Lengths are in millimetres. A value is typed on the keyboard while a tool is at work, then
@@ -20,15 +20,15 @@ Enter: there is no box to click first.
 <!-- src: 05b150931020 -->
 In the “Build” tab, “Draw” group, choose “Box”.
 
-<!-- src: afd1cb9f4fef -->
-![“Box” in the ribbon's “Draw” group](../images/en/etagere-01-outil-boite.png)
+<!-- src: 8653cff232e6 -->
+![“Box” in the ribbon's “Draw” group](../images/en/shelf-01-box-tool.png)
 
 <!-- src: 077963b4249c -->
 Click a first corner on the ground, type `18;300` then Enter for the base, then `800` and
 Enter for the height.
 
-<!-- src: 13a543df8a62 -->
-![The first upright: 18 × 300 × 800](../images/en/etagere-02-montant.png)
+<!-- src: cc17c6d447f4 -->
+![The first upright: 18 × 300 × 800](../images/en/shelf-02-upright.png)
 
 <!-- src: 2173934059e2 -->
 This block is already a **part**: an object of its own, with its length, its width and its
@@ -42,16 +42,16 @@ with its neighbour, even when they touch.
 <!-- src: a79a765d9ab2 -->
 Choose “Move”, in the “Manipulate” group.
 
-<!-- src: 756dc102b683 -->
-![“Move” in the ribbon's “Manipulate” group](../images/en/etagere-03-outil-deplacer.png)
+<!-- src: 525e7d9c4692 -->
+![“Move” in the ribbon's “Manipulate” group](../images/en/shelf-03-move-tool.png)
 
 <!-- src: fff5465cdd21 -->
 Click the upright, then its corner on the ground as the start point. Tap the copy key once
 (Option on Mac, Ctrl elsewhere): you are now moving a copy. Type `<582;0;0>` and Enter: the
 copy lands 582 further along the red axis.
 
-<!-- src: 49eb2842460f -->
-![Two uprights, two instances of the same part](../images/en/etagere-04-deux-montants.png)
+<!-- src: 9e0758bd39eb -->
+![Two uprights, two instances of the same part](../images/en/shelf-04-two-uprights.png)
 
 <!-- src: d8df4ed93fb0 -->
 These two uprights are not two parts but **two instances of the same part**. Whatever you change
@@ -73,8 +73,8 @@ selected: click that corner again, type `<0;0;80>`, and it goes up by 80.
 For the two other shelves, click its corner again, tap the copy key, then type `<0;0;351>`: a
 copy appears 351 higher. Then type `2x`: there are now two copies at the same interval.
 
-<!-- src: 1a93254be25a -->
-![Three shelves between the uprights](../images/en/etagere-05-tablettes.png)
+<!-- src: 7dfedf85add7 -->
+![Three shelves between the uprights](../images/en/shelf-05-shelves.png)
 
 <!-- src: 8e3747bb7176 -->
 The three shelves, too, are three instances of one part.
@@ -93,8 +93,8 @@ part**. Choose “Box”, click the front corner of the upright on the ground, t
 wide and 80 high on its front face, and type `-60`: a negative height pushes the shape into
 the part, 60 deep.
 
-<!-- src: 994ac800ec6b -->
-![The open upright: the box drawn is a machining](../images/en/etagere-08-usinage.png)
+<!-- src: 82aa5514bca2 -->
+![The open upright: the box drawn is a machining](../images/en/shelf-08-machining.png)
 
 <!-- src: 233e8df5b46d -->
 This box is a “Machining”: it **takes away** material. A part is thus made of three kinds of
@@ -109,8 +109,8 @@ solids:
 In an open part, the “Solid” choice, in the tool's options, says what the shape drawn will do:
 “Remove” (the default at each opening), “Add” or “Intersect”.
 
-<!-- src: 18252f13e86f -->
-![“Solid” in the “Box” options: “Remove” is chosen](../images/en/etagere-06-solide.png)
+<!-- src: 15194fb48416 -->
+![“Solid” in the “Box” options: “Remove” is chosen](../images/en/shelf-06-solid.png)
 
 <!-- src: 8b2adec2fabd -->
 These solids stay, each with its shape and its place. A machining can be moved, changed or
@@ -123,8 +123,8 @@ To close the part, click beside it, or press Esc with “Select”.
 <!-- src: e1a2d5c58d5b -->
 ## 5. The copies follow
 
-<!-- src: 5efa2e4891bb -->
-![Both uprights have the notch](../images/en/etagere-09-copies.png)
+<!-- src: da9cc2033b41 -->
+![Both uprights have the notch](../images/en/shelf-09-copies.png)
 
 <!-- src: 172415e88d98 -->
 The notch was drawn in one upright only, yet both have it: they are two instances of the same
@@ -135,8 +135,8 @@ When only one instance should change, the “Scope”, in the card under the rib
 while the part is open: “All Instances” (the default at each opening) or “This One”, which makes
 it a part of its own.
 
-<!-- src: 49a627967e8e -->
-![“Scope”: “This One” to change this instance only](../images/en/etagere-07-portee.png)
+<!-- src: 420dbf0cb7bf -->
+![“Scope”: “This One” to change this instance only](../images/en/shelf-07-scope.png)
 
 <!-- src: 02dbae6ef729 -->
 “Make Unique” (“Assemble” tab, “Components” group) separates the selected instance at any time.

@@ -1,25 +1,25 @@
 {
-  "summary": "A small shelf: two uprights, three shelves, a plinth notch machined in the uprights (guide/fr/principe.md).",
+  "summary": "A small shelf: two uprights, three shelves, a plinth notch machined in the uprights (guide/fr/modelling.md).",
   "steps": [
     { "note": "The Box tool, where it is in the ribbon.",
       "call": "tool.input", "params": { "inputs": [{ "tool": "box" }] } },
-    { "shot": "etagere-01-outil-boite", "around": ["ribbon_label:modelling/build/draw", "ribbon:tool.box"], "mark": ["ribbon:tool.box"] },
+    { "shot": "shelf-01-box-tool", "around": ["ribbon_label:modelling/build/draw", "ribbon:tool.box"], "mark": ["ribbon:tool.box"] },
     { "note": "An upright: 18 thick, 300 deep, 800 high.",
       "call": "tool.input", "params": { "inputs": [{ "click": { "at": [0, 0, 0] } }, { "vcb": "18;300" }, { "vcb": "800" }, { "tool": "select" }] } },
     { "call": "app.wait", "params": { "idle": true } },
     { "call": "model.geometry", "expect": { "/total": 1, "/parts/0/dims": [800, 300, 18] } },
     { "call": "view.camera", "params": { "view": "iso", "fit": true } },
-    { "shot": "etagere-02-montant" },
+    { "shot": "shelf-02-upright" },
 
     { "note": "The Move tool, where it is in the ribbon.",
       "call": "tool.input", "params": { "inputs": [{ "tool": "move" }] } },
-    { "shot": "etagere-03-outil-deplacer", "around": ["ribbon_label:modelling/build/handle", "ribbon:tool.move"], "mark": ["ribbon:tool.move"] },
+    { "shot": "shelf-03-move-tool", "around": ["ribbon_label:modelling/build/handle", "ribbon:tool.move"], "mark": ["ribbon:tool.move"] },
     { "note": "Its copy, 582 further along red: Move, the copy key, the destination.",
       "call": "tool.input", "params": { "inputs": [{ "click": { "at": [18, 150, 400] } }, { "click": { "at": [0, 0, 0] } }, { "key": { "name": "copy" } }, { "vcb": "<582;0;0>" }, { "tool": "select" }] } },
     { "call": "app.wait", "params": { "idle": true } },
     { "call": "model.geometry", "params": { "volume": false }, "expect": { "/total": 2, "/parts/1/bounds/world/min": [582, 0, 0] } },
     { "call": "view.camera", "params": { "view": "iso", "fit": true } },
-    { "shot": "etagere-04-deux-montants" },
+    { "shot": "shelf-04-two-uprights" },
 
     { "note": "A shelf drawn on the ground, aside: 564 long (between the uprights), 280 deep, 18 thick.",
       "call": "tool.input", "params": { "inputs": [{ "tool": "box" }, { "click": { "at": [200, -700, 0] } }, { "vcb": "564;280" }, { "vcb": "18" }, { "tool": "select" }] } },
@@ -35,25 +35,25 @@
       "expect": { "/total": 5, "/parts/2/bounds/world/min": [18, 0, 80], "/parts/3/bounds/world/min": [18, 0, 431], "/parts/4/bounds/world/min": [18, 0, 782] } },
     { "call": "context.select", "params": { "ids": [] } },
     { "call": "view.camera", "params": { "view": "iso", "fit": true } },
-    { "shot": "etagere-05-tablettes" },
+    { "shot": "shelf-05-shelves" },
 
     { "note": "Seen from the front left (set before opening: an open part's camera turns with its axes), the left upright opened, a notch drawn on its front face and pushed in.",
       "call": "view.camera", "params": { "perspective": true, "eye": [-1150, -1650, 1000], "target": [200, 150, 300] } },
     { "call": "tool.input", "params": { "inputs": [{ "double_click": { "at": [9, 0, 400] } }, { "tool": "box" }] } },
     { "note": "In the open part, the Box's « Solide »: « Enlever », the default.",
-      "shot": "etagere-06-solide", "around": "tool_card", "mark": ["option:body_sign:negative"] },
+      "shot": "shelf-06-solid", "around": "tool_card", "mark": ["option:body_sign:negative"] },
     { "note": "And the scope of the changes, in the context card.",
-      "shot": "etagere-07-portee", "around": "context_card", "mark": ["option:part_scope:this"] },
+      "shot": "shelf-07-scope", "around": "context_card", "mark": ["option:part_scope:this"] },
     { "call": "tool.input", "params": { "inputs": [{ "click": { "at": [0, 0, 0] } }, { "click": { "at": [18, 0, 80] } }, { "vcb": "-60" }, { "tool": "select" }] } },
     { "call": "app.wait", "params": { "idle": true } },
     { "call": "app.state", "expect": { "/open_part": 5 } },
-    { "shot": "etagere-08-usinage" },
+    { "shot": "shelf-08-machining" },
 
     { "note": "The part closed: both uprights have the notch.",
       "call": "context.close" },
     { "call": "context.select", "params": { "ids": [] } },
     { "call": "model.geometry", "expect": { "/parts/0/volume": 4233600, "/parts/1/volume": 4233600, "/parts/0/bodies/1/sign": "negative" } },
     { "call": "view.camera", "params": { "view": "iso", "fit": true } },
-    { "shot": "etagere-09-copies" }
+    { "shot": "shelf-09-copies" }
   ]
 }

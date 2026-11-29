@@ -70,7 +70,7 @@ top left corner, the regions a page names (`frame::frame`). The image is made at
 point whatever the screen's density (resampled otherwise).
 
 ```json
-{ "shot": "etagere-01-outil-boite",
+{ "shot": "shelf-01-box-tool",
   "around": ["ribbon_label:modelling/build/draw", "ribbon:tool.box"], "mark": ["ribbon:tool.box"] }
 ```
 

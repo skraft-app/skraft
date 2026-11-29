@@ -5,7 +5,7 @@ reste rond, une pièce connaît toujours son volume et ses dimensions exactes. C
 présente les quelques idées sur lesquelles tout repose, en construisant une petite étagère :
 deux montants, trois tablettes et une découpe au pied des montants.
 
-Pour se repérer dans la fenêtre : [L'écran de Skraft](ecran.md).
+Pour se repérer dans la fenêtre : [L'écran de Skraft](screen.md).
 
 Les longueurs sont en millimètres. Une valeur se tape au clavier pendant qu'un outil est en
 cours, puis Entrée : on n'a pas besoin de cliquer dans une case.
@@ -14,12 +14,12 @@ cours, puis Entrée : on n'a pas besoin de cliquer dans une case.
 
 Dans l'onglet « Construire », groupe « Dessiner », choisir « Boîte ».
 
-![« Boîte » dans le groupe « Dessiner » du ruban](../images/fr/etagere-01-outil-boite.png)
+![« Boîte » dans le groupe « Dessiner » du ruban](../images/fr/shelf-01-box-tool.png)
 
 Cliquer un premier coin sur le sol, taper `18;300` puis Entrée pour la base, puis `800` et
 Entrée pour la hauteur.
 
-![Le premier montant : 18 × 300 × 800](../images/fr/etagere-02-montant.png)
+![Le premier montant : 18 × 300 × 800](../images/fr/shelf-02-upright.png)
 
 Ce rectangle en volume est déjà une **pièce** : un objet à part entière, avec sa longueur, sa
 largeur et son épaisseur, que la « Liste des pièces » comptera. Il n'y a pas de géométrie libre
@@ -31,13 +31,13 @@ touchent.
 
 Choisir « Déplacer », dans le groupe « Manipuler ».
 
-![« Déplacer » dans le groupe « Manipuler » du ruban](../images/fr/etagere-03-outil-deplacer.png)
+![« Déplacer » dans le groupe « Manipuler » du ruban](../images/fr/shelf-03-move-tool.png)
 
 Cliquer le montant, puis son coin au sol comme point de départ. Taper une fois la touche de
 copie (Option sur Mac, Ctrl ailleurs) : on déplace maintenant une copie. Taper `<582;0;0>` et
 Entrée : la copie se pose 582 plus loin sur l'axe rouge.
 
-![Deux montants, deux exemplaires de la même pièce](../images/fr/etagere-04-deux-montants.png)
+![Deux montants, deux exemplaires de la même pièce](../images/fr/shelf-04-two-uprights.png)
 
 Ces deux montants ne sont pas deux pièces mais **deux exemplaires de la même pièce**. Tout ce
 qu'on change dans l'un se retrouve dans l'autre, et la « Liste des pièces » compte une pièce en
@@ -56,7 +56,7 @@ Pour les deux autres tablettes, cliquer encore son coin, taper la touche de copi
 `<0;0;351>` : une copie apparaît 351 plus haut. Taper alors `2x` : il y a maintenant deux copies
 au même intervalle.
 
-![Trois tablettes entre les montants](../images/fr/etagere-05-tablettes.png)
+![Trois tablettes entre les montants](../images/fr/shelf-05-shelves.png)
 
 Les trois tablettes sont, elles aussi, trois exemplaires d'une même pièce.
 
@@ -71,7 +71,7 @@ Dans une pièce ouverte, ce qu'on dessine ne crée pas une nouvelle pièce : la 
 point à 18 de large et 80 de haut sur sa face avant, et taper `-60` : une hauteur négative
 enfonce la forme dans la pièce, sur 60.
 
-![Le montant ouvert : la boîte dessinée est un usinage](../images/fr/etagere-08-usinage.png)
+![Le montant ouvert : la boîte dessinée est un usinage](../images/fr/shelf-08-machining.png)
 
 Cette boîte est un « Usinage » : elle **enlève** de la matière. Une pièce est ainsi faite de
 solides de trois sortes :
@@ -84,7 +84,7 @@ Dans une pièce ouverte, le choix « Solide », dans les options de l'outil, dit
 forme dessinée : « Enlever » (le choix par défaut à chaque ouverture), « Ajouter » ou
 « Intersecter ».
 
-![« Solide » dans les options de la « Boîte » : « Enlever » est choisi](../images/fr/etagere-06-solide.png)
+![« Solide » dans les options de la « Boîte » : « Enlever » est choisi](../images/fr/shelf-06-solid.png)
 
 Ces solides restent là, chacun avec sa forme et sa place. Un usinage se déplace, se modifie ou
 se supprime après coup ; le supprimer rebouche la découpe. Peu importe l'ordre dans lequel ils
@@ -94,7 +94,7 @@ Pour refermer la pièce, cliquer à côté d'elle, ou taper Échap avec « Séle
 
 ## 5. Les copies suivent
 
-![Les deux montants ont la découpe](../images/fr/etagere-09-copies.png)
+![Les deux montants ont la découpe](../images/fr/shelf-09-copies.png)
 
 La découpe a été dessinée dans un seul montant, mais les deux l'ont : ce sont deux exemplaires
 de la même pièce. C'est ce qui permet de dessiner une fois ce qui se répète.
@@ -103,7 +103,7 @@ Quand un seul exemplaire doit changer, la « Portée », dans la carte sous le r
 pendant que la pièce est ouverte : « Tous les exemplaires » (par défaut à chaque ouverture) ou
 « Celui-ci », qui en fait une pièce à part.
 
-![« Portée » : « Celui-ci » pour ne changer que cet exemplaire](../images/fr/etagere-07-portee.png)
+![« Portée » : « Celui-ci » pour ne changer que cet exemplaire](../images/fr/shelf-07-scope.png)
 
 « Faire une pièce à part » (onglet « Assembler », groupe « Composants ») sépare l'exemplaire
 sélectionné à tout moment.
