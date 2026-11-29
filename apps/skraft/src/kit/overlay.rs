@@ -199,14 +199,13 @@ fn mirror(painter: &egui::Painter, at: egui::Pos2, r: f32, fill: egui::Color32, 
 /// the kind or the line; violet is kept for the temporary points.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Marker {
-    /// A point (an endpoint, a midpoint, a corner of the box of what the tool takes): a disc.
+    /// A point (an endpoint, a midpoint, the origin, a corner of the box of what the tool
+    /// takes): a disc.
     Point(egui::Color32),
     /// A third of an edge: a triangle.
     Third(egui::Color32),
     /// A centre: a disc with a small cross.
     Center(egui::Color32),
-    /// The origin: a smaller disc on a wider cross.
-    Origin(egui::Color32),
     /// Where two cross (two lines, a line or a guide and an edge, edges and faces of the
     /// solids, a line through a face): an ×, in the colour that tells most (a line's).
     Cross(egui::Color32),
@@ -240,10 +239,6 @@ pub fn marker(painter: &egui::Painter, at: egui::Pos2, m: Marker, theme: &Theme)
         Marker::Center(c) => {
             painter.circle(at, 5.0, c, outline);
             cross(painter, at, 3.0, outline);
-        }
-        Marker::Origin(c) => {
-            painter.circle(at, 4.0, c, outline);
-            cross(painter, at, 8.0, outline);
         }
         Marker::Cross(c) => x_mark(painter, at, 5.0, 1.5, c, outline),
         Marker::OnCurve(c) => square_grip(painter, at, 8.0, c, outline),

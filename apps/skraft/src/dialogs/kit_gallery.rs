@@ -974,7 +974,7 @@ fn overlays(ui: &mut egui::Ui, theme: &Theme) {
             (Marker::Point(c(theme.midpoint)), "Point midpoint"),
             (Marker::Third(c(theme.third)), "Third"),
             (Marker::Center(c(theme.center)), "Center"),
-            (Marker::Origin(c(theme.origin)), "Origin"),
+            (Marker::Point(c(theme.origin)), "Point origin"),
             (Marker::Cross(c(AXIS_X)), "Cross line"),
             (Marker::Cross(c(theme.on_edge)), "Cross edges"),
             (Marker::OnCurve(c(theme.on_edge)), "OnCurve edge"),
