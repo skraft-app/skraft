@@ -192,7 +192,9 @@ the cursor unless the cursor is nearer to the arrow.
 Held by the editor for every tool: arrows → / ← / ↑ = red / green / blue axis, ↓ = free;
 holding Shift locks the current linear inference. The lock (`Lock`) remembers its line's
 origin: Shift also holds a line from a tracked point. A point hovered during a lock is
-projected onto the line (alignment). Locks drop on every applied operation, on Esc, on a
+projected onto the line (alignment); where a tracked point's axis crosses the line, within
+the aperture of the cursor's point on the line, the point snaps there (`OnTwoLines`): aligned
+with that point without hovering it. Locks drop on every applied operation, on Esc, on a
 change of tool and on undo.
 
 Depending on the tool, the axis lock gives the direction (Move), the rotation axis (Rotate) or
