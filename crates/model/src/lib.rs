@@ -30,18 +30,6 @@ mod stretch;
 mod weld;
 
 #[cfg(test)]
-mod axes_tests;
-#[cfg(test)]
-mod drawing_tests;
-#[cfg(test)]
-mod intersect_tests;
-#[cfg(test)]
-mod link_tests;
-#[cfg(test)]
-mod moves_tests;
-#[cfg(test)]
-mod node_tests;
-#[cfg(test)]
 mod tests;
 
 pub use assets::{Asset, ImageKind};

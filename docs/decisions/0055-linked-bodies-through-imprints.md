@@ -231,7 +231,7 @@ its box. The way pointed, and why it is pointed, are unchanged.
 ## Trial (2026-11-23, headless)
 
 Two headless tests, never committed: they prototyped the links over the public operations
-before the model had them. The cases that still hold now run in `crates/model/src/link_tests.rs`
+before the model had them. The cases that still hold now run in `crates/model/src/tests/links.rs`
 and `crates/kernel/tests/imprint.rs`. The trial's table: four legs and four rails with two
 tenons each, the legs turned by quarters or mirrored.
 

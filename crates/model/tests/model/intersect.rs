@@ -2,7 +2,7 @@
 
 use glam::{DAffine3, DVec3};
 
-use crate::*;
+use skraft_model::*;
 
 fn volume(doc: &Document, part: Id) -> f64 {
     doc.part(part).unwrap().shape().volume().unwrap()
