@@ -192,12 +192,13 @@ impl Frame {
             Projection::ThirdAngle => 1.0,
             Projection::FirstAngle => -1.0,
         };
-        // Either way, the base view's near side faces it (its up or right the base's forward).
+        // A view seen from a direction is the same drawing either way, only placed elsewhere:
+        // third-angle turns the base view's near side to it, first-angle its far side.
         let (forward, up) = match side {
             Side::Right => (-self.right * s, self.up),
             Side::Left => (self.right * s, self.up),
-            Side::Above => (-self.up * s, self.forward),
-            Side::Below => (self.up * s, -self.forward),
+            Side::Above => (-self.up * s, self.forward * s),
+            Side::Below => (self.up * s, -self.forward * s),
         };
         Frame::looking(forward, up)
     }
