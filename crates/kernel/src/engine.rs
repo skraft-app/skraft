@@ -435,8 +435,9 @@ fn placed_in(k: &mut Kernel, solid: &Solid, t: &DAffine3, call: &str) -> Result<
 /// touching itself along an edge ») — while the kernel carries on with it. A boolean consumes
 /// the shape: a step that fails is marked and the session starts again without it (at most
 /// one session per failure).
-/// With `names` (a group's), its inputs' faces tagged and its result's face map given
-/// (docs/decisions/0042-body-nodes-operators.md); none when it is not built in one session.
+/// With `names` (a group's, a part's), its inputs' faces tagged — the base's too, with its
+/// map — and its result's face map given (docs/decisions/0042-body-nodes-operators.md); none
+/// when it is not built in one session, or a base comes without its map.
 fn recipe(
     base: Option<&Solid>,
     positives: &[(&Solid, DAffine3)],
@@ -444,9 +445,19 @@ fn recipe(
     intersects: &[(&Solid, DAffine3)],
     names: Option<&crate::names::RecipeNames>,
 ) -> Result<(Solid, Vec<u32>, Option<crate::names::FaceMap>)> {
-    let named: Option<Vec<(u64, &crate::names::InputNames)>> = names
-        .filter(|n| n.positives.len() == positives.len() && n.negatives.len() == negatives.len() && n.intersects.len() == intersects.len())
-        .map(|n| n.positives.iter().chain(&n.negatives).chain(&n.intersects).map(|(id, f)| (*id, f)).collect());
+    // Empty bodies (a group with nothing left, docs/model/bodies.md#empty-parts) are reported as failed
+    // and left out; without a positive holding material the result is the base, or nothing.
+    let base = base.filter(|b| !b.is_empty());
+    let names = names.filter(|n| {
+        n.positives.len() == positives.len()
+            && n.negatives.len() == negatives.len()
+            && n.intersects.len() == intersects.len()
+            && (base.is_none() || n.base.is_some())
+    });
+    let named: Option<Vec<(u64, &crate::names::InputNames)>> =
+        names.map(|n| n.positives.iter().chain(&n.negatives).chain(&n.intersects).map(|(id, f)| (*id, f)).collect());
+    // The base's map, given back with it when it is the result as it was.
+    let base_map = names.and_then(|n| n.base.as_ref()).filter(|_| base.is_some());
     let steps: Vec<(&Solid, &DAffine3, BooleanOp)> = positives
         .iter()
         .map(|(s, t)| (*s, t, BooleanOp::Union))
@@ -454,12 +465,9 @@ fn recipe(
         .chain(intersects.iter().map(|(s, t)| (*s, t, BooleanOp::Intersection)))
         .collect();
     let no_positive = || Error::Convert { call: "recipe".into(), message: "no positive body".into() };
-    // Empty bodies (a group with nothing left, docs/model/bodies.md#empty-parts) are reported as failed
-    // and left out; without a positive holding material the result is the base, or nothing.
-    let base = base.filter(|b| !b.is_empty());
     let empty: Vec<u32> = steps.iter().enumerate().filter(|(_, (s, _, _))| s.is_empty()).map(|(k, _)| k as u32).collect();
     if positives.iter().all(|(s, _)| s.is_empty()) {
-        return Ok((base.cloned().unwrap_or_else(Solid::empty), empty, None));
+        return Ok((base.cloned().unwrap_or_else(Solid::empty), empty, base_map.cloned()));
     }
     let mut failed = empty.clone();
     loop {
@@ -470,7 +478,7 @@ fn recipe(
             return Err(Error::Cancelled);
         }
         let at = std::cell::Cell::new(None);
-        match guarded("recipe", || recipe_session(base, &steps, named.as_deref(), &failed, &at)) {
+        match guarded("recipe", || recipe_session(base, base_map, &steps, named.as_deref(), &failed, &at)) {
             Ok((shape, faces)) => {
                 failed.sort_unstable();
                 return Ok((shape, failed, faces));
@@ -478,7 +486,9 @@ fn recipe(
             Err(Error::Cancelled) => return Err(Error::Cancelled),
             Err(e) => match at.get() {
                 // Nothing added: every positive given failed.
-                Some(BASE) => return Ok((base.ok_or_else(no_positive)?.clone(), (0..positives.len() as u32).collect(), None)),
+                Some(BASE) => {
+                    return Ok((base.ok_or_else(no_positive)?.clone(), (0..positives.len() as u32).collect(), base_map.cloned()));
+                }
                 Some(i) => failed.push(i as u32),
                 // The shape computed but not read back to a record: step by step, as before,
                 // tells which step brings it.
@@ -490,9 +500,10 @@ fn recipe(
 }
 
 /// One session of [`recipe`], the steps in `skip` left out; `at` says which step runs (none
-/// while the shape goes back to a record).
+/// while the shape goes back to a record). Named (`named`), the base is tagged with `base_map`.
 fn recipe_session(
     base: Option<&Solid>,
+    base_map: Option<&crate::names::FaceMap>,
     steps: &[(&Solid, &DAffine3, BooleanOp)],
     named: Option<&[(u64, &crate::names::InputNames)]>,
     skip: &[u32],
@@ -509,6 +520,8 @@ fn recipe_session(
         }
         at.set(Some(i));
         let placed = match named.and_then(|n| n.get(i)) {
+            // The result as it was: its tags relative to it already.
+            Some((_, names @ crate::names::InputNames::Own(_))) => crate::node::tagged_placed(&mut k, solid, t, &[], names, call)?,
             Some((id, names)) => crate::node::tagged_placed(&mut k, solid, t, &[*id], names, call)?,
             None => placed_in(&mut k, solid, t, call)?,
         };
@@ -541,12 +554,17 @@ fn recipe_session(
     };
     if let Some(base) = base {
         at.set(Some(BASE));
-        let base = to_kernel(&mut k, &base.record, call)?;
+        let base = match (named, base_map) {
+            (Some(_), Some(map)) => {
+                crate::node::tagged_placed(&mut k, base, &DAffine3::IDENTITY, &[], &crate::names::InputNames::Own(map.clone()), call)?
+            }
+            _ => to_kernel(&mut k, &base.record, call)?,
+        };
         shape = b::boolean_union(&mut k, base, shape).map_err(|e| kernel_err(call, e))?;
         at.set(None);
     }
-    // Named (a group's, no base): its faces' names read with it.
-    if named.is_some() && base.is_none() {
+    // Named: its faces' names read with it.
+    if named.is_some() {
         let (out, faces) = crate::node::read_map(&mut k, &mut shape, call)?;
         if out.record.faces.is_empty() {
             return Ok((Solid::empty(), None));

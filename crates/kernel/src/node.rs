@@ -221,7 +221,7 @@ fn tagged(k: &mut Kernel, s: &Solid, path: &[u64], names: &InputNames, call: &st
         .map_err(|e| Error::Convert { call: call.into(), message: e.to_string() })?;
     let leaf = match names {
         InputNames::Recipe(recipe) => leaf_faces(s.record(), recipe.as_ref()),
-        InputNames::Map(_) => Vec::new(),
+        InputNames::Map(_) | InputNames::Own(_) => Vec::new(),
     };
     for (i, &f) in order.faces.iter().enumerate() {
         let tags: BTreeSet<FaceTag> = match names {
@@ -229,6 +229,7 @@ fn tagged(k: &mut Kernel, s: &Solid, path: &[u64], names: &InputNames, call: &st
                 BTreeSet::from([FaceTag { path: path.to_vec(), face: leaf.get(i).cloned().unwrap_or(FaceName::Face(i as u32)) }])
             }
             InputNames::Map(map) => map.get(i).into_iter().flatten().map(|t| under(path, t)).collect(),
+            InputNames::Own(map) => map.get(i).into_iter().flatten().cloned().collect(),
         };
         if !tags.is_empty() {
             tag(&mut b, f, tags, call)?;

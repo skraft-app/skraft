@@ -25,10 +25,11 @@ pub(crate) trait Solver {
         negatives: &[(Arc<Solid>, DAffine3)],
         intersects: &[(Arc<Solid>, DAffine3)],
     ) -> Result<(Arc<Solid>, Vec<usize>)>;
-    /// A group's recipe, its inputs named ([`Task::Recipe`]'s `names`): the solid, the bodies
-    /// that failed, its face map when the kernel gives one.
+    /// A recipe, its inputs named ([`Task::Recipe`]'s `names`; a part's base too): the solid,
+    /// the bodies that failed, its face map when the kernel gives one.
     fn named_recipe(
         &mut self,
+        base: Option<&Arc<Solid>>,
         positives: &[(Arc<Solid>, DAffine3)],
         negatives: &[(Arc<Solid>, DAffine3)],
         intersects: &[(Arc<Solid>, DAffine3)],
@@ -116,15 +117,17 @@ impl Solver for Recorder {
 
     fn named_recipe(
         &mut self,
+        base: Option<&Arc<Solid>>,
         positives: &[(Arc<Solid>, DAffine3)],
         negatives: &[(Arc<Solid>, DAffine3)],
         intersects: &[(Arc<Solid>, DAffine3)],
         names: Option<RecipeNames>,
     ) -> Result<(Arc<Solid>, Vec<usize>, Option<FaceMap>)> {
+        let base = base.map(|b| self.input(b));
         let positives = positives.iter().map(|(s, p)| (self.input(s), *p)).collect();
         let negatives = negatives.iter().map(|(s, p)| (self.input(s), *p)).collect();
         let intersects = intersects.iter().map(|(s, p)| (self.input(s), *p)).collect();
-        Ok((self.task(Task::Recipe { base: None, positives, negatives, intersects, names })?, Vec::new(), None))
+        Ok((self.task(Task::Recipe { base, positives, negatives, intersects, names })?, Vec::new(), None))
     }
 
     /// Refused here already when the record cannot be stretched: the operation is refused when
@@ -213,6 +216,7 @@ impl Solver for Replayer {
 
     fn named_recipe(
         &mut self,
+        _: Option<&Arc<Solid>>,
         _: &[(Arc<Solid>, DAffine3)],
         _: &[(Arc<Solid>, DAffine3)],
         _: &[(Arc<Solid>, DAffine3)],

@@ -52,7 +52,8 @@ model.skraft
   cache equal to a source is that source. A file is refused when a solid it names is missing,
   caches included: they are not computed again on opening. A group's cache comes with its
   **face map** (`faces`, `faces_of`: its faces' names and the fingerprint of the solid they
-  name, in the document's JSON, [Body nodes](../model/bodies.md#body-nodes)).
+  name, in the document's JSON, [Body nodes](../model/bodies.md#body-nodes)); a part's shape
+  with its own when the kernel named it (`face_names`, `face_names_of`).
 - **The images** ([Textures](../render/look.md#textures)): one entry each, its name its id
   (128 bits of the BLAKE3 hash of its bytes) and its kind's extension, not compressed again;
   `document.json`'s `assets` names them with their kind (`"<id>": "jpeg"`). A file naming an

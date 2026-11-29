@@ -73,15 +73,7 @@ impl Document {
     ) -> Result<(Arc<Solid>, BTreeSet<Id>, Option<FaceMap>)> {
         let def = |b: &Body| defs.iter().find(|d| d.id == b.def).ok_or(Error::NotFound(b.def));
         let solid = |b: &Body| def(b).map(|d| d.solid.clone());
-        // How a child's faces are named, if they are.
-        let names = |b: &Body| -> Result<Option<InputNames>> {
-            let d = def(b)?;
-            Ok(match (d.face_map(), &d.group) {
-                (Some(m), _) => Some(InputNames::Map(m.clone())),
-                (None, None) => Some(InputNames::Recipe(d.profile.as_ref().map(|p| p.primitive()))),
-                (None, Some(_)) => None,
-            })
-        };
+        let names = |b: &Body| input_names(defs, b);
         if let [c] = children
             && c.sign == Sign::Positive
             && is_identity(&c.placement)
@@ -90,7 +82,7 @@ impl Document {
             let d = def(c)?;
             let map = match names(c)? {
                 Some(InputNames::Recipe(r)) => Some(skraft_kernel::names::leaf_map(d.solid.record(), r.as_ref(), c.id.0)),
-                Some(InputNames::Map(m)) => {
+                Some(InputNames::Map(m) | InputNames::Own(m)) => {
                     Some(m.iter().map(|tags| tags.iter().map(|t| skraft_kernel::names::under(&[c.id.0], t)).collect()).collect())
                 }
                 None => None,
@@ -100,12 +92,8 @@ impl Document {
         let of = |s: Sign| children.iter().filter(move |b| b.sign == s).collect::<Vec<&Body>>();
         let (pos, neg, lim) = (of(Sign::Positive), of(Sign::Negative), of(Sign::Intersect));
         let placed = |list: &[&Body]| list.iter().map(|b| Ok((solid(b)?, b.placement))).collect::<Result<Vec<_>>>();
-        let named_list = |list: &[&Body]| list.iter().map(|b| Ok(names(b)?.map(|n| (b.id.0, n)))).collect::<Result<Option<Vec<_>>>>();
-        let names = match (named_list(&pos)?, named_list(&neg)?, named_list(&lim)?) {
-            (Some(positives), Some(negatives), Some(intersects)) => Some(RecipeNames { positives, negatives, intersects }),
-            _ => None,
-        };
-        let (shape, failed, faces) = solver.named_recipe(&placed(&pos)?, &placed(&neg)?, &placed(&lim)?, names)?;
+        let names = recipe_names(defs, &pos, &neg, &lim)?;
+        let (shape, failed, faces) = solver.named_recipe(None, &placed(&pos)?, &placed(&neg)?, &placed(&lim)?, names)?;
         let named: Vec<Id> = pos.iter().chain(&neg).chain(&lim).map(|b| b.id).collect();
         Ok((shape, failed.iter().filter_map(|k| named.get(*k).copied()).collect(), faces))
     }
@@ -385,6 +373,7 @@ impl Document {
             let p = self.part_mut(part)?;
             p.shape = empty.then(|| Arc::new(Solid::empty()));
             p.failed.clear();
+            p.set_face_names(None);
             return Ok(());
         }
         if self.deferred == Some(part) {
@@ -421,13 +410,31 @@ impl Document {
         let lim: Vec<(Arc<Solid>, DAffine3)> = intersects.iter().map(|b| placed(b)).collect();
         // Added positives are cut by every negative: only their failures are new.
         let fresh: Vec<Id> = if base.is_some() { positives.iter().map(|b| b.id).collect() } else { named.clone() };
-        let (shape, failed) = solver.recipe(base.as_ref(), &pos, &neg, &lim)?;
+        // Its faces named, when every input's are; the part as it is (its bodies but those
+        // added) by its own map (docs/ui/drawing.md#dimensions).
+        let current_names = || match p.bodies.iter().filter(|b| !is_added(b)).collect::<Vec<_>>()[..] {
+            [b] if b.sign == Sign::Positive => p.body_names(b),
+            _ => p.computed_names(),
+        };
+        let names = recipe_names(&p.defs, &positives, &negatives, &intersects)?.and_then(|mut n| {
+            if incremental {
+                let current = current_names()?;
+                if on_current {
+                    n.positives.insert(0, (u64::MAX, InputNames::Own(current)));
+                } else {
+                    n.base = Some(current);
+                }
+            }
+            Some(n)
+        });
+        let (shape, failed, faces) = solver.named_recipe(base.as_ref(), &pos, &neg, &lim, names)?;
         let p = self.part_mut(part)?;
         if !incremental {
             p.failed.clear();
         }
         p.failed.extend(failed.iter().filter_map(|k| named.get(*k).copied()).filter(|id| fresh.contains(id) && *id != Id(u64::MAX)));
         p.shape = Some(shape);
+        p.set_face_names(faces);
         Ok(())
     }
 
@@ -497,6 +504,7 @@ impl Document {
         }
         let last = *chain.last().expect("a group path is not empty");
         let edited_shape = edited.shape().clone();
+        let edited_faces = edited.face_names();
         let edited_group = crate::BodyGroup {
             children: edited.bodies,
             failed: edited.failed,
@@ -511,7 +519,7 @@ impl Document {
             Some(_) => Self::computed_group(&defs, edited_group, &[], solver)?,
             None if under_node => Self::computed_group(&defs, edited_group, &[], solver)?,
             None => {
-                let group = edited_group.with_faces(&edited_shape, None);
+                let group = edited_group.with_faces(&edited_shape, edited_faces);
                 (edited_shape, group, Vec::new())
             }
         };
@@ -562,7 +570,15 @@ impl Document {
         }
         let (mut defs, children) = self.copies_of_bodies(&q.defs, &q.bodies, &DAffine3::IDENTITY);
         let failed = q.bodies.iter().zip(&children).filter(|(b, _)| q.failed.contains(&b.id)).map(|(_, c)| c.id).collect();
+        // The part's faces' names, its bodies' ids following their copies' (as a copied
+        // group's, `renamed_children`).
+        let moves: Vec<(Vec<Id>, Vec<Id>)> = q.bodies.iter().zip(&children).map(|(b, c)| (vec![b.id], vec![c.id])).collect();
         let mut group = BodyDef::group(self.fresh_id(), q.shape().clone(), children, failed);
+        group.group = group.group.take().map(|g| {
+            let mut g = g.with_faces(q.shape(), q.face_names());
+            relocate(&mut g, &[], &moves);
+            g
+        });
         if named.is_some() {
             group.set_name(named);
         }
@@ -592,6 +608,26 @@ impl Document {
         }
         Ok(())
     }
+}
+
+/// How the faces of `b` (a body of a part or a group, `defs` the part's) are named, if they
+/// are: a leaf by its recipe, a group or a node by its map.
+fn input_names(defs: &[BodyDef], b: &Body) -> Result<Option<InputNames>> {
+    let d = defs.iter().find(|d| d.id == b.def).ok_or(Error::NotFound(b.def))?;
+    Ok(match (d.face_map(), &d.group) {
+        (Some(m), _) => Some(InputNames::Map(m.clone())),
+        (None, None) => Some(InputNames::Recipe(d.profile.as_ref().map(|p| p.primitive()))),
+        (None, Some(_)) => None,
+    })
+}
+
+/// A recipe's inputs named, when every one's faces are ([`input_names`]).
+fn recipe_names(defs: &[BodyDef], positives: &[&Body], negatives: &[&Body], intersects: &[&Body]) -> Result<Option<RecipeNames>> {
+    let list = |l: &[&Body]| l.iter().map(|b| Ok(input_names(defs, b)?.map(|n| (b.id.0, n)))).collect::<Result<Option<Vec<_>>>>();
+    Ok(match (list(positives)?, list(negatives)?, list(intersects)?) {
+        (Some(positives), Some(negatives), Some(intersects)) => Some(RecipeNames { positives, negatives, intersects, base: None }),
+        _ => None,
+    })
 }
 
 /// Why the group body `b` of `p` cannot be exploded, if so.

@@ -180,10 +180,15 @@ pub type FaceMap = Vec<Vec<FaceTag>>;
 pub enum InputNames {
     Recipe(Option<Primitive>),
     Map(FaceMap),
+    /// The recipe's own result as it was (a part's shape that added negatives cut): its face
+    /// map, relative to that result already — its tags kept as they are, not under the input's
+    /// id.
+    Own(FaceMap),
 }
 
-/// A group's recipe named: each input's body id and names, positives, negatives then intersections,
-/// as the recipe lists them. The recipe then gives its result's face map.
+/// A recipe named (a group's, a part's): each input's body id and names, positives, negatives
+/// then intersections, as the recipe lists them, and its base's. The recipe then gives its
+/// result's face map.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct RecipeNames {
     pub positives: Vec<(u64, InputNames)>,
@@ -191,6 +196,11 @@ pub struct RecipeNames {
     /// The ∩ bodies' (docs/decisions/0045-intersection-a-third-sign.md).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub intersects: Vec<(u64, InputNames)>,
+    /// The base's face map, when the recipe has one (a part's shape that added positives join):
+    /// relative to the result already, its tags kept as they are. A recipe with a base and
+    /// without it is not named.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base: Option<FaceMap>,
 }
 
 /// A cheap fingerprint of a record: its counts and its vertices. A face map is used only on

@@ -808,6 +808,84 @@ fn a_dimension_anchor_follows_its_vertex_by_name_through_a_stretch() {
     assert_eq!(h.document().find(&Subject::Model, &anchor), None);
 }
 
+/// A part made of several bodies (issue #15: a rail and its tenon, joined): its shape's faces
+/// named by the kernel, as it is joined, cut and stretched, so that a dimension follows its
+/// corner as on a single body.
+#[test]
+fn a_dimension_anchor_follows_its_vertex_on_a_part_of_several_bodies() {
+    let mut h = History::new(Document::new());
+    let root = h.document().root();
+    let add = |h: &mut History, origin: DVec3, size: DVec3| {
+        h.apply(Operation::AddPrimitive {
+            context: root,
+            primitive: Primitive::Box { origin, size },
+            placement: DAffine3::IDENTITY,
+            material: None,
+        })
+        .unwrap()
+        .created[0]
+    };
+    let rail = add(&mut h, DVec3::ZERO, DVec3::new(500.0, 50.0, 20.0));
+    let tenon = add(&mut h, DVec3::new(500.0, 10.0, 5.0), DVec3::new(30.0, 30.0, 10.0));
+    let block = add(&mut h, DVec3::new(200.0, 0.0, 20.0), DVec3::new(50.0, 50.0, 10.0));
+    // Joined one after the other, as the tool does: the second joins the part named by the
+    // first.
+    for tool in [tenon, block] {
+        h.apply(Operation::Boolean {
+            targets: vec![EntityPath::root(rail)],
+            tools: vec![EntityPath::root(tool)],
+            op: Boolean::Union,
+            scope: Scope::This,
+            keep_targets: false,
+            keep_tools: false,
+            drop_unused: true,
+        })
+        .unwrap();
+        let doc = h.document();
+        let part = doc.resolve_part(&EntityPath::root(rail)).unwrap().1;
+        assert!(part.face_names().is_some(), "joined to the part as it was: named");
+    }
+    let doc = h.document();
+    let placed = doc.subject_parts(&Subject::Model).into_iter().find(|p| p.path.entity == rail).unwrap();
+    let part = doc.part(placed.part).unwrap();
+    assert_eq!(part.positives().count(), 3, "three bodies");
+    assert!(part.face_names().is_some(), "joined to the part as it was: named");
+    let anchor_at = |doc: &Document, corner: DVec3| {
+        let shape = doc.part(placed.part).unwrap().shape().clone();
+        let v = shape.vertex_points().iter().position(|p| (*p - corner).length() < 1e-9).unwrap() as u32;
+        doc.anchor(&placed, Entity::Vertex, v, corner).unwrap()
+    };
+    let end = anchor_at(doc, DVec3::new(530.0, 40.0, 15.0));
+    let start = anchor_at(doc, DVec3::ZERO);
+    assert_eq!(end.names.len(), 3, "the tenon's corner: three faces named");
+    // A drill added cuts the part as it is: still named.
+    let drill = add(&mut h, DVec3::new(100.0, 20.0, -5.0), DVec3::new(10.0, 10.0, 40.0));
+    h.apply(Operation::boolean(EntityPath::root(rail), EntityPath::root(drill), Boolean::Difference, Scope::All)).unwrap();
+    assert!(h.document().part(placed.part).unwrap().face_names().is_some(), "cut as it was: named");
+    // Stretched 100 along X past the block: the tenon's corner by its names, 100 further; the
+    // rail's start where it was.
+    h.apply(Operation::Stretch {
+        context: vec![],
+        occurrences: vec![rail],
+        frame: DAffine3::IDENTITY,
+        axis: DVec3::X,
+        cuts: vec![300.0],
+        moves: vec![0.0, 100.0],
+        scope: Scope::All,
+        cutters: None,
+    })
+    .unwrap();
+    let doc = h.document();
+    let found = doc.find(&Subject::Model, &end).unwrap().point();
+    assert!((found - DVec3::new(630.0, 40.0, 15.0)).length() < 1e-6, "{found}");
+    assert!(doc.find(&Subject::Model, &start).unwrap().point().length() < 1e-6);
+    assert_eq!(doc.find(&Subject::Model, &Anchor { names: Vec::new(), ..end.clone() }), None, "without its names, an orphan");
+    // The names go through the file with the shape.
+    let back = Document::read_file(&doc.to_file().unwrap()).unwrap().0;
+    let found = back.find(&Subject::Model, &end).unwrap().point();
+    assert!((found - DVec3::new(630.0, 40.0, 15.0)).length() < 1e-6, "{found}");
+}
+
 /// A blank sheet takes the paper of its presentation's sheet made last, as it is now; an empty
 /// presentation, A4 landscape.
 #[test]

@@ -164,6 +164,7 @@ fn a_named_recipe_gives_its_face_map_and_a_node_over_it_names_the_same() {
         positives: vec![(1, InputNames::Recipe(Some(b)))],
         negatives: vec![(2, InputNames::Recipe(None))],
         intersects: vec![],
+        base: None,
     };
     let job = Job {
         inputs: inputs.clone(),
@@ -208,6 +209,63 @@ fn a_named_recipe_gives_its_face_map_and_a_node_over_it_names_the_same() {
     assert!((volume(&from_cache.solid) - volume(&from_leaves.solid)).abs() < 1e-6);
 }
 
+#[test]
+fn a_recipe_names_its_base_and_its_own_result_by_their_maps() {
+    use skraft_kernel::names::{InputNames, RecipeNames, leaf_map};
+    let b = board(100.0, 60.0, 20.0);
+    let a = Arc::new(b.build().unwrap());
+    let tenon = Arc::new(Solid::new_box(DVec3::ZERO, DVec3::new(30.0, 20.0, 10.0)).unwrap());
+    // The part as it is (one board, body 1) joined by an added positive (body 2): the board's
+    // faces keep their names, under no other id; the tenon's come under its own.
+    let base_map = leaf_map(a.record(), Some(&b), 1);
+    let names =
+        RecipeNames { positives: vec![(2, InputNames::Recipe(None))], negatives: vec![], intersects: vec![], base: Some(base_map.clone()) };
+    let job = Job {
+        inputs: vec![a.clone(), tenon.clone()],
+        tasks: vec![Task::Recipe {
+            base: Some(0),
+            positives: vec![(1, DAffine3::from_translation(DVec3::new(100.0, 20.0, 5.0)))],
+            negatives: vec![],
+            intersects: vec![],
+            names: Some(names),
+        }],
+    };
+    let Some(Output::Recipe { solid: joined, faces: Some(map), .. }) = run(&job).unwrap().pop() else { panic!("no face map") };
+    assert_eq!(map.len(), joined.record().faces.len());
+    assert!(map.iter().all(|tags| !tags.is_empty()), "every face named: {map:?}");
+    assert!(map.iter().flatten().any(|t| t.path == [1] && t.face == FaceName::Top), "the base's top: {map:?}");
+    assert!(map.iter().flatten().any(|t| t.path == [2]), "the tenon's faces: {map:?}");
+    // The same without the base's map: not named.
+    let mut plain = job.clone();
+    if let Task::Recipe { names: Some(n), .. } = &mut plain.tasks[0] {
+        n.base = None;
+    }
+    assert!(matches!(run(&plain).unwrap().pop(), Some(Output::Recipe { faces: None, .. })));
+    // A negative added cuts the result as it is, named by its own map: its tags kept.
+    let names = RecipeNames {
+        positives: vec![(u64::MAX, InputNames::Own(map.clone()))],
+        negatives: vec![(3, InputNames::Recipe(None))],
+        intersects: vec![],
+        base: None,
+    };
+    let job = Job {
+        inputs: vec![Arc::new(joined), tenon],
+        tasks: vec![Task::Recipe {
+            base: None,
+            positives: vec![(0, DAffine3::IDENTITY)],
+            negatives: vec![(1, DAffine3::from_translation(DVec3::new(10.0, 10.0, 15.0)))],
+            intersects: vec![],
+            names: Some(names),
+        }],
+    };
+    let Some(Output::Recipe { solid: cut, faces: Some(map), .. }) = run(&job).unwrap().pop() else { panic!("no face map") };
+    assert_eq!(map.len(), cut.record().faces.len());
+    assert!(map.iter().flatten().any(|t| t.path == [1] && t.face == FaceName::Top), "kept as it was: {map:?}");
+    assert!(map.iter().flatten().any(|t| t.path == [2]), "{map:?}");
+    assert!(map.iter().flatten().any(|t| t.path == [3]), "the pocket's faces: {map:?}");
+    assert!(!map.iter().flatten().any(|t| t.path.first() == Some(&u64::MAX)), "not under the stand-in's id: {map:?}");
+}
+
 /// Measures (run with `--ignored --nocapture`): a node over a board drilled 30 times, from its
 /// leaves or from the group's cache and face map.
 #[test]
@@ -224,6 +282,7 @@ fn bench_a_node_over_a_group_from_its_leaves_or_its_cache() {
         positives: vec![(1, InputNames::Recipe(Some(b)))],
         negatives: (0..30).map(|k| (10 + k as u64, InputNames::Recipe(None))).collect(),
         intersects: vec![],
+        base: None,
     };
     let job = Job {
         inputs: inputs.clone(),
@@ -564,4 +623,62 @@ fn a_profile_edited_keeps_its_edges_names_by_its_sides_ids() {
     let fresh = run(&edited, round(2.0, Vec::new()), vec![[20.0, 50.0, 20.0]]);
     assert_eq!(fresh.edges, first.edges, "picked afresh: the same name");
     assert!((volume(&again.solid) - volume(&fresh.solid)).abs() < 1e-6);
+}
+
+/// Measures (run with `--ignored --nocapture`): a part's recipe named or not — a board drilled
+/// 30 times from scratch, then a tenon joined to it as it is (its base named by its map).
+#[test]
+#[ignore]
+fn bench_a_parts_recipe_named_or_not() {
+    use skraft_kernel::names::{InputNames, RecipeNames};
+    let b = board(600.0, 300.0, 18.0);
+    let drill = Arc::new(Solid::new_box(DVec3::ZERO, DVec3::new(8.0, 8.0, 30.0)).unwrap());
+    let mut inputs = vec![Arc::new(b.build().unwrap()), drill];
+    let holes: Vec<(u32, DAffine3)> =
+        (0..30).map(|k| (1, DAffine3::from_translation(DVec3::new(20.0 + 18.0 * k as f64, 100.0, -5.0)))).collect();
+    let names = RecipeNames {
+        positives: vec![(1, InputNames::Recipe(Some(b)))],
+        negatives: (0..30).map(|k| (10 + k as u64, InputNames::Recipe(None))).collect(),
+        intersects: vec![],
+        base: None,
+    };
+    let drilled = |names: Option<RecipeNames>| Job {
+        inputs: inputs.clone(),
+        tasks: vec![Task::Recipe {
+            base: None,
+            positives: vec![(0, DAffine3::IDENTITY)],
+            negatives: holes.clone(),
+            intersects: vec![],
+            names,
+        }],
+    };
+    let time = |job: &Job| {
+        let _ = run(job).unwrap();
+        let start = std::time::Instant::now();
+        for _ in 0..5 {
+            let _ = run(job).unwrap();
+        }
+        start.elapsed().as_secs_f64() / 5.0 * 1000.0
+    };
+    let (plain, named) = (time(&drilled(None)), time(&drilled(Some(names.clone()))));
+    println!("drilled 30 times: {plain:.1} ms plain, {named:.1} ms named");
+    let Some(Output::Recipe { solid, faces: Some(map), .. }) = run(&drilled(Some(names))).unwrap().pop() else { panic!() };
+    inputs = vec![Arc::new(solid), Arc::new(Solid::new_box(DVec3::ZERO, DVec3::new(30.0, 100.0, 10.0)).unwrap())];
+    let joined = |base: Option<_>| Job {
+        inputs: inputs.clone(),
+        tasks: vec![Task::Recipe {
+            base: Some(0),
+            positives: vec![(1, DAffine3::from_translation(DVec3::new(600.0, 100.0, 4.0)))],
+            negatives: vec![],
+            intersects: vec![],
+            names: base.map(|m| RecipeNames {
+                positives: vec![(50, InputNames::Recipe(None))],
+                negatives: vec![],
+                intersects: vec![],
+                base: Some(m),
+            }),
+        }],
+    };
+    let (plain, named) = (time(&joined(None)), time(&joined(Some(map))));
+    println!("tenon joined to it: {plain:.1} ms plain, {named:.1} ms named");
 }

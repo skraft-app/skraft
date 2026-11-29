@@ -76,7 +76,8 @@ body is then prepared placed).
   whose entity is gone is marked orphan, to be reattached. *Amended when built (Q&A
   2026-11-21): names first, else geometry — by the faces' names where the part's shape has them
   (a single body: a profile's, a node's map), else by the point picked in the part's axes,
-  found again within a tolerance; the names reaching multi-body parts' final shapes later.
+  found again within a tolerance; the names reaching multi-body parts' final shapes later
+  (done 2026-11-29, issue #15: [Names beside the caches](../model/bodies.md#body-nodes)).
   Linear (horizontal, vertical, aligned), radius, diameter and angle; placed by picks then a
   click.*
 - **Output: PDF** first — vector and images, to scale, a page per sheet; a download on the web.

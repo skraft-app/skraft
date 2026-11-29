@@ -583,6 +583,18 @@ sign of bodies, the mirror no node but a placement (decided 2026-11-20).
   its map. Measured (`bench_a_node_over_a_group_from_its_leaves_or_its_cache`, debug): a node
   over a board drilled 30 times, 99 ms from the cache against 202 ms from its leaves; naming the
   group's recipe costs nothing measurable (166 ms against 164 ms).
+- **A part's shape named the same way** (`Part::face_names`, for the shape of fingerprint
+  `face_names_of`), when it is computed from several bodies: its recipe names its bodies as a
+  group's does; added positives joining the part as it is name it, the recipe's **base**, by its
+  map (`RecipeNames::base`), and added negatives or intersections cutting it name it as their
+  first positive, its tags kept (`InputNames::Own`). A body without names (a group whose solid
+  came from elsewhere) leaves the shape without them. A change of axes keeps them (the faces in
+  the same order); a part's bodies put in a group give it the part's map (a union's machined
+  target, a tool part brought as a group, its children's ids following their copies'). Read by
+  the drawing's dimensions ([Dimensions](../ui/drawing.md#dimensions)), so that one follows its
+  corner on a part of several bodies as on one. Measured (`bench_a_parts_recipe_named_or_not`,
+  debug): a board drilled 30 times, 81 ms plain against 82 to 83 ms named; a tenon joined to it
+  as it is, 12 ms either way.
 - **Copies**: a definition copied with its children renamed (`renamed_children`: made
   unique, pasted, split by a stretch) renames the first body of its names' and its map's paths
   with them.

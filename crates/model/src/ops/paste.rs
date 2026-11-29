@@ -83,6 +83,8 @@ impl Document {
             bodies,
             shape: None,
             failed: Default::default(),
+            face_names: Vec::new(),
+            face_names_of: 0,
             material: None,
             finish: None,
             coverings: Default::default(),

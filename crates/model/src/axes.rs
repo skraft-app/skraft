@@ -51,6 +51,8 @@ impl Document {
         match &mut c.kind {
             ComponentKind::Part(p) => {
                 let shape = p.shape().clone();
+                // Its faces stay in the same order: their names hold.
+                let faces = p.face_names();
                 for b in &mut p.bodies {
                     b.placement = settled(into * b.placement);
                 }
@@ -59,6 +61,7 @@ impl Document {
                     p.shape = None;
                 } else if !p.bodies.is_empty() {
                     p.shape = Some(solver.transform(&shape, &into)?);
+                    p.set_face_names(faces);
                 }
             }
             ComponentKind::Assembly(a) => {
