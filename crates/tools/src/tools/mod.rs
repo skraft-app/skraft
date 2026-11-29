@@ -177,6 +177,8 @@ pub enum Command {
     /// Keeps only the latest point tracked, so that neither the older one nor their middle stays
     /// on screen (a rotation's preview starting).
     KeepLastTracked,
+    /// Drops the points tracked (a rotation's preview starting: they were on what turns).
+    DropTracked,
     /// The material the paint tool paints with from now on (none: the paint removed).
     PaintWith(Option<Id>),
     /// Holds the tool `ToolKind` over the active one, which waits under it as it is, for as long

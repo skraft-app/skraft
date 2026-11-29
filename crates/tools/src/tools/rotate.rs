@@ -235,7 +235,7 @@ impl RotateTool {
                 self.grips.clear();
                 self.snap = None;
                 if matches!(self.state, State::Angle { .. }) {
-                    return vec![Command::KeepLastTracked];
+                    return vec![self.tracked_while_turning()];
                 }
             }
             (ToolInput::Click { .. }, State::Reference { center, axis, dir }) => {
@@ -244,7 +244,7 @@ impl RotateTool {
                 };
                 let reference_aim = self.snap.as_ref().map(|i| i.point);
                 self.state = State::Angle { center, axis, reference, reference_reach: reach, reference_aim, angle: 0.0, reach };
-                return vec![Command::KeepLastTracked];
+                return vec![self.tracked_while_turning()];
             }
             (ToolInput::Click { .. }, State::Angle { center, axis, angle, .. }) => {
                 return self.finish(cx, center, axis, angle);
@@ -255,6 +255,14 @@ impl RotateTool {
             _ => {}
         }
         vec![]
+    }
+
+    /// What becomes of the points tracked as the angle starts: turned, they were taken on what
+    /// turns, which leaves them behind — dropped; copied, the original stays — the latest kept,
+    /// so that neither the older one nor their middle clutters the view. Resting on a point
+    /// during the preview tracks it again.
+    fn tracked_while_turning(&self) -> Command {
+        if self.copy { Command::KeepLastTracked } else { Command::DropTracked }
     }
 
     fn color(&self, cx: &Cx<'_>, axis: DVec3) -> [f32; 4] {

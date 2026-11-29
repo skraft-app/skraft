@@ -1755,6 +1755,11 @@ impl Editor {
                 self.dwell = None;
                 self.rehover();
             }
+            Command::DropTracked => {
+                self.tracked.clear();
+                self.dwell = None;
+                self.rehover();
+            }
             Command::Replace { previous, op } => {
                 if self.history.undo_op() == Some(&*previous) && self.history.undo() {
                     self.after_change();
