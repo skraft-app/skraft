@@ -653,8 +653,9 @@ impl SkraftApp {
         // Under a finger, the keyboard's keys the tool takes (docs/ui/touch.md#modifiers).
         let keys = self.probe.coarse && options::has_touch_keys(&doc.editor);
         let latched = self.viewport.latched;
-        // Over « Capturer »'s dimmed view, the cards stay opaque (docs/ui/capture.md).
-        let veiled = doc.editor.capture_frame().is_some();
+        // Over « Capturer »'s dimmed view, the cards stay opaque (docs/ui/capture.md); and in
+        // the guide's images, as under the pointer (docs/guide.md#images).
+        let veiled = doc.editor.capture_frame().is_some() || super::frame::guide_shots();
         let (has_context, has_tool) = (options::has_context_options(&doc.editor), has_options || keys);
         if has_context || has_tool {
             let widths = ctx.data(|d| d.get_temp::<[f32; 2]>(widths_id)).unwrap_or_default();
