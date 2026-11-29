@@ -21,7 +21,8 @@ every tool. A tool calls `cx.infer(px, keep, plane)`, `cx.infer_from(…)` or
   moving), `plane` (fallback plane, world point and normal), `origin` (a point offered as
   `Origin`), `model_axes` (the axes are drawn: their lines through `origin` are inferred on),
   `from` (the tool's start point), `tracked` (the tracked points), `in_plane` (only lines
-  lying in `plane`: the rotate tool's protractor), `axes` (the context's, in the world),
+  lying in `plane`: the rotate tool's protractor, which then takes only the points and the
+  lines through its centre, those that fix an angle), `axes` (the context's, in the world),
   `reference` (the last edge hovered, `EdgeRef`), `lock`, `tool_line` (a line the tool draws
   itself, the « Tournage » axis: inferred on as the axes as drawn, its origin as an endpoint,
   [Turned bodies](turned-bodies.md)).

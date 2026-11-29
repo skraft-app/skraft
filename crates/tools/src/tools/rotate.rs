@@ -1,8 +1,8 @@
 //! Rotate (SketchUp's protractor): click the centre — the axis is the normal of the face under
 //! it, else the context's Z; the arrow keys lock it (→ red X, ← green Y, ↑ blue Z, ↓ free) —
 //! then a reference direction (0°), then the angle. Inside the protractor, both snap to its
-//! 15° graduations, and the radii reach them; past it, to what is inferred (axes, edges'
-//! parallels, features), and the radii reach the cursor; the reference point is marked, and
+//! 15° graduations, and the radii reach them; past it, to what is inferred (points, and the
+//! axes and edges' parallels through the centre), and the radii reach the cursor; the reference point is marked, and
 //! where it turns to. The angle can be
 //! typed in degrees (`360/7`, `@/2`: half the angle so far). A tap of the copy modifier (Option on macOS, Ctrl elsewhere) toggles
 //! copying; right after a copy, `6x` makes a circular array of 6 at the same angle and `/6`
@@ -14,7 +14,7 @@
 use super::DragClicks;
 use super::box_grips::BoxGrips;
 use super::pick::Picker;
-use crate::infer::Inference;
+use crate::infer::{InferKind, Inference};
 use crate::scene::Owner;
 use crate::vcb::{self, Vcb, VcbKind, VcbValue};
 use glam::{DAffine3, DQuat, DVec2, DVec3};
@@ -106,9 +106,9 @@ impl RotateTool {
 
     /// The direction from `center` to the cursor, in the protractor's plane, and how far the
     /// cursor is. Inside the protractor, the direction snaps to its graduations, counted from
-    /// `zero`, and reaches them (the protractor's radius). Past it: towards a feature inferred (its projection on the plane) or along an
-    /// axis or an edge's parallel lying in the plane, else where the cursor's ray meets the
-    /// plane. While turning, what turns is not inferred on, unless copying: then the original
+    /// `zero`, and reaches them (the protractor's radius). Past it: towards a point inferred (its
+    /// projection on the plane) or along a line through the centre lying in the plane (an axis,
+    /// an edge's parallel), else where the cursor's ray meets the plane. While turning, what turns is not inferred on, unless copying: then the original
     /// stays in place.
     fn direction(&self, cx: &Cx<'_>, px: DVec2, center: DVec3, axis: DVec3, zero: DVec3) -> (Option<(DVec3, f64)>, Option<Inference>) {
         let in_plane = |p: DVec3| {
@@ -131,7 +131,7 @@ impl RotateTool {
                         || cx.is_moving_deep(o, &self.moving_paths)
                         || cx.is_moving_guide(o, &self.moving_guides)))
         };
-        let inf = cx.infer_in_plane(px, keep, (center, axis), center).filter(|i| i.kind.is_feature());
+        let inf = cx.infer_in_plane(px, keep, (center, axis), center).filter(|i| gives_direction(i, center, axis));
         let d = match &inf {
             Some(i) => Some(in_plane(i.point)),
             None => hit,
@@ -276,6 +276,20 @@ fn protractor_radius(cx: &Cx<'_>, center: DVec3) -> f64 {
 /// point lies off the protractor's plane by more than `tolerance`.
 fn off_plane_link(foot: DVec3, aim: Option<DVec3>, tolerance: f64) -> Option<(DVec3, DVec3)> {
     aim.filter(|a| a.distance(foot) > tolerance).map(|a| (foot, a))
+}
+
+/// Whether the inference `inf` fixes a direction from `center` in the protractor's plane (axis
+/// `axis`): a point, or a line whose projection on the plane passes through the centre. Any
+/// other line, a guide circle or an edge would give another angle at each of its points.
+fn gives_direction(inf: &Inference, center: DVec3, axis: DVec3) -> bool {
+    match inf.kind {
+        InferKind::OnLine(_) => inf.line.is_some_and(|(origin, dir)| {
+            let d = origin - center;
+            (d - axis * d.dot(axis)).cross(dir).length() < 1e-6
+        }),
+        InferKind::OnGuide | InferKind::OnEdge => false,
+        k => k.is_feature(),
+    }
 }
 
 /// The point the reference was given at: the one inferred, which may lie off the protractor's

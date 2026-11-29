@@ -1309,6 +1309,33 @@ fn rotate_marks_the_reference_point_and_where_it_turns_to() {
 }
 
 #[test]
+fn rotate_angle_takes_no_line_off_the_centre() {
+    let mut e = top_editor(Document::new());
+    // A box that stays, then the one that turns (selected, as just drawn).
+    draw_box(&mut e, DVec3::new(-600.0, 400.0, 0.0), DVec3::new(-500.0, 500.0, 0.0), "20");
+    draw_box(&mut e, DVec3::new(100.0, -100.0, 0.0), DVec3::new(300.0, 0.0, 0.0), "50");
+    e.set_tool(ToolKind::Rotate);
+    // The still box's corner, tracked.
+    let tracked = DVec3::new(-500.0, 500.0, 20.0);
+    e.tick(10.0);
+    hover(&mut e, tracked);
+    e.tick(10.6);
+    hover(&mut e, tracked);
+    assert!(e.tracked().iter().any(|t| close(*t, tracked)), "{:?}", e.tracked());
+    click(&mut e, DVec3::ZERO);
+    click(&mut e, DVec3::new(300.0, 0.0, 50.0));
+    assert!(e.tracked().iter().any(|t| close(*t, tracked)), "{:?}", e.tracked());
+    // Near the tracked point's red line, which does not pass through the centre: it would
+    // give another angle at each of its points.
+    hover(&mut e, DVec3::new(200.0, 502.0, 20.0));
+    let kind = e.inference().map(|(_, k)| k);
+    assert!(!matches!(kind, Some(InferKind::OnLine(_))), "{kind:?}");
+    // Its point itself fixes a direction.
+    hover(&mut e, tracked + DVec3::new(1.0, 1.0, 0.0));
+    assert_eq!(e.inference().map(|(_, k)| k), Some(InferKind::Endpoint));
+}
+
+#[test]
 fn rotate_snaps_to_the_graduations_inside_the_protractor_only() {
     let mut e = top_editor(Document::new());
     draw_box(&mut e, DVec3::new(-600.0, -600.0, 0.0), DVec3::new(-500.0, -500.0, 0.0), "20");
