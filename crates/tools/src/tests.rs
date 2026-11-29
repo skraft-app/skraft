@@ -1289,6 +1289,26 @@ fn rotate_preview_keeps_only_the_last_tracked_point() {
 }
 
 #[test]
+fn rotate_marks_the_reference_point_and_where_it_turns_to() {
+    let mut e = top_editor(Document::new());
+    draw_box(&mut e, DVec3::new(100.0, -100.0, 0.0), DVec3::new(300.0, 0.0, 0.0), "50");
+    e.set_tool(ToolKind::Rotate);
+    // The centre outside the box, on the ground; the reference on the box's top corner, off
+    // the protractor's plane.
+    click(&mut e, DVec3::ZERO);
+    let corner = DVec3::new(300.0, 0.0, 50.0);
+    click(&mut e, corner);
+    // Far along the green axis, a quarter turn: the radius to the cursor is longer than the
+    // reference's.
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(0.0, 900.0, 0.0)) });
+    assert_eq!(e.vcb().map(|v| v.1), Some("90°".into()));
+    let markers = e.preview().drawing.markers;
+    let marked = |p: DVec3| markers.iter().any(|m| close(m.at, p) && matches!(m.marker, crate::tools::PointMarker::Point(_)));
+    assert!(marked(corner), "the reference point: {markers:?}");
+    assert!(marked(DVec3::new(0.0, 300.0, 50.0)), "where it turns to: {markers:?}");
+}
+
+#[test]
 fn rotate_snaps_to_the_graduations_inside_the_protractor_only() {
     let mut e = top_editor(Document::new());
     draw_box(&mut e, DVec3::new(-600.0, -600.0, 0.0), DVec3::new(-500.0, -500.0, 0.0), "20");

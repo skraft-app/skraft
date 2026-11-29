@@ -2,7 +2,8 @@
 //! it, else the context's Z; the arrow keys lock it (→ red X, ← green Y, ↑ blue Z, ↓ free) —
 //! then a reference direction (0°), then the angle. Inside the protractor, both snap to its
 //! 15° graduations, and the radii reach them; past it, to what is inferred (axes, edges'
-//! parallels, features), and the radii reach the cursor. The angle can be
+//! parallels, features), and the radii reach the cursor; the reference point is marked, and
+//! where it turns to. The angle can be
 //! typed in degrees (`360/7`, `@/2`: half the angle so far). A tap of the copy modifier (Option on macOS, Ctrl elsewhere) toggles
 //! copying; right after a copy, `6x` makes a circular array of 6 at the same angle and `/6`
 //! spreads 6 copies over it. What turns is picked first (docs/tools/selection.md, [`Picker`]): the
@@ -20,7 +21,9 @@ use glam::{DAffine3, DQuat, DVec2, DVec3};
 use skraft_i18n::t;
 use skraft_model::{EntityPath, GuidePath, Id};
 
-use super::{Command, Cx, INK, Key, LastCopy, Motion, OptionValue, Preview, Tool, ToolInput, ToolKind, ToolOption, guide_color};
+use super::{
+    Command, Cx, INK, Key, LastCopy, Motion, OptionValue, PointMarker, Preview, Tool, ToolInput, ToolKind, ToolOption, guide_color,
+};
 use crate::draw::{Drawer, Drawing, Pen};
 
 /// The protractor's graduations, which the cursor snaps to inside it (radians).
@@ -275,6 +278,12 @@ fn off_plane_link(foot: DVec3, aim: Option<DVec3>, tolerance: f64) -> Option<(DV
     aim.filter(|a| a.distance(foot) > tolerance).map(|a| (foot, a))
 }
 
+/// The point the reference was given at: the one inferred, which may lie off the protractor's
+/// plane, else the end of its radius.
+fn reference_point(center: DVec3, reference: DVec3, reach: f64, aim: Option<DVec3>) -> DVec3 {
+    aim.unwrap_or(center + reference * reach)
+}
+
 /// The protractor at `center`, its graduations starting from `u`, in its plane; over everything.
 pub(super) fn protractor(d: &mut Drawer<'_>, cx: &Cx<'_>, center: DVec3, axis: DVec3, u: DVec3, color: [f32; 4]) {
     let r = protractor_radius(cx, center);
@@ -360,6 +369,13 @@ impl Tool for RotateTool {
                 radius(d, center, center + now * reach, color);
                 link(d, center + reference * reference_reach, reference_aim, INK);
                 link(d, center + now * reach, aim, color);
+                // The reference point, and where it goes with what turns: the radius to the
+                // cursor may be longer or shorter than the reference's.
+                let turn = rotation_about(center, axis, angle);
+                let ink = self.color(cx, axis);
+                let from = reference_point(center, reference, reference_reach, reference_aim);
+                d.marker(from, PointMarker::Point(ink));
+                d.marker(turn.transform_point3(from), PointMarker::Point(ink));
                 // The angle, between the two radii, just past the protractor; not turned yet:
                 // only while the angle is typed.
                 let mid = DQuat::from_axis_angle(axis, angle / 2.0) * reference;

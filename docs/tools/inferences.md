@@ -238,7 +238,9 @@ through what lies between — plain where they are seen, translucent dashes wher
 (`Pen::dimension`, [Dimensions](../render/drawer.md#dimensions)); the protractor stays over
 everything, as do the fine dotted lines joining a radius's end to the point inferred off the
 protractor's plane that it is the projection of (the reference's stays while the angle is
-chosen). Move writes its distance at the middle of its line,
+chosen). While the angle is chosen, Rotate also marks the reference point with a disc in the
+protractor's colour, and where it turns to on what turns: the radius to the cursor reaches the
+cursor, not that point. Move writes its distance at the middle of its line,
 Rotate its angle on the bisector of its radii, just past the protractor (`PreviewLabel`, as
 Stretch). Move's line and the tape's are arrows, their head at the cursor (the destination,
 the point measured to, the guide's side): heads `ARROW_PX` long on screen, in the plane facing
