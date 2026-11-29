@@ -3,7 +3,7 @@
 Toutes les pages du guide renvoient aux zones de cette fenêtre. On les voit ici avec l'outil
 « Boîte » actif et une boîte dessinée.
 
-![La fenêtre de Skraft et ses zones numérotées](../images/fr/ecran-01-fenetre.png)
+![La fenêtre de Skraft et ses zones numérotées](../images/fr/screen-01-window.png)
 
 1. **Le ruban.** À gauche, l'espace de travail : « Modélisation » pour dessiner, « Liste des
    pièces » pour les compter, « Mise en plan » pour les feuilles à imprimer. À droite, les

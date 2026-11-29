@@ -5,8 +5,8 @@
 Every page of the guide refers to the regions of this window. They are shown here with the
 “Box” tool on and a box drawn.
 
-<!-- src: 0f85f3486318 -->
-![The Skraft window and its numbered regions](../images/en/ecran-01-fenetre.png)
+<!-- src: 334881b2ac47 -->
+![The Skraft window and its numbered regions](../images/en/screen-01-window.png)
 
 <!-- src: 556becd5c59b -->
 1. **The ribbon.** On the left, the workspace: “Modeling” to draw, “Parts list” to count the

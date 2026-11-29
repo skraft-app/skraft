@@ -16,6 +16,8 @@ guide/
 
 ## Writing a page
 
+- **File names in English**, whatever the language of the text: a page (`fr/box.md`, the same
+  name in every language), a scenario (`scenarios/shelf.json`), a shot (`shelf-01-box-tool`).
 - **For anyone**: no prior 3D software assumed, no words of the code (no « B-rep », no
   « record »). Say what the user does and what it gives them.
 - **The interface's words, exactly**: a button, tool, option or field is named as the app
@@ -45,7 +47,7 @@ A JSON file of `scenarios/`, played from an empty document:
       "call": "tool.input", "params": { "inputs": [{ "tool": "box" }, { "click": { "at": [0, 0, 0] } }] },
       "expect": { "/tool": "box" } },
     { "call": "app.wait", "params": { "idle": true } },
-    { "shot": "boite-01-faite" }
+    { "shot": "box-01-made" }
   ]
 }
 ```
@@ -82,6 +84,6 @@ until it is). Never edit a translation's `<!-- src: … -->` marks by hand.
 
 ## Pages
 
-- [L'écran de Skraft](fr/ecran.md) · [The Skraft window](en/ecran.md)
-- [Le principe de modélisation](fr/principe.md) · [How Skraft models](en/principe.md)
-- [Dessiner une boîte](fr/boite.md) · [Drawing a box](en/boite.md)
+- [L'écran de Skraft](fr/screen.md) · [The Skraft window](en/screen.md)
+- [Le principe de modélisation](fr/modelling.md) · [How Skraft models](en/modelling.md)
+- [Dessiner une boîte](fr/box.md) · [Drawing a box](en/box.md)

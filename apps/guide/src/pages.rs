@@ -157,7 +157,7 @@ mod tests {
 
     #[test]
     fn images_are_read_by_name() {
-        let text = "![Une boîte](../images/fr/boite-01-faite.png)\n![x](../images/en/other.png) ![y](../images/fr/b.png)";
-        assert_eq!(images(text, "fr"), [(1, "boite-01-faite".into()), (2, "b".into())]);
+        let text = "![Une boîte](../images/fr/box-01-made.png)\n![x](../images/en/other.png) ![y](../images/fr/b.png)";
+        assert_eq!(images(text, "fr"), [(1, "box-01-made".into()), (2, "b".into())]);
     }
 }

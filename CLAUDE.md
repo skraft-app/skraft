@@ -65,7 +65,8 @@ workspaces' (`workspaces/common/`, then one folder per workspace, each with `car
 - **A feature brings its page in the user guide** (`guide/fr/`, French, for anyone), with its
   scenario and its images, in the same branch: a test fails while a command is neither quoted
   in a page nor listed in `guide/undocumented.txt`, a list that only goes down
-  ([docs/guide.md](docs/guide.md#coverage)). French is written; the other languages
+  ([docs/guide.md](docs/guide.md#coverage)); its files (page, scenario, shots) named in
+  English, the French being the text only. French is written; the other languages
   (`guide/en/`) follow with `/translate-guide <language>`: the tests fail while a French
   segment changed has not been translated again.
 - `CHANGELOG.md`: one entry per `v*` tag, for users, written with the `/changelog` skill.
