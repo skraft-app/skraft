@@ -1,0 +1,26 @@
+{
+  "summary": "A slat copied in line: 4 more, 100 apart (guide/fr/copies.md).",
+  "steps": [
+    { "note": "A slat: 20 × 40, 400 high.",
+      "call": "tool.input", "params": { "inputs": [{ "tool": "box" }, { "click": { "at": [0, 0, 0] } }, { "vcb": "20;40" }, { "vcb": "400" }, { "tool": "select" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "call": "view.camera", "params": { "view": "iso", "fit": true } },
+    { "call": "tool.input", "params": { "inputs": [{ "tool": "copy_line" }] } },
+    { "shot": "copy-line-01-tool", "around": ["ribbon_label:modelling/build/handle", "ribbon:tool.copy_line"], "mark": ["ribbon:tool.copy_line"] },
+    { "note": "« Mesure »: « Centre à centre », the step between two slats.",
+      "call": "tool.input", "params": { "inputs": [{ "option": { "key": "measure", "value": { "choice": "centered" } } }] } },
+    { "shot": "copy-line-02-measure", "around": "tool_card", "mark": ["option:measure:centered"] },
+    { "note": "Room for the copies in view.",
+      "call": "view.camera", "params": { "perspective": true, "eye": [880, -1250, 1050], "target": [150, 20, 260] } },
+    { "note": "The slat, → to stay along red, the mouse taken along: the copy follows, its distance written.",
+      "call": "tool.input", "params": { "inputs": [{ "click": { "at": [10, 0, 200] } }, { "key": { "name": "right" } }, { "hover": { "at": [300, 0, 200] } }] } },
+    { "shot": "copy-line-03-preview", "around": "view" },
+    { "note": "100 typed: one copy; then 4x: four, 100 apart.",
+      "call": "tool.input", "params": { "inputs": [{ "vcb": "100" }, { "vcb": "4x" }, { "tool": "select" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "call": "model.geometry", "params": { "volume": false },
+      "expect": { "/total": 5, "/parts/1/bounds/world/min": [100, 0, 0], "/parts/4/bounds/world/min": [400, 0, 0] } },
+    { "call": "view.camera", "params": { "view": "iso", "fit": true } },
+    { "shot": "copy-line-04-slats" }
+  ]
+}

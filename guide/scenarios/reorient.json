@@ -1,0 +1,20 @@
+{
+  "summary": "A panel's length and width swapped: its red axis, the grain's way, along its short side (guide/fr/reorient.md).",
+  "steps": [
+    { "note": "A panel: 600 × 300, 18 thick; its length along red.",
+      "call": "tool.input", "params": { "inputs": [{ "tool": "box" }, { "click": { "at": [0, 0, 0] } }, { "vcb": "600;300" }, { "vcb": "18" }, { "tool": "select" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "call": "model.geometry", "params": { "volume": false }, "expect": { "/parts/0/dims": [600, 300, 18] } },
+    { "call": "view.camera", "params": { "view": "iso", "fit": true } },
+    { "call": "tool.input", "params": { "inputs": [{ "tool": "reorient" }] } },
+    { "shot": "reorient-01-tool", "around": ["ribbon_label:modelling/build/reshape", "ribbon:tool.reorient"], "mark": ["ribbon:tool.reorient"] },
+    { "shot": "reorient-02-mode", "around": "tool_card", "mark": ["option:mode:swap_length_width"] },
+    { "note": "Over the panel: its axes, its arrow along its length, and in magenta what a click gives.",
+      "call": "tool.input", "params": { "inputs": [{ "hover": { "at": [300, 150, 18] } }] } },
+    { "shot": "reorient-03-panel", "pointer": true },
+    { "call": "tool.input", "params": { "inputs": [{ "click": { "at": [300, 150, 18] } }, { "tool": "select" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "note": "The same panel, its length now 300 and its width 600.",
+      "call": "model.geometry", "params": { "volume": false }, "expect": { "/parts/0/dims": [300, 600, 18], "/parts/0/bounds/world/max": [600, 300, 18] } }
+  ]
+}

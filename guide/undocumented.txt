@@ -78,13 +78,6 @@ view.next_tab               # Onglet suivant
 view.previous_tab           # Onglet précédent
 
 tool.erase                  # Effacer
-tool.cylinder               # Cylindre
-tool.prism                  # Prisme
-tool.turn                   # Tournage
-tool.rotate                 # Faire pivoter
-tool.copy_line              # Copier en ligne
-tool.copy_grid              # Copier en grille
-tool.distribute             # Répartir
 tool.paint                  # Peindre
 tool.sample                 # Prélever
 tool.section                # Plan de coupe
@@ -92,7 +85,5 @@ tool.measure                # Mesurer
 tool.capture                # Capturer
 tool.union                  # Unir
 tool.difference             # Soustraire
-tool.stretch                # Étirer
-tool.reorient               # Réorienter
 tool.round                  # Arrondir
 tool.chamfer                # Chanfreiner
