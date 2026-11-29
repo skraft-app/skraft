@@ -1,0 +1,36 @@
+<!-- src: d0a9f12cf0ce -->
+# The Skraft window
+
+<!-- src: 33c51b7684e4 -->
+Every page of the guide refers to the regions of this window. They are shown here with the
+“Box” tool on and a box drawn.
+
+<!-- src: 0f85f3486318 -->
+![The Skraft window and its numbered regions](../images/en/ecran-01-fenetre.png)
+
+<!-- src: 556becd5c59b -->
+1. **The ribbon.** On the left, the workspace: “Modeling” to draw, “Parts list” to count the
+   parts, “Drawing” for sheets to print. On the right, the “Build”, “Assemble” and “Inspect”
+   tabs, each with its tools in groups: “Draw”, “Manipulate”, “Reshape”… A lit tool is the
+   current one.
+2. **The tool's options.** What the current tool lets you set: for the “Box”, its “Offset”, its
+   “Fillet” and its other options. They change with the tool.
+3. **“Entity Info”.** What is selected: its name, its dimensions, its material, and what to
+   change them with.
+4. **“Materials”.** The “Materials”, the “Coverings” and the “Finishes” to apply to the parts.
+5. **“Navigator”.** What the model holds: its parts and its assemblies, as a tree. Clicking a
+   row selects what it names in the view.
+6. **The view bar.** The standard views, “Zoom Extents” which shows the whole model, “Parallel
+   Projection”, “X-Ray” which lets you see inside the parts, and “Hide Rest of Model”.
+7. **The status bar.** On the left, what the current tool waits for: what to click, which keys
+   help. On the right, the “Measurements”: a value typed on the keyboard goes there, without
+   clicking in it first.
+
+<!-- src: 9023fd36bcdc -->
+In the middle, the **view** shows the model in 3D, with its three axes: red, green and blue
+(the vertical). The panels of regions 3 to 5 fold with a click on their title and move by
+dragging it.
+
+<!-- src: 67f8a7c385f6 -->
+At the top, the title bar holds the “File” menu, undo and redo, a tab per open document, the
+“Command Palette”, which finds any command by its name, and the “Preferences”.

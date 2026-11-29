@@ -1,0 +1,169 @@
+<!-- src: d2be6f8e907d -->
+# How Skraft models
+
+<!-- src: a55f8318c3fd -->
+Skraft draws **solids**: real closed volumes, not surfaces stuck together. A hole stays round,
+a part always knows its volume and its exact dimensions. This page goes through the few ideas
+everything rests on, while building a small shelf: two uprights, three shelves and a notch at
+the foot of the uprights.
+
+<!-- src: 7853b6553321 -->
+To find your way around the window: [The Skraft window](ecran.md).
+
+<!-- src: e12c426d544f -->
+Lengths are in millimetres. A value is typed on the keyboard while a tool is at work, then
+Enter: there is no box to click first.
+
+<!-- src: 849c897829dd -->
+## 1. Everything you draw is a part
+
+<!-- src: 05b150931020 -->
+In the “Build” tab, “Draw” group, choose “Box”.
+
+<!-- src: afd1cb9f4fef -->
+![“Box” in the ribbon's “Draw” group](../images/en/etagere-01-outil-boite.png)
+
+<!-- src: 077963b4249c -->
+Click a first corner on the ground, type `18;300` then Enter for the base, then `800` and
+Enter for the height.
+
+<!-- src: 13a543df8a62 -->
+![The first upright: 18 × 300 × 800](../images/en/etagere-02-montant.png)
+
+<!-- src: 2173934059e2 -->
+This block is already a **part**: an object of its own, with its length, its width and its
+thickness, which the “Parts list” will count. There is no loose geometry in Skraft: no stray
+lines or faces to gather afterwards. Every shape drawn becomes a part, and a part never merges
+with its neighbour, even when they touch.
+
+<!-- src: 0e80474147ab -->
+## 2. The copies of a part stay linked
+
+<!-- src: a79a765d9ab2 -->
+Choose “Move”, in the “Manipulate” group.
+
+<!-- src: 756dc102b683 -->
+![“Move” in the ribbon's “Manipulate” group](../images/en/etagere-03-outil-deplacer.png)
+
+<!-- src: fff5465cdd21 -->
+Click the upright, then its corner on the ground as the start point. Tap the copy key once
+(Option on Mac, Ctrl elsewhere): you are now moving a copy. Type `<582;0;0>` and Enter: the
+copy lands 582 further along the red axis.
+
+<!-- src: 49eb2842460f -->
+![Two uprights, two instances of the same part](../images/en/etagere-04-deux-montants.png)
+
+<!-- src: d8df4ed93fb0 -->
+These two uprights are not two parts but **two instances of the same part**. Whatever you change
+in one shows in the other, and the “Parts list” counts one part, quantity 2. Step 5 shows it.
+
+<!-- src: 73c94bbd499b -->
+Typing `<dx;dy;dz>` moves by these distances along the red, green and blue axes. A single
+length, such as `582`, moves in the direction the mouse was taken.
+
+<!-- src: e04b577c4c40 -->
+## 3. Placing the shelves
+
+<!-- src: 352cf752796d -->
+Draw a “Box” aside, on the ground: `564;280`, then `18`. With “Move”, take it by its front left
+corner and put it down by clicking the inner corner of the first upright, on the ground. It stays
+selected: click that corner again, type `<0;0;80>`, and it goes up by 80.
+
+<!-- src: 797dd5f7e417 -->
+For the two other shelves, click its corner again, tap the copy key, then type `<0;0;351>`: a
+copy appears 351 higher. Then type `2x`: there are now two copies at the same interval.
+
+<!-- src: 1a93254be25a -->
+![Three shelves between the uprights](../images/en/etagere-05-tablettes.png)
+
+<!-- src: 8e3747bb7176 -->
+The three shelves, too, are three instances of one part.
+
+<!-- src: e58abf4eda9a -->
+## 4. A part is made of solids that add and take away
+
+<!-- src: 91a39e5c2904 -->
+We want a notch at the foot of each upright, at the front, to fit a plinth. Double-click the
+left upright: the part **opens**. The rest of the model fades, the upright shows see-through and
+its own axes replace the model's.
+
+<!-- src: 242e4c8a1de6 -->
+In an open part, what you draw does not make a new part: the shape becomes a **solid of the
+part**. Choose “Box”, click the front corner of the upright on the ground, then the point 18
+wide and 80 high on its front face, and type `-60`: a negative height pushes the shape into
+the part, 60 deep.
+
+<!-- src: 994ac800ec6b -->
+![The open upright: the box drawn is a machining](../images/en/etagere-08-usinage.png)
+
+<!-- src: 233e8df5b46d -->
+This box is a “Machining”: it **takes away** material. A part is thus made of three kinds of
+solids:
+
+<!-- src: 92653c03d9d7 -->
+- a “Blank” adds material: it is the first solid of every part;
+- a “Machining” takes some away: a notch, a hole, a groove;
+- an “Intersection” keeps only what is inside it.
+
+<!-- src: b925adcceb2d -->
+In an open part, the “Solid” choice, in the tool's options, says what the shape drawn will do:
+“Remove” (the default at each opening), “Add” or “Intersect”.
+
+<!-- src: 18252f13e86f -->
+![“Solid” in the “Box” options: “Remove” is chosen](../images/en/etagere-06-solide.png)
+
+<!-- src: 8b2adec2fabd -->
+These solids stay, each with its shape and its place. A machining can be moved, changed or
+deleted afterwards; deleting it fills the notch again. The order they were drawn in does not
+matter: every machining takes material away from all the blanks of the part.
+
+<!-- src: 00003e90dbfc -->
+To close the part, click beside it, or press Esc with “Select”.
+
+<!-- src: e1a2d5c58d5b -->
+## 5. The copies follow
+
+<!-- src: 5efa2e4891bb -->
+![Both uprights have the notch](../images/en/etagere-09-copies.png)
+
+<!-- src: 172415e88d98 -->
+The notch was drawn in one upright only, yet both have it: they are two instances of the same
+part. This is what lets you draw once what repeats.
+
+<!-- src: f444d4a18860 -->
+When only one instance should change, the “Scope”, in the card under the ribbon, decides it
+while the part is open: “All Instances” (the default at each opening) or “This One”, which makes
+it a part of its own.
+
+<!-- src: 49a627967e8e -->
+![“Scope”: “This One” to change this instance only](../images/en/etagere-07-portee.png)
+
+<!-- src: 02dbae6ef729 -->
+“Make Unique” (“Assemble” tab, “Components” group) separates the selected instance at any time.
+
+<!-- src: cb9de0d7b4d6 -->
+## Assembling the parts
+
+<!-- src: f9e34146b2c3 -->
+To keep the shelf in one piece, select its five parts and choose “Make Assembly” (“Assemble”
+tab, “Components” group). An **assembly** gathers instances of parts, or other assemblies; it
+moves and copies like a part, and its copies stay linked the same way. Double-clicking an
+assembly enters it, to work on its parts; “Explode” takes it apart.
+
+<!-- src: 8a209589b5be -->
+## No history, yet nothing is set in stone
+
+<!-- src: c5b364092a78 -->
+Every operation applies at once: there is no construction tree to replay, as in some CAD
+software. What stays editable is the part itself: its solids, their shape and their place.
+“Undo” goes back step by step.
+
+<!-- src: c8b532a9de54 -->
+## In short
+
+<!-- src: 1241258fff39 -->
+- Everything you draw is a **part**, with its dimensions.
+- The copies of a part are **instances**: they change together.
+- A part is made of **solids**: blanks that add, machinings that take away; double-click it to
+  open it and change them.
+- **Assemblies** gather parts, and copy like them.
