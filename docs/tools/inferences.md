@@ -102,6 +102,11 @@ where it was hovered), `Guide`, `ModelAxis(k)` (the axes as drawn, through their
 
 ## Crossings
 
+A line crossing an edge, another line or a face at its own origin gives nothing there: that
+point is offered itself (the start point, a tracked point, the origin). Not at a guide's origin,
+no point of its own: a guide drawn from an axis, an edge or a face crosses it where it starts
+(`Line::starts_at`).
+
 - **Line × edge**: `InferKind::OnEdgeAndLine(l)` where a line crosses an edge (segment, arc —
   in its plane or through it —, polyline), within half a pixel brought to depth
   (`CROSSING_PX`); the point is taken on the line. Under a lock, the edge crossed near the
@@ -110,9 +115,7 @@ where it was hovered), `Guide`, `ModelAxis(k)` (the axes as drawn, through their
 - **Line × line**: two lines of different origins crossing within half a pixel give
   `InferKind::OnTwoLines(a, b)`, the point taken on the first (the start point's, if any).
   Strict 3D crossing: two lines at different heights do not cross, even when they overlap on
-  screen. A crossing at a line's origin is that point, offered itself (the start point, a
-  tracked point, the origin), but not at a guide's: a guide drawn from an axis crosses it
-  where it starts.
+  screen.
 - **Line × face**: `InferKind::OnFaceAndLine(l)` where a line pierces the planar face under the
   cursor near it, the point in the face (below); under a lock too, unless a feature is hovered.
   Marker: an ×, an arm in the line's colour, the other in the on-face marker's; tooltip

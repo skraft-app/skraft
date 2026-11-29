@@ -61,7 +61,7 @@ pub(super) fn crossing(
                 let tol = |p: DVec3| camera.world_per_pixel(size, p) * CROSSING_PX;
                 for p in line_meets_curve(l.origin, l.dir, &e.curve, t, tol) {
                     // A line meets the edge its origin lies on there: no crossing.
-                    if (p - l.origin).length() <= tol(p) {
+                    if l.starts_at(p, tol(p)) {
                         continue;
                     }
                     let Some(s) = screen.project(p) else { continue };
@@ -78,7 +78,7 @@ pub(super) fn crossing(
         for (k, l) in lines.iter().enumerate() {
             let tol = |p: DVec3| camera.world_per_pixel(size, p) * CROSSING_PX;
             for p in line_meets_curve(l.origin, l.dir, &arc, &DAffine3::IDENTITY, tol) {
-                if (p - l.origin).length() <= tol(p) {
+                if l.starts_at(p, tol(p)) {
                     continue;
                 }
                 let Some(s) = screen.project(p) else { continue };
@@ -291,7 +291,8 @@ pub(super) fn curve_meets_plane(curve: &SnapCurve, t: &DAffine3, o: DVec3, n: DV
 }
 
 /// Where one of `lines` pierces the planar face `hit` near the cursor: (screen distance, the
-/// point, the line's index). A line through its origin on the face gives nothing there.
+/// point, the line's index). A line through its origin on the face gives nothing there, unless
+/// it is a guide's ([`Line::starts_at`]).
 #[allow(clippy::too_many_arguments)]
 pub(super) fn line_face(
     scene: &DisplayScene,
@@ -311,7 +312,7 @@ pub(super) fn line_face(
             continue;
         }
         let p = l.origin + l.dir * ((o - l.origin).dot(n) / d);
-        if (p - l.origin).length() <= camera.world_per_pixel(size, p) * CROSSING_PX {
+        if l.starts_at(p, camera.world_per_pixel(size, p) * CROSSING_PX) {
             continue;
         }
         let Some(s) = screen.project(p) else { continue };
