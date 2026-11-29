@@ -90,7 +90,7 @@ impl Document {
             let d = def(c)?;
             let map = match names(c)? {
                 Some(InputNames::Recipe(r)) => Some(skraft_kernel::names::leaf_map(d.solid.record(), r.as_ref(), c.id.0)),
-                Some(InputNames::Map(m)) => {
+                Some(InputNames::Map(m) | InputNames::Own(m)) => {
                     Some(m.iter().map(|tags| tags.iter().map(|t| skraft_kernel::names::under(&[c.id.0], t)).collect()).collect())
                 }
                 None => None,
@@ -102,7 +102,7 @@ impl Document {
         let placed = |list: &[&Body]| list.iter().map(|b| Ok((solid(b)?, b.placement))).collect::<Result<Vec<_>>>();
         let named_list = |list: &[&Body]| list.iter().map(|b| Ok(names(b)?.map(|n| (b.id.0, n)))).collect::<Result<Option<Vec<_>>>>();
         let names = match (named_list(&pos)?, named_list(&neg)?, named_list(&lim)?) {
-            (Some(positives), Some(negatives), Some(intersects)) => Some(RecipeNames { positives, negatives, intersects }),
+            (Some(positives), Some(negatives), Some(intersects)) => Some(RecipeNames { positives, negatives, intersects, base: None }),
             _ => None,
         };
         let (shape, failed, faces) = solver.named_recipe(&placed(&pos)?, &placed(&neg)?, &placed(&lim)?, names)?;
