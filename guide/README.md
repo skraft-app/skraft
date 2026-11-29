@@ -67,6 +67,9 @@ A JSON file of `scenarios/`, played from an empty document:
   what follows it (a line being drawn, a tool's hover); else it is moved off.
   `around: "view"`: the 3D view's free part as on screen, with what is drawn over the scene —
   grips, markers, labels, a part moved being previewed —, which the image of the view leaves out.
+- `window: true` on a call: played against the app only, left out by the headless tests —
+  for what only the window answers (`app.run`, `ui.click` on a handle) and the checks of what
+  it did.
 - `note`: free, for whoever reads the file.
 
 Traps met so far:
@@ -83,6 +86,9 @@ Traps met so far:
 - An image of a change of size: one fixed camera before and after; zoom extents on each
   would make them look alike.
 - Debug a scenario in the app: `scripts/guide-shots.sh <scenario> --show`.
+- Check what does not change with the language: ids and signs, not names (`Groupe#1` is
+  `Group#1` in English).
+- A button with an icon only (`+`) has no label to quote: write it as code.
 
 Play them: `cargo run -p skraft-guide -- check [scenario…]` (the tests do the same); see
 each call's answer while writing one: `cargo run -p skraft-guide -- show <scenario>`. Make
