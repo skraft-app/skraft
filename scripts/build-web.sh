@@ -11,19 +11,19 @@ cd "$(dirname "$0")/.."
 profile="${1:-release}"
 if [ "$profile" = "dev" ]; then flag="--dev"; cargo_flag=""; dir="debug"; else flag="--release"; cargo_flag="--release"; dir="release"; fi
 
-# package, its folder, the artefact cargo writes, where wasm-pack puts it
+# package, its folder, the artefact cargo writes, where wasm-pack puts it, the name of its files
 package() {
-  local name="$1" crate="$2" artefact="$3" out="$4"
+  local name="$1" crate="$2" artefact="$3" out="$4" files="$5"
   cargo build --lib --target wasm32-unknown-unknown $cargo_flag -p "$name"
   local wasm="target/wasm32-unknown-unknown/$dir/$artefact.wasm"
   local stamp="dist/web/$out/.built-from"
   local source
   source="$(shasum -a 256 "$wasm" | cut -d' ' -f1) $flag"
-  if [ -f "$stamp" ] && [ "$(cat "$stamp")" = "$source" ] && [ -f "dist/web/$out/${artefact}_bg.wasm" ]; then
+  if [ -f "$stamp" ] && [ "$(cat "$stamp")" = "$source" ] && [ -f "dist/web/$out/${files}_bg.wasm" ]; then
     echo "$out/ à jour : wasm-pack sauté"
     return
   fi
-  wasm-pack build "$crate" --target web $flag --no-typescript --no-pack --out-dir "../../dist/web/$out"
+  wasm-pack build "$crate" --target web $flag --no-typescript --no-pack --out-dir "../../dist/web/$out" --out-name "$files"
   echo "$source" > "$stamp"
 }
 
@@ -38,8 +38,8 @@ version="$(scripts/version.sh)"
 label="$version · $stamp"
 if [[ "$stamp" != *+* ]] && git tag --points-at HEAD | grep -qx "v$version"; then label="$version"; fi
 
-package skraft apps/skraft skraft pkg
-package skraft-kernel-worker apps/kernel-worker skraft_kernel_worker worker
+package skraft apps/skraft skraft_app pkg skraft
+package skraft-kernel-worker apps/kernel-worker skraft_kernel_worker worker skraft_kernel_worker
 cp web/kernel-worker.js web/image-worker.js web/wheel.js web/favicon.svg web/apple-touch-icon.png dist/web/
 # The loading screen's progress needs the decompressed sizes.
 sed -e "s/__UI_WASM_BYTES__/$(wc -c < dist/web/pkg/skraft_bg.wasm | tr -d ' ')/" \

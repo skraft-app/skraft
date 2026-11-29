@@ -11,7 +11,9 @@ name = "skraft"
 path = "src/main.rs"
 
 [lib]
-# The web build (wasm-pack) uses the library; the desktop build the binary.
+# The web build (wasm-pack) uses the library; the desktop build the binary. A name of its own:
+# the same as the binary's, both would write `skraft.pdb` on Windows (cargo issue 6313).
+name = "skraft_app"
 crate-type = ["cdylib", "rlib"]
 path = "src/lib.rs"
 
