@@ -251,7 +251,7 @@ impl PartialEq for RawCell {
     }
 }
 
-fn is_zero_u64(v: &u64) -> bool {
+pub(super) fn is_zero_u64(v: &u64) -> bool {
     *v == 0
 }
 

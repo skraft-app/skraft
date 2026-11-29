@@ -1,7 +1,8 @@
 //! A drawing's dimensions (docs/ui/drawing.md#dimensions, decision 0048): measured on the
 //! model through a view, hooked on a part's vertices and edges — by the names of the faces
-//! around them when the part's shape has names (a single body: its recipe's, a node's map),
-//! else by the point picked, in the part's axes; one gone is an orphan.
+//! around them when the part's shape has names (a single body: its recipe's, a node's map;
+//! several: the map the kernel gave with the shape), else by the point picked, in the part's
+//! axes; one gone is an orphan.
 
 use glam::{DVec2, DVec3};
 use serde::{Deserialize, Serialize};
@@ -90,21 +91,9 @@ fn chain(p: &PlacedPart) -> Vec<Id> {
     p.path.occurrences.iter().copied().chain([p.path.entity]).collect()
 }
 
-/// The names of `part`'s faces by record index, when its shape has them: a single positive
-/// body, a leaf (named by its recipe) or a node (its map).
+/// The names of `part`'s faces by record index, when its shape has them ([`Part::face_names`]).
 pub fn part_names(part: &Part) -> Option<FaceMap> {
-    if !part.is_one_body() {
-        return None;
-    }
-    let b = &part.bodies[0];
-    let def = part.def_of(b);
-    match (def.face_map(), &def.group) {
-        (Some(m), _) => Some(m.iter().map(|tags| tags.iter().map(|t| skraft_kernel::names::under(&[b.id.0], t)).collect()).collect()),
-        (None, None) => {
-            Some(skraft_kernel::names::leaf_map(def.solid.record(), def.profile.as_ref().map(|p| p.primitive()).as_ref(), b.id.0))
-        }
-        (None, Some(_)) => None,
-    }
+    part.face_names()
 }
 
 /// Do the faces `cand` (each its tags) carry every face of `names` (one tag of each, at least)?

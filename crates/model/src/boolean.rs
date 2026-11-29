@@ -262,9 +262,12 @@ impl Document {
         let named = self.component(part).ok().filter(|c| c.named).map(|c| c.name.clone());
         let (group, body) = (self.fresh_id(), self.fresh_id());
         let p = self.part_mut(part)?;
+        // The part's faces' names are its group's: its children keep their ids.
+        let faces = p.face_names();
         let children = std::mem::take(&mut p.bodies);
         let failed = std::mem::take(&mut p.failed);
         let mut def = BodyDef::group(group, shape.clone(), children, failed);
+        def.group = def.group.take().map(|g| g.with_faces(&shape, faces));
         if named.is_some() {
             def.set_name(named);
         }

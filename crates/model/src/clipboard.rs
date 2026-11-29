@@ -218,7 +218,9 @@ impl Document {
                         true => (p.bodies[0].def, t * p.bodies[0].placement),
                         false => {
                             if !out.defs.iter().any(|d| d.id == id) {
-                                out.defs.push(BodyDef::group(id, p.shape().clone(), p.bodies.clone(), p.failed.clone()));
+                                let mut g = BodyDef::group(id, p.shape().clone(), p.bodies.clone(), p.failed.clone());
+                                g.group = g.group.take().map(|x| x.with_faces(p.shape(), p.face_names()));
+                                out.defs.push(g);
                             }
                             (id, t)
                         }

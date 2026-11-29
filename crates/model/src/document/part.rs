@@ -7,6 +7,7 @@ use glam::DAffine3;
 use serde::{Deserialize, Serialize};
 
 use skraft_kernel::Solid;
+use skraft_kernel::names::FaceMap;
 
 use crate::Error;
 
@@ -29,6 +30,14 @@ pub struct Part {
     /// computed (docs/model/data-model.md). Part of the same cache.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub(crate) failed: BTreeSet<Id>,
+    /// The names of the shape's faces when it is computed from its bodies (each face's tags,
+    /// under its bodies' ids), as the kernel gave them with it: a dimension follows a corner by
+    /// them (docs/ui/drawing.md#dimensions). Held only for the shape whose fingerprint is
+    /// `face_names_of` ([`Part::face_names`]); part of the same cache.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) face_names: FaceMap,
+    #[serde(default, skip_serializing_if = "super::body::is_zero_u64")]
+    pub(crate) face_names_of: u64,
     /// What the part is made of, a material of a part's type (docs/render/look.md): counted,
     /// and seen under its finish.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -60,6 +69,8 @@ impl Part {
             bodies: vec![body],
             shape: None,
             failed: BTreeSet::new(),
+            face_names: Vec::new(),
+            face_names_of: 0,
             material: None,
             finish: None,
             coverings: BTreeMap::new(),
@@ -176,6 +187,8 @@ impl Part {
             bodies: g.children,
             shape: None,
             failed: g.failed,
+            face_names: g.faces.clone(),
+            face_names_of: g.faces_of,
             material: self.material,
             finish: self.finish,
             coverings: BTreeMap::new(),
@@ -186,6 +199,51 @@ impl Part {
             p.shape = Some(def.solid.clone());
         }
         p
+    }
+
+    /// The names of its shape's faces by record index (each face's tags, relative to the part),
+    /// when it has them: a single positive body's — its recipe's, or its group's or node's map —
+    /// under the body's id; a shape computed from its bodies, the map the kernel gave with it,
+    /// while it is that shape's.
+    pub fn face_names(&self) -> Option<FaceMap> {
+        match self.is_one_body() {
+            true => self.body_names(&self.bodies[0]),
+            false => self.computed_names(),
+        }
+    }
+
+    /// The names of the faces of `b`, one of its bodies, seen from the part: under its id.
+    pub(crate) fn body_names(&self, b: &Body) -> Option<FaceMap> {
+        let def = self.def_of(b);
+        match (def.face_map(), &def.group) {
+            (Some(m), _) => Some(m.iter().map(|tags| tags.iter().map(|t| skraft_kernel::names::under(&[b.id.0], t)).collect()).collect()),
+            (None, None) => {
+                Some(skraft_kernel::names::leaf_map(def.solid.record(), def.profile.as_ref().map(|p| p.primitive()).as_ref(), b.id.0))
+            }
+            (None, Some(_)) => None,
+        }
+    }
+
+    /// The names the kernel gave with its shape, while it is that shape.
+    pub(crate) fn computed_names(&self) -> Option<FaceMap> {
+        let shape = self.shape.as_ref()?;
+        (!self.face_names.is_empty() && self.face_names_of == skraft_kernel::names::fingerprint(shape.record()))
+            .then(|| self.face_names.clone())
+    }
+
+    /// Takes `faces` as the names of its shape as it is now (none, or not that shape's:
+    /// forgotten).
+    pub(crate) fn set_face_names(&mut self, faces: Option<FaceMap>) {
+        match (faces, &self.shape) {
+            (Some(faces), Some(shape)) if !faces.is_empty() && faces.len() == shape.record().faces.len() => {
+                self.face_names_of = skraft_kernel::names::fingerprint(shape.record());
+                self.face_names = faces;
+            }
+            _ => {
+                self.face_names = Vec::new();
+                self.face_names_of = 0;
+            }
+        }
     }
 
     /// Drops the definitions no body uses, through groups.
