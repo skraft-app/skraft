@@ -208,8 +208,8 @@ pub enum Marker {
     /// The origin: a smaller disc on a wider cross.
     Origin(egui::Color32),
     /// Where two cross (two lines, a line or a guide and an edge, edges and faces of the
-    /// solids, a line through a face): an ×, an arm in each one's colour.
-    Cross(egui::Color32, egui::Color32),
+    /// solids, a line through a face): an ×, in the colour that tells most (a line's).
+    Cross(egui::Color32),
     /// On a curve (an edge, a line, a guide): a square, in its colour.
     OnCurve(egui::Color32),
     /// On a face: a diamond.
@@ -245,7 +245,7 @@ pub fn marker(painter: &egui::Painter, at: egui::Pos2, m: Marker, theme: &Theme)
             painter.circle(at, 4.0, c, outline);
             cross(painter, at, 8.0, outline);
         }
-        Marker::Cross(a, b) => x_mark(painter, at, 5.0, 1.5, [a, b], outline),
+        Marker::Cross(c) => x_mark(painter, at, 5.0, 1.5, c, outline),
         Marker::OnCurve(c) => square_grip(painter, at, 8.0, c, outline),
         Marker::OnFace(c) => {
             let d = 5.0;
@@ -262,16 +262,16 @@ pub fn marker(painter: &egui::Painter, at: egui::Pos2, m: Marker, theme: &Theme)
     }
 }
 
-/// An `×` on `at`, each arm `arm` points long: lines `width` wide, one in each of `fill`, over a
-/// wider `outline`, readable on any background.
-fn x_mark(painter: &egui::Painter, at: egui::Pos2, arm: f32, width: f32, fill: [egui::Color32; 2], outline: egui::Stroke) {
+/// An `×` on `at`, each arm `arm` points long: `fill` lines `width` wide over a wider
+/// `outline`, readable on any background.
+fn x_mark(painter: &egui::Painter, at: egui::Pos2, arm: f32, width: f32, fill: egui::Color32, outline: egui::Stroke) {
     let d = arm / std::f32::consts::SQRT_2;
     let arms = [[at + egui::vec2(-d, -d), at + egui::vec2(d, d)], [at + egui::vec2(-d, d), at + egui::vec2(d, -d)]];
     for a in arms {
         painter.line_segment(a, egui::Stroke::new(width + 2.0 * outline.width, outline.color));
     }
-    for (a, c) in arms.into_iter().zip(fill) {
-        painter.line_segment(a, egui::Stroke::new(width, c));
+    for a in arms {
+        painter.line_segment(a, egui::Stroke::new(width, fill));
     }
 }
 

@@ -110,16 +110,15 @@ no point of its own: a guide drawn from an axis, an edge or a face crosses it wh
 - **Line × edge**: `InferKind::OnEdgeAndLine(l)` where a line crosses an edge (segment, arc —
   in its plane or through it —, polyline), within half a pixel brought to depth
   (`CROSSING_PX`); the point is taken on the line. Under a lock, the edge crossed near the
-  cursor gives that crossing before any projection. Marker: an ×, an arm in the line's colour,
-  the other in the on-edge marker's; tooltip "Edge × red axis"…
+  cursor gives that crossing before any projection. Marker: an × in the line's colour; tooltip
+  "Edge × red axis"…
 - **Line × line**: two lines of different origins crossing within half a pixel give
   `InferKind::OnTwoLines(a, b)`, the point taken on the first (the start point's, if any).
   Strict 3D crossing: two lines at different heights do not cross, even when they overlap on
   screen.
 - **Line × face**: `InferKind::OnFaceAndLine(l)` where a line pierces the planar face under the
   cursor near it, the point in the face (below); under a lock too, unless a feature is hovered.
-  Marker: an ×, an arm in the line's colour, the other in the on-face marker's; tooltip
-  "Face × red axis".
+  Marker: an × in the line's colour; tooltip "Face × red axis".
 - **Edge × edge**: `InferKind::OnTwoEdges` where the edges of two different solids cross
   (within one solid, edges meet only at its vertices), within `CROSSING_PX`, the point taken
   on one of them; not at an edge's end (an endpoint already). Only the edges
@@ -130,8 +129,8 @@ no point of its own: a guide drawn from an axis, an edge or a face crosses it wh
   is as often on the piercing solid's own sides —, once the edge's box meets that solid's.
   The point is **in the face**, not only on its plane, when the ray through it meets that face
   of that solid first at its depth (that solid alone: the edge's meets the ray there too) and
-  nothing else hides it. Marker: an ×, an arm in the on-edge marker's colour, the other in the
-  on-face marker's; tooltip "Edge × face". Curved faces are not
+  nothing else hides it. Marker: an × in the on-edge marker's colour; tooltip
+  "Edge × face". Curved faces are not
   pierced (their surfaces are not in `Snaps`).
 
 Decision record: [Intersections of the scene inferred](../decisions/0061-intersections-of-the-scene-inferred.md).
@@ -217,8 +216,10 @@ gallery):
   (yellow) triangle;
 - on a curve, a square: on an edge (red), on a line or a guide (in its colour); on a face, a
   blue diamond;
-- where two cross, an ×, an arm in each one's colour: two lines, a line or a guide and an edge
-  (red) or a guide, edges and faces of the solids (red, blue), a line through a face;
+- where two cross, an × of one colour, the one that tells most: a line's when one crosses
+  (the first of two lines, the start point's), else a guide circle's, else the edges' red;
+  the tooltip names the other ("Edge × red axis"). *Why:* an × an arm in each colour was
+  tried, too small to tell its two colours apart;
 - temporary, violet on a light edge: a ring for a tracked point (wide enough to surround the marker
   of the point hovered there), the middle of two tracked points (a small dot; aimed at, a wide
   ring around the dot, with a dashed line between the two points).

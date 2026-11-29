@@ -966,7 +966,7 @@ fn overlays(ui: &mut egui::Ui, theme: &Theme) {
     });
     entry(ui, "overlay::marker", |ui| {
         use overlay::Marker;
-        use skraft_theme::{AXIS_X, AXIS_Y, AXIS_Z};
+        use skraft_theme::{AXIS_X, AXIS_Y};
         let c = crate::workspaces::common::viewport::color;
         // Each marker at its size, over the window and over a face, as in the 3D view.
         let markers = [
@@ -975,10 +975,8 @@ fn overlays(ui: &mut egui::Ui, theme: &Theme) {
             (Marker::Third(c(theme.third)), "Third"),
             (Marker::Center(c(theme.center)), "Center"),
             (Marker::Origin(c(theme.origin)), "Origin"),
-            (Marker::Cross(c(AXIS_X), c(AXIS_Y)), "Cross two lines"),
-            (Marker::Cross(c(AXIS_X), c(theme.on_edge)), "Cross line edge"),
-            (Marker::Cross(c(theme.on_edge), c(theme.on_edge)), "Cross two edges"),
-            (Marker::Cross(c(AXIS_Z), c(theme.on_face)), "Cross line face"),
+            (Marker::Cross(c(AXIS_X)), "Cross line"),
+            (Marker::Cross(c(theme.on_edge)), "Cross edges"),
             (Marker::OnCurve(c(theme.on_edge)), "OnCurve edge"),
             (Marker::OnCurve(c(AXIS_Y)), "OnCurve line"),
             (Marker::OnFace(c(theme.on_face)), "OnFace"),

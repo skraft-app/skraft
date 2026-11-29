@@ -1936,15 +1936,13 @@ fn paint_inference(
         InferKind::BoxCorner => Some(Marker::Point(color(theme.endpoint))),
         InferKind::Center => Some(Marker::Center(color(theme.center))),
         InferKind::Origin => Some(Marker::Origin(color(theme.origin))),
-        // Where two cross: an arm in each one's colour.
-        InferKind::OnTwoLines(_, second) => Some(Marker::Cross(line_color(kind), line_color(InferKind::OnLine(second)))),
-        InferKind::OnEdgeAndLine(_) => Some(Marker::Cross(line_color(kind), edge)),
-        InferKind::OnGuideAndLine(_) => Some(Marker::Cross(line_color(kind), guide)),
-        InferKind::OnGuideAndEdge => Some(Marker::Cross(guide, edge)),
-        InferKind::OnTwoGuides => Some(Marker::Cross(guide, guide)),
-        InferKind::OnTwoEdges => Some(Marker::Cross(edge, edge)),
-        InferKind::OnEdgeAndFace => Some(Marker::Cross(edge, face)),
-        InferKind::OnFaceAndLine(_) => Some(Marker::Cross(line_color(kind), face)),
+        // Where two cross: a line's colour when one is there (the first of two, the start
+        // point's), else a guide circle's, else the edges'.
+        InferKind::OnTwoLines(..) | InferKind::OnEdgeAndLine(_) | InferKind::OnGuideAndLine(_) | InferKind::OnFaceAndLine(_) => {
+            Some(Marker::Cross(line_color(kind)))
+        }
+        InferKind::OnGuideAndEdge | InferKind::OnTwoGuides => Some(Marker::Cross(guide)),
+        InferKind::OnTwoEdges | InferKind::OnEdgeAndFace => Some(Marker::Cross(edge)),
         InferKind::OnEdge => Some(Marker::OnCurve(edge)),
         InferKind::OnFace => Some(Marker::OnFace(face)),
         InferKind::OnLine(_) | InferKind::OnGuide => Some(Marker::OnCurve(line_color(kind))),
