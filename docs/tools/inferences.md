@@ -110,7 +110,9 @@ where it was hovered), `Guide`, `ModelAxis(k)` (the axes as drawn, through their
 - **Line × line**: two lines of different origins crossing within half a pixel give
   `InferKind::OnTwoLines(a, b)`, the point taken on the first (the start point's, if any).
   Strict 3D crossing: two lines at different heights do not cross, even when they overlap on
-  screen.
+  screen. A crossing at a line's origin is that point, offered itself (the start point, a
+  tracked point, the origin), but not at a guide's: a guide drawn from an axis crosses it
+  where it starts.
 - **Line × face**: `InferKind::OnFaceAndLine(l)` where a line pierces the planar face under the
   cursor near it, the point in the face (below); under a lock too, unless a feature is hovered.
   Marker: an × in the line's colour; tooltip "Face × red axis".
