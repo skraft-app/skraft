@@ -116,11 +116,14 @@ width (320 at most) when the line does not fit (a narrow window, a phone). Under
 recent files (desktop) as cards, four on a line (two when narrower than 150 each): the picture
 of each one's model its file carries ([File format](../io/file-format.md)) on the view's
 ground, or the app's mark, faint, for a file without one; its name, and when it last changed
-(« Aujourd'hui », « Hier », else its date; « Fichier introuvable »). Hovered, outlined in the
-accent; a click opens it, its path in the tip. The files are looked at off the interface's
-thread every 2 s at most, and at once when the list has one not seen yet (`start::Recent`), so
-a volume that does not answer (a network share) stalls nothing; the pictures are read from the
-files alone and decoded off the thread too, read again when a file changes. Behind, a drafting grid in the accent's colour, a line every 24 points
+(« Aujourd'hui », « Hier », else its date). Hovered, outlined in the accent; a click opens it,
+its path in the tip. A file not found keeps its card, half transparent, « Fichier introuvable »
+under its name: it opens nothing, and a × at its top right (« Retirer de la liste ») takes it off
+the list; a volume unplugged for a while gives it back as it was. Its entry in the File menu is
+greyed. The files are looked at off the interface's thread every 2 s at most, and at once when
+the list has one not seen yet (`start::Recent`, watched every frame, the start page shown or
+not), so a volume that does not answer (a network share) stalls nothing; the pictures are read
+from the files alone and decoded off the thread too, read again when a file changes. Behind, a drafting grid in the accent's colour, a line every 24 points
 and a stronger one every fifth, fading out from a little above the middle towards the edges.
 Every colour is the theme's (palette and mode); the update badge stays in the title bar,
 which the page keeps (`apps/skraft/src/window/start.rs`). No tab is selected; the ribbon, the dock, the option bar and the

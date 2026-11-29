@@ -45,8 +45,8 @@ pub struct SkraftApp {
     /// (docs/io/file-format.md).
     #[cfg(not(target_arch = "wasm32"))]
     render_state: Option<egui_wgpu::RenderState>,
-    /// The recent files as last looked at: when they changed, their models' pictures (the
-    /// start page).
+    /// The recent files as last looked at: missing or not, their models' pictures (the start
+    /// page, the File menu).
     start: crate::window::start::Recent,
     /// The documents open, one per file tab (docs/ui/file-tabs.md); none shown: the
     /// start page.

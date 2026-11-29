@@ -53,7 +53,7 @@ impl SkraftApp {
                 "debug.kit_gallery" => self.debug_menu,
                 "view.next_tab" | "view.previous_tab" => self.docs.len() > 0,
                 "app.quit" | "app.remote_control" | "app.updates" => !cfg!(target_arch = "wasm32"),
-                _ if let Some(k) = commands::recent_slot(id) => k < self.prefs.recent_files.len(),
+                _ if let Some(k) = commands::recent_slot(id) => self.recent_openable(k),
                 _ => PanelId::from_command(id).is_some(),
             };
         };
@@ -109,9 +109,15 @@ impl SkraftApp {
             "view.next_tab" | "view.previous_tab" => self.docs.len() > 1,
             "view.home" => true,
             "app.quit" | "app.remote_control" | "app.updates" => !cfg!(target_arch = "wasm32"),
-            _ if let Some(k) = commands::recent_slot(id) => k < self.prefs.recent_files.len(),
+            _ if let Some(k) = commands::recent_slot(id) => self.recent_openable(k),
             _ => commands::find(id).is_some(),
         }
+    }
+
+    /// Can the recent file `k` be opened: in the list, and not known to be missing (its menu
+    /// entry greyed, docs/ui/file-tabs.md#start-page)?
+    fn recent_openable(&self, k: usize) -> bool {
+        self.prefs.recent_files.get(k).is_some_and(|p| !self.start.missing(p))
     }
 
     /// Is `id` a tool waiting under the active one (the tool stack, docs/tools/interaction.md#tool-stack)?
@@ -573,6 +579,12 @@ impl SkraftApp {
                 return *pref = list;
             }
             Action::NavigatorByName(on) => return self.prefs.navigator_by_name = on,
+            Action::ForgetRecent(k) => {
+                if k < self.prefs.recent_files.len() {
+                    self.prefs.recent_files.remove(k);
+                }
+                return;
+            }
             Action::ViewMove(id, before) => {
                 return crate::workspaces::common::viewport::view_bar::move_to(&mut self.prefs.view_bar, id, before);
             }
@@ -599,6 +611,7 @@ impl SkraftApp {
             | Action::ViewBarSide(_)
             | Action::CardList(..)
             | Action::NavigatorByName(_)
+            | Action::ForgetRecent(_)
             | Action::QuickMove(..)
             | Action::QuickTool(_)
             | Action::RemoteRetry => {}

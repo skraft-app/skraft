@@ -391,6 +391,7 @@ start:
   today: "Today"
   yesterday: "Yesterday"
   missing: "File not found"
+  forget_tip: "Remove from the list"
 
 palette:
   title: "$t(common.command_palette)"

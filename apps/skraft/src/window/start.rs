@@ -1,7 +1,7 @@
 //! The start page (docs/ui/file-tabs.md#start-page), shown when no document is: the app's
 //! mark, its name and what it is, the buttons starting a document, the recent files, over a
-//! drafting grid. Its colours are the theme's. The recent files are looked at here too
-//! ([`Recent`]).
+//! drafting grid. Its colours are the theme's. The recent files are looked at here too, for
+//! the File menu as well ([`Recent`]).
 
 use std::collections::HashMap;
 #[cfg(not(target_arch = "wasm32"))]
@@ -17,7 +17,7 @@ use crate::commands::{self, Action};
 use crate::docs::file_name;
 use crate::kit::icons;
 use crate::kit::style::Tip;
-use crate::kit::widgets::LabelButton;
+use crate::kit::widgets::{IconButton, LabelButton};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::system::images::{Decoder, Size};
 
@@ -46,6 +46,12 @@ const CARD_RADIUS: u8 = 8;
 /// The pictures are decoded this large (the files' are 480 × 270).
 #[cfg(not(target_arch = "wasm32"))]
 const PICTURE_SIDE: u32 = 480;
+/// The button taking a missing file's card off the list, this square, this far in from the
+/// card's top right corner.
+const FORGET_SIDE: f32 = 22.0;
+const FORGET_INSET: f32 = 6.0;
+/// A missing file's card is drawn this opaque (its × is not).
+const MISSING_OPACITY: f32 = 0.5;
 /// The recent files are looked at again at most this often.
 #[cfg(not(target_arch = "wasm32"))]
 const CHECK_EVERY: Duration = Duration::from_secs(2);
@@ -96,8 +102,13 @@ struct Looked {
 }
 
 impl Recent {
+    /// Is `path` known to be missing (looked at, not found)? A file not looked at yet is not.
+    pub(crate) fn missing(&self, path: &str) -> bool {
+        self.seen.get(path).is_some_and(|s| s.modified.is_none())
+    }
+
     /// Takes in what the last look found and the pictures decoded, then starts the next look
-    /// at `recent` when it is time; every frame.
+    /// at `recent` when it is time; every frame, the start page shown or not (the File menu).
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn watch(&mut self, ctx: &egui::Context, recent: &[String]) {
         for (key, image) in self.decoder.take(ctx) {
@@ -185,6 +196,7 @@ pub(crate) fn show(ui: &mut egui::Ui, theme: &Theme, recent: &[String], looked: 
 
 /// The recent files as cards: the picture of each one's model on the view's ground (the app's
 /// mark, faint, for a file without one), its name and when it last changed; a click opens it.
+/// A missing file's card is dimmed and opens nothing; its × takes it off the list.
 fn cards(ui: &mut egui::Ui, theme: &Theme, recent: &[String], looked: &Recent, actions: &mut Vec<Action>) {
     let width = (ui.available_width() - 2.0 * STACK_MARGIN).min(CARDS_WIDTH);
     let mut columns = 4;
@@ -215,14 +227,20 @@ fn cards(ui: &mut egui::Ui, theme: &Theme, recent: &[String], looked: &Recent, a
         let (row, column) = (k / columns, k % columns);
         let min = area.min + egui::vec2(column as f32 * (card_w + CARD_GAP), heading + row as f32 * (card_h + CARD_GAP));
         let rect = egui::Rect::from_min_size(min, egui::vec2(card_w, card_h));
+        let missing = looked.missing(path);
+        let mut card = ui.new_child(egui::UiBuilder::new().max_rect(rect).id_salt(k));
+        if missing {
+            card.multiply_opacity(MISSING_OPACITY);
+        }
         let handle = format!("start:recent:{k}");
-        let r = ui.interact(rect, ui.scope_id().with(&handle), egui::Sense::click());
+        let sense = if missing { egui::Sense::hover() } else { egui::Sense::click() };
+        let r = card.interact(rect, ui.scope_id().with(&handle), sense);
         crate::kit::handles::publish(|| handle.clone(), rect);
         let name = file_name(path);
         let name = name.strip_suffix(&format!(".{}", crate::system::file::EXTENSION)).unwrap_or(name);
-        r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name));
-        let lit = r.hovered() || r.has_focus() || r.is_pointer_button_down_on();
-        let painter = ui.painter();
+        r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, !missing, name));
+        let lit = !missing && (r.hovered() || r.has_focus() || r.is_pointer_button_down_on());
+        let painter = card.painter();
         if lit {
             painter.rect_stroke(rect.expand(1.0), CARD_RADIUS + 1, egui::Stroke::new(2.0, v.selection.bg_fill), egui::StrokeKind::Outside);
         }
@@ -243,11 +261,11 @@ fn cards(ui: &mut egui::Ui, theme: &Theme, recent: &[String], looked: &Recent, a
             }
             None => {
                 let mark = egui::Rect::from_center_size(picture.center(), egui::Vec2::splat(36.0 / MARK_TILE));
-                egui::Image::new(icons::APP).tint(egui::Color32::from_white_alpha(70)).paint_at(ui, mark);
+                egui::Image::new(icons::APP).tint(egui::Color32::from_white_alpha(70)).paint_at(&card, mark);
             }
         }
         let stroke = if lit { egui::Stroke::new(1.0, v.selection.stroke.color) } else { border };
-        let painter = ui.painter();
+        let painter = card.painter();
         painter.rect_stroke(rect, CARD_RADIUS, stroke, egui::StrokeKind::Inside);
         let text_w = card_w - 24.0;
         let mut job = egui::text::LayoutJob::single_section(
@@ -275,6 +293,16 @@ fn cards(ui: &mut egui::Ui, theme: &Theme, recent: &[String], looked: &Recent, a
         let id = commands::COMMANDS.iter().find(|c| commands::recent_slot(c.id) == Some(k)).map(|c| c.id);
         if let (true, Some(id)) = (r.tip(path).clicked(), id) {
             actions.push(Action::Command(id));
+        }
+        if missing {
+            let at = egui::pos2(rect.right() - FORGET_INSET - FORGET_SIDE, rect.top() + FORGET_INSET);
+            let forget = egui::Rect::from_min_size(at, egui::Vec2::splat(FORGET_SIDE));
+            let handle = format!("start:recent:{k}:forget");
+            crate::kit::handles::publish(|| handle.clone(), forget);
+            let x = IconButton::new(icons::CLOSE, FORGET_SIDE, 12.0).ink(v.text_color()).show_at(ui, forget, ui.scope_id().with(&handle));
+            if x.tip(t!("start.forget_tip")).clicked() {
+                actions.push(Action::ForgetRecent(k));
+            }
         }
     }
 }

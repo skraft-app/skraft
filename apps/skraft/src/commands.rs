@@ -348,6 +348,8 @@ pub enum Action {
     Command(&'static str),
     /// The control channel failed to start: try again (the title bar's mark).
     RemoteRetry,
+    /// The recent file `k` taken off the list (a missing file's card, docs/ui/file-tabs.md#start-page).
+    ForgetRecent(usize),
     /// A navigator's click (docs/ui/interface.md#selecting-in-a-list): selects alone, or with
     /// Cmd (`true`, Ctrl elsewhere) adds or takes off.
     SelectPath(EntityPath, bool),
