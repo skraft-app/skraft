@@ -113,10 +113,13 @@ height.
   inward one pinching a neck: one outline cannot be two pieces).
 - **Sides**: the choice « Tracé » in the bar — Ligne, Arc tangent, Arc 2 points —
   turned by Tab, not saved (each outline starts with lines, as SolidCraft's chains); the
-  cursor carries a word for an arc mode (the inference's tip). SolidCraft's gesture
-  (`ui-egui/src/sketch_line_arc.rs`) switches Ligne ↔ Arc tangent: leave the last corner
-  (20 px), come back onto it (8 px) and rest there 0.35 s (drifting 2 px at most); then it
-  must be left again before switching back. The side closing the outline follows the mode.
+  cursor carries a word for an arc mode (the inference's tip). Fusion's gesture draws
+  one tangent arc, in lines or tangent arcs: press on the last corner (within 8 px, a side
+  ending there) and drag, the arc following the cursor; the release places its end (not
+  within 20 px of the press: nothing then), and the mode comes back. Esc during the drag
+  drops the arc only. *Why:* SolidCraft's switch (leave the last corner, come back and rest
+  there) was tried first: nothing told it, and it went off when the cursor lingered by the
+  corner. The side closing the outline follows the mode.
   - *Arc tangent*: from the last corner (the first, reversed), tangent to the side ending
     there, to the cursor's point; with no side yet, a line. Its end straight behind is
     refused. Typed: the radius, the cursor keeping the side the arc turns to.

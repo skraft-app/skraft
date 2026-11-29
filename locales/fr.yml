@@ -1434,8 +1434,9 @@ tool:
     name: "Prisme"
     hint:
       first: "Cliquer le premier point · flèches : plan rouge, vert, bleu · ↓ : plan de la face · %{copy_key} maintenu : centre de la face, + Maj : face entière · %{alt_key} : depuis un coin"
-      corners: "Cliquer le point suivant, ou taper une longueur · clic sur un point posé, double-clic ou Entrée : fermer · flèches : bloquer un axe · Maj : guide · %{copy_key} : inverser · Échap : retirer le dernier point"
-      tangent: "Arc tangent : cliquer son extrémité, ou taper le rayon · revenir se poser sur le dernier point : lignes · %{copy_key} : inverser · Échap : retirer le dernier point"
+      corners: "Cliquer le point suivant, ou taper une longueur · tirer depuis le dernier point : arc tangent · clic sur un point posé, double-clic ou Entrée : fermer · flèches : bloquer un axe · Maj : guide · %{copy_key} : inverser · Échap : retirer le dernier point"
+      tangent: "Arc tangent : cliquer son extrémité, ou taper le rayon · %{copy_key} : inverser · Échap : retirer le dernier point"
+      tangent_drag: "Arc tangent : relâcher à son extrémité · Échap : abandonner l'arc"
       arc_end: "Arc 2 points : cliquer son extrémité, ou taper la longueur de la corde · %{copy_key} : inverser · Échap : retirer le dernier point"
       bulge: "Cliquer le bombé de l'arc, ou taper sa flèche · Échap : abandonner l'arc"
     vcb:

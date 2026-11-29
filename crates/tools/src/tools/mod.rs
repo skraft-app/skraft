@@ -1443,11 +1443,6 @@ pub trait Tool {
     }
     /// The cursor left the view (off it, or over a panel): what follows it is hidden.
     fn leave(&mut self) {}
-    /// Is the tool waiting on the time, the cursor resting (the prism tool's switch to tangent
-    /// arcs)? The editor then gives it the cursor again as time goes by.
-    fn waiting(&self) -> bool {
-        false
-    }
     /// Does Delete go to the tool now rather than erase the selection (the profile's corner
     /// under the cursor)?
     fn takes_delete(&self) -> bool {

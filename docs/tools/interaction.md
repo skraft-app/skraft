@@ -142,7 +142,8 @@ radius, the next corner, the axis's end).
 - Released less than 20 px from where it went down, it is only the first click (a still press
   longer than egui's click time too); a press that took nothing (the tool still at its first
   step) makes the release take nothing either. At a later step, a drag is a click where the
-  button is released. Esc during the drag, or another tool, drops the release.
+  button is released — but in Prism and Turn, from the last corner, where it draws a tangent
+  arc ([Prism](prism.md)). Esc during the drag, or another tool, drops the release.
 - The same for the tools with points to place: Move (SketchUp's drag-move: from the press to
   the release), Rotate (centre, then reference), Measure, Section (face, then depth), the
   booleans (target, then tool); Paint painting faces, and « Prélever », take the release as

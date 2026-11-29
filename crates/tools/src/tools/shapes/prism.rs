@@ -15,9 +15,9 @@
 //!   snaps to the foot of a placed corner on the line it draws (OCL's alignment).
 //!   The placed corners are the inference's own points: their axes inferred, a locked line too.
 //! - Sides: the choice « Tracé » (Tab) — a line, an arc tangent to the side before, or an arc
-//!   by two points (its end, then its bulge, SketchUp's). SolidCraft's gesture switches lines
-//!   and tangent arcs: leave the last corner, come back onto it and rest there. The side closing
-//!   the outline follows the mode.
+//!   by two points (its end, then its bulge, SketchUp's). Fusion's gesture draws one tangent
+//!   arc: press on the last corner and drag, the release placing its end, back to the mode
+//!   then. The side closing the outline follows the mode.
 //! - The copy modifier tapped reverses the way corners are added (before the first instead of
 //!   after the last); Shift tapped adds a guide from the last corner towards the cursor.
 //! - Esc drops an arc under way, else takes away the last corner placed; from the height, back
@@ -69,12 +69,10 @@ const CORNER_PX: f64 = 10.0;
 /// How near the foot of a placed corner (pixels) the cursor snaps to it (OCL's 30 px aperture,
 /// across).
 const ALIGN_PX: f64 = 15.0;
-/// SolidCraft's switch to tangent arcs: how far the cursor leaves the last corner first, how
-/// near it comes back, how still it rests there (pixels) and how long (seconds).
-const AWAY_PX: f64 = 20.0;
+/// Fusion's tangent arc: how near the last corner (pixels) a drag starts to draw one, and how
+/// far from the press (pixels) its release must be to place its end.
 const ON_PX: f64 = 8.0;
-const STILL_PX: f64 = 2.0;
-const REST_S: f64 = 0.35;
+const DRAG_MIN_PX: f64 = 20.0;
 
 /// What the next side is.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -111,8 +109,11 @@ pub struct PrismTool {
     /// Where a click just closed the outline: the double-click that may follow there is that
     /// click's, not a call for the last height.
     closed_at: Option<DVec2>,
-    /// The cursor resting on the last corner (SolidCraft's switch).
-    rest: Rest,
+    /// The cursor on the last corner, an arc tangent to the side ending there possible: a drag
+    /// from there draws one (Fusion's gesture).
+    on_anchor: bool,
+    /// A tangent arc dragged from the last corner: the mode before it, and where the press was.
+    drag_arc: Option<(Mode, DVec2)>,
     /// Turning the outline about an axis rather than pulling it (§ module doc).
     turning: bool,
     /// Turning: the axis's first point (axes), then the axis.
@@ -166,14 +167,6 @@ impl Axis {
         let on = self.a + self.d * (p - self.a).dot(self.d);
         on * 2.0 - p
     }
-}
-
-/// Where the cursor has been against the last corner: away from it since it was placed (or
-/// the mode switched), and resting on it since when.
-#[derive(Clone, Copy, Debug, Default)]
-struct Rest {
-    left: bool,
-    since: Option<(DVec2, f64)>,
 }
 
 #[derive(Default, Clone)]
@@ -541,7 +534,6 @@ impl PrismTool {
                 let free = ax.on(p);
                 self.state = State::Corners(Corners { free, ..Corners::new(p, n, (!free).then_some(n), None) });
                 self.mode = Mode::Line;
-                self.rest = Rest::default();
                 self.cursor = None;
                 self.snap = None;
                 vec![Command::ClearLocks]
@@ -789,7 +781,6 @@ impl PrismTool {
         self.state = State::Corners(c);
         self.cursor = None;
         self.snap = None;
-        self.rest = Rest::default();
         vec![Command::ClearLocks]
     }
 
@@ -931,31 +922,13 @@ impl PrismTool {
         vec![Command::Apply(Operation::AddGuide { component, shape: shape.transformed(&frame.inverse()) })]
     }
 
-    /// SolidCraft's switch between lines and tangent arcs: the cursor at `px` against the last
-    /// corner, now; switched after a rest on it, once it has been away.
-    fn follow_rest(&mut self, cx: &Cx<'_>, px: DVec2, c: &Corners) {
-        let switchable = matches!(self.mode, Mode::Line | Mode::Tangent) && c.along.len() >= 2 && c.pending.is_none();
-        let Some(at) = cx.camera.project(cx.to_world(c.anchor(self.reversed)), cx.size).filter(|_| switchable) else {
-            self.rest = Rest::default();
-            return;
-        };
-        let off = at.distance(px);
-        if off >= AWAY_PX {
-            self.rest.left = true;
-        }
-        if off > ON_PX || !self.rest.left {
-            self.rest.since = None;
-            return;
-        }
-        match self.rest.since {
-            Some((p, t)) if p.distance(px) <= STILL_PX => {
-                if cx.now - t >= REST_S {
-                    self.mode = if self.mode == Mode::Line { Mode::Tangent } else { Mode::Line };
-                    self.rest = Rest::default();
-                }
-            }
-            _ => self.rest.since = Some((px, cx.now)),
-        }
+    /// Is the cursor at `px` on the last corner, a tangent arc possible from there (a side
+    /// ending there, lines or tangent arcs, no arc by two points under way)?
+    fn at_anchor(&self, cx: &Cx<'_>, px: DVec2, c: &Corners) -> bool {
+        matches!(self.mode, Mode::Line | Mode::Tangent)
+            && c.pending.is_none()
+            && c.incoming(self.reversed).is_some()
+            && cx.camera.project(cx.to_world(c.anchor(self.reversed)), cx.size).is_some_and(|at| at.distance(px) <= ON_PX)
     }
 
     /// The radius of the tangent arc the cursor gives, and its turn from the tangent.
@@ -1072,7 +1045,6 @@ impl PrismTool {
                     self.state = State::Corners(Corners::new(s.f.o, s.f.n, locked_normal(cx), s.dir));
                     self.first.from_corner = false;
                     self.mode = Mode::Line;
-                    self.rest = Rest::default();
                     return vec![Command::ClearLocks];
                 }
             }
@@ -1081,7 +1053,6 @@ impl PrismTool {
                     self.state = State::Corners(Corners::new(f.o, f.n, locked_normal(cx), dir));
                     self.first.from_corner = false;
                     self.mode = Mode::Line;
-                    self.rest = Rest::default();
                     return vec![Command::ClearLocks];
                 }
             }
@@ -1097,8 +1068,31 @@ impl PrismTool {
                 return commands;
             }
             (ToolInput::Key { key: Key::Enter, .. }, State::Corners(c)) if c.pending.is_none() => return self.close_now(c),
+            // Fusion's tangent arc: a drag from the last corner (§ module doc).
+            (ToolInput::DragStart { px, .. }, State::Corners(c)) if self.on_anchor => {
+                self.drag_arc = Some((self.mode, *px));
+                self.mode = Mode::Tangent;
+                self.state = State::Corners(c);
+                return self.input_pulled(&ToolInput::Hover { px: *px }, cx);
+            }
+            (ToolInput::Drag { px }, State::Corners(c)) if self.drag_arc.is_some() => {
+                self.state = State::Corners(c);
+                return self.input_pulled(&ToolInput::Hover { px: *px }, cx);
+            }
+            (ToolInput::DragEnd { px, mods }, State::Corners(c)) if let Some((before, from)) = self.drag_arc => {
+                self.state = State::Corners(c);
+                let commands = if from.distance(*px) >= DRAG_MIN_PX {
+                    self.input_pulled(&ToolInput::Click { px: *px, mods: *mods }, cx)
+                } else {
+                    vec![]
+                };
+                self.drag_arc = None;
+                self.mode = before;
+                self.input_pulled(&ToolInput::Hover { px: *px }, cx);
+                return commands;
+            }
             (ToolInput::Hover { px }, State::Corners(mut c)) => {
-                self.follow_rest(cx, *px, &c);
+                self.on_anchor = self.drag_arc.is_none() && self.at_anchor(cx, *px, &c);
                 if let Some((cur, snap)) = self.cursor_at(cx, *px, &c) {
                     // Turning, no plane yet: the cursor's.
                     if c.free {
@@ -1440,6 +1434,7 @@ impl Tool for PrismTool {
             },
             State::First => t!("tool.prism.hint.first", copy_key = copy_key(), alt_key = alt_key()),
             State::Corners(c) if c.pending.is_some() => t!("tool.prism.hint.bulge"),
+            State::Corners(_) if self.drag_arc.is_some() => t!("tool.prism.hint.tangent_drag"),
             State::Corners(_) if self.mode == Mode::Tangent => t!("tool.prism.hint.tangent", copy_key = copy_key()),
             State::Corners(_) if self.mode == Mode::Arc => t!("tool.prism.hint.arc_end", copy_key = copy_key()),
             State::Corners(_) => t!("tool.prism.hint.corners", copy_key = copy_key()),
@@ -1534,7 +1529,6 @@ impl Tool for PrismTool {
                 {
                     c.pending = None;
                 }
-                self.rest = Rest { left: false, since: None };
             }
             _ => {}
         }
@@ -1545,14 +1539,14 @@ impl Tool for PrismTool {
     }
 
     /// The press clicks for the first corner, and for the axis's start when turning (not for
-    /// its end).
+    /// its end); from the last corner, a drag is the tool's: a tangent arc (§ module doc).
     fn drag_clicks(&self) -> DragClicks {
         let axis_end = self.turning && self.axis_start.is_some() && self.axis.is_none();
-        if matches!(self.state, State::First) && !axis_end { DragClicks::PressAndRelease } else { DragClicks::Release }
-    }
-
-    fn waiting(&self) -> bool {
-        self.rest.since.is_some()
+        match self.state {
+            State::First if !axis_end => DragClicks::PressAndRelease,
+            State::Corners(_) if self.on_anchor => DragClicks::No,
+            _ => DragClicks::Release,
+        }
     }
 
     fn length_suffix(&self, suffix: char) -> Option<&'static str> {
@@ -1570,10 +1564,15 @@ impl Tool for PrismTool {
         self.aim_n = None;
         self.cursor = None;
         self.snap = None;
-        self.rest.since = None;
+        self.on_anchor = false;
     }
 
     fn back(&mut self) {
+        // A tangent arc dragged: dropped, and only that.
+        if let Some((before, _)) = self.drag_arc.take() {
+            self.mode = before;
+            return;
+        }
         self.state = match std::mem::take(&mut self.state) {
             State::Height { corners, .. } => State::Corners(corners),
             State::Corners(mut c) if c.pending.is_some() => {
@@ -1616,6 +1615,5 @@ impl Tool for PrismTool {
         self.cursor = None;
         self.snap = None;
         self.mode = Mode::Line;
-        self.rest = Rest::default();
     }
 }
