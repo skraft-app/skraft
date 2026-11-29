@@ -1888,7 +1888,7 @@ fn paint_inference(
     editor: &Editor,
     theme: &Theme,
 ) -> Vec<egui::Rect> {
-    use egui::{Color32, vec2};
+    use egui::vec2;
     let mut drawn = Vec::new();
     let mut mark = |at: egui::Pos2| drawn.push(egui::Rect::from_center_size(at, vec2(MARK_CLEAR, MARK_CLEAR)));
     let to_screen = |p| editor.camera.project(p, editor.viewport_size()).map(|s| rect.min + vec2(s.x as f32, s.y as f32));
@@ -1925,10 +1925,8 @@ fn paint_inference(
     if kind != InferKind::OnPlane {
         mark(at);
     }
-    let line_color = |k: InferKind| {
-        let [r, g, b, _] = skraft_tools::tools::guide_color(k).map(|c| (c * 255.0) as u8);
-        Color32::from_rgb(r, g, b)
-    };
+    // The line's ink (linear, the light mode's), in the mode's inks, to sRGB.
+    let line_color = |k: InferKind| color(theme.ink(skraft_tools::tools::guide_color(k)));
     let (edge, face, guide) = (color(theme.on_edge), color(theme.on_face), line_color(InferKind::OnGuide));
     let marker = match kind {
         InferKind::Endpoint => Some(Marker::Point(color(theme.endpoint))),
