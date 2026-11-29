@@ -128,8 +128,10 @@ What is drawn in points on the screen rather than in the model goes through egui
 3D view's as the drawing sheet's, with the shapes of `apps/skraft/src/kit/overlay.rs`: the dash
 patterns named by what they mean (`SELECTION`, `FRAME`, `GHOST`, `ALIGNMENT`, `TRACKED`, `LEVEL`),
 the selection rectangle (`marquee`), « Capturer »'s frame (`capture_frame`, [Capture](../ui/capture.md)),
-the square grip, the cross, the markers of the points inferred (`marker`), a text turned about its
-corner (`turned_text`).
+the square grip, the cross, the markers of the points inferred (`marker`), the grips the tools
+draw (`grip`, from `Drawer::grip`'s `PointShape`, a bar's direction brought onto the screen), a
+text turned about its corner (`turned_text`). A marker tells what a point is, a grip what a click
+takes and moves.
 
 *Why:* the two stages had their own copies, and their selection rectangles had drifted apart.
 

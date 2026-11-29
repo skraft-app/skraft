@@ -1002,4 +1002,37 @@ fn overlays(ui: &mut egui::Ui, theme: &Theme) {
             caption(ui, egui::pos2(cell.left(), cell.bottom() - 10.0), name);
         }
     });
+    entry(ui, "overlay::grip", |ui| {
+        use overlay::Grip;
+        use skraft_theme::{AXIS_X, FREE_LINE, GUIDE_INK};
+        let c = |rgba| crate::workspaces::common::viewport::color(theme.ink(rgba));
+        let (white, grey) = (egui::Color32::WHITE, egui::Color32::from_gray(115));
+        let ring = |rgba| egui::Stroke::new(1.5, c(rgba));
+        // Each grip as a tool draws it: its radius, its fill, its ring.
+        let grips = [
+            (Grip::Round, 5.0, white, ring(GUIDE_INK), "Round"),
+            (Grip::Round, 4.0, white, ring(AXIS_X), "Round axis"),
+            (Grip::Round, 3.0, c(AXIS_X), egui::Stroke::NONE, "Round dot"),
+            (Grip::Square, 4.0, white, ring(GUIDE_INK), "Square"),
+            (Grip::Bar { along: Some(egui::vec2(1.0, 0.0)) }, 2.5, white, ring(GUIDE_INK), "Bar"),
+            (Grip::Bar { along: Some(egui::vec2(1.0, -1.0).normalized()) }, 2.5, white, ring(GUIDE_INK), "Bar turned"),
+            (Grip::Diamond, 5.0, white, ring(FREE_LINE), "Diamond"),
+            (Grip::Padlock, 8.0, grey, egui::Stroke::new(1.5, white), "Padlock"),
+            (Grip::Mirror, 11.0, c(AXIS_X), egui::Stroke::new(1.5, white), "Mirror"),
+        ];
+        const PER_ROW: usize = 4;
+        let (w, h) = (130.0, 64.0);
+        let rows = grips.len().div_ceil(PER_ROW);
+        let rect = space(ui, egui::vec2(w * PER_ROW as f32, h * rows as f32));
+        let face = egui::Color32::from_gray(200);
+        for (k, (g, r, fill, stroke, name)) in grips.iter().enumerate() {
+            let cell =
+                egui::Rect::from_min_size(rect.min + egui::vec2(w * (k % PER_ROW) as f32, h * (k / PER_ROW) as f32), egui::vec2(w, h));
+            let swatch = egui::Rect::from_min_size(cell.min + egui::vec2(60.0, 4.0), egui::vec2(40.0, 40.0));
+            ui.painter().rect_filled(swatch, 0.0, face);
+            overlay::grip(ui.painter(), cell.min + egui::vec2(30.0, 24.0), *g, *r, *fill, *stroke);
+            overlay::grip(ui.painter(), swatch.center(), *g, *r, *fill, *stroke);
+            caption(ui, egui::pos2(cell.left(), cell.bottom() - 10.0), name);
+        }
+    });
 }

@@ -1,8 +1,8 @@
 //! What the 2D stages draw on screen over their content, the 3D view's and the drawing sheet's
 //! alike (docs/render/drawer.md#screen-overlays): the dashes by what they mean, the selection
-//! rectangle, the capture frame, the square grip, the cross, a turned text, the markers of the
-//! points inferred; and the leader of the interface's figures (the mouse of the Preferences,
-//! « Empreindre »'s tenon).
+//! rectangle, the capture frame, the square grip, the grips of the tools, the cross, a turned
+//! text, the markers of the points inferred; and the leader of the interface's figures (the
+//! mouse of the Preferences, « Empreindre »'s tenon).
 
 use skraft_theme::Theme;
 
@@ -107,6 +107,91 @@ pub fn capture_frame(
 /// A square grip `side` points wide, centred on `at`.
 pub fn square_grip(painter: &egui::Painter, at: egui::Pos2, side: f32, fill: egui::Color32, stroke: egui::Stroke) {
     painter.rect(egui::Rect::from_center_size(at, egui::Vec2::splat(side)), 0.0, fill, stroke, egui::StrokeKind::Middle);
+}
+
+/// A grip a tool draws: what a click takes and moves, not what a point is (that is a
+/// [`Marker`]); its shape tells what moving it does (docs/render/drawer.md#screen-overlays).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Grip {
+    /// A disc: a point moved freely.
+    Round,
+    /// A square, the radius half its side (a corner kept on its sides' lines).
+    Square,
+    /// A rectangle along `along` (a unit direction on the screen), longer than wide by
+    /// `BAR_LENGTHEN` each way (a side moved across itself); a square without a direction.
+    Bar { along: Option<egui::Vec2> },
+    /// A diamond.
+    Diamond,
+    /// A closed padlock: something locked, a click unlocks it.
+    Padlock,
+    /// The mirror's badge (OpenCutList's): a rounded square in the fill, two triangles facing a
+    /// dashed axis in the stroke's colour.
+    Mirror,
+}
+
+/// How much longer than wide a [`Grip::Bar`] is, each way (points).
+const BAR_LENGTHEN: f32 = 4.0;
+
+/// The grip `g` on `at`, `radius` points (half its height), filled with `fill`, ringed with
+/// `stroke`.
+pub fn grip(painter: &egui::Painter, at: egui::Pos2, g: Grip, radius: f32, fill: egui::Color32, stroke: egui::Stroke) {
+    let r = radius;
+    match g {
+        Grip::Round => {
+            painter.circle(at, r, fill, stroke);
+        }
+        Grip::Square => square_grip(painter, at, 2.0 * r, fill, stroke),
+        Grip::Bar { along } => {
+            let (u, long) = along.map_or((egui::vec2(1.0, 0.0), r), |u| (u, r + BAR_LENGTHEN));
+            let v = u.rot90();
+            let corners = vec![at - u * long - v * r, at + u * long - v * r, at + u * long + v * r, at - u * long + v * r];
+            painter.add(egui::Shape::convex_polygon(corners, fill, stroke));
+        }
+        Grip::Diamond => {
+            let corners = vec![at + egui::vec2(0.0, -r), at + egui::vec2(r, 0.0), at + egui::vec2(0.0, r), at + egui::vec2(-r, 0.0)];
+            painter.add(egui::Shape::convex_polygon(corners, fill, stroke));
+        }
+        Grip::Padlock => padlock(painter, at, r, fill, stroke),
+        Grip::Mirror => mirror(painter, at, r, fill, stroke.color),
+    }
+}
+
+/// A closed padlock centred on `at`, `r` its half height: its body and its shackle alike,
+/// filled and ringed (the shackle a band of the fill outlined by the ring).
+fn padlock(painter: &egui::Painter, at: egui::Pos2, r: f32, fill: egui::Color32, stroke: egui::Stroke) {
+    let body = egui::Rect::from_center_size(at + egui::vec2(0.0, r * 0.35), egui::vec2(r * 1.6, r * 1.2));
+    // The shackle: an arch over the body, its legs into it — narrow enough that, outline
+    // included, it stands on the body's straight top, clear of its rounded corners.
+    let (radius, top) = (r * 0.28, body.top());
+    let centre = egui::pos2(at.x, top - r * 0.35);
+    let mut arch = vec![egui::pos2(at.x - radius, top)];
+    arch.extend((0..=12).map(|i| {
+        let a = std::f32::consts::PI * (1.0 + i as f32 / 12.0);
+        centre + egui::vec2(a.cos(), a.sin()) * radius
+    }));
+    arch.push(egui::pos2(at.x + radius, top));
+    let ink = if stroke.color == egui::Color32::TRANSPARENT { fill } else { stroke.color };
+    painter.add(egui::Shape::line(arch.clone(), egui::Stroke::new(r * 0.24 + 2.0 * stroke.width, ink)));
+    painter.add(egui::Shape::line(arch, egui::Stroke::new(r * 0.24, fill)));
+    painter.rect(body, r * 0.2, fill, stroke, egui::StrokeKind::Middle);
+    // The keyhole.
+    painter.circle_filled(body.center() - egui::vec2(0.0, r * 0.1), r * 0.15, ink);
+}
+
+/// The mirror's badge (OpenCutList's motif): a square of half side `r` in `fill`, inside it two
+/// triangles facing a dashed axis, in `ink`.
+fn mirror(painter: &egui::Painter, at: egui::Pos2, r: f32, fill: egui::Color32, ink: egui::Color32) {
+    painter.rect_filled(egui::Rect::from_center_size(at, egui::vec2(2.0 * r, 2.0 * r)), r * 0.25, fill);
+    // The motif in a unit square, padded by a fifth of the badge on each side.
+    let inner = r * 0.6;
+    let p = |x: f32, y: f32| at + egui::vec2((x - 0.5) * 2.0 * inner, (y - 0.5) * 2.0 * inner);
+    let stroke = egui::Stroke::new(1.5, ink);
+    for (a, b) in [(0.0, 0.2), (0.4, 0.6), (0.8, 1.0)] {
+        painter.line_segment([p(0.5, a), p(0.5, b)], stroke);
+    }
+    for (side, tip) in [(0.0, 0.3), (1.0, 0.7)] {
+        painter.add(egui::Shape::closed_line(vec![p(side, 0.2), p(tip, 0.5), p(side, 0.8)], stroke));
+    }
 }
 
 /// The marker of a point inferred (docs/tools/inferences.md#visual-feedback): its shape tells
