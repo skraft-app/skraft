@@ -441,6 +441,8 @@ start:
   today: "Aujourd'hui"
   yesterday: "Hier"
   missing: "Fichier introuvable"
+  # The × of a missing file's card.
+  forget_tip: "Retirer de la liste"
 
 # The command palette (Cmd/Ctrl+K).
 palette:

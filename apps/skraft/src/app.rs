@@ -45,8 +45,9 @@ pub struct SkraftApp {
     /// (docs/io/file-format.md).
     #[cfg(not(target_arch = "wasm32"))]
     render_state: Option<egui_wgpu::RenderState>,
-    /// The start page's pictures of the recent files' models.
-    start: crate::window::start::Pictures,
+    /// The recent files as last looked at: missing or not, their models' pictures (the start
+    /// page, the File menu).
+    start: crate::window::start::Recent,
     /// The documents open, one per file tab (docs/ui/file-tabs.md); none shown: the
     /// start page.
     docs: Docs,
@@ -515,6 +516,8 @@ impl eframe::App for SkraftApp {
         let ctx = ui.ctx().clone();
         crate::kit::handles::frame_start();
         self.driving.frame_start();
+        #[cfg(not(target_arch = "wasm32"))]
+        self.start.watch(&ctx, &self.prefs.recent_files[..self.prefs.recent_files.len().min(crate::commands::RECENT_FILES)]);
         // A press held still is a long press after LONG_PRESS: under a finger, egui is told, and
         // a frame comes while a finger is down though nothing moves, to see it.
         if self.probe.coarse {
@@ -599,7 +602,7 @@ impl eframe::App for SkraftApp {
             self.take_capture(&ctx, frame);
         } else {
             egui::CentralPanel::default()
-                .show(ui, |ui| crate::window::start::show(ui, &self.theme, &self.prefs.recent_files, &mut self.start, &mut actions));
+                .show(ui, |ui| crate::window::start::show(ui, &self.theme, &self.prefs.recent_files, &self.start, &mut actions));
         }
         // The toasts above a card risen from the bottom.
         if let Some(top) = self.compact.top.take() {
