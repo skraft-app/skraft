@@ -123,7 +123,7 @@ pub fn show(ctx: &egui::Context, state: &mut Option<JournalWindow>, doc: Option<
         Some((name, _)) => t!("journal.title_of", name = name),
         None => t!("journal.title"),
     };
-    crate::kit::style::app_window(ctx, title, window_id(), &mut open, 620.0, None)
+    crate::kit::style::app_window(ctx, title, window_id(), &mut open, 620.0, crate::kit::style::WindowPlace::Top)
         .resizable(true)
         .default_height(420.0)
         .min_width(crate::kit::style::window_width(ctx, 560.0))
@@ -162,6 +162,7 @@ pub fn show(ctx: &egui::Context, state: &mut Option<JournalWindow>, doc: Option<
         });
     if !open {
         *state = None;
+        crate::kit::style::app_window_closed(ctx, window_id());
     }
 }
 

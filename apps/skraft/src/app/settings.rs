@@ -21,10 +21,9 @@ impl SkraftApp {
         let Some(mut tab) = self.prefs_window else { return };
         let mut open = true;
         // A fixed id: the title changes with the language.
-        let r = ctx.content_rect();
         // Pinned by its title bar: changing tabs moves only its bottom edge.
-        let at = (egui::Align2::CENTER_TOP, egui::pos2(r.center().x, r.top() + r.height() * 0.15));
-        let window = crate::kit::style::app_window(ctx, t!("prefs.title"), prefs_window_id(), &mut open, 420.0, Some(at));
+        let place = crate::kit::style::WindowPlace::Top;
+        let window = crate::kit::style::app_window(ctx, t!("prefs.title"), prefs_window_id(), &mut open, 420.0, place);
         window.show(ctx, |ui| {
             let workspace = self.workspace().id;
             // The ribbon's tabs (as the journal window's), their band across the window
@@ -71,6 +70,9 @@ impl SkraftApp {
         });
         if tab != PrefsTab::Shortcuts || !open {
             self.capturing = None;
+        }
+        if !open {
+            crate::kit::style::app_window_closed(ctx, prefs_window_id());
         }
         self.prefs_window = open.then_some(tab);
     }

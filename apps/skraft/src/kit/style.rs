@@ -85,20 +85,37 @@ fn under_the_bar(ctx: &egui::Context) -> egui::Pos2 {
     egui::pos2(ctx.content_rect().center().x, top + FLOAT_GAP)
 }
 
+/// Where one of the app's windows opens on a desktop's screen, centred across it.
+#[derive(Clone, Copy)]
+pub enum WindowPlace {
+    /// Its title bar at a fixed height (15 % of the screen): a window whose height changes (a
+    /// tab, a list) moves only its bottom edge.
+    Top,
+    /// Its middle at the screen's: a window of a fixed content.
+    Middle,
+}
+
 /// One of the app's windows (About, the preferences, the journal), under `id` (its
 /// title changes with the language): its title bar's frame and close button, never collapsed nor
-/// resized (unless the caller says so), `width` wide or less on a narrow screen ([`window_width`]);
-/// the first time at `at` (by its pivot; none: where egui puts it) — on a narrow screen held just
-/// under the title bar, and not to be moved: where it was left may be off the screen. Its content
-/// goes in a [`window_body`] when it may be taller or wider than a phone.
+/// resized (unless the caller says so), `width` wide or less on a narrow screen ([`window_width`]).
+/// Each time it opens, it stands at `place` on the screen as it is then, never where it was left
+/// (the app's window may have shrunk since); the user may move it while it stays open. On a narrow
+/// screen it is held just under the title bar, and not to be moved. Its content goes in a
+/// [`window_body`] when it may be taller or wider than a phone. Closed by its ✕, it says so
+/// ([`app_window_closed`]).
 pub fn app_window<'a>(
     ctx: &egui::Context,
     title: impl Into<egui::WidgetText>,
     id: egui::Id,
     open: &'a mut bool,
     width: f32,
-    at: Option<(egui::Align2, egui::Pos2)>,
+    place: WindowPlace,
 ) -> egui::Window<'a> {
+    // Opening: not shown at the pass before this one, or closed at it.
+    let pass = ctx.cumulative_pass_nr();
+    let shown = shown_at_pass(id);
+    let opening = ctx.data(|d| d.get_temp::<u64>(shown)).is_none_or(|last| last + 1 != pass);
+    ctx.data_mut(|d| d.insert_temp(shown, pass));
     let window = egui::Window::new(title)
         .id(id)
         .title_frame(window_title_frame(ctx))
@@ -109,11 +126,37 @@ pub fn app_window<'a>(
         .max_width(window_width(ctx, f32::INFINITY));
     if narrow_screen(ctx) {
         window.movable(false).pivot(egui::Align2::CENTER_TOP).current_pos(under_the_bar(ctx))
-    } else if let Some((pivot, pos)) = at {
-        window.pivot(pivot).default_pos(pos)
     } else {
-        window
+        let r = ctx.content_rect();
+        let (pivot, pos) = match place {
+            WindowPlace::Top => (egui::Align2::CENTER_TOP, egui::pos2(r.center().x, r.top() + r.height() * 0.15)),
+            WindowPlace::Middle => (egui::Align2::CENTER_CENTER, r.center()),
+        };
+        if opening {
+            // `current_pos` alone would not do: a window dragged by its title bar takes back its
+            // stored place after `Area::begin` (egui 0.37, `Window::show_dyn`).
+            if let Some(mut state) = egui::AreaState::load(ctx, id) {
+                state.pivot = pivot;
+                state.pivot_pos = Some(pos);
+                ctx.memory_mut(|m| m.areas_mut().set_state(egui::LayerId::new(egui::Order::Middle, id), state));
+            }
+            window.pivot(pivot).current_pos(pos)
+        } else {
+            window.pivot(pivot)
+        }
     }
+}
+
+/// One of the app's windows closed by its ✕ ([`app_window`] `id`): it was shown at the very pass
+/// that closes it, and the app may draw no other before it opens again (nothing moves) — it
+/// would open where it was left.
+pub fn app_window_closed(ctx: &egui::Context, id: egui::Id) {
+    ctx.data_mut(|d| d.remove_temp::<u64>(shown_at_pass(id)));
+}
+
+/// Where [`app_window`] keeps the last pass it showed the window `id` at.
+fn shown_at_pass(id: egui::Id) -> egui::Id {
+    id.with("shown_at_pass")
 }
 
 /// A modal box's area: centred, or on a narrow screen just under the title bar (the system's
