@@ -55,6 +55,14 @@ time:
 - **Windows**: in the SmartScreen dialog, click *More info*, then *Run anyway*.
 - **Linux**: make the AppImage executable (`chmod +x Skraft-*.AppImage`), then run it.
 
+To check that a file is the one this repository's release workflow built, compare it with the
+release's `SHA256SUMS` (`shasum -a 256 -c SHA256SUMS --ignore-missing`), or verify its
+attestation with the [GitHub CLI](https://cli.github.com):
+
+```sh
+gh attestation verify Skraft-<version>-macos-arm64.dmg -R skraft-app/skraft
+```
+
 ## Driving Skraft from an agent
 
 Skraft exposes a control protocol: an AI agent or a script can read the model, drive the tools
