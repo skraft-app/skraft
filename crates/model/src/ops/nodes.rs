@@ -1,19 +1,114 @@
-//! Body nodes, rounds and chamfers (docs/decisions/0042-body-nodes-operators.md): their preview
-//! job and their children's result.
+//! Body nodes, rounds and chamfers (docs/decisions/0042-body-nodes-operators.md): made, changed,
+//! their preview job and their children's result.
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use glam::DAffine3;
-use skraft_kernel::names::{FaceMap, NodeEdges, NodeOp, NodeRefusal, TreeBody, TreeNode};
+use glam::{DAffine3, DVec3};
+use skraft_kernel::names::{Blend, FaceMap, NodeEdges, NodeOp, NodeRefusal, TreeBody, TreeNode};
 use skraft_kernel::{Job, Solid};
 
 use crate::document::{Body, BodyDef, Document, EntityPath, Id};
 use crate::{Error, Refusal, Result};
 
 use super::bodies::{group_sign, tree};
-use super::{Operation, Recorder, Solver};
+use super::{Operation, Outcome, Recorder, Scope, Solver};
 
 impl Document {
+    /// Wraps `bodies` of the part `target` places in a new round or chamfer node ([`Operation::Blend`]).
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn blend(
+        &mut self,
+        target: &EntityPath,
+        bodies: &[Id],
+        blend: Blend,
+        size: f64,
+        picks: &[DVec3],
+        scope: Scope,
+        solver: &mut dyn Solver,
+    ) -> Result<Outcome> {
+        let (part, _, ids) = self.bodies_of(target, bodies, scope)?;
+        let ids = self.editable(part, ids)?;
+        if ids.is_empty() || !(size.is_finite() && size > 0.0) {
+            return Err(Error::Invalid(Refusal::NoBodies));
+        }
+        let p = self.part(part)?;
+        let defs = p.defs.clone();
+        let mut children: Vec<Body> = p.bodies.iter().filter(|b| ids.contains(&b.id)).cloned().collect();
+        // Negatives alone: a machining rounded, its children the shape it takes away
+        // (intersections alone, an intersection rounded).
+        let sign = group_sign(&mut children);
+        let op = NodeOp::blend_of(blend, size, Vec::new());
+        let group = crate::BodyGroup { op: Some(op), ..crate::BodyGroup::plain(children, BTreeSet::new()) };
+        let picks: Vec<[f64; 3]> = picks.iter().map(|p| p.to_array()).collect();
+        let (solid, group, inner) = Self::computed_group(&defs, group, &picks, solver)?;
+        if let Some(r) = &group.refused {
+            return Err(Error::Blend(r.clone()));
+        }
+        note_refused(&mut self.part_mut(part)?.defs, inner);
+        let def = BodyDef { group: Some(group), ..BodyDef::new(self.fresh_id(), solid) };
+        let body = Body::new(self.fresh_id(), def.id, sign, DAffine3::IDENTITY);
+        let id = body.id;
+        let p = self.part_mut(part)?;
+        let at = p.bodies.iter().position(|b| ids.contains(&b.id)).unwrap_or(p.bodies.len());
+        p.bodies.retain(|b| !ids.contains(&b.id));
+        p.bodies.insert(at.min(p.bodies.len()), body);
+        p.defs.push(def);
+        p.failed.retain(|f| !ids.contains(f));
+        self.recompute(part, None, solver)?;
+        let relocated = ids.iter().map(|&b| (vec![b], vec![id, b])).collect();
+        Ok(Outcome { bodies: vec![id], relocated, ..Outcome::default() })
+    }
+
+    /// Changes the round or chamfer node `body` ([`Operation::SetBlend`]).
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn set_blend(
+        &mut self,
+        target: &EntityPath,
+        body: Id,
+        blend: Blend,
+        size: f64,
+        picks: &[DVec3],
+        scope: Scope,
+        solver: &mut dyn Solver,
+    ) -> Result<Outcome> {
+        if !(size.is_finite() && size > 0.0) {
+            return Err(Error::Invalid(Refusal::NotANode));
+        }
+        let (_, p, _) = self.resolve_part(target)?;
+        let b = p.body(body).ok_or(Error::NotFound(body))?;
+        let def = b.def;
+        if p.def(def).and_then(|d| d.op()).and_then(|o| o.blend()).is_none() {
+            return Err(Error::Invalid(Refusal::NotANode));
+        }
+        if scope == Scope::This {
+            self.separate(target)?;
+        }
+        let (part, p, _) = self.resolve_part(target)?;
+        let defs = p.defs.clone();
+        let mut group = defs.iter().find(|d| d.id == def).and_then(|d| d.group.clone()).ok_or(Error::NotFound(def))?;
+        if let Some(op) = group.op.as_mut().and_then(|o| o.blend_mut()) {
+            op.kind = blend;
+            op.size = size;
+            if !picks.is_empty() {
+                op.edges.clear();
+            }
+        }
+        let picks: Vec<[f64; 3]> = picks.iter().map(|p| p.to_array()).collect();
+        let (solid, group, inner) = Self::computed_group(&defs, group, &picks, solver)?;
+        if let Some(r) = &group.refused {
+            return Err(Error::Blend(r.clone()));
+        }
+        note_refused(&mut self.part_mut(part)?.defs, inner);
+        // Its definition's: every copy of the node shows it.
+        if let Some(d) = self.part_mut(part)?.defs.iter_mut().find(|d| d.id == def) {
+            d.solid = solid;
+            d.group = Some(group);
+        }
+        self.recompute(part, None, solver)?;
+        Ok(Outcome::default())
+    }
+
     /// The kernel job previewing the round or chamfer `op` ([`Operation::Blend`], or a node
     /// changed, [`Operation::SetBlend`]) — the node's
     /// task alone, not the part computed again around it: its output is the node's solid, or

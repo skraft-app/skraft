@@ -1,13 +1,61 @@
-//! An assembly's occurrences and guides: where they stand, copied, moved.
+//! An assembly's occurrences and guides: where they stand, copied, moved, gathered in a new
+//! assembly.
 
 use glam::{DAffine3, DVec3};
+use skraft_i18n::t;
 
-use crate::document::{Document, Guide, Id, Occurrence, is_identity};
+use crate::document::{Assembly, ComponentKind, Document, Guide, Id, Occurrence, is_identity};
+use crate::props::Props;
 use crate::{Error, FastSet, Refusal, Result};
 
-use super::MAX_ARRAY;
+use super::{MAX_ARRAY, Outcome};
 
 impl Document {
+    /// Gathers the occurrences `entities` of `context` in a new assembly ([`Operation::MakeAssembly`]).
+    pub(super) fn make_assembly(&mut self, context: Id, entities: &[Id], name: &Option<String>) -> Result<Outcome> {
+        // The guides go along, where they stand.
+        let (guides, entities) = &self.split_guides(context, entities)?;
+        if entities.is_empty() {
+            return Err(Error::Invalid(Refusal::EmptyAssembly));
+        }
+        let moved = self.occurrences_of(context, entities)?;
+        let base = name.clone().unwrap_or_else(|| t!("default_name.assembly"));
+        let assembly = self.insert_component(&base, name.is_some(), ComponentKind::Assembly(Assembly::new(moved)));
+        // Its axes have their origin at the low corner of its content's bounds: the
+        // content is moved by the opposite of that corner, the new occurrence by it, so
+        // nothing moves in the context.
+        let corner = self.component_bounds(assembly).map_or(DVec3::ZERO, |(lo, _)| lo);
+        let to_axes = DAffine3::from_translation(-corner);
+        for o in self.assembly_mut(assembly)?.occurrences_mut() {
+            o.transform = to_axes * o.transform;
+        }
+        let taken: Vec<Guide> =
+            self.component(context)?.guides.iter().filter(|g| guides.contains(&g.id)).map(|g| g.moved(g.id, &to_axes)).collect();
+        self.component_mut(context)?.guides.retain(|g| !guides.contains(&g.id));
+        self.component_mut(assembly)?.guides = taken;
+        let id = self.fresh_id();
+        let entities = id_set(entities);
+        let ctx = self.assembly_mut(context)?;
+        // The new occurrence stands where the first moved one stood, in the tree.
+        let at = ctx.occurrences().iter().position(|o| entities.contains(&o.id)).unwrap_or(ctx.occurrences().len());
+        ctx.occurrences_mut().retain(|o| !entities.contains(&o.id));
+        let at = at.min(ctx.occurrences().len());
+        ctx.occurrences_mut().insert(
+            at,
+            Occurrence {
+                id,
+                name: String::new(),
+                component: assembly,
+                transform: DAffine3::from_translation(corner),
+                hidden: false,
+                props: Props::default(),
+            },
+        );
+        let gathered: Vec<Id> = entities.iter().copied().collect();
+        self.links_gathered(context, &gathered, id);
+        Ok(Outcome { created: vec![id], ..Outcome::default() })
+    }
+
     /// `ids` split into the guides of `component` and the rest, each in the order given.
     pub(crate) fn split_guides(&self, component: Id, ids: &[Id]) -> Result<(Vec<Id>, Vec<Id>)> {
         let c = self.component(component)?;

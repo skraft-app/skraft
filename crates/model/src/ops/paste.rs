@@ -1,16 +1,108 @@
-//! Bodies pasted into a part (docs/tools/copy-paste.md).
+//! What is pasted or inserted (docs/tools/copy-paste.md): a document grafted into an assembly,
+//! bodies as a new part or into a part.
 
 use std::sync::Arc;
 
 use glam::DAffine3;
+use skraft_i18n::t;
 
 use crate::clipboard::BodyFragment;
-use crate::document::{Body, BodyDef, Document, EntityPath, Guide, Id};
+use crate::document::{Assembly, Body, BodyDef, ComponentKind, Document, EntityPath, Guide, Id, Occurrence, Part, Sign};
+use crate::props::Props;
 use crate::{Error, FastMap, Refusal, Result};
 
-use super::{Outcome, Scope, Solver, is_rigid};
+use super::{Outcome, Scope, Solver, Warning, is_rigid};
 
 impl Document {
+    /// Grafts the document `fragment` into `context`, moved by `transform` ([`Operation::Insert`]).
+    pub(super) fn insert_fragment(&mut self, context: Id, fragment: &Arc<Document>, transform: DAffine3) -> Result<Outcome> {
+        self.assembly(context)?;
+        if !is_rigid(&transform) {
+            return Err(Error::Invalid(Refusal::PlacementNotRigid));
+        }
+        let (mut top, renamed) = self.graft(fragment, false)?;
+        let placed = match top.len() {
+            0 => return Err(Error::Invalid(Refusal::EmptyAssembly)),
+            1 => {
+                let mut o = top.remove(0);
+                o.transform = transform * o.transform;
+                o
+            }
+            _ => {
+                let name = fragment.component(fragment.root)?.name.clone();
+                let assembly = self.insert_component(&name, true, ComponentKind::Assembly(Assembly::new(top)));
+                Occurrence {
+                    id: self.fresh_id(),
+                    name: String::new(),
+                    component: assembly,
+                    transform,
+                    hidden: false,
+                    props: Props::default(),
+                }
+            }
+        };
+        let id = placed.id;
+        self.assembly_mut(context)?.occurrences_mut().push(placed);
+        Ok(Outcome { created: vec![id], warning: Warning::renamed(renamed), ..Outcome::default() })
+    }
+
+    /// Places the bodies of `fragment` as one new part in `context` ([`Operation::PasteAsPart`]).
+    pub(super) fn paste_as_part(
+        &mut self,
+        context: Id,
+        fragment: &Arc<BodyFragment>,
+        transform: DAffine3,
+        solver: &mut dyn Solver,
+    ) -> Result<Outcome> {
+        self.assembly(context)?;
+        if !is_rigid(&transform) {
+            return Err(Error::Invalid(Refusal::NotRigid));
+        }
+        if fragment.bodies.is_empty() {
+            return Err(Error::Invalid(Refusal::NothingPasted));
+        }
+        let (fragment, renamed) = self.adopt_fragment_props(fragment);
+        let (defs, mut bodies) = self.copies_of_bodies(&fragment.defs, &fragment.bodies, &DAffine3::IDENTITY);
+        // No positive among them (machinings, intersections): all positive.
+        if bodies.iter().all(|b| b.sign != Sign::Positive) {
+            bodies.iter_mut().for_each(|b| b.sign = Sign::Positive);
+        }
+        // A single body named: the new part takes its name (docs/model/bodies.md#body-names).
+        let base = match &bodies[..] {
+            [b] => defs.iter().find(|d| d.id == b.def).filter(|d| d.named).map(|d| d.name.clone()),
+            _ => None,
+        };
+        let base = base.unwrap_or_else(|| t!("default_name.part"));
+        // Its own name, the occurrence's now.
+        let occurrence_name = match &mut bodies[..] {
+            [b] => std::mem::take(&mut b.name),
+            _ => String::new(),
+        };
+        let part = Part {
+            defs,
+            bodies,
+            shape: None,
+            failed: Default::default(),
+            material: None,
+            finish: None,
+            coverings: Default::default(),
+            faces: Default::default(),
+        };
+        let part = self.insert_component(&base, false, ComponentKind::Part(part));
+        self.component_mut(part)?.guides = fragment.guides.iter().map(|g| Guide { id: self.fresh_id(), ..g.clone() }).collect();
+        self.recompute(part, None, solver)?;
+        let id = self.fresh_id();
+        self.assembly_mut(context)?.occurrences_mut().push(Occurrence {
+            id,
+            name: occurrence_name,
+            component: part,
+            transform: transform * fragment.world,
+            hidden: false,
+            props: Props::default(),
+        });
+        Ok(Outcome { created: vec![id], warning: Warning::renamed(renamed), ..Outcome::default() })
+    }
+
     /// Adds to the part `target` places the bodies and guides of `fragment`, moved by `transform`
     /// in the part's axes ([`Operation::PasteBodies`]).
     pub(super) fn paste_bodies(

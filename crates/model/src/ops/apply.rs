@@ -1,22 +1,17 @@
 //! An operation applied to the document, over a [`Solver`]: one arm per operation.
 
-use glam::{DAffine3, DVec3};
+use glam::DAffine3;
 use skraft_i18n::t;
 use skraft_kernel::Stretch;
-use skraft_kernel::names::NodeOp;
-
-use std::collections::BTreeSet;
 
 use crate::document::{
-    Assembly, Body, BodyDef, ComponentKind, Document, EntityPath, Family, Guide, Id, Material, MaterialKind, Occurrence, Part, Sign,
-    is_identity,
+    Body, BodyDef, ComponentKind, Document, EntityPath, Family, Guide, Id, Material, MaterialKind, Occurrence, Part, Sign, is_identity,
 };
 use crate::props::Props;
 use crate::{Error, Refusal, Result};
 
-use super::bodies::group_sign;
 use super::occurrences::{check_copies, id_set};
-use super::{MAX_ARRAY, Operation, Outcome, Scope, Solver, Warning, is_rigid, note_refused};
+use super::{MAX_ARRAY, Operation, Outcome, Scope, Solver, Warning, is_rigid};
 
 impl Document {
     pub(crate) fn apply_in_place(&mut self, op: &Operation, solver: &mut dyn Solver) -> Result<Outcome> {
@@ -272,36 +267,7 @@ impl Document {
                 }
                 Ok(Outcome::default())
             }
-            Operation::Insert { context, fragment, transform } => {
-                self.assembly(*context)?;
-                if !is_rigid(transform) {
-                    return Err(Error::Invalid(Refusal::PlacementNotRigid));
-                }
-                let (mut top, renamed) = self.graft(fragment, false)?;
-                let placed = match top.len() {
-                    0 => return Err(Error::Invalid(Refusal::EmptyAssembly)),
-                    1 => {
-                        let mut o = top.remove(0);
-                        o.transform = *transform * o.transform;
-                        o
-                    }
-                    _ => {
-                        let name = fragment.component(fragment.root)?.name.clone();
-                        let assembly = self.insert_component(&name, true, ComponentKind::Assembly(Assembly::new(top)));
-                        Occurrence {
-                            id: self.fresh_id(),
-                            name: String::new(),
-                            component: assembly,
-                            transform: *transform,
-                            hidden: false,
-                            props: Props::default(),
-                        }
-                    }
-                };
-                let id = placed.id;
-                self.assembly_mut(*context)?.occurrences_mut().push(placed);
-                Ok(Outcome { created: vec![id], warning: Warning::renamed(renamed), ..Outcome::default() })
-            }
+            Operation::Insert { context, fragment, transform } => self.insert_fragment(*context, fragment, *transform),
             Operation::Paste { context, fragment, transform, reuse } => {
                 self.assembly(*context)?;
                 if !is_rigid(transform) {
@@ -335,55 +301,7 @@ impl Document {
                 let outcome = self.paste_bodies(target, &parts, transform, *scope, solver)?;
                 Ok(Outcome { warning: Warning::renamed(renamed), ..outcome })
             }
-            Operation::PasteAsPart { context, fragment, transform } => {
-                self.assembly(*context)?;
-                if !is_rigid(transform) {
-                    return Err(Error::Invalid(Refusal::NotRigid));
-                }
-                if fragment.bodies.is_empty() {
-                    return Err(Error::Invalid(Refusal::NothingPasted));
-                }
-                let (fragment, renamed) = self.adopt_fragment_props(fragment);
-                let (defs, mut bodies) = self.copies_of_bodies(&fragment.defs, &fragment.bodies, &DAffine3::IDENTITY);
-                // No positive among them (machinings, intersections): all positive.
-                if bodies.iter().all(|b| b.sign != Sign::Positive) {
-                    bodies.iter_mut().for_each(|b| b.sign = Sign::Positive);
-                }
-                // A single body named: the new part takes its name (docs/model/bodies.md#body-names).
-                let base = match &bodies[..] {
-                    [b] => defs.iter().find(|d| d.id == b.def).filter(|d| d.named).map(|d| d.name.clone()),
-                    _ => None,
-                };
-                let base = base.unwrap_or_else(|| t!("default_name.part"));
-                // Its own name, the occurrence's now.
-                let occurrence_name = match &mut bodies[..] {
-                    [b] => std::mem::take(&mut b.name),
-                    _ => String::new(),
-                };
-                let part = Part {
-                    defs,
-                    bodies,
-                    shape: None,
-                    failed: Default::default(),
-                    material: None,
-                    finish: None,
-                    coverings: Default::default(),
-                    faces: Default::default(),
-                };
-                let part = self.insert_component(&base, false, ComponentKind::Part(part));
-                self.component_mut(part)?.guides = fragment.guides.iter().map(|g| Guide { id: self.fresh_id(), ..g.clone() }).collect();
-                self.recompute(part, None, solver)?;
-                let id = self.fresh_id();
-                self.assembly_mut(*context)?.occurrences_mut().push(Occurrence {
-                    id,
-                    name: occurrence_name,
-                    component: part,
-                    transform: *transform * fragment.world,
-                    hidden: false,
-                    props: Props::default(),
-                });
-                Ok(Outcome { created: vec![id], warning: Warning::renamed(renamed), ..Outcome::default() })
-            }
+            Operation::PasteAsPart { context, fragment, transform } => self.paste_as_part(*context, fragment, *transform, solver),
             Operation::AddGuide { component, shape } => {
                 self.component(*component)?;
                 if !shape.is_valid() {
@@ -550,49 +468,7 @@ impl Document {
                 b.name = name.trim().to_owned();
                 Ok(Outcome::default())
             }
-            Operation::MakeAssembly { context, entities, name } => {
-                // The guides go along, where they stand.
-                let (guides, entities) = &self.split_guides(*context, entities)?;
-                if entities.is_empty() {
-                    return Err(Error::Invalid(Refusal::EmptyAssembly));
-                }
-                let moved = self.occurrences_of(*context, entities)?;
-                let base = name.clone().unwrap_or_else(|| t!("default_name.assembly"));
-                let assembly = self.insert_component(&base, name.is_some(), ComponentKind::Assembly(Assembly::new(moved)));
-                // Its axes have their origin at the low corner of its content's bounds: the
-                // content is moved by the opposite of that corner, the new occurrence by it, so
-                // nothing moves in the context.
-                let corner = self.component_bounds(assembly).map_or(DVec3::ZERO, |(lo, _)| lo);
-                let to_axes = DAffine3::from_translation(-corner);
-                for o in self.assembly_mut(assembly)?.occurrences_mut() {
-                    o.transform = to_axes * o.transform;
-                }
-                let taken: Vec<Guide> =
-                    self.component(*context)?.guides.iter().filter(|g| guides.contains(&g.id)).map(|g| g.moved(g.id, &to_axes)).collect();
-                self.component_mut(*context)?.guides.retain(|g| !guides.contains(&g.id));
-                self.component_mut(assembly)?.guides = taken;
-                let id = self.fresh_id();
-                let entities = id_set(entities);
-                let ctx = self.assembly_mut(*context)?;
-                // The new occurrence stands where the first moved one stood, in the tree.
-                let at = ctx.occurrences().iter().position(|o| entities.contains(&o.id)).unwrap_or(ctx.occurrences().len());
-                ctx.occurrences_mut().retain(|o| !entities.contains(&o.id));
-                let at = at.min(ctx.occurrences().len());
-                ctx.occurrences_mut().insert(
-                    at,
-                    Occurrence {
-                        id,
-                        name: String::new(),
-                        component: assembly,
-                        transform: DAffine3::from_translation(corner),
-                        hidden: false,
-                        props: Props::default(),
-                    },
-                );
-                let gathered: Vec<Id> = entities.iter().copied().collect();
-                self.links_gathered(*context, &gathered, id);
-                Ok(Outcome { created: vec![id], ..Outcome::default() })
-            }
+            Operation::MakeAssembly { context, entities, name } => self.make_assembly(*context, entities, name),
             Operation::Explode { context, occurrence } => {
                 let o = self.occurrences_of(*context, &[*occurrence])?.remove(0);
                 let contents = self.assembly(o.component).map_err(|_| Error::Invalid(Refusal::NotExploded))?.occurrences().to_vec();
@@ -990,74 +866,10 @@ impl Document {
                 Ok(Outcome::default())
             }
             Operation::Blend { target, bodies, blend, size, picks, scope } => {
-                let (part, _, ids) = self.bodies_of(target, bodies, *scope)?;
-                let ids = self.editable(part, ids)?;
-                if ids.is_empty() || !(size.is_finite() && *size > 0.0) {
-                    return Err(Error::Invalid(Refusal::NoBodies));
-                }
-                let p = self.part(part)?;
-                let defs = p.defs.clone();
-                let mut children: Vec<Body> = p.bodies.iter().filter(|b| ids.contains(&b.id)).cloned().collect();
-                // Negatives alone: a machining rounded, its children the shape it takes away
-                // (intersections alone, an intersection rounded).
-                let sign = group_sign(&mut children);
-                let op = NodeOp::blend_of(*blend, *size, Vec::new());
-                let group = crate::BodyGroup { op: Some(op), ..crate::BodyGroup::plain(children, BTreeSet::new()) };
-                let picks: Vec<[f64; 3]> = picks.iter().map(|p| p.to_array()).collect();
-                let (solid, group, inner) = Self::computed_group(&defs, group, &picks, solver)?;
-                if let Some(r) = &group.refused {
-                    return Err(Error::Blend(r.clone()));
-                }
-                note_refused(&mut self.part_mut(part)?.defs, inner);
-                let def = BodyDef { group: Some(group), ..BodyDef::new(self.fresh_id(), solid) };
-                let body = Body::new(self.fresh_id(), def.id, sign, DAffine3::IDENTITY);
-                let id = body.id;
-                let p = self.part_mut(part)?;
-                let at = p.bodies.iter().position(|b| ids.contains(&b.id)).unwrap_or(p.bodies.len());
-                p.bodies.retain(|b| !ids.contains(&b.id));
-                p.bodies.insert(at.min(p.bodies.len()), body);
-                p.defs.push(def);
-                p.failed.retain(|f| !ids.contains(f));
-                self.recompute(part, None, solver)?;
-                let relocated = ids.iter().map(|&b| (vec![b], vec![id, b])).collect();
-                Ok(Outcome { bodies: vec![id], relocated, ..Outcome::default() })
+                self.blend(target, bodies, *blend, *size, picks, *scope, solver)
             }
             Operation::SetBlend { target, body, blend, size, picks, scope } => {
-                if !(size.is_finite() && *size > 0.0) {
-                    return Err(Error::Invalid(Refusal::NotANode));
-                }
-                let (_, p, _) = self.resolve_part(target)?;
-                let b = p.body(*body).ok_or(Error::NotFound(*body))?;
-                let def = b.def;
-                if p.def(def).and_then(|d| d.op()).and_then(|o| o.blend()).is_none() {
-                    return Err(Error::Invalid(Refusal::NotANode));
-                }
-                if *scope == Scope::This {
-                    self.separate(target)?;
-                }
-                let (part, p, _) = self.resolve_part(target)?;
-                let defs = p.defs.clone();
-                let mut group = defs.iter().find(|d| d.id == def).and_then(|d| d.group.clone()).ok_or(Error::NotFound(def))?;
-                if let Some(op) = group.op.as_mut().and_then(|o| o.blend_mut()) {
-                    op.kind = *blend;
-                    op.size = *size;
-                    if !picks.is_empty() {
-                        op.edges.clear();
-                    }
-                }
-                let picks: Vec<[f64; 3]> = picks.iter().map(|p| p.to_array()).collect();
-                let (solid, group, inner) = Self::computed_group(&defs, group, &picks, solver)?;
-                if let Some(r) = &group.refused {
-                    return Err(Error::Blend(r.clone()));
-                }
-                note_refused(&mut self.part_mut(part)?.defs, inner);
-                // Its definition's: every copy of the node shows it.
-                if let Some(d) = self.part_mut(part)?.defs.iter_mut().find(|d| d.id == def) {
-                    d.solid = solid;
-                    d.group = Some(group);
-                }
-                self.recompute(part, None, solver)?;
-                Ok(Outcome::default())
+                self.set_blend(target, *body, *blend, *size, picks, *scope, solver)
             }
             Operation::SetSource { component, source } => {
                 if *component == self.root {
