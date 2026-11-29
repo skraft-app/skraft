@@ -1,6 +1,6 @@
 ---
 status: under way
-code: [apps/guide/src/lib.rs, apps/guide/src/scenario.rs, apps/guide/src/app.rs, apps/guide/src/frame.rs, apps/guide/src/pages.rs, apps/guide/tests/pages.rs, apps/skraft/src/guide_coverage.rs, guide/undocumented.txt, apps/guide/src/segments.rs, apps/guide/tests/translations.rs, .claude/skills/translate-guide/SKILL.md, crates/i18n/src/lib.rs, apps/guide/src/main.rs, apps/guide/tests/scenarios.rs, scripts/guide-shots.sh, apps/skraft/src/prefs.rs]
+code: [apps/guide/src/lib.rs, apps/guide/src/scenario.rs, apps/guide/src/app.rs, apps/guide/src/frame.rs, apps/guide/src/pages.rs, apps/guide/tests/pages.rs, apps/skraft/src/guide_coverage.rs, guide/undocumented.txt, apps/guide/src/segments.rs, apps/guide/tests/translations.rs, .claude/skills/translate-guide/SKILL.md, apps/guide-site/src/main.rs, scripts/build-web.sh, apps/skraft/src/app/command_run.rs, crates/i18n/src/lib.rs, apps/guide/src/main.rs, apps/guide/tests/scenarios.rs, scripts/guide-shots.sh, apps/skraft/src/prefs.rs]
 ---
 
 # The user guide
@@ -147,6 +147,38 @@ segments `skraft-guide status <language>` lists, the interface's words given by
 French asks again for the paragraphs it touched only. **Why** fingerprints in the page and not
 a file beside it: the translated page says itself what it comes from, and stays readable.
 
+## On the web
+
+The guide is read on GitHub as it is (`guide/README.md`, the pages' Markdown and images), and
+on **try.skraft.app/guide/**, published with the web app at each version's tag: the guide of
+the version the web runs. `apps/guide-site` (`skraft-guide-site <out>`, run by
+`scripts/build-web.sh` into `dist/web/guide/`) writes:
+
+- each page of each language as HTML, `guide/<language>/<page>.html`: the Markdown as it is
+  (`pulldown-cmark`), a link to another page (`screen.md`) to its HTML, the images beside them
+  (`guide/images/<language>/`), a translation's marks left as HTML comments;
+- around each page, a bar, the top row of its sheet, kept at the top of the window while the
+  page scrolls: the logo and the guide's name leading to its
+  contents, the same page in the other languages, the way to the app (`../../`); the site's few
+  words from the catalogs (`guide_site.*`);
+- the look of skraft.app, the home page: its paper, ink and accent (dark mode too), its fonts
+  (IBM Plex Sans and Mono, OFL, kept in `web/fonts/` and served beside the pages), the page as
+  a sheet in its double frame, a section's number in a box, the images framed by a rule;
+- an id on every heading, from its words (`#3-placer-les-tablettes`): a link leads to a
+  section;
+- a contents page per language, the pages in the order of `guide/README.md`'s « Pages » (a
+  test checks every page is there), and `guide/index.html` sending the reader to their
+  browser's language if the guide has it, else English.
+
+« Guide d'utilisation » (`app.guide`, the File menu, the command palette) opens
+`try.skraft.app/guide/<language>/` in the browser, in the interface's language if the guide has
+it, else English.
+
+**Why** with the web app and not on skraft.app: the same repository and the same tag publish
+it, with nothing to copy nor any token between two repositories; the home page only links to
+it. **Why** not inside the app: the pages and their images would weigh on the web's wasm, and a
+browser reads long text better.
+
 ## Running them
 
 - `cargo test --workspace`: `apps/guide/tests/scenarios.rs` plays every scenario headless and
@@ -157,3 +189,5 @@ a file beside it: the translated page says itself what it comes from, and stays 
 - `cargo run -p skraft-guide -- status <language>`, `labels <language>`: what a translation
   lacks, the interface's words in that language ([Translations](#translations)).
 - `scripts/guide-shots.sh [--language <language>] [scenario…]`: the images, again.
+- `cargo run -p skraft-guide-site -- <folder>`: the site; `scripts/build-web.sh` then
+  `scripts/serve-web.sh` to read it at `http://localhost:8080/guide/`.

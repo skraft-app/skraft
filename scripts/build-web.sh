@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds the browser version into dist/web (served by scripts/serve-web.sh):
 # the UI's wasm in pkg/, the kernel's in worker/ with the script that runs it in a web worker
-# (docs/model/kernel.md).
+# (docs/model/kernel.md), and the user guide's pages in guide/ (docs/guide.md#on-the-web).
 #
 # wasm-pack runs wasm-bindgen and wasm-opt every time, even on an unchanged build, and wasm-opt
 # takes a while. So cargo builds first (a no-op when nothing changed), and wasm-pack runs only
@@ -46,6 +46,9 @@ sed -e "s/__UI_WASM_BYTES__/$(wc -c < dist/web/pkg/skraft_bg.wasm | tr -d ' ')/"
     -e "s/__KERNEL_WASM_BYTES__/$(wc -c < dist/web/worker/skraft_kernel_worker_bg.wasm | tr -d ' ')/" \
     -e "s/__BUILD__/$label/" \
     web/index.html > dist/web/index.html
+# The user guide (docs/guide.md#on-the-web): its pages as HTML, beside the app, at /guide/.
+rm -rf dist/web/guide
+cargo run -q -p skraft-guide-site -- dist/web/guide
 # What the « À propos » window links to (docs/ui/interface.md#about); cargo-about is slow to run.
 if [ "$profile" != "dev" ]; then
   scripts/third-party-licenses.sh dist/web/THIRD-PARTY-LICENSES.txt > /dev/null

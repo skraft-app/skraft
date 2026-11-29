@@ -2028,3 +2028,9 @@ gallery:
     turned: "Turned text"
     card: "A card"
     section: "A section"
+
+guide_site:
+  title: "Skraft guide"
+  contents: "Contents"
+  open_app: "Open Skraft"
+  description: "The guide of Skraft, the 3D modeller on real solids"
