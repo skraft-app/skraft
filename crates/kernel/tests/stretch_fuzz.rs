@@ -292,10 +292,10 @@ fn case(seed: u64) -> (String, Outcome) {
     let half = |(lo, hi): (DVec3, DVec3)| {
         Solid::new_box(lo - DVec3::splat(5.0), (hi - lo) * DVec3::new(1.0, 1.0, 0.5) + DVec3::new(10.0, 10.0, 5.0)).unwrap()
     };
-    if let Err(e) = out.boolean(&half(t1), BooleanOp::Difference) {
-        if target.boolean(&half(t0), BooleanOp::Difference).is_ok() {
-            return (what, fail(format!("boolean: {e}")));
-        }
+    if let Err(e) = out.boolean(&half(t1), BooleanOp::Difference)
+        && target.boolean(&half(t0), BooleanOp::Difference).is_ok()
+    {
+        return (what, fail(format!("boolean: {e}")));
     }
     // The way back: the moves reversed, each cut where it crosses again what it crossed. In what it
     // lengthened, but not anywhere: a curved group scaled by it is crossed again only around the

@@ -26,6 +26,9 @@ pub(super) struct Candidate {
     depth: f64,
 }
 
+/// A solid near the cursor: its path, piece, placement, snaps and world bounds.
+type NearSolid<'a> = (EntityPath, Piece, DAffine3, &'a Snaps, (DVec3, DVec3));
+
 /// The points of the geometry under `px` (no lines), else the face, else the plane.
 pub(super) fn infer_points(scene: &DisplayScene, camera: &Camera, size: DVec2, px: DVec2, q: &Query<'_>) -> Option<Inference> {
     let ray = camera.ray(px, size);
@@ -62,7 +65,7 @@ pub(super) fn infer_points(scene: &DisplayScene, camera: &Camera, size: DVec2, p
     // The edges passing near the cursor, for their crossings.
     let mut near: Vec<NearEdge<'_>> = Vec::new();
     // The solids near the cursor, for the faces those edges pierce.
-    let mut solids: Vec<(EntityPath, Piece, DAffine3, &Snaps, (DVec3, DVec3))> = Vec::new();
+    let mut solids: Vec<NearSolid<'_>> = Vec::new();
     for (place, part, piece) in scene.inferable_where(|b| near_ray(camera, size, &ray, *b)) {
         let path = place.entity_path();
         if !(q.keep)(&Owner { path: &path, piece }) {

@@ -385,7 +385,7 @@ fn a_tall_box_keeps_the_rectangle_drawn_as_its_profile() {
     let p = h.document().part(part).unwrap();
     assert!(p.is_one_body() && !p.is_plain());
     let BodyProfile { profile, sweep } = p.profile_of(&p.bodies[0]).unwrap();
-    let (lo, hi) = kernel::profile::bounds(&profile).unwrap();
+    let (lo, hi) = kernel::profile::bounds(profile).unwrap();
     assert!((hi - lo).distance(DVec2::new(50.0, 20.0)) < 1e-6, "the rectangle drawn: {lo} {hi}");
     assert!(matches!(sweep, Sweep::Extrusion { height, .. } if (height - 500.0).abs() < 1e-6));
     assert!(exact_size(h.document(), part).distance(DVec3::new(500.0, 50.0, 20.0)) < 1e-6);

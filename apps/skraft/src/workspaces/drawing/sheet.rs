@@ -276,13 +276,10 @@ fn can_leave_sheet(d: &Drawing, picked: &[Id]) -> bool {
 fn drop_on_sheet(e: &mut Editor, st: &mut SheetState, board: &Board, from: Id, to: Id, offset: DVec2) {
     let (Some(a), Some(b)) = (board.sheet(from), board.sheet(to)) else { return };
     let offset = a.origin + offset - b.origin;
-    match e.apply(Operation::MoveElements { elements: st.selected.clone(), to, offset, copy: false }) {
-        Ok(Some(o)) => {
-            make_active(st, board, to);
-            st.selected = o.elements;
-        }
-        // A failure is the editor's toast already.
-        Ok(None) | Err(_) => {}
+    // A failure is the editor's toast already.
+    if let Ok(Some(o)) = e.apply(Operation::MoveElements { elements: st.selected.clone(), to, offset, copy: false }) {
+        make_active(st, board, to);
+        st.selected = o.elements;
     }
 }
 
@@ -341,25 +338,21 @@ fn run_ask(e: &mut Editor, st: &mut SheetState, ask: SheetAsk, centre: egui::Pos
                 }
                 (false, None) => aside,
             };
-            match e.apply(Operation::PasteElements { fragment, to, offset, linked }) {
-                Ok(Some(o)) => {
-                    st.selected = o.elements;
-                    st.amend = None;
-                }
-                // A failure is the editor's toast already.
-                Ok(None) | Err(_) => {}
+            // A failure is the editor's toast already.
+            if let Ok(Some(o)) = e.apply(Operation::PasteElements { fragment, to, offset, linked }) {
+                st.selected = o.elements;
+                st.amend = None;
             }
         }
-        SheetAsk::CopySheet { sheet, presentation, index } => match e.apply(Operation::CopySheet { sheet, presentation, index }) {
-            Ok(Some(o)) => {
-                if let Some(s) = o.sheet {
-                    st.show_sheet(s);
-                    st.info = InfoOn::Sheet;
-                }
-            }
+        SheetAsk::CopySheet { sheet, presentation, index } => {
             // A failure is the editor's toast already.
-            Ok(None) | Err(_) => {}
-        },
+            if let Ok(Some(o)) = e.apply(Operation::CopySheet { sheet, presentation, index })
+                && let Some(s) = o.sheet
+            {
+                st.show_sheet(s);
+                st.info = InfoOn::Sheet;
+            }
+        }
         SheetAsk::Drop { elements, to, copy } => {
             let d = e.document().drawing();
             let Some(Container::Sheet(from)) = elements.first().and_then(|id| d.container_of(*id)) else { return };
@@ -369,13 +362,10 @@ fn run_ask(e: &mut Editor, st: &mut SheetState, ask: SheetAsk, centre: egui::Pos
             } else {
                 free_bounds(e, from, &elements).map_or(DVec2::ZERO, |(lo, hi)| offset_into(lo, hi, paper))
             };
-            match e.apply(Operation::MoveElements { elements, to, offset, copy }) {
-                Ok(Some(o)) => {
-                    st.show_sheet(to);
-                    st.selected = o.elements;
-                }
-                // A failure is the editor's toast already.
-                Ok(None) | Err(_) => {}
+            // A failure is the editor's toast already.
+            if let Ok(Some(o)) = e.apply(Operation::MoveElements { elements, to, offset, copy }) {
+                st.show_sheet(to);
+                st.selected = o.elements;
             }
         }
     }

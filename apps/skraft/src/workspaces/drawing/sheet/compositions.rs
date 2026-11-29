@@ -64,15 +64,12 @@ pub(super) fn carry_composition(
     if let (Some(at), Some((sheet, to, _))) = (at, target) {
         let place = Place::free(at);
         let element = ElementKind::Occurrence(skraft_model::drawing::Occurrence { composition, place, props: Default::default() });
-        match e.apply(Operation::AddElement { to, element }) {
-            Ok(Some(o)) => {
-                if level.map(|l| l.0) != Some(sheet) {
-                    make_active(st, board, sheet);
-                }
-                st.selected = o.element.into_iter().collect();
+        // A failure is the editor's toast already.
+        if let Ok(Some(o)) = e.apply(Operation::AddElement { to, element }) {
+            if level.map(|l| l.0) != Some(sheet) {
+                make_active(st, board, sheet);
             }
-            // A failure is the editor's toast already.
-            Ok(None) | Err(_) => {}
+            st.selected = o.element.into_iter().collect();
         }
     }
 }
