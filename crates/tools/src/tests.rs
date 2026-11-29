@@ -3256,13 +3256,13 @@ fn stretch_tool_moves_an_interior_section() {
     assert!(e.last_notice().contains("compression maximale de 189"), "{}", e.last_notice());
     e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
 
-    // Shift held over the handle: its start taken anywhere, here the far hole's centre (a
-    // diamond: from the geometry), then moved 20.
+    // Shift held over the handle: its start taken anywhere, here the far hole's centre (its
+    // grip larger: from the geometry), then moved 20.
     e.input(ToolInput::Hover { px: px(&e, on_axis(260.0)) });
     e.set_shift(true);
     e.input(ToolInput::Hover { px: px(&e, DVec3::new(500.0, 150.0, 18.0)) });
     let points = e.overlay_points();
-    let grab = points.iter().find(|p| p.shape == crate::tools::PointShape::Diamond).expect("a diamond");
+    let grab = points.iter().find(|p| p.shape == crate::tools::PointShape::Round && p.radius == 6.0).expect("a magnetized grip");
     assert!((grab.at.x - 500.0).abs() < 1e-6, "{}", grab.at);
     click(&mut e, DVec3::new(500.0, 150.0, 18.0));
     e.set_shift(false);

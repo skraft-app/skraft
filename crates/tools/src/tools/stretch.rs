@@ -27,10 +27,11 @@
 //! - **Interior handles** (OCL's `_get_interior_handle_defs`): with two cutters or more on the
 //!   active axis, each section between two of them has one — its stretch of the line between the
 //!   grips, taken anywhere along it (20 px), drawn bold with arrows when hovered. It is grabbed
-//!   where an inferred point that tells a place along the axis is (a diamond), else at its point
-//!   nearest the cursor's ray; Shift held keeps it and takes its start anywhere, projected on
-//!   its line. Moved, that section goes by the move, the others by a share falling to 0 at
-//!   both ends: the overall length stays, so the measure is the offset and « centred » is moot.
+//!   where an inferred point that tells a place along the axis is (its grip larger), else at
+//!   its point nearest the cursor's ray; Shift held keeps it and takes its start anywhere,
+//!   projected on its line. Moved, that section goes by the move, the others by a share
+//!   falling to 0 at both ends: the overall length stays, so the measure is the offset and
+//!   « centred » is moot.
 //! - **Stretch** (OCL's `STATE_STRETCH`): the part drawn stretched, alone, with the measure line
 //!   and its length; the cursor near the start point snaps back to it, else an inferred point
 //!   that tells a place along the axis (a point, an edge across it, a face facing it), else the
@@ -1146,7 +1147,7 @@ impl StretchTool {
     }
 
     /// The interior handle taken (OCL's `_preview_stretch_start`): its segment bold, with arrows
-    /// at both ends, over everything; where it is grabbed, a diamond when magnetized; held away
+    /// at both ends, over everything; where it is grabbed, a grip, larger when magnetized; held away
     /// from it, a dashed line from the point it is taken from.
     fn preview_handle(&self, cx: &Cx<'_>, target: &Target, k: usize, h: Handle, d: &mut Drawer<'_>) {
         let color = axis_ink(k);
@@ -1164,8 +1165,7 @@ impl StretchTool {
         d.pen(Pen::new(color).over().bold()).line(a, b).segments(heads);
         let at = target.world(h.at);
         let radius = if h.magnetized { 6.0 } else { 5.0 };
-        let shape = if h.magnetized { PointShape::Diamond } else { PointShape::Round };
-        d.grip(at, radius, Some(color), Some(WHITE), shape);
+        d.grip(at, radius, Some(color), Some(WHITE), PointShape::Round);
         if let Some(from) = h.from.map(|f| target.world(f)).filter(|f| (*f - at).length() > MIN) {
             d.pen(Pen::dimension(color)).line(from, at);
         }

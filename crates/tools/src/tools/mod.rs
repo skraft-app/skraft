@@ -346,7 +346,8 @@ pub enum PointShape {
     Bar {
         along: DVec3,
     },
-    /// A point taken from the geometry.
+    /// An arc's grip (the profile's arcs' middles, its radius). Never a point's: the diamond is
+    /// the marker of a point on a face (docs/tools/inferences.md#visual-feedback).
     Diamond,
     /// A closed padlock: something locked, a click unlocks it (the stretch's locked axes).
     Padlock,

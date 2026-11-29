@@ -131,7 +131,8 @@ the selection rectangle (`marquee`), « Capturer »'s frame (`capture_frame`, [C
 the square grip, the cross, the markers of the points inferred (`marker`), the grips the tools
 draw (`grip`, from `Drawer::grip`'s `PointShape`, a bar's direction brought onto the screen), a
 text turned about its corner (`turned_text`). A marker tells what a point is, a grip what a click
-takes and moves.
+takes and moves; a grip hovered or snapped grows, keeping its shape, and the diamond grips only an
+arc (the profile's), the filled diamond being the marker of a point on a face.
 
 *Why:* the two stages had their own copies, and their selection rectangles had drifted apart.
 

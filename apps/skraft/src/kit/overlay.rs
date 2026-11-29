@@ -120,7 +120,7 @@ pub enum Grip {
     /// A rectangle along `along` (a unit direction on the screen), longer than wide by
     /// `BAR_LENGTHEN` each way (a side moved across itself); a square without a direction.
     Bar { along: Option<egui::Vec2> },
-    /// A diamond.
+    /// A diamond: an arc's grip. Outlined on white, apart from [`Marker::OnFace`]'s filled one.
     Diamond,
     /// A closed padlock: something locked, a click unlocks it.
     Padlock,

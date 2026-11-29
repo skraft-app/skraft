@@ -1313,7 +1313,7 @@ impl Tool for PrismTool {
                         }
                     }
                     if let Some(i) = cur.on_corner {
-                        corner(d, c.along[i], 6.0, None, PointShape::Diamond);
+                        corner(d, c.along[i], 6.0, None, PointShape::Round);
                     }
                     if let Some(q) = cur.aligned {
                         d.pen(pen(MAGENTA, true)).line(q, cur.p);
