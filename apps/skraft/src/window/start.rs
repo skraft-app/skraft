@@ -1,8 +1,14 @@
 //! The start page (docs/ui/file-tabs.md#start-page), shown when no document is: the app's
 //! mark, its name and what it is, the buttons starting a document, the recent files, over a
-//! drafting grid. Its colours are the theme's.
+//! drafting grid. Its colours are the theme's. The recent files are looked at here too
+//! ([`Recent`]).
 
 use std::collections::HashMap;
+#[cfg(not(target_arch = "wasm32"))]
+use std::sync::mpsc;
+use std::time::SystemTime;
+#[cfg(not(target_arch = "wasm32"))]
+use std::time::{Duration, Instant};
 
 use skraft_i18n::t;
 use skraft_theme::Theme;
@@ -40,6 +46,9 @@ const CARD_RADIUS: u8 = 8;
 /// The pictures are decoded this large (the files' are 480 × 270).
 #[cfg(not(target_arch = "wasm32"))]
 const PICTURE_SIDE: u32 = 480;
+/// The recent files are looked at again at most this often.
+#[cfg(not(target_arch = "wasm32"))]
+const CHECK_EVERY: Duration = Duration::from_secs(2);
 
 /// The drafting grid: a line every `GRID_STEP` points, every `GRID_MAJOR`th stronger, in the
 /// accent's colour; it fades out from a little above the page's middle towards its edges
@@ -52,27 +61,45 @@ const GRID_FADE: (f32, f32) = (0.3, 1.0);
 const GRID_RADII: egui::Vec2 = egui::vec2(0.6, 0.7);
 const GRID_MIDDLE: f32 = 0.42;
 
-/// The pictures of the recent files' models (docs/ui/file-tabs.md#start-page), read from their
-/// files (docs/io/file-format.md) and decoded off the interface's thread; read again when a
-/// file changes.
+/// The recent files as last looked at (docs/ui/file-tabs.md#start-page): whether each one is
+/// still there, when it changed, the picture of its model, read from its file
+/// (docs/io/file-format.md). Looked at off the interface's thread, a file on a volume that does
+/// not answer (a network share) stalling nothing; again every [`CHECK_EVERY`] at most, and at
+/// once when the list has a file not looked at yet. A picture is read again when its file
+/// changes, decoded off the thread too.
 #[derive(Default)]
-pub(crate) struct Pictures {
+pub(crate) struct Recent {
     seen: HashMap<String, Seen>,
     #[cfg(not(target_arch = "wasm32"))]
     decoder: Decoder,
+    /// The look under way, and when the last one started.
+    #[cfg(not(target_arch = "wasm32"))]
+    looking: Option<mpsc::Receiver<Vec<Looked>>>,
+    #[cfg(not(target_arch = "wasm32"))]
+    looked: Option<Instant>,
 }
 
-/// A recent file as last looked at: when it changed (none: it could not be read), its
-/// picture once decoded.
+/// A recent file as last looked at: when it changed (none: it is not there, or cannot be read),
+/// its picture once decoded. A file not looked at yet has none.
 struct Seen {
-    modified: Option<std::time::SystemTime>,
+    modified: Option<SystemTime>,
     texture: Option<egui::TextureHandle>,
 }
 
-impl Pictures {
-    /// The files `recent` looked at again: a picture asked for each one changed since.
+/// What a look found of a file: when it changed, and its picture when that changed.
+#[cfg(not(target_arch = "wasm32"))]
+struct Looked {
+    path: String,
+    modified: Option<SystemTime>,
+    changed: bool,
+    picture: Option<Vec<u8>>,
+}
+
+impl Recent {
+    /// Takes in what the last look found and the pictures decoded, then starts the next look
+    /// at `recent` when it is time; every frame.
     #[cfg(not(target_arch = "wasm32"))]
-    fn refresh(&mut self, ctx: &egui::Context, recent: &[String]) {
+    pub(crate) fn watch(&mut self, ctx: &egui::Context, recent: &[String]) {
         for (key, image) in self.decoder.take(ctx) {
             if let (Some(seen), Some(image)) = (self.seen.get_mut(&key), image) {
                 let color = egui::ColorImage::from_rgba_unmultiplied([image.size[0] as usize, image.size[1] as usize], &image.rgba);
@@ -80,28 +107,61 @@ impl Pictures {
             }
         }
         self.seen.retain(|path, _| recent.contains(path));
-        for path in recent {
-            let modified = std::fs::metadata(path).and_then(|m| m.modified()).ok();
-            if self.seen.get(path).is_some_and(|s| s.modified == modified) {
-                continue;
+        if let Some(looking) = &self.looking {
+            match looking.try_recv() {
+                Ok(found) => {
+                    self.looking = None;
+                    for f in found.into_iter().filter(|f| f.changed && recent.contains(&f.path)) {
+                        let texture = self.seen.remove(&f.path).and_then(|s| s.texture).filter(|_| f.picture.is_some());
+                        if let Some(png) = f.picture {
+                            self.decoder.ask(ctx, f.path.clone(), png.into(), Size::Fit(PICTURE_SIDE));
+                        }
+                        self.seen.insert(f.path, Seen { modified: f.modified, texture });
+                    }
+                }
+                Err(mpsc::TryRecvError::Empty) => return,
+                Err(mpsc::TryRecvError::Disconnected) => self.looking = None,
             }
-            let picture = std::fs::File::open(path).ok().and_then(|f| skraft_model::Document::file_thumbnail(std::io::BufReader::new(f)));
-            let texture = self.seen.remove(path).and_then(|s| s.texture).filter(|_| picture.is_some());
-            if let Some(png) = picture {
-                self.decoder.ask(ctx, path.clone(), png.into(), Size::Fit(PICTURE_SIDE));
-            }
-            self.seen.insert(path.clone(), Seen { modified, texture });
         }
+        let all_seen = recent.iter().all(|p| self.seen.contains_key(p));
+        if recent.is_empty() || all_seen && self.looked.is_some_and(|t| t.elapsed() < CHECK_EVERY) {
+            return;
+        }
+        let known: Vec<(String, Option<Option<SystemTime>>)> =
+            recent.iter().map(|p| (p.clone(), self.seen.get(p).map(|s| s.modified))).collect();
+        let (sender, receiver) = mpsc::channel();
+        let wake = ctx.clone();
+        std::thread::spawn(move || {
+            let _ = sender.send(look(known));
+            wake.request_repaint();
+        });
+        self.looking = Some(receiver);
+        self.looked = Some(Instant::now());
     }
 }
 
-/// The page in `ui`, `recent` the recent files (the web keeps none), their models' pictures in
-/// `pictures`.
-pub(crate) fn show(ui: &mut egui::Ui, theme: &Theme, recent: &[String], pictures: &mut Pictures, actions: &mut Vec<Action>) {
+/// Looks at each file of `known` (with when it changed as last seen, none: never seen): when it
+/// changed, and its picture when that differs.
+#[cfg(not(target_arch = "wasm32"))]
+fn look(known: Vec<(String, Option<Option<SystemTime>>)>) -> Vec<Looked> {
+    known
+        .into_iter()
+        .map(|(path, before)| {
+            let modified = std::fs::metadata(&path).and_then(|m| m.modified()).ok();
+            let changed = before != Some(modified);
+            let picture = (changed && modified.is_some())
+                .then(|| std::fs::File::open(&path).ok().and_then(|f| skraft_model::Document::file_thumbnail(std::io::BufReader::new(f))))
+                .flatten();
+            Looked { path, modified, changed, picture }
+        })
+        .collect()
+}
+
+/// The page in `ui`, `recent` the recent files (the web keeps none), as last looked at in
+/// `looked` ([`Recent::watch`]).
+pub(crate) fn show(ui: &mut egui::Ui, theme: &Theme, recent: &[String], looked: &Recent, actions: &mut Vec<Action>) {
     grid(ui, ui.max_rect());
     let recent = &recent[..recent.len().min(commands::RECENT_FILES)];
-    #[cfg(not(target_arch = "wasm32"))]
-    pictures.refresh(ui.ctx(), recent);
     egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
         ui.vertical_centered(|ui| {
             ui.add_space((ui.available_height() * 0.18).max(24.0));
@@ -117,7 +177,7 @@ pub(crate) fn show(ui: &mut egui::Ui, theme: &Theme, recent: &[String], pictures
                 return;
             }
             ui.add_space(48.0);
-            cards(ui, theme, recent, pictures, actions);
+            cards(ui, theme, recent, looked, actions);
             ui.add_space(24.0);
         })
     });
@@ -125,7 +185,7 @@ pub(crate) fn show(ui: &mut egui::Ui, theme: &Theme, recent: &[String], pictures
 
 /// The recent files as cards: the picture of each one's model on the view's ground (the app's
 /// mark, faint, for a file without one), its name and when it last changed; a click opens it.
-fn cards(ui: &mut egui::Ui, theme: &Theme, recent: &[String], pictures: &Pictures, actions: &mut Vec<Action>) {
+fn cards(ui: &mut egui::Ui, theme: &Theme, recent: &[String], looked: &Recent, actions: &mut Vec<Action>) {
     let width = (ui.available_width() - 2.0 * STACK_MARGIN).min(CARDS_WIDTH);
     let mut columns = 4;
     if (width - CARD_GAP * 3.0) / 4.0 < CARD_MIN {
@@ -150,7 +210,7 @@ fn cards(ui: &mut egui::Ui, theme: &Theme, recent: &[String], pictures: &Picture
     }
     let [r, g, b, _] = theme.ui.view;
     let view = egui::Color32::from(egui::Rgba::from_rgb(r, g, b));
-    let today = days(std::time::SystemTime::now());
+    let today = days(SystemTime::now());
     for (k, path) in recent.iter().enumerate() {
         let (row, column) = (k / columns, k % columns);
         let min = area.min + egui::vec2(column as f32 * (card_w + CARD_GAP), heading + row as f32 * (card_h + CARD_GAP));
@@ -172,7 +232,7 @@ fn cards(ui: &mut egui::Ui, theme: &Theme, recent: &[String], pictures: &Picture
         painter.rect_filled(picture, top, view);
         let border = v.widgets.noninteractive.bg_stroke;
         painter.hline(picture.x_range(), picture.bottom(), border);
-        let seen = pictures.seen.get(path);
+        let seen = looked.seen.get(path);
         match seen.and_then(|s| s.texture.as_ref()) {
             Some(texture) => {
                 let size = texture.size_vec2();
@@ -198,8 +258,10 @@ fn cards(ui: &mut egui::Ui, theme: &Theme, recent: &[String], pictures: &Picture
         let name = painter.layout_job(job);
         let text_top = picture.bottom() + 9.0;
         painter.galley(egui::pos2(rect.left() + 12.0, text_top), name, v.text_color());
-        let when = match seen.and_then(|s| s.modified) {
-            Some(t) => match today - days(t) {
+        let when = match seen.map(|s| s.modified) {
+            None => String::new(),
+            Some(None) => t!("start.missing"),
+            Some(Some(t)) => match today - days(t) {
                 0 => t!("start.today"),
                 1 => t!("start.yesterday"),
                 _ => {
@@ -207,7 +269,6 @@ fn cards(ui: &mut egui::Ui, theme: &Theme, recent: &[String], pictures: &Picture
                     format!("{d:02}/{m:02}/{y}")
                 }
             },
-            None => t!("start.missing"),
         };
         let when = painter.layout_no_wrap(when, egui::FontId::proportional(12.0), weak);
         painter.galley(egui::pos2(rect.left() + 12.0, text_top + 20.0), when, weak);
@@ -219,7 +280,7 @@ fn cards(ui: &mut egui::Ui, theme: &Theme, recent: &[String], pictures: &Picture
 }
 
 /// The days from 1970-01-01 to `t` (UTC).
-fn days(t: std::time::SystemTime) -> i64 {
+fn days(t: SystemTime) -> i64 {
     t.duration_since(std::time::UNIX_EPOCH).map_or(0, |d| (d.as_secs() / 86_400) as i64)
 }
 
