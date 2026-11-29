@@ -32,6 +32,14 @@ impl Line {
         };
         Some((EdgeRef::Straight(dir), curve))
     }
+
+    /// `p` is the line's origin (within `tol`) and that is a point of its own (the start point,
+    /// a tracked point, the origin), offered itself: what crosses the line there gives nothing
+    /// more. Not a guide's origin, no point of its own: a guide drawn from an axis, an edge or
+    /// a face still crosses it where it starts.
+    pub(super) fn starts_at(&self, p: DVec3, tol: f64) -> bool {
+        self.kind != LineKind::Guide && (p - self.origin).length() <= tol
+    }
 }
 
 /// The lines inferred on: through the start point, the axes, then those of the reference edge
@@ -115,10 +123,8 @@ pub(super) fn two_lines(camera: &Camera, size: DVec2, screen: &Projector, px: DV
             }
             let tol = |p: DVec3| camera.world_per_pixel(size, p) * CROSSING_PX;
             let Some(p) = lines_meet(a, b, tol) else { continue };
-            // Where one line passes through the other's origin, that point is all they give
-            // (offered itself: the start point, a tracked point, the origin). Not a guide's
-            // origin, no point of its own: a guide drawn from an axis still crosses it there.
-            if [a, b].iter().any(|l| l.kind != LineKind::Guide && (p - l.origin).length() <= tol(p)) {
+            // Where one line passes through the other's origin, that point is all they give.
+            if [a, b].iter().any(|l| l.starts_at(p, tol(p))) {
                 continue;
             }
             let Some(s) = screen.project(p) else { continue };

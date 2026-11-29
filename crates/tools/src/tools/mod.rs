@@ -335,6 +335,25 @@ pub struct PreviewPoint {
     pub shape: PointShape,
 }
 
+/// A point a tool marks as the inferences mark theirs: what the point is, not a grip (the app
+/// draws the kit's marker, docs/tools/inferences.md#visual-feedback).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PreviewMarker {
+    /// Where (world).
+    pub at: DVec3,
+    pub marker: PointMarker,
+}
+
+/// What a [`PreviewMarker`] tells of its point.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum PointMarker {
+    /// A point, in the colour (linear RGBA) of what it is on: a disc.
+    Point([f32; 4]),
+    /// A temporary point the cursor is aligned on (a tracked point's ring), with the dashed
+    /// line of the tracked points to `to` (world).
+    Tracked { to: Option<DVec3> },
+}
+
 /// How a [`PreviewPoint`] is drawn.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum PointShape {
@@ -346,7 +365,8 @@ pub enum PointShape {
     Bar {
         along: DVec3,
     },
-    /// A point taken from the geometry.
+    /// An arc's grip (the profile's arcs' middles, its radius). Never a point's: the diamond is
+    /// the marker of a point on a face (docs/tools/inferences.md#visual-feedback).
     Diamond,
     /// A closed padlock: something locked, a click unlocks it (the stretch's locked axes).
     Padlock,

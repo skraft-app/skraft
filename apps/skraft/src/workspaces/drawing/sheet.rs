@@ -15,7 +15,7 @@ use skraft_model::{
 use skraft_theme::{Inks, Theme};
 use skraft_tools::Editor;
 
-use crate::kit::overlay;
+use crate::kit::overlay::{self, Marker};
 use crate::workspaces::common::viewport;
 use crate::workspaces::drawing::dialogs::view_picker::{Purpose, ViewPicker, subject_of_paths};
 use crate::workspaces::drawing::sheet::board::{Board, Column};
@@ -1150,7 +1150,7 @@ mod tests {
         let d = e.document().drawing();
         let (on, align) = snap_points(&e, d, &mut ViewsCache::default(), sheet, &[], &[]);
         for q in [DVec2::new(247.0, 10.0), DVec2::new(287.0, 30.0), DVec2::new(247.0, 20.0)] {
-            assert!(on.iter().any(|p| p.distance(q) < 1e-9) && align.iter().any(|p| p.distance(q) < 1e-9), "{q}");
+            assert!(on.iter().any(|p| p.0.distance(q) < 1e-9) && align.iter().any(|p| p.distance(q) < 1e-9), "{q}");
         }
         // Not on the occurrence being dragged.
         assert!(snap_points(&e, d, &mut ViewsCache::default(), sheet, &[], &[i]).0.is_empty());
@@ -1497,10 +1497,10 @@ mod tests {
     #[test]
     fn a_point_snaps_on_a_point_then_aligns_then_takes_the_grid() {
         let corner = DVec2::new(10.0, 10.0);
-        let (on, align) = (vec![corner], vec![corner]);
+        let (on, align) = (vec![(corner, SnapKind::End)], vec![corner]);
         // Within reach of the corner: on it.
         let a = aim_at(&on, &align, DVec2::new(11.0, 9.5), 2.0, None, 5.0);
-        assert!(a.point && a.at == corner);
+        assert!(a.point == Some(SnapKind::End) && a.at == corner);
         // Far from it but with its x: aligned along y, its y on the grid.
         let a = aim_at(&on, &align, DVec2::new(10.6, 33.0), 2.0, None, 5.0);
         assert_eq!((a.at, a.along_y, a.along_x), (DVec2::new(10.0, 35.0), Some(corner), None));
@@ -1519,8 +1519,8 @@ mod tests {
         let free = (true, true);
         let q = DVec2::new(50.0, 50.0);
         // Its top right corner comes on the point.
-        let (o, a) = aim_box(&[q], &[q], None, lo, hi, DVec2::new(39.0, 30.5), 2.0, 5.0, free);
-        assert!(a.point);
+        let (o, a) = aim_box(&[(q, SnapKind::End)], &[q], None, lo, hi, DVec2::new(39.0, 30.5), 2.0, 5.0, free);
+        assert_eq!(a.point, Some(SnapKind::End));
         assert_eq!(o, DVec2::new(40.0, 30.0));
         // Its middle aligned along x, its low side on the grid along y.
         let (o, a) = aim_box(&[], &[q], None, lo, hi, DVec2::new(44.5, 3.2), 2.0, 5.0, free);
@@ -1530,7 +1530,7 @@ mod tests {
         let free_offset = DVec2::new(3.3, 7.7);
         assert_eq!(aim_box(&[], &[], None, lo, hi, free_offset, 2.0, 0.0, free).0, free_offset);
         // Along x only: y left alone, and no point can take it.
-        let (o, _) = aim_box(&[q], &[q], None, lo, hi, DVec2::new(39.0, 30.5), 2.0, 5.0, (true, false));
+        let (o, _) = aim_box(&[(q, SnapKind::End)], &[q], None, lo, hi, DVec2::new(39.0, 30.5), 2.0, 5.0, (true, false));
         assert_eq!(o, DVec2::new(40.0, 30.5));
     }
 
@@ -1541,7 +1541,7 @@ mod tests {
         // Its middle comes on the centre.
         let (o, a) = aim_box(&[], &[], c, lo, hi, DVec2::new(94.0, 91.0), 2.0, 0.0, (true, true));
         assert_eq!(o, DVec2::new(95.0, 90.0));
-        assert!(a.point);
+        assert_eq!(a.point, Some(SnapKind::Center));
         // Centred along x alone.
         let (o, a) = aim_box(&[], &[], c, lo, hi, DVec2::new(94.0, 40.0), 2.0, 0.0, (true, true));
         assert_eq!(o, DVec2::new(95.0, 40.0));

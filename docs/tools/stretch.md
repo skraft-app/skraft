@@ -248,8 +248,8 @@ OCL's (`_get_interior_handle_defs`): with two cutters or more on the active axis
 between two of them (not the end ones, which anchor) has a handle — its stretch of the line
 between the grips, taken anywhere along it within 20 px (`HANDLE_PX`; after the grips, before
 the cutters), drawn when hovered only: bold, an arrow at each end, over everything. It is
-grabbed where an inferred point that tells a place along the axis is, projected on it (a
-diamond: `PointShape::Diamond`), else at its point nearest the cursor's ray (a round point).
+grabbed where an inferred point that tells a place along the axis is, projected on it (its
+round grip larger), else at its point nearest the cursor's ray.
 Shift held over it keeps it: its start is then taken anywhere, projected on its line, a dashed
 line from where it is taken. Moved by `d` along the axis, the sections take OCL's
 `interior_t_coefs` (`interior_shares`): 0 at the first end, rising evenly to 1 at the handle's,

@@ -25,7 +25,8 @@ Decision record: [One immediate drawer for everything drawn over the model](../d
   Kuix gives the vocabulary and the styles, not its retained scene.
 - **One output, `Drawing`**: `lines` (segments with their `Pen` and a `phase`), `fills`, `boxes`
   (`BoxEdges`), `grips` (`PreviewPoint`'s shapes, drawn over everything after the fills),
-  `marks` (crosses, which the lengths keep clear of) and `lengths`. Mostly flat lines and
+  `markers` (`PreviewMarker`: a point the tool marks as the inferences mark theirs, the kit's
+  `Marker`), `marks` (crosses; both kept clear of by the lengths) and `lengths`. Mostly flat lines and
   polygons, styled; higher-level primitives where the GPU gains: **boxes** go out as boxes,
   drawn instanced (`render::BoxOutline`), as the selection's.
 - **Everything goes through it**: a tool's preview (`Preview.drawing`; `d.px(p, n)` for pixels
@@ -34,7 +35,7 @@ Decision record: [One immediate drawer for everything drawn over the model](../d
   drawing is appended after the editor's. `viewport.rs` only translates (`Translated`,
   `theme_color`), and still tells the grid where the axes are.
 - The control protocol's `tool.state` gives the preview's `drawing` (lines with their pen,
-  fills, boxes, grips, marks, lengths), [Control protocol](../control-protocol.md).
+  fills, boxes, grips, markers, marks, lengths), [Control protocol](../control-protocol.md).
 
 ## Primitives
 
@@ -128,8 +129,11 @@ What is drawn in points on the screen rather than in the model goes through egui
 3D view's as the drawing sheet's, with the shapes of `apps/skraft/src/kit/overlay.rs`: the dash
 patterns named by what they mean (`SELECTION`, `FRAME`, `GHOST`, `ALIGNMENT`, `TRACKED`, `LEVEL`),
 the selection rectangle (`marquee`), « Capturer »'s frame (`capture_frame`, [Capture](../ui/capture.md)),
-the square grip, the cross, the markers of the points inferred (`marker`), a text turned about its
-corner (`turned_text`).
+the square grip, the cross, the markers of the points inferred (`marker`), the grips the tools
+draw (`grip`, from `Drawer::grip`'s `PointShape`, a bar's direction brought onto the screen), a
+text turned about its corner (`turned_text`). A marker tells what a point is, a grip what a click
+takes and moves; a grip hovered or snapped grows, keeping its shape, and the diamond grips only an
+arc (the profile's), the filled diamond being the marker of a point on a face.
 
 *Why:* the two stages had their own copies, and their selection rectangles had drifted apart.
 

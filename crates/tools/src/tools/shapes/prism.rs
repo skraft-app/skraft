@@ -45,7 +45,7 @@
 use std::f64::consts::PI;
 
 use super::*;
-use crate::tools::PointShape;
+use crate::tools::{PointMarker, PointShape};
 use crate::vcb::PointRef;
 use skraft_model::{GuideShape, Operation};
 
@@ -598,7 +598,7 @@ impl PrismTool {
             let shape = GuideShape::Line { origin: cx.to_world(a), dir };
             d.pen(Pen::guide(color)).guide(&shape);
         }
-        d.grip(a, 3.0, Some(color), None, PointShape::Round);
+        d.marker(a, PointMarker::Point(color));
         if let Some(ax) = self.axis {
             for side in drawn {
                 let mirrored: Vec<DVec3> = side.iter().map(|p| ax.mirror(*p)).collect();
@@ -1192,8 +1192,8 @@ impl Tool for PrismTool {
         let mut inference = self.snap.clone();
         let mut tip = None;
         // A placed corner's grip.
-        let corner = |d: &mut Drawer<'_>, p: DVec3, radius: f32, stroke: Option<[f32; 4]>, shape| {
-            d.grip(p, radius, Some(INK), stroke, shape);
+        let corner = |d: &mut Drawer<'_>, p: DVec3, radius: f32| {
+            d.grip(p, radius, Some(INK), None, PointShape::Round);
         };
         // A side's line, its curve sampled (an arc's).
         let side = |d: &mut Drawer<'_>, pts: Vec<DVec3>, color: [f32; 4], dash: bool| {
@@ -1202,9 +1202,6 @@ impl Tool for PrismTool {
         match &self.state {
             State::First if self.turning => {
                 self.preview_axis(cx, d, &[]);
-                if let Some(p) = self.aim.filter(|_| snapped(&inference)) {
-                    d.mark(p);
-                }
                 // The profile's first point: its radius from the axis, dashed and measured, and
                 // the circle it turns along, faint.
                 if let (Some(ax), Some(p)) = (self.axis, self.aim) {
@@ -1231,9 +1228,6 @@ impl Tool for PrismTool {
                     let trapezoid = [(0.0, 0.0), (w, 0.0), (w / 2.0, w / 2.0), (0.0, w / 2.0)].map(|(x, y)| DVec2::new(x, y));
                     let fillet = if cx.length(FILLET) > 0.0 { GAUGE_FILLET * w } else { 0.0 };
                     gauge(d, &f, &trapezoid, gauge_offset(cx, w), fillet, plane_color(cx, &f));
-                    if snapped(&inference) {
-                        d.mark(f.o);
-                    }
                 }
                 self.first.preview(d);
             }
@@ -1248,7 +1242,7 @@ impl Tool for PrismTool {
                     side(d, side_points(&f, c.along[i], c.mids[i], c.along[i + 1]), color, dash);
                 }
                 for p in &c.along {
-                    corner(d, *p, 4.0, None, PointShape::Round);
+                    corner(d, *p, 4.0);
                 }
                 if let Some(cur) = self.cursor {
                     let a = c.anchor(self.reversed);
@@ -1313,13 +1307,11 @@ impl Tool for PrismTool {
                         }
                     }
                     if let Some(i) = cur.on_corner {
-                        corner(d, c.along[i], 6.0, None, PointShape::Diamond);
+                        corner(d, c.along[i], 6.0);
                     }
+                    // Aligned on a corner: where the tracked dash ends (no inference marks it).
                     if let Some(q) = cur.aligned {
-                        d.pen(pen(MAGENTA, true)).line(q, cur.p);
-                        corner(d, q, 4.0, Some(MAGENTA), PointShape::Round);
-                    }
-                    if snapped(&inference) || cur.aligned.is_some() {
+                        d.marker(q, PointMarker::Tracked { to: Some(cur.p) });
                         d.mark(cur.p);
                     }
                     // The mode by the cursor, for an arc (the inference's tip, on a bare point if

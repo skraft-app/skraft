@@ -721,7 +721,7 @@ fn draw_aids(ui: &egui::Ui, e: &Editor, st: &mut SheetState, s: &OnSheet<'_>, dr
     }
     // What the pointer snaps on.
     if let Some(a) = aim.as_ref().or(move_aim.as_ref()) {
-        draw_aim(painter, &pv, a);
+        draw_aim(painter, &pv, a, theme);
     }
     // The shape being drawn.
     if let (Some(from), Some(p)) = (st.sketch, pointer) {
@@ -828,7 +828,7 @@ fn text_tool(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState, s: &OnSheet<'_>
 
 fn dimension_tool(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState, s: &OnSheet<'_>, preview: &Option<Drawing>, tool: SheetTool) {
     let OnSheet { stage, to, projection, pv, lv, .. } = *s;
-    let Stage { painter, response, clicked, .. } = stage;
+    let Stage { painter, response, clicked, theme, .. } = stage;
     let drawing = shown_drawing(preview, e);
     ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
     if let Some(p) = response.hover_pos() {
@@ -841,9 +841,8 @@ fn dimension_tool(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState, s: &OnShee
             let hit = pick_at(e, drawing, &mut st.views, list, projection, tool, at, 8.0 / pv.zoom, only);
             if let Some((_, _, marker)) = &hit {
                 match marker.as_slice() {
-                    [q] => {
-                        painter.circle_stroke(lv.to_screen(*q), 5.0, mark);
-                    }
+                    // A vertex: an end, as the other snaps mark it.
+                    [q] => overlay::marker(painter, lv.to_screen(*q), snap_marker(SnapKind::End, theme), theme),
                     line => {
                         painter.add(egui::Shape::line(line.iter().map(|q| lv.to_screen(*q)).collect(), mark));
                     }

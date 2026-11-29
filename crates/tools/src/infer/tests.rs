@@ -74,6 +74,11 @@ fn about(a: DVec3, b: DVec3) -> bool {
 
 /// What is inferred with the cursor over the world point `p` (no exclusion, ground z = 0).
 fn at(e: &Editor, p: DVec3) -> Inference {
+    at_px(e, px(e, p))
+}
+
+/// What is inferred with the cursor at `px`, no start point.
+fn at_px(e: &Editor, px: DVec2) -> Inference {
     let keep = |_: &Owner<'_>| true;
     let q = Query {
         keep: &keep,
@@ -89,7 +94,7 @@ fn at(e: &Editor, p: DVec3) -> Inference {
         tool_line: None,
         box_corners: &[],
     };
-    infer(e.scene(), &e.camera, e.viewport_size(), px(e, p), &q).unwrap()
+    infer(e.scene(), &e.camera, e.viewport_size(), px, &q).unwrap()
 }
 
 #[test]
@@ -885,6 +890,25 @@ fn a_guide_drawn_from_an_axis_crosses_it_where_it_starts() {
             assert_eq!(i.kind, InferKind::OnTwoLines(LineKind::ModelAxis(1), LineKind::Guide), "{from:?} {d}: {i:?}");
             assert!(near(i.point, DVec3::new(0.0, 400.0, 0.0)), "{}", i.point);
         }
+    }
+}
+
+#[test]
+fn a_guide_drawn_from_a_face_or_an_edge_crosses_it_where_it_starts() {
+    let mut e = view_editor(StandardView::Iso, DVec3::ZERO);
+    add_box(&mut e, DVec3::ZERO, DVec3::new(300.0, 200.0, 150.0));
+    // Drawn through two points, the first clicked on the top face, then on its front edge:
+    // their origins are where they pierce the face, cross the edge.
+    let (on_face, on_edge) = (DVec3::new(100.0, 100.0, 150.0), DVec3::new(70.0, 0.0, 150.0));
+    add_guide(&mut e, GuideShape::Line { origin: on_face, dir: DVec3::new(1.0, 0.0, 1.0).normalize() });
+    add_guide(&mut e, GuideShape::Line { origin: on_edge, dir: DVec3::new(0.0, -1.0, 1.0).normalize() });
+    for d in [DVec2::new(2.0, 1.5), DVec2::new(-3.0, 2.0)] {
+        let i = at_px(&e, px(&e, on_face) + d);
+        assert_eq!(i.kind, InferKind::OnFaceAndLine(LineKind::Guide), "{d}: {i:?}");
+        assert!(near(i.point, on_face), "{}", i.point);
+        let i = at_px(&e, px(&e, on_edge) + d);
+        assert_eq!(i.kind, InferKind::OnEdgeAndLine(LineKind::Guide), "{d}: {i:?}");
+        assert!(near(i.point, on_edge), "{}", i.point);
     }
 }
 

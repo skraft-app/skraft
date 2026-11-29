@@ -10,9 +10,9 @@ use skraft_render as render;
 use skraft_theme::{Rgba, Theme};
 use skraft_tools::draw;
 use skraft_tools::navigation::{Button, Mods, NavAction, Trigger};
-use skraft_tools::{Editor, InferKind, Look, Mark, Modifiers, PointShape, ToolInput};
+use skraft_tools::{Editor, InferKind, Look, Mark, Modifiers, PointMarker, PointShape, ToolInput};
 
-use crate::kit::overlay::{self, Marker};
+use crate::kit::overlay::{self, Grip, Marker};
 use crate::prefs::Navigation;
 
 /// A token as an egui colour (sRGB, unmultiplied alpha).
@@ -465,6 +465,7 @@ impl Viewport {
             overlay::capture_frame(ui.painter(), rect, egui::Rect::from_min_max(at(c.min), at(c.max)), handles, &c.label, theme);
         }
         paint_overlay_points(ui.painter(), rect, editor, theme);
+        paint_tool_markers(ui.painter(), rect, editor, theme);
         paint_marks(ui.painter(), rect, editor, theme);
         // The steps' numbers on the parts picked (docs/ui/interface.md#steps-bar).
         let mut clear = Vec::new();
@@ -551,6 +552,7 @@ impl Viewport {
         ctx.move_to_top(marks_layer);
         let marks = ctx.layer_painter(marks_layer).with_clip_rect(seen.shrink(1.0 / LOUPE_ZOOM));
         paint_overlay_points(&marks, rect, editor, theme);
+        paint_tool_markers(&marks, rect, editor, theme);
         paint_marks(&marks, rect, editor, theme);
         paint_inference(&marks, rect, finger, footprint, editor, theme);
         painter.rect_stroke(card, radius, egui::Stroke::new(1.5, ui.visuals().window_stroke.color), egui::StrokeKind::Outside);
@@ -1737,9 +1739,6 @@ pub(crate) fn bytes(n: u64) -> String {
     }
 }
 
-/// How much longer than wide a bar point is, each way (points).
-const BAR_LENGTHEN: f32 = 4.0;
-
 /// The points a tool draws over everything (grips).
 fn paint_overlay_points(painter: &egui::Painter, rect: egui::Rect, editor: &Editor, theme: &Theme) {
     let color = |c: Rgba| color(theme.ink(c));
@@ -1749,70 +1748,46 @@ fn paint_overlay_points(painter: &egui::Painter, rect: egui::Rect, editor: &Edit
         let Some(at) = screen(p.at) else { continue };
         let fill = p.fill.map_or(egui::Color32::TRANSPARENT, color);
         let stroke = p.stroke.map_or(egui::Stroke::NONE, |c| egui::Stroke::new(1.5, color(c)));
-        let r = p.radius;
-        match p.shape {
-            PointShape::Diamond => {
-                let corners = vec![at + egui::vec2(0.0, -r), at + egui::vec2(r, 0.0), at + egui::vec2(0.0, r), at + egui::vec2(-r, 0.0)];
-                painter.add(egui::Shape::convex_polygon(corners, fill, stroke));
-            }
-            PointShape::Round => {
-                painter.circle(at, r, fill, stroke);
-            }
-            PointShape::Square => {
-                overlay::square_grip(painter, at, 2.0 * r, fill, stroke);
-            }
+        let grip = match p.shape {
+            PointShape::Round => Grip::Round,
+            PointShape::Square => Grip::Square,
+            // The direction on the screen: from the point to a little further along.
             PointShape::Bar { along } => {
-                // The direction on the screen: from the point to a little further along.
-                let toward = screen(p.at + along).map(|b| b - at).and_then(|d| (d.length() > 1e-3).then(|| d.normalized()));
-                let (u, v) = match toward {
-                    Some(u) => (u, u.rot90()),
-                    None => (egui::vec2(1.0, 0.0), egui::vec2(0.0, 1.0)),
-                };
-                let long = if toward.is_some() { r + BAR_LENGTHEN } else { r };
-                let corners = vec![at - u * long - v * r, at + u * long - v * r, at + u * long + v * r, at - u * long + v * r];
-                painter.add(egui::Shape::convex_polygon(corners, fill, stroke));
+                Grip::Bar { along: screen(p.at + along).map(|b| b - at).and_then(|d| (d.length() > 1e-3).then(|| d.normalized())) }
             }
-            PointShape::Padlock => paint_padlock(painter, at, r, fill, stroke),
-            PointShape::Mirror => paint_mirror(painter, at, r, fill, stroke.color),
-        }
+            PointShape::Diamond => Grip::Diamond,
+            PointShape::Padlock => Grip::Padlock,
+            PointShape::Mirror => Grip::Mirror,
+        };
+        overlay::grip(painter, at, grip, p.radius, fill, stroke);
     }
 }
 
-/// A closed padlock centred on `at`, `r` its half height: its body and its shackle alike,
-/// filled and ringed (the shackle a band of the fill outlined by the ring).
-fn paint_padlock(painter: &egui::Painter, at: egui::Pos2, r: f32, fill: egui::Color32, stroke: egui::Stroke) {
-    let body = egui::Rect::from_center_size(at + egui::vec2(0.0, r * 0.35), egui::vec2(r * 1.6, r * 1.2));
-    // The shackle: an arch over the body, its legs into it — narrow enough that, outline
-    // included, it stands on the body's straight top, clear of its rounded corners.
-    let (radius, top) = (r * 0.28, body.top());
-    let centre = egui::pos2(at.x, top - r * 0.35);
-    let mut arch = vec![egui::pos2(at.x - radius, top)];
-    arch.extend((0..=12).map(|i| {
-        let a = std::f32::consts::PI * (1.0 + i as f32 / 12.0);
-        centre + egui::vec2(a.cos(), a.sin()) * radius
-    }));
-    arch.push(egui::pos2(at.x + radius, top));
-    let ink = if stroke.color == egui::Color32::TRANSPARENT { fill } else { stroke.color };
-    painter.add(egui::Shape::line(arch.clone(), egui::Stroke::new(r * 0.24 + 2.0 * stroke.width, ink)));
-    painter.add(egui::Shape::line(arch, egui::Stroke::new(r * 0.24, fill)));
-    painter.rect(body, r * 0.2, fill, stroke, egui::StrokeKind::Middle);
-    // The keyhole.
-    painter.circle_filled(body.center() - egui::vec2(0.0, r * 0.1), r * 0.15, ink);
+/// The points a tool marks as the inferences mark theirs (docs/tools/inferences.md#visual-feedback).
+fn paint_tool_markers(painter: &egui::Painter, rect: egui::Rect, editor: &Editor, theme: &Theme) {
+    let size = editor.viewport_size();
+    let screen = |p: DVec3| editor.camera.project(p, size).map(|at| rect.min + egui::vec2(at.x as f32, at.y as f32));
+    for m in editor.tool_markers() {
+        let Some(at) = screen(m.at) else { continue };
+        let marker = match m.marker {
+            PointMarker::Point(c) => Marker::Point(color(theme.ink(c))),
+            PointMarker::Tracked { to } => {
+                if let Some(to) = to.and_then(screen) {
+                    tracked_dash(painter, at, to, theme);
+                }
+                Marker::Tracked
+            }
+        };
+        overlay::marker(painter, at, marker, theme);
+    }
 }
 
-/// The mirror's badge (OpenCutList's motif): a square of half side `r` in `fill`, inside it two
-/// triangles facing a dashed axis, in `ink`.
-fn paint_mirror(painter: &egui::Painter, at: egui::Pos2, r: f32, fill: egui::Color32, ink: egui::Color32) {
-    painter.rect_filled(egui::Rect::from_center_size(at, egui::vec2(2.0 * r, 2.0 * r)), r * 0.25, fill);
-    // The motif in a unit square, padded by a fifth of the badge on each side.
-    let inner = r * 0.6;
-    let p = |x: f32, y: f32| at + egui::vec2((x - 0.5) * 2.0 * inner, (y - 0.5) * 2.0 * inner);
-    let stroke = egui::Stroke::new(1.5, ink);
-    for (a, b) in [(0.0, 0.2), (0.4, 0.6), (0.8, 1.0)] {
-        painter.line_segment([p(0.5, a), p(0.5, b)], stroke);
-    }
-    for (side, tip) in [(0.0, 0.3), (1.0, 0.7)] {
-        painter.add(egui::Shape::closed_line(vec![p(side, 0.2), p(tip, 0.5), p(side, 0.8)], stroke));
+/// The dashed violet line of the tracked points from `a` to `b` (screen), stopped at the
+/// rings of the markers on both.
+fn tracked_dash(painter: &egui::Painter, a: egui::Pos2, b: egui::Pos2, theme: &Theme) {
+    if a.distance(b) > 14.0 {
+        let u = (b - a).normalized();
+        overlay::dashed(painter, &[a + u * 7.0, b - u * 7.0], egui::Stroke::new(1.0, color(theme.tracked)), overlay::TRACKED);
     }
 }
 
@@ -1851,7 +1826,8 @@ fn paint_labels(painter: &egui::Painter, rect: egui::Rect, editor: &Editor, type
     use egui::{Stroke, vec2};
     let size = editor.viewport_size();
     let screen = |p: DVec3| editor.camera.project(p, size).map(|at| rect.min + vec2(at.x as f32, at.y as f32));
-    clear.extend(editor.marks().into_iter().filter_map(screen).map(|at| egui::Rect::from_center_size(at, vec2(MARK_CLEAR, MARK_CLEAR))));
+    let marked = editor.marks().into_iter().chain(editor.tool_markers().into_iter().map(|m| m.at));
+    clear.extend(marked.filter_map(screen).map(|at| egui::Rect::from_center_size(at, vec2(MARK_CLEAR, MARK_CLEAR))));
     for l in editor.labels(typed) {
         // A side half behind the eye: its middle only.
         let Some((a, b)) = screen(l.a).zip(screen(l.b)).or_else(|| screen((l.a + l.b) / 2.0).map(|m| (m, m))) else { continue };
@@ -1912,7 +1888,7 @@ fn paint_inference(
     editor: &Editor,
     theme: &Theme,
 ) -> Vec<egui::Rect> {
-    use egui::{Color32, Stroke, vec2};
+    use egui::vec2;
     let mut drawn = Vec::new();
     let mut mark = |at: egui::Pos2| drawn.push(egui::Rect::from_center_size(at, vec2(MARK_CLEAR, MARK_CLEAR)));
     let to_screen = |p| editor.camera.project(p, editor.viewport_size()).map(|s| rect.min + vec2(s.x as f32, s.y as f32));
@@ -1922,12 +1898,8 @@ fn paint_inference(
         if matches!(inference, Some((_, InferKind::TrackedMiddle))) {
             if let (Some(m), Some(a), Some(b)) = (to_screen((*a + *b) * 0.5), to_screen(*a), to_screen(*b)) {
                 // Stopped at the rings, the marker's and the two points'.
-                let stroke = Stroke::new(1.0, color(theme.tracked));
                 for end in [a, b] {
-                    if m.distance(end) > 14.0 {
-                        let u = (end - m).normalized();
-                        overlay::dashed(painter, &[m + u * 7.0, end - u * 7.0], stroke, overlay::TRACKED);
-                    }
+                    tracked_dash(painter, m, end, theme);
                 }
             }
         } else if let Some(at) = to_screen((*a + *b) * 0.5) {
@@ -1953,27 +1925,27 @@ fn paint_inference(
     if kind != InferKind::OnPlane {
         mark(at);
     }
-    let line_color = |k: InferKind| {
-        let [r, g, b, _] = skraft_tools::tools::guide_color(k).map(|c| (c * 255.0) as u8);
-        Color32::from_rgb(r, g, b)
-    };
+    // The line's ink (linear, the light mode's), in the mode's inks, to sRGB.
+    let line_color = |k: InferKind| color(theme.ink(skraft_tools::tools::guide_color(k)));
+    let (edge, face, guide) = (color(theme.on_edge), color(theme.on_face), line_color(InferKind::OnGuide));
     let marker = match kind {
         InferKind::Endpoint => Some(Marker::Point(color(theme.endpoint))),
         InferKind::Midpoint => Some(Marker::Point(color(theme.midpoint))),
         InferKind::Third => Some(Marker::Third(color(theme.third))),
         InferKind::TrackedMiddle => Some(Marker::TrackedMiddle { aimed: true }),
-        InferKind::BoxCorner => Some(Marker::Corner(color(theme.endpoint))),
+        InferKind::BoxCorner => Some(Marker::Point(color(theme.endpoint))),
         InferKind::Center => Some(Marker::Center(color(theme.center))),
         InferKind::Origin => Some(Marker::Origin(color(theme.origin))),
-        InferKind::OnTwoLines(_, second) => Some(Marker::TwoLines(line_color(kind), line_color(InferKind::OnLine(second)))),
-        InferKind::OnEdgeAndLine(_) | InferKind::OnGuideAndLine(_) | InferKind::OnGuideAndEdge | InferKind::OnTwoGuides => {
-            Some(Marker::Crossing(line_color(kind)))
+        // Where two cross: a line's colour when one is there (the first of two, the start
+        // point's), else a guide circle's, else the edges'.
+        InferKind::OnTwoLines(..) | InferKind::OnEdgeAndLine(_) | InferKind::OnGuideAndLine(_) | InferKind::OnFaceAndLine(_) => {
+            Some(Marker::Cross(line_color(kind)))
         }
-        InferKind::OnTwoEdges | InferKind::OnEdgeAndFace => Some(Marker::Intersection(color(theme.on_edge))),
-        InferKind::OnFaceAndLine(_) => Some(Marker::Intersection(line_color(kind))),
-        InferKind::OnEdge => Some(Marker::OnEdge(color(theme.on_edge))),
-        InferKind::OnFace => Some(Marker::OnFace(color(theme.on_face))),
-        InferKind::OnLine(_) | InferKind::OnGuide => Some(Marker::OnLine(line_color(kind))),
+        InferKind::OnGuideAndEdge | InferKind::OnTwoGuides => Some(Marker::Cross(guide)),
+        InferKind::OnTwoEdges | InferKind::OnEdgeAndFace => Some(Marker::Cross(edge)),
+        InferKind::OnEdge => Some(Marker::OnCurve(edge)),
+        InferKind::OnFace => Some(Marker::OnFace(face)),
+        InferKind::OnLine(_) | InferKind::OnGuide => Some(Marker::OnCurve(line_color(kind))),
         InferKind::OnPlane => None,
     };
     if let Some(m) = marker {

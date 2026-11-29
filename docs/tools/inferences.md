@@ -102,17 +102,20 @@ where it was hovered), `Guide`, `ModelAxis(k)` (the axes as drawn, through their
 
 ## Crossings
 
+A line crossing an edge, another line or a face at its own origin gives nothing there: that
+point is offered itself (the start point, a tracked point, the origin). Not at a guide's origin,
+no point of its own: a guide drawn from an axis, an edge or a face crosses it where it starts
+(`Line::starts_at`).
+
 - **Line × edge**: `InferKind::OnEdgeAndLine(l)` where a line crosses an edge (segment, arc —
   in its plane or through it —, polyline), within half a pixel brought to depth
   (`CROSSING_PX`); the point is taken on the line. Under a lock, the edge crossed near the
-  cursor gives that crossing before any projection. Marker: the edge's square, in the line's
-  colour; tooltip "Edge × red axis"…
+  cursor gives that crossing before any projection. Marker: an × in the line's colour; tooltip
+  "Edge × red axis"…
 - **Line × line**: two lines of different origins crossing within half a pixel give
   `InferKind::OnTwoLines(a, b)`, the point taken on the first (the start point's, if any).
   Strict 3D crossing: two lines at different heights do not cross, even when they overlap on
-  screen. A crossing at a line's origin is that point, offered itself (the start point, a
-  tracked point, the origin), but not at a guide's: a guide drawn from an axis crosses it
-  where it starts.
+  screen.
 - **Line × face**: `InferKind::OnFaceAndLine(l)` where a line pierces the planar face under the
   cursor near it, the point in the face (below); under a lock too, unless a feature is hovered.
   Marker: an × in the line's colour; tooltip "Face × red axis".
@@ -126,7 +129,8 @@ where it was hovered), `Guide`, `ModelAxis(k)` (the axes as drawn, through their
   is as often on the piercing solid's own sides —, once the edge's box meets that solid's.
   The point is **in the face**, not only on its plane, when the ray through it meets that face
   of that solid first at its depth (that solid alone: the edge's meets the ray there too) and
-  nothing else hides it. Marker: the same ×; tooltip "Edge × face". Curved faces are not
+  nothing else hides it. Marker: an × in the on-edge marker's colour; tooltip
+  "Edge × face". Curved faces are not
   pierced (their surfaces are not in `Snaps`).
 
 Decision record: [Intersections of the scene inferred](../decisions/0061-intersections-of-the-scene-inferred.md).
@@ -166,7 +170,7 @@ edge starts there).
 Move and Rotate, once what they act on is taken, infer on its box (`tools/box_grips.rs`): one
 part or body in its own axes, several in one box in the context's axes, drawn dotted.
 
-- **Its 8 corners** are points to start from (`InferKind::BoxCorner`, a green square, ranked
+- **Its 8 corners** are points to start from (`InferKind::BoxCorner`, a green disc as an endpoint's, ranked
   with the midpoints): Move's start point, Rotate's centre. A real endpoint there comes first.
 - **In Rotate only, the face of the box under the cursor**, unless something else stands before
   it, is outlined and offers **4 grips**, curved double arrows (their curve fixed on screen), on its two middle lines, `GRIP_INSET_PX` = 28 px inside its sides (at
@@ -202,18 +206,28 @@ Guide lines (axis colour), drawn by the editor with the other lines
 "Midpoint", "On red axis"…: [Texts and languages](../ui/texts.md)) painted by egui over the
 viewport (`camera.project`, `paint_inference`): no renderer work.
 
-A marker's shape tells what the point is, and violet is kept for the temporary points; the
-shapes are the kit's (`overlay::marker`, one `Marker` each, shown in the kit's gallery):
+A marker's shape tells what the point is, as SketchUp's — a disc a point, a square on a curve,
+an × where two cross —, its colour the kind or the line, outlined in white (SketchUp's: it
+parts the marker from the edges it sits on), and violet is kept for the temporary points; the shapes are the kit's (`overlay::marker`, one `Marker` each, shown in the kit's
+gallery):
 
-- of the geometry, filled: endpoint (green disc), midpoint (cyan disc), third (yellow triangle),
-  centre (pink disc with a small cross), origin (orange disc on a wider cross);
-- built where things cross: a line × an edge or a guide, a guide × an edge or a guide, the
-  edge's square in the line's colour; two lines, a disc in the first's colour ringed with the
-  second's; edges and faces of the solids, an × in the on-edge marker's
-  colour, or in the line's for a line × a face;
+- points, discs: endpoint and a corner of the box of what the tool takes (green), midpoint
+  (cyan), centre (pink, with a small cross), origin (orange, on a wider cross); a third alone a
+  (yellow) triangle;
+- on a curve, a square: on an edge (red), on a line or a guide (in its colour); on a face, a
+  blue diamond;
+- where two cross, an × of one colour, the one that tells most: a line's when one crosses
+  (the first of two lines, the start point's), else a guide circle's, else the edges' red;
+  the tooltip names the other ("Edge × red axis"). *Why:* an × an arm in each colour was
+  tried, too small to tell its two colours apart;
 - temporary, violet on a light edge: a ring for a tracked point (wide enough to surround the marker
   of the point hovered there), the middle of two tracked points (a small dot; aimed at, a wide
   ring around the dot, with a dashed line between the two points).
+
+A tool marks the points of its own with the same markers (`Drawer::marker`, a `PointMarker`):
+the Prism's corner it aligns on is ringed as a tracked point, with the dashed line to the
+cursor; « Tournage »'s axis origin is a point, a disc in the axis's colour. What a click takes and moves is a grip
+instead ([Drawing helpers](../render/drawer.md#screen-overlays)).
 
 ## Lines seen through the model
 

@@ -1,8 +1,8 @@
 //! What the 2D stages draw on screen over their content, the 3D view's and the drawing sheet's
 //! alike (docs/render/drawer.md#screen-overlays): the dashes by what they mean, the selection
-//! rectangle, the capture frame, the square grip, the cross, a turned text, the markers of the
-//! points inferred; and the leader of the interface's figures (the mouse of the Preferences,
-//! « Empreindre »'s tenon).
+//! rectangle, the capture frame, the square grip, the grips of the tools, the cross, a turned
+//! text, the markers of the points inferred; and the leader of the interface's figures (the
+//! mouse of the Preferences, « Empreindre »'s tenon).
 
 use skraft_theme::Theme;
 
@@ -109,11 +109,97 @@ pub fn square_grip(painter: &egui::Painter, at: egui::Pos2, side: f32, fill: egu
     painter.rect(egui::Rect::from_center_size(at, egui::Vec2::splat(side)), 0.0, fill, stroke, egui::StrokeKind::Middle);
 }
 
+/// A grip a tool draws: what a click takes and moves, not what a point is (that is a
+/// [`Marker`]); its shape tells what moving it does (docs/render/drawer.md#screen-overlays).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Grip {
+    /// A disc: a point moved freely.
+    Round,
+    /// A square, the radius half its side (a corner kept on its sides' lines).
+    Square,
+    /// A rectangle along `along` (a unit direction on the screen), longer than wide by
+    /// `BAR_LENGTHEN` each way (a side moved across itself); a square without a direction.
+    Bar { along: Option<egui::Vec2> },
+    /// A diamond: an arc's grip. Outlined on white, apart from [`Marker::OnFace`]'s filled one.
+    Diamond,
+    /// A closed padlock: something locked, a click unlocks it.
+    Padlock,
+    /// The mirror's badge (OpenCutList's): a rounded square in the fill, two triangles facing a
+    /// dashed axis in the stroke's colour.
+    Mirror,
+}
+
+/// How much longer than wide a [`Grip::Bar`] is, each way (points).
+const BAR_LENGTHEN: f32 = 4.0;
+
+/// The grip `g` on `at`, `radius` points (half its height), filled with `fill`, ringed with
+/// `stroke`.
+pub fn grip(painter: &egui::Painter, at: egui::Pos2, g: Grip, radius: f32, fill: egui::Color32, stroke: egui::Stroke) {
+    let r = radius;
+    match g {
+        Grip::Round => {
+            painter.circle(at, r, fill, stroke);
+        }
+        Grip::Square => square_grip(painter, at, 2.0 * r, fill, stroke),
+        Grip::Bar { along } => {
+            let (u, long) = along.map_or((egui::vec2(1.0, 0.0), r), |u| (u, r + BAR_LENGTHEN));
+            let v = u.rot90();
+            let corners = vec![at - u * long - v * r, at + u * long - v * r, at + u * long + v * r, at - u * long + v * r];
+            painter.add(egui::Shape::convex_polygon(corners, fill, stroke));
+        }
+        Grip::Diamond => {
+            let corners = vec![at + egui::vec2(0.0, -r), at + egui::vec2(r, 0.0), at + egui::vec2(0.0, r), at + egui::vec2(-r, 0.0)];
+            painter.add(egui::Shape::convex_polygon(corners, fill, stroke));
+        }
+        Grip::Padlock => padlock(painter, at, r, fill, stroke),
+        Grip::Mirror => mirror(painter, at, r, fill, stroke.color),
+    }
+}
+
+/// A closed padlock centred on `at`, `r` its half height: its body and its shackle alike,
+/// filled and ringed (the shackle a band of the fill outlined by the ring).
+fn padlock(painter: &egui::Painter, at: egui::Pos2, r: f32, fill: egui::Color32, stroke: egui::Stroke) {
+    let body = egui::Rect::from_center_size(at + egui::vec2(0.0, r * 0.35), egui::vec2(r * 1.6, r * 1.2));
+    // The shackle: an arch over the body, its legs into it — narrow enough that, outline
+    // included, it stands on the body's straight top, clear of its rounded corners.
+    let (radius, top) = (r * 0.28, body.top());
+    let centre = egui::pos2(at.x, top - r * 0.35);
+    let mut arch = vec![egui::pos2(at.x - radius, top)];
+    arch.extend((0..=12).map(|i| {
+        let a = std::f32::consts::PI * (1.0 + i as f32 / 12.0);
+        centre + egui::vec2(a.cos(), a.sin()) * radius
+    }));
+    arch.push(egui::pos2(at.x + radius, top));
+    let ink = if stroke.color == egui::Color32::TRANSPARENT { fill } else { stroke.color };
+    painter.add(egui::Shape::line(arch.clone(), egui::Stroke::new(r * 0.24 + 2.0 * stroke.width, ink)));
+    painter.add(egui::Shape::line(arch, egui::Stroke::new(r * 0.24, fill)));
+    painter.rect(body, r * 0.2, fill, stroke, egui::StrokeKind::Middle);
+    // The keyhole.
+    painter.circle_filled(body.center() - egui::vec2(0.0, r * 0.1), r * 0.15, ink);
+}
+
+/// The mirror's badge (OpenCutList's motif): a square of half side `r` in `fill`, inside it two
+/// triangles facing a dashed axis, in `ink`.
+fn mirror(painter: &egui::Painter, at: egui::Pos2, r: f32, fill: egui::Color32, ink: egui::Color32) {
+    painter.rect_filled(egui::Rect::from_center_size(at, egui::vec2(2.0 * r, 2.0 * r)), r * 0.25, fill);
+    // The motif in a unit square, padded by a fifth of the badge on each side.
+    let inner = r * 0.6;
+    let p = |x: f32, y: f32| at + egui::vec2((x - 0.5) * 2.0 * inner, (y - 0.5) * 2.0 * inner);
+    let stroke = egui::Stroke::new(1.5, ink);
+    for (a, b) in [(0.0, 0.2), (0.4, 0.6), (0.8, 1.0)] {
+        painter.line_segment([p(0.5, a), p(0.5, b)], stroke);
+    }
+    for (side, tip) in [(0.0, 0.3), (1.0, 0.7)] {
+        painter.add(egui::Shape::closed_line(vec![p(side, 0.2), p(tip, 0.5), p(side, 0.8)], stroke));
+    }
+}
+
 /// The marker of a point inferred (docs/tools/inferences.md#visual-feedback): its shape tells
-/// what the point is, its colour the kind or the line; violet is kept for the temporary points.
+/// what the point is — a disc a point, a square on a curve, an × where two cross —, its colour
+/// the kind or the line; violet is kept for the temporary points.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Marker {
-    /// A point of the geometry (an endpoint, a midpoint): a disc.
+    /// A point (an endpoint, a midpoint, a corner of the box of what the tool takes): a disc.
     Point(egui::Color32),
     /// A third of an edge: a triangle.
     Third(egui::Color32),
@@ -121,20 +207,13 @@ pub enum Marker {
     Center(egui::Color32),
     /// The origin: a smaller disc on a wider cross.
     Origin(egui::Color32),
-    /// A corner of the box of what the tool takes: a square.
-    Corner(egui::Color32),
-    /// A line across an edge or a guide: the edge's square, in the line's colour.
-    Crossing(egui::Color32),
-    /// Two lines crossing: a disc in the first's colour (`.0`) ringed with the second's (`.1`).
-    TwoLines(egui::Color32, egui::Color32),
-    /// Where edges or faces of the solids cross, a line through a face: an ×.
-    Intersection(egui::Color32),
-    /// On an edge: a smaller square.
-    OnEdge(egui::Color32),
+    /// Where two cross (two lines, a line or a guide and an edge, edges and faces of the
+    /// solids, a line through a face): an ×, in the colour that tells most (a line's).
+    Cross(egui::Color32),
+    /// On a curve (an edge, a line, a guide): a square, in its colour.
+    OnCurve(egui::Color32),
     /// On a face: a diamond.
     OnFace(egui::Color32),
-    /// On a line or a guide circle: a small disc, in its colour.
-    OnLine(egui::Color32),
     /// A tracked point: a violet ring, wide enough to surround the marker of the point there.
     Tracked,
     /// The middle of the tracked points: a small violet dot, ringed when aimed at.
@@ -166,20 +245,12 @@ pub fn marker(painter: &egui::Painter, at: egui::Pos2, m: Marker, theme: &Theme)
             painter.circle(at, 4.0, c, outline);
             cross(painter, at, 8.0, outline);
         }
-        Marker::Corner(c) | Marker::Crossing(c) => square_grip(painter, at, 9.0, c, outline),
-        Marker::TwoLines(first, second) => {
-            painter.circle(at, 6.0, second, outline);
-            painter.circle(at, 3.0, first, Stroke::NONE);
-        }
-        Marker::Intersection(c) => x_mark(painter, at, 5.0, 2.0, c, outline),
-        Marker::OnEdge(c) => square_grip(painter, at, 8.0, c, outline),
+        Marker::Cross(c) => x_mark(painter, at, 5.0, 1.5, c, outline),
+        Marker::OnCurve(c) => square_grip(painter, at, 8.0, c, outline),
         Marker::OnFace(c) => {
             let d = 5.0;
             let pts = vec![at + vec2(0.0, -d), at + vec2(d, 0.0), at + vec2(0.0, d), at + vec2(-d, 0.0)];
             painter.add(egui::Shape::convex_polygon(pts, c, outline));
-        }
-        Marker::OnLine(c) => {
-            painter.circle(at, 4.0, c, outline);
         }
         Marker::Tracked => ring(7.0),
         Marker::TrackedMiddle { aimed } => {

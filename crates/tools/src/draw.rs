@@ -12,7 +12,7 @@ use skraft_model::{GuideShape, Units};
 
 use crate::OrientedBox;
 use crate::camera::Camera;
-use crate::tools::{PointShape, PreviewLabel, PreviewPoint};
+use crate::tools::{PointMarker, PointShape, PreviewLabel, PreviewMarker, PreviewPoint};
 use crate::vcb;
 
 /// Line widths, in points.
@@ -352,6 +352,9 @@ pub struct Drawing {
     pub boxes: Vec<BoxEdges>,
     /// Points drawn over everything, after the fills (grips).
     pub grips: Vec<PreviewPoint>,
+    /// Points marked as the inferences mark theirs, over the grips, which the lengths keep
+    /// clear of.
+    pub markers: Vec<PreviewMarker>,
     /// Points marked with a cross (world; the app draws a `+` on the screen), which the
     /// lengths keep clear of.
     pub marks: Vec<DVec3>,
@@ -365,17 +368,19 @@ impl Drawing {
             && self.fills.is_empty()
             && self.boxes.is_empty()
             && self.grips.is_empty()
+            && self.markers.is_empty()
             && self.marks.is_empty()
             && self.lengths.is_empty()
     }
 
     /// `other` drawn after this.
     pub fn append(&mut self, other: Drawing) {
-        let Drawing { lines, fills, boxes, grips, marks, lengths } = other;
+        let Drawing { lines, fills, boxes, grips, markers, marks, lengths } = other;
         self.lines.extend(lines);
         self.fills.extend(fills);
         self.boxes.extend(boxes);
         self.grips.extend(grips);
+        self.markers.extend(markers);
         self.marks.extend(marks);
         self.lengths.extend(lengths);
     }
@@ -789,6 +794,18 @@ impl<'a> Drawer<'a> {
         };
         let at = self.world(p);
         self.out.grips.push(PreviewPoint { at, radius, fill, stroke, shape });
+        self
+    }
+
+    /// The marker `marker` at `p`, as an inference's (a [`PointMarker::Tracked`]'s `to` in the
+    /// current axes), which the lengths keep clear of.
+    pub fn marker(&mut self, p: DVec3, marker: PointMarker) -> &mut Self {
+        let marker = match marker {
+            PointMarker::Tracked { to } => PointMarker::Tracked { to: to.map(|q| self.world(q)) },
+            m => m,
+        };
+        let at = self.world(p);
+        self.out.markers.push(PreviewMarker { at, marker });
         self
     }
 

@@ -111,6 +111,7 @@ pub fn drawing(d: &draw::Drawing) -> Value {
             .collect(),
     );
     put("grips", d.grips.iter().map(|q| json!({ "at": v3(q.at), "shape": debug(&q.shape) })).collect());
+    put("markers", d.markers.iter().map(|m| json!({ "at": v3(m.at), "marker": debug(&m.marker) })).collect());
     put("marks", d.marks.iter().map(|m| v3(*m)).collect());
     put(
         "lengths",
