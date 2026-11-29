@@ -378,13 +378,16 @@ pub(crate) fn modal<R>(
     // Narrower in a narrow window (a phone's, docs/ui/touch.md): its margins and a gap on either
     // side.
     let width = crate::kit::style::fit_width(ctx, width, &frame);
-    egui::Modal::new(id).area(crate::kit::style::modal_area(ctx, id)).frame(frame).show(ctx, |ui| {
+    let shown = egui::Modal::new(id).area(crate::kit::style::modal_area(ctx, id)).frame(frame).show(ctx, |ui| {
         ui.set_width(width);
         ui.spacing_mut().button_padding = MODAL_BUTTON_PADDING;
         ui.heading(title);
         ui.add_space(MODAL_TITLE_GAP);
         body(ui)
-    })
+    });
+    // The box shown, whichever: one at a time (the user guide's images frame it).
+    crate::kit::handles::publish(|| "modal".into(), shown.response.rect);
+    shown
 }
 
 /// The room between a modal box's border and its content (points).

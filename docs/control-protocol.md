@@ -148,7 +148,7 @@ of egui events into `ToolInput`s. Being egui points (`f32`), a box clicked this 
 **Named handles** (`apps/skraft/src/kit/handles.rs`, after SolidCraft's `ui-registry`): widgets
 publish their rect per frame under a stable name, with whether they are enabled,
 double-buffered, kept only while the channel is on (nothing made otherwise), so a script clicks
-a name, not a pixel: `ribbon:<command>`, `ribbon_group:<group>`, `ribbon_label:<group>`, `ribbon_workspace` (the workspace cell), `ribbon_workspace:<id>` (a row of its menu, open), `parts_list`, `parts_list_header:<column>`, `parts_list_row:<component>`, `stage_split` ([Parts list](ui/parts-list.md)), `sheet`, `sheet_paper:<id>`, `sheet_view:<id>`, `sheet_element:<id>`, `library:<id>`, `navigator:add_sheet:<id>`, `navigator:menu:blank_sheet`, `navigator:menu:sheet_template:<n>`, `drawing_insert_field`, `drawing_field:<field>` ([Drawing](ui/drawing.md)),
+a name, not a pixel: `ribbon:<command>`, `ribbon_tab:<tab>` (`ribbon_tab:assemble`), `ribbon_group:<group>`, `ribbon_label:<group>`, `ribbon_workspace` (the workspace cell), `ribbon_workspace:<id>` (a row of its menu, open), `parts_list`, `parts_list_header:<column>`, `parts_list_row:<component>`, `stage_split` ([Parts list](ui/parts-list.md)), `sheet`, `sheet_paper:<id>`, `sheet_view:<id>`, `sheet_element:<id>`, `library:<id>`, `navigator:add_sheet:<id>`, `navigator:menu:blank_sheet`, `navigator:menu:sheet_template:<n>`, `drawing_insert_field`, `drawing_field:<field>` ([Drawing](ui/drawing.md)),
 `titlebar:<command>`, `titlebar:file`, `titlebar:views`, `menu:<command>` (menu items),
 `option:<key>` (a toggle or a length field), `option:<key>:<value>` (a choice's segment;
 `part_scope`, `body_sign`, `machinings`, `profile`), `tab:<i>`, `tab_close:<i>`, `tab_new`,
@@ -157,7 +157,7 @@ a name, not a pixel: `ribbon:<command>`, `ribbon_group:<group>`, `ribbon_label:<
 prompt), `toast.<i>`, `toast.<i>.action`,
 `validation:cancel`, `validation:ok` (the steps bar's buttons), `vcb`,
 `viewport`, the screen's regions (`ribbon`, `card:<its command>` — `card:view.navigator` —,
-`context_card`, `tool_card`, `status_bar`: the guide's images frame them, [User guide](guide.md#images)), the navigator's (either tree, [Drawing](ui/drawing.md) lists the drawing's):
+`context_card`, `tool_card`, `status_bar`, `modal` — the modal box shown —: the guide's images frame them, [User guide](guide.md#images)), the navigator's (either tree, [Drawing](ui/drawing.md) lists the drawing's):
 `navigator:occurrence:<id>` and `navigator:body:<id>` (its rows, those laid out),
 `navigator:eye:<id>`, `navigator:source:<id>` (the mark of a component bought or existing), `navigator:sign:<id>`, `navigator:search`, `navigator:menu:move_out`, `:unlink`, `:reseat`, `:bring`, `:separate` (a row's menu, open), `imprint.around`, `.deep`, `.ok`, `.cancel` (« Empreindre »'s confirmation), `info:imprint_around`, `_deep` (a linked body's entity info), `prefs.shortcuts:search`, `prefs.shortcut:<command id>` (the Preferences' *Shortcuts* tab, its rows). `ui.handles` (`prefix`) lists them with `pixels_per_point`. `ui.screenshot`: the
 whole window (egui's `request_screenshot`), PNG. `ui.messages` (`clear`): the status bar's
