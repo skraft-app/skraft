@@ -81,7 +81,12 @@ impl Target for App {
         // The kernel done, the view drawn again with it: a few frames.
         std::thread::sleep(Duration::from_millis(400));
         let png = match ui {
-            None => self.png("app.screenshot", json!({ "size": SHOT_SIZE }))?,
+            None => {
+                // The pointer off the model, as a user's looking at it: nothing hovered.
+                self.json("tool.input", json!({ "inputs": [{ "hover": { "px": [4, 4] } }] }))?;
+                std::thread::sleep(Duration::from_millis(150));
+                self.png("app.screenshot", json!({ "size": SHOT_SIZE }))?
+            }
             Some(ui) => {
                 // The handles of the last whole frame, then the window as it is drawn.
                 let listed = self.json("ui.handles", json!({}))?;

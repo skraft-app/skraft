@@ -30,4 +30,4 @@ en tirant ce titre.
 
 En haut, la barre de titre porte le menu « Fichier », annuler et rétablir, un onglet par
 document ouvert, la « Palette de commandes », qui retrouve n'importe quelle commande par son
-nom, et les « Préférences ».
+nom, et les « Préférences ». Le menu « Fichier » ouvre aussi ce guide : « Guide d'utilisation ».

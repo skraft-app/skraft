@@ -48,6 +48,7 @@ impl SkraftApp {
                 | "app.command_palette"
                 | "app.preferences"
                 | "app.about"
+                | "app.guide"
                 | "view.render_stats" => true,
                 "app.journal" => true,
                 "debug.kit_gallery" => self.debug_menu,
@@ -291,6 +292,10 @@ impl SkraftApp {
             }
             "app.about" => {
                 self.about_open = true;
+                true
+            }
+            "app.guide" => {
+                crate::app::open_url(&self.ctx, guide_url(&skraft_i18n::locale()));
                 true
             }
             #[cfg(not(target_arch = "wasm32"))]
@@ -689,5 +694,24 @@ impl SkraftApp {
                 }
             }
         }
+    }
+}
+
+/// The user guide on the web (docs/guide.md#on-the-web), in the interface's language if the
+/// guide has it (French, English), else English: published with the web app, the latest
+/// version's.
+fn guide_url(locale: &str) -> String {
+    let language = if locale.starts_with("fr") { "fr" } else { "en" };
+    format!("https://try.skraft.app/guide/{language}/")
+}
+
+#[cfg(test)]
+mod guide_tests {
+    #[test]
+    fn the_guide_opens_in_the_interfaces_language() {
+        assert_eq!(super::guide_url("fr"), "https://try.skraft.app/guide/fr/");
+        assert_eq!(super::guide_url("en"), "https://try.skraft.app/guide/en/");
+        // A language the guide does not have: English.
+        assert_eq!(super::guide_url("de"), "https://try.skraft.app/guide/en/");
     }
 }

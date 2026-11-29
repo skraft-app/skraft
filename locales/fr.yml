@@ -69,6 +69,8 @@ menu:
   # The macOS app menu, titled with the app's name (%{app}).
   app:
     about: "À propos de %{app}"
+    # Opens the user guide on the web, in the interface's language (docs/guide.md#on-the-web).
+    guide: "Guide d'utilisation"
     updates: "Rechercher des mises à jour"
     services: "Services"
     hide: "Masquer %{app}"
@@ -2228,3 +2230,10 @@ gallery:
     turned: "Texte tourné"
     card: "Une carte"
     section: "Une section"
+
+# The user guide as a web site, around its pages (apps/guide-site, docs/guide.md#on-the-web).
+guide_site:
+  title: "Guide de Skraft"
+  contents: "Sommaire"
+  open_app: "Ouvrir Skraft"
+  description: "Le guide de Skraft, le modeleur 3D sur de vrais solides"

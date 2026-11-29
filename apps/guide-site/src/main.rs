@@ -1,0 +1,556 @@
+//! The user guide as a web site (docs/guide.md#on-the-web): `skraft-guide-site <out>` writes
+//! every page of `guide/<language>/` as HTML into `<out>/<language>/`, with a contents page per
+//! language, the images beside them, and `<out>/index.html` choosing the reader's language.
+//! `scripts/build-web.sh` writes it into `dist/web/guide/`: published with the web app, at
+//! each version's tag, on try.skraft.app.
+//!
+//! The pages are the guide's Markdown as it is: a link to another page (`screen.md`) leads to
+//! its HTML, an image keeps its path (`../images/<language>/…`), a translation's marks stay
+//! HTML comments. The pages' order is the guide's contents (`guide/README.md`, its « Pages »).
+
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+
+use pulldown_cmark::{CowStr, Event, HeadingLevel, Options, Parser, Tag, TagEnd, html};
+use skraft_i18n::t;
+
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let [out] = args.as_slice() else {
+        eprintln!("usage: skraft-guide-site <output folder>");
+        return ExitCode::from(2);
+    };
+    match write_site(&guide_dir(), Path::new(out)) {
+        Ok(count) => {
+            println!("{count} pages written to {out}");
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("{e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// The guide's folder, `guide/` at the repository's root.
+fn guide_dir() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../guide")
+}
+
+/// The site's own words in one language, from its catalog.
+struct Words {
+    title: String,
+    contents: String,
+    open_app: String,
+    description: String,
+    /// The language's name in itself (« Français »).
+    name: String,
+}
+
+/// The words of each language, read once: the locale is set for each in turn (this program
+/// does nothing else meanwhile), then put back.
+fn words(languages: &[String]) -> Vec<(String, Words)> {
+    let before = skraft_i18n::locale();
+    let found = languages
+        .iter()
+        .map(|l| {
+            skraft_i18n::set_locale(l);
+            let w = Words {
+                title: t!("guide_site.title"),
+                contents: t!("guide_site.contents"),
+                open_app: t!("guide_site.open_app"),
+                description: t!("guide_site.description"),
+                name: skraft_i18n::locale_name(l),
+            };
+            (l.clone(), w)
+        })
+        .collect();
+    skraft_i18n::set_locale(&before);
+    found
+}
+
+/// The words of `language` among `all`.
+fn of<'a>(all: &'a [(String, Words)], language: &str) -> &'a Words {
+    &all.iter().find(|(l, _)| l == language).expect("a language of the guide").1
+}
+
+/// The languages of the guide: French, then the others, sorted.
+fn languages(guide: &Path) -> Result<Vec<String>, String> {
+    let mut found: Vec<String> = std::fs::read_dir(guide)
+        .map_err(|e| format!("{}: {e}", guide.display()))?
+        .filter_map(|e| e.ok())
+        .filter(|e| e.path().is_dir())
+        .filter_map(|e| e.file_name().to_str().map(str::to_string))
+        .filter(|n| !["fr", "images", "scenarios"].contains(&n.as_str()))
+        .collect();
+    found.sort();
+    found.insert(0, "fr".into());
+    Ok(found)
+}
+
+/// The pages' names in the guide's order: those its contents list (`guide/README.md`, links to
+/// `fr/<name>.md`), then any other, by name.
+fn order(guide: &Path) -> Result<Vec<String>, String> {
+    let readme = std::fs::read_to_string(guide.join("README.md")).map_err(|e| format!("guide/README.md: {e}"))?;
+    let mut names: Vec<String> = Vec::new();
+    for line in readme.lines() {
+        let mut rest = line;
+        while let Some(i) = rest.find("](fr/") {
+            let after = &rest[i + "](fr/".len()..];
+            let Some(j) = after.find(".md)") else { break };
+            let name = after[..j].to_string();
+            if !names.contains(&name) {
+                names.push(name);
+            }
+            rest = &after[j..];
+        }
+    }
+    let mut others: Vec<String> = std::fs::read_dir(guide.join("fr"))
+        .map_err(|e| format!("guide/fr: {e}"))?
+        .filter_map(|e| e.ok()?.file_name().to_str()?.strip_suffix(".md").map(str::to_string))
+        .filter(|n| !names.contains(n))
+        .collect();
+    others.sort();
+    names.extend(others);
+    Ok(names)
+}
+
+/// A page made HTML: its title (its first heading's text) and its body.
+struct Page {
+    title: String,
+    body: String,
+}
+
+fn render(markdown: &str) -> Page {
+    let mut title = String::new();
+    let mut in_title = false;
+    let events: Vec<Event> = Parser::new_ext(markdown, Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH)
+        .map(|event| match event {
+            // A link to a page of the guide: to its HTML.
+            Event::Start(Tag::Link { link_type, dest_url, title, id }) => {
+                let dest_url = match dest_url.strip_suffix(".md") {
+                    Some(page) if !dest_url.contains("://") => CowStr::from(format!("{page}.html")),
+                    _ => dest_url,
+                };
+                Event::Start(Tag::Link { link_type, dest_url, title, id })
+            }
+            e => e,
+        })
+        .inspect(|event| match event {
+            Event::Start(Tag::Heading { level: HeadingLevel::H1, .. }) if title.is_empty() => in_title = true,
+            Event::End(TagEnd::Heading(HeadingLevel::H1)) => in_title = false,
+            Event::Text(t) | Event::Code(t) if in_title => title.push_str(t),
+            _ => {}
+        })
+        .collect();
+    let events = with_ids(events);
+    let mut body = String::new();
+    html::push_html(&mut body, events.into_iter());
+    let body = numbered(&body);
+    Page { title, body }
+}
+
+/// The guide's images are made at 2 pixels per point (docs/guide.md#images): each `<img>` of
+/// `body` is given half its PNG's size, so that it shows at its points, sharp on a dense screen.
+/// `page_dir`: the folder its paths start from.
+fn sized(body: &str, page_dir: &Path) -> String {
+    let mut out = String::with_capacity(body.len());
+    let mut rest = body;
+    while let Some(i) = rest.find("<img src=\"") {
+        let start = i + "<img src=\"".len();
+        let Some(len) = rest[start..].find('"') else { break };
+        let src = &rest[start..start + len];
+        out.push_str(&rest[..start + len + 1]);
+        if let Some((w, h)) = png_size(&page_dir.join(src)) {
+            out.push_str(&format!(" width=\"{}\" height=\"{}\"", w.div_ceil(2), h.div_ceil(2)));
+        }
+        rest = &rest[start + len + 1..];
+    }
+    out.push_str(rest);
+    out
+}
+
+/// A PNG's width and height, from its header.
+fn png_size(path: &Path) -> Option<(u32, u32)> {
+    let bytes = std::fs::read(path).ok()?;
+    if bytes.len() < 24 || &bytes[..8] != b"\x89PNG\r\n\x1a\n" {
+        return None;
+    }
+    let at = |i: usize| u32::from_be_bytes([bytes[i], bytes[i + 1], bytes[i + 2], bytes[i + 3]]);
+    Some((at(16), at(20)))
+}
+
+/// Each heading given an id from its words (`2-les-copies-restent-liées`), so that a link
+/// leads to a section: an app's help, a page to another.
+fn with_ids(mut events: Vec<Event<'_>>) -> Vec<Event<'_>> {
+    let mut i = 0;
+    while i < events.len() {
+        if let Event::Start(Tag::Heading { id: None, .. }) = &events[i] {
+            let mut words = String::new();
+            for e in &events[i + 1..] {
+                match e {
+                    Event::End(TagEnd::Heading(_)) => break,
+                    Event::Text(t) | Event::Code(t) => words.push_str(t),
+                    _ => {}
+                }
+            }
+            if let Event::Start(Tag::Heading { id, .. }) = &mut events[i] {
+                *id = Some(CowStr::from(slug(&words)));
+            }
+        }
+        i += 1;
+    }
+    events
+}
+
+/// A section's number (`<h2 …>3. Placer…`) in a box of its own, as the home page's
+/// captions: `<h2 …><b>3</b> Placer…`.
+fn numbered(body: &str) -> String {
+    let mut out = String::with_capacity(body.len());
+    let mut rest = body;
+    while let Some(i) = rest.find("<h2") {
+        let Some(close) = rest[i..].find('>') else { break };
+        let after = i + close + 1;
+        out.push_str(&rest[..after]);
+        rest = &rest[after..];
+        let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
+        if !digits.is_empty() && rest[digits.len()..].starts_with(". ") {
+            out.push_str(&format!("<b>{digits}</b> "));
+            rest = &rest[digits.len() + 2..];
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+/// Words as an id: lowercase, letters and digits kept, the rest a single `-`.
+fn slug(words: &str) -> String {
+    let mut out = String::new();
+    for c in words.chars().flat_map(char::to_lowercase) {
+        if c.is_alphanumeric() {
+            out.push(c);
+        } else if !out.ends_with('-') {
+            out.push('-');
+        }
+    }
+    out.trim_matches('-').to_string()
+}
+
+/// Text for HTML.
+fn escape(text: &str) -> String {
+    text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
+}
+
+/// A page of `language` around `body`: its header leads to the contents, to the same page in
+/// the other languages (`page`, if it has a name), and to the app.
+fn document(language: &str, all: &[(String, Words)], page: Option<&str>, title: &str, body: &str) -> String {
+    let w = of(all, language);
+    let site = w.title.clone();
+    let full_title = if title == site { site.clone() } else { format!("{title} · {site}") };
+    let others: String = all
+        .iter()
+        .filter(|(l, _)| l != language)
+        .map(|(l, other)| {
+            let target = page.map_or("index.html".to_string(), |p| format!("{p}.html"));
+            format!(r#"<a class="lang" href="../{l}/{target}" hreflang="{l}" lang="{l}">{}</a>"#, escape(&other.name))
+        })
+        .collect::<Vec<_>>()
+        .join("");
+    format!(
+        r#"<!doctype html>
+<html lang="{language}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="{description}">
+<title>{full_title}</title>
+<link rel="stylesheet" href="../guide.css">
+<link rel="icon" href="../logo.svg" type="image/svg+xml">
+</head>
+<body>
+<div class="sheet">
+<header class="bar">
+<a class="brand" href="index.html"><img src="../logo.svg" alt="" width="30" height="30"><span>{site}</span></a>
+<nav>{others}<a class="try" href="../../">{open_app} <span aria-hidden="true">→</span></a></nav>
+</header>
+<main>
+{body}</main>
+</div>
+</body>
+</html>
+"#,
+        description = escape(&w.description),
+        full_title = escape(&full_title),
+        site = escape(&site),
+        open_app = escape(&w.open_app),
+    )
+}
+
+/// The site into `out`; how many pages it has.
+fn write_site(guide: &Path, out: &Path) -> Result<usize, String> {
+    let write = |path: &Path, text: &str| {
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        }
+        std::fs::write(path, text).map_err(|e| format!("{}: {e}", path.display()))
+    };
+    let languages = languages(guide)?;
+    let all = words(&languages);
+    let names = order(guide)?;
+    let mut count = 0;
+    for language in &languages {
+        let mut contents = String::new();
+        for name in &names {
+            let source = guide.join(language).join(format!("{name}.md"));
+            // A page not translated yet: not in that language's site.
+            let Ok(markdown) = std::fs::read_to_string(&source) else { continue };
+            let mut page = render(&markdown);
+            page.body = sized(&page.body, &guide.join(language));
+            write(&out.join(language).join(format!("{name}.html")), &document(language, &all, Some(name), &page.title, &page.body))?;
+            contents.push_str(&format!("<li><a href=\"{name}.html\">{}</a></li>\n", escape(&page.title)));
+            count += 1;
+        }
+        let w = of(&all, language);
+        let body = format!("<h1>{}</h1>\n<h2>{}</h2>\n<ul class=\"contents\">\n{contents}</ul>\n", escape(&w.title), escape(&w.contents));
+        write(&out.join(language).join("index.html"), &document(language, &all, None, &w.title, &body))?;
+        copy_images(&guide.join("images").join(language), &out.join("images").join(language))?;
+    }
+    write(&out.join("guide.css"), STYLE)?;
+    write(&out.join("logo.svg"), LOGO)?;
+    // The home page's fonts (IBM Plex, OFL), with their license.
+    for (name, bytes) in FONTS {
+        let path = out.join("fonts").join(name);
+        std::fs::create_dir_all(out.join("fonts")).map_err(|e| format!("{}: {e}", path.display()))?;
+        std::fs::write(&path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
+    }
+    write(&out.join("index.html"), &chooser(&all))?;
+    Ok(count)
+}
+
+fn copy_images(from: &Path, to: &Path) -> Result<(), String> {
+    let Ok(entries) = std::fs::read_dir(from) else { return Ok(()) };
+    std::fs::create_dir_all(to).map_err(|e| format!("{}: {e}", to.display()))?;
+    for entry in entries.filter_map(|e| e.ok()) {
+        let path = entry.path();
+        if path.extension().is_some_and(|x| x == "png") {
+            std::fs::copy(&path, to.join(entry.file_name())).map_err(|e| format!("{}: {e}", path.display()))?;
+        }
+    }
+    Ok(())
+}
+
+/// `guide/index.html`: to the reader's language if the guide has it, else English, else
+/// French; the links, without script.
+fn chooser(all: &[(String, Words)]) -> String {
+    let fallback = if all.iter().any(|(l, _)| l == "en") { "en" } else { "fr" };
+    let languages = all.iter().map(|(l, _)| format!("\"{l}\"")).collect::<Vec<_>>().join(",");
+    let links: String =
+        all.iter().map(|(l, w)| format!(r#"<li><a href="{l}/" hreflang="{l}" lang="{l}">{}</a></li>"#, escape(&w.title))).collect();
+    format!(
+        r#"<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skraft</title>
+<link rel="stylesheet" href="guide.css">
+<script>
+(function () {{
+  var have = [{languages}];
+  var asked = (navigator.languages || [navigator.language || ""]).map(function (l) {{ return l.slice(0, 2); }});
+  var go = asked.find(function (l) {{ return have.indexOf(l) >= 0; }}) || "{fallback}";
+  location.replace(go + "/");
+}})();
+</script>
+</head>
+<body>
+<main><ul class="contents">{links}</ul></main>
+</body>
+</html>
+"#
+    )
+}
+
+/// The home page's fonts (skraft.app), served beside the pages.
+const FONTS: [(&str, &[u8]); 3] = [
+    ("IBMPlexSans-Variable.woff2", include_bytes!("../../../web/fonts/IBMPlexSans-Variable.woff2")),
+    ("IBMPlexMono-Regular.woff2", include_bytes!("../../../web/fonts/IBMPlexMono-Regular.woff2")),
+    ("OFL.txt", include_bytes!("../../../web/fonts/OFL.txt")),
+];
+
+/// The app's logo, the web's icon: in the header, leading back to the contents, and the tab's.
+const LOGO: &str = include_str!("../../../web/favicon.svg");
+
+/// The site's look: sober, readable, the images at the text's width; the header always there,
+/// at the top.
+const STYLE: &str = r#"@font-face {
+  font-family: "IBM Plex Sans";
+  src: url("fonts/IBMPlexSans-Variable.woff2") format("woff2");
+  font-weight: 100 700;
+  font-stretch: 75% 100%;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("fonts/IBMPlexMono-Regular.woff2") format("woff2");
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light dark;
+  --paper: #fbfaf6;
+  --ink: #1f1c18;
+  --soft: #6d655a;
+  --rule: #1f1c18;
+  --hair: #d8d1c6;
+  --accent: #d95f00;
+  --on-accent: #ffffff;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #171614;
+    --ink: #f2ede4;
+    --soft: #a99f91;
+    --rule: #f2ede4;
+    --hair: #3d3831;
+    --accent: #ff8a1f;
+    --on-accent: #171614;
+  }
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 16px/1.5 "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+a { color: inherit; text-underline-offset: 3px; }
+a:hover { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* The bar: the sheet's top row, its rule under it; it stays at the top of the window while the
+   page scrolls under it. */
+.bar {
+  position: sticky; top: 0; z-index: 1;
+  display: flex; justify-content: space-between; align-items: stretch;
+  border-bottom: 1.5px solid var(--rule);
+  background: var(--paper);
+}
+.brand {
+  display: flex; align-items: center; gap: 9px;
+  padding: 9px 16px;
+  font-size: 19px; font-weight: 600; letter-spacing: -.01em; text-decoration: none;
+}
+.brand img { display: block; width: 30px; height: 30px; }
+.bar nav { display: flex; align-items: stretch; }
+.bar nav a { display: flex; align-items: center; padding: 0 16px; border-left: 1px solid var(--rule);
+  font-size: 14px; font-weight: 500; text-decoration: none; white-space: nowrap; }
+.bar .lang { color: var(--soft); font: 12px/1 var(--mono); }
+.bar .lang:hover { background: var(--ink); color: var(--paper); }
+.bar .try { gap: 6px; background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.bar .try:hover { color: var(--on-accent); filter: brightness(.93); }
+
+/* The page: a sheet, its frame and its hairline beside; the bar at its top, the text under. */
+.sheet {
+  max-width: 860px;
+  margin: 24px auto 40px;
+  border: 1.5px solid var(--rule);
+  outline: 1px solid var(--hair);
+  outline-offset: 5px;
+}
+.sheet main { padding: 26px 34px 34px; }
+h1 { margin: 0 0 14px; font-size: 36px; font-weight: 600; line-height: 1.1; letter-spacing: -.01em; }
+h2 { display: flex; align-items: baseline; gap: 9px; margin: 34px 0 10px; padding-top: 10px;
+  border-top: 1px solid var(--rule); font-size: 21px; font-weight: 600; line-height: 1.25; }
+h2 b { display: inline-grid; place-items: center; flex: none; width: 22px; height: 22px;
+  border: 1px solid var(--rule); font: 12px/1 var(--mono); transform: translateY(-2px); }
+p, ul, ol { margin: 0 0 12px; }
+li { margin: 4px 0; }
+ol li::marker { font: 13px var(--mono); color: var(--soft); }
+strong { font-weight: 600; }
+
+.sheet main img { display: block; max-width: 100%; height: auto; margin: 18px auto; border: 1px solid var(--rule); }
+code { font: 0.88em var(--mono); padding: 0.05em 0.35em; border: 1px solid var(--hair); background: color-mix(in srgb, var(--hair) 25%, transparent); }
+pre { padding: 12px 14px; border: 1px solid var(--rule); overflow-x: auto; }
+pre code { padding: 0; border: 0; background: none; }
+
+/* The contents: one row per page, its number in mono. */
+ul.contents { counter-reset: page; list-style: none; padding: 0; margin-top: 6px; border: 1px solid var(--rule); }
+ul.contents li { counter-increment: page; margin: 0; border-top: 1px solid var(--hair); }
+ul.contents li:first-child { border-top: 0; }
+ul.contents a { display: flex; align-items: baseline; gap: 14px; padding: 10px 14px; font-size: 17px; text-decoration: none; }
+ul.contents a::before { content: counter(page); color: var(--soft); font: 12px/1 var(--mono); }
+ul.contents a:hover { background: var(--ink); color: var(--paper); }
+ul.contents a:hover::before { color: inherit; }
+h1 + h2 { border-top: 0; color: var(--soft); font: 12px/1.5 var(--mono); margin: 18px 0 0; padding: 0; }
+
+@media (max-width: 700px) {
+  .brand { padding: 8px 12px; font-size: 16px; }
+  .brand img { width: 26px; height: 26px; }
+  .bar nav a { padding: 0 10px; font-size: 13px; }
+  .sheet { margin: 14px 10px 24px; outline-offset: 4px; }
+  .sheet main { padding: 18px 16px 22px; }
+  h1 { font-size: 28px; }
+  h2 { font-size: 18px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+"#;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_link_to_a_page_leads_to_its_html() {
+        let page = render(
+            "# Le principe\n\n[L'écran](screen.md) · [ailleurs](https://skraft.app/a.md)\n\n![x](../images/fr/a.png)\n<!-- src: 0123456789ab -->\n",
+        );
+        assert_eq!(page.title, "Le principe");
+        assert!(page.body.contains(r#"href="screen.html""#), "{}", page.body);
+        assert!(page.body.contains(r#"href="https://skraft.app/a.md""#));
+        assert!(page.body.contains(r#"src="../images/fr/a.png""#));
+        assert!(page.body.contains(r#"<h1 id="le-principe">"#), "{}", page.body);
+        assert_eq!(slug("2. Les copies d'une pièce restent liées"), "2-les-copies-d-une-pièce-restent-liées");
+        assert_eq!(numbered(r#"<h2 id="a">3. Placer</h2><h2>Assembler</h2>"#), r#"<h2 id="a"><b>3</b> Placer</h2><h2>Assembler</h2>"#);
+    }
+
+    #[test]
+    fn the_guide_makes_its_site() {
+        let out = std::env::temp_dir().join(format!("skraft-guide-site-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&out);
+        let guide = guide_dir();
+        let count = write_site(&guide, &out).unwrap();
+        let names = order(&guide).unwrap();
+        assert!(count >= names.len(), "{count} pages for {names:?}");
+        for language in languages(&guide).unwrap() {
+            for name in &names {
+                let html = std::fs::read_to_string(out.join(&language).join(format!("{name}.html"))).unwrap();
+                assert!(!html.contains(".md\""), "{language}/{name}: a link still to Markdown");
+                // Every image it shows is there.
+                for part in html.split("src=\"../images/").skip(1) {
+                    let file = &part[..part.find('"').unwrap()];
+                    assert!(out.join("images").join(file).is_file(), "{language}/{name}: {file} not copied");
+                }
+            }
+            assert!(out.join(&language).join("index.html").is_file());
+        }
+        assert!(out.join("index.html").is_file() && out.join("guide.css").is_file() && out.join("logo.svg").is_file());
+        assert!(out.join("fonts/IBMPlexSans-Variable.woff2").is_file() && out.join("fonts/OFL.txt").is_file());
+        // The images at their points: half their pixels.
+        let html = std::fs::read_to_string(out.join("fr/modelling.html")).unwrap();
+        assert!(html.contains(r#"shelf-01-box-tool.png" width="162" height="74""#), "{html}");
+        let _ = std::fs::remove_dir_all(&out);
+    }
+
+    #[test]
+    fn the_contents_list_every_page() {
+        let guide = guide_dir();
+        let readme = std::fs::read_to_string(guide.join("README.md")).unwrap();
+        for name in order(&guide).unwrap() {
+            assert!(readme.contains(&format!("](fr/{name}.md)")), "guide/README.md: the page {name} is not in its « Pages »");
+        }
+    }
+}

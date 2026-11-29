@@ -1,0 +1,17 @@
+[package]
+name = "skraft-guide-site"
+description = "Skraft: the user guide's pages as a web site (guide/ to HTML, published with the web app on try.skraft.app, docs/guide.md#on-the-web)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "skraft-guide-site"
+path = "src/main.rs"
+
+[dependencies]
+# The site's own words (its title, its contents, the way back to the app), from the catalogs.
+skraft-i18n.workspace = true
+# Markdown to HTML; only its HTML writer, no command line.
+pulldown-cmark = { version = "0.13.6", default-features = false, features = ["html"] }
