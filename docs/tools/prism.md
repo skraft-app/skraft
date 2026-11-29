@@ -63,6 +63,10 @@ height.
   the last corner (red, green, blue, parallels), the arrows lock the axis through it (→ red,
   ← green, ↑ blue, ↓ frees it; a beep — a word in the status bar — when the axis leaves a
   plane already set), Shift held keeps the line inferred. Each corner placed drops the locks.
+  As OCL, an endless guide, dashed, runs from the last corner through the cursor: it takes
+  the axis colour when it runs along one (a faint ink otherwise, translucent), while the side drawn keeps the
+  plane's colour — bold in the colour of the line it is held on when locked (an axis's,
+  magenta for another line Shift keeps).
   The plane, as OCL: with one corner, the box's second-corner rules (an axis plane through
   the first corner the point lies in, an edge or a guide and the first corner, a face the
   first corner lies on, else the upright plane through both); with two, the plane through

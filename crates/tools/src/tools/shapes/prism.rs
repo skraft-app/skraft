@@ -6,7 +6,8 @@
 //!   held for a face's centroid and Shift tapped then for its whole outline, the other modifier
 //!   to measure from a corner). A plane locked there stays for the whole outline.
 //! - Then each click adds a corner, inferred with the lines through the last one; the arrows
-//!   lock an axis through it. The plane follows OCL's: through the first corner as the box's
+//!   lock an axis through it; an endless guide towards the cursor takes the axis colour, the
+//!   side the plane's (bold in the held line's when locked). The plane follows OCL's: through the first corner as the box's
 //!   second corner sets it (a second corner straight off it, along its normal, kept: the
 //!   plane through that side the eye faces, as an upright edge's), then through the first two and the cursor's point, set from three
 //!   corners on (or from the first arc). From three corners, the cursor snaps to a placed corner
@@ -45,7 +46,7 @@
 use std::f64::consts::PI;
 
 use super::*;
-use crate::tools::{PointMarker, PointShape};
+use crate::tools::{Lock, PointMarker, PointShape};
 use crate::vcb::PointRef;
 use skraft_model::{GuideShape, Operation};
 
@@ -59,6 +60,9 @@ const ARC: &str = "arc";
 /// Turning: how opaque (a share of the ink's) the circle the profile's first point turns along
 /// is drawn.
 const RADIUS_CIRCLE_ALPHA: f32 = 0.35;
+/// How opaque (a share of the ink's) the guide towards the cursor is along no axis: fainter
+/// than the sides it leads.
+const GUIDE_ALPHA: f32 = 0.35;
 /// How near a placed corner (pixels) the cursor snaps to it.
 const CORNER_PX: f64 = 10.0;
 /// How near the foot of a placed corner (pixels) the cursor snaps to it (OCL's 30 px aperture,
@@ -608,6 +612,12 @@ impl PrismTool {
     }
 }
 
+/// The line the next side is held on: the arrow keys' axis or the line Shift keeps, unless it
+/// leaves a plane already set.
+fn side_lock(cx: &Cx<'_>, c: &Corners) -> Option<Lock> {
+    cx.lock().filter(|l| !c.plane_set() || dir_to_axes(cx, l.dir).dot(c.n).abs() < SQUARE)
+}
+
 impl PrismTool {
     /// The cursor's point under `px` while placing corners (§ module doc), and what it snapped to.
     fn point_at(&self, cx: &Cx<'_>, px: DVec2, c: &Corners) -> Option<(Cursor, Option<Inference>)> {
@@ -623,8 +633,7 @@ impl PrismTool {
             mid: None,
             behind: false,
         };
-        // The arrow keys' axis, unless it leaves a plane already set.
-        let lock = cx.lock().filter(|l| !c.plane_set() || dir_to_axes(cx, l.dir).dot(c.n).abs() < SQUARE);
+        let lock = side_lock(cx, c);
         // A placed corner near the cursor, once the outline can close (on the locked axis, its
         // foot).
         if self.closable(c) {
@@ -1247,7 +1256,18 @@ impl Tool for PrismTool {
                 if let Some(cur) = self.cursor {
                     let a = c.anchor(self.reversed);
                     let to = c.other_end(self.reversed);
+                    // OCL's: the endless guide from the last corner towards the cursor takes
+                    // the axis colour when it runs along one (faint ink otherwise); the side keeps the plane's,
+                    // bold in the colour of the line it is held on (an axis's, else magenta).
                     let along = axis_color(cur.p - a);
+                    let held = side_lock(cx, c).map(|l| axis_color(dir_to_axes(cx, l.dir)).unwrap_or(MAGENTA));
+                    let guide = |d: &mut Drawer<'_>| {
+                        let (o, q) = (cx.to_world(a), cx.to_world(cur.p));
+                        if let Some(dir) = (q - o).try_normalize().filter(|_| o.distance(q) >= MIN) {
+                            d.pen(Pen::guide(along.unwrap_or([INK[0], INK[1], INK[2], INK[3] * GUIDE_ALPHA])))
+                                .guide(&GuideShape::Line { origin: o, dir });
+                        }
+                    };
                     // The measurements box takes the tangent arc's radius, not the side's length.
                     let length = (!(self.mode == Mode::Tangent && c.incoming(self.reversed).is_some())).then_some(0);
                     match c.pending {
@@ -1260,7 +1280,10 @@ impl Tool for PrismTool {
                             }
                         }
                         None if self.mode == Mode::Arc => {
-                            d.pen(Pen::dimension(along.unwrap_or(color))).line(a, cur.p).length(a, cur.p, along.unwrap_or(INK), length);
+                            guide(d);
+                            d.pen(Pen::dimension(held.unwrap_or(color)).bold_if(held.is_some()))
+                                .line(a, cur.p)
+                                .length(a, cur.p, color, length);
                         }
                         None if cur.mid.is_some() && cur.on_corner.is_none() => {
                             side(d, side_points(&f, a, cur.mid, cur.p), color, dash);
@@ -1274,7 +1297,8 @@ impl Tool for PrismTool {
                             }
                         }
                         None => {
-                            d.pen(pen(along.unwrap_or(color), dash)).line(a, cur.p).length(a, cur.p, along.unwrap_or(INK), length);
+                            guide(d);
+                            d.pen(pen(held.unwrap_or(color), dash).bold_if(held.is_some())).line(a, cur.p).length(a, cur.p, color, length);
                         }
                     }
                     // Where the outline would close: from the cursor, or, on a placed corner (a
