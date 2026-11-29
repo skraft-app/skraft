@@ -249,6 +249,8 @@ impl SkraftApp {
         let mut event = None;
         // Drawn only with a document shown.
         let i = self.docs.active_index()?;
+        // The card's name: its command's, `card:view.navigator`.
+        crate::kit::handles::publish(|| format!("card:{}", id.command()), rect);
         let docs = &mut self.docs;
         egui::Area::new(egui::Id::unique(("panel", id)))
             .fixed_pos(rect.min)
@@ -679,6 +681,7 @@ impl SkraftApp {
                                     veiled,
                                     |ui| options::context_options(ui, &doc.editor, actions),
                                 );
+                                crate::kit::handles::publish(|| "context_card".into(), shown.response.rect);
                                 drawn[0] = shown.response.rect.width();
                             }
                             if has_tool {
@@ -703,6 +706,7 @@ impl SkraftApp {
                                         })
                                     },
                                 );
+                                crate::kit::handles::publish(|| "tool_card".into(), shown.response.rect);
                                 drawn[1] = shown.response.rect.width();
                             }
                             if drawn != widths {
@@ -888,6 +892,7 @@ impl SkraftApp {
             .style(crate::kit::style::menu)
             .show(|ui| ribbon::ribbon_menu(ui, &self.prefs.ribbon, actions));
         let ribbon_rect = ribbon_area.response.rect;
+        crate::kit::handles::publish(|| "ribbon".into(), ribbon_rect);
         self.ribbon_bottom = Some(ribbon_rect.bottom());
         self.ribbon_last_bottom = self.ribbon_bottom;
         (above, ribbon_rect.bottom() + margin)

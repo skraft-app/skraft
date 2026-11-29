@@ -586,7 +586,11 @@ impl eframe::App for SkraftApp {
         let mut status_top = match self.docs.active() {
             // The compact arrangement's bars instead of the status bar (docs/ui/touch.md).
             Some(_) if compact => self.compact_bars(ui, bar_room, &views, &mut actions),
-            Some(_) => egui::Panel::bottom("status").show(ui, |ui| self.status_bar(ui)).response.rect.top(),
+            Some(_) => {
+                let rect = egui::Panel::bottom("status").show(ui, |ui| self.status_bar(ui)).response.rect;
+                crate::kit::handles::publish(|| "status_bar".into(), rect);
+                rect.top()
+            }
             None => ctx.content_rect().bottom(),
         };
         self.ribbon_bottom = None;
