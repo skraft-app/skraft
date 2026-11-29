@@ -141,7 +141,7 @@ pub fn show(ctx: &egui::Context, state: &mut Option<KitGallery>, views: &[Comman
     // One width, its content's: a window egui may resize grows with a content taking the width
     // it is given, a little more at each frame.
     let width = style::window_width(ctx, WINDOW);
-    style::app_window(ctx, t!("gallery.title"), window_id(), &mut open, WINDOW, None)
+    style::app_window(ctx, t!("gallery.title"), window_id(), &mut open, WINDOW, style::WindowPlace::Top)
         .resizable([false, true])
         .min_width(width)
         .max_width(width)
@@ -175,6 +175,7 @@ pub fn show(ctx: &egui::Context, state: &mut Option<KitGallery>, views: &[Comman
         });
     if !open {
         *state = None;
+        crate::kit::style::app_window_closed(ctx, window_id());
     }
 }
 

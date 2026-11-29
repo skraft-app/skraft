@@ -175,8 +175,8 @@ stay, to look into an assembly or a part without entering it.
   the same id was unfolded in another tab or an earlier session, and pile up in egui's memory.
 - Likewise, at launch (`prune_egui_memory`), the app prunes what egui keeps on disk and never
   drops: its text fields' states (keyed by model ids for the renames and positions), the places
-  of every area ever shown (each tooltip's, each menu's: 750 in a month) but the windows the
-  user moves (preferences, journal); the app's other areas are placed every frame.
+  of every area ever shown (each tooltip's, each menu's: 750 in a month, each window's); the
+  app's areas are placed every frame, its windows each time they open.
 
 ## Entity info
 
@@ -344,7 +344,10 @@ Elsewhere:
   the same size on every row so the labels line up; the colour panel takes their style too), a
   `caption` (small, dim: a box's name under it, a menu's note), the settings'
   sections and grids, the hover texts (`Tip`); the app's windows (`app_window`: their frame, their
-  width, where they open, held under the title bar on a phone; `window_body`, their content
+  width, where they open — each time centred across the screen as it is then (`WindowPlace`:
+  the title bar at 15 % of its height, or the middle at its middle), never where they were
+  left, the app's window may have shrunk since; movable while open —, held under the title bar
+  on a phone; `window_body`, their content
   as high as its content up to 80 % of the screen, then scrolled — egui's window keeps its
   last size, 420 pt at first, and a body scrolling within it would never make it grow), a modal box's place (`modal_area`), the width of what
   floats over a narrow screen (`window_width`, `fit_width`: the toasts, the modal boxes), a

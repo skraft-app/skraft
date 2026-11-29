@@ -128,8 +128,9 @@ pub fn show(ctx: &egui::Context, open: &mut bool) -> bool {
         return check_updates;
     }
     let title = t!("menu.app.about", app = t!("start.title"));
-    let at = (egui::Align2::CENTER_CENTER, ctx.content_rect().center());
-    crate::kit::style::app_window(ctx, title, egui::Id::unique("about"), open, 420.0, Some(at)).show(ctx, |ui| {
+    let place = crate::kit::style::WindowPlace::Middle;
+    let id = egui::Id::unique("about");
+    crate::kit::style::app_window(ctx, title, id, open, 420.0, place).show(ctx, |ui| {
         crate::kit::style::window_body(ui, |ui| {
             ui.set_width(ui.available_width().min(420.0));
             ui.vertical_centered(|ui| {
@@ -176,6 +177,9 @@ pub fn show(ctx: &egui::Context, open: &mut bool) -> bool {
             });
         })
     });
+    if !*open {
+        crate::kit::style::app_window_closed(ctx, id);
+    }
     check_updates
 }
 
