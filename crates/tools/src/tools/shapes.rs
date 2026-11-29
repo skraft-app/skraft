@@ -551,10 +551,11 @@ fn plane_color(cx: &Cx<'_>, f: &Frame) -> [f32; 4] {
     }
 }
 
-/// The pen of a shape's lines, drawn over the scene: dashed (the shape drawn when an offset
-/// or a fillet makes another one, a measure) or not.
+/// The pen of a shape's lines, drawn in the scene, plain where seen and translucent long dashes
+/// where faces hide them (`x_ray`, as a measure: docs/render/drawer.md#dimensions): dashed (the
+/// shape drawn when an offset or a fillet makes another one, a measure) or not.
 fn pen(color: [f32; 4], dash: bool) -> Pen {
-    let pen = Pen::new(color).over();
+    let pen = Pen::new(color).x_ray();
     if dash { pen.dashed() } else { pen }
 }
 

@@ -93,12 +93,15 @@ hidden part keeps the anchoring of the part seen (`viewport.rs`: same stipple, s
 the dashes run on through what hides them; bold under an axis lock where the tool locks one.
 It draws the copy tools' measures and distribute's grey lines to them, the shapes' and the
 prism's measures, radii, chords and diagonals, the profile's dashed measures, Rotate's radii,
-Stretch's grip axes, measure and the line from where the interior handle is taken. Move's line
-and the tape's measure are plain where seen (`x_ray`: the gesture, the tape itself), their
+Stretch's grip axes, measure and the line from where the interior handle is taken. Move's line,
+the tape's measure and the shapes' lines (Box, Cylinder, Prism, Turn: the gauge, the outline,
+its sides) are plain where seen (`x_ray`: the gesture, the tape itself, the shape drawn), their
 hidden part the same translucent dashes. Over everything stay what is a handle or an inference:
-a shape's outline, the protractor, Stretch's interior handle, the arrow heads, the dashed lines
-from tracked points. **Why:** over everything, a measure through the part copied or stretched
-did not tell where it runs; one style for all dimensions reads the same in every tool.
+the protractor, Stretch's interior handle, the arrow heads, the dashed lines from tracked
+points. **Why:** over everything, a measure through the part copied or stretched did not tell
+where it runs; one style for all dimensions reads the same in every tool. A shape drawn over
+everything did not tell its depth either: where it goes into a part or behind it now shows,
+as the tape's measure does. The shape does not hide its own back lines (it has no faces drawn).
 
 ## Boxes
 
@@ -140,7 +143,7 @@ arc (the profile's), the filled diamond being the marker of a point on a face.
 ## What draws through it
 
 - **Shapes** (Box, Cylinder, Prism, Turn): through `Cx::axes_drawer`; `pen(color, dash)` in
-  `shapes.rs` (over the scene, dashed anchored), their measures `Pen::dimension`. Sampled curves (circles, fillets, arcs, the
+  `shapes.rs` (in the scene, `x_ray`, dashed anchored), their measures `Pen::dimension`. Sampled curves (circles, fillets, arcs, the
   turned mirror) go through `Drawer::curve`. « Dessiner dans »'s container: two boxes, dotted
   (OCL's stipple) and its corners, both `shell_on_top`, the renderer choosing the front edges.
 - **Profile**: the outline bold (closed), its cap and sides, the fillet stubs, its grips, its
