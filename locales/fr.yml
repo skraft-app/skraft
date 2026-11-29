@@ -69,6 +69,8 @@ menu:
   # The macOS app menu, titled with the app's name (%{app}).
   app:
     about: "À propos de %{app}"
+    # Opens the user guide on the web, in the interface's language (docs/guide.md#on-the-web).
+    guide: "Guide d'utilisation"
     updates: "Rechercher des mises à jour"
     services: "Services"
     hide: "Masquer %{app}"
