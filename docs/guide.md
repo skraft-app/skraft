@@ -35,7 +35,8 @@ scenario and number:
   writes `app.screenshot` at `SHOT_SIZE` (1600 × 1000) to `guide/images/fr/<shot>.png`: the
   3D view rendered again off screen as « Capturer » renders it ([Capture](ui/capture.md)),
   without the cards, framed by the largest frame of its ratio centred in the view's free
-  part — where `view.camera` `fit` puts the model.
+  part, with no margin — where `view.camera` `fit` puts the model; the pointer moved off the
+  model first, so that nothing shows hovered.
 
 **Why** JSON calls of the protocol and not Rust tests: readable beside the page, played alike
 by the tests and against the running app, and independent of the editor's API.

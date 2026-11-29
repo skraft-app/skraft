@@ -186,7 +186,8 @@ impl SkraftApp {
 
     /// `app.screenshot` at `size` (docs/control-protocol.md): the active view rendered again
     /// off screen as « Capturer » renders it (docs/ui/capture.md), its frame the largest of the
-    /// image's ratio centred in the view's free part; the theme's ground.
+    /// image's ratio centred in the view's free part, with no margin — zoom extents fills that
+    /// part, a margin would cut what it framed; the theme's ground.
     #[cfg(not(target_arch = "wasm32"))]
     fn start_framed_shot(
         &mut self,
@@ -195,7 +196,7 @@ impl SkraftApp {
         frame: &eframe::Frame,
     ) -> Result<crate::workspaces::common::viewport::capture::Shot, skraft_control::Error> {
         use skraft_control::Error;
-        use skraft_tools::tools::capture::{Background, CaptureRequest, ImageFormat, frame_in};
+        use skraft_tools::tools::capture::{Background, CaptureRequest, ImageFormat};
         if size.iter().any(|s| !(16..=8192).contains(s)) {
             return Err(Error::BadParams(format!("app.screenshot: size {size:?}, 16 to 8192 a side")));
         }
@@ -203,7 +204,11 @@ impl SkraftApp {
         let d = self.docs.active().ok_or_else(|| Error::Failed("no document open".into()))?;
         let view = d.editor.viewport_size();
         let free = d.editor.free_area().unwrap_or((glam::DVec2::ZERO, view));
-        let (min, max) = frame_in(free, Some(f64::from(size[0]) / f64::from(size[1])), None);
+        let (ratio, room) = (f64::from(size[0]) / f64::from(size[1]), free.1 - free.0);
+        let half =
+            if room.x / room.y > ratio { glam::DVec2::new(room.y * ratio, room.y) } else { glam::DVec2::new(room.x, room.x / ratio) } / 2.0;
+        let centre = (free.0 + free.1) / 2.0;
+        let (min, max) = (centre - half, centre + half);
         let request = CaptureRequest { min, max, view, size, background: Background::Theme, format: ImageFormat::Png };
         self.viewport.start_shot(state, ctx, &d.editor, &self.theme, &request).ok_or_else(|| Error::Unavailable("nothing drawn yet".into()))
     }
