@@ -63,6 +63,10 @@ A JSON file of `scenarios/`, played from an empty document:
   `around` the handles framed (a ribbon group: its `ribbon_label:…` and one of its buttons;
   `window`: all of it), `mark` the handles ringed, `number` the handles numbered. The handles:
   `ui.handles` of a running app ([docs/guide.md](../docs/guide.md#interface-images)).
+  `pointer: true`: an image of the view with the pointer left where the last input put it, for
+  what follows it (a line being drawn, a tool's hover); else it is moved off.
+  `around: "view"`: the 3D view's free part as on screen, with what is drawn over the scene —
+  grips, markers, labels, a part moved being previewed —, which the image of the view leaves out.
 - `note`: free, for whoever reads the file.
 
 Traps met so far:
@@ -72,6 +76,13 @@ Traps met so far:
   set the camera before opening it.
 - A typed height with no gesture goes along the face's normal: `-60` pushes into the part.
 - Wait for the kernel (`app.wait` `idle`) before Esc: Esc gives up a part still computed.
+- In the app, the kernel computes in the background: wait for it between two parts made (one
+  `tool.input` each, then `app.wait`), or the second is lost. Headless, it computes at once.
+- Frame the work area (`view.camera` `eye`, `target`) before drawing: in the start camera,
+  corners a few centimetres apart are a few pixels apart, and the inferences merge them.
+- An image of a change of size: one fixed camera before and after; zoom extents on each
+  would make them look alike.
+- Debug a scenario in the app: `scripts/guide-shots.sh <scenario> --show`.
 
 Play them: `cargo run -p skraft-guide -- check [scenario…]` (the tests do the same); see
 each call's answer while writing one: `cargo run -p skraft-guide -- show <scenario>`. Make

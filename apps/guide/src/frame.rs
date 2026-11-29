@@ -55,7 +55,8 @@ pub fn frame(png: &[u8], ppp: f32, ui: &UiShot, find: impl Fn(&str) -> Option<Re
                 max: [u.max[0].max(r.max[0]), u.max[1].max(r.max[1])],
             })
         })?
-        .expand(MARGIN)
+        // The view's free part is a region already: no margin over the cards beside it.
+        .expand(if ui.around.iter().any(|a| a == "view") { 0.0 } else { MARGIN })
     };
     let region = Rect {
         min: [region.min[0].max(0.0), region.min[1].max(0.0)],
