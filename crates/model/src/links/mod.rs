@@ -12,6 +12,9 @@ use crate::document::{BodySource, ComponentKind, Document, EntityPath, Id};
 use crate::ops::{Outcome, Solver};
 use crate::{Error, FastMap, FastSet, Refusal, Result, Warning};
 
+pub(crate) mod imprints;
+pub(crate) mod overlaps;
+
 /// How far (each term of the transform, mm for its translation) a source may lie from its seat
 /// and still sit in it.
 const SEATED: f64 = 1e-6;
@@ -155,7 +158,7 @@ impl Document {
     pub(crate) fn source_enters(&self, assembly: Id, link: &Link, pose: &DAffine3) -> bool {
         let Ok((from, to, _)) = self.link_pose(assembly, link) else { return false };
         let Some((lo, hi)) = self.component_bounds(to) else { return false };
-        self.part(from).is_ok_and(|p| crate::imprints::reaches(p.shape(), pose, lo, hi))
+        self.part(from).is_ok_and(|p| imprints::reaches(p.shape(), pose, lo, hi))
     }
 
     /// The linked bodies after an operation (`before` the document it was applied to): each
