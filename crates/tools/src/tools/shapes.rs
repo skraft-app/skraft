@@ -1016,9 +1016,6 @@ impl Tool for BoxTool {
                     let quad = [(0.0, 0.0), (w, 0.0), (w, w / 2.0), (0.0, w / 2.0)].map(|(x, y)| o + DVec2::new(x, y));
                     let fillet = if r > 0.0 { GAUGE_FILLET * w } else { 0.0 };
                     gauge(d, &f, &quad, gauge_offset(cx, w), fillet, plane_color(cx, &f));
-                    if snapped(&inference) {
-                        d.mark(f.o);
-                    }
                 }
                 self.first.preview(d);
             }
@@ -1361,9 +1358,6 @@ impl Tool for CylinderTool {
                     ring(d, f, w / 2.0, 0.0, color, off != 0.0);
                     if off != 0.0 {
                         ring(d, f, w / 2.0 + gauge_offset(cx, w), 0.0, color, false);
-                    }
-                    if snapped(&inference) {
-                        d.mark(f.o);
                     }
                 }
                 self.first.preview(d);

@@ -1202,9 +1202,6 @@ impl Tool for PrismTool {
         match &self.state {
             State::First if self.turning => {
                 self.preview_axis(cx, d, &[]);
-                if let Some(p) = self.aim.filter(|_| snapped(&inference)) {
-                    d.mark(p);
-                }
                 // The profile's first point: its radius from the axis, dashed and measured, and
                 // the circle it turns along, faint.
                 if let (Some(ax), Some(p)) = (self.axis, self.aim) {
@@ -1231,9 +1228,6 @@ impl Tool for PrismTool {
                     let trapezoid = [(0.0, 0.0), (w, 0.0), (w / 2.0, w / 2.0), (0.0, w / 2.0)].map(|(x, y)| DVec2::new(x, y));
                     let fillet = if cx.length(FILLET) > 0.0 { GAUGE_FILLET * w } else { 0.0 };
                     gauge(d, &f, &trapezoid, gauge_offset(cx, w), fillet, plane_color(cx, &f));
-                    if snapped(&inference) {
-                        d.mark(f.o);
-                    }
                 }
                 self.first.preview(d);
             }
@@ -1315,10 +1309,9 @@ impl Tool for PrismTool {
                     if let Some(i) = cur.on_corner {
                         corner(d, c.along[i], 6.0);
                     }
+                    // Aligned on a corner: where the tracked dash ends (no inference marks it).
                     if let Some(q) = cur.aligned {
                         d.marker(q, PointMarker::Tracked { to: Some(cur.p) });
-                    }
-                    if snapped(&inference) || cur.aligned.is_some() {
                         d.mark(cur.p);
                     }
                     // The mode by the cursor, for an arc (the inference's tip, on a bare point if
