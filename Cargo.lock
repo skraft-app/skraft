@@ -3313,6 +3313,7 @@ dependencies = [
  "serde",
  "serde_json",
  "skraft-control",
+ "skraft-guide",
  "skraft-i18n",
  "skraft-kernel",
  "skraft-model",
@@ -3342,6 +3343,23 @@ dependencies = [
  "serde_json",
  "skraft-kernel",
  "skraft-model",
+ "skraft-tools",
+]
+
+[[package]]
+name = "skraft-guide"
+version = "0.0.8"
+dependencies = [
+ "blake3",
+ "glam",
+ "image",
+ "serde",
+ "serde_json",
+ "skraft-control",
+ "skraft-i18n",
+ "skraft-kernel",
+ "skraft-model",
+ "skraft-theme",
  "skraft-tools",
 ]
 

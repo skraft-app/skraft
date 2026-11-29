@@ -5,6 +5,8 @@ mod app;
 mod commands;
 mod dialogs;
 mod docs;
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod guide_coverage;
 mod kit;
 mod prefs;
 pub mod system;

@@ -96,3 +96,7 @@ js-sys = "0.3"
 console_error_panic_hook = "0.1"
 # The browser's languages (`navigator.languages`).
 sys-locale = { version = "0.3", features = ["js"] }
+
+# The user guide's pages, read by the test that every command is in them (src/guide_coverage.rs).
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+skraft-guide.workspace = true

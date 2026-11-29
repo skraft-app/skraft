@@ -1,0 +1,98 @@
+# Commands still waiting for their page in the user guide (docs/guide.md#coverage).
+# One id per line, its label as a comment. This list only goes down: a command quoted
+# between « » in a page of guide/fr leaves it (a test says so); a new command gets its page,
+# or is added here, visibly, in its diff.
+
+file.new                    # Nouveau
+file.open                   # Ouvrir
+file.import                 # Importer
+file.export                 # Exporter
+file.save                   # Enregistrer
+file.save_as                # Enregistrer sous
+file.close                  # Fermer l'onglet
+
+app.about                   # À propos de Skraft
+app.quit                    # Quitter
+
+edit.redo                   # Rétablir
+edit.cut                    # Couper
+edit.copy                   # Copier
+edit.paste                  # Coller
+edit.paste_in_place         # Coller sur place
+edit.select_all             # Tout sélectionner
+edit.erase                  # Effacer
+edit.group_bodies           # Grouper les corps
+edit.move_out               # Sortir du groupe
+edit.imprint                # Empreindre
+edit.delete_guides          # Supprimer les guides
+
+components.purge            # Purger les inutilisés
+
+drawing.new_sheet           # Nouvelle feuille
+drawing.new_presentation    # Nouvelle présentation
+drawing.add_view            # Nouvelle vue
+drawing.project_view        # Vue projetée
+drawing.frame_view          # Cadrer la vue
+drawing.make_composition    # Créer une composition
+drawing.make_unique         # Rendre unique
+drawing.edit_composition    # Modifier la composition
+drawing.tool_text           # Texte
+drawing.tool_rect           # Rectangle
+drawing.tool_circle         # Cercle
+drawing.tool_line           # Trait
+drawing.dim_linear          # Cote
+drawing.dim_radius          # Rayon
+drawing.dim_diameter        # Diamètre
+drawing.dim_angle           # Angle
+drawing.save_template       # Enregistrer comme modèle
+drawing.export_pdf          # Exporter en PDF
+drawing.style_lines         # Traits
+drawing.style_rendered      # Rendu
+drawing.style_hybrid        # Hybride
+
+app.updates                 # Rechercher des mises à jour
+app.remote_control          # Pilotage distant
+app.journal                 # Journal
+
+view.grid                   # Grille
+view.axes                   # Axes
+view.guides                 # Guides
+view.silhouettes            # Silhouettes
+view.show_hidden            # Voir les éléments masqués
+view.show_all               # Tout afficher
+view.section                # Afficher la coupe
+view.section_clear          # Supprimer la coupe
+view.entity_info            # Panneau Infos sur l'entité
+view.materials              # Panneau Matières
+view.navigator              # Panneau Navigateur
+view.library                # Panneau Bibliothèque
+view.render_stats           # Statistiques de rendu
+view.top                    # Dessus
+view.front                  # Face
+view.right                  # Droite
+view.back                   # Arrière
+view.left                   # Gauche
+view.iso                    # Iso
+view.home                   # Page d'accueil
+view.next_tab               # Onglet suivant
+view.previous_tab           # Onglet précédent
+
+tool.erase                  # Effacer
+tool.cylinder               # Cylindre
+tool.prism                  # Prisme
+tool.turn                   # Tournage
+tool.rotate                 # Faire pivoter
+tool.copy_line              # Copier en ligne
+tool.copy_grid              # Copier en grille
+tool.distribute             # Répartir
+tool.paint                  # Peindre
+tool.sample                 # Prélever
+tool.section                # Plan de coupe
+tool.measure                # Mesurer
+tool.capture                # Capturer
+tool.union                  # Unir
+tool.difference             # Soustraire
+tool.stretch                # Étirer
+tool.reorient               # Réorienter
+tool.round                  # Arrondir
+tool.chamfer                # Chanfreiner
