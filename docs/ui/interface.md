@@ -582,7 +582,9 @@ Two levels, after SketchUp's styles.
   palette, zoom, panels, ribbon labels), the tools' settings and the settings of new models. A
   versioned JSON file of our own, `preferences.json` in the OS's configuration folder
   (`~/Library/Application Support/Skraft/` on macOS), `localStorage` in the browser; rewritten as
-  soon as a preference changes.
+  soon as a preference changes. `SKRAFT_PREFERENCES=<file>` (desktop) gives a launch a file of
+  its own instead, the window then opening at its first size: the user's preferences and window
+  untouched ([User guide](../guide.md#images)).
 - `#[serde(default)]` everywhere: an older or partial file loads, a new setting needs no
   migration.
 - **Preferences** window (Cmd/Ctrl+,): *General* tab (language, reopen documents at launch,
