@@ -25,8 +25,9 @@ pub enum Step {
     /// answer (numbers to 1e-6 near, objects by the keys given).
     Call { method: String, params: Value, expect: Map<String, Value> },
     /// An image, `guide/images/<language>/<name>.png`: the 3D view, or with `ui` a part of the
-    /// window — where to click.
-    Shot { name: String, ui: Option<UiShot> },
+    /// window — where to click. `pointer`: the view's image with the pointer left where the last
+    /// input put it — a preview that follows it, a tool's hover —, else moved off the model.
+    Shot { name: String, ui: Option<UiShot>, pointer: bool },
 }
 
 /// An image of the interface (docs/guide.md#interface-images): the window framed on a region,
@@ -58,6 +59,8 @@ struct RawStep {
     mark: Vec<String>,
     #[serde(default)]
     number: Vec<String>,
+    #[serde(default)]
+    pointer: bool,
     /// What the step is for, for whoever reads the file.
     #[allow(dead_code)]
     note: Option<String>,
@@ -103,11 +106,14 @@ impl Scenario {
             .map(|(i, s)| {
                 let ui_fields = s.around.is_some() || !s.mark.is_empty() || !s.number.is_empty();
                 match (s.call, s.shot) {
-                    (Some(_), None) if ui_fields => Err(format!("step {}: around, mark, number are a shot's", i + 1)),
+                    (Some(_), None) if ui_fields || s.pointer => Err(format!("step {}: around, mark, number, pointer are a shot's", i + 1)),
                     (Some(method), None) => Ok(Step::Call { method, params: s.params, expect: s.expect }),
                     (None, Some(name)) if s.params.is_null() && s.expect.is_empty() => {
                         if !is_shot_name(&name) {
                             return Err(format!("step {}: shot {name:?}: lowercase letters, digits and - only", i + 1));
+                        }
+                        if s.pointer && ui_fields {
+                            return Err(format!("step {}: pointer is for an image of the view, not around", i + 1));
                         }
                         let ui = match s.around {
                             Some(around) => {
@@ -120,7 +126,7 @@ impl Scenario {
                             None if ui_fields => return Err(format!("step {}: mark and number need around", i + 1)),
                             None => None,
                         };
-                        Ok(Step::Shot { name, ui })
+                        Ok(Step::Shot { name, ui, pointer: s.pointer })
                     }
                     (None, Some(_)) => Err(format!("step {}: a shot takes no params nor expect", i + 1)),
                     _ => Err(format!("step {}: one of call or shot", i + 1)),
@@ -146,8 +152,19 @@ fn is_shot_name(name: &str) -> bool {
 /// Where a scenario is played: an editor of its own ([`Headless`]) or the app.
 pub trait Target {
     fn call(&mut self, call: &Call) -> Outcome;
-    /// Takes the image `name`: the view as it is, or with `ui` the window's region.
-    fn shot(&mut self, name: &str, ui: Option<&UiShot>) -> Result<(), String>;
+    /// Takes the image `name`: the view as it is, or with `ui` the window's region; `pointer`:
+    /// the pointer left where it is.
+    fn shot(&mut self, name: &str, ui: Option<&UiShot>, pointer: bool) -> Result<(), String>;
+}
+
+impl<T: Target + ?Sized> Target for &mut T {
+    fn call(&mut self, call: &Call) -> Outcome {
+        (**self).call(call)
+    }
+
+    fn shot(&mut self, name: &str, ui: Option<&UiShot>, pointer: bool) -> Result<(), String> {
+        (**self).shot(name, ui, pointer)
+    }
 }
 
 /// Plays `scenario` on `target`, step by step; the first one failing stops it, named.
@@ -169,7 +186,7 @@ pub fn play(scenario: &Scenario, target: &mut dyn Target) -> Result<(), String> 
                     }
                 }
             }
-            Step::Shot { name, ui } => target.shot(name, ui.as_ref()).map_err(at)?,
+            Step::Shot { name, ui, pointer } => target.shot(name, ui.as_ref(), *pointer).map_err(at)?,
         }
     }
     Ok(())
@@ -222,7 +239,7 @@ impl Target for Headless {
         }
     }
 
-    fn shot(&mut self, _: &str, _: Option<&UiShot>) -> Result<(), String> {
+    fn shot(&mut self, _: &str, _: Option<&UiShot>, _: bool) -> Result<(), String> {
         Ok(())
     }
 }
@@ -244,7 +261,8 @@ mod tests {
             s.steps[2],
             Step::Shot {
                 name: "t-02".into(),
-                ui: Some(UiShot { around: vec!["ribbon".into()], mark: vec!["ribbon:tool.box".into()], number: vec![] })
+                ui: Some(UiShot { around: vec!["ribbon".into()], mark: vec!["ribbon:tool.box".into()], number: vec![] }),
+                pointer: false,
             }
         );
         for bad in [

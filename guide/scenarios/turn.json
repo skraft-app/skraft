@@ -1,0 +1,20 @@
+{
+  "summary": "A turned leg: an upright axis, a half profile beside it, turned a whole turn (guide/fr/turn.md).",
+  "steps": [
+    { "call": "tool.input", "params": { "inputs": [{ "tool": "turn" }] } },
+    { "shot": "turn-01-tool", "around": ["ribbon_label:modelling/build/draw", "ribbon:tool.turn"], "mark": ["ribbon:tool.turn"] },
+    { "note": "Seen from the front: the profile is drawn in the plane through the axis facing the eye.",
+      "call": "view.camera", "params": { "perspective": false, "view": "front", "height": 700 } },
+    { "note": "The axis: from the origin, 600 up.",
+      "call": "tool.input", "params": { "inputs": [{ "click": { "at": [0, 0, 0] } }, { "click": { "at": [0, 0, 600] } }] } },
+    { "note": "The half profile, in the plane through the axis and its first point, closed on it.",
+      "call": "tool.input", "params": { "inputs": [
+        { "click": { "at": [30, 0, 0] } }, { "click": { "at": [30, 0, 350] } }, { "click": { "at": [12, 0, 600] } },
+        { "click": { "at": [0, 0, 600] } }, { "click": { "at": [0, 0, 0] } }, { "key": { "name": "enter" } }, { "tool": "select" } ] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "note": "A cylinder 30 in radius, 350 high, then a cone up to 12 at 600.",
+      "call": "model.geometry", "expect": { "/total": 1, "/parts/0/volume": 1357168.03 } },
+    { "call": "view.camera", "params": { "perspective": true, "view": "iso", "fit": true } },
+    { "shot": "turn-02-leg" }
+  ]
+}

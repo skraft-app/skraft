@@ -1,0 +1,13 @@
+{
+  "summary": "A table leg: a cylinder 40 across, 700 high (guide/fr/cylinder.md).",
+  "steps": [
+    { "call": "tool.input", "params": { "inputs": [{ "tool": "cylinder" }] } },
+    { "shot": "cylinder-01-tool", "around": ["ribbon_label:modelling/build/draw", "ribbon:tool.cylinder"], "mark": ["ribbon:tool.cylinder"] },
+    { "note": "The centre on the ground, the radius typed with the height.",
+      "call": "tool.input", "params": { "inputs": [{ "click": { "at": [0, 0, 0] } }, { "vcb": "20;700" }, { "tool": "select" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "call": "model.geometry", "expect": { "/total": 1, "/parts/0/dims": [700, 40, 40] } },
+    { "call": "view.camera", "params": { "view": "iso", "fit": true } },
+    { "shot": "cylinder-02-leg" }
+  ]
+}

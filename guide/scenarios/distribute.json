@@ -1,0 +1,27 @@
+{
+  "summary": "Five slats spread evenly between two posts (guide/fr/copies.md).",
+  "steps": [
+    { "note": "Two posts, 40 × 40, 400 high, 1000 apart outside to outside; a slat 20 × 40 in line with them, outside.",
+      "call": "view.camera", "params": { "perspective": true, "eye": [1300, -1300, 1100], "target": [600, 0, 0] } },
+    { "call": "tool.input", "params": { "inputs": [{ "tool": "box" }, { "click": { "at": [0, 0, 0] } }, { "vcb": "40;40" }, { "vcb": "400" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "call": "tool.input", "params": { "inputs": [{ "click": { "at": [960, 0, 0] } }, { "vcb": "40;40" }, { "vcb": "400" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "call": "tool.input", "params": { "inputs": [{ "click": { "at": [1200, 0, 0] } }, { "vcb": "20;40" }, { "vcb": "400" }, { "tool": "select" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "call": "view.camera", "params": { "view": "iso", "fit": true } },
+    { "call": "tool.input", "params": { "inputs": [{ "tool": "distribute" }] } },
+    { "shot": "distribute-01-tool", "around": ["ribbon_label:modelling/build/handle", "ribbon:tool.distribute"], "mark": ["ribbon:tool.distribute"] },
+    { "note": "The slat, the first measure point on one post's inner face, 5x typed, the second on the other's.",
+      "call": "tool.input", "params": { "inputs": [{ "click": { "at": [1210, 0, 200] } }, { "click": { "at": [40, 0, 0] } }, { "vcb": "5x" }, { "hover": { "at": [960, 0, 0] } }] } },
+    { "note": "On the other post's corner: the five slats previewed between the two points.",
+      "shot": "distribute-02-preview", "around": "view" },
+    { "call": "tool.input", "params": { "inputs": [{ "click": { "at": [960, 0, 0] } }, { "tool": "select" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "note": "Six equal gaps of 136.67 between the posts' 920.",
+      "call": "model.geometry", "params": { "volume": false },
+      "expect": { "/total": 7, "/parts/2/bounds/world/min": [176.6666667, 0, 0] } },
+    { "call": "view.camera", "params": { "view": "iso", "fit": true } },
+    { "shot": "distribute-03-slats" }
+  ]
+}

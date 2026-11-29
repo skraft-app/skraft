@@ -1,0 +1,21 @@
+{
+  "summary": "An L-shaped bracket: a profile drawn point by point, closed, given its thickness (guide/fr/prism.md).",
+  "steps": [
+    { "call": "tool.input", "params": { "inputs": [{ "tool": "prism" }] } },
+    { "shot": "prism-01-tool", "around": ["ribbon_label:modelling/build/draw", "ribbon:tool.prism"], "mark": ["ribbon:tool.prism"] },
+    { "note": "The work area in view: its corners well apart on screen.",
+      "call": "view.camera", "params": { "perspective": true, "eye": [560, -440, 600], "target": [60, 60, 0] } },
+    { "note": "The profile's corners on the ground, the last click on the first point closing it.",
+      "call": "tool.input", "params": { "inputs": [
+        { "click": { "at": [0, 0, 0] } }, { "click": { "at": [300, 0, 0] } }, { "click": { "at": [300, 60, 0] } },
+        { "click": { "at": [60, 60, 0] } }, { "click": { "at": [60, 300, 0] } }, { "click": { "at": [0, 300, 0] } } ] } },
+    { "shot": "prism-02-profile", "pointer": true },
+    { "call": "tool.input", "params": { "inputs": [{ "click": { "at": [0, 0, 0] } }] } },
+    { "note": "Its thickness.",
+      "call": "tool.input", "params": { "inputs": [{ "vcb": "18" }, { "tool": "select" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "call": "model.geometry", "expect": { "/total": 1, "/parts/0/volume": 583200 } },
+    { "call": "view.camera", "params": { "view": "iso", "fit": true } },
+    { "shot": "prism-03-bracket" }
+  ]
+}

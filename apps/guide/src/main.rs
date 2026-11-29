@@ -32,9 +32,9 @@ impl<T: Target> Target for Showing<T> {
         outcome
     }
 
-    fn shot(&mut self, name: &str, ui: Option<&skraft_guide::UiShot>) -> Result<(), String> {
+    fn shot(&mut self, name: &str, ui: Option<&skraft_guide::UiShot>, pointer: bool) -> Result<(), String> {
         println!("shot {name}{}", ui.map_or(String::new(), |u| format!(" (around {})", u.around.join(" + "))));
-        self.0.shot(name, ui)
+        self.0.shot(name, ui, pointer)
     }
 }
 
@@ -79,6 +79,9 @@ fn run(args: Vec<String>) -> Result<bool, String> {
     if command == "ping" {
         return App::connect(port.expect("asked"), guide_dir().join("images").join(&language)).map(|_| true);
     }
+    // `shots --show`: each answer of the app printed, as `show` does headless.
+    let show = rest.iter().any(|a| a == "--show");
+    rest.retain(|a| a != "--show");
     let chosen = chosen(&rest)?;
     if command == "show" {
         let [s] = chosen.as_slice() else { return Err(USAGE.into()) };
@@ -95,6 +98,7 @@ fn run(args: Vec<String>) -> Result<bool, String> {
     let mut all_played = true;
     for s in &chosen {
         let played = match &mut app {
+            Some(app) if show => app.fresh_document().and_then(|_| play(s, &mut Showing(&mut *app))),
             Some(app) => app.fresh_document().and_then(|_| play(s, app)),
             None => play(s, &mut Headless::default()),
         };

@@ -76,15 +76,18 @@ impl Target for App {
         skraft_control::server::call(self.port, &self.token, call)
     }
 
-    fn shot(&mut self, name: &str, ui: Option<&UiShot>) -> Result<(), String> {
+    fn shot(&mut self, name: &str, ui: Option<&UiShot>, pointer: bool) -> Result<(), String> {
         self.json("app.wait", json!({ "idle": true }))?;
         // The kernel done, the view drawn again with it: a few frames.
         std::thread::sleep(Duration::from_millis(400));
         let png = match ui {
             None => {
-                // The pointer off the model, as a user's looking at it: nothing hovered.
-                self.json("tool.input", json!({ "inputs": [{ "hover": { "px": [4, 4] } }] }))?;
-                std::thread::sleep(Duration::from_millis(150));
+                // The pointer off the model, as a user's looking at it: nothing hovered — unless
+                // the image is of what follows it.
+                if !pointer {
+                    self.json("tool.input", json!({ "inputs": [{ "hover": { "px": [4, 4] } }] }))?;
+                    std::thread::sleep(Duration::from_millis(150));
+                }
                 self.png("app.screenshot", json!({ "size": SHOT_SIZE }))?
             }
             Some(ui) => {
@@ -92,8 +95,27 @@ impl Target for App {
                 let listed = self.json("ui.handles", json!({}))?;
                 let ppp = listed["pixels_per_point"].as_f64().unwrap_or(1.0) as f32;
                 let handles = listed["handles"].as_array().cloned().unwrap_or_default();
+                // `view`: the 3D view's free part — the window's pixels, with what is drawn over
+                // the scene (grips, markers, labels) —, its rect in the window's points.
+                let view = match ui.around.iter().any(|a| a == "view") {
+                    true => {
+                        let camera = self.json("view.camera", Value::Null)?;
+                        let viewport = handles.iter().find(|h| h["name"] == "viewport").ok_or("no viewport drawn")?;
+                        let origin = [viewport["min"][0].as_f64().unwrap_or(0.0), viewport["min"][1].as_f64().unwrap_or(0.0)];
+                        let free = &camera["free_area"];
+                        let at = |k: &str, i: usize| free[k][i].as_f64().map(|v| (v + origin[i]) as f32);
+                        Some(Rect {
+                            min: [at("min", 0).ok_or("no free area")?, at("min", 1).ok_or("no free area")?],
+                            max: [at("max", 0).ok_or("no free area")?, at("max", 1).ok_or("no free area")?],
+                        })
+                    }
+                    false => None,
+                };
                 let window = self.png("ui.screenshot", Value::Null)?;
                 let find = |name: &str| {
+                    if name == "view" {
+                        return view;
+                    }
                     let h = handles.iter().find(|h| h["name"] == name)?;
                     let at = |k: &str, i: usize| h[k][i].as_f64().map(|v| v as f32);
                     Some(Rect { min: [at("min", 0)?, at("min", 1)?], max: [at("max", 0)?, at("max", 1)?] })

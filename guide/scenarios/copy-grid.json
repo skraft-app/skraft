@@ -1,0 +1,21 @@
+{
+  "summary": "A tile copied in a grid, 120 apart both ways: 4 by 3 (guide/fr/copies.md).",
+  "steps": [
+    { "note": "A tile: 100 × 100, 10 thick.",
+      "call": "tool.input", "params": { "inputs": [{ "tool": "box" }, { "click": { "at": [0, 0, 0] } }, { "vcb": "100;100" }, { "vcb": "10" }, { "tool": "select" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "call": "view.camera", "params": { "view": "iso", "fit": true } },
+    { "call": "tool.input", "params": { "inputs": [{ "tool": "copy_grid" }, { "option": { "key": "measure", "value": { "choice": "centered" } } }] } },
+    { "shot": "copy-grid-01-tool", "around": ["ribbon_label:modelling/build/handle", "ribbon:tool.copy_grid"], "mark": ["ribbon:tool.copy_grid"] },
+    { "note": "Room for the grid in view.",
+      "call": "view.camera", "params": { "perspective": true, "eye": [700, -620, 760], "target": [150, 110, 0] } },
+    { "note": "The tile, the mouse taken towards where the grid goes, 120;120 typed: one copy each way and the diagonal; then 3x;2x: three more along red, two along green.",
+      "call": "tool.input", "params": { "inputs": [{ "click": { "at": [50, 50, 10] } }, { "hover": { "at": [300, 250, 0] } }] } },
+    { "shot": "copy-grid-02-preview", "around": "view" },
+    { "call": "tool.input", "params": { "inputs": [{ "vcb": "120;120" }, { "vcb": "3x;2x" }, { "tool": "select" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "call": "model.geometry", "params": { "volume": false }, "expect": { "/total": 12 } },
+    { "call": "view.camera", "params": { "view": "iso", "fit": true } },
+    { "shot": "copy-grid-03-tiles" }
+  ]
+}

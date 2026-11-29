@@ -36,7 +36,8 @@ scenario and number:
   3D view rendered again off screen as « Capturer » renders it ([Capture](ui/capture.md)),
   without the cards, framed by the largest frame of its ratio centred in the view's free
   part, with no margin — where `view.camera` `fit` puts the model; the pointer moved off the
-  model first, so that nothing shows hovered.
+  model first, so that nothing shows hovered, unless the shot says `pointer` (what follows the
+  pointer is the image: a line being drawn, a protractor, a tool's hover).
 
 **Why** JSON calls of the protocol and not Rust tests: readable beside the page, played alike
 by the tests and against the running app, and independent of the editor's API.
@@ -75,7 +76,11 @@ point whatever the screen's density (resampled otherwise).
   "around": ["ribbon_label:modelling/build/draw", "ribbon:tool.box"], "mark": ["ribbon:tool.box"] }
 ```
 
-A ribbon group is framed by its label, as wide as the group, and one of its buttons. The
+A ribbon group is framed by its label, as wide as the group, and one of its buttons. `view` is
+the 3D view's free part, as on screen (`view.camera`'s `free_area` from the `viewport`
+handle), with no margin: what is drawn over the scene — grips, markers, labels, a part moved
+being previewed — is there, which the image of the view, rendered again off screen, leaves
+out. The
 screen's regions have handles of their own: `ribbon`, `card:<its command>`, `context_card`,
 `tool_card`, `status_bar` ([Control protocol](control-protocol.md)).
 

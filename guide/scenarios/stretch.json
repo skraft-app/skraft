@@ -1,0 +1,32 @@
+{
+  "summary": "A rail with a hole near each end, stretched: the holes keep their place from the ends (guide/fr/stretch.md).",
+  "steps": [
+    { "note": "A rail: 600 × 80, 20 thick.",
+      "call": "tool.input", "params": { "inputs": [{ "tool": "box" }, { "click": { "at": [0, 0, 0] } }, { "vcb": "600;80" }, { "vcb": "20" }, { "tool": "select" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "call": "view.camera", "params": { "view": "iso", "fit": true } },
+    { "note": "Opened, a hole through near each end: cylinders 8 in radius pushed 20 in.",
+      "call": "tool.input", "params": { "inputs": [{ "double_click": { "at": [300, 40, 20] } }, { "tool": "cylinder" },
+        { "click": { "at": [50, 40, 20] } }, { "vcb": "8;-20" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "call": "tool.input", "params": { "inputs": [{ "click": { "at": [550, 40, 20] } }, { "vcb": "8;-20" }, { "tool": "select" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "call": "context.close" },
+    { "call": "context.select", "params": { "ids": [] } },
+    { "note": "One camera for the rail before and after: room for 800, so that the lengthening shows.",
+      "call": "view.camera", "params": { "perspective": true, "eye": [610, -1190, 975], "target": [260, 60, 0] } },
+    { "shot": "stretch-01-rail" },
+    { "call": "tool.input", "params": { "inputs": [{ "tool": "stretch" }] } },
+    { "shot": "stretch-02-tool", "around": ["ribbon_label:modelling/build/reshape", "ribbon:tool.stretch"], "mark": ["ribbon:tool.stretch"] },
+    { "note": "The rail: its grips, one on each face, and a cutter across its middle; the pointer on the grip of its right end, along red.",
+      "call": "tool.input", "params": { "inputs": [{ "click": { "at": [300, 40, 20] } }, { "hover": { "at": [600, 40, 10] } }] } },
+    { "shot": "stretch-03-grips", "around": "view" },
+    { "note": "The grip at its right end, then its overall length typed: 800.",
+      "call": "tool.input", "params": { "inputs": [{ "click": { "at": [600, 40, 10] } }, { "vcb": "800" }, { "tool": "select" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "note": "800 long, each hole still 50 from its end.",
+      "call": "model.geometry", "expect": { "/parts/0/dims": [800, 80, 20], "/parts/0/bodies/1/placement/translation": [50, 40, 0], "/parts/0/bodies/2/placement/translation": [750, 40, 0] } },
+    { "call": "context.select", "params": { "ids": [] } },
+    { "shot": "stretch-04-stretched" }
+  ]
+}
