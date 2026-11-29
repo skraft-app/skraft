@@ -215,7 +215,7 @@ parts the marker from the edges it sits on), and violet is kept for the temporar
 gallery):
 
 - points, discs: endpoint and a corner of the box of what the tool takes (green), midpoint
-  (cyan), centre (pink, with a small cross), origin (orange, on a wider cross); a third alone a
+  (cyan), centre (pink, with a small cross), origin (orange); a third alone a
   (yellow) triangle;
 - on a curve, a square: on an edge (red), on a line or a guide (in its colour); on a face, a
   blue diamond;

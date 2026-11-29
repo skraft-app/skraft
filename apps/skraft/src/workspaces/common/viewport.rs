@@ -1935,7 +1935,7 @@ fn paint_inference(
         InferKind::TrackedMiddle => Some(Marker::TrackedMiddle { aimed: true }),
         InferKind::BoxCorner => Some(Marker::Point(color(theme.endpoint))),
         InferKind::Center => Some(Marker::Center(color(theme.center))),
-        InferKind::Origin => Some(Marker::Origin(color(theme.origin))),
+        InferKind::Origin => Some(Marker::Point(color(theme.origin))),
         // Where two cross: a line's colour when one is there (the first of two, the start
         // point's), else a guide circle's, else the edges'.
         InferKind::OnTwoLines(..) | InferKind::OnEdgeAndLine(_) | InferKind::OnGuideAndLine(_) | InferKind::OnFaceAndLine(_) => {
