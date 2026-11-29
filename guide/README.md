@@ -1,0 +1,87 @@
+# The user guide
+
+How to use Skraft, for its users — not how it is built (that is [docs/](../docs/README.md)).
+French is the reference (`fr/`); the other languages are translated from it, segment by
+segment, with `/translate-guide <language>` (`en/`). How the guide is checked and its images
+made: [docs/guide.md](../docs/guide.md).
+
+```
+guide/
+  fr/<page>.md            a page, plain Markdown, readable as it is
+  en/<page>.md            its translation, each segment under its French one's mark
+  scenarios/<name>.json   what a page shows, played over the control protocol
+  images/<lang>/<shot>.png  the images, made from the scenarios, never by hand
+  undocumented.txt        the commands still waiting for their page
+```
+
+## Writing a page
+
+- **For anyone**: no prior 3D software assumed, no words of the code (no « B-rep », no
+  « record »). Say what the user does and what it gives them.
+- **The interface's words, exactly**: a button, tool, option or field is named as the app
+  shows it, between « », taken from `locales/fr.yml`; a test checks each one. « » are for
+  the interface's words only: other quotes are "…".
+- **Every image comes from a scenario**: a `shot` step names it; the page shows it as
+  `![…](../images/fr/<shot>.png)`. A test checks every image is a shot, made, and every shot
+  shown.
+- **What the page tells the user to do is a scenario**: the same clicks, the same values, so
+  that `cargo test --workspace` fails when the page no longer holds.
+
+## A feature brings its page
+
+Every command (a tool, an action, a panel, a view) is quoted by its label between « » in a
+page, or listed in `undocumented.txt` — a list that only goes down. A new command fails the
+tests until a page quotes it: write its page, with its scenario and images, in its branch.
+
+## Writing a scenario
+
+A JSON file of `scenarios/`, played from an empty document:
+
+```json
+{
+  "summary": "What it makes, in a sentence (English).",
+  "steps": [
+    { "note": "Why this step.",
+      "call": "tool.input", "params": { "inputs": [{ "tool": "box" }, { "click": { "at": [0, 0, 0] } }] },
+      "expect": { "/tool": "box" } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "shot": "boite-01-faite" }
+  ]
+}
+```
+
+- `call` + `params`: a method of the [control protocol](../docs/control-protocol.md), one
+  an editor answers alone (`tool.*`, `model.*`, `view.*`, `context.*`, `components.*`) or
+  `app.wait`, `app.state` (the editor's part of it: tool, selection, level open).
+- `expect`: JSON pointers into the answer and their values; numbers to 1e-6 near, objects by
+  the keys given.
+- `shot`: an image of the view as it is, named `<scenario>-<nn>-<what>` (lowercase, digits, -),
+  unique across the guide. With `around`, a part of the window instead — where to click:
+  `around` the handles framed (a ribbon group: its `ribbon_label:…` and one of its buttons;
+  `window`: all of it), `mark` the handles ringed, `number` the handles numbered. The handles:
+  `ui.handles` of a running app ([docs/guide.md](../docs/guide.md#interface-images)).
+- `note`: free, for whoever reads the file.
+
+Traps met so far:
+- A click is aimed through the camera: a solid in front of the point takes it. Frame the view
+  (`view.camera` `fit`) after drawing aside, and aim at points nothing hides.
+- In an open part, `view.camera` is in the part's axes and its up is the part's blue axis:
+  set the camera before opening it.
+- A typed height with no gesture goes along the face's normal: `-60` pushes into the part.
+- Wait for the kernel (`app.wait` `idle`) before Esc: Esc gives up a part still computed.
+
+Play them: `cargo run -p skraft-guide -- check [scenario…]` (the tests do the same); see
+each call's answer while writing one: `cargo run -p skraft-guide -- show <scenario>`. Make
+their images again: `scripts/guide-shots.sh [scenario…]` (launches the app, French, light
+theme, your preferences untouched); commit them with the page.
+
+## Translating
+
+Change the French only; then `/translate-guide en` translates what changed (the tests fail
+until it is). Never edit a translation's `<!-- src: … -->` marks by hand.
+
+## Pages
+
+- [L'écran de Skraft](fr/ecran.md) · [The Skraft window](en/ecran.md)
+- [Le principe de modélisation](fr/principe.md) · [How Skraft models](en/principe.md)
+- [Dessiner une boîte](fr/boite.md) · [Drawing a box](en/boite.md)

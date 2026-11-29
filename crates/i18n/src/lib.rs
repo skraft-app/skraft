@@ -60,6 +60,19 @@ const REFERENCE: &str = "$t(";
 /// References inside references, at most (beyond, a cycle: the tests forbid them).
 const MAX_DEPTH: usize = 8;
 
+/// Every text of `locale` by key, its references resolved, as the app shows them (the
+/// placeholders left): what the user guide's pages quote (docs/guide.md#checks), what the tests
+/// compare.
+pub fn texts(locale: &str) -> std::collections::BTreeMap<String, String> {
+    _rust_i18n_backend()
+        .messages_for_locale(locale)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|(k, _)| !k.starts_with('_')) // the file's own fields (`_version`)
+        .map(|(k, v)| (k.into_owned(), resolve(locale, &v)))
+        .collect()
+}
+
 /// `text` with each `$t(key)` replaced by the text of `key` in `locale`, itself resolved:
 /// `"$t(common.undo) %{op}"` → `"Annuler %{op}"`. The placeholders are left for the caller to
 /// fill, those of the texts taken in included. An unknown key is left as written.

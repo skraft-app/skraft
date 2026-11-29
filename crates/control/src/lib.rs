@@ -149,7 +149,12 @@ pub fn methods() -> Vec<Method> {
             false,
             schema::<WorkspaceParams>,
         ),
-        m("app.screenshot", "The viewport, as a PNG.", false, schema::<NoParams>),
+        m(
+            "app.screenshot",
+            "The viewport, as a PNG: as drawn, or rendered again at a size and framed (`size`).",
+            false,
+            schema::<ScreenshotParams>,
+        ),
         m(
             "context.open",
             "Opens, in turn, each of `ids` from the level open, as a double-click: an occurrence of the assembly edited (edited), of a part (opened), a group or a body node of the part or group open (opened). Refused at the first that cannot be.",

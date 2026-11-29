@@ -1,0 +1,131 @@
+# Le principe de modélisation
+
+Skraft dessine des **solides** : de vrais volumes fermés, pas des surfaces assemblées. Un trou
+reste rond, une pièce connaît toujours son volume et ses dimensions exactes. Cette page
+présente les quelques idées sur lesquelles tout repose, en construisant une petite étagère :
+deux montants, trois tablettes et une découpe au pied des montants.
+
+Pour se repérer dans la fenêtre : [L'écran de Skraft](ecran.md).
+
+Les longueurs sont en millimètres. Une valeur se tape au clavier pendant qu'un outil est en
+cours, puis Entrée : on n'a pas besoin de cliquer dans une case.
+
+## 1. Tout ce qu'on dessine est une pièce
+
+Dans l'onglet « Construire », groupe « Dessiner », choisir « Boîte ».
+
+![« Boîte » dans le groupe « Dessiner » du ruban](../images/fr/etagere-01-outil-boite.png)
+
+Cliquer un premier coin sur le sol, taper `18;300` puis Entrée pour la base, puis `800` et
+Entrée pour la hauteur.
+
+![Le premier montant : 18 × 300 × 800](../images/fr/etagere-02-montant.png)
+
+Ce rectangle en volume est déjà une **pièce** : un objet à part entière, avec sa longueur, sa
+largeur et son épaisseur, que la « Liste des pièces » comptera. Il n'y a pas de géométrie libre
+dans Skraft : pas de traits ni de faces isolés qu'il faudrait ensuite regrouper. Chaque forme
+dessinée devient une pièce, et une pièce ne se mélange jamais avec sa voisine, même si elles se
+touchent.
+
+## 2. Les copies d'une pièce restent liées
+
+Choisir « Déplacer », dans le groupe « Manipuler ».
+
+![« Déplacer » dans le groupe « Manipuler » du ruban](../images/fr/etagere-03-outil-deplacer.png)
+
+Cliquer le montant, puis son coin au sol comme point de départ. Taper une fois la touche de
+copie (Option sur Mac, Ctrl ailleurs) : on déplace maintenant une copie. Taper `<582;0;0>` et
+Entrée : la copie se pose 582 plus loin sur l'axe rouge.
+
+![Deux montants, deux exemplaires de la même pièce](../images/fr/etagere-04-deux-montants.png)
+
+Ces deux montants ne sont pas deux pièces mais **deux exemplaires de la même pièce**. Tout ce
+qu'on change dans l'un se retrouve dans l'autre, et la « Liste des pièces » compte une pièce en
+quantité 2. On le verra à l'étape 5.
+
+Écrire `<dx;dy;dz>` déplace de ces distances sur les axes rouge, vert et bleu. Une simple
+longueur, comme `582`, déplace dans la direction où l'on a amené la souris.
+
+## 3. Placer les tablettes
+
+Dessiner une « Boîte » à côté, sur le sol : `564;280`, puis `18`. Avec « Déplacer », la prendre
+par son coin avant gauche et la poser en cliquant le coin intérieur du premier montant, au sol.
+Elle reste sélectionnée : cliquer de nouveau ce coin, taper `<0;0;80>`, et elle monte de 80.
+
+Pour les deux autres tablettes, cliquer encore son coin, taper la touche de copie puis
+`<0;0;351>` : une copie apparaît 351 plus haut. Taper alors `2x` : il y a maintenant deux copies
+au même intervalle.
+
+![Trois tablettes entre les montants](../images/fr/etagere-05-tablettes.png)
+
+Les trois tablettes sont, elles aussi, trois exemplaires d'une même pièce.
+
+## 4. Une pièce est faite de solides qui ajoutent et qui enlèvent
+
+On veut une découpe au pied de chaque montant, à l'avant, pour loger une plinthe. Double-cliquer
+le montant de gauche : la pièce **s'ouvre**. Le reste du modèle s'estompe, le montant apparaît
+en transparence et ses propres axes remplacent ceux du modèle.
+
+Dans une pièce ouverte, ce qu'on dessine ne crée pas une nouvelle pièce : la forme devient un
+**solide de la pièce**. Choisir « Boîte », cliquer le coin avant du montant au sol, puis le
+point à 18 de large et 80 de haut sur sa face avant, et taper `-60` : une hauteur négative
+enfonce la forme dans la pièce, sur 60.
+
+![Le montant ouvert : la boîte dessinée est un usinage](../images/fr/etagere-08-usinage.png)
+
+Cette boîte est un « Usinage » : elle **enlève** de la matière. Une pièce est ainsi faite de
+solides de trois sortes :
+
+- un « Brut » ajoute de la matière : c'est le premier solide de chaque pièce ;
+- un « Usinage » en enlève : une découpe, un trou, une rainure ;
+- une « Intersection » ne garde que ce qui est dedans.
+
+Dans une pièce ouverte, le choix « Solide », dans les options de l'outil, dit ce que fera la
+forme dessinée : « Enlever » (le choix par défaut à chaque ouverture), « Ajouter » ou
+« Intersecter ».
+
+![« Solide » dans les options de la « Boîte » : « Enlever » est choisi](../images/fr/etagere-06-solide.png)
+
+Ces solides restent là, chacun avec sa forme et sa place. Un usinage se déplace, se modifie ou
+se supprime après coup ; le supprimer rebouche la découpe. Peu importe l'ordre dans lequel ils
+ont été dessinés : chaque usinage enlève de la matière à tous les bruts de la pièce.
+
+Pour refermer la pièce, cliquer à côté d'elle, ou taper Échap avec « Sélectionner ».
+
+## 5. Les copies suivent
+
+![Les deux montants ont la découpe](../images/fr/etagere-09-copies.png)
+
+La découpe a été dessinée dans un seul montant, mais les deux l'ont : ce sont deux exemplaires
+de la même pièce. C'est ce qui permet de dessiner une fois ce qui se répète.
+
+Quand un seul exemplaire doit changer, la « Portée », dans la carte sous le ruban, le décide
+pendant que la pièce est ouverte : « Tous les exemplaires » (par défaut à chaque ouverture) ou
+« Celui-ci », qui en fait une pièce à part.
+
+![« Portée » : « Celui-ci » pour ne changer que cet exemplaire](../images/fr/etagere-07-portee.png)
+
+« Faire une pièce à part » (onglet « Assembler », groupe « Composants ») sépare l'exemplaire
+sélectionné à tout moment.
+
+## Assembler les pièces
+
+Pour garder l'étagère d'un seul tenant, sélectionner ses cinq pièces et choisir « Créer un
+assemblage » (onglet « Assembler », groupe « Composants »). Un **assemblage** regroupe des
+exemplaires de pièces, ou d'autres assemblages ; il se déplace et se copie comme une pièce, et
+ses copies restent liées de la même façon. Double-cliquer un assemblage permet d'y entrer pour
+travailler sur ses pièces ; « Éclater » le défait.
+
+## Pas d'historique, mais rien n'est figé
+
+Chaque opération s'applique tout de suite : il n'y a pas d'arbre de construction à rejouer,
+comme dans certains logiciels de CAO. Ce qui reste modifiable, c'est la pièce elle-même : ses
+solides, leur forme et leur place. « Annuler » revient en arrière pas à pas.
+
+## En bref
+
+- Tout ce qu'on dessine est une **pièce**, avec ses dimensions.
+- Les copies d'une pièce sont des **exemplaires** : ils changent ensemble.
+- Une pièce est faite de **solides** : des bruts qui ajoutent, des usinages qui enlèvent ; on
+  l'ouvre d'un double-clic pour les modifier.
+- Les **assemblages** regroupent des pièces, et se copient comme elles.

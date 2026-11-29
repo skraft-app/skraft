@@ -47,6 +47,8 @@ impl SkraftApp {
         }
         self.set_origin(&origin);
         self.answer_waits();
+        #[cfg(not(target_arch = "wasm32"))]
+        self.answer_framed_shots(ctx, frame);
         // Frames go on while something waits: an idle window draws none.
         if self.driving.busy() {
             ctx.request_repaint_after(std::time::Duration::from_millis(16));
@@ -89,10 +91,31 @@ impl SkraftApp {
             }
             // The web draws the viewport in the window's canvas: the window's image.
             #[cfg(target_arch = "wasm32")]
-            "app.screenshot" => {
-                self.driving.screenshot(ctx, asker);
-                return;
-            }
+            "app.screenshot" => match call.params::<skraft_control::params::ScreenshotParams>() {
+                Ok(p) if p.size.is_none() => {
+                    self.driving.screenshot(ctx, asker);
+                    return;
+                }
+                Ok(_) => Err(Error::Unavailable("app.screenshot: `size` is the desktop's".into())),
+                Err(e) => Err(e),
+            },
+            // At a size: rendered off screen, answered once read back (`answer_framed_shots`).
+            #[cfg(not(target_arch = "wasm32"))]
+            "app.screenshot" => match call.params::<skraft_control::params::ScreenshotParams>() {
+                Ok(skraft_control::params::ScreenshotParams { size: Some(size) }) => {
+                    match self.start_framed_shot(size, ctx, frame) {
+                        Ok(shot) => self.framed_shots.push((asker, shot)),
+                        Err(e) => asker.answer(Err(e)),
+                    }
+                    return;
+                }
+                Ok(_) => {
+                    let outcome = self.control_call(call, ctx, frame);
+                    asker.answer(outcome);
+                    return;
+                }
+                Err(e) => Err(e),
+            },
             "ui.click" | "ui.move" => call.params::<UiPointerParams>().and_then(|p| {
                 let pos = self.ui_where(&p.at)?;
                 let mods = crate::system::driving::modifiers(&p.mods);
@@ -158,6 +181,50 @@ impl SkraftApp {
         match frames {
             Ok(frames) => self.driving.take_in(asker, frames),
             Err(e) => asker.answer(Err(e)),
+        }
+    }
+
+    /// `app.screenshot` at `size` (docs/control-protocol.md): the active view rendered again
+    /// off screen as « Capturer » renders it (docs/ui/capture.md), its frame the largest of the
+    /// image's ratio centred in the view's free part; the theme's ground.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn start_framed_shot(
+        &mut self,
+        size: [u32; 2],
+        ctx: &egui::Context,
+        frame: &eframe::Frame,
+    ) -> Result<crate::workspaces::common::viewport::capture::Shot, skraft_control::Error> {
+        use skraft_control::Error;
+        use skraft_tools::tools::capture::{Background, CaptureRequest, ImageFormat, frame_in};
+        if size.iter().any(|s| !(16..=8192).contains(s)) {
+            return Err(Error::BadParams(format!("app.screenshot: size {size:?}, 16 to 8192 a side")));
+        }
+        let state = frame.wgpu_render_state().ok_or_else(|| Error::Unavailable("no GPU to render on".into()))?;
+        let d = self.docs.active().ok_or_else(|| Error::Failed("no document open".into()))?;
+        let view = d.editor.viewport_size();
+        let free = d.editor.free_area().unwrap_or((glam::DVec2::ZERO, view));
+        let (min, max) = frame_in(free, Some(f64::from(size[0]) / f64::from(size[1])), None);
+        let request = CaptureRequest { min, max, view, size, background: Background::Theme, format: ImageFormat::Png };
+        self.viewport.start_shot(state, ctx, &d.editor, &self.theme, &request).ok_or_else(|| Error::Unavailable("nothing drawn yet".into()))
+    }
+
+    /// Answers the framed screenshots read back by now; frames go on while others are not.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn answer_framed_shots(&mut self, ctx: &egui::Context, frame: &eframe::Frame) {
+        let Some(state) = frame.wgpu_render_state() else { return };
+        let mut i = 0;
+        while i < self.framed_shots.len() {
+            match self.framed_shots[i].1.poll(state) {
+                None => i += 1,
+                Some(result) => {
+                    let (asker, _) = self.framed_shots.swap_remove(i);
+                    let png = result.and_then(|image| crate::system::driving::png(image.width, image.height, &image.rgba));
+                    asker.answer(png.map(skraft_control::Answer::Png).map_err(skraft_control::Error::Failed));
+                }
+            }
+        }
+        if !self.framed_shots.is_empty() {
+            ctx.request_repaint();
         }
     }
 
@@ -393,7 +460,8 @@ impl SkraftApp {
             }
             #[cfg(not(target_arch = "wasm32"))]
             "app.screenshot" => {
-                call.params::<NoParams>()?;
+                // Without a size (`serve` takes the others).
+                call.params::<skraft_control::params::ScreenshotParams>()?;
                 let shot = frame.wgpu_render_state().and_then(|s| self.viewport.capture(s));
                 match shot.map(|(w, h, px)| crate::system::driving::png(w, h, &px)) {
                     Some(Ok(png)) => Ok(Answer::Png(png)),

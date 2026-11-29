@@ -71,7 +71,7 @@ decision replaced. What is not built yet is not described here.
 **Files and driving** — [File format](io/file-format.md) ·
 [SketchUp import](io/skp-import.md) · [STEP import](io/step-import.md) ·
 [Export](io/export.md) ·
-[Control protocol](control-protocol.md)
+[Control protocol](control-protocol.md) · [User guide](guide.md)
 
 **Why** — [Decision records](decisions/README.md)
 
@@ -108,6 +108,7 @@ decision replaced. What is not built yet is not described here.
 | `apps/kernel-worker` | The kernel in a web worker: runs the jobs the web UI posts. | `kernel` |
 | `apps/import` — `skraft-import` | Converts a SketchUp (`.skp`) or STEP file to a `.skraft` file, as the app imports it, with counts and timings. | `model`, `kernel` |
 | `apps/skraft-mcp` | An MCP server (stdio) over the control protocol: the running app, or an editor of its own without a window. | `control`, `tools`, `model`, `kernel` |
+| `apps/guide` — `skraft-guide` | The user guide's scenarios (`guide/scenarios`) played over the control protocol: headless as tests ([User guide](guide.md)). | `control`, `tools`, `model`, `kernel` |
 
 ## Toolchain and dependencies
 

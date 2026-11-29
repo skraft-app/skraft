@@ -1,0 +1,29 @@
+[package]
+name = "skraft-guide"
+description = "Skraft: the user guide's scenarios (guide/scenarios) played over the control protocol — headless as tests, and later against the app for the guide's images (docs/guide.md)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "skraft_guide"
+
+[[bin]]
+name = "skraft-guide"
+path = "src/main.rs"
+
+[dependencies]
+skraft-control = { workspace = true, features = ["engine"] }
+skraft-model = { workspace = true, features = ["engine"] }
+skraft-kernel = { workspace = true, features = ["engine"] }
+skraft-tools.workspace = true
+skraft-i18n.workspace = true
+glam.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+# The French segments' fingerprints a translation names (src/segments.rs).
+blake3.workspace = true
+# The interface's images: the window's capture decoded, framed, marked, scaled (src/frame.rs).
+image.workspace = true
+skraft-theme.workspace = true

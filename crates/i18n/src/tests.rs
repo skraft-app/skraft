@@ -32,7 +32,7 @@ fn catalog(locale: &str) -> BTreeMap<String, String> {
 
 /// A locale's texts with their references resolved, as the app shows them.
 fn resolved(locale: &str) -> BTreeMap<String, String> {
-    catalog(locale).into_iter().map(|(k, v)| (k, resolve(locale, &v))).collect()
+    texts(locale)
 }
 
 fn placeholders(text: &str) -> BTreeSet<String> {

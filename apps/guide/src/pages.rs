@@ -1,0 +1,163 @@
+//! The guide's pages read for their checks (docs/guide.md#checks): the interface's words they
+//! quote between « », the images they show.
+
+use std::path::{Path, PathBuf};
+
+/// A page of `guide/<language>/`: its file's name and its text.
+pub struct Page {
+    pub name: String,
+    pub text: String,
+}
+
+/// The pages of `guide/<language>/`, by name.
+pub fn pages(language: &str) -> Result<Vec<Page>, String> {
+    let dir = crate::guide_dir().join(language);
+    let mut paths: Vec<PathBuf> = std::fs::read_dir(&dir)
+        .map_err(|e| format!("{}: {e}", dir.display()))?
+        .filter_map(|entry| entry.ok().map(|e| e.path()))
+        .filter(|p| p.extension().is_some_and(|x| x == "md"))
+        .collect();
+    paths.sort();
+    paths.iter().map(|p| read(p)).collect()
+}
+
+fn read(path: &Path) -> Result<Page, String> {
+    let name = path.file_name().and_then(|s| s.to_str()).unwrap_or_default().to_string();
+    let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    Ok(Page { name, text })
+}
+
+/// The quotes a page of `language` puts the interface's words between: « » in French,
+/// “ ” in the others.
+pub fn quotes(language: &str) -> (char, char) {
+    if language == "fr" { ('«', '»') } else { ('“', '”') }
+}
+
+/// The languages of the guide: French, then those translated (the folders of `guide/` but
+/// `images` and `scenarios`), sorted.
+pub fn languages() -> Vec<String> {
+    let mut found: Vec<String> = std::fs::read_dir(crate::guide_dir())
+        .map(|entries| {
+            entries
+                .filter_map(|e| e.ok())
+                .filter(|e| e.path().is_dir())
+                .filter_map(|e| e.file_name().to_str().map(str::to_string))
+                .filter(|n| !["fr", "images", "scenarios"].contains(&n.as_str()))
+                .collect()
+        })
+        .unwrap_or_default();
+    found.sort();
+    found.insert(0, "fr".into());
+    found
+}
+
+/// What a page of `language` quotes between its [`quotes`], with the lines they start on
+/// (from 1): a quote wrapped over lines read as one, its spaces collapsed and trimmed — the
+/// narrow no-break ones French puts inside too. A quote never closed in its paragraph is given
+/// whole, its opening quote first, so that no label matches it. Fenced code left out.
+pub fn labels(text: &str, language: &str) -> Vec<(usize, String)> {
+    let (opening, closing) = quotes(language);
+    let mut found = Vec::new();
+    // The quote open: its line and what it holds so far.
+    let mut open: Option<(usize, String)> = None;
+    let mut last = 0;
+    for (n, line) in prose(text) {
+        // A blank line ends a paragraph: a quote still open there is never closed.
+        if (line.trim().is_empty() || n != last + 1)
+            && let Some((at, held)) = open.take()
+        {
+            found.push((at, format!("{opening} {}", tidy(&held))));
+        }
+        last = n;
+        let mut rest = line;
+        loop {
+            match open.take() {
+                Some((at, mut held)) => match rest.find(closing) {
+                    Some(j) => {
+                        held.push(' ');
+                        held.push_str(&rest[..j]);
+                        found.push((at, tidy(&held)));
+                        rest = &rest[j + closing.len_utf8()..];
+                    }
+                    None => {
+                        held.push(' ');
+                        held.push_str(rest);
+                        open = Some((at, held));
+                        break;
+                    }
+                },
+                None => match rest.find(opening) {
+                    Some(i) => {
+                        open = Some((n, String::new()));
+                        rest = &rest[i + opening.len_utf8()..];
+                    }
+                    None => break,
+                },
+            }
+        }
+    }
+    if let Some((at, held)) = open {
+        found.push((at, format!("{opening} {}", tidy(&held))));
+    }
+    found
+}
+
+/// A quote's words: its spaces (the narrow no-break ones too) collapsed to one and trimmed.
+fn tidy(text: &str) -> String {
+    text.split(|c: char| c.is_whitespace() || c == '\u{202f}').filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" ")
+}
+
+/// The images `text` shows from `images/<language>/`, by their names without `.png`, with
+/// their lines. Fenced code left out.
+pub fn images(text: &str, language: &str) -> Vec<(usize, String)> {
+    let prefix = format!("](../images/{language}/");
+    let mut found = Vec::new();
+    for (n, line) in prose(text) {
+        let mut rest = line;
+        while let Some(i) = rest.find(&prefix) {
+            let after = &rest[i + prefix.len()..];
+            let Some(j) = after.find(')') else { break };
+            let target = &after[..j];
+            found.push((n, target.strip_suffix(".png").unwrap_or(target).to_string()));
+            rest = &after[j..];
+        }
+    }
+    found
+}
+
+/// The lines of `text` outside fenced code, numbered from 1.
+fn prose(text: &str) -> impl Iterator<Item = (usize, &str)> {
+    let mut fenced = false;
+    text.lines().enumerate().filter_map(move |(i, line)| {
+        if line.trim_start().starts_with("```") {
+            fenced = !fenced;
+            return None;
+        }
+        (!fenced).then_some((i + 1, line))
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn labels_are_read_between_guillemets() {
+        let text = "Choisir « Boîte », puis «\u{202f}Construire\u{202f}».\n```\n« code »\n```\nEt « Liste des pièces ».";
+        assert_eq!(labels(text, "fr"), [(1, "Boîte".into()), (1, "Construire".into()), (5, "Liste des pièces".into())]);
+    }
+
+    #[test]
+    fn a_label_wrapped_over_lines_is_one() {
+        assert_eq!(labels("choisir « Créer un\nassemblage » ici", "fr"), [(1, "Créer un assemblage".into())]);
+        // Never closed in its paragraph: given whole, matching no label.
+        assert_eq!(labels("« Boîte\n\nsuite « A »", "fr"), [(1, "« Boîte".into()), (3, "A".into())]);
+        assert_eq!(labels("Choose “Box”, not « Boîte ».", "en"), [(1, "Box".into())]);
+    }
+
+    #[test]
+    fn images_are_read_by_name() {
+        let text = "![Une boîte](../images/fr/boite-01-faite.png)\n![x](../images/en/other.png) ![y](../images/fr/b.png)";
+        assert_eq!(images(text, "fr"), [(1, "boite-01-faite".into()), (2, "b".into())]);
+    }
+}

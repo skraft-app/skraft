@@ -113,6 +113,9 @@ pub struct SkraftApp {
     /// « Capturer »'s image being read back from the GPU, and the name its file is offered
     /// under (docs/ui/capture.md).
     shot: Option<(crate::workspaces::common::viewport::capture::Shot, String)>,
+    /// `app.screenshot`s at a size being read back, and who asked (docs/control-protocol.md).
+    #[cfg(not(target_arch = "wasm32"))]
+    framed_shots: Vec<(crate::system::driving::Asker, crate::workspaces::common::viewport::capture::Shot)>,
     /// The top of the steps bar and the validation this frame, if shown: the toasts stand above.
     steps_top: Option<f32>,
     theme: Theme,
@@ -372,6 +375,8 @@ impl SkraftApp {
             ribbon_last_bottom: None,
             pdf_asked: None,
             shot: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            framed_shots: Vec::new(),
             steps_top: None,
             theme: Theme::light(),
             styled: None,
@@ -581,7 +586,11 @@ impl eframe::App for SkraftApp {
         let mut status_top = match self.docs.active() {
             // The compact arrangement's bars instead of the status bar (docs/ui/touch.md).
             Some(_) if compact => self.compact_bars(ui, bar_room, &views, &mut actions),
-            Some(_) => egui::Panel::bottom("status").show(ui, |ui| self.status_bar(ui)).response.rect.top(),
+            Some(_) => {
+                let rect = egui::Panel::bottom("status").show(ui, |ui| self.status_bar(ui)).response.rect;
+                crate::kit::handles::publish(|| "status_bar".into(), rect);
+                rect.top()
+            }
             None => ctx.content_rect().bottom(),
         };
         self.ribbon_bottom = None;

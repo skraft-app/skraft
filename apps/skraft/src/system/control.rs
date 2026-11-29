@@ -20,6 +20,14 @@ pub fn env_wanted() -> bool {
     std::env::var("SKRAFT_CONTROL").ok().as_deref() == Some("1")
 }
 
+/// A launch making the user guide's images (`SKRAFT_GUIDE_SHOTS=1`, docs/guide.md#images):
+/// the window as a user sees it, without what only that launch has — the dev build's badge, the
+/// control channel's mark — nor the toasts, which come and go; the option cards opaque, as
+/// under the pointer, the view not showing through them.
+pub fn guide_shots() -> bool {
+    std::env::var("SKRAFT_GUIDE_SHOTS").ok().as_deref() == Some("1")
+}
+
 /// The port the environment asks for at launch (`SKRAFT_CONTROL_PORT`).
 pub fn env_port() -> Option<u16> {
     std::env::var("SKRAFT_CONTROL_PORT").ok().and_then(|p| p.parse().ok())

@@ -278,6 +278,9 @@ mod store {
     use skraft_i18n::t;
 
     fn path() -> Option<PathBuf> {
+        if let Some(own) = super::own_file() {
+            return Some(own);
+        }
         Some(dirs::config_dir()?.join("Skraft").join("preferences.json"))
     }
 
@@ -301,6 +304,14 @@ mod store {
         std::fs::write(&tmp, text).map_err(err)?;
         std::fs::rename(&tmp, &p).map_err(err)
     }
+}
+
+/// A preferences file of this launch's own (`SKRAFT_PREFERENCES`, desktop): read and written
+/// instead of the user's, which it leaves untouched — the guide's images in a known language and
+/// theme (docs/guide.md#images).
+#[cfg(not(target_arch = "wasm32"))]
+pub fn own_file() -> Option<std::path::PathBuf> {
+    std::env::var_os("SKRAFT_PREFERENCES").filter(|p| !p.is_empty()).map(Into::into)
 }
 
 #[cfg(target_arch = "wasm32")]

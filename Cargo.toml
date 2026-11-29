@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/i18n", "crates/theme", "crates/kernel", "crates/model", "crates/render", "crates/tools", "crates/control", "apps/skraft", "apps/kernel-worker", "apps/import", "apps/skraft-mcp"]
+members = ["crates/i18n", "crates/theme", "crates/kernel", "crates/model", "crates/render", "crates/tools", "crates/control", "apps/skraft", "apps/kernel-worker", "apps/import", "apps/skraft-mcp", "apps/guide"]
 
 [workspace.package]
 version = "0.0.8"
@@ -19,6 +19,7 @@ skraft-model = { path = "crates/model" }
 skraft-render = { path = "crates/render" }
 skraft-tools = { path = "crates/tools" }
 skraft-control = { path = "crates/control" }
+skraft-guide = { path = "apps/guide" }
 skraft-theme = { path = "crates/theme" }
 
 # SolidCore (tangency-labs/solidcore, Apache-2.0): the B-rep kernel, its record (geometry as

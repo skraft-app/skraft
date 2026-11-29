@@ -1,0 +1,184 @@
+//! The guide's scenarios played (docs/guide.md):
+//!
+//! - `skraft-guide check [scenario…]`: headless, as the tests do, saying which step fails;
+//! - `skraft-guide shots --port <port> [--language <language>] [scenario…]`: against the app
+//!   listening on `port` (`scripts/guide-shots.sh` launches it, in that language), the images
+//!   written to `guide/images/<language>/` (default `fr`);
+//! - `skraft-guide ping --port <port>`: does that app answer?
+//! - `skraft-guide show <scenario>`: headless, each call's answer printed — to write one;
+//! - `skraft-guide status <language>`: what its translation lacks, page by page — the French
+//!   segments to translate, with their marks, and the translations gone stale;
+//! - `skraft-guide labels <language>`: the interface's words the French pages quote, each with
+//!   its catalog key(s) and its text in `language` — what a translation quotes instead.
+//!
+//! All the scenarios, or the ones named.
+
+use std::process::ExitCode;
+
+use skraft_control::{Answer, Call, Outcome};
+use skraft_guide::{App, Headless, Scenario, Target, guide_dir, play, scenarios};
+
+/// A target whose answers are printed.
+struct Showing<T>(T);
+
+impl<T: Target> Target for Showing<T> {
+    fn call(&mut self, call: &Call) -> Outcome {
+        let outcome = self.0.call(call);
+        match &outcome {
+            Ok(Answer::Json(v)) => println!("{} {}\n  → {v}", call.method, call.params),
+            Ok(Answer::Png(png)) => println!("{} → an image of {} bytes", call.method, png.len()),
+            Err(e) => println!("{} {}\n  → error: {}", call.method, call.params, e.message()),
+        }
+        outcome
+    }
+
+    fn shot(&mut self, name: &str, ui: Option<&skraft_guide::UiShot>) -> Result<(), String> {
+        println!("shot {name}{}", ui.map_or(String::new(), |u| format!(" (around {})", u.around.join(" + "))));
+        self.0.shot(name, ui)
+    }
+}
+
+const USAGE: &str = "usage: skraft-guide check [scenario…] | skraft-guide shots --port <port> [--language <language>] [scenario…] | skraft-guide ping --port <port> | skraft-guide show <scenario> | skraft-guide status <language> | skraft-guide labels <language>";
+
+fn main() -> ExitCode {
+    match run(std::env::args().skip(1).collect()) {
+        Ok(true) => ExitCode::SUCCESS,
+        Ok(false) => ExitCode::FAILURE,
+        Err(e) => {
+            eprintln!("{e}");
+            ExitCode::from(2)
+        }
+    }
+}
+
+/// Whether every scenario played.
+fn run(args: Vec<String>) -> Result<bool, String> {
+    let (command, mut rest) = args.split_first().map(|(c, r)| (c.as_str(), r.to_vec())).ok_or(USAGE)?;
+    if command == "status" || command == "labels" {
+        let [language] = rest.as_slice() else { return Err(USAGE.into()) };
+        return if command == "status" { translation_status(language) } else { labels_in(language) };
+    }
+    let language = match rest.iter().position(|a| a == "--language") {
+        Some(at) => {
+            let l = rest.get(at + 1).cloned().ok_or(USAGE)?;
+            rest.drain(at..at + 2);
+            l
+        }
+        None => "fr".to_string(),
+    };
+    let port = match command {
+        "check" | "show" => None,
+        "shots" | "ping" => {
+            let at = rest.iter().position(|a| a == "--port").ok_or(USAGE)?;
+            let port = rest.get(at + 1).and_then(|p| p.parse::<u16>().ok()).ok_or(USAGE)?;
+            rest.drain(at..at + 2);
+            Some(port)
+        }
+        _ => return Err(format!("unknown command {command:?}; {USAGE}")),
+    };
+    if command == "ping" {
+        return App::connect(port.expect("asked"), guide_dir().join("images").join(&language)).map(|_| true);
+    }
+    let chosen = chosen(&rest)?;
+    if command == "show" {
+        let [s] = chosen.as_slice() else { return Err(USAGE.into()) };
+        let played = play(s, &mut Showing(Headless::default()));
+        if let Err(e) = &played {
+            println!("FAIL  {e}");
+        }
+        return Ok(played.is_ok());
+    }
+    let mut app = match port {
+        Some(port) => Some(App::connect(port, guide_dir().join("images").join(&language))?),
+        None => None,
+    };
+    let mut all_played = true;
+    for s in &chosen {
+        let played = match &mut app {
+            Some(app) => app.fresh_document().and_then(|_| play(s, app)),
+            None => play(s, &mut Headless::default()),
+        };
+        match played {
+            Ok(()) => println!("ok    {}", s.name),
+            Err(e) => {
+                println!("FAIL  {e}");
+                all_played = false;
+            }
+        }
+    }
+    Ok(all_played)
+}
+
+/// The scenarios named, or all of them.
+fn chosen(names: &[String]) -> Result<Vec<Scenario>, String> {
+    let all = scenarios()?;
+    if let Some(missing) = names.iter().find(|n| !all.iter().any(|s| &s.name == *n)) {
+        return Err(format!("no scenario {missing:?} in guide/scenarios"));
+    }
+    Ok(all.into_iter().filter(|s| names.is_empty() || names.contains(&s.name)).collect())
+}
+
+/// `status <language>`: page by page, the French segments its translation lacks (with the
+/// mark to put before their translation) and its segments gone stale; whether it is whole.
+fn translation_status(language: &str) -> Result<bool, String> {
+    use skraft_guide::pages::pages;
+    use skraft_guide::segments::{mark, status};
+    if language == "fr" {
+        return Err("French is the reference: status <a translated language>".into());
+    }
+    let translated = pages(language).unwrap_or_default();
+    let mut whole = true;
+    for fr in pages("fr")? {
+        let tr = translated.iter().find(|t| t.name == fr.name).map_or("", |t| t.text.as_str());
+        let st = status(&fr.text, tr);
+        if st.is_clean() {
+            println!("ok    guide/{language}/{}", fr.name);
+            continue;
+        }
+        whole = false;
+        println!("TODO  guide/{language}/{}", fr.name);
+        for s in &st.missing {
+            println!("  to translate (guide/fr/{}:{}):\n    {}\n    {}", fr.name, s.line, mark(&s.hash), s.text.replace('\n', "\n    "));
+        }
+        for (h, s) in &st.stale {
+            println!("  stale (line {}, its French {h} changed or went):\n    {}", s.line, s.text.replace('\n', "\n    "));
+        }
+        for s in &st.unmarked {
+            println!("  no mark (line {}): {}", s.line, s.text.lines().next().unwrap_or_default());
+        }
+        if st.out_of_order {
+            println!("  segments not in the French order");
+        }
+    }
+    Ok(whole)
+}
+
+/// `labels <language>`: each word the French pages quote, its key(s) in the catalog and its
+/// text in `language`; a word of no key, said.
+fn labels_in(language: &str) -> Result<bool, String> {
+    use std::collections::BTreeSet;
+    let french = skraft_i18n::texts("fr");
+    let theirs = skraft_i18n::texts(language);
+    let (opening, closing) = skraft_guide::pages::quotes(language);
+    let quoted: BTreeSet<String> = skraft_guide::pages::pages("fr")?
+        .iter()
+        .flat_map(|p| skraft_guide::pages::labels(&p.text, "fr").into_iter().map(|(_, l)| l))
+        .collect();
+    let mut all_found = true;
+    for label in quoted {
+        let keys: Vec<&String> = french.iter().filter(|(_, v)| **v == label).map(|(k, _)| k).collect();
+        // The keys' texts there: one when they agree.
+        let there: BTreeSet<&str> = keys.iter().filter_map(|k| theirs.get(*k)).map(String::as_str).collect();
+        if there.is_empty() {
+            all_found = false;
+            println!("« {label} »  → no key of locales/{language}.yml");
+        } else {
+            println!(
+                "« {label} »  → {}   ({})",
+                there.iter().map(|t| format!("{opening}{t}{closing}")).collect::<Vec<_>>().join(" or "),
+                keys.iter().map(|k| k.as_str()).collect::<Vec<_>>().join(", ")
+            );
+        }
+    }
+    Ok(all_found)
+}

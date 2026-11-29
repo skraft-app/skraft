@@ -1,0 +1,15 @@
+{
+  "summary": "The window and its regions, numbered (guide/fr/ecran.md).",
+  "steps": [
+    { "note": "Something to see: a box, then the Box tool on, its options shown.",
+      "call": "tool.input", "params": { "inputs": [{ "tool": "box" }, { "click": { "at": [0, 0, 0] } }, { "vcb": "600;400" }, { "vcb": "300" }] } },
+    { "note": "The part computed before Esc, which would give it up while it is.",
+      "call": "app.wait", "params": { "idle": true } },
+    { "note": "The part made let go (its quick tools gone), the Box tool on again, the cursor away in an empty corner of the view.",
+      "call": "tool.input", "params": { "inputs": [{ "tool": "select" }, { "key": { "name": "escape" } }, { "tool": "box" }, { "hover": { "px": [1200, 120] } }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "call": "view.camera", "params": { "view": "iso", "fit": true } },
+    { "shot": "ecran-01-fenetre", "around": "window",
+      "number": ["ribbon", "tool_card", "card:view.entity_info", "card:view.materials", "card:view.navigator", "view_bar:grip", "status_bar"] }
+  ]
+}

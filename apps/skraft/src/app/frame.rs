@@ -231,13 +231,13 @@ impl SkraftApp {
                     (viewport::color(self.theme.ui.view), viewport::color(self.theme.ui.view_text))
                 }
             }),
-            remote: self.remote_mark(ctx),
+            remote: self.remote_mark(ctx).filter(|_| !guide_shots()),
             #[cfg(not(target_arch = "wasm32"))]
             update: self.prefs.updates.announce().map(str::to_owned),
             #[cfg(target_arch = "wasm32")]
             update: None,
             #[cfg(not(target_arch = "wasm32"))]
-            instance: self.registration.as_ref().map(|r| r.info()).filter(|i| i.build.is_some()),
+            instance: self.registration.as_ref().map(|r| r.info()).filter(|i| i.build.is_some() && !guide_shots()),
             #[cfg(target_arch = "wasm32")]
             instance: None,
             #[cfg(not(target_arch = "wasm32"))]
@@ -283,7 +283,8 @@ impl SkraftApp {
             Act::Link { doc, act } => docs.index_of(*doc).and_then(|i| docs.get(i)).is_some_and(|d| d.editor.link_act_live(*act)),
             Act::Reveal(_) | Act::Open(_) | Act::ShowUpdate => true,
         });
-        for act in self.toasts.show(ctx, self.steps_top.unwrap_or(status_top)) {
+        let toasts = if guide_shots() { Vec::new() } else { self.toasts.show(ctx, self.steps_top.unwrap_or(status_top)) };
+        for act in toasts {
             match act {
                 #[cfg(not(target_arch = "wasm32"))]
                 Act::Reveal(path) => reveal(&path),
@@ -321,4 +322,12 @@ impl SkraftApp {
             self.stored_prefs = self.prefs.clone();
         }
     }
+}
+
+/// A launch making the guide's images (desktop; never on the web).
+pub(super) fn guide_shots() -> bool {
+    #[cfg(not(target_arch = "wasm32"))]
+    return crate::system::control::guide_shots();
+    #[cfg(target_arch = "wasm32")]
+    false
 }

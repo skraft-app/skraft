@@ -5,6 +5,8 @@ mod app;
 mod commands;
 mod dialogs;
 mod docs;
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod guide_coverage;
 mod kit;
 mod prefs;
 pub mod system;
@@ -52,7 +54,16 @@ pub fn native_options() -> eframe::NativeOptions {
     if INTEGRATED_TITLEBAR {
         viewport = viewport.with_fullsize_content_view(true).with_titlebar_shown(false).with_title_shown(false);
     }
-    eframe::NativeOptions { viewport, renderer: eframe::Renderer::Wgpu, wgpu_options: wgpu_options(), ..Default::default() }
+    eframe::NativeOptions {
+        viewport,
+        renderer: eframe::Renderer::Wgpu,
+        wgpu_options: wgpu_options(),
+        // A launch on preferences of its own opens at its size, not where the user's window was:
+        // eframe's storage (the window's place) beside its preferences, and never written.
+        persist_window: crate::prefs::own_file().is_none(),
+        persistence_path: crate::prefs::own_file().map(|p| p.with_extension("eframe.ron")),
+        ..Default::default()
+    }
 }
 
 /// egui's wgpu setup, the device also asked for the optional features the viewport uses

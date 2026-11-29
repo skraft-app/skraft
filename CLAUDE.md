@@ -12,6 +12,8 @@ A simple, intuitive 3D modeller on real solids: exact B-reps computed by the Sol
   `--release` to try something (a full rebuild).
 - Web: `scripts/build-web.sh` (into `dist/web`), then `scripts/serve-web.sh` (`--https` for a
   phone or a tablet on the local network: [docs/ui/touch.md](docs/ui/touch.md)).
+- User guide (`guide/`): `cargo run -p skraft-guide -- check` plays its scenarios,
+  `scripts/guide-shots.sh` makes its images again ([docs/guide.md](docs/guide.md)).
 - Drive a running app: launch it with `SKRAFT_CONTROL=1` (and `SKRAFT_CONTROL_PORT` for a port
   of its own), then `scripts/control.sh <method> [json]` or the `skraft-mcp` server
   ([docs/control-protocol.md](docs/control-protocol.md)).
@@ -25,7 +27,8 @@ A simple, intuitive 3D modeller on real solids: exact B-reps computed by the Sol
 (wgpu, no egui, no document) → `tools` (editor, tools, inferences; no GPU) → `apps/skraft`
 (egui app). Also `control` (control protocol), `i18n`, `theme`; `apps/kernel-worker` (the
 kernel in a web worker), `apps/import` (a `.skp` or STEP file to a `.skraft` file),
-`apps/skraft-mcp` (MCP server over the control protocol).
+`apps/skraft-mcp` (MCP server over the control protocol), `apps/guide` (the user guide's
+scenarios, [docs/guide.md](docs/guide.md)).
 
 `apps/skraft/src`: the app's layer (`kit/`, `window/`, `dialogs/`, `system/`) and the
 workspaces' (`workspaces/common/`, then one folder per workspace, each with `cards/` and
@@ -59,4 +62,10 @@ workspaces' (`workspaces/common/`, then one folder per workspace, each with `car
   of design updates its page in the same branch.
 - `docs/REVIEW.md` is private (ignored by git, linked into every worktree): the todo, risks
   and reviews. What is not built yet goes there, not into the design pages.
+- **A feature brings its page in the user guide** (`guide/fr/`, French, for anyone), with its
+  scenario and its images, in the same branch: a test fails while a command is neither quoted
+  in a page nor listed in `guide/undocumented.txt`, a list that only goes down
+  ([docs/guide.md](docs/guide.md#coverage)). French is written; the other languages
+  (`guide/en/`) follow with `/translate-guide <language>`: the tests fail while a French
+  segment changed has not been translated again.
 - `CHANGELOG.md`: one entry per `v*` tag, for users, written with the `/changelog` skill.

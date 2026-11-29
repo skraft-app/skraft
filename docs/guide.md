@@ -1,0 +1,158 @@
+---
+status: under way
+code: [apps/guide/src/lib.rs, apps/guide/src/scenario.rs, apps/guide/src/app.rs, apps/guide/src/frame.rs, apps/guide/src/pages.rs, apps/guide/tests/pages.rs, apps/skraft/src/guide_coverage.rs, guide/undocumented.txt, apps/guide/src/segments.rs, apps/guide/tests/translations.rs, .claude/skills/translate-guide/SKILL.md, crates/i18n/src/lib.rs, apps/guide/src/main.rs, apps/guide/tests/scenarios.rs, scripts/guide-shots.sh, apps/skraft/src/prefs.rs]
+---
+
+# The user guide
+
+`guide/` is Skraft's documentation for its users: Markdown pages, French the reference
+(as `locales/fr.yml`), other languages translated from it. What a page tells the user to do
+is a **scenario**, played over the [control protocol](control-protocol.md): headless by the
+tests, so that a page whose steps no longer work fails like any test; against the app for
+the page's images ([Images](#images)). How to write a page or a scenario: [guide/README.md](../guide/README.md).
+
+**Why** scenarios and not pages checked by hand: the app changes faster than anyone rereads a
+guide; a page held by a test and images made again by a script stay true.
+
+## Scenarios
+
+A JSON file of `guide/scenarios/` (`Scenario::read`), from an empty document: steps, each a
+**call** (a method and its parameters, maybe an `expect`: JSON pointers into the answer and
+their values, numbers to 1e-6 near, objects by the keys given) or a **shot** (an image of the
+view, named, unique across the guide). Read strictly: an unknown field, a step both or
+neither, a shot's name not lowercase, digits and `-` are refused.
+
+`play` gives the steps to a `Target` in order, the first failing stopping it, named by its
+scenario and number:
+
+- **`Headless`**: an editor of its own, the kernel inline, a viewport of 1280 × 800 — as the
+  MCP server's headless session. It answers the editor's methods
+  (`skraft_control::editor::call`), `app.wait` and the editor's part of `app.state`; the window's are refused. It takes no
+  image.
+- **`App`**: the app listening on a port, called as any client of the channel. Each scenario
+  starts on a new document, the only one open, in the modelling workspace
+  (`App::fresh_document`); a shot waits for the kernel, lets the view be drawn again, then
+  writes `app.screenshot` at `SHOT_SIZE` (1600 × 1000) to `guide/images/fr/<shot>.png`: the
+  3D view rendered again off screen as « Capturer » renders it ([Capture](ui/capture.md)),
+  without the cards, framed by the largest frame of its ratio centred in the view's free
+  part — where `view.camera` `fit` puts the model.
+
+**Why** JSON calls of the protocol and not Rust tests: readable beside the page, played alike
+by the tests and against the running app, and independent of the editor's API.
+
+## Images
+
+`scripts/guide-shots.sh [scenario…]` builds, launches the app with its control channel on a
+port of its own (`SKRAFT_GUIDE_PORT`, 7871) and a token of its own, plays the scenarios
+against it (`skraft-guide shots`), then quits it by its pid. The app runs on **preferences of
+its own** (`SKRAFT_PREFERENCES`, [Application interface](ui/interface.md)): French, the light
+theme, nothing reopened, no update check, the window at its first size — the same images
+whatever the user's preferences, which stay untouched.
+
+The images are committed with the pages: whoever reads `guide/` on GitHub sees them.
+
+The app runs as a user sees it (`SKRAFT_GUIDE_SHOTS=1`, `system::control::guide_shots`): no
+dev build's badge, no control channel's mark, no toasts, the option cards opaque as under the
+pointer. Its window opens at its first size, 1280 × 800 points: eframe's storage is beside the
+launch's preferences, never the user's.
+
+**Why** a size of the guide's own, rendered again, and not the view's picture: the same image
+whatever the screen's density and the panels shown, twice what a page shows it at, light in
+the repository.
+
+## Interface images
+
+A page shows **where to click**, not only what it gives: a shot with `around` is a part of the
+window (`ui.screenshot`), not the 3D view. `around` names the handles of the app it is framed
+on — their union, with 10 points of margin; `window`: the whole window —; `mark` the handles
+ringed in the accent's colour, what to click; `number` the handles numbered 1, 2… on their
+top left corner, the regions a page names (`frame::frame`). The image is made at 2 pixels per
+point whatever the screen's density (resampled otherwise).
+
+```json
+{ "shot": "etagere-01-outil-boite",
+  "around": ["ribbon_label:modelling/build/draw", "ribbon:tool.box"], "mark": ["ribbon:tool.box"] }
+```
+
+A ribbon group is framed by its label, as wide as the group, and one of its buttons. The
+screen's regions have handles of their own: `ribbon`, `card:<its command>`, `context_card`,
+`tool_card`, `status_bar` ([Control protocol](control-protocol.md)).
+
+A handle not drawn — a button moved to another group, renamed, gone — fails the shot, named:
+`scripts/guide-shots.sh` catches what the headless tests cannot, having no window. These
+images carry the interface's texts: they are made in each language.
+
+**Why** framed regions and not the whole window annotated: a button stays legible at a page's
+width; the whole window is shown once, numbered, on the page of the screen.
+
+## Checks
+
+The pages hold to the app and to their scenarios (`apps/guide/tests/pages.rs`, read by
+`pages::labels` and `pages::images`, fenced code left out):
+
+- **The interface's words**: what a page quotes between « » is a text of `locales/fr.yml`
+  exactly, its `$t(…)` references resolved (`skraft_i18n::texts`). « » are kept for the
+  interface's words; other quotes are "…". A label renamed in the catalog fails the page that
+  quotes it, named with its line.
+- **The images**: every image a page shows (`![…](../images/<language>/<shot>.png)`) is a
+  scenario's shot and is made; every shot is shown by a page; every file of
+  `guide/images/<language>/` is a shot (a stale one: delete it). In every language.
+
+A quote wrapped over two lines is read as one; a « never closed in its paragraph matches no
+label, and fails.
+
+**Why** the words checked against the catalog and not written as keys in the pages: a page
+stays plain Markdown, readable on GitHub as it is, and the check still holds it to the app.
+
+## Coverage
+
+**A feature brings its page, as it brings its tests.** Every command of the registry
+([Commands](ui/commands.md)) but the debug menu's and the recent files' slots is quoted by its
+label between « » in a page of `guide/fr/`, or its id is in `guide/undocumented.txt`, the
+commands still waiting for theirs (`apps/skraft/src/guide_coverage.rs`, beside the registry:
+the guide's crate cannot read it). The list only goes down: a command quoted leaves it, the
+test says so; a new command fails the test until a page quotes it — or it is added to the
+list, visibly, in its diff.
+
+**Why** the commands and not the code: they are what the user sees and does, each with its
+label; a tool, an action, a panel, a view are all one.
+
+## Translations
+
+A translation lives in `guide/<language>/`, one page per French page, the same file name,
+and quotes the interface's words between “ ” (« » are French only), checked against
+`locales/<language>.yml` as the French are against `fr.yml`; its images are made by the same
+scenarios in `guide/images/<language>/`, the app launched in that language
+(`scripts/guide-shots.sh --language <language>`).
+
+A page is cut into **segments** (`segments::segments`): the blocks between blank lines — a
+heading, a paragraph, a list, an image —, a fenced block whole. Each translated segment follows
+the mark of the French one it comes from, its **fingerprint**: 12 hex digits of the BLAKE3 of
+its words, spaces and line breaks collapsed, so that a paragraph wrapped again keeps it.
+
+```markdown
+<!-- src: 3f9a1c0b2d4e -->
+A part is made of solids that add and take away.
+```
+
+`apps/guide/tests/translations.rs` holds every language whole and up to date: each French
+page translated, each French segment's mark there, in the French order, no mark of a French
+segment changed or gone, no segment without a mark. A French page changed fails it until its
+translations follow: `/translate-guide <language>` (the project's skill) translates only the
+segments `skraft-guide status <language>` lists, the interface's words given by
+`skraft-guide labels <language>` (each French label's key and its text there).
+
+**Why** segments and not whole pages: a translation read once stays as it is; a change to the
+French asks again for the paragraphs it touched only. **Why** fingerprints in the page and not
+a file beside it: the translated page says itself what it comes from, and stays readable.
+
+## Running them
+
+- `cargo test --workspace`: `apps/guide/tests/scenarios.rs` plays every scenario headless and
+  checks the images' names are unique; `apps/guide/tests/pages.rs` makes the [checks](#checks).
+- `cargo run -p skraft-guide -- check [scenario…]`: the same, saying which step fails.
+- `cargo run -p skraft-guide -- show <scenario>`: headless, each call's answer printed — to
+  write a scenario (where a click lands, what a step made).
+- `cargo run -p skraft-guide -- status <language>`, `labels <language>`: what a translation
+  lacks, the interface's words in that language ([Translations](#translations)).
+- `scripts/guide-shots.sh [--language <language>] [scenario…]`: the images, again.
