@@ -16,6 +16,8 @@ An **active tool** (`ToolKind`: Select, Box, Cylinder, Prism, Turn, Move, Rotate
 booleans, Erase, Paint, Sample, Section, Measure, Stretch, the copy tools, Profile) receives
 the viewport's events (hover, click, drag, keys) and produces, at the end, an `Operation`.
 During the interaction it exposes a **preview** (ghost geometry) without touching the document.
+The drawing tools' shapes are drawn in the scene, their lines hidden by faces as translucent
+dashes, so that the depth of what is drawn shows ([Drawer](../render/drawer.md#dimensions)).
 
 ## Tool stack
 
