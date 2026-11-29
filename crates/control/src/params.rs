@@ -25,6 +25,17 @@ pub struct RunParams {
     pub id: String,
 }
 
+/// `app.screenshot`.
+#[derive(Clone, Debug, Default, PartialEq, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ScreenshotParams {
+    /// The image's size in pixels, `[width, height]` (16 to 8192 a side; desktop): the view
+    /// rendered again off screen at that size, framed as « Capturer » frames it — the largest
+    /// frame of its ratio centred in the view's free part, where zoom extents puts the model.
+    /// Without it: the view's picture as drawn, at the screen's density.
+    pub size: Option<[u32; 2]>,
+}
+
 /// `app.save`.
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
