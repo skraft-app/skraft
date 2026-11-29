@@ -205,8 +205,8 @@ Guide lines (axis colour), drawn by the editor with the other lines
 viewport (`camera.project`, `paint_inference`): no renderer work.
 
 A marker's shape tells what the point is, as SketchUp's — a disc a point, a square on a curve,
-an × where two cross —, its colour the kind or the line, and violet is kept for the temporary
-points; the shapes are the kit's (`overlay::marker`, one `Marker` each, shown in the kit's
+an × where two cross —, its colour the kind or the line, outlined in white (SketchUp's: it
+parts the marker from the edges it sits on), and violet is kept for the temporary points; the shapes are the kit's (`overlay::marker`, one `Marker` each, shown in the kit's
 gallery):
 
 - points, discs: endpoint and a corner of the box of what the tool takes (green), midpoint

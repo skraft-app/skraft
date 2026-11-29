@@ -364,6 +364,8 @@ pub struct Theme {
     pub tracked: Rgba,
     /// The light edge that keeps a tracked point's ring readable over edges and dark faces.
     pub tracked_halo: Rgba,
+    /// The markers' outline, white as SketchUp's: it parts them from the edges they sit on,
+    /// their fills telling them from the faces.
     pub marker_outline: Rgba,
     pub tooltip_fill: Rgba,
     pub tooltip_text: Rgba,
@@ -430,7 +432,7 @@ impl Theme {
             on_face: srgb(60, 90, 230),
             tracked: srgb(150, 40, 160),
             tracked_halo: srgb(255, 255, 255),
-            marker_outline: srgb(30, 30, 30),
+            marker_outline: srgb(255, 255, 255),
             tooltip_fill: srgb(255, 250, 215),
             tooltip_text: srgb(20, 20, 20),
             tooltip_border: srgb(120, 120, 120),
@@ -453,7 +455,6 @@ impl Theme {
             context_box: srgb(170, 172, 180),
             grid: srgb(128, 133, 143),
             guide: srgb(170, 172, 192),
-            marker_outline: srgb(20, 20, 20),
             inks: Inks::dark(),
             marquee_fill: srgba(90, 140, 255, 35),
             marquee_stroke: srgb(120, 160, 255),
@@ -561,15 +562,14 @@ mod tests {
                 for (ink, what) in [(i.tool, "tools' ink"), (th.guide, "guides")] {
                     assert!(contrast(ink, t.view) >= 4.0, "{palette:?} {mode:?} {what}: {:.2}", contrast(ink, t.view));
                 }
-                // The edges and the markers' outline are read against the faces; on the light
-                // view against it too (the silhouettes), the dark one showing the model by its
-                // faces.
-                for (ink, what) in [(th.edge, "edges"), (th.marker_outline, "markers' outline")] {
-                    assert!(contrast(ink, th.face_front) >= 4.0, "{palette:?} {mode:?} {what} on the faces");
-                    if mode == Mode::Light {
-                        assert!(contrast(ink, t.view) >= 4.0, "{palette:?} {mode:?} {what}");
-                    }
+                // The edges are read against the faces; on the light view against it too (the
+                // silhouettes), the dark one showing the model by its faces.
+                assert!(contrast(th.edge, th.face_front) >= 4.0, "{palette:?} {mode:?} edges on the faces");
+                if mode == Mode::Light {
+                    assert!(contrast(th.edge, t.view) >= 4.0, "{palette:?} {mode:?} edges");
                 }
+                // The markers' outline parts them from the edges they sit on.
+                assert!(contrast(th.marker_outline, th.edge) >= 4.0, "{palette:?} {mode:?} markers' outline on the edges");
                 assert!(contrast(t.view_text, t.view) >= 4.5, "{palette:?} {mode:?} the shown tab's text");
                 // The axes and the tools' coloured lines: saturated, thin, told apart by their hue
                 // too, but never of the view's luminance.
