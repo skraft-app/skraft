@@ -3,7 +3,23 @@
 //! `crates/model/tests/model/` instead.
 
 mod axes;
-mod document;
+mod bodies;
+mod booleans;
 mod drawing;
+mod file;
+mod groups;
+mod guides;
+mod history;
+mod library;
 mod links;
+mod machinings;
+mod materials;
 mod nodes;
+mod occurrences;
+mod paste;
+mod profiles;
+mod props;
+mod settings;
+mod stretch;
+mod support;
+mod weld;
