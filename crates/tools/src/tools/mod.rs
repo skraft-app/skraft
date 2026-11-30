@@ -1337,9 +1337,7 @@ pub enum Cursor {
     SelectRect,
     /// What is under the pointer is not taken by the tool (a linked body, docs/model/bodies.md#links).
     Refused,
-    /// Stretch, ported from OpenCutList, its own badge.
-    SelectStretch,
-    /// The booleans: the target (a), then the tool part (b).
+    /// The booleans, OpenCutList's badges: the target (a), then the tool part (b).
     SelectUniteA,
     SelectUniteB,
     SelectSubtractA,
@@ -1350,6 +1348,7 @@ pub enum Cursor {
     CopyLine,
     CopyGrid,
     Distribute,
+    Stretch,
     Move,
     MoveCopy,
     Rotate,
@@ -1394,7 +1393,7 @@ impl Cursor {
         Cursor::CopyLine,
         Cursor::CopyGrid,
         Cursor::Distribute,
-        Cursor::SelectStretch,
+        Cursor::Stretch,
         Cursor::SelectUniteA,
         Cursor::SelectUniteB,
         Cursor::SelectSubtractA,

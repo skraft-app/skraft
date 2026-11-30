@@ -1389,7 +1389,7 @@ impl Tool for StretchTool {
 
     /// OCL's `STATE_SELECT`, `STATE_STRETCH_START` and `STATE_STRETCH` alike.
     fn cursor(&self, cx: &Cx<'_>) -> Option<crate::tools::Cursor> {
-        Some(if self.picking() { self.picker.cursor(cx, crate::tools::Cursor::SelectStretch) } else { crate::tools::Cursor::SelectStretch })
+        Some(if self.picking() { self.picker.cursor(cx, crate::tools::Cursor::Stretch) } else { crate::tools::Cursor::Stretch })
     }
 
     fn input(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
