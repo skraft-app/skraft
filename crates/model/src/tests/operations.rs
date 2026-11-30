@@ -1,0 +1,345 @@
+//! Every operation passes the same checks on a sample of its own (docs/tests.md#samples):
+//! applied, it changes the document; the operation and the document come back equal from their
+//! JSON and their file; undo and redo bring back the states and revisions on both sides.
+//!
+//! The variants waiting for their sample are listed in `unsampled.txt`, a list that only goes
+//! down: a variant sampled must leave it, a new variant needs a sample — or to be added to the
+//! list, in the diff.
+
+use std::collections::BTreeSet;
+
+use glam::{DAffine3, DVec3};
+
+use crate::*;
+
+use super::support::*;
+
+/// A sample: builds its document in `h`, returns the operation to check on it.
+type Sample = fn(&mut History) -> Operation;
+
+fn moved(x: f64, y: f64, z: f64) -> DAffine3 {
+    DAffine3::from_translation(DVec3::new(x, y, z))
+}
+
+/// A board, 100 × 50 × 18, at the root.
+fn board(h: &mut History) -> Id {
+    add(h, Primitive::Box { origin: DVec3::ZERO, size: DVec3::new(100.0, 50.0, 18.0) })
+}
+
+/// A board and a pin through it, at the root.
+fn board_and_pin(h: &mut History) -> (Id, Id) {
+    let a = board(h);
+    let b = add(h, Primitive::Cylinder { origin: DVec3::new(50.0, 25.0, -5.0), radius: 4.0, height: 30.0 });
+    (a, b)
+}
+
+fn part_of(h: &History, occurrence: Id) -> Id {
+    occ(h.document(), &EntityPath::root(occurrence)).component
+}
+
+/// The samples: one per variant of `Operation` sampled so far, its variant read from its JSON.
+fn samples() -> Vec<Sample> {
+    vec![
+        |h| Operation::AddPrimitive {
+            context: h.document().root(),
+            primitive: Primitive::Box { origin: DVec3::ZERO, size: DVec3::new(100.0, 50.0, 18.0) },
+            placement: moved(0.0, 0.0, 10.0),
+            material: None,
+        },
+        |h| Operation::DrawPrimitive {
+            context: h.document().root(),
+            primitive: Primitive::Cylinder { origin: DVec3::ZERO, radius: 10.0, height: 40.0 },
+            placement: DAffine3::IDENTITY,
+            material: None,
+        },
+        |h| {
+            let a = board(h);
+            Operation::ChangeAxes { component: part_of(h, a), axes: DAffine3::from_rotation_z(std::f64::consts::FRAC_PI_2) }
+        },
+        |h| {
+            let a = board(h);
+            Operation::Transform { context: h.document().root(), entities: vec![a], transform: moved(0.0, 200.0, 0.0) }
+        },
+        |h| {
+            let a = board(h);
+            Operation::Duplicate { context: h.document().root(), entities: vec![a], transform: moved(0.0, 200.0, 0.0) }
+        },
+        |h| {
+            let a = board(h);
+            Operation::Array { context: h.document().root(), entities: vec![a], step: moved(0.0, 100.0, 0.0), count: 3 }
+        },
+        |h| {
+            let a = board(h);
+            let placements = vec![moved(0.0, 100.0, 0.0), moved(0.0, 200.0, 0.0)];
+            Operation::Copies { context: h.document().root(), entities: vec![a], moved: moved(0.0, 50.0, 0.0), placements }
+        },
+        |h| {
+            let (a, _) = board_and_pin(h);
+            Operation::Delete { context: h.document().root(), entities: vec![a] }
+        },
+        |h| {
+            let a = board(h);
+            Operation::RenameOccurrence { context: h.document().root(), occurrence: a, name: "Côté gauche".into() }
+        },
+        |h| {
+            let a = board(h);
+            Operation::RenameComponent { component: part_of(h, a), name: "Côté".into() }
+        },
+        |h| {
+            let (a, b) = board_and_pin(h);
+            Operation::MakeAssembly { context: h.document().root(), entities: vec![a, b], name: Some("Tiroir".into()) }
+        },
+        |h| {
+            let root = h.document().root();
+            let (a, b) = board_and_pin(h);
+            let drawer = h.apply(Operation::MakeAssembly { context: root, entities: vec![a, b], name: None }).unwrap().created[0];
+            Operation::Explode { context: root, occurrence: drawer }
+        },
+        |h| {
+            let root = h.document().root();
+            let a = board(h);
+            h.apply(Operation::Duplicate { context: root, entities: vec![a], transform: moved(0.0, 200.0, 0.0) }).unwrap();
+            Operation::MakeUnique { context: root, occurrence: a }
+        },
+        |h| {
+            let a = board(h);
+            Operation::PlaceOccurrence { context: h.document().root(), component: part_of(h, a), transform: moved(300.0, 0.0, 0.0) }
+        },
+        |h| {
+            let (a, b) = board_and_pin(h);
+            Operation::ReplaceOccurrences { context: h.document().root(), entities: vec![b], component: part_of(h, a) }
+        },
+        |h| {
+            let (a, _) = board_and_pin(h);
+            Operation::DeleteComponent { component: part_of(h, a) }
+        },
+        |h| {
+            let root = h.document().root();
+            let (a, _) = board_and_pin(h);
+            h.apply(Operation::Delete { context: root, entities: vec![a] }).unwrap();
+            Operation::PurgeUnused
+        },
+        |h| {
+            let (a, b) = board_and_pin(h);
+            Operation::boolean(EntityPath::root(a), EntityPath::root(b), Boolean::Difference, Scope::All)
+        },
+        // The bodies of a part (docs/model/bodies.md).
+        |h| {
+            let a = board(h);
+            Operation::AddBody {
+                target: EntityPath::root(a),
+                primitive: Primitive::Cylinder { origin: DVec3::new(50.0, 25.0, -5.0), radius: 4.0, height: 30.0 },
+                placement: DAffine3::IDENTITY,
+                sign: Sign::Negative,
+                scope: Scope::All,
+            }
+        },
+        |h| {
+            let (target, _, _, drill) = drilled(h);
+            Operation::DeleteBodies { target, bodies: vec![drill], scope: Scope::All }
+        },
+        |h| {
+            let (from, _, _, drill) = drilled(h);
+            Operation::MoveBodies { from, bodies: vec![drill], to: BodiesTo::NewPart(vec![]), copy: false, scope: Scope::All }
+        },
+        |h| {
+            let (a, b) = board_and_pin(h);
+            Operation::MoveParts { from: vec![], occurrences: vec![b], to: EntityPath::root(a), copy: false }
+        },
+        |h| {
+            let root = h.document().root();
+            let (a, b) = board_and_pin(h);
+            let group = h.apply(Operation::MakeAssembly { context: root, entities: vec![b], name: None }).unwrap().created[0];
+            Operation::MoveOccurrences { from: vec![], occurrences: vec![a], to: vec![group], copy: false }
+        },
+        |h| {
+            let (target, _, _, drill) = drilled(h);
+            let copy = h
+                .apply(Operation::DuplicateBodies {
+                    target: target.clone(),
+                    bodies: vec![drill],
+                    transform: moved(40.0, 0.0, 0.0),
+                    scope: Scope::All,
+                })
+                .unwrap()
+                .bodies[0];
+            Operation::MakeBodiesUnique { target, bodies: vec![copy], scope: Scope::All }
+        },
+        |h| {
+            let (target, _, blank, drill) = drilled(h);
+            Operation::GroupBodies { target, bodies: vec![blank, drill], scope: Scope::All }
+        },
+        |h| {
+            let (target, group) = grouped(h);
+            Operation::UngroupBodies { target, bodies: vec![group], scope: Scope::All }
+        },
+        |h| {
+            let (target, _, blank, drill) = drilled(h);
+            let round = Operation::Blend {
+                target: target.clone(),
+                bodies: vec![blank, drill],
+                blend: skraft_kernel::names::Blend::Round,
+                size: 3.0,
+                picks: vec![DVec3::new(100.0, 0.0, 18.0)],
+                scope: Scope::All,
+            };
+            let node = h.apply(round).unwrap().bodies[0];
+            Operation::DissolveNode { target, body: node, scope: Scope::All }
+        },
+        |h| {
+            let (target, group) = grouped(h);
+            Operation::FlattenBodies { target, bodies: vec![group], scope: Scope::All }
+        },
+        |h| {
+            let (target, ..) = drilled(h);
+            Operation::FlattenPart { target, scope: Scope::All }
+        },
+        |h| {
+            let (target, _, _, drill) = drilled(h);
+            Operation::SetSign { target, bodies: vec![drill], sign: Sign::Positive, scope: Scope::All }
+        },
+        |h| {
+            let (target, _, _, drill) = drilled(h);
+            Operation::TransformBodies { target, bodies: vec![drill], transform: moved(40.0, 0.0, 0.0), scope: Scope::All }
+        },
+        |h| {
+            let (target, _, _, drill) = drilled(h);
+            Operation::DuplicateBodies { target, bodies: vec![drill], transform: moved(40.0, 0.0, 0.0), scope: Scope::All }
+        },
+        |h| {
+            let (target, _, _, drill) = drilled(h);
+            Operation::ArrayBodies { target, bodies: vec![drill], step: moved(40.0, 0.0, 0.0), count: 3, scope: Scope::All }
+        },
+        |h| {
+            let (target, _, _, drill) = drilled(h);
+            let placements = vec![moved(40.0, 0.0, 0.0), moved(80.0, 0.0, 0.0)];
+            Operation::CopyBodies { target, bodies: vec![drill], moved: DAffine3::IDENTITY, placements, scope: Scope::All }
+        },
+    ]
+}
+
+/// A board, 200 × 50 × 18, drilled near its end, at the root: its path, its part, its blank and
+/// its drill.
+fn drilled(h: &mut History) -> (EntityPath, Id, Id, Id) {
+    let (target, part, drill) = super::machinings::drilled_board(h);
+    let blank = h.document().part(part).unwrap().positives().next().unwrap().id;
+    (target, part, blank, drill)
+}
+
+/// [`drilled`]'s blank and drill grouped: the part's path and the group.
+fn grouped(h: &mut History) -> (EntityPath, Id) {
+    let (target, _, blank, drill) = drilled(h);
+    let group = Operation::GroupBodies { target: target.clone(), bodies: vec![blank, drill], scope: Scope::All };
+    (target, h.apply(group).unwrap().bodies[0])
+}
+
+/// An operation's variant, as its JSON names it.
+fn variant(op: &Operation) -> String {
+    match serde_json::to_value(op).unwrap() {
+        serde_json::Value::String(name) => name,
+        serde_json::Value::Object(map) if map.len() == 1 => map.keys().next().unwrap().clone(),
+        other => panic!("not an externally tagged variant: {other}"),
+    }
+}
+
+/// The variants of `Operation`, read from its source.
+fn variants() -> Vec<String> {
+    let source = include_str!("../ops/operation.rs");
+    let body = source.split("pub enum Operation {").nth(1).expect("the enum").split("\n}").next().unwrap();
+    body.lines()
+        .filter_map(|l| l.strip_prefix("    "))
+        .filter(|l| l.starts_with(|c: char| c.is_ascii_uppercase()))
+        .map(|l| l.split(|c: char| !c.is_ascii_alphanumeric()).next().unwrap().to_owned())
+        .collect()
+}
+
+/// The variants of `unsampled.txt` (one per line, `#` comments).
+fn unsampled() -> Vec<String> {
+    include_str!("unsampled.txt")
+        .lines()
+        .map(|l| l.split('#').next().unwrap_or_default().trim().to_owned())
+        .filter(|l| !l.is_empty())
+        .collect()
+}
+
+/// The checks on one sample; what failed, if anything.
+fn check(sample: Sample) -> std::result::Result<String, String> {
+    let mut h = History::new(Document::new());
+    let op = sample(&mut h);
+    let name = variant(&op);
+    let fail = |what: String| Err(format!("{name}: {what}"));
+    let (before, before_rev) = (h.document().clone(), h.revision());
+
+    // Its JSON (the journal's) gives it back.
+    let json = serde_json::to_string(&op).unwrap();
+    match serde_json::from_str::<Operation>(&json) {
+        Ok(back) if back == op => {}
+        Ok(back) => return fail(format!("its JSON gives back another operation: {back:?}")),
+        Err(e) => return fail(format!("its JSON does not read back: {e}")),
+    }
+
+    // Applied, it changes the document.
+    if let Err(e) = h.apply(op) {
+        return fail(format!("refused: {e:?}"));
+    }
+    let (after, after_rev) = (h.document().clone(), h.revision());
+    if after == before {
+        return fail("applied, the document is unchanged: the sample shows nothing".into());
+    }
+
+    // The document comes back equal from its file, the same bytes each time.
+    let file = match after.to_file() {
+        Ok(file) => file,
+        Err(e) => return fail(format!("the document does not save: {e:?}")),
+    };
+    match Document::from_file(&file) {
+        Ok(back) if back == after => {}
+        Ok(_) => return fail("the document read back from its file differs".into()),
+        Err(e) => return fail(format!("its file does not read back: {e:?}")),
+    }
+    if after.to_file().unwrap() != file {
+        return fail("saved twice, the document gives other bytes".into());
+    }
+
+    // Undo and redo bring back both states and their revisions.
+    if !h.undo() || *h.document() != before || h.revision() != before_rev {
+        return fail("undo does not bring back the state before".into());
+    }
+    if !h.redo() || *h.document() != after || h.revision() != after_rev {
+        return fail("redo does not bring back the state after".into());
+    }
+    Ok(name)
+}
+
+#[test]
+fn every_operation_passes_the_checks_on_its_sample() {
+    let all = variants();
+    assert!(all.len() > 50 && all.contains(&"PurgeUnused".to_owned()), "the enum's variants read: {all:?}");
+    let waiting = unsampled();
+    let mut problems = Vec::new();
+    let mut sampled = BTreeSet::new();
+    for sample in samples() {
+        match check(sample) {
+            Ok(name) if !sampled.insert(name.clone()) => problems.push(format!("{name}: two samples")),
+            Ok(_) => {}
+            Err(problem) => {
+                // Still counted as sampled: it is the check that failed.
+                sampled.insert(problem.split(':').next().unwrap().to_owned());
+                problems.push(problem);
+            }
+        }
+    }
+    for name in &waiting {
+        if !all.contains(name) {
+            problems.push(format!("unsampled.txt: {name} is no variant of Operation"));
+        } else if sampled.contains(name) {
+            problems.push(format!("unsampled.txt: {name} has its sample now: take it off the list"));
+        }
+    }
+    for name in &all {
+        if !sampled.contains(name) && !waiting.contains(name) {
+            problems.push(format!("{name}: no sample — write one in samples(), or add it to unsampled.txt"));
+        }
+    }
+    assert!(problems.is_empty(), "{}\n(docs/tests.md#samples)", problems.join("\n"));
+}

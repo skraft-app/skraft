@@ -16,6 +16,7 @@ mod machinings;
 mod materials;
 mod nodes;
 mod occurrences;
+mod operations;
 mod paste;
 mod profiles;
 mod props;
