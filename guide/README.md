@@ -158,7 +158,7 @@ page is in a part and every heading's French is its keys'.
 
 - [Mesurer](fr/measure.md) · [Measure](en/measure.md)
 - [Plan de coupe](fr/section.md) · [Section Plane](en/section.md)
-- [Capturer une image](fr/capture.md) · [Capturing an image](en/capture.md)
+- [Capturer](fr/capture.md) · [Capture](en/capture.md)
 
 ### Liste des pièces · `ribbon.workspace.parts`
 

@@ -25,4 +25,4 @@ tool.paint         paint
 tool.sample        sample
 tool.measure       measure
 tool.section       section
-tool.capture       capture       waiting
+tool.capture       capture

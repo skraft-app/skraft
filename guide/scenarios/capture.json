@@ -12,7 +12,8 @@
     { "shot": "capture-01-tool", "around": ["ribbon_label:modelling/inspect/view", "ribbon:tool.capture"], "mark": ["ribbon:tool.capture"] },
     { "note": "The frame over the view, the rest dimmed; its size written under its corner.",
       "shot": "capture-02-frame", "around": "view" },
-    { "shot": "capture-03-options", "around": "tool_card" },
+    { "shot": "capture-03-options", "around": "tool_card",
+      "number": ["option:ratio", "option:size", "option:background", "option:format", "option:keep_selection", "option:keep_guides", "option:keep_axes"] },
     { "call": "tool.input", "params": { "inputs": [{ "key": { "name": "escape" } }] } },
     { "call": "app.state", "expect": { "/tool": "select" } }
   ]
