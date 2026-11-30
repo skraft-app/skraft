@@ -301,6 +301,85 @@ fn samples() -> Vec<Sample> {
             h.apply(Operation::SetHidden { context: root, entities: vec![a], hidden: true }).unwrap();
             Operation::ShowAll
         },
+        // Links (docs/decisions/0055-linked-bodies-through-imprints.md): a rail's tenon imprinted
+        // in a leg, or the links of a table whose first rail moved.
+        |h| {
+            let (rail, leg) = super::links::rail_and_leg(h);
+            let pairs = vec![ImprintPair { source: vec![rail], receiver: vec![leg] }];
+            Operation::Imprint { context: h.document().root(), pairs, around: 0.0, deep: 0.0 }
+        },
+        |h| {
+            let (rail, leg) = super::links::rail_and_leg(h);
+            let body = super::links::link(h, rail, leg);
+            Operation::SetClearance { part: part_of(h, leg), body, around: 0.2, deep: 1.0 }
+        },
+        |h| {
+            let mut table = super::links::turned_table();
+            table.shift(&[0], DVec3::Z * 10.0);
+            let sources = table.sources(&[1, 2, 3]);
+            *h = table.h;
+            Operation::ReseatSources { sources }
+        },
+        |h| {
+            let mut table = super::links::turned_table();
+            table.shift(&[0], DVec3::Z * 10.0);
+            let sources = table.sources(&[0]);
+            *h = table.h;
+            Operation::SeparateReceivers { sources }
+        },
+        |h| {
+            let mut table = super::links::turned_table();
+            table.shift(&[0], DVec3::Y * -200.0);
+            table.shift(&[0], DVec3::new(0.0, 200.0, 7.0));
+            let source = table.source(0);
+            *h = table.h;
+            Operation::BringLinkedBody { source }
+        },
+        |h| {
+            let (rail, leg) = super::links::rail_and_leg(h);
+            let body = super::links::link(h, rail, leg);
+            Operation::Unlink { part: part_of(h, leg), bodies: vec![body] }
+        },
+        |h| {
+            let root = h.document().root();
+            let (rail, leg) = super::links::rail_and_leg(h);
+            let body = super::links::link(h, rail, leg);
+            h.apply(Operation::Delete { context: root, entities: vec![rail] }).unwrap();
+            Operation::RemoveLinked { bodies: vec![(part_of(h, leg), body)] }
+        },
+        // Stretching (docs/tools/stretch.md) and profiles (docs/tools/prism.md).
+        |h| {
+            let a = board(h);
+            Operation::Stretch {
+                context: vec![],
+                occurrences: vec![a],
+                frame: DAffine3::IDENTITY,
+                axis: DVec3::X,
+                cuts: vec![50.0],
+                moves: vec![0.0, 20.0],
+                scope: Scope::All,
+                cutters: None,
+            }
+        },
+        |h| {
+            let (target, _, blank, _) = drilled(h);
+            Operation::StretchBodies {
+                target,
+                bodies: vec![blank],
+                frame: DAffine3::IDENTITY,
+                axis: DVec3::X,
+                cuts: vec![100.0],
+                moves: vec![0.0, 20.0],
+                scope: Scope::All,
+            }
+        },
+        |h| {
+            let (target, part, _, drill) = drilled(h);
+            let p = h.document().part(part).unwrap();
+            let mut profile = p.profile_of(p.body(drill).unwrap()).cloned().unwrap();
+            profile.profile = kernel::profile::with_radius(&profile.profile, 6.0).unwrap();
+            Operation::SetProfile { target, body: drill, profile, scope: Scope::All }
+        },
     ]
 }
 
