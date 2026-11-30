@@ -40,6 +40,10 @@ impl<T: Target> Target for Showing<T> {
     fn windowed(&self) -> bool {
         self.0.windowed()
     }
+
+    fn language(&self) -> &str {
+        self.0.language()
+    }
 }
 
 const USAGE: &str = "usage: skraft-guide check [scenario…] | skraft-guide shots --port <port> [--language <language>] [scenario…] | skraft-guide ping --port <port> | skraft-guide show <scenario> | skraft-guide status <language> | skraft-guide labels <language>";
@@ -81,7 +85,7 @@ fn run(args: Vec<String>) -> Result<bool, String> {
         _ => return Err(format!("unknown command {command:?}; {USAGE}")),
     };
     if command == "ping" {
-        return App::connect(port.expect("asked"), guide_dir().join("images").join(&language)).map(|_| true);
+        return App::connect(port.expect("asked"), &language, guide_dir().join("images").join(&language)).map(|_| true);
     }
     // `shots --show`: each answer of the app printed, as `show` does headless.
     let show = rest.iter().any(|a| a == "--show");
@@ -96,7 +100,7 @@ fn run(args: Vec<String>) -> Result<bool, String> {
         return Ok(played.is_ok());
     }
     let mut app = match port {
-        Some(port) => Some(App::connect(port, guide_dir().join("images").join(&language))?),
+        Some(port) => Some(App::connect(port, &language, guide_dir().join("images").join(&language))?),
         None => None,
     };
     let mut all_played = true;

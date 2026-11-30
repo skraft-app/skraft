@@ -42,7 +42,10 @@ scenario and number:
 A call marked **`window`** is played against the app only, left out headless: what only the
 window answers (`app.run`, `ui.click` — a command, a dialog's button, a panel's tile) and the
 checks of what such a call did. The tests cover the rest of the scenario; `guide-shots.sh`
-plays it all, and fails when a window step no longer works.
+plays it all, and fails when a window step no longer works. A call marked **`language`**
+(`"fr"`, `"en"`) is played only for that language's images, the French ones headless: words
+typed into the interface (`ui.text` in the command palette), which differ from one language to
+another — one step per language.
 
 **Why** JSON calls of the protocol and not Rust tests: readable beside the page, played alike
 by the tests and against the running app, and independent of the editor's API.

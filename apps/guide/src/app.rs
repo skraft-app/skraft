@@ -21,15 +21,17 @@ pub struct App {
     token: String,
     /// Where the images go.
     out: PathBuf,
+    /// The app's interface language, the images'.
+    language: String,
 }
 
 impl App {
-    /// The app on `port` (its token from `SKRAFT_CONTROL_TOKEN` or its token file), its images
-    /// into `out`.
-    pub fn connect(port: u16, out: PathBuf) -> Result<App, String> {
+    /// The app on `port` (its token from `SKRAFT_CONTROL_TOKEN` or its token file), in
+    /// `language`, its images into `out`.
+    pub fn connect(port: u16, language: &str, out: PathBuf) -> Result<App, String> {
         let dir = skraft_control::server::default_dir().unwrap_or_default();
         let (port, token) = skraft_control::server::discover(&dir, Some(port))?;
-        let app = App { port, token, out };
+        let app = App { port, token, out, language: language.to_string() };
         app.json("app.ping", Value::Null)?;
         Ok(app)
     }
@@ -112,6 +114,10 @@ impl Target for App {
 
     fn windowed(&self) -> bool {
         true
+    }
+
+    fn language(&self) -> &str {
+        &self.language
     }
 
     fn shot(&mut self, name: &str, ui: Option<&UiShot>, pointer: bool) -> Result<(), String> {
