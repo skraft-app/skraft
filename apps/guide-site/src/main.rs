@@ -42,6 +42,8 @@ fn guide_dir() -> PathBuf {
 struct Words {
     title: String,
     contents: String,
+    /// The home page's name in the menu.
+    home: String,
     open_app: String,
     description: String,
     /// The language's name in itself (« Français »).
@@ -59,6 +61,7 @@ fn words(languages: &[String]) -> Vec<(String, Words)> {
             let w = Words {
                 title: t!("guide_site.title"),
                 contents: t!("guide_site.contents"),
+                home: t!("guide_site.home"),
                 open_app: t!("guide_site.open_app"),
                 description: t!("guide_site.description"),
                 name: skraft_i18n::locale_name(l),
@@ -148,7 +151,7 @@ fn parts(guide: &Path) -> Result<Vec<Part>, String> {
     let mut others: Vec<String> = std::fs::read_dir(guide.join("fr"))
         .map_err(|e| format!("guide/fr: {e}"))?
         .filter_map(|e| e.ok()?.file_name().to_str()?.strip_suffix(".md").map(str::to_string))
-        .filter(|n| !seen.contains(n))
+        .filter(|n| !seen.contains(n) && n != HOME)
         .collect();
     others.sort();
     if !others.is_empty() {
@@ -156,6 +159,9 @@ fn parts(guide: &Path) -> Result<Vec<Part>, String> {
     }
     Ok(parts)
 }
+
+/// The guide's home page (`guide/<language>/home.md`): the site's `index.html`, in no part.
+const HOME: &str = "home";
 
 /// The pages' names in the guide's order.
 #[cfg(test)]
@@ -305,8 +311,10 @@ fn escape(text: &str) -> String {
 type Contents<'a> = Vec<(&'a Part, String, Vec<(String, String)>)>;
 
 /// The menu beside a page: the parts, their pages, `here` lit.
-fn menu(contents: &Contents, label: &str, here: &str) -> String {
+fn menu(contents: &Contents, label: &str, home: &str, here: &str) -> String {
     let mut out = format!("<nav class=\"menu\" aria-label=\"{}\">\n", escape(label));
+    let lit = if here == HOME { r#" class="here" aria-current="page""# } else { "" };
+    out.push_str(&format!("<ul class=\"home\">\n<li><a href=\"index.html\"{lit}>{}</a></li>\n</ul>\n", escape(home)));
     for (part, words, pages) in contents {
         if pages.is_empty() && part.keys.is_empty() {
             continue;
@@ -431,15 +439,26 @@ fn write_site(guide: &Path, out: &Path) -> Result<usize, String> {
         skraft_i18n::set_locale(&before);
         let w = of(&all, language);
         for (name, page) in &rendered {
-            let menu = menu(&contents, &w.contents, name);
+            let menu = menu(&contents, &w.contents, &w.home, name);
             write(
                 &out.join(language).join(format!("{name}.html")),
                 &document(language, &all, Some(name), &page.title, &page.body, Some(&menu)),
             )?;
             count += 1;
         }
-        let body = contents_body(&contents, w);
-        write(&out.join(language).join("index.html"), &document(language, &all, None, &w.title, &body, None))?;
+        // The home page, with its menu; without one in this language, the contents alone.
+        match std::fs::read_to_string(guide.join(language).join(format!("{HOME}.md"))) {
+            Ok(markdown) => {
+                let mut page = render(&markdown);
+                page.body = sized(&page.body, &guide.join(language));
+                let menu = menu(&contents, &w.contents, &w.home, HOME);
+                write(&out.join(language).join("index.html"), &document(language, &all, None, &w.title, &page.body, Some(&menu)))?;
+            }
+            Err(_) => {
+                let body = contents_body(&contents, w);
+                write(&out.join(language).join("index.html"), &document(language, &all, None, &w.title, &body, None))?;
+            }
+        }
         copy_images(&guide.join("images").join(language), &out.join("images").join(language))?;
     }
     write(&out.join("guide.css"), STYLE)?;
@@ -624,6 +643,8 @@ a:hover { color: var(--accent); }
 .menu .part.depth0 + .part.depth1 { border-top: 0; padding-top: 0; }
 .menu .part:first-child { margin-top: 12px; }
 .menu ul { list-style: none; padding: 0; margin: 0; }
+.menu ul.home { margin-top: 12px; }
+.menu ul.home + .part { margin-top: 12px; }
 .menu li { margin: 0; }
 .menu a { display: block; margin: 0 8px; padding: 4px 8px; text-decoration: none; line-height: 1.35; }
 .menu a:hover { background: var(--ink); color: var(--paper); }
