@@ -145,6 +145,8 @@ page is in a part and every heading's French is its keys'.
 #### Construire › Apparence · `ribbon.tab.build` › `ribbon.group.appearance`
 
 - [Les matières](fr/materials.md) · [Materials](en/materials.md)
+- [Peindre](fr/paint.md) · [Paint](en/paint.md)
+- [Prélever](fr/sample.md) · [Sample Paint](en/sample.md)
 
 #### Assembler · `ribbon.tab.assemble`
 

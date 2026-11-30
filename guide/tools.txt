@@ -21,8 +21,8 @@ tool.chamfer       chamfer
 tool.union         union         say: tool.boolean
 tool.difference    difference    say: tool.boolean
 tool.intersection  intersection  say: tool.boolean
-tool.paint         materials     waiting
-tool.sample        materials     waiting
+tool.paint         paint
+tool.sample        sample
 tool.measure       measure       waiting
 tool.section       section       waiting
 tool.capture       capture       waiting
