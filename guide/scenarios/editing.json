@@ -3,7 +3,7 @@
   "steps": [
     { "call": "view.camera", "params": { "perspective": true, "eye": [900, -900, 800], "target": [300, 250, 20] } },
     { "note": "A block, 200 × 150, 40 thick, selected.",
-      "call": "tool.input", "params": { "inputs": [{ "tool": "box" }, { "click": { "at": [0, 0, 0] } }, { "vcb": "200;150" }, { "vcb": "40" }, { "tool": "select" }] } },
+      "call": "tool.input", "params": { "inputs": [{ "tool": "cuboid" }, { "click": { "at": [0, 0, 0] } }, { "vcb": "200;150" }, { "vcb": "40" }, { "tool": "select" }] } },
     { "call": "app.wait", "params": { "idle": true } },
     { "call": "tool.input", "params": { "inputs": [{ "click": { "at": [100, 75, 40] } }] } },
     { "note": "Copied, pasted at the cursor: the copy follows the pointer, a click puts it down.",

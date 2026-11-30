@@ -786,7 +786,7 @@ mod tests {
 
     /// A box of 600 × 400 × 18 drawn with the tool.
     fn draw_box(e: &mut Editor) {
-        e.set_tool(ToolKind::Box);
+        e.set_tool(ToolKind::Cuboid);
         click(e, DVec3::ZERO);
         click(e, DVec3::new(600.0, 400.0, 0.0));
         e.input(ToolInput::Vcb("18".into()));
@@ -904,12 +904,12 @@ mod tests {
     #[test]
     fn tool_state_shows_the_tool_at_work() {
         let mut e = editor();
-        e.set_tool(ToolKind::Box);
+        e.set_tool(ToolKind::Cuboid);
         click(&mut e, DVec3::ZERO);
         let at = e.camera.project(DVec3::new(300.0, 200.0, 0.0), e.viewport_size()).unwrap();
         e.input(ToolInput::Hover { px: at });
         let s = json_of(&mut e, "tool.state", Value::Null);
-        assert_eq!(s["tool"], "box", "{s}");
+        assert_eq!(s["tool"], "cuboid", "{s}");
         assert!(s["vcb"].is_object(), "{s}");
         // The rectangle being drawn, its sides written.
         let drawing = &s["preview"]["drawing"];
@@ -934,7 +934,7 @@ mod tests {
             &mut e,
             "tool.input",
             json!({ "inputs": [
-                { "tool": "box" },
+                { "tool": "cuboid" },
                 { "click": { "at": [0, 0, 0] } },
                 { "click": { "at": [600, 400, 0] } },
                 { "vcb": "18" },
@@ -1004,7 +1004,7 @@ mod tests {
         draw_box(&mut e);
         let log = json_of(&mut e, "journal.log", json!({ "since": first }));
         let events: Vec<&Value> = log["entries"].as_array().unwrap().iter().map(|en| &en["event"]).collect();
-        assert_eq!(events[0], &json!({ "tool": "box" }), "{log}");
+        assert_eq!(events[0], &json!({ "tool": "cuboid" }), "{log}");
         assert!(events.iter().any(|ev| ev["click"].is_object()), "{log}");
         assert!(events.iter().any(|ev| ev["vcb"] == "18"), "{log}");
         assert!(events.iter().any(|ev| ev["job"]["for"] == "operation" && ev["job"]["error"].is_null()), "{log}");

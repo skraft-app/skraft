@@ -1,25 +1,25 @@
-# Boîte
+# Cuboïde
 
-La « Boîte » dessine une pièce rectangulaire : une planche, un panneau, un pied. On trace sa
+Le « Cuboïde » dessine une pièce rectangulaire : une planche, un panneau, un pied. On trace sa
 base sur le sol ou sur une face, puis on lui donne sa hauteur.
 
 Où : onglet « Construire », groupe « Dessiner ». Raccourci : R.
 
 ## Pas à pas
 
-1. Choisir « Boîte ».
+1. Choisir « Cuboïde ».
 
-   ![« Boîte » dans le groupe « Dessiner » du ruban](../images/fr/shelf-01-box-tool.png)
+   ![« Cuboïde » dans le groupe « Dessiner » du ruban](../images/fr/shelf-01-cuboid-tool.png)
 
 2. Cliquer le premier coin de la base. La base se pose sur la face visée, ou sur le sol quand
    aucune face n'est sous le pointeur.
 3. Cliquer le coin opposé, ou taper ses deux longueurs : `600;400`, puis Entrée.
 4. Monter la souris pour la hauteur et cliquer, ou taper la hauteur : `18`, puis Entrée.
 
-![Une boîte de 600 × 400 × 18](../images/fr/box-01-made.png)
+![Un cuboïde de 600 × 400 × 18](../images/fr/cuboid-01-made.png)
 
-La boîte est une pièce : elle apparaît dans la « Liste des pièces » avec sa longueur, sa
-largeur et son épaisseur. Dessinée dans une pièce ouverte, elle n'est pas une nouvelle pièce
+Le cuboïde est une pièce : il apparaît dans la « Liste des pièces » avec sa longueur, sa
+largeur et son épaisseur. Dessiné dans une pièce ouverte, il n'est pas une nouvelle pièce
 mais un solide de celle-ci, qui ajoute ou enlève de la matière ([Le principe de
 modélisation](modelling.md)).
 
@@ -33,8 +33,8 @@ droite, et Entrée les applique.
 
 - **La base** (« Dimensions ») : `600;400` ; `600=` pour un carré ; `;400` garde la longueur
   en cours et change la largeur.
-- **La base et la hauteur d'un coup** : `600;400;18`, ou `50==` pour un cube. La boîte est
-  faite aussitôt.
+- **La base et la hauteur d'un coup** : `600;400;18`, ou `50==` pour un cube. Le cuboïde est
+  fait aussitôt.
 - **La hauteur** (« Hauteur ») : `18`.
 - **Le décalage**, à tout moment : `3x` (voir « Décalage » plus bas).
 - **Le congé**, à tout moment : `5r` (voir « Congé » plus bas).
@@ -50,22 +50,22 @@ Elles s'affichent dans la carte de l'outil, sous le ruban : les deux premières 
 les autres des boutons à icône, allumés quand l'option est active. Toutes, sauf « Depuis un
 coin », se gardent d'une fois sur l'autre.
 
-![Les options de la « Boîte », numérotées comme ci-dessous](../images/fr/box-02-options.png)
+![Les options du « Cuboïde », numérotées comme ci-dessous](../images/fr/cuboid-02-options.png)
 
 1. **« Décalage »** : décale le contour de la base, pas la hauteur. Positif, la base grandit de
    cette longueur de chaque côté ; négatif, elle rétrécit. Les longueurs affichées et tapées
-   restent celles du contour tracé, en pointillés, et la boîte faite apparaît en trait plein.
+   restent celles du contour tracé, en pointillés, et le cuboïde fait apparaît en trait plein.
 2. **« Congé »** : arrondit les quatre coins de la base d'un rayon, après le décalage.
 3. **« Centré »** : le premier clic est le centre de la base, et non un coin ; les longueurs
    tapées sont alors les longueurs entières.
-4. **« Hauteur centrée »** : la boîte s'étend autant de part et d'autre de la base ; la hauteur
+4. **« Hauteur centrée »** : le cuboïde s'étend autant de part et d'autre de la base ; la hauteur
    tapée est la hauteur entière.
 5. **« Depuis un coin »** : le premier point se mesure depuis le coin le plus proche du pointeur :
    on tape ses distances à ce coin.
-6. **« Dessiner dans »** : la boîte va dans l'assemblage de la pièce visée au premier clic.
-7. **« Pipette »** : la boîte prend la matière de la pièce visée au premier clic ; le bouton
+6. **« Dessiner dans »** : le cuboïde va dans l'assemblage de la pièce visée au premier clic.
+7. **« Pipette »** : le cuboïde prend la matière de la pièce visée au premier clic ; le bouton
    prend la couleur de cette matière.
-8. **« Nommage des pièces »** : demande le nom de la boîte dès qu'elle est faite. Sinon, la
+8. **« Nommage des pièces »** : demande le nom du cuboïde dès qu'il est fait. Sinon, la
    notification de la pièce créée offre « Renommer ».
 
 « Décalage », « Hauteur centrée », « Dessiner dans », « Pipette » et « Nommage des pièces » sont
@@ -86,7 +86,7 @@ Sur Mac, la touche de copie est Option et l'autre touche Cmd ; ailleurs, Ctrl et
 | Premier coin | Cmd | Basculer « Depuis un coin » |
 | Coin opposé | flèches | Bloquer le plan de la base |
 | Coin opposé | Option | Basculer « Centré » |
-| Coin opposé | double-clic | Reprendre la dernière hauteur : la boîte est faite |
+| Coin opposé | double-clic | Reprendre la dernière hauteur : le cuboïde est fait |
 | Hauteur | Maj maintenue | Reprendre la dernière hauteur |
 | Hauteur | Option maintenue | Monter jusqu'à la première face rencontrée |
 | Hauteur | Option, appui bref | Basculer « Hauteur centrée » |
@@ -101,7 +101,7 @@ point ou d'une face parallèle visés.
 - La base suit ce que vise le pointeur : le premier clic sur une face la pose sur cette face ;
   sur une arête inclinée, ses côtés suivent l'arête ; un coin opposé pris à la verticale du
   premier dresse la base debout.
-- « Boîte vide : une dimension est nulle » : une longueur ou la hauteur vaut zéro ; rien n'est
+- « Cuboïde vide : une dimension est nulle » : une longueur ou la hauteur vaut zéro ; rien n'est
   fait.
 - « Base vide : choisir un coin opposé » : le coin opposé est le premier coin.
 - « Base vide : deux longueurs sont nécessaires » : une seule longueur a été tapée pour la base.
@@ -115,4 +115,4 @@ point ou d'une face parallèle visés.
 - [Dessiner un cylindre](cylinder.md), [Dessiner un prisme](prism.md) : les autres formes,
   avec les mêmes options partagées.
 - [Le principe de modélisation](modelling.md) : pièces, solides, copies.
-- [Étirer](stretch.md) : changer après coup la longueur d'une boîte.
+- [Étirer](stretch.md) : changer après coup la longueur d'un cuboïde.

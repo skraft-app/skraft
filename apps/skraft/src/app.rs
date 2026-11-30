@@ -230,7 +230,7 @@ pub(crate) fn tool_of(id: &str) -> Option<ToolKind> {
     Some(match id {
         "tool.select" => ToolKind::Select,
         "tool.erase" => ToolKind::Erase,
-        "tool.box" => ToolKind::Box,
+        "tool.cuboid" => ToolKind::Cuboid,
         "tool.cylinder" => ToolKind::Cylinder,
         "tool.prism" => ToolKind::Prism,
         "tool.turn" => ToolKind::Turn,

@@ -1,7 +1,7 @@
 # L'écran de Skraft
 
 Toutes les pages du guide renvoient aux zones de cette fenêtre. On les voit ici avec l'outil
-« Boîte » actif et une boîte dessinée.
+« Cuboïde » actif et un cuboïde dessiné.
 
 ![La fenêtre de Skraft et ses zones numérotées](../images/fr/screen-01-window.png)
 
@@ -9,7 +9,7 @@ Toutes les pages du guide renvoient aux zones de cette fenêtre. On les voit ici
    pièces » pour les compter, « Mise en plan » pour les feuilles à imprimer. À droite, les
    onglets « Construire », « Assembler » et « Inspecter », et dans chacun les outils par
    groupes : « Dessiner », « Manipuler », « Remodeler »… Un outil allumé est l'outil en cours.
-2. **Les options de l'outil.** Ce que l'outil en cours permet de régler : pour la « Boîte », son
+2. **Les options de l'outil.** Ce que l'outil en cours permet de régler : pour le « Cuboïde », son
    « Décalage », son « Congé » et ses autres options. Elles changent avec l'outil.
 3. **« Infos sur l'entité ».** Ce qui est sélectionné : son nom, ses dimensions, sa matière, et
    de quoi les modifier.

@@ -170,8 +170,8 @@ mod tests {
 
     #[test]
     fn labels_are_read_between_guillemets() {
-        let text = "Choisir « Boîte », puis «\u{202f}Construire\u{202f}».\n```\n« code »\n```\nEt « Liste des pièces ».";
-        assert_eq!(labels(text, "fr"), [(1, "Boîte".into()), (1, "Construire".into()), (5, "Liste des pièces".into())]);
+        let text = "Choisir « Cuboïde », puis «\u{202f}Construire\u{202f}».\n```\n« code »\n```\nEt « Liste des pièces ».";
+        assert_eq!(labels(text, "fr"), [(1, "Cuboïde".into()), (1, "Construire".into()), (5, "Liste des pièces".into())]);
     }
 
     #[test]
@@ -179,15 +179,15 @@ mod tests {
         assert!(fits("À propos de Skraft", "À propos de %{app}"));
         assert!(fits("3 pièces", "%{count} pièces"));
         assert!(!fits("À propos", "À propos de %{app}"));
-        assert!(fits("Boîte", "Boîte") && !fits("Boîte", "Boîtes"));
+        assert!(fits("Cuboïde", "Cuboïde") && !fits("Cuboïde", "Cuboïdes"));
     }
 
     #[test]
     fn a_label_wrapped_over_lines_is_one() {
         assert_eq!(labels("choisir « Créer un\nassemblage » ici", "fr"), [(1, "Créer un assemblage".into())]);
         // Never closed in its paragraph: given whole, matching no label.
-        assert_eq!(labels("« Boîte\n\nsuite « A »", "fr"), [(1, "« Boîte".into()), (3, "A".into())]);
-        assert_eq!(labels("Choose “Box”, not « Boîte ».", "en"), [(1, "Box".into())]);
+        assert_eq!(labels("« Cuboïde\n\nsuite « A »", "fr"), [(1, "« Cuboïde".into()), (3, "A".into())]);
+        assert_eq!(labels("Choose “Cuboid”, not « Cuboïde ».", "en"), [(1, "Cuboid".into())]);
     }
 
     #[test]

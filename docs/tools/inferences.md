@@ -206,7 +206,7 @@ the line, within the aperture of the cursor's point on the line, the point snaps
 operation, on Esc, on a change of tool and on undo.
 
 Depending on the tool, the axis lock gives the direction (Move), the rotation axis (Rotate) or
-the normal of the drawing plane (Box, Cylinder: ↑ horizontal, → perpendicular to red, ← to
+the normal of the drawing plane (Cuboid, Cylinder: ↑ horizontal, → perpendicular to red, ← to
 green, reversed so that the plane's second side points up). For the shape tools
 (`Tool::down_locks_face`), ↓ locks the normal of the face under the cursor instead
 (`face_lock`, taken when pressed); the same face again, or none, frees it (after
@@ -285,7 +285,7 @@ The rules in `tools/shapes.rs`, after OpenCutList's `SmartDrawShapeActionHandler
   covers the cursor, a marker, the inference tooltip, a cross (`Drawing::marks`, a centre or a
   start, drawn by the app as a flat `+`) or a length placed before, it slides along its side,
   then off it on either side (the first spot free, else the middle).
-- **Box**: the opposite corner snaps to the square's within 10 px (not on a feature, nor on a
+- **Cuboid**: the opposite corner snaps to the square's within 10 px (not on a feature, nor on a
   plane seen edge on), its diagonal then drawn; its saved option "Centred" (the bar, or a tap
   of the copy modifier, through `Command::SetOption`) takes the first click as the centre of
   the base, typed lengths being the whole ones.
@@ -312,14 +312,14 @@ The rules in `tools/shapes.rs`, after OpenCutList's `SmartDrawShapeActionHandler
 ### Shape offset
 
 After OCL's `SmartDrawShapeActionHandler`, option `shape_offset`: a saved length option of
-each tool (Box and Cylinder each their own, unlike OCL where the draw actions share it), set
+each tool (Cuboid and Cylinder each their own, unlike OCL where the draw actions share it), set
 in the bar or by typing `<length>x`. It moves the outline only, never the height: the box's
 base grows by it on every side (sharp corners), the cylinder's radius by it (in Diameter mode
 too); negative, it shrinks them, and a shape left without width says so and is not made. The
 lengths written and typed stay those of the shape drawn (clicked on a face's edges, typed);
 while it is not zero the drawn shape is dashed and the one made is drawn solid, at every step.
 
-### Box fillet
+### Cuboid fillet
 
 The Prism's « Congé » ([Prism tool and profiled blanks](prism.md)): a saved length option of
 the box, after the offset, set in the bar or by typing `<radius>r`. It rounds the four corners

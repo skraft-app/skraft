@@ -199,9 +199,9 @@ mod tests {
     #[test]
     fn a_region_is_framed_at_twice_its_points() {
         let button = Rect { min: [100.0, 50.0], max: [134.0, 84.0] };
-        let ui = UiShot { around: vec!["ribbon:tool.box".into()], mark: vec!["ribbon:tool.box".into()], number: vec![] };
+        let ui = UiShot { around: vec!["ribbon:tool.cuboid".into()], mark: vec!["ribbon:tool.cuboid".into()], number: vec![] };
         // A screen of density 1: scaled to 2.
-        let png = frame(&white(400, 300), 1.0, &ui, |n| (n == "ribbon:tool.box").then_some(button)).unwrap();
+        let png = frame(&white(400, 300), 1.0, &ui, |n| (n == "ribbon:tool.cuboid").then_some(button)).unwrap();
         let out = image::load_from_memory(&png).unwrap().to_rgba8();
         assert_eq!((out.width(), out.height()), (108, 108));
         // The ring drawn, in the accent's colour, around the button's top edge.

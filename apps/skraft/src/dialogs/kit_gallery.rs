@@ -267,7 +267,7 @@ fn buttons(ui: &mut egui::Ui, g: &mut KitGallery) {
             [(Look::Plain, "Plain", false), (Look::Framed, "Framed", true), (Look::Veil, "Veil", true), (Look::Bar, "Bar", true)]
         {
             row(ui, |ui| {
-                let button = || IconButton::new(icons::BOX, BAR_BUTTON, BAR_ICON).look(look);
+                let button = || IconButton::new(icons::CUBOID, BAR_BUTTON, BAR_ICON).look(look);
                 specimen(ui, 1, &format!("Look::{name}"), |ui| button().show(ui));
                 if lights {
                     specimen(ui, 1, ".lit(true)", |ui| button().lit(true).show(ui));
@@ -310,7 +310,7 @@ fn buttons(ui: &mut egui::Ui, g: &mut KitGallery) {
         row(ui, |ui| {
             for (main, call) in [(true, "new(…, main: true)"), (false, "new(…, main: false)")] {
                 specimen(ui, 2, call, |ui| {
-                    let b = LabelButton::new(ui, icons::BOX, t!("gallery.sample.label"), main);
+                    let b = LabelButton::new(ui, icons::CUBOID, t!("gallery.sample.label"), main);
                     let rect = space(ui, egui::vec2(b.width(), 40.0));
                     b.show_at(ui, rect, if main { "gallery:label_button:main" } else { "gallery:label_button" })
                 });

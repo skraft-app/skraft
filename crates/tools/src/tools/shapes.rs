@@ -1,26 +1,26 @@
-//! Box and Cylinder: click the base, then the height (SketchUp's rectangle then push/pull, in
+//! Cuboid and Cylinder: click the base, then the height (SketchUp's rectangle then push/pull, in
 //! one tool). Values can be typed at each step: `600;400` or `600=` for the base, `@*2` for
 //! twice the value so far; a typed length keeps the direction of the gesture. The height can
 //! come with the base (`600;400;19`, `600==` a cube; `r;h` for a cylinder): the shape is done.
 //! Esc goes back one step.
 //!
 //! The "Offset" option (after OpenCutList's shape offset; typed in the bar, or `3x` at any
-//! step) moves the outline drawn, never the height: the box's base grows by it on every side,
+//! step) moves the outline drawn, never the height: the cuboid's base grows by it on every side,
 //! the cylinder's radius by it; negative, they shrink. The lengths written and typed stay the
-//! drawn shape's, dashed then, and the shape made is drawn solid. The box's "Fillet" option
-//! (`5r` at any step, as the prism's) then rounds the four corners of the base made: the box
+//! drawn shape's, dashed then, and the shape made is drawn solid. The cuboid's "Fillet" option
+//! (`5r` at any step, as the prism's) then rounds the four corners of the base made: the cuboid
 //! is made a prism then, its profile the rectangle with a radius on each corner; a radius over
 //! half the shorter side is refused.
 //!
-//! The box's opposite corner snaps to the square's near it (not on a feature, nor on a plane
+//! The cuboid's opposite corner snaps to the square's near it (not on a feature, nor on a plane
 //! seen edge on). The cylinder's radius snaps likewise to the red, green or blue axis through
 //! the centre, and is dashed in that axis's colour along it; its "Measure" option (Tab) takes
-//! the base's length as the radius or the diameter. The box's "Centred" option (the
+//! the base's length as the radius or the diameter. The cuboid's "Centred" option (the
 //! bar, or a tap of the copy modifier while drawing the base) takes the first click as the
 //! centre of the base; typed lengths are then the whole ones.
 //!
 //! The first point, after OpenCutList: with the copy modifier held over a face, its centroid;
-//! Shift tapped then, the whole face is the base (the box: the rectangle around it, along its
+//! Shift tapped then, the whole face is the base (the cuboid: the rectangle around it, along its
 //! longest side; the cylinder: a disc's circle) and the height follows. The other modifier
 //! tapped (Command on macOS, Alt elsewhere) measures the first point from a corner: along an
 //! edge, from its nearer end; across a face, from the two sides at its corner nearest the
@@ -39,7 +39,7 @@
 //!   else the context's). A guide line is taken as an edge, a guide circle as its tangent
 //!   there (off a face, in its plane). On a straight edge or a guide askew to the axes, the
 //!   base's sides run along it;
-//! - the box's second corner (a cylinder keeps the plane of its centre) sets the plane again:
+//! - the cuboid's second corner (a cylinder keeps the plane of its centre) sets the plane again:
 //!   a point in the ground, or in the red or green upright plane through the first corner,
 //!   takes that plane; an edge, the plane through it and the first corner (its sides along the
 //!   edge unless the first click gave them); a guide (a line, a circle's tangent there),
@@ -419,7 +419,7 @@ fn on_plane(cx: &Cx<'_>, px: DVec2, f: &Frame) -> Option<(DVec3, Option<Inferenc
     cx.axes_ray(px).hit_plane(f.o, f.n).map(|p| (p, None))
 }
 
-/// The plane the box's second corner under `px` sets (§ module doc), and the corner on it:
+/// The plane the cuboid's second corner under `px` sets (§ module doc), and the corner on it:
 /// `f` is the plane so far, `dir` the direction the first click gave.
 fn base_at(cx: &Cx<'_>, px: DVec2, f: &Frame, dir: Option<DVec3>) -> Option<(Frame, DVec3, Option<Inference>)> {
     let o = f.o;
@@ -435,7 +435,7 @@ fn base_at(cx: &Cx<'_>, px: DVec2, f: &Frame, dir: Option<DVec3>) -> Option<(Fra
 }
 
 /// The plane a second point inferred as `inf` sets through the first one, `f.o` (§ module doc:
-/// the box's second corner, the prism's second corner), and the point on it: `f` is the plane
+/// the cuboid's second corner, the prism's second corner), and the point on it: `f` is the plane
 /// so far, `dir` the direction the first click gave.
 fn second_plane(cx: &Cx<'_>, px: DVec2, f: &Frame, dir: Option<DVec3>, inf: Inference) -> (Frame, DVec3, Option<Inference>) {
     let o = f.o;
@@ -574,7 +574,7 @@ const FROM_CORNER: &str = "from_corner";
 /// The outline is moved by this length, out (positive) or in (saved for each tool).
 const OFFSET: &str = "offset";
 
-/// The corners between straight sides rounded by this radius (saved for each tool: the box's,
+/// The corners between straight sides rounded by this radius (saved for each tool: the cuboid's,
 /// the prism's).
 const FILLET: &str = "fillet";
 /// How far an arc turns between two points of its preview (radians).
@@ -653,8 +653,8 @@ fn toggle(key: &'static str, label: String, tip: String, on: bool, saved: bool, 
 /// pièces » with all four; the solid tools' « Conserver A », « Conserver B » and broom with
 /// the three of them (docs/tools/solid-tools.md); none for the others.
 pub fn synced_with(key: &str) -> &'static [ToolKind] {
-    const DRAWN: &[ToolKind] = &[ToolKind::Box, ToolKind::Cylinder, ToolKind::Prism];
-    const ALL: &[ToolKind] = &[ToolKind::Box, ToolKind::Cylinder, ToolKind::Prism, ToolKind::Turn];
+    const DRAWN: &[ToolKind] = &[ToolKind::Cuboid, ToolKind::Cylinder, ToolKind::Prism];
+    const ALL: &[ToolKind] = &[ToolKind::Cuboid, ToolKind::Cylinder, ToolKind::Prism, ToolKind::Turn];
     match key {
         OFFSET | PULL_CENTERED => DRAWN,
         DRAW_IN | PICK_MATERIAL | ASK_NAME => ALL,
@@ -744,9 +744,9 @@ fn first_key(key: Key, first: &First) -> Option<Command> {
     (key == Key::Alt).then_some(Command::SetOption { key: FROM_CORNER, value: OptionValue::Toggle(!first.from_corner) })
 }
 
-// ---- Box ---------------------------------------------------------------------------------------
+// ---- Cuboid ------------------------------------------------------------------------------------
 
-/// The box's option: the first click is the centre of the base (saved for the tool).
+/// The cuboid's option: the first click is the centre of the base (saved for the tool).
 const CENTERED: &str = "centered";
 
 /// How close (pixels) the opposite corner is drawn to the square's to snap to it (OpenCutList's
@@ -756,8 +756,8 @@ const SQUARE_PX: f64 = 10.0;
 const EDGE_ON: f64 = 0.1;
 
 #[derive(Default)]
-pub struct BoxTool {
-    state: BoxState,
+pub struct CuboidTool {
+    state: CuboidState,
     first: First,
     snap: Option<Inference>,
     /// The saved options, as the editor last gave them: the first click is the centre of the
@@ -767,7 +767,7 @@ pub struct BoxTool {
 }
 
 #[derive(Default, Clone, Copy)]
-enum BoxState {
+enum CuboidState {
     #[default]
     First,
     /// The first click (`f.o`) is set, `dir` the direction it gave; the cursor's corner, `p2`,
@@ -805,14 +805,14 @@ fn rectangle(w: f64, l: f64) -> Vec<Corner> {
     profile::polygon(&[DVec2::ZERO, DVec2::new(w, 0.0), DVec2::new(w, l), DVec2::new(0.0, l)])
 }
 
-/// The base made, `w` × `l` from its first corner, with the box's fillet on its corners (at
+/// The base made, `w` × `l` from its first corner, with the cuboid's fillet on its corners (at
 /// most half the shorter side: the clicks' rounding off a stadium's); `None` when it is sharp.
 fn filleted(w: f64, l: f64, r: f64) -> Option<Vec<Corner>> {
     let r = r.min(w.min(l) / 2.0);
     (r > 0.0).then(|| profile::with_fillets(&rectangle(w, l), r))
 }
 
-/// Does the box's fillet fit a base made `w` × `l` (at most half its shorter side, within
+/// Does the cuboid's fillet fit a base made `w` × `l` (at most half its shorter side, within
 /// [`MIN`])?
 fn fillet_fits(w: f64, l: f64, r: f64) -> bool {
     2.0 * r <= w.abs().min(l.abs()) + MIN
@@ -830,8 +830,8 @@ fn face_base(cx: &Cx<'_>, face: &Face) -> Option<(Frame, DVec3, Option<DVec3>)> 
     (d.x >= MIN && d.y >= MIN).then_some((f, p2, dir))
 }
 
-impl BoxTool {
-    /// The box on the base `f.o`–`p2` (its first corner and the opposite one), pulled to `h`.
+impl CuboidTool {
+    /// The cuboid on the base `f.o`–`p2` (its first corner and the opposite one), pulled to `h`.
     fn finish(&mut self, cx: &Cx<'_>, f: Frame, p2: DVec3, h: f64) -> Vec<Command> {
         let d = f.local(p2);
         let (z0, z1) = span(h, self.pull_centered);
@@ -841,11 +841,11 @@ impl BoxTool {
         // A fillet too big for the base made: the step stays, to change it.
         let r = cx.length(FILLET);
         if size.x >= MIN && size.y >= MIN && !fillet_fits(size.x, size.y, r) {
-            return vec![super::refuse(t!("tool.box.say.fillet_too_big"))];
+            return vec![super::refuse(t!("tool.cuboid.say.fillet_too_big"))];
         }
-        self.state = BoxState::First;
+        self.state = CuboidState::First;
         if d.x.abs() < MIN || d.y.abs() < MIN || z1 - z0 < MIN {
-            return vec![super::refuse(t!("tool.box.say.empty"))];
+            return vec![super::refuse(t!("tool.cuboid.say.empty"))];
         }
         if size.x < MIN || size.y < MIN {
             return vec![super::refuse(t!("tool.shape.say.offset_empty"))];
@@ -865,26 +865,30 @@ impl BoxTool {
         vec![self.first.add_part(cx, primitive, placement), Command::RememberHeight(z1 - z0)]
     }
 
-    /// The height step ends at `h`: the box, or, without a height, a word and the step stays.
+    /// The height step ends at `h`: the cuboid, or, without a height, a word and the step stays.
     fn pulled(&mut self, cx: &Cx<'_>, h: f64) -> Vec<Command> {
-        let BoxState::Height { f, dir, p2, centered, .. } = self.state else { return vec![] };
+        let CuboidState::Height { f, dir, p2, centered, .. } = self.state else { return vec![] };
         if h.abs() < MIN {
-            self.state = BoxState::Height { f, dir, p2, centered, h };
-            return vec![super::refuse(t!("tool.box.say.empty"))];
+            self.state = CuboidState::Height { f, dir, p2, centered, h };
+            return vec![super::refuse(t!("tool.cuboid.say.empty"))];
         }
         let (f, p2) = base(f, p2, centered);
         self.finish(cx, f, p2, h)
     }
 }
 
-impl Tool for BoxTool {
+impl Tool for CuboidTool {
     fn kind(&self) -> ToolKind {
-        ToolKind::Box
+        ToolKind::Cuboid
     }
 
     /// OCL's pencil, then its `STATE_PULL`.
     fn cursor(&self, _cx: &Cx<'_>) -> Option<crate::tools::Cursor> {
-        Some(if matches!(self.state, BoxState::Height { .. }) { crate::tools::Cursor::Pull } else { crate::tools::Cursor::PencilRectangle })
+        Some(if matches!(self.state, CuboidState::Height { .. }) {
+            crate::tools::Cursor::Pull
+        } else {
+            crate::tools::Cursor::PencilRectangle
+        })
     }
 
     fn input(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
@@ -892,80 +896,82 @@ impl Tool for BoxTool {
         self.pull_centered = cx.toggle(PULL_CENTERED);
         match (input, self.state) {
             // The copy modifier tapped: the base centred, or the height.
-            (ToolInput::Key { key: Key::Copy, .. }, BoxState::Base { .. }) => {
+            (ToolInput::Key { key: Key::Copy, .. }, CuboidState::Base { .. }) => {
                 return vec![Command::SetOption { key: CENTERED, value: OptionValue::Toggle(!self.centered) }];
             }
-            (ToolInput::Key { key: Key::Copy, .. }, BoxState::Height { .. }) => {
+            (ToolInput::Key { key: Key::Copy, .. }, CuboidState::Height { .. }) => {
                 return vec![Command::SetOption { key: PULL_CENTERED, value: OptionValue::Toggle(!self.pull_centered) }];
             }
             // Shift tapped with the copy modifier held over a face: the whole face as the base.
-            (ToolInput::Key { key: Key::Shift, .. }, BoxState::First) if cx.copy_down => {
+            (ToolInput::Key { key: Key::Shift, .. }, CuboidState::First) if cx.copy_down => {
                 if let Some((f, p2, dir)) = self.first.at.as_ref().and_then(|s| s.face.as_ref()).and_then(|face| face_base(cx, face)) {
-                    self.state = BoxState::Height { f, dir, p2, centered: false, h: 0.0 };
+                    self.state = CuboidState::Height { f, dir, p2, centered: false, h: 0.0 };
                     self.first.from_corner = false;
                 }
             }
-            (ToolInput::Key { key, .. }, BoxState::First) => return first_key(*key, &self.first).into_iter().collect(),
-            (ToolInput::Hover { px }, BoxState::First) => self.first.hover(cx, *px),
-            (ToolInput::Hover { px }, BoxState::Base { f, dir, .. }) => {
+            (ToolInput::Key { key, .. }, CuboidState::First) => return first_key(*key, &self.first).into_iter().collect(),
+            (ToolInput::Hover { px }, CuboidState::First) => self.first.hover(cx, *px),
+            (ToolInput::Hover { px }, CuboidState::Base { f, dir, .. }) => {
                 if let Some((f, mut p2, mut snap)) = base_at(cx, *px, &f, dir) {
                     if !snap.as_ref().is_some_and(|i| i.kind.is_feature())
                         && let Some(sq) = square(cx, *px, &f, p2)
                     {
                         (p2, snap) = (sq, None);
                     }
-                    self.state = BoxState::Base { f, dir, p2 };
+                    self.state = CuboidState::Base { f, dir, p2 };
                     self.snap = snap;
                 }
             }
-            (ToolInput::Hover { px }, BoxState::Height { f, dir, p2, centered, .. }) => {
+            (ToolInput::Hover { px }, CuboidState::Height { f, dir, p2, centered, .. }) => {
                 let (g, q) = base(f, p2, centered);
                 let d = g.local(q);
                 let (h, snap) = pull_at(cx, *px, &f, p2, g.at(DVec3::new(d.x / 2.0, d.y / 2.0, 0.0)), self.pull_centered);
-                self.state = BoxState::Height { f, dir, p2, centered, h };
+                self.state = CuboidState::Height { f, dir, p2, centered, h };
                 self.snap = snap;
             }
-            (ToolInput::Click { px, .. }, BoxState::First) => {
+            (ToolInput::Click { px, .. }, CuboidState::First) => {
                 if let Some(s) = start_at(cx, *px) {
-                    self.state = BoxState::Base { f: s.f, dir: s.dir, p2: s.f.o };
+                    self.state = CuboidState::Base { f: s.f, dir: s.dir, p2: s.f.o };
                     self.first.from_corner = false;
                 }
             }
-            (ToolInput::Click { .. }, BoxState::Base { f, dir, p2 }) => {
+            (ToolInput::Click { .. }, CuboidState::Base { f, dir, p2 }) => {
                 let d = f.local(p2);
                 if d.x.abs() < MIN || d.y.abs() < MIN {
-                    return vec![super::refuse(t!("tool.box.say.empty_base"))];
+                    return vec![super::refuse(t!("tool.cuboid.say.empty_base"))];
                 }
-                self.state = BoxState::Height { f, dir, p2, centered: self.centered, h: 0.0 };
+                self.state = CuboidState::Height { f, dir, p2, centered: self.centered, h: 0.0 };
             }
-            (ToolInput::Click { .. }, BoxState::Height { h, .. }) => return self.pulled(cx, h),
+            (ToolInput::Click { .. }, CuboidState::Height { h, .. }) => return self.pulled(cx, h),
             // A double-click on the opposite corner: the last height again.
-            (ToolInput::DoubleClick { .. }, BoxState::Height { .. }) => {
+            (ToolInput::DoubleClick { .. }, CuboidState::Height { .. }) => {
                 if let Some(last) = cx.last_height {
                     return self.pulled(cx, pull_of(last, self.pull_centered));
                 }
             }
-            (ToolInput::Value(VcbValue::Lengths(v)), BoxState::First) => {
+            (ToolInput::Value(VcbValue::Lengths(v)), CuboidState::First) => {
                 if let Some((f, dir)) = self.first.typed(v) {
-                    self.state = BoxState::Base { f, dir, p2: f.o };
+                    self.state = CuboidState::Base { f, dir, p2: f.o };
                     self.first.from_corner = false;
                 }
             }
-            (ToolInput::Value(VcbValue::Lengths(v)), BoxState::Base { f, dir, .. }) => {
-                // Signed as the drag (the box's VCB gives the current ones); centred, the
+            (ToolInput::Value(VcbValue::Lengths(v)), CuboidState::Base { f, dir, .. }) => {
+                // Signed as the drag (the cuboid's VCB gives the current ones); centred, the
                 // whole lengths, half on each side.
                 let k = if self.centered { 0.5 } else { 1.0 };
                 let (w, l) = (v[0], v[1]);
                 if w.abs() < MIN || l.abs() < MIN {
-                    return vec![super::refuse(t!("tool.box.say.base_lengths"))];
+                    return vec![super::refuse(t!("tool.cuboid.say.base_lengths"))];
                 }
                 let p2 = if f.aligned() { f.o + DVec3::new(w * k, l * k, 0.0) } else { f.at(DVec3::new(w * k, l * k, 0.0)) };
-                self.state = BoxState::Height { f, dir, p2, centered: self.centered, h: 0.0 };
+                self.state = CuboidState::Height { f, dir, p2, centered: self.centered, h: 0.0 };
                 if let Some(&h) = v.get(2) {
                     return self.pulled(cx, pull_of(h, self.pull_centered));
                 }
             }
-            (ToolInput::Value(VcbValue::Lengths(v)), BoxState::Height { .. }) => return self.pulled(cx, pull_of(v[0], self.pull_centered)),
+            (ToolInput::Value(VcbValue::Lengths(v)), CuboidState::Height { .. }) => {
+                return self.pulled(cx, pull_of(v[0], self.pull_centered));
+            }
             _ => {}
         }
         vec![]
@@ -1005,7 +1011,7 @@ impl Tool for BoxTool {
         };
         let mut inference = self.snap.clone();
         match self.state {
-            BoxState::First => {
+            CuboidState::First => {
                 inference = self.first.inference();
                 if let Some(s) = &self.first.at {
                     // A small base at the cursor, in the plane it would take (around it, centred).
@@ -1020,7 +1026,7 @@ impl Tool for BoxTool {
                 }
                 self.first.preview(d);
             }
-            BoxState::Base { f, p2, .. } => {
+            CuboidState::Base { f, p2, .. } => {
                 let color = plane_color(cx, &f);
                 let (g, p2) = base(f, p2, self.centered);
                 let v = g.local(p2);
@@ -1040,7 +1046,7 @@ impl Tool for BoxTool {
                     d.mark(f.o);
                 }
             }
-            BoxState::Height { f, p2, centered, h, .. } => {
+            CuboidState::Height { f, p2, centered, h, .. } => {
                 let color = plane_color(cx, &f);
                 let (f, p2) = base(f, p2, centered);
                 let v = f.local(p2);
@@ -1070,33 +1076,35 @@ impl Tool for BoxTool {
 
     fn status(&self) -> String {
         match self.state {
-            BoxState::First => t!("tool.box.hint.first", copy_key = copy_key(), alt_key = alt_key()),
-            BoxState::Base { .. } => t!("tool.box.hint.base", copy_key = copy_key()),
-            BoxState::Height { .. } => t!("tool.shape.hint.height", copy_key = copy_key()),
+            CuboidState::First => t!("tool.cuboid.hint.first", copy_key = copy_key(), alt_key = alt_key()),
+            CuboidState::Base { .. } => t!("tool.cuboid.hint.base", copy_key = copy_key()),
+            CuboidState::Height { .. } => t!("tool.shape.hint.height", copy_key = copy_key()),
         }
     }
 
     fn vcb(&self) -> Option<Vcb> {
         match self.state {
-            BoxState::First => self.first.vcb(),
-            BoxState::Base { f, p2, .. } => {
+            CuboidState::First => self.first.vcb(),
+            CuboidState::Base { f, p2, .. } => {
                 // The whole lengths, signed as the drag.
                 let d = f.local(p2) * if self.centered { 2.0 } else { 1.0 };
-                Some(Vcb::new(t!("tool.box.vcb.dimensions"), VcbKind::Lengths(vec![d.x, d.y, 0.0])).optional(1))
+                Some(Vcb::new(t!("tool.cuboid.vcb.dimensions"), VcbKind::Lengths(vec![d.x, d.y, 0.0])).optional(1))
             }
-            BoxState::Height { h, .. } => Some(Vcb::new(t!("tool.box.vcb.height"), VcbKind::Lengths(vec![whole(h, self.pull_centered)]))),
+            CuboidState::Height { h, .. } => {
+                Some(Vcb::new(t!("tool.cuboid.vcb.height"), VcbKind::Lengths(vec![whole(h, self.pull_centered)])))
+            }
         }
     }
 
     fn busy(&self) -> bool {
-        !matches!(self.state, BoxState::First)
+        !matches!(self.state, CuboidState::First)
     }
 
     fn options(&self, cx: &Cx<'_>) -> Vec<ToolOption> {
         let centered = toggle(
             CENTERED,
-            t!("tool.box.option.centered"),
-            t!("tool.box.option.centered_tip", copy_key = copy_key()),
+            t!("tool.cuboid.option.centered"),
+            t!("tool.cuboid.option.centered_tip", copy_key = copy_key()),
             cx.toggle(CENTERED),
             true,
             "rectangle_centered",
@@ -1118,11 +1126,11 @@ impl Tool for BoxTool {
     }
 
     fn down_locks_face(&self) -> bool {
-        !matches!(self.state, BoxState::Height { .. })
+        !matches!(self.state, CuboidState::Height { .. })
     }
 
     fn drag_clicks(&self) -> DragClicks {
-        if matches!(self.state, BoxState::First) { DragClicks::PressAndRelease } else { DragClicks::Release }
+        if matches!(self.state, CuboidState::First) { DragClicks::PressAndRelease } else { DragClicks::Release }
     }
 
     fn length_suffix(&self, suffix: char) -> Option<&'static str> {
@@ -1140,14 +1148,14 @@ impl Tool for BoxTool {
 
     fn back(&mut self) {
         self.state = match self.state {
-            BoxState::Height { f, dir, p2, .. } => BoxState::Base { f, dir, p2 },
-            _ => BoxState::First,
+            CuboidState::Height { f, dir, p2, .. } => CuboidState::Base { f, dir, p2 },
+            _ => CuboidState::First,
         };
         self.snap = None;
     }
 
     fn reset(&mut self) {
-        self.state = BoxState::First;
+        self.state = CuboidState::First;
         self.snap = None;
     }
 }

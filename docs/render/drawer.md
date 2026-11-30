@@ -94,7 +94,7 @@ the dashes run on through what hides them; bold under an axis lock where the too
 It draws the copy tools' measures and distribute's grey lines to them, the shapes' and the
 prism's measures, radii, chords and diagonals, the profile's dashed measures, Rotate's radii,
 Stretch's grip axes, measure and the line from where the interior handle is taken. Move's line,
-the tape's measure and the shapes' lines (Box, Cylinder, Prism, Turn: the gauge, the outline,
+the tape's measure and the shapes' lines (Cuboid, Cylinder, Prism, Turn: the gauge, the outline,
 its sides) are plain where seen (`x_ray`: the gesture, the tape itself, the shape drawn), their
 hidden part the same translucent dashes. Over everything stay what is a handle or an inference:
 the protractor, Stretch's interior handle, the arrow heads, the dashed lines from tracked
@@ -142,7 +142,7 @@ arc (the profile's), the filled diamond being the marker of a point on a face.
 
 ## What draws through it
 
-- **Shapes** (Box, Cylinder, Prism, Turn): through `Cx::axes_drawer`; `pen(color, dash)` in
+- **Shapes** (Cuboid, Cylinder, Prism, Turn): through `Cx::axes_drawer`; `pen(color, dash)` in
   `shapes.rs` (in the scene, `x_ray`, dashed anchored), their measures `Pen::dimension`. Sampled curves (circles, fillets, arcs, the
   turned mirror) go through `Drawer::curve`. « Dessiner dans »'s container: two boxes, dotted
   (OCL's stipple) and its corners, both `shell_on_top`, the renderer choosing the front edges.

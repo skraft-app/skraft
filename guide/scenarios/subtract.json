@@ -3,7 +3,7 @@
   "steps": [
     { "call": "view.camera", "params": { "perspective": true, "eye": [650, -500, 600], "target": [130, 100, 0] } },
     { "note": "A board, 300 × 200, 18 thick.",
-      "call": "tool.input", "params": { "inputs": [{ "tool": "box" }, { "click": { "at": [0, 0, 0] } }, { "vcb": "300;200" }, { "vcb": "18" }] } },
+      "call": "tool.input", "params": { "inputs": [{ "tool": "cuboid" }, { "click": { "at": [0, 0, 0] } }, { "vcb": "300;200" }, { "vcb": "18" }] } },
     { "call": "app.wait", "params": { "idle": true } },
     { "note": "A cylinder on its top face, 20 in radius, 60 high centred on the face: through it, sticking out.",
       "call": "tool.input", "params": { "inputs": [{ "tool": "cylinder" }, { "option": { "key": "pull_centered", "value": { "toggle": true } } }, { "click": { "at": [150, 100, 18] } }, { "vcb": "20;60" }, { "option": { "key": "pull_centered", "value": { "toggle": false } } }, { "tool": "select" }] } },

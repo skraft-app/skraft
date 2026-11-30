@@ -5,7 +5,7 @@ code: [crates/tools/src/editor/quick.rs, apps/skraft/src/workspaces/modelling/qu
 
 # Quick tools after a creation, naming what was just made
 
-What follows a creation by Box, Cylinder, Prism or Turn: a floating card of tools to start on what
+What follows a creation by Cuboid, Cylinder, Prism or Turn: a floating card of tools to start on what
 was just made, after OpenCutList's floating tools of its Smart Draw tool, and the naming of the
 new part, after OCL's `ask_name`. Both come with each creation, each on its own. The naming's
 toast follows « Créer un assemblage », « Grouper les corps » and « Rendre unique » as well.
@@ -17,7 +17,7 @@ After OpenCutList's floating tools of the Smart Draw tool (`tool/smart_draw_tool
 `callback_action_handler` and `startup_selection`, the typed text handed back in
 `smart_tool.rb`'s `onToolUserText`).
 
-- **What**: once a creation tool (Box, Cylinder, Prism, Turn) has put down its part, or its
+- **What**: once a creation tool (Cuboid, Cylinder, Prism, Turn) has put down its part, or its
   body in an open part, a small floating card of buttons appears in the view, each starting a
   tool on what was just made. Started otherwise (ribbon, shortcut), the tools behave as usual: no
   return slot.
@@ -107,7 +107,7 @@ make a new definition (an assembly, a group of bodies, one made unique), which O
 editor says when, checks the name and names it (`editor/naming.rs`: `Naming` on a `NameTarget`,
 a component or a body definition); the dialog is the app's (`apps/skraft/src/workspaces/common/dialogs/naming.rs`).
 
-- **When**: a creation tool (Box, Cylinder, Prism, Turn) has made a part (`AddPrimitive`), not
+- **When**: a creation tool (Cuboid, Cylinder, Prism, Turn) has made a part (`AddPrimitive`), not
   a body in an open part (`AddBody`: no new part), nor a copy or a paste (the same parts).
 - **The toast**: a success « Nouvelle pièce créée : Pièce#3 » with a « Renommer » button, at
   the bottom center as the others ([Toasts](../ui/interface.md#toasts)); the quick tools' card

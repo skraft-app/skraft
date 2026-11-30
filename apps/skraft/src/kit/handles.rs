@@ -1,5 +1,5 @@
 //! Named handles (docs/control-protocol.md, after SolidCraft's `ui-registry`): widgets
-//! publish where they were drawn, under a stable name (`ribbon:tool.box`, `tab:0`,
+//! publish where they were drawn, under a stable name (`ribbon:tool.cuboid`, `tab:0`,
 //! `viewport`…), so a script clicks a name, not a pixel (`ui.handles`, `ui.click` with
 //! `handle`).
 //!
@@ -83,19 +83,19 @@ mod tests {
     #[test]
     fn handles_are_kept_only_when_on_and_answered_from_the_last_frame() {
         let r = egui::Rect::from_min_size(egui::pos2(10.0, 20.0), egui::vec2(30.0, 40.0));
-        publish(|| "ribbon:tool.box".into(), r);
+        publish(|| "ribbon:tool.cuboid".into(), r);
         frame_start();
         assert!(last("").is_empty());
         set_enabled(true);
-        publish(|| "ribbon:tool.box".into(), r);
+        publish(|| "ribbon:tool.cuboid".into(), r);
         publish_enabled(|| "ribbon:tool.move".into(), r, false);
         // Not answered before its frame is whole.
-        assert!(find("ribbon:tool.box").is_none());
+        assert!(find("ribbon:tool.cuboid").is_none());
         frame_start();
-        assert_eq!(find("ribbon:tool.box").map(|h| h.rect), Some(r));
+        assert_eq!(find("ribbon:tool.cuboid").map(|h| h.rect), Some(r));
         assert_eq!(last("ribbon:").len(), 2);
         assert!(!find("ribbon:tool.move").unwrap().enabled);
         set_enabled(false);
-        assert!(find("ribbon:tool.box").is_none());
+        assert!(find("ribbon:tool.cuboid").is_none());
     }
 }

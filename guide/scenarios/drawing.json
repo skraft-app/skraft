@@ -3,7 +3,7 @@
   "steps": [
     { "call": "view.camera", "params": { "perspective": true, "eye": [380, -330, 320], "target": [80, 50, 30] } },
     { "note": "A block, 160 × 100, 60 high, a hole through it.",
-      "call": "tool.input", "params": { "inputs": [{ "tool": "box" }, { "click": { "at": [0, 0, 0] } }, { "vcb": "160;100" }, { "vcb": "60" }, { "tool": "select" }] } },
+      "call": "tool.input", "params": { "inputs": [{ "tool": "cuboid" }, { "click": { "at": [0, 0, 0] } }, { "vcb": "160;100" }, { "vcb": "60" }, { "tool": "select" }] } },
     { "call": "app.wait", "params": { "idle": true } },
     { "call": "tool.input", "params": { "inputs": [{ "double_click": { "at": [30, 30, 60] } }, { "tool": "cylinder" }, { "click": { "at": [55, 45, 60] } }, { "vcb": "20;-60" }, { "tool": "select" }] } },
     { "call": "app.wait", "params": { "idle": true } },

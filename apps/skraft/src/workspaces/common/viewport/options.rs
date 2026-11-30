@@ -58,7 +58,7 @@ fn deep_scope(editor: &Editor) -> bool {
 
 /// The open part's « Solide », while a shape is drawn in it (docs/model/bodies.md).
 fn shows_body_sign(editor: &Editor) -> bool {
-    editor.open_part().is_some() && matches!(editor.tool_kind(), ToolKind::Box | ToolKind::Cylinder | ToolKind::Prism | ToolKind::Turn)
+    editor.open_part().is_some() && matches!(editor.tool_kind(), ToolKind::Cuboid | ToolKind::Cylinder | ToolKind::Prism | ToolKind::Turn)
 }
 
 /// A group's name before its buttons, after a separator but for the first of its card: grey, a

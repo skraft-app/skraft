@@ -1,19 +1,19 @@
 <!-- src: d0a9f12cf0ce -->
 # The Skraft window
 
-<!-- src: 33c51b7684e4 -->
+<!-- src: 2d07a4ceb28a -->
 Every page of the guide refers to the regions of this window. They are shown here with the
-“Box” tool on and a box drawn.
+“Cuboid” tool on and a cuboid drawn.
 
 <!-- src: 334881b2ac47 -->
 ![The Skraft window and its numbered regions](../images/en/screen-01-window.png)
 
-<!-- src: 556becd5c59b -->
+<!-- src: 3610273cc67e -->
 1. **The ribbon.** On the left, the workspace: “Modeling” to draw, “Parts list” to count the
    parts, “Drawing” for sheets to print. On the right, the “Build”, “Assemble” and “Inspect”
    tabs, each with its tools in groups: “Draw”, “Manipulate”, “Reshape”… A lit tool is the
    current one.
-2. **The tool's options.** What the current tool lets you set: for the “Box”, its “Offset”, its
+2. **The tool's options.** What the current tool lets you set: for the “Cuboid”, its “Offset”, its
    “Fillet” and its other options. They change with the tool.
 3. **“Entity Info”.** What is selected: its name, its dimensions, its material, and what to
    change them with.

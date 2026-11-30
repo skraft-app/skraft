@@ -22,7 +22,7 @@
    "params": {
     "inputs": [
      {
-      "tool": "box"
+      "tool": "cuboid"
      },
      {
       "click": {

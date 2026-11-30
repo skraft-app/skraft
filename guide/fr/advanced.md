@@ -16,7 +16,7 @@ dire, en signalant une lenteur, où elle se trouve. La même commande les cache.
 « Journal » ouvre une fenêtre qui liste ce que le document a traversé : les clics et les saisies,
 les outils choisis, les opérations faites et les calculs du noyau, avec leur durée.
 
-![Le journal d'un document où l'on vient de tracer une boîte](../images/fr/advanced-02-journal.png)
+![Le journal d'un document où l'on vient de tracer un cuboïde](../images/fr/advanced-02-journal.png)
 
 Les listes du haut choisissent quels événements montrer, et de qui : l'« Utilisateur », le
 « Pilote » (le pilotage distant) ou « Tous ». « Copier » copie les événements affichés, à

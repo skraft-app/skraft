@@ -20,8 +20,8 @@ give its radius and its height.
 <!-- src: c5cdf1444020 -->
 ![A leg 40 across and 700 high](../images/en/cylinder-02-leg.png)
 
-<!-- src: 26e3da8bbfd3 -->
-Like the “Box”, the cylinder is a part: its length is its height, its width and its thickness
+<!-- src: bb00074bdfbe -->
+Like the “Cuboid”, the cylinder is a part: its length is its height, its width and its thickness
 its diameter.
 
 <!-- src: 7b9d0f865ba4 -->

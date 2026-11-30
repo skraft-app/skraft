@@ -12,9 +12,9 @@ cours, puis Entrée : on n'a pas besoin de cliquer dans une case.
 
 ## 1. Tout ce qu'on dessine est une pièce
 
-Dans l'onglet « Construire », groupe « Dessiner », choisir « Boîte ».
+Dans l'onglet « Construire », groupe « Dessiner », choisir « Cuboïde ».
 
-![« Boîte » dans le groupe « Dessiner » du ruban](../images/fr/shelf-01-box-tool.png)
+![« Cuboïde » dans le groupe « Dessiner » du ruban](../images/fr/shelf-01-cuboid-tool.png)
 
 Cliquer un premier coin sur le sol, taper `18;300` puis Entrée pour la base, puis `800` et
 Entrée pour la hauteur.
@@ -48,9 +48,9 @@ longueur, comme `582`, déplace dans la direction où l'on a amené la souris.
 
 ## 3. Placer les tablettes
 
-Dessiner une « Boîte » à côté, sur le sol : `564;280`, puis `18`. Avec « Déplacer », la prendre
-par son coin avant gauche et la poser en cliquant le coin intérieur du premier montant, au sol.
-Elle reste sélectionnée : cliquer de nouveau ce coin, taper `<0;0;80>`, et elle monte de 80.
+Dessiner un « Cuboïde » à côté, sur le sol : `564;280`, puis `18`. Avec « Déplacer », le prendre
+par son coin avant gauche et le poser en cliquant le coin intérieur du premier montant, au sol.
+Il reste sélectionné : cliquer de nouveau ce coin, taper `<0;0;80>`, et il monte de 80.
 
 Pour les deux autres tablettes, cliquer encore son coin, taper la touche de copie puis
 `<0;0;351>` : une copie apparaît 351 plus haut. Taper alors `2x` : il y a maintenant deux copies
@@ -67,13 +67,13 @@ le montant de gauche : la pièce **s'ouvre**. Le reste du modèle s'estompe, le 
 en transparence et ses propres axes remplacent ceux du modèle.
 
 Dans une pièce ouverte, ce qu'on dessine ne crée pas une nouvelle pièce : la forme devient un
-**solide de la pièce**. Choisir « Boîte », cliquer le coin avant du montant au sol, puis le
+**solide de la pièce**. Choisir « Cuboïde », cliquer le coin avant du montant au sol, puis le
 point à 18 de large et 80 de haut sur sa face avant, et taper `-60` : une hauteur négative
 enfonce la forme dans la pièce, sur 60.
 
-![Le montant ouvert : la boîte dessinée est un usinage](../images/fr/shelf-08-machining.png)
+![Le montant ouvert : le cuboïde dessiné est un usinage](../images/fr/shelf-08-machining.png)
 
-Cette boîte est un « Usinage » : elle **enlève** de la matière. Une pièce est ainsi faite de
+Ce cuboïde est un « Usinage » : il **enlève** de la matière. Une pièce est ainsi faite de
 solides de trois sortes :
 
 - un « Brut » ajoute de la matière : c'est le premier solide de chaque pièce ;
@@ -84,7 +84,7 @@ Dans une pièce ouverte, le choix « Solide », dans les options de l'outil, dit
 forme dessinée : « Enlever » (le choix par défaut à chaque ouverture), « Ajouter » ou
 « Intersecter ».
 
-![« Solide » dans les options de la « Boîte » : « Enlever » est choisi](../images/fr/shelf-06-solid.png)
+![« Solide » dans les options du « Cuboïde » : « Enlever » est choisi](../images/fr/shelf-06-solid.png)
 
 Ces solides restent là, chacun avec sa forme et sa place. Un usinage se déplace, se modifie ou
 se supprime après coup ; le supprimer rebouche la découpe. Peu importe l'ordre dans lequel ils

@@ -17,11 +17,11 @@ Enter: there is no box to click first.
 <!-- src: 849c897829dd -->
 ## 1. Everything you draw is a part
 
-<!-- src: 05b150931020 -->
-In the “Build” tab, “Draw” group, choose “Box”.
+<!-- src: 2593c17c72db -->
+In the “Build” tab, “Draw” group, choose “Cuboid”.
 
-<!-- src: 8653cff232e6 -->
-![“Box” in the ribbon's “Draw” group](../images/en/shelf-01-box-tool.png)
+<!-- src: 1f9cafa6187c -->
+![“Cuboid” in the ribbon's “Draw” group](../images/en/shelf-01-cuboid-tool.png)
 
 <!-- src: 077963b4249c -->
 Click a first corner on the ground, type `18;300` then Enter for the base, then `800` and
@@ -64,8 +64,8 @@ length, such as `582`, moves in the direction the mouse was taken.
 <!-- src: e04b577c4c40 -->
 ## 3. Placing the shelves
 
-<!-- src: 352cf752796d -->
-Draw a “Box” aside, on the ground: `564;280`, then `18`. With “Move”, take it by its front left
+<!-- src: edd45e5ca236 -->
+Draw a “Cuboid” aside, on the ground: `564;280`, then `18`. With “Move”, take it by its front left
 corner and put it down by clicking the inner corner of the first upright, on the ground. It stays
 selected: click that corner again, type `<0;0;80>`, and it goes up by 80.
 
@@ -87,17 +87,17 @@ We want a notch at the foot of each upright, at the front, to fit a plinth. Doub
 left upright: the part **opens**. The rest of the model fades, the upright shows see-through and
 its own axes replace the model's.
 
-<!-- src: 242e4c8a1de6 -->
+<!-- src: cde031aad419 -->
 In an open part, what you draw does not make a new part: the shape becomes a **solid of the
-part**. Choose “Box”, click the front corner of the upright on the ground, then the point 18
+part**. Choose “Cuboid”, click the front corner of the upright on the ground, then the point 18
 wide and 80 high on its front face, and type `-60`: a negative height pushes the shape into
 the part, 60 deep.
 
-<!-- src: 82aa5514bca2 -->
-![The open upright: the box drawn is a machining](../images/en/shelf-08-machining.png)
+<!-- src: 2938a18d3c50 -->
+![The open upright: the cuboid drawn is a machining](../images/en/shelf-08-machining.png)
 
-<!-- src: 233e8df5b46d -->
-This box is a “Machining”: it **takes away** material. A part is thus made of three kinds of
+<!-- src: 8fe9d911b7f7 -->
+This cuboid is a “Machining”: it **takes away** material. A part is thus made of three kinds of
 solids:
 
 <!-- src: 92653c03d9d7 -->
@@ -109,8 +109,8 @@ solids:
 In an open part, the “Solid” choice, in the tool's options, says what the shape drawn will do:
 “Remove” (the default at each opening), “Add” or “Intersect”.
 
-<!-- src: 15194fb48416 -->
-![“Solid” in the “Box” options: “Remove” is chosen](../images/en/shelf-06-solid.png)
+<!-- src: a5440a15e4fd -->
+![“Solid” in the “Cuboid” options: “Remove” is chosen](../images/en/shelf-06-solid.png)
 
 <!-- src: 8b2adec2fabd -->
 These solids stay, each with its shape and its place. A machining can be moved, changed or

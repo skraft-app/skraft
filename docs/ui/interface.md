@@ -84,7 +84,7 @@ On a phone's screen the window takes the compact arrangement instead: [Touch scr
   its nature's icon, not its tool's: an extrusion `icons::EXTRUSION` (an ISO square, a vertical
   arrow from its centre), a revolution `icons::REVOLUTION` (a profile standing on its dashed
   axis, an ISO circular arrow around it) — the tools « Prisme » and « Tournage » keep theirs; a
-  free solid `icons::SOLID` (an ISO cube in wireframe, as the tool « Boîte »'s), a group
+  free solid `icons::SOLID` (an ISO cube in wireframe, as the tool « Cuboïde »'s), a group
   `icons::GROUP` (three of these cubes in an L, two down and one up on the left, also
   « Grouper »'s). A part shows `icons::PART` (the ISO cube, its three faces shaded), an assembly
   `icons::COMPONENT` (the group's L of the part's cubes, also « Créer un assemblage »'s): what
@@ -533,7 +533,7 @@ in its tip) keep egui's place; the view's tip by the pointer keeps off the curso
 ## Shortcuts
 
 SketchUp's: Space = Select, E = Eraser, M = Move, Q = Rotate, G = Make assembly, T = Tape
-measure, Cmd/Ctrl+Z / Shift+Cmd+Z = Undo / Redo, Shift+Z = Zoom extents; ours: R = Box,
+measure, Cmd/Ctrl+Z / Shift+Cmd+Z = Undo / Redo, Shift+Z = Zoom extents; ours: R = Cuboid,
 C = Cylinder, P = Prism, L = Turn, B = Paint, S = Stretch, W = Hide the rest of the model,
 Cmd/Ctrl+K = command palette, Cmd/Ctrl+1…6 = standard views, Cmd/Ctrl+, = Preferences. They all
 come from the command registry ([Command registry and external driving](commands.md)) and can
@@ -659,7 +659,7 @@ A choice's value or a toggle may name an icon (`icon`, a name the app maps to
 `apps/skraft/assets/icons/options/<name>.svg`, `icons::option`; `union` and `subtract` are the
 booleans' icons, shared with the open part's « Solide »); the bar then draws the icon, its label
 going into the tip. Drawn after OCL's motifs (`get_action_option_btn_child` of Smart Reshape and
-Smart Draw): Stretch, Box, Cylinder; the radius and "from a corner" have none in OCL, drawn in
+Smart Draw): Stretch, Cuboid, Cylinder; the radius and "from a corner" have none in OCL, drawn in
 the same style. The option's name stays as text before a choice. The card's items are centered
 in it.
 

@@ -3,7 +3,7 @@
   "steps": [
     { "call": "view.camera", "params": { "perspective": true, "eye": [1550, -1450, 1450], "target": [130, 90, 330] } },
     { "note": "An upright, 18 × 300, 600 high.",
-      "call": "tool.input", "params": { "inputs": [{ "tool": "box" }, { "click": { "at": [0, 0, 0] } }, { "vcb": "18;300" }, { "vcb": "600" }] } },
+      "call": "tool.input", "params": { "inputs": [{ "tool": "cuboid" }, { "click": { "at": [0, 0, 0] } }, { "vcb": "18;300" }, { "vcb": "600" }] } },
     { "call": "app.wait", "params": { "idle": true } },
     { "note": "A shelf, 400 × 250, 18 thick, drawn aside then put 300 up, entering the upright by 10.",
       "call": "tool.input", "params": { "inputs": [{ "click": { "at": [100, -500, 0] } }, { "vcb": "400;250" }, { "vcb": "18" }, { "tool": "select" }] } },

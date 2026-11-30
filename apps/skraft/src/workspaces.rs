@@ -99,8 +99,8 @@ pub const WORKSPACES: &[Workspace] = &[
                     group(
                         "draw",
                         || t!("ribbon.group.draw"),
-                        &["tool.box", "tool.cylinder", "tool.prism", "tool.turn"],
-                        &["tool.box", "tool.cylinder", "tool.prism", "tool.turn"],
+                        &["tool.cuboid", "tool.cylinder", "tool.prism", "tool.turn"],
+                        &["tool.cuboid", "tool.cylinder", "tool.prism", "tool.turn"],
                     ),
                     group(
                         "handle",
@@ -317,7 +317,7 @@ mod tests {
         let missing: Vec<_> = COMMANDS.iter().map(|c| c.id).filter(|id| !m.has(id) && !own(id)).collect();
         assert!(missing.is_empty(), "in no workspace: {missing:?}");
         assert!(!m.has("drawing.add_view") && find(Some("drawing")).has("drawing.add_view"));
-        assert!(share("tool.box", "edit.undo"));
+        assert!(share("tool.cuboid", "edit.undo"));
         assert!(!m.has("nope"));
     }
 }

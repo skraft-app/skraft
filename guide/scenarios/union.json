@@ -3,7 +3,7 @@
   "steps": [
     { "call": "view.camera", "params": { "perspective": true, "eye": [700, -520, 650], "target": [140, 120, 0] } },
     { "note": "Two boards, 300 × 60 and 60 × 300, 18 thick, crossing at a corner.",
-      "call": "tool.input", "params": { "inputs": [{ "tool": "box" }, { "click": { "at": [0, 0, 0] } }, { "vcb": "300;60" }, { "vcb": "18" }] } },
+      "call": "tool.input", "params": { "inputs": [{ "tool": "cuboid" }, { "click": { "at": [0, 0, 0] } }, { "vcb": "300;60" }, { "vcb": "18" }] } },
     { "call": "app.wait", "params": { "idle": true } },
     { "call": "tool.input", "params": { "inputs": [{ "click": { "at": [0, 0, 18] } }, { "click": { "at": [60, 300, 18] } }, { "vcb": "-18" }, { "tool": "select" }] } },
     { "call": "app.wait", "params": { "idle": true } },

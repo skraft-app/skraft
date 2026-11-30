@@ -40,7 +40,7 @@ workspaces' (`workspaces/common/`, then one folder per workspace, each with `car
   `locales/fr.yml` (the reference) and `locales/en.yml` with the same keys (a test checks it) —
   never literal strings in the code. No `…` in the catalogs: the code appends it.
 - **Action tools are named by an infinitive verb** (« Copier en ligne », « Unir »); the drawing
-  tools by what they make (« Boîte », « Prisme »), their « Dessiner » group giving the verb.
+  tools by what they make (« Cuboïde », « Prisme »), their « Dessiner » group giving the verb.
 - **A tool ported from OpenCutList copies its interaction** (states, picking, previews, keys),
   not only its algorithm.
 - **Interface elements are built once, in `apps/skraft/src/kit/`**: before drawing a button,

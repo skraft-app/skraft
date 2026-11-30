@@ -253,7 +253,7 @@ fn move_puts_a_corner_on_a_corner() {
 fn box_takes_a_corner_and_a_height_from_features() {
     let mut e = top_editor(DVec3::ZERO);
     add_box(&mut e, DVec3::ZERO, DVec3::new(100.0, 100.0, 50.0));
-    e.set_tool(ToolKind::Box);
+    e.set_tool(ToolKind::Cuboid);
     let click = |e: &mut Editor, p: DVec3| {
         let p = px(e, p);
         e.input(ToolInput::Hover { px: p });
@@ -397,7 +397,7 @@ fn a_box_on_a_wall() {
     add_box(&mut e, DVec3::ZERO, DVec3::new(1000.0, 100.0, 800.0));
     // The face seen from the front, whichever way the front looks.
     let (y, out) = if e.camera.forward().y > 0.0 { (0.0, -1.0) } else { (100.0, 1.0) };
-    e.set_tool(ToolKind::Box);
+    e.set_tool(ToolKind::Cuboid);
     // Far from the wall's edges: points of its face.
     click_at(&mut e, DVec3::new(200.0, y, 150.0));
     click_at(&mut e, DVec3::new(500.0, y, 400.0));
@@ -428,7 +428,7 @@ fn arrow_keys_choose_the_drawing_plane() {
         assert!((p.y.hypot(p.z) - 40.0).abs() < 1e-9, "{p}");
     }
     // The lock went with the operation: the next one is on the ground.
-    e.set_tool(ToolKind::Box);
+    e.set_tool(ToolKind::Cuboid);
     assert_eq!(e.axis_lock(), None);
 }
 
