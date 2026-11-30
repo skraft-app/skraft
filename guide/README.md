@@ -120,6 +120,7 @@ page is in a part and every heading's French is its keys'.
 #### Sélection · `ribbon.group.selection`
 
 - [Sélectionner](fr/select.md) · [Select](en/select.md)
+- [Effacer](fr/erase.md) · [Erase](en/erase.md)
 
 #### Construire › Dessiner · `ribbon.tab.build` › `ribbon.group.draw`
 
