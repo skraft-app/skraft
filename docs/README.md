@@ -48,7 +48,7 @@ decision replaced. What is not built yet is not described here.
 
 **Model** — [Data model](model/data-model.md) · [Bodies](model/bodies.md) ·
 [Opening a part](model/opening-a-part.md) · [Properties](model/properties.md) · [The kernel](model/kernel.md) ·
-[Undo / redo](model/undo.md)
+[Undo / redo](model/undo.md) · [Cutting plans](model/packing.md)
 
 **Tools** — [Interaction](tools/interaction.md) · [Inferences](tools/inferences.md) ·
 [Selection](tools/selection.md) · [Tape measure and guides](tools/tape-measure.md) ·
@@ -103,6 +103,7 @@ decision replaced. What is not built yet is not described here.
 | `crates/model` — `skraft-model` | `Document`, components, occurrences, ids, paths, `Operation` + `apply`, undo history, the file (a ZIP of JSON), reading typed values (expressions, `@`, lists, points). No UI dependency; testable without display. | `kernel`, `i18n`, `serde` |
 | `crates/render` — `skraft-render` | wgpu pipelines (shaded faces, edges, grid, axes, highlight, previews), GPU cache of meshes per definition, instanced drawing with a view-projection matrix. Knows neither egui nor the document. Usable off screen. | `kernel` (for `Mesh`), `wgpu`, `glam` |
 | `crates/tools` — `skraft-tools` | Camera (orbit/pan/zoom, ray from the screen), display scene (the document flattened into placed solids + mesh cache), picking by ray (CPU, triangle → B-rep face), the tools' state machines, typed dimensions, inferences. Testable without UI or GPU. | `model`, `kernel`, `i18n`, `glam` |
+| `crates/packing` — `skraft-packing` | Cutting plans ([Cutting plans](model/packing.md)): lengths on bars, parts on sheets by guillotine cuts; their lower bounds, a checker, the solvers. No document, no clock. | — |
 | `crates/control` — `skraft-control` | The control protocol ([Control protocol](control-protocol.md)): methods and their parameters (with their JSON Schemas), the handlers that need only an `Editor` (`model.*`, `tool.*`), the loopback HTTP server with its per-start token and discovery files (desktop). No UI toolkit. | `model`, `tools`, `kernel`, `serde_json`, `schemars` |
 | `apps/skraft` | eframe: title bar, ribbon, navigator, entity info, status bar + VCB, viewport (`render`'s off-screen target shown as an egui texture), kernel service (native threads or a Web Worker), translation of egui events into tool events, opening/saving. Native and wasm. | all of the above, `eframe`, `egui-wgpu` |
 | `apps/kernel-worker` | The kernel in a web worker: runs the jobs the web UI posts. | `kernel` |

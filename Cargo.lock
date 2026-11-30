@@ -3465,6 +3465,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "skraft-packing"
+version = "0.0.9"
+
+[[package]]
 name = "skraft-render"
 version = "0.0.9"
 dependencies = [
