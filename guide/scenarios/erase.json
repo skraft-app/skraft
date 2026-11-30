@@ -1,0 +1,23 @@
+{
+  "summary": "Three boards, the middle one erased with a click (guide/fr/erase.md).",
+  "steps": [
+    { "note": "Three boards on the ground, 300 × 100, 18 thick, 200 apart.",
+      "call": "tool.input", "params": { "inputs": [{ "tool": "cuboid" }, { "click": { "at": [0, 0, 0] } }, { "vcb": "300;100" }, { "vcb": "18" }, { "tool": "select" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "call": "tool.input", "params": { "inputs": [{ "tool": "cuboid" }, { "click": { "at": [0, 300, 0] } }, { "vcb": "300;100" }, { "vcb": "18" }, { "tool": "select" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "call": "tool.input", "params": { "inputs": [{ "tool": "cuboid" }, { "click": { "at": [0, 600, 0] } }, { "vcb": "300;100" }, { "vcb": "18" }, { "tool": "select" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "call": "model.geometry", "params": { "volume": false }, "expect": { "/total": 3, "/parts/1/bounds/world/min": [0, 300, 0] } },
+    { "call": "context.select", "params": { "ids": [] } },
+    { "call": "view.camera", "params": { "perspective": true, "eye": [800, -600, 800], "target": [150, 350, 0] } },
+    { "call": "tool.input", "params": { "inputs": [{ "tool": "erase" }] } },
+    { "shot": "erase-01-tool", "around": ["ribbon_label:modelling/selection", "ribbon:tool.erase"], "mark": ["ribbon:tool.erase"] },
+    { "shot": "erase-02-options", "around": "context_card", "number": ["option:pick_scope:context", "option:pick_scope:parts"] },
+    { "note": "The middle board clicked: erased.",
+      "call": "tool.input", "params": { "inputs": [{ "click": { "at": [150, 350, 18] } }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "call": "model.geometry", "params": { "volume": false }, "expect": { "/total": 2 } },
+    { "shot": "erase-03-erased" }
+  ]
+}
