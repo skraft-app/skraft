@@ -1,0 +1,27 @@
+{
+  "summary": "The view: its bar, the standard views, a part hidden and shown again (guide/fr/view.md).",
+  "steps": [
+    { "note": "A block and a cylinder standing on it.",
+      "call": "tool.input", "params": { "inputs": [{ "tool": "box" }, { "click": { "at": [0, 0, 0] } }, { "vcb": "300;200" }, { "vcb": "40" }, { "tool": "select" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "call": "tool.input", "params": { "inputs": [{ "tool": "cylinder" }, { "click": { "at": [150, 100, 40] } }, { "vcb": "40;120" }, { "tool": "select" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "call": "context.select", "params": { "ids": [] } },
+    { "call": "model.geometry", "params": { "volume": false }, "expect": { "/total": 2 } },
+    { "shot": "view-01-bar", "around": ["view_bar:grip", "view_bar:more"], "mark": ["view_bar:view.views"] },
+    { "note": "Top, front, then iso again.",
+      "call": "app.run", "params": { "id": "view.top" }, "window": true },
+    { "shot": "view-02-top" },
+    { "call": "app.run", "params": { "id": "view.front" }, "window": true },
+    { "shot": "view-03-front" },
+    { "call": "app.run", "params": { "id": "view.iso" }, "window": true },
+    { "call": "view.camera", "params": { "view": "iso", "fit": true } },
+    { "note": "The cylinder hidden: the Erase tool with Shift held.",
+      "call": "tool.input", "params": { "inputs": [{ "tool": "erase" }, { "click": { "at": [150, 100, 160], "toggle": true } }, { "tool": "select" }] } },
+    { "call": "model.geometry", "params": { "volume": false }, "expect": { "/parts/1/hidden": true } },
+    { "shot": "view-04-hidden" },
+    { "note": "« Tout afficher »: shown again.",
+      "call": "app.run", "params": { "id": "view.show_all" }, "window": true },
+    { "call": "model.geometry", "params": { "volume": false }, "expect": { "/parts/1/hidden": false }, "window": true }
+  ]
+}

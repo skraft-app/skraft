@@ -116,3 +116,7 @@ until it is). Never edit a translation's `<!-- src: … -->` marks by hand.
 - [Arrondir et chanfreiner](fr/rounds.md) · [Rounds and chamfers](en/rounds.md)
 - [Grouper les corps](fr/bodies.md) · [Grouping bodies](en/bodies.md)
 - [Les matières](fr/materials.md) · [Materials](en/materials.md)
+- [Mesurer et tracer des guides](fr/measure.md) · [Measuring and drawing guides](en/measure.md)
+- [Couper la vue](fr/section.md) · [Cutting the view](en/section.md)
+- [Capturer une image](fr/capture.md) · [Capturing an image](en/capture.md)
+- [La vue](fr/view.md) · [The view](en/view.md)

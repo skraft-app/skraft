@@ -1,0 +1,19 @@
+{
+  "summary": "Capture: the frame over the view, its options (guide/fr/capture.md).",
+  "steps": [
+    { "call": "view.camera", "params": { "perspective": true, "eye": [650, -600, 500], "target": [130, 100, 20] } },
+    { "note": "Something to capture: a block.",
+      "call": "tool.input", "params": { "inputs": [{ "tool": "box" }, { "click": { "at": [0, 0, 0] } }, { "vcb": "300;200" }, { "vcb": "40" }, { "tool": "select" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "call": "context.select", "params": { "ids": [] } },
+    { "call": "ui.click", "params": { "where": { "handle": "ribbon_tab:inspect" } }, "window": true },
+    { "call": "tool.input", "params": { "inputs": [{ "tool": "capture" }] } },
+    { "call": "app.state", "expect": { "/tool": "capture" } },
+    { "shot": "capture-01-tool", "around": ["ribbon_label:modelling/inspect/view", "ribbon:tool.capture"], "mark": ["ribbon:tool.capture"] },
+    { "note": "The frame over the view, the rest dimmed; its size written under its corner.",
+      "shot": "capture-02-frame", "around": "view" },
+    { "shot": "capture-03-options", "around": "tool_card" },
+    { "call": "tool.input", "params": { "inputs": [{ "key": { "name": "escape" } }] } },
+    { "call": "app.state", "expect": { "/tool": "select" } }
+  ]
+}

@@ -1,0 +1,44 @@
+# La vue
+
+La vue montre le modèle en 3D. On y tourne, on zoome et on se déplace à la souris ou au
+trackpad, selon le style de navigation choisi dans les « Préférences ».
+
+## La barre de vue
+
+La barre de vue, contre le bord gauche de la vue, rassemble ses réglages. Le premier bouton
+ouvre les « Vues standard » : « Dessus », « Face », « Droite », « Arrière », « Gauche » et
+« Iso ». Les suivants : le « Zoom étendu », la « Projection parallèle », le « Rayon X »,
+« Masquer le reste du modèle » et « Afficher la coupe ». Le dernier bouton ▾ en ajoute
+d'autres, à épingler dans la barre.
+
+![La barre de vue : « Vues standard » en haut](../images/fr/view-01-bar.png)
+
+La vue de dessus et la vue de face :
+
+![Vue de dessus](../images/fr/view-02-top.png)
+
+![Vue de face](../images/fr/view-03-front.png)
+
+## Ce que la vue montre
+
+Dans le ▾ de la barre de vue ou la « Palette de commandes » :
+
+- « Grille » montre une grille au sol ;
+- « Axes » montre ou masque les axes ;
+- « Guides » montre ou masque les guides ;
+- « Silhouettes » épaissit les contours des pièces.
+
+## Masquer une pièce
+
+« Effacer », avec Maj maintenu, masque la pièce cliquée au lieu de l'effacer.
+
+![Le cylindre masqué](../images/fr/view-04-hidden.png)
+
+« Voir les éléments masqués » les montre en transparence, pour les retrouver. « Tout afficher »
+les rend tous visibles.
+
+## Les panneaux
+
+Les panneaux se montrent ou se masquent par la « Palette de commandes » : « Panneau Infos sur
+l'entité », « Panneau Matières », « Panneau Navigateur » et « Panneau Bibliothèque ». Ils se
+replient d'un clic sur leur titre et se déplacent en tirant ce titre.
