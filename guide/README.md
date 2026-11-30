@@ -136,7 +136,8 @@ page is in a part and every heading's French is its keys'.
 
 - [Étirer](fr/stretch.md) · [Stretch](en/stretch.md)
 - [Réorienter](fr/reorient.md) · [Reorient](en/reorient.md)
-- [Arrondir et chanfreiner](fr/rounds.md) · [Rounds and chamfers](en/rounds.md)
+- [Arrondir](fr/round.md) · [Round](en/round.md)
+- [Chanfreiner](fr/chamfer.md) · [Chamfer](en/chamfer.md)
 - [Unir, soustraire, empreindre](fr/solid-tools.md) · [Union, subtraction, imprint](en/solid-tools.md)
 
 #### Construire › Apparence · `ribbon.tab.build` › `ribbon.group.appearance`

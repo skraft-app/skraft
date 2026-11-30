@@ -8,6 +8,8 @@
     { "call": "context.select", "params": { "ids": [] } },
     { "call": "tool.input", "params": { "inputs": [{ "tool": "round" }] } },
     { "shot": "round-01-tool", "around": ["ribbon_label:modelling/build/reshape", "ribbon:tool.round"], "mark": ["ribbon:tool.round"] },
+    { "shot": "round-04-options", "around": "tool_card",
+      "number": ["option:size"] },
     { "note": "Its two long top edges clicked, the radius typed: the round previewed.",
       "call": "tool.input", "params": { "inputs": [{ "click": { "at": [300, 0, 20] } }, { "click": { "at": [300, 400, 20] } }, { "vcb": "6" }] } },
     { "call": "app.wait", "params": { "idle": true } },
