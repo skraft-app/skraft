@@ -63,6 +63,10 @@ pub struct Preferences {
     pub navigator_by_name: bool,
     /// The colours kept in the colour panels' « Favorites » (docs/ui/interface.md#colours).
     pub favorite_colors: Vec<[u8; 3]>,
+    /// The values a material or a covering takes when given a type, by type: set from one with
+    /// « Enregistrer comme valeurs par défaut »; a type without: OpenCutList's workshop values
+    /// (docs/decisions/0064-material-standards-and-parts-list-groups.md).
+    pub material_defaults: BTreeMap<skraft_model::MaterialKind, skraft_model::TypeSpec>,
     /// The last files opened or saved, the latest first (desktop: the browser gives no path to
     /// open again).
     pub recent_files: Vec<String>,
@@ -120,6 +124,7 @@ impl Default for Preferences {
             materials_list: false,
             navigator_by_name: false,
             favorite_colors: Vec::new(),
+            material_defaults: BTreeMap::new(),
             recent_files: Vec::new(),
             reopen_documents: true,
             open_files: Vec::new(),
@@ -192,6 +197,13 @@ impl Default for Navigation {
 }
 
 impl Preferences {
+    /// The values a material or a covering of `kind` takes when given it: the user's, else
+    /// OpenCutList's workshop values in `units`' system.
+    pub fn material_defaults(&self, kind: skraft_model::MaterialKind, units: &skraft_model::Units) -> skraft_model::TypeSpec {
+        let imperial = matches!(units.length, skraft_model::LengthUnit::Inch | skraft_model::LengthUnit::Foot);
+        self.material_defaults.get(&kind).cloned().unwrap_or_else(|| skraft_model::TypeSpec::workshop(kind, imperial))
+    }
+
     /// Reads the stored preferences: the defaults when there are none, and an error message
     /// when they cannot be read.
     pub fn load() -> (Preferences, Option<String>) {

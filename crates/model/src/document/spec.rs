@@ -250,6 +250,75 @@ impl TypeSpec {
         }
     }
 
+    /// OpenCutList's workshop defaults for `kind` (its `materials_material_attributes`), in
+    /// millimetres or, `imperial`, in inches and feet: the user's defaults until they set their
+    /// own (docs/decisions/0064-material-standards-and-parts-list-groups.md). A finish's: empty.
+    pub fn workshop(kind: MaterialKind, imperial: bool) -> TypeSpec {
+        const IN: f64 = 25.4;
+        let mm = |v: &[f64]| v.to_vec();
+        let inch = |v: &[f64]| v.iter().map(|x| x * IN).collect::<Vec<f64>>();
+        let pairs_in = |v: &[[f64; 2]]| v.iter().map(|[a, b]| [a * IN, b * IN]).collect::<Vec<[f64; 2]>>();
+        match (kind, imperial) {
+            (MaterialKind::Solid, false) => TypeSpec::Material(MaterialSpec::Solid {
+                thicknesses: mm(&[18.0, 27.0, 35.0, 45.0, 64.0, 80.0, 100.0]),
+                allowances: Allowance3 { length: 50.0, width: 5.0, thickness: 5.0 },
+                directed: true,
+            }),
+            (MaterialKind::Solid, true) => TypeSpec::Material(MaterialSpec::Solid {
+                thicknesses: inch(&[0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0]),
+                allowances: Allowance3 { length: 1.5 * IN, width: 0.25 * IN, thickness: 0.25 * IN },
+                directed: true,
+            }),
+            (MaterialKind::Sheet, false) => TypeSpec::Material(MaterialSpec::Sheet {
+                thicknesses: mm(&[8.0, 10.0, 15.0, 18.0, 19.0, 22.0]),
+                formats: vec![[2440.0, 1220.0], [2500.0, 1250.0], [2800.0, 2070.0]],
+                allowances: Allowance2::default(),
+                directed: true,
+            }),
+            (MaterialKind::Sheet, true) => TypeSpec::Material(MaterialSpec::Sheet {
+                thicknesses: inch(&[0.25, 0.5, 0.625, 0.75, 1.0, 1.125]),
+                formats: pairs_in(&[[47.75, 23.75], [96.0, 48.0]]),
+                allowances: Allowance2::default(),
+                directed: true,
+            }),
+            (MaterialKind::Profile, false) => TypeSpec::Material(MaterialSpec::Profile {
+                sections: vec![[30.0, 40.0], [40.0, 50.0]],
+                lengths: mm(&[2400.0, 6000.0, 13000.0]),
+                allowance: 50.0,
+            }),
+            (MaterialKind::Profile, true) => TypeSpec::Material(MaterialSpec::Profile {
+                sections: pairs_in(&[[1.5, 0.75], [3.5, 1.5], [5.5, 1.5], [7.5, 1.5]]),
+                lengths: inch(&[72.0, 96.0, 120.0, 144.0, 168.0, 192.0, 216.0, 240.0, 264.0, 288.0]),
+                allowance: IN,
+            }),
+            (MaterialKind::Veneer, false) => TypeSpec::Covering(CoveringSpec::Veneer {
+                thickness: 1.0,
+                formats: vec![[2800.0, 2070.0]],
+                allowances: Allowance2::default(),
+                directed: true,
+            }),
+            (MaterialKind::Veneer, true) => TypeSpec::Covering(CoveringSpec::Veneer {
+                thickness: 0.018 * IN,
+                formats: pairs_in(&[[96.0, 48.0]]),
+                allowances: Allowance2::default(),
+                directed: true,
+            }),
+            (MaterialKind::Edge, false) => TypeSpec::Covering(CoveringSpec::Edge {
+                thickness: 2.0,
+                widths: mm(&[19.0, 23.0, 28.0, 33.0, 35.0, 43.0]),
+                lengths: mm(&[75000.0]),
+                allowances: Allowance2::default(),
+            }),
+            (MaterialKind::Edge, true) => TypeSpec::Covering(CoveringSpec::Edge {
+                thickness: 0.018 * IN,
+                widths: inch(&[0.625, 0.75, 0.875, 0.9375, 1.3125, 1.625, 1.75]),
+                lengths: inch(&[3000.0]),
+                allowances: Allowance2::default(),
+            }),
+            (kind, _) => TypeSpec::of_kind(kind),
+        }
+    }
+
     pub fn kind(&self) -> MaterialKind {
         match self {
             TypeSpec::Material(m) => m.kind(),
@@ -286,15 +355,22 @@ impl TypeSpec {
         ok.then_some(self)
     }
 
-    /// Turned into `kind`, of the same family: what means the same in both kept (thicknesses,
-    /// formats, the direction, the allowances they share), the rest dropped
+    /// Turned into `kind`, of the same family, from its empty values: see
+    /// [`TypeSpec::converted_onto`].
+    pub fn converted(&self, kind: MaterialKind) -> Option<TypeSpec> {
+        self.converted_onto(TypeSpec::of_kind(kind))
+    }
+
+    /// Turned into `base`'s type, of the same family: `base`'s values (the user's defaults for
+    /// it), over which what means the same in both types and is given here is kept
+    /// (thicknesses, formats, the direction, the allowances they share), the rest dropped
     /// (docs/decisions/0064-material-standards-and-parts-list-groups.md). `None` for another
     /// family.
-    pub fn converted(&self, kind: MaterialKind) -> Option<TypeSpec> {
-        if kind.family() != self.family() {
+    pub fn converted_onto(&self, base: TypeSpec) -> Option<TypeSpec> {
+        if base.family() != self.family() {
             return None;
         }
-        let mut out = TypeSpec::of_kind(kind);
+        let mut out = base;
         match (self, &mut out) {
             (TypeSpec::Material(from), TypeSpec::Material(to)) => {
                 let (t, f, a, d) = from.shared();
@@ -311,8 +387,23 @@ impl TypeSpec {
 }
 
 /// What two types may share: thicknesses, formats, allowances (length, width, thickness) and a
-/// direction, each when the type has it.
+/// direction, each when the type has it and it is given (a list not empty, an allowance not
+/// zero).
 type Shared = (Option<Vec<f64>>, Option<Vec<[f64; 2]>>, [Option<f64>; 3], Option<bool>);
+
+fn given<T: Clone>(values: &[T]) -> Option<Vec<T>> {
+    (!values.is_empty()).then(|| values.to_vec())
+}
+
+fn nonzero(x: f64) -> Option<f64> {
+    (x != 0.0).then_some(x)
+}
+
+fn set<T>(to: &mut T, value: Option<T>) {
+    if let Some(v) = value {
+        *to = v;
+    }
+}
 
 impl MaterialSpec {
     pub fn kind(&self) -> MaterialKind {
@@ -328,12 +419,12 @@ impl MaterialSpec {
         match self {
             MaterialSpec::Generic => (None, None, [None; 3], None),
             MaterialSpec::Solid { thicknesses, allowances: a, directed } => {
-                (Some(thicknesses.clone()), None, [Some(a.length), Some(a.width), Some(a.thickness)], Some(*directed))
+                (given(thicknesses), None, [nonzero(a.length), nonzero(a.width), nonzero(a.thickness)], Some(*directed))
             }
             MaterialSpec::Sheet { thicknesses, formats, allowances: a, directed } => {
-                (Some(thicknesses.clone()), Some(formats.clone()), [Some(a.length), Some(a.width), None], Some(*directed))
+                (given(thicknesses), given(formats), [nonzero(a.length), nonzero(a.width), None], Some(*directed))
             }
-            MaterialSpec::Profile { allowance, .. } => (None, None, [Some(*allowance), None, None], None),
+            MaterialSpec::Profile { allowance, .. } => (None, None, [nonzero(*allowance), None, None], None),
         }
     }
 
@@ -341,20 +432,20 @@ impl MaterialSpec {
         match self {
             MaterialSpec::Generic => {}
             MaterialSpec::Solid { thicknesses, allowances, directed } => {
-                *thicknesses = t.unwrap_or_default();
-                allowances.length = a[0].unwrap_or(0.0);
-                allowances.width = a[1].unwrap_or(0.0);
-                allowances.thickness = a[2].unwrap_or(0.0);
-                *directed = d.unwrap_or(*directed);
+                set(thicknesses, t);
+                set(&mut allowances.length, a[0]);
+                set(&mut allowances.width, a[1]);
+                set(&mut allowances.thickness, a[2]);
+                set(directed, d);
             }
             MaterialSpec::Sheet { thicknesses, formats, allowances, directed } => {
-                *thicknesses = t.unwrap_or_default();
-                *formats = f.unwrap_or_default();
-                allowances.length = a[0].unwrap_or(0.0);
-                allowances.width = a[1].unwrap_or(0.0);
-                *directed = d.unwrap_or(*directed);
+                set(thicknesses, t);
+                set(formats, f);
+                set(&mut allowances.length, a[0]);
+                set(&mut allowances.width, a[1]);
+                set(directed, d);
             }
-            MaterialSpec::Profile { allowance, .. } => *allowance = a[0].unwrap_or(0.0),
+            MaterialSpec::Profile { allowance, .. } => set(allowance, a[0]),
         }
     }
 }
@@ -372,16 +463,16 @@ impl CoveringSpec {
         match self {
             CoveringSpec::Generic => (None, None, [None; 3], None),
             CoveringSpec::Veneer { thickness, allowances: a, .. } | CoveringSpec::Edge { thickness, allowances: a, .. } => {
-                (Some(vec![*thickness]), None, [Some(a.length), Some(a.width), None], None)
+                (nonzero(*thickness).map(|t| vec![t]), None, [nonzero(a.length), nonzero(a.width), None], None)
             }
         }
     }
 
     fn take(&mut self, t: Option<Vec<f64>>, _: Option<Vec<[f64; 2]>>, a: [Option<f64>; 3], _: Option<bool>) {
         if let CoveringSpec::Veneer { thickness, allowances, .. } | CoveringSpec::Edge { thickness, allowances, .. } = self {
-            *thickness = t.and_then(|t| t.first().copied()).unwrap_or(0.0);
-            allowances.length = a[0].unwrap_or(0.0);
-            allowances.width = a[1].unwrap_or(0.0);
+            set(thickness, t.and_then(|t| t.first().copied()));
+            set(&mut allowances.length, a[0]);
+            set(&mut allowances.width, a[1]);
         }
     }
 }

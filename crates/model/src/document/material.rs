@@ -39,7 +39,7 @@ impl Family {
 }
 
 /// A material's or a covering's type: how it is counted and cut.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum MaterialKind {
     /// Whatever is listed without being cut from a stock (« Générique »): glass, steel, a

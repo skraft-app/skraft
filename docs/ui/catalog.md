@@ -38,7 +38,15 @@ colours, picture, interaction, section headers.
 - **The entity info edits it** (how many parts show it is the item's tip in the card, not
   repeated there): its family shown (« Type »), its name, a material's or a covering's
   « Catégorie » among its family's (« Générique », « Bois massif », « Panneau », « Profilé »;
-  « Générique », « Placage », « Chant »; « Couche », « Séquence »); a coat's « Mode » (« Couvrant », « Teintant ») and
+  « Générique », « Placage », « Chant »; « Couche », « Séquence »), a new one taking the user's
+  defaults for it (`Action::SetMaterialKind`: `Preferences::material_defaults`, OpenCutList's
+  workshop values until saved, in the document's system), then its type's values
+  ([decision 0064](../decisions/0064-material-standards-and-parts-list-groups.md)): standards
+  as `;`-separated lengths or pairs (« Épaisseurs », « Épaisseurs brutes », « Formats »
+  length x width, « Sections » width x thickness, « Longueurs », « Largeurs »), an edge's or a
+  veneer's « Épaisseur », the « Surcote » of each of its dimensions, « Sens »; « Valeurs par
+  défaut »: keep these as the type's (`Action::SaveMaterialDefaults`, handle
+  `info:material_defaults_save`) or take them again (`info:material_defaults_apply`); a coat's « Mode » (« Couvrant », « Teintant ») and
   « Intensité » (%); a sequence's « Couches »: « Ajouter une couche » (among the coats, laid on top),
   then its coats as they lie, the top one first, each moved up or down or taken out; a finish's
   « Couleur » but for a sequence; a material's or a covering's « Aspect », its colour and its texture side by

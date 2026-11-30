@@ -123,10 +123,15 @@ impl Document {
                 self.materials.insert(id, Material::with_spec(name.clone(), *color, spec));
                 Ok(Outcome { material: Some(id), ..Outcome::default() })
             }
-            Operation::SetMaterialKind { material, kind } => {
+            Operation::SetMaterialKind { material, kind, defaults } => {
+                let base = match defaults {
+                    Some(d) if d.kind() == *kind => self.checked_spec(d.clone())?,
+                    Some(_) => return Err(Error::Invalid(Refusal::MaterialLayer)),
+                    None => TypeSpec::of_kind(*kind),
+                };
                 let m = self.materials.get_mut(material).ok_or(Error::NotFound(*material))?;
                 // Within its family only: an item never changes family.
-                let spec = m.spec.type_spec().converted(*kind).ok_or(Error::Invalid(Refusal::MaterialLayer))?;
+                let spec = m.spec.type_spec().converted_onto(base).ok_or(Error::Invalid(Refusal::MaterialLayer))?;
                 m.spec.set_type(spec);
                 Ok(Outcome::default())
             }

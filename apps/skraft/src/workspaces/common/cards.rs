@@ -143,7 +143,7 @@ mod tests {
 pub(crate) mod catalog;
 mod info;
 pub(crate) mod library;
-mod material;
+pub(crate) mod material;
 pub(crate) mod materials;
 mod navigator;
 

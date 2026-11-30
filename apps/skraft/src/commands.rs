@@ -397,6 +397,13 @@ pub enum Action {
     DeleteMaterial(Id),
     /// Pick an image for this material's texture (docs/render/look.md#textures).
     PickTexture(Id),
+    /// Give this item another type of its family, from the user's defaults for it
+    /// (docs/decisions/0064-material-standards-and-parts-list-groups.md).
+    SetMaterialKind(Id, skraft_model::MaterialKind),
+    /// Give this item its type's defaults again.
+    ApplyMaterialDefaults(Id),
+    /// Keep these values as their type's defaults (the user's preferences).
+    SaveMaterialDefaults(skraft_model::TypeSpec),
     /// Export the document's materials (`.skraftmat`): one, or all (`None`); import some
     /// (docs/io/file-format.md).
     ExportMaterials(Option<Id>),

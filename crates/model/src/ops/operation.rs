@@ -429,9 +429,15 @@ pub enum Operation {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         spec: Option<TypeSpec>,
     },
-    /// Changes the type of an item, within its family, keeping what means the same in both
-    /// types (docs/decisions/0064-material-standards-and-parts-list-groups.md).
-    SetMaterialKind { material: Id, kind: MaterialKind },
+    /// Changes the type of an item, within its family: `defaults`' values for `kind` (the
+    /// user's; none: empty), over which what means the same in both types is kept
+    /// (docs/decisions/0064-material-standards-and-parts-list-groups.md).
+    SetMaterialKind {
+        material: Id,
+        kind: MaterialKind,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        defaults: Option<TypeSpec>,
+    },
     /// Sets the values of an item's type — standards, allowances, direction; a coat's blend, a
     /// sequence's coats —, of its family; changes in a row to one item undo in one go
     /// (docs/decisions/0064-material-standards-and-parts-list-groups.md).

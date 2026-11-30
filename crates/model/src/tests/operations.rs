@@ -243,7 +243,7 @@ fn samples() -> Vec<Sample> {
         },
         // The catalog of materials (docs/render/look.md).
         |_| Operation::AddMaterial { name: "Chêne".into(), color: [180, 140, 90], kind: Some(MaterialKind::Solid), spec: None },
-        |h| Operation::SetMaterialKind { material: oak(h), kind: MaterialKind::Sheet },
+        |h| Operation::SetMaterialKind { material: oak(h), kind: MaterialKind::Sheet, defaults: None },
         |h| Operation::SetMaterialSpec {
             material: oak(h),
             spec: TypeSpec::Material(MaterialSpec::Solid {

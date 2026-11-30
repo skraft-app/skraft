@@ -141,10 +141,10 @@ fn each_family_goes_to_its_layer_finishes_over_the_others() {
     assert_eq!(p(&h).shown().top(), Some(oak), "the finish taken off: the material again");
 
     // A type changes within its family only.
-    h.apply(Operation::SetMaterialKind { material: oak, kind: MaterialKind::Sheet }).unwrap();
+    h.apply(Operation::SetMaterialKind { material: oak, kind: MaterialKind::Sheet, defaults: None }).unwrap();
     assert_eq!(h.document().material(oak).unwrap().kind(), MaterialKind::Sheet);
-    assert!(refused(h.apply(Operation::SetMaterialKind { material: oak, kind: MaterialKind::Edge })));
-    assert!(refused(h.apply(Operation::SetMaterialKind { material: paint, kind: MaterialKind::Solid })));
+    assert!(refused(h.apply(Operation::SetMaterialKind { material: oak, kind: MaterialKind::Edge, defaults: None })));
+    assert!(refused(h.apply(Operation::SetMaterialKind { material: paint, kind: MaterialKind::Solid, defaults: None })));
 
     // A table per family in the file, each item with a type of its family's; one without is
     // not read.
@@ -510,14 +510,14 @@ fn a_types_values_are_its_own_checked_and_carried_over() {
 
     // A type change keeps what means the same: thicknesses, the direction, the length and
     // width allowances into solid wood; only the length allowance into a profile.
-    h.apply(Operation::SetMaterialKind { material: birch, kind: MaterialKind::Solid }).unwrap();
+    h.apply(Operation::SetMaterialKind { material: birch, kind: MaterialKind::Solid, defaults: None }).unwrap();
     let solid = TypeSpec::Material(MaterialSpec::Solid {
         thicknesses: vec![9.0, 18.0],
         allowances: Allowance3 { length: 10.0, width: 5.0, thickness: 0.0 },
         directed: true,
     });
     assert_eq!(spec(&h, birch), solid);
-    h.apply(Operation::SetMaterialKind { material: birch, kind: MaterialKind::Profile }).unwrap();
+    h.apply(Operation::SetMaterialKind { material: birch, kind: MaterialKind::Profile, defaults: None }).unwrap();
     assert_eq!(spec(&h, birch), TypeSpec::Material(MaterialSpec::Profile { sections: vec![], lengths: vec![], allowance: 10.0 }));
     assert!(h.undo());
     assert_eq!(spec(&h, birch), solid, "the undo brings back what was dropped");
@@ -531,7 +531,7 @@ fn a_types_values_are_its_own_checked_and_carried_over() {
         directed: true,
     });
     h.apply(Operation::SetMaterialSpec { material: band, spec: veneer }).unwrap();
-    h.apply(Operation::SetMaterialKind { material: band, kind: MaterialKind::Edge }).unwrap();
+    h.apply(Operation::SetMaterialKind { material: band, kind: MaterialKind::Edge, defaults: None }).unwrap();
     assert_eq!(
         spec(&h, band),
         TypeSpec::Covering(CoveringSpec::Edge {
@@ -578,4 +578,45 @@ fn a_revision_0_catalog_is_typed_when_read() {
     assert_eq!(doc.material(Id(7)).unwrap().coats(), &[Id(5), Id(6)]);
     // Written again at the build's revision, it reads as it is.
     assert_eq!(Document::from_json(&doc.to_json().unwrap()).unwrap(), doc);
+}
+
+#[test]
+fn a_type_change_starts_from_the_defaults_given() {
+    // OpenCutList's workshop values are valid, sorted, in both systems.
+    for kind in Family::ALL.iter().flat_map(|f| f.kinds()) {
+        for imperial in [false, true] {
+            let w = TypeSpec::workshop(*kind, imperial);
+            assert_eq!(w.kind(), *kind);
+            assert_eq!(w.clone().normalized(), Some(w), "{kind:?}, imperial {imperial}");
+        }
+    }
+    let mut h = History::new(Document::new());
+    let item = h
+        .apply(Operation::AddMaterial { name: "Matériau".into(), color: [1, 2, 3], kind: Some(MaterialKind::Generic), spec: None })
+        .unwrap()
+        .material
+        .unwrap();
+    let set_kind = |kind| Operation::SetMaterialKind { material: item, kind, defaults: Some(TypeSpec::workshop(kind, false)) };
+    let spec = |h: &History| h.document().material(item).unwrap().spec.type_spec();
+    // From « Générique »: the defaults as they are.
+    h.apply(set_kind(MaterialKind::Sheet)).unwrap();
+    assert_eq!(spec(&h), TypeSpec::workshop(MaterialKind::Sheet, false));
+    // Thicknesses typed are kept over solid wood's defaults; its allowances, not given here, its own.
+    let typed = TypeSpec::Material(MaterialSpec::Sheet {
+        thicknesses: vec![19.0],
+        formats: vec![],
+        allowances: Allowance2::default(),
+        directed: false,
+    });
+    h.apply(Operation::SetMaterialSpec { material: item, spec: typed }).unwrap();
+    h.apply(set_kind(MaterialKind::Solid)).unwrap();
+    let TypeSpec::Material(MaterialSpec::Solid { thicknesses, allowances, directed }) = spec(&h) else { panic!("solid") };
+    assert_eq!((thicknesses, allowances.length, directed), (vec![19.0], 50.0, false));
+    // Defaults of another type are refused.
+    let wrong = Operation::SetMaterialKind {
+        material: item,
+        kind: MaterialKind::Profile,
+        defaults: Some(TypeSpec::workshop(MaterialKind::Sheet, false)),
+    };
+    assert!(matches!(h.apply(wrong), Err(Error::Invalid(Refusal::MaterialLayer))));
 }
