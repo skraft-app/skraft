@@ -22,6 +22,35 @@ renamed with a double-click, and its settings show in “Entity Info”.
 <!-- src: 12e5a18a1147 -->
 ![The new material, chosen](../images/en/paint-02-material.png)
 
+<!-- src: 3b4f5dfc6174 -->
+## Category and standard dimensions
+
+<!-- src: a3cfbbc7b670 -->
+A material's “Category” says what form it is bought in: “Generic” for what is counted by the
+piece (glass, a printed part), “Sheet” for a plate (plywood, sheet metal, acrylic), “Profile”
+for a bar (a batten, a tube, an aluminium extrusion), “Solid Wood” for a rough board. A covering
+is “Generic”, “Veneer” or “Edge Banding”.
+
+<!-- src: 449e8ac2890d -->
+Once chosen, the category shows its standard dimensions, the ones found in shops:
+
+<!-- src: 1d2eea4740e4 -->
+- **Thicknesses** of a sheet, **Rough thicknesses** of solid wood, **Formats** of a sheet or a
+  veneer (length x width), **Sections** of a profile (width x thickness), **Lengths**,
+  **Widths** of an edge banding. Several values are separated by `;`: `18;22`,
+  `2440 x 1220; 2500 x 1250`.
+- **Thickness** of a veneer or an edge banding: only one, two thicknesses make two materials.
+- **Allowance**: what is added to the part to cut it, for each of its dimensions.
+- **Direction**: the parts have a direction along their length, the wood's grain or a pattern.
+
+<!-- src: efe827ea721b -->
+![A sheet and its standard dimensions](../images/en/materials-01-standards.png)
+
+<!-- src: e07b7fad72d3 -->
+A new category starts from its **defaults**: at first, OpenCutList's. On the “Defaults” row, the
+first button saves the material's values as its category's defaults, the second gives them back
+to it.
+
 <!-- src: 12a6663a1b1e -->
 ## Painting
 
