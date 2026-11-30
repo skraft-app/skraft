@@ -1,0 +1,80 @@
+# La mise en plan
+
+L'atelier « Mise en plan » pose le modèle sur des feuilles à imprimer : des vues de face, de
+dessus, de côté, cotées, avec un cartouche. Le modèle n'y change pas : une vue le montre tel qu'il
+est, et suit ses changements.
+
+## Passer à la mise en plan
+
+Le premier bouton du ruban, qui porte le nom de l'atelier, ouvre la liste des ateliers : choisir
+« Mise en plan ».
+
+![La liste des ateliers](../images/fr/drawing-01-workspace.png)
+
+Le ruban n'a plus qu'un onglet, « Feuille », et la vue 3D laisse place à la table où sont posées
+toutes les feuilles.
+
+![Le ruban de la mise en plan](../images/fr/drawing-02-ribbon.png)
+
+## Présentations et feuilles
+
+Les feuilles sont rangées en présentations : un jeu de feuilles pour quelqu'un, l'atelier ou un
+client, numérotées à part. « Nouvelle présentation » en crée une, avec une feuille A4 en paysage ;
+« Nouvelle feuille » ajoute une feuille à la présentation affichée. Le format, l'orientation et
+la grille d'une feuille se règlent dans les infos sur l'entité, et le navigateur liste les
+présentations, leurs feuilles et ce qu'elles portent.
+
+Une seule feuille est active, celle qu'on modifie : un clic sur une autre la rend active.
+
+## Poser une vue
+
+1. « Nouvelle vue » (groupe « Vue ») demande ce que la vue montre : « Le modèle » entier, ou des
+   pièces cochées dans la liste. La sélection de la vue 3D arrive cochée.
+
+   ![Ce que montre la nouvelle vue](../images/fr/drawing-03-picker.png)
+
+2. « Placer » : le cadre de la vue suit le pointeur sur la feuille, à la plus grande échelle
+   normalisée qui tient dans la moitié du papier.
+
+   ![La vue suit le pointeur](../images/fr/drawing-04-place.png)
+
+3. Cliquer pour la poser. C'est une vue de face ; sa direction, son échelle et son nom se
+   changent dans les infos sur l'entité.
+
+## Les vues projetées
+
+« Vue projetée », la vue de base sélectionnée : le pointeur d'un côté de la vue montre, en
+pointillés, la vue projetée de ce côté, alignée sur elle. Un clic la pose ; d'autres clics en
+posent d'autres, Espace termine.
+
+![La vue de dessus, sous la vue de face](../images/fr/drawing-05-project.png)
+
+Une vue projetée reste alignée sur sa vue de base : déplacer la vue de base l'emmène, et elle ne
+se déplace que le long de son côté. Les arêtes cachées sont en pointillés gris.
+
+![Trois vues du bloc percé](../images/fr/drawing-06-views.png)
+
+## Le style d'une vue
+
+Le groupe « Style » change les vues sélectionnées :
+
+- « Traits » : les arêtes seules, cachées en pointillés ;
+- « Rendu » : une image des pièces, comme dans la vue 3D ;
+- « Hybride » : l'image, ses arêtes par-dessus.
+
+![La vue de dessus en « Hybride »](../images/fr/drawing-07-hybrid.png)
+
+## Cadrer une vue
+
+« Cadrer la vue », ou un double clic sur une vue, montre ce qu'elle voit derrière son cadre, qui
+ne bouge pas. Glisser fait tourner l'image, la molette zoome, le bouton droit la décale ; la barre
+du bas la remet dans une direction normalisée, en parallèle ou en perspective. « Tout montrer »
+adapte l'échelle à ce qu'elle montre, « Ajuster le cadre » le cadre. « Valider » ou Entrée change
+la vue, « Annuler » ou Échap la laisse.
+
+![La vue de face tournée dans « Cadrer la vue »](../images/fr/drawing-08-frame.png)
+
+## Imprimer
+
+« Exporter en PDF » écrit la présentation affichée dans un fichier PDF, une page par feuille,
+à l'échelle : imprimé à 100 %, un 1:2 mesure la moitié du vrai.

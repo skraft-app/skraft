@@ -1,0 +1,892 @@
+{
+ "summary": "Dimensions, shapes and a text on the drilled block's sheet (guide/fr/annotate.md).",
+ "steps": [
+  {
+   "call": "view.camera",
+   "params": {
+    "perspective": true,
+    "eye": [
+     380,
+     -330,
+     320
+    ],
+    "target": [
+     80,
+     50,
+     30
+    ]
+   }
+  },
+  {
+   "call": "tool.input",
+   "params": {
+    "inputs": [
+     {
+      "tool": "box"
+     },
+     {
+      "click": {
+       "at": [
+        0,
+        0,
+        0
+       ]
+      }
+     },
+     {
+      "vcb": "160;100"
+     },
+     {
+      "vcb": "60"
+     },
+     {
+      "tool": "select"
+     }
+    ]
+   }
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   }
+  },
+  {
+   "call": "tool.input",
+   "params": {
+    "inputs": [
+     {
+      "double_click": {
+       "at": [
+        30,
+        30,
+        60
+       ]
+      }
+     },
+     {
+      "tool": "cylinder"
+     },
+     {
+      "click": {
+       "at": [
+        55,
+        45,
+        60
+       ]
+      }
+     },
+     {
+      "vcb": "20;-60"
+     },
+     {
+      "tool": "select"
+     }
+    ]
+   }
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   }
+  },
+  {
+   "call": "model.geometry",
+   "params": {
+    "volume": false
+   },
+   "expect": {
+    "/parts/0/bodies/1/sign": "negative",
+    "/parts/0/bodies/1/placement/translation": [
+     55,
+     45,
+     0
+    ]
+   }
+  },
+  {
+   "call": "context.close",
+   "params": {
+    "all": true
+   }
+  },
+  {
+   "call": "context.select",
+   "params": {
+    "ids": []
+   }
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "handle": "ribbon_workspace"
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "handle": "ribbon_workspace:drawing"
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "app.run",
+   "params": {
+    "id": "drawing.new_presentation"
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "app.run",
+   "params": {
+    "id": "drawing.add_view"
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "handle": "view_picker.ok"
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "ui.move",
+   "params": {
+    "where": {
+     "paper": [
+      90,
+      140
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "paper": [
+      90,
+      140
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "model.document",
+   "expect": {
+    "/file/document/drawing/presentations/0/sheets/0/elements/0/kind/view/kind/base/look/standard": "front"
+   },
+   "window": true
+  },
+  {
+   "call": "app.run",
+   "params": {
+    "id": "drawing.project_view"
+   },
+   "window": true
+  },
+  {
+   "call": "ui.move",
+   "params": {
+    "where": {
+     "paper": [
+      90,
+      70
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "paper": [
+      90,
+      70
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "ui.move",
+   "params": {
+    "where": {
+     "paper": [
+      200,
+      140
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "paper": [
+      200,
+      140
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "ui.key",
+   "params": {
+    "key": "Space"
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "app.run",
+   "params": {
+    "id": "drawing.dim_linear"
+   },
+   "window": true,
+   "note": "« Cote »: two corners of the front view, then where it goes."
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "paper": [
+      50,
+      125
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "paper": [
+      130,
+      125
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "ui.move",
+   "params": {
+    "where": {
+     "paper": [
+      90,
+      112
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "shot": "annotate-01-linear",
+   "around": "sheet_paper:9"
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "paper": [
+      90,
+      112
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "paper": [
+      175,
+      125
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "paper": [
+      175,
+      155
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "paper": [
+      165,
+      140
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "ui.key",
+   "params": {
+    "key": "Space"
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "app.run",
+   "params": {
+    "id": "drawing.dim_diameter"
+   },
+   "window": true,
+   "note": "« Diamètre »: the hole, on the top view."
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "paper": [
+      84.57,
+      74.57
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "paper": [
+      110,
+      88
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "ui.key",
+   "params": {
+    "key": "Space"
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "app.run",
+   "params": {
+    "id": "drawing.dim_radius"
+   },
+   "window": true,
+   "note": "« Rayon »."
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "paper": [
+      70.43,
+      60.43
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "paper": [
+      112,
+      54
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "ui.key",
+   "params": {
+    "key": "Space"
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "app.run",
+   "params": {
+    "id": "drawing.dim_angle"
+   },
+   "window": true,
+   "note": "« Angle »: two edges of the side view."
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "paper": [
+      205,
+      125
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "paper": [
+      225,
+      145
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "paper": [
+      235,
+      115
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "ui.key",
+   "params": {
+    "key": "Space"
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "app.run",
+   "params": {
+    "id": "drawing.tool_rect"
+   },
+   "window": true,
+   "note": "A frame of a title block: « Rectangle », « Trait », « Texte »."
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "paper": [
+      170,
+      15
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "paper": [
+      285,
+      45
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "ui.key",
+   "params": {
+    "key": "Space"
+   },
+   "window": true
+  },
+  {
+   "call": "app.run",
+   "params": {
+    "id": "drawing.tool_line"
+   },
+   "window": true
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "paper": [
+      170,
+      30
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "paper": [
+      285,
+      30
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "ui.key",
+   "params": {
+    "key": "Space"
+   },
+   "window": true
+  },
+  {
+   "call": "app.run",
+   "params": {
+    "id": "drawing.tool_circle"
+   },
+   "window": true
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "paper": [
+      272,
+      37.5
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "paper": [
+      276,
+      37.5
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "ui.key",
+   "params": {
+    "key": "Space"
+   },
+   "window": true
+  },
+  {
+   "call": "app.run",
+   "params": {
+    "id": "drawing.tool_text"
+   },
+   "window": true
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "paper": [
+      175,
+      35
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "shot": "annotate-02-text",
+   "around": [
+    "card:view.entity_info"
+   ]
+  },
+  {
+   "call": "ui.key",
+   "params": {
+    "key": "Escape"
+   },
+   "window": true
+  },
+  {
+   "call": "ui.key",
+   "params": {
+    "key": "Space"
+   },
+   "window": true
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "paper": [
+      280,
+      100
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "model.document",
+   "expect": {
+    "/file/document/drawing/presentations/0/sheets/0/elements/-": null
+   },
+   "window": true
+  },
+  {
+   "shot": "annotate-03-sheet",
+   "around": "sheet_paper:9"
+  },
+  {
+   "call": "ui.drag",
+   "params": {
+    "from": {
+     "paper": [
+      165,
+      10
+     ]
+    },
+    "to": {
+     "paper": [
+      290,
+      50
+     ]
+    }
+   },
+   "window": true,
+   "note": "The title block's elements, in a window, made a composition."
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "app.run",
+   "params": {
+    "id": "drawing.make_composition"
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "model.document",
+   "expect": {
+    "/file/document/drawing/compositions/0/name": null
+   },
+   "window": true
+  },
+  {
+   "shot": "annotate-04-composition",
+   "around": "card:view.library"
+  },
+  {
+   "call": "app.run",
+   "params": {
+    "id": "drawing.edit_composition"
+   },
+   "window": true,
+   "note": "« Modifier la composition »: the rest dimmed."
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "shot": "annotate-05-edit",
+   "around": "sheet_paper:9"
+  },
+  {
+   "call": "ui.key",
+   "params": {
+    "key": "Escape"
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "handle": "navigator:add_sheet:8"
+    }
+   },
+   "window": true,
+   "note": "A presentation's + in the navigator: a blank sheet or a template."
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "shot": "annotate-06-templates",
+   "around": [
+    "navigator:add_sheet:8",
+    "navigator:menu:blank_sheet",
+    "navigator:menu:sheet_template:0"
+   ]
+  },
+  {
+   "call": "ui.key",
+   "params": {
+    "key": "Escape"
+   },
+   "window": true
+  }
+ ]
+}

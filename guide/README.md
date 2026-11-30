@@ -123,3 +123,5 @@ until it is). Never edit a translation's `<!-- src: … -->` marks by hand.
 - [Éditer](fr/editing.md) · [Editing](en/editing.md)
 - [Fichiers et documents](fr/files.md) · [Files and documents](en/files.md)
 - [La bibliothèque](fr/library.md) · [The library](en/library.md)
+- [La mise en plan](fr/drawing.md) · [Drawing](en/drawing.md)
+- [Coter et annoter une feuille](fr/annotate.md) · [Dimensioning and annotating a sheet](en/annotate.md)
