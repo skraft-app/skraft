@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/i18n", "crates/theme", "crates/kernel", "crates/model", "crates/render", "crates/tools", "crates/control", "crates/packing", "apps/skraft", "apps/kernel-worker", "apps/import", "apps/skraft-mcp", "apps/guide", "apps/guide-site"]
+members = ["crates/i18n", "crates/theme", "crates/kernel", "crates/model", "crates/render", "crates/tools", "crates/control", "crates/packing", "apps/skraft", "apps/kernel-worker", "apps/import", "apps/skraft-mcp", "apps/guide", "apps/guide-site", "apps/packing-bench"]
 
 [workspace.package]
 version = "0.0.9"

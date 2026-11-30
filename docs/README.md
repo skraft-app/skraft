@@ -109,6 +109,7 @@ decision replaced. What is not built yet is not described here.
 | `apps/kernel-worker` | The kernel in a web worker: runs the jobs the web UI posts. | `kernel` |
 | `apps/import` — `skraft-import` | Converts a SketchUp (`.skp`) or STEP file to a `.skraft` file, as the app imports it, with counts and timings. | `model`, `kernel` |
 | `apps/skraft-mcp` | An MCP server (stdio) over the control protocol: the running app, or an editor of its own without a window. | `control`, `tools`, `model`, `kernel` |
+| `apps/packing-bench` — `skraft-packing-bench` | Runs the cutting-plan solvers on the literature's instances (`scripts/packing-data.sh`) and tells the gap to the best known plans. | `packing` |
 | `apps/guide` — `skraft-guide` | The user guide's scenarios (`guide/scenarios`) played over the control protocol: headless as tests ([User guide](guide.md)). | `control`, `tools`, `model`, `kernel` |
 
 ## Toolchain and dependencies

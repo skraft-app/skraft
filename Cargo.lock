@@ -3469,6 +3469,13 @@ name = "skraft-packing"
 version = "0.0.9"
 
 [[package]]
+name = "skraft-packing-bench"
+version = "0.0.9"
+dependencies = [
+ "skraft-packing",
+]
+
+[[package]]
 name = "skraft-render"
 version = "0.0.9"
 dependencies = [

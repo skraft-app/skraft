@@ -28,7 +28,8 @@ A simple, intuitive 3D modeller on real solids: exact B-reps computed by the Sol
 (egui app). Also `control` (control protocol), `i18n`, `theme`, `packing` (cutting plans); `apps/kernel-worker` (the
 kernel in a web worker), `apps/import` (a `.skp` or STEP file to a `.skraft` file),
 `apps/skraft-mcp` (MCP server over the control protocol), `apps/guide` (the user guide's
-scenarios, [docs/guide.md](docs/guide.md)).
+scenarios, [docs/guide.md](docs/guide.md)), `apps/packing-bench` (the cutting plans' gap to
+the literature, [docs/model/packing.md](docs/model/packing.md#bench)).
 
 `apps/skraft/src`: the app's layer (`kit/`, `window/`, `dialogs/`, `system/`) and the
 workspaces' (`workspaces/common/`, then one folder per workspace, each with `cards/` and
