@@ -25,8 +25,8 @@ Decision record: [Custom cursors through a winit fork](../decisions/0035-custom-
    pointer, the hotspot at its tip, and **a badge** in the bottom-right quarter (about 18..30
    of the 32 points), black over a white outline. The badge is **the tool's ribbon icon**,
    composed by the app (`kit/cursors.rs`, `compose`: `assets/icons`, lines a little bolder,
-   dashes drawn whole in the outline), so a new tool needs no cursor drawing. Stretch and the
-   booleans keep OpenCutList's badges, the same size and place.
+   dashes drawn whole in the outline), so a new tool needs no cursor drawing. The booleans keep
+   OpenCutList's badges for now, the same size and place.
 3. **An instrument's tip** only where the tool is an instrument touching the model: the
    pencils (shape tools, the sheet's shapes), the brush, the pipette. The instrument goes up and
    right from its tip, away from the target.
@@ -57,7 +57,7 @@ crosshair said nothing of the tool; one form, the system's pointer with a mark, 
 | Select | `select`; « ± » with Shift; `select-rect` while dragging a rectangle |
 | Move, Rotate | `move`, `rotate` (badge) picking and placing; `move-copy`, `rotate-copy` with the copy toggle |
 | Copy along a line / a grid, Distribute | `copy-line` / `copy-grid` / `distribute` (badge), picking and placing |
-| Stretch | `select-stretch` at every step |
+| Stretch | `stretch` (badge) at every step |
 | Booleans | `select-unite-a` / `subtract-a` / `intersect-a` for the target, then `…-b` for the tool part |
 | Cuboid, Cylinder, Prism | `pencil-rectangle`, `pencil-circle`, `pencil-polygon`; `pull` (badge) for the height |
 | Turn | `pencil-polygon` |

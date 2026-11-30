@@ -47,7 +47,7 @@ fn source(cursor: Cursor) -> (Drawing, &'static str, [u32; 2]) {
         Cursor::CopyLine => badge!("copy-line", "copy_line"),
         Cursor::CopyGrid => badge!("copy-grid", "copy_grid"),
         Cursor::Distribute => badge!("distribute", "distribute"),
-        Cursor::SelectStretch => svg!("select-stretch", 0, 0),
+        Cursor::Stretch => badge!("stretch", "stretch"),
         Cursor::SelectUniteA => svg!("select-unite-a", 0, 0),
         Cursor::SelectUniteB => svg!("select-unite-b", 0, 0),
         Cursor::SelectSubtractA => svg!("select-subtract-a", 0, 0),
