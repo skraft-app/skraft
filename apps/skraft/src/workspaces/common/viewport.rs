@@ -601,6 +601,7 @@ impl Viewport {
         painter.rect_filled(card, 6.0, visuals.window_fill.gamma_multiply(0.88));
         painter.rect_stroke(card, 6.0, visuals.window_stroke, egui::StrokeKind::Inside);
         painter.galley(card.min + pad, galley, visuals.text_color());
+        crate::kit::handles::publish(|| "render_stats".into(), card);
     }
 
     fn input(&mut self, ui: &egui::Ui, response: &egui::Response, rect: egui::Rect, editor: &mut Editor, nav: &Navigation) {
