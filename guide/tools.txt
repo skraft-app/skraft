@@ -6,7 +6,7 @@
 tool.select        modelling     waiting
 tool.erase         editing       waiting
 tool.cuboid        cuboid         say: tool.shape
-tool.cylinder      cylinder      waiting
+tool.cylinder      cylinder      say: tool.shape
 tool.prism         prism         waiting
 tool.turn          turn          waiting
 tool.move          copies        waiting

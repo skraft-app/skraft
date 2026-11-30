@@ -3,6 +3,8 @@
   "steps": [
     { "call": "tool.input", "params": { "inputs": [{ "tool": "cylinder" }] } },
     { "shot": "cylinder-01-tool", "around": ["ribbon_label:modelling/build/draw", "ribbon:tool.cylinder"], "mark": ["ribbon:tool.cylinder"] },
+    { "shot": "cylinder-03-options", "around": "tool_card",
+      "number": ["option:offset", "option:measure:radius", "option:measure:diameter", "option:pull_centered", "option:from_corner", "option:draw_in", "option:pick_material", "option:ask_name"] },
     { "note": "The centre on the ground, the radius typed with the height.",
       "call": "tool.input", "params": { "inputs": [{ "click": { "at": [0, 0, 0] } }, { "vcb": "20;700" }, { "tool": "select" }] } },
     { "call": "app.wait", "params": { "idle": true } },
