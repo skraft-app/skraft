@@ -438,6 +438,7 @@ fn samples() -> Vec<Sample> {
             Operation::SetPresentation { presentation, name: "Client".into(), projection: Projection::ThirdAngle }
         },
         |h| Operation::DeletePresentation { presentation: presentation(h) },
+        |_| Operation::SetDimText { size: 5.0 },
         |h| {
             presentation(h);
             let last = h.apply(Operation::AddPresentation { name: None, paper: None }).unwrap().presentation.unwrap();
