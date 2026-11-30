@@ -6,7 +6,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::ExportProduct;
+use crate::{ExportProduct, Facets};
 
 /// What to write: products, the top one, the release, how fine curved faces are.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -69,16 +69,6 @@ pub enum SkpRelease {
     R2026,
 }
 
-/// How finely curved faces are cut into facets.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub enum Facets {
-    Coarse,
-    /// As Skraft displays them.
-    #[default]
-    Normal,
-    Fine,
-}
-
 #[cfg(feature = "engine")]
 pub(crate) mod write {
     use std::collections::HashMap;
@@ -86,27 +76,14 @@ pub(crate) mod write {
     use glam::{DAffine3, DVec3};
     use skpwright::{Definition, GeometryRun, Material, Mesh, MeshEdge, MeshFace, Model, PlacedInstance};
     use solidcore_record::brep::Surface;
-    use solidcore_tess::{DISPLAY_ANGLE, MeshTolerance};
 
-    use super::{Facets, SkpExport, SkpRelease, SkpUnit, SkpUnits};
-    use crate::{Error, ExportBody, Paint, Result, Solid};
+    use super::{SkpExport, SkpRelease, SkpUnit, SkpUnits};
+    use crate::{Error, ExportBody, Facets, Paint, Result, Solid};
 
     const MM_PER_INCH: f64 = 25.4;
 
     fn err(message: impl Into<String>) -> Error {
         Error::Kernel { call: "skp export".into(), message: message.into() }
-    }
-
-    impl Facets {
-        /// The tolerance a body `size` across is meshed at.
-        fn tolerance(self, size: f64) -> MeshTolerance {
-            let normal = MeshTolerance::display_of(size);
-            match self {
-                Facets::Coarse => MeshTolerance { chord: normal.chord * 4.0, angle: Some(DISPLAY_ANGLE * 2.0) },
-                Facets::Normal => normal,
-                Facets::Fine => MeshTolerance { chord: normal.chord / 4.0, angle: Some(DISPLAY_ANGLE / 2.0) },
-            }
-        }
     }
 
     /// `u` as SketchUp's units: decimal, its unit, its decimals, the unit shown or not; lengths

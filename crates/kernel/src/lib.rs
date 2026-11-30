@@ -51,13 +51,13 @@ pub use engine::{Context, Inline, parallel_map, run, run_with};
 /// The stack every thread running SolidCore gets: it recurses legitimately, and a stack
 /// overflow aborts (it is no panic).
 pub const KERNEL_STACK: usize = 256 << 20;
-pub use export::{ExportBody, ExportProduct, MIRROR, Paint, PaintTexture};
+pub use export::{ExportBody, ExportProduct, Facets, MIRROR, Paint, PaintTexture};
 pub use imprint::Clearance;
 pub use job::{Display, EARLIER, Job, JobId, JobResult, KernelService, Output, Progress, Quality, Task, Waker, decode, encode};
 pub use polyhedron::{PolyFace, Polyhedron};
 pub use shared::{KernelHandle, SharedKernel};
 pub use skp::{SkpChild, SkpDefinition, SkpImport, SkpMaterial, SkpNode, SkpPart, SkpTexture};
-pub use skp_export::{Facets, SkpExport, SkpImage, SkpRelease, SkpUnit, SkpUnits};
+pub use skp_export::{SkpExport, SkpImage, SkpRelease, SkpUnit, SkpUnits};
 pub use snaps::{Plane, SnapCurve, SnapEdge, Snaps};
 pub use step::{StepBody, StepExcluded, StepImport, StepInstance, StepProduct};
 pub use step_export::StepExport;

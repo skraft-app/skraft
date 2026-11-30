@@ -64,3 +64,27 @@ pub(crate) type PaintKey = (String, [u8; 3], Option<(u32, [u64; 2])>);
 /// The mirror a twin's records are written through, in the component's axes.
 pub const MIRROR: DAffine3 =
     DAffine3 { matrix3: glam::DMat3::from_cols(glam::DVec3::NEG_X, glam::DVec3::Y, glam::DVec3::Z), translation: glam::DVec3::ZERO };
+
+/// How finely curved faces are cut into facets (a meshed export's).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Facets {
+    Coarse,
+    /// As Skraft displays them.
+    #[default]
+    Normal,
+    Fine,
+}
+
+#[cfg(feature = "engine")]
+impl Facets {
+    /// The tolerance a body `size` across is meshed at.
+    pub(crate) fn tolerance(self, size: f64) -> solidcore_tess::MeshTolerance {
+        use solidcore_tess::{DISPLAY_ANGLE, MeshTolerance};
+        let normal = MeshTolerance::display_of(size);
+        match self {
+            Facets::Coarse => MeshTolerance { chord: normal.chord * 4.0, angle: Some(DISPLAY_ANGLE * 2.0) },
+            Facets::Normal => normal,
+            Facets::Fine => MeshTolerance { chord: normal.chord / 4.0, angle: Some(DISPLAY_ANGLE / 2.0) },
+        }
+    }
+}
