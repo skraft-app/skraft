@@ -1,5 +1,6 @@
-//! The app's own mouse cursors (docs/ui/cursors.md): OpenCutList's SVG cursors (32 × 32 points,
-//! its hotspots), the tool's at its step ([`Cursor`], `Tool::cursor`).
+//! The app's own mouse cursors (docs/ui/cursors.md), the tool's at its step ([`Cursor`],
+//! `Tool::cursor`): the pointer and a badge telling the tool — OpenCutList's SVG cursors (32 × 32
+//! points), or the pointer and the tool's ribbon icon composed here —, or an instrument's tip.
 //!
 //! - Native: rasterised once per scale and handed to the OS through egui's `cursor_image`.
 //!   macOS takes the bitmap at @2x whatever the screen (Skraft's winit fork, which also
@@ -7,27 +8,45 @@
 //! - Web: eframe drops `cursor_image` and sets the canvas' `cursor` style each frame; a style
 //!   sheet's `!important` rule per cursor wins over it, chosen by the canvas' `data-cursor`.
 
+use std::borrow::Cow;
+
 use skraft_tools::Cursor;
 
 /// Size of a cursor, in points (OCL's `CURSOR_SIZE`).
 const SIZE: u32 = 32;
 
-/// The SVG source, its name and the hotspot in points of the 32 × 32 image (OCL's
-/// `SmartCursorManager`, `create_cursor`).
-fn source(cursor: Cursor) -> (&'static [u8], &'static str, [u32; 2]) {
+/// What a cursor is drawn from.
+enum Drawing {
+    /// A whole SVG of `assets/cursors`.
+    File(&'static [u8]),
+    /// The pointer and a ribbon icon of `assets/icons` as its badge, the copy « + » over it.
+    Badge { icon: &'static [u8], copy: bool },
+}
+
+/// How `cursor` is drawn, its name (the web's `data-cursor`) and its hotspot in points of the
+/// 32 × 32 image: the pointer's tip, or the instrument's.
+fn source(cursor: Cursor) -> (Drawing, &'static str, [u32; 2]) {
     macro_rules! svg {
         ($name:literal, $x:literal, $y:literal) => {
-            (include_bytes!(concat!("../../assets/cursors/", $name, ".svg")), $name, [$x, $y])
+            (Drawing::File(include_bytes!(concat!("../../assets/cursors/", $name, ".svg"))), $name, [$x, $y])
+        };
+    }
+    macro_rules! badge {
+        ($name:literal, $icon:literal) => {
+            badge!($name, $icon, false)
+        };
+        ($name:literal, $icon:literal, $copy:literal) => {
+            (Drawing::Badge { icon: include_bytes!(concat!("../../assets/icons/", $icon, ".svg")), copy: $copy }, $name, [0, 0])
         };
     }
     match cursor {
         Cursor::Select => svg!("select", 0, 0),
-        Cursor::SelectPart => svg!("select-part", 0, 0),
         Cursor::SelectPlusMinus => svg!("select-plus-minus", 0, 0),
         Cursor::SelectRect => svg!("select-rect", 0, 0),
-        Cursor::SelectCopyLine => svg!("select-copy-line", 0, 0),
-        Cursor::SelectCopyGrid => svg!("select-copy-grid", 0, 0),
-        Cursor::SelectDistribute => svg!("select-distribute", 0, 0),
+        Cursor::Refused => svg!("select-refused", 0, 0),
+        Cursor::CopyLine => badge!("copy-line", "copy_line"),
+        Cursor::CopyGrid => badge!("copy-grid", "copy_grid"),
+        Cursor::Distribute => badge!("distribute", "distribute"),
         Cursor::SelectStretch => svg!("select-stretch", 0, 0),
         Cursor::SelectUniteA => svg!("select-unite-a", 0, 0),
         Cursor::SelectUniteB => svg!("select-unite-b", 0, 0),
@@ -35,17 +54,107 @@ fn source(cursor: Cursor) -> (&'static [u8], &'static str, [u32; 2]) {
         Cursor::SelectSubtractB => svg!("select-subtract-b", 0, 0),
         Cursor::SelectIntersectA => svg!("select-intersect-a", 0, 0),
         Cursor::SelectIntersectB => svg!("select-intersect-b", 0, 0),
-        Cursor::Move => svg!("move", 16, 16),
-        Cursor::MoveCopy => svg!("move-copy", 16, 16),
+        Cursor::Move => badge!("move", "move"),
+        Cursor::MoveCopy => badge!("move-copy", "move", true),
+        Cursor::Rotate => badge!("rotate", "rotate"),
+        Cursor::RotateCopy => badge!("rotate-copy", "rotate", true),
+        Cursor::Erase => badge!("erase", "erase"),
+        Cursor::Measure => badge!("measure", "measure"),
+        Cursor::Section => badge!("section", "section"),
+        Cursor::Profile => badge!("profile", "profile"),
+        Cursor::Round => badge!("round", "round"),
+        Cursor::Chamfer => badge!("chamfer", "chamfer"),
+        Cursor::Reorient => badge!("reorient", "reorient"),
+        Cursor::Imprint => badge!("imprint", "imprint"),
+        Cursor::Capture => badge!("capture", "capture"),
+        Cursor::Pull => badge!("pull", "extrusion"),
+        Cursor::DimLinear => badge!("dim-linear", "dim_linear"),
+        Cursor::DimRadius => badge!("dim-radius", "dim_radius"),
+        Cursor::DimDiameter => badge!("dim-diameter", "dim_diameter"),
+        Cursor::DimAngle => badge!("dim-angle", "dim_angle"),
+        Cursor::PlaceView => badge!("place-view", "view_add"),
+        Cursor::ProjectView => badge!("project-view", "view_project"),
+        Cursor::Text => badge!("text", "sheet_text"),
         Cursor::PencilRectangle => svg!("pencil-rectangle", 0, 31),
         Cursor::PencilCircle => svg!("pencil-circle", 0, 31),
         Cursor::PencilPolygon => svg!("pencil-polygon", 0, 31),
-        Cursor::Pull => svg!("pull", 16, 3),
+        Cursor::PencilLine => svg!("pencil-line", 0, 31),
         Cursor::PaintPart => svg!("paint-part", 2, 15),
         Cursor::PaintFace => svg!("paint-face-1", 2, 15),
         Cursor::Picker => svg!("picker", 0, 0),
-        Cursor::Refused => svg!("select-refused", 0, 0),
     }
+}
+
+/// `cursor`'s SVG.
+fn svg(cursor: Cursor) -> Cow<'static, [u8]> {
+    match source(cursor).0 {
+        Drawing::File(bytes) => Cow::Borrowed(bytes),
+        Drawing::Badge { icon, copy } => Cow::Owned(compose(std::str::from_utf8(icon).expect("icon SVG"), copy).into_bytes()),
+    }
+}
+
+/// The badge's square in the 32 × 32 image: the bottom-right quarter, clear of the pointer
+/// (the icons' drawing lies in 3..21 of their 24, so about 18..30 here).
+const BADGE_AT: f32 = 16.5;
+const BADGE_SIDE: f32 = 15.5;
+/// The icon's lines a little bolder than in the ribbon, for a drawing this small.
+const BADGE_BOLD: f32 = 1.25;
+/// The white outline about the badge's black, as everything a cursor draws, in points.
+const OUTLINE: f32 = 1.0;
+/// The copy « + », over the badge's top right.
+const COPY_MARK: &str = "M27.9,11.5L29.1,11.5L29.1,13.4L31,13.4L31,14.6L29.1,14.6L29.1,16.5L27.9,16.5L27.9,14.6L26,14.6L26,13.4L27.9,13.4Z";
+
+/// Select's pointer, `icon` (a ribbon icon: white lines on a 24 × 24 view box) as its badge,
+/// in black over a white outline, and the copy « + » if `copy`.
+fn compose(icon: &str, copy: bool) -> String {
+    let pointer = std::str::from_utf8(include_bytes!("../../assets/cursors/select.svg")).expect("select SVG");
+    let end = pointer.rfind("</svg>").expect("select SVG");
+    // The icon's root placed on the badge's square, its own size dropped.
+    let open = icon.find('>').expect("icon SVG");
+    let root = icon[..open].replace(" width=\"48\"", "").replace(" height=\"48\"", "");
+    let placed = format!(r#"{root} x="{BADGE_AT}" y="{BADGE_AT}" width="{BADGE_SIDE}" height="{BADGE_SIDE}"{}"#, &icon[open..]);
+    // Icon units per point.
+    let k = 24.0 / BADGE_SIDE;
+    let black = widths(&placed.replace("#fff", "#000"), |w| w * BADGE_BOLD);
+    let white = widths(&placed.replace(" fill-opacity=\"0.35\"", ""), |w| w * BADGE_BOLD + 2.0 * OUTLINE * k);
+    let white = strip_dashes(&white);
+    let mut out = format!("{}{white}{black}", &pointer[..end]);
+    if copy {
+        out += &format!(
+            r##"<path d="{COPY_MARK}" fill="#fff" stroke="#fff" stroke-width="{}" stroke-linejoin="round"/><path d="{COPY_MARK}" fill="#000"/>"##,
+            2.0 * OUTLINE
+        );
+    }
+    out + "</svg>"
+}
+
+/// `svg` with every `stroke-width` mapped by `f`.
+fn widths(svg: &str, f: impl Fn(f32) -> f32) -> String {
+    const KEY: &str = "stroke-width=\"";
+    let mut out = String::with_capacity(svg.len());
+    let mut rest = svg;
+    while let Some(at) = rest.find(KEY) {
+        let from = at + KEY.len();
+        let len = rest[from..].find('"').expect("stroke-width");
+        let w: f32 = rest[from..from + len].parse().expect("stroke-width");
+        out += &rest[..from];
+        out += &format!("{}", f(w));
+        rest = &rest[from + len..];
+    }
+    out + rest
+}
+
+/// `svg` with its dashes drawn whole: an outline has no gaps.
+fn strip_dashes(svg: &str) -> String {
+    const KEY: &str = " stroke-dasharray=\"";
+    let mut out = String::with_capacity(svg.len());
+    let mut rest = svg;
+    while let Some(at) = rest.find(KEY) {
+        out += &rest[..at];
+        let from = at + KEY.len();
+        rest = &rest[from + rest[from..].find('"').expect("stroke-dasharray") + 1..];
+    }
+    out + rest
 }
 
 /// The view's cursor for this frame (the tool's), shown by [`apply`] at the frame's end.
@@ -106,9 +215,9 @@ fn show(ctx: &egui::Context, cursor: Option<Cursor>) {
 /// `cursor` rasterised at `scale` pixels per point: straight RGBA, its side in pixels.
 fn rasterise(cursor: Cursor, scale: u32) -> (Vec<u8>, u32) {
     use resvg::{tiny_skia, usvg};
-    let (svg, name, _) = source(cursor);
+    let name = source(cursor).1;
     let side = SIZE * scale;
-    let tree = usvg::Tree::from_data(svg, &usvg::Options::default()).unwrap_or_else(|e| panic!("cursor {name}: {e}"));
+    let tree = usvg::Tree::from_data(&svg(cursor), &usvg::Options::default()).unwrap_or_else(|e| panic!("cursor {name}: {e}"));
     let mut pixmap = tiny_skia::Pixmap::new(side, side).expect("cursor size");
     let k = side as f32 / tree.size().width().max(tree.size().height());
     resvg::render(&tree, tiny_skia::Transform::from_scale(k, k), &mut pixmap.as_mut());

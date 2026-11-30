@@ -334,7 +334,14 @@ impl Tool for RotateTool {
 
     /// Picking; then the system's crosshair (OCL has no rotate cursor).
     fn cursor(&self, cx: &Cx<'_>) -> Option<crate::tools::Cursor> {
-        self.picking().then(|| self.picker.cursor(cx, crate::tools::Cursor::SelectPart))
+        use crate::tools::Cursor;
+        Some(if self.picking() {
+            self.picker.cursor(cx, Cursor::Rotate)
+        } else if self.copying() {
+            Cursor::RotateCopy
+        } else {
+            Cursor::Rotate
+        })
     }
 
     fn input(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {

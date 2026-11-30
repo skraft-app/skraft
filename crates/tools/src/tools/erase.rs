@@ -163,6 +163,10 @@ impl Tool for EraseTool {
         if self.sweep.is_some() { t!("tool.erase.hint.sweep") } else { t!("tool.erase.hint.idle") }
     }
 
+    fn cursor(&self, _cx: &Cx<'_>) -> Option<super::Cursor> {
+        Some(super::Cursor::Erase)
+    }
+
     fn busy(&self) -> bool {
         self.sweep.is_some()
     }

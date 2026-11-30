@@ -1,23 +1,44 @@
 ---
 status: built
-code: [apps/skraft/src/kit/cursors.rs, apps/skraft/src/workspaces/common/viewport.rs, apps/skraft/assets/cursors, crates/tools/src/tools/mod.rs, crates/tools/src/tools/pick.rs, crates/tools/src/editor/mod.rs, crates/control/src/editor.rs, Cargo.toml]
+code: [apps/skraft/src/kit/cursors.rs, apps/skraft/src/workspaces/common/viewport.rs, apps/skraft/src/workspaces/drawing/sheet/stage.rs, apps/skraft/assets/cursors, apps/skraft/assets/icons, crates/tools/src/tools/mod.rs, crates/tools/src/tools/pick.rs, crates/tools/src/editor/mod.rs, crates/control/src/editor.rs, Cargo.toml]
 ---
 
 # Mouse cursors
 
-Over the view, the cursor is the active tool's at its step, as OpenCutList's: its SVG cursors
-(`img/cursor-*.svg`, 32 × 32 points, their dark blue `#0e416c` made black) and hotspots
-(`SmartCursorManager.create_cursor`), each tool choosing as its `get_state_cursor` /
-`get_action_cursor` does. **Why:** the cursor tells which tool is at work and what the next
-click does (the target or the tool part of a boolean, the height of a box), without reading the
-status bar.
+Over the view and the drawing board, the cursor is the active tool's at its step: it tells which
+tool is at work and what the next click does (the target or the tool part of a boolean, the
+height of a box), without reading the status bar.
 
 Over the rest of the window (title bar, ribbon, panels, menus, toasts), `select` stands for the
 system's arrow: one pointer over the whole window. The system's other icons stay where a widget
-asks for them: the text cursor in a field, the resize arrows on a panel's or window's edge, the
-hand on a link-like button or a grip.
+asks for them: the text cursor in a field, the resize arrows on a panel's or window's edge or
+on « Capturer »'s handles, the hand on a link-like button or a grip, the hand while orbiting or
+panning, the magnifier while zooming, progress while the kernel is at work.
 
 Decision record: [Custom cursors through a winit fork](../decisions/0035-custom-cursors-winit-fork.md).
+
+## The rule
+
+1. **The hotspot is at a corner of the drawing, never its centre**: nothing covers what is
+   aimed at.
+2. **A step that designates** (a part, a face, an edge, a point, an inference) shows the
+   pointer, the hotspot at its tip, and **a badge** in the bottom-right quarter (about 18..30
+   of the 32 points), black over a white outline. The badge is **the tool's ribbon icon**,
+   composed by the app (`kit/cursors.rs`, `compose`: `assets/icons`, lines a little bolder,
+   dashes drawn whole in the outline), so a new tool needs no cursor drawing. Stretch and the
+   booleans keep OpenCutList's badges, the same size and place.
+3. **An instrument's tip** only where the tool is an instrument touching the model: the
+   pencils (shape tools, the sheet's shapes), the brush, the pipette. The instrument goes up and
+   right from its tip, away from the target.
+4. **One badge per tool, at the pick step and the act step alike**; the cursor changes only
+   where what the click does changes (A then B of a boolean, the shapes' height).
+5. **Modifiers are marks in a fixed place**: « ± » instead of the badge with Shift or while
+   gathering, « + » over the badge's top right with the copy toggle, the refused sign over what
+   the tool does not take.
+6. **No system crosshair** over the view or the board.
+
+**Why:** OCL's centred cursors (moving's four arrows, the pull) hid the point aimed at, and the
+crosshair said nothing of the tool; one form, the system's pointer with a mark, reads at once.
 
 ## The tool's cursor
 
@@ -27,24 +48,23 @@ Decision record: [Custom cursors through a winit fork](../decisions/0035-custom-
   `SmartSelectActionHandler` — the selection rectangle's while one is dragged
   (`STATE_SELECT_RECT`), « ± » while Shift is held or the selection gathered
   (`STATE_SELECT_MULTIPLE`), `select-refused` over what it does not take (a linked body,
-  [Links](../model/bodies.md#links)), else the tool's own pick cursor.
+  [Links](../model/bodies.md#links)), else the tool's own.
+- The drawing board's tools ask theirs while the pointer is over the board
+  (`sheet/stage.rs`, `tool_cursor`).
 
 | Tool | Cursor |
 |---|---|
-| Select | `select`; `select-plus-minus` with Shift; `select-rect` while dragging a rectangle |
-| Move | picking `select-part`; then `move`, `move-copy` with the copy toggle |
-| Rotate | picking `select-part`; then the system's crosshair |
-| Copy along a line / a grid | `select-copy-line` / `select-copy-grid`, picking and placing (OCL's `STATE_SELECT`, `STATE_HANDLE`) |
-| Distribute | picking `select-distribute`; then `select` |
+| Select | `select`; « ± » with Shift; `select-rect` while dragging a rectangle |
+| Move, Rotate | `move`, `rotate` (badge) picking and placing; `move-copy`, `rotate-copy` with the copy toggle |
+| Copy along a line / a grid, Distribute | `copy-line` / `copy-grid` / `distribute` (badge), picking and placing |
 | Stretch | `select-stretch` at every step |
 | Booleans | `select-unite-a` / `subtract-a` / `intersect-a` for the target, then `…-b` for the tool part |
-| Cuboid, Cylinder, Prism | `pencil-rectangle`, `pencil-circle`, `pencil-polygon`; `pull` for the height (OCL's `STATE_PULL`) |
+| Cuboid, Cylinder, Prism | `pencil-rectangle`, `pencil-circle`, `pencil-polygon`; `pull` (badge) for the height |
 | Turn | `pencil-polygon` |
 | Paint | `paint-part` (occurrences), `paint-face-1` (faces), `picker` (« Prélever ») |
-| Erase, Section, Measure, Profile | the system's crosshair (OCL has none) |
-
-The system's icons stay over the view when the kernel is at work (progress) and while navigating
-(the hand while orbiting or panning, the magnifier while zooming).
+| Erase, Measure, Section, Profile, Round, Chamfer, Reorient, Imprint, Capture | the tool's badge (Imprint « ± » while gathering, Round and Chamfer refused over a linked body) |
+| Sheet: Rectangle, Circle, Line | `pencil-rectangle`, `pencil-circle`, `pencil-line` |
+| Sheet: dimensions, new view, projected view, text | the tool's badge (`dim-linear`, `dim-radius`, `dim-diameter`, `dim-angle`, `place-view`, `project-view`, `text`) |
 
 **What is written by the pointer keeps off the cursor's drawing**: each cursor's footprint
 (`cursors::footprint`, the bounds of its visible pixels about its hotspot, worked out once from

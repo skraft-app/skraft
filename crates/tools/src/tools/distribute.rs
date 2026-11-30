@@ -274,7 +274,7 @@ impl Tool for DistributeTool {
 
     /// OCL's `STATE_SELECT`; then the arrow.
     fn cursor(&self, cx: &Cx<'_>) -> Option<crate::tools::Cursor> {
-        self.base.cursor(cx, crate::tools::Cursor::SelectDistribute, crate::tools::Cursor::Select)
+        self.base.cursor(cx, crate::tools::Cursor::Distribute, crate::tools::Cursor::Distribute)
     }
 
     fn input(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {

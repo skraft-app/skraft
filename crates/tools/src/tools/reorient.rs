@@ -433,7 +433,7 @@ impl Tool for ReorientTool {
     }
 
     fn cursor(&self, _cx: &Cx<'_>) -> Option<Cursor> {
-        Some(Cursor::SelectPart)
+        Some(Cursor::Reorient)
     }
 
     fn started(&mut self, cx: &Cx<'_>) {

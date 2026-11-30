@@ -515,6 +515,10 @@ impl Tool for MeasureTool {
         if self.state == State::Idle { DragClicks::PressAndRelease } else { DragClicks::Release }
     }
 
+    fn cursor(&self, _cx: &Cx<'_>) -> Option<super::Cursor> {
+        Some(super::Cursor::Measure)
+    }
+
     fn busy(&self) -> bool {
         self.state != State::Idle
     }

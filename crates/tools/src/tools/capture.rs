@@ -209,7 +209,7 @@ impl Tool for CaptureTool {
     }
 
     fn cursor(&self, _cx: &Cx<'_>) -> Option<Cursor> {
-        None
+        Some(Cursor::Capture)
     }
 
     fn picking(&self) -> bool {

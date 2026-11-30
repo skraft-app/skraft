@@ -744,12 +744,21 @@ fn tool_frame(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState, s: &OnSheet<'_
     match st.tool {
         SheetTool::Select => select_tool(e, st, s, preview),
         SheetTool::Text => text_tool(ui, e, st, s, aim),
-        SheetTool::Rect | SheetTool::Circle | SheetTool::Line => ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair),
+        SheetTool::Rect => tool_cursor(ui, s, Cursor::PencilRectangle),
+        SheetTool::Circle => tool_cursor(ui, s, Cursor::PencilCircle),
+        SheetTool::Line => tool_cursor(ui, s, Cursor::PencilLine),
         tool @ (SheetTool::Linear | SheetTool::Radius | SheetTool::Diameter | SheetTool::Angle) => {
             dimension_tool(ui, e, st, s, preview, tool)
         }
         SheetTool::Place => place_tool(ui, e, st, s, preview),
         SheetTool::Project { base } => project_tool(ui, e, st, s, preview, base),
+    }
+}
+
+/// The sheet tool's cursor while the pointer is over the board (docs/ui/cursors.md).
+fn tool_cursor(ui: &egui::Ui, s: &OnSheet<'_>, cursor: Cursor) {
+    if s.stage.response.hovered() {
+        crate::kit::cursors::ask(ui.ctx(), cursor);
     }
 }
 
@@ -812,7 +821,7 @@ fn select_tool(e: &mut Editor, st: &mut SheetState, s: &OnSheet<'_>, preview: &O
 fn text_tool(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState, s: &OnSheet<'_>, aim: Option<Aim>) {
     let OnSheet { stage, to, lv, .. } = *s;
     let Stage { response, clicked, .. } = stage;
-    ui.ctx().set_cursor_icon(egui::CursorIcon::Text);
+    tool_cursor(ui, s, Cursor::Text);
     // A text there, picked, to be written in the entity info.
     if clicked
         && let Some(p) = response.interact_pointer_pos()
@@ -830,7 +839,13 @@ fn dimension_tool(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState, s: &OnShee
     let OnSheet { stage, to, projection, pv, lv, .. } = *s;
     let Stage { painter, response, clicked, theme, .. } = stage;
     let drawing = shown_drawing(preview, e);
-    ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
+    let cursor = match tool {
+        SheetTool::Radius => Cursor::DimRadius,
+        SheetTool::Diameter => Cursor::DimDiameter,
+        SheetTool::Angle => Cursor::DimAngle,
+        _ => Cursor::DimLinear,
+    };
+    tool_cursor(ui, s, cursor);
     if let Some(p) = response.hover_pos() {
         let at = lv.to_sheet(p);
         let mark = egui::Stroke::new(2.0, viewport::color(Inks::LIGHT.pick));
@@ -881,7 +896,7 @@ fn place_tool(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState, s: &OnSheet<'_
             let half = placing.size.map_or(DVec2::splat(10.0), |s| s * scale / 2.0);
             let q = lv.quad(at - half, at + half);
             overlay::dashed_quad(painter, q, egui::Stroke::new(1.0, GHOST_INK), overlay::GHOST);
-            ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
+            tool_cursor(ui, s, Cursor::PlaceView);
             if clicked {
                 let n = drawing.elements_in(to).unwrap_or(&[]).iter().filter(|e| matches!(e.kind, ElementKind::View(_))).count() + 1;
                 let look = Look::Standard(Direction::Front);
@@ -912,7 +927,7 @@ fn project_tool(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState, s: &OnSheet<
         let (lo, hi) = view_frame(e, &ghost);
         let q = lv.quad(lo, hi);
         overlay::dashed_quad(painter, q, egui::Stroke::new(1.0, GHOST_INK), overlay::GHOST);
-        ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
+        tool_cursor(ui, s, Cursor::ProjectView);
         if clicked {
             let n = drawing.elements_in(to).unwrap_or(&[]).iter().filter(|e| matches!(e.kind, ElementKind::View(_))).count() + 1;
             let view = View {

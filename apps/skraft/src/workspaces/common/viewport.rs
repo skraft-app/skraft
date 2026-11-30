@@ -409,23 +409,15 @@ impl Viewport {
         editor.set_viewport_size(DVec2::new(rect.width() as f64, rect.height() as f64));
         self.input(ui, &response, rect, editor, nav);
 
-        // The tool's own cursor at its step (docs/ui/cursors.md), else the system's icon.
-        let own = if editor.busy() { None } else { editor.tool_cursor() };
-        let cursor = if editor.busy() {
-            egui::CursorIcon::Progress // the kernel is at work
-        } else if editor.tool_picking() {
-            egui::CursorIcon::Default
-        } else if editor.tool_copying() {
-            egui::CursorIcon::Copy // SketchUp's « + »
-        } else {
-            egui::CursorIcon::Crosshair
-        };
-        // « Capturer »'s handle under the pointer, or dragged: resizing (docs/ui/capture.md).
+        // The tool's own cursor at its step (docs/ui/cursors.md); the system's while the kernel
+        // is at work, and over « Capturer »'s handle, hovered or dragged: resizing
+        // (docs/ui/capture.md).
         let capture = editor.capture_frame();
-        let cursor = match capture.as_ref().and_then(|c| c.hovered) {
-            Some(c) if c.right == c.below => egui::CursorIcon::ResizeNwSe,
-            Some(_) => egui::CursorIcon::ResizeNeSw,
-            None => cursor,
+        let (own, cursor) = match capture.as_ref().and_then(|c| c.hovered) {
+            _ if editor.busy() => (None, egui::CursorIcon::Progress),
+            Some(c) if c.right == c.below => (None, egui::CursorIcon::ResizeNwSe),
+            Some(_) => (None, egui::CursorIcon::ResizeNeSw),
+            None => (editor.tool_cursor(), egui::CursorIcon::Default),
         };
         // The cursor shown over the view: the tool's own, else the system's.
         let mut shown = None;

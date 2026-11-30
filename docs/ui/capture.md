@@ -25,7 +25,7 @@ The ratio is an option: « Libre », 16:9 (the default), 4:3, 3:2, 1:1, A4 lands
 sizes the frame about its centre, kept inside the margins; the size comes back for the
 document's session (`Cx::capture_free`), as the last fillet's radius does.
 
-The tool never picks: the arrow cursor, clicks do nothing; the navigation is the editor's. It
+The tool never picks: its cursor ([Mouse cursors](cursors.md)), clicks do nothing; the navigation is the editor's. It
 always waits for its validation (`awaits_validation`): **✓** (Enter) captures, the tool staying
 for another image; **✗** (Esc) gives it up, back to Select. **Why** the validation rather than
 a button of its own: the place and look every tool waiting for a go already has.
