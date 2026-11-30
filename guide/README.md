@@ -57,7 +57,7 @@ A JSON file of `scenarios/`, played from an empty document:
   an editor answers alone (`tool.*`, `model.*`, `view.*`, `context.*`, `components.*`) or
   `app.wait`, `app.state` (the editor's part of it: tool, selection, level open).
 - `expect`: JSON pointers into the answer and their values; numbers to 1e-6 near, objects by
-  the keys given.
+  the keys given, `null` also for a value not there (an empty list is left out).
 - `shot`: an image of the view as it is, named `<scenario>-<nn>-<what>` (lowercase, digits, -),
   unique across the guide. With `around`, a part of the window instead — where to click:
   `around` the handles framed (a ribbon group: its `ribbon_label:…` and one of its buttons;
