@@ -156,7 +156,7 @@ page is in a part and every heading's French is its keys'.
 
 #### Inspecter · `ribbon.tab.inspect`
 
-- [Mesurer et tracer des guides](fr/measure.md) · [Measuring and drawing guides](en/measure.md)
+- [Mesurer](fr/measure.md) · [Measure](en/measure.md)
 - [Couper la vue](fr/section.md) · [Cutting the view](en/section.md)
 - [Capturer une image](fr/capture.md) · [Capturing an image](en/capture.md)
 

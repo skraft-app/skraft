@@ -10,6 +10,8 @@
       "call": "ui.click", "params": { "where": { "handle": "ribbon_tab:inspect" } }, "window": true },
     { "call": "tool.input", "params": { "inputs": [{ "tool": "measure" }] } },
     { "shot": "measure-01-tool", "around": ["ribbon_label:modelling/inspect/measure", "ribbon:tool.measure"], "mark": ["ribbon:tool.measure"] },
+    { "shot": "measure-04-options", "around": "tool_card",
+      "number": ["option:guide:none", "option:guide:auto", "option:guide:line", "option:guide:circle"] },
     { "note": "The back edge clicked (off its ends, middle and thirds), the mouse taken inwards: a parallel guide follows, its distance written.",
       "call": "tool.input", "params": { "inputs": [{ "click": { "at": [250, 400, 20] } }, { "hover": { "at": [250, 250, 20] } }] } },
     { "shot": "measure-02-guide", "around": "view" },

@@ -23,6 +23,6 @@ tool.difference    difference    say: tool.boolean
 tool.intersection  intersection  say: tool.boolean
 tool.paint         paint
 tool.sample        sample
-tool.measure       measure       waiting
+tool.measure       measure
 tool.section       section       waiting
 tool.capture       capture       waiting
