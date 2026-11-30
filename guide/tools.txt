@@ -22,7 +22,7 @@ tool.union         union         say: tool.boolean
 tool.difference    difference    say: tool.boolean
 tool.intersection  intersection  say: tool.boolean
 tool.paint         paint
-tool.sample        materials     waiting
+tool.sample        sample
 tool.measure       measure       waiting
 tool.section       section       waiting
 tool.capture       capture       waiting

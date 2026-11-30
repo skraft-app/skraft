@@ -19,15 +19,5 @@ l'entité ».
 
 ## Peindre
 
-1. Dans l'onglet « Construire », groupe « Apparence », choisir « Peindre ».
-
-   ![« Peindre » dans le groupe « Apparence » du ruban](../images/fr/paint-03-tool.png)
-
-2. Cliquer les pièces à peindre.
-
-   ![Le plateau peint](../images/fr/paint-04-painted.png)
-
-Choisir « Aucune » dans le panneau, puis peindre, retire la matière. « Prélever » (groupe
-« Apparence ») prend la matière d'une pièce cliquée pour peindre avec. Comme pour les autres
-changements, la « Portée » décide si tous les exemplaires d'une pièce changent, ou seulement
-celui-ci.
+Pour poser une matière sur les pièces : [Peindre](paint.md). Pour reprendre celle d'une pièce :
+[Prélever](sample.md).

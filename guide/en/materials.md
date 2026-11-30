@@ -25,19 +25,6 @@ renamed with a double-click, and its settings show in “Entity Info”.
 <!-- src: 12a6663a1b1e -->
 ## Painting
 
-<!-- src: 58ac95e00560 -->
-1. In the “Build” tab, “Appearance” group, choose “Paint”.
-
-<!-- src: dbd7d775c452 -->
-   ![“Paint” in the ribbon's “Appearance” group](../images/en/paint-03-tool.png)
-
-<!-- src: 82e69ab63c90 -->
-2. Click the parts to paint.
-
-<!-- src: 7d9670cbe278 -->
-   ![The tabletop painted](../images/en/paint-04-painted.png)
-
-<!-- src: 60f19bcfe5ea -->
-Choosing “None” in the panel, then painting, takes the material off. “Sample Paint”
-(“Appearance” group) takes the material of a part clicked to paint with it. As for the other
-changes, the “Scope” decides whether all the instances of a part change, or only this one.
+<!-- src: 074bcf8a6121 -->
+To put a material on the parts: [Paint](paint.md). To take a part's material again: [Sample
+Paint](sample.md).
