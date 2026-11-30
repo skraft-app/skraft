@@ -75,7 +75,8 @@ colour (a texture's average colour), and its **texture**, the image (PNG or JPEG
 holds it) among the document's assets laid at the real size SketchUp gives it
 ([Textures](../render/look.md#textures): a box projection in the part's axes, not SketchUp's
 per-face placement) — but for a finish, which has its colour alone. Its family comes from **where it is laid**, and from **OpenCutList's
-type** of it when it has one (`ladb_opencutlist` › `type`, `SkpMaterial::ocl_type`):
+type** of it when it has one (`ladb_opencutlist` › `type`, `SkpMaterial::ocl_type`, among
+its attributes `SkpMaterial::ocl`):
 
 | Type (OCL) | On an instance | On a face |
 |---|---|---|
@@ -88,9 +89,14 @@ type** of it when it has one (`ladb_opencutlist` › `type`, `SkpMaterial::ocl_t
 | 7 machining | finish | finish |
 
 One item per material and type (`Items`, `crates/model/src/io/skp.rs`): a material laid both
-ways is two items of one name. SketchUp 2026 keeps a material's dictionaries in its
-`materials/<name>/material.xml`, which skpwright does not read: the kernel reads the type there
-(`ocl_types_in_xml`), from the records for older files (quirk sheet
+ways is two items of one name. Its type takes OpenCutList's values for it (`ocl_spec`), read
+as OpenCutList writes them (`18 mm;27 mm`, `2800 mm x 2070 mm`, inches and feet): standard
+thicknesses, sizes, sections, widths and lengths, the thickness of an edge or a veneer, the
+allowances (`length_increase`, `width_increase`, `thickness_increase`) and `grained`
+([decision 0064](../decisions/0064-material-standards-and-parts-list-groups.md)); a value that
+does not read is left out. SketchUp 2026 keeps a material's dictionaries in its
+`materials/<name>/material.xml`, which skpwright does not read: the kernel reads
+OpenCutList's attributes there (`ocl_in_xml`), from the records for older files (quirk sheet
 `skp2026-material-dictionaries-in-xml` of the SketchUp API quirks base).
 
 An instance's item goes on its **part** (on the definition), where its family goes: a part

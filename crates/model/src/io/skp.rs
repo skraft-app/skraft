@@ -16,7 +16,10 @@ use skraft_i18n::t;
 use web_time::Instant;
 
 use crate::Result;
-use crate::document::{Assembly, Behavior, ComponentKind, Document, Family, Id, Material, MaterialKind, Occurrence, StretchMask};
+use crate::document::{
+    Allowance2, Allowance3, Assembly, Behavior, ComponentKind, CoveringSpec, Document, Family, Id, Material, MaterialKind, MaterialSpec,
+    Occurrence, StretchMask, TypeSpec,
+};
 use skraft_kernel::SkpImport;
 
 /// How many of the slowest builds the report keeps.
@@ -50,6 +53,64 @@ fn kind_of(ocl: Option<u8>, laid: Laid) -> Option<MaterialKind> {
     }
 }
 
+/// What OpenCutList's attributes give the type `kind` (docs/io/skp-import.md#materials): its
+/// standards, allowances and direction, read as OpenCutList writes them (`18 mm;27 mm`,
+/// `2800 mm x 2070 mm`, a fraction of an inch); a value that does not read, or not as a
+/// length, is left out. None for a type without values, or one they leave invalid.
+fn ocl_spec(kind: MaterialKind, ocl: &[(String, String)]) -> Option<TypeSpec> {
+    let text = |key: &str| ocl.iter().find(|(k, _)| k == key).map_or("", |(_, v)| v.as_str());
+    let one = |t: &str| crate::measure::length(t.trim(), &crate::Units::default(), 0.0).ok().filter(|x| x.is_finite());
+    let length = |key: &str| one(text(key)).unwrap_or(0.0).max(0.0);
+    let lengths = |key: &str| -> Vec<f64> { text(key).split(';').filter_map(one).filter(|x| *x > 0.0).collect() };
+    let pairs = |key: &str| -> Vec<[f64; 2]> {
+        text(key)
+            .split(';')
+            .filter_map(|p| {
+                let (a, b) = p.split_once(['x', 'X', '×'])?;
+                Some([one(a)?, one(b)?]).filter(|[a, b]| *a > 0.0 && *b > 0.0)
+            })
+            .collect()
+    };
+    let directed = text("grained").trim() == "1" || text("grained").trim() == "true";
+    let two = || Allowance2 { length: length("length_increase"), width: length("width_increase") };
+    let spec = match kind {
+        MaterialKind::Solid => TypeSpec::Material(MaterialSpec::Solid {
+            thicknesses: lengths("std_thicknesses"),
+            allowances: Allowance3 {
+                length: length("length_increase"),
+                width: length("width_increase"),
+                thickness: length("thickness_increase"),
+            },
+            directed,
+        }),
+        MaterialKind::Sheet => TypeSpec::Material(MaterialSpec::Sheet {
+            thicknesses: lengths("std_thicknesses"),
+            formats: pairs("std_sizes"),
+            allowances: two(),
+            directed,
+        }),
+        MaterialKind::Profile => TypeSpec::Material(MaterialSpec::Profile {
+            sections: pairs("std_sections"),
+            lengths: lengths("std_lengths"),
+            allowance: length("length_increase"),
+        }),
+        MaterialKind::Veneer => TypeSpec::Covering(CoveringSpec::Veneer {
+            thickness: length("thickness"),
+            formats: pairs("std_sizes"),
+            allowances: two(),
+            directed,
+        }),
+        MaterialKind::Edge => TypeSpec::Covering(CoveringSpec::Edge {
+            thickness: length("thickness"),
+            widths: lengths("std_widths"),
+            lengths: lengths("std_lengths"),
+            allowances: two(),
+        }),
+        _ => return None,
+    };
+    spec.normalized()
+}
+
 /// The items made, by SketchUp material and type: one material laid two ways is two items of
 /// one name.
 #[derive(Default)]
@@ -70,6 +131,9 @@ impl Items {
         }
         let id = doc.fresh_id();
         let mut material = Material::of_kind(source.name.clone(), source.color, kind);
+        if let Some(spec) = kind.and_then(|k| ocl_spec(k, &source.ocl)) {
+            material.spec.set_type(spec);
+        }
         if let Some(t) = &source.texture
             && material.family() != Family::Finish
             && let Some(asset) = crate::Asset::new(t.image.clone())
@@ -284,5 +348,57 @@ impl Document {
         report.assemble = t.elapsed();
         doc.settle_names(None);
         Ok((doc, report))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn attributes(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
+        pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect()
+    }
+
+    /// As `ocl-materials.skp`'s materials hold them (crates/kernel/tests/fixtures).
+    #[test]
+    fn opencutlist_standards_typed() {
+        let pano = attributes(&[
+            ("type", "2"),
+            ("grained", "1"),
+            ("std_thicknesses", "19 mm;8 mm"),
+            ("std_sizes", "2800 mm x 2070 mm;"),
+            ("length_increase", "0"),
+        ]);
+        let sheet = TypeSpec::Material(MaterialSpec::Sheet {
+            thicknesses: vec![8.0, 19.0],
+            formats: vec![[2800.0, 2070.0]],
+            allowances: Allowance2::default(),
+            directed: true,
+        });
+        assert_eq!(ocl_spec(MaterialKind::Sheet, &pano), Some(sheet));
+        let barre = attributes(&[
+            ("std_sections", "30 mm x 40 mm;40 mm x 50 mm"),
+            ("std_lengths", "6000 mm;2400 mm"),
+            ("length_increase", "50 mm"),
+        ]);
+        let profile = TypeSpec::Material(MaterialSpec::Profile {
+            sections: vec![[30.0, 40.0], [40.0, 50.0]],
+            lengths: vec![2400.0, 6000.0],
+            allowance: 50.0,
+        });
+        assert_eq!(ocl_spec(MaterialKind::Profile, &barre), Some(profile));
+        let chant = attributes(&[
+            ("thickness", "1 mm"),
+            ("std_widths", "23 mm;33 mm;nonsense"),
+            ("std_lengths", "75 m"),
+            ("width_increase", "3/4\""),
+        ]);
+        let Some(TypeSpec::Covering(CoveringSpec::Edge { thickness, widths, lengths, allowances })) = ocl_spec(MaterialKind::Edge, &chant)
+        else {
+            panic!("an edge");
+        };
+        assert_eq!((thickness, widths, lengths, allowances.length), (1.0, vec![23.0, 33.0], vec![75000.0], 0.0));
+        assert!((allowances.width - 19.05).abs() < 1e-9, "3/4 of an inch");
+        assert_eq!(ocl_spec(MaterialKind::Generic, &pano), None);
     }
 }

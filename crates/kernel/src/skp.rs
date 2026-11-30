@@ -64,6 +64,10 @@ pub struct SkpMaterial {
     /// dimensional, 4 edge, 5 hardware, 6 veneer, 7 machining), when it has one.
     #[serde(default)]
     pub ocl_type: Option<u8>,
+    /// OpenCutList's attributes of it (`ladb_opencutlist`), as texts by key: its standards
+    /// (`std_thicknesses` « 18 mm;27 mm »…), allowances, `grained` (« 1 »)…
+    #[serde(default)]
+    pub ocl: Vec<(String, String)>,
 }
 
 /// A material's texture: its image (PNG or JPEG, as the file holds it) and the real size it is
@@ -186,7 +190,7 @@ pub(crate) mod read {
             diagnostics: model.diagnostics.iter().filter(|d| d.is_desync()).map(|d| format!("{d:?}")).collect(),
             ..Default::default()
         };
-        let ocl = ocl_types_in_xml(bytes);
+        let ocl = ocl_in_xml(bytes);
         let source = source(&model, &ocl, &mut out);
         out.read = clock.elapsed();
 
@@ -220,7 +224,7 @@ pub(crate) mod read {
 
     /// The model's entity lists, definitions taken as they are first placed; its definitions
     /// and the materials of its instances into `out`.
-    fn source(model: &Model, ocl: &HashMap<String, u8>, out: &mut SkpImport) -> Source {
+    fn source(model: &Model, ocl: &HashMap<String, Vec<(String, String)>>, out: &mut SkpImport) -> Source {
         let visible_layer = |slot: u16| model.layer_of(slot).is_none_or(|l| l.visible);
         // A definition's run (its entities) by the key instances name it with.
         let run_of: HashMap<usize, usize> = model.geometry.iter().enumerate().filter_map(|(i, r)| r.def_index.map(|d| (d, i))).collect();
@@ -238,7 +242,8 @@ pub(crate) mod read {
             let m = *material_of.get(&slot).filter(|_| slot != 0)?;
             Some(*materials.borrow_mut().entry(m).or_insert_with(|| {
                 let mut record = material_record(&model.materials[m]);
-                record.ocl_type = ocl_type(model, m).or_else(|| ocl.get(&record.name).copied());
+                record.ocl = ocl_attributes(model, m).or_else(|| ocl.get(&record.name).cloned()).unwrap_or_default();
+                record.ocl_type = ocl_type(&record.ocl);
                 out.materials.push(record);
                 out.materials.len() - 1
             }))
@@ -390,10 +395,10 @@ pub(crate) mod read {
         }
     }
 
-    /// OpenCutList's types of the materials of a 2026 file, by name: SketchUp 2026 keeps a
-    /// material's dictionaries in its `materials/<name>/material.xml`, which skpwright 0.6 does
-    /// not read (it reads those of the records, as older files hold them).
-    fn ocl_types_in_xml(bytes: &[u8]) -> HashMap<String, u8> {
+    /// OpenCutList's attributes of the materials of a 2026 file, by name: SketchUp 2026 keeps
+    /// a material's dictionaries in its `materials/<name>/material.xml`, which skpwright 0.6
+    /// does not read (it reads those of the records, as older files hold them).
+    pub(crate) fn ocl_in_xml(bytes: &[u8]) -> HashMap<String, Vec<(String, String)>> {
         let mut out = HashMap::new();
         if skpwright::detect_container(bytes) == skpwright::Container::Stream {
             return out;
@@ -401,7 +406,7 @@ pub(crate) mod read {
         let Ok(doc) = skpwright::Document::open(bytes) else { return out };
         for name in doc.entry_names().into_iter().filter(|n| n.starts_with("materials/") && n.ends_with("/material.xml")) {
             let Some(xml) = doc.entry(name).and_then(|x| std::str::from_utf8(x).ok()) else { continue };
-            if let (Some(material), Some(ocl)) = (xml_material_name(xml), xml_ocl_type(xml)) {
+            if let (Some(material), Some(ocl)) = (xml_material_name(xml), xml_ocl_attributes(xml)) {
                 out.insert(material, ocl);
             }
         }
@@ -417,37 +422,64 @@ pub(crate) mod read {
         Some(value.replace("&quot;", "\"").replace("&apos;", "'").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&"))
     }
 
-    /// The value of `type` in a material XML's dictionary `ladb_opencutlist` (1 to 7).
-    fn xml_ocl_type(xml: &str) -> Option<u8> {
+    /// The attributes of a material XML's dictionary `ladb_opencutlist`, as texts by key (a
+    /// `CDATA` unwrapped, entities unescaped); none without that dictionary.
+    fn xml_ocl_attributes(xml: &str) -> Option<Vec<(String, String)>> {
         let dictionary = &xml[xml.find("AttributeDictionary name=\"ladb_opencutlist\"")?..];
         let dictionary = &dictionary[..dictionary.find("AttributeDictionary>").unwrap_or(dictionary.len())];
-        let attribute = &dictionary[dictionary.find("key=\"type\"")?..];
-        let value = &attribute[attribute.find('>')? + 1..];
-        let value = value[..value.find('<')?].trim();
-        let n: i64 = value.parse().ok().or_else(|| value.parse::<f64>().ok().map(|x| x as i64))?;
-        u8::try_from(n).ok().filter(|t| (1..=7).contains(t))
+        let mut out = Vec::new();
+        let mut rest = dictionary;
+        while let Some(k) = rest.find("key=\"") {
+            rest = &rest[k + 5..];
+            let Some(end) = rest.find('"') else { break };
+            let key = rest[..end].to_owned();
+            let Some(open) = rest.find('>') else { break };
+            rest = &rest[open + 1..];
+            let Some(close) = rest.find("</") else { break };
+            let raw = rest[..close].trim();
+            let value = match raw.strip_prefix("<![CDATA[").and_then(|v| v.strip_suffix("]]>")) {
+                Some(v) => v.to_owned(),
+                None => unescape(raw),
+            };
+            out.push((key, value));
+            rest = &rest[close..];
+        }
+        Some(out)
     }
 
-    /// OpenCutList's type of material `m` (its dictionary `ladb_opencutlist`, key `type`: an
-    /// integer, or its text from older releases), when known (1 to 7).
-    fn ocl_type(model: &Model, m: usize) -> Option<u8> {
+    fn unescape(text: &str) -> String {
+        text.replace("&quot;", "\"").replace("&apos;", "'").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
+    }
+
+    /// The attributes of material `m`'s dictionary `ladb_opencutlist`, as texts by key (a
+    /// boolean `1` or `0`); none without that dictionary.
+    fn ocl_attributes(model: &Model, m: usize) -> Option<Vec<(String, String)>> {
         let owner = model.dictionaries.iter().find(|a| a.owner == skpwright::Owner::Material(m))?;
         let dictionary = owner.dictionaries.iter().find(|d| d.name == "ladb_opencutlist")?;
-        let (_, value) = dictionary.entries.iter().find(|(k, _)| k == "type")?;
-        let n = match value {
-            skpwright::Value::Int(n) => i64::from(*n),
-            skpwright::Value::Double(x) => *x as i64,
-            skpwright::Value::Float(x) => *x as i64,
-            skpwright::Value::Text(t) => t.trim().parse().ok()?,
-            _ => return None,
+        let text = |v: &skpwright::Value| match v {
+            skpwright::Value::Int(n) => Some(n.to_string()),
+            skpwright::Value::Double(x) => Some(x.to_string()),
+            skpwright::Value::Float(x) => Some(x.to_string()),
+            skpwright::Value::Bool(b) => Some(if *b { "1" } else { "0" }.to_owned()),
+            skpwright::Value::Text(t) => Some(t.clone()),
+            _ => None,
         };
+        Some(dictionary.entries.iter().filter_map(|(k, v)| Some((k.clone(), text(v)?))).collect())
+    }
+
+    /// OpenCutList's type in its attributes (`type`: an integer, or its text from older
+    /// releases), when known (1 to 7).
+    fn ocl_type(ocl: &[(String, String)]) -> Option<u8> {
+        let (_, value) = ocl.iter().find(|(k, _)| k == "type")?;
+        let value = value.trim();
+        let n: i64 = value.parse().ok().or_else(|| value.parse::<f64>().ok().map(|x| x as i64))?;
         u8::try_from(n).ok().filter(|t| (1..=7).contains(t))
     }
 
     fn material_record(m: &skpwright::Material) -> SkpMaterial {
         match m {
             skpwright::Material::Solid { name, rgba, .. } => {
-                SkpMaterial { name: name.clone(), color: [rgba[0], rgba[1], rgba[2]], texture: None, ocl_type: None }
+                SkpMaterial { name: name.clone(), color: [rgba[0], rgba[1], rgba[2]], texture: None, ocl_type: None, ocl: Vec::new() }
             }
             skpwright::Material::Textured { name, avg_rgba, image_bytes, applied_size_in, .. } => {
                 let rgba = avg_rgba.unwrap_or([200, 200, 200, 255]);
@@ -457,7 +489,7 @@ pub(crate) mod read {
                     .zip(*applied_size_in)
                     .filter(|(_, (w, h))| *w > 0.0 && *h > 0.0)
                     .map(|(image, (w, h))| SkpTexture { image: image.clone(), size: [w * MM_PER_INCH, h * MM_PER_INCH] });
-                SkpMaterial { name: name.clone(), color: [rgba[0], rgba[1], rgba[2]], texture, ocl_type: None }
+                SkpMaterial { name: name.clone(), color: [rgba[0], rgba[1], rgba[2]], texture, ocl_type: None, ocl: Vec::new() }
             }
         }
     }
@@ -556,6 +588,21 @@ pub(crate) mod read {
             let a = affine(&t);
             assert!((a.transform_vector3(DVec3::X) - DVec3::new(0.0, 0.5, 0.0)).length() < 1e-12);
             assert!((a.translation - DVec3::new(12.7, 0.0, 0.0)).length() < 1e-12);
+        }
+
+        /// A 2026 file's OpenCutList attributes, read from its materials' XML.
+        #[test]
+        fn opencutlist_attributes_read_from_a_2026_file() {
+            let ocl = ocl_in_xml(include_bytes!("../tests/fixtures/ocl-materials.skp"));
+            let get = |material: &str, key: &str| {
+                ocl.get(material).and_then(|a| a.iter().find(|(k, _)| k == key)).map(|(_, v)| v.as_str()).unwrap_or("?")
+            };
+            assert_eq!(get("PANO", "type"), "2");
+            assert_eq!(get("PANO", "std_sizes"), "2800 mm x 2070 mm");
+            assert_eq!(get("BARRE", "std_sections"), "30 mm x 40 mm;40 mm x 50 mm");
+            assert_eq!(get("BOIS", "grained"), "1");
+            assert_eq!(get("BOIS", "description"), "", "an empty CDATA");
+            assert_eq!(ocl_type(&ocl["CHANT"]), Some(4));
         }
     }
 }
