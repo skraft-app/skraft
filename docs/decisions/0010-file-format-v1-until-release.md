@@ -1,6 +1,7 @@
 # File format version 1 until the first release
 
-- Status: accepted (2026-11-12)
+- Status: accepted (2026-11-12; amended by [0065](0065-format-revisions-during-test-builds.md):
+  revisions converted until 0.1.0)
 - Design: [File format](../io/file-format.md)
 
 ## Context

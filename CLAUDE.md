@@ -54,8 +54,10 @@ workspaces' (`workspaces/common/`, then one folder per workspace, each with `car
   helps.
 - **Versions**: `0.0.x` are test builds, x going up by one at each build sent to testers,
   a number never reused. **File format v1 until `0.1.0`**, the version that locks it: no
-  format version bumps, no compatibility code; a build that breaks older files says so in
-  its changelog entry.
+  format version bumps nor compatibility code in the model; a mechanical change may bring a
+  step on the JSON that converts older files (the manifest's `revision`,
+  [docs/io/file-format.md](docs/io/file-format.md#revisions)), all dropped at `0.1.0`;
+  otherwise a build that breaks older files says so in its changelog entry.
 - **Design docs** ([docs/](docs/README.md)): a page describes the present state; a short
   *Why* keeps the reasons that still hold; structuring decisions and their alternatives go to
   `docs/decisions/`. Code comments cite a page by its path (`docs/model/bodies.md`). A change
