@@ -42,7 +42,7 @@ impl Handle {
 }
 
 /// A handle taken: the element as it was, where the handle was and where it was taken (sheet
-/// millimetres), its box then.
+/// millimetres), its box then; a linear dimension's line, what it snaps on.
 #[derive(Clone, Debug)]
 pub(super) struct Grip {
     pub(super) element: Id,
@@ -52,6 +52,7 @@ pub(super) struct Grip {
     pub(super) kind: ElementKind,
     pub(super) lo: DVec2,
     pub(super) hi: DVec2,
+    pub(super) line: Option<DimLine>,
 }
 
 /// The handles of element `el` (`frame`: its box on the sheet as last drawn), on the sheet.
@@ -176,6 +177,11 @@ pub(super) fn regrip(g: &Grip, p: DVec2, shift: bool) -> ElementKind {
             let size = ((size * k).clamp(0.5, 200.0) * 10.0).round() / 10.0;
             ElementKind::Text { at: *at, text: text.clone(), size }
         }
+        // A linear dimension's line across itself, as far as the pointer went that way.
+        (ElementKind::Dimension(Dimension { view, kind: DimKind::Linear { a, b, orient, .. } }), Handle::Dim) if let Some(l) = &g.line => {
+            let offset = l.offset + (p - g.start).dot(l.normal);
+            ElementKind::Dimension(Dimension { view: *view, kind: DimKind::Linear { a: a.clone(), b: b.clone(), orient: *orient, offset } })
+        }
         (kind @ ElementKind::Dimension(_), Handle::Dim) => moved_element(kind, p - g.start),
         (kind, _) => kind.clone(),
     }
@@ -204,7 +210,7 @@ pub(super) fn handle_at(e: &Editor, st: &mut SheetState, pv: &Paperview, p: egui
         .map(|(h, q)| (h, q, pv.to_screen(q).distance(p)))
         .filter(|(_, _, dist)| *dist <= GRIP_PT)
         .min_by(|a, b| a.2.total_cmp(&b.2))?;
-    Some(Grip { element: el.id, handle, start, from: pv.to_sheet(p), kind: el.kind, lo, hi })
+    Some(Grip { element: el.id, handle, start, from: pv.to_sheet(p), kind: el.kind, lo, hi, line: None })
 }
 
 impl Grip {
@@ -395,5 +401,5 @@ pub(super) fn sketch_grip(tool: SheetTool, from: DVec2, to: DVec2) -> Grip {
         SheetTool::Circle => (ElementKind::Circle { center: from, radius: from.distance(to) }, Handle::Round(1, 0)),
         _ => (ElementKind::Line { from, to }, Handle::End(1)),
     };
-    Grip { element: Id(0), handle, start: to, from: to, kind, lo: from.min(to), hi: from.max(to) }
+    Grip { element: Id(0), handle, start: to, from: to, kind, lo: from.min(to), hi: from.max(to), line: None }
 }

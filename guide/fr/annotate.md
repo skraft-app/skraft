@@ -18,6 +18,10 @@ Le groupe « Coter » a quatre outils. Chacun se termine par Espace, Échap revi
 Une cote donne la vraie mesure, quelle que soit l'échelle de la vue, et suit le modèle quand il
 change.
 
+Une cote sélectionnée a une poignée, au milieu de sa ligne : la tirer éloigne la ligne de ce
+qu'elle mesure ou l'en rapproche. Quand on la pose comme quand on la tire, la ligne s'aimante sur
+celle d'une cote voisine parallèle, pour les aligner, sinon sur la grille de la feuille.
+
 ## Formes et textes
 
 Le groupe « Dessiner » trace sur le papier : « Rectangle » (deux coins), « Cercle » (le centre,

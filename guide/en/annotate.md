@@ -26,6 +26,11 @@ The “Dimension” group has four tools. Each ends with Space, Esc goes back a 
 A dimension gives the true measure, whatever the view's scale, and follows the model when it
 changes.
 
+<!-- src: cbc938921c43 -->
+A selected dimension has a handle in the middle of its line: dragging it moves the line away
+from what it measures or closer to it. Both when putting it and when dragging it, the line snaps
+onto that of a parallel dimension nearby, to line them up, otherwise onto the sheet's grid.
+
 <!-- src: 0f785763846c -->
 ## Shapes and texts
 

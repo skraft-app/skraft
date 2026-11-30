@@ -475,7 +475,12 @@ reshapes the element, previewed, changed once let go (one `SetElement`); Esc dro
 - **Text**: its box's top right gives its height, its top on the sheet's grid if it has one (its baseline kept; 0.1 mm steps, 0.5 to
   200 mm).
 - **Dimension**: a linear one's line middle, a radius's or diameter's text point, an angle's arc
-  middle (`DimShape::grip`): moved as its drag does.
+  middle (`DimShape::grip`): moved as its drag does. A linear one's line goes across itself
+  only (`DimLine`), onto the line of another linear dimension of the sheet parallel to it
+  within 8 points (to line them up; those taken once when the handle is), a dotted line to its
+  middle (red along the sheet's x, green along its y, magenta slanted); else on the grid — a
+  line along an axis of the sheet on a grid line, a slanted one a whole number of steps off
+  its points.
 
 Free points (polylines, polygons) will come with a tool of their own.
 
@@ -614,7 +619,9 @@ the faces around a vertex or an edge, an edge's line or circle), no kernel.
 `Angle`): the pointer snaps, within 8 points, on the vertices (linear) or edges (a circle face
 on; a straight edge) of a view right in the level open, a vertex marked as an end ([Snapping](#snapping)), an edge drawn over in orange (each view's vertices and edges on the sheet made
 once, `ViewData::snaps`); a click picks it — the second pick in the first's view —; then the
-dimension follows the pointer and a click places it on the sheet, picked, the tool
+dimension follows the pointer, a linear one's line
+snapped as its handle's ([Handles](#handles); the lines taken once the points are picked,
+`SheetState::dim_lines`) and a click places it on the sheet, picked, the tool
 going on. A linear dimension is horizontal when the pointer is past the points' span along y,
 vertical past it along x, aligned within it. Esc drops the picks. A
 dimension is moved by a drag (a linear one's line across itself, the others' text or arc) and
