@@ -109,7 +109,18 @@ impl App {
 
 impl Target for App {
     fn call(&mut self, call: &Call) -> Outcome {
-        skraft_control::server::call(self.port, &self.token, call)
+        // A widget shown by the step before (an item's entity info after its tile's click) may
+        // lack its handle for a frame or two: tried again, 2 s at most, as the shots.
+        let mut tries = 0;
+        loop {
+            match skraft_control::server::call(self.port, &self.token, call) {
+                Err(skraft_control::Error::Failed(e)) if call.method.starts_with("ui.") && e.starts_with("no handle") && tries < 10 => {
+                    tries += 1;
+                    std::thread::sleep(Duration::from_millis(200));
+                }
+                done => return done,
+            }
+        }
     }
 
     fn windowed(&self) -> bool {

@@ -300,8 +300,8 @@ In `apps/skraft/src/kit/widgets.rs`:
   the value shown in it (« — » for none), the kit's chevron at its right end; its values in a
   menu of the app's style, at least as wide (`keep_open` for a list of check boxes, the
   journal's « Quoi »; `lead`, a mark before the value, a material's swatch), added by `item`,
-  `item_lead`, `value`, `option` (greyed or not; what it does in a note under the values, the value pointed at's, else the chosen one's, wrapped within the list's width as the ribbon's menus' note: no tip over the next values), `check` and `separator`; `choice_field`, a
-  `ChoiceList` among texts. **`choice_item`**, a value's row, lit when chosen, in those lists
+  `item_lead`, `value`, `option` (greyed or not; what it does in a note under the values, the value pointed at's, else the chosen one's, wrapped within the list's width as the ribbon's menus' note: no tip over the next values), `check` and `separator`; `handle`, the list published as a named handle, its values as `<handle>:<k>` in their order (checks and separators not counted); `choice_field`, a
+  `ChoiceList` among texts (`choice_field_handled`: with a handle). **`choice_item`**, a value's row, lit when chosen, in those lists
   and in a menu (the tabs' ⋯).
   **Why:** in a card or a box a list is read as a value, like the fields beside it; egui's
   combo box drew a button, a second look for the same thing.
