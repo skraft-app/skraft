@@ -404,6 +404,7 @@ fn run_tasks(job: &Job, cx: &Context) -> JobResult {
                 Output::SkpFile { bytes, notes }
             }
             Task::ExportStep { export } => Output::StepFile(crate::step_export::write::export(export, &input)?),
+            Task::ExportMesh { export } => Output::MeshFile(crate::mesh_export::write::export(export, &input)?),
             Task::Panic { message } => guarded("panic", || -> Result<Output> { panic!("{message}") })?,
         };
         out.push(done);

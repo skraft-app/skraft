@@ -1,6 +1,7 @@
 //! What an export writes, whatever its format (docs/io/export.md): products — a part or an
 //! assembly each — their bodies by the job's inputs, their placements and colours. The model
-//! gathers them; the STEP and SketchUp writers take them (`step_export.rs`, `skp_export.rs`).
+//! gathers them; the STEP, SketchUp, STL and 3MF writers take them (`step_export.rs`,
+//! `skp_export.rs`, `mesh_export.rs`).
 
 use glam::DAffine3;
 use serde::{Deserialize, Serialize};
@@ -65,7 +66,7 @@ pub(crate) type PaintKey = (String, [u8; 3], Option<(u32, [u64; 2])>);
 pub const MIRROR: DAffine3 =
     DAffine3 { matrix3: glam::DMat3::from_cols(glam::DVec3::NEG_X, glam::DVec3::Y, glam::DVec3::Z), translation: glam::DVec3::ZERO };
 
-/// How finely curved faces are cut into facets (a meshed export's).
+/// How finely curved faces are cut into facets (a meshed export's: SketchUp, STL, 3MF).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Facets {
     Coarse,

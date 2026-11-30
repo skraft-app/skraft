@@ -105,6 +105,10 @@ pub enum Task {
     /// Writes a SketchUp file of products whose bodies are the job's inputs
     /// (docs/io/export.md). Produces no solid of the job's: an [`Output::SkpFile`].
     ExportSkp { export: Box<crate::SkpExport> },
+    /// Writes an STL or a 3MF file — triangles for a printer's slicer — of products whose
+    /// bodies are the job's inputs (docs/io/export.md). Produces no solid of the job's: an
+    /// [`Output::MeshFile`].
+    ExportMesh { export: Box<crate::MeshExport> },
     /// Panics with `message`, on purpose: tests how a kernel crash is recovered from (the
     /// app's Débogage menu). Natively the panic is caught: an error. In the web
     /// worker it aborts the wasm: the worker is replaced.
@@ -193,6 +197,8 @@ pub enum Output {
         bytes: Vec<u8>,
         notes: Vec<String>,
     },
+    /// An STL or a 3MF file written ([`Task::ExportMesh`]).
+    MeshFile(Vec<u8>),
 }
 
 /// A file's bytes crossing to the web worker as one MessagePack binary, not one number per

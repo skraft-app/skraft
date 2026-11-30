@@ -3409,6 +3409,7 @@ dependencies = [
 name = "skraft-kernel"
 version = "0.0.8"
 dependencies = [
+ "flate2",
  "glam",
  "rmp-serde",
  "serde",
@@ -3421,6 +3422,7 @@ dependencies = [
  "solidcore-record",
  "solidcore-step",
  "solidcore-tess",
+ "zip",
 ]
 
 [[package]]
