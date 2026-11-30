@@ -365,8 +365,9 @@ pub struct Resolved<'a> {
 const MAX_CHAIN: usize = 16;
 
 impl Drawing {
+    /// Nothing to keep in a file: no presentation, no composition, no text height of its own.
     pub fn is_empty(&self) -> bool {
-        self.presentations.is_empty() && self.compositions.is_empty()
+        self.presentations.is_empty() && self.compositions.is_empty() && self.dim_text.is_none()
     }
 
     pub fn presentation(&self, id: Id) -> Option<&Presentation> {
