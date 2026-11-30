@@ -71,7 +71,7 @@ decision replaced. What is not built yet is not described here.
 **Files and driving** — [File format](io/file-format.md) ·
 [SketchUp import](io/skp-import.md) · [STEP import](io/step-import.md) ·
 [Export](io/export.md) ·
-[Control protocol](control-protocol.md) · [User guide](guide.md)
+[Control protocol](control-protocol.md) · [User guide](guide.md) · [Tests](tests.md)
 
 **Why** — [Decision records](decisions/README.md)
 

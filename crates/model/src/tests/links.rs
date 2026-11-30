@@ -55,7 +55,7 @@ fn refused(r: Result<Outcome>, why: Refusal) {
 
 /// A rail 100 × 20 × 20 whose tenon, 10 × 10 × 10, runs past its end into a leg 40 × 40 × 100:
 /// `(rail, leg)`, occurrences.
-fn rail_and_leg(h: &mut History) -> (Id, Id) {
+pub(super) fn rail_and_leg(h: &mut History) -> (Id, Id) {
     let rail = add_part(h, at(100.0, 20.0, 20.0), DAffine3::IDENTITY);
     let leg = add_part(h, at(40.0, 40.0, 100.0), moved(at(100.0, -10.0, -40.0)));
     add_body(h, rail, at(100.0, 5.0, 5.0), DVec3::splat(10.0), Sign::Positive);
@@ -67,7 +67,7 @@ fn pair(source: Id, receiver: Id) -> ImprintPair {
 }
 
 /// `source` imprinted in `receiver`, from the model, no clearance: the linked body.
-fn link(h: &mut History, source: Id, receiver: Id) -> Id {
+pub(super) fn link(h: &mut History, source: Id, receiver: Id) -> Id {
     let context = h.document().root();
     h.apply(Operation::Imprint { context, pairs: vec![pair(source, receiver)], around: 0.0, deep: 0.0 }).unwrap();
     root_links(h).last().unwrap().body
@@ -311,8 +311,8 @@ fn full_leg() -> f64 {
     LEG * LEG * 700.0 - 2.0 * DEPTH * SECTION.0 * SECTION.1
 }
 
-struct Table {
-    h: History,
+pub(super) struct Table {
+    pub(super) h: History,
     legs: Vec<Id>,
     rails: Vec<Id>,
     leg_part: Id,
@@ -356,7 +356,7 @@ fn table(legs: Vec<DAffine3>, kinds: &[f64], rails: &[(usize, DAffine3)], seats:
 }
 
 /// Four legs, each the last one turned a quarter about the table's centre.
-fn turned_table() -> Table {
+pub(super) fn turned_table() -> Table {
     let turn = |k: usize| DAffine3::from_rotation_z(std::f64::consts::FRAC_PI_2 * k as f64);
     let legs = (0..4).map(|k| turn(k) * moved(at(-360.0, -360.0, 0.0))).collect();
     let rails: Vec<_> = (0..4).map(|k| (0, turn(k) * moved(at(-300.0, -341.0, RAIL_Z)))).collect();
@@ -378,7 +378,7 @@ fn mirrored_table() -> Table {
 }
 
 impl Table {
-    fn shift(&mut self, rails: &[usize], v: DVec3) -> Followed {
+    pub(super) fn shift(&mut self, rails: &[usize], v: DVec3) -> Followed {
         let context = self.h.document().root();
         let entities = rails.iter().map(|k| self.rails[*k]).collect();
         self.h.apply(Operation::Transform { context, entities, transform: moved(v) }).unwrap().links
@@ -733,11 +733,11 @@ fn the_linked_table_is_saved_after_following() {
 // ---- what is done about links off and broken ------------------------------------------------
 
 impl Table {
-    fn source(&self, rail: usize) -> LinkSource {
+    pub(super) fn source(&self, rail: usize) -> LinkSource {
         LinkSource { assembly: self.h.document().root(), occurrence: self.rails[rail] }
     }
 
-    fn sources(&self, rails: &[usize]) -> Vec<LinkSource> {
+    pub(super) fn sources(&self, rails: &[usize]) -> Vec<LinkSource> {
         rails.iter().map(|k| self.source(*k)).collect()
     }
 
