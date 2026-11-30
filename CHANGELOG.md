@@ -7,6 +7,29 @@ What changes in Skraft from one release to the next, for its users. The format f
 An entry is written when a version is tagged (`/changelog` in Claude Code, from
 `scripts/changelog.sh`); the release workflow publishes it as the GitHub Release's text.
 
+## [0.0.9] - 2026-11-30
+
+### Added
+- **User Guide** (File menu): a guide to every tool and command, in French and English, opens in the browser, online with the web version.
+- **Export** writes STL and 3MF files for 3D printing; a 3MF file keeps each part as an object of its own, in its colour.
+- **Prism**: drag from the last corner to draw an arc tangent to the last side; releasing places its end.
+- **Prism** draws an endless guide from the last corner towards the cursor, in the colour of the axis it follows, and infers on the corners already placed.
+- **Reorient**: in **Origin** and **Adapt**, hold Shift over a part or a face to keep it, then place the origin, or take an edge, anywhere.
+- **Rotate** marks the point the reference was taken at and where it lands as it turns.
+
+### Changed
+- The **Box** tool is now called **Cuboid**. A shortcut you set on it, and its saved options, are lost once.
+- Inference markers new look: a disc on points, a square on curves, an × where two cross, outlined in white; the origin is a plain orange disc, and the drawing workspace marks its snaps the same way.
+- The drawing tools' preview is dashed where faces hide it, so you see where a shape goes into or behind a part.
+- Windows such as the preferences open centred on the screen each time.
+- Recent files on the start page that no longer exist are greyed out, with an × to forget them.
+- Copies of one part used as a tool in a boolean share one body in the result, and change together until made unique.
+
+### Fixed
+- Dimensions on a part made of several bodies stay attached to its corners when it is resized (dimensions made before still don't).
+- In first-angle projection, top and bottom views are no longer turned 180°.
+- A guide started on an axis, a face or an edge is inferred crossing it where it starts.
+
 ## [0.0.8] - 2026-11-28
 
 ### Added
