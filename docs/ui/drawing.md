@@ -599,7 +599,8 @@ view shows what it measures. Its kinds (`DimKind`):
   the text, its arrow on the circle. An arc: a leader from the text along its radius, its arrow
   on the arc — no line to the centre, which a flat arc's puts far off the sheet.
 - **Angle** between two straight edges as the view shows them: an arc about where they meet
-  through `at`, its arrows on the edges' lines (extended to it), the value in degrees.
+  through `at`, its arrows on the edges' lines (extended to it), each along its chord one arrow
+  long so that its base sits on the arc however large (`arc_arrow`), the value in degrees.
 
 **Text height**: a dimension's own (`Dimension::text`, « Taille » in its entity info: one of
 ISO 3098's 1.8, 2.5, 3.5, 5, 7, 10 mm, or « Mise en plan »), else the drawing's

@@ -51,6 +51,18 @@ fn arrow(tip: DVec2, dir: DVec2, k: f64) -> [DVec2; 3] {
     [tip, base + n * ARROW_HALF_MM * k, base - n * ARROW_HALF_MM * k]
 }
 
+/// An arrow at angle `a` on the arc about `o` of radius `radius`, coming along it from the side
+/// of `from` (1: larger angles, -1: smaller), `k` times the default's size: along the chord from
+/// its tip back one arrow's length, so that its base sits on the arc — along the tip's tangent, a
+/// large arrow on a tight arc would stand off it.
+fn arc_arrow(o: DVec2, radius: f64, a: f64, from: f64, k: f64) -> [DVec2; 3] {
+    let chord = ARROW_MM * k;
+    let delta = 2.0 * (chord / (2.0 * radius)).clamp(0.0, 1.0).asin();
+    let tip = o + DVec2::from_angle(a) * radius;
+    let back = o + DVec2::from_angle(a + from * delta) * radius;
+    arrow(tip, tip - back, k)
+}
+
 /// An angle made readable: its text never upside down.
 fn readable(a: f64) -> f64 {
     let mut a = a;
@@ -204,8 +216,8 @@ pub fn shape(doc: &Document, r: &Resolved<'_>, centre: DVec2, dim: &Dimension) -
                 s.lines.push([w[0], w[1]]);
             }
             let turn = (a2 - a1).signum();
-            s.arrows.push(arrow(pts[0], DVec2::from_angle(a1).perp() * -turn, k));
-            s.arrows.push(arrow(pts[n], DVec2::from_angle(a2).perp() * turn, k));
+            s.arrows.push(arc_arrow(o, radius, a1, turn, k));
+            s.arrows.push(arc_arrow(o, radius, a2, -turn, k));
             // The extension of each edge out to the arc.
             for (p, q, ray) in [(p1, q1, r1), (p2, q2, r2)] {
                 let far = if (p - o).dot(ray) > (q - o).dot(ray) { p } else { q };
@@ -245,5 +257,16 @@ mod tests {
         let [tip, a, b] = arrow(DVec2::ZERO, DVec2::X, 1.0);
         assert_eq!(tip, DVec2::ZERO);
         assert!(a.x < 0.0 && b.x < 0.0 && (a.y + b.y).abs() < 1e-12);
+    }
+
+    #[test]
+    fn an_arc_arrow_has_its_base_on_the_arc() {
+        // A large arrow on a tight arc: its tip and its base's middle both on it.
+        let (o, radius) = (DVec2::new(10.0, 5.0), 4.0);
+        let [tip, a, b] = arc_arrow(o, radius, 0.3, 1.0, 2.0);
+        assert!((tip.distance(o) - radius).abs() < 1e-9);
+        assert!((((a + b) / 2.0).distance(o) - radius).abs() < 1e-9);
+        // Coming from larger angles: its base on that side of its tip.
+        assert!((((a + b) / 2.0) - o).to_angle() > 0.3);
     }
 }
