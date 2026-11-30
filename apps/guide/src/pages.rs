@@ -125,6 +125,33 @@ pub fn images(text: &str, language: &str) -> Vec<(usize, String)> {
     found
 }
 
+/// Whether `label` is one of `texts`, as the app shows it: a text's `%{…}` (the app's name, a
+/// count) standing for any words (« À propos de Skraft » is `À propos de %{app}`).
+pub fn is_text<'a>(label: &str, texts: impl IntoIterator<Item = &'a String>) -> bool {
+    texts.into_iter().any(|t| fits(label, t))
+}
+
+/// Does `label` fit the template `text`: its fixed parts in order, each `%{…}` any words.
+fn fits(label: &str, text: &str) -> bool {
+    let parts: Vec<&str> =
+        text.split("%{").enumerate().map(|(i, p)| if i == 0 { p } else { p.split_once('}').map_or(p, |(_, rest)| rest) }).collect();
+    if parts.len() == 1 {
+        return label == text;
+    }
+    let (first, last) = (parts[0], parts[parts.len() - 1]);
+    if !label.starts_with(first) || !label.ends_with(last) || label.len() < first.len() + last.len() {
+        return false;
+    }
+    let mut rest = &label[first.len()..label.len() - last.len()];
+    for part in &parts[1..parts.len() - 1] {
+        match rest.find(part) {
+            Some(i) => rest = &rest[i + part.len()..],
+            None => return false,
+        }
+    }
+    true
+}
+
 /// The lines of `text` outside fenced code, numbered from 1.
 fn prose(text: &str) -> impl Iterator<Item = (usize, &str)> {
     let mut fenced = false;
@@ -145,6 +172,14 @@ mod tests {
     fn labels_are_read_between_guillemets() {
         let text = "Choisir « Boîte », puis «\u{202f}Construire\u{202f}».\n```\n« code »\n```\nEt « Liste des pièces ».";
         assert_eq!(labels(text, "fr"), [(1, "Boîte".into()), (1, "Construire".into()), (5, "Liste des pièces".into())]);
+    }
+
+    #[test]
+    fn a_placeholder_stands_for_any_words() {
+        assert!(fits("À propos de Skraft", "À propos de %{app}"));
+        assert!(fits("3 pièces", "%{count} pièces"));
+        assert!(!fits("À propos", "À propos de %{app}"));
+        assert!(fits("Boîte", "Boîte") && !fits("Boîte", "Boîtes"));
     }
 
     #[test]

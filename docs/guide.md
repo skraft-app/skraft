@@ -104,7 +104,8 @@ The pages hold to the app and to their scenarios (`apps/guide/tests/pages.rs`, r
 `pages::labels` and `pages::images`, fenced code left out):
 
 - **The interface's words**: what a page quotes between « » is a text of `locales/fr.yml`
-  exactly, its `$t(…)` references resolved (`skraft_i18n::texts`). « » are kept for the
+  exactly, its `$t(…)` references resolved (`skraft_i18n::texts`), a `%{…}` standing for the
+  words the app puts there (« À propos de Skraft » is `À propos de %{app}`). « » are kept for the
   interface's words; other quotes are "…". A label renamed in the catalog fails the page that
   quotes it, named with its line.
 - **The images**: every image a page shows (`![…](../images/<language>/<shot>.png)`) is a
