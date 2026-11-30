@@ -182,6 +182,7 @@ fn render(markdown: &str) -> Page {
                 };
                 Event::Start(Tag::Link { link_type, dest_url, title, id })
             }
+            Event::Text(text) => Event::Text(CowStr::from(unbreakable(&text))),
             e => e,
         })
         .inspect(|event| match event {
@@ -196,6 +197,16 @@ fn render(markdown: &str) -> Page {
     html::push_html(&mut body, events.into_iter());
     let body = numbered(&body);
     Page { title, body }
+}
+
+/// French typography: the space after « and before » : ; ? ! made non-breaking, so that a line
+/// never ends on « nor starts with a » or a colon.
+fn unbreakable(text: &str) -> String {
+    let mut out = text.replace("« ", "«\u{a0}");
+    for mark in [" »", " :", " ;", " ?", " !"] {
+        out = out.replace(mark, &format!("\u{a0}{}", &mark[1..]));
+    }
+    out
 }
 
 /// The guide's images are made at 2 pixels per point (docs/guide.md#images): each `<img>` of
@@ -677,6 +688,7 @@ mod tests {
         assert!(page.body.contains(r#"href="https://skraft.app/a.md""#));
         assert!(page.body.contains(r#"src="../images/fr/a.png""#));
         assert!(page.body.contains(r#"<h1 id="le-principe">"#), "{}", page.body);
+        assert_eq!(unbreakable("« Vue », puis : 2 ; ok ?"), "«\u{a0}Vue\u{a0}», puis\u{a0}: 2\u{a0}; ok\u{a0}?");
         assert_eq!(slug("2. Les copies d'une pièce restent liées"), "2-les-copies-d-une-pièce-restent-liées");
         assert_eq!(numbered(r#"<h2 id="a">3. Placer</h2><h2>Assembler</h2>"#), r#"<h2 id="a"><b>3</b> Placer</h2><h2>Assembler</h2>"#);
     }
