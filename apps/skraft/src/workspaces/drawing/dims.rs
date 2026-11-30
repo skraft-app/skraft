@@ -122,10 +122,10 @@ pub fn shape(doc: &Document, r: &Resolved<'_>, centre: DVec2, dim: &Dimension) -
         }
         DimKind::Radius { edge, diameter, at } => {
             let circle = find(edge).and_then(|found| match found {
-                Found::Edge(EdgeShape::Circle { centre, radius, .. }) => Some((centre, radius)),
+                Found::Edge(EdgeShape::Circle { centre, radius, a, b, .. }) => Some((centre, radius, a.distance(b) <= radius * 1e-9)),
                 _ => None,
             });
-            let (c3, radius) = circle.unwrap_or((edge.at, 0.0));
+            let (c3, radius, whole) = circle.unwrap_or((edge.at, 0.0, true));
             if circle.is_none() {
                 orphan = true;
             }
@@ -135,14 +135,20 @@ pub fn shape(doc: &Document, r: &Resolved<'_>, centre: DVec2, dim: &Dimension) -
             let text_at = c + *at;
             s.grip = text_at;
             let rim = c + dir * rs;
-            if *diameter {
+            let outside = at.length() > rs;
+            if !whole {
+                // An arc: a leader from the text, its arrow on the arc along its radius; its
+                // centre, far off for a flat arc, left out.
+                s.lines.push([text_at, rim]);
+                s.arrows.push(arrow(rim, if outside { -dir } else { dir }));
+            } else if *diameter {
                 let back = c - dir * rs;
-                let end = if at.length() > rs { text_at } else { rim };
+                let end = if outside { text_at } else { rim };
                 s.lines.push([back, end]);
                 s.arrows.push(arrow(rim, dir));
                 s.arrows.push(arrow(back, -dir));
             } else {
-                let end = if at.length() > rs { text_at } else { rim };
+                let end = if outside { text_at } else { rim };
                 s.lines.push([c, end]);
                 s.arrows.push(arrow(rim, dir));
             }

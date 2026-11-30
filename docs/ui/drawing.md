@@ -594,9 +594,10 @@ view shows what it measures. Its kinds (`DimKind`):
   off them; extension lines 1 mm off the points and 1.5 mm past the line, filled arrows
   (2.5 × 1.2 mm), the value above the line (the document's units, with their symbol when the
   document shows it).
-- **Radius** or **diameter** of a circular edge seen face on: a line from the centre (across
-  for a diameter) to the text at `at` from the centre, its arrow on the circle; « R 20 »,
-  « Ø 40 ».
+- **Radius** or **diameter** of a circular edge seen face on: the text at `at` from the
+  centre; « R 20 », « Ø 40 ». A whole circle: a line from the centre (across for a diameter) to
+  the text, its arrow on the circle. An arc: a leader from the text along its radius, its arrow
+  on the arc — no line to the centre, which a flat arc's puts far off the sheet.
 - **Angle** between two straight edges as the view shows them: an arc about where they meet
   through `at`, its arrows on the edges' lines (extended to it), the value in degrees.
 
