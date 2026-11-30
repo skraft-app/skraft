@@ -2138,6 +2138,7 @@ error:
     missing_entry: "entrée %{entry} manquante"
     too_large: "fichier trop volumineux une fois décompressé"
     too_new: "fichier en version %{version}, plus récente que celle de cette application (%{supported})"
+    too_new_revision: "fichier en révision %{revision} du format, plus récente que celle de cette application (%{supported}) : mettez Skraft à jour"
     root_not_assembly: "la racine n'est pas un assemblage"
     bad_component_id: "identifiant de composant %{id} invalide"
     bad_body_id: "identifiant de corps %{id} invalide"

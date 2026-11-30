@@ -1,8 +1,8 @@
 //! The file format (docs/io/file-format.md): a ZIP holding a manifest, the document's structure
 //! as readable JSON, its B-reps and its images, one entry each, named by their content.
 //!
-//! Version 1: the app is not published yet, the format changes without a new version and
-//! without reading older files.
+//! Version 1: the app is not published yet, the format changes without a new version; its
+//! revision counts the changes older files are brought through (`catch_up`).
 
 use std::collections::BTreeMap;
 use std::io::{Cursor, Read, Write};
@@ -14,6 +14,7 @@ use skraft_kernel::Solid;
 use zip::write::SimpleFileOptions;
 
 use crate::document::{ComponentKind, Document, Id};
+use crate::io::catch_up::{self, REVISION};
 use crate::{Error, FastMap, FastSet, FileError, Result};
 
 /// The `format` field of every Skraft file.
@@ -126,6 +127,9 @@ pub struct SeenBoard {
 struct Manifest {
     format: String,
     version: u32,
+    /// The format's revision within its version (docs/io/file-format.md#revisions); none: 0.
+    #[serde(default)]
+    revision: u32,
     content: Content,
     /// The app that wrote it (« Skraft 0.1.0 »), for information.
     #[serde(default)]
@@ -152,6 +156,7 @@ pub enum Content {
 struct JsonOut<'a> {
     format: &'a str,
     version: u32,
+    revision: u32,
     document: &'a Document,
 }
 
@@ -159,6 +164,8 @@ struct JsonOut<'a> {
 struct Header {
     format: String,
     version: u32,
+    #[serde(default)]
+    revision: u32,
 }
 
 #[derive(Deserialize)]
@@ -217,12 +224,15 @@ fn readable(pretty: &[u8]) -> Vec<u8> {
     out
 }
 
-fn check_header(format: &str, version: u32) -> Result<()> {
+fn check_header(format: &str, version: u32, revision: u32) -> Result<()> {
     if format != FORMAT {
         return Err(Error::File(FileError::NotSkraft(format.to_owned())));
     }
     if version > VERSION {
         return Err(Error::File(FileError::TooNew(version)));
+    }
+    if revision > REVISION {
+        return Err(Error::File(FileError::TooNewRevision(revision)));
     }
     Ok(())
 }
@@ -261,8 +271,13 @@ impl Document {
         let scope = solids::writing(self.source_solids());
         let document = readable(&serde_json::to_vec_pretty(self).map_err(file_err)?);
         let entries = scope.finish();
-        let manifest =
-            Manifest { format: FORMAT.to_owned(), version: VERSION, content, generator: format!("Skraft {}", env!("CARGO_PKG_VERSION")) };
+        let manifest = Manifest {
+            format: FORMAT.to_owned(),
+            version: VERSION,
+            revision: REVISION,
+            content,
+            generator: format!("Skraft {}", env!("CARGO_PKG_VERSION")),
+        };
         let manifest = serde_json::to_vec_pretty(&manifest).map_err(file_err)?;
         let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
         let options = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
@@ -338,7 +353,7 @@ impl Document {
             read_entry(entry, declared, &mut left).map_err(|e| file_err(format!("{name}: {e}")))?.ok_or(Error::File(FileError::TooLarge))
         };
         let manifest: Manifest = serde_json::from_slice(&read(MANIFEST)?).map_err(|e| file_err(format!("{MANIFEST}: {e}")))?;
-        check_header(&manifest.format, manifest.version)?;
+        check_header(&manifest.format, manifest.version, manifest.revision)?;
         let document = read(DOCUMENT)?;
         let mut solids = FastMap::default();
         let mut images = FastMap::default();
@@ -353,7 +368,16 @@ impl Document {
             solids.insert(name, Arc::new(solid));
         }
         let scope = solids::reading(solids, images);
-        let doc = serde_json::from_slice::<Document>(&document).map_err(|e| file_err(format!("{DOCUMENT}: {e}")));
+        let doc = if catch_up::behind(manifest.revision) {
+            serde_json::from_slice::<serde_json::Value>(&document).map_err(|e| file_err(format!("{DOCUMENT}: {e}"))).and_then(
+                |mut value| {
+                    catch_up::catch_up(manifest.revision, &mut value);
+                    serde_json::from_value::<Document>(value).map_err(|e| file_err(format!("{DOCUMENT}: {e}")))
+                },
+            )
+        } else {
+            serde_json::from_slice::<Document>(&document).map_err(|e| file_err(format!("{DOCUMENT}: {e}")))
+        };
         drop(scope);
         Ok((doc?.settled()?, manifest.content))
     }
@@ -361,13 +385,18 @@ impl Document {
     /// The document as one JSON, its B-reps inline: what a recording of the journal starts
     /// from (docs/control-protocol.md), and the tests'.
     pub fn to_json(&self) -> Result<String> {
-        serde_json::to_string(&JsonOut { format: FORMAT, version: VERSION, document: self }).map_err(file_err)
+        serde_json::to_string(&JsonOut { format: FORMAT, version: VERSION, revision: REVISION, document: self }).map_err(file_err)
     }
 
     /// The document of [`Document::to_json`]'s text.
     pub fn from_json(text: &str) -> Result<Document> {
         let h: Header = serde_json::from_str(text).map_err(file_err)?;
-        check_header(&h.format, h.version)?;
+        check_header(&h.format, h.version, h.revision)?;
+        if catch_up::behind(h.revision) {
+            let mut value = serde_json::from_str::<JsonIn<serde_json::Value>>(text).map_err(file_err)?.document;
+            catch_up::catch_up(h.revision, &mut value);
+            return serde_json::from_value::<Document>(value).map_err(file_err)?.settled();
+        }
         serde_json::from_str::<JsonIn<Document>>(text).map_err(file_err)?.document.settled()
     }
 

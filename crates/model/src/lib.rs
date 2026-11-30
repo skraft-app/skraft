@@ -201,6 +201,8 @@ pub enum FileError {
     /// Another `format` than Skraft's.
     NotSkraft(String),
     TooNew(u32),
+    /// A revision of the format newer than this build's (docs/io/file-format.md#revisions).
+    TooNewRevision(u32),
     RootNotAssembly,
     BadComponentId(Id),
     BadBodyId(Id),
@@ -338,6 +340,9 @@ impl std::fmt::Display for FileError {
             FileError::TooLarge => t!("error.file.too_large"),
             FileError::NotSkraft(format) => t!("error.file.not_skraft", format = format),
             FileError::TooNew(version) => t!("error.file.too_new", version = version, supported = io::file::VERSION),
+            FileError::TooNewRevision(revision) => {
+                t!("error.file.too_new_revision", revision = revision, supported = io::catch_up::REVISION)
+            }
             FileError::RootNotAssembly => t!("error.file.root_not_assembly"),
             FileError::BadComponentId(id) => t!("error.file.bad_component_id", id = id),
             FileError::BadBodyId(id) => t!("error.file.bad_body_id", id = id),
