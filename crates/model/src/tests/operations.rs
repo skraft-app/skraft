@@ -9,7 +9,7 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use glam::{DAffine3, DVec3};
+use glam::{DAffine3, DVec2, DVec3};
 
 use crate::*;
 
@@ -430,7 +430,105 @@ fn samples() -> Vec<Sample> {
                 Operation::RenameOccurrence { context: root, occurrence: b, name: "Tourillon".into() },
             ])
         },
+        // The drawing (docs/ui/drawing.md): presentations and their sheets.
+        |_| Operation::AddPresentation { name: Some("Atelier".into()), paper: Some(Paper::A4) },
+        |h| Operation::AddPresentationFrom { template: template(h), name: Some("Copie".into()) },
+        |h| {
+            let presentation = presentation(h);
+            Operation::SetPresentation { presentation, name: "Client".into(), projection: Projection::ThirdAngle }
+        },
+        |h| Operation::DeletePresentation { presentation: presentation(h) },
+        |h| {
+            presentation(h);
+            let last = h.apply(Operation::AddPresentation { name: None, paper: None }).unwrap().presentation.unwrap();
+            Operation::MovePresentation { presentation: last, index: 0 }
+        },
+        |_| Operation::AddSheet { presentation: None, name: Some("Plan".into()), paper: Paper::A3 },
+        |h| Operation::SetSheet { sheet: d::sheet(h), name: "Plan".into(), paper: Paper::A2, grid: 5.0, border: None },
+        |h| Operation::DeleteSheet { sheet: d::sheet(h) },
+        |h| {
+            d::sheet(h);
+            Operation::MoveSheet { sheet: d::sheet(h), presentation: None, index: 0 }
+        },
+        |h| {
+            let sheet = d::sheet(h);
+            let presentation = h.document().drawing().presentation_of(sheet).unwrap().id;
+            Operation::CopySheet { sheet, presentation, index: 1 }
+        },
+        |h| Operation::AddSheetFrom { template: template(h), sheet: None, presentation: None, name: None },
+        // Their elements.
+        |h| Operation::AddElement { to: Container::Sheet(d::sheet(h)), element: d::rect() },
+        |h| {
+            let element = rect_on_sheet(h).1;
+            Operation::SetElement { element, kind: ElementKind::Rect { min: DVec2::ZERO, max: DVec2::new(20.0, 10.0) } }
+        },
+        |h| Operation::DeleteElements { elements: vec![rect_on_sheet(h).1] },
+        |h| Operation::SetElementState { elements: vec![rect_on_sheet(h).1], hidden: Some(true), locked: None },
+        |h| {
+            let (sheet, _) = rect_on_sheet(h);
+            let top = d::add(h, sheet, d::rect()).unwrap();
+            Operation::MoveElement { element: top, index: 0 }
+        },
+        |h| {
+            let (sheet, element) = rect_on_sheet(h);
+            let fragment = Arc::new(h.document().elements_fragment(Container::Sheet(sheet), &[element]).unwrap());
+            let to = Container::Sheet(d::sheet_of(h, None, Paper::A4));
+            Operation::PasteElements { fragment, to, offset: DVec2::new(5.0, -5.0), linked: true }
+        },
+        |h| {
+            let (_, element) = rect_on_sheet(h);
+            let to = d::sheet_of(h, None, Paper::A4);
+            Operation::MoveElements { elements: vec![element], to, offset: DVec2::ZERO, copy: false }
+        },
+        // Compositions and their occurrences (decision 0049).
+        |h| Operation::MakeComposition { elements: vec![rect_on_sheet(h).1], name: Some("Cartouche".into()) },
+        |h| Operation::ExplodeOccurrence { occurrence: cartouche(h).2 },
+        |h| {
+            let (sheet, composition, _) = cartouche(h);
+            let copy = d::add(h, sheet, d::occurrence(composition, Place::free(DVec2::new(50.0, 50.0)))).unwrap();
+            Operation::MakeOccurrenceUnique { occurrence: copy }
+        },
+        |h| Operation::RenameComposition { composition: cartouche(h).1, name: "Cartouche client".into() },
+        |h| Operation::DeleteComposition { composition: cartouche(h).1 },
+        |h| {
+            let (_, _, occurrence) = cartouche(h);
+            h.apply(Operation::DeleteElements { elements: vec![occurrence] }).unwrap();
+            Operation::PurgeCompositions
+        },
+        |h| {
+            let on = FieldOn::Presentation(presentation(h));
+            Operation::SetField { on, key: "user.client".into(), value: Some(Value::Text("Durand".into())) }
+        },
     ]
+}
+
+use super::drawing as d;
+
+/// A presentation with one sheet; its id.
+fn presentation(h: &mut History) -> Id {
+    let sheet = d::sheet(h);
+    h.document().drawing().presentation_of(sheet).unwrap().id
+}
+
+/// A rectangle on a new sheet: the sheet and the rectangle.
+fn rect_on_sheet(h: &mut History) -> (Id, Id) {
+    let sheet = d::sheet(h);
+    (sheet, d::add(h, sheet, d::rect()).unwrap())
+}
+
+/// A composition « Cartouche » holding a rectangle, its one occurrence on a new sheet: the sheet,
+/// the composition, the occurrence.
+fn cartouche(h: &mut History) -> (Id, Id, Id) {
+    let sheet = d::sheet(h);
+    let (composition, occurrence) = d::composition_with(h, sheet, d::rect(), "Cartouche");
+    (sheet, composition, occurrence)
+}
+
+/// A template made of this document's presentation, a cartouche on its sheet.
+fn template(h: &mut History) -> Arc<Document> {
+    cartouche(h);
+    let presentation = h.document().drawing().presentations[0].id;
+    Arc::new(h.document().template_of(presentation).unwrap())
 }
 
 /// A round of `size` on the front top edge of [`drilled`]'s board.

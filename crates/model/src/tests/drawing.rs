@@ -15,11 +15,11 @@ fn near(a: DVec2, b: DVec2) -> bool {
     (a - b).length() < 1e-9
 }
 
-fn sheet_of(h: &mut History, presentation: Option<Id>, paper: Paper) -> Id {
+pub(super) fn sheet_of(h: &mut History, presentation: Option<Id>, paper: Paper) -> Id {
     h.apply(Operation::AddSheet { presentation, name: None, paper }).unwrap().sheet.unwrap()
 }
 
-fn sheet(h: &mut History) -> Id {
+pub(super) fn sheet(h: &mut History) -> Id {
     sheet_of(h, None, Paper::A3)
 }
 
@@ -45,7 +45,7 @@ fn projected(base: Id, side: Side) -> ElementKind {
     })
 }
 
-fn rect() -> ElementKind {
+pub(super) fn rect() -> ElementKind {
     ElementKind::Rect { min: DVec2::ZERO, max: DVec2::new(10.0, 5.0) }
 }
 
@@ -57,7 +57,7 @@ fn text(at: DVec2) -> ElementKind {
     ElementKind::Text { at, text: "{client}".into(), size: 3.5 }
 }
 
-fn occurrence(composition: Id, place: Place) -> ElementKind {
+pub(super) fn occurrence(composition: Id, place: Place) -> ElementKind {
     ElementKind::Occurrence(drawing::Occurrence { composition, place, props: Props::default() })
 }
 
@@ -65,20 +65,20 @@ fn add_to(h: &mut History, to: Container, element: ElementKind) -> Result<Id> {
     h.apply(Operation::AddElement { to, element }).map(|o| o.element.unwrap())
 }
 
-fn add(h: &mut History, sheet: Id, element: ElementKind) -> Result<Id> {
+pub(super) fn add(h: &mut History, sheet: Id, element: ElementKind) -> Result<Id> {
     add_to(h, Container::Sheet(sheet), element)
 }
 
-fn compose(h: &mut History, elements: Vec<Id>, name: Option<&str>) -> Id {
+pub(super) fn compose(h: &mut History, elements: Vec<Id>, name: Option<&str>) -> Id {
     h.apply(Operation::MakeComposition { elements, name: name.map(str::to_owned) }).unwrap().element.unwrap()
 }
 
-fn composition_of(h: &History, occurrence: Id) -> Id {
+pub(super) fn composition_of(h: &History, occurrence: Id) -> Id {
     h.document().drawing().element(occurrence).unwrap().kind.occurrence().unwrap().composition
 }
 
 /// A named composition holding `element`, its one occurrence on `sheet`.
-fn composition_with(h: &mut History, sheet: Id, element: ElementKind, name: &str) -> (Id, Id) {
+pub(super) fn composition_with(h: &mut History, sheet: Id, element: ElementKind, name: &str) -> (Id, Id) {
     let e = add(h, sheet, element).unwrap();
     let i = compose(h, vec![e], Some(name));
     (composition_of(h, i), i)

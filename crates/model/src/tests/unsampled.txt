@@ -1,28 +1,3 @@
 # Operation variants still waiting for their sample in operations.rs (docs/tests.md#samples).
 # One variant per line. This list only goes down: a variant given a sample leaves it (a test
 # says so); a new variant gets its sample, or is added here, visibly, in its diff.
-AddPresentation
-AddPresentationFrom
-SetPresentation
-DeletePresentation
-MovePresentation
-AddSheet
-SetSheet
-DeleteSheet
-MoveSheet
-CopySheet
-AddElement
-SetElement
-DeleteElements
-SetElementState
-MoveElement
-AddSheetFrom
-MakeComposition
-PasteElements
-MoveElements
-ExplodeOccurrence
-MakeOccurrenceUnique
-RenameComposition
-DeleteComposition
-PurgeCompositions
-SetField
