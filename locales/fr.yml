@@ -2239,6 +2239,7 @@ gallery:
 guide_site:
   title: "Guide de Skraft"
   contents: "Sommaire"
+  home: "Accueil"
   open_app: "Ouvrir Skraft"
   description: "Le guide de Skraft, le modeleur 3D sur de vrais solides"
   # The contents' parts beside the workspaces (guide/README.md).

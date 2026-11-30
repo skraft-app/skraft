@@ -207,10 +207,13 @@ the version the web runs. `apps/guide-site` (`skraft-guide-site <out>`, run by
   language (`ribbon.workspace.modelling`, `ribbon.tab.build` › `ribbon.group.draw`;
   `guide_site.part.*` for the parts that are no workspace); the site fails when a heading's
   French is not its keys', and a test when a page is in no part;
-- a contents page per language, the parts and their pages numbered in that order, and a menu
-  beside each page — the same parts, the page shown lit, kept in sight while the page scrolls
-  (under it on a phone) —; `guide/index.html` sending the reader to their browser's language
-  if the guide has it, else English.
+- a home page per language, `guide/<language>/home.md` (a page as the others, translated
+  alike, in no part) as its `index.html`, with the menu beside it, its first entry the home
+  (`guide_site.home`); a language without one gets the contents instead;
+- a contents page per language when it has no home page, the parts and their pages numbered
+  in that order, and a menu beside each page — the same parts, the page shown lit, kept in
+  sight while the page scrolls (under it on a phone) —; `guide/index.html` sending the reader
+  to their browser's language if the guide has it, else English.
 
 « Guide d'utilisation » (`app.guide`, the File menu, the command palette) opens
 `try.skraft.app/guide/<language>/` in the browser, in the interface's language if the guide has
