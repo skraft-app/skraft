@@ -12,6 +12,8 @@
     { "call": "view.camera", "params": { "view": "iso", "fit": true } },
     { "call": "tool.input", "params": { "inputs": [{ "tool": "distribute" }] } },
     { "shot": "distribute-01-tool", "around": ["ribbon_label:modelling/build/handle", "ribbon:tool.distribute"], "mark": ["ribbon:tool.distribute"] },
+    { "shot": "distribute-04-options", "around": "tool_card",
+      "number": ["option:pick_scope:context", "option:pick_scope:parts", "option:measure:inside", "option:measure:centered", "option:axes:active", "option:axes:context", "option:axes:entity"] },
     { "note": "The slat, the first measure point on one post's inner face, 5x typed, the second on the other's.",
       "call": "tool.input", "params": { "inputs": [{ "click": { "at": [1210, 0, 200] } }, { "click": { "at": [40, 0, 0] } }, { "vcb": "5x" }, { "hover": { "at": [960, 0, 0] } }] } },
     { "note": "On the other post's corner: the five slats previewed between the two points.",

@@ -7,6 +7,8 @@
     { "call": "view.camera", "params": { "view": "iso", "fit": true } },
     { "call": "tool.input", "params": { "inputs": [{ "tool": "copy_grid" }, { "option": { "key": "measure", "value": { "choice": "centered" } } }] } },
     { "shot": "copy-grid-01-tool", "around": ["ribbon_label:modelling/build/handle", "ribbon:tool.copy_grid"], "mark": ["ribbon:tool.copy_grid"] },
+    { "shot": "copy-grid-04-options", "around": "tool_card",
+      "number": ["option:pick_scope:context", "option:pick_scope:parts", "option:measure:outside", "option:measure:centered", "option:measure:inside", "option:axes:active", "option:axes:context", "option:axes:entity", "option:mirror"] },
     { "note": "Room for the grid in view.",
       "call": "view.camera", "params": { "perspective": true, "eye": [700, -620, 760], "target": [150, 110, 0] } },
     { "note": "The tile, the mouse taken towards where the grid goes, 120;120 typed: one copy each way and the diagonal; then 3x;2x: three more along red, two along green.",

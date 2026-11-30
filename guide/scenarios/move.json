@@ -1,0 +1,26 @@
+{
+  "summary": "A board moved, then copied in a row of five (guide/fr/move.md).",
+  "steps": [
+    { "note": "A board on the ground: 600 × 100, 18 thick.",
+      "call": "tool.input", "params": { "inputs": [{ "tool": "cuboid" }, { "click": { "at": [0, 0, 0] } }, { "vcb": "600;100" }, { "vcb": "18" }, { "tool": "select" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "call": "view.camera", "params": { "perspective": true, "eye": [900, -900, 700], "target": [300, 250, 0] } },
+    { "call": "tool.input", "params": { "inputs": [{ "tool": "move" }] } },
+    { "shot": "move-01-tool", "around": ["ribbon_label:modelling/build/handle", "ribbon:tool.move"], "mark": ["ribbon:tool.move"] },
+    { "shot": "move-02-options", "around": "tool_card",
+      "number": ["option:pick_scope:context", "option:pick_scope:parts", "option:copy"] },
+    { "note": "The board, its corner as the start point, the destination 200 along green.",
+      "call": "tool.input", "params": { "inputs": [{ "click": { "at": [300, 50, 18] } }, { "click": { "at": [0, 0, 0] } }, { "hover": { "at": [0, 150, 0] } }] } },
+    { "shot": "move-03-moving", "around": "view" },
+    { "call": "tool.input", "params": { "inputs": [{ "vcb": "200" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "call": "model.geometry", "params": { "volume": false }, "expect": { "/total": 1, "/parts/0/bounds/world/min": [0, 200, 0] } },
+    { "note": "Still selected: copied 150 further along green, then 4x for a row of five.",
+      "call": "tool.input", "params": { "inputs": [{ "click": { "at": [0, 200, 0] } }, { "key": { "name": "copy" } }, { "vcb": "<0;150;0>" }, { "vcb": "4x" }, { "tool": "select" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "call": "model.geometry", "params": { "volume": false }, "expect": { "/total": 5, "/parts/4/bounds/world/min": [0, 800, 0] } },
+    { "call": "context.select", "params": { "ids": [] } },
+    { "call": "view.camera", "params": { "view": "iso", "fit": true } },
+    { "shot": "move-04-row" }
+  ]
+}
