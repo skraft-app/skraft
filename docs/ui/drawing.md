@@ -601,6 +601,12 @@ view shows what it measures. Its kinds (`DimKind`):
 - **Angle** between two straight edges as the view shows them: an arc about where they meet
   through `at`, its arrows on the edges' lines (extended to it), the value in degrees.
 
+**Text height**: a dimension's own (`Dimension::text`, « Taille » in its entity info: one of
+ISO 3098's 1.8, 2.5, 3.5, 5, 7, 10 mm, or « Mise en plan »), else the drawing's
+(`Drawing::dim_text`, « Texte des cotes » in the document's entity info, `SetDimText`), else
+3.5 mm (`DIM_TEXT_MM`); 0.5 to 50 mm. The arrows follow it (2.5 × 1.2 mm for 3.5 mm), the
+extension lines' gap and overrun stay.
+
 **Anchors** (`Anchor`): a vertex or an edge of a part placed in the view's subject — its chain
 of occurrences from the subject, its part —, with **the names of the faces around it** when the
 part's shape has names (`Part::face_names`: a single positive body, a leaf named by its

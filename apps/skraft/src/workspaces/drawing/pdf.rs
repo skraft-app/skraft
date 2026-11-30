@@ -155,7 +155,7 @@ pub fn drawing_pdf(
                             surface.draw_path(&path);
                         }
                         // The text about its middle, turned (the page's y down).
-                        let size = (crate::workspaces::drawing::dims::TEXT_MM * PT) as f32;
+                        let size = (s.text_mm * PT) as f32;
                         let width = s.text.chars().count() as f32 * size * 0.55;
                         let c = at(s.text_at);
                         surface.push_transform(&Transform::from_row(1.0, 0.0, 0.0, 1.0, c.x, c.y));

@@ -174,7 +174,7 @@ pub(super) fn dimension_of(
         }
         _ => return None,
     };
-    Some(Dimension { view: *view, kind })
+    Some(Dimension { view: *view, kind, text: None })
 }
 
 /// How many picks a dimension's tool takes before its last click places it.
@@ -196,7 +196,7 @@ pub(super) fn draw_dim(painter: &egui::Painter, pv: &Paperview, s: &crate::works
     for tri in &s.arrows {
         painter.add(egui::Shape::convex_polygon(tri.iter().map(|q| pv.to_screen(*q)).collect(), color, egui::Stroke::NONE));
     }
-    let font = egui::FontId::proportional((crate::workspaces::drawing::dims::TEXT_MM * pv.zoom).max(1.0) as f32);
+    let font = egui::FontId::proportional((s.text_mm * pv.zoom).max(1.0) as f32);
     let galley = painter.layout_no_wrap(s.text.clone(), font, color);
     // Turned about its middle, with what places it; the screen's y down.
     let angle = -s.text_angle as f32 + pv.angle();

@@ -26,6 +26,11 @@ The “Dimension” group has four tools. Each ends with Space, Esc goes back a 
 A dimension gives the true measure, whatever the view's scale, and follows the model when it
 changes.
 
+<!-- src: 51911dd58e27 -->
+The height of the dimensions' text is chosen for the whole drawing: “Dimension text”, in the
+entity info of the document (the document's name, clicked in the navigator). A dimension can
+have its own: “Size”, in its info; its arrows follow.
+
 <!-- src: cbc938921c43 -->
 A selected dimension has a handle in the middle of its line: dragging it moves the line away
 from what it measures or closer to it. Both when putting it and when dragging it, the line snaps

@@ -26,6 +26,17 @@ pub struct Drawing {
     /// The definitions, by id (docs/ui/drawing.md#compositions).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub compositions: BTreeMap<Id, Composition>,
+    /// Its dimensions' text height (paper millimetres), where one has none of its own; none:
+    /// [`crate::DIM_TEXT_MM`] (docs/ui/drawing.md#dimensions).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dim_text: Option<f64>,
+}
+
+impl Drawing {
+    /// The text height of dimension `dim` (paper millimetres): its own, else the drawing's.
+    pub fn dim_text_of(&self, dim: &crate::Dimension) -> f64 {
+        dim.text.or(self.dim_text).unwrap_or(crate::DIM_TEXT_MM)
+    }
 }
 
 pub(crate) fn is_default<T: Default + PartialEq>(v: &T) -> bool {
@@ -394,7 +405,7 @@ impl Drawing {
     }
 
     pub(crate) fn lists_mut(&mut self) -> impl Iterator<Item = &mut Vec<Element>> {
-        let Drawing { presentations, compositions } = self;
+        let Drawing { presentations, compositions, .. } = self;
         presentations
             .iter_mut()
             .flat_map(|p| p.sheets.iter_mut().map(|s| &mut s.elements))

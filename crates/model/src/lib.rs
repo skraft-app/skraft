@@ -27,7 +27,7 @@ mod weld;
 mod tests;
 
 pub use clipboard::BodyFragment;
-pub use dimensions::{Anchor, DimKind, Dimension, Entity, Found, Orient, part_names};
+pub use dimensions::{Anchor, DIM_TEXT_MM, DIM_TEXT_RANGE, DimKind, Dimension, Entity, Found, Orient, part_names};
 pub use document::{
     Assembly, Behavior, BlendMode, Body, BodyDef, BodyGroup, BodySource, Catalog, Component, ComponentKind, Document, EntityPath, Family,
     Guide, GuidePath, GuideShape, Id, Listed, MAX_DEPTH, Material, MaterialKind, Nature, Occurrence, Part, PlacedGuide, PlacedPart,

@@ -113,6 +113,9 @@ fn element_rows(ui: &mut egui::Ui, cx: DrawingCx<'_>, el: &Element, sheet: &Shee
         }
         ui.end_row();
     }
+    if let ElementKind::Dimension(dim) = &el.kind {
+        dim_text_row(ui, cx, id, dim, actions);
+    }
     if let ElementKind::Text { at, text, size } = &el.kind {
         text_rows(ui, cx, id, (at, text, size), actions);
     }
@@ -120,6 +123,36 @@ fn element_rows(ui: &mut egui::Ui, cx: DrawingCx<'_>, el: &Element, sheet: &Shee
     if let ElementKind::Occurrence(i) = &el.kind {
         occurrence_rows(ui, cx, id, i, sheet, open, actions);
     }
+}
+
+/// The text heights offered for dimensions (paper millimetres): ISO 3098's.
+const DIM_TEXTS: [f64; 6] = [1.8, 2.5, 3.5, 5.0, 7.0, 10.0];
+
+/// A text height, in paper millimetres whatever the document's unit, exact.
+fn mm(v: f64) -> String {
+    format!("{} mm", skraft_i18n::number(&v.to_string()))
+}
+
+/// A dimension's text height: the drawing's, or one of its own.
+fn dim_text_row(ui: &mut egui::Ui, cx: DrawingCx<'_>, id: Id, dim: &skraft_model::Dimension, actions: &mut Vec<Action>) {
+    let DrawingCx { d, field, .. } = cx;
+    let default = t!("drawing.dim.text_default", size = mm(d.dim_text.unwrap_or(skraft_model::DIM_TEXT_MM)));
+    let set = |text: Option<f64>| {
+        Action::Apply(Operation::SetElement { element: id, kind: ElementKind::Dimension(skraft_model::Dimension { text, ..dim.clone() }) })
+    };
+    field_label(ui, t!("panel.entity_info.text_size"));
+    let shown = dim.text.map_or_else(|| default.clone(), mm);
+    crate::kit::widgets::ChoiceList::new(("drawing_dim_text", id.0), shown).width(field).show(ui, |list| {
+        if list.item(dim.text.is_none(), default.clone()) && dim.text.is_some() {
+            actions.push(set(None));
+        }
+        for v in DIM_TEXTS {
+            if list.item(dim.text == Some(v), mm(v)) && dim.text != Some(v) {
+                actions.push(set(Some(v)));
+            }
+        }
+    });
+    ui.end_row();
 }
 
 /// A text's words, with the fields to put in them, and its size.
@@ -638,6 +671,17 @@ fn document_info(ui: &mut egui::Ui, doc: &Document, title: &str, field: f32, act
         ui.end_row();
         ui.label(t!("panel.entity_info.name"));
         ui.label(title);
+        ui.end_row();
+        // The dimensions' text height, where one has none of its own.
+        let now = doc.drawing().dim_text.unwrap_or(skraft_model::DIM_TEXT_MM);
+        field_label(ui, t!("panel.entity_info.dim_text"));
+        crate::kit::widgets::ChoiceList::new("drawing_dim_text_default", mm(now)).width(field).show(ui, |list| {
+            for v in DIM_TEXTS {
+                if list.item(now == v, mm(v)) && now != v {
+                    actions.push(Action::Apply(Operation::SetDimText { size: v }));
+                }
+            }
+        });
         ui.end_row();
         let names = crate::workspaces::drawing::sheet::custom_fields(doc.drawing().all_field_names());
         value_rows(ui, doc, &ValuesOn::Document, names, field, actions);

@@ -874,7 +874,7 @@ fn moved_element(kind: &ElementKind, offset: DVec2) -> ElementKind {
                 DimKind::Radius { edge, diameter, at } => DimKind::Radius { edge: edge.clone(), diameter: *diameter, at: *at + offset },
                 DimKind::Angle { a, b, at } => DimKind::Angle { a: a.clone(), b: b.clone(), at: *at + offset },
             };
-            ElementKind::Dimension(Dimension { view: dim.view, kind })
+            ElementKind::Dimension(Dimension { view: dim.view, kind, text: dim.text })
         }
         ElementKind::Occurrence(i) => {
             let mut i = i.clone();
@@ -1663,6 +1663,7 @@ mod tests {
         let kind = ElementKind::Dimension(Dimension {
             view: Id(1),
             kind: DimKind::Linear { a: anchor(), b: anchor(), orient: Orient::Aligned, offset: 3.0 },
+            text: None,
         });
         let g = Grip {
             element: Id(2),

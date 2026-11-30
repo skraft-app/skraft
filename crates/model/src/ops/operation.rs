@@ -546,6 +546,8 @@ pub enum Operation {
     SetPresentation { presentation: Id, name: String, projection: Projection },
     /// A presentation deleted, with its sheets.
     DeletePresentation { presentation: Id },
+    /// The drawing's dimensions' text height (paper millimetres), where one has none of its own.
+    SetDimText { size: f64 },
     /// A presentation moved to `index` in their order.
     MovePresentation { presentation: Id, index: usize },
     /// A sheet added last to `presentation` (none: the first, made if there is none); named
@@ -662,6 +664,7 @@ impl Operation {
             Operation::AddPresentation { .. } | Operation::AddPresentationFrom { .. } => t!("operation.add_presentation"),
             Operation::SetPresentation { .. } | Operation::MovePresentation { .. } => t!("operation.set_presentation"),
             Operation::DeletePresentation { .. } => t!("operation.delete_presentation"),
+            Operation::SetDimText { .. } => t!("operation.set_dim_text"),
             Operation::SetElementState { .. } | Operation::MoveElement { .. } => t!("operation.set_element"),
             Operation::MakeComposition { .. } => t!("operation.make_composition"),
             Operation::ExplodeOccurrence { .. } => t!("operation.explode_occurrence"),

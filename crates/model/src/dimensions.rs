@@ -11,11 +11,20 @@ use skraft_kernel::topo::EdgeShape;
 
 use crate::{Document, Id, Part, PlacedPart, Subject};
 
+/// A dimension's text height when the drawing gives none (paper millimetres).
+pub const DIM_TEXT_MM: f64 = 3.5;
+
+/// The text heights a dimension or the drawing may take (paper millimetres).
+pub const DIM_TEXT_RANGE: std::ops::RangeInclusive<f64> = 0.5..=50.0;
+
 /// A dimension on a sheet, measuring through view `view`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Dimension {
     pub view: Id,
     pub kind: DimKind,
+    /// Its text height (paper millimetres); none: the drawing's (`Drawing::dim_text`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<f64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

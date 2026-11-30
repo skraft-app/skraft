@@ -67,7 +67,7 @@ impl Document {
             props: Default::default(),
             sheets: vec![sheet],
         };
-        out.drawing = Arc::new(Drawing { presentations: vec![presentation], compositions });
+        out.drawing = Arc::new(Drawing { presentations: vec![presentation], compositions, dim_text: None });
         let images: Vec<String> = out.drawing.images().map(str::to_owned).collect();
         out.assets = self.assets.iter().filter(|(id, _)| images.contains(id)).map(|(k, v)| (k.clone(), v.clone())).collect();
         Ok(out)
