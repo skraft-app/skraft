@@ -2237,3 +2237,7 @@ guide_site:
   contents: "Sommaire"
   open_app: "Ouvrir Skraft"
   description: "Le guide de Skraft, le modeleur 3D sur de vrais solides"
+  # The contents' parts beside the workspaces (guide/README.md).
+  part:
+    start: "Premiers pas"
+    everywhere: "Dans tous les espaces de travail"

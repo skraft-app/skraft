@@ -1,0 +1,18 @@
+{
+  "summary": "The command palette, open then searched (guide/fr/palette.md).",
+  "steps": [
+    { "call": "view.camera", "params": { "perspective": true, "eye": [650, -600, 500], "target": [130, 100, 20] } },
+    { "call": "tool.input", "params": { "inputs": [{ "tool": "box" }, { "click": { "at": [0, 0, 0] } }, { "vcb": "300;200" }, { "vcb": "40" }, { "tool": "select" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "note": "« Palette de commandes »: every command, by menu.",
+      "call": "app.run", "params": { "id": "app.command_palette" }, "window": true },
+    { "call": "app.wait", "params": { "idle": true }, "window": true },
+    { "shot": "palette-01-open", "around": "palette" },
+    { "note": "« panneau » typed: the panels' commands.",
+      "call": "ui.text", "params": { "text": "panneau" }, "window": true, "language": "fr" },
+    { "call": "ui.text", "params": { "text": "panel" }, "window": true, "language": "en" },
+    { "call": "app.wait", "params": { "idle": true }, "window": true },
+    { "shot": "palette-02-search", "around": "palette" },
+    { "call": "ui.key", "params": { "key": "Escape" }, "window": true }
+  ]
+}

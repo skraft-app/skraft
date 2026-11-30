@@ -42,7 +42,10 @@ scenario and number:
 A call marked **`window`** is played against the app only, left out headless: what only the
 window answers (`app.run`, `ui.click` — a command, a dialog's button, a panel's tile) and the
 checks of what such a call did. The tests cover the rest of the scenario; `guide-shots.sh`
-plays it all, and fails when a window step no longer works.
+plays it all, and fails when a window step no longer works. A call marked **`language`**
+(`"fr"`, `"en"`) is played only for that language's images, the French ones headless: words
+typed into the interface (`ui.text` in the command palette), which differ from one language to
+another — one step per language.
 
 **Why** JSON calls of the protocol and not Rust tests: readable beside the page, played alike
 by the tests and against the running app, and independent of the editor's API.
@@ -179,9 +182,15 @@ the version the web runs. `apps/guide-site` (`skraft-guide-site <out>`, run by
   a sheet in its double frame, a section's number in a box, the images framed by a rule;
 - an id on every heading, from its words (`#3-placer-les-tablettes`): a link leads to a
   section;
-- a contents page per language, the pages in the order of `guide/README.md`'s « Pages » (a
-  test checks every page is there), and `guide/index.html` sending the reader to their
-  browser's language if the guide has it, else English.
+- the contents, by part: `guide/README.md`'s « Pages » in parts, the ribbon's (a workspace,
+  then a tab and its group), each heading's words from the catalog keys it names, so in each
+  language (`ribbon.workspace.modelling`, `ribbon.tab.build` › `ribbon.group.draw`;
+  `guide_site.part.*` for the parts that are no workspace); the site fails when a heading's
+  French is not its keys', and a test when a page is in no part;
+- a contents page per language, the parts and their pages numbered in that order, and a menu
+  beside each page — the same parts, the page shown lit, kept in sight while the page scrolls
+  (under it on a phone) —; `guide/index.html` sending the reader to their browser's language
+  if the guide has it, else English.
 
 « Guide d'utilisation » (`app.guide`, the File menu, the command palette) opens
 `try.skraft.app/guide/<language>/` in the browser, in the interface's language if the guide has

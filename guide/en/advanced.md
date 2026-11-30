@@ -1,8 +1,8 @@
 <!-- src: fb6843c23d1e -->
 # Going further
 
-<!-- src: 0c3746aa4062 -->
-Three commands of the “Command Palette” help to understand what Skraft does: to report a
+<!-- src: 68576e0911a3 -->
+Three commands of the [“Command Palette”](palette.md) help to understand what Skraft does: to report a
 problem, measure a slowness, or let a program drive the app.
 
 <!-- src: 5df607d18554 -->

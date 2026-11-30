@@ -288,7 +288,7 @@ impl SkraftApp {
         let mut open = !escape;
         let top = self.ribbon_bottom.map_or(80.0, |b| (b - ctx.content_rect().top() + 8.0).max(80.0));
         // A fixed id: the title changes with the language.
-        egui::Window::new(t!("palette.title"))
+        let shown = egui::Window::new(t!("palette.title"))
             .id(egui::Id::unique("command_palette"))
             .collapsible(false)
             .resizable(false)
@@ -346,6 +346,9 @@ impl SkraftApp {
                     }
                 });
             });
+        if let Some(shown) = shown {
+            crate::kit::handles::publish(|| "palette".into(), shown.response.rect);
+        }
         if enter {
             run = run.or_else(|| found.get(p.picked).map(|v| v.id));
         }

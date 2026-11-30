@@ -29,8 +29,8 @@ The top view and the front view:
 <!-- src: b099260c122a -->
 ## What the view shows
 
-<!-- src: 4602ba3c9727 -->
-In the view bar's ▾ or the “Command Palette”:
+<!-- src: 2eed4ef13c92 -->
+In the view bar's ▾ or the [“Command Palette”](palette.md):
 
 <!-- src: 03387f78089c -->
 - “Grid” shows a grid on the ground;

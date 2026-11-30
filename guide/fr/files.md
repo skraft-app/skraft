@@ -4,7 +4,7 @@
 
 Au lancement, la page d'accueil propose un « Nouveau document », d'« Ouvrir un fichier » ou
 d'« Importer un fichier STEP ou SKP », et liste les « Fichiers récents ». On y revient par
-« Page d'accueil », dans la « Palette de commandes ».
+« Page d'accueil », dans la [« Palette de commandes »](palette.md).
 
 ![La page d'accueil](../images/fr/files-01-start.png)
 

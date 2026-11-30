@@ -45,7 +45,7 @@ A click ends the measure, Esc starts it again.
 <!-- src: cab105ddcd40 -->
 ## Erasing guides
 
-<!-- src: f5a0eca1fc68 -->
+<!-- src: 8833d853b2dd -->
 A guide is selected, moved and erased like a part. “Delete Guides” (“Measure” group) erases them
-all at once, and “Guides”, in the view bar or the “Command Palette”, hides them without erasing
+all at once, and “Guides”, in the view bar or the [“Command Palette”](palette.md), hides them without erasing
 them.

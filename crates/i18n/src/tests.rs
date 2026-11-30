@@ -181,6 +181,12 @@ fn the_code_and_the_reference_catalog_agree() {
             }
         }
     }
+    // The user guide's parts take their words from the keys their headings name
+    // (guide/README.md, docs/guide.md#on-the-web).
+    let guide = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../guide/README.md")).expect("guide/README.md");
+    for heading in guide.lines().filter(|l| l.starts_with("### ") || l.starts_with("#### ")) {
+        used.extend(heading.split('`').skip(1).step_by(2).map(str::to_owned));
+    }
     // A text taken in by another one is used.
     used.extend(catalog(DEFAULT_LOCALE).values().flat_map(|t| references(t).into_iter().map(str::to_owned).collect::<Vec<_>>()));
     for k in fr.keys().filter(|k| !used.contains(*k)) {

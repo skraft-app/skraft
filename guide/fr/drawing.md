@@ -1,15 +1,15 @@
 # La mise en plan
 
-L'atelier « Mise en plan » pose le modèle sur des feuilles à imprimer : des vues de face, de
+L'espace de travail « Mise en plan » pose le modèle sur des feuilles à imprimer : des vues de face, de
 dessus, de côté, cotées, avec un cartouche. Le modèle n'y change pas : une vue le montre tel qu'il
 est, et suit ses changements.
 
 ## Passer à la mise en plan
 
-Le premier bouton du ruban, qui porte le nom de l'atelier, ouvre la liste des ateliers : choisir
-« Mise en plan ».
+Le premier bouton du ruban, qui porte le nom de l'espace de travail, ouvre la liste des espaces
+de travail : choisir « Mise en plan ».
 
-![La liste des ateliers](../images/fr/drawing-01-workspace.png)
+![La liste des espaces de travail](../images/fr/drawing-01-workspace.png)
 
 Le ruban n'a plus qu'un onglet, « Feuille », et la vue 3D laisse place à la table où sont posées
 toutes les feuilles.

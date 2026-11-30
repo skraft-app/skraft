@@ -1,9 +1,9 @@
 <!-- src: b360064f49eb -->
 # The library
 
-<!-- src: cdaa05a714b5 -->
+<!-- src: ccfecf1c26a1 -->
 The “Library” panel shows the document's parts and assemblies, each with the number of its
-instances. It is shown through the “Command Palette”: “Library Panel”.
+instances. It is shown through the [“Command Palette”](palette.md): “Library Panel”.
 
 <!-- src: b97252b9b541 -->
 “In Model” lists what is placed; “Unused”, what no longer is: an erased part stays there, ready

@@ -1,9 +1,9 @@
 <!-- src: 9504a374e1ed -->
 # Editing
 
-<!-- src: 0964cf3bbbbc -->
+<!-- src: 1db3105ae918 -->
 The editing commands act on the selection. They have their keyboard shortcuts, and all are
-found by their name in the “Command Palette”. On Mac, ⌘ is the Command key; elsewhere, it is
+found by their name in the [“Command Palette”](palette.md). On Mac, ⌘ is the Command key; elsewhere, it is
 Ctrl.
 
 <!-- src: 0a3c8a0d91bf -->

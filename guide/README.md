@@ -102,27 +102,65 @@ until it is). Never edit a translation's `<!-- src: … -->` marks by hand.
 
 ## Pages
 
+In parts, the ribbon's: the workspaces, then a tab and its group. A part's heading gives its
+words in French, then the catalog keys they come from (`·`, keys joined by `›`): the site shows
+each language's words, in its contents and in the menu beside each page. A test checks every
+page is in a part and every heading's French is its keys'.
+
+### Premiers pas · `guide_site.part.start`
+
 - [L'écran de Skraft](fr/screen.md) · [The Skraft window](en/screen.md)
+- [La palette de commandes](fr/palette.md) · [The command palette](en/palette.md)
 - [Le principe de modélisation](fr/modelling.md) · [How Skraft models](en/modelling.md)
+- [Fichiers et documents](fr/files.md) · [Files and documents](en/files.md)
+
+### Modélisation · `ribbon.workspace.modelling`
+
+#### Construire › Dessiner · `ribbon.tab.build` › `ribbon.group.draw`
+
 - [Dessiner une boîte](fr/box.md) · [Drawing a box](en/box.md)
 - [Dessiner un cylindre](fr/cylinder.md) · [Drawing a cylinder](en/cylinder.md)
 - [Dessiner un prisme](fr/prism.md) · [Drawing a prism](en/prism.md)
 - [Dessiner une pièce tournée](fr/turn.md) · [Drawing a turned part](en/turn.md)
+
+#### Construire › Manipuler · `ribbon.tab.build` › `ribbon.group.handle`
+
 - [Faire pivoter](fr/rotate.md) · [Rotating](en/rotate.md)
 - [Copier en ligne, en grille, répartir](fr/copies.md) · [Copying in line, in a grid, distributing](en/copies.md)
+
+#### Construire › Remodeler · `ribbon.tab.build` › `ribbon.group.reshape`
+
 - [Étirer](fr/stretch.md) · [Stretching](en/stretch.md)
 - [Réorienter](fr/reorient.md) · [Reorienting](en/reorient.md)
-- [Unir, soustraire, empreindre](fr/solid-tools.md) · [Union, subtraction, imprint](en/solid-tools.md)
 - [Arrondir et chanfreiner](fr/rounds.md) · [Rounds and chamfers](en/rounds.md)
-- [Grouper les corps](fr/bodies.md) · [Grouping bodies](en/bodies.md)
+- [Unir, soustraire, empreindre](fr/solid-tools.md) · [Union, subtraction, imprint](en/solid-tools.md)
+
+#### Construire › Apparence · `ribbon.tab.build` › `ribbon.group.appearance`
+
 - [Les matières](fr/materials.md) · [Materials](en/materials.md)
+
+#### Assembler · `ribbon.tab.assemble`
+
+- [Grouper les corps](fr/bodies.md) · [Grouping bodies](en/bodies.md)
+- [La bibliothèque](fr/library.md) · [The library](en/library.md)
+
+#### Inspecter · `ribbon.tab.inspect`
+
 - [Mesurer et tracer des guides](fr/measure.md) · [Measuring and drawing guides](en/measure.md)
 - [Couper la vue](fr/section.md) · [Cutting the view](en/section.md)
 - [Capturer une image](fr/capture.md) · [Capturing an image](en/capture.md)
-- [La vue](fr/view.md) · [The view](en/view.md)
-- [Éditer](fr/editing.md) · [Editing](en/editing.md)
-- [Fichiers et documents](fr/files.md) · [Files and documents](en/files.md)
-- [La bibliothèque](fr/library.md) · [The library](en/library.md)
+
+### Liste des pièces · `ribbon.workspace.parts`
+
+- [La liste des pièces](fr/parts.md) · [The parts list](en/parts.md)
+
+### Mise en plan · `ribbon.workspace.drawing`
+
 - [La mise en plan](fr/drawing.md) · [Drawing](en/drawing.md)
 - [Coter et annoter une feuille](fr/annotate.md) · [Dimensioning and annotating a sheet](en/annotate.md)
+
+### Dans tous les espaces de travail · `guide_site.part.everywhere`
+
+- [La vue](fr/view.md) · [The view](en/view.md)
+- [Éditer](fr/editing.md) · [Editing](en/editing.md)
 - [Pour aller plus loin](fr/advanced.md) · [Going further](en/advanced.md)
