@@ -111,6 +111,7 @@ page is in a part and every heading's French is its keys'.
 
 - [L'écran de Skraft](fr/screen.md) · [The Skraft window](en/screen.md)
 - [La palette de commandes](fr/palette.md) · [The command palette](en/palette.md)
+- [Taper des valeurs](fr/values.md) · [Typing values](en/values.md)
 - [Le principe de modélisation](fr/modelling.md) · [How Skraft models](en/modelling.md)
 - [Fichiers et documents](fr/files.md) · [Files and documents](en/files.md)
 

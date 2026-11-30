@@ -1,0 +1,78 @@
+<!-- src: 19143f6555aa -->
+# Typing values
+
+<!-- src: e8b474d30d9d -->
+While a tool is at work, a length, an angle or a number of copies is typed on the keyboard,
+without clicking anywhere. What you type is written in the “Measurements”, at the bottom right
+of the window, and in the preview's length bubbles; Enter applies it. What follows holds for
+every tool; each one's page says what it expects at each step.
+
+<!-- src: 2351ab1f65cf -->
+![A box's base: `600` typed for the first length, `@*2` for the second](../images/en/values-01-typing.png)
+
+<!-- src: a7c5025c8795 -->
+Each bubble shows the value typed for it, and a calculation shows its result there, in grey.
+The semicolon moves on to the next bubble. Until you press Enter, the preview still follows the
+mouse.
+
+<!-- src: 1be120ef5877 -->
+## Numbers and units
+
+<!-- src: 2c01d418a1d8 -->
+A bare number is in the document's unit: `18`. You can give another one: `18mm`, `1.8cm`,
+`2m`, `3in` or `3"`, `2ft` or `2'`, `1'6"`, `1yd`. Angles are in degrees: `45` or `45°`.
+
+<!-- src: 23b7947ecff3 -->
+The decimal separator follows the system: where it is a comma, `10,5` and `10.5` both read ten
+and a half.
+
+<!-- src: 6355fa63c77a -->
+## Several values
+
+<!-- src: e717dde47e41 -->
+When the tool expects several values (the two sides of a base, a base and its height), you
+separate them with a semicolon:
+
+<!-- src: ddd84cd67e26 -->
+- `600;400`: two values;
+- `;400`: an empty place keeps the current value, here the first one;
+- `600=`: the equals sign repeats the value, `600;600`; `50==` makes three of it;
+- values in excess are left out, with no error.
+
+<!-- src: d69a8f2a7370 -->
+## Calculations
+
+<!-- src: c82606d1e056 -->
+A value can be a calculation: `+`, `-`, `*`, `/` and parentheses.
+
+<!-- src: 1b70531b5ea5 -->
+- `600-2*18`: a shelf between two uprights 18 thick;
+- `@` is the current value, the one the mouse gives: `@/2` for its half, `@+19`;
+- `min(@; 300)` and `max(@; 300)`: the smaller or the larger of the values;
+- `floor(@; 12; 15; 18; 22)`: the largest of the values 12, 15, 18 and 22 not over the current
+  value, to land on a thickness sold in shops; `ceil` takes the smallest one that reaches it.
+
+<!-- src: 65c4aa845cab -->
+Units are checked: `2m*3` reads, `2m*3m` is refused.
+
+<!-- src: 39b9d1e41b3a -->
+## What some tools take besides
+
+<!-- src: 0dd15992e28d -->
+- A letter after the number, depending on the tool: the shapes' “Offset” `3x` and “Fillet”
+  `5r`, a number of copies `5x` for the copies.
+- A point: `[100;0;50]` gives its coordinates in the axes of the context open; `<100;0;50>` the
+  offset from the starting point, for a move.
+
+<!-- src: 4d8b6601bd03 -->
+## When what you type is refused
+
+<!-- src: 4e7c62aa7dce -->
+Nothing is applied, and a message says what is wrong, for instance:
+
+<!-- src: 5e770cff5a97 -->
+- “division by zero”;
+- “incompatible units”: `2m*3m`;
+- “missing closing parenthesis”;
+- “min: at least two values”: `min(8)`;
+- “floor: no value fits”: none of the values offered falls under the current value.
