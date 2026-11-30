@@ -119,7 +119,7 @@ page is in a part and every heading's French is its keys'.
 
 #### Construire › Dessiner · `ribbon.tab.build` › `ribbon.group.draw`
 
-- [Dessiner une boîte](fr/box.md) · [Drawing a box](en/box.md)
+- [Boîte](fr/box.md) · [Box](en/box.md)
 - [Dessiner un cylindre](fr/cylinder.md) · [Drawing a cylinder](en/cylinder.md)
 - [Dessiner un prisme](fr/prism.md) · [Drawing a prism](en/prism.md)
 - [Dessiner une pièce tournée](fr/turn.md) · [Drawing a turned part](en/turn.md)
