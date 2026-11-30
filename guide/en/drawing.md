@@ -1,7 +1,7 @@
 <!-- src: 48280d707cc1 -->
 # Drawing
 
-<!-- src: 1e93ad5415fc -->
+<!-- src: 949e60295f87 -->
 The “Drawing” workspace puts the model on sheets to print: front, top and side views,
 dimensioned, with a title block. The model does not change there: a view shows it as it is, and
 follows its changes.
@@ -9,11 +9,11 @@ follows its changes.
 <!-- src: 8fc18122479c -->
 ## Switching to drawing
 
-<!-- src: feb3290be75d -->
+<!-- src: f14a13cf20f1 -->
 The ribbon's first button, which bears the workspace's name, opens the list of workspaces:
 choose “Drawing”.
 
-<!-- src: 48b6ac30c584 -->
+<!-- src: 5b56732cffae -->
 ![The list of workspaces](../images/en/drawing-01-workspace.png)
 
 <!-- src: cb18e51e90ad -->
