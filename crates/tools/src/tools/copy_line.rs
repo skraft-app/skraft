@@ -198,7 +198,7 @@ impl Tool for CopyLineTool {
 
     /// OCL's `STATE_SELECT` and `STATE_HANDLE` alike.
     fn cursor(&self, cx: &Cx<'_>) -> Option<crate::tools::Cursor> {
-        self.base.cursor(cx, crate::tools::Cursor::SelectCopyLine, crate::tools::Cursor::SelectCopyLine)
+        self.base.cursor(cx, crate::tools::Cursor::CopyLine, crate::tools::Cursor::CopyLine)
     }
 
     fn input(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {

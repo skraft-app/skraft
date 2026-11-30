@@ -88,7 +88,7 @@ impl Tool for ImprintTool {
     }
 
     fn cursor(&self, _cx: &Cx<'_>) -> Option<Cursor> {
-        Some(if self.set().gathering { Cursor::SelectPlusMinus } else { Cursor::SelectPart })
+        Some(if self.set().gathering { Cursor::SelectPlusMinus } else { Cursor::Imprint })
     }
 
     fn input(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {

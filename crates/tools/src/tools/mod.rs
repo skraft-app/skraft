@@ -1325,21 +1325,19 @@ pub enum DragClicks {
     PressAndRelease,
 }
 
-/// A mouse cursor of the app, as OpenCutList's (`SmartCursorManager`): the tool's at its step,
-/// the app drawing it (docs/ui/cursors.md). None: the system's.
+/// A mouse cursor of the app, drawn by it (docs/ui/cursors.md): the pointer and a badge
+/// telling the tool, or an instrument's tip (pencil, brush, pipette). None: the system's.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Cursor {
-    /// The arrow (Select, a step that picks with no cursor of its own).
+    /// The arrow alone (Select).
     Select,
-    /// The pick step of a tool acting on parts (OCL's `STATE_SELECT`).
-    SelectPart,
-    /// Shift held while picking: adding or removing (`STATE_SELECT_MULTIPLE`).
+    /// Shift held while picking: adding or removing (OCL's `STATE_SELECT_MULTIPLE`).
     SelectPlusMinus,
     /// A selection rectangle dragged (`STATE_SELECT_RECT`).
     SelectRect,
-    SelectCopyLine,
-    SelectCopyGrid,
-    SelectDistribute,
+    /// What is under the pointer is not taken by the tool (a linked body, docs/model/bodies.md#links).
+    Refused,
+    /// Stretch, ported from OpenCutList, its own badge.
     SelectStretch,
     /// The booleans: the target (a), then the tool part (b).
     SelectUniteA,
@@ -1348,32 +1346,54 @@ pub enum Cursor {
     SelectSubtractB,
     SelectIntersectA,
     SelectIntersectB,
-    /// Moving (Move), copying (Move with its copy toggle).
+    /// The pointer and the tool's ribbon icon; `…Copy` with the copy toggle.
+    CopyLine,
+    CopyGrid,
+    Distribute,
     Move,
     MoveCopy,
-    /// The shape tools' first steps, then their height (OCL's `STATE_PULL`).
+    Rotate,
+    RotateCopy,
+    Erase,
+    Measure,
+    Section,
+    Profile,
+    Round,
+    Chamfer,
+    Reorient,
+    Imprint,
+    Capture,
+    /// The shape tools' height (OCL's `STATE_PULL`).
+    Pull,
+    /// The drawing sheet's tools (docs/ui/drawing.md): dimensions, views placed, texts.
+    DimLinear,
+    DimRadius,
+    DimDiameter,
+    DimAngle,
+    PlaceView,
+    ProjectView,
+    Text,
+    /// Instruments: the shape tools' and the sheet's pencils, Paint's brush (occurrences,
+    /// faces), its pipette (docs/render/look.md).
     PencilRectangle,
     PencilCircle,
     PencilPolygon,
-    Pull,
-    /// Paint: occurrences, faces; its pipette (docs/render/look.md).
+    PencilLine,
     PaintPart,
     PaintFace,
     Picker,
-    /// What is under the pointer is not taken by the tool (a linked body, docs/model/bodies.md#links).
-    Refused,
 }
 
 impl Cursor {
     /// Every cursor.
-    pub const ALL: [Cursor; 24] = [
+    pub const ALL: [Cursor; 42] = [
         Cursor::Select,
-        Cursor::SelectPart,
         Cursor::SelectPlusMinus,
         Cursor::SelectRect,
-        Cursor::SelectCopyLine,
-        Cursor::SelectCopyGrid,
-        Cursor::SelectDistribute,
+        Cursor::Refused,
+        Cursor::CopyLine,
+        Cursor::CopyGrid,
+        Cursor::Distribute,
         Cursor::SelectStretch,
         Cursor::SelectUniteA,
         Cursor::SelectUniteB,
@@ -1383,14 +1403,32 @@ impl Cursor {
         Cursor::SelectIntersectB,
         Cursor::Move,
         Cursor::MoveCopy,
+        Cursor::Rotate,
+        Cursor::RotateCopy,
+        Cursor::Erase,
+        Cursor::Measure,
+        Cursor::Section,
+        Cursor::Profile,
+        Cursor::Round,
+        Cursor::Chamfer,
+        Cursor::Reorient,
+        Cursor::Imprint,
+        Cursor::Capture,
+        Cursor::Pull,
+        Cursor::DimLinear,
+        Cursor::DimRadius,
+        Cursor::DimDiameter,
+        Cursor::DimAngle,
+        Cursor::PlaceView,
+        Cursor::ProjectView,
+        Cursor::Text,
         Cursor::PencilRectangle,
         Cursor::PencilCircle,
         Cursor::PencilPolygon,
-        Cursor::Pull,
+        Cursor::PencilLine,
         Cursor::PaintPart,
         Cursor::PaintFace,
         Cursor::Picker,
-        Cursor::Refused,
     ];
 }
 

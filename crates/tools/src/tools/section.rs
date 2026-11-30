@@ -171,6 +171,10 @@ impl Tool for SectionTool {
         if self.placing.is_none() { DragClicks::PressAndRelease } else { DragClicks::Release }
     }
 
+    fn cursor(&self, _cx: &Cx<'_>) -> Option<super::Cursor> {
+        Some(super::Cursor::Section)
+    }
+
     fn busy(&self) -> bool {
         self.placing.is_some()
     }

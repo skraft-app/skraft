@@ -190,7 +190,7 @@ impl Tool for MoveTool {
 
     fn cursor(&self, cx: &Cx<'_>) -> Option<crate::tools::Cursor> {
         Some(if self.picking() {
-            self.picker.cursor(cx, crate::tools::Cursor::SelectPart)
+            self.picker.cursor(cx, crate::tools::Cursor::Move)
         } else if self.copy {
             crate::tools::Cursor::MoveCopy
         } else {

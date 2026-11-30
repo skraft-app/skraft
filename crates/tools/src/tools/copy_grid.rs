@@ -258,7 +258,7 @@ impl Tool for CopyGridTool {
 
     /// OCL's `STATE_SELECT` and `STATE_HANDLE` alike.
     fn cursor(&self, cx: &Cx<'_>) -> Option<crate::tools::Cursor> {
-        self.base.cursor(cx, crate::tools::Cursor::SelectCopyGrid, crate::tools::Cursor::SelectCopyGrid)
+        self.base.cursor(cx, crate::tools::Cursor::CopyGrid, crate::tools::Cursor::CopyGrid)
     }
 
     fn input(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {

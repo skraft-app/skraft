@@ -398,7 +398,12 @@ impl Tool for BlendTool {
     }
 
     fn cursor(&self, _: &Cx<'_>) -> Option<crate::tools::Cursor> {
-        self.refused.as_ref().map(|_| crate::tools::Cursor::Refused)
+        use crate::tools::Cursor;
+        Some(match (&self.refused, self.blend) {
+            (Some(_), _) => Cursor::Refused,
+            (None, Blend::Round) => Cursor::Round,
+            (None, Blend::Chamfer) => Cursor::Chamfer,
+        })
     }
 
     fn status(&self) -> String {

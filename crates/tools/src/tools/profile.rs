@@ -716,6 +716,10 @@ impl Tool for ProfileTool {
         }
     }
 
+    fn cursor(&self, _cx: &Cx<'_>) -> Option<super::Cursor> {
+        Some(super::Cursor::Profile)
+    }
+
     fn busy(&self) -> bool {
         matches!(self.state, State::Moving { .. })
     }
