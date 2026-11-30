@@ -1,0 +1,25 @@
+{
+  "summary": "A board and a disc crossing: only what is in both is kept, a quarter disc (guide/fr/intersection.md).",
+  "steps": [
+    { "call": "view.camera", "params": { "perspective": true, "eye": [600, -700, 700], "target": [50, 50, 0] } },
+    { "note": "A disc 300 in radius, 18 thick, centred on the origin.",
+      "call": "tool.input", "params": { "inputs": [{ "tool": "cylinder" }, { "click": { "at": [0, 0, 0] } }, { "vcb": "300;18" }, { "tool": "select" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "note": "A board, 300 × 300, 18 thick, from the disc's centre: a quarter of it inside the disc.",
+      "call": "tool.input", "params": { "inputs": [{ "tool": "cuboid" }, { "click": { "at": [0, 0, 18] } }, { "click": { "at": [300, 300, 18] } }, { "vcb": "-18" }, { "tool": "select" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "call": "model.geometry", "params": { "volume": false }, "expect": { "/total": 2 } },
+    { "shot": "intersection-01-parts" },
+    { "call": "tool.input", "params": { "inputs": [{ "tool": "intersection" }] } },
+    { "shot": "intersection-02-tool", "around": ["ribbon_label:modelling/build/reshape", "ribbon:tool.intersection"], "mark": ["ribbon:tool.intersection"] },
+    { "shot": "intersection-04-options", "around": "tool_card",
+      "number": ["option:scope:all", "option:scope:this", "option:keep_targets", "option:keep_tools", "option:drop_unused"] },
+    { "note": "The board as A (its corner outside the disc), the disc as B: done at the click.",
+      "call": "tool.input", "params": { "inputs": [{ "click": { "at": [280, 280, 18] } }, { "click": { "at": [-200, -100, 18] } }, { "tool": "select" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "note": "One part left: the quarter disc.",
+      "call": "model.geometry", "expect": { "/total": 1, "/parts/0/dims": [300, 300, 18] } },
+    { "call": "context.select", "params": { "ids": [] } },
+    { "shot": "intersection-03-quarter" }
+  ]
+}

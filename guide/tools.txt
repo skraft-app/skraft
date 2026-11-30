@@ -18,9 +18,9 @@ tool.stretch       stretch
 tool.reorient      reorient
 tool.round         round
 tool.chamfer       chamfer
-tool.union         solid-tools   waiting
-tool.difference    solid-tools   waiting
-tool.intersection  solid-tools   waiting
+tool.union         union         say: tool.boolean
+tool.difference    difference    say: tool.boolean
+tool.intersection  intersection  say: tool.boolean
 tool.paint         materials     waiting
 tool.sample        materials     waiting
 tool.measure       measure       waiting

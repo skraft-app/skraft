@@ -1,5 +1,5 @@
 {
-  "summary": "A board drilled by a cylinder subtracted from it (guide/fr/solid-tools.md).",
+  "summary": "A board drilled by a cylinder subtracted from it (guide/fr/difference.md).",
   "steps": [
     { "call": "view.camera", "params": { "perspective": true, "eye": [650, -500, 600], "target": [130, 100, 0] } },
     { "note": "A board, 300 × 200, 18 thick.",
@@ -10,16 +10,18 @@
     { "call": "app.wait", "params": { "idle": true } },
     { "call": "model.geometry", "params": { "volume": false }, "expect": { "/total": 2 } },
     { "call": "context.select", "params": { "ids": [] } },
-    { "shot": "subtract-01-parts" },
+    { "shot": "difference-01-parts" },
     { "call": "tool.input", "params": { "inputs": [{ "tool": "difference" }] } },
-    { "shot": "subtract-02-tool", "around": ["ribbon_label:modelling/build/reshape", "ribbon:tool.difference"], "mark": ["ribbon:tool.difference"] },
+    { "shot": "difference-02-tool", "around": ["ribbon_label:modelling/build/reshape", "ribbon:tool.difference"], "mark": ["ribbon:tool.difference"] },
+    { "shot": "difference-05-options", "around": "tool_card",
+      "number": ["option:scope:all", "option:scope:this", "option:keep_targets", "option:keep_tools", "option:drop_unused"] },
     { "note": "The board as A, then the pointer on the cylinder, B: shown as the machining it will be.",
       "call": "tool.input", "params": { "inputs": [{ "click": { "at": [50, 50, 18] } }, { "hover": { "at": [150, 100, 48] } }] } },
-    { "shot": "subtract-03-picking", "around": "view" },
+    { "shot": "difference-03-picking", "around": "view" },
     { "call": "tool.input", "params": { "inputs": [{ "click": { "at": [150, 100, 48] } }, { "tool": "select" }] } },
     { "call": "app.wait", "params": { "idle": true } },
     { "note": "One part left: the board, its hole a machining of it.",
       "call": "model.geometry", "expect": { "/total": 1, "/parts/0/volume": 1057380.533, "/parts/0/bodies/1/sign": "negative" } },
-    { "shot": "subtract-04-drilled" }
+    { "shot": "difference-04-drilled" }
   ]
 }

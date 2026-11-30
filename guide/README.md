@@ -138,7 +138,9 @@ page is in a part and every heading's French is its keys'.
 - [Réorienter](fr/reorient.md) · [Reorient](en/reorient.md)
 - [Arrondir](fr/round.md) · [Round](en/round.md)
 - [Chanfreiner](fr/chamfer.md) · [Chamfer](en/chamfer.md)
-- [Unir, soustraire, empreindre](fr/solid-tools.md) · [Union, subtraction, imprint](en/solid-tools.md)
+- [Unir](fr/union.md) · [Unite](en/union.md)
+- [Soustraire](fr/difference.md) · [Subtract](en/difference.md)
+- [Intersecter](fr/intersection.md) · [Intersect](en/intersection.md)
 
 #### Construire › Apparence · `ribbon.tab.build` › `ribbon.group.appearance`
 
@@ -148,6 +150,7 @@ page is in a part and every heading's French is its keys'.
 
 - [Grouper les corps](fr/bodies.md) · [Grouping bodies](en/bodies.md)
 - [La bibliothèque](fr/library.md) · [The library](en/library.md)
+- [Empreindre](fr/imprint.md) · [Imprint](en/imprint.md)
 
 #### Inspecter · `ribbon.tab.inspect`
 
