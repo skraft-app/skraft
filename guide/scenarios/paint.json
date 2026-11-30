@@ -1,5 +1,5 @@
 {
-  "summary": "A material made in the Materials panel, a tabletop painted with it (guide/fr/materials.md).",
+  "summary": "A material made in the Materials panel, a tabletop painted with it (guide/fr/paint.md).",
   "steps": [
     { "call": "view.camera", "params": { "perspective": true, "eye": [900, -700, 650], "target": [250, 200, 0] } },
     { "note": "A tabletop, 600 × 400, 20 thick: no material yet.",
@@ -19,6 +19,7 @@
     { "shot": "paint-02-material", "around": "card:view.materials", "mark": ["materials:6"] },
     { "call": "tool.input", "params": { "inputs": [{ "tool": "paint" }] } },
     { "shot": "paint-03-tool", "around": ["ribbon_label:modelling/build/appearance", "ribbon:tool.paint"], "mark": ["ribbon:tool.paint"] },
+    { "shot": "paint-05-options", "around": "tool_card", "number": ["option:pick_scope:context", "option:pick_scope:parts", "option:scope:all", "option:scope:this"] },
     { "note": "A click on the tabletop paints it.",
       "call": "tool.input", "params": { "inputs": [{ "click": { "at": [300, 200, 20] } }, { "tool": "select" }] } },
     { "call": "app.wait", "params": { "idle": true }, "window": true },
