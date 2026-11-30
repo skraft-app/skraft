@@ -1,5 +1,5 @@
 {
-  "summary": "A shelf entering an upright imprints a housing in it, which follows the shelf (guide/fr/solid-tools.md).",
+  "summary": "A shelf entering an upright imprints a housing in it, which follows the shelf (guide/fr/imprint.md).",
   "steps": [
     { "call": "view.camera", "params": { "perspective": true, "eye": [1550, -1450, 1450], "target": [130, 90, 330] } },
     { "note": "An upright, 18 × 300, 600 high.",

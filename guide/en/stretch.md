@@ -1,9 +1,15 @@
 <!-- src: 3e87a150e6ab -->
-# Stretching
+# Stretch
 
 <!-- src: 972994c9bf51 -->
-“Stretch” lengthens or shortens a part along one of its axes, without deforming what should
-keep its size: holes near the ends stay as far from the ends, a tenon keeps its length.
+“Stretch” lengthens or shortens a part along one of its axes, without deforming what must keep
+its size: holes near the ends stay at the same distance from the ends, a tenon keeps its length.
+
+<!-- src: e21b61bc588c -->
+Where: the “Build” tab, “Reshape” group. Shortcut: S.
+
+<!-- src: c1c2736dcbb4 -->
+## Step by step
 
 <!-- src: 26ba708ea9fe -->
 Here, a rail 600 long with a hole near each end.
@@ -11,29 +17,116 @@ Here, a rail 600 long with a hole near each end.
 <!-- src: 0f12d989fbb4 -->
 ![The rail and its two holes](../images/en/stretch-01-rail.png)
 
-<!-- src: 9064a04d2df5 -->
-1. In the “Build” tab, “Reshape” group, choose “Stretch”.
+<!-- src: e215bcaddced -->
+1. Choose “Stretch”.
 
 <!-- src: 6ad85ca62eee -->
    ![“Stretch” in the ribbon's “Reshape” group](../images/en/stretch-02-tool.png)
 
-<!-- src: cb8bd3882a3d -->
-2. Click the part. A grip shows at the end of each of its axes, in the axis's colour, and a
-   cutting plane crosses its middle: that is where the material lengthens.
+<!-- src: 1b180e96cf40 -->
+2. Click the part. When parts are already selected, the tool takes them. A grip shows on each
+   face of its box, in the axis's colour, and a cutting plane crosses it in its middle: that is
+   where the material lengthens.
 
 <!-- src: 9a363465e470 -->
-   ![The red grip of the right end, under the pointer, and the cutting plane](../images/en/stretch-03-grips.png)
+   ![The red grip at the right end, under the pointer, and the cutting plane](../images/en/stretch-03-grips.png)
 
-<!-- src: 69b8c5df99ef -->
-3. Click the red grip of the end to pull, here the right one: the length follows the red
-   axis.
-4. Type the new length: `800`, then Enter. With the “Measure” “Overall”, it is the whole
-   length; with “Offset”, how much the part lengthens.
+<!-- src: de179a2bb4fc -->
+3. Click the red grip at the end to pull, here the right one: the length follows the red axis,
+   the opposite end stays in place.
+4. Type the new length: `800`, then Enter. With the “Measure” “Overall”, it is the whole length;
+   with “Offset”, how much the part grows.
 
 <!-- src: 3d0b8301ca28 -->
    ![The rail stretched to 800: each hole stayed 50 from its end](../images/en/stretch-04-stretched.png)
 
-<!-- src: 0736b16cb81c -->
-The cutting plane can be moved by dragging it, more added (the copy key held) or taken off:
-each piece between two planes moves as much, and only the material crossing a plane
-lengthens. “Centered”, in the options, moves both ends apart as much.
+<!-- src: 35a341bc0d49 -->
+The cutting planes divide the part into sections: each section shifts by its share, and only
+the material crossing a plane lengthens. You can move a plane by dragging it, add one (copy key
+held) or remove one (the other key held). A grip between two planes moves the material between
+them, the whole length kept.
+
+<!-- src: 8638e33fd08a -->
+## Typing dimensions
+
+<!-- src: 8c88326791f5 -->
+Values are written in the “Measurements”, without clicking anywhere, and Enter applies them
+([Typing values](values.md)).
+
+<!-- src: 70e7c038b399 -->
+- **The length**: `800`, the “Overall length” with the “Measure” “Overall”, or how much the part
+  grows (“Offset”) with “Offset”.
+- **A grip between two planes**: the distance the material moves.
+
+<!-- src: a6b0c2d92780 -->
+## The options
+
+<!-- src: 7ccc7169c6ff -->
+They show in the tool's cards, under the ribbon, and are kept from one time to the next.
+
+<!-- src: 8b1c8542a878 -->
+![The options of “Stretch”, numbered as below](../images/en/stretch-05-options.png)
+
+<!-- src: cf6995d0fe5f -->
+1. **“Selection”: “Context”**: a click takes the part or the assembly under the pointer, at the
+   level of the context open.
+2. **“Selection”: “Parts”**: a click takes the part under the pointer, at any depth; several
+   parts must be in one assembly.
+3. **“Measure”: “Overall”**: the value is the part's whole length along the axis.
+4. **“Measure”: “Offset”**: the value is how far the face pulled moves.
+5. **“Axes”: “Model”**: stretch along the model's axes.
+6. **“Axes”: “Context”**: along the axes of the assembly holding the part.
+7. **“Axes”: “Instance”**: along the part's own axes, even turned; it is the default.
+8. **“Centered”**: both ends move apart by as much.
+
+<!-- src: da5c542216c3 -->
+When the part has several instances, one more option shows, the “Scope”: “All Instances”
+stretches the part itself, and all its instances change; “This One” stretches only the instances
+chosen, which become a part of their own.
+
+<!-- src: 033ee144f2c9 -->
+## The keys
+
+<!-- src: ee1f0a7847f6 -->
+On Mac, the copy key is Option and the other key Cmd; elsewhere, Ctrl and Alt.
+
+<!-- src: 7f812786cf6c -->
+| Step | Key | Effect |
+|---|---|---|
+| Picking the part | Shift + click | Add or remove a part; release Shift to go on |
+| Picking the part | drag | Rectangle: to the right, what it holds; to the left, what it touches |
+| Grips | → ← ↑ | Lock the red, green or blue axis |
+| Grips | Option held | Click to add a cutting plane |
+| Grips | Cmd held | Click a cutting plane to remove it |
+| Grips | drag a cutting plane | Move it; up to the part's edge, remove it |
+| Grips, stretching | Cmd, short press | Toggle the “Scope”: “This One” |
+| Stretching | Option | Toggle “Centered” |
+| Stretching | Shift, double click | Take the last dimension again |
+| Inner grip | Shift held | Take the start point elsewhere |
+| Any | Tab | Switch to the other “Measure” |
+| Any | Escape | Go back one step; at the start, let the selection go |
+| Any | Enter | Apply the value typed |
+
+<!-- src: 70ba92152688 -->
+Removing an axis's last cutting plane locks the stretch along that axis: a padlock shows at the
+axis's end; clicking it unlocks it.
+
+<!-- src: af1b7967e28a -->
+## Good to know
+
+<!-- src: 23c4e99d36fb -->
+- The cutting planes are kept with the part: they are in the same place next time.
+- A section does not shrink past 1 mm before touching the next one.
+- “120 is less than the minimum length of 200”: the length typed would crush sections.
+- “120 exceeds the maximum compression of 80”: the “Offset” typed shortens more than the part
+  can.
+- “Invalid length: abc”: the value typed is no length.
+- “Locked: a turned body only stretches along its axis”.
+- “No material lies wholly between these two cutting planes: the handle has nothing to move”.
+
+<!-- src: 77c43a270dc4 -->
+## See also
+
+<!-- src: 9790f224ac45 -->
+- [Reorient](reorient.md): change a part's axes, so what “Stretch” lengthens.
+- [How Skraft models](modelling.md): parts, instances, “Make Unique”.

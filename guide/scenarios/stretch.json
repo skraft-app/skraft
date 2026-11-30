@@ -21,6 +21,8 @@
     { "note": "The rail: its grips, one on each face, and a cutter across its middle; the pointer on the grip of its right end, along red.",
       "call": "tool.input", "params": { "inputs": [{ "click": { "at": [300, 40, 20] } }, { "hover": { "at": [600, 40, 10] } }] } },
     { "shot": "stretch-03-grips", "around": "view" },
+    { "shot": "stretch-05-options", "around": "tool_card",
+      "number": ["option:pick_scope:context", "option:pick_scope:parts", "option:measure:overall", "option:measure:offset", "option:axes:active", "option:axes:context", "option:axes:entity", "option:centered"] },
     { "note": "The grip at its right end, then its overall length typed: 800.",
       "call": "tool.input", "params": { "inputs": [{ "click": { "at": [600, 40, 10] } }, { "vcb": "800" }, { "tool": "select" }] } },
     { "call": "app.wait", "params": { "idle": true } },

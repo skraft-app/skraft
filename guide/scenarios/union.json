@@ -1,5 +1,5 @@
 {
-  "summary": "Two boards in an L made one part (guide/fr/solid-tools.md).",
+  "summary": "Two boards in an L made one part (guide/fr/union.md).",
   "steps": [
     { "call": "view.camera", "params": { "perspective": true, "eye": [700, -520, 650], "target": [140, 120, 0] } },
     { "note": "Two boards, 300 × 60 and 60 × 300, 18 thick, crossing at a corner.",
@@ -11,6 +11,8 @@
     { "shot": "union-01-boards" },
     { "call": "tool.input", "params": { "inputs": [{ "tool": "union" }] } },
     { "shot": "union-02-tool", "around": ["ribbon_label:modelling/build/reshape", "ribbon:tool.union"], "mark": ["ribbon:tool.union"] },
+    { "shot": "union-04-options", "around": "tool_card",
+      "number": ["option:scope:all", "option:scope:this", "option:keep_targets", "option:keep_tools", "option:drop_unused"] },
     { "note": "One board as A, the other as B: done at the click.",
       "call": "tool.input", "params": { "inputs": [{ "click": { "at": [250, 30, 18] } }, { "click": { "at": [30, 250, 18] } }, { "tool": "select" }] } },
     { "call": "app.wait", "params": { "idle": true } },

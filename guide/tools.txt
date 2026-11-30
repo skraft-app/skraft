@@ -14,13 +14,13 @@ tool.rotate        rotate
 tool.copy_line     copy-line      say: tool.handle
 tool.copy_grid     copy-grid      say: tool.handle
 tool.distribute    distribute
-tool.stretch       stretch       waiting
-tool.reorient      reorient      waiting
-tool.round         rounds        waiting
-tool.chamfer       rounds        waiting
-tool.union         solid-tools   waiting
-tool.difference    solid-tools   waiting
-tool.intersection  solid-tools   waiting
+tool.stretch       stretch
+tool.reorient      reorient
+tool.round         round
+tool.chamfer       chamfer
+tool.union         union         say: tool.boolean
+tool.difference    difference    say: tool.boolean
+tool.intersection  intersection  say: tool.boolean
 tool.paint         materials     waiting
 tool.sample        materials     waiting
 tool.measure       measure       waiting

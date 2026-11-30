@@ -8,6 +8,8 @@
     { "call": "context.select", "params": { "ids": [] } },
     { "call": "tool.input", "params": { "inputs": [{ "tool": "chamfer" }] } },
     { "shot": "chamfer-01-tool", "around": ["ribbon_label:modelling/build/reshape", "ribbon:tool.chamfer"], "mark": ["ribbon:tool.chamfer"] },
+    { "shot": "chamfer-03-options", "around": "tool_card",
+      "number": ["option:size"] },
     { "note": "Its two short top edges clicked, the distance typed, Enter.",
       "call": "tool.input", "params": { "inputs": [{ "click": { "at": [0, 200, 20] } }, { "click": { "at": [600, 200, 20] } }, { "vcb": "10" }, { "key": { "name": "enter" } }, { "tool": "select" }] } },
     { "call": "app.wait", "params": { "idle": true } },
