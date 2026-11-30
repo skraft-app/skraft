@@ -4,26 +4,106 @@
 garder sa taille : des trous près des bouts restent à la même distance des bouts, un tenon
 garde sa longueur.
 
+Où : onglet « Construire », groupe « Remodeler ». Raccourci : S.
+
+## Pas à pas
+
 Ici, une traverse de 600 percée d'un trou près de chaque bout.
 
 ![La traverse et ses deux trous](../images/fr/stretch-01-rail.png)
 
-1. Dans l'onglet « Construire », groupe « Remodeler », choisir « Étirer ».
+1. Choisir « Étirer ».
 
    ![« Étirer » dans le groupe « Remodeler » du ruban](../images/fr/stretch-02-tool.png)
 
-2. Cliquer la pièce. Une poignée apparaît au bout de chacun de ses axes, de la couleur de
-   l'axe, et un plan de coupe la traverse en son milieu : c'est là que la matière s'allonge.
+2. Cliquer la pièce. Si des pièces sont déjà sélectionnées, l'outil les prend. Une poignée
+   apparaît sur chaque face de sa boîte, de la couleur de l'axe, et un plan de coupe la
+   traverse en son milieu : c'est là que la matière s'allonge.
 
    ![La poignée rouge du bout droit, sous le pointeur, et le plan de coupe](../images/fr/stretch-03-grips.png)
 
 3. Cliquer la poignée rouge du bout à tirer, ici celui de droite : la longueur suit l'axe
-   rouge.
+   rouge, le bout opposé reste en place.
 4. Taper la nouvelle longueur : `800`, puis Entrée. Avec la « Mesure » « Hors-tout », c'est la
    longueur totale ; avec « Décalage », ce dont la pièce s'allonge.
 
    ![La traverse étirée à 800 : chaque trou est resté à 50 de son bout](../images/fr/stretch-04-stretched.png)
 
-On peut déplacer le plan de coupe en le tirant, en ajouter (touche de copie maintenue) ou en
-retirer : chaque morceau entre deux plans se décale d'autant, et seule la matière qui traverse
-un plan s'allonge. « Centré », dans les options, fait s'écarter les deux bouts d'autant.
+Les plans de coupe partagent la pièce en tronçons : chaque tronçon se décale d'autant, et seule
+la matière qui traverse un plan s'allonge. On peut déplacer un plan en le tirant, en ajouter
+(touche de copie maintenue) ou en retirer (l'autre touche maintenue). Une poignée entre deux
+plans déplace la matière qui est entre eux, la longueur totale gardée.
+
+## Taper les cotes
+
+Les valeurs s'écrivent dans les « Mesures », sans cliquer nulle part, et Entrée les applique
+([Taper des valeurs](values.md)).
+
+- **La longueur** : `800`, la « Cote hors-tout » avec la « Mesure » « Hors-tout », ou ce dont
+  la pièce s'allonge (« Décalage ») avec « Décalage ».
+- **Une poignée entre deux plans** : la distance dont la matière se déplace.
+
+## Les options
+
+Elles s'affichent dans les cartes de l'outil, sous le ruban, et se gardent d'une fois sur
+l'autre.
+
+![Les options d'« Étirer », numérotées comme ci-dessous](../images/fr/stretch-05-options.png)
+
+1. **« Sélection » : « Contexte »** : un clic prend la pièce ou l'assemblage sous le pointeur,
+   au niveau du contexte ouvert.
+2. **« Sélection » : « Pièces »** : un clic prend la pièce sous le pointeur, à toute
+   profondeur ; plusieurs pièces doivent être dans un même assemblage.
+3. **« Mesure » : « Hors-tout »** : la valeur est la longueur totale de la pièce le long de
+   l'axe.
+4. **« Mesure » : « Décalage »** : la valeur est ce dont la face tirée se déplace.
+5. **« Axes » : « Modèle »** : étirer le long des axes du modèle.
+6. **« Axes » : « Contexte »** : le long des axes de l'assemblage qui contient la pièce.
+7. **« Axes » : « Exemplaire »** : le long des axes de la pièce elle-même, même tournée ;
+   c'est le réglage par défaut.
+8. **« Centré »** : les deux bouts s'écartent d'autant.
+
+Quand la pièce a plusieurs exemplaires, une option de plus s'affiche, la « Portée » : « Tous
+les exemplaires » étire la pièce elle-même, et tous ses exemplaires changent ; « Celui-ci »
+n'étire que les exemplaires choisis, qui deviennent une pièce à part.
+
+## Les touches
+
+Sur Mac, la touche de copie est Option et l'autre touche Cmd ; ailleurs, Ctrl et Alt.
+
+| Étape | Touche | Effet |
+|---|---|---|
+| Choix de la pièce | Maj + clic | Ajouter ou retirer une pièce ; relâcher Maj pour la suite |
+| Choix de la pièce | glisser | Rectangle : vers la droite, ce qu'il contient ; vers la gauche, ce qu'il touche |
+| Poignées | → ← ↑ | Bloquer l'axe rouge, vert ou bleu |
+| Poignées | Option maintenue | Cliquer pour ajouter un plan de coupe |
+| Poignées | Cmd maintenue | Cliquer un plan de coupe pour le supprimer |
+| Poignées | glisser un plan de coupe | Le déplacer ; jusqu'au bord de la pièce, le supprimer |
+| Poignées, étirement | Cmd, appui bref | Basculer la « Portée » : « Celui-ci » |
+| Étirement | Option | Basculer « Centré » |
+| Étirement | Maj, double-clic | Reprendre la dernière cote |
+| Poignée intérieure | Maj maintenue | Prendre le point de départ ailleurs |
+| Toutes | Tab | Passer à l'autre « Mesure » |
+| Toutes | Échap | Revenir d'une étape ; au début, lâcher la sélection |
+| Toutes | Entrée | Appliquer la valeur tapée |
+
+Supprimer le dernier plan de coupe d'un axe bloque l'étirement le long de cet axe : un cadenas
+s'affiche au bout de l'axe ; le cliquer le débloque.
+
+## Bon à savoir
+
+- Les plans de coupe se gardent avec la pièce : ils sont à la même place la fois suivante.
+- Un tronçon ne se comprime pas au-delà de 1 mm avant de toucher le suivant.
+- « 120 est inférieure à la longueur minimale de 200 » : la longueur tapée écraserait des
+  tronçons.
+- « 120 dépasse la compression maximale de 80 » : le « Décalage » tapé raccourcit plus que la
+  pièce ne le peut.
+- « Longueur invalide : abc » : la valeur tapée n'est pas une longueur.
+- « Bloqué : un corps tourné ne s'étire que le long de son axe ».
+- « Aucune matière n'est entièrement entre ces deux plans de coupe : la poignée n'a rien à
+  déplacer ».
+
+## Voir aussi
+
+- [Réorienter](reorient.md) : changer les axes d'une pièce, donc ce que « Étirer » allonge.
+- [Le principe de modélisation](modelling.md) : pièces, exemplaires, « Rendre unique ».

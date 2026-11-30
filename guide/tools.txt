@@ -14,7 +14,7 @@ tool.rotate        rotate
 tool.copy_line     copy-line      say: tool.handle
 tool.copy_grid     copy-grid      say: tool.handle
 tool.distribute    distribute
-tool.stretch       stretch       waiting
+tool.stretch       stretch
 tool.reorient      reorient      waiting
 tool.round         rounds        waiting
 tool.chamfer       rounds        waiting
