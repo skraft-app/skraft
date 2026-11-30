@@ -182,9 +182,15 @@ the version the web runs. `apps/guide-site` (`skraft-guide-site <out>`, run by
   a sheet in its double frame, a section's number in a box, the images framed by a rule;
 - an id on every heading, from its words (`#3-placer-les-tablettes`): a link leads to a
   section;
-- a contents page per language, the pages in the order of `guide/README.md`'s « Pages » (a
-  test checks every page is there), and `guide/index.html` sending the reader to their
-  browser's language if the guide has it, else English.
+- the contents, by part: `guide/README.md`'s « Pages » in parts, the ribbon's (a workspace,
+  then a tab and its group), each heading's words from the catalog keys it names, so in each
+  language (`ribbon.workspace.modelling`, `ribbon.tab.build` › `ribbon.group.draw`;
+  `guide_site.part.*` for the parts that are no workspace); the site fails when a heading's
+  French is not its keys', and a test when a page is in no part;
+- a contents page per language, the parts and their pages numbered in that order, and a menu
+  beside each page — the same parts, the page shown lit, kept in sight while the page scrolls
+  (under it on a phone) —; `guide/index.html` sending the reader to their browser's language
+  if the guide has it, else English.
 
 « Guide d'utilisation » (`app.guide`, the File menu, the command palette) opens
 `try.skraft.app/guide/<language>/` in the browser, in the interface's language if the guide has

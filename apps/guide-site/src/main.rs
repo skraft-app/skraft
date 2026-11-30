@@ -6,7 +6,8 @@
 //!
 //! The pages are the guide's Markdown as it is: a link to another page (`screen.md`) leads to
 //! its HTML, an image keeps its path (`../images/<language>/…`), a translation's marks stay
-//! HTML comments. The pages' order is the guide's contents (`guide/README.md`, its « Pages »).
+//! HTML comments. The pages' order and parts are the guide's contents (`guide/README.md`, its
+//! « Pages »): the contents page lists them by part, and a menu beside each page too.
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -88,19 +89,58 @@ fn languages(guide: &Path) -> Result<Vec<String>, String> {
     Ok(found)
 }
 
-/// The pages' names in the guide's order: those its contents list (`guide/README.md`, links to
-/// `fr/<name>.md`), then any other, by name.
-fn order(guide: &Path) -> Result<Vec<String>, String> {
+/// A part of the contents (`guide/README.md`, a `###` or `####` heading of its « Pages »): its
+/// words' catalog keys, joined by ›, and its pages' names.
+#[derive(Debug)]
+struct Part {
+    /// 0 for a part, 1 for a part within the one before.
+    depth: usize,
+    /// Its words' catalog keys (`ribbon.tab.build`, `ribbon.group.draw`); none for the pages
+    /// left out of the contents.
+    keys: Vec<String>,
+    pages: Vec<String>,
+}
+
+impl Part {
+    /// Its words in the locale set.
+    fn title(&self) -> String {
+        self.keys.iter().map(|k| skraft_i18n::translate(k, &[])).collect::<Vec<_>>().join(" › ")
+    }
+}
+
+/// The guide's contents: the parts of `guide/README.md`'s « Pages », each with its pages (links
+/// to `fr/<name>.md`), then the pages it does not list, by name, in a part with no words.
+fn parts(guide: &Path) -> Result<Vec<Part>, String> {
     let readme = std::fs::read_to_string(guide.join("README.md")).map_err(|e| format!("guide/README.md: {e}"))?;
-    let mut names: Vec<String> = Vec::new();
-    for line in readme.lines() {
+    let pages = readme.split_once("\n## Pages\n").map_or("", |(_, p)| p);
+    let french_text = skraft_i18n::texts("fr");
+    let mut parts: Vec<Part> = Vec::new();
+    let mut seen: Vec<String> = Vec::new();
+    for line in pages.lines() {
+        if let Some((hashes, heading)) = line.split_once(' ').filter(|(h, _)| *h == "###" || *h == "####") {
+            let (french, keys) = heading.split_once(" · ").ok_or_else(|| format!("guide/README.md: {line:?} gives no catalog keys"))?;
+            let keys: Vec<String> = keys.split('`').skip(1).step_by(2).map(str::to_string).collect();
+            // Its French, as the reader of guide/README.md sees it, is its keys'.
+            let words: Vec<String> = keys
+                .iter()
+                .map(|k| french_text.get(k).map(|t| skraft_i18n::resolve("fr", t)))
+                .collect::<Option<_>>()
+                .ok_or_else(|| format!("guide/README.md: {line:?} names a key not in locales/fr.yml"))?;
+            if words.join(" › ") != french {
+                return Err(format!("guide/README.md: {line:?} says {french:?}, its keys {:?}", words.join(" › ")));
+            }
+            parts.push(Part { depth: hashes.len() - 3, keys, pages: Vec::new() });
+            continue;
+        }
         let mut rest = line;
         while let Some(i) = rest.find("](fr/") {
             let after = &rest[i + "](fr/".len()..];
             let Some(j) = after.find(".md)") else { break };
             let name = after[..j].to_string();
-            if !names.contains(&name) {
-                names.push(name);
+            if !seen.contains(&name) {
+                let part = parts.last_mut().ok_or_else(|| format!("guide/README.md: the page {name} is in no part"))?;
+                part.pages.push(name.clone());
+                seen.push(name);
             }
             rest = &after[j..];
         }
@@ -108,11 +148,19 @@ fn order(guide: &Path) -> Result<Vec<String>, String> {
     let mut others: Vec<String> = std::fs::read_dir(guide.join("fr"))
         .map_err(|e| format!("guide/fr: {e}"))?
         .filter_map(|e| e.ok()?.file_name().to_str()?.strip_suffix(".md").map(str::to_string))
-        .filter(|n| !names.contains(n))
+        .filter(|n| !seen.contains(n))
         .collect();
     others.sort();
-    names.extend(others);
-    Ok(names)
+    if !others.is_empty() {
+        parts.push(Part { depth: 0, keys: Vec::new(), pages: others });
+    }
+    Ok(parts)
+}
+
+/// The pages' names in the guide's order.
+#[cfg(test)]
+fn order(guide: &Path) -> Result<Vec<String>, String> {
+    Ok(parts(guide)?.into_iter().flat_map(|p| p.pages).collect())
 }
 
 /// A page made HTML: its title (its first heading's text) and its body.
@@ -241,9 +289,56 @@ fn escape(text: &str) -> String {
     text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
 }
 
+/// The contents' parts with their words in `language` and their pages' titles there, as
+/// `(part, its words, [(page, its title)])`: the pages it has.
+type Contents<'a> = Vec<(&'a Part, String, Vec<(String, String)>)>;
+
+/// The menu beside a page: the parts, their pages, `here` lit.
+fn menu(contents: &Contents, label: &str, here: &str) -> String {
+    let mut out = format!("<nav class=\"menu\" aria-label=\"{}\">\n", escape(label));
+    for (part, words, pages) in contents {
+        if pages.is_empty() && part.keys.is_empty() {
+            continue;
+        }
+        if !words.is_empty() {
+            out.push_str(&format!("<p class=\"part depth{}\">{}</p>\n", part.depth, escape(words)));
+        }
+        if !pages.is_empty() {
+            out.push_str("<ul>\n");
+            for (name, title) in pages {
+                let lit = if name == here { r#" class="here" aria-current="page""# } else { "" };
+                out.push_str(&format!("<li><a href=\"{name}.html\"{lit}>{}</a></li>\n", escape(title)));
+            }
+            out.push_str("</ul>\n");
+        }
+    }
+    out.push_str("</nav>\n");
+    out
+}
+
+/// The contents page's body: the parts, each its pages, numbered from the first to the last.
+fn contents_body(contents: &Contents, w: &Words) -> String {
+    let mut out = format!("<h1>{}</h1>\n<h2>{}</h2>\n<div class=\"contents\">\n", escape(&w.title), escape(&w.contents));
+    for (part, words, pages) in contents {
+        if !words.is_empty() {
+            let h = if part.depth == 0 { "h3" } else { "h4" };
+            out.push_str(&format!("<{h}>{}</{h}>\n", escape(words)));
+        }
+        if !pages.is_empty() {
+            out.push_str("<ul>\n");
+            for (name, title) in pages {
+                out.push_str(&format!("<li><a href=\"{name}.html\">{}</a></li>\n", escape(title)));
+            }
+            out.push_str("</ul>\n");
+        }
+    }
+    out.push_str("</div>\n");
+    out
+}
+
 /// A page of `language` around `body`: its header leads to the contents, to the same page in
-/// the other languages (`page`, if it has a name), and to the app.
-fn document(language: &str, all: &[(String, Words)], page: Option<&str>, title: &str, body: &str) -> String {
+/// the other languages (`page`, if it has a name), and to the app; `menu`, if any, beside it.
+fn document(language: &str, all: &[(String, Words)], page: Option<&str>, title: &str, body: &str, menu: Option<&str>) -> String {
     let w = of(all, language);
     let site = w.title.clone();
     let full_title = if title == site { site.clone() } else { format!("{title} · {site}") };
@@ -268,21 +363,26 @@ fn document(language: &str, all: &[(String, Words)], page: Option<&str>, title: 
 <link rel="icon" href="../logo.svg" type="image/svg+xml">
 </head>
 <body>
-<div class="sheet">
+<div class="sheet{wide}">
 <header class="bar">
 <a class="brand" href="index.html"><img src="../logo.svg" alt="" width="30" height="30"><span>{site}</span></a>
 <nav>{others}<a class="try" href="../../">{open_app} <span aria-hidden="true">→</span></a></nav>
 </header>
-<main>
-{body}</main>
+{layout}
 </div>
 </body>
 </html>
 "#,
         description = escape(&w.description),
         full_title = escape(&full_title),
+        wide = if menu.is_some() { " wide" } else { "" },
         site = escape(&site),
         open_app = escape(&w.open_app),
+        layout = match menu {
+            Some(menu) =>
+                format!("<div class=\"with-menu\">\n<main tabindex=\"-1\">\n{body}</main>\n{menu}</div>\n<script>{MENU_SCRIPT}</script>"),
+            None => format!("<main>\n{body}</main>"),
+        },
     )
 }
 
@@ -296,23 +396,39 @@ fn write_site(guide: &Path, out: &Path) -> Result<usize, String> {
     };
     let languages = languages(guide)?;
     let all = words(&languages);
-    let names = order(guide)?;
+    let parts = parts(guide)?;
+    let before = skraft_i18n::locale();
     let mut count = 0;
     for language in &languages {
-        let mut contents = String::new();
-        for name in &names {
-            let source = guide.join(language).join(format!("{name}.md"));
-            // A page not translated yet: not in that language's site.
-            let Ok(markdown) = std::fs::read_to_string(&source) else { continue };
-            let mut page = render(&markdown);
-            page.body = sized(&page.body, &guide.join(language));
-            write(&out.join(language).join(format!("{name}.html")), &document(language, &all, Some(name), &page.title, &page.body))?;
-            contents.push_str(&format!("<li><a href=\"{name}.html\">{}</a></li>\n", escape(&page.title)));
+        // Every page of the language first: the menu beside each lists them all.
+        skraft_i18n::set_locale(language);
+        let mut contents: Contents = Vec::new();
+        let mut rendered: Vec<(String, Page)> = Vec::new();
+        for part in &parts {
+            let mut pages = Vec::new();
+            for name in &part.pages {
+                let source = guide.join(language).join(format!("{name}.md"));
+                // A page not translated yet: not in that language's site.
+                let Ok(markdown) = std::fs::read_to_string(&source) else { continue };
+                let mut page = render(&markdown);
+                page.body = sized(&page.body, &guide.join(language));
+                pages.push((name.clone(), page.title.clone()));
+                rendered.push((name.clone(), page));
+            }
+            contents.push((part, part.title(), pages));
+        }
+        skraft_i18n::set_locale(&before);
+        let w = of(&all, language);
+        for (name, page) in &rendered {
+            let menu = menu(&contents, &w.contents, name);
+            write(
+                &out.join(language).join(format!("{name}.html")),
+                &document(language, &all, Some(name), &page.title, &page.body, Some(&menu)),
+            )?;
             count += 1;
         }
-        let w = of(&all, language);
-        let body = format!("<h1>{}</h1>\n<h2>{}</h2>\n<ul class=\"contents\">\n{contents}</ul>\n", escape(&w.title), escape(&w.contents));
-        write(&out.join(language).join("index.html"), &document(language, &all, None, &w.title, &body))?;
+        let body = contents_body(&contents, w);
+        write(&out.join(language).join("index.html"), &document(language, &all, None, &w.title, &body, None))?;
         copy_images(&guide.join("images").join(language), &out.join("images").join(language))?;
     }
     write(&out.join("guide.css"), STYLE)?;
@@ -377,6 +493,12 @@ const FONTS: [(&str, &[u8]); 3] = [
     ("IBMPlexMono-Regular.woff2", include_bytes!("../../../web/fonts/IBMPlexMono-Regular.woff2")),
     ("OFL.txt", include_bytes!("../../../web/fonts/OFL.txt")),
 ];
+
+/// On a page with its menu: the keys scroll the page (it has the focus), and the menu shows
+/// the page lit, scrolled to it — not to its top again at each page.
+const MENU_SCRIPT: &str = "(function () { var m = document.querySelector('.menu'), h = m && m.querySelector('.here'); \
+if (h) { m.scrollTop = h.offsetTop - m.clientHeight / 3; } var p = document.querySelector('.with-menu main'); \
+if (p && !location.hash) { p.focus({ preventScroll: true }); } })();";
 
 /// The app's logo, the web's icon: in the header, leading back to the contents, and the tab's.
 const LOGO: &str = include_str!("../../../web/favicon.svg");
@@ -462,6 +584,39 @@ a:hover { color: var(--accent); }
   outline-offset: 5px;
 }
 .sheet main { padding: 26px 34px 34px; }
+/* A page with its menu: the sheet as high as the window, its bar on top; the menu and the page
+   beside it scroll each in its own column, the window not at all. */
+.sheet.wide { max-width: 1140px; margin: 24px auto; height: calc(100vh - 48px); height: calc(100dvh - 48px); display: flex; flex-direction: column; }
+.with-menu { flex: 1; min-height: 0; display: grid; grid-template-columns: 250px minmax(0, 1fr); }
+.with-menu main { grid-column: 2; grid-row: 1; min-width: 0; overflow-y: auto; border-left: 1px solid var(--rule); }
+.with-menu main:focus { outline: 0; }
+/* Their scroll bars: a thin line in the theme's colours, not the system's bars (Windows, macOS
+   set to show them always). ::-webkit-scrollbar in Chrome, Edge and Safari; scrollbar-* only in
+   Firefox (-moz-appearance): set, it would make the others drop ::-webkit-scrollbar, and
+   Firefox takes any ::-webkit- selector as known. */
+@supports (-moz-appearance: none) {
+  .with-menu main, .menu { scrollbar-width: thin; scrollbar-color: var(--hair) transparent; }
+  .with-menu main:hover, .menu:hover { scrollbar-color: var(--soft) transparent; }
+}
+.with-menu main::-webkit-scrollbar, .menu::-webkit-scrollbar { width: 4px; }
+.with-menu main::-webkit-scrollbar-track, .menu::-webkit-scrollbar-track { background: transparent; }
+.with-menu main::-webkit-scrollbar-thumb, .menu::-webkit-scrollbar-thumb { background: var(--hair); border-radius: 2px; }
+.with-menu main:hover::-webkit-scrollbar-thumb, .menu:hover::-webkit-scrollbar-thumb { background: var(--soft); }
+.menu { grid-column: 1; grid-row: 1; position: relative; min-height: 0; overflow-y: auto; padding: 0 0 28px; font-size: 14px;
+  scrollbar-gutter: stable; }
+/* A part: a band across the menu, its rules above and under; a part within it: a hairline
+   above its name. */
+.menu .part { margin: 12px 8px 4px; padding: 0 8px; color: var(--soft); font: 11px/1.4 var(--mono); text-transform: uppercase; letter-spacing: .04em; }
+.menu .part.depth0 { margin: 22px 8px 6px; padding: 7px 8px; border: 1px solid var(--rule);
+  background: color-mix(in srgb, var(--hair) 45%, transparent); color: var(--ink); font-weight: 600; }
+.menu .part.depth1 { padding-top: 8px; border-top: 1px solid var(--hair); }
+.menu .part.depth0 + .part.depth1 { border-top: 0; padding-top: 0; }
+.menu .part:first-child { margin-top: 12px; }
+.menu ul { list-style: none; padding: 0; margin: 0; }
+.menu li { margin: 0; }
+.menu a { display: block; margin: 0 8px; padding: 4px 8px; text-decoration: none; line-height: 1.35; }
+.menu a:hover { background: var(--ink); color: var(--paper); }
+.menu a.here { background: var(--accent); color: var(--on-accent); font-weight: 600; }
 h1 { margin: 0 0 14px; font-size: 36px; font-weight: 600; line-height: 1.1; letter-spacing: -.01em; }
 h2 { display: flex; align-items: baseline; gap: 9px; margin: 34px 0 10px; padding-top: 10px;
   border-top: 1px solid var(--rule); font-size: 21px; font-weight: 600; line-height: 1.25; }
@@ -477,14 +632,17 @@ code { font: 0.88em var(--mono); padding: 0.05em 0.35em; border: 1px solid var(-
 pre { padding: 12px 14px; border: 1px solid var(--rule); overflow-x: auto; }
 pre code { padding: 0; border: 0; background: none; }
 
-/* The contents: one row per page, its number in mono. */
-ul.contents { counter-reset: page; list-style: none; padding: 0; margin-top: 6px; border: 1px solid var(--rule); }
-ul.contents li { counter-increment: page; margin: 0; border-top: 1px solid var(--hair); }
-ul.contents li:first-child { border-top: 0; }
-ul.contents a { display: flex; align-items: baseline; gap: 14px; padding: 10px 14px; font-size: 17px; text-decoration: none; }
-ul.contents a::before { content: counter(page); color: var(--soft); font: 12px/1 var(--mono); }
-ul.contents a:hover { background: var(--ink); color: var(--paper); }
-ul.contents a:hover::before { color: inherit; }
+/* The contents: its parts, one row per page, numbered from the first page to the last. */
+.contents { counter-reset: page; }
+.contents h3 { margin: 28px 0 8px; font-size: 21px; font-weight: 600; }
+.contents h4 { margin: 14px 0 6px; color: var(--soft); font: 12px/1.4 var(--mono); text-transform: uppercase; letter-spacing: .04em; }
+.contents ul, ul.contents { list-style: none; padding: 0; margin-top: 6px; border: 1px solid var(--rule); }
+.contents li, ul.contents li { counter-increment: page; margin: 0; border-top: 1px solid var(--hair); }
+.contents li:first-child, ul.contents li:first-child { border-top: 0; }
+.contents a, ul.contents a { display: flex; align-items: baseline; gap: 14px; padding: 10px 14px; font-size: 17px; text-decoration: none; }
+.contents a::before, ul.contents a::before { content: counter(page); color: var(--soft); font: 12px/1 var(--mono); }
+.contents a:hover, ul.contents a:hover { background: var(--ink); color: var(--paper); }
+.contents a:hover::before, ul.contents a:hover::before { color: inherit; }
 h1 + h2 { border-top: 0; color: var(--soft); font: 12px/1.5 var(--mono); margin: 18px 0 0; padding: 0; }
 
 @media (max-width: 700px) {
@@ -493,6 +651,12 @@ h1 + h2 { border-top: 0; color: var(--soft); font: 12px/1.5 var(--mono); margin:
   .bar nav a { padding: 0 10px; font-size: 13px; }
   .sheet { margin: 14px 10px 24px; outline-offset: 4px; }
   .sheet main { padding: 18px 16px 22px; }
+  /* The menu under the page. */
+  .with-menu { display: block; }
+  /* On a phone, the window scrolls: the menu under the page. */
+  .sheet.wide { height: auto; display: block; margin: 14px 10px 24px; }
+  .with-menu main { border-left: 0; overflow: visible; }
+  .menu { overflow: visible; border-top: 1.5px solid var(--rule); }
   h1 { font-size: 28px; }
   h2 { font-size: 18px; }
 }
