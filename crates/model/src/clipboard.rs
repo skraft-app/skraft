@@ -137,7 +137,7 @@ impl Document {
             }
         }
         // The sequences' coats come along.
-        let coats: Vec<Id> = materials.iter().filter_map(|id| self.materials.get(id)).flat_map(|m| m.coats.iter().copied()).collect();
+        let coats: Vec<Id> = materials.iter().filter_map(|id| self.materials.get(id)).flat_map(|m| m.coats().iter().copied()).collect();
         materials.extend(coats);
 
         let root = self.component(self.root)?;

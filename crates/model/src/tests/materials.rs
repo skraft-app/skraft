@@ -19,12 +19,15 @@ fn materials_paint_parts_assemblies_and_faces() {
     let a = add(&mut h, cube(DVec3::ZERO, 10.0));
     let b = add(&mut h, cube(DVec3::new(20.0, 0.0, 0.0), 10.0));
     let oak = h
-        .apply(Operation::AddMaterial { name: "Chêne".into(), color: [180, 140, 90], kind: Default::default() })
+        .apply(Operation::AddMaterial { name: "Chêne".into(), color: [180, 140, 90], kind: Default::default(), spec: None })
         .unwrap()
         .material
         .unwrap();
-    let walnut =
-        h.apply(Operation::AddMaterial { name: "Noyer".into(), color: [90, 60, 40], kind: Default::default() }).unwrap().material.unwrap();
+    let walnut = h
+        .apply(Operation::AddMaterial { name: "Noyer".into(), color: [90, 60, 40], kind: Default::default(), spec: None })
+        .unwrap()
+        .material
+        .unwrap();
     assert_eq!(h.document().materials().count(), 2);
     let paint = |targets: Vec<EntityPath>, material, scope| Operation::PaintParts { targets, layer: Family::Finish, material, scope };
 
@@ -75,7 +78,7 @@ fn a_part_is_painted_on_its_definition_placed_or_not() {
     let b = add(&mut h, cube(DVec3::splat(20.0), 5.0));
     let (pa, pb) = (occ(h.document(), &EntityPath::root(a)).component, occ(h.document(), &EntityPath::root(b)).component);
     let item = |h: &mut History, name: &str, kind| {
-        h.apply(Operation::AddMaterial { name: name.into(), color: [1, 2, 3], kind }).unwrap().material.unwrap()
+        h.apply(Operation::AddMaterial { name: name.into(), color: [1, 2, 3], kind, spec: None }).unwrap().material.unwrap()
     };
     let oak = item(&mut h, "Chêne massif", Some(MaterialKind::Solid));
     let paint = item(&mut h, "Peinture", None);
@@ -103,7 +106,7 @@ fn each_family_goes_to_its_layer_finishes_over_the_others() {
     let mut h = History::new(Document::new());
     let a = add(&mut h, cube(DVec3::ZERO, 10.0));
     let item = |h: &mut History, name: &str, kind| {
-        h.apply(Operation::AddMaterial { name: name.into(), color: [1, 2, 3], kind }).unwrap().material.unwrap()
+        h.apply(Operation::AddMaterial { name: name.into(), color: [1, 2, 3], kind, spec: None }).unwrap().material.unwrap()
     };
     let oak = item(&mut h, "Chêne massif", Some(MaterialKind::Solid));
     let veneer = item(&mut h, "Placage chêne", Some(MaterialKind::Veneer));
@@ -138,20 +141,19 @@ fn each_family_goes_to_its_layer_finishes_over_the_others() {
     assert_eq!(p(&h).shown().top(), Some(oak), "the finish taken off: the material again");
 
     // A type changes within its family only.
-    h.apply(Operation::SetMaterialKind { material: oak, kind: MaterialKind::Sheet }).unwrap();
-    assert_eq!(h.document().material(oak).unwrap().kind, Some(MaterialKind::Sheet));
-    assert!(refused(h.apply(Operation::SetMaterialKind { material: oak, kind: MaterialKind::Edge })));
-    assert!(refused(h.apply(Operation::SetMaterialKind { material: paint, kind: MaterialKind::Solid })));
+    h.apply(Operation::SetMaterialKind { material: oak, kind: MaterialKind::Sheet, defaults: None }).unwrap();
+    assert_eq!(h.document().material(oak).unwrap().kind(), MaterialKind::Sheet);
+    assert!(refused(h.apply(Operation::SetMaterialKind { material: oak, kind: MaterialKind::Edge, defaults: None })));
+    assert!(refused(h.apply(Operation::SetMaterialKind { material: paint, kind: MaterialKind::Solid, defaults: None })));
 
-    // A table per family in the file; an item without a type of its table's family takes its
-    // first one.
+    // A table per family in the file, each item with a type of its family's; one without is
+    // not read.
     let json = h.document().to_json().unwrap();
     for key in ["\"materials\":", "\"coverings\":", "\"finishes\":"] {
         assert!(json.contains(key), "{key}");
     }
     assert_eq!(&Document::from_json(&json).unwrap(), h.document());
-    let json = json.replace("\"kind\":\"sheet\",", "");
-    assert_eq!(Document::from_json(&json).unwrap().material(oak).unwrap().kind, Some(MaterialKind::Generic));
+    assert!(Document::from_json(&json.replace("\"type\":\"sheet\"", "\"type\":\"coat\"")).is_err());
 }
 
 #[test]
@@ -179,19 +181,19 @@ fn sequences_lay_coats_of_the_catalog_which_leave_them_when_deleted() {
     let mut h = History::new(Document::new());
     let a = add(&mut h, cube(DVec3::ZERO, 10.0));
     let item = |h: &mut History, name: &str, kind| {
-        h.apply(Operation::AddMaterial { name: name.into(), color: [9, 9, 9], kind }).unwrap().material.unwrap()
+        h.apply(Operation::AddMaterial { name: name.into(), color: [9, 9, 9], kind, spec: None }).unwrap().material.unwrap()
     };
     let stain = item(&mut h, "Teinte noyer", None);
     let varnish = item(&mut h, "Vernis ambré", Some(MaterialKind::Coat));
     let sequence = item(&mut h, "Noyer verni", Some(MaterialKind::Sequence));
     let oak = item(&mut h, "Chêne", Some(MaterialKind::Solid));
     let refused = |r: Result<Outcome>| matches!(r, Err(Error::Invalid(Refusal::MaterialLayer)));
-    assert_eq!(h.document().material(stain).unwrap().kind, Some(MaterialKind::Coat), "a coat by default");
+    assert_eq!(h.document().material(stain).unwrap().kind(), MaterialKind::Coat, "a coat by default");
 
     // A coat's blend and intensity; dragging it merges into one step.
     h.apply(Operation::SetCoat { material: stain, blend: BlendMode::Tint, intensity: 0.4 }).unwrap();
     h.apply(Operation::SetCoat { material: stain, blend: BlendMode::Tint, intensity: 0.6 }).unwrap();
-    assert_eq!(h.document().material(stain).unwrap().intensity, 0.6);
+    assert_eq!(h.document().material(stain).unwrap().coat(), Some((BlendMode::Tint, 0.6)));
     assert!(refused(h.apply(Operation::SetCoat { material: stain, blend: BlendMode::Cover, intensity: 1.5 })));
     assert!(refused(h.apply(Operation::SetCoat { material: sequence, blend: BlendMode::Cover, intensity: 1.0 })));
 
@@ -219,8 +221,8 @@ fn sequences_lay_coats_of_the_catalog_which_leave_them_when_deleted() {
     let alone = h.document().materials_fragment(&[sequence]).unwrap();
     assert_eq!(alone.materials().count(), 3);
     let (_, s) = alone.materials().find(|(_, m)| m.is_sequence()).unwrap();
-    assert_eq!(s.coats.len(), 3);
-    assert!(s.coats.iter().all(|c| alone.material(*c).is_ok()));
+    assert_eq!(s.coats().len(), 3);
+    assert!(s.coats().iter().all(|c| alone.material(*c).is_ok()));
 
     // Deleted, a coat leaves the sequences laying it.
     h.apply(Operation::DeleteMaterial { material: varnish }).unwrap();
@@ -237,7 +239,7 @@ fn painting_only_these_copies_makes_their_parts_unique() {
     let t = DAffine3::from_translation(DVec3::Y * 50.0);
     let copy = h.apply(Operation::Duplicate { context: root, entities: vec![asm], transform: t }).unwrap().created[0];
     let oak = h
-        .apply(Operation::AddMaterial { name: "Chêne".into(), color: [180, 140, 90], kind: Default::default() })
+        .apply(Operation::AddMaterial { name: "Chêne".into(), color: [180, 140, 90], kind: Default::default(), spec: None })
         .unwrap()
         .material
         .unwrap();
@@ -283,7 +285,7 @@ fn texture(image: &Asset) -> Texture {
 fn a_textured_material_takes_its_image_mean_colour_and_keeps_it() {
     let mut h = History::new(Document::new());
     let oak = h
-        .apply(Operation::AddMaterial { name: "Chêne".into(), color: [180, 140, 90], kind: Some(MaterialKind::Solid) })
+        .apply(Operation::AddMaterial { name: "Chêne".into(), color: [180, 140, 90], kind: Some(MaterialKind::Solid), spec: None })
         .unwrap()
         .material
         .unwrap();
@@ -307,12 +309,12 @@ fn a_textured_material_takes_its_image_mean_colour_and_keeps_it() {
 fn textures_are_stored_once_and_saved() {
     let mut h = History::new(Document::new());
     let oak = h
-        .apply(Operation::AddMaterial { name: "Chêne".into(), color: [180, 140, 90], kind: Some(MaterialKind::Solid) })
+        .apply(Operation::AddMaterial { name: "Chêne".into(), color: [180, 140, 90], kind: Some(MaterialKind::Solid), spec: None })
         .unwrap()
         .material
         .unwrap();
     let walnut = h
-        .apply(Operation::AddMaterial { name: "Noyer".into(), color: [90, 60, 40], kind: Some(MaterialKind::Solid) })
+        .apply(Operation::AddMaterial { name: "Noyer".into(), color: [90, 60, 40], kind: Some(MaterialKind::Solid), spec: None })
         .unwrap()
         .material
         .unwrap();
@@ -359,7 +361,7 @@ fn textures_are_stored_once_and_saved() {
 fn a_finish_has_no_texture() {
     let mut h = History::new(Document::new());
     let add = |h: &mut History, kind| {
-        h.apply(Operation::AddMaterial { name: "Teinte".into(), color: [120, 80, 40], kind }).unwrap().material.unwrap()
+        h.apply(Operation::AddMaterial { name: "Teinte".into(), color: [120, 80, 40], kind, spec: None }).unwrap().material.unwrap()
     };
     let coat = add(&mut h, Some(MaterialKind::Coat));
     let image = png(1);
@@ -375,9 +377,9 @@ fn a_finish_has_no_texture() {
     let json = h.document().to_json().unwrap();
     let key = r#""materials":{"#;
     assert_eq!(json.matches(key).count(), 1, "{json}");
-    let read = Document::from_json(&json.replace(key, r#""finishes":{"#)).unwrap();
+    let read = Document::from_json(&json.replace(key, r#""finishes":{"#).replace(r#""type":"solid""#, r#""type":"coat""#)).unwrap();
     let m = read.material(oak).unwrap();
-    assert_eq!((m.family(), m.texture.as_ref(), m.color), (Family::Finish, None, [120, 80, 40]));
+    assert_eq!((m.family(), m.texture(), m.color), (Family::Finish, None, [120, 80, 40]));
     assert!(read.asset(&image.id()).is_none());
 }
 
@@ -385,11 +387,11 @@ fn a_finish_has_no_texture() {
 fn materials_files_export_and_import() {
     let mut src = History::new(Document::new());
     let oak = src
-        .apply(Operation::AddMaterial { name: "Chêne".into(), color: [180, 140, 90], kind: Some(MaterialKind::Solid) })
+        .apply(Operation::AddMaterial { name: "Chêne".into(), color: [180, 140, 90], kind: Some(MaterialKind::Solid), spec: None })
         .unwrap()
         .material
         .unwrap();
-    src.apply(Operation::AddMaterial { name: "Noyer".into(), color: [90, 60, 40], kind: Some(MaterialKind::Solid) }).unwrap();
+    src.apply(Operation::AddMaterial { name: "Noyer".into(), color: [90, 60, 40], kind: Some(MaterialKind::Solid), spec: None }).unwrap();
     let image = png(7);
     src.apply(Operation::SetTexture { material: oak, texture: Some(texture(&image)), image: Some(image.clone()), color: None }).unwrap();
     src.apply(Operation::SetPropDef { key: "user.densite".into(), def: Some(PropDef::new(ValueKind::Real)) }).unwrap();
@@ -421,7 +423,7 @@ fn materials_files_export_and_import() {
     dst.apply(Operation::ImportMaterials { fragment: fragment.clone() }).unwrap();
     let imported: Vec<_> = dst.document().materials().map(|(_, m)| m.clone()).collect();
     assert_eq!(imported.len(), 1);
-    assert_eq!(imported[0].texture, Some(texture(&image)));
+    assert_eq!(imported[0].texture(), Some(&texture(&image)));
     assert_eq!(imported[0].props.get("user.densite"), Some(&Value::Real(0.7)));
     assert_eq!(dst.document().asset(&image.id()), Some(&image));
     let doc = dst.document();
@@ -444,7 +446,7 @@ fn materials_are_counted_per_placed_part_and_purged_when_nothing_refers_to_them(
     let mut h = History::new(Document::new());
     let root = h.document().root();
     let add = |h: &mut History, name: &str| {
-        h.apply(Operation::AddMaterial { name: name.into(), color: [1, 2, 3], kind: Default::default() }).unwrap();
+        h.apply(Operation::AddMaterial { name: name.into(), color: [1, 2, 3], kind: Default::default(), spec: None }).unwrap();
         h.document().materials().find(|(_, m)| m.name == name).unwrap().0
     };
     let (oak, ash, free) = (add(&mut h, "oak"), add(&mut h, "ash"), add(&mut h, "free"));
@@ -461,4 +463,160 @@ fn materials_are_counted_per_placed_part_and_purged_when_nothing_refers_to_them(
     h.apply(Operation::PurgeMaterials).unwrap();
     assert!(h.document().material(oak).is_ok(), "referred to: kept");
     assert!(h.document().material(ash).is_err() && h.document().material(free).is_err());
+}
+
+#[test]
+fn a_types_values_are_its_own_checked_and_carried_over() {
+    let mut h = History::new(Document::new());
+    let add = |h: &mut History, name: &str, kind| {
+        h.apply(Operation::AddMaterial { name: name.into(), color: [1, 2, 3], kind: Some(kind), spec: None }).unwrap().material.unwrap()
+    };
+    let birch = add(&mut h, "CP Bouleau", MaterialKind::Sheet);
+    let spec = |h: &History, id| h.document().material(id).unwrap().spec.type_spec();
+    let sheet = |thicknesses: Vec<f64>, formats: Vec<[f64; 2]>| {
+        TypeSpec::Material(MaterialSpec::Sheet {
+            thicknesses,
+            formats,
+            allowances: Allowance2 { length: 10.0, width: 5.0 },
+            directed: true,
+        })
+    };
+
+    // Set, sorted, each once; typing in a row is one step.
+    h.apply(Operation::SetMaterialSpec { material: birch, spec: sheet(vec![18.0], vec![]) }).unwrap();
+    h.apply(Operation::SetMaterialSpec { material: birch, spec: sheet(vec![18.0, 9.0, 18.0], vec![[2500.0, 1250.0], [2440.0, 1220.0]]) })
+        .unwrap();
+    assert_eq!(spec(&h, birch), sheet(vec![9.0, 18.0], vec![[2440.0, 1220.0], [2500.0, 1250.0]]));
+    assert!(h.undo());
+    assert_eq!(spec(&h, birch), TypeSpec::of_kind(MaterialKind::Sheet), "one step");
+    assert!(h.redo());
+
+    // Refused: a length not positive, an allowance negative, another family's type.
+    let bad = |r: Result<Outcome>| matches!(r, Err(Error::Invalid(Refusal::BadMaterialSpec)));
+    assert!(bad(h.apply(Operation::SetMaterialSpec { material: birch, spec: sheet(vec![0.0], vec![]) })));
+    assert!(bad(h.apply(Operation::SetMaterialSpec { material: birch, spec: sheet(vec![], vec![[f64::NAN, 1.0]]) })));
+    let negative = TypeSpec::Material(MaterialSpec::Profile { sections: vec![], lengths: vec![], allowance: -1.0 });
+    assert!(bad(h.apply(Operation::SetMaterialSpec { material: birch, spec: negative })));
+    let veneer = TypeSpec::of_kind(MaterialKind::Veneer);
+    assert!(matches!(h.apply(Operation::SetMaterialSpec { material: birch, spec: veneer }), Err(Error::Invalid(Refusal::MaterialLayer))));
+
+    // A new item from given values: its type theirs.
+    let oak = h
+        .apply(Operation::AddMaterial { name: "Chêne".into(), color: [1, 2, 3], kind: None, spec: Some(sheet(vec![22.0, 19.0], vec![])) })
+        .unwrap()
+        .material
+        .unwrap();
+    assert_eq!(spec(&h, oak), sheet(vec![19.0, 22.0], vec![]));
+
+    // A type change keeps what means the same: thicknesses, the direction, the length and
+    // width allowances into solid wood; only the length allowance into a profile.
+    h.apply(Operation::SetMaterialKind { material: birch, kind: MaterialKind::Solid, defaults: None }).unwrap();
+    let solid = TypeSpec::Material(MaterialSpec::Solid {
+        thicknesses: vec![9.0, 18.0],
+        allowances: Allowance3 { length: 10.0, width: 5.0, thickness: 0.0 },
+        directed: true,
+    });
+    assert_eq!(spec(&h, birch), solid);
+    h.apply(Operation::SetMaterialKind { material: birch, kind: MaterialKind::Profile, defaults: None }).unwrap();
+    assert_eq!(spec(&h, birch), TypeSpec::Material(MaterialSpec::Profile { sections: vec![], lengths: vec![], allowance: 10.0 }));
+    assert!(h.undo());
+    assert_eq!(spec(&h, birch), solid, "the undo brings back what was dropped");
+
+    // A covering keeps its thickness and allowances from a veneer to an edge.
+    let band = add(&mut h, "Chant chêne", MaterialKind::Veneer);
+    let veneer = TypeSpec::Covering(CoveringSpec::Veneer {
+        thickness: 0.6,
+        formats: vec![[2500.0, 200.0]],
+        allowances: Allowance2 { length: 20.0, width: 2.0 },
+        directed: true,
+    });
+    h.apply(Operation::SetMaterialSpec { material: band, spec: veneer }).unwrap();
+    h.apply(Operation::SetMaterialKind { material: band, kind: MaterialKind::Edge, defaults: None }).unwrap();
+    assert_eq!(
+        spec(&h, band),
+        TypeSpec::Covering(CoveringSpec::Edge {
+            thickness: 0.6,
+            widths: vec![],
+            lengths: vec![],
+            allowances: Allowance2 { length: 20.0, width: 2.0 }
+        })
+    );
+
+    // Kept by the file.
+    let json = h.document().to_json().unwrap();
+    assert!(json.contains(r#""type":"solid","thicknesses":[9.0,18.0]"#), "{json}");
+    assert_eq!(&Document::from_json(&json).unwrap(), h.document());
+}
+
+/// A document of revision 0 (the catalog untyped: `kind`, a coat's blend beside any item's)
+/// read through the step that types it (docs/io/file-format.md#revisions): an empty model, its
+/// catalog as revision 0 wrote it.
+#[test]
+fn a_revision_0_catalog_is_typed_when_read() {
+    let catalog: serde_json::Value = serde_json::from_str(
+        r#"{
+            "materials": {"2": {"name": "CP Bouleau", "kind": "sheet", "color": [222, 196, 150]},
+                          "3": {"name": "Verre", "color": [200, 220, 230]}},
+            "coverings": {"4": {"name": "Stratifié", "kind": "generic_covering", "color": [240, 240, 240]}},
+            "finishes": {"5": {"name": "Teinte noyer", "kind": "coat", "color": [90, 60, 40], "blend": "tint", "intensity": 0.5},
+                         "6": {"name": "Vernis", "kind": "coat", "color": [230, 200, 150]},
+                         "7": {"name": "Noyer verni", "kind": "sequence", "color": [90, 60, 40], "coats": [5, 6]}}
+        }"#,
+    )
+    .unwrap();
+    let mut file: serde_json::Value = serde_json::from_str(&Document::new().to_json().unwrap()).unwrap();
+    file["revision"] = 0.into();
+    file["document"]["catalog"] = catalog;
+    file["document"]["next_id"] = 8.into();
+    let doc = Document::from_json(&file.to_string()).unwrap();
+    let kind = |id: u64| doc.material(Id(id)).unwrap().kind();
+    assert_eq!(
+        [kind(2), kind(3), kind(4), kind(5), kind(7)],
+        [MaterialKind::Sheet, MaterialKind::Generic, MaterialKind::GenericCovering, MaterialKind::Coat, MaterialKind::Sequence]
+    );
+    assert_eq!(doc.material(Id(5)).unwrap().coat(), Some((BlendMode::Tint, 0.5)));
+    assert_eq!(doc.material(Id(7)).unwrap().coats(), &[Id(5), Id(6)]);
+    // Written again at the build's revision, it reads as it is.
+    assert_eq!(Document::from_json(&doc.to_json().unwrap()).unwrap(), doc);
+}
+
+#[test]
+fn a_type_change_starts_from_the_defaults_given() {
+    // OpenCutList's workshop values are valid, sorted, in both systems.
+    for kind in Family::ALL.iter().flat_map(|f| f.kinds()) {
+        for imperial in [false, true] {
+            let w = TypeSpec::workshop(*kind, imperial);
+            assert_eq!(w.kind(), *kind);
+            assert_eq!(w.clone().normalized(), Some(w), "{kind:?}, imperial {imperial}");
+        }
+    }
+    let mut h = History::new(Document::new());
+    let item = h
+        .apply(Operation::AddMaterial { name: "Matériau".into(), color: [1, 2, 3], kind: Some(MaterialKind::Generic), spec: None })
+        .unwrap()
+        .material
+        .unwrap();
+    let set_kind = |kind| Operation::SetMaterialKind { material: item, kind, defaults: Some(TypeSpec::workshop(kind, false)) };
+    let spec = |h: &History| h.document().material(item).unwrap().spec.type_spec();
+    // From « Générique »: the defaults as they are.
+    h.apply(set_kind(MaterialKind::Sheet)).unwrap();
+    assert_eq!(spec(&h), TypeSpec::workshop(MaterialKind::Sheet, false));
+    // Thicknesses typed are kept over solid wood's defaults; its allowances, not given here, its own.
+    let typed = TypeSpec::Material(MaterialSpec::Sheet {
+        thicknesses: vec![19.0],
+        formats: vec![],
+        allowances: Allowance2::default(),
+        directed: false,
+    });
+    h.apply(Operation::SetMaterialSpec { material: item, spec: typed }).unwrap();
+    h.apply(set_kind(MaterialKind::Solid)).unwrap();
+    let TypeSpec::Material(MaterialSpec::Solid { thicknesses, allowances, directed }) = spec(&h) else { panic!("solid") };
+    assert_eq!((thicknesses, allowances.length, directed), (vec![19.0], 50.0, false));
+    // Defaults of another type are refused.
+    let wrong = Operation::SetMaterialKind {
+        material: item,
+        kind: MaterialKind::Profile,
+        defaults: Some(TypeSpec::workshop(MaterialKind::Sheet, false)),
+    };
+    assert!(matches!(h.apply(wrong), Err(Error::Invalid(Refusal::MaterialLayer))));
 }

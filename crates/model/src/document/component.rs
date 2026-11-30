@@ -467,10 +467,8 @@ impl Document {
         }
         // The sequences added lay the coats as they came in.
         for k in added {
-            if let Some(m) = self.materials.get_mut(&k)
-                && !m.coats.is_empty()
-            {
-                m.coats = m.coats.iter().filter_map(|c| materials.get(c).copied()).collect();
+            if let Some(coats) = self.materials.get_mut(&k).and_then(|m| m.coats_mut()) {
+                *coats = coats.iter().filter_map(|c| materials.get(c).copied()).collect();
             }
         }
         // Decided before anything is added: a fresh id may be one of the fragment's.

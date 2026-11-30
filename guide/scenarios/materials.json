@@ -1,0 +1,18 @@
+{
+  "summary": "A material given a category, its standard dimensions shown in the entity info (guide/fr/materials.md).",
+  "steps": [
+    { "note": "The panel as a list: one row per material, the new one in view.",
+      "call": "ui.click", "params": { "where": { "handle": "materials:list" } }, "window": true },
+    { "note": "« + »: a new material, « Générique ».",
+      "call": "ui.click", "params": { "where": { "handle": "materials:new" } }, "window": true },
+    { "call": "app.wait", "params": { "idle": true }, "window": true },
+    { "note": "Its row clicked: its settings in the entity info.",
+      "call": "ui.click", "params": { "where": { "handle": "materials:2" } }, "window": true },
+    { "call": "app.wait", "params": { "idle": true }, "window": true },
+    { "note": "« Catégorie » opened, « Panneau » chosen: its standards from the defaults.",
+      "call": "ui.click", "params": { "where": { "handle": "info:material_kind" } }, "window": true },
+    { "call": "ui.click", "params": { "where": { "handle": "info:material_kind:2" } }, "window": true },
+    { "call": "app.wait", "params": { "idle": true }, "window": true },
+    { "shot": "materials-01-standards", "around": "card:view.entity_info", "mark": ["info:material_kind"] }
+  ]
+}

@@ -23,12 +23,20 @@ pub(crate) struct ChoiceList<'a, S> {
     width: Option<f32>,
     keep_open: bool,
     lead: Option<Lead<'a>>,
+    handle: Option<String>,
 }
 
 impl<'a, S: Hash + std::fmt::Debug> ChoiceList<'a, S> {
     /// Under the key `salt`, showing `shown` (the value chosen, or what stands for it).
     pub(crate) fn new(salt: S, shown: impl Into<String>) -> Self {
-        ChoiceList { salt, shown: shown.into(), width: None, keep_open: false, lead: None }
+        ChoiceList { salt, shown: shown.into(), width: None, keep_open: false, lead: None, handle: None }
+    }
+
+    /// Published as the handle `name` (docs/control-protocol.md#real-input-and-named-handles),
+    /// its values, open, as `name:<k>` from 0 in their order.
+    pub(crate) fn handle(mut self, name: impl Into<String>) -> Self {
+        self.handle = Some(name.into());
+        self
     }
 
     /// A mark before the value shown, drawn by `paint` in its square (a material's swatch), as
@@ -64,6 +72,9 @@ impl<'a, S: Hash + std::fmt::Debug> ChoiceList<'a, S> {
         let width = self.width.unwrap_or(natural);
         let (rect, response) = ui.allocate_exact_size(egui::vec2(width, super::OPTION_HEIGHT), egui::Sense::click());
         let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
+        if let Some(name) = &self.handle {
+            crate::kit::handles::publish(|| name.clone(), rect);
+        }
         let open = egui::Popup::is_id_open(ui.ctx(), id);
         let visuals = ui.visuals();
         let stroke = super::field_stroke(visuals, open, false, response.hovered());
@@ -82,7 +93,7 @@ impl<'a, S: Hash + std::fmt::Debug> ChoiceList<'a, S> {
         let close = if self.keep_open { egui::PopupCloseBehavior::CloseOnClickOutside } else { egui::PopupCloseBehavior::CloseOnClick };
         egui::Popup::menu(&response).id(id).close_behavior(close).style(crate::kit::style::menu).show(|ui| {
             ui.set_min_width(width);
-            let mut list = Choices { ui, hovered: None, chosen: None };
+            let mut list = Choices { ui, hovered: None, chosen: None, handle: self.handle.as_deref(), next: 0 };
             items(&mut list);
             // The note under the values, as the ribbon's menus have (`pin_list`): it wraps
             // within their width, never widening the list.
@@ -103,12 +114,26 @@ pub(crate) struct Choices<'u> {
     /// The help of the value under the pointer, and of the value chosen ([`Choices::option`]).
     hovered: Option<String>,
     chosen: Option<String>,
+    /// The list's handle, its values published under it, and the next one's number.
+    handle: Option<&'u str>,
+    next: usize,
 }
 
 impl Choices<'_> {
+    /// `r`, the next value's row, published under the list's handle.
+    fn publish(&mut self, r: &egui::Response) {
+        if let Some(name) = self.handle {
+            let k = self.next;
+            crate::kit::handles::publish(|| format!("{name}:{k}"), r.rect);
+        }
+        self.next += 1;
+    }
+
     /// A value, `on` when it is the one chosen: clicked?
     pub(crate) fn item(&mut self, on: bool, label: impl Into<egui::WidgetText>) -> bool {
-        choice_item(self.ui, on, label).clicked()
+        let r = choice_item(self.ui, on, label);
+        self.publish(&r);
+        r.clicked()
     }
 
     /// A value, `on` when it is the one chosen, greyed unless `enabled`; what it does (or why it
@@ -116,6 +141,7 @@ impl Choices<'_> {
     /// one's else —, as the ribbon's menus have theirs: no tip over the next values. Clicked?
     pub(crate) fn option(&mut self, on: bool, enabled: bool, label: &str, help: &str) -> bool {
         let r = self.ui.add_enabled(enabled, egui::Button::selectable(on, label));
+        self.publish(&r);
         if !help.is_empty() {
             if r.contains_pointer() {
                 self.hovered = Some(help.to_owned());
@@ -130,7 +156,9 @@ impl Choices<'_> {
     /// A value with a mark before its label (`style::menu_mark`: a material's swatch), where the
     /// menus' check boxes go, the labels lined up; `on` when it is the one chosen: clicked?
     pub(crate) fn item_lead(&mut self, on: bool, lead: egui::Atom<'_>, label: impl Into<String>) -> bool {
-        self.ui.add(crate::kit::style::menu_item_lead(lead, label).selected(on)).clicked()
+        let r = self.ui.add(crate::kit::style::menu_item_lead(lead, label).selected(on));
+        self.publish(&r);
+        r.clicked()
     }
 
     /// The value `value` of `current`, chosen into it when clicked: changed?
@@ -168,8 +196,24 @@ impl Choices<'_> {
 /// A [`ChoiceList`] among the texts `options` (none: « — »), `width` wide: the one picked, when
 /// it changed.
 pub(crate) fn choice_field(ui: &mut egui::Ui, id: egui::Id, current: Option<&str>, options: &[String], width: f32) -> Option<String> {
+    choice_field_handled(ui, id, current, options, width, None)
+}
+
+/// [`choice_field`], published as the handle `handle` when given, its values as `handle:<k>`.
+pub(crate) fn choice_field_handled(
+    ui: &mut egui::Ui,
+    id: egui::Id,
+    current: Option<&str>,
+    options: &[String],
+    width: f32,
+    handle: Option<&str>,
+) -> Option<String> {
     let mut picked = None;
-    ChoiceList::new(id, current.unwrap_or_default()).width(width).show(ui, |list| {
+    let mut list = ChoiceList::new(id, current.unwrap_or_default()).width(width);
+    if let Some(h) = handle {
+        list = list.handle(h);
+    }
+    list.show(ui, |list| {
         for o in options {
             if list.item(current == Some(o.as_str()), o) && current != Some(o.as_str()) {
                 picked = Some(o.clone());

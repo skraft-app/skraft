@@ -180,7 +180,14 @@ brings a `document.json` at revision `n` to `n + 1`, on its JSON, before it is r
 steps, is what a build writes; a file without `revision` is at 0, one newer than the build is
 refused. A step is added, never changed nor removed, each with a file of its revision in the
 tests; a change without a step breaks older files, as before. At 0.1.0 the module goes, steps and
-counter. **Why:** a counter tells apart what the content cannot (a field keeping its name and
+counter.
+
+The steps so far:
+
+| Revision | Date | What it brings older files through |
+|---|---|---|
+| 1 | 2026-11-30 | The catalog's items typed by family then by type ([decision 0064](../decisions/0064-material-standards-and-parts-list-groups.md)): `kind` → `type`, what the type does not hold dropped |
+ **Why:** a counter tells apart what the content cannot (a field keeping its name and
 changing its meaning); steps on the JSON keep the older shapes out of the model.
 
 Decision records: [File format version 1 until the first release](../decisions/0010-file-format-v1-until-release.md),

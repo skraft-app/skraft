@@ -242,8 +242,16 @@ fn samples() -> Vec<Sample> {
             Operation::SetSettings(settings)
         },
         // The catalog of materials (docs/render/look.md).
-        |_| Operation::AddMaterial { name: "Chêne".into(), color: [180, 140, 90], kind: Some(MaterialKind::Solid) },
-        |h| Operation::SetMaterialKind { material: oak(h), kind: MaterialKind::Sheet },
+        |_| Operation::AddMaterial { name: "Chêne".into(), color: [180, 140, 90], kind: Some(MaterialKind::Solid), spec: None },
+        |h| Operation::SetMaterialKind { material: oak(h), kind: MaterialKind::Sheet, defaults: None },
+        |h| Operation::SetMaterialSpec {
+            material: oak(h),
+            spec: TypeSpec::Material(MaterialSpec::Solid {
+                thicknesses: vec![27.0, 18.0],
+                allowances: Allowance3 { length: 50.0, width: 5.0, thickness: 5.0 },
+                directed: true,
+            }),
+        },
         |h| Operation::EditMaterial { material: oak(h), name: "Chêne blanc".into(), color: [200, 170, 120] },
         |h| Operation::SetCoat { material: material(h, "Teinte noyer", None), blend: BlendMode::Tint, intensity: 0.4 },
         |h| {
@@ -540,7 +548,7 @@ fn round(target: EntityPath, bodies: Vec<Id>, size: f64) -> Operation {
 
 /// A new item of the catalog.
 fn material(h: &mut History, name: &str, kind: Option<MaterialKind>) -> Id {
-    h.apply(Operation::AddMaterial { name: name.into(), color: [120, 80, 40], kind }).unwrap().material.unwrap()
+    h.apply(Operation::AddMaterial { name: name.into(), color: [120, 80, 40], kind, spec: None }).unwrap().material.unwrap()
 }
 
 /// Solid oak, new in the catalog.

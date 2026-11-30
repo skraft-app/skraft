@@ -1019,10 +1019,16 @@ mod tests {
     fn a_view_picture_is_drawn_again_when_the_model_changes() {
         let mut h = skraft_model::History::new(Document::new());
         let root = h.document().root();
-        let material =
-            h.apply(Operation::AddMaterial { name: "M".into(), color: [200, 40, 40], kind: Default::default() }).unwrap().material.unwrap();
-        let other =
-            h.apply(Operation::AddMaterial { name: "O".into(), color: [10, 10, 10], kind: Default::default() }).unwrap().material.unwrap();
+        let material = h
+            .apply(Operation::AddMaterial { name: "M".into(), color: [200, 40, 40], kind: Default::default(), spec: None })
+            .unwrap()
+            .material
+            .unwrap();
+        let other = h
+            .apply(Operation::AddMaterial { name: "O".into(), color: [10, 10, 10], kind: Default::default(), spec: None })
+            .unwrap()
+            .material
+            .unwrap();
         let primitive = skraft_model::Primitive::Box { origin: DVec3::ZERO, size: DVec3::new(1000.0, 500.0, 300.0) };
         let made =
             h.apply(Operation::AddPrimitive { context: root, primitive, placement: DAffine3::IDENTITY, material: Some(material) }).unwrap();
@@ -1080,7 +1086,12 @@ mod tests {
         let root = h.document().root();
         let textured = |h: &mut skraft_model::History, byte: u8| {
             let material = h
-                .apply(Operation::AddMaterial { name: format!("M{byte}"), color: [9, 9, 9], kind: Some(skraft_model::MaterialKind::Solid) })
+                .apply(Operation::AddMaterial {
+                    name: format!("M{byte}"),
+                    color: [9, 9, 9],
+                    kind: Some(skraft_model::MaterialKind::Solid),
+                    spec: None,
+                })
                 .unwrap()
                 .material
                 .unwrap();

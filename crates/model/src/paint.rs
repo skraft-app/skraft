@@ -71,7 +71,7 @@ impl Document {
             .map(|o| self.coats_of(o))
             .unwrap_or_default()
             .iter()
-            .map(|(_, m)| Coat { blend: m.blend, intensity: m.intensity, color: m.color.map(linear) })
+            .filter_map(|(_, m)| m.coat().map(|(blend, intensity)| Coat { blend, intensity, color: m.color.map(linear) }))
             .collect();
         if under.is_none() && coats.is_empty() {
             return None;

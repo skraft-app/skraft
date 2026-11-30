@@ -584,6 +584,11 @@ impl SkraftApp {
                 return *pref = list;
             }
             Action::NavigatorByName(on) => return self.prefs.navigator_by_name = on,
+            Action::SaveMaterialDefaults(spec) => {
+                let kind = crate::workspaces::common::cards::material::kind_label(spec.kind());
+                self.prefs.material_defaults.insert(spec.kind(), spec);
+                return self.toasts.push(Note::success(t!("toast.material_defaults_saved", kind = kind)));
+            }
             Action::ForgetRecent(k) => {
                 if k < self.prefs.recent_files.len() {
                     self.prefs.recent_files.remove(k);
@@ -616,6 +621,7 @@ impl SkraftApp {
             | Action::ViewBarSide(_)
             | Action::CardList(..)
             | Action::NavigatorByName(_)
+            | Action::SaveMaterialDefaults(_)
             | Action::ForgetRecent(_)
             | Action::QuickMove(..)
             | Action::QuickTool(_)
@@ -668,6 +674,18 @@ impl SkraftApp {
                 }
             }
             Action::PickTexture(m) => file::pick_texture(doc.id, m, &self.inbox, &self.ctx),
+            Action::SetMaterialKind(m, kind) => {
+                // A finish's types hold nothing to default.
+                let defaults = (kind.family() != skraft_model::Family::Finish)
+                    .then(|| self.prefs.material_defaults(kind, &e.document().settings().units));
+                let _ = e.apply(skraft_model::Operation::SetMaterialKind { material: m, kind, defaults });
+            }
+            Action::ApplyMaterialDefaults(m) => {
+                if let Ok(kind) = e.document().material(m).map(|x| x.kind()) {
+                    let spec = self.prefs.material_defaults(kind, &e.document().settings().units);
+                    let _ = e.apply(skraft_model::Operation::SetMaterialSpec { material: m, spec });
+                }
+            }
             Action::ImportMaterials => file::import_materials(&self.inbox, &self.ctx),
             Action::ExportMaterials(one) => {
                 let document = doc.editor.document();

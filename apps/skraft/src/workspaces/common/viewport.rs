@@ -936,7 +936,7 @@ impl Viewport {
     /// Goes on preparing the textures of `doc`, whatever draws it or not, and says how many of
     /// its images are done, out of all (docs/ui/loading.md).
     pub fn textures_progress(&mut self, ctx: &egui::Context, doc: &skraft_model::Document) -> (usize, usize) {
-        let mut ids: Vec<String> = doc.materials().filter_map(|(_, m)| m.texture.as_ref().map(|t| t.image.clone())).collect();
+        let mut ids: Vec<String> = doc.materials().filter_map(|(_, m)| m.texture().map(|t| t.image.clone())).collect();
         ids.sort();
         ids.dedup();
         self.images.update(ctx, doc, ids.iter());
@@ -957,13 +957,13 @@ impl Viewport {
     /// theme's default under nothing), the finish over it as `A·x + B`, its coats composed —
     /// then an open part's tools' colours, from the returned slot; and the textures' layers.
     fn colours(&self, doc: &skraft_model::Document, theme: &Theme) -> Colours {
-        let mut layers: Vec<String> = doc.materials().filter_map(|(_, m)| m.texture.as_ref().map(|t| t.image.clone())).collect();
+        let mut layers: Vec<String> = doc.materials().filter_map(|(_, m)| m.texture().map(|t| t.image.clone())).collect();
         layers.sort();
         layers.dedup();
         // Those not ready yet ([`Viewport::textures_progress`], every frame): their colour meanwhile.
         layers.retain(|id| self.images.get(id).is_some());
         let texture = |m: &skraft_model::Material| {
-            let t = m.texture.as_ref()?;
+            let t = m.texture()?;
             let layer = layers.iter().position(|l| *l == t.image)?;
             Some(render::texture_entry(layer as u32, t.size, t.rotation))
         };
@@ -986,8 +986,10 @@ impl Viewport {
             }
             // The coats over it, composed (docs/decisions/0057-materials-on-the-definition-typed-sources.md).
             let coats = seen.over.map(|o| doc.coats_of(o)).unwrap_or_default();
-            let layers: Vec<Coat> =
-                coats.iter().map(|(_, m)| Coat { blend: m.blend, intensity: m.intensity, color: rgb(linear(m.color)) }).collect();
+            let layers: Vec<Coat> = coats
+                .iter()
+                .filter_map(|(_, m)| m.coat().map(|(blend, intensity)| Coat { blend, intensity, color: rgb(linear(m.color)) }))
+                .collect();
             let (a, b) = compose(&layers);
             overlays[2 * k] = [a[0], a[1], a[2], 1.0];
             overlays[2 * k + 1] = [b[0], b[1], b[2], 0.0];

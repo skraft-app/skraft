@@ -175,7 +175,7 @@ impl SkraftApp {
             return;
         };
         // Its size kept when it had one; else 600 mm wide, its height as the image's.
-        let current = d.editor.document().material(material).ok().and_then(|m| m.texture.clone());
+        let current = d.editor.document().material(material).ok().and_then(|m| m.texture().cloned());
         let size = match current {
             Some(t) => t.size,
             None => {
@@ -183,7 +183,7 @@ impl SkraftApp {
                 [600.0, 600.0 * h as f64 / w.max(1) as f64]
             }
         };
-        let rotation = d.editor.document().material(material).ok().and_then(|m| m.texture.as_ref()).map_or(0.0, |t| t.rotation);
+        let rotation = d.editor.document().material(material).ok().and_then(|m| m.texture()).map_or(0.0, |t| t.rotation);
         let texture = skraft_model::Texture { image: image.id(), size, rotation };
         // Its colour the image's mean: a material has a colour or a texture
         // (docs/render/look.md#textures).
