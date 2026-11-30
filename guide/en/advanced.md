@@ -23,8 +23,8 @@ slowness, where it lies. The same command hides them.
 “Journal” opens a window listing what the document went through: the clicks and the typing,
 the tools chosen, the operations done and the kernel's computations, with their time.
 
-<!-- src: de1f271ea0d3 -->
-![The journal of a document where a box was just drawn](../images/en/advanced-02-journal.png)
+<!-- src: 2fe62bcf16b2 -->
+![The journal of a document where a cuboid was just drawn](../images/en/advanced-02-journal.png)
 
 <!-- src: 6153144f665c -->
 The lists at the top choose which events to show, and whose: the “User”, the “Pilot” (remote

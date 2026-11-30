@@ -285,7 +285,7 @@ mod tests {
     fn steps_are_read_strictly() {
         let s = Scenario::parse(
             "t",
-            r#"{ "summary": "s", "steps": [ { "call": "app.wait" }, { "shot": "t-01" }, { "shot": "t-02", "around": "ribbon", "mark": ["ribbon:tool.box"] } ] }"#,
+            r#"{ "summary": "s", "steps": [ { "call": "app.wait" }, { "shot": "t-01" }, { "shot": "t-02", "around": "ribbon", "mark": ["ribbon:tool.cuboid"] } ] }"#,
         )
         .unwrap();
         assert_eq!(s.shots().collect::<Vec<_>>(), ["t-01", "t-02"]);
@@ -293,7 +293,7 @@ mod tests {
             s.steps[2],
             Step::Shot {
                 name: "t-02".into(),
-                ui: Some(UiShot { around: vec!["ribbon".into()], mark: vec!["ribbon:tool.box".into()], number: vec![] }),
+                ui: Some(UiShot { around: vec!["ribbon".into()], mark: vec!["ribbon:tool.cuboid".into()], number: vec![] }),
                 pointer: false,
             }
         );
@@ -303,7 +303,7 @@ mod tests {
             r#"{ "summary": "s", "steps": [ { "shot": "A b" } ] }"#,
             r#"{ "summary": "s", "steps": [ { "shot": "a", "expect": { "/x": 1 } } ] }"#,
             r#"{ "summary": "s", "steps": [ { "call": "app.wait", "typo": 1 } ] }"#,
-            r#"{ "summary": "s", "steps": [ { "shot": "a", "mark": ["ribbon:tool.box"] } ] }"#,
+            r#"{ "summary": "s", "steps": [ { "shot": "a", "mark": ["ribbon:tool.cuboid"] } ] }"#,
             r#"{ "summary": "s", "steps": [ { "call": "app.wait", "around": "ribbon" } ] }"#,
         ] {
             assert!(Scenario::parse("t", bad).is_err(), "{bad}");
@@ -316,12 +316,13 @@ mod tests {
         assert!(!matches(&json!([600, 400]), &json!([600, 400, 18])));
         assert!(matches(&json!({ "a": 1, "b": 2 }), &json!({ "a": 1 })));
         assert!(!matches(&json!({ "a": 1 }), &json!({ "a": 1, "b": 2 })));
-        assert!(!matches(&json!("box"), &json!("select")));
+        assert!(!matches(&json!("cuboid"), &json!("select")));
     }
 
     #[test]
     fn a_failing_expectation_names_its_step() {
-        let s = Scenario::parse("t", r#"{ "summary": "s", "steps": [ { "call": "app.wait", "expect": { "/tool": "box" } } ] }"#).unwrap();
+        let s =
+            Scenario::parse("t", r#"{ "summary": "s", "steps": [ { "call": "app.wait", "expect": { "/tool": "cuboid" } } ] }"#).unwrap();
         let e = play(&s, &mut Headless::default()).unwrap_err();
         assert!(e.contains("t step 1") && e.contains("/tool"), "{e}");
     }

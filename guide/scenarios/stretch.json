@@ -2,7 +2,7 @@
   "summary": "A rail with a hole near each end, stretched: the holes keep their place from the ends (guide/fr/stretch.md).",
   "steps": [
     { "note": "A rail: 600 × 80, 20 thick.",
-      "call": "tool.input", "params": { "inputs": [{ "tool": "box" }, { "click": { "at": [0, 0, 0] } }, { "vcb": "600;80" }, { "vcb": "20" }, { "tool": "select" }] } },
+      "call": "tool.input", "params": { "inputs": [{ "tool": "cuboid" }, { "click": { "at": [0, 0, 0] } }, { "vcb": "600;80" }, { "vcb": "20" }, { "tool": "select" }] } },
     { "call": "app.wait", "params": { "idle": true } },
     { "call": "view.camera", "params": { "view": "iso", "fit": true } },
     { "note": "Opened, a hole through near each end: cylinders 8 in radius pushed 20 in.",

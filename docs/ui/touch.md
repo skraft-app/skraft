@@ -16,7 +16,7 @@ fingers; a phone's screen gets the compact arrangement, a tablet's keeps the des
   preview, the part under it lit); lifted without moving, a click — moving up to 12 pt
   (`form::TAP_SLOP`, a mouse's 6), and two taps 0.4 s apart a double tap (`form::DOUBLE_TAP`, 0.3):
   a finger is less still and slower; moved, a drag — a drawing
-  tool's drag is a click, a move and a click ([Interaction](../tools/interaction.md)): a box's
+  tool's drag is a click, a move and a click ([Interaction](../tools/interaction.md)): a cuboid's
   base is drawn by dragging from one corner to the other.
 - **With the select tool, one finger dragged orbits**, about the point it came down on (the
   navigation style's pivot, [Navigation styles](navigation-styles.md)). A tap still selects,
@@ -35,7 +35,7 @@ fingers; a phone's screen gets the compact arrangement, a tablet's keeps the des
   pans the board (from a view or a shape it still moves it: the board has no other way).
 - **A touch that becomes navigation leaves the tool alone**: from the second finger down to the
   last one lifted, the tool gets no hover, click or drag. A drag the tool had from the first
-  finger is given up (Esc); a point already clicked stays (a box's first corner). Lifting one
+  finger is given up (Esc); a point already clicked stays (a cuboid's first corner). Lifting one
   of two fingers does nothing more: the next gesture starts once both are up.
 
 ### Why

@@ -176,7 +176,7 @@ pub const COMMANDS: &[Command] = &[
     c("view.previous_tab", || t!("menu.view.previous_tab"), M::View, None),
     c("tool.select", || t!("tool.select.name"), M::Tools, Some("Space")),
     c("tool.erase", || t!("tool.erase.name"), M::Tools, Some("E")),
-    c("tool.box", || t!("tool.box.name"), M::Tools, Some("R")),
+    c("tool.cuboid", || t!("tool.cuboid.name"), M::Tools, Some("R")),
     c("tool.cylinder", || t!("tool.cylinder.name"), M::Tools, Some("C")),
     c("tool.prism", || t!("tool.prism.name"), M::Tools, Some("P")),
     c("tool.turn", || t!("tool.turn.name"), M::Tools, Some("L")),
@@ -534,10 +534,10 @@ mod tests {
 
     #[test]
     fn user_shortcuts_replace_or_remove_defaults() {
-        let overrides = BTreeMap::from([("tool.box".to_owned(), "Shift+B".to_owned()), ("tool.move".to_owned(), String::new())]);
+        let overrides = BTreeMap::from([("tool.cuboid".to_owned(), "Shift+B".to_owned()), ("tool.move".to_owned(), String::new())]);
         let k = Keymap::new(&overrides);
         let all = |_: &str| true;
-        assert_eq!(k.command_for(egui::Key::B, egui::Modifiers::SHIFT, all), Some("tool.box"));
+        assert_eq!(k.command_for(egui::Key::B, egui::Modifiers::SHIFT, all), Some("tool.cuboid"));
         assert_eq!(k.command_for(egui::Key::R, egui::Modifiers::NONE, all), None);
         assert_eq!(k.get("tool.move"), None, "an empty shortcut removes it");
         assert_eq!(k.command_for(egui::Key::B, egui::Modifiers::NONE, all), Some("tool.paint"));
@@ -551,11 +551,11 @@ mod tests {
         let k = Keymap::new(&overrides);
         let only = |id: &'static str| move |c: &str| c == id;
         assert_eq!(k.command_for(egui::Key::R, egui::Modifiers::NONE, only("tool.measure")), Some("tool.measure"));
-        assert_eq!(k.command_for(egui::Key::R, egui::Modifiers::NONE, only("tool.box")), Some("tool.box"));
+        assert_eq!(k.command_for(egui::Key::R, egui::Modifiers::NONE, only("tool.cuboid")), Some("tool.cuboid"));
         assert_eq!(k.command_for(egui::Key::R, egui::Modifiers::NONE, only("edit.undo")), None);
         let r = Shortcut::parse("R").unwrap();
-        assert_eq!(k.conflicts("tool.box", r, |_, _| true), ["tool.measure"]);
-        assert!(k.conflicts("tool.box", r, |_, _| false).is_empty());
+        assert_eq!(k.conflicts("tool.cuboid", r, |_, _| true), ["tool.measure"]);
+        assert!(k.conflicts("tool.cuboid", r, |_, _| false).is_empty());
     }
 
     #[test]
@@ -563,6 +563,6 @@ mod tests {
         let find = |q: &str| COMMANDS.iter().filter(|c| matches(q, c)).map(|c| c.id).collect::<Vec<_>>();
         assert_eq!(find("etendu"), ["view.zoom_extents"]);
         assert!(find("coupe").contains(&"tool.section"));
-        assert_eq!(find("tool box"), ["tool.box"]);
+        assert_eq!(find("tool cuboid"), ["tool.cuboid"]);
     }
 }

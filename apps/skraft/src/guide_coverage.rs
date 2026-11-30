@@ -136,7 +136,7 @@ fn every_tool_page_follows_the_template() {
             }
         }
         // Every message of its catalog, and of the groups it shares.
-        // The command's id is its catalog group (`tool.box`).
+        // The command's id is its catalog group (`tool.cuboid`).
         for group in std::iter::once(tool.command.clone()).chain(tool.shared.iter().cloned()) {
             let prefix = format!("{group}.say.");
             for (key, text) in texts.iter().filter(|(k, _)| k.starts_with(&prefix)) {

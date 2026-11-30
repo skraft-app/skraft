@@ -3,7 +3,7 @@
   "steps": [
     { "call": "view.camera", "params": { "perspective": true, "eye": [900, -800, 700], "target": [260, 60, 0] } },
     { "note": "A rail, 600 × 80, 20 thick.",
-      "call": "tool.input", "params": { "inputs": [{ "tool": "box" }, { "click": { "at": [0, 0, 0] } }, { "vcb": "600;80" }, { "vcb": "20" }, { "tool": "select" }] } },
+      "call": "tool.input", "params": { "inputs": [{ "tool": "cuboid" }, { "click": { "at": [0, 0, 0] } }, { "vcb": "600;80" }, { "vcb": "20" }, { "tool": "select" }] } },
     { "call": "app.wait", "params": { "idle": true } },
     { "note": "Opened, a hole near each end.",
       "call": "tool.input", "params": { "inputs": [{ "double_click": { "at": [300, 40, 20] } }, { "tool": "cylinder" }, { "click": { "at": [50, 40, 20] } }, { "vcb": "8;-20" }] } },

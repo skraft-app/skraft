@@ -3,7 +3,7 @@
   "steps": [
     { "call": "view.camera", "params": { "perspective": true, "eye": [650, -600, 500], "target": [130, 100, 20] } },
     { "note": "Something to capture: a block.",
-      "call": "tool.input", "params": { "inputs": [{ "tool": "box" }, { "click": { "at": [0, 0, 0] } }, { "vcb": "300;200" }, { "vcb": "40" }, { "tool": "select" }] } },
+      "call": "tool.input", "params": { "inputs": [{ "tool": "cuboid" }, { "click": { "at": [0, 0, 0] } }, { "vcb": "300;200" }, { "vcb": "40" }, { "tool": "select" }] } },
     { "call": "app.wait", "params": { "idle": true } },
     { "call": "context.select", "params": { "ids": [] } },
     { "call": "ui.click", "params": { "where": { "handle": "ribbon_tab:inspect" } }, "window": true },

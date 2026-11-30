@@ -2,7 +2,7 @@
   "summary": "A slat copied in line: 4 more, 100 apart (guide/fr/copies.md).",
   "steps": [
     { "note": "A slat: 20 × 40, 400 high.",
-      "call": "tool.input", "params": { "inputs": [{ "tool": "box" }, { "click": { "at": [0, 0, 0] } }, { "vcb": "20;40" }, { "vcb": "400" }, { "tool": "select" }] } },
+      "call": "tool.input", "params": { "inputs": [{ "tool": "cuboid" }, { "click": { "at": [0, 0, 0] } }, { "vcb": "20;40" }, { "vcb": "400" }, { "tool": "select" }] } },
     { "call": "app.wait", "params": { "idle": true } },
     { "call": "view.camera", "params": { "view": "iso", "fit": true } },
     { "call": "tool.input", "params": { "inputs": [{ "tool": "copy_line" }] } },

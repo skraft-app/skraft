@@ -15,7 +15,7 @@ centre de sa base, puis on donne son rayon et sa hauteur.
 
 ![Un pied de 40 de diamètre et 700 de haut](../images/fr/cylinder-02-leg.png)
 
-Comme la « Boîte », le cylindre est une pièce : sa longueur est sa hauteur, sa largeur et son
+Comme le « Cuboïde », le cylindre est une pièce : sa longueur est sa hauteur, sa largeur et son
 épaisseur son diamètre.
 
 Les flèches choisissent le plan de la base : ← → ↑ pour les plans rouge, vert et bleu, ↓ pour

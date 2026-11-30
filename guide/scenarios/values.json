@@ -3,7 +3,7 @@
   "steps": [
     { "call": "view.camera", "params": { "perspective": true, "eye": [100, -900, 1000], "target": [150, 150, 0] } },
     { "note": "The box's first corner at the origin, the cursor away: the base follows it.",
-      "call": "tool.input", "params": { "inputs": [{ "tool": "box" }, { "click": { "at": [0, 0, 0] } }, { "hover": { "at": [450, 300, 0] } }] } },
+      "call": "tool.input", "params": { "inputs": [{ "tool": "cuboid" }, { "click": { "at": [0, 0, 0] } }, { "hover": { "at": [450, 300, 0] } }] } },
     { "note": "Typed, not applied: the first length, then a calculation for the second.",
       "call": "ui.text", "params": { "text": "600;@*2" }, "window": true },
     { "call": "app.wait", "params": { "idle": true }, "window": true },

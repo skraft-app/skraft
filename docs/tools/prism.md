@@ -32,7 +32,7 @@ Decision record: [The sketch lives in the part](../decisions/0016-sketch-lives-i
 `Primitive::Prism { origin, profile, height }` — `profile`, the outer loop's corners in the XY
 plane through `origin` (relative to it, at least three, a simple outline, either way round: the
 kernel turns it), extruded along +Z by `height`. Its `at_origin` puts the part's origin at the
-lowest corner of the profile's box (arcs included), as a box's. Built by SolidCore's
+lowest corner of the profile's box (arcs included), as a cuboid's. Built by SolidCore's
 `prism::extrude::extrude_region` (a `Region2` of `Seg2::Line`s and `Seg2::Arc`s on the frame,
 swept from 0 to `height`; `Solid::new_prism`). One outer loop only: no holes. The tool refuses a
 profile that crosses itself before the kernel does.
@@ -54,7 +54,7 @@ it for the previews.
 a prism, the polygon only its outline). Its states are OCL's: the first point, the points, the
 height.
 
-- **First point**: the box's first step ([Interaction](interaction.md), [Inferences](inferences.md): the plane of the face aimed at, an edge,
+- **First point**: the cuboid's first step ([Interaction](interaction.md), [Inferences](inferences.md): the plane of the face aimed at, an edge,
   the ground; the arrows lock the plane, ↓ the face's; the copy modifier held takes a face's
   centroid, Shift tapped then its whole outer loop as the profile, and the height follows; the other modifier measures from a corner). The plane
   locked then stays for the whole profile (OCL's `@locked_normal`), and the arrow locks are
@@ -67,7 +67,7 @@ height.
   the axis colour when it runs along one (a faint ink otherwise, translucent), while the side drawn keeps the
   plane's colour — bold in the colour of the line it is held on when locked (an axis's,
   magenta for another line Shift keeps).
-  The plane, as OCL: with one corner, the box's second-corner rules (an axis plane through
+  The plane, as OCL: with one corner, the cuboid's second-corner rules (an axis plane through
   the first corner the point lies in, an edge or a guide and the first corner, a face the
   first corner lies on, else the upright plane through both); with two, the plane through
   them and the cursor's point; from three on (or from the first arc) it is set, and the
@@ -94,13 +94,13 @@ height.
   all kept.
 - **Typed**: a length along the cursor's direction from the last corner (first, reversed), or
   a point (`[x;y;z]`, `<dx;dy;dz>`), brought onto the plane once it is set.
-- **Height**: the box's ([Interaction](interaction.md)): Shift held or a double-click take the last height, the copy
+- **Height**: the cuboid's ([Interaction](interaction.md)): Shift held or a double-click take the last height, the copy
   modifier held runs it to the first face along the normal from the profile's middle, tapped
-  it centres it (« Hauteur centrée », shared with Box and Cylinder).
+  it centres it (« Hauteur centrée », shared with Cuboid and Cylinder).
 - **Made**: in the frame of the profile's plane through the first corner (the frame of
   [Interaction](interaction.md)'s shapes, its `u` horizontal, or red on a horizontal plane): built as is on an axis
   plane, else in that frame and placed. In an open part, a body of it ([Opening a part](../model/opening-a-part.md)).
-- **Offset**: the « Décalage » option, shared with Box and Cylinder ([Application interface](../ui/interface.md),
+- **Offset**: the « Décalage » option, shared with Cuboid and Cylinder ([Application interface](../ui/interface.md),
   saved for the tool, `3x` at any step), moves the outline made, never the height; the outline
   drawn is dashed then, the one made solid, from three corners (the cursor's included), and
   the lengths written and typed stay the drawn ones'. Computed as SolidCraft's sketch offset
@@ -143,7 +143,7 @@ height.
   plane, extruded from `z0` by `height` along its Z ([Turned bodies](turned-bodies.md) for
   `Sweep::Revolution`). The body's solid is built from it (`BodyProfile::primitive`,
   `Primitive::Prism`) and stays its cache ([Data model](../model/data-model.md),
-  [Bodies](../model/bodies.md)). Box, Cylinder and Prism all record theirs (`BodyProfile::of`: a
+  [Bodies](../model/bodies.md)). Cuboid, Cylinder and Prism all record theirs (`BodyProfile::of`: a
   rectangle; a disc as two half circles; the outline made, offset included, fillets as radii).
   Imports, booleans' results and shapes stretched askew are free (none).
 - **Stretching keeps it when it can** ([Stretch](stretch.md), in the body's axes;
@@ -185,7 +185,7 @@ An outline that would cross itself is refused, said in a toast.
 
 ## The shape kept while editing
 
-A profile edited grip by grip keeps the designer's shape: a box's profile stays a rectangle, a
+A profile edited grip by grip keeps the designer's shape: a cuboid's profile stays a rectangle, a
 cylinder's disc stays round, a fillet next to a moved corner stays tangent. This is done by
 editing by sides with no stored constraint (SpaceClaim's, Shapr3D's direct editing) and by
 keeping the designer's intent in the recipe (fillets as radii) — no parametric sketch, no

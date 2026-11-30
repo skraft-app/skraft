@@ -1257,8 +1257,8 @@ tool:
       pick_material_tip: "Apply the material of the part the first point targets to the part created"
       ask_name: "Name Parts"
       ask_name_tip: "Type each part's name as soon as it is made (otherwise, the notification's Rename button)"
-  box:
-    name: "Box"
+  cuboid:
+    name: "Cuboid"
     hint:
       first: "Click the first corner of the base · arrows: red, green, blue plane · ↓: the face's plane · hold %{copy_key}: the face's center, + Shift: whole face · %{alt_key}: from a corner"
       base: "Click the opposite corner, or type length;width (;height) · arrows: lock the plane · %{copy_key}: centered · Esc: back"
@@ -1266,7 +1266,7 @@ tool:
       dimensions: "$t(common.dimensions)"
       height: "$t(common.height)"
     say:
-      empty: "Empty box: a dimension is zero"
+      empty: "Empty cuboid: a dimension is zero"
       empty_base: "Empty base: choose an opposite corner"
       base_lengths: "Empty base: two lengths are needed"
       fillet_too_big: "Fillet too large: at most half the short side of the base made"

@@ -2,8 +2,8 @@
   "summary": "A small shelf: two uprights, three shelves, a plinth notch machined in the uprights (guide/fr/modelling.md).",
   "steps": [
     { "note": "The Box tool, where it is in the ribbon.",
-      "call": "tool.input", "params": { "inputs": [{ "tool": "box" }] } },
-    { "shot": "shelf-01-box-tool", "around": ["ribbon_label:modelling/build/draw", "ribbon:tool.box"], "mark": ["ribbon:tool.box"] },
+      "call": "tool.input", "params": { "inputs": [{ "tool": "cuboid" }] } },
+    { "shot": "shelf-01-cuboid-tool", "around": ["ribbon_label:modelling/build/draw", "ribbon:tool.cuboid"], "mark": ["ribbon:tool.cuboid"] },
     { "note": "An upright: 18 thick, 300 deep, 800 high.",
       "call": "tool.input", "params": { "inputs": [{ "click": { "at": [0, 0, 0] } }, { "vcb": "18;300" }, { "vcb": "800" }, { "tool": "select" }] } },
     { "call": "app.wait", "params": { "idle": true } },
@@ -22,7 +22,7 @@
     { "shot": "shelf-04-two-uprights" },
 
     { "note": "A shelf drawn on the ground, aside: 564 long (between the uprights), 280 deep, 18 thick.",
-      "call": "tool.input", "params": { "inputs": [{ "tool": "box" }, { "click": { "at": [200, -700, 0] } }, { "vcb": "564;280" }, { "vcb": "18" }, { "tool": "select" }] } },
+      "call": "tool.input", "params": { "inputs": [{ "tool": "cuboid" }, { "click": { "at": [200, -700, 0] } }, { "vcb": "564;280" }, { "vcb": "18" }, { "tool": "select" }] } },
     { "call": "view.camera", "params": { "view": "iso", "fit": true } },
     { "note": "Taken by its corner and put against the upright's inner corner.",
       "call": "tool.input", "params": { "inputs": [{ "tool": "move" }, { "click": { "at": [482, -560, 18] } }, { "click": { "at": [200, -700, 0] } }, { "click": { "at": [18, 0, 0] } }] } },
@@ -39,7 +39,7 @@
 
     { "note": "Seen from the front left (set before opening: an open part's camera turns with its axes), the left upright opened, a notch drawn on its front face and pushed in.",
       "call": "view.camera", "params": { "perspective": true, "eye": [-1150, -1650, 1000], "target": [200, 150, 300] } },
-    { "call": "tool.input", "params": { "inputs": [{ "double_click": { "at": [9, 0, 400] } }, { "tool": "box" }] } },
+    { "call": "tool.input", "params": { "inputs": [{ "double_click": { "at": [9, 0, 400] } }, { "tool": "cuboid" }] } },
     { "note": "In the open part, the Box's « Solide »: « Enlever », the default.",
       "shot": "shelf-06-solid", "around": "tool_card", "mark": ["option:body_sign:negative"] },
     { "note": "And the scope of the changes, in the context card.",

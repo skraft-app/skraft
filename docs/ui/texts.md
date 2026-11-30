@@ -37,7 +37,7 @@ rust-i18n's starts in English.
   the infinitive whenever the tool is an action — « Sélectionner », « Effacer », « Copier en
   ligne », « Unir », « Mesurer » — a noun only where no verb fits without ambiguity (« Plan de
   coupe »: « Couper » is the clipboard's Cut; « Profil »). The drawing tools are named by what
-  they make — « Boîte », « Cylindre », « Prisme », « Tournage » — their ribbon group,
+  they make — « Cuboïde », « Cylindre », « Prisme », « Tournage » — their ribbon group,
   « Dessiner », giving the verb.
 - **English** (`en.yml`): American spelling; title case for menu items, commands, tool names,
   buttons and option labels (« Paste in Place », « Copy Along Line »), sentence case for hints,
@@ -45,7 +45,7 @@ rust-i18n's starts in English.
   (Part, Assembly, Blank, Machining, Stretch, Distribute, Edge to Edge…), SketchUp's for the
   rest (Instance for « exemplaire », Make Unique, Entity Info, Outliner, Section Plane, Zoom
   Extents). The tool names keep the French rule: an imperative verb for an action (« Erase »,
-  « Unite », « Subtract »), what it makes for a drawing tool (« Box », « Prism », « Lathe »).
+  « Unite », « Subtract »), what it makes for a drawing tool (« Cuboid », « Prism », « Lathe »).
 - **Values** are named, `%{name}`, and few: a sentence is one key, but a label built from
   parts stays built by the code ("Edge × red axis" is `infer.edge`, "×", `infer.line.axis`).
 - **No ellipsis** (…) in a catalog: the code adds it (`skraft_i18n::ellipsis`), the same

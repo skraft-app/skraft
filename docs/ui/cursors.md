@@ -38,7 +38,7 @@ Decision record: [Custom cursors through a winit fork](../decisions/0035-custom-
 | Distribute | picking `select-distribute`; then `select` |
 | Stretch | `select-stretch` at every step |
 | Booleans | `select-unite-a` / `subtract-a` / `intersect-a` for the target, then `…-b` for the tool part |
-| Box, Cylinder, Prism | `pencil-rectangle`, `pencil-circle`, `pencil-polygon`; `pull` for the height (OCL's `STATE_PULL`) |
+| Cuboid, Cylinder, Prism | `pencil-rectangle`, `pencil-circle`, `pencil-polygon`; `pull` for the height (OCL's `STATE_PULL`) |
 | Turn | `pencil-polygon` |
 | Paint | `paint-part` (occurrences), `paint-face-1` (faces), `picker` (« Prélever ») |
 | Erase, Section, Measure, Profile | the system's crosshair (OCL has none) |

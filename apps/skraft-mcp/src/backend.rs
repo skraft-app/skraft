@@ -217,7 +217,7 @@ mod tests {
         json_of(
             &mut b,
             "tool.input",
-            json!({ "inputs": [{ "tool": "box" }, { "click": { "at": [0, 0, 0] } }, { "click": { "at": [600, 400, 0] } }, { "vcb": "18" }, { "tool": "select" }] }),
+            json!({ "inputs": [{ "tool": "cuboid" }, { "click": { "at": [0, 0, 0] } }, { "click": { "at": [600, 400, 0] } }, { "vcb": "18" }, { "tool": "select" }] }),
         );
         assert_eq!(json_of(&mut b, "app.wait", json!({ "idle": true }))["revision"], 1);
         let g = json_of(&mut b, "model.geometry", Value::Null);
@@ -235,7 +235,7 @@ mod tests {
         json_of(
             &mut b,
             "tool.input",
-            json!({ "inputs": [{ "tool": "box" }, { "click": { "at": [0, 0, 0] } }, { "click": { "at": [100, 100, 0] } }, { "vcb": "10" }] }),
+            json!({ "inputs": [{ "tool": "cuboid" }, { "click": { "at": [0, 0, 0] } }, { "click": { "at": [100, 100, 0] } }, { "vcb": "10" }] }),
         );
         let file = b.editor.document().to_file().unwrap();
         let path = std::env::temp_dir().join(format!("skraft-mcp-{}.skraft", std::process::id()));
@@ -257,7 +257,7 @@ mod tests {
         json_of(
             &mut b,
             "tool.input",
-            json!({ "inputs": [{ "tool": "box" }, { "click": { "at": [0, 0, 0] } }, { "click": { "at": [600, 400, 0] } }, { "vcb": "18" }] }),
+            json!({ "inputs": [{ "tool": "cuboid" }, { "click": { "at": [0, 0, 0] } }, { "click": { "at": [600, 400, 0] } }, { "vcb": "18" }] }),
         );
         json_of(&mut b, "app.wait", json!({ "idle": true }));
         assert_eq!(json_of(&mut b, "app.state", Value::Null)["modified"], true);
@@ -289,7 +289,7 @@ mod tests {
         json_of(
             &mut b,
             "tool.input",
-            json!({ "inputs": [{ "tool": "box" }, { "click": { "at": [0, 0, 0] } }, { "click": { "at": [400, 300, 0] } }, { "vcb": "18" }] }),
+            json!({ "inputs": [{ "tool": "cuboid" }, { "click": { "at": [0, 0, 0] } }, { "click": { "at": [400, 300, 0] } }, { "vcb": "18" }] }),
         );
         json_of(&mut b, "app.wait", json!({ "idle": true }));
         let g = json_of(&mut b, "model.geometry", Value::Null);

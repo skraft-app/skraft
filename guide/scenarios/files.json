@@ -8,7 +8,7 @@
     { "call": "app.run", "params": { "id": "file.new" }, "window": true },
     { "call": "app.wait", "params": { "idle": true }, "window": true },
     { "call": "view.camera", "params": { "perspective": true, "eye": [650, -600, 500], "target": [130, 100, 20] } },
-    { "call": "tool.input", "params": { "inputs": [{ "tool": "box" }, { "click": { "at": [0, 0, 0] } }, { "vcb": "300;200" }, { "vcb": "40" }, { "tool": "select" }] } },
+    { "call": "tool.input", "params": { "inputs": [{ "tool": "cuboid" }, { "click": { "at": [0, 0, 0] } }, { "vcb": "300;200" }, { "vcb": "40" }, { "tool": "select" }] } },
     { "call": "app.wait", "params": { "idle": true } },
     { "note": "The File menu, open.",
       "call": "ui.click", "params": { "where": { "handle": "titlebar:file" } }, "window": true },

@@ -43,7 +43,7 @@ pub use rotate::RotateTool;
 pub use sample::SampleTool;
 pub use section::SectionTool;
 pub use select::SelectTool;
-pub use shapes::{BoxTool, CylinderTool, PrismTool, synced_with};
+pub use shapes::{CuboidTool, CylinderTool, PrismTool, synced_with};
 pub use stretch::StretchTool;
 
 use std::collections::BTreeMap;
@@ -519,7 +519,8 @@ impl Marquee {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ToolKind {
     Select,
-    Box,
+    /// Draws a rectangular base, then pulls it into a cuboid.
+    Cuboid,
     Cylinder,
     /// Draws an outline, then pulls it into a prism (docs/tools/prism.md).
     Prism,
@@ -564,7 +565,7 @@ impl ToolKind {
     /// Every tool.
     pub const ALL: [ToolKind; 25] = [
         ToolKind::Select,
-        ToolKind::Box,
+        ToolKind::Cuboid,
         ToolKind::Cylinder,
         ToolKind::Prism,
         ToolKind::Turn,
@@ -599,7 +600,7 @@ impl ToolKind {
     pub fn id(self) -> &'static str {
         match self {
             ToolKind::Select => "select",
-            ToolKind::Box => "box",
+            ToolKind::Cuboid => "cuboid",
             ToolKind::Cylinder => "cylinder",
             ToolKind::Prism => "prism",
             ToolKind::Turn => "turn",
@@ -630,7 +631,7 @@ impl ToolKind {
     pub fn label(self) -> String {
         match self {
             ToolKind::Select => t!("tool.select.name"),
-            ToolKind::Box => t!("tool.box.name"),
+            ToolKind::Cuboid => t!("tool.cuboid.name"),
             ToolKind::Cylinder => t!("tool.cylinder.name"),
             ToolKind::Prism => t!("tool.prism.name"),
             ToolKind::Turn => t!("tool.turn.name"),
@@ -1745,7 +1746,7 @@ impl LastCopy {
 pub fn make(kind: ToolKind) -> Box<dyn Tool> {
     match kind {
         ToolKind::Select => Box::new(SelectTool::default()),
-        ToolKind::Box => Box::new(BoxTool::default()),
+        ToolKind::Cuboid => Box::new(CuboidTool::default()),
         ToolKind::Cylinder => Box::new(CylinderTool::default()),
         ToolKind::Prism => Box::new(PrismTool::default()),
         ToolKind::Turn => Box::new(PrismTool::turning()),

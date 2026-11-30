@@ -2,7 +2,7 @@
   "summary": "The command palette, open then searched (guide/fr/palette.md).",
   "steps": [
     { "call": "view.camera", "params": { "perspective": true, "eye": [650, -600, 500], "target": [130, 100, 20] } },
-    { "call": "tool.input", "params": { "inputs": [{ "tool": "box" }, { "click": { "at": [0, 0, 0] } }, { "vcb": "300;200" }, { "vcb": "40" }, { "tool": "select" }] } },
+    { "call": "tool.input", "params": { "inputs": [{ "tool": "cuboid" }, { "click": { "at": [0, 0, 0] } }, { "vcb": "300;200" }, { "vcb": "40" }, { "tool": "select" }] } },
     { "call": "app.wait", "params": { "idle": true } },
     { "note": "« Palette de commandes »: every command, by menu.",
       "call": "app.run", "params": { "id": "app.command_palette" }, "window": true },

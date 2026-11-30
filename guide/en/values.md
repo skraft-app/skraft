@@ -7,8 +7,8 @@ without clicking anywhere. What you type is written in the “Measurements”, a
 of the window, and in the preview's length bubbles; Enter applies it. What follows holds for
 every tool; each one's page says what it expects at each step.
 
-<!-- src: 2351ab1f65cf -->
-![A box's base: `600` typed for the first length, `@*2` for the second](../images/en/values-01-typing.png)
+<!-- src: 4ea8a0351d7d -->
+![A cuboid's base: `600` typed for the first length, `@*2` for the second](../images/en/values-01-typing.png)
 
 <!-- src: a7c5025c8795 -->
 Each bubble shows the value typed for it, and a calculation shows its result there, in grey.

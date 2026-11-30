@@ -3,7 +3,7 @@
   "steps": [
     { "note": "Two posts, 40 × 40, 400 high, 1000 apart outside to outside; a slat 20 × 40 in line with them, outside.",
       "call": "view.camera", "params": { "perspective": true, "eye": [1300, -1300, 1100], "target": [600, 0, 0] } },
-    { "call": "tool.input", "params": { "inputs": [{ "tool": "box" }, { "click": { "at": [0, 0, 0] } }, { "vcb": "40;40" }, { "vcb": "400" }] } },
+    { "call": "tool.input", "params": { "inputs": [{ "tool": "cuboid" }, { "click": { "at": [0, 0, 0] } }, { "vcb": "40;40" }, { "vcb": "400" }] } },
     { "call": "app.wait", "params": { "idle": true } },
     { "call": "tool.input", "params": { "inputs": [{ "click": { "at": [960, 0, 0] } }, { "vcb": "40;40" }, { "vcb": "400" }] } },
     { "call": "app.wait", "params": { "idle": true } },

@@ -1376,7 +1376,7 @@ tool:
     hint:
       idle: "Cliquer pour effacer · Glisser pour effacer tout ce qui est survolé · Maj maintenu : masquer au lieu d'effacer"
       sweep: "Relâcher pour effacer ce qui est survolé · Maj maintenu : le masquer · Échap : annuler"
-  # What the box and the cylinder share.
+  # What the cuboid and the cylinder share.
   shape:
     say:
       offset_empty: "Le décalage ne laisse rien de la forme"
@@ -1400,8 +1400,8 @@ tool:
       pick_material_tip: "Appliquer la matière de la pièce ciblée par le premier point à la pièce créée"
       ask_name: "Nommage des pièces"
       ask_name_tip: "Saisir le nom de chaque pièce dès qu'elle est faite (sinon, le bouton Renommer de la notification)"
-  box:
-    name: "Boîte"
+  cuboid:
+    name: "Cuboïde"
     hint:
       first: "Cliquer le premier coin de la base · flèches : plan rouge, vert, bleu · ↓ : plan de la face · %{copy_key} maintenu : centre de la face, + Maj : face entière · %{alt_key} : depuis un coin"
       base: "Cliquer le coin opposé, ou taper longueur;largeur (;hauteur) · flèches : bloquer le plan · %{copy_key} : centré · Échap : revenir"
@@ -1409,7 +1409,7 @@ tool:
       dimensions: "$t(common.dimensions)"
       height: "$t(common.height)"
     say:
-      empty: "Boîte vide : une dimension est nulle"
+      empty: "Cuboïde vide : une dimension est nulle"
       empty_base: "Base vide : choisir un coin opposé"
       base_lengths: "Base vide : deux longueurs sont nécessaires"
       fillet_too_big: "Congé trop grand : au plus la moitié du petit côté de la base faite"

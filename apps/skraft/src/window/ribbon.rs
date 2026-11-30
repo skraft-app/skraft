@@ -997,11 +997,11 @@ mod tests {
         let tab = p.tab(w);
         let create = &tab.groups[0];
         let k = key(w, Some(tab), create);
-        assert_eq!(p.pinned(&k, create), ["tool.box", "tool.cylinder", "tool.prism", "tool.turn"]);
-        p.apply(Change::TogglePin { key: k.clone(), group: create, id: "tool.box" }, w);
+        assert_eq!(p.pinned(&k, create), ["tool.cuboid", "tool.cylinder", "tool.prism", "tool.turn"]);
+        p.apply(Change::TogglePin { key: k.clone(), group: create, id: "tool.cuboid" }, w);
         assert_eq!(p.pinned(&k, create), ["tool.cylinder", "tool.prism", "tool.turn"]);
-        p.apply(Change::TogglePin { key: k.clone(), group: create, id: "tool.box" }, w);
-        assert_eq!(p.pinned(&k, create), ["tool.box", "tool.cylinder", "tool.prism", "tool.turn"]);
+        p.apply(Change::TogglePin { key: k.clone(), group: create, id: "tool.cuboid" }, w);
+        assert_eq!(p.pinned(&k, create), ["tool.cuboid", "tool.cylinder", "tool.prism", "tool.turn"]);
         assert!(p.pins.is_empty(), "back to the defaults, nothing is kept");
         let view = &w.tabs[2].groups[2];
         let kv = key(w, Some(&w.tabs[2]), view);

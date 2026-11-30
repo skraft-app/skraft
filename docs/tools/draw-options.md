@@ -5,7 +5,7 @@ code: [crates/tools/src/tools/shapes.rs, crates/tools/src/tools/mod.rs, crates/t
 
 # Drawing in a part's assembly, with its material
 
-Two options of the part creation tools (Box, Cylinder, Prism, Turn), after OpenCutList's Smart
+Two options of the part creation tools (Cuboid, Cylinder, Prism, Turn), after OpenCutList's Smart
 Draw tool: draw the new part into the assembly of a part aimed at, and give it that part's
 material. Also the settings these tools share. After OCL's `tool/smart_draw_tool.rb`: options
 `draw_in` and `pick_material`, `onPickerChanged` at `STATE_SHAPE_START`, `onActivePartChanged`,
@@ -48,6 +48,6 @@ part's.
 
 As OCL's `get_action_option_sync_actions`, a setting changed in one part creation tool is changed
 in the others that have it (`shapes::synced_with`) — the offset and the centred height between
-Box, Cylinder and Prism (Turn has neither); « Dessiner dans », « Pipette » and « Nommage des
+Cuboid, Cylinder and Prism (Turn has neither); « Dessiner dans », « Pipette » and « Nommage des
 pièces » ([Naming what was just made](quick-tools.md#naming-what-was-just-made)) between all four.
-The others stay each tool's own (the box's « Centré », the fillet, the prism's « Inversé »).
+The others stay each tool's own (the cuboid's « Centré », the fillet, the prism's « Inversé »).

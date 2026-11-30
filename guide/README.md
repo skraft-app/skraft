@@ -18,7 +18,7 @@ guide/
 ## Writing a page
 
 - **File names in English**, whatever the language of the text: a page (`fr/box.md`, the same
-  name in every language), a scenario (`scenarios/shelf.json`), a shot (`shelf-01-box-tool`).
+  name in every language), a scenario (`scenarios/shelf.json`), a shot (`shelf-01-cuboid-tool`).
 - **For anyone**: no prior 3D software assumed, no words of the code (no « B-rep », no
   « record »). Say what the user does and what it gives them.
 - **The interface's words, exactly**: a button, tool, option or field is named as the app
@@ -45,10 +45,10 @@ A JSON file of `scenarios/`, played from an empty document:
   "summary": "What it makes, in a sentence (English).",
   "steps": [
     { "note": "Why this step.",
-      "call": "tool.input", "params": { "inputs": [{ "tool": "box" }, { "click": { "at": [0, 0, 0] } }] },
-      "expect": { "/tool": "box" } },
+      "call": "tool.input", "params": { "inputs": [{ "tool": "cuboid" }, { "click": { "at": [0, 0, 0] } }] },
+      "expect": { "/tool": "cuboid" } },
     { "call": "app.wait", "params": { "idle": true } },
-    { "shot": "box-01-made" }
+    { "shot": "cuboid-01-made" }
   ]
 }
 ```
@@ -119,7 +119,7 @@ page is in a part and every heading's French is its keys'.
 
 #### Construire › Dessiner · `ribbon.tab.build` › `ribbon.group.draw`
 
-- [Boîte](fr/box.md) · [Box](en/box.md)
+- [Cuboïde](fr/cuboid.md) · [Cuboid](en/cuboid.md)
 - [Dessiner un cylindre](fr/cylinder.md) · [Drawing a cylinder](en/cylinder.md)
 - [Dessiner un prisme](fr/prism.md) · [Drawing a prism](en/prism.md)
 - [Dessiner une pièce tournée](fr/turn.md) · [Drawing a turned part](en/turn.md)

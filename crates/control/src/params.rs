@@ -596,7 +596,7 @@ mod tests {
     #[test]
     fn inputs_read_as_written() {
         let p: ToolInputParams = serde_json::from_value(serde_json::json!({ "inputs": [
-            { "tool": "box" },
+            { "tool": "cuboid" },
             { "click": { "at": [0, 0, 0] } },
             { "drag": { "from": { "px": [10, 10] }, "to": { "at": [1, 2, 3], "toggle": true } } },
             { "key": { "name": "escape" } },

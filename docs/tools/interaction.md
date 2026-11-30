@@ -12,7 +12,7 @@ takes under the cursor) have their own page: [Inferences](inferences.md).
 
 ## Active tool and preview
 
-An **active tool** (`ToolKind`: Select, Box, Cylinder, Prism, Turn, Move, Rotate, the
+An **active tool** (`ToolKind`: Select, Cuboid, Cylinder, Prism, Turn, Move, Rotate, the
 booleans, Erase, Paint, Sample, Section, Measure, Stretch, the copy tools, Profile) receives
 the viewport's events (hover, click, drag, keys) and produces, at the end, an `Operation`.
 During the interaction it exposes a **preview** (ghost geometry) without touching the document.
@@ -134,7 +134,7 @@ near the cursor at any depth under the context, else the part under it
 
 ## Drag as click, move, click
 
-After OpenCutList's SmartDraw (`smart_draw_tool.rb`): in Box, Cylinder, Prism and Turn,
+After OpenCutList's SmartDraw (`smart_draw_tool.rb`): in Cuboid, Cylinder, Prism and Turn,
 pressing at the first step and dragging places the first point where the button went down,
 the preview follows the cursor, and releasing is the second click (the base's corner, the
 radius, the next corner, the axis's end).

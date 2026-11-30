@@ -119,8 +119,8 @@ fn bench_array() {
     time("hover (select tool)", || e.input(ToolInput::Hover { px: DVec2::new(501.0, 500.0) }));
     e.set_tool(ToolKind::Move);
     time("hover (move tool)", || e.input(ToolInput::Hover { px: DVec2::new(502.0, 500.0) }));
-    e.set_tool(ToolKind::Box);
-    time("hover (box tool)", || e.input(ToolInput::Hover { px: DVec2::new(503.0, 500.0) }));
+    e.set_tool(ToolKind::Cuboid);
+    time("hover (cuboid tool)", || e.input(ToolInput::Hover { px: DVec2::new(503.0, 500.0) }));
     e.set_tool(ToolKind::Select);
     time("undo", || e.undo());
     time("redo", || e.redo());

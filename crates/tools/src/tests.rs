@@ -55,7 +55,7 @@ pub(crate) fn drawn(e: &Editor) -> Id {
 /// as it was; the box is then selected, as the steps that follow expect.
 fn draw_box(e: &mut Editor, a: DVec3, b: DVec3, h: &str) -> Id {
     let before = e.selection().to_vec();
-    e.set_tool(ToolKind::Box);
+    e.set_tool(ToolKind::Cuboid);
     click(e, a);
     click(e, b);
     e.input(ToolInput::Vcb(h.into()));
@@ -69,7 +69,7 @@ fn draw_box(e: &mut Editor, a: DVec3, b: DVec3, h: &str) -> Id {
 #[test]
 fn typed_values_show_in_the_bubbles() {
     let mut e = top_editor(Document::new());
-    e.set_tool(ToolKind::Box);
+    e.set_tool(ToolKind::Cuboid);
     click(&mut e, DVec3::ZERO);
     hover(&mut e, DVec3::new(300.0, 200.0, 0.0));
     // The text typed, then the result after `|`.
@@ -105,7 +105,7 @@ fn box_tool_by_clicks_and_values() {
     assert!(close(lo, DVec3::ZERO) && close(hi, DVec3::new(300.0, 200.0, 150.0)), "{lo} {hi}");
 
     // Typed base: "600;400" from the first corner, then the height.
-    e.set_tool(ToolKind::Box);
+    e.set_tool(ToolKind::Cuboid);
     click(&mut e, DVec3::new(-500.0, -500.0, 0.0));
     e.input(ToolInput::Hover { px: px(&e, DVec3::new(-400.0, -400.0, 0.0)) });
     e.input(ToolInput::Vcb("60cm;0,4m".into()));
@@ -124,7 +124,7 @@ fn box_tool_by_clicks_and_values() {
 fn typed_expressions_lists_and_points() {
     let mut e = top_editor(Document::new());
     // `2*300=`: a square base of 600; a refused height says why; `200/2` the height.
-    e.set_tool(ToolKind::Box);
+    e.set_tool(ToolKind::Cuboid);
     click(&mut e, DVec3::ZERO);
     e.input(ToolInput::Hover { px: px(&e, DVec3::new(100.0, 50.0, 0.0)) });
     e.input(ToolInput::Vcb("2*300=".into()));
@@ -136,7 +136,7 @@ fn typed_expressions_lists_and_points() {
     assert!(close(lo, DVec3::ZERO) && close(hi, DVec3::new(600.0, 600.0, 100.0)), "{lo} {hi}");
 
     // `;@*2`: the width kept, the length doubled — signed as the drag, here towards -y.
-    e.set_tool(ToolKind::Box);
+    e.set_tool(ToolKind::Cuboid);
     click(&mut e, DVec3::new(-500.0, -500.0, 0.0));
     e.input(ToolInput::Hover { px: px(&e, DVec3::new(-400.0, -550.0, 0.0)) });
     e.input(ToolInput::Vcb(";@*2".into()));
@@ -145,7 +145,7 @@ fn typed_expressions_lists_and_points() {
     assert!(close(lo, DVec3::new(-500.0, -600.0, 0.0)) && close(hi, DVec3::new(-400.0, -500.0, 10.0)), "{lo} {hi}");
 
     // The height with the base: done at once (`50==`: a cube), and `r;h` for a cylinder.
-    e.set_tool(ToolKind::Box);
+    e.set_tool(ToolKind::Cuboid);
     click(&mut e, DVec3::new(700.0, 700.0, 0.0));
     e.input(ToolInput::Vcb("50==".into()));
     let (lo, hi) = bounds_of(&e, &EntityPath::root(drawn(&e)));
@@ -204,7 +204,7 @@ fn shape_gauge_shows_offset_and_fillet() {
     let mut e = top_editor(Document::new());
     // Before the first click, the gauge at the cursor starts on it; an offset out grows it past
     // the cursor, one in keeps it inside (the outline drawn dashed on the cursor); a fillet
-    // rounds it (askew segments). Box, then prism and cylinder.
+    // rounds it (askew segments). Cuboid, then prism and cylinder.
     let at = DVec3::new(100.0, 100.0, 0.0);
     let lines = |e: &mut Editor| {
         hover(e, at);
@@ -212,7 +212,7 @@ fn shape_gauge_shows_offset_and_fillet() {
     };
     let past = |l: &[crate::draw::Line]| l.iter().any(|l| l.a.x.min(l.b.x) < at.x - 1e-6);
     let askew = |l: &[crate::draw::Line]| l.iter().any(|l| (l.a.x - l.b.x).abs() > 1e-6 && (l.a.y - l.b.y).abs() > 1e-6);
-    e.set_tool(ToolKind::Box);
+    e.set_tool(ToolKind::Cuboid);
     let plain = lines(&mut e);
     assert!(!past(&plain) && !askew(&plain));
     e.input(ToolInput::Vcb("5x".into()));
@@ -242,7 +242,7 @@ fn shape_offset_moves_the_outline() {
     let mut e = top_editor(Document::new());
     // `5x` at the first step sets the box's offset (saved, shared): the base drawn from
     // (0,0) to (300,200) is made 5 larger on every side; the height is untouched.
-    e.set_tool(ToolKind::Box);
+    e.set_tool(ToolKind::Cuboid);
     assert!(e.takes_typing());
     e.input(ToolInput::Vcb("5x".into()));
     let offset = |e: &Editor| e.tool_options().into_iter().find(|o| o.key == "offset").map(|o| o.value);
@@ -300,7 +300,7 @@ fn two_boxes(e: &mut Editor) {
 
 /// Draws a box with the tool: two corners clicked, the height typed; its world bounds.
 fn box_bounds(e: &mut Editor, a: DVec3, b: DVec3, h: &str) -> (DVec3, DVec3) {
-    e.set_tool(ToolKind::Box);
+    e.set_tool(ToolKind::Cuboid);
     click(e, a);
     click(e, b);
     e.input(ToolInput::Vcb(h.into()));
@@ -329,7 +329,7 @@ fn box_base_takes_the_plane_the_second_corner_aims_at() {
 fn down_locks_the_plane_of_the_face_under_the_cursor() {
     let mut e = top_editor(Document::new());
     two_boxes(&mut e);
-    e.set_tool(ToolKind::Box);
+    e.set_tool(ToolKind::Cuboid);
     let down = Key::Down;
     e.input(ToolInput::Hover { px: px(&e, DVec3::new(100.0, 100.0, 150.0)) });
     e.input(ToolInput::Key { key: down, mods: Modifiers::default() });
@@ -377,7 +377,7 @@ fn a_base_whose_second_corner_is_on_a_guide_runs_along_it() {
     e.apply(Operation::AddGuide { component: root, shape: GuideShape::Line { origin, dir: d } }).unwrap();
     // From the origin to a point of the guide: the sides along it, the corner on it.
     let q = origin + d * 200.0;
-    e.set_tool(ToolKind::Box);
+    e.set_tool(ToolKind::Cuboid);
     click(&mut e, DVec3::ZERO);
     hover(&mut e, q);
     assert_eq!(e.inference().map(|i| i.1), Some(crate::InferKind::OnLine(crate::LineKind::Guide)));
@@ -402,7 +402,7 @@ fn a_base_started_on_a_guide_runs_along_it() {
     // From a point of the guide to one off it: the sides along the guide.
     let a = origin + d * 200.0;
     let b = DVec3::new(300.0, -150.0, 0.0);
-    e.set_tool(ToolKind::Box);
+    e.set_tool(ToolKind::Cuboid);
     hover(&mut e, a);
     assert_eq!(e.inference().map(|i| i.1), Some(crate::InferKind::OnLine(crate::LineKind::Guide)));
     click(&mut e, a);
@@ -434,7 +434,7 @@ fn a_base_on_a_guide_circle_runs_along_its_tangent() {
         (lo, corners.iter().fold(DVec3::splat(f64::MIN), |m, c| m.max(*c)) + DVec3::Z * 20.0)
     };
     for (a, b) in [(DVec3::new(-500.0, -100.0, 0.0), on), (on, DVec3::new(500.0, -200.0, 0.0))] {
-        e.set_tool(ToolKind::Box);
+        e.set_tool(ToolKind::Cuboid);
         hover(&mut e, a);
         click(&mut e, a);
         hover(&mut e, b);
@@ -472,7 +472,7 @@ fn a_cylinder_s_radius_reaches_a_guide_circle() {
 fn once_drawn_the_plane_shows_under_the_cursor_again() {
     let mut e = top_editor(Document::new());
     let (a, b) = (DVec3::new(-200.0, -200.0, 0.0), DVec3::new(100.0, 50.0, 0.0));
-    e.set_tool(ToolKind::Box);
+    e.set_tool(ToolKind::Cuboid);
     click(&mut e, a);
     click(&mut e, b);
     e.input(ToolInput::Vcb("150".into()));
@@ -493,7 +493,7 @@ fn box_base_snaps_to_the_square_and_draws_from_its_centre() {
     // face's centroid): centred, kept for the tool.
     let centered = |e: &Editor| e.tool_options().iter().find(|o| o.key == "centered").map(|o| o.value.clone());
     let tap = ToolInput::Key { key: Key::Copy, mods: Modifiers::default() };
-    e.set_tool(ToolKind::Box);
+    e.set_tool(ToolKind::Cuboid);
     e.input(tap.clone());
     assert_eq!(centered(&e), Some(OptionValue::Toggle(false)));
     click(&mut e, DVec3::new(-500.0, -500.0, 0.0));
@@ -504,7 +504,7 @@ fn box_base_snaps_to_the_square_and_draws_from_its_centre() {
     let (lo, hi) = bounds_of(&e, &EntityPath::root(drawn(&e)));
     assert!(close(lo, DVec3::new(-600.0, -540.0, 0.0)) && close(hi, DVec3::new(-400.0, -460.0, 10.0)), "{lo} {hi}");
     // Typed, the whole lengths, signed as the drag.
-    e.set_tool(ToolKind::Box);
+    e.set_tool(ToolKind::Cuboid);
     assert_eq!(centered(&e), Some(OptionValue::Toggle(true)));
     click(&mut e, DVec3::new(500.0, 500.0, 0.0));
     e.input(ToolInput::Hover { px: px(&e, DVec3::new(520.0, 480.0, 0.0)) });
@@ -516,7 +516,7 @@ fn box_base_snaps_to_the_square_and_draws_from_its_centre() {
 #[test]
 fn the_shape_at_the_cursor_hides_when_it_leaves_the_view() {
     let mut e = top_editor(Document::new());
-    for tool in [ToolKind::Box, ToolKind::Cylinder] {
+    for tool in [ToolKind::Cuboid, ToolKind::Cylinder] {
         e.set_tool(tool);
         e.input(ToolInput::Hover { px: px(&e, DVec3::new(100.0, 100.0, 0.0)) });
         assert!(!e.preview().drawing.lines.is_empty());
@@ -552,7 +552,7 @@ fn the_height_takes_the_last_one_the_next_face_or_both_sides() {
     e.apply(Operation::AddPrimitive { context: root, primitive: block, placement: glam::DAffine3::IDENTITY, material: None }).unwrap();
 
     // A double-click on the opposite corner: the last height (150).
-    e.set_tool(ToolKind::Box);
+    e.set_tool(ToolKind::Cuboid);
     click(&mut e, DVec3::new(500.0, 500.0, 0.0));
     click(&mut e, DVec3::new(600.0, 600.0, 0.0));
     e.input(ToolInput::DoubleClick { px: px(&e, DVec3::new(600.0, 600.0, 0.0)), mods: Modifiers::default() });
@@ -560,7 +560,7 @@ fn the_height_takes_the_last_one_the_next_face_or_both_sides() {
     assert!(close(lo, DVec3::new(500.0, 500.0, 0.0)) && close(hi, DVec3::new(600.0, 600.0, 150.0)), "{lo} {hi}");
 
     // Shift held: the last height, whatever the cursor.
-    e.set_tool(ToolKind::Box);
+    e.set_tool(ToolKind::Cuboid);
     click(&mut e, DVec3::new(-500.0, -500.0, 0.0));
     click(&mut e, DVec3::new(-400.0, -400.0, 0.0));
     e.set_shift(true);
@@ -590,7 +590,7 @@ fn the_height_takes_a_face_parallel_to_the_plane() {
     draw_box(&mut e, DVec3::ZERO, DVec3::new(300.0, 200.0, 0.0), "150");
 
     // A base on the ground beside `a`, the height clicked inside `a`'s top: up to that plane.
-    e.set_tool(ToolKind::Box);
+    e.set_tool(ToolKind::Cuboid);
     click(&mut e, DVec3::new(400.0, 0.0, 0.0));
     click(&mut e, DVec3::new(500.0, 100.0, 0.0));
     click(&mut e, DVec3::new(120.0, 80.0, 150.0));
@@ -616,7 +616,7 @@ fn the_first_point_from_a_face_centre_a_whole_face_or_a_corner() {
     let hover = |e: &mut Editor, p: DVec3| e.input(ToolInput::Hover { px: px(e, p) });
 
     // The copy modifier held over a face: its centroid.
-    e.set_tool(ToolKind::Box);
+    e.set_tool(ToolKind::Cuboid);
     e.set_copy(true);
     hover(&mut e, DVec3::new(100.0, 50.0, 150.0));
     let (at, kind) = e.inference().unwrap();
@@ -643,7 +643,7 @@ fn the_first_point_from_a_face_centre_a_whole_face_or_a_corner() {
     assert!(close(lo, DVec3::new(650.0, 600.0, 30.0)) && close(hi, DVec3::new(650.0, 600.0, 40.0)), "{lo} {hi}");
 
     // From a corner (the other modifier tapped): across a face, the distances from its sides.
-    e.set_tool(ToolKind::Box);
+    e.set_tool(ToolKind::Cuboid);
     e.input(ToolInput::Key { key: Key::Alt, mods: Modifiers::default() });
     hover(&mut e, DVec3::new(80.0, 60.0, 150.0));
     let (_, shown) = e.vcb().unwrap();
@@ -668,18 +668,21 @@ fn the_first_point_from_a_face_centre_a_whole_face_or_a_corner() {
 fn escape_goes_back_one_step() {
     use skraft_i18n::t;
     let mut e = top_editor(Document::new());
-    e.set_tool(ToolKind::Box);
+    e.set_tool(ToolKind::Cuboid);
     click(&mut e, DVec3::ZERO);
     click(&mut e, DVec3::new(100.0, 100.0, 0.0));
     let esc = ToolInput::Key { key: Key::Escape, mods: Modifiers::default() };
     e.input(esc.clone());
     let key = crate::tools::copy_key();
-    assert_eq!(e.status(), t!("tool.box.hint.base", copy_key = key.clone()));
+    assert_eq!(e.status(), t!("tool.cuboid.hint.base", copy_key = key.clone()));
     e.input(esc.clone());
-    assert_eq!(e.status(), t!("tool.box.hint.first", copy_key = key.clone(), alt_key = crate::tools::alt_key()));
+    assert_eq!(e.status(), t!("tool.cuboid.hint.first", copy_key = key.clone(), alt_key = crate::tools::alt_key()));
     // At the first step, Esc does nothing: the tool stays.
     e.input(esc);
-    assert_eq!((e.tool_kind(), e.status()), (ToolKind::Box, t!("tool.box.hint.first", copy_key = key, alt_key = crate::tools::alt_key())));
+    assert_eq!(
+        (e.tool_kind(), e.status()),
+        (ToolKind::Cuboid, t!("tool.cuboid.hint.first", copy_key = key, alt_key = crate::tools::alt_key()))
+    );
 }
 
 #[test]
@@ -1478,7 +1481,7 @@ fn pending_operation_blocks_editing_until_its_result() {
     assert!(e.status().contains("calcul en cours"), "{}", e.status());
     assert_eq!(k.queued(), 1);
     // Tools, undo and other operations wait.
-    e.set_tool(ToolKind::Box);
+    e.set_tool(ToolKind::Cuboid);
     click(&mut e, DVec3::new(300.0, 300.0, 0.0));
     click(&mut e, DVec3::new(400.0, 400.0, 0.0));
     assert!(e.apply(op).is_err());
@@ -2062,7 +2065,7 @@ fn a_part_opens_with_its_axes_the_rest_faded() {
     assert_eq!(e.open_part(), Some(b));
 
     // A box drawn on it lies in its axes and is cut from it: a pocket, the part still open.
-    e.set_tool(ToolKind::Box);
+    e.set_tool(ToolKind::Cuboid);
     click(&mut e, on_b(DVec3::new(100.0, 100.0, 50.0)));
     click(&mut e, on_b(DVec3::new(250.0, 200.0, 50.0)));
     e.input(ToolInput::Vcb("-20".into()));
@@ -2874,7 +2877,7 @@ fn guides_are_selected_moved_copied_and_erased() {
     assert_eq!(e.selection(), &[a]);
     let v = e.view();
     assert!(guides_in(&v, ThemeColor::Guide).is_empty() && guides_in(&v, ThemeColor::Selected).is_empty());
-    e.set_tool(ToolKind::Box);
+    e.set_tool(ToolKind::Cuboid);
     hover(&mut e, DVec3::new(-400.0, 503.0, 0.0));
     assert_ne!(e.inference().map(|i| i.1), Some(crate::InferKind::OnGuide));
 }
@@ -4765,7 +4768,7 @@ fn prism_fillet_rounds_the_corners_made() {
 #[test]
 fn box_fillet_rounds_the_corners_made() {
     let mut e = top_editor(Document::new());
-    e.set_tool(ToolKind::Box);
+    e.set_tool(ToolKind::Cuboid);
     // `10r` sets the box's fillet (its own: the prism's stays none), `5x` the offset: the board
     // made is 110 × 60, a prism with its four corners R10.
     e.input(ToolInput::Vcb("10r".into()));
@@ -5479,7 +5482,7 @@ fn positive_bodies_are_drawn_picked_erased_and_their_profile_edited_in_the_open_
     // « Ajouter »: a block drawn on the board's top joins it (docs/model/bodies.md).
     assert_eq!(e.body_sign(), Sign::Negative);
     e.set_body_sign(Sign::Positive);
-    e.set_tool(ToolKind::Box);
+    e.set_tool(ToolKind::Cuboid);
     click(&mut e, DVec3::new(300.0, 50.0, 18.0));
     click(&mut e, DVec3::new(380.0, 150.0, 18.0));
     e.input(ToolInput::Vcb("30".into()));
@@ -5708,7 +5711,7 @@ fn shift_plus_minus_step_the_copies_count() {
 
     // Distribute: at the second point only; the pieces in all.
     let mut e = top_editor(Document::new());
-    e.set_tool(ToolKind::Box);
+    e.set_tool(ToolKind::Cuboid);
     click(&mut e, DVec3::ZERO);
     e.input(ToolInput::Hover { px: px(&e, DVec3::new(100.0, 100.0, 0.0)) });
     e.input(ToolInput::Vcb("18;300".into()));
@@ -5765,7 +5768,7 @@ fn copy_along_a_line_takes_the_bodies_of_the_open_part() {
 fn distribute_between_two_points_then_spacings_and_a_double_click() {
     let mut e = top_editor(Document::new());
     // Typed: a corner 18 from the first snaps to it on screen.
-    e.set_tool(ToolKind::Box);
+    e.set_tool(ToolKind::Cuboid);
     click(&mut e, DVec3::ZERO);
     e.input(ToolInput::Hover { px: px(&e, DVec3::new(100.0, 100.0, 0.0)) });
     e.input(ToolInput::Vcb("18;300".into()));
@@ -5853,9 +5856,9 @@ fn copy_along_a_grid_by_a_click_then_counts_and_sides() {
     assert_eq!(occurrences(&e), 1);
 }
 
-/// Draws a box and stays in the Box tool: nothing selected, the quick tools' card offered on it.
+/// Draws a cuboid and stays in the Cuboid tool: nothing selected, the quick tools' card offered on it.
 fn box_then_quick(e: &mut Editor) -> Id {
-    e.set_tool(ToolKind::Box);
+    e.set_tool(ToolKind::Cuboid);
     click(e, DVec3::ZERO);
     click(e, DVec3::new(100.0, 100.0, 0.0));
     e.input(ToolInput::Vcb("50".into()));
@@ -5902,14 +5905,14 @@ fn the_quick_tools_card_shows_on_what_was_drawn_until_the_next_shape() {
     assert!(e.quick_card().is_none(), "not while the tool runs");
     e.input(ToolInput::Hover { px: px(&e, DVec3::new(500.0, 60.0, 0.0)) });
     e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
-    assert_eq!(e.tool_kind(), ToolKind::Box);
+    assert_eq!(e.tool_kind(), ToolKind::Cuboid);
     assert!(e.quick_card().is_some(), "offered again: nothing was done");
     assert!(e.selection().is_empty());
     // Done: not offered again.
     e.start_quick_tool(ToolKind::CopyLine);
     e.input(ToolInput::Hover { px: px(&e, DVec3::new(500.0, 60.0, 0.0)) });
     e.input(ToolInput::Click { px: px(&e, DVec3::new(500.0, 60.0, 0.0)), mods: Modifiers::default() });
-    assert_eq!(e.tool_kind(), ToolKind::Box);
+    assert_eq!(e.tool_kind(), ToolKind::Cuboid);
     assert!(e.quick_card().is_none());
 }
 
@@ -5919,7 +5922,7 @@ fn the_quick_tools_card_shows_on_a_body_drawn_in_the_open_part() {
     let board = draw_box(&mut e, DVec3::ZERO, DVec3::new(400.0, 200.0, 0.0), "18");
     e.enter(board);
     e.select(vec![]);
-    e.set_tool(ToolKind::Box);
+    e.set_tool(ToolKind::Cuboid);
     click(&mut e, DVec3::new(100.0, 50.0, 18.0));
     click(&mut e, DVec3::new(200.0, 150.0, 18.0));
     e.input(ToolInput::Vcb("10".into()));
@@ -5939,9 +5942,9 @@ fn a_quick_tool_hands_back_to_the_creation_tool_and_takes_what_is_typed_next() {
     assert!(e.quick_tool_running());
     e.input(ToolInput::Hover { px: px(&e, DVec3::new(500.0, 60.0, 0.0)) });
     e.input(ToolInput::Click { px: px(&e, DVec3::new(500.0, 60.0, 0.0)), mods: Modifiers::default() });
-    // The copy made: back to the Box tool, the copy tool aside.
+    // The copy made: back to the Cuboid tool, the copy tool aside.
     assert_eq!(occurrences(&e), 2);
-    assert_eq!(e.tool_kind(), ToolKind::Box);
+    assert_eq!(e.tool_kind(), ToolKind::Cuboid);
     assert!(!e.quick_tool_running());
     assert_eq!(e.quick_tool_aside(), Some(ToolKind::CopyLine));
     assert_eq!(e.vcb().map(|v| v.1), Some("500".to_owned()), "the copy's measure shown");
@@ -5950,12 +5953,12 @@ fn a_quick_tool_hands_back_to_the_creation_tool_and_takes_what_is_typed_next() {
     e.input(ToolInput::Vcb("/4".into()));
     assert_eq!(occurrences(&e), 5);
     assert_eq!(e.history().journal().count(), steps);
-    assert_eq!(e.tool_kind(), ToolKind::Box);
+    assert_eq!(e.tool_kind(), ToolKind::Cuboid);
     // The next shape started: the tool aside let go.
     click(&mut e, DVec3::new(0.0, 500.0, 0.0));
     assert_eq!(e.quick_tool_aside(), None);
     e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
-    assert_eq!(e.tool_kind(), ToolKind::Box);
+    assert_eq!(e.tool_kind(), ToolKind::Cuboid);
 }
 
 #[test]
@@ -5966,7 +5969,7 @@ fn escape_gives_a_quick_tool_up_and_a_tool_chosen_drops_the_return() {
     e.start_quick_tool(ToolKind::CopyLine);
     e.input(ToolInput::Hover { px: px(&e, DVec3::new(500.0, 60.0, 0.0)) });
     e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
-    assert_eq!(e.tool_kind(), ToolKind::Box);
+    assert_eq!(e.tool_kind(), ToolKind::Cuboid);
     assert_eq!(e.quick_tool_aside(), None, "nothing done, nothing aside");
     assert_eq!(e.history().journal().count(), steps);
 
@@ -5977,7 +5980,7 @@ fn escape_gives_a_quick_tool_up_and_a_tool_chosen_drops_the_return() {
     assert!(!e.quick_tool_running());
 
     // Esc at the tool aside lets it go, the creation tool stays.
-    e.set_tool(ToolKind::Box);
+    e.set_tool(ToolKind::Cuboid);
     e.select(vec![drawn(&e)]);
     e.start_quick_tool(ToolKind::CopyLine);
     e.input(ToolInput::Hover { px: px(&e, DVec3::new(500.0, 60.0, 0.0)) });
@@ -5985,7 +5988,7 @@ fn escape_gives_a_quick_tool_up_and_a_tool_chosen_drops_the_return() {
     assert_eq!(e.quick_tool_aside(), Some(ToolKind::CopyLine));
     e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
     assert_eq!(e.quick_tool_aside(), None);
-    assert_eq!(e.tool_kind(), ToolKind::Box);
+    assert_eq!(e.tool_kind(), ToolKind::Cuboid);
 }
 
 #[test]
@@ -5999,7 +6002,7 @@ fn move_started_as_a_quick_tool_hands_back_after_its_copy_and_takes_a_count() {
     assert_eq!(e.tool_kind(), ToolKind::Move, "the first click is not the action");
     click(&mut e, DVec3::new(200.0, 100.0, 0.0));
     assert_eq!(occurrences(&e), 2);
-    assert_eq!(e.tool_kind(), ToolKind::Box);
+    assert_eq!(e.tool_kind(), ToolKind::Cuboid);
     e.input(ToolInput::Vcb("3x".into()));
     assert_eq!(occurrences(&e), 4, "{}", e.status());
 }
@@ -6016,7 +6019,7 @@ fn distribute_and_paint_started_as_quick_tools_hand_back_at_their_action() {
     e.input(ToolInput::Vcb("3x".into()));
     e.input(ToolInput::Click { px: px(&e, DVec3::new(700.0, 160.0, 0.0)), mods: Modifiers::default() });
     assert_eq!(e.document().root_assembly().occurrences().len(), 3);
-    assert_eq!(e.tool_kind(), ToolKind::Box);
+    assert_eq!(e.tool_kind(), ToolKind::Cuboid);
     assert_eq!(e.quick_tool_aside(), Some(ToolKind::Distribute));
     e.input(ToolInput::Vcb("4x".into()));
     assert_eq!(e.document().root_assembly().occurrences().len(), 4, "{}", e.status());
@@ -6026,12 +6029,12 @@ fn distribute_and_paint_started_as_quick_tools_hand_back_at_their_action() {
     e.apply(Operation::AddMaterial { name: "Chêne".into(), color: [180, 140, 90], kind: Default::default() }).unwrap();
     let oak = e.document().materials().next().unwrap().0;
     e.set_paint_material(Some(oak));
-    e.set_tool(ToolKind::Box);
+    e.set_tool(ToolKind::Cuboid);
     e.select(vec![a]);
     e.start_quick_tool(ToolKind::Paint);
     click(&mut e, DVec3::new(50.0, 50.0, 50.0));
     assert_eq!(drawn_material(&e, a), Some(oak));
-    assert_eq!(e.tool_kind(), ToolKind::Box);
+    assert_eq!(e.tool_kind(), ToolKind::Cuboid);
 }
 
 /// Drags a shape tool's button from `a` to `b` (world points, seen from the top), the cursor
@@ -6053,7 +6056,7 @@ fn a_drag_is_click_move_click_in_the_shape_tools() {
     let mut e = top_editor(Document::new());
 
     // Box: the press is the first corner, the release the second; the height is next.
-    e.set_tool(ToolKind::Box);
+    e.set_tool(ToolKind::Cuboid);
     drag_tool(&mut e, DVec3::ZERO, DVec3::new(300.0, 200.0, 0.0));
     assert_eq!(e.status(), t!("tool.shape.hint.height", copy_key = copy_key.clone()));
     e.input(ToolInput::Vcb("150".into()));
@@ -6062,7 +6065,7 @@ fn a_drag_is_click_move_click_in_the_shape_tools() {
 
     // Released near the press (10 mm, 3 px: under 20 px): only the first click.
     drag_tool(&mut e, DVec3::new(-500.0, -500.0, 0.0), DVec3::new(-490.0, -500.0, 0.0));
-    assert_eq!(e.status(), t!("tool.box.hint.base", copy_key = copy_key.clone()));
+    assert_eq!(e.status(), t!("tool.cuboid.hint.base", copy_key = copy_key.clone()));
     // At a later step, a drag clicks where it is released.
     drag_tool(&mut e, DVec3::new(-300.0, -300.0, 0.0), DVec3::new(-400.0, -450.0, 0.0));
     assert_eq!(e.status(), t!("tool.shape.hint.height", copy_key = copy_key.clone()));
@@ -6077,7 +6080,7 @@ fn a_drag_is_click_move_click_in_the_shape_tools() {
     e.input(ToolInput::Drag { px: pb });
     e.input(ToolInput::Key { key: Key::Escape, mods });
     e.input(ToolInput::DragEnd { px: pb, mods });
-    assert_eq!(e.status(), t!("tool.box.hint.first", copy_key = copy_key.clone(), alt_key = alt_key));
+    assert_eq!(e.status(), t!("tool.cuboid.hint.first", copy_key = copy_key.clone(), alt_key = alt_key));
 
     // Cylinder: the centre, then the radius.
     e.set_tool(ToolKind::Cylinder);
@@ -6144,7 +6147,7 @@ fn up_to_the_face_reaches_its_exact_plane() {
 
     // The copy modifier held for the height: up to the block's bottom, exactly (every shape
     // tool's height step pulls so; a base wider than the block, its corners in sight).
-    e.set_tool(ToolKind::Box);
+    e.set_tool(ToolKind::Cuboid);
     click(&mut e, DVec3::new(50.0, 50.0, 0.0));
     click(&mut e, DVec3::new(350.0, 350.0, 0.0));
     e.set_copy(true);
@@ -6239,7 +6242,7 @@ fn a_part_made_is_offered_its_name_by_a_toast() {
 #[test]
 fn with_ask_name_the_dialog_opens_and_the_name_joins_the_creation() {
     let mut e = top_editor(Document::new());
-    e.set_tool(ToolKind::Box);
+    e.set_tool(ToolKind::Cuboid);
     assert!(e.tool_options().iter().any(|o| o.key == tools::ASK_NAME));
     e.set_tool_option(tools::ASK_NAME, OptionValue::Toggle(true));
     e.take_notices();
@@ -7193,7 +7196,7 @@ fn paint_only_these_copies_makes_their_parts_unique() {
 }
 
 /// « Dessiner dans » and « Pipette » (docs/tools/draw-options.md): the drawers' first part `a` (in the
-/// assembly `g`, placed twice) painted oak; the box tool with both options on.
+/// assembly `g`, placed twice) painted oak; the cuboid tool with both options on.
 fn draw_in_editor() -> (Editor, [Id; 5], Id) {
     let (mut e, ids) = drawers_editor();
     let [a, _, _, g, _] = ids;
@@ -7210,7 +7213,7 @@ fn draw_in_editor() -> (Editor, [Id; 5], Id) {
         scope: Scope::All,
     })
     .unwrap();
-    e.set_tool(ToolKind::Box);
+    e.set_tool(ToolKind::Cuboid);
     e.set_tool_option(crate::tools::DRAW_IN, OptionValue::Toggle(true));
     e.set_tool_option(crate::tools::PICK_MATERIAL, OptionValue::Toggle(true));
     (e, ids, oak)
@@ -7269,7 +7272,7 @@ fn draw_in_makes_the_part_in_the_assembly_of_the_part_picked_with_its_material()
     e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
 
     // One undo takes it away.
-    e.set_tool(ToolKind::Box);
+    e.set_tool(ToolKind::Cuboid);
     e.undo();
     assert_eq!(e.document().assembly(asm).unwrap().occurrences().len(), 2);
 }
@@ -7312,14 +7315,14 @@ fn without_the_options_or_over_a_part_of_the_context_the_part_goes_in_the_contex
 #[test]
 fn the_part_options_are_not_offered_in_an_open_part() {
     let (mut e, [_, _, c, _, _], _) = draw_in_editor();
-    for kind in [ToolKind::Box, ToolKind::Cylinder, ToolKind::Prism] {
+    for kind in [ToolKind::Cuboid, ToolKind::Cylinder, ToolKind::Prism] {
         e.set_tool(kind);
         let keys: Vec<_> = e.tool_options().iter().map(|o| o.key).collect();
         assert!(keys.contains(&crate::tools::DRAW_IN) && keys.contains(&crate::tools::PICK_MATERIAL), "{kind:?}");
     }
     e.enter(c);
     assert!(e.open_part().is_some());
-    e.set_tool(ToolKind::Box);
+    e.set_tool(ToolKind::Cuboid);
     assert!(!e.tool_options().iter().any(|o| o.key == crate::tools::DRAW_IN || o.key == crate::tools::PICK_MATERIAL));
 }
 
@@ -7328,7 +7331,7 @@ fn the_part_tools_share_their_settings_as_ocl() {
     let mut e = top_editor(Document::new());
     let value = |e: &Editor, kind: ToolKind, key: &str| e.tool_settings().get(kind.id()).and_then(|s| s.get(key)).cloned();
     let on = Some(OptionValue::Toggle(true));
-    e.set_tool(ToolKind::Box);
+    e.set_tool(ToolKind::Cuboid);
     e.set_tool_option(crate::tools::DRAW_IN, OptionValue::Toggle(true));
     e.set_tool_option(crate::tools::PICK_MATERIAL, OptionValue::Toggle(true));
     e.set_tool_option("pull_centered", OptionValue::Toggle(true));
@@ -7344,12 +7347,12 @@ fn the_part_tools_share_their_settings_as_ocl() {
     // From another tool: the offset typed in the cylinder's bar, the naming in Turn's.
     e.set_tool(ToolKind::Cylinder);
     e.type_tool_length("offset", "3");
-    assert_eq!(value(&e, ToolKind::Box, "offset"), Some(OptionValue::Length(3.0)));
+    assert_eq!(value(&e, ToolKind::Cuboid, "offset"), Some(OptionValue::Length(3.0)));
     assert_eq!(value(&e, ToolKind::Prism, "offset"), Some(OptionValue::Length(3.0)));
     assert_eq!(value(&e, ToolKind::Turn, "offset"), None, "Turn has no offset");
     e.set_tool(ToolKind::Turn);
     e.set_tool_option(crate::tools::ASK_NAME, OptionValue::Toggle(true));
-    e.set_tool(ToolKind::Box);
+    e.set_tool(ToolKind::Cuboid);
     assert!(e.tool_options().iter().any(|o| o.key == crate::tools::ASK_NAME && o.value == OptionValue::Toggle(true)));
     assert!(e.tool_options().iter().any(|o| o.key == "offset" && o.value == OptionValue::Length(3.0)));
 }

@@ -80,8 +80,8 @@ top left corner, the regions a page names (`frame::frame`). The image is made at
 point whatever the screen's density (resampled otherwise).
 
 ```json
-{ "shot": "shelf-01-box-tool",
-  "around": ["ribbon_label:modelling/build/draw", "ribbon:tool.box"], "mark": ["ribbon:tool.box"] }
+{ "shot": "shelf-01-cuboid-tool",
+  "around": ["ribbon_label:modelling/build/draw", "ribbon:tool.cuboid"], "mark": ["ribbon:tool.cuboid"] }
 ```
 
 A ribbon group is framed by its label, as wide as the group, and one of its buttons. An image of the interface is taken again, 2 s at most, while a handle it names is not

@@ -2,7 +2,7 @@
   "summary": "A panel's length and width swapped: its red axis, the grain's way, along its short side (guide/fr/reorient.md).",
   "steps": [
     { "note": "A panel: 600 × 300, 18 thick; its length along red.",
-      "call": "tool.input", "params": { "inputs": [{ "tool": "box" }, { "click": { "at": [0, 0, 0] } }, { "vcb": "600;300" }, { "vcb": "18" }, { "tool": "select" }] } },
+      "call": "tool.input", "params": { "inputs": [{ "tool": "cuboid" }, { "click": { "at": [0, 0, 0] } }, { "vcb": "600;300" }, { "vcb": "18" }, { "tool": "select" }] } },
     { "call": "app.wait", "params": { "idle": true } },
     { "call": "model.geometry", "params": { "volume": false }, "expect": { "/parts/0/dims": [600, 300, 18] } },
     { "call": "view.camera", "params": { "view": "iso", "fit": true } },

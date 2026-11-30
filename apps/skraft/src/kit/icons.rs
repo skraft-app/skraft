@@ -9,7 +9,7 @@ macro_rules! icon {
 }
 
 icon!(SELECT, "select");
-icon!(BOX, "box");
+icon!(CUBOID, "cuboid");
 icon!(CYLINDER, "cylinder");
 icon!(PRISM, "prism");
 icon!(TURN, "turn");
@@ -126,7 +126,7 @@ pub fn command(id: &str) -> Option<ImageSource<'static>> {
     Some(match id {
         "tool.select" => SELECT,
         "tool.erase" => ERASE,
-        "tool.box" => BOX,
+        "tool.cuboid" => CUBOID,
         "tool.cylinder" => CYLINDER,
         "tool.prism" => PRISM,
         "tool.turn" => TURN,

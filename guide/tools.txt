@@ -5,7 +5,7 @@
 # that only goes away.
 tool.select        modelling     waiting
 tool.erase         editing       waiting
-tool.box           box           say: tool.shape
+tool.cuboid        cuboid         say: tool.shape
 tool.cylinder      cylinder      waiting
 tool.prism         prism         waiting
 tool.turn          turn          waiting
