@@ -23,7 +23,7 @@
 5. Click the angle (the protractor snaps every 15°), or type it in degrees: `90`, then Enter.
 
 <!-- src: c04383e8beca -->
-![The board turned a quarter turn](../images/en/rotate-03-turned.png)
+   ![The board turned a quarter turn](../images/en/rotate-03-turned.png)
 
 <!-- src: a270a65606de -->
 The copy key (Option on Mac, Ctrl elsewhere), tapped before the centre, rotates a copy: the

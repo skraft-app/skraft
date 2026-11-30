@@ -25,7 +25,7 @@ way.
 4. Enter applies the round.
 
 <!-- src: 011a85f97a85 -->
-![The tabletop with its edges rounded](../images/en/round-03-rounded.png)
+   ![The tabletop with its edges rounded](../images/en/round-03-rounded.png)
 
 <!-- src: e91b040cdb89 -->
 ## Chamfer

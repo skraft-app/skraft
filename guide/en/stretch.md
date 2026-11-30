@@ -31,7 +31,7 @@ Here, a rail 600 long with a hole near each end.
    length; with “Offset”, how much the part lengthens.
 
 <!-- src: 3d0b8301ca28 -->
-![The rail stretched to 800: each hole stayed 50 from its end](../images/en/stretch-04-stretched.png)
+   ![The rail stretched to 800: each hole stayed 50 from its end](../images/en/stretch-04-stretched.png)
 
 <!-- src: 0736b16cb81c -->
 The cutting plane can be moved by dragging it, more added (the copy key held) or taken off:

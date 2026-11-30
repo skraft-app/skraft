@@ -33,7 +33,7 @@ Ctrl.
 3. Click to put it down, or type a distance.
 
 <!-- src: 6177f2b406a9 -->
-![The part and its copy](../images/en/editing-02-pasted.png)
+   ![The part and its copy](../images/en/editing-02-pasted.png)
 
 <!-- src: 151ac75b7e8d -->
 “Paste in Place” (⇧⌘V) puts the copy exactly where the original was. A pasted copy is an

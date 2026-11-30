@@ -24,7 +24,7 @@ Where: the “Build” tab, “Draw” group. Shortcut: R.
 4. Move the mouse up for the height and click, or type the height: `18`, then Enter.
 
 <!-- src: 9cb8a9bcff48 -->
-![A cuboid of 600 × 400 × 18](../images/en/cuboid-01-made.png)
+   ![A cuboid of 600 × 400 × 18](../images/en/cuboid-01-made.png)
 
 <!-- src: 50597fa354bc -->
 The cuboid is a part: it shows in the “Parts list” with its length, its width and its thickness.

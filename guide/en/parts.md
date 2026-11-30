@@ -17,7 +17,7 @@ which size, in how many copies. It is the first step towards a cut list.
    more room to one or the other; a double click puts it back in the middle.
 
 <!-- src: 56922084d526 -->
-![A small shelf: two uprights, three shelves, a top](../images/en/parts-02-list.png)
+   ![A small shelf: two uprights, three shelves, a top](../images/en/parts-02-list.png)
 
 <!-- src: df9b37870df1 -->
 ## What the table counts

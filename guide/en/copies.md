@@ -37,7 +37,7 @@ change together.
    `/4` would put four over the distance typed.
 
 <!-- src: d6df3adebeee -->
-![Five slats, a step of 100](../images/en/copy-line-04-slats.png)
+   ![Five slats, a step of 100](../images/en/copy-line-04-slats.png)
 
 <!-- src: 201fb66a8d29 -->
 ## Copying in a grid
@@ -62,7 +62,7 @@ change together.
    two along the second.
 
 <!-- src: e18e6620165c -->
-![Twelve tiles: four by three, a step of 120](../images/en/copy-grid-03-tiles.png)
+   ![Twelve tiles: four by three, a step of 120](../images/en/copy-grid-03-tiles.png)
 
 <!-- src: 376d83392cd9 -->
 ## Distributing

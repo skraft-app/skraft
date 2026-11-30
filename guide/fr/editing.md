@@ -25,7 +25,7 @@ Commande ; ailleurs, c'est Ctrl.
 
 3. Cliquer pour la poser, ou taper une distance.
 
-![La pièce et sa copie](../images/fr/editing-02-pasted.png)
+   ![La pièce et sa copie](../images/fr/editing-02-pasted.png)
 
 « Coller sur place » (⇧⌘V) pose la copie exactement là où était l'original. Une copie collée est
 un exemplaire de la même pièce, comme une copie faite avec « Déplacer ». On peut aussi coller
