@@ -112,7 +112,7 @@ point ou d'une face parallèle visés.
 
 ## Voir aussi
 
-- [Dessiner un cylindre](cylinder.md), [Dessiner un prisme](prism.md) : les autres formes,
-  avec les mêmes options partagées.
+- [Cylindre](cylinder.md), [Prisme](prism.md), [Tournage](turn.md) : les autres formes, avec
+  les mêmes options partagées.
 - [Le principe de modélisation](modelling.md) : pièces, solides, copies.
 - [Étirer](stretch.md) : changer après coup la longueur d'un cuboïde.

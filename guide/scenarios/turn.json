@@ -3,6 +3,8 @@
   "steps": [
     { "call": "tool.input", "params": { "inputs": [{ "tool": "turn" }] } },
     { "shot": "turn-01-tool", "around": ["ribbon_label:modelling/build/draw", "ribbon:tool.turn"], "mark": ["ribbon:tool.turn"] },
+    { "shot": "turn-03-options", "around": "tool_card",
+      "number": ["option:fillet", "option:trace:line", "option:trace:tangent", "option:trace:arc", "option:reversed", "option:draw_in", "option:pick_material", "option:ask_name"] },
     { "note": "Seen from the front: the profile is drawn in the plane through the axis facing the eye.",
       "call": "view.camera", "params": { "perspective": false, "view": "front", "height": 700 } },
     { "note": "The axis: from the origin, 600 up.",

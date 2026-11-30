@@ -134,8 +134,8 @@ point or of a parallel face aimed at.
 <!-- src: 77c43a270dc4 -->
 ## See also
 
-<!-- src: 684ae56d215a -->
-- [Drawing a cylinder](cylinder.md), [Drawing a prism](prism.md): the other shapes, with the
-  same shared options.
+<!-- src: a8f9b5c3cda9 -->
+- [Cylinder](cylinder.md), [Prism](prism.md), [Lathe](turn.md): the other shapes, with the same
+  shared options.
 - [How Skraft models](modelling.md): parts, solids, copies.
 - [Stretching](stretch.md): change a cuboid's length afterwards.
