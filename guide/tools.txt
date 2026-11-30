@@ -1,0 +1,28 @@
+# Every tool and its page in guide/fr (docs/guide.md#tool-pages): its command, the page's name.
+# A page on the tool template has its sections, in order, and quotes every option its tool
+# shows and every message of its catalog (`tool.<name>.say`, and the groups after `say:`, the
+# messages it shares). `waiting` marks a tool whose page is not on the template yet: a mark
+# that only goes away.
+tool.select        modelling     waiting
+tool.erase         editing       waiting
+tool.box           box           waiting  say: tool.shape
+tool.cylinder      cylinder      waiting
+tool.prism         prism         waiting
+tool.turn          turn          waiting
+tool.move          copies        waiting
+tool.rotate        rotate        waiting
+tool.copy_line     copies        waiting
+tool.copy_grid     copies        waiting
+tool.distribute    copies        waiting
+tool.stretch       stretch       waiting
+tool.reorient      reorient      waiting
+tool.round         rounds        waiting
+tool.chamfer       rounds        waiting
+tool.union         solid-tools   waiting
+tool.difference    solid-tools   waiting
+tool.intersection  solid-tools   waiting
+tool.paint         materials     waiting
+tool.sample        materials     waiting
+tool.measure       measure       waiting
+tool.section       section       waiting
+tool.capture       capture       waiting
