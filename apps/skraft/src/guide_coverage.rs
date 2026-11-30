@@ -58,3 +58,93 @@ fn every_command_has_its_page() {
     }
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
+
+/// The sections of a page on the tool template, in order (docs/guide.md#tool-pages).
+const TOOL_SECTIONS: [&str; 6] = ["Pas à pas", "Taper les cotes", "Les options", "Les touches", "Bon à savoir", "Voir aussi"];
+
+/// A line of `guide/tools.txt`: a tool's command, its page, whether that page waits for the
+/// template, the catalog groups whose messages it also quotes.
+struct ToolPage {
+    command: String,
+    page: String,
+    waiting: bool,
+    shared: Vec<String>,
+}
+
+fn tool_pages() -> Vec<ToolPage> {
+    let path = skraft_guide::guide_dir().join("tools.txt");
+    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    text.lines()
+        .map(|l| l.split('#').next().unwrap_or_default().trim())
+        .filter(|l| !l.is_empty())
+        .map(|l| {
+            let words: Vec<&str> = l.split_whitespace().collect();
+            let shared = words.iter().skip_while(|w| **w != "say:").skip(1).map(|w| w.to_string()).collect();
+            ToolPage { command: words[0].to_owned(), page: words[1].to_owned(), waiting: words.contains(&"waiting"), shared }
+        })
+        .collect()
+}
+
+/// What `kind` shows in its card at its first step, in a new document: its options' names and
+/// their choices'.
+fn option_labels(kind: skraft_tools::ToolKind) -> Vec<String> {
+    let mut editor = skraft_tools::Editor::new(skraft_model::Document::new(), Box::new(skraft_kernel::Inline::default()));
+    editor.set_tool(kind);
+    editor
+        .tool_options()
+        .into_iter()
+        .flat_map(|o| std::iter::once(o.label).chain(o.choices.into_iter().map(|c| c.label)))
+        .filter(|l| !l.is_empty())
+        .collect()
+}
+
+#[test]
+fn every_tool_page_follows_the_template() {
+    let texts = skraft_i18n::texts("fr");
+    let pages = skraft_guide::pages::pages("fr").unwrap();
+    let listed = tool_pages();
+    let mut problems = Vec::new();
+    for c in for_users().filter(|c| crate::app::tool_of(c.id).is_some()) {
+        if !listed.iter().any(|t| t.command == c.id) {
+            problems.push(format!("{} « {} »: not in guide/tools.txt — give it its page", c.id, label(c)));
+        }
+    }
+    for tool in &listed {
+        let Some(kind) = crate::app::tool_of(&tool.command) else {
+            problems.push(format!("guide/tools.txt: {} is no tool", tool.command));
+            continue;
+        };
+        let Some(page) = pages.iter().find(|p| p.name.trim_end_matches(".md") == tool.page) else {
+            problems.push(format!("guide/tools.txt: {}'s page guide/fr/{}.md does not exist", tool.command, tool.page));
+            continue;
+        };
+        if tool.waiting {
+            continue;
+        }
+        let at = format!("guide/fr/{}.md", tool.page);
+        let quoted: Vec<String> = skraft_guide::pages::labels(&page.text, "fr").into_iter().map(|(_, l)| l).collect();
+        let quotes = |text: &String| quoted.iter().any(|l| skraft_guide::pages::is_text(l, [text]));
+        // Its sections, in order.
+        let sections: Vec<&str> = page.text.lines().filter_map(|l| l.strip_prefix("## ")).map(str::trim).collect();
+        if sections != TOOL_SECTIONS {
+            problems.push(format!("{at}: its sections are {sections:?}, the template's {TOOL_SECTIONS:?}"));
+        }
+        // Every option its card shows.
+        for option in option_labels(kind) {
+            if !quotes(&option) {
+                problems.push(format!("{at}: the option « {option} » of {} is not quoted", tool.command));
+            }
+        }
+        // Every message of its catalog, and of the groups it shares.
+        // The command's id is its catalog group (`tool.box`).
+        for group in std::iter::once(tool.command.clone()).chain(tool.shared.iter().cloned()) {
+            let prefix = format!("{group}.say.");
+            for (key, text) in texts.iter().filter(|(k, _)| k.starts_with(&prefix)) {
+                if !quotes(text) {
+                    problems.push(format!("{at}: the message « {text} » ({key}) is not quoted"));
+                }
+            }
+        }
+    }
+    assert!(problems.is_empty(), "{}\n(docs/guide.md#tool-pages)", problems.join("\n"));
+}

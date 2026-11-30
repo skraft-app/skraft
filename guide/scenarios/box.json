@@ -1,9 +1,12 @@
 {
   "summary": "A box drawn on the ground: 600 × 400, 18 high (guide/fr/box.md).",
   "steps": [
-    { "note": "The box tool, its base's first corner at the origin.",
-      "call": "tool.input", "params": { "inputs": [{ "tool": "box" }, { "click": { "at": [0, 0, 0] } }] },
-      "expect": { "/tool": "box" } },
+    { "note": "The box tool: its options, in the tool's card.",
+      "call": "tool.input", "params": { "inputs": [{ "tool": "box" }] }, "expect": { "/tool": "box" } },
+    { "shot": "box-02-options", "around": "tool_card",
+      "number": ["option:offset", "option:fillet", "option:centered", "option:pull_centered", "option:from_corner", "option:draw_in", "option:pick_material", "option:ask_name"] },
+    { "note": "Its base's first corner at the origin.",
+      "call": "tool.input", "params": { "inputs": [{ "click": { "at": [0, 0, 0] } }] } },
     { "note": "The base's two lengths typed, then the height.",
       "call": "tool.input", "params": { "inputs": [{ "vcb": "600;400" }, { "vcb": "18" }, { "tool": "select" }] } },
     { "call": "app.wait", "params": { "idle": true } },

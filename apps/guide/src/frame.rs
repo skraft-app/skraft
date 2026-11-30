@@ -13,8 +13,11 @@ const RING_GAP: f32 = 3.0;
 const RING_WIDTH: f32 = 2.5;
 const RING_RADIUS: f32 = 7.0;
 /// A number's disc: its radius (points). Centred on the region's top left corner, kept inside
-/// the window: it hides no word of the region.
+/// the window: it hides no word of the region. On a small one (a button, a field: under
+/// [`SMALL`] high and four times as wide), above it, centred, the image's frame grown to show it whole: on the corner,
+/// it would hide the button.
 const BADGE_RADIUS: f32 = 11.0;
+const SMALL: f32 = 48.0;
 /// The images' density: pixels per point.
 const DENSITY: f32 = 2.0;
 
@@ -58,6 +61,23 @@ pub fn frame(png: &[u8], ppp: f32, ui: &UiShot, find: impl Fn(&str) -> Option<Re
         // The view's free part is a region already: no margin over the cards beside it.
         .expand(if ui.around.iter().any(|a| a == "view") { 0.0 } else { MARGIN })
     };
+    // The numbers' discs: where each goes, the frame grown over those above small regions.
+    let keep = BADGE_RADIUS + 2.0;
+    let mut badges = Vec::new();
+    let mut region = region;
+    for name in &ui.number {
+        let r = handle(name)?;
+        let centre = if r.max[1] - r.min[1] < SMALL && r.max[0] - r.min[0] < 4.0 * SMALL {
+            let c = [(r.min[0] + r.max[0]) / 2.0, r.min[1] - keep];
+            region.min[1] = region.min[1].min(c[1] - keep - 4.0);
+            region.min[0] = region.min[0].min(c[0] - keep - 4.0);
+            region.max[0] = region.max[0].max(c[0] + keep + 4.0);
+            c
+        } else {
+            [r.min[0], r.min[1]]
+        };
+        badges.push([centre[0].clamp(keep, window.max[0] - keep), centre[1].clamp(keep, window.max[1] - keep)]);
+    }
     let region = Rect {
         min: [region.min[0].max(0.0), region.min[1].max(0.0)],
         max: [region.max[0].min(window.max[0]), region.max[1].min(window.max[1])],
@@ -67,10 +87,7 @@ pub fn frame(png: &[u8], ppp: f32, ui: &UiShot, find: impl Fn(&str) -> Option<Re
         let r = handle(name)?.expand(RING_GAP);
         ring(&mut img, r, ppp, colour);
     }
-    for (i, name) in ui.number.iter().enumerate() {
-        let r = handle(name)?;
-        let keep = BADGE_RADIUS + 2.0;
-        let centre = [r.min[0].clamp(keep, window.max[0] - keep), r.min[1].clamp(keep, window.max[1] - keep)];
+    for (i, centre) in badges.into_iter().enumerate() {
         badge(&mut img, centre, ppp, i + 1, colour);
     }
     let px = |v: f32| (v * ppp).round() as u32;

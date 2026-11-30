@@ -134,6 +134,23 @@ list, visibly, in its diff.
 **Why** the commands and not the code: they are what the user sees and does, each with its
 label; a tool, an action, a panel, a view are all one.
 
+## Tool pages
+
+**Every tool is presented whole, each on the same template**: what it does, where it is in the
+ribbon and its shortcut, then these sections, in order — « Pas à pas » (the basic gesture, with
+its images), « Taper les cotes » (what the measurements take at each step), « Les options »
+(every option of its card), « Les touches » (a table: step, key, effect), « Bon à savoir » (its
+messages, its limits), « Voir aussi ». `guide/tools.txt` names each tool's page;
+`every_tool_page_follows_the_template` (`apps/skraft/src/guide_coverage.rs`) checks that every
+tool of the registry is listed and that a page on the template has its sections, quotes every
+option its tool's card shows (the tool started in a new document: names and choices) and every
+message of its catalog (`tool.<name>.say`, plus the groups it shares, `say: tool.shape`). A
+tool whose page is not on the template yet is marked `waiting`, a mark that only goes away.
+
+**Why** the options read from the tool and the messages from the catalog: a new option or
+message fails the test until its page says it. The keys are not checked: the hints say them
+in sentences, a review reads them against the table.
+
 ## Translations
 
 A translation lives in `guide/<language>/`, one page per French page, the same file name,

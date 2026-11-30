@@ -1,24 +1,141 @@
-<!-- src: 635cbdf4f52e -->
-# Drawing a box
+<!-- src: 99dfe6997555 -->
+# Box
 
 <!-- src: bf5df893f1b8 -->
 The “Box” draws a rectangular part: a board, a panel, a leg. You draw its base on the ground or
 on a face, then give it its height.
 
-<!-- src: ee18b6382dcb -->
-1. In the “Build” tab, “Draw” group, choose “Box”.
+<!-- src: 18fdcd08ccac -->
+Where: the “Build” tab, “Draw” group. Shortcut: R.
+
+<!-- src: c1c2736dcbb4 -->
+## Step by step
+
+<!-- src: 3a3e23bebe0e -->
+1. Choose “Box”.
 
 <!-- src: 8653cff232e6 -->
    ![“Box” in the ribbon's “Draw” group](../images/en/shelf-01-box-tool.png)
 
-<!-- src: b07e8e6d495f -->
-2. Click the first corner of the base.
-3. Click the opposite corner, or type its two lengths separated by a semicolon: `600;400`,
-   then Enter.
+<!-- src: 4f5189dc8502 -->
+2. Click the first corner of the base. The base lies on the face aimed at, or on the ground
+   when no face is under the pointer.
+3. Click the opposite corner, or type its two lengths: `600;400`, then Enter.
 4. Move the mouse up for the height and click, or type the height: `18`, then Enter.
 
 <!-- src: 53cbcd335167 -->
 ![A box of 600 × 400 × 18](../images/en/box-01-made.png)
 
-<!-- src: a50b42b77955 -->
+<!-- src: 72d899faa4db -->
 The box is a part: it shows in the “Parts list” with its length, its width and its thickness.
+Drawn in an open part, it is no new part but a solid of that part, which adds or removes
+material ([How Skraft models](modelling.md)).
+
+<!-- src: 7a45aebd0066 -->
+You can also drag instead of clicking: press at the first corner, drag, release at the opposite
+corner.
+
+<!-- src: 8638e33fd08a -->
+## Typing dimensions
+
+<!-- src: 6ea9c057d44c -->
+Values are typed without clicking anywhere: they are written in the “Measurements”, at the
+bottom right, and Enter applies them.
+
+<!-- src: 007dd3d664c0 -->
+- **The base** (“Dimensions”): `600;400`; `600=` for a square; `;400` keeps the current length
+  and changes the width.
+- **The base and the height at once**: `600;400;18`, or `50==` for a cube. The box is made
+  straight away.
+- **The height** (“Height”): `18`.
+- **The offset**, at any time: `3x` (see “Offset” below).
+- **The fillet**, at any time: `5r` (see “Fillet” below).
+- **From a corner**: the distances to the corner, `20` along an edge, `20;30` on a face.
+
+<!-- src: e8fc1e8af542 -->
+A typed value keeps the gesture's direction: the base spreads on the side the mouse goes. You
+can type a calculation: `600-2*18`, or `@/2` for half the current value. Units, calculations
+and lists: [Typing values](values.md).
+
+<!-- src: a6b0c2d92780 -->
+## The options
+
+<!-- src: 667d11ed9836 -->
+They show in the tool's card, under the ribbon: the first two are fields, the others buttons
+with an icon, lit when the option is on. All of them, but “From a Corner”, are kept from one
+time to the next.
+
+<!-- src: 67e3a042eb7f -->
+![The options of the “Box”, numbered as below](../images/en/box-02-options.png)
+
+<!-- src: f1821c5a105a -->
+1. **“Offset”**: moves the base's outline, not the height. Positive, the base grows by that
+   length on every side; negative, it shrinks. The lengths shown and typed stay those of the
+   outline drawn, dashed, and the box made shows in a solid line.
+2. **“Fillet”**: rounds the four corners of the base by a radius, after the offset.
+3. **“Centered”**: the first click is the centre of the base, not a corner; the lengths typed
+   are then the whole lengths.
+4. **“Centered Height”**: the box spreads as far on either side of the base; the height typed
+   is the whole height.
+5. **“From a Corner”**: the first point is measured from the corner nearest the pointer: you
+   type its distances to that corner.
+6. **“Draw In”**: the box goes into the assembly of the part aimed at with the first click.
+7. **“Eyedropper”**: the box takes the material of the part aimed at with the first click; the
+   button takes that material's colour.
+8. **“Name Parts”**: asks for the box's name as soon as it is made. Otherwise, the notification
+   of the part made offers “Rename”.
+
+<!-- src: a0bdb1ea661b -->
+“Offset”, “Centered Height”, “Draw In”, “Eyedropper” and “Name Parts” are shared with the other
+shapes that have them: set in one, they are set in the others. In an open part, the last three
+go away: what you draw there is a solid of the part, not a new part.
+
+<!-- src: 033ee144f2c9 -->
+## The keys
+
+<!-- src: ee1f0a7847f6 -->
+On Mac, the copy key is Option and the other key Cmd; elsewhere, Ctrl and Alt.
+
+<!-- src: f4ff82134726 -->
+| Step | Key | Effect |
+|---|---|---|
+| First corner | → ← ↑ | Draw across the red, green or blue axis (↑: flat) |
+| First corner | ↓ | Draw in the plane of the face aimed at |
+| First corner | Option held | The first point at the centre of the face aimed at |
+| First corner | Option held, then Shift | The whole face aimed at becomes the base |
+| First corner | Cmd | Toggle “From a Corner” |
+| Opposite corner | arrows | Lock the base's plane |
+| Opposite corner | Option | Toggle “Centered” |
+| Opposite corner | double click | Take the last height again: the box is made |
+| Height | Shift held | Take the last height again |
+| Height | Option held | Go up to the first face met |
+| Height | Option, short press | Toggle “Centered Height” |
+| Any | Escape | Go back one step |
+| Any | Enter | Apply the value typed |
+
+<!-- src: e82c8419ba9a -->
+The opposite corner snaps to the square when it comes near it. The height snaps to that of a
+point or of a parallel face aimed at.
+
+<!-- src: af1b7967e28a -->
+## Good to know
+
+<!-- src: f4b987f2d41b -->
+- The base follows what the pointer aims at: the first click on a face puts it on that face; on
+  a slanted edge, its sides follow the edge; an opposite corner taken right above the first one
+  stands the base upright.
+- “Empty box: a dimension is zero”: a length or the height is zero; nothing is made.
+- “Empty base: choose an opposite corner”: the opposite corner is the first corner.
+- “Empty base: two lengths are needed”: a single length was typed for the base.
+- “Fillet too large: at most half the short side of the base made”: reduce the “Fillet”.
+- “The offset leaves nothing of the shape”: a negative “Offset” larger than half the base's
+  width.
+
+<!-- src: 77c43a270dc4 -->
+## See also
+
+<!-- src: 5c928b4fb08c -->
+- [Drawing a cylinder](cylinder.md), [Drawing a prism](prism.md): the other shapes, with the
+  same shared options.
+- [How Skraft models](modelling.md): parts, solids, copies.
+- [Stretching](stretch.md): change a box's length afterwards.
