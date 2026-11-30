@@ -427,14 +427,16 @@ pub struct RecordParams {
 }
 
 /// Where a real pointer event lands, in the window (points, origin top left): a point, a
-/// named handle's centre (`ui.handles` lists them), or a world point (its pixel in the viewport).
-/// One of the three.
+/// named handle's centre (`ui.handles` lists them), a world point (its pixel in the viewport), or
+/// a point of the shown sheet's paper (millimetres from its bottom left corner, y up). One of
+/// them.
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct UiWhere {
     pub pos: Option<[f32; 2]>,
     pub handle: Option<String>,
     pub at: Option<[f64; 3]>,
+    pub paper: Option<[f64; 2]>,
 }
 
 /// A mouse button.

@@ -2,35 +2,3 @@
 # One id per line, its label as a comment. This list only goes down: a command quoted
 # between « » in a page of guide/fr leaves it (a test says so); a new command gets its page,
 # or is added here, visibly, in its diff.
-
-
-
-
-
-drawing.new_sheet           # Nouvelle feuille
-drawing.new_presentation    # Nouvelle présentation
-drawing.add_view            # Nouvelle vue
-drawing.project_view        # Vue projetée
-drawing.frame_view          # Cadrer la vue
-drawing.make_composition    # Créer une composition
-drawing.make_unique         # Rendre unique
-drawing.edit_composition    # Modifier la composition
-drawing.tool_text           # Texte
-drawing.tool_rect           # Rectangle
-drawing.tool_circle         # Cercle
-drawing.tool_line           # Trait
-drawing.dim_linear          # Cote
-drawing.dim_radius          # Rayon
-drawing.dim_diameter        # Diamètre
-drawing.dim_angle           # Angle
-drawing.save_template       # Enregistrer comme modèle
-drawing.export_pdf          # Exporter en PDF
-drawing.style_lines         # Traits
-drawing.style_rendered      # Rendu
-drawing.style_hybrid        # Hybride
-
-app.remote_control          # Pilotage distant
-app.journal                 # Journal
-
-view.render_stats           # Statistiques de rendu
-

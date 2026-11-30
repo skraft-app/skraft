@@ -234,15 +234,15 @@ impl SkraftApp {
     }
 
     /// Where a real pointer event lands (window points): a point, a handle's centre, a world
-    /// point's pixel in the viewport.
+    /// point's pixel in the viewport, a point of the shown sheet's paper.
     fn ui_where(&self, w: &skraft_control::params::UiWhere) -> Result<egui::Pos2, skraft_control::Error> {
         use skraft_control::Error;
-        match (w.pos, &w.handle, w.at) {
-            (Some([x, y]), None, None) => Ok(egui::pos2(x, y)),
-            (None, Some(name), None) => crate::kit::handles::find(name)
+        match (w.pos, &w.handle, w.at, w.paper) {
+            (Some([x, y]), None, None, None) => Ok(egui::pos2(x, y)),
+            (None, Some(name), None, None) => crate::kit::handles::find(name)
                 .map(|h| h.rect.center())
                 .ok_or_else(|| Error::Failed(format!("no handle {name:?} drawn (ui.handles lists them)"))),
-            (None, None, Some(at)) => {
+            (None, None, Some(at), None) => {
                 let view = crate::kit::handles::find("viewport").ok_or_else(|| Error::Failed("no viewport drawn".into()))?;
                 let d = self.docs.active().ok_or_else(|| Error::Failed("no document open".into()))?;
                 let px = d
@@ -252,7 +252,16 @@ impl SkraftApp {
                     .ok_or_else(|| Error::Failed(format!("{at:?} is behind the camera")))?;
                 Ok(view.rect.min + egui::vec2(px.x as f32, px.y as f32))
             }
-            _ => Err(Error::BadParams("`where` is `pos`, `handle` or `at`, one of them".into())),
+            (None, None, None, Some([x, y])) => {
+                // The paper's rect as last drawn, its millimetres spread over it (y up).
+                let d = self.docs.active().ok_or_else(|| Error::Failed("no document open".into()))?;
+                let sheet = d.sheet.shown(d.editor.document().drawing()).ok_or_else(|| Error::Failed("no sheet shown".into()))?;
+                let name = format!("sheet_paper:{}", sheet.id.0);
+                let page = crate::kit::handles::find(&name).ok_or_else(|| Error::Failed(format!("no handle {name:?} drawn")))?.rect;
+                let (u, v) = (x / sheet.paper.width, y / sheet.paper.height);
+                Ok(egui::pos2(page.left() + page.width() * u as f32, page.bottom() - page.height() * v as f32))
+            }
+            _ => Err(Error::BadParams("`where` is `pos`, `handle`, `at` or `paper`, one of them".into())),
         }
     }
 
@@ -265,8 +274,13 @@ impl SkraftApp {
         for asker in self.driving.taken() {
             asker.answer(Ok(Answer::Json(stamp.clone())));
         }
+        // On a sheet, idle waits for its views' lines and pictures too.
+        let sheet = self.workspace().stage == crate::workspaces::Stage::Sheet;
         let (revision, idle) = match self.docs.active() {
-            Some(d) => (d.editor.history().revision(), skraft_control::editor::idle(&d.editor)),
+            Some(d) => (
+                d.editor.history().revision(),
+                skraft_control::editor::idle(&d.editor) && !(sheet && (d.lines.busy() || self.viewport.sheet_busy())),
+            ),
             None => (0, true),
         };
         let now = web_time::Instant::now();

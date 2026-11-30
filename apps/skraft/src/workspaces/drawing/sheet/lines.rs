@@ -102,6 +102,8 @@ pub struct LinesCache {
     /// The threads alive, those whose result is no longer wanted included.
     #[cfg(not(target_arch = "wasm32"))]
     live: Arc<AtomicUsize>,
+    /// Lines asked for or being computed at the last frame.
+    busy: bool,
 }
 
 /// How many views' lines are computed at once: half the machine, the rest for the UI and the
@@ -146,8 +148,12 @@ impl LinesCache {
     /// Takes in what finished and starts what this frame asked for, the active sheet's first, as
     /// many as may run; the rest is asked for again by the next frame, if still on screen.
     pub fn start(&mut self) {
+        self.busy = !self.asked.is_empty();
         #[cfg(not(target_arch = "wasm32"))]
-        self.start_up_to(max_jobs());
+        {
+            self.start_up_to(max_jobs());
+            self.busy |= !self.running.is_empty();
+        }
         #[cfg(target_arch = "wasm32")]
         {
             // No threads: one a frame, on the UI thread.
@@ -156,6 +162,11 @@ impl LinesCache {
                 self.done.insert(a.slot, (a.job.stamp, lines));
             }
         }
+    }
+
+    /// Were lines asked for or still being computed at the last frame? (`app.wait` `idle`.)
+    pub fn busy(&self) -> bool {
+        self.busy
     }
 
     /// What this frame asked for, once each, the active sheet's first.

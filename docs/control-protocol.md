@@ -77,8 +77,9 @@ screenshot's scale.
 
 Every editor method first takes in what the kernel finished (`Editor::poll`: a headless session
 has no frames), and *idle* waits for the meshes too (`Editor::meshing`): a pick or an inference
-after a change needs them. Between inputs that depend on a change (a face of the box just
-drawn), `app.wait` with `idle` — the kernel computes in the background in the window.
+after a change needs them. On a sheet, it waits for its views' lines and pictures as well.
+Between inputs that depend on a change (a face of the box just drawn), `app.wait` with `idle` —
+the kernel computes in the background in the window.
 
 The level open and the selection have their own methods (`context.*`), by id, rather than
 double-clicks, Esc and clicks at world points. **Why:** driving body nodes (2026-11-20), a
@@ -134,7 +135,8 @@ and tasks, serialisable): an operation's job that failed, a recipe that skipped 
 
 `ui.click` (`double`), `ui.move`, `ui.drag` (`steps`), `ui.key` (egui's key names, `pressed`
 for one edge), `ui.text`, `ui.scroll` — each at `where`: a window point (`pos`), a handle's
-centre (`handle`) or a world point's pixel in the viewport (`at`), with `button` and `mods`
+centre (`handle`), a world point's pixel in the viewport (`at`) or a point of the shown sheet's
+paper, millimetres from its bottom left corner (`paper`), with `button` and `mods`
 (`shift`, `ctrl`, `alt`, `command`). `ui.touch` puts `fingers` down (each its `from` and `to`,
 `steps` in between, 0 a tap; `lift` false keeps them down, `press` false goes on with fingers
 kept down) as a touch screen gives them ([Touch screens](ui/touch.md)). They are egui events queued one frame at a time
@@ -157,7 +159,7 @@ a name, not a pixel: `ribbon:<command>`, `ribbon_tab:<tab>` (`ribbon_tab:assembl
 prompt), `toast.<i>`, `toast.<i>.action`,
 `validation:cancel`, `validation:ok` (the steps bar's buttons), `vcb`,
 `viewport`, the screen's regions (`ribbon`, `card:<its command>` — `card:view.navigator` —,
-`context_card`, `tool_card`, `status_bar`, `modal` — the modal box shown —: the guide's images frame them, [User guide](guide.md#images)), the navigator's (either tree, [Drawing](ui/drawing.md) lists the drawing's):
+`context_card`, `tool_card`, `status_bar`, `modal` — the modal box shown —, `journal` — the journal window —, `render_stats` — the render statistics' card —: the guide's images frame them, [User guide](guide.md#images)), the navigator's (either tree, [Drawing](ui/drawing.md) lists the drawing's):
 `navigator:occurrence:<id>` and `navigator:body:<id>` (its rows, those laid out),
 `navigator:eye:<id>`, `navigator:source:<id>` (the mark of a component bought or existing), `navigator:sign:<id>`, `navigator:search`, `navigator:menu:move_out`, `:unlink`, `:reseat`, `:bring`, `:separate` (a row's menu, open), `imprint.around`, `.deep`, `.ok`, `.cancel` (« Empreindre »'s confirmation), `info:imprint_around`, `_deep` (a linked body's entity info), `prefs.shortcuts:search`, `prefs.shortcut:<command id>` (the Preferences' *Shortcuts* tab, its rows). `ui.handles` (`prefix`) lists them with `pixels_per_point`. `ui.screenshot`: the
 whole window (egui's `request_screenshot`), PNG. `ui.messages` (`clear`): the status bar's
