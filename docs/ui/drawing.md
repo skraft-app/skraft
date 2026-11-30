@@ -618,8 +618,9 @@ the faces around a vertex or an edge, an edge's line or circle), no kernel.
 **Tools** (the ribbon's « Coter » group, `SheetTool::Linear` / `Radius` / `Diameter` /
 `Angle`): the pointer snaps, within 8 points, on the vertices (linear) or edges (a circle face
 on; a straight edge) of a view right in the level open, a vertex marked as an end ([Snapping](#snapping)), an edge drawn over in orange (each view's vertices and edges on the sheet made
-once, `ViewData::snaps`); a click picks it — the second pick in the first's view —; then the
-dimension follows the pointer, a linear one's line
+once, `ViewData::snaps`); a click picks it — the second pick in the first's view, the first
+kept marked (`pick_mark`) and a linear one's vertex joined to the pointer, or to the vertex
+under it, by a dashed line —; then the dimension follows the pointer, a linear one's line
 snapped as its handle's ([Handles](#handles); the lines taken once the points are picked,
 `SheetState::dim_lines`) and a click places it on the sheet, picked, the tool
 going on. A linear dimension is horizontal when the pointer is past the points' span along y,

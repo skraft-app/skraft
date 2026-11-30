@@ -848,6 +848,23 @@ fn dimension_tool(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState, s: &OnShee
             let list = drawing.elements_in(to).unwrap_or(&[]);
             let hit = pick_at(e, drawing, &mut st.views, list, projection, tool, at, 8.0 / pv.zoom, only);
             st.dim_lines = None;
+            // The first pick kept marked; from its vertex, a dashed line to the second.
+            if let Some(first) = st.picks.first().and_then(|f| pick_mark(e, drawing, &mut st.views, projection, f)) {
+                match first.as_slice() {
+                    [q] => {
+                        let to = match hit.as_ref().map(|h| h.2.as_slice()) {
+                            Some([v]) => *v,
+                            _ => at,
+                        };
+                        let ghost = egui::Stroke::new(1.0, GHOST_INK);
+                        overlay::dashed(painter, &[lv.to_screen(*q), lv.to_screen(to)], ghost, overlay::GHOST);
+                        overlay::marker(painter, lv.to_screen(*q), snap_marker(SnapKind::End, theme), theme);
+                    }
+                    line => {
+                        painter.add(egui::Shape::line(line.iter().map(|q| lv.to_screen(*q)).collect(), mark));
+                    }
+                }
+            }
             if let Some((_, _, marker)) = &hit {
                 match marker.as_slice() {
                     // A vertex: an end, as the other snaps mark it.

@@ -11,9 +11,9 @@ paper. All are selected, moved and erased as the views are.
 <!-- src: 75bd616e2b26 -->
 The “Dimension” group has four tools. Each ends with Space, Esc goes back a step.
 
-<!-- src: 4c5dc564b723 -->
-- “Dimension”: click two vertices of a view, then where to put the dimension: horizontal,
-  vertical or aligned, as the pointer says.
+<!-- src: d4c3f35ab3b1 -->
+- “Dimension”: click two vertices of a view — a dotted line joins the first to the pointer —,
+  then where to put the dimension: horizontal, vertical or aligned, as the pointer says.
 
 <!-- src: 4e2894af2ee0 -->
   ![A dimension between two corners of the front view](../images/en/annotate-01-linear.png)

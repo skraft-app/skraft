@@ -102,6 +102,22 @@ pub(super) fn pick_at(
     best.map(|(_, id, a, m)| (id, a, m))
 }
 
+/// Where a pick made is on the sheet, as the model is now: a vertex's point, a straight edge's
+/// ends.
+pub(super) fn pick_mark(
+    e: &Editor,
+    d: &Drawing,
+    views: &mut ViewsCache,
+    projection: Projection,
+    (view, anchor): &(Id, skraft_model::Anchor),
+) -> Option<Vec<DVec2>> {
+    let (r, centre) = view_map(e, d, views, *view, projection)?;
+    Some(match e.document().find(r.subject, anchor)? {
+        Found::Edge(skraft_model::kernel::topo::EdgeShape::Line { a, b }) => vec![on_sheet(&r, centre, a), on_sheet(&r, centre, b)],
+        found => vec![on_sheet(&r, centre, found.point())],
+    })
+}
+
 /// Along what and how far off a linear dimension between `sa` and `sb` goes for the pointer
 /// at `p` (sheet millimetres): past the points' span across → horizontal (or vertical);
 /// within it → aligned.

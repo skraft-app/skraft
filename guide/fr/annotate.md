@@ -7,8 +7,8 @@ s'ajoutent au papier. Tous se sélectionnent, se déplacent et s'effacent comme 
 
 Le groupe « Coter » a quatre outils. Chacun se termine par Espace, Échap revient d'un pas.
 
-- « Cote » : cliquer deux sommets d'une vue, puis où poser la cote : horizontale, verticale ou
-  alignée, selon le pointeur.
+- « Cote » : cliquer deux sommets d'une vue — un trait pointillé relie le premier au pointeur —,
+  puis où poser la cote : horizontale, verticale ou alignée, selon le pointeur.
 
   ![Une cote entre deux coins de la vue de face](../images/fr/annotate-01-linear.png)
 
