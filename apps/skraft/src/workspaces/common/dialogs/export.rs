@@ -1,7 +1,8 @@
 //! The export box (docs/io/export.md, docs/decisions/0059-exporters-step-exact-skp-meshed.md):
-//! the format — STEP, or SKP with its release and how fine curved faces are cut —, what goes
-//! out — the whole model or the selection —, and how many parts that makes; « Exporter » then
-//! asks where to save the file. The choices hold for the session ([`Choice`]).
+//! the format — STEP; SKP with its release; STL or 3MF for a printer — and, for the meshed ones,
+//! how fine curved faces are cut; what goes out — the whole model or the selection —, and how
+//! many parts that makes; « Exporter » then asks where to save the file. The choices hold for
+//! the session ([`Choice`]).
 
 use skraft_i18n::{t, tp};
 use skraft_model::ExportFormat;
@@ -10,17 +11,35 @@ use skraft_model::kernel::{Facets, SkpRelease};
 use crate::docs::DocId;
 use crate::kit::widgets::{Confirm, FormValue, confirm_buttons, form_list};
 
+/// A format of the box, in its list's order.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Kind {
+    #[default]
+    Step,
+    Skp,
+    Stl,
+    ThreeMf,
+}
+
+const KINDS: [Kind; 4] = [Kind::Step, Kind::Skp, Kind::Stl, Kind::ThreeMf];
+
 /// The format and its options last chosen: the next box opens on them.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Choice {
-    pub skp: bool,
+    pub kind: Kind,
     pub release: SkpRelease,
     pub facets: Facets,
 }
 
 impl Choice {
     pub fn format(self) -> ExportFormat {
-        if self.skp { ExportFormat::Skp { release: self.release, facets: self.facets } } else { ExportFormat::Step }
+        let facets = self.facets;
+        match self.kind {
+            Kind::Step => ExportFormat::Step,
+            Kind::Skp => ExportFormat::Skp { release: self.release, facets },
+            Kind::Stl => ExportFormat::Stl { facets },
+            Kind::ThreeMf => ExportFormat::ThreeMf { facets },
+        }
     }
 }
 
@@ -65,11 +84,17 @@ impl Dialog {
         let modal = crate::app::modal(ctx, egui::Id::unique("export"), 380.0, t!("export.title"), |ui| {
             let v = |label: String, help: String, enabled: bool| FormValue { label, help, enabled };
             let c = &mut self.choice;
-            let formats = [v(t!("export.step"), t!("export.step_tip"), true), v(t!("export.skp"), t!("export.skp_tip"), true)];
-            if let Some(i) = form_list(ui, egui::Id::unique("export.format"), &t!("export.format"), &formats, usize::from(c.skp)) {
-                c.skp = i == 1;
+            let formats = [
+                v(t!("export.step"), t!("export.step_tip"), true),
+                v(t!("export.skp"), t!("export.skp_tip"), true),
+                v(t!("export.stl"), t!("export.stl_tip"), true),
+                v(t!("export.3mf"), t!("export.3mf_tip"), true),
+            ];
+            let at = KINDS.iter().position(|k| *k == c.kind).unwrap_or(0);
+            if let Some(i) = form_list(ui, egui::Id::unique("export.format"), &t!("export.format"), &formats, at) {
+                c.kind = KINDS[i];
             }
-            if c.skp {
+            if c.kind == Kind::Skp {
                 ui.add_space(4.0);
                 const RELEASES: [SkpRelease; 2] = [SkpRelease::R2017, SkpRelease::R2026];
                 let releases = [v(t!("export.r2017"), t!("export.r2017_tip"), true), v(t!("export.r2026"), t!("export.r2026_tip"), true)];
@@ -77,6 +102,8 @@ impl Dialog {
                 if let Some(i) = form_list(ui, egui::Id::unique("export.release"), &t!("export.release"), &releases, at) {
                     c.release = RELEASES[i];
                 }
+            }
+            if c.kind != Kind::Step {
                 ui.add_space(4.0);
                 const FACETS: [Facets; 3] = [Facets::Coarse, Facets::Normal, Facets::Fine];
                 let facets = [t!("export.coarse"), t!("export.normal"), t!("export.fine")].map(|l| v(l, t!("export.facets_tip"), true));

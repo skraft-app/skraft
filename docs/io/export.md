@@ -1,19 +1,20 @@
 ---
 status: built
-code: [crates/kernel/src/export.rs, crates/kernel/src/step_export.rs, crates/kernel/src/skp_export.rs, crates/kernel/src/job.rs, crates/model/src/io/export.rs, crates/model/src/paint.rs, crates/tools/src/editor/document.rs, apps/skraft/src/workspaces/common/dialogs/export.rs, apps/skraft/src/app/dialogs.rs, apps/skraft/src/app/frame.rs]
+code: [crates/kernel/src/export.rs, crates/kernel/src/step_export.rs, crates/kernel/src/skp_export.rs, crates/kernel/src/mesh_export.rs, crates/kernel/src/job.rs, crates/model/src/io/export.rs, crates/model/src/paint.rs, crates/tools/src/editor/document.rs, apps/skraft/src/workspaces/common/dialogs/export.rs, apps/skraft/src/app/dialogs.rs, apps/skraft/src/app/frame.rs]
 ---
 
 # Export
 
 **Fichier › Exporter…** (`file.export`, Cmd+E) writes the whole model or the selection as a
 **STEP** file (AP242), exact — what a CAD program reads back as the solids Skraft computed —,
-or as a **SketchUp** file (`.skp`), as faces. Decision record:
+as a **SketchUp** file (`.skp`), as faces, or for a printer's slicer as an **STL** or a **3MF**
+file, as triangles. Decision record:
 [Exporters](../decisions/0059-exporters-step-exact-skp-meshed.md).
 
 ## What goes out
 
 `Document::export` (`crates/model/src/io/export.rs`) gathers the products of the whole model, or
-of occurrence paths, the same for both formats (`ExportProduct`, `crates/kernel/src/export.rs`):
+of occurrence paths, the same for every format (`ExportProduct`, `crates/kernel/src/export.rs`):
 
 - **The whole model**: the root, the top product, named after the document, in the model's axes.
 - **The selection** (`Editor::export_selection`): the parts and assemblies selected at any depth
@@ -101,10 +102,40 @@ skpwright (`crates/kernel/src/skp_export.rs`), the same way.
 *Why* faces built from the B-rep's faces rather than all triangles: a SketchUp user pushes and
 pulls faces, and a box exported as twelve triangles is no box.
 
+## STL and 3MF
+
+For printing. The kernel writes them (`Task::ExportMesh { export }` → `Output::MeshFile`,
+`crates/kernel/src/mesh_export.rs`) the same way; placements are rigid, as in STEP: a mirrored
+occurrence places its component's **mirrored twin**, whose triangles are mirrored and turned
+back.
+
+- **Triangles**: each part's final shape meshed once (`solidcore_tess`, at the **Facets**
+  chosen, as for SketchUp), the facets' corners welded (to a nanometre), degenerate triangles
+  left out: a **closed** mesh, each edge run once each way, its triangles turning outwards —
+  what a slicer needs to fill a part.
+- **STL** (binary): **one triangle list** for everything, each placed part's triangles in the
+  file's axes; an 80-byte header naming `Skraft <version>` (never starting with `solid`, which
+  some readers take for an ASCII file), the count, each triangle's normal and corners in
+  millimetres (`f32`). No units in the format — slicers read millimetres —, **no colours**.
+- **3MF** (3MF Core): a ZIP holding `3D/3dmodel.model`, in **millimetres** (`unit`), titled
+  after the top product, `Application` naming Skraft. **An object per part**, its mesh written
+  once and named after the part; **a build item per occurrence**, its placement as the item's
+  transform (rows: the axes' images, then the move): a slicer gets each part as an object of
+  its own, in its place. **Colours**: a base material per paint (`basematerials`, its
+  `displaycolor` the colour as seen): the part's on its object, a face painted on its own on
+  its triangles (`p1`); a part without colour but with painted faces takes a neutral grey on
+  its object, as 3MF wants one there. No textures, no hierarchy: assemblies are flattened into
+  items.
+
+*Why* both: STL is what every printer tool reads, 3MF what current slicers prefer (units,
+separate objects, colours). *Why* the 3MF flat: a slicer reads an object made of components as
+one multi-part object, not as the parts a user lays out on the plate.
+
 ## In the app
 
-The export box (`workspaces/common/dialogs/export.rs`) chooses the **format** — STEP, or SKP
-with its **Version** (2017, 2026) and its **Facettes** (Grossières, Normales, Fines) — and the
+The export box (`workspaces/common/dialogs/export.rs`) chooses the **format** — STEP; SKP
+with its **Version** (2017, 2026); STL; 3MF —, the meshed ones with their **Facettes**
+(Grossières, Normales, Fines) — and the
 **content** — « Modèle entier » or « Sélection », the selection chosen when there is one,
 greyed when there is none — and says how many parts go out (each occurrence counted,
 `ExportPlan::parts`, counted when the box opens); with no visible solid, « Exporter » is greyed.

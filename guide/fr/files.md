@@ -26,7 +26,13 @@ d'« Importer un fichier STEP ou SKP », et liste les « Fichiers récents ». O
 ## Exporter
 
 « Exporter » écrit le modèle, ou une partie, pour un autre logiciel : en STEP, avec les solides
-exacts, ou en SKP pour SketchUp, les surfaces courbes en facettes.
+exacts ; en SKP pour SketchUp ; en STL ou en 3MF pour l'impression 3D. Ces trois derniers
+coupent les surfaces courbes en facettes, plus ou moins fines selon « Facettes ».
+
+Pour imprimer, le 3MF est le plus complet : chaque pièce y est un objet à sa place, avec sa
+couleur, que le logiciel de découpe (le slicer) déplace ou oriente à part ; les mesures y
+sont en millimètres. Le STL met tout dans un seul maillage, sans couleur ; les logiciels de
+découpe le lisent en millimètres.
 
 ![La boîte « Exporter »](../images/fr/files-03-export.png)
 

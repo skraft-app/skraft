@@ -12,7 +12,12 @@ impl SkraftApp {
             // A file the kernel wrote (docs/io/export.md), saved where the user says.
             if let Some((name, bytes)) = d.editor.take_exported() {
                 let ext = std::path::Path::new(&name).extension().map(|e| e.to_string_lossy().into_owned()).unwrap_or_default();
-                let kind = if ext == "skp" { "SketchUp" } else { "STEP" };
+                let kind = match ext.as_str() {
+                    "skp" => "SketchUp",
+                    "stl" => "STL",
+                    "3mf" => "3MF",
+                    _ => "STEP",
+                };
                 file::export_file(bytes, &name, kind, &ext, &self.inbox, &self.ctx);
             }
         }

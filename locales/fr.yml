@@ -90,7 +90,7 @@ menu:
     open: "Ouvrir"
     # Places a STEP or SketchUp file's content in the model.
     import: "Importer"
-    # Opens the export box (docs/io/step-export.md).
+    # Opens the export box (docs/io/export.md).
     export: "Exporter"
     save: "Enregistrer"
     save_as: "Enregistrer sous"
@@ -324,7 +324,7 @@ loading:
   cancel: "Annuler"
 
 # Deleting a coat that sequences lay (docs/decisions/0057).
-# The export box (docs/io/step-export.md): a format, what goes out, how many parts.
+# The export box (docs/io/export.md): a format, what goes out, how many parts.
 export:
   title: "Exporter"
   format: "Format"
@@ -332,6 +332,10 @@ export:
   step_tip: "Les solides exacts, que lisent les logiciels de CAO"
   skp: "SKP"
   skp_tip: "Des faces, que lit SketchUp : les surfaces courbes en facettes"
+  stl: "STL"
+  stl_tip: "Des triangles pour l'impression 3D : tout dans un seul maillage, sans couleur"
+  3mf: "3MF"
+  3mf_tip: "Pour l'impression 3D : chaque pièce un objet à sa place, avec sa couleur"
   release: "Version"
   r2017: "2017"
   r2017_tip: "S'ouvre dans SketchUp Make 2017 et toutes les versions suivantes"
@@ -1217,7 +1221,7 @@ notice:
   import_empty: "%{file} : aucun solide à importer"
   import_failed: "Import de %{file} impossible"
   import_cancelled: "Import de %{file} annulé"
-  # The STEP export (docs/io/step-export.md): a model without a visible solid, or what the kernel refused.
+  # The STEP export (docs/io/export.md): a model without a visible solid, or what the kernel refused.
   export_empty: "Rien à exporter : aucun solide visible"
   export_failed: "Export de %{file} impossible"
   # What the SketchUp release chosen could not hold, left out of the file (the writer's notes under it).

@@ -1,6 +1,6 @@
 # Exporters: STEP exact, by the kernel; SketchUp later, as meshes
 
-- Status: accepted (2026-11-28; STEP and SketchUp built)
+- Status: accepted (2026-11-28; STEP and SketchUp built; STL and 3MF added 2026-11-30)
 - Design: [Export](../io/export.md)
 
 ## Context
@@ -62,6 +62,13 @@ its instances, as OpenCutList reads it; a face painted on its own on the face. A
 out with its material, its image embedded at its real size, laid by SketchUp: no placement per
 face, the materials staying on the instances.
 
+**STL and 3MF, for printing** (added 2026-11-30): export only — an STL read back would be a
+faceted solid, the triangles of every curved face its faces, and the files met on the web often
+open or too heavy for a B-rep. Each part's final shape meshed at the facets chosen, closed;
+placements rigid (mirrors as twins). **STL**: binary, one triangle list for everything, no
+colours. **3MF**: an object per part, a build item per occurrence, millimetres, the parts'
+colours as base materials, assemblies flattened.
+
 ## Alternatives considered
 
 - **Writing in the model crate, on the UI thread**: the web UI would link `solidcore-step`
@@ -78,6 +85,12 @@ face, the materials staying on the instances.
 - **A faceted body (`FACETED_BREP`) when the exact record is refused**: a file that looks
   right and is not; better to say which part did not go out.
 - **All triangles in SketchUp**: a box as twelve triangles is no box to push and pull.
+- **STL import**: a solid of triangles, heavy (100 000 triangles a common size) and often
+  refused (open, non-manifold meshes); left out.
+- **ASCII STL, or one STL per part**: larger files, and a choice a slicer does not need; the
+  3MF carries parts apart.
+- **A 3MF of components** (an assembly an object placing its parts): slicers read it as one
+  multi-part object, the parts no longer laid out alone.
 - **Only the 2026 release**: SketchUp Make 2017, free and still common in workshops, would not
   open the files.
 - **SketchUp first**: more asked by woodworkers, but lossy and unverified; STEP is exact and
