@@ -157,7 +157,7 @@ page is in a part and every heading's French is its keys'.
 #### Inspecter · `ribbon.tab.inspect`
 
 - [Mesurer](fr/measure.md) · [Measure](en/measure.md)
-- [Couper la vue](fr/section.md) · [Cutting the view](en/section.md)
+- [Plan de coupe](fr/section.md) · [Section Plane](en/section.md)
 - [Capturer une image](fr/capture.md) · [Capturing an image](en/capture.md)
 
 ### Liste des pièces · `ribbon.workspace.parts`
