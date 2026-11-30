@@ -29,6 +29,7 @@ fn base(look: Look) -> ElementKind {
         kind: ViewKind::Base { subject: Subject::Model, look, scale: 0.1, at: DVec2::new(100.0, 150.0) },
         style: ViewStyle::Lines,
         crop: None,
+        transparent: false,
     })
 }
 
@@ -42,6 +43,7 @@ fn projected(base: Id, side: Side) -> ElementKind {
         kind: ViewKind::Projected { base, side, distance: 80.0 },
         style: ViewStyle::Lines,
         crop: None,
+        transparent: false,
     })
 }
 
@@ -194,6 +196,7 @@ fn views_refuse_loops_perspective_bases_and_bad_values() {
         kind: ViewKind::Base { subject: Subject::Component(Id(4242)), look: Look::Standard(Direction::Top), scale: 1.0, at: DVec2::ZERO },
         style: ViewStyle::Rendered,
         crop: None,
+        transparent: false,
     });
     assert!(matches!(add(&mut h, s, gone).unwrap_err(), Error::Invalid(Refusal::BadElement)));
 }
@@ -689,6 +692,7 @@ fn a_drawing_goes_through_the_file() {
             },
             style: ViewStyle::Hybrid,
             crop: None,
+            transparent: false,
         }),
     )
     .unwrap();

@@ -1565,6 +1565,12 @@ fn a_picture_leaves_the_viewport_as_it_was() {
     assert_eq!(pixel(&px, 64, 1, 1), [0, 0, 0, 255], "the background");
     assert!(pixel(&px, 64, 32, 32)[0] > 100, "the cube: {:?}", pixel(&px, 64, 32, 32));
 
+    // On a clear ground: its corner clear, the cube opaque.
+    r.render_picture_clear(&device, &queue, &frame, &picture);
+    let clear = read(&device, &queue, picture.texture(), size);
+    assert_eq!(pixel(&clear, 64, 1, 1), [0, 0, 0, 0], "the ground clear");
+    assert_eq!(pixel(&clear, 64, 32, 32), pixel(&px, 64, 32, 32), "the cube as on the dark ground");
+
     // The viewport's still frame is still not drawn again, its picture kept.
     let (view_after, drew) = shot(&mut r, &device, &queue, front_view(), p, Style::default());
     assert!(!drew, "the viewport's picture still the one drawn");

@@ -443,7 +443,7 @@ fn draw_view(
             got
         };
         let size = (hi - lo) * pv.zoom;
-        if let Some(w) = wanted_picture(slot, v.style, &r, &data, got, egui::vec2(size.x as f32, size.y as f32), ppp) {
+        if let Some(w) = wanted_picture(slot, v.style, v.transparent, &r, &data, got, egui::vec2(size.x as f32, size.y as f32), ppp) {
             wanted.push(w);
         }
     }

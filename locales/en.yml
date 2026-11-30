@@ -840,6 +840,7 @@ panel:
     text: "Text"
     text_size: "Size"
     dim_text: "Dimension text"
+    view_transparent: "Transparent background"
     value: "Value"
     type_text: "Text"
     type_line: "Line"

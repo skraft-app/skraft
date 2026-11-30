@@ -1071,6 +1071,8 @@ pub struct Renderer {
     stats: Stats,
     /// The multisampled colour and depth [`Picture`]s are drawn with.
     picture_scratch: Option<PictureScratch>,
+    /// The picture being drawn starts clear, not on `Frame::background` ([`Renderer::render_picture_clear`]).
+    clear_ground: bool,
 }
 
 impl Renderer {
@@ -1441,6 +1443,7 @@ impl Renderer {
             drawn: None,
             stats: Stats::default(),
             picture_scratch: None,
+            clear_ground: false,
         }
     }
 
@@ -1856,7 +1859,11 @@ impl Renderer {
                     depth_slice: None,
                     resolve_target: Some(&target.resolved_view),
                     ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color { r: bg[0] as f64, g: bg[1] as f64, b: bg[2] as f64, a: 1.0 }),
+                        load: wgpu::LoadOp::Clear(if self.clear_ground {
+                            wgpu::Color::TRANSPARENT
+                        } else {
+                            wgpu::Color { r: bg[0] as f64, g: bg[1] as f64, b: bg[2] as f64, a: 1.0 }
+                        }),
                         store: wgpu::StoreOp::Discard,
                     },
                 })],
@@ -2167,16 +2174,26 @@ impl Renderer {
         }
     }
 
-    /// Draws `frame` into `picture`, submitted at once (its own encoder: the buffers it writes
-    /// are the viewport's too, so a picture is never encoded with the viewport's frame). The
-    /// viewport's target, the fingerprint of its picture and its statistics are left as they
-    /// were: a still view stays still.
     /// Frees the multisampled colour and depth kept for pictures: after a large one (a capture),
     /// not to hold them until a picture of another size.
     pub fn release_picture_targets(&mut self) {
         self.picture_scratch = None;
     }
 
+    /// [`Renderer::render_picture`] on a clear ground: what is drawn blended over nothing, its
+    /// pixels' colours premultiplied by their coverage (linear light, stored sRGB-encoded). Only
+    /// for what blends by its alpha or is opaque — faces, edges, the overlay: the depth-tested
+    /// lines mix their ink with `Frame::background` and would show it.
+    pub fn render_picture_clear(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, frame: &Frame<'_>, picture: &Picture) {
+        self.clear_ground = true;
+        self.render_picture(device, queue, frame, picture);
+        self.clear_ground = false;
+    }
+
+    /// Draws `frame` into `picture`, submitted at once (its own encoder: the buffers it writes
+    /// are the viewport's too, so a picture is never encoded with the viewport's frame). The
+    /// viewport's target, the fingerprint of its picture and its statistics are left as they
+    /// were: a still view stays still.
     pub fn render_picture(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, frame: &Frame<'_>, picture: &Picture) {
         let size = picture.size;
         if self.picture_scratch.as_ref().is_none_or(|s| s.size != size) {

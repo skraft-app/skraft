@@ -80,6 +80,11 @@ frame, at its scale, dashed (solid when picked), named with its scale (« Vue 1 
 - **Rendered** « Rendu »: a picture of the 3D renderer ([Rendered views](#rendered-views)).
 - **Hybrid** « Hybride »: the picture, its visible lines over it.
 
+Its **ground** (`View::transparent`, « Fond transparent » in its entity info, off at first): the
+paper's white, hiding what lies under the view, or clear, what lies under it showing through
+([Rendered views](#rendered-views)). A projected view takes its base's style and ground when
+made; each changes on its own after.
+
 What a view shows — its parts, its box, what its lines are computed from — is kept per view
 and direction (a composition's projected view looks its presentation's way) for the history's
 revision and the meshes' generation (`sheet::ViewsCache`): a sheet drawn again computes none of
@@ -187,7 +192,13 @@ Every view is drawn by the 3D view's renderer, its meshes and
 palette (materials, textures) shared, into a picture of its own: its subject's parts at their
 places in its axes, seen parallel along its frame, framed exactly on its subject's box — the
 box its frame shows on the sheet —, on the paper's white, with the view's edges and
-silhouettes (`Viewport::sheet_pictures`, the « Composants » thumbnails' way). The board asks
+silhouettes (`Viewport::sheet_pictures`, the « Composants » thumbnails' way). A transparent
+view's picture is drawn on a clear ground instead, in the same single pass
+(`Renderer::render_picture_clear`: faces and edges are opaque, its lines blended by their
+alpha, so the target keeps each pixel's coverage, its colour premultiplied); the PDF takes it
+with its colours straight again (`unpremultiply`). Its edge pixels are premultiplied in
+linear light where egui expects it in sRGB: a slight lightening of their antialiasing, unseen
+on the white paper. The board asks
 for the pictures of the views on screen (`sheet::Wanted`), the active sheet's first, one per view
 and, for a projected view, per projection, each the size of its frame on screen in pixels, by steps of a fifth (a zoom
 redraws it past a step), 4 096 at most — its parts for the *Rendered* and *Hybrid* styles, its

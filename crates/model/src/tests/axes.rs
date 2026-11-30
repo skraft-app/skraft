@@ -140,6 +140,7 @@ fn a_view_of_the_component_keeps_its_image() {
             kind: ViewKind::Base { subject: Subject::Component(part), look, scale: 0.5, at: DVec2::new(100.0, 100.0) },
             style: ViewStyle::Lines,
             crop: Some(Crop { lo: DVec2::splat(-10.0), hi: DVec2::splat(10.0) }),
+            transparent: false,
         })
     };
     let mut add = |look| h.apply(Operation::AddElement { to: Container::Sheet(sheet), element: view(look) }).unwrap().element.unwrap();
@@ -191,6 +192,7 @@ fn a_dimension_follows_its_vertex_through_new_axes_and_a_stretch() {
         kind: ViewKind::Base { subject: Subject::Model, look: Look::Standard(Direction::Front), scale: 0.5, at: DVec2::splat(100.0) },
         style: ViewStyle::Lines,
         crop: None,
+        transparent: false,
     });
     let view = h.apply(Operation::AddElement { to: Container::Sheet(sheet), element: base }).unwrap().element.unwrap();
     let kind = DimKind::Linear { a: anchor.clone(), b: anchor.clone(), orient: Orient::Horizontal, offset: 5.0 };

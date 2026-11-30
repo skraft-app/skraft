@@ -64,6 +64,10 @@ Le groupe « Style » change les vues sélectionnées :
 
 ![La vue de dessus en « Hybride »](../images/fr/drawing-07-hybrid.png)
 
+Une vue cache ce qui est dessous, sur le blanc du papier. Cocher « Fond transparent », dans ses
+infos sur l'entité, le laisse voir : un cadre, un trait ou une autre vue qu'elle chevauche. Une
+vue projetée prend le fond de sa vue de base quand elle est créée.
+
 ## Cadrer une vue
 
 « Cadrer la vue », ou un double clic sur une vue, montre ce qu'elle voit derrière son cadre, qui
