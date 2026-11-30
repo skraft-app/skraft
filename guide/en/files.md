@@ -31,9 +31,15 @@ File”, and lists the “Recent Files”. You come back to it with “Start Pag
 <!-- src: 546e3a1bbf9c -->
 ## Exporting
 
-<!-- src: 4acae63c69e9 -->
-“Export” writes the model, or part of it, for other software: in STEP, with the exact solids, or
-in SKP for SketchUp, curved surfaces in facets.
+<!-- src: f5f8c0a62d08 -->
+“Export” writes the model, or part of it, for other software: in STEP, with the exact solids;
+in SKP for SketchUp; in STL or 3MF for 3D printing. These last three cut curved surfaces into
+facets, finer or coarser as set by “Facets”.
+
+<!-- src: fb2e95bf3f2f -->
+For printing, 3MF is the most complete: each part is an object of its own, in its place, with
+its colour, which the slicer moves or turns on its own; measurements are in millimetres. STL
+puts everything in a single mesh, without colour; slicers read it in millimetres.
 
 <!-- src: e74644913a1e -->
 ![The “Export” box](../images/en/files-03-export.png)

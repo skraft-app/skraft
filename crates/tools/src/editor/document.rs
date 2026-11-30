@@ -518,6 +518,7 @@ impl Editor {
         self.message = None;
         match result.map(|mut o| o.pop()) {
             Ok(Some(Output::StepFile(text))) => self.exported = Some((name, text.into_bytes())),
+            Ok(Some(Output::MeshFile(bytes))) => self.exported = Some((name, bytes)),
             Ok(Some(Output::SkpFile { bytes, notes })) => {
                 // What the release chosen could not hold, said (skpwright's notes, in English).
                 if !notes.is_empty() {

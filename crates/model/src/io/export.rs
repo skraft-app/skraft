@@ -1,15 +1,15 @@
 //! The model as an export's products (docs/io/export.md,
 //! docs/decisions/0059-exporters-step-exact-skp-meshed.md): one per component, shared by its
-//! occurrences, a part's final shape its one body; the kernel writes them as a STEP or a
-//! SketchUp file.
+//! occurrences, a part's final shape its one body; the kernel writes them as a STEP, a
+//! SketchUp, an STL or a 3MF file.
 
 use std::collections::HashMap;
 use std::sync::Arc;
 
 use glam::DAffine3;
 use skraft_kernel::{
-    ExportBody, ExportProduct, Facets, Job, MIRROR, Paint, PaintTexture, SkpExport, SkpImage, SkpRelease, SkpUnit, SkpUnits, Solid,
-    StepExport, Task,
+    ExportBody, ExportProduct, Facets, Job, MIRROR, MeshExport, MeshFormat, Paint, PaintTexture, SkpExport, SkpImage, SkpRelease, SkpUnit,
+    SkpUnits, Solid, StepExport, Task,
 };
 
 use crate::document::{ComponentKind, Document, EntityPath, Id};
@@ -21,6 +21,10 @@ pub enum ExportFormat {
     Step,
     /// SketchUp, as faces (docs/io/export.md#sketchup).
     Skp { release: SkpRelease, facets: Facets },
+    /// Binary STL, every part's triangles in one list (docs/io/export.md#stl).
+    Stl { facets: Facets },
+    /// 3MF, the parts as coloured objects (docs/io/export.md#3mf).
+    ThreeMf { facets: Facets },
 }
 
 impl ExportFormat {
@@ -29,6 +33,8 @@ impl ExportFormat {
         match self {
             ExportFormat::Step => "step",
             ExportFormat::Skp { .. } => "skp",
+            ExportFormat::Stl { .. } => "stl",
+            ExportFormat::ThreeMf { .. } => "3mf",
         }
     }
 }
@@ -36,7 +42,7 @@ impl ExportFormat {
 /// What [`Document::export`] gathers as it goes.
 struct Gather<'a> {
     doc: &'a Document,
-    /// Placements must be rigid (STEP): a mirror places a mirrored twin.
+    /// Placements must be rigid (all but SketchUp): a mirror places a mirrored twin.
     rigid: bool,
     products: Vec<ExportProduct>,
     /// A product per component and hand (mirrored or not).
@@ -146,7 +152,7 @@ impl Document {
     /// product named after it (`name`, the model's, when it is the model). None when it holds no
     /// solid.
     pub fn export(&self, paths: &[EntityPath], name: &str, format: ExportFormat) -> Option<ExportPlan> {
-        let rigid = format == ExportFormat::Step;
+        let rigid = !matches!(format, ExportFormat::Skp { .. });
         let mut g = Gather {
             doc: self,
             rigid,
@@ -212,6 +218,19 @@ impl Document {
                 };
                 let units = SkpUnits { unit, decimals: u.decimals, symbol: u.symbol };
                 Task::ExportSkp { export: Box::new(SkpExport { products: g.products, root, release, facets, units, images }) }
+            }
+            ExportFormat::Stl { facets } | ExportFormat::ThreeMf { facets } => {
+                let format = if matches!(format, ExportFormat::Stl { .. }) { MeshFormat::Stl } else { MeshFormat::ThreeMf };
+                Task::ExportMesh {
+                    export: Box::new(MeshExport {
+                        products: g.products,
+                        root,
+                        format,
+                        facets,
+                        title: name.clone(),
+                        program: format!("Skraft {}", env!("CARGO_PKG_VERSION")),
+                    }),
+                }
             }
         };
         Some(ExportPlan { job: Job { inputs: g.inputs, tasks: vec![task] }, name, parts })
@@ -406,6 +425,33 @@ mod tests {
         both.push(inside[0].clone());
         let (plan, _) = export(doc, &both);
         assert_eq!((plan.parts, plan.name.as_str()), (2, "Étagère"));
+    }
+
+    /// As a 3MF, a mirrored copy places its part's twin (3MF placements stay rigid): two objects,
+    /// three items, the part's material as their colour.
+    #[test]
+    fn a_3mf_places_twins_for_mirrors() {
+        use skraft_kernel::Facets;
+        let mut h = History::new(Document::new());
+        let first = add_box(&mut h);
+        let root = h.document().root();
+        let part = h.document().root_assembly().occurrence(first).unwrap().component;
+        let mirrored = DAffine3::from_translation(DVec3::new(-300.0, 0.0, 0.0)) * skraft_kernel::MIRROR;
+        for transform in [DAffine3::from_translation(DVec3::new(0.0, 100.0, 0.0)), mirrored] {
+            h.apply(Operation::Duplicate { context: root, entities: vec![first], transform }).unwrap();
+        }
+        let red = h
+            .apply(Operation::AddMaterial { name: "Rouge".into(), color: [255, 0, 0], kind: Some(MaterialKind::Generic) })
+            .unwrap()
+            .material
+            .unwrap();
+        h.apply(Operation::PaintPart { part, layer: Family::Material, material: Some(red) }).unwrap();
+        let plan = h.document().export(&[], "Meuble", crate::ExportFormat::ThreeMf { facets: Facets::Normal }).unwrap();
+        assert_eq!(plan.parts, 3);
+        let Task::ExportMesh { export } = &plan.job.tasks[0] else { panic!() };
+        assert_eq!(export.products.iter().filter(|p| !p.bodies.is_empty()).count(), 2);
+        assert!(export.products.iter().flat_map(|p| &p.bodies).all(|b| b.color.as_ref().map(|c| c.rgb) == Some([255, 0, 0])));
+        assert!(matches!(skraft_kernel::run(&plan.job).unwrap().pop(), Some(Output::MeshFile(b)) if b.starts_with(b"PK")));
     }
 
     /// As a SketchUp file, a mirrored copy places the part itself (SketchUp keeps mirrors):
