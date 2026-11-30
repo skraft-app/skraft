@@ -59,3 +59,27 @@ fn images_are_the_scenarios_shots() {
     }
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
+
+/// An image right after a numbered list's last step belongs to it, indented as the others:
+/// at the line's start it would stand out of the list, to its left.
+#[test]
+fn an_image_after_steps_is_in_the_last_one() {
+    let mut problems = Vec::new();
+    for language in languages() {
+        for page in pages(&language).unwrap() {
+            let lines: Vec<&str> = page.text.lines().collect();
+            for (i, _) in lines.iter().enumerate().filter(|(_, l)| l.starts_with("![")) {
+                // The block before it, marks and blank lines left out: its last line at the
+                // line's start a step (`3. …`)?
+                let before = lines[..i].iter().rev().skip_while(|l| l.trim().is_empty() || l.starts_with("<!-- src:"));
+                let block: Vec<&&str> = before.take_while(|l| !l.trim().is_empty() && !l.starts_with("<!-- src:")).collect();
+                let top = block.iter().find(|l| !l.starts_with(' '));
+                let is_step = |l: &str| l.split_once(". ").is_some_and(|(n, _)| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()));
+                if top.is_some_and(|l| is_step(l)) {
+                    problems.push(format!("guide/{language}/{}:{}: indent this image (3 spaces): it ends the steps", page.name, i + 1));
+                }
+            }
+        }
+    }
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}

@@ -16,7 +16,7 @@ Où : onglet « Construire », groupe « Dessiner ». Raccourci : R.
 3. Cliquer le coin opposé, ou taper ses deux longueurs : `600;400`, puis Entrée.
 4. Monter la souris pour la hauteur et cliquer, ou taper la hauteur : `18`, puis Entrée.
 
-![Un cuboïde de 600 × 400 × 18](../images/fr/cuboid-01-made.png)
+   ![Un cuboïde de 600 × 400 × 18](../images/fr/cuboid-01-made.png)
 
 Le cuboïde est une pièce : il apparaît dans la « Liste des pièces » avec sa longueur, sa
 largeur et son épaisseur. Dessiné dans une pièce ouverte, il n'est pas une nouvelle pièce
@@ -112,7 +112,7 @@ point ou d'une face parallèle visés.
 
 ## Voir aussi
 
-- [Dessiner un cylindre](cylinder.md), [Dessiner un prisme](prism.md) : les autres formes,
-  avec les mêmes options partagées.
+- [Cylindre](cylinder.md), [Prisme](prism.md), [Tournage](turn.md) : les autres formes, avec
+  les mêmes options partagées.
 - [Le principe de modélisation](modelling.md) : pièces, solides, copies.
 - [Étirer](stretch.md) : changer après coup la longueur d'un cuboïde.

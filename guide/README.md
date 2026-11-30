@@ -120,9 +120,9 @@ page is in a part and every heading's French is its keys'.
 #### Construire › Dessiner · `ribbon.tab.build` › `ribbon.group.draw`
 
 - [Cuboïde](fr/cuboid.md) · [Cuboid](en/cuboid.md)
-- [Dessiner un cylindre](fr/cylinder.md) · [Drawing a cylinder](en/cylinder.md)
-- [Dessiner un prisme](fr/prism.md) · [Drawing a prism](en/prism.md)
-- [Dessiner une pièce tournée](fr/turn.md) · [Drawing a turned part](en/turn.md)
+- [Cylindre](fr/cylinder.md) · [Cylinder](en/cylinder.md)
+- [Prisme](fr/prism.md) · [Prism](en/prism.md)
+- [Tournage](fr/turn.md) · [Lathe](en/turn.md)
 
 #### Construire › Manipuler · `ribbon.tab.build` › `ribbon.group.handle`
 

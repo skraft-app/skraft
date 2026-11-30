@@ -16,7 +16,7 @@
 5. Cliquer l'angle (le rapporteur accroche tous les 15°), ou le taper en degrés : `90`, puis
    Entrée.
 
-![La planche tournée d'un quart de tour](../images/fr/rotate-03-turned.png)
+   ![La planche tournée d'un quart de tour](../images/fr/rotate-03-turned.png)
 
 La touche de copie (Option sur Mac, Ctrl ailleurs), tapée avant le centre, fait pivoter une
 copie : l'original reste en place.

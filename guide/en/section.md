@@ -18,7 +18,7 @@ hatched.
    plane goes through the block's hole.
 
 <!-- src: c2544db5df6f -->
-![The block cut through its hole, its faces cut hatched](../images/en/section-02-cut.png)
+   ![The block cut through its hole, its faces cut hatched](../images/en/section-02-cut.png)
 
 <!-- src: 1bfb6ab64162 -->
 “Show Section Cut” hides or brings back the cut without losing the plane. “Remove Section Cut”

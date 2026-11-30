@@ -17,7 +17,7 @@ groupe « Remodeler », et se manient de la même façon.
 
 4. Entrée applique l'arrondi.
 
-![Le plateau aux arêtes arrondies](../images/fr/round-03-rounded.png)
+   ![Le plateau aux arêtes arrondies](../images/fr/round-03-rounded.png)
 
 ## Chanfreiner
 

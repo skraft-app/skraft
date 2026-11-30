@@ -114,6 +114,9 @@ The pages hold to the app and to their scenarios (`apps/guide/tests/pages.rs`, r
 - **The images**: every image a page shows (`![…](../images/<language>/<shot>.png)`) is a
   scenario's shot and is made; every shot is shown by a page; every file of
   `guide/images/<language>/` is a shot (a stale one: delete it). In every language.
+- **An image after the steps**: right after a numbered list, it belongs to the last step,
+  indented as the steps' other images (three spaces); at the line's start it would stand out to
+  the left of the list.
 
 A quote wrapped over two lines is read as one; a « never closed in its paragraph matches no
 label, and fails.

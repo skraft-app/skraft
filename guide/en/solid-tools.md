@@ -33,7 +33,7 @@ through a board.
 4. Click it: the board is drilled.
 
 <!-- src: 1b690cba02a1 -->
-![The board drilled](../images/en/subtract-04-drilled.png)
+   ![The board drilled](../images/en/subtract-04-drilled.png)
 
 <!-- src: 1266d935ed16 -->
 The cylinder is no longer a part of the model: it has become a “Machining” of the board. To
@@ -59,7 +59,7 @@ keeps the original.
 2. Click the A part, then the B part.
 
 <!-- src: 3d15bf3184d6 -->
-![One L-shaped part](../images/en/union-03-joined.png)
+   ![One L-shaped part](../images/en/union-03-joined.png)
 
 <!-- src: dfc9f65f0be3 -->
 The part made is two blanks: they can still be moved one by one by opening it.

@@ -22,7 +22,7 @@ Ici, une traverse de 600 percée d'un trou près de chaque bout.
 4. Taper la nouvelle longueur : `800`, puis Entrée. Avec la « Mesure » « Hors-tout », c'est la
    longueur totale ; avec « Décalage », ce dont la pièce s'allonge.
 
-![La traverse étirée à 800 : chaque trou est resté à 50 de son bout](../images/fr/stretch-04-stretched.png)
+   ![La traverse étirée à 800 : chaque trou est resté à 50 de son bout](../images/fr/stretch-04-stretched.png)
 
 On peut déplacer le plan de coupe en le tirant, en ajouter (touche de copie maintenue) ou en
 retirer : chaque morceau entre deux plans se décale d'autant, et seule la matière qui traverse

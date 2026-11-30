@@ -25,7 +25,7 @@ l'entité ».
 
 2. Cliquer les pièces à peindre.
 
-![Le plateau peint](../images/fr/paint-04-painted.png)
+   ![Le plateau peint](../images/fr/paint-04-painted.png)
 
 Choisir « Aucune » dans le panneau, puis peindre, retire la matière. « Prélever » (groupe
 « Apparence ») prend la matière d'une pièce cliquée pour peindre avec. Comme pour les autres

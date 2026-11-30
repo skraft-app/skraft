@@ -26,7 +26,7 @@ exemplaires de la même pièce : elles changent ensemble.
 4. Taper le nombre de copies voulu : `4x`, puis Entrée. Il y en a maintenant quatre, au même
    pas. `/4` en mettrait quatre sur la distance tapée.
 
-![Cinq barreaux, 100 de pas](../images/fr/copy-line-04-slats.png)
+   ![Cinq barreaux, 100 de pas](../images/fr/copy-line-04-slats.png)
 
 ## Copier en grille
 
@@ -44,7 +44,7 @@ exemplaires de la même pièce : elles changent ensemble.
 3. Taper le nombre de copies par côté : `3x;2x`, puis Entrée. Trois de plus le long du premier
    côté, deux le long du second.
 
-![Douze carreaux : quatre sur trois, 120 de pas](../images/fr/copy-grid-03-tiles.png)
+   ![Douze carreaux : quatre sur trois, 120 de pas](../images/fr/copy-grid-03-tiles.png)
 
 ## Répartir
 

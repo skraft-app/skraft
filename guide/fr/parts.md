@@ -12,7 +12,7 @@ débit.
 2. Le tableau s'affiche à gauche, la vue 3D à droite. On fait glisser leur séparation pour
    donner plus de place à l'un ou à l'autre ; un double-clic la remet au milieu.
 
-![Une petite étagère : deux montants, trois tablettes, un dessus](../images/fr/parts-02-list.png)
+   ![Une petite étagère : deux montants, trois tablettes, un dessus](../images/fr/parts-02-list.png)
 
 ## Ce que compte le tableau
 

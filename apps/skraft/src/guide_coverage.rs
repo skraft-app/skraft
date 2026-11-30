@@ -136,10 +136,11 @@ fn every_tool_page_follows_the_template() {
             }
         }
         // Every message of its catalog, and of the groups it shares.
-        // The command's id is its catalog group (`tool.cuboid`).
+        // The command's id is its catalog group (`tool.cuboid`); a shared entry is a group, or
+        // one message's key (`tool.prism.say.too_few`).
         for group in std::iter::once(tool.command.clone()).chain(tool.shared.iter().cloned()) {
-            let prefix = format!("{group}.say.");
-            for (key, text) in texts.iter().filter(|(k, _)| k.starts_with(&prefix)) {
+            let prefix = if group.contains(".say.") { group.clone() } else { format!("{group}.say.") };
+            for (key, text) in texts.iter().filter(|(k, _)| *k == &prefix || k.starts_with(&prefix) && prefix.ends_with('.')) {
                 if !quotes(text) {
                     problems.push(format!("{at}: the message « {text} » ({key}) is not quoted"));
                 }

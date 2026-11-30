@@ -35,7 +35,7 @@ renamed with a double-click, and its settings show in “Entity Info”.
 2. Click the parts to paint.
 
 <!-- src: 7d9670cbe278 -->
-![The tabletop painted](../images/en/paint-04-painted.png)
+   ![The tabletop painted](../images/en/paint-04-painted.png)
 
 <!-- src: 60f19bcfe5ea -->
 Choosing “None” in the panel, then painting, takes the material off. “Sample Paint”

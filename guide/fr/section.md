@@ -12,7 +12,7 @@ les faces coupées sont hachurées.
 3. Enfoncer le plan avec la souris et cliquer, ou taper la profondeur : `100`, puis Entrée.
    Ici, le plan traverse le perçage du bloc.
 
-![Le bloc coupé à travers son perçage, ses faces coupées hachurées](../images/fr/section-02-cut.png)
+   ![Le bloc coupé à travers son perçage, ses faces coupées hachurées](../images/fr/section-02-cut.png)
 
 « Afficher la coupe » masque ou rétablit la coupe sans perdre le plan. « Supprimer la coupe »
 retire le plan : la vue est de nouveau entière.

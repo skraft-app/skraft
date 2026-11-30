@@ -22,7 +22,7 @@ cylindre qui traverse une planche.
 
 4. La cliquer : la planche est percée.
 
-![La planche percée](../images/fr/subtract-04-drilled.png)
+   ![La planche percée](../images/fr/subtract-04-drilled.png)
 
 Le cylindre n'est plus une pièce du modèle : il est devenu un « Usinage » de la planche. Pour
 garder les pièces B, cocher « Conserver B » dans les options ; « Conserver A » met le résultat
@@ -40,7 +40,7 @@ dans une nouvelle pièce et garde l'originale.
 
 2. Cliquer la pièce A, puis la pièce B.
 
-![Une seule pièce en L](../images/fr/union-03-joined.png)
+   ![Une seule pièce en L](../images/fr/union-03-joined.png)
 
 La pièce obtenue est faite de deux bruts : on peut encore les déplacer un à un en l'ouvrant.
 
