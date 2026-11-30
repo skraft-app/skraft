@@ -98,6 +98,15 @@ fn a_file_is_a_zip_of_the_structure_and_its_b_reps() {
     };
     assert!(matches!(manifest_with("format", "other".into()), Err(Error::File(FileError::NotSkraft(f))) if f == "other"));
     assert!(matches!(manifest_with("version", 99.into()), Err(Error::File(FileError::TooNew(99)))));
+    // The revision: written, a newer one refused, none read as 0 (docs/io/file-format.md#revisions).
+    assert_eq!(manifest["revision"], crate::io::catch_up::REVISION);
+    let newer = crate::io::catch_up::REVISION + 1;
+    assert!(matches!(manifest_with("revision", newer.into()), Err(Error::File(FileError::TooNewRevision(r))) if r == newer));
+    let mut bare = manifest.clone();
+    bare.as_object_mut().unwrap().remove("revision");
+    if crate::io::catch_up::REVISION == 0 {
+        assert_eq!(with("manifest.json", Some(serde_json::to_vec(&bare).unwrap())).unwrap(), *doc);
+    }
     assert!(matches!(with("document.json", None), Err(Error::File(FileError::MissingEntry(e))) if e == "document.json"));
     let some_cache = entries.keys().find(|k| k.starts_with("cache/")).unwrap().clone();
     let missing = with(&some_cache, None);

@@ -3,6 +3,7 @@
 //! docs/io/step-import.md) and written (docs/io/export.md).
 
 pub(crate) mod assets;
+pub mod catch_up;
 pub(crate) mod export;
 pub(crate) mod file;
 pub(crate) mod skp;

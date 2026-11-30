@@ -1944,6 +1944,7 @@ error:
     missing_entry: "entry %{entry} missing"
     too_large: "file too large once decompressed"
     too_new: "file in version %{version}, newer than this app's (%{supported})"
+    too_new_revision: "file in revision %{revision} of the format, newer than this app's (%{supported}): update Skraft"
     root_not_assembly: "the root is not an assembly"
     bad_component_id: "invalid component id %{id}"
     bad_body_id: "invalid body id %{id}"

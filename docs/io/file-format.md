@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/model/src/io/file.rs, crates/model/src/settings.rs, apps/skraft/src/system/file.rs, apps/skraft/src/system/opened.rs, packaging/]
+code: [crates/model/src/io/file.rs, crates/model/src/io/catch_up.rs, crates/model/src/settings.rs, apps/skraft/src/system/file.rs, apps/skraft/src/system/opened.rs, packaging/]
 ---
 
 # File format
@@ -14,7 +14,7 @@ A **ZIP** (Deflate), whose entries are JSON — but the images:
 
 ```
 model.skraft
-├── manifest.json               {"format": "skraft", "version": 1, "content": "model", "generator": "Skraft 0.0.1"}
+├── manifest.json               {"format": "skraft", "version": 1, "revision": 0, "content": "model", "generator": "Skraft 0.0.1"}
 ├── document.json               the document: its structure, readable
 ├── view.json                   how it was last seen (workspace, cameras), when there is something to say
 ├── breps/<name>.json           the B-reps it is made of
@@ -24,7 +24,8 @@ model.skraft
 ```
 
 - **`manifest.json`**, read first: the format, its version (a newer one is refused:
-  `FileError::TooNew`), what the file holds (`content`: `model`, or `materials` for a
+  `FileError::TooNew`), its [revision](#revisions) (a newer one refused:
+  `FileError::TooNewRevision`; none: 0), what the file holds (`content`: `model`, or `materials` for a
   [`.skraftmat`](#materials-alone-skraftmat)) and the app that wrote it, for information.
 - **`document.json`**: the serde serialisation of the `Document` — components, occurrences,
   the assemblies' [links](../model/bodies.md#links),
@@ -165,8 +166,22 @@ only because nothing was left to filter on.
 ## Version 1 until 0.1.0
 
 The `0.0.x` versions are test builds, x going up by one at each build sent to testers. Between
-them the format changes without a new version and older files are not read — no converter, no
-reference files; a build that breaks older files says so in its changelog entry. Version 0.1.0
-locks the format: versioning and backward compatibility start there.
+them the format changes without a new version; a build that breaks older files says so in its
+changelog entry. Version 0.1.0 locks the format: versioning and backward compatibility start
+there.
 
-Decision record: [File format version 1 until the first release](../decisions/0010-file-format-v1-until-release.md).
+### Revisions
+
+Until 0.1.0, a change whose conversion is mechanical may come with a **step** that brings older
+files through it, rather than breaking them. The manifest's `revision` (and a document's JSON's,
+`Document::to_json`) counts those steps: `catch_up::STEPS[n]` (`crates/model/src/io/catch_up.rs`)
+brings a `document.json` at revision `n` to `n + 1`, on its JSON, before it is read as a
+`Document` — the model's types keep no trace of the older shape. `REVISION`, the number of
+steps, is what a build writes; a file without `revision` is at 0, one newer than the build is
+refused. A step is added, never changed nor removed, each with a file of its revision in the
+tests; a change without a step breaks older files, as before. At 0.1.0 the module goes, steps and
+counter. **Why:** a counter tells apart what the content cannot (a field keeping its name and
+changing its meaning); steps on the JSON keep the older shapes out of the model.
+
+Decision records: [File format version 1 until the first release](../decisions/0010-file-format-v1-until-release.md),
+[Format revisions during the test builds](../decisions/0065-format-revisions-during-test-builds.md).

@@ -16,7 +16,7 @@ state and link the records behind it.
 | 0007 | [Procedural parts: a parametric blank and machinings anchored on it](0007-procedural-parts.md) | proposed (discussed on 2026-11-11, set aside: nothing decided nor built) |
 | 0008 | [The Stretch tool is OpenCutList's Smart Reshape stretch](0008-stretch-after-ocl-smart-reshape.md) | accepted (2026-11-11) |
 | 0009 | [Stretch rewrites the B-rep record, on the recipe](0009-stretch-rewrites-brep-record.md) | accepted (2026-11-11) |
-| 0010 | [File format version 1 until the first release](0010-file-format-v1-until-release.md) | accepted (2026-11-12) |
+| 0010 | [File format version 1 until the first release](0010-file-format-v1-until-release.md) | accepted (2026-11-12; amended by 0065: revisions converted until 0.1.0) |
 | 0011 | [Per-occurrence costs: one GPU instance, lookups through indexes](0011-per-occurrence-costs-instances-and-indexes.md) | accepted (2026-11-12) |
 | 0012 | [Import SketchUp models through a JSON export of their structure](0012-sketchup-import-through-json-export.md) | superseded by 0043 (2026-11-20) |
 | 0013 | [Cutters and locks as a typed Behavior on the component](0013-stretch-behavior-on-component.md) | accepted (2026-11-12) |
@@ -70,3 +70,4 @@ state and link the records behind it.
 | 0061 | [Intersections of the scene inferred: edge × edge, edge × face, line × face](0061-intersections-of-the-scene-inferred.md) | accepted (2026-11-28; built) |
 | 0062 | [Cutting plans: our own solver in Rust, measured against PackingSolver](0062-cutting-plans-our-own-solver-measured-against-packingsolver.md) | proposed (2026-11-30; nothing built) |
 | 0064 | [Material standards, typed by family and type; the parts list grouped by them](0064-material-standards-and-parts-list-groups.md) | proposed (2026-11-30; nothing built) |
+| 0065 | [Format revisions during the test builds, their steps dropped at 0.1.0](0065-format-revisions-during-test-builds.md) | accepted (2026-11-30; counter built, no step yet) |
