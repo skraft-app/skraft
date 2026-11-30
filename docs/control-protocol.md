@@ -77,8 +77,9 @@ screenshot's scale.
 
 Every editor method first takes in what the kernel finished (`Editor::poll`: a headless session
 has no frames), and *idle* waits for the meshes too (`Editor::meshing`): a pick or an inference
-after a change needs them. Between inputs that depend on a change (a face of the box just
-drawn), `app.wait` with `idle` — the kernel computes in the background in the window.
+after a change needs them. On a sheet, it waits for its views' lines and pictures as well.
+Between inputs that depend on a change (a face of the box just drawn), `app.wait` with `idle` —
+the kernel computes in the background in the window.
 
 The level open and the selection have their own methods (`context.*`), by id, rather than
 double-clicks, Esc and clicks at world points. **Why:** driving body nodes (2026-11-20), a

@@ -274,8 +274,13 @@ impl SkraftApp {
         for asker in self.driving.taken() {
             asker.answer(Ok(Answer::Json(stamp.clone())));
         }
+        // On a sheet, idle waits for its views' lines and pictures too.
+        let sheet = self.workspace().stage == crate::workspaces::Stage::Sheet;
         let (revision, idle) = match self.docs.active() {
-            Some(d) => (d.editor.history().revision(), skraft_control::editor::idle(&d.editor)),
+            Some(d) => (
+                d.editor.history().revision(),
+                skraft_control::editor::idle(&d.editor) && !(sheet && (d.lines.busy() || self.viewport.sheet_busy())),
+            ),
             None => (0, true),
         };
         let now = web_time::Instant::now();

@@ -160,6 +160,8 @@ pub struct Viewport {
     sheet_freed: Vec<egui::TextureId>,
     /// Counts the frames a sheet asked for pictures: how recently each was seen.
     sheet_frame: u64,
+    /// Pictures of a sheet still to draw at the last frame (`app.wait` `idle`).
+    sheet_busy: bool,
 }
 
 /// A view's picture on a sheet, drawn for `stamp` with `images` of its textures ready, last asked
@@ -306,6 +308,7 @@ impl Viewport {
             .iter()
             .filter(|w| self.sheet.get(&(doc, w.slot)).is_none_or(|p| p.stamp != w.stamp || p.images != images_ready(&self.images, w)))
             .collect();
+        self.sheet_busy = !todo.is_empty();
         if todo.is_empty() {
             return;
         }
@@ -350,6 +353,11 @@ impl Viewport {
         // Drawn now, shown at the next frame.
         ctx.request_repaint();
         let _ = more;
+    }
+
+    /// Were a sheet's pictures still to draw at the last frame?
+    pub fn sheet_busy(&self) -> bool {
+        self.sheet_busy
     }
 
     /// A sheet view's picture `w` drawn now and read back (RGBA, rows top first): the PDF's
