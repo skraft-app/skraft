@@ -1,0 +1,31 @@
+{
+  "summary": "A block copied, pasted in place and at the cursor; all selected and erased; undone, redone (guide/fr/editing.md).",
+  "steps": [
+    { "call": "view.camera", "params": { "perspective": true, "eye": [900, -900, 800], "target": [300, 250, 20] } },
+    { "note": "A block, 200 × 150, 40 thick, selected.",
+      "call": "tool.input", "params": { "inputs": [{ "tool": "box" }, { "click": { "at": [0, 0, 0] } }, { "vcb": "200;150" }, { "vcb": "40" }, { "tool": "select" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "call": "tool.input", "params": { "inputs": [{ "click": { "at": [100, 75, 40] } }] } },
+    { "note": "Copied, pasted at the cursor: the copy follows the pointer, a click puts it down.",
+      "call": "app.run", "params": { "id": "edit.copy" }, "window": true },
+    { "call": "app.run", "params": { "id": "edit.paste" }, "window": true },
+    { "call": "tool.input", "params": { "inputs": [{ "hover": { "at": [350, 300, 0] } }] }, "window": true },
+    { "shot": "editing-01-paste", "around": "view" },
+    { "call": "tool.input", "params": { "inputs": [{ "click": { "at": [350, 300, 0] } }, { "tool": "select" }] }, "window": true },
+    { "call": "app.wait", "params": { "idle": true }, "window": true },
+    { "call": "model.geometry", "params": { "volume": false }, "expect": { "/total": 2 }, "window": true },
+    { "call": "context.select", "params": { "ids": [] } },
+    { "shot": "editing-02-pasted" },
+    { "note": "Everything selected, then erased; undone; redone.",
+      "call": "app.run", "params": { "id": "edit.select_all" }, "window": true },
+    { "call": "app.run", "params": { "id": "edit.erase" }, "window": true },
+    { "call": "app.wait", "params": { "idle": true }, "window": true },
+    { "call": "model.geometry", "params": { "volume": false }, "expect": { "/total": 0 }, "window": true },
+    { "call": "app.run", "params": { "id": "edit.undo" }, "window": true },
+    { "call": "app.wait", "params": { "idle": true }, "window": true },
+    { "call": "model.geometry", "params": { "volume": false }, "expect": { "/total": 2 }, "window": true },
+    { "call": "app.run", "params": { "id": "edit.redo" }, "window": true },
+    { "call": "app.wait", "params": { "idle": true }, "window": true },
+    { "call": "model.geometry", "params": { "volume": false }, "expect": { "/total": 0 }, "window": true }
+  ]
+}

@@ -120,3 +120,6 @@ until it is). Never edit a translation's `<!-- src: … -->` marks by hand.
 - [Couper la vue](fr/section.md) · [Cutting the view](en/section.md)
 - [Capturer une image](fr/capture.md) · [Capturing an image](en/capture.md)
 - [La vue](fr/view.md) · [The view](en/view.md)
+- [Éditer](fr/editing.md) · [Editing](en/editing.md)
+- [Fichiers et documents](fr/files.md) · [Files and documents](en/files.md)
+- [La bibliothèque](fr/library.md) · [The library](en/library.md)

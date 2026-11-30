@@ -1,0 +1,26 @@
+{
+  "summary": "The start page, the File menu, the Export box, the tabs (guide/fr/files.md).",
+  "steps": [
+    { "note": "The start page: « Page d'accueil ».",
+      "call": "app.run", "params": { "id": "view.home" }, "window": true },
+    { "call": "app.wait", "params": { "idle": true }, "window": true },
+    { "shot": "files-01-start", "around": "window" },
+    { "call": "app.run", "params": { "id": "file.new" }, "window": true },
+    { "call": "app.wait", "params": { "idle": true }, "window": true },
+    { "call": "view.camera", "params": { "perspective": true, "eye": [650, -600, 500], "target": [130, 100, 20] } },
+    { "call": "tool.input", "params": { "inputs": [{ "tool": "box" }, { "click": { "at": [0, 0, 0] } }, { "vcb": "300;200" }, { "vcb": "40" }, { "tool": "select" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "note": "The File menu, open.",
+      "call": "ui.click", "params": { "where": { "handle": "titlebar:file" } }, "window": true },
+    { "call": "app.wait", "params": { "idle": true }, "window": true },
+    { "shot": "files-02-menu", "around": ["titlebar:file", "menu:file.new", "menu:app.quit"] },
+    { "call": "ui.key", "params": { "key": "Escape" }, "window": true },
+    { "note": "« Exporter »: its box.",
+      "call": "app.run", "params": { "id": "file.export" }, "window": true },
+    { "call": "app.wait", "params": { "idle": true }, "window": true },
+    { "shot": "files-03-export", "around": "modal" },
+    { "call": "ui.key", "params": { "key": "Escape" }, "window": true },
+    { "call": "app.wait", "params": { "idle": true }, "window": true },
+    { "shot": "files-04-tabs", "around": ["tab:0", "tab:1", "tab_new"] }
+  ]
+}
