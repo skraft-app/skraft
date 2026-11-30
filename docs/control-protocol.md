@@ -134,7 +134,8 @@ and tasks, serialisable): an operation's job that failed, a recipe that skipped 
 
 `ui.click` (`double`), `ui.move`, `ui.drag` (`steps`), `ui.key` (egui's key names, `pressed`
 for one edge), `ui.text`, `ui.scroll` — each at `where`: a window point (`pos`), a handle's
-centre (`handle`) or a world point's pixel in the viewport (`at`), with `button` and `mods`
+centre (`handle`), a world point's pixel in the viewport (`at`) or a point of the shown sheet's
+paper, millimetres from its bottom left corner (`paper`), with `button` and `mods`
 (`shift`, `ctrl`, `alt`, `command`). `ui.touch` puts `fingers` down (each its `from` and `to`,
 `steps` in between, 0 a tap; `lift` false keeps them down, `press` false goes on with fingers
 kept down) as a touch screen gives them ([Touch screens](ui/touch.md)). They are egui events queued one frame at a time
