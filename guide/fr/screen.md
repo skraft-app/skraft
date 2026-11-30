@@ -29,5 +29,5 @@ verticale). Les panneaux des zones 3 à 5 se replient d'un clic sur leur titre e
 en tirant ce titre.
 
 En haut, la barre de titre porte le menu « Fichier », annuler et rétablir, un onglet par
-document ouvert, la « Palette de commandes », qui retrouve n'importe quelle commande par son
+document ouvert, la [« Palette de commandes »](palette.md), qui retrouve n'importe quelle commande par son
 nom, et les « Préférences ». Le menu « Fichier » ouvre aussi ce guide : « Guide d'utilisation ».

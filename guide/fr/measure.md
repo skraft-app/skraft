@@ -34,4 +34,4 @@ Cliquer finit la mesure, Échap la reprend.
 
 Un guide se sélectionne, se déplace et s'efface comme une pièce. « Supprimer les guides »
 (groupe « Mesurer ») les efface tous d'un coup, et « Guides », dans la barre de vue ou la
-« Palette de commandes », les masque sans les effacer.
+[« Palette de commandes »](palette.md), les masque sans les effacer.

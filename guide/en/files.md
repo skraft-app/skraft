@@ -4,10 +4,10 @@
 <!-- src: c486e5c1ee07 -->
 ## The start page
 
-<!-- src: 588fbe6ba6a1 -->
+<!-- src: 5b93090046f6 -->
 At launch, the start page offers a “New Document”, to “Open a File” or to “Import a STEP or SKP
-File”, and lists the “Recent Files”. You come back to it with “Start Page”, in the “Command
-Palette”.
+File”, and lists the “Recent Files”. You come back to it with “Start Page”, in the
+[“Command Palette”](palette.md).
 
 <!-- src: 409cde4e85ba -->
 ![The start page](../images/en/files-01-start.png)

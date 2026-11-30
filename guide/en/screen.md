@@ -31,7 +31,7 @@ In the middle, the **view** shows the model in 3D, with its three axes: red, gre
 (the vertical). The panels of regions 3 to 5 fold with a click on their title and move by
 dragging it.
 
-<!-- src: 9c7d65ef81fb -->
+<!-- src: 994c0569a03c -->
 At the top, the title bar holds the “File” menu, undo and redo, a tab per open document, the
-“Command Palette”, which finds any command by its name, and the “Preferences”. The “File”
+[“Command Palette”](palette.md), which finds any command by its name, and the “Preferences”. The “File”
 menu also opens this guide: “User Guide”.

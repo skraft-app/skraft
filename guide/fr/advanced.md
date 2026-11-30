@@ -1,6 +1,6 @@
 # Pour aller plus loin
 
-Trois commandes de la « Palette de commandes » servent à comprendre ce que fait Skraft : pour
+Trois commandes de la [« Palette de commandes »](palette.md) servent à comprendre ce que fait Skraft : pour
 signaler un problème, mesurer une lenteur, ou laisser un programme piloter l'application.
 
 ## Les statistiques de rendu

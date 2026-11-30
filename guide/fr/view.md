@@ -21,7 +21,7 @@ La vue de dessus et la vue de face :
 
 ## Ce que la vue montre
 
-Dans le ▾ de la barre de vue ou la « Palette de commandes » :
+Dans le ▾ de la barre de vue ou la [« Palette de commandes »](palette.md) :
 
 - « Grille » montre une grille au sol ;
 - « Axes » montre ou masque les axes ;

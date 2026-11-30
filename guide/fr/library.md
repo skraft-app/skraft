@@ -1,7 +1,7 @@
 # La bibliothèque
 
 Le panneau « Bibliothèque » montre les pièces et les assemblages du document, chacun avec le
-nombre de ses exemplaires. On l'affiche par la « Palette de commandes » : « Panneau
+nombre de ses exemplaires. On l'affiche par la [« Palette de commandes »](palette.md) : « Panneau
 Bibliothèque ».
 
 « Dans le modèle » liste ce qui est placé ; « Inutilisés », ce qui ne l'est plus : une pièce

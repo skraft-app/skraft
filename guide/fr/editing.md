@@ -1,7 +1,7 @@
 # Éditer
 
 Les commandes d'édition agissent sur la sélection. Elles ont leurs raccourcis clavier, et on
-les retrouve toutes par leur nom dans la « Palette de commandes ». Sur Mac, ⌘ est la touche
+les retrouve toutes par leur nom dans la [« Palette de commandes »](palette.md). Sur Mac, ⌘ est la touche
 Commande ; ailleurs, c'est Ctrl.
 
 | Commande | Raccourci |

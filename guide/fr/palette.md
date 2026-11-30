@@ -1,0 +1,38 @@
+# La palette de commandes
+
+La « Palette de commandes » retrouve n'importe quelle commande de Skraft par son nom : un outil,
+une vue, un panneau, ou une commande qui n'a pas de bouton dans le ruban. Quand on ne sait plus
+où se trouve une commande, on la tape.
+
+## L'ouvrir
+
+- ⌘K sur Mac, Ctrl+K ailleurs ;
+- ou cliquer le champ « Commande » de la barre de titre, en haut à droite ;
+- ou le menu « Édition », « Palette de commandes ».
+
+![La palette ouverte : les commandes rangées par menu, leurs raccourcis à droite](../images/fr/palette-01-open.png)
+
+Elle liste les commandes rangées par menu : « Fichier », « Édition », « Vue », « Outils »,
+« Solides ». À droite de chacune, son raccourci clavier quand elle en a un. Seules les commandes
+possibles à cet instant y figurent : celles de l'espace de travail affiché, et celles qui ont de
+quoi agir (« Couper » demande une sélection).
+
+## Chercher
+
+Taper quelques lettres de son nom : la liste ne garde que les commandes dont le nom contient
+tous les mots tapés, dans n'importe quel ordre. Les accents et les majuscules ne comptent pas :
+`panneau` trouve « Panneau Infos sur l'entité », « Panneau Navigateur » et les autres panneaux.
+
+![« panneau » tapé : les commandes qui montrent ou masquent les panneaux](../images/fr/palette-02-search.png)
+
+## Lancer
+
+- ↑ et ↓ choisissent une ligne, Entrée lance la commande choisie ; la première est choisie
+  d'avance, Entrée seule lance donc la meilleure trouvaille ;
+- ou cliquer la ligne ;
+- Échap ferme la palette sans rien lancer.
+
+## Les raccourcis
+
+Le raccourci affiché à droite d'une commande se change dans les « Préférences », onglet
+« Raccourcis » : cliquer la commande, puis taper le nouveau raccourci.
