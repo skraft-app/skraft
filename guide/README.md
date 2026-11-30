@@ -127,9 +127,10 @@ page is in a part and every heading's French is its keys'.
 #### Construire › Manipuler · `ribbon.tab.build` › `ribbon.group.handle`
 
 - [Déplacer](fr/move.md) · [Move](en/move.md)
-- [Déplacer](fr/move.md) · [Move](en/move.md)
 - [Faire pivoter](fr/rotate.md) · [Rotate](en/rotate.md)
-- [Copier en ligne, en grille, répartir](fr/copies.md) · [Copying in line, in a grid, distributing](en/copies.md)
+- [Copier en ligne](fr/copy-line.md) · [Copy Along Line](en/copy-line.md)
+- [Copier en grille](fr/copy-grid.md) · [Copy on Grid](en/copy-grid.md)
+- [Répartir](fr/distribute.md) · [Distribute](en/distribute.md)
 
 #### Construire › Remodeler · `ribbon.tab.build` › `ribbon.group.reshape`
 
