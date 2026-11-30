@@ -1,0 +1,28 @@
+{
+  "summary": "Three boards: one clicked, then two taken in a rectangle (guide/fr/select.md).",
+  "steps": [
+    { "note": "Three boards on the ground, 300 × 100, 18 thick, 200 apart.",
+      "call": "tool.input", "params": { "inputs": [{ "tool": "cuboid" }, { "click": { "at": [0, 0, 0] } }, { "vcb": "300;100" }, { "vcb": "18" }, { "tool": "select" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "call": "tool.input", "params": { "inputs": [{ "tool": "cuboid" }, { "click": { "at": [0, 300, 0] } }, { "vcb": "300;100" }, { "vcb": "18" }, { "tool": "select" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "call": "tool.input", "params": { "inputs": [{ "tool": "cuboid" }, { "click": { "at": [0, 600, 0] } }, { "vcb": "300;100" }, { "vcb": "18" }, { "tool": "select" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "call": "model.geometry", "params": { "volume": false }, "expect": { "/total": 3, "/parts/1/bounds/world/min": [0, 300, 0] } },
+    { "call": "context.select", "params": { "ids": [] } },
+    { "call": "view.camera", "params": { "perspective": true, "eye": [800, -600, 800], "target": [150, 350, 0] } },
+    { "shot": "select-01-tool", "around": ["ribbon_label:modelling/selection", "ribbon:tool.select"], "mark": ["ribbon:tool.select"] },
+    { "shot": "select-02-options", "around": "context_card", "number": ["option:pick_scope:context", "option:pick_scope:parts"] },
+    { "note": "The middle board clicked: selected.",
+      "call": "tool.input", "params": { "inputs": [{ "click": { "at": [150, 350, 18] } }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "call": "app.state", "expect": { "/selection": [9] } },
+    { "shot": "select-03-picked" },
+    { "note": "Seen from above, a rectangle from left to right around the first two boards: both taken.",
+      "call": "view.camera", "params": { "view": "top", "fit": true } },
+    { "call": "tool.input", "params": { "inputs": [{ "drag": { "from": { "at": [-30, 575, 18] }, "to": { "at": [330, -30, 18] } } }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "call": "app.state", "expect": { "/selection": [5, 9] } },
+    { "shot": "select-04-window" }
+  ]
+}

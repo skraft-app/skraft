@@ -3,7 +3,7 @@
 # shows and every message of its catalog (`tool.<name>.say`, and after `say:` the groups whose
 # messages it shares, or single messages' keys). `waiting` marks a tool whose page is not on
 # the template yet: a mark that only goes away.
-tool.select        modelling     waiting
+tool.select        select
 tool.erase         editing       waiting
 tool.cuboid        cuboid         say: tool.shape
 tool.cylinder      cylinder      say: tool.shape
