@@ -3,27 +3,9 @@
 # between « » in a page of guide/fr leaves it (a test says so); a new command gets its page,
 # or is added here, visibly, in its diff.
 
-file.new                    # Nouveau
-file.open                   # Ouvrir
-file.import                 # Importer
-file.export                 # Exporter
-file.save                   # Enregistrer
-file.save_as                # Enregistrer sous
-file.close                  # Fermer l'onglet
 
-app.about                   # À propos de Skraft
-app.quit                    # Quitter
 
-edit.redo                   # Rétablir
-edit.cut                    # Couper
-edit.copy                   # Copier
-edit.paste                  # Coller
-edit.paste_in_place         # Coller sur place
-edit.select_all             # Tout sélectionner
-edit.erase                  # Effacer
-edit.delete_guides          # Supprimer les guides
 
-components.purge            # Purger les inutilisés
 
 drawing.new_sheet           # Nouvelle feuille
 drawing.new_presentation    # Nouvelle présentation
@@ -47,34 +29,8 @@ drawing.style_lines         # Traits
 drawing.style_rendered      # Rendu
 drawing.style_hybrid        # Hybride
 
-app.updates                 # Rechercher des mises à jour
 app.remote_control          # Pilotage distant
 app.journal                 # Journal
 
-view.grid                   # Grille
-view.axes                   # Axes
-view.guides                 # Guides
-view.silhouettes            # Silhouettes
-view.show_hidden            # Voir les éléments masqués
-view.show_all               # Tout afficher
-view.section                # Afficher la coupe
-view.section_clear          # Supprimer la coupe
-view.entity_info            # Panneau Infos sur l'entité
-view.materials              # Panneau Matières
-view.navigator              # Panneau Navigateur
-view.library                # Panneau Bibliothèque
 view.render_stats           # Statistiques de rendu
-view.top                    # Dessus
-view.front                  # Face
-view.right                  # Droite
-view.back                   # Arrière
-view.left                   # Gauche
-view.iso                    # Iso
-view.home                   # Page d'accueil
-view.next_tab               # Onglet suivant
-view.previous_tab           # Onglet précédent
 
-tool.erase                  # Effacer
-tool.section                # Plan de coupe
-tool.measure                # Mesurer
-tool.capture                # Capturer

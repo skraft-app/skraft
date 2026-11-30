@@ -22,9 +22,9 @@ pub struct Scenario {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Step {
     /// `method` with `params`; then each JSON pointer of `expect` must give its value in the
-    /// answer (numbers to 1e-6 near, objects by the keys given). `window`: a call only the app's
-    /// window answers (`app.run`, `ui.click`…), or one that checks what such a call did: played
-    /// against the app, left out headless.
+    /// answer (numbers to 1e-6 near, objects by the keys given, `null` also for a value not
+    /// there). `window`: a call only the app's window answers (`app.run`, `ui.click`…), or one
+    /// that checks what such a call did: played against the app, left out headless.
     Call { method: String, params: Value, expect: Map<String, Value>, window: bool },
     /// An image, `guide/images/<language>/<name>.png`: the 3D view, or with `ui` a part of the
     /// window — where to click. `pointer`: the view's image with the pointer left where the last
@@ -194,7 +194,11 @@ pub fn play(scenario: &Scenario, target: &mut dyn Target) -> Result<(), String> 
                     Err(e) => return Err(at(format!("{method}: {}", e.message()))),
                 };
                 for (pointer, want) in expect {
-                    let got = answer.pointer(pointer).ok_or_else(|| at(format!("{method}: no {pointer:?} in {answer}")))?;
+                    // `null` expected: the value null or not there at all (an empty list left out).
+                    let got = match answer.pointer(pointer) {
+                        None if want.is_null() => continue,
+                        got => got.ok_or_else(|| at(format!("{method}: no {pointer:?} in {answer}")))?,
+                    };
                     if !matches(got, want) {
                         return Err(at(format!("{method}: {pointer} is {got}, expected {want}")));
                     }

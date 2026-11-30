@@ -1,0 +1,20 @@
+<!-- src: b360064f49eb -->
+# The library
+
+<!-- src: cdaa05a714b5 -->
+The “Library” panel shows the document's parts and assemblies, each with the number of its
+instances. It is shown through the “Command Palette”: “Library Panel”.
+
+<!-- src: b97252b9b541 -->
+“In Model” lists what is placed; “Unused”, what no longer is: an erased part stays there, ready
+to be placed again by dragging it into the view.
+
+<!-- src: 10d6be0020dd -->
+![The library: a part in the model, an unused one](../images/en/library-01-panel.png)
+
+<!-- src: 0b8c7d7059a8 -->
+“Purge”, or “Purge Unused” in the “Command Palette”, takes out of the document everything no
+longer used.
+
+<!-- src: 376ad96c0cd3 -->
+![After the purge](../images/en/library-02-purged.png)

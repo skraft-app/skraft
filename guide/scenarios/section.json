@@ -1,0 +1,25 @@
+{
+  "summary": "A drilled block cut by a section plane through its hole, then the cut cleared (guide/fr/section.md).",
+  "steps": [
+    { "call": "view.camera", "params": { "perspective": true, "eye": [650, -600, 500], "target": [130, 100, 20] } },
+    { "note": "A block, 300 × 200, 40 thick, a hole through it.",
+      "call": "tool.input", "params": { "inputs": [{ "tool": "box" }, { "click": { "at": [0, 0, 0] } }, { "vcb": "300;200" }, { "vcb": "40" }, { "tool": "select" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "call": "tool.input", "params": { "inputs": [{ "double_click": { "at": [60, 60, 40] } }, { "tool": "cylinder" }, { "click": { "at": [150, 100, 40] } }, { "vcb": "25;-40" }, { "tool": "select" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "call": "context.close", "params": { "all": true } },
+    { "call": "context.select", "params": { "ids": [] } },
+    { "call": "model.geometry", "params": { "volume": false }, "expect": { "/parts/0/bodies/1/sign": "negative" } },
+    { "call": "ui.click", "params": { "where": { "handle": "ribbon_tab:inspect" } }, "window": true },
+    { "call": "tool.input", "params": { "inputs": [{ "tool": "section" }] } },
+    { "shot": "section-01-tool", "around": ["ribbon_label:modelling/inspect/section", "ribbon:tool.section"], "mark": ["ribbon:tool.section"] },
+    { "note": "The front face clicked: the plane lies on it; 100 typed: pushed in 100, through the hole.",
+      "call": "tool.input", "params": { "inputs": [{ "click": { "at": [100, 0, 20] } }, { "vcb": "100" }, { "tool": "select" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "call": "model.document", "expect": { "/file/document/settings/display/section_active": true } },
+    { "shot": "section-02-cut", "around": "view" },
+    { "note": "« Supprimer la coupe »: the whole block again.",
+      "call": "app.run", "params": { "id": "view.section_clear" }, "window": true },
+    { "call": "model.document", "expect": { "/file/document/settings/display/section_active": false }, "window": true }
+  ]
+}

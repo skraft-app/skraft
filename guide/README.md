@@ -57,7 +57,7 @@ A JSON file of `scenarios/`, played from an empty document:
   an editor answers alone (`tool.*`, `model.*`, `view.*`, `context.*`, `components.*`) or
   `app.wait`, `app.state` (the editor's part of it: tool, selection, level open).
 - `expect`: JSON pointers into the answer and their values; numbers to 1e-6 near, objects by
-  the keys given.
+  the keys given, `null` also for a value not there (an empty list is left out).
 - `shot`: an image of the view as it is, named `<scenario>-<nn>-<what>` (lowercase, digits, -),
   unique across the guide. With `around`, a part of the window instead — where to click:
   `around` the handles framed (a ribbon group: its `ribbon_label:…` and one of its buttons;
@@ -116,3 +116,10 @@ until it is). Never edit a translation's `<!-- src: … -->` marks by hand.
 - [Arrondir et chanfreiner](fr/rounds.md) · [Rounds and chamfers](en/rounds.md)
 - [Grouper les corps](fr/bodies.md) · [Grouping bodies](en/bodies.md)
 - [Les matières](fr/materials.md) · [Materials](en/materials.md)
+- [Mesurer et tracer des guides](fr/measure.md) · [Measuring and drawing guides](en/measure.md)
+- [Couper la vue](fr/section.md) · [Cutting the view](en/section.md)
+- [Capturer une image](fr/capture.md) · [Capturing an image](en/capture.md)
+- [La vue](fr/view.md) · [The view](en/view.md)
+- [Éditer](fr/editing.md) · [Editing](en/editing.md)
+- [Fichiers et documents](fr/files.md) · [Files and documents](en/files.md)
+- [La bibliothèque](fr/library.md) · [The library](en/library.md)

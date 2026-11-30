@@ -6,7 +6,7 @@
 use std::collections::BTreeSet;
 
 use skraft_guide::guide_dir;
-use skraft_guide::pages::{images, labels, languages, pages, quotes};
+use skraft_guide::pages::{images, is_text, labels, languages, pages, quotes};
 
 #[test]
 fn quoted_words_are_the_apps() {
@@ -16,7 +16,7 @@ fn quoted_words_are_the_apps() {
         let (opening, closing) = quotes(&language);
         for page in pages(&language).unwrap() {
             for (line, label) in labels(&page.text, &language) {
-                if !texts.contains(&label) {
+                if !texts.contains(&label) && !is_text(&label, &texts) {
                     unknown.push(format!(
                         "guide/{language}/{}:{line}: {opening}{label}{closing} is no text of locales/{language}.yml",
                         page.name

@@ -1,0 +1,53 @@
+<!-- src: 39091ec87721 -->
+# Files and documents
+
+<!-- src: c486e5c1ee07 -->
+## The start page
+
+<!-- src: 588fbe6ba6a1 -->
+At launch, the start page offers a “New Document”, to “Open a File” or to “Import a STEP or SKP
+File”, and lists the “Recent Files”. You come back to it with “Start Page”, in the “Command
+Palette”.
+
+<!-- src: 409cde4e85ba -->
+![The start page](../images/en/files-01-start.png)
+
+<!-- src: 6664e27b510b -->
+## The “File” menu
+
+<!-- src: ec068d16be2e -->
+![The “File” menu](../images/en/files-02-menu.png)
+
+<!-- src: 98d86c7346b9 -->
+- “New” opens an empty document in a new tab.
+- “Open” opens a Skraft file (`.skraft`).
+- “Import” opens a STEP file, which CAD software reads, or a SketchUp one (`.skp`), with its
+  assemblies.
+- “Save” and “Save As” write the document to a `.skraft` file.
+- “Close Tab” closes the document; if it has unsaved changes, Skraft offers to save them.
+- “About Skraft” gives the version and the license, and “User Guide” opens this guide.
+- “Quit” closes Skraft.
+
+<!-- src: 546e3a1bbf9c -->
+## Exporting
+
+<!-- src: 4acae63c69e9 -->
+“Export” writes the model, or part of it, for other software: in STEP, with the exact solids, or
+in SKP for SketchUp, curved surfaces in facets.
+
+<!-- src: e74644913a1e -->
+![The “Export” box](../images/en/files-03-export.png)
+
+<!-- src: 5d555dcfa23e -->
+## The tabs
+
+<!-- src: 4add8d5a17c1 -->
+Each open document has its tab in the title bar; a dot after the name flags unsaved changes.
+The `+` opens a new document. “Next Tab” and “Previous Tab” go from one to the other from the
+keyboard.
+
+<!-- src: 822e41c0accd -->
+![Two open documents](../images/en/files-04-tabs.png)
+
+<!-- src: b25f423d967d -->
+“Check for updates” tells whether a newer version is out.
