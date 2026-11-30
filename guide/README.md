@@ -125,3 +125,4 @@ until it is). Never edit a translation's `<!-- src: … -->` marks by hand.
 - [La bibliothèque](fr/library.md) · [The library](en/library.md)
 - [La mise en plan](fr/drawing.md) · [Drawing](en/drawing.md)
 - [Coter et annoter une feuille](fr/annotate.md) · [Dimensioning and annotating a sheet](en/annotate.md)
+- [Pour aller plus loin](fr/advanced.md) · [Going further](en/advanced.md)
