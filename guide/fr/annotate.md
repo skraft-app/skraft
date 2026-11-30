@@ -7,8 +7,8 @@ s'ajoutent au papier. Tous se sélectionnent, se déplacent et s'effacent comme 
 
 Le groupe « Coter » a quatre outils. Chacun se termine par Espace, Échap revient d'un pas.
 
-- « Cote » : cliquer deux sommets d'une vue, puis où poser la cote : horizontale, verticale ou
-  alignée, selon le pointeur.
+- « Cote » : cliquer deux sommets d'une vue — un trait pointillé relie le premier au pointeur —,
+  puis où poser la cote : horizontale, verticale ou alignée, selon le pointeur.
 
   ![Une cote entre deux coins de la vue de face](../images/fr/annotate-01-linear.png)
 
@@ -17,6 +17,14 @@ Le groupe « Coter » a quatre outils. Chacun se termine par Espace, Échap revi
 
 Une cote donne la vraie mesure, quelle que soit l'échelle de la vue, et suit le modèle quand il
 change.
+
+La hauteur du texte des cotes se choisit pour toute la mise en plan : « Texte des cotes », dans
+les infos sur l'entité du document (le nom du document, cliqué dans le navigateur). Une cote
+peut avoir la sienne : « Taille », dans ses infos ; ses flèches suivent.
+
+Une cote sélectionnée a une poignée, au milieu de sa ligne : la tirer éloigne la ligne de ce
+qu'elle mesure ou l'en rapproche. Quand on la pose comme quand on la tire, la ligne s'aimante sur
+celle d'une cote voisine parallèle, pour les aligner, sinon sur la grille de la feuille.
 
 ## Formes et textes
 

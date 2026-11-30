@@ -705,6 +705,7 @@ drawing:
     angle: "Angle dimension"
     orphan: "Orphan"
     orphan_tip: "What it measured is no longer in the model: delete it and dimension again"
+    text_default: "Drawing (%{size})"
   template:
     default: "A4 with title block"
     sheet: "Sheet: {sheet}"
@@ -838,6 +839,7 @@ panel:
     grid: "Grid"
     text: "Text"
     text_size: "Size"
+    dim_text: "Dimension text"
     value: "Value"
     type_text: "Text"
     type_line: "Line"
@@ -1746,6 +1748,7 @@ operation:
   set_element: "Edit on Sheet"
   add_presentation: "New Presentation"
   set_presentation: "Edit Presentation"
+  set_dim_text: "Edit Dimension Text"
   delete_presentation: "Delete Presentation"
   make_composition: "Make Composition"
   explode_occurrence: "Explode"

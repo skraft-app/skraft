@@ -41,6 +41,7 @@ impl Document {
                 self.set_presentation(*presentation, name, *projection).map(|_| Outcome::default())
             }
             Operation::DeletePresentation { presentation } => self.delete_presentation(*presentation).map(|_| Outcome::default()),
+            Operation::SetDimText { size } => self.set_dim_text(*size).map(|_| Outcome::default()),
             Operation::MovePresentation { presentation, index } => {
                 self.move_presentation(*presentation, *index).map(|_| Outcome::default())
             }

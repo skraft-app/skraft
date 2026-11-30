@@ -14,6 +14,8 @@ pub(super) struct Aim {
     /// The point it is aligned with along the sheet's x (the same y), along its y (the same x).
     pub(super) along_x: Option<DVec2>,
     pub(super) along_y: Option<DVec2>,
+    /// The point it is aligned with along neither axis (a slanted dimension's line).
+    pub(super) along_free: Option<DVec2>,
 }
 
 /// What a point snapped on is, which its marker tells (docs/ui/drawing.md#snapping).
@@ -297,6 +299,103 @@ pub(super) fn aim_box(
     (out, aim)
 }
 
+/// A linear dimension's line, its handle taken (docs/ui/drawing.md#handles): it goes across
+/// itself only, and snaps on the lines of the sheet's other linear dimensions parallel to it,
+/// else on the grid.
+#[derive(Clone, Debug)]
+pub(super) struct DimLine {
+    /// The way its offset goes, in the axes of the level open.
+    pub(super) normal: DVec2,
+    /// Its offset when taken.
+    pub(super) offset: f64,
+    /// The other linear dimensions' lines on the sheet, taken once: a point of each, its
+    /// direction.
+    pub(super) others: Vec<(DVec2, DVec2)>,
+}
+
+/// What grip `g` snaps on when it holds a linear dimension's line on sheet `sheet`.
+pub(super) fn dim_line(e: &Editor, st: &mut SheetState, sheet: Id, g: &Grip) -> Option<DimLine> {
+    let (ElementKind::Dimension(dim), Handle::Dim) = (&g.kind, g.handle) else { return None };
+    let DimKind::Linear { offset, .. } = &dim.kind else { return None };
+    let normal = dim_normal(e, st, dim)?;
+    Some(DimLine { normal, offset: *offset, others: dim_lines(e, st, sheet, Some(g.element)) })
+}
+
+/// The way linear dimension `dim`'s offset goes, in its container's axes.
+pub(super) fn dim_normal(e: &Editor, st: &mut SheetState, dim: &Dimension) -> Option<DVec2> {
+    let DimKind::Linear { a, b, orient, .. } = &dim.kind else { return None };
+    Some(match orient {
+        Orient::Horizontal => DVec2::Y,
+        Orient::Vertical => DVec2::X,
+        // Across the points, as the dimension's shape takes them (where picked, an orphan's).
+        Orient::Aligned => {
+            let d = e.document().drawing();
+            let projection = st.projection(d);
+            let (r, c) = view_map(e, d, &mut st.views, dim.view, projection)?;
+            let at = |x: &skraft_model::Anchor| on_sheet(&r, c, e.document().find(r.subject, x).map_or(x.at, |f| f.point()));
+            (at(b) - at(a)).normalize_or(DVec2::X).perp()
+        }
+    })
+}
+
+/// The lines of sheet `sheet`'s linear dimensions shown but `skip`, on the sheet: a point of
+/// each, its direction.
+pub(super) fn dim_lines(e: &Editor, st: &mut SheetState, sheet: Id, skip: Option<Id>) -> Vec<(DVec2, DVec2)> {
+    let d = e.document().drawing();
+    let mut out = Vec::new();
+    for shown in d.placed(sheet) {
+        let el = shown.element;
+        let ElementKind::Dimension(other @ Dimension { kind: DimKind::Linear { .. }, .. }) = &el.kind else { continue };
+        if shown.hidden || Some(el.id) == skip {
+            continue;
+        }
+        let Some((r, c)) = view_map(e, d, &mut st.views, other.view, shown.projection) else { continue };
+        let s = crate::workspaces::drawing::dims::shape(e.document(), &r, c, other);
+        let t = shown.transform;
+        out.push((t.transform_point2(s.grip), t.transform_vector2(DVec2::from_angle(s.text_angle))));
+    }
+    out
+}
+
+impl DimLine {
+    /// Where its handle, taken at `start`, goes for the pointer's `q` (both in the axes of the
+    /// level open, `place` putting them on the sheet): across its line only, onto the line of
+    /// another dimension parallel to it within `reach`; else on the grid (step `grid`, 0: none),
+    /// a line along an axis of the sheet on the grid's lines, a slanted one a whole number of
+    /// steps off its points.
+    pub(super) fn aim(&self, start: DVec2, q: DVec2, place: DAffine2, reach: f64, grid: f64) -> Aim {
+        let n = place.transform_vector2(self.normal);
+        let s0 = place.transform_point2(start);
+        let here = s0.dot(n);
+        let mut moved = (q - start).dot(self.normal);
+        // Its line along the sheet's x, along its y.
+        let (along_x, along_y) = (n.x.abs() < 1e-9, n.y.abs() < 1e-9);
+        let mut aim = Aim::default();
+        let near = self
+            .others
+            .iter()
+            .filter(|(_, dir)| dir.dot(n).abs() < 1e-6)
+            .map(|(m, _)| (*m, m.dot(n) - here))
+            .filter(|(_, by)| (by - moved).abs() <= reach)
+            .min_by(|x, y| (x.1 - moved).abs().total_cmp(&(y.1 - moved).abs()));
+        if let Some((m, by)) = near {
+            moved = by;
+            match (along_x, along_y) {
+                (true, _) => aim.along_x = Some(m),
+                (_, true) => aim.along_y = Some(m),
+                _ => aim.along_free = Some(m),
+            }
+        } else if grid > 0.0 {
+            // Rounded from the sheet's origin, or from its points for a slanted one.
+            let base = if along_x || along_y { here } else { self.offset };
+            moved = ((base + moved) / grid).round() * grid - base;
+        }
+        aim.at = start + self.normal * moved;
+        aim.mark = s0 + n * moved;
+        aim
+    }
+}
+
 /// A text's height handle at `q` (axes of the level `place` puts on the sheet), its top on the
 /// sheet's grid (step `grid`, 0: none). A text is never turned.
 pub(super) fn top_on_grid(q: DVec2, place: DAffine2, grid: f64) -> DVec2 {
@@ -321,11 +420,11 @@ pub(super) fn snap_marker(kind: SnapKind, theme: &Theme) -> Marker {
 }
 
 /// An aim's marks: the point snapped on marked as the 3D view's inferences mark theirs, the
-/// alignments dotted — along the sheet's x red, along its y green, as the 3D view's axes (light
-/// inks: the paper is white whatever the theme).
+/// alignments dotted — along the sheet's x red, along its y green, as the 3D view's axes, along
+/// neither magenta (light inks: the paper is white whatever the theme).
 pub(super) fn draw_aim(painter: &egui::Painter, pv: &Paperview, aim: &Aim, theme: &Theme) {
     let at = pv.to_screen(aim.mark);
-    for (q, ink) in [(aim.along_x, Inks::LIGHT.axis_x), (aim.along_y, Inks::LIGHT.axis_y)] {
+    for (q, ink) in [(aim.along_x, Inks::LIGHT.axis_x), (aim.along_y, Inks::LIGHT.axis_y), (aim.along_free, Inks::LIGHT.free_line)] {
         if let Some(q) = q {
             overlay::dashed(painter, &[pv.to_screen(q), at], egui::Stroke::new(1.0, viewport::color(ink)), overlay::ALIGNMENT);
         }

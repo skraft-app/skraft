@@ -104,6 +104,9 @@ pub struct SheetState {
     sketch: Option<DVec2>,
     /// What a dimension's tool picked so far: the view, the anchors.
     picks: Vec<(Id, skraft_model::Anchor)>,
+    /// The sheet's linear dimensions' lines a linear one being placed snaps on, taken once its
+    /// points are picked.
+    dim_lines: Option<Vec<(DVec2, DVec2)>>,
     /// The navigator's anchor of a range and arrow keys' row (docs/ui/interface.md#selecting-in-a-list).
     pub tree_marks: crate::kit::list_select::Marks<crate::workspaces::drawing::cards::navigator::ElementKey>,
 }
@@ -871,7 +874,7 @@ fn moved_element(kind: &ElementKind, offset: DVec2) -> ElementKind {
                 DimKind::Radius { edge, diameter, at } => DimKind::Radius { edge: edge.clone(), diameter: *diameter, at: *at + offset },
                 DimKind::Angle { a, b, at } => DimKind::Angle { a: a.clone(), b: b.clone(), at: *at + offset },
             };
-            ElementKind::Dimension(Dimension { view: dim.view, kind })
+            ElementKind::Dimension(Dimension { view: dim.view, kind, text: dim.text })
         }
         ElementKind::Occurrence(i) => {
             let mut i = i.clone();
@@ -1611,6 +1614,7 @@ mod tests {
             kind,
             lo: DVec2::ZERO,
             hi: DVec2::ONE,
+            line: None,
         };
         assert_eq!(typed_kind(&g, "100", &units).unwrap(), ElementKind::Rect { min: DVec2::new(-60.0, 0.0), max: DVec2::new(40.0, 20.0) });
     }
@@ -1633,6 +1637,49 @@ mod tests {
     }
 
     #[test]
+    fn a_dimension_line_snaps_on_its_neighbours_then_the_grid() {
+        // A horizontal dimension's line at y = 20, its offset 5; another's at y = 31.
+        let l =
+            DimLine { normal: DVec2::Y, offset: 5.0, others: vec![(DVec2::new(80.0, 31.0), DVec2::X), (DVec2::new(0.0, 26.0), DVec2::Y)] };
+        let start = DVec2::new(40.0, 20.0);
+        let place = DAffine2::IDENTITY;
+        // Within reach of the neighbour's line: on it, across only, marked along x.
+        let a = l.aim(start, DVec2::new(47.0, 30.2), place, 2.0, 5.0);
+        assert!(a.at.distance(DVec2::new(40.0, 31.0)) < 1e-9);
+        assert_eq!(a.along_x, Some(DVec2::new(80.0, 31.0)));
+        // A vertical line is no neighbour: the grid's line.
+        let a = l.aim(start, DVec2::new(40.0, 26.4), place, 2.0, 5.0);
+        assert!(a.at.distance(DVec2::new(40.0, 25.0)) < 1e-9);
+        assert_eq!(a.along_x, None);
+        // No grid: where the pointer went.
+        assert!(l.aim(start, DVec2::new(40.0, 26.4), place, 2.0, 0.0).at.distance(DVec2::new(40.0, 26.4)) < 1e-9);
+        // A slanted line: its offset a whole number of steps.
+        let n = DVec2::new(1.0, 1.0).normalize();
+        let slanted = DimLine { normal: n, offset: 3.0, others: Vec::new() };
+        let a = slanted.aim(DVec2::ZERO, n * 5.5, place, 2.0, 5.0);
+        assert!(a.at.distance(n * 7.0) < 1e-9);
+        // The grip's offset follows it.
+        let anchor = || skraft_model::Anchor { path: Vec::new(), part: Id(3), entity: Entity::Vertex, names: Vec::new(), at: DVec3::ZERO };
+        let kind = ElementKind::Dimension(Dimension {
+            view: Id(1),
+            kind: DimKind::Linear { a: anchor(), b: anchor(), orient: Orient::Aligned, offset: 3.0 },
+            text: None,
+        });
+        let g = Grip {
+            element: Id(2),
+            handle: Handle::Dim,
+            start: DVec2::ZERO,
+            from: DVec2::ZERO,
+            kind,
+            lo: DVec2::ZERO,
+            hi: DVec2::ZERO,
+            line: Some(slanted),
+        };
+        let ElementKind::Dimension(Dimension { kind: DimKind::Linear { offset, .. }, .. }) = regrip(&g, a.at, false) else { panic!() };
+        assert!((offset - 10.0).abs() < 1e-9);
+    }
+
+    #[test]
     fn a_text_handle_sets_its_height() {
         let kind = ElementKind::Text { at: DVec2::new(10.0, 10.0), text: "T".into(), size: 3.5 };
         let g = Grip {
@@ -1643,6 +1690,7 @@ mod tests {
             kind,
             lo: DVec2::new(10.0, 10.0),
             hi: DVec2::new(20.0, 15.0),
+            line: None,
         };
         // The box 5 mm high for 3.5: its top at 20, twice as high.
         assert_eq!(

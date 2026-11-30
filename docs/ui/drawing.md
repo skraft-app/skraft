@@ -475,7 +475,12 @@ reshapes the element, previewed, changed once let go (one `SetElement`); Esc dro
 - **Text**: its box's top right gives its height, its top on the sheet's grid if it has one (its baseline kept; 0.1 mm steps, 0.5 to
   200 mm).
 - **Dimension**: a linear one's line middle, a radius's or diameter's text point, an angle's arc
-  middle (`DimShape::grip`): moved as its drag does.
+  middle (`DimShape::grip`): moved as its drag does. A linear one's line goes across itself
+  only (`DimLine`), onto the line of another linear dimension of the sheet parallel to it
+  within 8 points (to line them up; those taken once when the handle is), a dotted line to its
+  middle (red along the sheet's x, green along its y, magenta slanted); else on the grid — a
+  line along an axis of the sheet on a grid line, a slanted one a whole number of steps off
+  its points.
 
 Free points (polylines, polygons) will come with a tool of their own.
 
@@ -589,11 +594,19 @@ view shows what it measures. Its kinds (`DimKind`):
   off them; extension lines 1 mm off the points and 1.5 mm past the line, filled arrows
   (2.5 × 1.2 mm), the value above the line (the document's units, with their symbol when the
   document shows it).
-- **Radius** or **diameter** of a circular edge seen face on: a line from the centre (across
-  for a diameter) to the text at `at` from the centre, its arrow on the circle; « R 20 »,
-  « Ø 40 ».
+- **Radius** or **diameter** of a circular edge seen face on: the text at `at` from the
+  centre; « R 20 », « Ø 40 ». A whole circle: a line from the centre (across for a diameter) to
+  the text, its arrow on the circle. An arc: a leader from the text along its radius, its arrow
+  on the arc — no line to the centre, which a flat arc's puts far off the sheet.
 - **Angle** between two straight edges as the view shows them: an arc about where they meet
-  through `at`, its arrows on the edges' lines (extended to it), the value in degrees.
+  through `at`, its arrows on the edges' lines (extended to it), each along its chord one arrow
+  long so that its base sits on the arc however large (`arc_arrow`), the value in degrees.
+
+**Text height**: a dimension's own (`Dimension::text`, « Taille » in its entity info: one of
+ISO 3098's 1.8, 2.5, 3.5, 5, 7, 10 mm, or « Mise en plan »), else the drawing's
+(`Drawing::dim_text`, « Texte des cotes » in the document's entity info, `SetDimText`), else
+3.5 mm (`DIM_TEXT_MM`); 0.5 to 50 mm. The arrows follow it (2.5 × 1.2 mm for 3.5 mm), the
+extension lines' gap and overrun stay.
 
 **Anchors** (`Anchor`): a vertex or an edge of a part placed in the view's subject — its chain
 of occurrences from the subject, its part —, with **the names of the faces around it** when the
@@ -613,8 +626,11 @@ the faces around a vertex or an edge, an edge's line or circle), no kernel.
 **Tools** (the ribbon's « Coter » group, `SheetTool::Linear` / `Radius` / `Diameter` /
 `Angle`): the pointer snaps, within 8 points, on the vertices (linear) or edges (a circle face
 on; a straight edge) of a view right in the level open, a vertex marked as an end ([Snapping](#snapping)), an edge drawn over in orange (each view's vertices and edges on the sheet made
-once, `ViewData::snaps`); a click picks it — the second pick in the first's view —; then the
-dimension follows the pointer and a click places it on the sheet, picked, the tool
+once, `ViewData::snaps`); a click picks it — the second pick in the first's view, the first
+kept marked (`pick_mark`) and a linear one's vertex joined to the pointer, or to the vertex
+under it, by a dashed line —; then the dimension follows the pointer, a linear one's line
+snapped as its handle's ([Handles](#handles); the lines taken once the points are picked,
+`SheetState::dim_lines`) and a click places it on the sheet, picked, the tool
 going on. A linear dimension is horizontal when the pointer is past the points' span along y,
 vertical past it along x, aligned within it. Esc drops the picks. A
 dimension is moved by a drag (a linear one's line across itself, the others' text or arc) and

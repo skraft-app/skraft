@@ -91,6 +91,15 @@ impl Document {
         Ok(())
     }
 
+    /// The drawing's dimensions' text height (docs/ui/drawing.md#dimensions).
+    pub(crate) fn set_dim_text(&mut self, size: f64) -> Result<()> {
+        if !crate::DIM_TEXT_RANGE.contains(&size) {
+            return Err(Error::Invalid(Refusal::BadElement));
+        }
+        self.drawing_mut().dim_text = Some(size);
+        Ok(())
+    }
+
     fn presentation_mut(&mut self, id: Id) -> Result<&mut Presentation> {
         self.drawing_mut().presentations.iter_mut().find(|p| p.id == id).ok_or(Error::NotFound(id))
     }
@@ -258,11 +267,12 @@ impl Document {
                 }
                 beside(dim.view)?;
                 let anchor_ok = |a: &crate::Anchor| a.at.is_finite();
-                match &dim.kind {
-                    crate::DimKind::Linear { a, b, offset, .. } => anchor_ok(a) && anchor_ok(b) && offset.is_finite(),
-                    crate::DimKind::Radius { edge, at, .. } => anchor_ok(edge) && finite(*at),
-                    crate::DimKind::Angle { a, b, at } => anchor_ok(a) && anchor_ok(b) && finite(*at),
-                }
+                dim.text.is_none_or(|t| crate::DIM_TEXT_RANGE.contains(&t))
+                    && match &dim.kind {
+                        crate::DimKind::Linear { a, b, offset, .. } => anchor_ok(a) && anchor_ok(b) && offset.is_finite(),
+                        crate::DimKind::Radius { edge, at, .. } => anchor_ok(edge) && finite(*at),
+                        crate::DimKind::Angle { a, b, at } => anchor_ok(a) && anchor_ok(b) && finite(*at),
+                    }
             }
             ElementKind::Occurrence(i) => {
                 self.drawing.composition(i.composition).ok_or(Error::NotFound(i.composition))?;

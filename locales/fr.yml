@@ -789,6 +789,7 @@ drawing:
     angle: "Cote d'angle"
     orphan: "Orpheline"
     orphan_tip: "Ce qu'elle mesurait n'existe plus dans le modèle : supprimez-la et cotez à nouveau"
+    text_default: "Mise en plan (%{size})"
   template:
     default: "A4 avec cartouche"
     sheet: "Feuille : {sheet}"
@@ -923,6 +924,7 @@ panel:
     grid: "Grille"
     text: "Texte"
     text_size: "Taille"
+    dim_text: "Texte des cotes"
     value: "Valeur"
     type_text: "Texte"
     type_line: "Trait"
@@ -1923,6 +1925,7 @@ operation:
   set_element: "Modifier sur la feuille"
   add_presentation: "Nouvelle présentation"
   set_presentation: "Modifier la présentation"
+  set_dim_text: "Modifier le texte des cotes"
   delete_presentation: "Supprimer la présentation"
   make_composition: "Créer une composition"
   explode_occurrence: "Éclater"

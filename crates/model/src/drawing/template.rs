@@ -61,7 +61,7 @@ impl Document {
         }
         let mut t = Document::new();
         t.next_id = self.next_id;
-        t.drawing = Arc::new(Drawing { presentations: vec![Presentation { sheets, ..p.clone() }], compositions });
+        t.drawing = Arc::new(Drawing { presentations: vec![Presentation { sheets, ..p.clone() }], compositions, dim_text: None });
         let images: Vec<String> = t.drawing.images().map(str::to_owned).collect();
         t.assets = self.assets.iter().filter(|(id, _)| images.contains(id)).map(|(k, v)| (k.clone(), v.clone())).collect();
         Ok(t)

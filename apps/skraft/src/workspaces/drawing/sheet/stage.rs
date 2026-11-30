@@ -405,7 +405,11 @@ fn start_drag(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState, s: &OnSheet<'_
         // A handle of the element picked alone first.
         let grip = if st.tool == SheetTool::Select { handle_at(e, st, &lv, p) } else { None };
         match st.tool {
-            SheetTool::Select if grip.is_some() => st.grip = grip.map(|g| g.with_true_text_top(painter)),
+            SheetTool::Select if let Some(g) = grip => {
+                let g = g.with_true_text_top(painter);
+                let line = dim_line(e, st, id, &g);
+                st.grip = Some(Grip { line, ..g });
+            }
             SheetTool::Select => match st.frames.iter().rev().find(|(_, r)| r.contains(p)) {
                 Some((v, _)) => {
                     if !st.selected.contains(v) {
@@ -436,7 +440,11 @@ fn aim_now(e: &mut Editor, st: &mut SheetState, s: &OnSheet<'_>) -> Option<Aim> 
     let OnSheet { id, pv, lv, pointer, shift, .. } = *s;
     let grip = st.grip.clone();
     let line_end = grip.as_ref().is_some_and(|g| matches!(g.handle, Handle::End(_)));
-    match (pointer, grip) {
+    match (pointer, grip.as_ref()) {
+        // A linear dimension's line: across itself, on its neighbours' lines or the grid.
+        (Some(p), Some(g)) if let Some(l) = &g.line => {
+            Some(l.aim(g.start, g.target(lv.to_sheet(p)), s.place, SNAP_PT as f64 / pv.zoom, s.grid))
+        }
         (Some(p), Some(g)) => {
             g.snaps().map(|from| aim_for(e, st, id, pv.zoom, g.target(lv.to_sheet(p)), Some(g.element), from, shift && line_end))
         }
@@ -836,7 +844,7 @@ fn text_tool(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState, s: &OnSheet<'_>
 }
 
 fn dimension_tool(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState, s: &OnSheet<'_>, preview: &Option<Drawing>, tool: SheetTool) {
-    let OnSheet { stage, to, projection, pv, lv, .. } = *s;
+    let OnSheet { stage, id, to, place, projection, pv, lv, grid, .. } = *s;
     let Stage { painter, response, clicked, theme, .. } = stage;
     let drawing = shown_drawing(preview, e);
     let cursor = match tool {
@@ -854,6 +862,24 @@ fn dimension_tool(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState, s: &OnShee
             let only = st.picks.first().map(|x| x.0);
             let list = drawing.elements_in(to).unwrap_or(&[]);
             let hit = pick_at(e, drawing, &mut st.views, list, projection, tool, at, 8.0 / pv.zoom, only);
+            st.dim_lines = None;
+            // The first pick kept marked; from its vertex, a dashed line to the second.
+            if let Some(first) = st.picks.first().and_then(|f| pick_mark(e, drawing, &mut st.views, projection, f)) {
+                match first.as_slice() {
+                    [q] => {
+                        let to = match hit.as_ref().map(|h| h.2.as_slice()) {
+                            Some([v]) => *v,
+                            _ => at,
+                        };
+                        let ghost = egui::Stroke::new(1.0, GHOST_INK);
+                        overlay::dashed(painter, &[lv.to_screen(*q), lv.to_screen(to)], ghost, overlay::GHOST);
+                        overlay::marker(painter, lv.to_screen(*q), snap_marker(SnapKind::End, theme), theme);
+                    }
+                    line => {
+                        painter.add(egui::Shape::line(line.iter().map(|q| lv.to_screen(*q)).collect(), mark));
+                    }
+                }
+            }
             if let Some((_, _, marker)) = &hit {
                 match marker.as_slice() {
                     // A vertex: an end, as the other snaps mark it.
@@ -866,7 +892,24 @@ fn dimension_tool(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState, s: &OnShee
             if clicked && let Some((v, a, _)) = hit {
                 st.picks.push((v, a));
             }
-        } else if let Some(dim) = dimension_of(e, drawing, &mut st.views, tool, &st.picks, at, projection) {
+        } else if let Some(mut dim) = dimension_of(e, drawing, &mut st.views, tool, &st.picks, at, projection) {
+            // A linear one's line snapped as its handle's (the pointer is on it): on a
+            // neighbour's line, else on the grid.
+            if let DimKind::Linear { offset, .. } = dim.kind
+                && let Some(normal) = dim_normal(e, st, &dim)
+            {
+                let others = match st.dim_lines.take() {
+                    Some(lines) => lines,
+                    None => dim_lines(e, st, id, None),
+                };
+                let line = DimLine { normal, offset, others };
+                let aim = line.aim(at, at, place, SNAP_PT as f64 / pv.zoom, grid);
+                draw_aim(painter, &pv, &aim, theme);
+                if let DimKind::Linear { offset: o, .. } = &mut dim.kind {
+                    *o = offset + (aim.at - at).dot(normal);
+                }
+                st.dim_lines = Some(line.others);
+            }
             // Where a click puts it.
             if let Some((r, c)) = view_map(e, drawing, &mut st.views, dim.view, projection) {
                 draw_dim(painter, &lv, &crate::workspaces::drawing::dims::shape(e.document(), &r, c, &dim));

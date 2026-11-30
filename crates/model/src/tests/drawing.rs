@@ -904,3 +904,24 @@ fn next_paper_is_the_last_made_sheets() {
     h.apply(Operation::DeleteSheet { sheet: last }).unwrap();
     assert_eq!(paper(&h), h.document().drawing().sheet(first).unwrap().paper);
 }
+
+#[test]
+fn dimensions_take_the_drawings_text_height_unless_they_have_their_own() {
+    let mut h = History::new(Document::new());
+    let s = sheet(&mut h);
+    let view = add(&mut h, s, front()).unwrap();
+    let at = DVec3::ZERO;
+    let anchor = Anchor { path: Vec::new(), part: Id(999), entity: Entity::Vertex, names: Vec::new(), at };
+    let kind = DimKind::Linear { a: anchor.clone(), b: anchor, orient: Orient::Horizontal, offset: 5.0 };
+    let dim = Dimension { view, kind, text: None };
+    assert_eq!(h.document().drawing().dim_text_of(&dim), DIM_TEXT_MM);
+    h.apply(Operation::SetDimText { size: 5.0 }).unwrap();
+    assert_eq!(h.document().drawing().dim_text_of(&dim), 5.0);
+    assert_eq!(h.document().drawing().dim_text_of(&Dimension { text: Some(2.5), ..dim.clone() }), 2.5);
+    // Out of range: refused, the drawing's kept; undone, the default again.
+    assert!(h.apply(Operation::SetDimText { size: 0.0 }).is_err());
+    assert!(add(&mut h, s, ElementKind::Dimension(Dimension { text: Some(500.0), ..dim.clone() })).is_err());
+    assert_eq!(h.document().drawing().dim_text, Some(5.0));
+    h.undo();
+    assert_eq!(h.document().drawing().dim_text_of(&dim), DIM_TEXT_MM);
+}
