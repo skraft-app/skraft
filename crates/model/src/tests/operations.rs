@@ -7,6 +7,7 @@
 //! list, in the diff.
 
 use std::collections::BTreeSet;
+use std::sync::Arc;
 
 use glam::{DAffine3, DVec3};
 
@@ -268,7 +269,7 @@ fn samples() -> Vec<Sample> {
         |_| {
             let mut other = History::new(Document::new());
             oak(&mut other);
-            Operation::ImportMaterials { fragment: std::sync::Arc::new(other.document().clone()) }
+            Operation::ImportMaterials { fragment: Arc::new(other.document().clone()) }
         },
         // Properties (docs/model/properties.md).
         |h| {
@@ -379,6 +380,55 @@ fn samples() -> Vec<Sample> {
             let mut profile = p.profile_of(p.body(drill).unwrap()).cloned().unwrap();
             profile.profile = kernel::profile::with_radius(&profile.profile, 6.0).unwrap();
             Operation::SetProfile { target, body: drill, profile, scope: Scope::All }
+        },
+        // Guides (docs/tools/tape-measure.md).
+        |h| Operation::AddGuide { component: h.document().root(), shape: GuideShape::Line { origin: DVec3::ZERO, dir: DVec3::X } },
+        // Fragments placed (docs/tools/copy-paste.md, docs/io/step-import.md): the fragment
+        // travels in the operation, so its JSON carries a document.
+        |h| {
+            let mut other = History::new(Document::new());
+            board(&mut other);
+            Operation::Insert {
+                context: h.document().root(),
+                fragment: Arc::new(other.document().clone()),
+                transform: moved(0.0, 200.0, 0.0),
+            }
+        },
+        |h| {
+            let a = board(h);
+            let fragment = Arc::new(h.document().entities_fragment(&[], &[a]).unwrap());
+            Operation::Paste { context: h.document().root(), fragment, transform: moved(0.0, 200.0, 0.0), reuse: true }
+        },
+        |h| {
+            let (target, _, _, drill) = drilled(h);
+            let fragment = Arc::new(h.document().bodies_fragment(&target, &[drill]).unwrap());
+            Operation::PasteBodies { target, fragment, transform: moved(40.0, 0.0, 0.0), scope: Scope::All }
+        },
+        |h| {
+            let (a, b) = board_and_pin(h);
+            let fragment = Arc::new(h.document().entities_fragment(&[], &[b]).unwrap());
+            Operation::PasteParts { target: EntityPath::root(a), fragment, transform: DAffine3::IDENTITY, scope: Scope::All }
+        },
+        |h| {
+            let (target, _, _, drill) = drilled(h);
+            let fragment = Arc::new(h.document().bodies_fragment(&target, &[drill]).unwrap());
+            Operation::PasteAsPart { context: h.document().root(), fragment, transform: moved(0.0, 100.0, 0.0) }
+        },
+        // Operations at a path (docs/tools/selection.md), several in one step.
+        |h| {
+            let root = h.document().root();
+            let (a, b) = board_and_pin(h);
+            let g = h.apply(Operation::MakeAssembly { context: root, entities: vec![a, b], name: None }).unwrap().created[0];
+            let op = Operation::Transform { context: Id(0), entities: vec![a], transform: moved(0.0, 0.0, 50.0) };
+            Operation::At { parent: vec![g], unique: false, op: Box::new(op) }
+        },
+        |h| {
+            let root = h.document().root();
+            let (a, b) = board_and_pin(h);
+            Operation::Batch(vec![
+                Operation::Transform { context: root, entities: vec![a], transform: moved(0.0, 0.0, 50.0) },
+                Operation::RenameOccurrence { context: root, occurrence: b, name: "Tourillon".into() },
+            ])
         },
     ]
 }
