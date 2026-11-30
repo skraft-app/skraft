@@ -446,14 +446,15 @@ impl Document {
             if id.0 >= self.next_id {
                 return Err(Error::File(FileError::BadMaterialId(*id)));
             }
-            if m.texture.as_ref().is_some_and(|t| !t.is_valid() || !self.assets.contains_key(&t.image)) {
+            if m.texture().is_some_and(|t| !t.is_valid() || !self.assets.contains_key(&t.image)) {
                 return Err(Error::File(FileError::BadTexture(*id)));
             }
             // A sequence lays coats of the catalog, never sequences (docs/decisions/0057).
-            if m.coats.iter().any(|c| self.materials.get(c).is_none_or(|c| c.kind != Some(crate::MaterialKind::Coat))) {
+            if m.coats().iter().any(|c| self.materials.get(c).is_none_or(|c| c.kind() != crate::MaterialKind::Coat)) {
                 return Err(Error::File(FileError::UnknownMaterial(*id)));
             }
-            if !(0.0..=1.0).contains(&m.intensity) {
+            // Its type's values (docs/decisions/0064-material-standards-and-parts-list-groups.md).
+            if m.spec.type_spec().normalized().is_none() {
                 return Err(Error::File(FileError::BadMaterialId(*id)));
             }
         }

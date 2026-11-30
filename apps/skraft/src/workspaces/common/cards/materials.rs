@@ -144,7 +144,7 @@ fn buttons(ui: &mut egui::Ui, doc: &Document, side: f32, family: Family, actions
         };
         let name = (1..).map(named).find(|n| !taken(n)).unwrap_or_default();
         let kind = family.kinds().first().copied();
-        actions.push(Action::Apply(Operation::AddMaterial { name, color: NEW_COLORS[count % NEW_COLORS.len()], kind }));
+        actions.push(Action::Apply(Operation::AddMaterial { name, color: NEW_COLORS[count % NEW_COLORS.len()], kind, spec: None }));
     }
 }
 
@@ -317,7 +317,7 @@ pub(crate) fn paint_material(ui: &egui::Ui, doc: &Document, rect: egui::Rect, id
     }
     let [r, g, b] = m.color;
     ui.painter().rect_filled(rect, radius, egui::Color32::from_rgb(r, g, b));
-    if let Some(t) = &m.texture
+    if let Some(t) = m.texture()
         && let Some(tex) = thumbnail(ui.ctx(), doc, &t.image, quarters(t.rotation))
     {
         paint_texture(ui, &tex, rect, true, radius);
@@ -437,7 +437,13 @@ mod tests {
         let asset = Asset::new(png.into_inner()).unwrap();
         let image = asset.id();
         let mut h = History::new(Document::new());
-        h.apply(Operation::AddMaterial { name: "Chêne".into(), color: [1, 2, 3], kind: Some(skraft_model::MaterialKind::Solid) }).unwrap();
+        h.apply(Operation::AddMaterial {
+            name: "Chêne".into(),
+            color: [1, 2, 3],
+            kind: Some(skraft_model::MaterialKind::Solid),
+            spec: None,
+        })
+        .unwrap();
         let material = h.document().materials().next().unwrap().0;
         let texture = Texture { image: image.clone(), size: [600.0, 400.0], rotation: 0.0 };
         h.apply(Operation::SetTexture { material, texture: Some(texture), image: Some(asset), color: None }).unwrap();

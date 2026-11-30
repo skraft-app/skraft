@@ -627,7 +627,7 @@ fn a_part_flattened_is_one_free_body_its_painted_faces_kept() {
     let (target, part, board, drill) = drilled_board(&mut h);
     let sharp = volume(h.document(), part);
     let material = h
-        .apply(Operation::AddMaterial { name: "Chêne".into(), color: [150, 110, 60], kind: Default::default() })
+        .apply(Operation::AddMaterial { name: "Chêne".into(), color: [150, 110, 60], kind: Default::default(), spec: None })
         .unwrap()
         .material
         .unwrap();

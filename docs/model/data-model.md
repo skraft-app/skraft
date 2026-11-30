@@ -19,7 +19,7 @@ Document
 ├─ root       : Id of the root assembly (the model, never counted itself)
 ├─ next_id
 ├─ settings   : display style and units, saved with the model
-├─ materials  : Catalog — materials, coverings, finishes: Id → Material { name, kind, color, texture, props }
+├─ materials  : Catalog — materials, coverings, finishes: Id → Material { name, color, props, spec } (spec: by family then type)
 └─ prop_defs  : key → PropDef — the properties' definitions (Properties)
 
 Component { id, name, named, kind, guides, behavior, props, source }

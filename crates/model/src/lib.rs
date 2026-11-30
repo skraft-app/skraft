@@ -29,9 +29,10 @@ mod tests;
 pub use clipboard::BodyFragment;
 pub use dimensions::{Anchor, DIM_TEXT_MM, DIM_TEXT_RANGE, DimKind, Dimension, Entity, Found, Orient, part_names};
 pub use document::{
-    Assembly, Behavior, BlendMode, Body, BodyDef, BodyGroup, BodySource, Catalog, Component, ComponentKind, Document, EntityPath, Family,
-    Guide, GuidePath, GuideShape, Id, Listed, MAX_DEPTH, Material, MaterialKind, Nature, Occurrence, Part, PlacedGuide, PlacedPart,
-    RawCache, RawCell, Seen, Sign, Source, StretchMask, Texture, name_base,
+    Allowance2, Allowance3, Assembly, Behavior, BlendMode, Body, BodyDef, BodyGroup, BodySource, Catalog, Component, ComponentKind,
+    CoveringSpec, Document, EntityPath, Family, FinishSpec, Guide, GuidePath, GuideShape, Id, Listed, MAX_DEPTH, Material, MaterialKind,
+    MaterialSpec, Nature, Occurrence, Part, PlacedGuide, PlacedPart, RawCache, RawCell, Seen, Sign, Source, Spec, StretchMask, Texture,
+    TypeSpec, name_base,
 };
 pub use drawing::{
     Border, Composition, Container, Corner, Crop, Direction, Drawing, Element, ElementKind, FieldOn, Frame, Look, Paper, Perspective,
@@ -118,6 +119,9 @@ pub enum Refusal {
     /// A material laid where its kind does not go: a part's material on a face, a veneer on a
     /// part, a finish as what a part is made of (docs/render/look.md).
     MaterialLayer,
+    /// A type's value that is not one: a standard length not positive, an allowance negative
+    /// (docs/decisions/0064-material-standards-and-parts-list-groups.md).
+    BadMaterialSpec,
     /// A texture given to a finish, which has its colour alone
     /// (docs/decisions/0057-materials-on-the-definition-typed-sources.md).
     FinishTexture,
@@ -296,6 +300,7 @@ impl std::fmt::Display for Refusal {
             Refusal::NothingReached => t!("error.model.nothing_reached"),
             Refusal::NoSuchFace => t!("error.model.no_such_face"),
             Refusal::MaterialLayer => t!("error.model.material_layer"),
+            Refusal::BadMaterialSpec => t!("error.model.bad_material_spec"),
             Refusal::FinishTexture => t!("error.model.finish_texture"),
             Refusal::NoBodies => t!("error.model.no_bodies"),
             Refusal::BadGuide => t!("error.model.bad_guide"),

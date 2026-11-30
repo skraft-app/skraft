@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 
 use crate::clipboard::BodyFragment;
 use crate::document::{
-    Behavior, BlendMode, Document, EntityPath, Family, GuideShape, Id, MaterialKind, Sign, Source, Texture, is_identity,
+    Behavior, BlendMode, Document, EntityPath, Family, GuideShape, Id, MaterialKind, Sign, Source, Texture, TypeSpec, is_identity,
 };
 use crate::drawing::{Border, Container, ElementKind, FieldOn, Paper, Projection};
 use crate::io::assets::Asset;
@@ -418,16 +418,24 @@ pub enum Operation {
     /// Replaces the document's settings (display style, units).
     SetSettings(Settings),
     /// A new item of the catalog (docs/render/look.md): a material or a covering of `kind`, a
-    /// finish without one.
+    /// finish without one; its type's values `spec` when given (its type then `spec`'s: the
+    /// defaults of the user's, docs/decisions/0064-material-standards-and-parts-list-groups.md),
+    /// else empty.
     AddMaterial {
         name: String,
         color: [u8; 3],
         #[serde(default, skip_serializing_if = "Option::is_none")]
         kind: Option<MaterialKind>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        spec: Option<TypeSpec>,
     },
-    /// Changes the type of a material or a covering, within its family
-    /// (docs/decisions/0057-materials-on-the-definition-typed-sources.md).
+    /// Changes the type of an item, within its family, keeping what means the same in both
+    /// types (docs/decisions/0064-material-standards-and-parts-list-groups.md).
     SetMaterialKind { material: Id, kind: MaterialKind },
+    /// Sets the values of an item's type — standards, allowances, direction; a coat's blend, a
+    /// sequence's coats —, of its family; changes in a row to one item undo in one go
+    /// (docs/decisions/0064-material-standards-and-parts-list-groups.md).
+    SetMaterialSpec { material: Id, spec: TypeSpec },
     /// Renames or recolours a material.
     EditMaterial { material: Id, name: String, color: [u8; 3] },
     /// Sets a coat's blend and intensity (0 to 1); changes in a row to one coat undo in one go
@@ -678,6 +686,7 @@ impl Operation {
             Operation::AddMaterial { .. } => t!("operation.add_material"),
             Operation::EditMaterial { .. } => t!("operation.edit_material"),
             Operation::SetMaterialKind { .. } => t!("operation.set_material_kind"),
+            Operation::SetMaterialSpec { .. } => t!("operation.edit_material"),
             Operation::SetCoat { .. } | Operation::SetCoats { .. } => t!("operation.edit_material"),
             Operation::DeleteMaterial { .. } => t!("operation.delete_material"),
             Operation::PurgeMaterials => t!("operation.purge_materials"),
@@ -784,6 +793,7 @@ impl Operation {
             (Operation::SetSettings(_), Operation::SetSettings(_)) => true,
             (Operation::EditMaterial { material: a, .. }, Operation::EditMaterial { material: b, .. }) => a == b,
             (Operation::SetCoat { material: a, .. }, Operation::SetCoat { material: b, .. }) => a == b,
+            (Operation::SetMaterialSpec { material: a, .. }, Operation::SetMaterialSpec { material: b, .. }) => a == b,
             (Operation::SetElement { element: a, .. }, Operation::SetElement { element: b, .. }) => a == b,
             (Operation::SetBehavior { component: a, .. }, Operation::SetBehavior { component: b, .. }) => a == b,
             (Operation::SetProps { target: a, props: pa }, Operation::SetProps { target: b, props: pb }) => {

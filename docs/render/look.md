@@ -107,23 +107,36 @@ symbols the code writes, and of Greek.
 ## Palette and materials
 
 - **Three families, a table each** (`Catalog`: `materials`, `coverings`, `finishes`, under
-  the file's `catalog`), every item a `Material { name, kind, color, texture, props }` (sRGB; a
-  texture: [Textures](#textures); properties: [Properties](../model/properties.md); ids unique
-  across the tables) — [decision 0057](../decisions/0057-materials-on-the-definition-typed-sources.md):
-  - **materials**, what a part is made of, counted and cut; their type (`kind`): « Générique »
-    (`Generic`, a new one's: listed, not cut from a stock), « Bois massif » (`Solid`),
-    « Panneau » (`Sheet`), « Profilé » (`Profile`);
-  - **coverings**, what covers a face; their type: « Générique » (`GenericCovering`, a new
-    one's), « Placage » (`Veneer`), « Chant » (`Edge`);
+  the file's `catalog`), every item a `Material { name, color, props, spec }` (sRGB;
+  properties: [Properties](../model/properties.md); ids unique across the tables) —
+  [decision 0057](../decisions/0057-materials-on-the-definition-typed-sources.md). Its `spec`
+  is what it is by family then by type
+  ([decision 0064](../decisions/0064-material-standards-and-parts-list-groups.md)):
+  `Spec::Material { texture, kind: MaterialSpec }`, `Spec::Covering { texture, kind:
+  CoveringSpec }`, `Spec::Finish(FinishSpec)` — a texture ([Textures](#textures)) only on a
+  material or a covering, each type with its own fields and no other:
+  - **materials**, what a part is made of, counted and cut; their type is the form they are
+    bought in: « Générique » (`Generic`, a new one's: listed, not cut from a stock), « Bois
+    massif » (`Solid`: rough `thicknesses`, `allowances` in length, width and thickness,
+    `directed`), « Panneau » (`Sheet`: `thicknesses`, `formats` length × width, `allowances`
+    in length and width, `directed`), « Profilé » (`Profile`: `sections` width × thickness,
+    `lengths`, an `allowance` in length);
+  - **coverings**, what covers a face; their type: « Générique » (`Generic`, a new one's),
+    « Placage » (`Veneer`: one `thickness`, `formats`, `allowances`, `directed`), « Chant »
+    (`Edge`: one `thickness`, `widths`, `lengths`, `allowances`);
   - **finishes**, what colours a part or a face, never counted; the colours of imports are
     finishes. A **coat** (« Couche », `Coat`, a new one's) has a `blend` — « Couvrant »
     (`Cover`: laid over what is under, its `intensity` its opacity) or « Teintant » (`Tint`:
     multiplying it, its intensity its strength) — and an `intensity` (0 to 1); a **sequence**
     (« Séquence », `Sequence`) lays coats of the catalog, referred to, from the bottom up
     (`coats`; one level, a coat may come twice; `SetCoat`, `SetCoats`).
-  An item's family is its type's (`Material::family`, a finish without one); a type changes
-  only within its family (`SetMaterialKind`), an item never changes family. A file's item
-  without a type of its table's family takes the family's first.
+  Standards (mm) are kept sorted, each once; a standard is positive, an allowance not negative
+  (`TypeSpec::normalized`, else `Refusal::BadMaterialSpec`). A type changes only within its
+  family (`SetMaterialKind`): what means the same in both types is kept — thicknesses, formats,
+  the direction, the allowances they share —, the rest dropped (`TypeSpec::converted`); an
+  item never changes family, which the types themselves ensure. In the file, each table's item
+  carries its type and fields beside its name (`{"name": …, "type": "sheet", "thicknesses":
+  […]}`); one whose type is not its table's family's is refused.
 - **Where they go** (`Family`), on the part's definition, so every occurrence shows them; an
   assembly has none:
 
@@ -135,8 +148,10 @@ symbols the code writes, and of Greek.
   What is seen is a pair, `Seen { under, over }` (`Part::shown`, `Part::faces_shown`,
   `PlacedPart::shown`); under nothing, the theme's default; back faces keep the back colour. An item laid in a slot of another family is
   refused (`Refusal::MaterialLayer`).
-- **Operations**: `AddMaterial` (its type: its family), `EditMaterial` (name, colour; dragging a colour merges into one
-  step), `SetMaterialKind`, `DeleteMaterial` (unpaints what used it), `PaintParts`, `PaintFaces` (each
+- **Operations**: `AddMaterial` (its type: its family; its type's values when given, the
+  user's defaults, else empty), `EditMaterial` (name, colour; dragging a colour merges into one
+  step), `SetMaterialKind`, `SetMaterialSpec` (a type's values; typing in a row merges into one
+  step), `DeleteMaterial` (unpaints what used it), `PaintParts`, `PaintFaces` (each
   on a family's layer),
   `SetTexture`, `ImportMaterials`. None calls the kernel. A file painting with an unknown
   material is refused.

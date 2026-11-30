@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::props::Props;
 use crate::{Error, FastMap, FastSet, Result};
 
-use super::{ComponentKind, Document, Id};
+use super::{BlendMode, ComponentKind, CoveringSpec, Document, FinishSpec, Id, MaterialSpec, Spec, TypeSpec};
 
 /// The three families of the « Matières » card, each a table of the document
 /// (docs/decisions/0057-materials-on-the-definition-typed-sources.md), and where each goes on a
@@ -64,31 +64,6 @@ pub enum MaterialKind {
     Sequence,
 }
 
-/// How a coat lays its colour over what is under it (docs/decisions/0057-materials-on-the-definition-typed-sources.md).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum BlendMode {
-    /// Laid over it, its intensity its opacity (« Couvrant »): a paint.
-    #[default]
-    Cover,
-    /// Multiplying it, its intensity its strength (« Teintant »): a stain, a tinted varnish.
-    Tint,
-}
-
-impl BlendMode {
-    fn is_cover(&self) -> bool {
-        *self == BlendMode::Cover
-    }
-}
-
-fn is_full(x: &f32) -> bool {
-    *x == 1.0
-}
-
-fn full() -> f32 {
-    1.0
-}
-
 impl MaterialKind {
     /// The family it is a type of.
     pub fn family(self) -> Family {
@@ -100,58 +75,79 @@ impl MaterialKind {
     }
 }
 
-/// An item of the catalog — a material, a covering or a finish: a name, a colour, maybe a
-/// texture (a material's or a covering's, docs/render/look.md), its type, which tells its family ([`Catalog`]); a coat's
-/// blend and intensity, a sequence's coats.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+/// An item of the catalog — a material, a covering or a finish: a name, a colour, its
+/// properties, and what it is by family then by type ([`Spec`]: a material's or a covering's
+/// texture and standards, a coat's blend, a sequence's coats;
+/// docs/decisions/0064-material-standards-and-parts-list-groups.md).
+#[derive(Clone, Debug, PartialEq)]
 pub struct Material {
     pub name: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub kind: Option<MaterialKind>,
     /// sRGB; under a texture, what is shown until its image is loaded.
     pub color: [u8; 3],
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub texture: Option<Texture>,
-    /// A coat's: how it lays its colour over what is under it.
-    #[serde(default, skip_serializing_if = "BlendMode::is_cover")]
-    pub blend: BlendMode,
-    /// A coat's: its opacity, or its strength when it tints, from 0 to 1.
-    #[serde(default = "full", skip_serializing_if = "is_full")]
-    pub intensity: f32,
-    /// A sequence's: the coats it lays, from the bottom up, referred to (a coat may come twice).
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub coats: Vec<Id>,
     /// Its typed properties (docs/model/properties.md).
-    #[serde(default, skip_serializing_if = "Props::is_empty")]
     pub props: Props,
+    pub spec: Spec,
 }
 
 impl Material {
-    /// A coat of `color`, named `name`, covering, without texture nor properties.
+    /// A coat of `color`, named `name`, covering, without properties.
     pub fn new(name: String, color: [u8; 3]) -> Self {
         Material::of_kind(name, color, None)
     }
 
-    /// An item of `kind` (none: a coat) and `color`, named `name`.
+    /// An item of `kind` (none: a coat) and `color`, named `name`, its type empty.
     pub fn of_kind(name: String, color: [u8; 3], kind: Option<MaterialKind>) -> Self {
-        let kind = Some(kind.unwrap_or(MaterialKind::Coat));
-        Material { name, kind, color, texture: None, blend: BlendMode::Cover, intensity: 1.0, coats: Vec::new(), props: Props::default() }
+        Material::with_spec(name, color, TypeSpec::of_kind(kind.unwrap_or(MaterialKind::Coat)))
     }
 
-    /// Its family: its type's (a finish without one).
+    /// An item of `spec` and `color`, named `name`, without texture.
+    pub fn with_spec(name: String, color: [u8; 3], spec: TypeSpec) -> Self {
+        Material { name, color, props: Props::default(), spec: Spec::new(spec) }
+    }
+
+    pub fn kind(&self) -> MaterialKind {
+        self.spec.kind()
+    }
+
     pub fn family(&self) -> Family {
-        self.kind.map_or(Family::Finish, MaterialKind::family)
+        self.spec.family()
+    }
+
+    pub fn texture(&self) -> Option<&Texture> {
+        self.spec.texture()
     }
 
     pub fn is_sequence(&self) -> bool {
-        self.kind == Some(MaterialKind::Sequence)
+        self.kind() == MaterialKind::Sequence
+    }
+
+    /// A coat's blend and intensity.
+    pub fn coat(&self) -> Option<(BlendMode, f32)> {
+        match &self.spec {
+            Spec::Finish(FinishSpec::Coat { blend, intensity }) => Some((*blend, *intensity)),
+            _ => None,
+        }
+    }
+
+    /// A sequence's coats, from the bottom up (none for another item).
+    pub fn coats(&self) -> &[Id] {
+        match &self.spec {
+            Spec::Finish(FinishSpec::Sequence { coats }) => coats,
+            _ => &[],
+        }
+    }
+
+    pub(crate) fn coats_mut(&mut self) -> Option<&mut Vec<Id>> {
+        match &mut self.spec {
+            Spec::Finish(FinishSpec::Sequence { coats }) => Some(coats),
+            _ => None,
+        }
     }
 }
 
 /// The document's catalog: a table per family (docs/decisions/0057-materials-on-the-definition-typed-sources.md),
-/// the ids unique across them (all from `next_id`). Each item's family is told by its type
-/// ([`Material::family`]), set right when a file is read: a table's item takes its family's
-/// first type when it has none of its family.
+/// the ids unique across them (all from `next_id`). Each item's family is its [`Spec`]'s; in
+/// the file, its table's, each table's items typed by their family's types.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(from = "CatalogFile", into = "CatalogFile")]
 pub struct Catalog {
@@ -160,27 +156,59 @@ pub struct Catalog {
     finishes: BTreeMap<Id, Material>,
 }
 
-/// The catalog as a file holds it: three tables.
+/// The catalog as a file holds it: three tables, each item's type and its fields beside its
+/// name (`{"name": …, "color": …, "type": "sheet", "thicknesses": […]}`).
 #[derive(Clone, Default, Serialize, Deserialize)]
 struct CatalogFile {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    materials: BTreeMap<Id, Material>,
+    materials: BTreeMap<Id, Item<MaterialSpec>>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    coverings: BTreeMap<Id, Material>,
+    coverings: BTreeMap<Id, Item<CoveringSpec>>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    finishes: BTreeMap<Id, Material>,
+    finishes: BTreeMap<Id, FinishItem>,
+}
+
+/// A material or a covering in the file.
+#[derive(Clone, Serialize, Deserialize)]
+struct Item<K> {
+    name: String,
+    color: [u8; 3],
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    texture: Option<Texture>,
+    #[serde(default, skip_serializing_if = "Props::is_empty")]
+    props: Props,
+    #[serde(flatten)]
+    kind: K,
+}
+
+/// A finish in the file: no texture.
+#[derive(Clone, Serialize, Deserialize)]
+struct FinishItem {
+    name: String,
+    color: [u8; 3],
+    #[serde(default, skip_serializing_if = "Props::is_empty")]
+    props: Props,
+    #[serde(flatten)]
+    kind: FinishSpec,
 }
 
 impl From<CatalogFile> for Catalog {
     fn from(f: CatalogFile) -> Self {
         let mut c = Catalog::default();
-        for (family, table) in [(Family::Material, f.materials), (Family::Covering, f.coverings), (Family::Finish, f.finishes)] {
-            for (id, mut m) in table {
-                if m.family() != family || m.kind.is_none() {
-                    m.kind = family.kinds().first().copied();
-                }
-                c.insert(id, m);
-            }
+        for (id, i) in f.materials {
+            c.insert(
+                id,
+                Material { name: i.name, color: i.color, props: i.props, spec: Spec::Material { texture: i.texture, kind: i.kind } },
+            );
+        }
+        for (id, i) in f.coverings {
+            c.insert(
+                id,
+                Material { name: i.name, color: i.color, props: i.props, spec: Spec::Covering { texture: i.texture, kind: i.kind } },
+            );
+        }
+        for (id, i) in f.finishes {
+            c.insert(id, Material { name: i.name, color: i.color, props: i.props, spec: Spec::Finish(i.kind) });
         }
         c
     }
@@ -188,7 +216,22 @@ impl From<CatalogFile> for Catalog {
 
 impl From<Catalog> for CatalogFile {
     fn from(c: Catalog) -> Self {
-        CatalogFile { materials: c.materials, coverings: c.coverings, finishes: c.finishes }
+        let mut f = CatalogFile::default();
+        for (id, m) in c.materials.into_iter().chain(c.coverings).chain(c.finishes) {
+            let Material { name, color, props, spec } = m;
+            match spec {
+                Spec::Material { texture, kind } => {
+                    f.materials.insert(id, Item { name, color, texture, props, kind });
+                }
+                Spec::Covering { texture, kind } => {
+                    f.coverings.insert(id, Item { name, color, texture, props, kind });
+                }
+                Spec::Finish(kind) => {
+                    f.finishes.insert(id, FinishItem { name, color, props, kind });
+                }
+            }
+        }
+        f
     }
 }
 
@@ -219,12 +262,8 @@ impl Catalog {
         }
     }
 
-    /// Adds `m` to its family's table; a finish without a texture, which it never has (a
-    /// file's is dropped: docs/decisions/0057-materials-on-the-definition-typed-sources.md).
-    pub(crate) fn insert(&mut self, id: Id, mut m: Material) {
-        if m.family() == Family::Finish {
-            m.texture = None;
-        }
+    /// Adds `m` to its family's table.
+    pub(crate) fn insert(&mut self, id: Id, m: Material) {
         self.table_mut(m.family()).insert(id, m);
     }
 
@@ -335,7 +374,7 @@ impl Document {
     /// Drops the images no material uses any more.
     pub(crate) fn prune_assets(&mut self) {
         let used: BTreeSet<&str> =
-            self.materials.values().filter_map(|m| m.texture.as_ref()).map(|t| t.image.as_str()).chain(self.drawing.images()).collect();
+            self.materials.values().filter_map(|m| m.texture()).map(|t| t.image.as_str()).chain(self.drawing.images()).collect();
         if self.assets.keys().any(|id| !used.contains(id.as_str())) {
             let used: BTreeSet<String> = used.into_iter().map(str::to_owned).collect();
             self.assets.retain(|id, _| used.contains(id));
@@ -351,7 +390,7 @@ impl Document {
         }
         // The sequences' coats come along.
         let mut wanted: FastSet<Id> = ids.iter().copied().collect();
-        wanted.extend(ids.iter().filter_map(|id| self.materials.get(id)).flat_map(|m| m.coats.iter().copied()));
+        wanted.extend(ids.iter().filter_map(|id| self.materials.get(id)).flat_map(|m| m.coats().iter().copied()));
         let mut fresh: HashMap<Id, Id> = HashMap::new();
         for (id, _) in self.materials.iter().filter(|(id, _)| ids.is_empty() || wanted.contains(id)) {
             fresh.insert(*id, out.fresh_id());
@@ -359,7 +398,9 @@ impl Document {
         for (id, m) in self.materials.iter() {
             if let Some(k) = fresh.get(id) {
                 let mut m = m.clone();
-                m.coats = m.coats.iter().filter_map(|c| fresh.get(c).copied()).collect();
+                if let Some(coats) = m.coats_mut() {
+                    *coats = coats.iter().filter_map(|c| fresh.get(c).copied()).collect();
+                }
                 out.materials.insert(*k, m);
             }
         }
@@ -404,7 +445,7 @@ impl Document {
                 ComponentKind::Part(p) => {
                     // A sequence shows its coats too.
                     let held: Vec<Id> = p.materials_held().collect();
-                    let coats = held.iter().filter_map(|id| self.materials.get(id)).flat_map(|m| m.coats.iter().copied());
+                    let coats = held.iter().filter_map(|id| self.materials.get(id)).flat_map(|m| m.coats().iter().copied());
                     let shown: FastSet<Id> = held.iter().copied().chain(coats).collect();
                     for m in shown {
                         let k = counts.entry(m).or_insert(0);
@@ -425,7 +466,7 @@ impl Document {
                 out.extend(p.materials_held());
             }
         }
-        let coats: Vec<Id> = out.iter().filter_map(|id| self.materials.get(id)).flat_map(|m| m.coats.iter().copied()).collect();
+        let coats: Vec<Id> = out.iter().filter_map(|id| self.materials.get(id)).flat_map(|m| m.coats().iter().copied()).collect();
         out.extend(coats);
         out
     }
@@ -434,7 +475,7 @@ impl Document {
     /// itself (docs/decisions/0057-materials-on-the-definition-typed-sources.md).
     pub fn coats_of(&self, finish: Id) -> Vec<(Id, &Material)> {
         match self.materials.get(&finish) {
-            Some(m) if m.is_sequence() => m.coats.iter().filter_map(|c| self.materials.get(c).map(|m| (*c, m))).collect(),
+            Some(m) if m.is_sequence() => m.coats().iter().filter_map(|c| self.materials.get(c).map(|m| (*c, m))).collect(),
             Some(m) => vec![(finish, m)],
             None => Vec::new(),
         }
@@ -442,6 +483,6 @@ impl Document {
 
     /// The sequences laying the coat `coat`.
     pub fn sequences_with(&self, coat: Id) -> Vec<Id> {
-        self.materials.family(Family::Finish).filter(|(_, m)| m.is_sequence() && m.coats.contains(&coat)).map(|(id, _)| id).collect()
+        self.materials.family(Family::Finish).filter(|(_, m)| m.is_sequence() && m.coats().contains(&coat)).map(|(id, _)| id).collect()
     }
 }

@@ -128,7 +128,7 @@ fn faces_take_the_material_of_their_side_facing_out_and_textures_come_along() {
     assert_eq!(wood.family(), Family::Material);
     assert!(part.faces.values().all(|m| doc.material(*m).unwrap().family() == Family::Finish));
     assert!(wood.name.starts_with("Bois"), "{}", wood.name);
-    let texture = wood.texture.as_ref().unwrap();
+    let texture = wood.texture().unwrap();
     assert_eq!(texture.size, [100.0, 50.0]);
     assert!(doc.asset(&texture.image).is_some());
 }
@@ -143,7 +143,7 @@ fn faces_take_the_material_of_their_side_facing_out_and_textures_come_along() {
 #[test]
 fn opencutlist_types_put_materials_where_they_go() {
     let (doc, _) = import(include_bytes!("../../../kernel/tests/fixtures/ocl-materials.skp"));
-    let item = |id: Option<skraft_model::Id>| id.map(|m| doc.material(m).unwrap()).map(|m| (m.name.as_str(), m.kind));
+    let item = |id: Option<skraft_model::Id>| id.map(|m| doc.material(m).unwrap()).map(|m| (m.name.as_str(), Some(m.kind())));
     let parts = |name: &str| {
         let mut v: Vec<_> = doc.components().filter(|c| c.name.starts_with(name)).filter_map(|c| c.as_part()).collect();
         v.sort_by_key(|p| item(p.material).map(|(n, _)| n.to_owned()));

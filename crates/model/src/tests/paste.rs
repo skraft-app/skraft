@@ -90,11 +90,11 @@ fn pasting_in_another_document_grafts_and_keeps_occurrences_loose() {
     let a = add(&mut h, cube(DVec3::ZERO, 10.0));
     let b = add(&mut h, cube(DVec3::new(20.0, 0.0, 0.0), 10.0));
     let oak = h
-        .apply(Operation::AddMaterial { name: "Chêne".into(), color: [180, 140, 90], kind: Default::default() })
+        .apply(Operation::AddMaterial { name: "Chêne".into(), color: [180, 140, 90], kind: Default::default(), spec: None })
         .unwrap()
         .material
         .unwrap();
-    h.apply(Operation::AddMaterial { name: "Noyer".into(), color: [90, 60, 40], kind: Default::default() }).unwrap();
+    h.apply(Operation::AddMaterial { name: "Noyer".into(), color: [90, 60, 40], kind: Default::default(), spec: None }).unwrap();
     h.apply(Operation::PaintParts { targets: vec![EntityPath::root(a)], layer: Family::Finish, material: Some(oak), scope: Scope::All })
         .unwrap();
     // Two occurrences of one part: still one part once pasted.
@@ -105,7 +105,7 @@ fn pasting_in_another_document_grafts_and_keeps_occurrences_loose() {
 
     let mut other = History::new(Document::new());
     let oak2 = other
-        .apply(Operation::AddMaterial { name: "Chêne".into(), color: [180, 140, 90], kind: Default::default() })
+        .apply(Operation::AddMaterial { name: "Chêne".into(), color: [180, 140, 90], kind: Default::default(), spec: None })
         .unwrap()
         .material
         .unwrap();

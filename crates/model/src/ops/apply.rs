@@ -5,7 +5,8 @@ use skraft_i18n::t;
 use skraft_kernel::Stretch;
 
 use crate::document::{
-    Body, BodyDef, ComponentKind, Document, EntityPath, Family, Guide, Id, Material, MaterialKind, Occurrence, Part, Sign, is_identity,
+    Body, BodyDef, ComponentKind, Document, EntityPath, Family, FinishSpec, Guide, Id, Material, MaterialKind, Occurrence, Part, Sign,
+    TypeSpec, is_identity,
 };
 use crate::props::Props;
 use crate::{Error, Refusal, Result};
@@ -14,6 +15,18 @@ use super::occurrences::{check_copies, id_set};
 use super::{MAX_ARRAY, Operation, Outcome, Scope, Solver, Warning, is_rigid};
 
 impl Document {
+    /// `spec` with its standards sorted, each once; refused when a value is not one, or a
+    /// sequence lays what is not a coat of the catalog.
+    fn checked_spec(&self, spec: TypeSpec) -> Result<TypeSpec> {
+        let spec = spec.normalized().ok_or(Error::Invalid(Refusal::BadMaterialSpec))?;
+        if let TypeSpec::Finish(FinishSpec::Sequence { coats }) = &spec
+            && !coats.iter().all(|c| self.materials.get(c).is_some_and(|m| m.kind() == MaterialKind::Coat))
+        {
+            return Err(Error::Invalid(Refusal::MaterialLayer));
+        }
+        Ok(spec)
+    }
+
     pub(crate) fn apply_in_place(&mut self, op: &Operation, solver: &mut dyn Solver) -> Result<Outcome> {
         let mut inner = op.clone();
         if let Some((target, scope)) = inner.body_target_mut()
@@ -101,18 +114,28 @@ impl Document {
                 Ok(Outcome::default())
             }
             Operation::SetField { on, key, value } => self.set_field(*on, key, value.as_ref()).map(|_| Outcome::default()),
-            Operation::AddMaterial { name, color, kind } => {
+            Operation::AddMaterial { name, color, kind, spec } => {
+                let spec = match spec {
+                    Some(s) => self.checked_spec(s.clone())?,
+                    None => TypeSpec::of_kind(kind.unwrap_or(MaterialKind::Coat)),
+                };
                 let id = self.fresh_id();
-                self.materials.insert(id, Material::of_kind(name.clone(), *color, *kind));
+                self.materials.insert(id, Material::with_spec(name.clone(), *color, spec));
                 Ok(Outcome { material: Some(id), ..Outcome::default() })
             }
             Operation::SetMaterialKind { material, kind } => {
                 let m = self.materials.get_mut(material).ok_or(Error::NotFound(*material))?;
                 // Within its family only: an item never changes family.
-                if m.family() != kind.family() {
+                let spec = m.spec.type_spec().converted(*kind).ok_or(Error::Invalid(Refusal::MaterialLayer))?;
+                m.spec.set_type(spec);
+                Ok(Outcome::default())
+            }
+            Operation::SetMaterialSpec { material, spec } => {
+                let spec = self.checked_spec(spec.clone())?;
+                let m = self.materials.get_mut(material).ok_or(Error::NotFound(*material))?;
+                if !m.spec.set_type(spec) {
                     return Err(Error::Invalid(Refusal::MaterialLayer));
                 }
-                m.kind = Some(*kind);
                 Ok(Outcome::default())
             }
             Operation::EditMaterial { material, name, color } => {
@@ -120,7 +143,7 @@ impl Document {
                 m.name = name.clone();
                 // A colour or a texture: a textured one's colour is its image's mean, not edited
                 // (docs/render/look.md#textures).
-                if m.texture.is_none() {
+                if m.texture().is_none() {
                     m.color = *color;
                 }
                 Ok(Outcome::default())
@@ -142,7 +165,9 @@ impl Document {
                     return Err(Error::Invalid(Refusal::BadTexture));
                 }
                 let m = self.materials.get_mut(material).ok_or(Error::NotFound(*material))?;
-                m.texture = texture.clone();
+                if !m.spec.set_texture(texture.clone()) {
+                    return Err(Error::Invalid(Refusal::FinishTexture));
+                }
                 if let (Some(_), Some(c)) = (texture, color) {
                     m.color = *c;
                 }
@@ -168,30 +193,30 @@ impl Document {
             }
             Operation::SetCoat { material, blend, intensity } => {
                 let m = self.materials.get_mut(material).ok_or(Error::NotFound(*material))?;
-                if m.kind != Some(MaterialKind::Coat) || !(0.0..=1.0).contains(intensity) {
+                if m.kind() != MaterialKind::Coat || !(0.0..=1.0).contains(intensity) {
                     return Err(Error::Invalid(Refusal::MaterialLayer));
                 }
-                (m.blend, m.intensity) = (*blend, *intensity);
+                m.spec.set_type(TypeSpec::Finish(FinishSpec::Coat { blend: *blend, intensity: *intensity }));
                 Ok(Outcome::default())
             }
             Operation::SetCoats { material, coats } => {
-                let is_coat = |id: &Id| self.materials.get(id).is_some_and(|m| m.kind == Some(MaterialKind::Coat));
+                let is_coat = |id: &Id| self.materials.get(id).is_some_and(|m| m.kind() == MaterialKind::Coat);
                 if !coats.iter().all(is_coat) {
                     return Err(Error::Invalid(Refusal::MaterialLayer));
                 }
                 let m = self.materials.get_mut(material).ok_or(Error::NotFound(*material))?;
-                if !m.is_sequence() {
+                let Some(laid) = m.coats_mut() else {
                     return Err(Error::Invalid(Refusal::MaterialLayer));
-                }
-                m.coats = coats.clone();
+                };
+                *laid = coats.clone();
                 Ok(Outcome::default())
             }
             Operation::DeleteMaterial { material } => {
                 self.materials.remove(material).ok_or(Error::NotFound(*material))?;
                 // A coat leaves the sequences laying it (the interface said how many first).
                 for sequence in self.sequences_with(*material) {
-                    if let Some(m) = self.materials.get_mut(&sequence) {
-                        m.coats.retain(|c| c != material);
+                    if let Some(coats) = self.materials.get_mut(&sequence).and_then(|m| m.coats_mut()) {
+                        coats.retain(|c| c != material);
                     }
                 }
                 // Unpaint what used it, copying only the parts that did.

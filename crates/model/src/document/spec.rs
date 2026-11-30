@@ -1,0 +1,459 @@
+//! What an item of the catalog is, by family then by type, each type with its own fields
+//! (docs/decisions/0064-material-standards-and-parts-list-groups.md): a material's or a
+//! covering's standards, allowances and direction, a coat's blend, a sequence's coats.
+
+use serde::{Deserialize, Serialize};
+
+use super::{Family, Id, MaterialKind, Texture};
+
+/// Allowances along a length and a width (mm): what is added to a part to cut it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Allowance2 {
+    #[serde(default)]
+    pub length: f64,
+    #[serde(default)]
+    pub width: f64,
+}
+
+impl Allowance2 {
+    fn is_zero(&self) -> bool {
+        *self == Allowance2::default()
+    }
+
+    fn is_valid(&self) -> bool {
+        allowance(self.length) && allowance(self.width)
+    }
+}
+
+/// Allowances along a length, a width and a thickness (mm).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Allowance3 {
+    #[serde(default)]
+    pub length: f64,
+    #[serde(default)]
+    pub width: f64,
+    #[serde(default)]
+    pub thickness: f64,
+}
+
+impl Allowance3 {
+    fn is_zero(&self) -> bool {
+        *self == Allowance3::default()
+    }
+
+    fn is_valid(&self) -> bool {
+        allowance(self.length) && allowance(self.width) && allowance(self.thickness)
+    }
+}
+
+fn is_zero(x: &f64) -> bool {
+    *x == 0.0
+}
+
+fn allowance(x: f64) -> bool {
+    x.is_finite() && x >= 0.0
+}
+
+fn length(x: f64) -> bool {
+    x.is_finite() && x > 0.0
+}
+
+/// `values` sorted, each once: lengths, or pairs (a format: length × width; a section:
+/// width × thickness). False when one is not a length.
+fn standards<const N: usize>(values: &mut Vec<[f64; N]>) -> bool {
+    if !values.iter().flatten().all(|x| length(*x)) {
+        return false;
+    }
+    values.sort_by(|a, b| a.iter().zip(b).map(|(x, y)| x.total_cmp(y)).find(|o| o.is_ne()).unwrap_or(std::cmp::Ordering::Equal));
+    values.dedup();
+    true
+}
+
+fn lengths(values: &mut Vec<f64>) -> bool {
+    let mut pairs: Vec<[f64; 1]> = values.iter().map(|x| [*x]).collect();
+    let ok = standards(&mut pairs);
+    *values = pairs.into_iter().map(|[x]| x).collect();
+    ok
+}
+
+/// A material's type and what it holds (« Matériaux »).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum MaterialSpec {
+    /// Listed by the piece, without a stock to cut it from (« Générique »).
+    Generic,
+    /// A rough board (« Bois massif »): cut at the smallest standard thickness at least the
+    /// part's plus its thickness allowance.
+    Solid {
+        /// Rough thicknesses (mm).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        thicknesses: Vec<f64>,
+        #[serde(default, skip_serializing_if = "Allowance3::is_zero")]
+        allowances: Allowance3,
+        /// Its parts have a direction along their length (a grain).
+        #[serde(default)]
+        directed: bool,
+    },
+    /// A plate (« Panneau »): plywood, a steel sheet, an acrylic.
+    Sheet {
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        thicknesses: Vec<f64>,
+        /// Its formats, length × width (mm).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        formats: Vec<[f64; 2]>,
+        #[serde(default, skip_serializing_if = "Allowance2::is_zero")]
+        allowances: Allowance2,
+        #[serde(default)]
+        directed: bool,
+    },
+    /// A bar (« Profilé »): timber, a tube, an extrusion.
+    Profile {
+        /// Its sections, width × thickness (mm).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        sections: Vec<[f64; 2]>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        lengths: Vec<f64>,
+        /// Along the length (mm).
+        #[serde(default, skip_serializing_if = "is_zero")]
+        allowance: f64,
+    },
+}
+
+/// A covering's type and what it holds (« Revêtements »).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum CoveringSpec {
+    /// A laminate, a fabric, a leather (« Générique »).
+    Generic,
+    /// A veneer (« Placage »): a sheet of one thickness.
+    Veneer {
+        /// Its one thickness (mm; 0: not given).
+        #[serde(default, skip_serializing_if = "is_zero")]
+        thickness: f64,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        formats: Vec<[f64; 2]>,
+        #[serde(default, skip_serializing_if = "Allowance2::is_zero")]
+        allowances: Allowance2,
+        #[serde(default)]
+        directed: bool,
+    },
+    /// An edge banding (« Chant »): a bar of one thickness.
+    Edge {
+        #[serde(default, skip_serializing_if = "is_zero")]
+        thickness: f64,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        widths: Vec<f64>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        lengths: Vec<f64>,
+        #[serde(default, skip_serializing_if = "Allowance2::is_zero")]
+        allowances: Allowance2,
+    },
+}
+
+/// How a coat lays its colour over what is under it (docs/decisions/0057-materials-on-the-definition-typed-sources.md).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BlendMode {
+    /// Laid over it, its intensity its opacity (« Couvrant »): a paint.
+    #[default]
+    Cover,
+    /// Multiplying it, its intensity its strength (« Teintant »): a stain, a tinted varnish.
+    Tint,
+}
+
+impl BlendMode {
+    fn is_cover(&self) -> bool {
+        *self == BlendMode::Cover
+    }
+}
+
+fn is_full(x: &f32) -> bool {
+    *x == 1.0
+}
+
+fn full() -> f32 {
+    1.0
+}
+
+/// A finish's type and what it holds (« Finitions »): never a texture.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum FinishSpec {
+    /// A colour of its own (« Couche »).
+    Coat {
+        #[serde(default, skip_serializing_if = "BlendMode::is_cover")]
+        blend: BlendMode,
+        /// Its opacity, or its strength when it tints, from 0 to 1.
+        #[serde(default = "full", skip_serializing_if = "is_full")]
+        intensity: f32,
+    },
+    /// Coats of the catalog, from the bottom up, referred to (« Séquence »; a coat may come
+    /// twice).
+    Sequence {
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        coats: Vec<Id>,
+    },
+}
+
+/// An item by family, then by type: a material's or a covering's texture beside its type, a
+/// finish without one.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Spec {
+    Material { texture: Option<Texture>, kind: MaterialSpec },
+    Covering { texture: Option<Texture>, kind: CoveringSpec },
+    Finish(FinishSpec),
+}
+
+/// What an item's type holds, its texture aside: what an operation gives a new item or sets
+/// on one ([`crate::Operation::AddMaterial`], [`crate::Operation::SetMaterialSpec`]).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TypeSpec {
+    Material(MaterialSpec),
+    Covering(CoveringSpec),
+    Finish(FinishSpec),
+}
+
+impl TypeSpec {
+    /// `kind`'s, empty: no standards, no allowances; a direction for solid wood and veneers
+    /// (OpenCutList's), a coat covering fully.
+    pub fn of_kind(kind: MaterialKind) -> TypeSpec {
+        match kind {
+            MaterialKind::Generic => TypeSpec::Material(MaterialSpec::Generic),
+            MaterialKind::Solid => {
+                TypeSpec::Material(MaterialSpec::Solid { thicknesses: Vec::new(), allowances: Allowance3::default(), directed: true })
+            }
+            MaterialKind::Sheet => TypeSpec::Material(MaterialSpec::Sheet {
+                thicknesses: Vec::new(),
+                formats: Vec::new(),
+                allowances: Allowance2::default(),
+                directed: false,
+            }),
+            MaterialKind::Profile => {
+                TypeSpec::Material(MaterialSpec::Profile { sections: Vec::new(), lengths: Vec::new(), allowance: 0.0 })
+            }
+            MaterialKind::GenericCovering => TypeSpec::Covering(CoveringSpec::Generic),
+            MaterialKind::Veneer => TypeSpec::Covering(CoveringSpec::Veneer {
+                thickness: 0.0,
+                formats: Vec::new(),
+                allowances: Allowance2::default(),
+                directed: true,
+            }),
+            MaterialKind::Edge => TypeSpec::Covering(CoveringSpec::Edge {
+                thickness: 0.0,
+                widths: Vec::new(),
+                lengths: Vec::new(),
+                allowances: Allowance2::default(),
+            }),
+            MaterialKind::Coat => TypeSpec::Finish(FinishSpec::Coat { blend: BlendMode::Cover, intensity: 1.0 }),
+            MaterialKind::Sequence => TypeSpec::Finish(FinishSpec::Sequence { coats: Vec::new() }),
+        }
+    }
+
+    pub fn kind(&self) -> MaterialKind {
+        match self {
+            TypeSpec::Material(m) => m.kind(),
+            TypeSpec::Covering(c) => c.kind(),
+            TypeSpec::Finish(f) => f.kind(),
+        }
+    }
+
+    pub fn family(&self) -> Family {
+        self.kind().family()
+    }
+
+    /// Its standards sorted, each once; `None` when a value is not one (a length not positive
+    /// nor finite, an allowance negative, an intensity out of 0 to 1).
+    pub fn normalized(mut self) -> Option<TypeSpec> {
+        let ok = match &mut self {
+            TypeSpec::Material(MaterialSpec::Generic) | TypeSpec::Covering(CoveringSpec::Generic) => true,
+            TypeSpec::Material(MaterialSpec::Solid { thicknesses, allowances, .. }) => lengths(thicknesses) && allowances.is_valid(),
+            TypeSpec::Material(MaterialSpec::Sheet { thicknesses, formats, allowances, .. }) => {
+                lengths(thicknesses) && standards(formats) && allowances.is_valid()
+            }
+            TypeSpec::Material(MaterialSpec::Profile { sections, lengths: l, allowance: a }) => {
+                standards(sections) && lengths(l) && allowance(*a)
+            }
+            TypeSpec::Covering(CoveringSpec::Veneer { thickness, formats, allowances, .. }) => {
+                allowance(*thickness) && standards(formats) && allowances.is_valid()
+            }
+            TypeSpec::Covering(CoveringSpec::Edge { thickness, widths, lengths: l, allowances }) => {
+                allowance(*thickness) && lengths(widths) && lengths(l) && allowances.is_valid()
+            }
+            TypeSpec::Finish(FinishSpec::Coat { intensity, .. }) => (0.0..=1.0).contains(intensity),
+            TypeSpec::Finish(FinishSpec::Sequence { .. }) => true,
+        };
+        ok.then_some(self)
+    }
+
+    /// Turned into `kind`, of the same family: what means the same in both kept (thicknesses,
+    /// formats, the direction, the allowances they share), the rest dropped
+    /// (docs/decisions/0064-material-standards-and-parts-list-groups.md). `None` for another
+    /// family.
+    pub fn converted(&self, kind: MaterialKind) -> Option<TypeSpec> {
+        if kind.family() != self.family() {
+            return None;
+        }
+        let mut out = TypeSpec::of_kind(kind);
+        match (self, &mut out) {
+            (TypeSpec::Material(from), TypeSpec::Material(to)) => {
+                let (t, f, a, d) = from.shared();
+                to.take(t, f, a, d);
+            }
+            (TypeSpec::Covering(from), TypeSpec::Covering(to)) => {
+                let (t, f, a, d) = from.shared();
+                to.take(t, f, a, d);
+            }
+            _ => {}
+        }
+        Some(out)
+    }
+}
+
+/// What two types may share: thicknesses, formats, allowances (length, width, thickness) and a
+/// direction, each when the type has it.
+type Shared = (Option<Vec<f64>>, Option<Vec<[f64; 2]>>, [Option<f64>; 3], Option<bool>);
+
+impl MaterialSpec {
+    pub fn kind(&self) -> MaterialKind {
+        match self {
+            MaterialSpec::Generic => MaterialKind::Generic,
+            MaterialSpec::Solid { .. } => MaterialKind::Solid,
+            MaterialSpec::Sheet { .. } => MaterialKind::Sheet,
+            MaterialSpec::Profile { .. } => MaterialKind::Profile,
+        }
+    }
+
+    fn shared(&self) -> Shared {
+        match self {
+            MaterialSpec::Generic => (None, None, [None; 3], None),
+            MaterialSpec::Solid { thicknesses, allowances: a, directed } => {
+                (Some(thicknesses.clone()), None, [Some(a.length), Some(a.width), Some(a.thickness)], Some(*directed))
+            }
+            MaterialSpec::Sheet { thicknesses, formats, allowances: a, directed } => {
+                (Some(thicknesses.clone()), Some(formats.clone()), [Some(a.length), Some(a.width), None], Some(*directed))
+            }
+            MaterialSpec::Profile { allowance, .. } => (None, None, [Some(*allowance), None, None], None),
+        }
+    }
+
+    fn take(&mut self, t: Option<Vec<f64>>, f: Option<Vec<[f64; 2]>>, a: [Option<f64>; 3], d: Option<bool>) {
+        match self {
+            MaterialSpec::Generic => {}
+            MaterialSpec::Solid { thicknesses, allowances, directed } => {
+                *thicknesses = t.unwrap_or_default();
+                allowances.length = a[0].unwrap_or(0.0);
+                allowances.width = a[1].unwrap_or(0.0);
+                allowances.thickness = a[2].unwrap_or(0.0);
+                *directed = d.unwrap_or(*directed);
+            }
+            MaterialSpec::Sheet { thicknesses, formats, allowances, directed } => {
+                *thicknesses = t.unwrap_or_default();
+                *formats = f.unwrap_or_default();
+                allowances.length = a[0].unwrap_or(0.0);
+                allowances.width = a[1].unwrap_or(0.0);
+                *directed = d.unwrap_or(*directed);
+            }
+            MaterialSpec::Profile { allowance, .. } => *allowance = a[0].unwrap_or(0.0),
+        }
+    }
+}
+
+impl CoveringSpec {
+    pub fn kind(&self) -> MaterialKind {
+        match self {
+            CoveringSpec::Generic => MaterialKind::GenericCovering,
+            CoveringSpec::Veneer { .. } => MaterialKind::Veneer,
+            CoveringSpec::Edge { .. } => MaterialKind::Edge,
+        }
+    }
+
+    fn shared(&self) -> Shared {
+        match self {
+            CoveringSpec::Generic => (None, None, [None; 3], None),
+            CoveringSpec::Veneer { thickness, allowances: a, .. } | CoveringSpec::Edge { thickness, allowances: a, .. } => {
+                (Some(vec![*thickness]), None, [Some(a.length), Some(a.width), None], None)
+            }
+        }
+    }
+
+    fn take(&mut self, t: Option<Vec<f64>>, _: Option<Vec<[f64; 2]>>, a: [Option<f64>; 3], _: Option<bool>) {
+        if let CoveringSpec::Veneer { thickness, allowances, .. } | CoveringSpec::Edge { thickness, allowances, .. } = self {
+            *thickness = t.and_then(|t| t.first().copied()).unwrap_or(0.0);
+            allowances.length = a[0].unwrap_or(0.0);
+            allowances.width = a[1].unwrap_or(0.0);
+        }
+    }
+}
+
+impl FinishSpec {
+    pub fn kind(&self) -> MaterialKind {
+        match self {
+            FinishSpec::Coat { .. } => MaterialKind::Coat,
+            FinishSpec::Sequence { .. } => MaterialKind::Sequence,
+        }
+    }
+}
+
+impl Spec {
+    /// `spec`, without a texture.
+    pub fn new(spec: TypeSpec) -> Spec {
+        match spec {
+            TypeSpec::Material(kind) => Spec::Material { texture: None, kind },
+            TypeSpec::Covering(kind) => Spec::Covering { texture: None, kind },
+            TypeSpec::Finish(f) => Spec::Finish(f),
+        }
+    }
+
+    pub fn kind(&self) -> MaterialKind {
+        match self {
+            Spec::Material { kind, .. } => kind.kind(),
+            Spec::Covering { kind, .. } => kind.kind(),
+            Spec::Finish(f) => f.kind(),
+        }
+    }
+
+    pub fn family(&self) -> Family {
+        match self {
+            Spec::Material { .. } => Family::Material,
+            Spec::Covering { .. } => Family::Covering,
+            Spec::Finish(_) => Family::Finish,
+        }
+    }
+
+    /// What its type holds, its texture aside.
+    pub fn type_spec(&self) -> TypeSpec {
+        match self {
+            Spec::Material { kind, .. } => TypeSpec::Material(kind.clone()),
+            Spec::Covering { kind, .. } => TypeSpec::Covering(kind.clone()),
+            Spec::Finish(f) => TypeSpec::Finish(f.clone()),
+        }
+    }
+
+    /// Sets what its type holds, its texture kept; false (nothing changed) for another family.
+    pub fn set_type(&mut self, spec: TypeSpec) -> bool {
+        match (self, spec) {
+            (Spec::Material { kind, .. }, TypeSpec::Material(k)) => *kind = k,
+            (Spec::Covering { kind, .. }, TypeSpec::Covering(k)) => *kind = k,
+            (Spec::Finish(f), TypeSpec::Finish(k)) => *f = k,
+            _ => return false,
+        }
+        true
+    }
+
+    pub fn texture(&self) -> Option<&Texture> {
+        match self {
+            Spec::Material { texture, .. } | Spec::Covering { texture, .. } => texture.as_ref(),
+            Spec::Finish(_) => None,
+        }
+    }
+
+    /// Sets its texture; false (nothing changed) for a finish given one.
+    pub fn set_texture(&mut self, t: Option<Texture>) -> bool {
+        match self {
+            Spec::Material { texture, .. } | Spec::Covering { texture, .. } => *texture = t,
+            Spec::Finish(_) => return t.is_none(),
+        }
+        true
+    }
+}

@@ -10,7 +10,44 @@ pub(crate) type Step = fn(&mut Value);
 
 /// The steps, in order: `STEPS[n]` brings revision `n` to `n + 1`. A step is added, never
 /// changed nor removed, each with a file of its revision in the tests.
-const STEPS: &[Step] = &[];
+const STEPS: &[Step] = &[typed_catalog];
+
+/// 0 → 1 (2026-11-30): the catalog's items typed by family then by type
+/// (docs/decisions/0064-material-standards-and-parts-list-groups.md). An item's `kind` becomes
+/// its `type`, one of its table's (else the table's first: « Générique », a coat), a covering's
+/// `generic_covering` plain `generic`; what its type does not hold is dropped (a coat's blend
+/// and intensity elsewhere, a sequence's coats elsewhere, a finish's texture).
+fn typed_catalog(document: &mut Value) {
+    let Some(catalog) = document.get_mut("catalog").and_then(Value::as_object_mut) else { return };
+    let tables: [(&str, &[&str], &[&str]); 3] = [
+        ("materials", &["generic", "solid", "sheet", "profile"], &["blend", "intensity", "coats"]),
+        ("coverings", &["generic", "veneer", "edge"], &["blend", "intensity", "coats"]),
+        ("finishes", &["coat", "sequence"], &["texture"]),
+    ];
+    for (table, types, dropped) in tables {
+        let Some(items) = catalog.get_mut(table).and_then(Value::as_object_mut) else { continue };
+        for item in items.values_mut().filter_map(Value::as_object_mut) {
+            let kind = match item.remove("kind").as_ref().and_then(Value::as_str) {
+                Some("generic_covering") => "generic",
+                Some(k) if types.contains(&k) => k,
+                _ => types[0],
+            }
+            .to_owned();
+            for key in dropped {
+                item.remove(*key);
+            }
+            match kind.as_str() {
+                "coat" => drop(item.remove("coats")),
+                "sequence" => {
+                    item.remove("blend");
+                    item.remove("intensity");
+                }
+                _ => {}
+            }
+            item.insert("type".to_owned(), Value::String(kind));
+        }
+    }
+}
 
 /// The revision this build writes, and the newest it reads.
 pub const REVISION: u32 = STEPS.len() as u32;
@@ -38,6 +75,32 @@ mod tests {
 
     fn push(document: &mut Value, n: u32) {
         document["steps"].as_array_mut().unwrap().push(n.into());
+    }
+
+    #[test]
+    fn catalog_typed() {
+        let mut document = json!({ "catalog": {
+            "materials": {
+                "1": { "name": "CP", "color": [1, 2, 3], "kind": "sheet" },
+                "2": { "name": "Verre", "color": [1, 2, 3] },
+                "3": { "name": "Égaré", "color": [1, 2, 3], "kind": "veneer", "coats": [] },
+            },
+            "coverings": { "4": { "name": "Stratifié", "color": [1, 2, 3], "kind": "generic_covering" } },
+            "finishes": {
+                "5": { "name": "Teinte", "color": [1, 2, 3], "kind": "coat", "blend": "tint", "intensity": 0.5, "coats": [] },
+                "6": { "name": "Noyer verni", "color": [1, 2, 3], "kind": "sequence", "coats": [5], "texture": { "image": "x" } },
+                "7": { "name": "Vieux", "color": [1, 2, 3] },
+            },
+        }});
+        typed_catalog(&mut document);
+        let c = &document["catalog"];
+        assert_eq!(c["materials"]["1"], json!({ "name": "CP", "color": [1, 2, 3], "type": "sheet" }));
+        assert_eq!(c["materials"]["2"]["type"], "generic");
+        assert_eq!(c["materials"]["3"], json!({ "name": "Égaré", "color": [1, 2, 3], "type": "generic" }));
+        assert_eq!(c["coverings"]["4"]["type"], "generic");
+        assert_eq!(c["finishes"]["5"], json!({ "name": "Teinte", "color": [1, 2, 3], "type": "coat", "blend": "tint", "intensity": 0.5 }));
+        assert_eq!(c["finishes"]["6"], json!({ "name": "Noyer verni", "color": [1, 2, 3], "type": "sequence", "coats": [5] }));
+        assert_eq!(c["finishes"]["7"]["type"], "coat");
     }
 
     #[test]

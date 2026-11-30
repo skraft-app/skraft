@@ -110,7 +110,7 @@ impl Gather<'_> {
     fn paint(&mut self, seen: crate::Seen) -> Option<Paint> {
         let doc = self.doc;
         let mut paint = doc.seen_paint(seen)?;
-        let texture = seen.under.filter(|_| !self.rigid && seen.over.is_none()).and_then(|m| doc.material(m).ok()?.texture.as_ref());
+        let texture = seen.under.filter(|_| !self.rigid && seen.over.is_none()).and_then(|m| doc.material(m).ok()?.texture());
         if let Some(t) = texture
             && let Some(asset) = doc.asset(&t.image)
         {
@@ -315,7 +315,7 @@ mod tests {
             h.apply(Operation::Duplicate { context: root, entities: vec![first], transform }).unwrap();
         }
         let red = h
-            .apply(Operation::AddMaterial { name: "Rouge".into(), color: [255, 0, 0], kind: Some(MaterialKind::Generic) })
+            .apply(Operation::AddMaterial { name: "Rouge".into(), color: [255, 0, 0], kind: Some(MaterialKind::Generic), spec: None })
             .unwrap()
             .material
             .unwrap();
@@ -441,7 +441,7 @@ mod tests {
             h.apply(Operation::Duplicate { context: root, entities: vec![first], transform }).unwrap();
         }
         let red = h
-            .apply(Operation::AddMaterial { name: "Rouge".into(), color: [255, 0, 0], kind: Some(MaterialKind::Generic) })
+            .apply(Operation::AddMaterial { name: "Rouge".into(), color: [255, 0, 0], kind: Some(MaterialKind::Generic), spec: None })
             .unwrap()
             .material
             .unwrap();

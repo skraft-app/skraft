@@ -77,7 +77,7 @@ impl Items {
             let texture = crate::Texture { image: asset.id(), size: t.size, rotation: 0.0 };
             if texture.is_valid() {
                 doc.assets.insert(texture.image.clone(), asset);
-                material.texture = Some(texture);
+                material.spec.set_texture(Some(texture));
             }
         }
         doc.materials.insert(id, material);

@@ -21,7 +21,7 @@ fn properties_are_typed_kept_by_copies_and_saved() {
     let a = add(&mut h, cube(DVec3::ZERO, 10.0));
     let part = occ(h.document(), &EntityPath::root(a)).component;
     let oak = h
-        .apply(Operation::AddMaterial { name: "Chêne".into(), color: [200, 160, 100], kind: Default::default() })
+        .apply(Operation::AddMaterial { name: "Chêne".into(), color: [200, 160, 100], kind: Default::default(), spec: None })
         .unwrap()
         .material
         .unwrap();

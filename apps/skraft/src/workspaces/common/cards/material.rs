@@ -112,18 +112,19 @@ fn item_choice(
 
 /// A coat's rows (decision 0057): its blend, « Couvrant » or « Teintant », and its intensity.
 fn coat_rows(ui: &mut egui::Ui, id: Id, m: &skraft_model::Material, width: f32, actions: &mut Vec<Action>) {
+    let Some((blend, intensity)) = m.coat() else { return };
     field_label(ui, t!("panel.materials.blend"));
     let blends = [BlendMode::Cover, BlendMode::Tint];
     let labels = [t!("panel.materials.blend_cover"), t!("panel.materials.blend_tint")];
-    let current = &labels[usize::from(m.blend == BlendMode::Tint)];
+    let current = &labels[usize::from(blend == BlendMode::Tint)];
     let salt = ("coat_blend", id);
     let picked = ui.scope(|ui| crate::kit::widgets::choice_field(ui, ui.make_persistent_id(salt), Some(current), &labels, width)).inner;
     if let Some(k) = picked.and_then(|p| labels.iter().position(|l| *l == p)) {
-        actions.push(Action::Apply(Operation::SetCoat { material: id, blend: blends[k], intensity: m.intensity }));
+        actions.push(Action::Apply(Operation::SetCoat { material: id, blend: blends[k], intensity }));
     }
     ui.end_row();
     field_label(ui, t!("panel.materials.intensity"));
-    let shown = format!("{} %", skraft_i18n::number(&format!("{}", (m.intensity * 100.0).round())));
+    let shown = format!("{} %", skraft_i18n::number(&format!("{}", (intensity * 100.0).round())));
     let tip = t!("panel.materials.intensity_tip");
     let field = Field {
         hint: None,
@@ -141,7 +142,7 @@ fn coat_rows(ui: &mut egui::Ui, id: Id, m: &skraft_model::Material, width: f32, 
         && let Ok(v) = text.trim().trim_end_matches('%').trim().replace(',', ".").parse::<f32>()
     {
         let intensity = (v / 100.0).clamp(0.0, 1.0);
-        actions.push(Action::Apply(Operation::SetCoat { material: id, blend: m.blend, intensity }));
+        actions.push(Action::Apply(Operation::SetCoat { material: id, blend, intensity }));
     }
     ui.end_row();
 }
@@ -151,15 +152,15 @@ fn coat_rows(ui: &mut egui::Ui, id: Id, m: &skraft_model::Material, width: f32, 
 fn sequence_rows(ui: &mut egui::Ui, doc: &Document, id: Id, m: &skraft_model::Material, width: f32, actions: &mut Vec<Action>) {
     let set = |coats: Vec<Id>| Action::Apply(Operation::SetCoats { material: id, coats });
     field_label(ui, t!("panel.materials.coats"));
-    let is_coat = |x: &skraft_model::Material| x.kind == Some(MaterialKind::Coat);
+    let is_coat = |x: &skraft_model::Material| x.kind() == MaterialKind::Coat;
     if let Some(Some(coat)) = material_choice_titled(ui, doc, ("sequence_add", id), t!("panel.materials.coat_add"), width, is_coat) {
-        let mut coats = m.coats.clone();
+        let mut coats = m.coats().to_vec();
         coats.push(coat);
         actions.push(set(coats));
     }
     ui.end_row();
     // The top one first: `k` counts from the bottom, as the sequence holds them.
-    for (k, coat) in m.coats.iter().enumerate().rev() {
+    for (k, coat) in m.coats().iter().enumerate().rev() {
         ui.label("");
         ui.horizontal(|ui| {
             ui.set_width(width);
@@ -173,17 +174,17 @@ fn sequence_rows(ui: &mut egui::Ui, doc: &Document, id: Id, m: &skraft_model::Ma
             ui.label(c.map_or("?", |c| c.name.as_str()));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if small(ui, icons::CLOSE, t!("panel.materials.coat_remove_tip"), true).clicked() {
-                    let mut coats = m.coats.clone();
+                    let mut coats = m.coats().to_vec();
                     coats.remove(k);
                     actions.push(set(coats));
                 }
                 if small(ui, icons::ARROW_DOWN, t!("panel.materials.coat_down_tip"), k > 0).clicked() {
-                    let mut coats = m.coats.clone();
+                    let mut coats = m.coats().to_vec();
                     coats.swap(k, k - 1);
                     actions.push(set(coats));
                 }
-                if small(ui, icons::ARROW_UP, t!("panel.materials.coat_up_tip"), k + 1 < m.coats.len()).clicked() {
-                    let mut coats = m.coats.clone();
+                if small(ui, icons::ARROW_UP, t!("panel.materials.coat_up_tip"), k + 1 < m.coats().len()).clicked() {
+                    let mut coats = m.coats().to_vec();
                     coats.swap(k, k + 1);
                     actions.push(set(coats));
                 }
@@ -324,7 +325,8 @@ pub(super) fn material_info(ui: &mut egui::Ui, editor: &Editor, id: Id, actions:
             actions.push(Action::Apply(Operation::EditMaterial { material: id, name, color: m.color }));
         }
         ui.end_row();
-        if let Some(kind) = m.kind {
+        {
+            let kind = m.kind();
             field_label(ui, t!("panel.materials.kind_label"));
             let kinds = m.family().kinds();
             let labels: Vec<String> = kinds.iter().map(|k| kind_label(*k)).collect();
@@ -340,7 +342,7 @@ pub(super) fn material_info(ui: &mut egui::Ui, editor: &Editor, id: Id, actions:
         if m.is_sequence() {
             sequence_rows(ui, doc, id, m, width, actions);
         } else {
-            if m.kind == Some(MaterialKind::Coat) {
+            if m.kind() == MaterialKind::Coat {
                 coat_rows(ui, id, m, width, actions);
             }
             // A finish has its colour alone (docs/decisions/0057-materials-on-the-definition-typed-sources.md).
@@ -362,7 +364,7 @@ pub(super) fn material_info(ui: &mut egui::Ui, editor: &Editor, id: Id, actions:
                 let half = egui::vec2(((width - gap) / 2.0).max(OPTION_HEIGHT), TEXTURE_HEIGHT);
                 ui.horizontal_top(|ui| {
                     look_half(ui, half.x, |ui| {
-                        if m.texture.is_some() {
+                        if m.texture().is_some() {
                             locked_color_box(ui, id, m.color, half);
                             caption(ui, t!("panel.materials.color_mean"));
                         } else {
@@ -374,8 +376,8 @@ pub(super) fn material_info(ui: &mut egui::Ui, editor: &Editor, id: Id, actions:
                     });
                     look_half(ui, half.x, |ui| {
                         let thumb =
-                            m.texture.as_ref().and_then(|t| materials::thumbnail(ui.ctx(), doc, &t.image, materials::quarters(t.rotation)));
-                        let (rect, change) = match (&m.texture, &thumb) {
+                            m.texture().and_then(|t| materials::thumbnail(ui.ctx(), doc, &t.image, materials::quarters(t.rotation)));
+                        let (rect, change) = match (m.texture(), &thumb) {
                             (Some(_), Some(tex)) => texture_box(ui, tex, half),
                             // Its image not decoded yet: its colour meanwhile, as the 3D view.
                             (Some(_), None) => {
@@ -388,11 +390,11 @@ pub(super) fn material_info(ui: &mut egui::Ui, editor: &Editor, id: Id, actions:
                         if change {
                             actions.push(Action::PickTexture(id));
                         }
-                        if m.texture.is_some() && remove_badge(ui, rect, id) {
+                        if m.texture().is_some() && remove_badge(ui, rect, id) {
                             actions.push(Action::Apply(Operation::SetTexture { material: id, texture: None, image: None, color: None }));
                         }
                         // A quarter turn more at each click: the grain the other way.
-                        if let Some(t) = &m.texture
+                        if let Some(t) = m.texture()
                             && rotate_badge(ui, rect, id)
                         {
                             let rotation = f64::from((materials::quarters(t.rotation) + 1) % 4) * std::f64::consts::FRAC_PI_2;
@@ -404,7 +406,7 @@ pub(super) fn material_info(ui: &mut egui::Ui, editor: &Editor, id: Id, actions:
                 });
             });
             ui.end_row();
-            if let Some(texture) = &m.texture {
+            if let Some(texture) = m.texture() {
                 let set = |t: skraft_model::Texture| {
                     Action::Apply(Operation::SetTexture { material: id, texture: Some(t), image: None, color: None })
                 };

@@ -1897,6 +1897,7 @@ error:
     nothing_reached: "no tool reaches a target"
     no_such_face: "no such face"
     material_layer: "this material does not go there"
+    bad_material_spec: "a standard dimension must be positive, an allowance cannot be negative"
     finish_texture: "a finish has no texture, only a colour"
     no_bodies: "no bodies given"
     ungroup_negative: "a compound machining that spares material cannot be exploded"

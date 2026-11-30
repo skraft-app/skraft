@@ -70,7 +70,7 @@ impl Content {
                 let coats = m.over.map(|o| doc.coats_of(o)).unwrap_or_default();
                 let under = m.under.and_then(|u| doc.material(u).ok());
                 for x in under.into_iter().chain(coats.into_iter().map(|(_, c)| c)) {
-                    (x.color, x.blend, x.intensity.to_bits()).hash(&mut h);
+                    (x.color, x.coat().map(|(b, i)| (b, i.to_bits()))).hash(&mut h);
                 }
             }
         }
@@ -274,7 +274,7 @@ mod tests {
 
         // Its parts painted oak: drawn in oak; a hidden part left out.
         let oak = e
-            .apply(Operation::AddMaterial { name: "Chêne".into(), color: [180, 140, 90], kind: Default::default() })
+            .apply(Operation::AddMaterial { name: "Chêne".into(), color: [180, 140, 90], kind: Default::default(), spec: None })
             .unwrap()
             .unwrap()
             .material

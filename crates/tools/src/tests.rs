@@ -1842,7 +1842,7 @@ fn paint_tool_paints_occurrences_the_selection_and_faces() {
     let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(100.0, 100.0, 0.0), "50");
     let b = draw_box(&mut e, DVec3::new(300.0, 0.0, 0.0), DVec3::new(400.0, 100.0, 0.0), "50");
     let c = draw_box(&mut e, DVec3::new(600.0, 0.0, 0.0), DVec3::new(700.0, 100.0, 0.0), "50");
-    e.apply(Operation::AddMaterial { name: "Chêne".into(), color: [180, 140, 90], kind: Default::default() }).unwrap();
+    e.apply(Operation::AddMaterial { name: "Chêne".into(), color: [180, 140, 90], kind: Default::default(), spec: None }).unwrap();
     let oak = e.document().materials().next().unwrap().0;
     e.set_paint_material(Some(oak));
     assert_eq!(e.paint_material(), Some(oak));
@@ -1888,8 +1888,8 @@ fn paint_tool_previews_its_colour_and_picks_with_its_pipette() {
     let b = draw_box(&mut e, DVec3::new(300.0, 0.0, 0.0), DVec3::new(400.0, 100.0, 0.0), "50");
     // Never painted.
     draw_box(&mut e, DVec3::new(600.0, 0.0, 0.0), DVec3::new(700.0, 100.0, 0.0), "50");
-    e.apply(Operation::AddMaterial { name: "Chêne".into(), color: [180, 140, 90], kind: Default::default() }).unwrap();
-    e.apply(Operation::AddMaterial { name: "Noyer".into(), color: [90, 60, 40], kind: Default::default() }).unwrap();
+    e.apply(Operation::AddMaterial { name: "Chêne".into(), color: [180, 140, 90], kind: Default::default(), spec: None }).unwrap();
+    e.apply(Operation::AddMaterial { name: "Noyer".into(), color: [90, 60, 40], kind: Default::default(), spec: None }).unwrap();
     let ids: Vec<Id> = e.document().materials().map(|(id, _)| id).collect();
     let (oak, walnut) = (ids[0], ids[1]);
     let (top_a, top_b, top_c) = (DVec3::new(50.0, 50.0, 50.0), DVec3::new(350.0, 50.0, 50.0), DVec3::new(650.0, 50.0, 50.0));
@@ -6026,7 +6026,7 @@ fn distribute_and_paint_started_as_quick_tools_hand_back_at_their_action() {
     e.undo();
 
     // Paint: its first click paints, and hands back.
-    e.apply(Operation::AddMaterial { name: "Chêne".into(), color: [180, 140, 90], kind: Default::default() }).unwrap();
+    e.apply(Operation::AddMaterial { name: "Chêne".into(), color: [180, 140, 90], kind: Default::default(), spec: None }).unwrap();
     let oak = e.document().materials().next().unwrap().0;
     e.set_paint_material(Some(oak));
     e.set_tool(ToolKind::Cuboid);
@@ -6924,7 +6924,7 @@ fn copy_tools_stretch_paint_and_the_clipboard_take_parts_at_any_depth() {
     e.set_tool(ToolKind::Select);
     e.input(ToolInput::Key { key: Key::Escape, mods: none });
     let oak = e
-        .apply(Operation::AddMaterial { name: "Chêne".into(), color: [180, 140, 90], kind: Default::default() })
+        .apply(Operation::AddMaterial { name: "Chêne".into(), color: [180, 140, 90], kind: Default::default(), spec: None })
         .unwrap()
         .unwrap()
         .material
@@ -7078,7 +7078,7 @@ fn paint_paints_what_a_rectangle_takes_and_the_level_chosen_in_the_tree() {
     let (mut e, [a, b, c, g, g2]) = drawers_editor();
     let none = Modifiers::default();
     let oak = e
-        .apply(Operation::AddMaterial { name: "Chêne".into(), color: [180, 140, 90], kind: Default::default() })
+        .apply(Operation::AddMaterial { name: "Chêne".into(), color: [180, 140, 90], kind: Default::default(), spec: None })
         .unwrap()
         .unwrap()
         .material
@@ -7123,7 +7123,7 @@ fn paint_lays_each_family_on_its_layer() {
     let mut e = top_editor(Document::new());
     let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(100.0, 100.0, 0.0), "50");
     let add = |e: &mut Editor, name: &str, kind| {
-        e.apply(Operation::AddMaterial { name: name.into(), color: [1, 2, 3], kind }).unwrap().unwrap().material.unwrap()
+        e.apply(Operation::AddMaterial { name: name.into(), color: [1, 2, 3], kind, spec: None }).unwrap().unwrap().material.unwrap()
     };
     let (oak, veneer) = (add(&mut e, "Chêne", Some(MaterialKind::Solid)), add(&mut e, "Placage", Some(MaterialKind::Veneer)));
     let part = |e: &Editor| e.document().resolve_part(&EntityPath::root(a)).unwrap().1.clone();
@@ -7165,7 +7165,7 @@ fn paint_lays_each_family_on_its_layer() {
 fn paint_only_these_copies_makes_their_parts_unique() {
     let (mut e, [a, b, _, g, g2]) = drawers_editor();
     let oak = e
-        .apply(Operation::AddMaterial { name: "Chêne".into(), color: [180, 140, 90], kind: Default::default() })
+        .apply(Operation::AddMaterial { name: "Chêne".into(), color: [180, 140, 90], kind: Default::default(), spec: None })
         .unwrap()
         .unwrap()
         .material
@@ -7201,7 +7201,7 @@ fn draw_in_editor() -> (Editor, [Id; 5], Id) {
     let (mut e, ids) = drawers_editor();
     let [a, _, _, g, _] = ids;
     let oak = e
-        .apply(Operation::AddMaterial { name: "Chêne".into(), color: [180, 140, 90], kind: Default::default() })
+        .apply(Operation::AddMaterial { name: "Chêne".into(), color: [180, 140, 90], kind: Default::default(), spec: None })
         .unwrap()
         .unwrap()
         .material
