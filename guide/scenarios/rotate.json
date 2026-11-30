@@ -7,6 +7,8 @@
     { "call": "view.camera", "params": { "view": "iso", "fit": true } },
     { "call": "tool.input", "params": { "inputs": [{ "tool": "rotate" }] } },
     { "shot": "rotate-01-tool", "around": ["ribbon_label:modelling/build/handle", "ribbon:tool.rotate"], "mark": ["ribbon:tool.rotate"] },
+    { "shot": "rotate-04-options", "around": "tool_card",
+      "number": ["option:pick_scope:context", "option:pick_scope:parts", "option:copy"] },
     { "note": "The board, ↑ for the blue axis, the centre at its corner, the angle's origin along its length, then 90 typed.",
       "call": "tool.input", "params": { "inputs": [
         { "click": { "at": [300, 50, 18] } }, { "key": { "name": "up" } }, { "click": { "at": [0, 0, 0] } }, { "click": { "at": [600, 0, 0] } } ] } },

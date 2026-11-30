@@ -1,14 +1,19 @@
 # Faire pivoter
 
-« Faire pivoter » tourne une pièce ou un assemblage autour d'un axe, d'un angle cliqué ou tapé.
+« Faire pivoter » tourne une pièce ou un assemblage autour d'un axe, d'un angle cliqué ou tapé,
+ou en pose une copie tournée. Copié, il peut aussi en disposer plusieurs en cercle.
 
-1. Dans l'onglet « Construire », groupe « Manipuler », choisir « Faire pivoter ».
+Où : onglet « Construire », groupe « Manipuler ». Raccourci : Q.
+
+## Pas à pas
+
+1. Choisir « Faire pivoter ».
 
    ![« Faire pivoter » dans le groupe « Manipuler » du ruban](../images/fr/rotate-01-tool.png)
 
-2. Cliquer la pièce à faire pivoter.
+2. Cliquer la pièce à faire pivoter. Si des pièces sont déjà sélectionnées, l'outil les prend.
 3. Cliquer le centre de rotation. Le rapporteur se pose sur la face visée ; les flèches
-   choisissent son axe : ← → ↑ pour les axes rouge, vert et bleu. Ici, ↑ pour tourner à plat.
+   choisissent son axe : → ← ↑ pour les axes rouge, vert et bleu. Ici, ↑ pour tourner à plat.
 
    ![Le rapporteur au coin de la planche : la planche tourne avec la souris](../images/fr/rotate-02-protractor.png)
 
@@ -18,5 +23,57 @@
 
    ![La planche tournée d'un quart de tour](../images/fr/rotate-03-turned.png)
 
-La touche de copie (Option sur Mac, Ctrl ailleurs), tapée avant le centre, fait pivoter une
-copie : l'original reste en place.
+La pièce reste sélectionnée : un nouveau clic est un nouveau centre, pour la tourner encore.
+Échap la lâche, et l'outil attend une autre pièce.
+
+Pour tourner une copie, l'original restant en place, taper la touche de copie (Option sur Mac,
+Ctrl ailleurs) avant l'angle. Juste après, `5x` en pose cinq de plus au même angle, et `/6`
+répartit six copies sur l'angle donné : six chaises autour d'une table ronde.
+
+## Taper les cotes
+
+Les valeurs s'écrivent dans les « Mesures », sans cliquer nulle part, et Entrée les applique
+([Taper des valeurs](values.md)).
+
+- **L'angle** (« Angle ») : `90`, en degrés, dans le sens où va la souris.
+- **Après une copie** (« Copies ») : `5x` pour cinq copies au même angle, `/6` pour six copies
+  sur l'angle.
+
+## Les options
+
+Elles s'affichent dans les cartes de l'outil, sous le ruban.
+
+![Les options de « Faire pivoter », numérotées comme ci-dessous](../images/fr/rotate-04-options.png)
+
+1. **« Sélection » : « Contexte »** : un clic prend la pièce ou l'assemblage sous le pointeur,
+   au niveau du contexte ouvert.
+2. **« Sélection » : « Pièces »** : un clic prend la pièce sous le pointeur, à toute
+   profondeur, sans entrer dans ses assemblages.
+3. **« Copier »** : tourner une copie au lieu de la pièce. La touche de copie la bascule.
+
+## Les touches
+
+Sur Mac, la touche de copie est Option ; ailleurs, Ctrl.
+
+| Étape | Touche | Effet |
+|---|---|---|
+| Choix de la pièce | Maj + clic | Ajouter ou retirer une pièce ; relâcher Maj pour la suite |
+| Choix de la pièce | glisser | Rectangle : vers la droite, ce qu'il contient ; vers la gauche, ce qu'il touche |
+| Toutes | Tab | Passer de « Contexte » à « Pièces », et retour |
+| Centre | → ← ↑ | Tourner autour de l'axe rouge, vert ou bleu |
+| Centre, angle | Option | Basculer « Copier » |
+| Toutes | Échap | Revenir d'une étape ; au centre, lâcher la sélection |
+| Toutes | Entrée | Appliquer la valeur tapée |
+
+## Bon à savoir
+
+- Sans flèche, l'axe de rotation est perpendiculaire à la face visée par le centre.
+- « Cliquer à distance du centre pour l'origine de l'angle » : l'origine cliquée est sur le
+  centre ; il faut un point à côté pour donner la direction de départ.
+- Tournée, la pièce reste sélectionnée pour enchaîner ; copiée, la sélection est lâchée.
+
+## Voir aussi
+
+- [Déplacer](move.md) : déplacer au lieu de tourner.
+- [Réorienter](reorient.md) : changer les axes d'une pièce sans la bouger.
+- [Taper des valeurs](values.md) : unités, calculs, listes.
