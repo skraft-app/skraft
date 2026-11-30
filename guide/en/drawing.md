@@ -88,6 +88,11 @@ The “Style” group changes the views selected:
 <!-- src: cbdba1f0e0e9 -->
 ![The top view in “Hybrid”](../images/en/drawing-07-hybrid.png)
 
+<!-- src: b5db9901f389 -->
+A view hides what lies under it, on the paper's white. Ticking “Transparent background”, in its
+entity info, lets it show: a frame, a line or another view it overlaps. A projected view takes
+its base view's background when it is made.
+
 <!-- src: 76c787ebd9ea -->
 ## Framing a view
 

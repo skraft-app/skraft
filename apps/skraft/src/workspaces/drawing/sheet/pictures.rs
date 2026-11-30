@@ -43,6 +43,8 @@ pub struct Wanted {
     pub lines: Option<PictureLines>,
     /// The texture images it shows: it is drawn again when one more of them is ready.
     pub images: Arc<[String]>,
+    /// On a clear ground, else on the paper's white.
+    pub clear: bool,
     pub stamp: u64,
 }
 
@@ -131,11 +133,14 @@ fn picture_side(px: f64) -> u32 {
     q.min(MAX_PICTURE).round() as u32
 }
 
-/// The picture of view slot `slot` (`style`, showing `data`) asks for, its frame `frame` points
-/// wide and high on screen (turned or not), its lines (`lines`, as last computed) over its parts.
+/// The picture of view slot `slot` (`style`, on a clear ground if `clear`, showing `data`) asks
+/// for, its frame `frame` points wide and high on screen (turned or not), its lines (`lines`, as
+/// last computed) over its parts.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn wanted_picture(
     slot: ViewSlot,
     style: ViewStyle,
+    clear: bool,
     r: &Resolved<'_>,
     data: &ViewData,
     lines: Option<Arc<skraft_tools::hidden_lines::ViewLines>>,
@@ -163,7 +168,7 @@ pub(super) fn wanted_picture(
     let (parts, images) = if style == ViewStyle::Lines { (Vec::new(), Arc::default()) } else { (data.parts.clone(), data.images.clone()) };
     let camera = picture_camera(r, b);
     let mut h = std::collections::hash_map::DefaultHasher::new();
-    (e_key(r), size, slot.0.0, style as u8, lines.as_ref().map(|l| Arc::as_ptr(&l.lines) as usize)).hash(&mut h);
+    (e_key(r), size, slot.0.0, style as u8, clear, lines.as_ref().map(|l| Arc::as_ptr(&l.lines) as usize)).hash(&mut h);
     // Its box moves the camera; a picture of lines alone does not show the parts' look.
     (camera.0.to_cols_array().map(f64::to_bits), camera.1.to_cols_array().map(f32::to_bits)).hash(&mut h);
     if style != ViewStyle::Lines {
@@ -177,7 +182,7 @@ pub(super) fn wanted_picture(
             m.hash(&mut h);
         }
     }
-    Some(Wanted { slot, size, camera, parts, lines, images, stamp: h.finish() })
+    Some(Wanted { slot, size, camera, parts, lines, images, clear, stamp: h.finish() })
 }
 
 /// What a view puts on paper (the PDF's, docs/ui/drawing.md#pdf): its frame (sheet
@@ -192,9 +197,9 @@ pub struct Printed {
     pub to_paper: f64,
 }
 
-/// What view `id` (`r`, drawn in `style`) puts on paper at `dpi`; none while its box is not
-/// known.
-pub fn printed(e: &Editor, id: Id, style: ViewStyle, r: &Resolved<'_>, dpi: f64) -> Option<Printed> {
+/// What view `id` (`r`, drawn in `style`, on a clear ground if `clear`) puts on paper at `dpi`;
+/// none while its box is not known.
+pub fn printed(e: &Editor, id: Id, style: ViewStyle, clear: bool, r: &Resolved<'_>, dpi: f64) -> Option<Printed> {
     let placed = e.document().subject_parts(r.subject);
     let b = box_of(e, r, &placed)?;
     let frame = frame_of(r, Some((b.0.truncate(), b.1.truncate())));
@@ -207,7 +212,7 @@ pub fn printed(e: &Editor, id: Id, style: ViewStyle, r: &Resolved<'_>, dpi: f64)
         let mut parts: Vec<_> = by_part.into_iter().collect();
         parts.sort_by_key(|(p, _)| *p);
         let size = [px(frame.1.x - frame.0.x), px(frame.1.y - frame.0.y)];
-        Wanted { slot: (id, None), size, camera: picture_camera(r, b), parts, lines: None, images: Arc::default(), stamp: 0 }
+        Wanted { slot: (id, None), size, camera: picture_camera(r, b), parts, lines: None, images: Arc::default(), clear, stamp: 0 }
     });
     let lines = if style == ViewStyle::Rendered {
         None

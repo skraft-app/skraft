@@ -17,6 +17,10 @@ pub struct View {
     /// A base view's frame when it does not show its whole subject (decision 0052).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub crop: Option<Crop>,
+    /// Its picture on a clear ground, what lies under it showing through; else on the paper's
+    /// white, hiding it (docs/ui/drawing.md#rendered-views).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub transparent: bool,
 }
 
 /// A view's frame on the paper, in millimetres from the point of the sheet its subject hangs on

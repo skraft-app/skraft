@@ -87,7 +87,9 @@ pub fn drawing_pdf(
                 match &el.kind {
                     ElementKind::View(v) => {
                         let Some(r) = d.resolve_as(el.id, shown.projection) else { break 'element };
-                        let Some(p) = crate::workspaces::drawing::sheet::printed(e, el.id, v.style, &r, DPI) else { break 'element };
+                        let Some(p) = crate::workspaces::drawing::sheet::printed(e, el.id, v.style, v.transparent, &r, DPI) else {
+                            break 'element;
+                        };
                         let (lo, hi) = p.frame;
                         // Its picture under its lines.
                         if let Some(w) = &p.picture
@@ -324,7 +326,7 @@ mod tests {
             e.apply(Operation::AddSheetFrom { template, sheet: None, presentation: None, name: None }).unwrap().unwrap().sheet.unwrap();
         settle(&mut e, &hold);
         let to = Container::Sheet(sheet);
-        let view = |kind| ElementKind::View(View { name: "V".into(), kind, style: ViewStyle::Lines, crop: None });
+        let view = |kind| ElementKind::View(View { name: "V".into(), kind, style: ViewStyle::Lines, crop: None, transparent: false });
         let base =
             ViewKind::Base { subject: Subject::Model, look: Look::Standard(Direction::Front), scale: 0.1, at: DVec2::new(110.0, 110.0) };
         let front = e.apply(Operation::AddElement { to, element: view(base) }).unwrap().unwrap().element.unwrap();
@@ -434,11 +436,11 @@ mod tests {
         let look = Look::Camera { forward: glam::DVec3::new(300.0, 200.0, 150.0) - eye, up: glam::DVec3::Z, perspective: Some(lens) };
         let at = DVec2::new(210.0, 150.0);
         let kind = ViewKind::Base { subject: Subject::Model, look, scale: 1.0, at };
-        let element = ElementKind::View(View { name: "V".into(), kind, style: ViewStyle::Lines, crop: None });
+        let element = ElementKind::View(View { name: "V".into(), kind, style: ViewStyle::Lines, crop: None, transparent: false });
         let id = e.apply(Operation::AddElement { to: Container::Sheet(sheet), element }).unwrap().unwrap().element.unwrap();
         settle(&mut e, &hold);
         let r = e.document().drawing().resolve(id).unwrap();
-        let p = crate::workspaces::drawing::sheet::printed(&e, id, ViewStyle::Lines, &r, super::DPI).unwrap();
+        let p = crate::workspaces::drawing::sheet::printed(&e, id, ViewStyle::Lines, false, &r, super::DPI).unwrap();
         let lines = p.lines.as_ref().unwrap();
         let on_paper: Vec<DVec2> = lines.visible.iter().flatten().map(|q| r.at + (*q - p.centre) * p.to_paper).collect();
         assert!(on_paper.len() >= 9, "a box's seen edges");

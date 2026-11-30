@@ -318,6 +318,15 @@ fn view_rows(
         }
     });
     ui.end_row();
+    // Its picture on a clear ground, what lies under it showing through.
+    field_label(ui, t!("panel.entity_info.view_transparent"));
+    let mut on = view.transparent;
+    let check = ui.checkbox(&mut on, "");
+    crate::kit::handles::publish(|| "drawing_view_transparent".into(), check.rect);
+    if check.changed() {
+        actions.push(set(View { transparent: on, ..view.clone() }));
+    }
+    ui.end_row();
 }
 
 /// What a view shows, changed in the dialog a new view is chosen in.

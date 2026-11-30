@@ -925,6 +925,7 @@ panel:
     text: "Texte"
     text_size: "Taille"
     dim_text: "Texte des cotes"
+    view_transparent: "Fond transparent"
     value: "Valeur"
     type_text: "Texte"
     type_line: "Trait"

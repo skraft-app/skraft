@@ -360,8 +360,8 @@ impl Viewport {
         self.sheet_busy
     }
 
-    /// A sheet view's picture `w` drawn now and read back (RGBA, rows top first): the PDF's
-    /// (docs/ui/drawing.md#pdf). `ppp`: the picture's pixels per point (its lines' widths).
+    /// A sheet view's picture `w` drawn now and read back (RGBA, rows top first, colours
+    /// straight): the PDF's (docs/ui/drawing.md#pdf). `ppp`: the picture's pixels per point (its lines' widths).
     pub fn picture_rgba(
         &mut self,
         frame: &eframe::Frame,
@@ -385,7 +385,11 @@ impl Viewport {
         };
         let picture = renderer.new_picture(&state.device, w.size);
         draw_sheet_picture(renderer, state, editor.scene(), &look, w, &picture);
-        read_texture(state, picture.texture())
+        let (pw, ph, mut px) = read_texture(state, picture.texture())?;
+        if w.clear {
+            unpremultiply(&mut px);
+        }
+        Some((pw, ph, px))
     }
 
     /// Draws document `doc`, edited by `editor`, and feeds it the view's input; `typed` is the
@@ -1532,7 +1536,27 @@ fn draw_sheet_picture(
         pixels_per_point: ppp,
         model_per_point: 1.0,
     };
-    renderer.render_picture(&state.device, &state.queue, &frame, picture);
+    if w.clear {
+        renderer.render_picture_clear(&state.device, &state.queue, &frame, picture);
+    } else {
+        renderer.render_picture(&state.device, &state.queue, &frame, picture);
+    }
+}
+
+/// A picture drawn on a clear ground ([`render::Renderer::render_picture_clear`]: sRGB-encoded
+/// colours premultiplied in linear light) with its colours straight, as images take them.
+fn unpremultiply(px: &mut [u8]) {
+    use skraft_theme::{linear, srgb_byte};
+    for p in px.chunks_exact_mut(4) {
+        let alpha = p[3] as f32 / 255.0;
+        if alpha <= 0.0 {
+            p[..3].fill(0);
+        } else if alpha < 1.0 {
+            for c in &mut p[..3] {
+                *c = srgb_byte((linear(*c) / alpha).min(1.0));
+            }
+        }
+    }
 }
 
 /// The pixels of `texture` (RGBA, rows top first), read back from the GPU.
@@ -2096,6 +2120,20 @@ impl Viewport {
 
 #[cfg(test)]
 mod tests {
+    /// A picture on a clear ground read back for the PDF: its colours straight again.
+    #[test]
+    fn a_clear_picture_is_unpremultiplied() {
+        use skraft_theme::{linear, srgb_byte};
+        // A mid grey half covering: stored premultiplied in linear light.
+        let grey = 128u8;
+        let half = srgb_byte(linear(grey) * 0.5);
+        let mut px = vec![half, half, half, 128, 9, 9, 9, 0, 30, 60, 90, 255];
+        super::unpremultiply(&mut px);
+        assert!(px[..3].iter().all(|c| c.abs_diff(grey) <= 1), "{:?}", &px[..4]);
+        assert_eq!(&px[4..8], &[0, 0, 0, 0], "nothing: no colour");
+        assert_eq!(&px[8..], &[30, 60, 90, 255], "opaque: unchanged");
+    }
+
     /// A tooltip goes under the cursor's drawing, above it at the view's bottom, and stays in
     /// the view.
     #[test]
