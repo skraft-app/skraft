@@ -175,15 +175,7 @@ fn samples() -> Vec<Sample> {
         },
         |h| {
             let (target, _, blank, drill) = drilled(h);
-            let round = Operation::Blend {
-                target: target.clone(),
-                bodies: vec![blank, drill],
-                blend: skraft_kernel::names::Blend::Round,
-                size: 3.0,
-                picks: vec![DVec3::new(100.0, 0.0, 18.0)],
-                scope: Scope::All,
-            };
-            let node = h.apply(round).unwrap().bodies[0];
+            let node = h.apply(round(target.clone(), vec![blank, drill], 3.0)).unwrap().bodies[0];
             Operation::DissolveNode { target, body: node, scope: Scope::All }
         },
         |h| {
@@ -215,7 +207,124 @@ fn samples() -> Vec<Sample> {
             let placements = vec![moved(40.0, 0.0, 0.0), moved(80.0, 0.0, 0.0)];
             Operation::CopyBodies { target, bodies: vec![drill], moved: DAffine3::IDENTITY, placements, scope: Scope::All }
         },
+        |h| {
+            let (_, part, _, drill) = drilled(h);
+            let def = h.document().part(part).unwrap().body(drill).unwrap().def;
+            Operation::RenameBodyDef { part, def, name: "Trou de tourillon".into() }
+        },
+        |h| {
+            let (_, part, _, drill) = drilled(h);
+            Operation::RenameBody { part, body: drill, name: "Haut".into() }
+        },
+        // Rounds and chamfers (docs/tools/rounds.md).
+        |h| {
+            let (target, _, blank, drill) = drilled(h);
+            round(target, vec![blank, drill], 3.0)
+        },
+        |h| {
+            let (target, _, blank, drill) = drilled(h);
+            let node = h.apply(round(target.clone(), vec![blank, drill], 3.0)).unwrap().bodies[0];
+            Operation::SetBlend { target, body: node, blend: kernel::names::Blend::Round, size: 5.0, picks: vec![], scope: Scope::All }
+        },
+        // A component's behaviour and source, the document's settings.
+        |h| {
+            let a = board(h);
+            Operation::SetBehavior { component: part_of(h, a), behavior: Behavior { no_stretch: StretchMask(1), ..Default::default() } }
+        },
+        |h| {
+            let a = board(h);
+            Operation::SetSource { component: part_of(h, a), source: Source::Bought }
+        },
+        |h| {
+            let mut settings = h.document().settings().clone();
+            settings.display.grid = !settings.display.grid;
+            Operation::SetSettings(settings)
+        },
+        // The catalog of materials (docs/render/look.md).
+        |_| Operation::AddMaterial { name: "Chêne".into(), color: [180, 140, 90], kind: Some(MaterialKind::Solid) },
+        |h| Operation::SetMaterialKind { material: oak(h), kind: MaterialKind::Sheet },
+        |h| Operation::EditMaterial { material: oak(h), name: "Chêne blanc".into(), color: [200, 170, 120] },
+        |h| Operation::SetCoat { material: material(h, "Teinte noyer", None), blend: BlendMode::Tint, intensity: 0.4 },
+        |h| {
+            let stain = material(h, "Teinte noyer", None);
+            let varnish = material(h, "Vernis ambré", Some(MaterialKind::Coat));
+            let sequence = material(h, "Noyer verni", Some(MaterialKind::Sequence));
+            Operation::SetCoats { material: sequence, coats: vec![stain, varnish] }
+        },
+        |h| {
+            let (a, oak) = (board(h), oak(h));
+            paint(h, a, oak);
+            Operation::DeleteMaterial { material: oak }
+        },
+        |h| {
+            oak(h);
+            Operation::PurgeMaterials
+        },
+        |h| {
+            let image = Asset::new([&b"\x89PNG\r\n\x1a\n"[..], &[1; 64]].concat()).unwrap();
+            let texture = Texture { image: image.id(), size: [600.0, 300.0], rotation: 0.0 };
+            Operation::SetTexture { material: oak(h), texture: Some(texture), image: Some(image), color: Some([10, 20, 30]) }
+        },
+        |_| {
+            let mut other = History::new(Document::new());
+            oak(&mut other);
+            Operation::ImportMaterials { fragment: std::sync::Arc::new(other.document().clone()) }
+        },
+        // Properties (docs/model/properties.md).
+        |h| {
+            let a = board(h);
+            h.apply(Operation::SetPropDef { key: "user.densite".into(), def: Some(PropDef::new(ValueKind::Real)) }).unwrap();
+            let props = [("user.densite".to_owned(), Some(Value::Real(0.7)))].into();
+            Operation::SetProps { target: PropTarget::Component(part_of(h, a)), props }
+        },
+        |_| Operation::SetPropDef { key: "user.densite".into(), def: Some(PropDef::new(ValueKind::Real)) },
+        // Painting, hiding.
+        |h| {
+            let (a, oak) = (board(h), oak(h));
+            Operation::PaintParts { targets: vec![EntityPath::root(a)], layer: Family::Material, material: Some(oak), scope: Scope::All }
+        },
+        |h| {
+            let (a, oak) = (board(h), oak(h));
+            Operation::PaintPart { part: part_of(h, a), layer: Family::Material, material: Some(oak) }
+        },
+        |h| {
+            let (a, stain) = (board(h), material(h, "Teinte noyer", None));
+            Operation::PaintFaces { part: part_of(h, a), faces: vec![2], layer: Family::Finish, material: Some(stain) }
+        },
+        |h| {
+            let a = board(h);
+            Operation::SetHidden { context: h.document().root(), entities: vec![a], hidden: true }
+        },
+        |h| {
+            let root = h.document().root();
+            let a = board(h);
+            h.apply(Operation::SetHidden { context: root, entities: vec![a], hidden: true }).unwrap();
+            Operation::ShowAll
+        },
     ]
+}
+
+/// A round of `size` on the front top edge of [`drilled`]'s board.
+fn round(target: EntityPath, bodies: Vec<Id>, size: f64) -> Operation {
+    let blend = kernel::names::Blend::Round;
+    Operation::Blend { target, bodies, blend, size, picks: vec![DVec3::new(100.0, 0.0, 18.0)], scope: Scope::All }
+}
+
+/// A new item of the catalog.
+fn material(h: &mut History, name: &str, kind: Option<MaterialKind>) -> Id {
+    h.apply(Operation::AddMaterial { name: name.into(), color: [120, 80, 40], kind }).unwrap().material.unwrap()
+}
+
+/// Solid oak, new in the catalog.
+fn oak(h: &mut History) -> Id {
+    material(h, "Chêne", Some(MaterialKind::Solid))
+}
+
+/// The occurrence `a` painted with `material`.
+fn paint(h: &mut History, a: Id, material: Id) {
+    let op =
+        Operation::PaintParts { targets: vec![EntityPath::root(a)], layer: Family::Material, material: Some(material), scope: Scope::All };
+    h.apply(op).unwrap();
 }
 
 /// A board, 200 × 50 × 18, drilled near its end, at the root: its path, its part, its blank and
@@ -318,8 +427,13 @@ fn every_operation_passes_the_checks_on_its_sample() {
     let waiting = unsampled();
     let mut problems = Vec::new();
     let mut sampled = BTreeSet::new();
-    for sample in samples() {
-        match check(sample) {
+    for (i, sample) in samples().into_iter().enumerate() {
+        // A sample whose building panics is told by its rank, the others still checked.
+        let Ok(checked) = std::panic::catch_unwind(|| check(sample)) else {
+            problems.push(format!("the sample #{i} of samples() panicked (see above)"));
+            continue;
+        };
+        match checked {
             Ok(name) if !sampled.insert(name.clone()) => problems.push(format!("{name}: two samples")),
             Ok(_) => {}
             Err(problem) => {
