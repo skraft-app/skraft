@@ -827,6 +827,16 @@ impl DisplayScene {
         self.entries_under(&chain).iter().map(|i| self.entry(*i)).find(|(p, _)| p.path == chain).map(|(p, part)| (p.transform, part))
     }
 
+    /// World bounds of the parts drawn at the occurrence `path` names or below it (an
+    /// assembly's: all its parts).
+    pub fn bounds_under(&self, path: &EntityPath) -> Option<(DVec3, DVec3)> {
+        let chain: Vec<Id> = path.occurrences.iter().copied().chain([path.entity]).collect();
+        self.entries_under(&chain).iter().map(|i| self.entry(*i)).fold(None, |out, (p, part)| match part.bounds {
+            Some(b) => Some(union(out, transform_bounds(&p.transform, b))),
+            None => out,
+        })
+    }
+
     /// The nearest shape along `ray`, among those `keep` accepts.
     pub fn pick(&self, ray: &Ray, keep: impl Fn(&EntityPath) -> bool) -> Option<Hit> {
         self.pick_among(ray, false, |o| keep(o.path))

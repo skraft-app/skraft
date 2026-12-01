@@ -41,11 +41,21 @@ impl Editor {
         });
     }
 
-    /// The centre of the box bounding the selection (world): its occurrences, or the bodies
-    /// of the part open.
+    /// The centre of the box bounding the selection (world).
     fn selection_center(&self) -> Option<DVec3> {
+        self.selection_bounds().map(|(lo, hi)| (lo + hi) * 0.5)
+    }
+
+    /// The box bounding the selection, in world axes: its occurrences, or the bodies of the
+    /// part open, or the parts selected at any depth (« Parts »). The ids' selection is always
+    /// in the active context: the navigator's click moves to the context of the row
+    /// ([`Editor::select_path`]).
+    pub fn selection_bounds(&self) -> Option<(DVec3, DVec3)> {
         let ctx = ContextIndex::new(self.document(), &self.context)?;
         let mut bounds: Option<(DVec3, DVec3)> = None;
+        for (lo, hi) in self.deep.iter().filter_map(|p| self.scene.bounds_under(p)) {
+            bounds = Some(bounds.map_or((lo, hi), |(l, h)| (l.min(lo), h.max(hi))));
+        }
         for &id in &self.selection {
             let b = match self.open_part {
                 Some(_) => self.body_bounds(id, 0.0),
@@ -56,7 +66,7 @@ impl Editor {
                 bounds = Some(bounds.map_or((c, c), |(lo, hi)| (lo.min(c), hi.max(c))));
             }
         }
-        bounds.map(|(lo, hi)| (lo + hi) * 0.5)
+        bounds
     }
 
     pub(crate) fn pivot(&self) -> DVec3 {
@@ -105,6 +115,18 @@ impl Editor {
         self.view_changing();
         let b = self.scene.bounds().unwrap_or((DVec3::splat(-1000.0), DVec3::splat(1000.0)));
         self.camera.zoom_extents(b, self.view_area());
+    }
+
+    /// Frames the selection, the view's direction kept; with nothing selected (or nothing of
+    /// it drawn yet), everything, as [`Editor::zoom_extents`] does.
+    pub fn zoom_selection(&mut self) {
+        match self.selection_bounds() {
+            Some(b) => {
+                self.view_changing();
+                self.camera.zoom_extents(b, self.view_area());
+            }
+            None => self.zoom_extents(),
+        }
     }
 
     pub fn standard_view(&mut self, v: StandardView) {
