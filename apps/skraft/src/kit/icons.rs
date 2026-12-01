@@ -98,6 +98,8 @@ icon!(GUIDES_DELETE, "guides_delete");
 icon!(CLOSE, "close");
 icon!(ADD, "add");
 icon!(MINUS, "minus");
+icon!(CUTTING_BARS, "cutting_bars");
+icon!(CUTTING_GUILLOTINE, "cutting_guillotine");
 icon!(TEXTURE, "texture");
 icon!(IMAGE, "image");
 icon!(EXPORT, "export");

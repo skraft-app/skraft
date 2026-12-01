@@ -2371,17 +2371,27 @@ cutting:
   edit_material: "Modifier la matière"
   bad_value: "Une valeur ne peut pas être lue"
   tab:
-    cut: "Coupe"
-    stock: "Stock"
+    material: "Matériau"
+    config: "Configuration"
   section:
     saw: "Scie"
     plan: "Plan"
-  # The stock's tables.
-  column:
-    format: "Format"
+  # The sizes the group is cut from: the material's, then the shelf's.
+  stock:
+    sheets: "Panneaux standards"
+    bars: "Barres standards"
+  shelf:
+    sheets: "Chutes de panneau"
+    bars: "Chutes de barre"
+    note: "Gratuites, utilisées en premier"
+  size:
     length: "Longueur"
     width: "Largeur"
-    quantity: "Quantité"
+    quantity: "Qté"
+    none: "Aucune"
+    add: "Ajouter une ligne"
+    # Goes to the material, its sizes set there.
+    new: "Ajouter une taille"
   problem:
     label: "Type"
     guillotine: "Guillotine"
@@ -2409,14 +2419,6 @@ cutting:
   keep_at_least: "Au moins"
   keep_none: "Aucune"
   keep_length: "Longueur minimale"
-  keep_width: "Largeur minimale"
-  formats: "Formats de la matière"
-  format_tip: "Utiliser ce format"
-  no_formats: "La matière n'a pas de format"
-  lengths: "Barres"
-  length_add: "Ajouter une barre"
-  shelf: "Chutes en stock, gratuites"
-  offcut_add: "Ajouter une chute"
+  keep_size: "Taille minimale"
   remove: "Retirer"
   copies_hint: "∞"
-  copies_tip: "Combien il y en a (vide : autant qu'il faut)"

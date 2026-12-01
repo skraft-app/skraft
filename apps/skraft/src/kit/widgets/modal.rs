@@ -3,13 +3,17 @@
 
 use crate::kit::style;
 
-/// The room around what each part of a modal box holds (its band, its body, its foot), the same
-/// on every side (points).
+/// A form's box's content width (points): an action's settings, « Empreindre »'s clearances.
+pub(crate) const FORM_WIDTH: f32 = 540.0;
+/// The room around what a modal box's band and foot hold, the same on every side (points).
 const MARGIN: i8 = 16;
+/// The room around its body, the same on every side (points).
+const BODY: i8 = 24;
 /// The padding of a modal box's buttons (points).
 const BUTTON_PADDING: egui::Vec2 = egui::vec2(14.0, 5.0);
-/// The room above a row of tabs, which rise above it (points).
-const TABS_TOP: f32 = 4.0;
+/// The room above a row of tabs, what they rise above it: their tops are [`MARGIN`] under what
+/// is above (points).
+const TABS_TOP: f32 = 3.0;
 /// The room under a message, above the foot's line (points).
 const MESSAGE: f32 = 6.0;
 /// The height of what is under the body until it has been drawn once (points).
@@ -63,7 +67,7 @@ impl ModalBox {
 }
 
 /// The parts of a [`ModalBox`] being drawn, from its top: [`head`](Self::head) when its band
-/// holds more than the title, [`tabs`](Self::tabs) if any, [`body`](Self::body),
+/// holds more than the title, [`command`](Self::command) if a setting commands the body, [`tabs`](Self::tabs) if any, [`body`](Self::body),
 /// [`message`](Self::message) if what is typed may be wrong, then [`foot`](Self::foot).
 pub(crate) struct ModalParts<'u> {
     ui: &'u mut egui::Ui,
@@ -83,8 +87,8 @@ pub(crate) struct ModalParts<'u> {
 
 impl ModalParts<'_> {
     /// The title's band, on the windows' title bars' ground: `tools` at its right end, right to
-    /// left, then what commands the whole body (`under`: a cutting plan's type).
-    pub(crate) fn head(&mut self, tools: impl FnOnce(&mut egui::Ui), under: impl FnOnce(&mut egui::Ui)) {
+    /// left.
+    pub(crate) fn head(&mut self, tools: impl FnOnce(&mut egui::Ui)) {
         let Some(title) = self.title.take() else { return };
         let (spacing, width) = (self.spacing, self.width);
         let radius = self.ui.visuals().menu_corner_radius;
@@ -106,14 +110,29 @@ impl ModalParts<'_> {
                         ui.add(egui::Label::new(title.heading()).truncate());
                     });
                 });
-                under(ui);
+            });
+        self.edge = Some(band.response.rect.bottom());
+    }
+
+    /// What commands the whole body (a cutting plan's type), on the band under the title: as
+    /// much room above it as under it, to the tabs' tops.
+    pub(crate) fn command(&mut self, add: impl FnOnce(&mut egui::Ui)) {
+        self.plain_head();
+        let (spacing, width) = (self.spacing, self.width);
+        let band = egui::Frame::new()
+            .fill(style::window_title_frame(self.ui.ctx()).fill)
+            .inner_margin(egui::Margin { top: 0, ..egui::Margin::same(MARGIN) })
+            .show(self.ui, |ui| {
+                ui.set_width(width);
+                ui.spacing_mut().item_spacing = spacing;
+                add(ui);
             });
         self.edge = Some(band.response.rect.bottom());
     }
 
     /// The band with the title alone, unless it is drawn.
     fn plain_head(&mut self) {
-        self.head(|_| {}, |_| {});
+        self.head(|_| {});
     }
 
     /// The line under the band, unless tabs end it.
@@ -124,18 +143,21 @@ impl ModalParts<'_> {
     }
 
     /// A row of tabs ending the band, the Preferences' ([`tab_strip`](crate::window::ribbon::tab_strip)):
-    /// the one clicked, other than the one `shown`. Each is published as `handle(index)`.
-    pub(crate) fn tabs(&mut self, labels: &[String], shown: usize, handle: impl Fn(usize) -> String) -> Option<usize> {
-        use crate::window::ribbon::{Corners, tab_strip};
+    /// the one clicked, other than the one `shown`. Those `wrong`, holding
+    /// what cannot be read, have the warning sign. Each is published as `handle(index)`.
+    pub(crate) fn tabs(&mut self, labels: &[String], shown: usize, wrong: &[bool], handle: impl Fn(usize) -> String) -> Option<usize> {
+        use crate::window::ribbon::tab_strip_marked;
         self.plain_head();
         self.edge = None;
         let ids: Vec<egui::Id> = (0..labels.len()).map(|k| self.id.with(("tab", k))).collect();
         let handles: Vec<String> = (0..labels.len()).map(handle).collect();
         let handles: Vec<&str> = handles.iter().map(String::as_str).collect();
+        // One for each: the room of its mark is kept.
+        let marked: Vec<bool> = (0..labels.len()).map(|k| wrong.get(k) == Some(&true)).collect();
         self.ui.add_space(TABS_TOP);
         let inset = egui::Margin { top: TABS_TOP as i8, ..egui::Margin::ZERO };
         let width = self.width + 2.0 * f32::from(MARGIN);
-        tab_strip(self.ui, labels, &ids, Some(shown), width, inset, Corners::Square, &handles)
+        tab_strip_marked(self.ui, labels, &ids, shown, width, inset, &handles, &marked)
     }
 
     /// The body: as high as its content, scrolled when the screen has no room for it between
@@ -145,7 +167,7 @@ impl ModalParts<'_> {
         self.close_head();
         let foot = self.ui.data(|d| d.get_temp::<f32>(self.under_id())).unwrap_or(FOOT);
         let height = (self.room - (self.ui.cursor().top() - self.top) - foot).max(0.0);
-        let (spacing, width) = (self.spacing, self.width);
+        let (spacing, width) = (self.spacing, self.body_width());
         let r = egui::ScrollArea::vertical()
             .id_salt(self.id.with("body"))
             .auto_shrink([false, true])
@@ -154,7 +176,7 @@ impl ModalParts<'_> {
             .min_scrolled_height(height)
             .show(self.ui, |ui| {
                 egui::Frame::new()
-                    .inner_margin(egui::Margin::same(MARGIN))
+                    .inner_margin(egui::Margin::same(BODY))
                     .show(ui, |ui| {
                         ui.set_width(width);
                         ui.spacing_mut().item_spacing = spacing;
@@ -171,8 +193,8 @@ impl ModalParts<'_> {
     /// in sight whatever the body's scroll, its place kept so that the box does not jump.
     pub(crate) fn message(&mut self, text: Option<&str>) {
         let height = self.ui.text_style_height(&egui::TextStyle::Small);
-        let (spacing, width) = (self.spacing, self.width);
-        let sides = egui::Margin { bottom: MESSAGE as i8, ..egui::Margin::symmetric(MARGIN, 0) };
+        let (spacing, width) = (self.spacing, self.body_width());
+        let sides = egui::Margin { bottom: MESSAGE as i8, ..egui::Margin::symmetric(BODY, 0) };
         egui::Frame::new().inner_margin(sides).show(self.ui, |ui| {
             ui.spacing_mut().item_spacing = spacing;
             let row = egui::vec2(width, height);
@@ -196,6 +218,11 @@ impl ModalParts<'_> {
         });
         self.line(foot.response.rect.top());
         foot.inner
+    }
+
+    /// The body's content's width, between its wider margins.
+    fn body_width(&self) -> f32 {
+        self.width - 2.0 * f32::from(BODY - MARGIN)
     }
 
     /// Keeps the height of what is under the body (the message, the foot), its room the next

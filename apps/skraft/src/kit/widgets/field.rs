@@ -151,7 +151,7 @@ fn draw_field(ui: &mut egui::Ui, field_id: egui::Id, text: &mut String, f: Field
 }
 
 /// All of the field `r`'s text selected, to be typed over.
-fn select_all(ui: &egui::Ui, r: &egui::Response, text: &str) {
+pub(super) fn select_all(ui: &egui::Ui, r: &egui::Response, text: &str) {
     if let Some(mut state) = egui::TextEdit::load_state(ui.ctx(), r.id) {
         ui.ctx().request_repaint();
         let all = egui::text::CCursorRange::two(egui::text::CCursor::new(0), egui::text::CCursor::new(text.chars().count()));

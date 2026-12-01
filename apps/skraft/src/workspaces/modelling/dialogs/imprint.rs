@@ -7,10 +7,8 @@ use skraft_model::measure;
 use skraft_model::{Document, ImprintPlan, Units};
 
 use crate::docs::DocId;
-use crate::kit::widgets::{Confirm, FormField, ModalBox, confirm_buttons, form, warning_box};
+use crate::kit::widgets::{Confirm, FORM_WIDTH, FormField, ModalBox, confirm_buttons, form, warning_box};
 
-/// The box's width (points).
-const WIDTH: f32 = 470.0;
 /// The figure's size (points).
 const FIGURE: egui::Vec2 = egui::vec2(116.0, 92.0);
 /// The room between the figure and the fields, for the leaders (points).
@@ -115,7 +113,7 @@ impl Dialog {
         let (around, deep) = (read(&self.around), read(&self.deep));
         let values = around.zip(deep);
         let ids = (egui::Id::unique("imprint.around"), egui::Id::unique("imprint.deep"));
-        let modal = ModalBox::form(egui::Id::unique("imprint"), WIDTH, t!("imprint.title")).show(ctx, |m| {
+        let modal = ModalBox::form(egui::Id::unique("imprint"), FORM_WIDTH, t!("imprint.title")).show(ctx, |m| {
             m.body(|ui| {
                 // What will be done, then what is set.
                 ui.label(egui::RichText::new(&self.summary).strong());

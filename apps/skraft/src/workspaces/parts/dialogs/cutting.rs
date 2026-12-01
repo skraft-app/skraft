@@ -10,11 +10,10 @@ use skraft_model::cutting::{Bars, CuttingSettings, FirstCuts, FormatUse, Guillot
 use skraft_model::{Document, Id, MaterialSpec, Spec, StdDim, Units, measure};
 
 use crate::docs::DocId;
-use crate::kit::handles;
-use crate::kit::style::Tip;
+use crate::kit::icons;
 use crate::kit::widgets::{
-    ActionBox, BoxAnswer, BoxPart, Form, FormColumn, FormField, FormNumber, FormTable, FormValue, PresetMenu, Segment, TableEvent, Tick,
-    form, form_number, tick,
+    ActionBox, BoxAnswer, BoxPart, Form, FormField, FormValue, Offered, PresetMenu, Segment, SizeEvent, SizeRow, SizeTexts, choice_bar,
+    form, size_input, size_list,
 };
 use crate::presets::{Preset, PresetEvent};
 
@@ -51,6 +50,8 @@ struct Texts {
     bars_keep: String,
     /// How the offcuts are kept, as chosen: « Au moins » stays chosen at 0.
     keep_modes: [Keep; 2],
+    /// The material's formats used, by their index in it, in the rows' order.
+    used: Vec<usize>,
     /// Per format of the material, in its order: how many (empty: as many as needed).
     copies: Vec<String>,
     /// A sheet's strips' bars: length, how many.
@@ -124,6 +125,8 @@ impl Dialog {
     /// The box filled with `settings` (opened, a preset restored).
     pub fn fill(&mut self, settings: CuttingSettings, units: &Units) {
         let n = |x: f64| units.exact_number(x);
+        // Empty for none: its hint shows.
+        let some = |x: f64| if x > 0.0 { n(x) } else { String::new() };
         let copies = |c: Option<u32>| c.map_or(String::new(), |c| c.to_string());
         let formats: Vec<[f64; 2]> = match &self.stock {
             Stock::Sheets(f) => f.clone(),
@@ -134,12 +137,13 @@ impl Dialog {
         self.texts = Texts {
             kerf: n(settings.kerf),
             trim: n(settings.trim),
-            guillotine_keep: [n(g[0]), n(g[1])],
-            bars_keep: n(settings.bars.keep.unwrap_or(0.0)),
+            guillotine_keep: g.map(some),
+            bars_keep: some(settings.bars.keep.unwrap_or(0.0)),
             keep_modes: [keep_mode(settings.guillotine.keep.map(|[a, b]| a.max(b))), keep_mode(settings.bars.keep)],
+            used: (0..formats.len()).filter(|k| !use_of(&formats[*k]).is_some_and(|u| u.off)).collect(),
             copies: formats.iter().map(|f| copies(use_of(f).and_then(|u| u.copies))).collect(),
             lengths: settings.lengths.iter().map(|l| [n(l.size[0]), copies(l.copies)]).collect(),
-            offcuts: settings.offcuts.iter().map(|o| [n(o.size[0]), n(o.size[1]), o.copies.to_string()]).collect(),
+            offcuts: settings.offcuts.iter().map(|o| [n(o.size[0]), some(o.size[1]), o.copies.to_string()]).collect(),
         };
         let problem = if self.problems.contains(&settings.problem) { settings.problem } else { self.settings.problem };
         self.settings = CuttingSettings { problem, ..settings };
@@ -157,61 +161,73 @@ impl Dialog {
         matches!(self.stock, Stock::Sheets(_))
     }
 
-    /// The settings the box says, when every field reads.
+    /// A sheet cut as bars: its strips.
+    fn strips(&self) -> bool {
+        self.sheets() && self.settings.problem == Problem::Bars
+    }
+
+    /// The settings the box says, when every field shown reads: what is not shown (the other
+    /// type's, an unused format's quantity) never stops it, as it could not be seen.
     fn read(&self, units: &Units) -> Option<CuttingSettings> {
-        let length = |text: &str| length(text, units);
-        let positive = |text: &str| positive(text, units);
-        let s = &self.settings;
+        let (kerf, trim, guillotine, bars) = self.read_config(units)?;
+        let (formats, lengths, offcuts) = self.read_material(units)?;
+        let problem = self.settings.problem;
+        let read = CuttingSettings { problem, kerf, trim, guillotine, bars, formats, lengths, offcuts };
+        read.is_valid().then_some(read)
+    }
+
+    /// « Configuration » as read; the other type's, its last value when it does not read.
+    fn read_config(&self, units: &Units) -> Option<(f64, f64, Guillotine, Bars)> {
+        let (s, t) = (&self.settings, &self.texts);
+        let keep = match t.keep_modes[0] {
+            Keep::None => Some(None),
+            Keep::All => Some(Some([0.0, 0.0])),
+            Keep::AtLeast => length(&t.guillotine_keep[0], units).zip(length(&t.guillotine_keep[1], units)).map(|(l, w)| Some([l, w])),
+        };
+        let keep = if s.problem == Problem::Guillotine { keep? } else { keep.unwrap_or(s.guillotine.keep) };
+        let guillotine = Guillotine { keep, ..s.guillotine.clone() };
+        let keep = match t.keep_modes[1] {
+            Keep::None => Some(None),
+            Keep::All => Some(Some(0.0)),
+            Keep::AtLeast => length(&t.bars_keep, units).map(Some),
+        };
+        let keep = if s.problem == Problem::Bars { keep? } else { keep.unwrap_or(s.bars.keep) };
+        Some((length(&t.kerf, units)?, length(&t.trim, units)?, guillotine, Bars { keep }))
+    }
+
+    /// « Matériau » as read: the formats, the strips' bars, the shelf.
+    #[allow(clippy::type_complexity)]
+    fn read_material(&self, units: &Units) -> Option<(Vec<FormatUse>, Vec<FormatUse>, Vec<ShelfOffcut>)> {
         let t = &self.texts;
-        let guillotine = Guillotine {
-            keep: match t.keep_modes[0] {
-                Keep::None => None,
-                Keep::All => Some([0.0, 0.0]),
-                Keep::AtLeast => Some([length(&t.guillotine_keep[0])?, length(&t.guillotine_keep[1])?]),
-            },
-            ..s.guillotine.clone()
-        };
-        let bars = Bars {
-            keep: match t.keep_modes[1] {
-                Keep::None => None,
-                Keep::All => Some(0.0),
-                Keep::AtLeast => Some(length(&t.bars_keep)?),
-            },
-        };
+        let strips = self.strips();
         let mut formats = Vec::new();
-        for (f, text) in self.formats().iter().zip(&t.copies) {
-            let off = s.formats.iter().any(|u| same(u.size, *f) && u.off);
-            let copies = copies(text)?;
+        for (k, (size, text)) in self.formats().iter().zip(&t.copies).enumerate() {
+            let off = !t.used.contains(&k);
+            let copies = if off || strips { copies(text).flatten() } else { copies(text)? };
             if off || copies.is_some() {
-                formats.push(FormatUse { size: *f, off, copies });
+                formats.push(FormatUse { size: *size, off, copies });
             }
         }
-        let lengths = t
-            .lengths
-            .iter()
-            .map(|[l, c]| Some(FormatUse { size: [positive(l)?, 0.0], off: false, copies: copies(c)? }))
-            .collect::<Option<Vec<_>>>()?;
-        // A sheet's offcuts keep their width while it is cut as bars (its strips use their length).
-        let sheets = self.sheets();
-        let offcuts = t
-            .offcuts
-            .iter()
-            .map(|[l, w, c]| {
-                let width = if sheets { positive(w)? } else { 0.0 };
-                Some(ShelfOffcut { size: [positive(l)?, width], copies: copies(c)?.unwrap_or(1) })
-            })
-            .collect::<Option<Vec<_>>>()?;
-        let read = CuttingSettings {
-            problem: s.problem,
-            kerf: length(&t.kerf)?,
-            trim: length(&t.trim)?,
-            guillotine,
-            bars,
-            formats,
-            lengths,
-            offcuts,
-        };
-        read.is_valid().then_some(read)
+        let mut lengths = Vec::new();
+        for [l, c] in t.lengths.iter().filter(|[l, c]| !blank(&[l, c])) {
+            match positive(l, units).zip(copies(c)) {
+                Some((l, copies)) => lengths.push(FormatUse { size: [l, 0.0], off: false, copies }),
+                None if strips => return None,
+                None => {}
+            }
+        }
+        // A sheet's offcuts keep their width, when they have one, while it is cut as bars (its
+        // strips use their length).
+        let sheets = self.sheets() && !strips;
+        let mut offcuts = Vec::new();
+        for [l, w, c] in &t.offcuts {
+            if blank(&[l, c]) && (!sheets || blank(&[w])) {
+                continue;
+            }
+            let width = if sheets { positive(w, units)? } else { positive(w, units).unwrap_or(0.0) };
+            offcuts.push(ShelfOffcut { size: [positive(l, units)?, width], copies: copies(c)?.unwrap_or(1) });
+        }
+        Some((formats, lengths, offcuts))
     }
 
     /// The box's settings now: as read, else as last read (a preset saved from a box whose
@@ -224,26 +240,32 @@ impl Dialog {
     pub fn show(&mut self, ctx: &egui::Context, units: &Units, names: &[String]) -> Answer {
         let read = self.read(units);
         let unit = units.length.symbol().to_owned();
-        let tabs = vec![t!("cutting.tab.cut"), t!("cutting.tab.stock")];
+        let tabs = vec![t!("cutting.tab.material"), t!("cutting.tab.config")];
+        let mut edit = false;
         let mut menu = std::mem::take(&mut self.menu);
         let (answer, event) = ActionBox::new(ID, t!("cutting.title"), t!("cutting.run"))
             .subject(self.subject.clone())
             .side(t!("cutting.edit_material"))
             .guide("parts")
             .tabs(tabs)
+            .command()
+            .wrong(vec![self.read_material(units).is_none(), self.read_config(units).is_none()])
             .run_enabled(read.is_some())
             .message(read.is_none().then(|| t!("cutting.bad_value")))
             .show(ctx, Some((&mut menu, names)), |ui, part| match part {
-                BoxPart::Top => self.problem_row(ui),
+                BoxPart::Command => self.problem_row(ui),
                 BoxPart::Tab(tab) => {
                     if tab == 0 {
-                        self.cut_tab(ui, units, &unit);
+                        edit |= self.material_tab(ui, units);
                     } else {
-                        self.stock_tab(ui, units);
+                        self.config_tab(ui, units, &unit);
                     }
                 }
             });
         self.menu = menu;
+        if edit {
+            return Answer::EditMaterial;
+        }
         if let Some(event) = event {
             return Answer::Preset(event, self.current(units));
         }
@@ -260,26 +282,29 @@ impl Dialog {
 
     /// The problem type, the types the group cannot take greyed.
     fn problem_row(&mut self, ui: &mut egui::Ui) {
-        const ALL: [Problem; 2] = [Problem::Guillotine, Problem::Bars];
-        let labels = [t!("cutting.problem.guillotine"), t!("cutting.problem.bars")];
-        let tips = [t!("cutting.problem.guillotine_tip"), t!("cutting.problem.bars_tip")];
+        const ALL: [Problem; 2] = [Problem::Bars, Problem::Guillotine];
+        let labels = [t!("cutting.problem.bars"), t!("cutting.problem.guillotine")];
+        let icons = [icons::CUTTING_BARS, icons::CUTTING_GUILLOTINE];
+        let tips = [t!("cutting.problem.bars_tip"), t!("cutting.problem.guillotine_tip")];
         let segments: Vec<Segment> = ALL
             .iter()
+            .zip(icons)
             .zip(labels.iter().zip(&tips))
-            .map(|(p, (label, tip))| {
+            .map(|((p, icon), (label, tip))| {
                 let can = self.problems.contains(p);
                 let tip = if can { tip.clone() } else { t!("cutting.problem.cannot") };
-                Segment::new(label, &tip, None, *p == self.settings.problem).enabled(can)
+                Segment::image(label, &tip, icon, *p == self.settings.problem).enabled(can)
             })
             .collect();
         let id = egui::Id::unique("cutting.problem");
-        if let Some(k) = form(ui, |f| f.choice(id, &t!("cutting.problem.label"), &segments, |k| format!("{ID}:problem:{k}"))) {
+        let label = t!("cutting.problem.label");
+        if let Some(k) = choice_bar(ui, id, &label, &segments, |k| format!("{ID}:problem:{k}")) {
             self.settings.problem = ALL[k];
         }
     }
 
-    /// « Coupe »: the saw's kerf and trim, then the plan's settings, the type's own.
-    fn cut_tab(&mut self, ui: &mut egui::Ui, units: &Units, unit: &str) {
+    /// « Configuration »: the saw's kerf and trim, then the plan's settings, the type's own.
+    fn config_tab(&mut self, ui: &mut egui::Ui, units: &Units, unit: &str) {
         let number = |f: &mut Form, salt: &str, label: String, text: &mut String| {
             let id = egui::Id::unique("cutting.field").with(salt);
             let handle = format!("{ID}:{salt}");
@@ -319,10 +344,10 @@ impl Dialog {
                     keep_choice(f, &mut texts.keep_modes[0]);
                     if texts.keep_modes[0] == Keep::AtLeast {
                         let [l, w] = &mut texts.guillotine_keep;
-                        f.under(|f| {
-                            number(f, "keep_length", t!("cutting.keep_length"), l);
-                            number(f, "keep_width", t!("cutting.keep_width"), w);
-                        });
+                        let bad = length(l, units).is_none() || length(w, units).is_none();
+                        let (length, width) = (t!("cutting.size.length"), t!("cutting.size.width"));
+                        let input = |ui: &mut egui::Ui| size_input(ui, "cutting:keep_size", unit, [&length, &width], vec![l, w], bad);
+                        f.under(|f| f.row(&t!("cutting.keep_size"), false, input));
                     }
                 }
                 Problem::Bars => {
@@ -335,99 +360,109 @@ impl Dialog {
         });
     }
 
-    /// « Stock »: the material's formats, or a sheet's strips' bars; then the shelf.
-    fn stock_tab(&mut self, ui: &mut egui::Ui, units: &Units) {
+    /// « Matériau »: the material's formats used, or a sheet's strips' bars; then the shelf.
+    /// Whether the material is to be edited.
+    fn material_tab(&mut self, ui: &mut egui::Ui, units: &Units) -> bool {
         let formats = self.formats();
         let all_sheets = self.sheets();
-        let strips = all_sheets && self.settings.problem == Problem::Bars;
+        let strips = self.strips();
         let sheets = all_sheets && !strips;
-        let Dialog { settings, texts, .. } = self;
-        let size = |title: String| FormColumn::number(title, SIZE);
-        let quantity = || FormColumn::number(t!("cutting.column.quantity"), QUANTITY);
+        let texts = &mut self.texts;
+        let (length_hint, width_hint) = (t!("cutting.size.length"), t!("cutting.size.width"));
+        let (quantity, endless, none) = (t!("cutting.size.quantity"), t!("cutting.copies_hint"), t!("cutting.size.none"));
+        let (add, remove) = (t!("cutting.size.add"), t!("cutting.remove"));
+        let unit = units.length.symbol();
+        let size_texts = |hint| SizeTexts {
+            unit,
+            quantity: &quantity,
+            hints: [&length_hint, &width_hint, hint],
+            none: &none,
+            add: &add,
+            remove: &remove,
+        };
+        let bad_length = |text: &str| positive(text, units).is_none();
+        let mut edit = false;
         form(ui, |f| {
             if strips {
-                f.section(&t!("cutting.lengths"));
-                let columns = [size(t!("cutting.column.length")), FormColumn::rest(""), quantity()];
-                let table = FormTable::new("cutting:lengths", &columns).editable(t!("cutting.length_add"), t!("cutting.remove"));
-                let rows = texts.lengths.len();
-                let event = f.across(|ui| {
-                    table.show(ui, rows, |ui, k, c| match c {
-                        0 => length_cell(ui, format!("length:{k}"), &mut texts.lengths[k][0], units),
-                        2 => count_cell(ui, format!("length_copies:{k}"), &mut texts.lengths[k][1]),
-                        _ => {}
+                let mut rows: Vec<SizeRow> = texts
+                    .lengths
+                    .iter_mut()
+                    .map(|[l, c]| {
+                        let bad = (!blank(&[l, c]) && bad_length(l), copies(c).is_none());
+                        SizeRow { dims: vec![l], quantity: Some(c), bad }
                     })
-                });
+                    .collect();
+                let event =
+                    f.rows(&t!("cutting.stock.bars"), |ui| size_list(ui, "cutting:lengths", &size_texts(&endless), None, &mut rows));
                 match event {
-                    Some(TableEvent::Add) => {
-                        let first = formats.first().map_or(2440.0, |f| f[0]);
-                        texts.lengths.push([units.exact_number(first), String::new()]);
-                    }
-                    Some(TableEvent::Remove(k)) => {
+                    Some(SizeEvent::Add) => texts.lengths.push(Default::default()),
+                    Some(SizeEvent::Remove(k)) => {
                         texts.lengths.remove(k);
                     }
-                    None => {}
+                    _ => {}
                 }
             } else {
-                f.section(&t!("cutting.formats"));
-                let columns = [FormColumn::rest(t!("cutting.column.format")), quantity()];
-                let table = FormTable::new("cutting:formats", &columns).empty(t!("cutting.no_formats"));
-                f.across(|ui| {
-                    table.show(ui, formats.len(), |ui, k, c| {
-                        let size = formats[k];
-                        if c == 1 {
-                            count_cell(ui, format!("format_copies:{k}"), &mut texts.copies[k]);
-                            return;
-                        }
-                        let off = settings.formats.iter().any(|u| same(u.size, size) && u.off);
-                        let r = tick(ui, if off { Tick::No } else { Tick::Yes }).tip(t!("cutting.format_tip"));
-                        handles::publish(|| format!("{ID}:format:{k}"), r.rect);
-                        if r.clicked() {
-                            set_off(&mut settings.formats, size, !off);
-                        }
-                        let n = if all_sheets { 2 } else { 1 };
-                        ui.label(size[..n].iter().map(|x| units.format(*x)).collect::<Vec<_>>().join(" x "));
+                let dims = if all_sheets { 2 } else { 1 };
+                let left: Vec<usize> = (0..formats.len()).filter(|k| !texts.used.contains(k)).collect();
+                let sizes: Vec<String> =
+                    left.iter().map(|k| formats[*k][..dims].iter().map(|x| units.format(*x)).collect::<Vec<_>>().join(" x ")).collect();
+                let action = t!("cutting.size.new");
+                // As shown: picked, never typed.
+                let mut shown: Vec<Vec<String>> =
+                    texts.used.iter().map(|k| formats[*k][..dims].iter().map(|x| units.format(*x)).collect()).collect();
+                // The quantities, in the rows' order.
+                let mut counts: Vec<Option<&mut String>> = texts.copies.iter_mut().map(Some).collect();
+                let mut rows: Vec<SizeRow> = texts
+                    .used
+                    .iter()
+                    .zip(&mut shown)
+                    .filter_map(|(k, dims)| {
+                        let quantity = counts.get_mut(*k)?.take()?;
+                        let bad = (false, copies(quantity).is_none());
+                        Some(SizeRow { dims: dims.iter_mut().collect(), quantity: Some(quantity), bad })
                     })
-                });
-            }
-            f.section(&t!("cutting.shelf"));
-            let mut columns = vec![size(t!("cutting.column.length"))];
-            if sheets {
-                columns.push(size(t!("cutting.column.width")));
-            }
-            columns.extend([FormColumn::rest(""), quantity()]);
-            let last = columns.len() - 1;
-            let table = FormTable::new("cutting:offcuts", &columns).editable(t!("cutting.offcut_add"), t!("cutting.remove"));
-            let rows = texts.offcuts.len();
-            let event = f.across(|ui| {
-                table.show(ui, rows, |ui, k, c| {
-                    let [l, w, n] = &mut texts.offcuts[k];
-                    match c {
-                        0 => length_cell(ui, format!("offcut_length:{k}"), l, units),
-                        _ if c == last => count_cell(ui, format!("offcut_copies:{k}"), n),
-                        1 if sheets => length_cell(ui, format!("offcut_width:{k}"), w, units),
-                        _ => {}
+                    .collect();
+                let label = if all_sheets { t!("cutting.stock.sheets") } else { t!("cutting.stock.bars") };
+                let offered = Some(Offered { sizes: &sizes, action: &action });
+                let event = f.rows(&label, |ui| size_list(ui, "cutting:formats", &size_texts(&endless), offered, &mut rows));
+                match event {
+                    Some(SizeEvent::Add) => texts.used.extend(left.first()),
+                    Some(SizeEvent::Remove(k)) => {
+                        texts.used.remove(k);
                     }
-                })
-            });
-            match event {
-                Some(TableEvent::Add) => {
-                    // Half the first format, to be typed over.
-                    let f = formats.first().copied().unwrap_or([1000.0, 500.0]);
-                    let w = if sheets { units.exact_number(f[1] / 2.0) } else { "0".into() };
-                    texts.offcuts.push([units.exact_number(f[0] / 2.0), w, "1".into()]);
+                    Some(SizeEvent::Pick(k, i)) => texts.used[k] = left[i],
+                    Some(SizeEvent::Action) => edit = true,
+                    None => {}
                 }
-                Some(TableEvent::Remove(k)) => {
+            }
+            let mut rows: Vec<SizeRow> = texts
+                .offcuts
+                .iter_mut()
+                .map(|[l, w, c]| {
+                    let empty = blank(&[l, c]) && (!sheets || blank(&[w]));
+                    let bad = (!empty && (bad_length(l) || sheets && bad_length(w)), copies(c).is_none());
+                    SizeRow { dims: if sheets { vec![l, w] } else { vec![l] }, quantity: Some(c), bad }
+                })
+                .collect();
+            let label = if sheets { t!("cutting.shelf.sheets") } else { t!("cutting.shelf.bars") };
+            let event = f.rows(&label, |ui| size_list(ui, "cutting:offcuts", &size_texts("1"), None, &mut rows));
+            match event {
+                Some(SizeEvent::Add) => texts.offcuts.push(Default::default()),
+                Some(SizeEvent::Remove(k)) => {
                     texts.offcuts.remove(k);
                 }
-                None => {}
+                _ => {}
             }
+            f.note(t!("cutting.shelf.note"));
         });
+        edit
     }
 }
 
-/// The width of the stock's tables' lengths, and of their quantities (points).
-const SIZE: f32 = 100.0;
-const QUANTITY: f32 = 72.0;
+/// Nothing typed in any of `cells`: a row just added, left out.
+fn blank(cells: &[&str]) -> bool {
+    cells.iter().all(|c| c.trim().is_empty())
+}
 
 /// A length typed, 0 or more (mm).
 fn length(text: &str, units: &Units) -> Option<f64> {
@@ -443,23 +478,6 @@ fn positive(text: &str, units: &Units) -> Option<f64> {
 fn copies(text: &str) -> Option<Option<u32>> {
     let t = text.trim();
     if t.is_empty() { Some(None) } else { t.parse::<u32>().ok().filter(|c| *c >= 1).map(Some) }
-}
-
-/// A quantity's cell in a stock's table.
-fn count_cell(ui: &mut egui::Ui, salt: String, text: &mut String) {
-    let (hint, tip) = (t!("cutting.copies_hint"), t!("cutting.copies_tip"));
-    let id = egui::Id::unique("cutting.count").with(&salt);
-    let bad = copies(text).is_none();
-    let n = FormNumber { hint: Some(&hint), tip: Some(&tip), bad, handle: format!("{ID}:{salt}"), ..FormNumber::default() };
-    form_number(ui, id, text, n);
-}
-
-/// A length's cell in a stock's table.
-fn length_cell(ui: &mut egui::Ui, salt: String, text: &mut String, units: &Units) {
-    let id = egui::Id::unique("cutting.length").with(&salt);
-    let bad = positive(text, units).is_none();
-    let n = FormNumber { unit: units.length.symbol(), bad, handle: format!("{ID}:{salt}"), ..FormNumber::default() };
-    form_number(ui, id, text, n);
 }
 
 /// How the offcuts are kept.
@@ -482,25 +500,19 @@ fn keep_mode(keep: Option<f64>) -> Keep {
 /// « Chutes gardées »: every one, at least a size, none.
 fn keep_choice(f: &mut Form, mode: &mut Keep) {
     const MODES: [Keep; 3] = [Keep::All, Keep::AtLeast, Keep::None];
-    let labels = [t!("cutting.keep_all"), t!("cutting.keep_at_least"), t!("cutting.keep_none")];
-    let segments: Vec<Segment> =
-        MODES.iter().zip(&labels).map(|(m, l)| Segment::new(l, &t!("cutting.keep_tip"), None, m == mode)).collect();
-    let id = egui::Id::unique("cutting.keep");
-    if let Some(k) = f.choice(id, &t!("cutting.keep"), &segments, |k| format!("{ID}:keep:{k}")) {
+    let values = [t!("cutting.keep_all"), t!("cutting.keep_at_least"), t!("cutting.keep_none")].map(|label| FormValue {
+        label,
+        help: t!("cutting.keep_tip"),
+        enabled: true,
+    });
+    let at = MODES.iter().position(|m| m == mode).unwrap_or(0);
+    if let Some(k) = f.list(&t!("cutting.keep"), &values, at, "cutting:keep") {
         *mode = MODES[k];
     }
 }
 
 fn same(a: [f64; 2], b: [f64; 2]) -> bool {
     (a[0] - b[0]).abs() < 1e-6 && (a[1] - b[1]).abs() < 1e-6
-}
-
-/// A format offered or not, its quantity kept.
-fn set_off(formats: &mut Vec<FormatUse>, size: [f64; 2], off: bool) {
-    match formats.iter_mut().find(|u| same(u.size, size)) {
-        Some(u) => u.off = off,
-        None => formats.push(FormatUse { size, off, copies: None }),
-    }
 }
 
 #[cfg(test)]
@@ -527,5 +539,46 @@ mod tests {
         assert_eq!(s.lengths, group.lengths);
         let inches = Units { length: skraft_model::LengthUnit::Inch, ..units };
         assert_eq!(p.mine::<CuttingSettings>(&inches).trim, 12.7);
+    }
+
+    /// The box on a sheet of two formats.
+    fn sheet_box(problem: Problem) -> (Dialog, Units) {
+        let units = Units::default();
+        let mut d = Dialog {
+            doc: DocId::default(),
+            material: Id(1),
+            dim: StdDim::Thickness(18.0),
+            subject: String::new(),
+            stock: Stock::Sheets(vec![[2500.0, 1250.0], [2440.0, 1220.0]]),
+            problems: &[Problem::Guillotine, Problem::Bars],
+            settings: CuttingSettings::default(),
+            texts: Texts::default(),
+            menu: PresetMenu::default(),
+        };
+        d.fill(CuttingSettings { problem, ..CuttingSettings::default() }, &units);
+        (d, units)
+    }
+
+    #[test]
+    fn what_is_not_shown_never_stops_the_box() {
+        // An offcut added while the sheet is cut as bars: no width asked.
+        let (mut d, units) = sheet_box(Problem::Bars);
+        d.texts.offcuts.push(["1850".into(), String::new(), String::new()]);
+        assert_eq!(d.read(&units).unwrap().offcuts, vec![ShelfOffcut { size: [1850.0, 0.0], copies: 1 }]);
+        // Shown, it is asked; a row left empty is not.
+        d.settings.problem = Problem::Guillotine;
+        assert!(d.read_material(&units).is_none() && d.read_config(&units).is_some());
+        d.texts.offcuts = vec![Default::default()];
+        assert!(d.read(&units).unwrap().offcuts.is_empty());
+        // The quantity of a format taken off, the strips' bars, the other type's smallest offcut.
+        d.texts.copies[1] = "x".into();
+        assert!(d.read_material(&units).is_none());
+        d.texts.used = vec![0];
+        d.texts.lengths.push(["?".into(), String::new()]);
+        (d.texts.keep_modes[1], d.texts.bars_keep) = (Keep::AtLeast, "?".into());
+        let read = d.read(&units).unwrap();
+        assert!(read.formats.iter().any(|f| f.off && f.size == [2440.0, 1220.0]));
+        d.settings.problem = Problem::Bars;
+        assert!(d.read_material(&units).is_none() && d.read_config(&units).is_none());
     }
 }

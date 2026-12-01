@@ -113,22 +113,28 @@ box of [Presets and action boxes](presets.md), decision 0067), on the group's se
 user's defaults (the `cutting` presets' « Mes valeurs par défaut », else the app's: a 3.2 mm kerf
 and a 10 mm trim, ⅛″ and ½″ in inches):
 
-- **the problem type** in its band, « Guillotine » or « Barre » (`cutting:problem:<k>`), a
-  type the group cannot take greyed (a profile is cut as bars only; a sheet as either, its
-  strips laid by their length);
-- **« Coupe »**: under « Scie », « Trait de scie » and « Rognage » (`cutting:kerf`,
+- **the problem type** in its band, « Barre » or « Guillotine » (`cutting:problem:<k>`), a type
+  the group cannot take greyed (a profile is cut as bars only; a sheet as either, its strips
+  laid by their length);
+- **« Matériau »**: « Panneaux standards » (« Barres standards » for a profile), one row a
+  format of the material used, every one at first, picked among those left (`cutting:formats`),
+  with how many there are (empty for as many as needed), « Ajouter une taille… » going to the
+  material as « Modifier la matière » does; for a sheet cut as bars, its « Barres standards »
+  instead, lengths typed (`cutting:lengths`); then « Chutes de panneau » or « Chutes de barre »,
+  each its size and quantity (1 when empty), free and used first (`cutting:offcuts`). An offcut
+  of a sheet cut as bars needs no width;
+- **« Configuration »**: under « Scie », « Trait de scie » and « Rognage » (`cutting:kerf`,
   `cutting:trim`); under « Plan », the type's own — the guillotine's « Étages » (2, 3,
   « Illimité »; `cutting:stages`) and « Premières coupes » (« Indifférent », across the length
-  or the width; `cutting:first_cuts`) —, and « Chutes gardées », per type: « Toutes », « Au moins »
-  a length (and a width for the guillotine), « Aucune » (`cutting:keep:<k>`);
-- **« Stock »**: the « Formats de la matière » (a profile's lengths), each offered or not
-  (`cutting:format:<k>`) and how many (`cutting:format_copies:<k>`, empty for as many as
-  needed); for a sheet cut as bars, its « Barres » instead, lengths given (`cutting:lengths:add`);
-  then the « Chutes en stock, gratuites », each its size and quantity (`cutting:offcuts:add`, a
-  half format to type over).
+  or the width; `cutting:first_cuts`) —, and « Chutes gardées », per type: « Toutes »,
+  « Au moins » a size (`cutting:keep_size`; a length for bars, `cutting:keep_length`),
+  « Aucune » (`cutting:keep`).
 
-Its fields are typed in the document's unit, exact; one that does not read is outlined in red,
-greys « Calculer », and the line above the buttons says so.
+The handles of the lists of sizes are `size_list`'s: `<id>:<row>:<cell>`, `<id>:add`,
+`<id>:remove:<row>`, `<id>:pick:<k>`, `<id>:action`.
+
+Its fields are typed in the document's unit, exact; one shown that does not read is outlined in red,
+its tab marked, and greys « Calculer »; the line above the buttons says so.
 **« Calculer »** (`cutting.ok`) sets the group's settings when they changed
 (`Operation::SetCutting`) and its plan slides in, or is computed again in place; **« Modifier
 la matière »** chooses the material and closes the box. Its « Préréglages » keep everything but

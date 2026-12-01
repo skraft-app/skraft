@@ -81,14 +81,17 @@ need setting again with [Reorient](reorient.md).
 The title of a sheet's or a profile's table has the “Cutting plan” button. It first opens the
 settings of that group's plan:
 
-<!-- src: c7e71267d814 -->
+<!-- src: f6d2ddb76de6 -->
 - the type: “Guillotine”, parts cut from a sheet by cuts running right through it, or “Bar”,
   lengths cut from bars (a profile, or a sheet cut in strips);
-- the “Cut” tab: the “Saw kerf”, the “Trim” of the edges, for the guillotine the number of
+- the “Material” tab: the “Standard sheets” or the “Standard bars” to use, one row per size, and
+  how many there are (empty: as many as needed). Click a row to change its size; “+” and “−” add
+  and remove a row. Then the “Sheet offcuts” or the “Bar offcuts”: free, they are used first.
+  Their sizes are typed in one go, as `1850x900x2`: the length, the width, the quantity; the `+`
+  key goes to a new row, `-` removes this one;
+- the “Settings” tab: the “Saw kerf”, the “Trim” of the edges, for the guillotine the number of
   “Stages” of cuts and the way of the “First cuts”, then the “Offcuts kept”: “All”, “At least” a
-  size, or “None”;
-- the “Stock” tab: the “Material formats” to use and how many there are (empty: as many as
-  needed), the “Bars” a sheet's strips are cut from, the “Offcuts in stock, free”, used first.
+  size, or “None”.
 
 <!-- src: 2c827d8e8c53 -->
 The group keeps its settings. The “Presets” menu saves them to “My defaults”, which a group

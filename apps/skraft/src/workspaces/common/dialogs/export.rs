@@ -99,7 +99,6 @@ impl Dialog {
         let parts = self.parts();
         let mut menu = std::mem::take(&mut self.menu);
         let (answer, event) = ActionBox::new("export", t!("export.title"), t!("export.export"))
-            .width(380.0)
             .guide("files")
             .run_enabled(parts.is_some())
             .show(ctx, Some((&mut menu, names)), |ui, part| {
