@@ -99,7 +99,9 @@ fn widget_names(src: &str) -> Vec<String> {
     }
     for group in uses.split("pub(crate) use ").filter(|g| !g.is_empty()) {
         let inner = group.split_once('{').map_or(group, |(_, i)| i);
-        names.extend(inner.trim_end_matches(';').trim_end_matches('}').split(',').map(|n| n.trim().to_owned()).filter(|n| !n.is_empty()));
+        // `use a::{b, c};`, or `use a::b;`: the names alone.
+        let names_of = inner.trim_end_matches(';').trim_end_matches('}').split(',');
+        names.extend(names_of.map(|n| n.trim().rsplit("::").next().unwrap_or_default().to_owned()).filter(|n| !n.is_empty()));
     }
     names
 }

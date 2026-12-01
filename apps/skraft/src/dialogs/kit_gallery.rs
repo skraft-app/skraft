@@ -14,11 +14,11 @@ use crate::commands::CommandView;
 use crate::kit::style::{self, BAR_BUTTON, BAR_ICON, Tip};
 use crate::kit::widgets::color::{Rgb, color_box, paint_swatch};
 use crate::kit::widgets::{
-    ChoiceList, Field, FieldLook, Fold, FormField, IconButton, Keycaps, LabelButton, Look, MenuEntry, MenuFace, PinEvent, PinItem, PinMenu,
-    PinTexts, RENAMING, Segment, TextButton, Tick, TreeLine, badge, badge_button, bar_menu, choice_field, choice_item, command_item,
-    confirm_buttons, cut_label, form_choice, form_list, form_message, form_row, framed_field, key_toggle, keycaps, keypad, linked_badge,
-    linked_mark, live_field, option_button, picture_badge, pin_list, pin_menu, rename_field, segmented, segmented_sized, start_rename,
-    tick, tree_line, tree_row, unpin_menu, warning, warning_box,
+    BlockLook, ChoiceList, Field, FieldLook, Fold, FormField, IconButton, Keycaps, LabelButton, Look, MenuEntry, MenuFace, PinEvent,
+    PinItem, PinMenu, PinTexts, RENAMING, Segment, TextButton, Tick, TreeLine, badge, badge_button, band_block, bar_menu, choice_field,
+    choice_item, command_item, confirm_buttons, cut_label, form_choice, form_list, form_message, form_row, framed_field, key_toggle,
+    keycaps, keypad, linked_badge, linked_mark, live_field, option_button, picture_badge, pin_list, pin_menu, rename_field, segmented,
+    segmented_sized, start_rename, tick, tree_line, tree_row, unpin_menu, warning, warning_box,
 };
 use crate::kit::{icons, overlay, search};
 use crate::window::ribbon::{Corners, tab_strip};
@@ -739,6 +739,32 @@ fn rows(ui: &mut egui::Ui, g: &mut KitGallery) {
                 tree_row(ui, 22.0, selected, lit, band, |ui| {
                     ui.label(egui::RichText::new(call).monospace());
                 });
+            }
+        });
+    });
+    entry(ui, "band_block", |ui| {
+        block(ui, 4, |ui| {
+            for (band, look, call) in [
+                (
+                    Some(egui::Color32::from_rgb(0xed, 0xa2, 0x00)),
+                    BlockLook::Plain,
+                    "band_block(ui, Some(band), BlockLook::Plain, title, body)",
+                ),
+                (Some(egui::Color32::from_rgb(0x4c, 0xaf, 0x50)), BlockLook::Dimmed, "BlockLook::Dimmed"),
+                (None, BlockLook::Strong, "band: None, BlockLook::Strong"),
+            ] {
+                band_block(
+                    ui,
+                    band,
+                    look,
+                    |ui| {
+                        ui.label(egui::RichText::new(t!("gallery.sample.one")).strong());
+                    },
+                    |ui| {
+                        ui.label(egui::RichText::new(call).monospace());
+                    },
+                );
+                ui.add_space(6.0);
             }
         });
     });
