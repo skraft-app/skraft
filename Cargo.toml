@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/i18n", "crates/theme", "crates/kernel", "crates/model", "crates/render", "crates/tools", "crates/control", "apps/skraft", "apps/kernel-worker", "apps/import", "apps/skraft-mcp", "apps/guide", "apps/guide-site"]
+members = ["crates/i18n", "crates/theme", "crates/kernel", "crates/model", "crates/render", "crates/tools", "crates/control", "crates/packing", "apps/skraft", "apps/kernel-worker", "apps/import", "apps/skraft-mcp", "apps/guide", "apps/guide-site", "apps/packing-bench"]
 
 [workspace.package]
 version = "0.0.9"
@@ -21,6 +21,7 @@ skraft-tools = { path = "crates/tools" }
 skraft-control = { path = "crates/control" }
 skraft-guide = { path = "apps/guide" }
 skraft-theme = { path = "crates/theme" }
+skraft-packing = { path = "crates/packing" }
 
 # SolidCore (tangency-labs/solidcore, Apache-2.0): the B-rep kernel, its record (geometry as
 # data) and its mesher. Only `solidcore` is on crates.io; the others come from the mirror,
@@ -85,6 +86,10 @@ debug = "line-tables-only"
 # Unoptimised, the loops run every frame over every occurrence (tens of thousands) are many
 # times slower: a light pass keeps a big model usable while developing.
 opt-level = 1
+
+[profile.dev.package.skraft-packing]
+# The cutting-plan solvers search: unoptimised, the bench's times mean nothing.
+opt-level = 3
 
 [profile.dev.package."*"]
 # The kernel is far too slow unoptimised.

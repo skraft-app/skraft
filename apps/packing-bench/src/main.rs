@@ -1,0 +1,412 @@
+//! Runs the cutting-plan solvers on the literature's instances and tells, set by set, how far
+//! their plans are from the best known ones (docs/model/packing.md#bench):
+//!
+//! ```sh
+//! scripts/packing-data.sh                          # once: the instances, in target/packing-data
+//! cargo run -p skraft-packing-bench                # every set
+//! cargo run -p skraft-packing-bench -- sheet-ur    # some sets
+//! ```
+//!
+//! Options: `--data <dir>` (default `target/packing-data`), `--out <file.csv>` (default
+//! `target/packing-bench/results.csv`, one row per instance), `--first <n>` (the first `n`
+//! instances of each set); the bars' searches: `--passes`, `--pattern-nodes`, `--budget`,
+//! `--local-budget` (`LinearSettings`); the sheets' search: `--sheet-budget`, `--sheet-stall`,
+//! `--sheet-svc-passes`, `--sheet-svc-budget`, `--sheet-last-budget` (`SheetSettings`).
+//!
+//! Each plan is checked; one not valid fails the run. The reference of an instance is its best
+//! known value where the literature gives one, else the solver's lower bound — the gap then an
+//! upper estimate of the true one. A developer tool (its output in English).
+
+mod ocl;
+
+use std::collections::HashMap;
+use std::fmt::Write as _;
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+use std::time::Instant;
+
+use skraft_packing::linear::{self, LinearInstance, LinearItem, LinearSettings, LinearStock};
+use skraft_packing::sheet::{self, FirstCuts, SheetInstance, SheetItem, SheetSettings, SheetStock};
+
+/// A set of instances: a folder of PackingSolver's data, or a list of them with their best
+/// known values.
+struct Set {
+    name: &'static str,
+    kind: Kind,
+    source: Source,
+}
+
+#[derive(Clone, Copy)]
+enum Kind {
+    Linear,
+    /// Real cut lists from OpenCutList, for sheets or for bars (`ocl.rs`).
+    Ocl {
+        sheets: bool,
+    },
+    /// Guillotine sheets, the parts turned or not, in so many stages (`None`: no limit) the
+    /// first one way; `costed`: from every bin type the instance lists, at its cost, the plan's
+    /// cost measured rather than its sheets.
+    Sheet {
+        rotate: bool,
+        stages: Option<u32>,
+        first: FirstCuts,
+        costed: bool,
+    },
+}
+
+enum Source {
+    /// Every instance of a folder (relative to the data's root).
+    Folder(&'static str),
+    /// The instances a CSV lists (`Path,Best known solution value`), relative to its folder.
+    Listed(&'static str),
+}
+
+const SETS: &[Set] = &[
+    Set { name: "linear-falkenauer-u", kind: Kind::Linear, source: Source::Folder("onedimensional/falkenauer1996_u") },
+    Set { name: "linear-falkenauer-t", kind: Kind::Linear, source: Source::Folder("onedimensional/falkenauer1996_t") },
+    Set { name: "linear-scholl-1", kind: Kind::Linear, source: Source::Folder("onedimensional/scholl1997_1") },
+    Set { name: "linear-scholl-2", kind: Kind::Linear, source: Source::Folder("onedimensional/scholl1997_2") },
+    Set { name: "linear-scholl-3", kind: Kind::Linear, source: Source::Folder("onedimensional/scholl1997_3") },
+    Set { name: "linear-schwerin-1", kind: Kind::Linear, source: Source::Folder("onedimensional/schwerin1997_1") },
+    Set { name: "linear-schwerin-2", kind: Kind::Linear, source: Source::Folder("onedimensional/schwerin1997_2") },
+    Set { name: "linear-wascher", kind: Kind::Linear, source: Source::Folder("onedimensional/wascher1996") },
+    Set { name: "linear-gschwind", kind: Kind::Linear, source: Source::Listed("onedimensional/data_gschwind2016.csv") },
+    Set {
+        name: "sheet-uo",
+        kind: Kind::Sheet { rotate: false, stages: None, first: FirstCuts::Any, costed: false },
+        source: Source::Listed("rectangle/data_bin_packing_uo.csv"),
+    },
+    Set {
+        name: "sheet-ur",
+        kind: Kind::Sheet { rotate: true, stages: None, first: FirstCuts::Any, costed: false },
+        source: Source::Listed("rectangle/data_bin_packing_ur.csv"),
+    },
+    // Three stages, a recut allowed, the first stage's cuts across the width (PackingSolver's
+    // 3NHO and 3NHR).
+    Set {
+        name: "sheet-3nho",
+        kind: Kind::Sheet { rotate: false, stages: Some(3), first: FirstCuts::AcrossWidth, costed: false },
+        source: Source::Listed("rectangle/data_bin_packing_3nho.csv"),
+    },
+    // Several formats at a cost, two stages, a recut allowed, the first stage's cuts across the
+    // width (Cintra et al.'s gcut instances; PackingSolver's 2NHO and 2NHR variable-sized sets).
+    Set {
+        name: "sheet-cintra-2nho",
+        kind: Kind::Sheet { rotate: false, stages: Some(2), first: FirstCuts::AcrossWidth, costed: true },
+        source: Source::Listed("rectangle/data_variable_sized_bin_packing_2nho_cintra2008.csv"),
+    },
+    Set {
+        name: "sheet-cintra-2nhr",
+        kind: Kind::Sheet { rotate: true, stages: Some(2), first: FirstCuts::AcrossWidth, costed: true },
+        source: Source::Listed("rectangle/data_variable_sized_bin_packing_2nhr_cintra2008.csv"),
+    },
+    Set {
+        name: "sheet-3nhr",
+        kind: Kind::Sheet { rotate: true, stages: Some(3), first: FirstCuts::AcrossWidth, costed: false },
+        source: Source::Listed("rectangle/data_bin_packing_3nhr.csv"),
+    },
+    // Many copies per kind, three stages, the first stage's cuts either way (A) or across the
+    // length (V); the best known values are for homogeneous stacks (PackingSolver's 3HAO and
+    // 3HVO), so a plan may beat them.
+    Set {
+        name: "sheet-3h-cintra",
+        kind: Kind::Sheet { rotate: false, stages: Some(3), first: FirstCuts::Any, costed: false },
+        source: Source::Listed("rectangle/data_bin_packing_3hao_cintra2008.csv"),
+    },
+    Set {
+        name: "sheet-3h-imahori",
+        kind: Kind::Sheet { rotate: false, stages: Some(3), first: FirstCuts::Any, costed: false },
+        source: Source::Listed("rectangle/data_bin_packing_3hao_imahori2005.csv"),
+    },
+    Set {
+        name: "sheet-3h-alvarez",
+        kind: Kind::Sheet { rotate: false, stages: Some(3), first: FirstCuts::AcrossLength, costed: false },
+        source: Source::Listed("rectangle/data_bin_packing_3hvo_alvarez2002.csv"),
+    },
+    Set {
+        name: "sheet-3h-others",
+        kind: Kind::Sheet { rotate: false, stages: Some(3), first: FirstCuts::AcrossLength, costed: false },
+        source: Source::Listed("rectangle/data_bin_packing_3hvo_others.csv"),
+    },
+    // The same in unlimited stages: the best known values, for three homogeneous stages, are
+    // then only an upper reference.
+    Set {
+        name: "sheet-u-cintra",
+        kind: Kind::Sheet { rotate: false, stages: None, first: FirstCuts::Any, costed: false },
+        source: Source::Listed("rectangle/data_bin_packing_3hao_cintra2008.csv"),
+    },
+    Set {
+        name: "sheet-u-imahori",
+        kind: Kind::Sheet { rotate: false, stages: None, first: FirstCuts::Any, costed: false },
+        source: Source::Listed("rectangle/data_bin_packing_3hao_imahori2005.csv"),
+    },
+    Set {
+        name: "sheet-u-alvarez",
+        kind: Kind::Sheet { rotate: false, stages: None, first: FirstCuts::Any, costed: false },
+        source: Source::Listed("rectangle/data_bin_packing_3hvo_alvarez2002.csv"),
+    },
+    Set {
+        name: "sheet-u-others",
+        kind: Kind::Sheet { rotate: false, stages: None, first: FirstCuts::Any, costed: false },
+        source: Source::Listed("rectangle/data_bin_packing_3hvo_others.csv"),
+    },
+    // Real cut lists, harvested from SketchUp models with OpenCutList (none: nothing to run).
+    Set { name: "ocl-sheets", kind: Kind::Ocl { sheets: true }, source: Source::Folder("ocl") },
+    Set { name: "ocl-bars", kind: Kind::Ocl { sheets: false }, source: Source::Folder("ocl") },
+];
+
+/// What the options change: how many instances per set, the solvers' settings.
+struct Options {
+    first: usize,
+    linear: LinearSettings,
+    sheet: SheetSettings,
+}
+
+/// An option's number; a missing or unreadable one panics, as befits a developer tool.
+fn number<T: std::str::FromStr>(arg: Option<String>) -> T {
+    arg.and_then(|a| a.parse().ok()).expect("a number after the option")
+}
+
+/// One instance's result.
+struct Run {
+    instance: String,
+    /// The best known value, if the literature gives one.
+    best_known: Option<u64>,
+    bound: u64,
+    ours: u64,
+    millis: f64,
+    /// Whether `ours`, `bound` and the reference are costs rather than counts of bins.
+    costed: bool,
+}
+
+impl Run {
+    fn reference(&self) -> u64 {
+        self.best_known.unwrap_or(self.bound)
+    }
+}
+
+fn main() -> ExitCode {
+    let mut data = PathBuf::from("target/packing-data");
+    let mut out = PathBuf::from("target/packing-bench/results.csv");
+    let mut wanted: Vec<String> = Vec::new();
+    let mut options = Options { first: usize::MAX, linear: LinearSettings::default(), sheet: SheetSettings::default() };
+    let mut args = std::env::args().skip(1);
+    while let Some(arg) = args.next() {
+        match arg.as_str() {
+            "--data" => data = args.next().map(PathBuf::from).unwrap_or(data),
+            "--out" => out = args.next().map(PathBuf::from).unwrap_or(out),
+            "--first" => options.first = number(args.next()),
+            "--passes" => options.linear.passes = number(args.next()),
+            "--pattern-nodes" => options.linear.pattern_nodes = number(args.next()),
+            "--budget" => options.linear.budget = number(args.next()),
+            "--local-budget" => options.linear.local_budget = number(args.next()),
+            "--sheet-budget" => options.sheet.budget = number(args.next()),
+            "--sheet-stall" => options.sheet.stall = number(args.next()),
+            "--sheet-svc-passes" => options.sheet.svc_passes = number(args.next()),
+            "--sheet-svc-budget" => options.sheet.svc_budget = number(args.next()),
+            "--sheet-last-budget" => options.sheet.last_budget = number(args.next()),
+            "-h" | "--help" => {
+                eprintln!(
+                    "usage: skraft-packing-bench [--data <dir>] [--out <file.csv>] [--first <n>] \
+                     [--passes <n>] [--pattern-nodes <n>] [--budget <nodes>] [--local-budget <n>] [--sheet-budget <n>] [--sheet-stall <n>] [--sheet-svc-passes <n>] [--sheet-svc-budget <n>] [--sheet-last-budget <n>] [set…]"
+                );
+                eprintln!("sets: {}", SETS.iter().map(|s| s.name).collect::<Vec<_>>().join(", "));
+                return ExitCode::SUCCESS;
+            }
+            _ => wanted.push(arg),
+        }
+    }
+    if let Some(unknown) = wanted.iter().find(|w| !SETS.iter().any(|s| s.name == w.as_str())) {
+        eprintln!("unknown set {unknown}; sets: {}", SETS.iter().map(|s| s.name).collect::<Vec<_>>().join(", "));
+        return ExitCode::FAILURE;
+    }
+    if !data.is_dir() {
+        eprintln!("no data at {}: run scripts/packing-data.sh first", data.display());
+        return ExitCode::FAILURE;
+    }
+
+    let mut rows = String::from("set,instance,best_known,bound,ours,millis\n");
+    println!(
+        "{:<22} {:>5} {:>5} {:>5} {:>5} {:>5} {:>7} {:>9} {:>6} {:>8} {:>8}",
+        "set", "n", "ref", "=ref", "+1", "+2…", "extra", "extra %", "lb=ref", "mean ms", "max ms"
+    );
+    for set in SETS.iter().filter(|s| wanted.is_empty() || wanted.iter().any(|w| w == s.name)) {
+        let runs = match run_set(&data, set, &options) {
+            Ok(runs) => runs,
+            Err(error) => {
+                eprintln!("{}: {error}", set.name);
+                return ExitCode::FAILURE;
+            }
+        };
+        if runs.is_empty() {
+            continue;
+        }
+        print_summary(set.name, &runs);
+        for r in &runs {
+            let best = r.best_known.map(|b| b.to_string()).unwrap_or_default();
+            let _ = writeln!(rows, "{},{},{best},{},{},{:.3}", set.name, r.instance, r.bound, r.ours, r.millis);
+        }
+    }
+    if let Some(dir) = out.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    if let Err(error) = std::fs::write(&out, rows) {
+        eprintln!("{}: {error}", out.display());
+        return ExitCode::FAILURE;
+    }
+    println!("per instance: {}", out.display());
+    ExitCode::SUCCESS
+}
+
+fn print_summary(name: &str, runs: &[Run]) {
+    let n = runs.len();
+    let reference = if runs.iter().all(|r| r.best_known.is_some()) {
+        "best"
+    } else if runs.iter().all(|r| r.best_known.is_none()) {
+        "bound"
+    } else {
+        "mixed"
+    };
+    let gap = |r: &Run| r.ours.saturating_sub(r.reference());
+    let equal = runs.iter().filter(|r| gap(r) == 0).count();
+    // Bins one or more above: meaningless for costs.
+    let costed = runs.iter().any(|r| r.costed);
+    let count = |test: &dyn Fn(u64) -> bool| if costed { "-".to_owned() } else { runs.iter().filter(|r| test(gap(r))).count().to_string() };
+    let (one, more) = (count(&|g| g == 1), count(&|g| g >= 2));
+    let extra: u64 = runs.iter().map(gap).sum();
+    let total: u64 = runs.iter().map(Run::reference).sum();
+    // How many references the bound reaches: those plans are proven optimal.
+    let proven = runs.iter().filter(|r| r.bound >= r.reference()).count();
+    let mean = runs.iter().map(|r| r.millis).sum::<f64>() / n.max(1) as f64;
+    let max = runs.iter().map(|r| r.millis).fold(0.0, f64::max);
+    println!(
+        "{name:<22} {n:>5} {reference:>5} {equal:>5} {one:>5} {more:>5} {extra:>7} {:>8.2}% {proven:>6} {mean:>8.2} {max:>8.2}",
+        100.0 * extra as f64 / total.max(1) as f64
+    );
+}
+
+fn run_set(data: &Path, set: &Set, options: &Options) -> Result<Vec<Run>, String> {
+    if let (Kind::Ocl { sheets }, Source::Folder(folder)) = (set.kind, &set.source) {
+        return ocl::run(&data.join(folder), sheets, options);
+    }
+    let instances: Vec<(String, PathBuf, Option<u64>)> = match set.source {
+        Source::Folder(folder) => {
+            let dir = data.join(folder);
+            let mut names: Vec<String> = std::fs::read_dir(&dir)
+                .map_err(|e| format!("{}: {e}", dir.display()))?
+                .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
+                .filter_map(|name| name.strip_suffix("_items.csv").map(str::to_owned))
+                .collect();
+            names.sort();
+            names.into_iter().map(|name| (name.clone(), dir.join(name), None)).collect()
+        }
+        Source::Listed(list) => {
+            let path = data.join(list);
+            let dir = path.parent().unwrap_or(data);
+            read_csv(&path)?
+                .into_iter()
+                .map(|row| {
+                    let instance = row.get("Path").cloned().unwrap_or_default();
+                    // A cost may be given with decimals: the reference is the next integer.
+                    let best = row.get("Best known solution value").and_then(|v| v.parse::<f64>().ok()).map(|v| v.ceil() as u64);
+                    (instance.clone(), dir.join(&instance), best)
+                })
+                .collect()
+        }
+    };
+    let mut runs = Vec::with_capacity(instances.len());
+    for (instance, base, best_known) in instances.into_iter().take(options.first) {
+        let items = read_csv(&with_suffix(&base, "_items.csv"))?;
+        let bins = read_csv(&with_suffix(&base, "_bins.csv"))?;
+        let bin = bins.first().ok_or_else(|| format!("{instance}: no bin"))?;
+        let run = match set.kind {
+            Kind::Linear => {
+                let inst = LinearInstance {
+                    stock: vec![LinearStock::format(field(bin, "X", &instance)?)],
+                    kerf: 0,
+                    trim: 0,
+                    keep: None,
+                    items: items
+                        .iter()
+                        .map(|row| Ok(LinearItem { length: field(row, "X", &instance)?, copies: copies(row) }))
+                        .collect::<Result<_, String>>()?,
+                };
+                let start = Instant::now();
+                let plan = linear::solve_with(&inst, &options.linear).map_err(|e| format!("{instance}: {e:?}"))?;
+                let millis = start.elapsed().as_secs_f64() * 1e3;
+                linear::check(&inst, &plan).map_err(|e| format!("{instance}: plan not valid, {e:?}"))?;
+                Run { instance, best_known, bound: linear::lower_bound(&inst), ours: plan.bars.len() as u64, millis, costed: false }
+            }
+            Kind::Ocl { .. } => unreachable!("run by ocl::run"),
+            Kind::Sheet { rotate, stages, first, costed } => {
+                let stock = if costed {
+                    bins.iter()
+                        .map(|row| {
+                            Ok(SheetStock {
+                                cost: Some(field(row, "COST", &instance)?),
+                                ..SheetStock::format(field(row, "WIDTH", &instance)?, field(row, "HEIGHT", &instance)?)
+                            })
+                        })
+                        .collect::<Result<_, String>>()?
+                } else {
+                    vec![SheetStock::format(field(bin, "WIDTH", &instance)?, field(bin, "HEIGHT", &instance)?)]
+                };
+                let inst = SheetInstance {
+                    stock,
+                    kerf: 0,
+                    trim: 0,
+                    stages,
+                    first_cuts: first,
+                    keep: None,
+                    items: items
+                        .iter()
+                        .map(|row| {
+                            Ok(SheetItem {
+                                length: field(row, "WIDTH", &instance)?,
+                                width: field(row, "HEIGHT", &instance)?,
+                                copies: copies(row),
+                                rotate,
+                            })
+                        })
+                        .collect::<Result<_, String>>()?,
+                };
+                let start = Instant::now();
+                let plan = sheet::solve_with(&inst, &options.sheet).map_err(|e| format!("{instance}: {e:?}"))?;
+                let millis = start.elapsed().as_secs_f64() * 1e3;
+                sheet::check(&inst, &plan).map_err(|e| format!("{instance}: plan not valid, {e:?}"))?;
+                if costed {
+                    Run { instance, best_known, bound: sheet::cost_bound(&inst) as u64, ours: inst.cost(&plan) as u64, millis, costed }
+                } else {
+                    Run { instance, best_known, bound: sheet::lower_bound(&inst), ours: plan.sheets.len() as u64, millis, costed }
+                }
+            }
+        };
+        if run.ours < run.bound || run.best_known.is_some_and(|best| run.bound > best) {
+            return Err(format!("{}: a plan or a best known value below the bound", run.instance));
+        }
+        runs.push(run);
+    }
+    Ok(runs)
+}
+
+fn with_suffix(base: &Path, suffix: &str) -> PathBuf {
+    let mut path = base.as_os_str().to_owned();
+    path.push(suffix);
+    PathBuf::from(path)
+}
+
+fn field(row: &HashMap<String, String>, name: &str, instance: &str) -> Result<i64, String> {
+    row.get(name).and_then(|v| v.parse().ok()).ok_or_else(|| format!("{instance}: no {name}"))
+}
+
+fn copies(row: &HashMap<String, String>) -> u32 {
+    row.get("COPIES").and_then(|v| v.parse().ok()).unwrap_or(1)
+}
+
+/// A CSV of PackingSolver's: a header, then plain comma-separated values (no quotes).
+fn read_csv(path: &Path) -> Result<Vec<HashMap<String, String>>, String> {
+    let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let mut lines = text.lines().filter(|line| !line.trim().is_empty());
+    let header: Vec<String> = lines.next().unwrap_or_default().split(',').map(|h| h.trim().to_owned()).collect();
+    Ok(lines.map(|line| header.iter().cloned().zip(line.split(',').map(|v| v.trim().to_owned())).collect()).collect())
+}

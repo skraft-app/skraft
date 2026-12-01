@@ -68,6 +68,7 @@ state and link the records behind it.
 | 0059 | [Exporters: STEP exact, by the kernel; SketchUp later, as meshes](0059-exporters-step-exact-skp-meshed.md) | accepted (2026-11-28; STEP, SketchUp built; STL, 3MF 2026-11-30) |
 | 0060 | [Capture: a frame over the view, rendered off screen](0060-capture-a-frame-over-the-view-rendered-off-screen.md) | accepted (2026-11-28; built) |
 | 0061 | [Intersections of the scene inferred: edge × edge, edge × face, line × face](0061-intersections-of-the-scene-inferred.md) | accepted (2026-11-28; built) |
-| 0062 | [Cutting plans: our own solver in Rust, measured against PackingSolver](0062-cutting-plans-our-own-solver-measured-against-packingsolver.md) | proposed (2026-11-30; nothing built) |
+| 0062 | [Cutting plans: our own solver in Rust, measured against PackingSolver](0062-cutting-plans-our-own-solver-measured-against-packingsolver.md) | proposed (2026-11-30; step 1 started: solvers, checker, bench) |
+| 0063 | [Cutting plans: a cut tree, stages, stock at a cost, offcuts kept](0063-cutting-plans-workshop-criteria.md) | accepted (2026-11-30; built: cut tree, trims, stages, stock at a cost, offcuts kept; amended 2026-12-01) |
 | 0064 | [Material standards, typed by family and type; the parts list grouped by them](0064-material-standards-and-parts-list-groups.md) | accepted (2026-11-30; steps 1, 2 built) |
 | 0065 | [Format revisions during the test builds, their steps dropped at 0.1.0](0065-format-revisions-during-test-builds.md) | accepted (2026-11-30; counter built, no step yet) |
