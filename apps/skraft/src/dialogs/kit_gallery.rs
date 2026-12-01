@@ -528,6 +528,7 @@ fn fields(ui: &mut egui::Ui, g: &mut KitGallery) {
                 lit: false,
                 bad,
                 addon: None,
+                unit: "",
                 handle: None,
             };
             specimen(ui, 2, "bad: false", |ui| live_field(ui, window_id().with("live"), &mut g.live, look(false)));

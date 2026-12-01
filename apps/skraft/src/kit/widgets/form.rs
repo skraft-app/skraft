@@ -50,6 +50,7 @@ pub(crate) fn form_row(ui: &mut egui::Ui, id: egui::Id, text: &mut String, f: Fo
                 lit: false,
                 bad: f.bad,
                 addon: None,
+                unit: "",
                 handle: Some(f.handle.into()),
             };
             live_field(ui, id, text, look)

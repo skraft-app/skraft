@@ -113,6 +113,7 @@ impl PresetMenu {
                         lit: false,
                         bad: why.is_some() && !text.is_empty(),
                         addon: None,
+                        unit: "",
                         handle: Some(format!("{id}:preset_name")),
                     };
                     let field = live_field(ui, field_id, text, look);

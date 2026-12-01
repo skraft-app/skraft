@@ -54,6 +54,7 @@ impl Dialog {
                 lit: false,
                 bad: why.is_some(),
                 addon: None,
+                unit: "",
                 handle: Some("naming.field".into()),
             };
             let field = live_field(ui, id, &mut self.text, look);

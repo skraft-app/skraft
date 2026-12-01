@@ -354,6 +354,7 @@ impl Dialog {
                 lit: false,
                 bad: false,
                 addon: None,
+                unit: "",
                 handle: Some(format!("{ID}:{salt}")),
             };
             live_field(ui, egui::Id::unique("cutting.count").with(&salt), text, look);
@@ -367,6 +368,7 @@ impl Dialog {
                 lit: false,
                 bad: false,
                 addon: None,
+                unit: "",
                 handle: Some(format!("{ID}:{salt}")),
             };
             live_field(ui, egui::Id::unique("cutting.length").with(&salt), text, look);
