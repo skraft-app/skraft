@@ -13,7 +13,7 @@ fn import(bytes: &[u8]) -> StepImport {
 
 #[test]
 fn an_assembly_keeps_its_structure() {
-    let s = import(include_bytes!("fixtures/assembly.step"));
+    let s = import(include_bytes!("../fixtures/assembly.step"));
     assert_eq!(s.excluded.len(), 1, "{:?}", s.excluded);
     assert_eq!(s.excluded[0].body, "Sheet");
 
@@ -41,7 +41,7 @@ fn an_assembly_keeps_its_structure() {
 #[test]
 fn raw_8_bit_characters_are_read_as_windows_1252() {
     // Writers that skip the Part 21 escapes put the code page's bytes as they are.
-    let text = include_str!("fixtures/assembly.step").replace("'Caisson'", "'Caisson \u{1}'").replace("\\X2\\00E9\\X0\\", "\u{2}");
+    let text = include_str!("../fixtures/assembly.step").replace("'Caisson'", "'Caisson \u{1}'").replace("\\X2\\00E9\\X0\\", "\u{2}");
     let bytes: Vec<u8> = text
         .bytes()
         .map(|b| match b {

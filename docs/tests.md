@@ -1,6 +1,6 @@
 ---
 status: under way
-code: [crates/model/src/tests/operations.rs, crates/model/src/tests/unsampled.txt, apps/skraft/src/guide_coverage.rs, guide/undocumented.txt, apps/skraft/src/kit/guard.rs, crates/i18n/src/tests.rs, crates/kernel/tests/solidcore_quirks.rs]
+code: [crates/model/src/tests/operations.rs, crates/model/src/tests/unsampled.txt, apps/skraft/src/guide_coverage.rs, guide/undocumented.txt, apps/skraft/src/kit/guard.rs, crates/i18n/src/tests.rs, crates/kernel/tests/kernel/solidcore_quirks.rs]
 ---
 
 # Tests
@@ -46,5 +46,5 @@ topic's own tests.
 ## SolidCore's quirks
 
 The kernel's known bugs are reproduced on SolidCore alone in
-`crates/kernel/tests/solidcore_quirks.rs`, each test asserting the bug is still there: run
+`crates/kernel/tests/kernel/solidcore_quirks.rs`, each test asserting the bug is still there: run
 first on an upgrade ([Crates](README.md#toolchain-and-dependencies)).

@@ -22,7 +22,7 @@ guessing, copies of one part recognised as such, a part's type and main directio
 - The part's type comes from the material applied to the occurrence, as in OpenCutList
   (`MaterialAttributes.type`), not from a component property.
 - An occurrence's T is a translation, a rotation and an optional mirror: never baked into the
-  B-rep, no scale. The mirror stays in T (checked on 2026-11-10, `crates/kernel/tests/part_model.rs`):
+  B-rep, no scale. The mirror stays in T (checked on 2026-11-10, `crates/kernel/tests/kernel/part_model.rs`):
   a part and its mirror image remain the same part.
 - A change to a part affects all its occurrences or only this one (the scope), after the solid
   operations of Smart Reshape (OpenCutList, `common_solid_boolean_apply_worker.rb`).

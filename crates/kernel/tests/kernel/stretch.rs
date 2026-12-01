@@ -162,7 +162,7 @@ fn a_bracket_stretches_beside_its_arc() {
     // A user's bracket, 480 long along X: straight up to x = 220, then a concave arc to 350 (its
     // circle reaches back to x = 76), and a round along its whole length whose NURBS net runs
     // along u. The cutter at x ≈ 115 crosses only straight matter.
-    let record = serde_json::from_str(include_str!("fixtures/bracket-round-along-u.json")).unwrap();
+    let record = serde_json::from_str(include_str!("../fixtures/bracket-round-along-u.json")).unwrap();
     let bracket = Solid::from_record(record);
     let volume = |s: &Solid| s.volume().unwrap();
     // Its section at the cutter, mm².
@@ -181,7 +181,7 @@ fn upright_splines_keep_their_ends_on_their_knots() {
     // A user's part whose edges along the axis are degree-1 splines (SolidCore's prism uprights).
     // Lengthened, an edge's interval and knots must end on the same number: one ulp apart, the
     // interval left the curve's natural domain and the kernel refused the record.
-    let record = serde_json::from_str(include_str!("fixtures/foot-upright-splines.json")).unwrap();
+    let record = serde_json::from_str(include_str!("../fixtures/foot-upright-splines.json")).unwrap();
     let foot = Solid::from_record(record);
     let x = Stretch::new(DVec3::NEG_Y, vec![-169.82631660309173], vec![-395.61269526791114, 0.0]).unwrap();
     let (lo, hi) = x.extent(&foot).unwrap();

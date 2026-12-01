@@ -375,7 +375,7 @@ the record back into the kernel, which checks its geometry; a refusal cancels th
   an end, compressed past it) is refused, `StretchError::Overlaps`, for any caller: what lies
   wholly in a section only moves, the two would run through each other and the record be no
   solid. The tool stops 1 mm before.
-- **Checked at random** (`crates/kernel/tests/stretch_fuzz.rs`): shapes (boards, fillets, arc
+- **Checked at random** (`crates/kernel/tests/kernel/stretch_fuzz.rs`): shapes (boards, fillets, arc
   sides, holes, bores, carved arcs, cylinders, spheres, rounds, chamfers) placed anyhow,
   stretched along their own axes (axis noise included) or any, as placed or in their own frame,
   numbers drawn: each result either refused or read back, its volume moved as the moves, its mesh

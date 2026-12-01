@@ -1,5 +1,5 @@
 //! How many triangles a real model's display costs, and where they come from (ignored; run
-//! with `BENCH_STEP=<file.step> cargo test -p skraft-kernel --release --test mesh_budget
+//! with `BENCH_STEP=<file.step> cargo test --workspace --release --test kernel mesh_budget
 //! -- --ignored --nocapture`).
 
 use std::collections::BTreeMap;
