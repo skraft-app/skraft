@@ -1081,8 +1081,6 @@ panel:
       board_foot: "fbm"
       piece: "piece"
     defaults: "Defaults"
-    defaults_save_tip: "Save these values as the category's defaults"
-    defaults_apply_tip: "Take the category's defaults again"
     kind:
       coat: "Coat"
       sequence: "Sequence"
@@ -1162,7 +1160,6 @@ toast:
   prefs_not_saved: "Preferences not saved"
   control_failed: "Control channel unavailable"
   command_unknown: "Unknown command “%{id}”"
-  material_defaults_saved: "Defaults of « %{kind} » saved"
   command_unavailable: "“%{id}” is not available now"
   with_detail: "%{title}: %{detail}"
 

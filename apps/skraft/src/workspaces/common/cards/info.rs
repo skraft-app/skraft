@@ -121,7 +121,7 @@ fn dims(lo: DVec3, hi: DVec3, units: &Units) -> String {
 /// What is selected: an occurrence (a part, an assembly), a guide; a part open, a body or a
 /// group of its bodies, in it or in the group open (docs/model/bodies.md) — nothing shown for the part itself,
 /// the selection empty.
-pub fn info(ui: &mut egui::Ui, editor: &Editor, name: &str, actions: &mut Vec<Action>) {
+pub fn info(ui: &mut egui::Ui, editor: &Editor, presets: &crate::presets::Presets, name: &str, actions: &mut Vec<Action>) {
     let doc = editor.document();
     let units = &doc.settings().units;
     // A component chosen in the library, its occurrence carried at the cursor too
@@ -131,7 +131,7 @@ pub fn info(ui: &mut egui::Ui, editor: &Editor, name: &str, actions: &mut Vec<Ac
     }
     // A material chosen in its card, over the selection it keeps (docs/ui/catalog.md).
     if let Some(m) = editor.chosen_material() {
-        return material_info(ui, editor, m, actions);
+        return material_info(ui, editor, presets, m, actions);
     }
     // A part or a guide of an assembly selected at any depth (« Parts », docs/tools/selection.md):
     // shown as in its own assembly; several, or a part's guide, counted.

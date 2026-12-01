@@ -36,8 +36,13 @@ over the app's values, it takes theirs.
 `Preferences::presets` (`presets::Presets`): per **dictionary**, a kind of action's settings
 (`Preset::DICTIONARY`: `cutting`, `export`), a `Dictionary` — `mine`, the user's defaults;
 `named`, the named presets by name (the cutting plan's: `cutting`,
-[Parts list](parts-list.md#a-groups-cutting-plan); the export's: `export`, [Export](../io/export.md)); `last`, the last run's settings when they are not the
-project's. An empty dictionary is dropped, and empty presets leave the preferences file as it
+[Parts list](parts-list.md#a-groups-cutting-plan); the export's: `export`, [Export](../io/export.md);
+a material type's: `material.<kind>`, [Catalog cards](catalog.md)); `last`, the last run's settings when they are not the
+project's. A dictionary may be named at run time (`Dict`, `names_in`, `mine_in`, `handle_in`), its app
+values given by its caller: a material type's, OpenCutList's workshop values of that type
+(`Preferences::material_origin`). The material types' defaults an older build kept
+(`Preferences::material_defaults`, a map by type) are read once into their « Mes valeurs par
+défaut », unless set since, and never written again. An empty dictionary is dropped, and empty presets leave the preferences file as it
 was.
 
 **The project's keys never go into a preset** (`Preset::PROJECT_KEYS`, top level: a cutting
