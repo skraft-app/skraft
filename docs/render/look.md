@@ -136,7 +136,12 @@ symbols the code writes, and of Greek.
   the direction, the allowances they share —, the rest dropped (`TypeSpec::converted`); an
   item never changes family, which the types themselves ensure. In the file, each table's item
   carries its type and fields beside its name (`{"name": …, "type": "sheet", "thicknesses":
-  […]}`); one whose type is not its table's family's is refused.
+  […]}`); one whose type is not its table's family's is refused. A material or a covering also
+  has its **prices and densities** beside its type (`rates`: `Rated<Price>`, `Rated<Density>`,
+  a default and values at its standards, in OpenCutList's units — per m³, ft³, board foot, m²,
+  ft², m, ft, piece; a mass in kg or lb —, brought to a value per mm³ of stock by
+  `Per::per_mm3`; `SetMaterialRates`), kept when its type changes; the document's currency
+  is its settings' (`Settings::currency`, ISO 4217, « EUR » by default).
 - **Where they go** (`Family`), on the part's definition, so every occurrence shows them; an
   assembly has none:
 

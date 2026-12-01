@@ -46,7 +46,19 @@ colours, picture, interaction, section headers.
   length x width, « Sections » width x thickness, « Longueurs », « Largeurs »), an edge's or a
   veneer's « Épaisseur », the « Surcote » of each of its dimensions, « Sens »; « Valeurs par
   défaut »: keep these as the type's (`Action::SaveMaterialDefaults`, handle
-  `info:material_defaults_save`) or take them again (`info:material_defaults_apply`); a coat's « Mode » (« Couvrant », « Teintant ») and
+  `info:material_defaults_save`) or take them again (`info:material_defaults_apply`); a
+  material's or a covering's « Prix » and « Masse volumique », each as OpenCutList's editor of
+  standard attributes (`rated_rows`): a row « Par défaut », then a row per value given at a
+  standard — its key chosen in a list (a thickness, a section, a width, a format, or one with a
+  format or a length: « 18 / 2500 x 1250 »; each key once), its amount, its unit, its « × » —,
+  then « Ajouter » (handle `info:rate_add:price`, `:density`), which opens a row at the first key
+  free, kept once its amount is typed. The units a row offers are those its key gives meaning
+  to (`per_offered`): per piece or per length only where the key tells the stock to the piece (a
+  sheet with its format, a bar with its length, a veneer's format), the metric ones first, the
+  piece with them, a line, the imperial ones last (handle `info:rate_unit:<price|density>:<row>`); a density's mass in its unit's system, never mixed
+  (kg over m³, m², m or the piece; lb over ft³, board foot, ft², ft or the piece, last), as
+  OpenCutList offers them; a new price per its type's
+  measure (a sheet's area, solid wood's volume, a bar's length, a generic item the piece); a coat's « Mode » (« Couvrant », « Teintant ») and
   « Intensité » (%); a sequence's « Couches »: « Ajouter une couche » (among the coats, laid on top),
   then its coats as they lie, the top one first, each moved up or down or taken out; a finish's
   « Couleur » but for a sequence; a material's or a covering's « Aspect », its colour and its texture side by

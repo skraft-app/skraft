@@ -244,6 +244,13 @@ fn samples() -> Vec<Sample> {
         // The catalog of materials (docs/render/look.md).
         |_| Operation::AddMaterial { name: "Chêne".into(), color: [180, 140, 90], kind: Some(MaterialKind::Solid), spec: None },
         |h| Operation::SetMaterialKind { material: oak(h), kind: MaterialKind::Sheet, defaults: None },
+        |h| Operation::SetMaterialRates {
+            material: oak(h),
+            rates: Rates {
+                prices: Rated { default: Some(Price { amount: 1200.0, per: Per::M3 }), by_std: Vec::new() },
+                densities: Rated { default: Some(Density { value: 700.0, mass: MassUnit::Kg, per: Per::M3 }), by_std: Vec::new() },
+            },
+        },
         |h| Operation::SetMaterialSpec {
             material: oak(h),
             spec: TypeSpec::Material(MaterialSpec::Solid {

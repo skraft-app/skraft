@@ -33,7 +33,7 @@ model.skraft
   ([Tape measure and guides](../tools/tape-measure.md)), the drawing's presentations, sheets and compositions
   ([Drawing](../ui/drawing.md)), the catalog (`catalog`: its three tables, `materials`,
   `coverings`, `finishes`), the settings
-  (`settings`; missing: default values). Its solids are the **names** of their entries. Indented,
+  (`settings`: display, units, the prices' `currency`; missing: default values). Its solids are the **names** of their entries. Indented,
   arrays of plain values on one line (`"transform": [1.0, 0.0, …]`): read with `unzip -p
   model.skraft document.json`.
 - **`view.json`** (`FileView`): how the file was last seen, not part of the document — the

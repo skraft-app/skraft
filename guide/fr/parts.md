@@ -46,9 +46,11 @@ quantité. Les articles achetés, puis les pièces sans matière, viennent à la
 
 En tête de liste, le « Récapitulatif » reprend chaque groupe sur une ligne : son nombre de pièces
 et ce qu'il faut acheter, la surface d'un panneau, le volume d'un bois massif, la longueur d'un
-profilé. Un clic sur la ligne, ou sur sa flèche, amène à son tableau. L'œil, à côté de la flèche
-ou au début du titre du tableau, masque le groupe ; il n'en reste que le titre, grisé, et un
-second clic le montre de nouveau.
+profilé, surcotes comprises. Quand ses matières ont un [prix ou une masse
+volumique](materials.md), il donne aussi la masse et le coût de chaque groupe, et leur total.
+Un clic sur la ligne, ou sur sa flèche, amène à son tableau. L'œil, à côté de la flèche ou au
+début du titre du tableau, masque le groupe ; il n'en reste que le titre, grisé, et un second
+clic le montre de nouveau.
 
 La dimension standard vient de la [catégorie de la matière](materials.md) : l'épaisseur d'un
 panneau, la section d'un profilé, l'épaisseur brute d'un bois massif (la plus petite qui couvre la

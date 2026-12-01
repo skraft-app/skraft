@@ -4,7 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{Family, Id, MaterialKind, Texture};
+use super::{Family, Id, MaterialKind, Rates, Texture};
 
 /// Allowances along a length and a width (mm): what is added to a part to cut it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -195,12 +195,13 @@ pub enum FinishSpec {
     },
 }
 
-/// An item by family, then by type: a material's or a covering's texture beside its type, a
-/// finish without one.
+/// An item by family, then by type: a material's or a covering's texture and its prices and
+/// densities beside its type (kept when its type changes, its keys its standards), a finish
+/// without them.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Spec {
-    Material { texture: Option<Texture>, kind: MaterialSpec },
-    Covering { texture: Option<Texture>, kind: CoveringSpec },
+    Material { texture: Option<Texture>, kind: MaterialSpec, rates: Rates },
+    Covering { texture: Option<Texture>, kind: CoveringSpec, rates: Rates },
     Finish(FinishSpec),
 }
 
@@ -490,8 +491,8 @@ impl Spec {
     /// `spec`, without a texture.
     pub fn new(spec: TypeSpec) -> Spec {
         match spec {
-            TypeSpec::Material(kind) => Spec::Material { texture: None, kind },
-            TypeSpec::Covering(kind) => Spec::Covering { texture: None, kind },
+            TypeSpec::Material(kind) => Spec::Material { texture: None, kind, rates: Rates::default() },
+            TypeSpec::Covering(kind) => Spec::Covering { texture: None, kind, rates: Rates::default() },
             TypeSpec::Finish(f) => Spec::Finish(f),
         }
     }
@@ -528,6 +529,23 @@ impl Spec {
             (Spec::Covering { kind, .. }, TypeSpec::Covering(k)) => *kind = k,
             (Spec::Finish(f), TypeSpec::Finish(k)) => *f = k,
             _ => return false,
+        }
+        true
+    }
+
+    /// A material's or a covering's prices and densities.
+    pub fn rates(&self) -> Option<&Rates> {
+        match self {
+            Spec::Material { rates, .. } | Spec::Covering { rates, .. } => Some(rates),
+            Spec::Finish(_) => None,
+        }
+    }
+
+    /// Sets them; false (nothing changed) for a finish.
+    pub fn set_rates(&mut self, r: Rates) -> bool {
+        match self {
+            Spec::Material { rates, .. } | Spec::Covering { rates, .. } => *rates = r,
+            Spec::Finish(_) => return false,
         }
         true
     }

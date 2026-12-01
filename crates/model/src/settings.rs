@@ -12,6 +12,35 @@ use skraft_i18n::t;
 pub struct Settings {
     pub display: Display,
     pub units: Units,
+    /// The currency of the materials' prices (docs/decisions/0064-material-standards-and-parts-list-groups.md):
+    /// ISO 4217 (« EUR »); one per document, the prices carry an amount alone.
+    pub currency: Currency,
+}
+
+/// A document's currency, an ISO 4217 code.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct Currency(pub String);
+
+impl Default for Currency {
+    fn default() -> Self {
+        Currency("EUR".to_owned())
+    }
+}
+
+impl Currency {
+    /// The currencies offered, their codes.
+    pub const OFFERED: [&'static str; 6] = ["EUR", "USD", "GBP", "CHF", "CAD", "AUD"];
+
+    /// Its symbol as shown after an amount: « € », « $ »…, else its code.
+    pub fn symbol(&self) -> &str {
+        match self.0.as_str() {
+            "EUR" => "€",
+            "USD" | "CAD" | "AUD" => "$",
+            "GBP" => "£",
+            other => other,
+        }
+    }
 }
 
 /// The display style.

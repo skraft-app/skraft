@@ -69,8 +69,13 @@ placed, in which material, of which size, how many.
   its block (« Aller au groupe »), its eye —, its count (« Qté »), its total in its column (« Surface »,
   « Volume », « Longueur », each shown when a group has one, its unit in its header: m², m³ at
   three decimals, m — ft², ft³, ft in inches or feet; a sheet's area, solid wood's volume at its
-  rough thickness, a profile's length). A click on a row, but on a mini-tool, does as its arrow,
-  the default: the list scrolls to its block.
+  rough thickness, a profile's length — all at the cutting dimensions, the parts and their
+  allowances, as OpenCutList's cutting totals), its mass (« Masse (kg) ») and cost (« Coût (€) »,
+  the document's currency), each shown when a group has one: its stock's volume times its
+  material's density and price at its standard (`share_of`, docs/decisions/0064); a last row
+  « Total » sums the masses and the costs. A click on a row, but on a mini-tool, does as its
+  arrow, the default: the list scrolls to its block. Wider than the list, it scrolls sideways on
+  its own, as a block.
 - **Hidden** (the eye, in the summary or the block's title): the block dimmed, its title alone,
   its row in the summary weak with a struck eye; per document, for the session
   (`PartsListState::hidden`). **Why:** OpenCutList's, a group set aside rather than folded; it

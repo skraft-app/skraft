@@ -17,7 +17,7 @@ use glam::DVec3;
 use skraft_i18n::t;
 use skraft_model::kernel::Solid;
 use skraft_model::{
-    ComponentKind, Document, EntityPath, FastMap, FastSet, Fit, Id, MaterialSpec, Operation, Spec, StdDim, TypeSpec, Units,
+    ComponentKind, Document, EntityPath, FastMap, FastSet, Fit, Id, MaterialSpec, Operation, Spec, Std, StdDim, TypeSpec, Units,
 };
 use skraft_tools::Editor;
 
@@ -108,9 +108,14 @@ pub struct Group {
     /// allowances, none when it has none.
     pub cut: Option<[f64; 2]>,
     pub rows: Vec<Row>,
-    /// What it takes, its stock's measure: a sheet's area, solid wood's volume (at its rough
-    /// thickness), a profile's length (mm², mm³, mm); none for what is counted by the piece.
+    /// What it takes, its stock's measure, at the cutting dimensions (the parts and their
+    /// allowances, as OpenCutList's cutting totals): a sheet's area, solid wood's volume (at its
+    /// rough thickness), a profile's length (mm², mm³, mm); none for what is counted by the piece.
     pub total: Option<Total>,
+    /// Its mass (kg) and cost (the document's currency), from its material's densities and
+    /// prices at its standard: none without them.
+    pub mass: Option<f64>,
+    pub cost: Option<f64>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -154,16 +159,16 @@ pub fn groups(doc: &Document, rows: Vec<Row>, tolerance: f64) -> Vec<Group> {
             }
             (a, b) => a == b,
         };
-        let measure = total_of(spec.map(|(_, s)| s), &kind, &row);
+        let (category, cut) = category_of(spec.map(|(_, s)| s), row.article);
+        let share = share_of(spec.map(|(_, s)| s), &kind, cut, &row, tolerance);
         match out.iter_mut().find(|g| same(&g.kind)) {
             Some(g) => {
-                g.total = add(g.total, measure);
+                g.total = add(g.total, share.total);
+                g.mass = sum(g.mass, share.mass);
+                g.cost = sum(g.cost, share.cost);
                 g.rows.push(row);
             }
-            None => {
-                let (category, cut) = category_of(spec.map(|(_, s)| s), row.article);
-                out.push(Group { kind, category, cut, rows: vec![row], total: measure })
-            }
+            None => out.push(Group { kind, category, cut, rows: vec![row], total: share.total, mass: share.mass, cost: share.cost }),
         }
     }
     let text = skraft_tools::search::NameKey::new;
@@ -253,19 +258,56 @@ fn dim_key(d: StdDim) -> [f64; 2] {
     }
 }
 
-/// A row's share of its group's total: its occurrences' area, volume or length.
-fn total_of(spec: Option<&Spec>, kind: &GroupKind, row: &Row) -> Option<Total> {
-    let [l, w, t] = row.dims?;
+/// What a row adds to its group: its stock measure, mass and cost.
+struct Share {
+    total: Option<Total>,
+    mass: Option<f64>,
+    cost: Option<f64>,
+}
+
+/// A row's share of its group's totals, its occurrences' (docs/decisions/0064-material-standards-and-parts-list-groups.md):
+/// the stock they take at their cutting dimensions (`cut`: the allowances along their length
+/// and width) — a sheet's area at its thickness, solid wood's volume at its rough thickness, a
+/// profile's length at its section, a generic part's own volume —, its mass and cost from the
+/// material's densities and prices at the group's standard, the stock's dimensions bringing
+/// each to a value per mm³ (a sheet's first format, a profile's first length, a generic part
+/// its own box: a price per piece is a price per part).
+fn share_of(spec: Option<&Spec>, kind: &GroupKind, cut: Option<[f64; 2]>, row: &Row, tolerance: f64) -> Share {
+    let none = Share { total: None, mass: None, cost: None };
+    let (Some([l, w, t]), Some(Spec::Material { kind: material, rates, .. })) = (row.dims, spec) else { return none };
     let n = row.quantity() as f64;
-    let rough = match kind {
-        GroupKind::Material { dim: StdDim::Thickness(x), .. } => *x,
-        _ => t,
+    let [cl, cw] = cut.map_or([l, w], |[a, b]| [l + a, w + b]);
+    let std = match kind {
+        GroupKind::Material { dim, .. } => *dim,
+        _ => StdDim::None,
     };
-    match spec? {
-        Spec::Material { kind: MaterialSpec::Sheet { .. }, .. } => Some(Total::Area(n * l * w)),
-        Spec::Material { kind: MaterialSpec::Solid { .. }, .. } => Some(Total::Volume(n * l * w * rough)),
-        Spec::Material { kind: MaterialSpec::Profile { .. }, .. } => Some(Total::Length(n * l)),
-        _ => None,
+    // The stock's measure, its key, its dimensions (thickness, width, length), the volume taken.
+    let (total, key, stock, volume) = match (material, std) {
+        (MaterialSpec::Sheet { formats, .. }, StdDim::Thickness(th)) => {
+            let format = formats.first().copied();
+            (Some(Total::Area(n * cl * cw)), Std::Thickness(th), [Some(th), format.map(|f| f[1]), format.map(|f| f[0])], n * cl * cw * th)
+        }
+        (MaterialSpec::Solid { .. }, StdDim::Thickness(rough)) => {
+            (Some(Total::Volume(n * cl * cw * rough)), Std::Thickness(rough), [Some(rough), None, None], n * cl * cw * rough)
+        }
+        (MaterialSpec::Profile { lengths, .. }, StdDim::Section([sw, st])) => {
+            (Some(Total::Length(n * cl)), Std::Section([sw, st]), [Some(st), Some(sw), lengths.first().copied()], n * cl * sw * st)
+        }
+        // A generic material: the part itself, its default value alone.
+        _ => (None, Std::Thickness(t), [Some(t), Some(w), Some(l)], n * l * w * t),
+    };
+    Share {
+        total,
+        mass: rates.kg_per_mm3(key, None, tolerance, stock).map(|k| k * volume),
+        cost: rates.price_per_mm3(key, None, tolerance, stock).map(|p| p * volume),
+    }
+}
+
+fn sum(a: Option<f64>, b: Option<f64>) -> Option<f64> {
+    match (a, b) {
+        (Some(x), Some(y)) => Some(x + y),
+        (x, None) => x,
+        (None, y) => y,
     }
 }
 
@@ -623,8 +665,30 @@ fn summary(
         }
     }
     kinds.sort_by_key(|(k, _)| *k);
-    let last_col = kinds.len() + 1;
-    let body =
+    // The mass and the cost, when a group has them; their totals in a last row.
+    let has_mass = groups.iter().any(|g| g.mass.is_some());
+    let has_cost = groups.iter().any(|g| g.cost.is_some());
+    let currency = editor.document().settings().currency.symbol().to_owned();
+    let mut extra: Vec<String> = Vec::new();
+    if has_mass {
+        extra.push(t!("parts_list.summary_column.mass"));
+    }
+    if has_cost {
+        extra.push(t!("parts_list.summary_column.cost", currency = currency));
+    }
+    let totals_row = has_mass || has_cost;
+    let rows = groups.len() + usize::from(totals_row);
+    let money = |x: f64| skraft_i18n::number(&format!("{x:.2}"));
+    let last_col = kinds.len() + extra.len() + 1;
+    // Its least width: its columns'; narrower, it scrolls sideways on its own, as a block.
+    let spacing = ui.spacing().item_spacing.x;
+    let least = NAME_WIDTH
+        + 48.0
+        + QUANTITY_WIDTH
+        + kinds.iter().map(|(_, h)| h).chain(&extra).map(|h| width_of(h.clone())).sum::<f32>()
+        + (kinds.len() + extra.len() + 2) as f32 * spacing
+        + 16.0;
+    let mut table =
         |ui: &mut egui::Ui| {
             let clip = ui.clip_rect();
             let mut table = TableBuilder::new(ui)
@@ -636,13 +700,14 @@ fn summary(
                 .cell_layout(Layout::left_to_right(Align::Center))
                 .column(TableColumn::remainder().at_least(NAME_WIDTH + 48.0).clip(true))
                 .column(TableColumn::exact(QUANTITY_WIDTH));
-            for (_, header) in &kinds {
+            for header in kinds.iter().map(|(_, h)| h).chain(&extra) {
                 table = table.column(TableColumn::exact(width_of(header.clone())));
             }
             table
                 .header(HEADER_HEIGHT, |mut header| {
                     let mut titles = vec![t!("parts_list.summary_column.group"), t!("parts_list.column.quantity")];
                     titles.extend(kinds.iter().map(|(_, h)| h.clone()));
+                    titles.extend(extra.iter().cloned());
                     for (i, text) in titles.into_iter().enumerate() {
                         header.col(|ui| {
                             grid(ui, clip, i == last_col, false);
@@ -657,9 +722,34 @@ fn summary(
                     }
                 })
                 .body(|body| {
-                    body.rows(ROW_HEIGHT, groups.len(), |mut row| {
+                    body.rows(ROW_HEIGHT, rows, |mut row| {
                         let k = row.index();
-                        let bottom = k + 1 == groups.len();
+                        let bottom = k + 1 == rows;
+                        // The totals' row: the mass and the cost summed, in bold.
+                        if k == groups.len() {
+                            let total = |f: fn(&Group) -> Option<f64>| groups.iter().filter_map(f).sum::<f64>();
+                            let mut cells = vec![(t!("parts_list.summary_total"), false), (String::new(), true)];
+                            cells.extend(kinds.iter().map(|_| (String::new(), true)));
+                            if has_mass {
+                                cells.push((money(total(|g| g.mass)), true));
+                            }
+                            if has_cost {
+                                cells.push((money(total(|g| g.cost)), true));
+                            }
+                            let n = cells.len();
+                            for (i, (text, right)) in cells.into_iter().enumerate() {
+                                row.col(|ui| {
+                                    grid(ui, clip, i + 1 == n, true);
+                                    let layout =
+                                        if right { Layout::right_to_left(Align::Center) } else { Layout::left_to_right(Align::Center) };
+                                    ui.with_layout(layout, |ui| {
+                                        ui.add_space(CELL_PAD);
+                                        ui.add(egui::Label::new(bold(ui, &text)).selectable(false));
+                                    });
+                                });
+                            }
+                            return;
+                        }
                         let g = &groups[k];
                         let key = g.key();
                         let shown = !hidden.contains(&key);
@@ -678,13 +768,14 @@ fn summary(
                                 }
                                 ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                                     swatch(ui, editor, g);
+                                    // Before the title, which may be cut: never over the tools.
+                                    if matches!(g.kind, GroupKind::Material { fit: Fit::Off, .. }) {
+                                        warning(ui, t!("parts_list.group.off_tip"));
+                                    }
                                     let (name, dim) = title(g, units);
                                     let text = dim.map_or(name.clone(), |d| t!("parts_list.group.title", material = name, dim = d));
                                     let r = ui.add(egui::Label::new(ink(text)).selectable(false).truncate());
                                     crate::kit::handles::publish(|| format!("parts_list_summary:{k}"), r.rect);
-                                    if matches!(g.kind, GroupKind::Material { fit: Fit::Off, .. }) {
-                                        warning(ui, t!("parts_list.group.off_tip"));
-                                    }
                                 });
                             });
                         });
@@ -692,6 +783,12 @@ fn summary(
                         cells.extend(kinds.iter().map(|(kind, _)| {
                             g.total.filter(|t| total_kind(*t) == *kind).map_or(String::new(), |t| total_value(t, units).0)
                         }));
+                        if has_mass {
+                            cells.push(g.mass.map_or(String::new(), money));
+                        }
+                        if has_cost {
+                            cells.push(g.cost.map_or(String::new(), money));
+                        }
                         let n = cells.len();
                         for (i, text) in cells.into_iter().enumerate() {
                             row.col(|ui| {
@@ -710,6 +807,16 @@ fn summary(
                     });
                 });
         };
+    let body = |ui: &mut egui::Ui| {
+        if ui.available_width() < least {
+            egui::ScrollArea::horizontal().id_salt("parts_list_summary_scroll").show(ui, |ui| {
+                ui.set_width(least);
+                table(ui)
+            });
+        } else {
+            table(ui)
+        }
+    };
     let r = crate::kit::widgets::band_block(ui, None, crate::kit::widgets::BlockLook::Strong, heading, body);
     crate::kit::handles::publish(|| "parts_list_summary".to_owned(), r.rect);
 }

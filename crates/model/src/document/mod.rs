@@ -25,6 +25,7 @@ mod material;
 mod part;
 mod path;
 mod placed;
+mod price;
 mod spec;
 
 pub use assembly::*;
@@ -34,6 +35,7 @@ pub use material::*;
 pub use part::*;
 pub use path::*;
 pub use placed::*;
+pub use price::*;
 pub use spec::*;
 
 /// A stable identifier, from one counter: unique across a document for components, within

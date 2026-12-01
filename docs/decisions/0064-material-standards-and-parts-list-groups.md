@@ -2,7 +2,8 @@
 
 - Status: accepted (2026-11-30; step 1 built: the typed items, their fields edited, the
   defaults per type, OpenCutList's standards read from SketchUp files; step 2 built 2026-12-01:
-  the parts list grouped)
+  the parts list grouped; step 3 built 2026-12-01: prices and densities, beside the type rather
+  than in it — see *Step 3*)
 - Design: [Parts list](../ui/parts-list.md), [Palette and materials](../render/look.md#palette-and-materials),
   [Data model](../model/data-model.md)
 - Follows [0057](0057-materials-on-the-definition-typed-sources.md); ground for
@@ -138,6 +139,21 @@ plan's default stock, unlimited.
 
 Later, with their own decision: cut prices, OpenCutList's `raw_estimated` and multiplier (the
 estimate), the shared library of materials, coverings in the list.
+
+### Step 3: where the prices and densities went
+
+Built on 2026-12-01, the prices and densities sit **beside the type, on the material or the
+covering** (`Spec::Material { texture, kind, rates }`), not in each type's variant: a generic
+material may then have a price too (per piece: a price per part), and they are kept when the
+type changes, their keys standards that may still apply. Their keys are typed standards
+(`Std`: a thickness, a section, a width, a format, a length), a first part and maybe a second
+(`AtStd { key, then, value }`), looked up as decided. A group's mass and cost are its stock's
+volume at its cutting dimensions times the value per mm³ at its standard, the stock's
+dimensions converting it (a sheet's first format, a profile's first length, a generic part its
+own box). The entity info edits them as OpenCutList's editor of standard attributes: a default,
+then rows added at chosen keys, first parts or whole keys (a thickness and a format), each its
+unit; a density per standard matters when it is given per length, area or piece (a tube's kg/m
+by section, a sheet's kg/m² by thickness), seldom per m³ — rows only when added keep it light.
 
 ## Alternatives considered
 

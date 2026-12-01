@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::props::Props;
 use crate::{Error, FastMap, FastSet, Result};
 
-use super::{BlendMode, ComponentKind, CoveringSpec, Document, FinishSpec, Id, MaterialSpec, Spec, TypeSpec};
+use super::{BlendMode, ComponentKind, CoveringSpec, Document, FinishSpec, Id, MaterialSpec, Rates, Spec, TypeSpec};
 
 /// The three families of the « Matières » card, each a table of the document
 /// (docs/decisions/0057-materials-on-the-definition-typed-sources.md), and where each goes on a
@@ -177,6 +177,8 @@ struct Item<K> {
     texture: Option<Texture>,
     #[serde(default, skip_serializing_if = "Props::is_empty")]
     props: Props,
+    #[serde(default, skip_serializing_if = "Rates::is_empty")]
+    rates: Rates,
     #[serde(flatten)]
     kind: K,
 }
@@ -198,13 +200,23 @@ impl From<CatalogFile> for Catalog {
         for (id, i) in f.materials {
             c.insert(
                 id,
-                Material { name: i.name, color: i.color, props: i.props, spec: Spec::Material { texture: i.texture, kind: i.kind } },
+                Material {
+                    name: i.name,
+                    color: i.color,
+                    props: i.props,
+                    spec: Spec::Material { texture: i.texture, kind: i.kind, rates: i.rates },
+                },
             );
         }
         for (id, i) in f.coverings {
             c.insert(
                 id,
-                Material { name: i.name, color: i.color, props: i.props, spec: Spec::Covering { texture: i.texture, kind: i.kind } },
+                Material {
+                    name: i.name,
+                    color: i.color,
+                    props: i.props,
+                    spec: Spec::Covering { texture: i.texture, kind: i.kind, rates: i.rates },
+                },
             );
         }
         for (id, i) in f.finishes {
@@ -220,11 +232,11 @@ impl From<Catalog> for CatalogFile {
         for (id, m) in c.materials.into_iter().chain(c.coverings).chain(c.finishes) {
             let Material { name, color, props, spec } = m;
             match spec {
-                Spec::Material { texture, kind } => {
-                    f.materials.insert(id, Item { name, color, texture, props, kind });
+                Spec::Material { texture, kind, rates } => {
+                    f.materials.insert(id, Item { name, color, texture, props, rates, kind });
                 }
-                Spec::Covering { texture, kind } => {
-                    f.coverings.insert(id, Item { name, color, texture, props, kind });
+                Spec::Covering { texture, kind, rates } => {
+                    f.coverings.insert(id, Item { name, color, texture, props, rates, kind });
                 }
                 Spec::Finish(kind) => {
                     f.finishes.insert(id, FinishItem { name, color, props, kind });
