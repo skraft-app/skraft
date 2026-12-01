@@ -5,9 +5,31 @@ code: [crates/model/src/tests/operations.rs, crates/model/src/tests/unsampled.tx
 
 # Tests
 
-`cargo test --workspace` is the whole suite. A crate's unit tests sit in its `src/` (a
-`tests/` module when they need the crate's inside), its tests through the public API in its
-`tests/` folder, one binary per crate (each binary links the whole kernel).
+`cargo nextest run --workspace` is the whole suite (`cargo test --workspace` runs the same
+tests, more slowly). A crate's unit tests sit in its `src/` (a `tests/` module when they need the
+crate's inside), its tests through the public API in its `tests/` folder, one binary per crate
+(`tests/<crate>/main.rs` and its modules: each binary links the whole kernel).
+
+## Running them
+
+- **While working**: the tests of the topic only, by name — `cargo nextest run --workspace
+  stretch` (always `--workspace`: `-p` rebuilds SolidCore, [Crates](README.md)).
+- **Before a merge**: the whole suite, with `cargo fmt --all -- --check` and `cargo clippy
+  --workspace --all-targets -- -D warnings`, once, on the tree that lands on `main` — the
+  branch's when `main` has not moved since the branch left it, else the merge's, before
+  pushing. A tree already checked is not checked again.
+- **On a pull request**: the same, in CI (`.github/workflows/checks.yml`).
+
+nextest runs every test in a process of its own, all side by side, where `cargo test` runs the
+binaries one after another: the suite takes the time of its CPU over the cores, not the sum of
+its binaries. A test over 2 s is flagged `SLOW` (`.config/nextest.toml`): split it — the stretch
+fuzz shares its cases among 8 tests — or make it lighter. No doctests (`doctest = false` in each
+crate): a doc example is not run; a test that has no test is turned off (`test = false`), an
+empty binary costing its build all the same.
+
+**Why** nextest: on 2026-11-30, 1150 tests ran in 54 s under `cargo test` (31 binaries in
+turn, doctests compiled for none), in 14 s under nextest. The build after a change is the rest
+(12 to 16 s), the whole tree's when the cache is cold (`main` moved: 1 to 2.5 min).
 
 **Why** inventories besides the tests: counting what tests name says little here — nearly every
 operation and protocol method is already named in some test. What holds is a list of what

@@ -226,8 +226,9 @@ browser reads long text better.
 
 ## Running them
 
-- `cargo test --workspace`: `apps/guide/tests/guide/scenarios.rs` plays every scenario headless and
-  checks the images' names are unique; `apps/guide/tests/guide/pages.rs` makes the [checks](#checks).
+- `cargo nextest run --workspace -E 'package(skraft-guide)'`:
+  `apps/guide/tests/guide/scenarios.rs` plays every scenario headless and checks the images'
+  names are unique; `apps/guide/tests/guide/pages.rs` makes the [checks](#checks).
 - `cargo run -p skraft-guide -- check [scenario…]`: the same, saying which step fails.
 - `cargo run -p skraft-guide -- show <scenario>`: headless, each call's answer printed — to
   write a scenario (where a click lands, what a step made).

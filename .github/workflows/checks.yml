@@ -37,5 +37,10 @@ jobs:
       - name: Clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
+      # The tests side by side (docs/tests.md).
+      - uses: taiki-e/install-action@25f51f6b1bf4e18876107cece836f4f77ac17c8c # v2
+        with:
+          tool: cargo-nextest@0.9.152
+
       - name: Tests
-        run: cargo test --workspace --locked
+        run: cargo nextest run --workspace --locked

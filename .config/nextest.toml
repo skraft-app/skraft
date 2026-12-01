@@ -1,0 +1,8 @@
+# cargo-nextest (docs/tests.md): runs the test binaries side by side, where `cargo test` runs
+# them one after the other.
+
+[profile.default]
+# A test over 2 s is flagged SLOW: split it, or make it lighter.
+slow-timeout = { period = "2s" }
+# Every failure, not the first only.
+fail-fast = false

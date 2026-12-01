@@ -34,8 +34,8 @@ The guide's pages are written in French (`guide/fr/`), the reference. A translat
    from `../images/<language>/`; their alt text translated. Keys named by their platform
    names (Option on Mac, Ctrl elsewhere).
 6. **Check.** `cargo run -q -p skraft-guide -- status <language>` says `ok` for every page;
-   `cargo test --workspace` passes (`apps/guide/tests/guide/translations.rs`, `pages.rs`: the
-   quoted words, the images).
+   `cargo nextest run --workspace -E 'package(skraft-guide)'` passes
+   (`apps/guide/tests/guide/translations.rs`, `pages.rs`: the quoted words, the images).
 7. **Images.** `scripts/guide-shots.sh --language <language>` makes them in
    `guide/images/<language>/` (the app launched in that language). Look at one or two.
 8. **Report** to the user what was translated (pages, segments) and what to read. Do not
