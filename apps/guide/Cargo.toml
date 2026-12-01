@@ -8,10 +8,14 @@ publish.workspace = true
 
 [lib]
 name = "skraft_guide"
+# No doctests: a doc example is not run, the tests are in the code (docs/tests.md).
+doctest = false
 
 [[bin]]
 name = "skraft-guide"
 path = "src/main.rs"
+# No tests of its own: they are in the library.
+test = false
 
 [dependencies]
 skraft-control = { workspace = true, features = ["engine"] }

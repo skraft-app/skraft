@@ -10,6 +10,10 @@ publish.workspace = true
 # `Document::apply` / `History::apply`, running the kernel in place (tests, tools).
 engine = ["skraft-kernel/engine"]
 
+[lib]
+# No doctests: a doc example is not run, the tests are in the code (docs/tests.md).
+doctest = false
+
 [dependencies]
 skraft-i18n.workspace = true
 skraft-kernel.workspace = true

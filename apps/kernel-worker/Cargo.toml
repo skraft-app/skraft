@@ -8,6 +8,9 @@ publish.workspace = true
 
 [lib]
 crate-type = ["cdylib", "rlib"]
+# No tests yet (an empty test binary still costs its build): the first test drops this line.
+test = false
+doctest = false
 
 [dependencies]
 skraft-kernel = { workspace = true, features = ["engine"] }
