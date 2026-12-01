@@ -37,8 +37,10 @@ Choisie, la catégorie montre ses dimensions standard, celles que l'on trouve da
 ![Un panneau et ses dimensions standard](../images/fr/materials-01-standards.png)
 
 Une nouvelle catégorie part des **valeurs par défaut** de celle-ci : au début, celles
-d'OpenCutList. Sur la ligne « Valeurs par défaut », le premier bouton enregistre les valeurs du
-matériau comme valeurs par défaut de sa catégorie, le second les lui rend.
+d'OpenCutList. Sur la ligne « Valeurs par défaut », le menu « Préréglages » enregistre les
+valeurs du matériau dans « Mes valeurs par défaut » de sa catégorie, ou dans un préréglage nommé
+(« CP du fournisseur A »), et les lui rend d'un clic ; « Valeurs d'origine » reprend celles
+d'OpenCutList.
 
 ## Prix et masse volumique
 
