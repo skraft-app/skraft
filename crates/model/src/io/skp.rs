@@ -17,8 +17,8 @@ use web_time::Instant;
 
 use crate::Result;
 use crate::document::{
-    Allowance2, Allowance3, Assembly, Behavior, ComponentKind, CoveringSpec, Document, Family, Id, Material, MaterialKind, MaterialSpec,
-    Occurrence, StretchMask, TypeSpec,
+    Allowance2, Allowance3, Assembly, AtStd, Behavior, ComponentKind, CoveringSpec, Density, Document, Family, Id, MassUnit, Material,
+    MaterialKind, MaterialSpec, Occurrence, Per, Price, Rated, Rates, Std, StretchMask, TypeSpec,
 };
 use skraft_kernel::SkpImport;
 
@@ -111,6 +111,83 @@ fn ocl_spec(kind: MaterialKind, ocl: &[(String, String)]) -> Option<TypeSpec> {
     spec.normalized()
 }
 
+/// What OpenCutList's `std_prices` and `std_volumic_masses` give the type `kind`
+/// (docs/io/skp-import.md#materials): JSON lists of `{"val": "12.5 $_m2", "dim": "…"}`, `dim`
+/// none for the default, else the standard's key as OpenCutList writes it — numbers in inches,
+/// `;` between its parts, `x` in a section or a size; the unit a mass or a currency over m3,
+/// ft3, fbm, m2, ft2, m, ft or the piece (`i`, `p`). An entry that does not read is left out.
+fn ocl_rates(kind: MaterialKind, ocl: &[(String, String)]) -> Rates {
+    let text = |key: &str| ocl.iter().find(|(k, _)| k == key).map_or("", |(_, v)| v.as_str());
+    let entries = |key: &str| -> Vec<(Option<String>, String)> {
+        let Ok(serde_json::Value::Array(list)) = serde_json::from_str::<serde_json::Value>(text(key)) else { return Vec::new() };
+        list.iter()
+            .filter_map(|e| Some((e.get("dim").and_then(|d| d.as_str()).map(str::to_owned), e.get("val")?.as_str()?.to_owned())))
+            .collect()
+    };
+    let inches = |t: &str| t.trim().parse::<f64>().ok().map(|x| x * 25.4).filter(|x| x.is_finite() && *x > 0.0);
+    let pair = |t: &str| {
+        let (a, b) = t.split_once(['x', 'X'])?;
+        Some([inches(a)?, inches(b)?])
+    };
+    // A key's parts, by the type: (first, then).
+    let key = |dim: &str| -> Option<(Std, Option<Std>)> {
+        let parts: Vec<&str> = dim.split(';').collect();
+        let then = |f: &dyn Fn(&str) -> Option<Std>| parts.get(1).and_then(|p| f(p));
+        match kind {
+            MaterialKind::Solid => Some((Std::Thickness(inches(parts[0])?), None)),
+            MaterialKind::Sheet => Some((Std::Thickness(inches(parts[0])?), then(&|p| pair(p).map(Std::Format)))),
+            MaterialKind::Profile => Some((Std::Section(pair(parts[0])?), then(&|p| inches(p).map(Std::Length)))),
+            MaterialKind::Edge => Some((Std::Width(inches(parts[0])?), then(&|p| inches(p).map(Std::Length)))),
+            MaterialKind::Veneer => Some((Std::Format(pair(parts[0])?), None)),
+            _ => None,
+        }
+    };
+    // `12.5 $_m2`: the value, the unit over its per.
+    let value = |val: &str| -> Option<(f64, String, Per)> {
+        let (number, unit) = val.trim().rsplit_once(' ')?;
+        let number: f64 = number.trim().replace(',', ".").parse().ok().filter(|x: &f64| x.is_finite() && *x > 0.0)?;
+        let (over, per) = unit.split_once('_')?;
+        let per = match per {
+            "m3" => Per::M3,
+            "ft3" => Per::Ft3,
+            "fbm" => Per::BoardFoot,
+            "m2" => Per::M2,
+            "ft2" => Per::Ft2,
+            "m" => Per::M,
+            "ft" => Per::Ft,
+            "i" | "p" => Per::Piece,
+            _ => return None,
+        };
+        Some((number, over.to_owned(), per))
+    };
+    let mut rates = Rates::default();
+    for (dim, val) in entries("std_prices") {
+        let Some((amount, _, per)) = value(&val) else { continue };
+        put(&mut rates.prices, dim.as_deref(), Price { amount, per }, &key);
+    }
+    for (dim, val) in entries("std_volumic_masses") {
+        let Some((v, over, per)) = value(&val) else { continue };
+        let mass = if over == "lb" { MassUnit::Lb } else { MassUnit::Kg };
+        put(&mut rates.densities, dim.as_deref(), Density { value: v, mass, per }, &key);
+    }
+    rates
+}
+
+/// `value` into `rated`: the default without `dim`, else at its key when it reads.
+/// A standard key read from OpenCutList's `dim`: its first part, maybe its second.
+type KeyOf<'a> = &'a dyn Fn(&str) -> Option<(Std, Option<Std>)>;
+
+fn put<V>(rated: &mut Rated<V>, dim: Option<&str>, value: V, key: KeyOf) {
+    match dim {
+        None => rated.default = Some(value),
+        Some(d) => {
+            if let Some((key, then)) = key(d) {
+                rated.by_std.push(AtStd { key, then, value });
+            }
+        }
+    }
+}
+
 /// The items made, by SketchUp material and type: one material laid two ways is two items of
 /// one name.
 #[derive(Default)]
@@ -133,6 +210,9 @@ impl Items {
         let mut material = Material::of_kind(source.name.clone(), source.color, kind);
         if let Some(spec) = kind.and_then(|k| ocl_spec(k, &source.ocl)) {
             material.spec.set_type(spec);
+        }
+        if let Some(rates) = kind.map(|k| ocl_rates(k, &source.ocl)).filter(|r| !r.is_empty() && r.is_valid()) {
+            material.spec.set_rates(rates);
         }
         if let Some(t) = &source.texture
             && material.family() != Family::Finish
@@ -400,5 +480,22 @@ mod tests {
         assert_eq!((thickness, widths, lengths, allowances.length), (1.0, vec![23.0, 33.0], vec![75000.0], 0.0));
         assert!((allowances.width - 19.05).abs() < 1e-9, "3/4 of an inch");
         assert_eq!(ocl_spec(MaterialKind::Generic, &pano), None);
+
+        // Its prices and densities: the default, a thickness, a thickness and a size (inches).
+        let priced = attributes(&[
+            (
+                "std_prices",
+                r#"[{"val":"","dim":null},{"val":"12.5 $_m2","dim":"0.7086614173228347"},{"val":"60 $_p","dim":"0.7086614173228347;98.42519685039371x49.21259842519685"},{"val":"9 $_m2","dim":null}]"#,
+            ),
+            ("std_volumic_masses", r#"[{"val":"680 kg_m3","dim":null},{"val":"nonsense","dim":"1"}]"#),
+        ]);
+        let rates = ocl_rates(MaterialKind::Sheet, &priced);
+        assert_eq!(rates.prices.default, Some(Price { amount: 9.0, per: Per::M2 }));
+        assert_eq!(rates.prices.by_std.len(), 2);
+        let at = |t: f64, then: Option<Std>| rates.prices.get(Std::Thickness(t), then, 0.5).map(|p| (p.amount, p.per));
+        assert_eq!(at(18.0, None), Some((12.5, Per::M2)));
+        assert_eq!(at(18.0, Some(Std::Format([2500.0, 1250.0]))), Some((60.0, Per::Piece)));
+        assert_eq!(rates.densities.default, Some(Density { value: 680.0, mass: MassUnit::Kg, per: Per::M3 }));
+        assert!(rates.densities.by_std.is_empty(), "what does not read is left out");
     }
 }

@@ -93,8 +93,10 @@ ways is two items of one name. Its type takes OpenCutList's values for it (`ocl_
 as OpenCutList writes them (`18 mm;27 mm`, `2800 mm x 2070 mm`, inches and feet): standard
 thicknesses, sizes, sections, widths and lengths, the thickness of an edge or a veneer, the
 allowances (`length_increase`, `width_increase`, `thickness_increase`) and `grained`
-([decision 0064](../decisions/0064-material-standards-and-parts-list-groups.md)); a value that
-does not read is left out. SketchUp 2026 keeps a material's dictionaries in its
+([decision 0064](../decisions/0064-material-standards-and-parts-list-groups.md)), and its
+prices and densities (`ocl_rates`: `std_prices`, `std_volumic_masses`, JSON lists of `{val,
+dim}`, the value with its unit — `12.5 $_m2`, `680 kg_m3`; m3, ft3, fbm, m2, ft2, m, ft or the
+piece —, the key in inches, `;` between its parts); a value that does not read is left out. SketchUp 2026 keeps a material's dictionaries in its
 `materials/<name>/material.xml`, which skpwright does not read: the kernel reads
 OpenCutList's attributes there (`ocl_in_xml`), from the records for older files (quirk sheet
 `skp2026-material-dictionaries-in-xml` of the SketchUp API quirks base).
