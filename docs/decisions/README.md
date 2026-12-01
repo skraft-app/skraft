@@ -71,3 +71,4 @@ state and link the records behind it.
 | 0062 | [Cutting plans: our own solver in Rust, measured against PackingSolver](0062-cutting-plans-our-own-solver-measured-against-packingsolver.md) | proposed (2026-11-30; nothing built) |
 | 0064 | [Material standards, typed by family and type; the parts list grouped by them](0064-material-standards-and-parts-list-groups.md) | accepted (2026-11-30; steps 1, 2 built) |
 | 0065 | [Format revisions during the test builds, their steps dropped at 0.1.0](0065-format-revisions-during-test-builds.md) | accepted (2026-11-30; counter built, no step yet) |
+| 0066 | [Cutting plans in the app: a group's plan beside the parts list](0066-cutting-plans-in-the-parts-list.md) | proposed (2026-12-01; nothing built) |
