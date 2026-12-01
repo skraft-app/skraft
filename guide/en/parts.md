@@ -53,11 +53,13 @@ columns are its category's: a sheet's thickness and a profile's section are in t
 profile has its length only, a bought item its quantity only. The bought items, then the parts
 without material, come last.
 
-<!-- src: a3eea78aa9b2 -->
+<!-- src: cf229f85915b -->
 At the top of the list, the “Summary” gives each group on a line: its number of parts and what is
-to be bought, a sheet's area, solid wood's volume, a profile's length. A click on the line, or on
-its arrow, brings you to its table. The eye, beside the arrow or at the start of the table's
-title, hides the group; only its title is left, greyed, and a second click shows it again.
+to be bought, a sheet's area, solid wood's volume, a profile's length, allowances included. When
+its materials have a [price or a density](materials.md), it also gives each group's mass and
+cost, and their total. A click on the line, or on its arrow, brings you to its table. The eye,
+beside the arrow or at the start of the table's title, hides the group; only its title is left,
+greyed, and a second click shows it again.
 
 <!-- src: e58d33fe862a -->
 The standard dimension comes from the [material's category](materials.md): a sheet's thickness,

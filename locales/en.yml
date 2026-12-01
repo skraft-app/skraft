@@ -806,11 +806,14 @@ parts_list:
     with_unit: "%{name} (%{unit})"
   empty: "No part in the model"
   summary: "Summary"
+  summary_total: "Total"
   summary_column:
     group: "Material / Dimensions"
     area: "Area (%{unit})"
     volume: "Volume (%{unit})"
     length: "Length (%{unit})"
+    mass: "Mass (kg)"
+    cost: "Cost (%{currency})"
   suspect_tip: "Its thickness is larger than its width: check the part's axes (Reorient)"
   group:
     title: "%{material} / %{dim}"

@@ -40,6 +40,17 @@ Une nouvelle catégorie part des **valeurs par défaut** de celle-ci : au début
 d'OpenCutList. Sur la ligne « Valeurs par défaut », le premier bouton enregistre les valeurs du
 matériau comme valeurs par défaut de sa catégorie, le second les lui rend.
 
+## Prix et masse volumique
+
+Sous ses dimensions standard, un matériau ou un revêtement a ses « Prix » et sa « Masse
+volumique ». Chacun a une ligne « Par défaut », puis une ligne par dimension standard de sa
+catégorie : une épaisseur, une section, un format. Une ligne vide prend la valeur par défaut.
+Chaque valeur se donne dans l'unité choisie à côté d'elle : au m², au m³, au mètre, à la pièce,
+ou dans leurs équivalents impériaux ; une masse volumique en kg ou en livres.
+
+La « Liste des pièces » en déduit la masse et le coût de chaque groupe. La devise est celle du
+modèle, choisie dans ses réglages.
+
 ## Peindre
 
 Pour poser une matière sur les pièces : [Peindre](paint.md). Pour reprendre celle d'une pièce :

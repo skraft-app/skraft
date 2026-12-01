@@ -890,11 +890,14 @@ parts_list:
     with_unit: "%{name} (%{unit})"
   empty: "Aucune pièce dans le modèle"
   summary: "Récapitulatif"
+  summary_total: "Total"
   summary_column:
     group: "Matériau / Dimensions"
     area: "Surface (%{unit})"
     volume: "Volume (%{unit})"
     length: "Longueur (%{unit})"
+    mass: "Masse (kg)"
+    cost: "Coût (%{currency})"
   suspect_tip: "Son épaisseur dépasse sa largeur : vérifier les axes de la pièce (Réorienter)"
   group:
     title: "%{material} / %{dim}"
