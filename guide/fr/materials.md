@@ -43,10 +43,12 @@ matériau comme valeurs par défaut de sa catégorie, le second les lui rend.
 ## Prix et masse volumique
 
 Sous ses dimensions standard, un matériau ou un revêtement a ses « Prix » et sa « Masse
-volumique ». Chacun a une ligne « Par défaut », puis une ligne par dimension standard de sa
-catégorie : une épaisseur, une section, un format. Une ligne vide prend la valeur par défaut.
-Chaque valeur se donne dans l'unité choisie à côté d'elle : au m², au m³, au mètre, à la pièce,
-ou dans leurs équivalents impériaux ; une masse volumique en kg ou en livres.
+volumique ». Chacun a une ligne « Par défaut », qui vaut pour toutes ses dimensions. Le bouton
+« Ajouter » ouvre une ligne pour une dimension qui a sa propre valeur : on choisit la dimension
+dans la liste (une épaisseur, une section, ou une épaisseur avec un format), puis on tape la
+valeur ; le « × » au bout de la ligne la retire. Chaque valeur se donne dans l'unité choisie à
+côté d'elle : au m², au m³, au mètre, à la pièce (quand la dimension dit quel panneau ou quelle
+barre), ou dans leurs équivalents impériaux ; une masse volumique en kg ou en livres.
 
 La « Liste des pièces » en déduit la masse et le coût de chaque groupe. La devise est celle du
 modèle, choisie dans ses réglages.

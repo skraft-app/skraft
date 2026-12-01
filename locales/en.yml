@@ -1054,6 +1054,8 @@ panel:
     prices: "Prices"
     densities: "Density"
     rate_default: "Default"
+    rate_add: "Add"
+    rate_remove_tip: "Remove this value"
     per:
       board_foot: "fbm"
       piece: "piece"

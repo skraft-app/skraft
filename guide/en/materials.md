@@ -54,12 +54,13 @@ to it.
 <!-- src: ceb224fdfa31 -->
 ## Prices and density
 
-<!-- src: 8a4856627ece -->
+<!-- src: 55526e08550b -->
 Under its standard dimensions, a material or a covering has its “Prices” and its “Density”. Each
-has a “Default” row, then a row per standard dimension of its category: a thickness, a section,
-a format. An empty row takes the default value. Each value is given in the unit chosen beside
-it: per m², per m³, per metre, per piece, or their imperial equivalents; a density in kg or in
-pounds.
+has a “Default” row, which holds for all its dimensions. The “Add” button opens a row for a
+dimension that has its own value: choose the dimension in the list (a thickness, a section, or a
+thickness with a format), then type the value; the “×” at the end of the row removes it. Each
+value is given in the unit chosen beside it: per m², per m³, per metre, per piece (when the
+dimension tells which sheet or bar), or their imperial equivalents; a density in kg or in pounds.
 
 <!-- src: ec22233ceb7c -->
 The “Parts list” works out from them each group's mass and cost. The currency is the model's,

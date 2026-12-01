@@ -1156,6 +1156,8 @@ panel:
     prices: "Prix"
     densities: "Masse volumique"
     rate_default: "Par défaut"
+    rate_add: "Ajouter"
+    rate_remove_tip: "Retirer cette valeur"
     per:
       board_foot: "pmp"
       piece: "pièce"
