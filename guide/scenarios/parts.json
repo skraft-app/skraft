@@ -13,12 +13,25 @@
     { "call": "tool.input", "params": { "inputs": [{ "click": { "at": [18, 0, 0] } }, { "vcb": "<0;0;80>" }, { "tool": "select" }] } },
     { "call": "tool.input", "params": { "inputs": [{ "tool": "move" }, { "click": { "at": [18, 0, 80] } }, { "key": { "name": "copy" } }, { "vcb": "<0;0;351>" }, { "vcb": "2x" }, { "tool": "select" }] } },
     { "call": "app.wait", "params": { "idle": true } },
-    { "note": "A top on the uprights, 600 × 300, 18 thick.",
-      "call": "tool.input", "params": { "inputs": [{ "tool": "cuboid" }, { "click": { "at": [0, 0, 800] } }, { "click": { "at": [600, 300, 800] } }, { "vcb": "18" }, { "tool": "select" }] } },
+    { "note": "A top on the uprights, 600 × 300, 25 thick: no sheet of that thickness.",
+      "call": "tool.input", "params": { "inputs": [{ "tool": "cuboid" }, { "click": { "at": [0, 0, 800] } }, { "click": { "at": [600, 300, 800] } }, { "vcb": "25" }, { "tool": "select" }] } },
     { "call": "app.wait", "params": { "idle": true } },
     { "call": "context.select", "params": { "ids": [] } },
     { "call": "model.components", "expect": { "/components/0/count": 2, "/components/1/count": 3, "/components/2/count": 1 } },
     { "call": "model.geometry", "params": { "volume": false }, "expect": { "/total": 6, "/parts/2/bounds/world/min": [18, 0, 80], "/parts/5/bounds/world/min": [0, 0, 800] } },
+
+    { "note": "A material, « Panneau »: its standard thicknesses the defaults (8 to 22).",
+      "call": "ui.click", "params": { "where": { "handle": "materials:list" } }, "window": true },
+    { "call": "ui.click", "params": { "where": { "handle": "materials:new" } }, "window": true },
+    { "call": "app.wait", "params": { "idle": true }, "window": true },
+    { "call": "ui.click", "params": { "where": { "handle": "materials:17" } }, "window": true },
+    { "call": "ui.click", "params": { "where": { "handle": "info:material_kind" } }, "window": true },
+    { "call": "ui.click", "params": { "where": { "handle": "info:material_kind:2" } }, "window": true },
+    { "call": "app.wait", "params": { "idle": true }, "window": true },
+    { "note": "Painted on the uprights, the shelves and the top.",
+      "call": "tool.input", "params": { "inputs": [{ "tool": "paint" }, { "click": { "at": [9, 0, 400] } }, { "click": { "at": [300, 150, 98] } }, { "click": { "at": [300, 150, 825] } }, { "tool": "select" }] }, "window": true },
+    { "call": "app.wait", "params": { "idle": true }, "window": true },
+    { "call": "context.select", "params": { "ids": [] }, "window": true },
 
     { "note": "The « Liste des pièces » workspace: the table beside the view.",
       "call": "ui.click", "params": { "where": { "handle": "ribbon_workspace" } }, "window": true },
@@ -39,6 +52,10 @@
       "call": "ui.click", "params": { "where": { "handle": "parts_list_row:9" } }, "window": true },
     { "call": "app.wait", "params": { "idle": true }, "window": true },
     { "call": "app.state", "expect": { "/selection": [10, 11, 12] }, "window": true },
-    { "shot": "parts-04-selected", "around": "window" }
+    { "shot": "parts-04-selected", "around": "window" },
+
+    { "note": "The groups: the 18 thick parts together, the top off standard, « Ajouter » beside it.",
+      "call": "app.wait", "params": { "idle": true }, "window": true },
+    { "shot": "parts-05-groups", "around": "parts_list", "mark": ["parts_list_add:1"] }
   ]
 }

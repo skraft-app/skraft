@@ -41,13 +41,36 @@ counted:
 - “Bought”: a single row, without detailing what it holds (a drawer slide is one article);
 - “Existing”: no row (a wall, an appliance already there).
 
+<!-- src: 5c273eaac9a3 -->
+## Groups
+
+<!-- src: c502ac5f4086 -->
+The rows are sorted by material and by standard dimension, as they are bought: the 18 parts of a
+sheet together, the 22 ones apart. A group's header gives the material and its dimension (Birch
+plywood · 18), what is to be bought (a sheet's area, solid wood's volume, a profile's length) and
+the number of parts. A click on the header folds or unfolds the group. The bought items, then the
+parts without material, come last.
+
+<!-- src: e58d33fe862a -->
+The standard dimension comes from the [material's category](materials.md): a sheet's thickness,
+a profile's section, solid wood's rough thickness (the smallest that covers the part and its
+allowance). A part whose dimension is not in the list makes its own group, marked with a
+triangle: the “Add” button adds that dimension to the material's standards.
+
+<!-- src: 6195c0128210 -->
+![The top, 25 thick, off standard: “Add” adds it to the sheet's thicknesses](../images/en/parts-05-groups.png)
+
+<!-- src: 22e01fa1afe9 -->
+A triangle before a part's name points out a thickness larger than its width: its axes probably
+need setting again with [Reorient](reorient.md).
+
 <!-- src: 1abdbc9323f3 -->
 ## Sorting
 
-<!-- src: ab4784dfaf84 -->
-A click on a column's title sorts the table by it, a second click the other way. A small arrow
-beside the title tells which. Names and materials are sorted from A to Z, numbers from the
-largest to the smallest.
+<!-- src: 1b5acee5a8c8 -->
+A click on a column's title sorts the rows of each group by it, a second click the other way. A
+small arrow beside the title tells which. Names and materials are sorted from A to Z, numbers
+from the largest to the smallest.
 
 <!-- src: 2c2f4e6934db -->
 ![Sorted by quantity: the shelves first](../images/en/parts-03-sorted.png)

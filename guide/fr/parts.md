@@ -34,10 +34,28 @@ l'entité », change ce qui est compté :
   article) ;
 - « Existant » : aucune ligne (un mur, un appareil déjà là).
 
+## Les groupes
+
+Les lignes se rangent par matière et par dimension standard, comme on les achète : les pièces de
+18 d'un panneau ensemble, celles de 22 à part. L'en-tête d'un groupe donne la matière et sa
+dimension (CP Bouleau · 18), ce qu'il faut acheter (la surface d'un panneau, le volume d'un
+bois massif, la longueur d'un profilé) et le nombre de pièces. Un clic sur l'en-tête replie ou
+déplie le groupe. Les articles achetés, puis les pièces sans matière, viennent à la fin.
+
+La dimension standard vient de la [catégorie de la matière](materials.md) : l'épaisseur d'un
+panneau, la section d'un profilé, l'épaisseur brute d'un bois massif (la plus petite qui couvre la
+pièce et sa surcote). Une pièce dont la dimension n'est pas dans la liste forme son propre groupe,
+marqué d'un triangle : le bouton « Ajouter » ajoute cette dimension aux standards de la matière.
+
+![Le dessus, de 25, hors standard : « Ajouter » l'ajoute aux épaisseurs du panneau](../images/fr/parts-05-groups.png)
+
+Un triangle devant le nom d'une pièce signale une épaisseur plus grande que sa largeur : ses axes
+sont sans doute à reprendre avec [Réorienter](reorient.md).
+
 ## Trier
 
-Un clic sur le titre d'une colonne trie le tableau par elle, un second clic dans l'autre sens.
-Une petite flèche à côté du titre dit lequel. Les noms et les matières se rangent de A à Z, les
+Un clic sur le titre d'une colonne trie les lignes de chaque groupe par elle, un second clic dans
+l'autre sens. Une petite flèche à côté du titre dit lequel. Les noms et les matières se rangent de A à Z, les
 nombres du plus grand au plus petit.
 
 ![Trié par quantité : les tablettes en tête](../images/fr/parts-03-sorted.png)
