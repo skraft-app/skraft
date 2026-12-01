@@ -633,7 +633,7 @@ prefs:
       next_view: "Next View"
     pivot:
       aimed: "The point aimed at"
-      selection_or_model: "The center of the selection, else of the model"
+      selection_or_model: "The center of the selection, else of what is open"
       screen_centre: "The center of the view"
     defaults: "Defaults"
   interface:

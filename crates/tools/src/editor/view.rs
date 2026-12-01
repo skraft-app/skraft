@@ -216,7 +216,7 @@ impl Editor {
 
     /// The box bounding the body `id` of the open part (its recipe shown), in the body's axes,
     /// grown by `offset_px` pixels on every side.
-    fn body_bounds(&self, id: Id, offset_px: f64) -> Option<OrientedBox> {
+    pub(super) fn body_bounds(&self, id: Id, offset_px: f64) -> Option<OrientedBox> {
         let r = self.scene.recipe()?;
         let body = r.body(id)?;
         let (_, _, at) = self.document().resolve_container(&self.open_part_path()?).ok()?;

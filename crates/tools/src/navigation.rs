@@ -192,7 +192,8 @@ pub enum Pivot {
     /// The point under the cursor when the gesture began (SketchUp).
     #[default]
     Aimed,
-    /// The centre of the selection, else of the model (SolidWorks).
+    /// The centre of the selection, else of what is open: the body, part or assembly edited,
+    /// else the model (SolidWorks).
     SelectionOrModel,
     /// What the camera looks at, in the middle of the view (Blender, Rhino).
     ScreenCentre,

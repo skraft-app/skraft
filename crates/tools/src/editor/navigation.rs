@@ -30,19 +30,26 @@ impl Editor {
                 let ray = self.camera.ray(px, self.size);
                 self.scene.pick(&ray, |_| true).map(|h| h.point).unwrap_or(target)
             }
-            Pivot::SelectionOrModel => {
-                self.selection_center().or_else(|| self.scene.bounds().map(|(lo, hi)| (lo + hi) * 0.5)).unwrap_or(target)
-            }
+            Pivot::SelectionOrModel => self
+                .selection_center()
+                .or_else(|| self.context_bounds().map(|b| b.frame.transform_point3((b.lo + b.hi) * 0.5)))
+                .or_else(|| self.scene.bounds().map(|(lo, hi)| (lo + hi) * 0.5))
+                .unwrap_or(target),
             Pivot::ScreenCentre => target,
         });
     }
 
-    /// The centre of the box bounding the selection (world), if it has occurrences.
+    /// The centre of the box bounding the selection (world): its occurrences, or the bodies
+    /// of the part open.
     fn selection_center(&self) -> Option<DVec3> {
         let ctx = ContextIndex::new(self.document(), &self.context)?;
         let mut bounds: Option<(DVec3, DVec3)> = None;
         for &id in &self.selection {
-            let Some(b) = self.content_bounds(&ctx, id, DAffine3::IDENTITY, 0.0) else { continue };
+            let b = match self.open_part {
+                Some(_) => self.body_bounds(id, 0.0),
+                None => self.content_bounds(&ctx, id, DAffine3::IDENTITY, 0.0),
+            };
+            let Some(b) = b else { continue };
             for c in b.corners() {
                 bounds = Some(bounds.map_or((c, c), |(lo, hi)| (lo.min(c), hi.max(c))));
             }
