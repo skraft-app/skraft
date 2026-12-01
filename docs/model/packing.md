@@ -200,11 +200,15 @@ which is how the grain is respected.
      3. Shelves are not tried within the search: five times the time for a little offcut. PackingSolver's leftovers objective
      squeezes its last bin the same way.
 - **The search counts its work rather than time it** (`SheetSettings`): pieces laid in all
-  (5 million; the last sheets' search has its own budget), and attempts in a row without progress (10 000). Progress means a cheaper plan,
-  or the least filled sheet emptier; an attempt accepted on a tie does not count. With no clock
-  and a fixed seed, a run always gives the same plan. A plan already optimal but above the
-  lower bound searches until one of these limits.
-- **Lower bound** on the sheets (`sheet/bound.rs`): the best of three classic bounds, all in
+  (5 million; the last sheets' search has its own budget), and attempts in a row without
+  progress (10 000; 300 once at the cost bound with offcuts to keep, `stall_at_bound`, and
+  none for a single sheet at the bound, which the polish lays out). Progress means a cheaper
+  plan, or the least filled sheet emptier; an attempt accepted on a tie does not count. With no
+  clock and a fixed seed, a run always gives the same plan. A plan already optimal but above the
+  lower bound searches until one of these limits. **Why** fewer attempts at the bound: on the
+  real cut lists, the search then only improves the offcuts, the polish does it better, and
+  the attempts took most of the time (mean 221 → 73 ms, the same offcuts and cuts).
+- **Lower bound** on the sheets (`sheet/bound.rs`): the best of four classic bounds, all in
   integers, on the smallest sheet every stock fits in. Each is valid with the kerf, every size
   grown by it, the sheet's too. A piece that may turn counts in
   a class only if it belongs there either way.
@@ -217,6 +221,10 @@ which is how the grain is respected.
   - **Dual feasible functions** (Fekete and Schepers): the area bound on the sizes mapped by one
     function per direction (the identity, `u^(k)` for `k` up to 20, `U^(ε)` for each piece size
     up to half the sheet), the best pair. These functions keep every feasible layout feasible.
+  - **Incompatible pieces**: a set of pieces no two of which fit one sheet together, side by
+    side or one above the other however turned, gathered greedily the largest first; each
+    takes a sheet. It proves plans of few large pieces the others leave unproven (a real cut
+    list of six such pieces: the others said five), and with them the search stops at once.
 
 ### The checker
 
@@ -276,7 +284,7 @@ target/debug/skraft-packing-bench            # every set; or some: sheet-ur line
 - **The workshop, against OpenCutList** (`ocl-sheets`): the harvest keeps OpenCutList's
   layouts too, and the bench sets ours against them: saw cuts (the trims' apart), their
   length, the offcuts and the largest one, in all and per cut list
-  (`target/packing-bench/ocl-workshop.csv`).
+  (`<out>-workshop.csv`, next to `--out`: `target/packing-bench/results-workshop.csv`).
 - **Costed sets** (`sheet-cintra-*`, `ocl-*`): the plan's cost is measured against the best known cost
   and the cost bound, rather than its sheets; `=ref` then counts the plans at or under the
   reference, and the « +1 » and « +2… » columns do not apply.
@@ -285,8 +293,22 @@ target/debug/skraft-packing-bench            # every set; or some: sheet-ur line
   reference's), how many references the lower bound reaches (`lb=ref`: there, a plan at the
   reference is proven optimal), and the mean and maximum time. It also writes one row per instance to
   `target/packing-bench/results.csv`. A plan that is not valid fails the run.
-- **Options**: `--first <n>` runs only the first `n` instances of each set. `--passes`,
-  `--pattern-nodes`, `--budget` and `--local-budget` set the bars' searches, `--sheet-budget`
-  and `--sheet-stall` the sheets'.
+- **Options**: `--first <n>` runs only the first `n` instances of each set; `--split train`
+  (or `test`) every other one, the even (or odd) ones. `--passes`, `--pattern-nodes`, `--budget`
+  and `--local-budget` set the bars' searches; `--sheet name=value` any of the sheets' settings
+  (`SheetSettings`: the budgets and stalls, and how the searches search — the ruin and
+  recreate's blink, share, most and shake, the value correction's power sweep, the last sheets'
+  groups, the polish's tolerance).
+- **Tuning** (`scripts/packing-tune.py`): the sheets' settings raced by successive halving on
+  the training half, random configurations around the defaults (the defaults among them), a few
+  instances per set first, the better half going on to three times as many, then all; each
+  configuration with two seeds pooled. Better means a smaller mean excess over the reference,
+  the literature and the real cut lists weighing the same; then, on the real cut lists, larger
+  offcuts, then fewer cuts; more than twice the defaults' time is out. The winner and the
+  defaults then run on the test half, which tuning never saw: only a win there changes the
+  defaults. **Why**: the settings were tuned by hand, one at a time, on the sets at hand. The
+  first race (24 configurations, 2 seeds) found none better: on the whole training half the
+  defaults' mean excess was 0.01129 against the best drawn's 0.01141, on the test half 0.00879
+  against 0.00890 — the hand tuning had reached a good point of this space.
 - `skraft-packing` is built at `opt-level = 3` in the dev profile as well, so the bench's times
   mean something without a release build.
