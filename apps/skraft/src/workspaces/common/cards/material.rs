@@ -4,7 +4,7 @@ use super::*;
 use crate::kit::widgets::color::{BOX_RADIUS, color32};
 use crate::kit::widgets::{self, IconButton};
 use crate::workspaces::common::cards::materials;
-use skraft_model::{CoveringSpec, MaterialSpec, TypeSpec};
+use skraft_model::{CoveringSpec, Density, MassUnit, MaterialSpec, Per, Price, Rates, Std, TypeSpec};
 
 /// Colours new materials take in turn (woods, then panels).
 pub(crate) const NEW_COLORS: [[u8; 3]; 6] = [[196, 152, 98], [120, 78, 48], [222, 196, 150], [160, 110, 70], [235, 235, 228], [90, 92, 96]];
@@ -234,6 +234,180 @@ fn standards_field<const N: usize>(
         out.push(parsed?.try_into().ok()?);
     }
     Some(out)
+}
+
+/// The standards a type prices and weighs at, each with its label: a sheet's or solid wood's
+/// thicknesses, a profile's sections, an edge's widths, a veneer's formats; none for a generic.
+fn rate_keys(spec: &TypeSpec, units: &Units) -> Vec<(Std, String)> {
+    let pair = |[a, b]: [f64; 2]| format!("{} x {}", units.format(a), units.format(b));
+    match spec {
+        TypeSpec::Material(MaterialSpec::Solid { thicknesses, .. } | MaterialSpec::Sheet { thicknesses, .. }) => {
+            thicknesses.iter().map(|t| (Std::Thickness(*t), units.format(*t))).collect()
+        }
+        TypeSpec::Material(MaterialSpec::Profile { sections, .. }) => sections.iter().map(|s| (Std::Section(*s), pair(*s))).collect(),
+        TypeSpec::Covering(CoveringSpec::Edge { widths, .. }) => widths.iter().map(|w| (Std::Width(*w), units.format(*w))).collect(),
+        TypeSpec::Covering(CoveringSpec::Veneer { formats, .. }) => formats.iter().map(|f| (Std::Format(*f), pair(*f))).collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// The unit a new price of a type is given per: a sheet's or a veneer's area, solid wood's
+/// volume, a bar's length, a generic item the piece; in the document's system.
+fn price_per(spec: &TypeSpec, imperial: bool) -> Per {
+    match (spec, imperial) {
+        (TypeSpec::Material(MaterialSpec::Sheet { .. }) | TypeSpec::Covering(CoveringSpec::Veneer { .. }), false) => Per::M2,
+        (TypeSpec::Material(MaterialSpec::Sheet { .. }) | TypeSpec::Covering(CoveringSpec::Veneer { .. }), true) => Per::Ft2,
+        (TypeSpec::Material(MaterialSpec::Solid { .. }), false) => Per::M3,
+        (TypeSpec::Material(MaterialSpec::Solid { .. }), true) => Per::BoardFoot,
+        (TypeSpec::Material(MaterialSpec::Profile { .. }) | TypeSpec::Covering(CoveringSpec::Edge { .. }), false) => Per::M,
+        (TypeSpec::Material(MaterialSpec::Profile { .. }) | TypeSpec::Covering(CoveringSpec::Edge { .. }), true) => Per::Ft,
+        _ => Per::Piece,
+    }
+}
+
+/// A unit's name after « / »: « m³ », « pièce »…
+fn per_label(per: Per) -> String {
+    match per {
+        Per::M3 => "m³".to_owned(),
+        Per::Ft3 => "ft³".to_owned(),
+        Per::BoardFoot => t!("panel.materials.per.board_foot"),
+        Per::M2 => "m²".to_owned(),
+        Per::Ft2 => "ft²".to_owned(),
+        Per::M => "m".to_owned(),
+        Per::Ft => "ft".to_owned(),
+        Per::Piece => t!("panel.materials.per.piece"),
+    }
+}
+
+/// A value's row: its amount (empty: none) and its unit, `units` the units offered with their
+/// labels; the value typed or its unit changed (`Some(None)`: taken off).
+fn rate_field<U: Copy + PartialEq>(
+    ui: &mut egui::Ui,
+    salt: (&str, Id, usize),
+    value: Option<(f64, U)>,
+    fallback: U,
+    offered: &[(U, String)],
+    width: f32,
+) -> Option<Option<(f64, U)>> {
+    let gap = ui.spacing().item_spacing.x;
+    let (amount_w, unit_w) = ((width - gap) * 0.45, (width - gap) * 0.55);
+    // The unit chosen while no amount is typed, kept until one is.
+    let pending = ui.make_persistent_id(("rate_unit", salt));
+    let unit = value
+        .map(|(_, u)| u)
+        .or_else(|| ui.data(|d| d.get_temp::<usize>(pending)).and_then(|k| offered.get(k)).map(|(u, _)| *u))
+        .unwrap_or(fallback);
+    let shown = value.map_or(String::new(), |(a, _)| skraft_i18n::number(&format!("{a}")));
+    let mut out = None;
+    ui.horizontal(|ui| {
+        let field = Field {
+            hint: None,
+            tip: None,
+            width: amount_w,
+            align: egui::Align2::RIGHT_CENTER,
+            lit: false,
+            addon: None,
+            blur_applies: true,
+            empty_applies: true,
+            handle: None,
+        };
+        let fid = ui.make_persistent_id(("rate_amount", salt));
+        if let Some(text) = ui.vertical(|ui| framed_field(ui, fid, &shown, &shown, field)).inner {
+            let text = text.trim();
+            if text.is_empty() {
+                out = Some(None);
+            } else if let Ok(a) = text.replace(',', ".").parse::<f64>()
+                && a.is_finite()
+                && a >= 0.0
+            {
+                out = Some(Some((a, unit)));
+            }
+        }
+        let labels: Vec<String> = offered.iter().map(|(_, l)| l.clone()).collect();
+        let current = offered.iter().find(|(u, _)| *u == unit).map(|(_, l)| l.clone()).unwrap_or_default();
+        let picked = ui
+            .scope(|ui| crate::kit::widgets::choice_field(ui, ui.make_persistent_id(("rate_per", salt)), Some(&current), &labels, unit_w))
+            .inner;
+        if let Some(k) = picked.and_then(|p| labels.iter().position(|l| *l == p)) {
+            match value {
+                Some((a, _)) => out = Some(Some((a, offered[k].0))),
+                None => {
+                    ui.data_mut(|d| d.insert_temp(pending, k));
+                }
+            }
+        }
+    });
+    out
+}
+
+/// A section's title row in the entity info's grid: its name in bold, the fields' column empty.
+fn section_row(ui: &mut egui::Ui, title: String) {
+    let size = egui::TextStyle::Body.resolve(ui.style()).size;
+    ui.label(egui::RichText::new(title).font(crate::kit::style::semibold(size)));
+    ui.label("");
+    ui.end_row();
+}
+
+/// The rows of a material's or a covering's prices and densities
+/// (docs/decisions/0064-material-standards-and-parts-list-groups.md): « Prix », then
+/// « Masse volumique », each a default and a value per standard of its type, given in any of
+/// OpenCutList's units.
+fn rates_rows(ui: &mut egui::Ui, doc: &Document, id: Id, m: &skraft_model::Material, width: f32, actions: &mut Vec<Action>) {
+    let Some(rates) = m.spec.rates() else { return };
+    let units = &doc.settings().units;
+    let imperial = matches!(units.length, skraft_model::LengthUnit::Inch | skraft_model::LengthUnit::Foot);
+    let spec = m.spec.type_spec();
+    let currency = doc.settings().currency.symbol().to_owned();
+    let keys = rate_keys(&spec, units);
+    let set = |rates: Rates| Action::Apply(Operation::SetMaterialRates { material: id, rates });
+    // The prices.
+    let prices: Vec<(Per, String)> = Per::ALL.iter().map(|p| (*p, format!("{currency}/{}", per_label(*p)))).collect();
+    let per = price_per(&spec, imperial);
+    let mut rows: Vec<(Option<Std>, String)> = vec![(None, t!("panel.materials.rate_default"))];
+    rows.extend(keys.iter().map(|(k, l)| (Some(*k), l.clone())));
+    section_row(ui, t!("panel.materials.prices"));
+    for (k, (key, label)) in rows.iter().enumerate() {
+        field_label(ui, label.clone());
+        let current = match key {
+            None => rates.prices.default,
+            Some(key) => rates.prices.by_std.iter().find(|e| e.key == *key && e.then.is_none()).map(|e| e.value),
+        };
+        if let Some(typed) = rate_field(ui, ("price", id, k), current.map(|p| (p.amount, p.per)), per, &prices, width) {
+            let mut r = rates.clone();
+            let value = typed.map(|(amount, per)| Price { amount, per });
+            match key {
+                None => r.prices.default = value,
+                Some(key) => r.prices.set(*key, None, value),
+            }
+            actions.push(set(r));
+        }
+        ui.end_row();
+    }
+    // The densities: a mass per volume, area, length or piece.
+    let masses: Vec<((MassUnit, Per), String)> = [MassUnit::Kg, MassUnit::Lb]
+        .iter()
+        .flat_map(|mass| Per::ALL.iter().map(move |p| (*mass, *p)))
+        .map(|(mass, p)| ((mass, p), format!("{}/{}", if mass == MassUnit::Kg { "kg" } else { "lb" }, per_label(p))))
+        .collect();
+    let fallback = if imperial { (MassUnit::Lb, Per::Ft3) } else { (MassUnit::Kg, Per::M3) };
+    section_row(ui, t!("panel.materials.densities"));
+    for (k, (key, label)) in rows.iter().enumerate() {
+        field_label(ui, label.clone());
+        let current = match key {
+            None => rates.densities.default,
+            Some(key) => rates.densities.by_std.iter().find(|e| e.key == *key && e.then.is_none()).map(|e| e.value),
+        };
+        if let Some(typed) = rate_field(ui, ("density", id, k), current.map(|d| (d.value, (d.mass, d.per))), fallback, &masses, width) {
+            let mut r = rates.clone();
+            let value = typed.map(|(value, (mass, per))| Density { value, mass, per });
+            match key {
+                None => r.densities.default = value,
+                Some(key) => r.densities.set(*key, None, value),
+            }
+            actions.push(set(r));
+        }
+        ui.end_row();
+    }
 }
 
 /// A length field (a thickness, an allowance), in the document's units: the length typed,
@@ -504,6 +678,7 @@ pub(super) fn material_info(ui: &mut egui::Ui, editor: &Editor, id: Id, actions:
             ui.end_row();
         }
         spec_rows(ui, id, m, units, width, actions);
+        rates_rows(ui, doc, id, m, width, actions);
         if m.is_sequence() {
             sequence_rows(ui, doc, id, m, width, actions);
         } else {

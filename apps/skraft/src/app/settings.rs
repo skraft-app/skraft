@@ -145,6 +145,17 @@ impl SkraftApp {
             ui.label(t!("prefs.model.example"));
             ui.weak(s.units.format(1234.567891));
             ui.end_row();
+            // The materials' prices' currency (docs/decisions/0064-material-standards-and-parts-list-groups.md).
+            ui.label(t!("prefs.model.currency"));
+            let shown = format!("{} ({})", s.currency.0, s.currency.symbol());
+            crate::kit::widgets::ChoiceList::new("currency", shown).show(ui, |list| {
+                for code in skraft_model::Currency::OFFERED {
+                    let c = skraft_model::Currency(code.to_owned());
+                    let label = format!("{code} ({})", c.symbol());
+                    list.value(&mut s.currency, c, label);
+                }
+            });
+            ui.end_row();
         });
         if s != current {
             self.set_settings(s.clone());

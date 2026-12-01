@@ -46,7 +46,11 @@ colours, picture, interaction, section headers.
   length x width, « Sections » width x thickness, « Longueurs », « Largeurs »), an edge's or a
   veneer's « Épaisseur », the « Surcote » of each of its dimensions, « Sens »; « Valeurs par
   défaut »: keep these as the type's (`Action::SaveMaterialDefaults`, handle
-  `info:material_defaults_save`) or take them again (`info:material_defaults_apply`); a coat's « Mode » (« Couvrant », « Teintant ») and
+  `info:material_defaults_save`) or take them again (`info:material_defaults_apply`); a
+  material's or a covering's « Prix » and « Masse volumique », each a row « Par défaut » and one
+  per standard of its type (a thickness, a section, a width, a format), its amount (empty: none,
+  the default then applies) and its unit (« €/m² », « kg/m³ »…; a new price per its type's
+  measure: a sheet's area, solid wood's volume, a bar's length, a generic item the piece); a coat's « Mode » (« Couvrant », « Teintant ») and
   « Intensité » (%); a sequence's « Couches »: « Ajouter une couche » (among the coats, laid on top),
   then its coats as they lie, the top one first, each moved up or down or taken out; a finish's
   « Couleur » but for a sequence; a material's or a covering's « Aspect », its colour and its texture side by
