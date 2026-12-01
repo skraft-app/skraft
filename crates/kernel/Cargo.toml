@@ -12,6 +12,10 @@ default = ["engine"]
 # record — what the web UI needs, the kernel running in its worker (docs/model/kernel.md).
 engine = ["dep:solidcore", "dep:solidcore-convert", "dep:solidcore-tess", "dep:solidcore-ops", "dep:solidcore-step", "dep:skpwright", "dep:zip", "dep:flate2"]
 
+[lib]
+# No doctests: a doc example is not run, the tests are in the code (docs/tests.md).
+doctest = false
+
 [dependencies]
 skraft-i18n.workspace = true
 solidcore = { workspace = true, optional = true }

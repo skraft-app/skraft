@@ -1,6 +1,6 @@
 //! What the parts / machinings model (docs/model/data-model.md) asks of SolidCore: mirrors in a
 //! placement, a blank minus many tools, and how a bad machining fails. Run with
-//! `cargo test -p skraft-kernel --test part_model -- --nocapture` to see the timings.
+//! `cargo test --workspace --test kernel part_model -- --nocapture` to see the timings.
 
 use std::time::Instant;
 

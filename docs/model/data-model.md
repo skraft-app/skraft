@@ -106,7 +106,7 @@ Not yet: the cut list itself; the cut-list dimensions show in the entity info.
   mirror, alone or with a rotation, to every geometry (planes, cylinders, spheres, cones, tori,
   intersection curves), flips the faces correctly, and the mirrored solid then serves as
   target and as tool alike; cutting then mirroring = mirroring then cutting
-  (`crates/kernel/tests/part_model.rs`).
+  (`crates/kernel/tests/kernel/part_model.rs`).
 
 ## A part's axes
 

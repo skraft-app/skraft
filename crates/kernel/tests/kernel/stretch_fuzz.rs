@@ -352,11 +352,38 @@ fn run_cases(seeds: impl Iterator<Item = u64>) {
     assert!(failed.is_empty(), "{} failed (replay one with STRETCH_FUZZ_SEED):\n{}", failed.len(), failed.join("\n"));
 }
 
-#[test]
-fn random_stretches_hold_their_invariants() {
+/// The cases are shared among `LANES` tests, one seed in `LANES` each, so that the test runner
+/// runs them side by side (docs/tests.md).
+const LANES: u64 = 8;
+
+fn lane(n: u64) {
     if let Some(seed) = std::env::var("STRETCH_FUZZ_SEED").ok().and_then(|s| u64::from_str_radix(s.trim_start_matches("0x"), 16).ok()) {
-        return run_cases(std::iter::once(seed));
+        if n == 0 {
+            run_cases(std::iter::once(seed));
+        }
+        return;
     }
     let cases = std::env::var("STRETCH_FUZZ_CASES").ok().and_then(|s| s.parse().ok()).unwrap_or(CASES);
-    run_cases(FIRST_SEED..FIRST_SEED + cases);
+    run_cases((FIRST_SEED + n..FIRST_SEED + cases).step_by(LANES as usize));
 }
+
+macro_rules! lanes {
+    ($($name:ident = $n:literal),*) => {$(
+        #[test]
+        fn $name() {
+            lane($n)
+        }
+    )*};
+}
+
+lanes!(
+    random_stretches_hold_their_invariants_0 = 0,
+    random_stretches_hold_their_invariants_1 = 1,
+    random_stretches_hold_their_invariants_2 = 2,
+    random_stretches_hold_their_invariants_3 = 3,
+    random_stretches_hold_their_invariants_4 = 4,
+    random_stretches_hold_their_invariants_5 = 5,
+    random_stretches_hold_their_invariants_6 = 6,
+    random_stretches_hold_their_invariants_7 = 7
+);
+const _: () = assert!(LANES == 8, "one lanes! entry per lane");

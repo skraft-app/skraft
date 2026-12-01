@@ -1,6 +1,6 @@
 ---
 status: under way
-code: [apps/guide/src/lib.rs, apps/guide/src/scenario.rs, apps/guide/src/app.rs, apps/guide/src/frame.rs, apps/guide/src/pages.rs, apps/guide/tests/pages.rs, apps/skraft/src/guide_coverage.rs, guide/undocumented.txt, apps/guide/src/segments.rs, apps/guide/tests/translations.rs, .claude/skills/translate-guide/SKILL.md, apps/guide-site/src/main.rs, scripts/build-web.sh, apps/skraft/src/app/command_run.rs, crates/i18n/src/lib.rs, apps/guide/src/main.rs, apps/guide/tests/scenarios.rs, scripts/guide-shots.sh, apps/skraft/src/prefs.rs]
+code: [apps/guide/src/lib.rs, apps/guide/src/scenario.rs, apps/guide/src/app.rs, apps/guide/src/frame.rs, apps/guide/src/pages.rs, apps/guide/tests/guide/pages.rs, apps/skraft/src/guide_coverage.rs, guide/undocumented.txt, apps/guide/src/segments.rs, apps/guide/tests/guide/translations.rs, .claude/skills/translate-guide/SKILL.md, apps/guide-site/src/main.rs, scripts/build-web.sh, apps/skraft/src/app/command_run.rs, crates/i18n/src/lib.rs, apps/guide/src/main.rs, apps/guide/tests/guide/scenarios.rs, scripts/guide-shots.sh, apps/skraft/src/prefs.rs]
 ---
 
 # The user guide
@@ -103,7 +103,7 @@ width; the whole window is shown once, numbered, on the page of the screen.
 
 ## Checks
 
-The pages hold to the app and to their scenarios (`apps/guide/tests/pages.rs`, read by
+The pages hold to the app and to their scenarios (`apps/guide/tests/guide/pages.rs`, read by
 `pages::labels` and `pages::images`, fenced code left out):
 
 - **The interface's words**: what a page quotes between « » is a text of `locales/fr.yml`
@@ -172,7 +172,7 @@ its words, spaces and line breaks collapsed, so that a paragraph wrapped again k
 A part is made of solids that add and take away.
 ```
 
-`apps/guide/tests/translations.rs` holds every language whole and up to date: each French
+`apps/guide/tests/guide/translations.rs` holds every language whole and up to date: each French
 page translated, each French segment's mark there, in the French order, no mark of a French
 segment changed or gone, no segment without a mark. A French page changed fails it until its
 translations follow: `/translate-guide <language>` (the project's skill) translates only the
@@ -226,8 +226,9 @@ browser reads long text better.
 
 ## Running them
 
-- `cargo test --workspace`: `apps/guide/tests/scenarios.rs` plays every scenario headless and
-  checks the images' names are unique; `apps/guide/tests/pages.rs` makes the [checks](#checks).
+- `cargo nextest run --workspace -E 'package(skraft-guide)'`:
+  `apps/guide/tests/guide/scenarios.rs` plays every scenario headless and checks the images'
+  names are unique; `apps/guide/tests/guide/pages.rs` makes the [checks](#checks).
 - `cargo run -p skraft-guide -- check [scenario…]`: the same, saying which step fails.
 - `cargo run -p skraft-guide -- show <scenario>`: headless, each call's answer printed — to
   write a scenario (where a click lands, what a step made).

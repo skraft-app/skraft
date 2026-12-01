@@ -166,7 +166,7 @@ another edge silently.
   children's result, kept in memory, while its children are the same or only cutters were
   added ([Bodies](../model/bodies.md#body-nodes)): the incremental computation goes on below a
   node for drills, and stops at it for the rest.
-- **Booleans on round faces** were the kernel's least proven ground: `crates/kernel/tests/rounds.rs`
+- **Booleans on round faces** were the kernel's least proven ground: `crates/kernel/tests/kernel/rounds.rs`
   (2026-11-19, SolidCore `793d09e`, its fixes on) runs them as the app does — a node's solid an
   input of its parent's recipe — and checks each result against itself (volume against its
   mesh, `A − B` + `A ∩ B` = `A`, exact volumes where they can be counted): holes, notches and
@@ -196,7 +196,7 @@ another edge silently.
 ## Trial (2026-11-19, headless)
 
 `crates/kernel/src/provenance_trial.rs` (removed 2026-11-20, once its cases ran on the code
-built in `crates/kernel/tests/node.rs`; in git at 0fd5d46): the leaves' faces tagged `body:face` with an
+built in `crates/kernel/tests/kernel/node.rs`; in git at 0fd5d46): the leaves' faces tagged `body:face` with an
 application attribute of SolidCore's kernel (`Attribute::application`, our own handlers: a split
 keeps the tag, a merge and a coincidence join the tags), the booleans run in one session as
 `recipe_session` runs them, the tags read back on the result's faces. `solidcore_ops::provenance`

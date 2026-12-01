@@ -10,6 +10,10 @@ publish.workspace = true
 # Volumes measured with the kernel (`model.geometry`); without it, none is given.
 engine = ["skraft-kernel/engine"]
 
+[lib]
+# No doctests: a doc example is not run, the tests are in the code (docs/tests.md).
+doctest = false
+
 [dependencies]
 skraft-model.workspace = true
 skraft-kernel.workspace = true

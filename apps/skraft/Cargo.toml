@@ -9,6 +9,8 @@ publish.workspace = true
 [[bin]]
 name = "skraft"
 path = "src/main.rs"
+# No tests of its own: they are in the library.
+test = false
 
 [lib]
 # The web build (wasm-pack) uses the library; the desktop build the binary. A name of its own:
@@ -16,6 +18,8 @@ path = "src/main.rs"
 name = "skraft_app"
 crate-type = ["cdylib", "rlib"]
 path = "src/lib.rs"
+# No doctests: a doc example is not run, the tests are in the code (docs/tests.md).
+doctest = false
 
 [dependencies]
 skraft-i18n.workspace = true
