@@ -22,5 +22,8 @@ what was tried and measured: [its experiments](https://github.com/skraft-app/skr
 
 **Why** a repository of their own (2026-12-01): the solvers build in seconds without the
 modeller, keep their experiments, attempts and rules apart, and Skraft takes them as it takes
-SolidCore. Their decisions stay here: [0062](../decisions/0062-cutting-plans-our-own-solver-measured-against-packingsolver.md),
-[0063](../decisions/0063-cutting-plans-workshop-criteria.md).
+SolidCore. Their decisions, first taken here as
+[0062](../decisions/0062-cutting-plans-our-own-solver-measured-against-packingsolver.md) and
+[0063](../decisions/0063-cutting-plans-workshop-criteria.md), go on in their repository
+([its decisions](https://github.com/skraft-app/skraft-packing/tree/main/docs/decisions), from
+0001); the copies here are no longer updated.

@@ -2,6 +2,9 @@
 
 - Status: proposed (2026-11-30; step 1 started: solvers, checker, bench — it decides whether the rest is)
 - Design: [Cutting plans](../model/packing.md)
+- Moved 2026-12-01 to the solvers' repository as their
+  [0001](https://github.com/skraft-app/skraft-packing/blob/main/docs/decisions/0001-our-own-solver-measured-against-packingsolver.md):
+  this copy is no longer updated
 
 ## Context
 
