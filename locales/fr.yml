@@ -181,6 +181,8 @@ menu:
     left: "Gauche"
     iso: "Iso"
     zoom_extents: "Zoom étendu"
+    # Frames the selection only (« Zoom étendu » frames everything).
+    zoom_selection: "Zoom sélection"
     # The start page, the documents staying open in their tabs.
     home: "Page d'accueil"
     # The file tabs, round the ends.

@@ -95,6 +95,8 @@ impl SkraftApp {
             }
             "view.section" | "view.section_clear" => section,
             "view.show_all" => e.has_hidden(),
+            // The 3D selection; a sheet has its own (docs/ui/navigation-styles.md#zoom-selection).
+            "view.zoom_selection" => d.workspace.stage != Stage::Sheet && e.anything_selected(),
             "edit.delete_guides" => e.document().component(e.guide_component()).is_ok_and(|c| !c.guides.is_empty()),
             "components.purge" => !e.library_disabled() && !e.unused_components().is_empty(),
             "drawing.add_view" | "drawing.export_pdf" => d.sheet.shown(e.document().drawing()).is_some(),
@@ -493,6 +495,7 @@ impl SkraftApp {
                 self.set_settings(s);
             }
             "view.zoom_extents" => e.zoom_extents(),
+            "view.zoom_selection" => e.zoom_selection(),
             "view.show_all" => e.show_all(),
             "debug.crash_kernel" => e.crash_kernel(),
             _ => return Err(Note::info(t!("toast.command_unknown", id = id))),

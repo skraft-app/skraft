@@ -19,6 +19,16 @@ La vue de dessus et la vue de face :
 
 ![Vue de face](../images/fr/view-03-front.png)
 
+## Cadrer
+
+« Zoom étendu » (Maj+Z) cadre tout le modèle. « Zoom sélection » ne cadre que la sélection,
+sans changer la direction de la vue : dans un grand modèle, on va ainsi droit à une petite
+pièce. On le trouve dans le ▾ de la barre de vue, la [« Palette de commandes »](palette.md),
+et au clic droit sur une ligne du « Navigateur », qui choisit cette ligne si elle n'est pas
+déjà sélectionnée. Sans sélection, il est grisé.
+
+![Le cylindre cadré par « Zoom sélection »](../images/fr/view-05-zoom-selection.png)
+
 ## Ce que la vue montre
 
 Dans le ▾ de la barre de vue ou la [« Palette de commandes »](palette.md) :
