@@ -886,6 +886,15 @@ parts_list:
     quantity: "Qté"
     with_unit: "%{name} (%{unit})"
   empty: "Aucune pièce dans le modèle"
+  suspect_tip: "Son épaisseur dépasse sa largeur : vérifier les axes de la pièce (Réorienter)"
+  group:
+    title: "%{material} · %{dim}"
+    bought: "Articles achetés"
+    off_thickness: "Épaisseur non standard"
+    off_section: "Section non standard"
+    add: "Ajouter"
+    add_thickness_tip: "Ajouter l'épaisseur %{dim} aux standards de « %{material} »"
+    add_section_tip: "Ajouter la section %{dim} aux standards de « %{material} »"
 
 search:
   hint: "Rechercher"

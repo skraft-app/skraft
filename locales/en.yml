@@ -802,6 +802,15 @@ parts_list:
     quantity: "Qty"
     with_unit: "%{name} (%{unit})"
   empty: "No part in the model"
+  suspect_tip: "Its thickness is larger than its width: check the part's axes (Reorient)"
+  group:
+    title: "%{material} · %{dim}"
+    bought: "Bought items"
+    off_thickness: "Non-standard thickness"
+    off_section: "Non-standard section"
+    add: "Add"
+    add_thickness_tip: "Add the thickness %{dim} to the standards of “%{material}”"
+    add_section_tip: "Add the section %{dim} to the standards of “%{material}”"
 
 search:
   hint: "Search"

@@ -1,8 +1,10 @@
 //! The parts list, the stage of the « Liste des pièces » workspace (docs/ui/parts-list.md): one
 //! row per part made and component bought placed in the model, its material, its dimensions (its
-//! final B-rep's box along its red, green and blue axes) and how many are placed; sorted by a
-//! column's header; a row chosen selects its occurrences in the view, one selected in the view
-//! lights its row.
+//! final B-rep's box along its red, green and blue axes) and how many are placed; grouped by
+//! material and standard dimension, each group folded or not, its total and, off standard, its
+//! flag and « Ajouter » (docs/decisions/0064-material-standards-and-parts-list-groups.md);
+//! sorted within its group by a column's header; a row chosen selects its occurrences in the
+//! view, one selected in the view lights its row.
 
 use std::cmp::Ordering;
 use std::sync::Arc;
@@ -12,10 +14,13 @@ use egui_extras::{Column as TableColumn, TableBuilder};
 use glam::DVec3;
 use skraft_i18n::t;
 use skraft_model::kernel::Solid;
-use skraft_model::{ComponentKind, Document, EntityPath, FastMap, Id, Units};
+use skraft_model::{
+    ComponentKind, Document, EntityPath, FastMap, FastSet, Fit, Id, MaterialSpec, Operation, Spec, StdDim, TypeSpec, Units,
+};
 use skraft_tools::Editor;
 
 use crate::commands::Action;
+use crate::kit::style::Tip;
 
 /// A row: a part made, or a component bought, and where it is placed.
 #[derive(Clone, Debug, PartialEq)]
@@ -31,6 +36,8 @@ pub struct Row {
     pub dims: Option<[f64; 3]>,
     /// Its occurrences, from the root, in the model's order.
     pub paths: Vec<EntityPath>,
+    /// Its thickness larger than its width: its axes to check (« Réorienter »).
+    pub suspect: bool,
 }
 
 impl Row {
@@ -54,12 +61,175 @@ pub fn rows(doc: &Document, bounds: impl Fn(&Arc<Solid>) -> Option<(DVec3, DVec3
             };
             let material_name = material.and_then(|m| doc.material(m).ok()).map(|m| m.name.clone());
             let dims = dims.map(|(lo, hi)| (hi - lo).to_array());
-            out.push(Row { component: c.id, material, name: c.name.clone(), material_name, article, dims, paths: Vec::new() });
+            let suspect = !article && dims.is_some_and(|d| d[2] > d[1] + PRECISION);
+            out.push(Row { component: c.id, material, name: c.name.clone(), material_name, article, dims, paths: Vec::new(), suspect });
             out.len() - 1
         });
         out[i].paths.push(listed.path);
     }
     out
+}
+
+/// Below it, two sizes of a part are equal (mm): its thickness larger than its width only past it.
+const PRECISION: f64 = 1e-6;
+
+/// What a group gathers (docs/decisions/0064-material-standards-and-parts-list-groups.md).
+#[derive(Clone, Debug, PartialEq)]
+pub enum GroupKind {
+    /// Parts of one material at one standard dimension (none for a generic one), and how they
+    /// fit it.
+    Material { material: Id, name: String, dim: StdDim, fit: Fit },
+    /// The components bought.
+    Bought,
+    /// The parts without material.
+    None,
+}
+
+/// A group of rows, in the order shown.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Group {
+    pub kind: GroupKind,
+    pub rows: Vec<Row>,
+    /// What it takes, its stock's measure: a sheet's area, solid wood's volume (at its rough
+    /// thickness), a profile's length (mm², mm³, mm); none for what is counted by the piece.
+    pub total: Option<Total>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Total {
+    Area(f64),
+    Volume(f64),
+    Length(f64),
+}
+
+impl Group {
+    pub fn quantity(&self) -> usize {
+        self.rows.iter().map(Row::quantity).sum()
+    }
+
+    /// Its key among its document's groups: what it gathers.
+    fn key(&self) -> egui::Id {
+        egui::Id::unique("parts_list_group").with(format!("{:?}", self.kind))
+    }
+}
+
+/// `rows` grouped by material and standard dimension: the materials by name, each by its
+/// dimension; then the components bought, then the parts without material. A dimension is
+/// matched `tolerance` near (mm: the document's precision); a row whose size is not known yet
+/// goes by its material alone.
+pub fn groups(doc: &Document, rows: Vec<Row>, tolerance: f64) -> Vec<Group> {
+    let mut out: Vec<Group> = Vec::new();
+    for row in rows {
+        let spec = row.material.and_then(|m| doc.material(m).ok()).map(|m| (m, &m.spec));
+        let kind = match (row.article, spec) {
+            (true, _) => GroupKind::Bought,
+            (false, Some((m, Spec::Material { kind, .. }))) => {
+                let (dim, fit) = row.dims.map_or((StdDim::None, Fit::Standard), |d| kind.standard(d, tolerance));
+                GroupKind::Material { material: row.material.unwrap_or(Id(0)), name: m.name.clone(), dim, fit }
+            }
+            _ => GroupKind::None,
+        };
+        // An off-standard dimension at the precision shown: 17.02 and 16.98 one group.
+        let same = |a: &GroupKind| match (a, &kind) {
+            (GroupKind::Material { material: m, dim: d, fit: f, .. }, GroupKind::Material { material: n, dim: e, fit: g, .. }) => {
+                m == n && f == g && same_dim(*d, *e, tolerance)
+            }
+            (a, b) => a == b,
+        };
+        let measure = total_of(spec.map(|(_, s)| s), &kind, &row);
+        match out.iter_mut().find(|g| same(&g.kind)) {
+            Some(g) => {
+                g.total = add(g.total, measure);
+                g.rows.push(row);
+            }
+            None => out.push(Group { kind, rows: vec![row], total: measure }),
+        }
+    }
+    let text = skraft_tools::search::NameKey::new;
+    let rank = |g: &Group| match &g.kind {
+        GroupKind::Material { .. } => 0,
+        GroupKind::Bought => 1,
+        GroupKind::None => 2,
+    };
+    out.sort_by(|a, b| {
+        rank(a).cmp(&rank(b)).then_with(|| match (&a.kind, &b.kind) {
+            (GroupKind::Material { name: x, dim: d, .. }, GroupKind::Material { name: y, dim: e, .. }) => {
+                text(x).cmp(&text(y)).then_with(|| dim_key(*d).partial_cmp(&dim_key(*e)).unwrap_or(Ordering::Equal))
+            }
+            _ => Ordering::Equal,
+        })
+    });
+    out
+}
+
+fn same_dim(a: StdDim, b: StdDim, tolerance: f64) -> bool {
+    match (a, b) {
+        (StdDim::None, StdDim::None) => true,
+        (StdDim::Thickness(x), StdDim::Thickness(y)) => (x - y).abs() <= tolerance,
+        (StdDim::Section([a, b]), StdDim::Section([c, d])) => (a - c).abs() <= tolerance && (b - d).abs() <= tolerance,
+        _ => false,
+    }
+}
+
+fn dim_key(d: StdDim) -> [f64; 2] {
+    match d {
+        StdDim::None => [0.0, 0.0],
+        StdDim::Thickness(t) => [t, 0.0],
+        StdDim::Section(s) => s,
+    }
+}
+
+/// A row's share of its group's total: its occurrences' area, volume or length.
+fn total_of(spec: Option<&Spec>, kind: &GroupKind, row: &Row) -> Option<Total> {
+    let [l, w, t] = row.dims?;
+    let n = row.quantity() as f64;
+    let rough = match kind {
+        GroupKind::Material { dim: StdDim::Thickness(x), .. } => *x,
+        _ => t,
+    };
+    match spec? {
+        Spec::Material { kind: MaterialSpec::Sheet { .. }, .. } => Some(Total::Area(n * l * w)),
+        Spec::Material { kind: MaterialSpec::Solid { .. }, .. } => Some(Total::Volume(n * l * w * rough)),
+        Spec::Material { kind: MaterialSpec::Profile { .. }, .. } => Some(Total::Length(n * l)),
+        _ => None,
+    }
+}
+
+fn add(a: Option<Total>, b: Option<Total>) -> Option<Total> {
+    match (a, b) {
+        (Some(Total::Area(x)), Some(Total::Area(y))) => Some(Total::Area(x + y)),
+        (Some(Total::Volume(x)), Some(Total::Volume(y))) => Some(Total::Volume(x + y)),
+        (Some(Total::Length(x)), Some(Total::Length(y))) => Some(Total::Length(x + y)),
+        (a, None) => a,
+        (None, b) => b,
+        (a, _) => a,
+    }
+}
+
+/// The document's precision, as a tolerance (mm): half its last decimal shown.
+fn tolerance(units: &Units) -> f64 {
+    0.5 * units.length.mm() / 10f64.powi(units.decimals.min(9) as i32)
+}
+
+/// A total in the document's system: m², m³, m — ft², ft³, ft in inches or feet.
+fn total_text(total: Total, units: &Units) -> String {
+    let imperial = matches!(units.length, skraft_model::LengthUnit::Inch | skraft_model::LengthUnit::Foot);
+    let (unit, mm) = if imperial { ("ft", 304.8) } else { ("m", 1000.0) };
+    let (value, power) = match total {
+        Total::Area(a) => (a / (mm * mm), "²"),
+        Total::Volume(v) => (v / (mm * mm * mm), "³"),
+        Total::Length(l) => (l / mm, ""),
+    };
+    format!("{} {unit}{power}", skraft_i18n::number(&format!("{value:.2}")))
+}
+
+/// A standard dimension as shown: `18`, `45 x 70`.
+fn dim_text(dim: StdDim, units: &Units) -> Option<String> {
+    match dim {
+        StdDim::None => None,
+        StdDim::Thickness(t) => Some(units.format(t)),
+        StdDim::Section([w, t]) => Some(format!("{} x {}", units.format(w), units.format(t))),
+    }
 }
 
 /// The box of `assembly`'s parts in its axes, each part's box placed (its corners); none while
@@ -165,27 +335,40 @@ pub fn sort(rows: &mut [Row], s: Sort) {
     });
 }
 
-/// A document's parts list as shown: its sort, and its rows kept for the history's revision
-/// (built again while a shape is not known yet: the kernel is computing it).
+/// A document's parts list as shown: its sort, its groups folded, and its groups kept for the
+/// history's revision (built again while a shape is not known yet: the kernel is computing it).
 #[derive(Default)]
 pub struct PartsListState {
     pub sort: Sort,
-    rows: Option<(u64, Sort, Vec<Row>)>,
+    folded: FastSet<egui::Id>,
+    groups: Option<(u64, Sort, Vec<Group>)>,
 }
 
 impl PartsListState {
-    fn rows(&mut self, editor: &Editor) -> &[Row] {
+    fn groups(&mut self, editor: &Editor) -> &[Group] {
         let revision = editor.history().revision();
-        let fresh =
-            self.rows.as_ref().is_some_and(|(r, s, rows)| *r == revision && *s == self.sort && rows.iter().all(|r| r.dims.is_some()));
+        let fresh = self.groups.as_ref().is_some_and(|(r, s, groups)| {
+            *r == revision && *s == self.sort && groups.iter().flat_map(|g| &g.rows).all(|r| r.dims.is_some())
+        });
         if !fresh {
             let scene = editor.scene();
-            let mut rows = rows(editor.document(), |shape| scene.bounds_of(shape).or_else(|| shape.vertex_bounds()));
-            sort(&mut rows, self.sort);
-            self.rows = Some((revision, self.sort, rows));
+            let doc = editor.document();
+            let rows = rows(doc, |shape| scene.bounds_of(shape).or_else(|| shape.vertex_bounds()));
+            let mut groups = groups(doc, rows, tolerance(&doc.settings().units));
+            for g in &mut groups {
+                sort(&mut g.rows, self.sort);
+            }
+            self.groups = Some((revision, self.sort, groups));
         }
-        self.rows.as_ref().map_or(&[], |(_, _, rows)| rows)
+        self.groups.as_ref().map_or(&[], |(_, _, groups)| groups)
     }
+}
+
+/// A line of the table: a group's header, or a row of it.
+#[derive(Clone, Copy)]
+enum Line {
+    Head(usize),
+    Row(usize, usize),
 }
 
 /// Is any of `row`'s occurrences selected: picked at any depth, or under an occurrence
@@ -209,8 +392,9 @@ const ROW_HEIGHT: f32 = 22.0;
 pub fn ui(ui: &mut egui::Ui, editor: &Editor, state: &mut PartsListState, sideways: bool, actions: &mut Vec<Action>) {
     let units = editor.document().settings().units.clone();
     let mut sort = state.sort;
-    let rows = state.rows(editor);
-    if rows.is_empty() {
+    let mut folded = std::mem::take(&mut state.folded);
+    let groups = state.groups(editor);
+    if groups.is_empty() {
         ui.centered_and_justified(|ui| ui.weak(t!("parts_list.empty")));
         return;
     }
@@ -271,14 +455,36 @@ pub fn ui(ui: &mut egui::Ui, editor: &Editor, state: &mut PartsListState, sidewa
                 }
             })
             .body(|body| {
-                body.rows(ROW_HEIGHT, rows.len(), |mut row| {
-                    let r = &rows[row.index()];
+                let lines: Vec<Line> = groups
+                    .iter()
+                    .enumerate()
+                    .flat_map(|(k, g)| {
+                        let open = !folded.contains(&g.key());
+                        std::iter::once(Line::Head(k)).chain((0..if open { g.rows.len() } else { 0 }).map(move |i| Line::Row(k, i)))
+                    })
+                    .collect();
+                body.rows(ROW_HEIGHT, lines.len(), |mut row| {
+                    let (k, i) = match lines[row.index()] {
+                        Line::Head(k) => {
+                            head(&mut row, editor, &groups[k], k, &units, &mut folded, actions);
+                            return;
+                        }
+                        Line::Row(k, i) => (k, i),
+                    };
+                    let r = &groups[k].rows[i];
                     row.set_selected(lit(editor, r));
                     let dim = |k: usize| r.dims.map_or_else(|| "—".to_owned(), |d| length(d[k]));
                     let right = |ui: &mut egui::Ui, text: String| {
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| ui.add(egui::Label::new(text).selectable(false)));
                     };
                     row.col(|ui| {
+                        // Under its group's header, its fold's width in.
+                        ui.add_space(ui.spacing().indent);
+                        if r.suspect {
+                            let (rect, response) = ui.allocate_exact_size(vec2(14.0, 14.0), Sense::hover());
+                            egui::Image::new(crate::kit::icons::WARNING).tint(ui.visuals().warn_fg_color).paint_at(ui, rect);
+                            response.on_hover_text(t!("parts_list.suspect_tip"));
+                        }
                         ui.add(egui::Label::new(&r.name).selectable(false).truncate());
                     });
                     row.col(|ui| match &r.material_name {
@@ -316,6 +522,88 @@ pub fn ui(ui: &mut egui::Ui, editor: &Editor, state: &mut PartsListState, sidewa
         draw(ui);
     }
     state.sort = sort;
+    state.folded = folded;
+}
+
+/// A group's header line: its fold, its title (« CP Bouleau · 18 mm »), its flag and
+/// « Ajouter » off standard, else its total; how many parts it holds.
+fn head(
+    row: &mut egui_extras::TableRow<'_, '_>,
+    editor: &Editor,
+    g: &Group,
+    k: usize,
+    units: &Units,
+    folded: &mut FastSet<egui::Id>,
+    actions: &mut Vec<Action>,
+) {
+    let title = match &g.kind {
+        GroupKind::Material { name, dim, .. } => match dim_text(*dim, units) {
+            Some(d) => t!("parts_list.group.title", material = name, dim = d),
+            None => name.clone(),
+        },
+        GroupKind::Bought => t!("parts_list.group.bought"),
+        GroupKind::None => t!("panel.materials.none_material"),
+    };
+    let key = g.key();
+    let open = !folded.contains(&key);
+    row.col(|ui| {
+        // The kit's chevron, as the panels' title bars: down open, right folded.
+        let (rect, _) = ui.allocate_exact_size(vec2(ui.spacing().indent, ui.spacing().icon_width), Sense::hover());
+        let angle = if open { 0.0 } else { -std::f32::consts::FRAC_PI_2 };
+        crate::kit::icons::chevron(ui, rect.center(), 12.0, ui.visuals().text_color(), angle);
+        let r = ui.add(egui::Label::new(egui::RichText::new(title).strong()).selectable(false).truncate());
+        crate::kit::handles::publish(|| format!("parts_list_group:{k}"), r.rect);
+    });
+    row.col(|ui| match &g.kind {
+        GroupKind::Material { material, dim, fit: Fit::Off, name } => {
+            let (flag, tip) = match dim {
+                StdDim::Section(_) => (
+                    t!("parts_list.group.off_section"),
+                    t!("parts_list.group.add_section_tip", dim = dim_text(*dim, units).unwrap_or_default(), material = name),
+                ),
+                _ => (
+                    t!("parts_list.group.off_thickness"),
+                    t!("parts_list.group.add_thickness_tip", dim = dim_text(*dim, units).unwrap_or_default(), material = name),
+                ),
+            };
+            // The flag, its words in its tip: the column holds the mark and « Ajouter ».
+            let (rect, mark) = ui.allocate_exact_size(vec2(14.0, 14.0), Sense::hover());
+            egui::Image::new(crate::kit::icons::WARNING).tint(ui.visuals().warn_fg_color).paint_at(ui, rect);
+            mark.on_hover_text(flag);
+            let spec = editor.document().material(*material).ok().and_then(|m| match &m.spec {
+                Spec::Material { kind, .. } => Some(kind.with_standard(*dim)),
+                _ => None,
+            });
+            if let Some(spec) = spec {
+                let add = crate::kit::widgets::TextButton::new(t!("parts_list.group.add")).small().show(ui).tip(tip);
+                crate::kit::handles::publish(|| format!("parts_list_add:{k}"), add.rect);
+                if add.clicked() {
+                    actions.push(Action::Apply(Operation::SetMaterialSpec { material: *material, spec: TypeSpec::Material(spec) }));
+                }
+            }
+        }
+        _ => {
+            if let Some(total) = g.total {
+                ui.add(egui::Label::new(egui::RichText::new(total_text(total, units)).weak()).selectable(false));
+            }
+        }
+    });
+    for _ in 0..3 {
+        row.col(|_| {});
+    }
+    row.col(|ui| {
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            ui.add(egui::Label::new(egui::RichText::new(g.quantity().to_string()).strong()).selectable(false))
+        });
+    });
+    // A click on the header, anywhere but « Ajouter », folds or unfolds the group.
+    if row.response().clicked() {
+        if open {
+            folded.insert(key);
+        } else {
+            folded.remove(&key);
+        }
+    }
 }
 
 #[cfg(test)]
@@ -388,6 +676,77 @@ mod tests {
     }
 
     #[test]
+    fn rows_grouped_by_material_and_standard() {
+        use skraft_model::{Allowance2, MaterialKind, Scope};
+        let mut h = History::new(Document::new());
+        let root = h.document().root();
+        let add = |h: &mut History, at: f64, size: DVec3| {
+            let primitive = Primitive::Box { origin: DVec3::new(at, 0.0, 0.0), size };
+            let op = Operation::AddPrimitive { context: root, primitive, placement: glam::DAffine3::IDENTITY, material: None };
+            h.apply(op).unwrap().created[0]
+        };
+        let shelf = add(&mut h, 0.0, DVec3::new(800.0, 300.0, 18.0));
+        let side = add(&mut h, 1000.0, DVec3::new(700.0, 300.0, 17.98));
+        let back = add(&mut h, 2000.0, DVec3::new(800.0, 700.0, 10.0));
+        let post = add(&mut h, 3000.0, DVec3::new(900.0, 40.0, 45.0));
+        let _loose = add(&mut h, 4000.0, DVec3::new(10.0, 10.0, 10.0));
+        let birch = h
+            .apply(Operation::AddMaterial {
+                name: "CP Bouleau".into(),
+                color: [1, 2, 3],
+                kind: None,
+                spec: Some(TypeSpec::Material(MaterialSpec::Sheet {
+                    thicknesses: vec![15.0, 18.0],
+                    formats: vec![],
+                    allowances: Allowance2::default(),
+                    directed: false,
+                })),
+            })
+            .unwrap()
+            .material
+            .unwrap();
+        let pine = h
+            .apply(Operation::AddMaterial { name: "Tasseau".into(), color: [1, 2, 3], kind: Some(MaterialKind::Profile), spec: None })
+            .unwrap()
+            .material
+            .unwrap();
+        let paint = |h: &mut History, o: Id, m: Id| {
+            let targets = vec![EntityPath::new(Vec::new(), o)];
+            h.apply(Operation::PaintParts { targets, layer: skraft_model::Family::Material, material: Some(m), scope: Scope::All })
+                .unwrap();
+        };
+        for o in [shelf, side, back] {
+            paint(&mut h, o, birch);
+        }
+        paint(&mut h, post, pine);
+        let doc = h.document();
+        let groups = groups(doc, rows(doc, |s| s.vertex_bounds()), 0.5);
+        let shown: Vec<(GroupKind, usize, Option<Total>)> = groups.iter().map(|g| (g.kind.clone(), g.quantity(), g.total)).collect();
+        let birch_at = |dim, fit| GroupKind::Material { material: birch, name: "CP Bouleau".into(), dim, fit };
+        assert_eq!(
+            shown,
+            [
+                (birch_at(StdDim::Thickness(10.0), Fit::Off), 1, Some(Total::Area(800.0 * 700.0))),
+                (birch_at(StdDim::Thickness(18.0), Fit::Standard), 2, Some(Total::Area(800.0 * 300.0 + 700.0 * 300.0))),
+                (
+                    GroupKind::Material {
+                        material: pine,
+                        name: "Tasseau".into(),
+                        dim: StdDim::Section([40.0, 45.0]),
+                        fit: Fit::Undeclared
+                    },
+                    1,
+                    Some(Total::Length(900.0))
+                ),
+                (GroupKind::None, 1, None),
+            ],
+            "17.98 within the precision of 18; 10 off; a profile without standards by its section"
+        );
+        assert!(groups[2].rows[0].suspect, "its thickness, 45, past its width, 40");
+        assert_eq!(total_text(Total::Area(2.5e6), &Units::default()), format!("{} m²", skraft_i18n::number("2.50")));
+    }
+
+    #[test]
     fn a_length_header_says_the_unit_when_the_document_shows_it() {
         let mut units = Units { length: skraft_model::LengthUnit::Inch, ..Default::default() };
         assert_eq!(Column::Length.header(&units), Column::Length.label());
@@ -406,6 +765,7 @@ mod tests {
             article: false,
             dims: Some(dims),
             paths: vec![EntityPath::new(Vec::new(), Id(1)); n],
+            suspect: false,
         };
         let mut rows = vec![
             row("b", [100.0, 50.0, 18.0], 1, Some("Pin")),

@@ -29,12 +29,29 @@ placed, in which material, of which size, how many.
   occurrences). Lengths in the document's units; their
   symbol, when the document shows it, is in the column's header (« Longueur (mm) »), not in each
   cell. The columns are as wide as a number at the document's decimals.
-- **Sorted** by a column's header: a click sorts by it (names and materials ascending, numbers
+- **Grouped by material and standard dimension**
+  ([decision 0064](../decisions/0064-material-standards-and-parts-list-groups.md), `groups`):
+  a part's dimension matched to its material's standards (`MaterialSpec::standard`), within
+  the document's precision (half its last decimal shown: 17.98 is 18 at no decimal): a sheet by
+  its thickness, a profile by its section either way round, solid wood by the smallest rough
+  thickness covering the part's plus its thickness allowance; a generic material, one group. The
+  materials by name, each by its dimension; then the components bought (« Articles achetés »),
+  then the parts without material. A part whose size is not known yet goes by its material
+  alone. Each group a header line: its material and dimension (« CP Bouleau · 18 »), its total
+  (a sheet's area, solid wood's volume at its rough thickness, a profile's length: m², m³, m —
+  ft², ft³, ft in inches or feet), its parts' count; a click on it folds or unfolds it
+  (`PartsListState::folded`, every group open at first). **Off standard** (`Fit::Off`): its
+  real dimension, a warning mark (its tip « Épaisseur non standard », « Section non standard »)
+  and « Ajouter », which adds the dimension to the material's standards
+  (`Operation::SetMaterialSpec`). A material declaring none (`Fit::Undeclared`) groups by the real
+  dimension, unflagged. A row whose thickness is larger than its width has a warning mark: its
+  axes to check (« Réorienter »).
+- **Sorted** within each group by a column's header: a click sorts by it (names and materials ascending, numbers
   descending), a second click the other way; the chevron beside the header says which. Equal
   rows by name; no material last. By name at first. Names and materials compare as the
   navigator's names ([Sorting](interface.md#sorting), `NameKey`): case and accents ignored,
   numbers as numbers (« Pièce#2 » before « Pièce#10 »).
-- **Kept** per document (`Doc::parts_list`: the sort, the rows for the history's revision —
+- **Kept** per document (`Doc::parts_list`: the sort, the groups folded, the groups for the history's revision —
   built again while a shape is not known yet).
 
 ## Selection
