@@ -5,6 +5,7 @@
 mod axes;
 mod boolean;
 mod clipboard;
+pub mod cutlist;
 mod dimensions;
 mod document;
 pub mod drawing;
