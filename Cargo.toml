@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/i18n", "crates/theme", "crates/kernel", "crates/model", "crates/render", "crates/tools", "crates/control", "crates/packing", "apps/skraft", "apps/kernel-worker", "apps/import", "apps/skraft-mcp", "apps/guide", "apps/guide-site", "apps/packing-bench"]
+members = ["crates/i18n", "crates/theme", "crates/kernel", "crates/model", "crates/render", "crates/tools", "crates/control", "apps/skraft", "apps/kernel-worker", "apps/import", "apps/skraft-mcp", "apps/guide", "apps/guide-site"]
 
 [workspace.package]
 version = "0.0.9"
@@ -21,7 +21,11 @@ skraft-tools = { path = "crates/tools" }
 skraft-control = { path = "crates/control" }
 skraft-guide = { path = "apps/guide" }
 skraft-theme = { path = "crates/theme" }
-skraft-packing = { path = "crates/packing" }
+
+# The cutting-plan solvers (skraft-app/skraft-packing, GPL-3.0-or-later): a repository of their
+# own, with their bench and experiments (docs/model/packing.md). Pinned to a commit; to work on
+# both at once, a `[patch."https://github.com/skraft-app/skraft-packing"]` to a local checkout.
+skraft-packing = { git = "https://github.com/skraft-app/skraft-packing", rev = "7bf14aa00795d792adcd4d7c59a8d1da3804597d" }
 
 # SolidCore (tangency-labs/solidcore, Apache-2.0): the B-rep kernel, its record (geometry as
 # data) and its mesher. Only `solidcore` is on crates.io; the others come from the mirror,
@@ -88,7 +92,7 @@ debug = "line-tables-only"
 opt-level = 1
 
 [profile.dev.package.skraft-packing]
-# The cutting-plan solvers search: unoptimised, the bench's times mean nothing.
+# The cutting-plan solvers search: unoptimised, a plan takes many times longer.
 opt-level = 3
 
 [profile.dev.package."*"]

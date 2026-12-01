@@ -3468,15 +3468,8 @@ dependencies = [
 
 [[package]]
 name = "skraft-packing"
-version = "0.0.9"
-
-[[package]]
-name = "skraft-packing-bench"
-version = "0.0.9"
-dependencies = [
- "serde_json",
- "skraft-packing",
-]
+version = "0.1.0"
+source = "git+https://github.com/skraft-app/skraft-packing?rev=7bf14aa00795d792adcd4d7c59a8d1da3804597d#7bf14aa00795d792adcd4d7c59a8d1da3804597d"
 
 [[package]]
 name = "skraft-render"
