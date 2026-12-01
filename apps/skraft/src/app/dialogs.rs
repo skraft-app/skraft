@@ -76,6 +76,60 @@ impl SkraftApp {
         }
     }
 
+    /// Opens the cutting plan's box of a group (decision 0067): on its settings, else the user's
+    /// defaults.
+    pub(super) fn open_cutting(&mut self, material: skraft_model::Id, dim: skraft_model::StdDim) {
+        use skraft_model::cutting::CuttingSettings;
+        let Some(d) = self.docs.active() else { return };
+        let doc = d.editor.document();
+        let units = doc.settings().units.clone();
+        let settings = doc.cutting(material, dim).cloned().unwrap_or_else(|| self.prefs.presets.mine::<CuttingSettings>(&units));
+        let name = doc.material(material).map(|m| m.name.clone()).unwrap_or_default();
+        let subject = match crate::workspaces::parts::table::dim_text(dim, &units) {
+            Some(dim) => format!("{name} / {dim}"),
+            None => name,
+        };
+        self.cutting = crate::workspaces::parts::dialogs::cutting::Dialog::new(d.id, doc, material, dim, subject, settings);
+    }
+
+    /// The cutting plan's box: « Calculer » keeps its settings as the group's and shows its plan;
+    /// its presets kept in the preferences.
+    pub(super) fn cutting_dialog(&mut self, ctx: &egui::Context) {
+        use crate::presets::Handled;
+        use crate::workspaces::parts::dialogs::cutting::Answer;
+        let Some(dialog) = &mut self.cutting else { return };
+        let Some(d) = self.docs.by_id_mut(dialog.doc) else {
+            self.cutting = None;
+            return;
+        };
+        let units = d.editor.document().settings().units.clone();
+        let names = self.prefs.presets.names::<skraft_model::cutting::CuttingSettings>();
+        let (material, dim) = (dialog.material, dialog.dim);
+        match dialog.show(ctx, &units, &names) {
+            Answer::Open => {}
+            Answer::Cancel => self.cutting = None,
+            Answer::EditMaterial => {
+                d.editor.choose_material(Some(material));
+                self.cutting = None;
+            }
+            Answer::Run(settings) => {
+                if d.editor.document().cutting(material, dim) != Some(&settings) {
+                    let op = skraft_model::Operation::SetCutting { material, dim, settings: Some(settings) };
+                    if let Err(e) = d.editor.apply(op) {
+                        self.toasts.push(Note::error(t!("notice.op_failed", op = t!("operation.set_cutting")), e));
+                    }
+                }
+                d.parts_list.show_plan(material, dim);
+                self.cutting = None;
+            }
+            Answer::Preset(event, current) => match self.prefs.presets.handle(event, &current, &units) {
+                Handled::Fill(settings) => dialog.fill(settings, &units),
+                Handled::Changed(said) => self.toasts.push(Note::success(said)),
+                Handled::Refused(why) => self.toasts.push(Note::info(why)),
+            },
+        }
+    }
+
     /// « Empreindre »: the selection imprinted at once, else the tool; the kernel's answer opens
     /// the confirmation (`imprint_dialog`).
     pub(super) fn start_imprint(&mut self) {

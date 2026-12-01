@@ -158,6 +158,14 @@ impl PresetMenu {
     }
 }
 
+/// What an action box's `body` draws: its top, above its tabs (a cutting plan's problem type),
+/// or the settings of a tab.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum BoxPart {
+    Top,
+    Tab(usize),
+}
+
 /// What the user did in an action's box this frame.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum BoxAnswer {
@@ -236,13 +244,13 @@ impl<'a> ActionBox<'a> {
         self
     }
 
-    /// Draws the box: `body` its settings, given the tab shown. What the user did, and what its
+    /// Draws the box: `body` its top, then its settings, given the tab shown. What the user did, and what its
     /// presets' menu decided when it has one (`presets`: the menu and the named presets).
     pub(crate) fn show(
         self,
         ctx: &egui::Context,
         presets: Option<(&mut PresetMenu, &[String])>,
-        body: impl FnOnce(&mut egui::Ui, usize),
+        mut body: impl FnMut(&mut egui::Ui, BoxPart),
     ) -> (BoxAnswer, Option<PresetEvent>) {
         let id = self.id;
         let mut answer = BoxAnswer::Open;
@@ -271,6 +279,7 @@ impl<'a> ActionBox<'a> {
                 }
             },
             |ui| {
+                body(ui, BoxPart::Top);
                 if !self.tabs.is_empty() {
                     let segments: Vec<Segment> = self.tabs.iter().enumerate().map(|(k, l)| Segment::new(l, "", None, k == tab)).collect();
                     if let Some(k) = segmented(ui, egui::Id::unique("action_box_tabs").with(id), &segments, |k| format!("{id}:tab:{k}")) {
@@ -279,7 +288,7 @@ impl<'a> ActionBox<'a> {
                     }
                     ui.add_space(10.0);
                 }
-                body(ui, tab);
+                body(ui, BoxPart::Tab(tab));
                 ui.add_space(12.0);
                 ui.horizontal(|ui| {
                     if let Some(side) = &self.side {

@@ -1,7 +1,7 @@
 # Presets and action boxes: an action's settings asked before it runs, kept by name
 
 - Status: proposed (2026-12-01; step 1 built: the presets, the layers, the kit's action box
-  and presets' menu)
+  and presets' menu; step 2 built: the cutting plan's box, its problem type)
 - Design: [Presets and action boxes](../ui/presets.md), [Interface](../ui/interface.md#widgets), [Parts
   list](../ui/parts-list.md) (the cutting plan's box), [Export](../io/export.md)
 - Amends [0066](0066-cutting-plans-in-the-parts-list.md)'s step 3 (the plan's settings: a box

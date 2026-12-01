@@ -73,6 +73,8 @@ pub struct SkraftApp {
     naming: Option<crate::workspaces::common::dialogs::naming::Dialog>,
     /// The export box open (docs/io/export.md).
     export: Option<crate::workspaces::common::dialogs::export::Dialog>,
+    /// The cutting plan's box open (decisions 0066, 0067).
+    cutting: Option<crate::workspaces::parts::dialogs::cutting::Dialog>,
     /// The export's format and options last chosen, for the session.
     export_choice: crate::workspaces::common::dialogs::export::Choice,
     /// The confirmation of « Empreindre » (decision 0055).
@@ -347,6 +349,7 @@ impl SkraftApp {
             closing: None,
             naming: None,
             export: None,
+            cutting: None,
             export_choice: Default::default(),
             imprint: None,
             deleting_coat: None,
@@ -613,6 +616,7 @@ impl eframe::App for SkraftApp {
         self.zoom_label.show(&ctx, self.prefs.zoom);
         self.naming_dialog(&ctx);
         self.export_dialog(&ctx);
+        self.cutting_dialog(&ctx);
         self.imprint_dialog(&ctx);
         self.view_picker_dialog(&ctx);
         for a in actions {

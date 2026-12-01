@@ -609,6 +609,7 @@ impl SkraftApp {
                 }
                 return;
             }
+            Action::OpenCutting(material, dim) => return self.open_cutting(material, dim),
             _ => {}
         }
         let Some(doc) = self.docs.active_mut() else { return };
@@ -625,6 +626,7 @@ impl SkraftApp {
             | Action::CardList(..)
             | Action::NavigatorByName(_)
             | Action::SaveMaterialDefaults(_)
+            | Action::OpenCutting(..)
             | Action::ForgetRecent(_)
             | Action::QuickMove(..)
             | Action::QuickTool(_)

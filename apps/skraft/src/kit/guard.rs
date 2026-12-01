@@ -59,9 +59,11 @@ fn no_button_is_built_outside_the_kit() {
 const NOT_IN_GALLERY: &[&str] = &[
     "Confirm",
     "BoxAnswer",
+    "BoxPart",
     "KeypadAct",
     "PinEvent",
     "OPTION_HEIGHT",
+    "FORM_FIELD_WIDTH",
     "VEIL_RADIUS",
     "BADGE",
     "RENAMING",

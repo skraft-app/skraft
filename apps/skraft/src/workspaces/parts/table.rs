@@ -108,7 +108,7 @@ fn total_kind(total: Total) -> usize {
 }
 
 /// A standard dimension as shown: `18`, `45 x 70`.
-pub(super) fn dim_text(dim: StdDim, units: &Units) -> Option<String> {
+pub(crate) fn dim_text(dim: StdDim, units: &Units) -> Option<String> {
     match dim {
         StdDim::None => None,
         StdDim::Thickness(t) => Some(units.format(t)),
@@ -235,10 +235,25 @@ pub struct PartsListState {
     slide: Option<egui::Id>,
     /// The group whose plan is drawn while it slides out, back to the list.
     shown: Option<egui::Id>,
+    /// The plan to show once the list is drawn again: the group of this material at this
+    /// dimension, its box just run.
+    asked: Option<(skraft_model::Id, skraft_model::StdDim)>,
     plans: super::plan::Plans,
 }
 
 impl PartsListState {
+    /// Shows the plan of the group of `material` at `dim` (its box run): it slides in, or is
+    /// computed again in place.
+    pub fn show_plan(&mut self, material: skraft_model::Id, dim: skraft_model::StdDim) {
+        self.asked = Some((material, dim));
+    }
+
+    /// The group of `material` at `dim`, among the list's.
+    fn group_of(&mut self, editor: &Editor, material: skraft_model::Id, dim: skraft_model::StdDim) -> Option<egui::Id> {
+        let same = |g: &&Group| matches!(&g.kind, GroupKind::Material { material: m, dim: d, .. } if *m == material && dim_key(*d) == dim_key(dim));
+        self.groups(editor).iter().find(same).map(group_key)
+    }
+
     fn groups(&mut self, editor: &Editor) -> &[Group] {
         let revision = editor.history().revision();
         let fresh = self.groups.as_ref().is_some_and(|(r, s, groups)| {
@@ -315,9 +330,21 @@ fn eye(ui: &mut egui::Ui, key: egui::Id, hidden: &mut FastSet<egui::Id>, handle:
 /// The parts list of the shown document, filling `ui`: the summary of its groups, then a block
 /// per group, one narrower than its columns scrolled sideways on its own. With `sideways` (a
 /// phone's, docs/ui/touch.md), the whole list as wide as its widest block, scrolled both ways.
-pub fn ui(ui: &mut egui::Ui, editor: &Editor, state: &mut PartsListState, sideways: bool, actions: &mut Vec<Action>) {
+pub fn ui(
+    ui: &mut egui::Ui,
+    editor: &Editor,
+    state: &mut PartsListState,
+    sideways: bool,
+    defaults: &skraft_model::cutting::CuttingSettings,
+    actions: &mut Vec<Action>,
+) {
     // A group's plan slides over the list from the right, as OpenCutList's slides, and slides
     // out back to it, the list where it was.
+    if let Some((material, dim)) = state.asked.take()
+        && let Some(key) = state.group_of(editor, material, dim)
+    {
+        state.slide = Some(key);
+    }
     let open = state.slide.is_some();
     if open {
         state.shown = state.slide;
@@ -329,7 +356,7 @@ pub fn ui(ui: &mut egui::Ui, editor: &Editor, state: &mut PartsListState, sidewa
         return;
     }
     if t >= 1.0 {
-        plan(ui, editor, state, actions);
+        plan(ui, editor, state, defaults, actions);
         return;
     }
     // Sliding: the list, and the plan over it, `1 - t` of the width to the right.
@@ -340,7 +367,7 @@ pub fn ui(ui: &mut egui::Ui, editor: &Editor, state: &mut PartsListState, sidewa
     let mut top = ui.new_child(egui::UiBuilder::new().max_rect(over));
     top.set_clip_rect(rect.intersect(ui.clip_rect()));
     top.painter().rect_filled(over.intersect(rect), 0.0, top.visuals().window_fill);
-    plan(&mut top, editor, state, actions);
+    plan(&mut top, editor, state, defaults, actions);
     ui.allocate_rect(rect, Sense::hover());
 }
 
@@ -348,12 +375,18 @@ pub fn ui(ui: &mut egui::Ui, editor: &Editor, state: &mut PartsListState, sidewa
 const SLIDE_TIME: f32 = 0.2;
 
 /// The plan of the group shown, in `ui`; « ‹ Liste » closes it (it then slides out).
-fn plan(ui: &mut egui::Ui, editor: &Editor, state: &mut PartsListState, actions: &mut Vec<Action>) {
+fn plan(
+    ui: &mut egui::Ui,
+    editor: &Editor,
+    state: &mut PartsListState,
+    defaults: &skraft_model::cutting::CuttingSettings,
+    actions: &mut Vec<Action>,
+) {
     let units = editor.document().settings().units.clone();
     let groups = state.groups(editor).to_vec();
     match state.shown.and_then(|key| groups.iter().find(|g| group_key(g) == key)) {
         Some(g) => {
-            if super::plan::show(ui, editor, g, &mut state.plans, &units, actions) {
+            if super::plan::show(ui, editor, g, &mut state.plans, &units, defaults, actions) {
                 state.slide = None;
             }
         }
@@ -440,8 +473,11 @@ fn list(ui: &mut egui::Ui, editor: &Editor, state: &mut PartsListState, sideways
     state.sort = sort;
     state.hidden = hidden;
     state.scroll_to = scroll_to;
-    if opened.is_some() {
-        state.slide = opened;
+    // « Calepinage »: its box first (decision 0067), the plan once it is run.
+    if let Some(key) = opened
+        && let Some(GroupKind::Material { material, dim, .. }) = groups.iter().find(|g| group_key(g) == key).map(|g| &g.kind)
+    {
+        actions.push(Action::OpenCutting(*material, *dim));
     }
 }
 

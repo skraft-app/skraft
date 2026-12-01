@@ -108,11 +108,36 @@ without stock, or one whose sizes the kernel is still computing.
 ## A group's cutting plan
 
 A sheet's or a profile's block has « Calepinage » at its title's right end (handle
-`parts_list_plan:<k>`). Its plan **slides over the list** from the right in 0.2 s, as
+`parts_list_plan:<k>`). It opens **the plan's box** first (`parts/dialogs/cutting.rs`, an action
+box of [Presets and action boxes](presets.md), decision 0067), on the group's settings, else the
+user's defaults (the `cutting` presets' « Mes valeurs par défaut », else the app's: a 3.2 mm kerf
+and a 10 mm trim, ⅛″ and ½″ in inches):
+
+- **the problem type** above its tabs, « Guillotine » or « Barre » (`cutting:problem:<k>`), a
+  type the group cannot take greyed (a profile is cut as bars only; a sheet as either, its
+  strips laid by their length);
+- **« Coupe »**: « Trait de scie », « Rognage » (`cutting:kerf`, `cutting:trim`), then the type's
+  own — the guillotine's « Étages » (2, 3, « Illimité ») and « Premières coupes » (« Indifférent »,
+  across the length or the width) —, and « Chutes gardées », per type: « Toutes », « Au moins »
+  a length (and a width for the guillotine), « Aucune » (`cutting:keep:<k>`);
+- **« Stock »**: the « Formats de la matière » (a profile's lengths), each offered or not
+  (`cutting:format:<k>`) and how many (`cutting:format_copies:<k>`, empty for as many as
+  needed); for a sheet cut as bars, its « Barres » instead, lengths given (`cutting:length_add`);
+  then the « Chutes en stock, gratuites », each its size and quantity (`cutting:offcut_add`, a
+  half format to type over).
+
+Its fields are typed in the document's unit, exact; one that does not read greys « Calculer »
+and says so. **« Calculer »** (`cutting.ok`) sets the group's settings when they changed
+(`Operation::SetCutting`) and its plan slides in, or is computed again in place; **« Modifier
+la matière »** chooses the material and closes the box. Its « Préréglages » keep everything but
+the stock (`PROJECT_KEYS`: the formats, the strips' bars, the shelf).
+
+Its plan **slides over the list** from the right in 0.2 s, as
 OpenCutList's slides (both drawn meanwhile, the plan on the card's ground over the list): « ‹
-Liste » (`parts_list_plan:back`) and its title (« Calepinage · CP Bouleau / 18 »); back, it
+Liste » (`parts_list_plan:back`), its title (« Calepinage · CP Bouleau / 18 ») and « Relancer »
+(`parts_list_plan:again`: its box again, on the settings it was computed with); back, it
 slides out to the right and the list is where it was; the 3D view stays beside it. The plan (`plan.rs`) is the solver's, for the
-group's instance with its settings (the document's, else the defaults), its rows in their
+group's instance with its settings (the document's, else the user's defaults), its rows in their
 group's order; **computed off the UI thread** (a thread on desktop, « Calcul du plan » meanwhile;
 at once on the web for now, the kernel worker's later), **cached** per document under the key of
 its instance — the parts, the stock and its costs, the settings —, so a plan opened again for

@@ -99,7 +99,15 @@ impl Plans {
 
 /// The plan of `group`, sliding over the list: a way back, its title, then its plan. Whether to
 /// go back.
-pub fn show(ui: &mut egui::Ui, editor: &Editor, group: &Group, plans: &mut Plans, units: &Units, actions: &mut Vec<Action>) -> bool {
+pub fn show(
+    ui: &mut egui::Ui,
+    editor: &Editor,
+    group: &Group,
+    plans: &mut Plans,
+    units: &Units,
+    defaults: &CuttingSettings,
+    actions: &mut Vec<Action>,
+) -> bool {
     let doc = editor.document();
     let mut back = false;
     let GroupKind::Material { material, name, dim, .. } = &group.kind else { return true };
@@ -107,15 +115,29 @@ pub fn show(ui: &mut egui::Ui, editor: &Editor, group: &Group, plans: &mut Plans
         let r = crate::kit::widgets::TextButton::new(t!("parts_list.plan.back")).small().show(ui).tip(t!("parts_list.plan.back_tip"));
         crate::kit::handles::publish(|| "parts_list_plan:back".to_owned(), r.rect);
         back = r.clicked();
-        let dim = super::table::dim_text(*dim, units).map_or(String::new(), |d| format!(" / {d}"));
+        let shown = super::table::dim_text(*dim, units).map_or(String::new(), |d| format!(" / {d}"));
         let size = egui::TextStyle::Body.resolve(ui.style()).size;
-        ui.label(egui::RichText::new(t!("parts_list.plan.title", group = format!("{name}{dim}"))).font(crate::kit::style::semibold(size)));
+        ui.label(
+            egui::RichText::new(t!("parts_list.plan.title", group = format!("{name}{shown}"))).font(crate::kit::style::semibold(size)),
+        );
+        // Computed again: its box, on the settings it was computed with (decision 0067).
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let r = crate::kit::widgets::TextButton::new(format!("{}…", t!("parts_list.plan.again")))
+                .small()
+                .show(ui)
+                .tip(t!("parts_list.plan.again_tip"));
+            crate::kit::handles::publish(|| "parts_list_plan:again".to_owned(), r.rect);
+            if r.clicked() {
+                actions.push(Action::OpenCutting(*material, *dim));
+            }
+        });
     });
     ui.add_space(6.0);
     // The rows in their group's order: one instance, one key, whatever the list's sort.
     let mut ordered = group.clone();
     ordered.rows.sort_by_key(|r| r.number);
-    let settings = doc.cutting(*material, *dim).cloned().unwrap_or_else(CuttingSettings::default);
+    // The group's settings, else the user's defaults (decision 0067).
+    let settings = doc.cutting(*material, *dim).cloned().unwrap_or_else(|| defaults.clone());
     let tolerance = skraft_model::cutlist::tolerance(units);
     let inst = match instance(doc, &ordered, &settings, tolerance) {
         Ok(i) => i,
@@ -204,7 +226,9 @@ fn sheets(
         .sum();
     let kept = sheet::kept_offcuts(instance, plan);
     let cuts: Vec<_> = plan.sheets.iter().flat_map(|s| s.cut.cuts()).collect();
-    let cost: Option<i64> = plan.sheets.iter().map(|s| instance.stock[s.stock].cost).sum();
+    // An offcut of the shelf is free; a format without a price, no cost at all.
+    let cost: Option<i64> =
+        plan.sheets.iter().map(|s| if instance.stock[s.stock].offcut { Some(0) } else { instance.stock[s.stock].cost }).sum();
     egui::Grid::new("plan_summary").num_columns(2).spacing(vec2(16.0, 4.0)).show(ui, |ui| {
         for (k, n) in &per_stock {
             let s = &instance.stock[*k];
@@ -323,7 +347,8 @@ fn bars(
     let stock_length: f64 = plan.bars.iter().map(|b| mm(instance.stock[b.stock].length)).sum();
     let parts_length: f64 = plan.bars.iter().flat_map(|b| &b.pieces).map(|p| mm(instance.items[p.item].length)).sum();
     let kept = linear::kept_offcuts(instance, plan);
-    let cost: Option<i64> = plan.bars.iter().map(|b| instance.stock[b.stock].cost).sum();
+    let cost: Option<i64> =
+        plan.bars.iter().map(|b| if instance.stock[b.stock].offcut { Some(0) } else { instance.stock[b.stock].cost }).sum();
     egui::Grid::new("plan_summary").num_columns(2).spacing(vec2(16.0, 4.0)).show(ui, |ui| {
         for (k, n) in &per_stock {
             let s = &instance.stock[*k];

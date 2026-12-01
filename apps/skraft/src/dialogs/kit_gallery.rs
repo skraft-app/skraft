@@ -733,7 +733,8 @@ fn presets(ui: &mut egui::Ui, g: &mut KitGallery) {
         .tabs(tabs)
         .width(420.0)
         .run_enabled(sample.kerf > 0.0)
-        .show(ui.ctx(), Some((&mut g.box_menu, &names)), |ui, tab| {
+        .show(ui.ctx(), Some((&mut g.box_menu, &names)), |ui, part| {
+            let crate::kit::widgets::BoxPart::Tab(tab) = part else { return };
             if tab == 0 {
                 let segments: Vec<Segment> =
                     stages.iter().enumerate().map(|(k, l)| Segment::new(l, "", None, k == sample.stages)).collect();
