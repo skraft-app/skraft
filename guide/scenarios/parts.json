@@ -56,6 +56,12 @@
 
     { "note": "The groups: the 18 thick parts together, the top off standard, « Ajouter » beside it.",
       "call": "app.wait", "params": { "idle": true }, "window": true },
-    { "shot": "parts-05-groups", "around": "parts_list", "mark": ["parts_list_add:1"] }
+    { "shot": "parts-05-groups", "around": "parts_list", "mark": ["parts_list_add:1"] },
+
+    { "note": "The 18 thick parts' cutting plan, sliding over the list.",
+      "call": "ui.click", "params": { "where": { "handle": "parts_list_plan:0" } }, "window": true },
+    { "call": "app.wait", "params": { "idle": true }, "window": true },
+    { "shot": "parts-06-plan", "around": "parts_list", "mark": ["parts_list_plan:back"] },
+    { "call": "ui.click", "params": { "where": { "handle": "parts_list_plan:back" } }, "window": true }
   ]
 }

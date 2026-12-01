@@ -74,6 +74,24 @@ triangle: the “Add” button adds that dimension to the material's standards.
 A triangle before a part's name points out a thickness larger than its width: its axes probably
 need setting again with [Reorient](reorient.md).
 
+<!-- src: 642864f7628f -->
+## The cutting plan
+
+<!-- src: 5d69cd32ceb1 -->
+The title of a sheet's or a profile's table has the “Cutting plan” button: that group's
+cutting plan slides over the list. First, what is to be bought: how many sheets or bars of each
+format, the efficiency, the offcuts kept, the cuts and, when the material has a price, the
+cost. Then each sheet or bar, drawn to scale: its parts with their letter (the one in the “No.”
+column) and their cutting sizes, its kept offcuts hatched. Identical sheets are drawn once, with
+their count. A click on a part selects it in the view. “‹ List” brings the list back.
+
+<!-- src: 00c22ee2f409 -->
+The plan starts from the material's formats and prices ([Materials](materials.md)). It is
+computed once: opened again while its parts have not changed, it shows at once.
+
+<!-- src: 132a09db47d6 -->
+![The cutting plan of the 18 thick parts: one sheet, its parts lettered, its offcuts](../images/en/parts-06-plan.png)
+
 <!-- src: 1abdbc9323f3 -->
 ## Sorting
 

@@ -62,6 +62,21 @@ marqué d'un triangle : le bouton « Ajouter » ajoute cette dimension aux stand
 Un triangle devant le nom d'une pièce signale une épaisseur plus grande que sa largeur : ses axes
 sont sans doute à reprendre avec [Réorienter](reorient.md).
 
+## Le calepinage
+
+Le titre du tableau d'un panneau ou d'un profilé porte le bouton « Calepinage » : le plan de
+débit de ce groupe glisse par-dessus la liste. En tête, ce qu'il faut acheter : combien de
+panneaux ou de barres de chaque format, le rendement, les chutes gardées, les coupes et, si la
+matière a un prix, le coût. Puis chaque panneau ou barre, dessiné à l'échelle : ses pièces avec
+leur lettre (celle de la colonne « N° ») et leurs cotes de débit, ses chutes gardées hachurées.
+Les panneaux identiques ne sont dessinés qu'une fois, avec leur nombre. Un clic sur une pièce
+la sélectionne dans la vue. « ‹ Liste » ramène à la liste.
+
+Le plan part des formats de la matière et de ses prix ([Les matières](materials.md)). Il est
+calculé une fois : rouvert sans que ses pièces aient changé, il s'affiche aussitôt.
+
+![Le calepinage des pièces de 18 : un panneau, ses pièces repérées, ses chutes](../images/fr/parts-06-plan.png)
+
 ## Trier
 
 Un clic sur le titre d'une colonne trie les lignes de chaque groupe par elle, un second clic dans
