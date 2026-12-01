@@ -282,10 +282,11 @@ In `apps/skraft/src/kit/widgets.rs`:
   checks what is typed as it comes (« Empreindre »'s lengths, a name). Apart, `rename_field` and
   `start_rename` (a name edited in its row, as the row draws it), `cut_label`. A field whose text
   cannot be used is outlined in the error colour (`FieldLook::bad`).
-- **A modal box's form** (`form.rs`, `table.rs`): **`form`**, its rows, sections and notes, and
-  **`FormTable`**, its lists ([Forms](#forms)); **`form_number`**, a number's field, its unit in
-  its frame (`FieldLook::unit`), in a row or a table's cell; **`segmented_field`**, a `segmented`
-  control framed as the fields, its segments sharing the width given.
+- **A modal box's form** (`form.rs`): **`form`**, its rows, sections and notes ([Forms](#forms)),
+  a number's unit in its field's frame (`FieldLook::unit`). Its sizes (`size.rs`): **`size_list`**,
+  sizes and their quantities, and **`size_input`**, a size alone. **`choice_bar`**, the choice
+  that commands a whole box, in its band: blocks of one width, each its icon and its label, the
+  chosen one on the theme's dark (its text's ink in the dark theme), centred with its label.
 - **`warning_box`**, a warning in a box tinted with the error colour (« Empreindre »'s
   confirmation).
 - **`overlay::leader`**, a figure's leader to its text — a dot, a slant, a short shelf —, in
@@ -385,9 +386,13 @@ review of 2026-11-23 found five icon buttons, three menu rows, two selection rec
 Every modal box is a `kit::widgets::ModalBox`, drawn in parts, from its top (`ModalParts`):
 
 - **`head`**: its band, on the ground of the windows' title bars, holding what commands the
-  rest: the title, tools at its right end (« Préréglages », « Aide »), a setting the whole body
-  depends on (a cutting plan's type). Drawn with the title alone when a box does not ask for it.
-- **`tabs`**: the ribbon's tabs, ending the band, the one shown open onto the body.
+  rest: the title, tools at its right end (« Préréglages », « Aide »). Drawn with the title alone
+  when a box does not ask for it.
+- **`command`**: still on the band, the setting the whole body depends on (a cutting plan's
+  type, a `choice_bar`), as much room above it as under it.
+- **`tabs`**: the ribbon's tabs, ending the band, the one shown open onto the body; one holding
+  what cannot be read has the warning sign after its label, its room kept so that the tabs do
+  not move (`ribbon::tab_strip_marked`, an action box's `ActionBox::wrong`).
 - **`body`**: as high as its content. When the screen lacks room it alone scrolls: the band and
   the foot stay in sight.
 - **`message`**: when what is typed may be wrong, a small line above the foot saying what is,
@@ -420,26 +425,35 @@ A modal box's form is drawn by `kit::widgets::form`, which keeps every room betw
 the caller adds none (`add_space`).
 
 - **Two columns** (`Form::row`): the labels, a third of the form's width, **against the
-  fields**, which all start at the same place, from a tab to another too. A list and a segmented control fill the fields' column; a
-  number has one width, its unit within its field.
+  fields**, which all start at the same place, from a tab to another too. A list fills the
+  fields' column; a number has one width, its unit within its field.
 - **Sections** (`section`, a title over a line) when there are two groups or more; none in a
   short form.
 - **What depends on a value** (`under`) comes right under it, shown for that value only, its
   label faint.
-- **Two or three short values** side by side (`choice`); more, or values that need explaining,
-  in a list (`list`, their help in its note). A check box goes in the fields' column (`row`).
+- **A choice among values** is a list (`list`, their help in its note). A check box goes in the
+  fields' column (`row`). A list's menu is as wide as its field, its frame included
+  (`style::menu_under`).
 - **What the values make** (`note`): a small faint line in the fields' column.
-- **A list of things each set by a few values** is a `FormTable`, across the form (`across`):
-  its columns' titles over a line, the numbers' against their right edge; when it can be edited,
-  a ✕ ends each row (its room kept in every table: those of a form line up) and « Ajouter »
-  comes under them, scrolled back into sight once it has added a row. Its columns narrow
-  together when the box has no room for them.
-- **A wrong value** is outlined in its field (`bad`); the box's `message` says why.
+- **Sizes** are a `size_list` under one label (`rows`), OpenCutList's editor: one field a row,
+  its length, its width if any and its quantity (« 2440 mm x 1220 mm Qté ∞ »), a « − » after
+  it, « + » under them, scrolled back into sight once it has added a row; « Aucune », clicked,
+  adds the first. **Typed** (offcuts), `x` or `;` goes to the next cell, `+` adds a row, which
+  takes the focus, `-` removes this one; a row left empty is left out. **Picked** (the
+  material's formats), a click lists those no row has yet, then goes to where they are set;
+  only the quantity is typed. A size alone is a `size_input` (`x` the same, `+` and `-` typed:
+  `500+20`).
+- **A wrong value** is outlined in its field (`bad`); the box's `message` says why, and its
+  tab, if it has some, is marked. Only what is shown is read: a value that cannot be seen never
+  stops the box.
 
 The entity info's cards, narrower, keep their own grid (`info_grid`).
 
 **Why** the labels against the fields: a short label on the left was far from its field. An
 indent would not read there, hence the faint labels of what depends on a value.
+
+**Why** `+` and `-` add and remove rows in a list of sizes, where the other fields compute with
+them: OpenCutList's keys, sizes typed in a row without the mouse.
 
 ## The kit's gallery
 

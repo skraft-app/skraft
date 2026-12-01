@@ -48,53 +48,15 @@ pub fn segmented_sized(
     ui: &mut egui::Ui,
     id: egui::Id,
     segments: &[Segment],
-    size: (f32, f32),
-    handle: impl Fn(usize) -> String,
-) -> Option<usize> {
-    draw(ui, id, segments, size, None, handle)
-}
-
-/// A [`segmented`] control as a form's field: framed as the fields (their ground, their
-/// outline), its segments sharing `width` (no narrower than their labels).
-pub(crate) fn segmented_field(
-    ui: &mut egui::Ui,
-    id: egui::Id,
-    segments: &[Segment],
-    width: f32,
-    handle: impl Fn(usize) -> String,
-) -> Option<usize> {
-    draw(ui, id, segments, (OPTION_HEIGHT, OPTION_ICON), Some(width), handle)
-}
-
-/// The room between a [`segmented_field`]'s frame and its mark (points).
-const FIELD_INSET: f32 = 2.0;
-
-/// A segmented control, framed and `field` points wide when it is a form's.
-fn draw(
-    ui: &mut egui::Ui,
-    id: egui::Id,
-    segments: &[Segment],
     (height, icon): (f32, f32),
-    field: Option<f32>,
     handle: impl Fn(usize) -> String,
 ) -> Option<usize> {
     let faces: Vec<Face> = segments.iter().map(|s| Face::new(ui, &s.label, s.icon.clone())).collect();
-    let mut widths: Vec<f32> = faces.iter().map(|f| f.width(height)).collect();
-    if let Some(width) = field {
-        let more = (width - widths.iter().sum::<f32>()).max(0.0) / widths.len().max(1) as f32;
-        widths.iter_mut().for_each(|w| *w += more);
-    }
-    let inset = if field.is_some() { FIELD_INSET } else { 0.0 };
+    let widths: Vec<f32> = faces.iter().map(|f| f.width(height)).collect();
     let (row, _) = ui.allocate_exact_size(egui::vec2(widths.iter().sum(), height), egui::Sense::hover());
     let radius = ui.visuals().widgets.inactive.corner_radius;
     // The marks faded with their card while it is translucent (docs/ui/interface.md#look).
     let alpha = crate::kit::style::fill_alpha(ui);
-
-    if field.is_some() {
-        let v = ui.visuals();
-        let (ground, line) = (v.extreme_bg_color.gamma_multiply(alpha), faded(v.widgets.noninteractive.bg_stroke, alpha));
-        ui.painter().rect(row, radius, ground, line, egui::StrokeKind::Inside);
-    }
 
     // The segments' places along the row, from its left.
     let lefts: Vec<f32> = widths.iter().scan(0.0, |x, w| Some(std::mem::replace(x, *x + w))).collect();
@@ -110,7 +72,7 @@ fn draw(
             response.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, s.enabled, s.selected, &s.label));
             if response.hovered() && !s.selected && s.enabled {
                 let visuals = ui.style().interact(&response);
-                ui.painter().rect_filled(place(i).shrink(inset), radius, visuals.weak_bg_fill.gamma_multiply(alpha));
+                ui.painter().rect_filled(place(i), radius, visuals.weak_bg_fill.gamma_multiply(alpha));
             }
             response
         })
@@ -121,7 +83,7 @@ fn draw(
         let mark = egui::Rect::from_x_y_ranges(row.left() + left..=row.left() + right, row.y_range());
         let selected = ui.style().interact_selectable(&responses[c], true);
         ui.painter().rect(
-            mark.shrink(inset),
+            mark,
             radius,
             selected.weak_bg_fill.gamma_multiply(alpha),
             faded(selected.bg_stroke, alpha),
@@ -136,6 +98,81 @@ fn draw(
         faces[i].paint(ui, place(i), icon, ink);
         let (text, more) = face_tip(&faces[i], &s.label, &s.tip);
         if response.tip_more(text, more).clicked() && !s.selected && s.enabled {
+            clicked = Some(i);
+        }
+    }
+    clicked
+}
+
+/// A [`choice_bar`]'s blocks' width and height, the room after its label, between its blocks, its ends' corners, its icons' width
+/// and the room after them (points).
+const BAR_HEIGHT: f32 = 30.0;
+const BAR_BLOCK: f32 = 132.0;
+const BAR_LABEL_GAP: f32 = 16.0;
+const BAR_GAP: f32 = 2.0;
+const BAR_CORNERS: u8 = 8;
+const BAR_ICON: f32 = 14.0;
+const BAR_ICON_GAP: f32 = 6.0;
+
+/// The choice that commands a whole box (a cutting plan's type), as OpenCutList's: `label`
+/// faint, then blocks of one width, each its icon and its label, the ends rounded, the chosen
+/// one on the theme's dark; all of it centred across `ui`, its blocks narrower when they do not
+/// fit. The index of one clicked other than the chosen one, each published as
+/// `handle(index)`.
+pub(crate) fn choice_bar(
+    ui: &mut egui::Ui,
+    id: egui::Id,
+    label: &str,
+    segments: &[Segment],
+    handle: impl Fn(usize) -> String,
+) -> Option<usize> {
+    let (across, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), BAR_HEIGHT), egui::Sense::hover());
+    let v = ui.visuals().clone();
+    let font = egui::TextStyle::Body.resolve(ui.style());
+    let label = ui.painter().layout_no_wrap(label.to_owned(), font, v.weak_text_color());
+    let lead = label.size().x + BAR_LABEL_GAP;
+    let n = segments.len().max(1);
+    let gaps = BAR_GAP * (n - 1) as f32;
+    let each = ((across.width() - lead - gaps) / n as f32).clamp(0.0, BAR_BLOCK);
+    let width = each * n as f32 + gaps;
+    let left = across.center().x - (lead + width) / 2.0;
+    ui.painter().galley(egui::pos2(left, across.center().y - label.size().y / 2.0), label, v.weak_text_color());
+    let row = egui::Rect::from_min_size(egui::pos2(left + lead, across.top()), egui::vec2(width, BAR_HEIGHT));
+    // In the dark theme that dark would not tell from the band: the text's and the ground's
+    // swapped.
+    let (dark, light) = match crate::kit::style::title_bar_colors(ui.ctx()) {
+        Some(colors) if !v.dark_mode => colors,
+        _ => (v.text_color(), v.extreme_bg_color),
+    };
+    let rest = crate::kit::style::window_title_frame(ui.ctx()).fill.lerp_to_gamma(v.text_color(), 0.08);
+    let mut clicked = None;
+    for (i, s) in segments.iter().enumerate() {
+        let at = egui::pos2(row.left() + i as f32 * (each + BAR_GAP), row.top());
+        let rect = egui::Rect::from_min_size(at, egui::vec2(each, row.height()));
+        let sense = if s.enabled { egui::Sense::click() } else { egui::Sense::hover() };
+        let response = ui.interact(rect, id.with(i), sense);
+        crate::kit::handles::publish_enabled(|| handle(i), rect, s.enabled);
+        response.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, s.enabled, s.selected, &s.label));
+        let (left, right) = (if i == 0 { BAR_CORNERS } else { 0 }, if i + 1 == n { BAR_CORNERS } else { 0 });
+        let corners = egui::CornerRadius { nw: left, sw: left, ne: right, se: right };
+        let (fill, ink) = match (s.selected, s.enabled) {
+            (true, _) => (dark, light),
+            (_, false) => (rest, v.text_color().gamma_multiply(0.35)),
+            _ if response.hovered() => (rest.lerp_to_gamma(v.text_color(), 0.08), v.text_color()),
+            _ => (rest, v.text_color()),
+        };
+        ui.painter().rect_filled(rect, corners, fill);
+        let font = egui::TextStyle::Button.resolve(ui.style());
+        let label = ui.painter().layout_no_wrap(s.label.clone(), font, ink);
+        let lead = if s.icon.is_some() { BAR_ICON + BAR_ICON_GAP } else { 0.0 };
+        let mut x = rect.center().x - (lead + label.size().x) / 2.0;
+        if let Some(icon) = &s.icon {
+            let at = egui::pos2(x + BAR_ICON / 2.0, rect.center().y);
+            egui::Image::new(icon.clone()).tint(ink).paint_at(ui, egui::Rect::from_center_size(at, egui::Vec2::splat(BAR_ICON)));
+            x += lead;
+        }
+        ui.painter_at(rect).galley(egui::pos2(x, rect.center().y - label.size().y / 2.0), label, ink);
+        if response.tip(s.tip.as_str()).clicked() && !s.selected && s.enabled {
             clicked = Some(i);
         }
     }

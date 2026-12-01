@@ -163,11 +163,12 @@ impl PresetMenu {
     }
 }
 
-/// What an action box's `body` draws: its top, above its tabs (a cutting plan's problem type),
+/// What an action box's `body` draws: the setting commanding the others, in its band (a cutting
+/// plan's type, [`ActionBox::command`]),
 /// or the settings of a tab.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum BoxPart {
-    Top,
+    Command,
     Tab(usize),
 }
 
@@ -196,6 +197,9 @@ pub(crate) struct ActionBox<'a> {
     side: Option<String>,
     guide: Option<&'a str>,
     tabs: Vec<String>,
+    /// Which of its tabs hold what cannot be read.
+    wrong: Vec<bool>,
+    command: bool,
     /// What is wrong, if anything; None: nothing can be.
     message: Option<Option<String>>,
 }
@@ -213,6 +217,8 @@ impl<'a> ActionBox<'a> {
             side: None,
             guide: None,
             tabs: Vec::new(),
+            wrong: Vec::new(),
+            command: false,
             message: None,
         }
     }
@@ -252,13 +258,25 @@ impl<'a> ActionBox<'a> {
         self
     }
 
+    /// Which of its tabs hold what cannot be read: marked with the warning sign.
+    pub(crate) fn wrong(mut self, wrong: Vec<bool>) -> Self {
+        self.wrong = wrong;
+        self
+    }
+
+    /// A setting commands the others: drawn in the band ([`BoxPart::Command`]).
+    pub(crate) fn command(mut self) -> Self {
+        self.command = true;
+        self
+    }
+
     /// What is wrong in its settings, if anything, its place kept ([`ModalParts::message`](super::ModalParts::message)).
     pub(crate) fn message(mut self, text: Option<String>) -> Self {
         self.message = Some(text);
         self
     }
 
-    /// Draws the box: `body` its top, then its settings, given the tab shown. What the user did, and what its
+    /// Draws the box: `body` its commanding setting if any, then its settings, given the tab shown. What the user did, and what its
     /// presets' menu decided when it has one (`presets`: the menu and the named presets).
     pub(crate) fn show(
         self,
@@ -288,9 +306,12 @@ impl<'a> ActionBox<'a> {
                     event = menu.show(ui, id, names);
                 }
             };
-            m.head(tools, |ui| body(ui, BoxPart::Top));
+            m.head(tools);
+            if self.command {
+                m.command(|ui| body(ui, BoxPart::Command));
+            }
             if !self.tabs.is_empty()
-                && let Some(k) = m.tabs(&self.tabs, tab, |k| format!("{id}:tab:{k}"))
+                && let Some(k) = m.tabs(&self.tabs, tab, &self.wrong, |k| format!("{id}:tab:{k}"))
             {
                 tab = k;
                 ctx.data_mut(|d| d.insert_persisted(tab_id, k));

@@ -447,6 +447,10 @@ const TAB_GAP_BELOW: f32 = 4.0;
 /// A tab's room around its label, and between two tabs.
 const TAB_PAD: f32 = 12.0;
 const TAB_GAP: f32 = 2.0;
+/// What a tab that can be marked has more around its label, on each side, and its mark's width
+/// (points): its label stays centred and the tabs do not move when one is marked.
+const TAB_MARK_ROOM: f32 = 8.0;
+const TAB_MARK: f32 = 12.0;
 
 fn tab_font() -> FontId {
     FontId::proportional(12.0)
@@ -460,7 +464,7 @@ fn tab_row(ui: &mut egui::Ui, w: &Workspace, tab: &Tab, width: f32, seen: f32, i
     // `ribbon_tab:build`, `ribbon_tab:assemble`…: a script shows a tab by its name.
     let names: Vec<String> = w.tabs.iter().map(|t| format!("ribbon_tab:{}", t.id)).collect();
     let handles: Vec<&str> = names.iter().map(String::as_str).collect();
-    if let Some(k) = tabs_seen(ui, &labels, &ids, shown, (width, seen), inset, Corners::RoundRight, &handles) {
+    if let Some(k) = tabs_seen(ui, &labels, &ids, shown, (width, seen), inset, Corners::RoundRight, &handles, &[]) {
         actions.push(Action::Ribbon(Change::Tab(w.tabs[k].id)));
     }
 }
@@ -490,7 +494,23 @@ pub fn tab_strip(
     corners: Corners,
     handles: &[&str],
 ) -> Option<usize> {
-    tabs_seen(ui, labels, ids, shown, (width, width), inset, corners, handles)
+    tabs_seen(ui, labels, ids, shown, (width, width), inset, corners, handles, &[])
+}
+
+/// A [`tab_strip`] whose tabs can be `marked`, each with the warning sign after its label: what
+/// it holds is to be corrected.
+#[allow(clippy::too_many_arguments)]
+pub fn tab_strip_marked(
+    ui: &mut egui::Ui,
+    labels: &[String],
+    ids: &[egui::Id],
+    shown: usize,
+    width: f32,
+    inset: egui::Margin,
+    handles: &[&str],
+    marked: &[bool],
+) -> Option<usize> {
+    tabs_seen(ui, labels, ids, Some(shown), (width, width), inset, Corners::Square, handles, marked)
 }
 
 /// A [`tab_strip`] `width.0` wide whose tabs are centred on its first `width.1`, what is seen of
@@ -505,7 +525,9 @@ fn tabs_seen(
     inset: egui::Margin,
     corners: Corners,
     handles: &[&str],
+    marked: &[bool],
 ) -> Option<usize> {
+    let pad = TAB_PAD + if marked.is_empty() { 0.0 } else { TAB_MARK_ROOM };
     let (row, _) = ui.allocate_exact_size(vec2(width, TAB_ROW_HEIGHT), Sense::hover());
     let visuals = ui.visuals().clone();
     let band =
@@ -522,7 +544,7 @@ fn tabs_seen(
     // a trackpad, faded at the ends that hide some, the shown one brought into view when it
     // changes (docs/ui/touch.md). The band stays as it is: only the tabs move.
     let radius = crate::window::tabs::TAB_RADIUS;
-    let natural = tab_labels_width(ui.painter(), labels);
+    let natural = tab_labels_width(ui.painter(), labels) + labels.len() as f32 * 2.0 * (pad - TAB_PAD);
     let overflow = (natural - (width - 2.0 * radius)).max(0.0);
     let scroll_id = ids.first().map_or(egui::Id::NULL, |id| id.with("tabs_scroll"));
     let (mut offset, was_shown) = ui.data(|d| d.get_temp::<(f32, Option<usize>)>(scroll_id)).unwrap_or((0.0, None));
@@ -544,10 +566,15 @@ fn tabs_seen(
     let mut clicked = None;
     // The shown tab drawn last: its curves over its neighbours' hover.
     let mut open = None;
+    let mut marks = Vec::new();
     for (k, label) in labels.iter().enumerate() {
         let galley = ui.painter().layout_no_wrap(label.clone(), font.clone(), Color32::WHITE);
-        let rect = Rect::from_min_size(pos2(x, row.top() - TAB_RISE), vec2(galley.size().x + 2.0 * TAB_PAD, TAB_ROW_HEIGHT + TAB_RISE));
+        let rect = Rect::from_min_size(pos2(x, row.top() - TAB_RISE), vec2(galley.size().x + 2.0 * pad, TAB_ROW_HEIGHT + TAB_RISE));
         x = rect.right() + TAB_GAP;
+        if marked.get(k) == Some(&true) {
+            let at = pos2(rect.right() - pad + 3.0 + TAB_MARK / 2.0, rect.center().y);
+            marks.push(Rect::from_center_size(at, vec2(TAB_MARK, TAB_MARK)));
+        }
         if let Some(&name) = handles.get(k) {
             crate::kit::handles::publish(|| name.into(), rect);
         }
@@ -582,6 +609,11 @@ fn tabs_seen(
         None => {
             ui.painter().hline(band.x_range(), band.bottom() - line.width / 2.0, line);
         }
+    }
+    // Over the shown tab too, drawn last; cut as the tabs where they scroll.
+    let clipped = ui.clip_rect().intersect(if overflow > 0.0 { clip } else { ui.clip_rect() });
+    for mark in marks.into_iter().filter(|m| clipped.contains_rect(*m)) {
+        crate::kit::widgets::warning(ui).paint_at(ui, mark);
     }
     if overflow > 0.0 {
         // The shown tab brought into view when it changed (a click, or set elsewhere).

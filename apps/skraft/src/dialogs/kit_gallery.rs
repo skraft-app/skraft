@@ -14,12 +14,12 @@ use crate::commands::CommandView;
 use crate::kit::style::{self, BAR_BUTTON, BAR_ICON, Tip};
 use crate::kit::widgets::color::{Rgb, color_box, paint_swatch};
 use crate::kit::widgets::{
-    ActionBox, BlockLook, BoxAnswer, ChoiceList, Field, FieldLook, Fold, FormColumn, FormField, FormNumber, FormTable, FormValue,
-    IconButton, Keycaps, LabelButton, Look, MenuEntry, MenuFace, ModalBox, PinEvent, PinItem, PinMenu, PinTexts, PresetMenu, RENAMING,
-    Segment, TableEvent, TextButton, Tick, TreeLine, badge, badge_button, band_block, bar_menu, choice_field, choice_item, command_item,
-    confirm_buttons, cut_label, form, form_number, framed_field, key_toggle, keycaps, keypad, linked_badge, linked_mark, live_field,
-    option_button, picture_badge, pin_list, pin_menu, rename_field, segmented, segmented_field, segmented_sized, start_rename, tick,
-    tree_line, tree_row, unpin_menu, warning, warning_box,
+    ActionBox, BlockLook, BoxAnswer, ChoiceList, Field, FieldLook, Fold, FormField, FormValue, IconButton, Keycaps, LabelButton, Look,
+    MenuEntry, MenuFace, ModalBox, PinEvent, PinItem, PinMenu, PinTexts, PresetMenu, RENAMING, Segment, SizeEvent, SizeRow, SizeTexts,
+    TextButton, Tick, TreeLine, badge, badge_button, band_block, bar_menu, choice_bar, choice_field, choice_item, command_item,
+    confirm_buttons, cut_label, form, framed_field, key_toggle, keycaps, keypad, linked_badge, linked_mark, live_field, option_button,
+    picture_badge, pin_list, pin_menu, rename_field, segmented, segmented_sized, size_input, size_list, start_rename, tick, tree_line,
+    tree_row, unpin_menu, warning, warning_box,
 };
 use crate::kit::{icons, overlay, search};
 use crate::window::ribbon::{Corners, tab_strip};
@@ -547,20 +547,53 @@ fn fields(ui: &mut egui::Ui, g: &mut KitGallery) {
             specimen(ui, 2, "cut_label(ui, text, 140.0)", |ui| cut_label(ui, t!("gallery.sample.long"), width(2)));
         });
     });
-    entry(ui, "form · FormField · FormValue · FormTable · FormColumn · form_number", |ui| {
+    entry(ui, "form · FormField · FormValue", |ui| {
         block(ui, 4, |ui| form_specimen(ui, g));
     });
-    entry(ui, "segmented_field", |ui| {
-        row(ui, |ui| {
-            specimen(ui, 3, "segmented_field(ui, id, segments, width, handle)", |ui| {
-                let labels = [t!("gallery.sample.one"), t!("gallery.sample.two")];
-                let segments: Vec<Segment> =
-                    labels.iter().enumerate().map(|(i, l)| Segment::new(l, "", None, i == g.form_choice)).collect();
-                let id = window_id().with("segmented_field");
-                if let Some(i) = segmented_field(ui, id, &segments, width(3), |i| format!("gallery:segmented_field:{i}")) {
-                    g.form_choice = i;
+    entry(ui, "size_list", |ui| {
+        block(ui, 4, |ui| {
+            let (length, across, add, remove) =
+                (t!("gallery.sample.length"), t!("gallery.sample.width"), t!("gallery.sample.item"), t!("gallery.sample.unpin"));
+            let none = t!("gallery.sample.hidden");
+            let texts = SizeTexts { unit: "mm", quantity: "×", hints: [&length, &across, "∞"], none: &none, add: &add, remove: &remove };
+            let mut rows: Vec<SizeRow> = g
+                .form_rows
+                .iter_mut()
+                .map(|[l, q]| {
+                    let bad = (l.trim().parse::<f64>().is_err() && !l.is_empty(), false);
+                    SizeRow { dims: vec![l], quantity: Some(q), bad }
+                })
+                .collect();
+            match size_list(ui, "gallery:sizes", &texts, None, &mut rows) {
+                Some(SizeEvent::Add) => g.form_rows.push(Default::default()),
+                Some(SizeEvent::Remove(k)) => {
+                    g.form_rows.remove(k);
                 }
-            });
+                _ => {}
+            }
+        });
+    });
+    entry(ui, "size_input", |ui| {
+        block(ui, 3, |ui| {
+            let (length, across) = (t!("gallery.sample.length"), t!("gallery.sample.width"));
+            let [l, w] = &mut g.form;
+            size_input(ui, "gallery:size", "mm", [&length, &across], vec![l, w], false);
+        });
+    });
+    entry(ui, "choice_bar", |ui| {
+        block(ui, 4, |ui| {
+            let icons = [icons::CUTTING_BARS, icons::CUTTING_GUILLOTINE, icons::SOLID];
+            let names = [t!("gallery.sample.one"), t!("gallery.sample.two"), t!("gallery.sample.three")];
+            let segments: Vec<Segment> = names
+                .iter()
+                .zip(icons)
+                .enumerate()
+                .map(|(i, (n, icon))| Segment::image(n, "", icon, i == g.form_choice).enabled(i != 2))
+                .collect();
+            let id = window_id().with("choice_bar");
+            if let Some(i) = choice_bar(ui, id, &t!("gallery.sample.label"), &segments, |i| format!("gallery:choice_bar:{i}")) {
+                g.form_choice = i;
+            }
         });
     });
     entry(ui, "warning_box", |ui| {
@@ -585,10 +618,10 @@ fn fields(ui: &mut egui::Ui, g: &mut KitGallery) {
     });
 }
 
-/// A whole form: two sections, a choice and what depends on it, a table.
+/// A whole form: two sections, a list and what depends on its value.
 fn form_specimen(ui: &mut egui::Ui, g: &mut KitGallery) {
     let names = [t!("gallery.sample.one"), t!("gallery.sample.two"), t!("gallery.sample.three")];
-    let KitGallery { form: texts, form_choice: choice, form_list: list, form_rows: rows, .. } = g;
+    let KitGallery { form: texts, form_choice: choice, form_list: list, .. } = g;
     let [length, across] = texts;
     let wrong = |text: &str| text.trim().parse::<f64>().is_err();
     form(ui, |f| {
@@ -602,40 +635,12 @@ fn form_specimen(ui: &mut egui::Ui, g: &mut KitGallery) {
         }
         f.note(t!("gallery.sample.note"));
         f.section(&t!("gallery.sample.card"));
-        let segments: Vec<Segment> = names.iter().enumerate().map(|(i, n)| Segment::new(n, "", None, i == *choice)).collect();
-        let id = window_id().with("form_choice2");
-        if let Some(i) = f.choice(id, &t!("gallery.sample.label"), &segments, |i| format!("gallery:form2:choice:{i}")) {
+        let values = names.clone().map(|label| FormValue { label, help: t!("gallery.sample.tip"), enabled: true });
+        if let Some(i) = f.list(&t!("gallery.sample.label"), &values, *choice, "gallery:form2:choice") {
             *choice = i;
         }
         if *choice == 1 {
             f.under(|f| f.number(window_id().with("form_width"), across, field(&w, false, wrong(across), "gallery:form2:width")));
-        }
-        let columns = [FormColumn::rest(t!("gallery.sample.name")), FormColumn::number(l.clone(), 90.0), FormColumn::number("×", 56.0)];
-        let table = FormTable::new("gallery:table", &columns).editable(t!("gallery.sample.item"), t!("gallery.sample.unpin"));
-        let event = f.across(|ui| {
-            table.empty(t!("gallery.sample.hidden")).show(ui, rows.len(), |ui, k, c| {
-                let id = window_id().with(("table", k, c));
-                let handle = format!("gallery:table:{k}:{c}");
-                match c {
-                    0 => {
-                        ui.label(format!("{} {}", t!("gallery.sample.item"), k + 1));
-                    }
-                    1 => {
-                        let bad = wrong(&rows[k][0]);
-                        form_number(ui, id, &mut rows[k][0], FormNumber { unit: "mm", bad, handle, ..Default::default() });
-                    }
-                    _ => {
-                        form_number(ui, id, &mut rows[k][1], FormNumber { hint: Some("∞"), handle, ..Default::default() });
-                    }
-                }
-            })
-        });
-        match event {
-            Some(TableEvent::Add) => rows.push([String::new(), String::new()]),
-            Some(TableEvent::Remove(k)) => {
-                rows.remove(k);
-            }
-            None => {}
         }
     });
 }
@@ -788,6 +793,7 @@ fn presets(ui: &mut egui::Ui, g: &mut KitGallery) {
         .guide("home")
         .tabs(tabs)
         .width(420.0)
+        .wrong(vec![false, sample.kerf <= 0.0])
         .run_enabled(sample.kerf > 0.0)
         .message((sample.kerf <= 0.0).then(|| t!("gallery.sample.unreadable")))
         .show(ui.ctx(), Some((&mut g.box_menu, &names)), |ui, part| {
