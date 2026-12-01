@@ -30,9 +30,9 @@ pub use clipboard::BodyFragment;
 pub use dimensions::{Anchor, DIM_TEXT_MM, DIM_TEXT_RANGE, DimKind, Dimension, Entity, Found, Orient, part_names};
 pub use document::{
     Allowance2, Allowance3, Assembly, Behavior, BlendMode, Body, BodyDef, BodyGroup, BodySource, Catalog, Component, ComponentKind,
-    CoveringSpec, Document, EntityPath, Family, FinishSpec, Guide, GuidePath, GuideShape, Id, Listed, MAX_DEPTH, Material, MaterialKind,
-    MaterialSpec, Nature, Occurrence, Part, PlacedGuide, PlacedPart, RawCache, RawCell, Seen, Sign, Source, Spec, StretchMask, Texture,
-    TypeSpec, name_base,
+    CoveringSpec, Document, EntityPath, Family, FinishSpec, Fit, Guide, GuidePath, GuideShape, Id, Listed, MAX_DEPTH, Material,
+    MaterialKind, MaterialSpec, Nature, Occurrence, Part, PlacedGuide, PlacedPart, RawCache, RawCell, Seen, Sign, Source, Spec, StdDim,
+    StretchMask, Texture, TypeSpec, name_base,
 };
 pub use drawing::{
     Border, Composition, Container, Corner, Crop, Direction, Drawing, Element, ElementKind, FieldOn, Frame, Look, Paper, Perspective,
