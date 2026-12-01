@@ -229,11 +229,11 @@ browser reads long text better.
 - `cargo nextest run --workspace -E 'package(skraft-guide)'`:
   `apps/guide/tests/guide/scenarios.rs` plays every scenario headless and checks the images'
   names are unique; `apps/guide/tests/guide/pages.rs` makes the [checks](#checks).
-- `cargo run -p skraft-guide -- check [scenario…]`: the same, saying which step fails.
-- `cargo run -p skraft-guide -- show <scenario>`: headless, each call's answer printed — to
+- `cargo run --bin skraft-guide -- check [scenario…]`: the same, saying which step fails.
+- `cargo run --bin skraft-guide -- show <scenario>`: headless, each call's answer printed — to
   write a scenario (where a click lands, what a step made).
-- `cargo run -p skraft-guide -- status <language>`, `labels <language>`: what a translation
+- `cargo run --bin skraft-guide -- status <language>`, `labels <language>`: what a translation
   lacks, the interface's words in that language ([Translations](#translations)).
 - `scripts/guide-shots.sh [--language <language>] [scenario…]`: the images, again.
-- `cargo run -p skraft-guide-site -- <folder>`: the site; `scripts/build-web.sh` then
+- `cargo run --bin skraft-guide-site -- <folder>`: the site; `scripts/build-web.sh` then
   `scripts/serve-web.sh` to read it at `http://localhost:8080/guide/`.

@@ -1,7 +1,7 @@
 //! Every translation of the guide is whole and up to date (docs/guide.md#translations): each
 //! French page has its page in every language of `guide/`, each French segment its translation
 //! under its fingerprint, in the French order, and none whose French changed or went.
-//! `cargo run -p skraft-guide -- status <language>` says the same, with the texts to translate.
+//! `cargo run --bin skraft-guide -- status <language>` says the same, with the texts to translate.
 
 use skraft_guide::pages::{languages, pages};
 use skraft_guide::segments::status;
@@ -38,5 +38,5 @@ fn translations_are_whole_and_up_to_date() {
             }
         }
     }
-    assert!(problems.is_empty(), "{}\n(cargo run -p skraft-guide -- status <language>)", problems.join("\n"));
+    assert!(problems.is_empty(), "{}\n(cargo run --bin skraft-guide -- status <language>)", problems.join("\n"));
 }

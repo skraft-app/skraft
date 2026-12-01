@@ -8,13 +8,14 @@ A simple, intuitive 3D modeller on real solids: exact B-reps computed by the Sol
 
 - `cargo build --workspace`, `cargo nextest run --workspace`: always `--workspace`, never
   `-p <crate>` (it unifies the dependencies' features differently and rebuilds SolidCore from
-  scratch). While working, only the topic's tests, by name; the whole suite once before a merge,
+  scratch); a program runs with `cargo run --bin <name>`, which keeps the workspace's. While
+  working, only the topic's tests, by name; the whole suite once before a merge,
   on the tree that lands on `main` ([docs/tests.md](docs/tests.md#running-them)).
-- Run the app from the debug build, `cargo run -p skraft` (`target/debug/skraft`); never
+- Run the app from the debug build, `cargo run --bin skraft` (`target/debug/skraft`); never
   `--release` to try something (a full rebuild).
 - Web: `scripts/build-web.sh` (into `dist/web`), then `scripts/serve-web.sh` (`--https` for a
   phone or a tablet on the local network: [docs/ui/touch.md](docs/ui/touch.md)).
-- User guide (`guide/`): `cargo run -p skraft-guide -- check` plays its scenarios,
+- User guide (`guide/`): `cargo run --bin skraft-guide -- check` plays its scenarios,
   `scripts/guide-shots.sh` makes its images again ([docs/guide.md](docs/guide.md)).
 - Drive a running app: launch it with `SKRAFT_CONTROL=1` (and `SKRAFT_CONTROL_PORT` for a port
   of its own), then `scripts/control.sh <method> [json]` or the `skraft-mcp` server

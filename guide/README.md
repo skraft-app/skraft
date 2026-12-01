@@ -90,8 +90,8 @@ Traps met so far:
   `Group#1` in English).
 - A button with an icon only (`+`) has no label to quote: write it as code.
 
-Play them: `cargo run -p skraft-guide -- check [scenario…]` (the tests do the same); see
-each call's answer while writing one: `cargo run -p skraft-guide -- show <scenario>`. Make
+Play them: `cargo run --bin skraft-guide -- check [scenario…]` (the tests do the same); see
+each call's answer while writing one: `cargo run --bin skraft-guide -- show <scenario>`. Make
 their images again: `scripts/guide-shots.sh [scenario…]` (launches the app, French, light
 theme, your preferences untouched); commit them with the page.
 

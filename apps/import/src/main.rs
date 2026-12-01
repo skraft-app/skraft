@@ -2,7 +2,7 @@
 //! the app imports it, and says what it did:
 //!
 //! ```sh
-//! cargo run --release -p skraft-import -- model.skp [model.skraft]
+//! cargo run --release --bin skraft-import -- model.skp [model.skraft]
 //! ```
 //!
 //! A developer tool (its output in English): timings and what was left out.

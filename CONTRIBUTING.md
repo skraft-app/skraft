@@ -17,7 +17,7 @@ The Rust toolchain is pinned by `rust-toolchain.toml`: rustup installs it on the
 Linux, install `libwayland-dev` and `libxkbcommon-dev` first.
 
 ```sh
-cargo run -p skraft              # the desktop app, from the debug build
+cargo run --bin skraft           # the desktop app, from the debug build
 cargo build --workspace
 cargo test --workspace
 scripts/build-web.sh             # the browser version, into dist/web
