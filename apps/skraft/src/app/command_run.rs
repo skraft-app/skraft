@@ -726,6 +726,11 @@ fn guide_url(locale: &str) -> String {
     format!("https://try.skraft.app/guide/{language}/")
 }
 
+/// A page of the user guide on the web (`parts`: `guide/fr/parts.html`), in that language.
+pub(crate) fn guide_page_url(locale: &str, page: &str) -> String {
+    format!("{}{page}.html", guide_url(locale))
+}
+
 #[cfg(test)]
 mod guide_tests {
     #[test]
@@ -734,5 +739,6 @@ mod guide_tests {
         assert_eq!(super::guide_url("en"), "https://try.skraft.app/guide/en/");
         // A language the guide does not have: English.
         assert_eq!(super::guide_url("de"), "https://try.skraft.app/guide/en/");
+        assert_eq!(super::guide_page_url("fr-FR", "parts"), "https://try.skraft.app/guide/fr/parts.html");
     }
 }

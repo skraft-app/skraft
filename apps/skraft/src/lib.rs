@@ -9,6 +9,7 @@ mod docs;
 mod guide_coverage;
 mod kit;
 mod prefs;
+mod presets;
 pub mod system;
 mod window;
 mod workspaces;

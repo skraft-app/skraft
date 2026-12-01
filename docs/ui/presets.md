@@ -1,0 +1,86 @@
+---
+status: built
+code: [apps/skraft/src/presets.rs, apps/skraft/src/kit/widgets/preset.rs, apps/skraft/src/app/dialogs.rs, apps/skraft/src/prefs.rs, apps/skraft/src/dialogs/kit_gallery.rs]
+---
+
+# Presets and action boxes
+
+An action with settings — a cutting plan, an export — asks for them in **a box before it runs**,
+and its result offers to run it again through the same box. The box's **« Préréglages »** menu
+takes settings back from the app's values, the user's defaults or a named preset, and saves
+the box's settings into them. As OpenCutList's boxes and presets. Decision record:
+[Presets and action boxes](../decisions/0067-presets-and-action-boxes.md).
+
+## The values, in layers
+
+A box opens on, from the bottom up:
+
+1. **« Valeurs d'origine »**, the app's: `Preset::origin(units)`, by the document's unit system
+   (`presets::imperial`: inches and feet), never stored;
+2. **« Mes valeurs par défaut »**, the user's;
+3. **the action's last settings**: in the document when they are the project's (a cutting
+   plan's), else in the preferences (`Presets::last`, `set_last`: an export's).
+
+A stored layer is a JSON object **laid over the one below key by key** (`lay`): an object's keys
+one by one, those the layer below lacks added, anything else replaced; the result read into the
+settings' type. A key the layer lacks — an option a later version added — keeps the value below;
+a key no longer in the type is dropped when read. A layer that does not read back (a value of
+another type) is skipped whole, the layers under it kept. Lengths are millimetres, as the model's:
+nothing to convert.
+
+**Why** layers rather than copies: a preset saved before an option existed would lack it; laid
+over the app's values, it takes theirs.
+
+## The presets
+
+`Preferences::presets` (`presets::Presets`): per **dictionary**, a kind of action's settings
+(`Preset::DICTIONARY`: `cutting`, `export`), a `Dictionary` — `mine`, the user's defaults;
+`named`, the named presets by name; `last`, the last run's settings when they are not the
+project's. An empty dictionary is dropped, and empty presets leave the preferences file as it
+was.
+
+**The project's keys never go into a preset** (`Preset::PROJECT_KEYS`, top level: a cutting
+plan's formats offered, their quantities, the offcuts on the shelf); restoring a preset leaves
+the box's as they are.
+
+A name is refused empty or another preset's of the dictionary (`name_refusal`: « Donnez-lui un
+nom », « Un préréglage porte déjà ce nom »), its spaces around trimmed. `Presets::handle` does
+what the menu decided on the box's settings: restores (`Handled::Fill`), saves, creates, renames,
+deletes (`Handled::Changed`, a toast's text; the preferences to write), or refuses
+(`Handled::Refused`: a name taken, a preset gone meanwhile).
+
+## The « Préréglages » menu
+
+`kit::widgets::PresetMenu`, kept by the box that shows it: a small button « Préréglages »
+(handle `<id>:presets`), its menu —
+
+- *Reprendre*: « Valeurs d'origine » (`<id>:preset:origin`), « Mes valeurs par défaut »
+  (`:mine`), each named preset (`:named:<k>`), in order;
+- *Enregistrer dans*: « Mes valeurs par défaut » (`:save_mine`), each named preset
+  (`:save:<k>`), « Nouveau préréglage… » (`:new`);
+- with named presets, the submenus « Renommer » and « Supprimer », each listing them
+  (`:rename:<k>`, `:delete:<k>`).
+
+**Restoring fills the box only**: nothing runs before its button. Saving into a preset that
+exists (mine included) and deleting one ask first; a new preset and a renamed one ask their name
+(field `<id>:preset_name`, the reason it is refused under it, « Créer » greyed meanwhile), in a
+box over the action's; Esc closes that box alone.
+
+**Why** a menu of lists rather than OpenCutList's mini-tools on each row: the kit has no pencil
+nor disk icons, and a menu opened from a row of a menu would close its parent; one click still
+restores.
+
+## The action box
+
+`kit::widgets::ActionBox`, an app's modal box (`app::modal_with_tools`): its title and what it
+acts on (« Calepinage · CP Bouleau / 18 »); at the title's right end the « Préréglages » menu and
+« Aide » (`<id>:help`: its page of the user guide on the web, `app::guide_page_url`); its tabs
+when it has some, a segmented control (`<id>:tab:<k>`; the tab shown comes back the next time,
+kept by egui); its settings; at its foot a side button if any (« Modifier la matière… »,
+`<id>:side`), then « Annuler » and the action's button against the right edge (`<id>.cancel`,
+`<id>.ok`; greyed while its settings cannot run). Enter runs it while no field is typed in, Esc
+cancels; neither while the menu decided something that frame. It answers `BoxAnswer::{Open,
+Cancel, Run, Side}`, and what its menu decided.
+
+The kit's gallery shows both (Menus tab, `gallery:presets`, `gallery:action_box`), on presets of
+its own that live as long as the gallery.

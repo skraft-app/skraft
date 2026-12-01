@@ -377,6 +377,19 @@ pub(crate) fn modal<R>(
     title: impl Into<egui::RichText>,
     body: impl FnOnce(&mut egui::Ui) -> R,
 ) -> egui::ModalResponse<R> {
+    modal_with_tools(ctx, id, width, title, |_| {}, body)
+}
+
+/// A [`modal`] box with `tools` at its title's right end, right to left (an action box's
+/// « Préréglages » and « Aide », decision 0067).
+pub(crate) fn modal_with_tools<R>(
+    ctx: &egui::Context,
+    id: egui::Id,
+    width: f32,
+    title: impl Into<egui::RichText>,
+    tools: impl FnOnce(&mut egui::Ui),
+    body: impl FnOnce(&mut egui::Ui) -> R,
+) -> egui::ModalResponse<R> {
     let frame = egui::Frame::popup(&ctx.global_style()).inner_margin(egui::Margin::same(MODAL_MARGIN));
     // Narrower in a narrow window (a phone's, docs/ui/touch.md): its margins and a gap on either
     // side.
@@ -384,7 +397,10 @@ pub(crate) fn modal<R>(
     let shown = egui::Modal::new(id).area(crate::kit::style::modal_area(ctx, id)).frame(frame).show(ctx, |ui| {
         ui.set_width(width);
         ui.spacing_mut().button_padding = MODAL_BUTTON_PADDING;
-        ui.heading(title);
+        ui.horizontal(|ui| {
+            ui.heading(title);
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), tools);
+        });
         ui.add_space(MODAL_TITLE_GAP);
         body(ui)
     });
