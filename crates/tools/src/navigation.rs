@@ -192,6 +192,8 @@ pub enum Pivot {
     /// The point under the cursor when the gesture began (SketchUp).
     #[default]
     Aimed,
+    /// The centre of the selection, else the point under the cursor (Onshape's habit).
+    SelectionOrAimed,
     /// The centre of the selection, else of what is open: the body, part or assembly edited,
     /// else the model (SolidWorks).
     SelectionOrModel,
@@ -200,7 +202,7 @@ pub enum Pivot {
 }
 
 impl Pivot {
-    pub const ALL: [Pivot; 3] = [Pivot::Aimed, Pivot::SelectionOrModel, Pivot::ScreenCentre];
+    pub const ALL: [Pivot; 4] = [Pivot::Aimed, Pivot::SelectionOrAimed, Pivot::SelectionOrModel, Pivot::ScreenCentre];
 }
 
 /// The trackpad's two-finger scroll, without and with Shift: an orbit or a pan. The pinch

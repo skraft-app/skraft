@@ -6604,7 +6604,7 @@ fn the_pivot_is_the_style_s() {
 }
 
 #[test]
-fn the_pivot_falls_back_on_what_is_open() {
+fn the_pivot_falls_back_on_what_is_open_or_aimed_at() {
     use crate::navigation::Pivot;
     use skraft_model::{Scope, Sign};
     let mut e = top_editor(Document::new());
@@ -6631,6 +6631,13 @@ fn the_pivot_falls_back_on_what_is_open() {
     e.select(vec![block]);
     let c = pivot(&mut e, DVec2::ZERO, Pivot::SelectionOrModel);
     assert!(close(c, DVec3::new(20.0, 20.0, 110.0)), "{c}");
+    let c = pivot(&mut e, DVec2::ZERO, Pivot::SelectionOrAimed);
+    assert!(close(c, DVec3::new(20.0, 20.0, 110.0)), "{c}");
+    // Nothing selected: the point aimed at.
+    e.select(Vec::new());
+    let at = px(&e, DVec3::new(70.0, 40.0, 100.0));
+    let c = pivot(&mut e, at, Pivot::SelectionOrAimed);
+    assert!(close(c, DVec3::new(70.0, 40.0, 100.0)), "{c}");
 }
 
 #[test]

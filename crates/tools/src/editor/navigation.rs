@@ -25,11 +25,13 @@ impl Editor {
     pub fn nav_begin_about(&mut self, px: DVec2, pivot: Pivot) {
         self.view_changing();
         let target = self.camera.eye + self.camera.forward() * self.camera.focus;
+        let aimed = || {
+            let ray = self.camera.ray(px, self.size);
+            self.scene.pick(&ray, |_| true).map(|h| h.point)
+        };
         self.pivot = Some(match pivot {
-            Pivot::Aimed => {
-                let ray = self.camera.ray(px, self.size);
-                self.scene.pick(&ray, |_| true).map(|h| h.point).unwrap_or(target)
-            }
+            Pivot::Aimed => aimed().unwrap_or(target),
+            Pivot::SelectionOrAimed => self.selection_center().or_else(aimed).unwrap_or(target),
             Pivot::SelectionOrModel => self
                 .selection_center()
                 .or_else(|| self.context_bounds().map(|b| b.frame.transform_point3((b.lo + b.hi) * 0.5)))

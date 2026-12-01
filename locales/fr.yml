@@ -712,6 +712,7 @@ prefs:
       next_view: "Vue suivante"
     pivot:
       aimed: "Le point visé"
+      selection_or_aimed: "Le centre de la sélection, sinon le point visé"
       selection_or_model: "Le centre de la sélection, sinon de ce qui est ouvert"
       screen_centre: "Le centre de la vue"
     defaults: "Valeurs par défaut"
