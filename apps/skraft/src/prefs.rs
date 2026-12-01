@@ -67,6 +67,10 @@ pub struct Preferences {
     /// « Enregistrer comme valeurs par défaut »; a type without: OpenCutList's workshop values
     /// (docs/decisions/0064-material-standards-and-parts-list-groups.md).
     pub material_defaults: BTreeMap<skraft_model::MaterialKind, skraft_model::TypeSpec>,
+    /// The actions' presets: per kind of action, the user's defaults, named presets, the last
+    /// run's settings (docs/ui/presets.md, decision 0067).
+    #[serde(default, skip_serializing_if = "crate::presets::Presets::is_empty")]
+    pub presets: crate::presets::Presets,
     /// The last files opened or saved, the latest first (desktop: the browser gives no path to
     /// open again).
     pub recent_files: Vec<String>,
@@ -125,6 +129,7 @@ impl Default for Preferences {
             navigator_by_name: false,
             favorite_colors: Vec::new(),
             material_defaults: BTreeMap::new(),
+            presets: crate::presets::Presets::default(),
             recent_files: Vec::new(),
             reopen_documents: true,
             open_files: Vec::new(),

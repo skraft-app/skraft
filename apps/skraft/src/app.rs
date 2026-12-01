@@ -824,6 +824,7 @@ mod layout;
 mod remote;
 mod settings;
 
+pub(crate) use command_run::guide_page_url;
 pub(crate) use dialogs::*;
 use keys::*;
 use layout::*;

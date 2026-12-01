@@ -314,6 +314,11 @@ In `apps/skraft/src/kit/widgets.rs`:
 - **`LabelButton`**, a large button, an icon before its label (the start page's): the main one
   filled and outlined with the selection's colours, the others framed as a field; measured,
   then drawn where its caller lays it out.
+- **An action's box and its presets** (`preset.rs`, [Presets and action boxes](presets.md)):
+  **`ActionBox`**, the box asking an action's settings before it runs — title and subject, the
+  « Préréglages » menu and « Aide » at the title's right end, tabs, a side button, « Annuler » and
+  the action's —; **`PresetMenu`**, that menu (restore, save into, new, rename, delete), the
+  name or confirmation it needs asked in a box over the action's.
 - **`confirm_buttons`**, the buttons closing a modal box: its main one, filled, then the one
   cancelling; Enter and Esc stay the box's.
 - **`tree_row`** and the drag ghost, the rows of the navigators and the lists; **`tree_line`**,
@@ -360,7 +365,8 @@ Elsewhere:
   phone's side (`PHONE_SIDE`).
 - **`kit::touch::TwoFingers`**: two fingers panning and pinching a stage, hidden from its tools
   (the 3D view's, the sheet's; [Touch screens](touch.md)).
-- **`app::modal`**: a modal box (its frame, its buttons' padding, its title).
+- **`app::modal`**: a modal box (its frame, its buttons' padding, its title);
+  `modal_with_tools`, tools at its title's right end (an action box's).
 - **`kit::list_select`**: a list's or a tree's selection by the system's gestures, its anchor
   and its arrow keys ([Selecting in a list](#selecting-in-a-list)).
 - **The shared slots**: the « Navigateur » and « Infos sur l'entité » cards take their content
