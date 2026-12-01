@@ -1,0 +1,319 @@
+//! An action's box and its presets' menu (docs/ui/presets.md, decision 0067).
+
+use skraft_i18n::t;
+
+use super::button::{Confirm, TextButton, confirm_buttons};
+use super::field::{FieldLook, live_field};
+use super::form::form_message;
+use super::menu::MenuEntry;
+use super::segmented::{Segment, segmented};
+use crate::kit::style::Tip;
+use crate::presets::{PresetEvent, Source, name_refusal};
+
+/// The « Préréglages » menu of a box, and what it asks before doing it: a name (a new preset, a
+/// renamed one), a confirmation (replacing, deleting). Kept by the box that shows it.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct PresetMenu {
+    prompt: Option<Prompt>,
+}
+
+/// What the menu asks, in a box of its own over the action's.
+#[derive(Clone, Debug)]
+enum Prompt {
+    New { text: String },
+    Rename { from: String, text: String },
+    Replace(Option<String>),
+    Delete(String),
+}
+
+impl PresetMenu {
+    /// The menu's button in `ui` (handle `<id>:presets`), its menu, then the box asking what it
+    /// needs: what was decided, once named or confirmed. `names`: the named presets.
+    pub(crate) fn show(&mut self, ui: &mut egui::Ui, id: &str, names: &[String]) -> Option<PresetEvent> {
+        let button = TextButton::new(t!("preset.label")).small().show(ui).tip(t!("preset.tip"));
+        crate::kit::handles::publish(|| format!("{id}:presets"), button.rect);
+        let mut event = None;
+        let mut prompt = None;
+        egui::Popup::menu(&button).id(ui.make_persistent_id((id, "presets"))).style(crate::kit::style::menu).show(|ui| {
+            let entry = |ui: &mut egui::Ui, label: String, handle: String| MenuEntry::new(label).handle(handle).show(ui);
+            ui.label(crate::kit::style::caption(t!("preset.restore")));
+            if entry(ui, t!("preset.origin"), format!("{id}:preset:origin")) {
+                event = Some(PresetEvent::Restore(Source::Origin));
+            }
+            if entry(ui, t!("preset.mine"), format!("{id}:preset:mine")) {
+                event = Some(PresetEvent::Restore(Source::Mine));
+            }
+            for (k, name) in names.iter().enumerate() {
+                if entry(ui, name.clone(), format!("{id}:preset:named:{k}")) {
+                    event = Some(PresetEvent::Restore(Source::Named(name.clone())));
+                }
+            }
+            ui.separator();
+            ui.label(crate::kit::style::caption(t!("preset.save_to")));
+            if entry(ui, t!("preset.mine"), format!("{id}:preset:save_mine")) {
+                prompt = Some(Prompt::Replace(None));
+            }
+            for (k, name) in names.iter().enumerate() {
+                if entry(ui, name.clone(), format!("{id}:preset:save:{k}")) {
+                    prompt = Some(Prompt::Replace(Some(name.clone())));
+                }
+            }
+            if entry(ui, format!("{}…", t!("preset.new")), format!("{id}:preset:new")) {
+                prompt = Some(Prompt::New { text: String::new() });
+            }
+            if !names.is_empty() {
+                ui.separator();
+                ui.menu_button(t!("preset.rename"), |ui| {
+                    for (k, name) in names.iter().enumerate() {
+                        if entry(ui, format!("{name}…"), format!("{id}:preset:rename:{k}")) {
+                            prompt = Some(Prompt::Rename { from: name.clone(), text: name.clone() });
+                        }
+                    }
+                });
+                ui.menu_button(t!("preset.delete"), |ui| {
+                    for (k, name) in names.iter().enumerate() {
+                        if entry(ui, format!("{name}…"), format!("{id}:preset:delete:{k}")) {
+                            prompt = Some(Prompt::Delete(name.clone()));
+                        }
+                    }
+                });
+            }
+        });
+        if prompt.is_some() {
+            self.prompt = prompt;
+        }
+        event.or_else(|| self.prompt(ui.ctx(), id, names))
+    }
+
+    /// The box asking a name or a confirmation, while one is asked.
+    fn prompt(&mut self, ctx: &egui::Context, id: &str, names: &[String]) -> Option<PresetEvent> {
+        let prompt = self.prompt.as_mut()?;
+        let (title, ok) = match prompt {
+            Prompt::New { .. } => (t!("preset.new"), t!("preset.create")),
+            Prompt::Rename { from, .. } => (t!("preset.rename_title", name = from.clone()), t!("preset.rename")),
+            Prompt::Replace(_) => (t!("preset.replace_title"), t!("preset.replace")),
+            Prompt::Delete(_) => (t!("preset.delete_title"), t!("preset.delete")),
+        };
+        let why = match prompt {
+            Prompt::New { text } => name_refusal(names, text, None),
+            Prompt::Rename { from, text } => name_refusal(names, text, Some(from)),
+            _ => None,
+        };
+        let mut answer = None;
+        let modal = crate::app::modal(ctx, egui::Id::unique("preset_prompt").with(id), 340.0, title, |ui| {
+            match prompt {
+                Prompt::New { text } | Prompt::Rename { text, .. } => {
+                    let field_id = egui::Id::unique("preset_name").with(id);
+                    let hint = t!("preset.name_hint");
+                    let look = FieldLook {
+                        hint: Some(&hint),
+                        tip: None,
+                        width: ui.available_width(),
+                        align: egui::Align2::LEFT_CENTER,
+                        lit: false,
+                        bad: why.is_some() && !text.is_empty(),
+                        addon: None,
+                        handle: Some(format!("{id}:preset_name")),
+                    };
+                    let field = live_field(ui, field_id, text, look);
+                    if !ui.memory(|m| m.has_focus(field_id)) && ui.memory(|m| m.focused().is_none()) {
+                        field.request_focus();
+                    }
+                    ui.add_space(2.0);
+                    form_message(ui, why.as_deref().filter(|_| !text.is_empty()));
+                }
+                Prompt::Replace(name) => {
+                    let name = name.clone().unwrap_or_else(|| t!("preset.mine"));
+                    ui.label(t!("preset.replace_question", name = name));
+                }
+                Prompt::Delete(name) => {
+                    ui.label(t!("preset.delete_question", name = name.clone()));
+                }
+            }
+            ui.add_space(8.0);
+            ui.horizontal(|ui| match confirm_buttons(ui, &format!("{id}:preset_prompt"), ok, why.is_none(), t!("preset.cancel")) {
+                Some(Confirm::Ok) => answer = Some(true),
+                Some(Confirm::Cancel) => answer = Some(false),
+                None => {}
+            });
+        });
+        if answer.is_none() && why.is_none() && ctx.input(|i| i.key_pressed(egui::Key::Enter)) {
+            answer = Some(true);
+        }
+        if answer.is_none() && modal.should_close() {
+            answer = Some(false);
+        }
+        let done = answer?;
+        let prompt = self.prompt.take()?;
+        if !done {
+            return None;
+        }
+        Some(match prompt {
+            Prompt::New { text } => PresetEvent::New(text.trim().to_owned()),
+            Prompt::Rename { from, text } => PresetEvent::Rename { from, to: text.trim().to_owned() },
+            Prompt::Replace(None) => PresetEvent::SaveMine,
+            Prompt::Replace(Some(name)) => PresetEvent::Replace(name),
+            Prompt::Delete(name) => PresetEvent::Delete(name),
+        })
+    }
+}
+
+/// What an action box's `body` draws: its top, above its tabs (a cutting plan's problem type),
+/// or the settings of a tab.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum BoxPart {
+    Top,
+    Tab(usize),
+}
+
+/// What the user did in an action's box this frame.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum BoxAnswer {
+    Open,
+    Cancel,
+    /// Its action's button, or Enter.
+    Run,
+    /// Its side button (« Modifier la matière »).
+    Side,
+}
+
+/// The box of an action with settings (decision 0067): its title and subject, the « Préréglages »
+/// menu and the guide's page in its header, its settings (in tabs when it has some), then a side
+/// button if any, « Annuler » and the action's. Enter runs it while no field is typed in, Esc
+/// cancels.
+pub(crate) struct ActionBox<'a> {
+    id: &'a str,
+    title: String,
+    subject: Option<String>,
+    width: f32,
+    run: String,
+    run_enabled: bool,
+    side: Option<String>,
+    guide: Option<&'a str>,
+    tabs: Vec<String>,
+}
+
+impl<'a> ActionBox<'a> {
+    /// The box under `id` (its handles' prefix), its action's button labelled `run`.
+    pub(crate) fn new(id: &'a str, title: impl Into<String>, run: impl Into<String>) -> Self {
+        ActionBox {
+            id,
+            title: title.into(),
+            subject: None,
+            width: 440.0,
+            run: run.into(),
+            run_enabled: true,
+            side: None,
+            guide: None,
+            tabs: Vec::new(),
+        }
+    }
+
+    /// What it acts on, after its title (« CP Bouleau / 18 »).
+    pub(crate) fn subject(mut self, subject: impl Into<String>) -> Self {
+        self.subject = Some(subject.into());
+        self
+    }
+
+    pub(crate) fn width(mut self, width: f32) -> Self {
+        self.width = width;
+        self
+    }
+
+    /// Whether its action can run (its settings read).
+    pub(crate) fn run_enabled(mut self, enabled: bool) -> Self {
+        self.run_enabled = enabled;
+        self
+    }
+
+    /// A button at the foot's left (handle `<id>:side`).
+    pub(crate) fn side(mut self, label: impl Into<String>) -> Self {
+        self.side = Some(label.into());
+        self
+    }
+
+    /// Its page of the user guide (`parts`): « Aide » opens it.
+    pub(crate) fn guide(mut self, page: &'a str) -> Self {
+        self.guide = Some(page);
+        self
+    }
+
+    /// Its tabs: the one shown comes back when the box opens again (handles `<id>:tab:<k>`).
+    pub(crate) fn tabs(mut self, tabs: Vec<String>) -> Self {
+        self.tabs = tabs;
+        self
+    }
+
+    /// Draws the box: `body` its top, then its settings, given the tab shown. What the user did, and what its
+    /// presets' menu decided when it has one (`presets`: the menu and the named presets).
+    pub(crate) fn show(
+        self,
+        ctx: &egui::Context,
+        presets: Option<(&mut PresetMenu, &[String])>,
+        mut body: impl FnMut(&mut egui::Ui, BoxPart),
+    ) -> (BoxAnswer, Option<PresetEvent>) {
+        let id = self.id;
+        let mut answer = BoxAnswer::Open;
+        let mut event = None;
+        let tab_id = egui::Id::unique("action_box_tab").with(id);
+        let mut tab = ctx.data_mut(|d| d.get_persisted::<usize>(tab_id)).unwrap_or(0).min(self.tabs.len().saturating_sub(1));
+        let title = match &self.subject {
+            Some(s) => egui::RichText::new(format!("{} · {s}", self.title)),
+            None => egui::RichText::new(self.title.clone()),
+        };
+        let modal = crate::app::modal_with_tools(
+            ctx,
+            egui::Id::unique("action_box").with(id),
+            self.width,
+            title,
+            |ui| {
+                if let Some(page) = self.guide {
+                    let help = TextButton::new(t!("action_box.help")).small().show(ui).tip(t!("action_box.help_tip"));
+                    crate::kit::handles::publish(|| format!("{id}:help"), help.rect);
+                    if help.clicked() {
+                        crate::app::open_url(ui.ctx(), crate::app::guide_page_url(&skraft_i18n::locale(), page));
+                    }
+                }
+                if let Some((menu, names)) = presets {
+                    event = menu.show(ui, id, names);
+                }
+            },
+            |ui| {
+                body(ui, BoxPart::Top);
+                if !self.tabs.is_empty() {
+                    let segments: Vec<Segment> = self.tabs.iter().enumerate().map(|(k, l)| Segment::new(l, "", None, k == tab)).collect();
+                    if let Some(k) = segmented(ui, egui::Id::unique("action_box_tabs").with(id), &segments, |k| format!("{id}:tab:{k}")) {
+                        tab = k;
+                        ui.ctx().data_mut(|d| d.insert_persisted(tab_id, k));
+                    }
+                    ui.add_space(10.0);
+                }
+                body(ui, BoxPart::Tab(tab));
+                ui.add_space(12.0);
+                ui.horizontal(|ui| {
+                    if let Some(side) = &self.side {
+                        let r = TextButton::new(format!("{side}…")).show(ui);
+                        crate::kit::handles::publish(|| format!("{id}:side"), r.rect);
+                        if r.clicked() {
+                            answer = BoxAnswer::Side;
+                        }
+                    }
+                    // Against the right edge, as every box's.
+                    match confirm_buttons(ui, id, self.run.clone(), self.run_enabled, t!("action_box.cancel")) {
+                        Some(Confirm::Ok) => answer = BoxAnswer::Run,
+                        Some(Confirm::Cancel) => answer = BoxAnswer::Cancel,
+                        None => {}
+                    }
+                });
+            },
+        );
+        let typing = ctx.memory(|m| m.focused().is_some());
+        if answer == BoxAnswer::Open && self.run_enabled && !typing && event.is_none() && ctx.input(|i| i.key_pressed(egui::Key::Enter)) {
+            answer = BoxAnswer::Run;
+        }
+        if answer == BoxAnswer::Open && modal.should_close() && event.is_none() {
+            answer = BoxAnswer::Cancel;
+        }
+        (answer, event)
+    }
+}

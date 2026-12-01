@@ -62,6 +62,41 @@ marqué d'un triangle : le bouton « Ajouter » ajoute cette dimension aux stand
 Un triangle devant le nom d'une pièce signale une épaisseur plus grande que sa largeur : ses axes
 sont sans doute à reprendre avec [Réorienter](reorient.md).
 
+## Le calepinage
+
+Le titre du tableau d'un panneau ou d'un profilé porte le bouton « Calepinage ». Il ouvre
+d'abord les réglages du plan de ce groupe :
+
+- le type : « Guillotine », des pièces débitées dans un panneau par des coupes qui le traversent,
+  ou « Barre », des longueurs dans des barres (un profilé, ou un panneau débité en bandes) ;
+- l'onglet « Coupe » : le « Trait de scie », le « Rognage » des bords, pour la guillotine le
+  nombre d'« Étages » de coupes et le sens des « Premières coupes », puis les « Chutes gardées » :
+  « Toutes », « Au moins » une taille, ou « Aucune » ;
+- l'onglet « Stock » : les « Formats de la matière » à utiliser et combien il y en a (vide :
+  autant qu'il faut), les « Barres » où débiter les bandes d'un panneau, les « Chutes en stock,
+  gratuites », utilisées en premier.
+
+Le groupe garde ses réglages. Le menu « Préréglages » les enregistre dans « Mes valeurs par
+défaut », que reprend un groupe qui n'a pas les siens, ou dans un préréglage nommé (« Scie sur
+table », « CNC »), à reprendre d'un clic ; les formats et les chutes, eux, restent ceux du
+groupe.
+
+![Les réglages du calepinage des pièces de 18](../images/fr/parts-06-settings.png)
+
+« Calculer » lance le plan, qui glisse par-dessus la liste. En tête, ce qu'il faut acheter :
+combien de panneaux ou de barres de chaque format, le rendement, les chutes gardées, les coupes
+et, si la matière a un prix, le coût. Puis chaque panneau ou barre, dessiné à l'échelle : ses
+pièces avec leur lettre (celle de la colonne « N° ») et leurs cotes de débit, ses chutes gardées
+hachurées. Les panneaux identiques ne sont dessinés qu'une fois, avec leur nombre. Un clic sur
+une pièce la sélectionne dans la vue. « Relancer » rouvre les réglages pour un autre plan ;
+« ‹ Liste » ramène à la liste.
+
+Le plan part des formats de la matière et de ses prix ([Les matières](materials.md)). Il est
+calculé une fois : rouvert sans que ses pièces ni ses réglages aient changé, il s'affiche
+aussitôt.
+
+![Le calepinage des pièces de 18 : un panneau, ses pièces repérées, ses chutes](../images/fr/parts-07-plan.png)
+
 ## Trier
 
 Un clic sur le titre d'une colonne trie les lignes de chaque groupe par elle, un second clic dans

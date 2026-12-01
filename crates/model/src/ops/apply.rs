@@ -135,6 +135,14 @@ impl Document {
                 m.spec.set_type(spec);
                 Ok(Outcome::default())
             }
+            Operation::SetCutting { material, dim, settings } => {
+                self.material(*material)?;
+                if settings.as_ref().is_some_and(|s| !s.is_valid()) {
+                    return Err(Error::Invalid(Refusal::BadMaterialSpec));
+                }
+                self.set_cutting(*material, *dim, settings.clone());
+                Ok(Outcome::default())
+            }
             Operation::SetMaterialRates { material, rates } => {
                 if !rates.is_valid() {
                     return Err(Error::Invalid(Refusal::BadMaterialSpec));
@@ -228,6 +236,8 @@ impl Document {
             }
             Operation::DeleteMaterial { material } => {
                 self.materials.remove(material).ok_or(Error::NotFound(*material))?;
+                // Its groups' cutting settings go with it.
+                self.cutting.retain(|c| c.material != *material);
                 // A coat leaves the sequences laying it (the interface said how many first).
                 for sequence in self.sequences_with(*material) {
                     if let Some(coats) = self.materials.get_mut(&sequence).and_then(|m| m.coats_mut()) {

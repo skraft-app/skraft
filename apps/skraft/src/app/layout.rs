@@ -90,6 +90,8 @@ impl SkraftApp {
     ) -> Option<CardEvent> {
         let mut event = None;
         let d = self.docs.active_mut()?;
+        // A group without settings of its own: the user's defaults (decision 0067).
+        let cutting = self.prefs.presets.mine::<skraft_model::cutting::CuttingSettings>(&d.editor.document().settings().units);
         let order = if sheet.is_some() { egui::Order::Foreground } else { egui::Order::Middle };
         egui::Area::new(egui::Id::unique("stage_table")).fixed_pos(rect.min).order(order).constrain_to(area).show(ctx, |ui| {
             let frame = card_frame(ui.style());
@@ -108,7 +110,7 @@ impl SkraftApp {
                     event = sheet_header(ui, &head, head_rect, full);
                 }
                 ui.add_space(2.0 * HEAD_PAD);
-                crate::workspaces::parts::table::ui(ui, &d.editor, &mut d.parts_list, sheet.is_some(), actions);
+                crate::workspaces::parts::table::ui(ui, &d.editor, &mut d.parts_list, sheet.is_some(), &cutting, actions);
             });
         });
         if sheet.is_some() {

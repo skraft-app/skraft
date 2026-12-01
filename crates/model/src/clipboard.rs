@@ -161,6 +161,8 @@ impl Document {
             materials: materials.iter().filter_map(|id| self.materials.get(id).map(|m| (*id, m.clone()))).collect(),
             // All of them, few: the properties of what was copied keep their definitions.
             prop_defs: self.prop_defs.clone(),
+            // A fragment's groups are the target's: no cutting settings.
+            cutting: Vec::new(),
             assets: self.assets.clone(),
             drawing: Arc::default(),
             deferred: None,

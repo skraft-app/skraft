@@ -41,6 +41,10 @@ For printing, 3MF is the most complete: each part is an object of its own, in it
 its colour, which the slicer moves or turns on its own; measurements are in millimetres. STL
 puts everything in a single mesh, without colour; slicers read it in millimetres.
 
+<!-- src: 401c8c7df133 -->
+The box opens again on the last export's format. The “Presets” menu keeps named formats (“STL
+for the printer”, “SKP for the client”) taken back in one click, and “My defaults”.
+
 <!-- src: e74644913a1e -->
 ![The “Export” box](../images/en/files-03-export.png)
 

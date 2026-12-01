@@ -70,6 +70,10 @@ pub struct Document {
     /// (docs/decisions/0057-materials-on-the-definition-typed-sources.md).
     #[serde(default, rename = "catalog", skip_serializing_if = "Catalog::is_empty")]
     pub(crate) materials: Catalog,
+    /// The cutting plans' settings, per group of the cut list: its material and standard
+    /// dimension (docs/decisions/0066-cutting-plans-in-the-parts-list.md).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) cutting: Vec<crate::cutting::GroupCutting>,
     /// The definitions of the properties (docs/model/properties.md), by key: optional, a key
     /// without one keeps its values as they are.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -120,6 +124,7 @@ impl Document {
             next_id: 2,
             settings,
             materials: Catalog::default(),
+            cutting: Vec::new(),
             prop_defs: BTreeMap::new(),
             assets: BTreeMap::new(),
             drawing: Arc::default(),

@@ -74,6 +74,46 @@ triangle: the “Add” button adds that dimension to the material's standards.
 A triangle before a part's name points out a thickness larger than its width: its axes probably
 need setting again with [Reorient](reorient.md).
 
+<!-- src: 642864f7628f -->
+## The cutting plan
+
+<!-- src: 10529e104c19 -->
+The title of a sheet's or a profile's table has the “Cutting plan” button. It first opens the
+settings of that group's plan:
+
+<!-- src: c7e71267d814 -->
+- the type: “Guillotine”, parts cut from a sheet by cuts running right through it, or “Bar”,
+  lengths cut from bars (a profile, or a sheet cut in strips);
+- the “Cut” tab: the “Saw kerf”, the “Trim” of the edges, for the guillotine the number of
+  “Stages” of cuts and the way of the “First cuts”, then the “Offcuts kept”: “All”, “At least” a
+  size, or “None”;
+- the “Stock” tab: the “Material formats” to use and how many there are (empty: as many as
+  needed), the “Bars” a sheet's strips are cut from, the “Offcuts in stock, free”, used first.
+
+<!-- src: 2c827d8e8c53 -->
+The group keeps its settings. The “Presets” menu saves them to “My defaults”, which a group
+without its own takes, or to a named preset (“Table saw”, “CNC”), taken back in one click; the
+formats and offcuts stay the group's.
+
+<!-- src: 03caeb6abca2 -->
+![The cutting plan settings of the 18 thick parts](../images/en/parts-06-settings.png)
+
+<!-- src: fa8405ad7380 -->
+“Compute” runs the plan, which slides over the list. First, what is to be bought: how many
+sheets or bars of each format, the efficiency, the offcuts kept, the cuts and, when the material
+has a price, the cost. Then each sheet or bar, drawn to scale: its parts with their letter (the
+one in the “No.” column) and their cutting sizes, its kept offcuts hatched. Identical sheets are
+drawn once, with their count. A click on a part selects it in the view. “Run again” opens the
+settings again for another plan; “‹ List” brings the list back.
+
+<!-- src: bbc5ae8caec6 -->
+The plan starts from the material's formats and prices ([Materials](materials.md)). It is
+computed once: opened again while neither its parts nor its settings have changed, it shows at
+once.
+
+<!-- src: 5f30b7b91c7f -->
+![The cutting plan of the 18 thick parts: one sheet, its parts lettered, its offcuts](../images/en/parts-07-plan.png)
+
 <!-- src: 1abdbc9323f3 -->
 ## Sorting
 

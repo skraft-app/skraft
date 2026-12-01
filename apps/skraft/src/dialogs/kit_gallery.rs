@@ -14,11 +14,11 @@ use crate::commands::CommandView;
 use crate::kit::style::{self, BAR_BUTTON, BAR_ICON, Tip};
 use crate::kit::widgets::color::{Rgb, color_box, paint_swatch};
 use crate::kit::widgets::{
-    BlockLook, ChoiceList, Field, FieldLook, Fold, FormField, IconButton, Keycaps, LabelButton, Look, MenuEntry, MenuFace, PinEvent,
-    PinItem, PinMenu, PinTexts, RENAMING, Segment, TextButton, Tick, TreeLine, badge, badge_button, band_block, bar_menu, choice_field,
-    choice_item, command_item, confirm_buttons, cut_label, form_choice, form_list, form_message, form_row, framed_field, key_toggle,
-    keycaps, keypad, linked_badge, linked_mark, live_field, option_button, picture_badge, pin_list, pin_menu, rename_field, segmented,
-    segmented_sized, start_rename, tick, tree_line, tree_row, unpin_menu, warning, warning_box,
+    ActionBox, BlockLook, BoxAnswer, ChoiceList, Field, FieldLook, Fold, FormField, IconButton, Keycaps, LabelButton, Look, MenuEntry,
+    MenuFace, PinEvent, PinItem, PinMenu, PinTexts, PresetMenu, RENAMING, Segment, TextButton, Tick, TreeLine, badge, badge_button,
+    band_block, bar_menu, choice_field, choice_item, command_item, confirm_buttons, cut_label, form_choice, form_list, form_message,
+    form_row, framed_field, key_toggle, keycaps, keypad, linked_badge, linked_mark, live_field, option_button, picture_badge, pin_list,
+    pin_menu, rename_field, segmented, segmented_sized, start_rename, tick, tree_line, tree_row, unpin_menu, warning, warning_box,
 };
 use crate::kit::{icons, overlay, search};
 use crate::window::ribbon::{Corners, tab_strip};
@@ -96,6 +96,26 @@ pub struct KitGallery {
     strip: usize,
     /// The modifier keys of `key_toggle` (⇧ on).
     keys: [bool; 4],
+    /// The presets' specimens: their own presets (not the user's), the settings they fill.
+    presets: crate::presets::Presets,
+    preset_menu: PresetMenu,
+    box_menu: PresetMenu,
+    sample: Sample,
+    box_open: bool,
+}
+
+/// The settings of the presets' specimens.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+struct Sample {
+    kerf: f64,
+    stages: usize,
+}
+
+impl crate::presets::Preset for Sample {
+    const DICTIONARY: &'static str = "gallery";
+    fn origin(units: &skraft_model::Units) -> Self {
+        Sample { kerf: if crate::presets::imperial(units) { 3.175 } else { 3.2 }, stages: 1 }
+    }
 }
 
 impl Default for KitGallery {
@@ -125,6 +145,11 @@ impl Default for KitGallery {
             pinned: [true, false, true],
             strip: 0,
             keys: [true, false, false, false],
+            presets: crate::presets::Presets::default(),
+            preset_menu: PresetMenu::default(),
+            box_menu: PresetMenu::default(),
+            sample: <Sample as crate::presets::Preset>::origin(&skraft_model::Units::default()),
+            box_open: false,
         }
     }
 }
@@ -656,6 +681,83 @@ fn menus(ui: &mut egui::Ui, g: &mut KitGallery, views: &[CommandView]) {
     entry(ui, "style::caption", |ui| {
         ui.label(style::caption(t!("gallery.sample.note")));
     });
+    presets(ui, g);
+}
+
+/// The presets' menu and the action box, on the gallery's own presets.
+fn presets(ui: &mut egui::Ui, g: &mut KitGallery) {
+    use crate::presets::Handled;
+    let units = skraft_model::Units::default();
+    let names = g.presets.names::<Sample>();
+    let stages = ["1", "2", "3"];
+    let handle = |g: &mut KitGallery, event| {
+        if let Handled::Fill(s) = g.presets.handle(event, &g.sample, &units) {
+            g.sample = s;
+        }
+    };
+    entry(ui, "PresetMenu · ActionBox", |ui| {
+        row(ui, |ui| {
+            let event = specimen(ui, 2, "PresetMenu::show(ui, id, names)", |ui| g.preset_menu.show(ui, "gallery", &names));
+            if let Some(event) = event {
+                handle(g, event);
+            }
+            specimen(ui, 2, "ActionBox::new(…).tabs.side.guide.show", |ui| {
+                let open = TextButton::new(t!("gallery.sample.action_open")).show(ui);
+                crate::kit::handles::publish(|| "gallery:action_box".to_owned(), open.rect);
+                if open.clicked() {
+                    // On the last run's settings, as an export's box opens.
+                    g.sample = g.presets.last(&units);
+                    g.box_open = true;
+                }
+            });
+            block(ui, 2, |ui| {
+                ui.label(style::caption(format!(
+                    "{} {} · {} {}",
+                    t!("gallery.sample.kerf"),
+                    g.sample.kerf,
+                    t!("gallery.sample.stages"),
+                    g.sample.stages
+                )));
+            });
+        });
+    });
+    if !g.box_open {
+        return;
+    }
+    let mut sample = g.sample.clone();
+    let tabs = vec![t!("gallery.sample.tab_cut"), t!("gallery.sample.tab_stock")];
+    let (answer, event) = ActionBox::new("gallery_box", t!("gallery.sample.action_title"), t!("gallery.sample.action_run"))
+        .subject(t!("gallery.sample.item"))
+        .side(t!("gallery.sample.action_side"))
+        .guide("home")
+        .tabs(tabs)
+        .width(420.0)
+        .run_enabled(sample.kerf > 0.0)
+        .show(ui.ctx(), Some((&mut g.box_menu, &names)), |ui, part| {
+            let crate::kit::widgets::BoxPart::Tab(tab) = part else { return };
+            if tab == 0 {
+                let segments: Vec<Segment> =
+                    stages.iter().enumerate().map(|(k, l)| Segment::new(l, "", None, k == sample.stages)).collect();
+                ui.label(t!("gallery.sample.stages"));
+                if let Some(k) = segmented(ui, window_id().with("box_stages"), &segments, |k| format!("gallery_box:stages:{k}")) {
+                    sample.stages = k;
+                }
+            } else {
+                ui.label(format!("{} {}", t!("gallery.sample.kerf"), sample.kerf));
+            }
+        });
+    g.sample = sample;
+    if let Some(event) = event {
+        handle(g, event);
+    }
+    match answer {
+        BoxAnswer::Open | BoxAnswer::Side => {}
+        BoxAnswer::Cancel => g.box_open = false,
+        BoxAnswer::Run => {
+            g.presets.set_last(&g.sample);
+            g.box_open = false;
+        }
+    }
 }
 
 /// The fold of the tree's row `k`.

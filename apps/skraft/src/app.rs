@@ -73,8 +73,8 @@ pub struct SkraftApp {
     naming: Option<crate::workspaces::common::dialogs::naming::Dialog>,
     /// The export box open (docs/io/export.md).
     export: Option<crate::workspaces::common::dialogs::export::Dialog>,
-    /// The export's format and options last chosen, for the session.
-    export_choice: crate::workspaces::common::dialogs::export::Choice,
+    /// The cutting plan's box open (decisions 0066, 0067).
+    cutting: Option<crate::workspaces::parts::dialogs::cutting::Dialog>,
     /// The confirmation of « Empreindre » (decision 0055).
     imprint: Option<crate::workspaces::modelling::dialogs::imprint::Dialog>,
     /// A coat to delete that sequences lay, waiting for its confirmation: its document, its id,
@@ -347,7 +347,7 @@ impl SkraftApp {
             closing: None,
             naming: None,
             export: None,
-            export_choice: Default::default(),
+            cutting: None,
             imprint: None,
             deleting_coat: None,
             quit_ok: false,
@@ -613,6 +613,7 @@ impl eframe::App for SkraftApp {
         self.zoom_label.show(&ctx, self.prefs.zoom);
         self.naming_dialog(&ctx);
         self.export_dialog(&ctx);
+        self.cutting_dialog(&ctx);
         self.imprint_dialog(&ctx);
         self.view_picker_dialog(&ctx);
         for a in actions {
@@ -824,6 +825,7 @@ mod layout;
 mod remote;
 mod settings;
 
+pub(crate) use command_run::guide_page_url;
 pub(crate) use dialogs::*;
 use keys::*;
 use layout::*;

@@ -54,7 +54,9 @@ impl SkraftApp {
         let Some(d) = self.docs.active() else { return };
         let model = model_stem(&d.name());
         let count = |selection| d.editor.export_plan(selection, &model, skraft_model::ExportFormat::Step).map(|p| p.parts);
-        self.export = Some(crate::workspaces::common::dialogs::export::Dialog::new(d.id, self.export_choice, count(false), count(true)));
+        // The last run's choice, else the user's defaults (decision 0067).
+        let choice = self.prefs.presets.last::<crate::workspaces::common::dialogs::export::Choice>(&d.editor.document().settings().units);
+        self.export = Some(crate::workspaces::common::dialogs::export::Dialog::new(d.id, choice, count(false), count(true)));
     }
 
     /// The export box: « Exporter » has the kernel write the file, then asks where to save it.
@@ -64,15 +66,79 @@ impl SkraftApp {
             self.export = None;
             return;
         };
-        match dialog.show(ctx) {
-            crate::workspaces::common::dialogs::export::Answer::Open => {}
-            crate::workspaces::common::dialogs::export::Answer::Cancel => self.export = None,
-            crate::workspaces::common::dialogs::export::Answer::Export { selection, choice } => {
+        use crate::workspaces::common::dialogs::export::{Answer, Choice};
+        let names = self.prefs.presets.names::<Choice>();
+        match dialog.show(ctx, &names) {
+            Answer::Open => {}
+            Answer::Cancel => self.export = None,
+            Answer::Export { selection, choice } => {
                 let model = model_stem(&d.name());
                 d.editor.export(selection, &model, choice.format());
-                self.export_choice = choice;
+                self.prefs.presets.set_last(&choice);
                 self.export = None;
             }
+            Answer::Preset(event, choice) => {
+                let units = d.editor.document().settings().units.clone();
+                match self.prefs.presets.handle(event, &choice, &units) {
+                    crate::presets::Handled::Fill(choice) => dialog.choice = choice,
+                    crate::presets::Handled::Changed(said) => self.toasts.push(Note::success(said)),
+                    crate::presets::Handled::Refused(why) => self.toasts.push(Note::info(why)),
+                }
+            }
+        }
+    }
+
+    /// Opens the cutting plan's box of a group (decision 0067): on its settings, else the user's
+    /// defaults.
+    pub(super) fn open_cutting(&mut self, material: skraft_model::Id, dim: skraft_model::StdDim) {
+        use skraft_model::cutting::CuttingSettings;
+        let Some(d) = self.docs.active() else { return };
+        let doc = d.editor.document();
+        let units = doc.settings().units.clone();
+        let settings = doc.cutting(material, dim).cloned().unwrap_or_else(|| self.prefs.presets.mine::<CuttingSettings>(&units));
+        let name = doc.material(material).map(|m| m.name.clone()).unwrap_or_default();
+        let subject = match crate::workspaces::parts::table::dim_text(dim, &units) {
+            Some(dim) => format!("{name} / {dim}"),
+            None => name,
+        };
+        self.cutting = crate::workspaces::parts::dialogs::cutting::Dialog::new(d.id, doc, material, dim, subject, settings);
+    }
+
+    /// The cutting plan's box: « Calculer » keeps its settings as the group's and shows its plan;
+    /// its presets kept in the preferences.
+    pub(super) fn cutting_dialog(&mut self, ctx: &egui::Context) {
+        use crate::presets::Handled;
+        use crate::workspaces::parts::dialogs::cutting::Answer;
+        let Some(dialog) = &mut self.cutting else { return };
+        let Some(d) = self.docs.by_id_mut(dialog.doc) else {
+            self.cutting = None;
+            return;
+        };
+        let units = d.editor.document().settings().units.clone();
+        let names = self.prefs.presets.names::<skraft_model::cutting::CuttingSettings>();
+        let (material, dim) = (dialog.material, dialog.dim);
+        match dialog.show(ctx, &units, &names) {
+            Answer::Open => {}
+            Answer::Cancel => self.cutting = None,
+            Answer::EditMaterial => {
+                d.editor.choose_material(Some(material));
+                self.cutting = None;
+            }
+            Answer::Run(settings) => {
+                if d.editor.document().cutting(material, dim) != Some(&settings) {
+                    let op = skraft_model::Operation::SetCutting { material, dim, settings: Some(settings) };
+                    if let Err(e) = d.editor.apply(op) {
+                        self.toasts.push(Note::error(t!("notice.op_failed", op = t!("operation.set_cutting")), e));
+                    }
+                }
+                d.parts_list.show_plan(material, dim);
+                self.cutting = None;
+            }
+            Answer::Preset(event, current) => match self.prefs.presets.handle(event, &current, &units) {
+                Handled::Fill(settings) => dialog.fill(settings, &units),
+                Handled::Changed(said) => self.toasts.push(Note::success(said)),
+                Handled::Refused(why) => self.toasts.push(Note::info(why)),
+            },
         }
     }
 
@@ -377,6 +443,19 @@ pub(crate) fn modal<R>(
     title: impl Into<egui::RichText>,
     body: impl FnOnce(&mut egui::Ui) -> R,
 ) -> egui::ModalResponse<R> {
+    modal_with_tools(ctx, id, width, title, |_| {}, body)
+}
+
+/// A [`modal`] box with `tools` at its title's right end, right to left (an action box's
+/// « Préréglages » and « Aide », decision 0067).
+pub(crate) fn modal_with_tools<R>(
+    ctx: &egui::Context,
+    id: egui::Id,
+    width: f32,
+    title: impl Into<egui::RichText>,
+    tools: impl FnOnce(&mut egui::Ui),
+    body: impl FnOnce(&mut egui::Ui) -> R,
+) -> egui::ModalResponse<R> {
     let frame = egui::Frame::popup(&ctx.global_style()).inner_margin(egui::Margin::same(MODAL_MARGIN));
     // Narrower in a narrow window (a phone's, docs/ui/touch.md): its margins and a gap on either
     // side.
@@ -384,7 +463,10 @@ pub(crate) fn modal<R>(
     let shown = egui::Modal::new(id).area(crate::kit::style::modal_area(ctx, id)).frame(frame).show(ctx, |ui| {
         ui.set_width(width);
         ui.spacing_mut().button_padding = MODAL_BUTTON_PADDING;
-        ui.heading(title);
+        ui.horizontal(|ui| {
+            ui.heading(title);
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), tools);
+        });
         ui.add_space(MODAL_TITLE_GAP);
         body(ui)
     });

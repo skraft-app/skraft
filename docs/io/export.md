@@ -139,7 +139,10 @@ with its **Version** (2017, 2026); STL; 3MF —, the meshed ones with their **Fa
 **content** — « Modèle entier » or « Sélection », the selection chosen when there is one,
 greyed when there is none — and says how many parts go out (each occurrence counted,
 `ExportPlan::parts`, counted when the box opens); with no visible solid, « Exporter » is greyed.
-The format and its options hold for the session (`Choice`).
+It is an action box ([Presets and action boxes](../ui/presets.md), decision 0067): the format
+and its options (`Choice`, the `export` presets) are kept as the last run's in the preferences
+(`Presets::set_last`), the next box opening on them, else on the user's defaults, else STEP;
+its « Préréglages » keep named sets (« STL pour l'imprimante »); the content is the run's alone.
 
 While the kernel writes, the status bar says « Écriture de … ». The file comes back to the app
 (`Editor::take_exported`), which asks where to save it (`file::export_file`, the top product's

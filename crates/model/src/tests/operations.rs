@@ -244,6 +244,11 @@ fn samples() -> Vec<Sample> {
         // The catalog of materials (docs/render/look.md).
         |_| Operation::AddMaterial { name: "Chêne".into(), color: [180, 140, 90], kind: Some(MaterialKind::Solid), spec: None },
         |h| Operation::SetMaterialKind { material: oak(h), kind: MaterialKind::Sheet, defaults: None },
+        |h| Operation::SetCutting {
+            material: oak(h),
+            dim: StdDim::Thickness(18.0),
+            settings: Some(crate::cutting::CuttingSettings { kerf: 4.0, ..Default::default() }),
+        },
         |h| Operation::SetMaterialRates {
             material: oak(h),
             rates: Rates {

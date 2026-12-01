@@ -24,6 +24,7 @@ doctest = false
 [dependencies]
 skraft-i18n.workspace = true
 skraft-model.workspace = true
+skraft-packing.workspace = true
 skraft-render.workspace = true
 skraft-tools.workspace = true
 skraft-theme.workspace = true
