@@ -2373,6 +2373,15 @@ cutting:
   tab:
     cut: "Coupe"
     stock: "Stock"
+  section:
+    saw: "Scie"
+    plan: "Plan"
+  # The stock's tables.
+  column:
+    format: "Format"
+    length: "Longueur"
+    width: "Largeur"
+    quantity: "Quantité"
   problem:
     label: "Type"
     guillotine: "Guillotine"

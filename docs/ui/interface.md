@@ -280,14 +280,11 @@ In `apps/skraft/src/kit/widgets.rs`:
   checks what is typed as it comes (« Empreindre »'s lengths, a name). Apart, `rename_field` and
   `start_rename` (a name edited in its row, as the row draws it), `cut_label`. A field whose text
   cannot be used is outlined in the error colour (`FieldLook::bad`).
-- **A modal box's form** (`form.rs`): **`form_row`**, a row — the label on the left (lit, in
-  semibold and the accent's ink, while a figure beside the form shows what its value sets), the
-  field (`FORM_FIELD_WIDTH`) and its unit against the right edge, so that the fields line up
-  with each other and with the buttons; **`form_choice`**, a row choosing among a few values,
-  the label on the left, a `segmented` control against the right edge; **`form_list`**, the
-  same with a `ChoiceList` of one width (`FORM_LIST_WIDTH`), its values (`FormValue`) with
-  their help in the list's note and greyed when they cannot be chosen (the export box);
-  **`warning_box`**, a warning in a box tinted with the error colour (« Empreindre »'s
+- **A modal box's form** (`form.rs`, `table.rs`): **`form`**, its rows, sections and notes, and
+  **`FormTable`**, its lists ([Forms](#forms)); **`form_number`**, a number's field, its unit in
+  its frame (`FieldLook::unit`), in a row or a table's cell; **`segmented_field`**, a `segmented`
+  control framed as the fields, its segments sharing the width given.
+- **`warning_box`**, a warning in a box tinted with the error colour (« Empreindre »'s
   confirmation).
 - **`overlay::leader`**, a figure's leader to its text — a dot, a slant, a short shelf —, in
   the dim ink, in the accent's when what it points at is picked or typed: the mouse of the
@@ -413,6 +410,33 @@ boxes of the app (saving, deleting a coat, updating) read Enter themselves.
 **Why:** a centred box jumps at each change of height, under the pointer of who fills it in;
 centring it as it opens then holding it would place it by the tab it opens on. A click beside a
 form lost what was typed.
+
+## Forms
+
+A modal box's form is drawn by `kit::widgets::form`, which keeps every room between its parts:
+the caller adds none (`add_space`).
+
+- **Two columns** (`Form::row`): the labels, one width in every form, **against the fields**,
+  which all start at the same place. A list and a segmented control fill the fields' column; a
+  number has one width, its unit within its field.
+- **Sections** (`section`, a title over a line) when there are two groups or more; none in a
+  short form.
+- **What depends on a value** (`under`) comes right under it, shown for that value only, its
+  label faint.
+- **Two or three short values** side by side (`choice`); more, or values that need explaining,
+  in a list (`list`, their help in its note). A check box goes in the fields' column (`row`).
+- **What the values make** (`note`): a small faint line in the fields' column.
+- **A list of things each set by a few values** is a `FormTable`, across the form (`across`):
+  its columns' titles over a line, the numbers' against their right edge; when it can be edited,
+  a ✕ ends each row (its room kept in every table: those of a form line up) and « Ajouter »
+  comes under them, scrolled back into sight once it has added a row. Its columns narrow
+  together when the box has no room for them.
+- **A wrong value** is outlined in its field (`bad`); the box's `message` says why.
+
+The entity info's cards, narrower, keep their own grid (`info_grid`).
+
+**Why** the labels against the fields: a short label on the left was far from its field. An
+indent would not read there, hence the faint labels of what depends on a value.
 
 ## The kit's gallery
 

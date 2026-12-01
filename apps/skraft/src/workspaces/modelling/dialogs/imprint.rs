@@ -7,7 +7,7 @@ use skraft_model::measure;
 use skraft_model::{Document, ImprintPlan, Units};
 
 use crate::docs::DocId;
-use crate::kit::widgets::{Confirm, FormField, ModalBox, OPTION_HEIGHT, confirm_buttons, form_row, warning_box};
+use crate::kit::widgets::{Confirm, FormField, ModalBox, confirm_buttons, form, warning_box};
 
 /// The box's width (points).
 const WIDTH: f32 = 470.0;
@@ -129,16 +129,14 @@ impl Dialog {
                     ui.add_space(LEAD);
                     // Where each row's label starts: its leader's end.
                     let mut ends = Vec::new();
-                    ui.vertical(|ui| {
+                    form(ui, |f| {
                         let unit = units.length.symbol();
                         for (id, text, label, handle, lit, value) in [
                             (ids.0, &mut self.around, t!("imprint.around"), "imprint.around", focus.0, around),
                             (ids.1, &mut self.deep, t!("imprint.deep"), "imprint.deep", focus.1, deep),
                         ] {
-                            let at = ui.cursor().min;
-                            ends.push(egui::pos2(at.x - 4.0, at.y + OPTION_HEIGHT / 2.0));
-                            form_row(ui, id, text, FormField { label: &label, unit, lit, bad: value.is_none(), handle });
-                            ui.add_space(4.0);
+                            let label = f.number(id, text, FormField { label: &label, unit, lit, bad: value.is_none(), handle });
+                            ends.push(label.left_center() - egui::vec2(4.0, 0.0));
                         }
                     });
                     let v = ui.visuals();
