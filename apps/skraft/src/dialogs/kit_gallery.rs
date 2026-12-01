@@ -329,6 +329,7 @@ fn buttons(ui: &mut egui::Ui, g: &mut KitGallery) {
             specimen(ui, 1, ".lit(true)", |ui| TextButton::new(&label).lit(true).show(ui));
             specimen(ui, 1, ".enabled(false)", |ui| TextButton::new(&label).enabled(false).show(ui));
             specimen(ui, 1, ".small()", |ui| TextButton::new(&label).small().show(ui));
+            specimen(ui, 1, ".small().icon(…)", |ui| TextButton::new(&label).small().icon(icons::ADD).show(ui));
         });
         row(ui, |ui| {
             let label = t!("gallery.sample.label");

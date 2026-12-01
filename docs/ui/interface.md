@@ -257,8 +257,10 @@ In `apps/skraft/src/kit/widgets.rs`:
   body's sign).
 - **`TextButton`**, the one text button: egui's framed button, an icon before its label when it
   has one (« + Nouvelle propriété »), enabled or not, lit (a toggle on: a gesture's modifier
-  key, the keypad open), small (« Purger »), at least or exactly a size (its label cut with
-  « … »: a view's subject in its row of fields).
+  key, the keypad open), at least or exactly a size (its label cut with « … »: a view's subject
+  in its row of fields). **`.small()`**, the mini button beside a title or under a list
+  (« Purger », « Préréglages », « Aide », « + Ajouter une chute »): a smaller text (11 pt) and icon, its
+  height and side margins its own, the same in a card and in a modal box.
 - **`bar_menu`**, a bar's menu button (the title bar's « Fichier », its remote control mark):
   frameless, lit while its menu is open (`menu_open`), its menu in the app's style.
 - **`pin_menu`**, the menus choosing what a bar shows (the ribbon's groups, the ▾ of the view

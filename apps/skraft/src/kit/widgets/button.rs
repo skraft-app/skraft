@@ -134,6 +134,14 @@ pub(crate) fn backed(
     r
 }
 
+/// A [`TextButton`]'s icon's width; a small one's, its text's size (between the body's and the
+/// small text's, too small to press), its height and its side margins (points).
+const TEXT_ICON: f32 = 14.0;
+const SMALL_ICON: f32 = 12.0;
+const SMALL_TEXT: f32 = 11.0;
+const SMALL_HEIGHT: f32 = 20.0;
+const SMALL_PAD: f32 = 6.0;
+
 /// The one text button: egui's framed button, its label, an icon before it when it has one
 /// (the « + » of a list's « add »). Enabled or not, lit (a toggle on), small, at least or
 /// exactly a size (its label then cut with « … »).
@@ -169,7 +177,9 @@ impl TextButton {
         self
     }
 
-    /// In the small text: a section's own button (« Purger »).
+    /// The mini button, beside a title or under a list (« Purger », « Aide », « + Ajouter »):
+    /// a smaller text and icon, a height and side margins of its own, the same wherever it is
+    /// (a modal box's buttons are roomier).
     pub(crate) fn small(mut self) -> Self {
         self.small = true;
         self
@@ -189,21 +199,33 @@ impl TextButton {
 
     /// Laid out in `ui`.
     pub(crate) fn show(self, ui: &mut egui::Ui) -> egui::Response {
+        let (mut text, mut icon_size) = (egui::RichText::new(self.label), TEXT_ICON);
+        if self.small {
+            (text, icon_size) = (text.size(SMALL_TEXT), SMALL_ICON);
+        }
         let mut button = match self.icon {
             Some(icon) => {
-                let image = egui::Image::new(icon).fit_to_exact_size(egui::Vec2::splat(14.0)).tint(ui.visuals().text_color());
-                egui::Button::image_and_text(image, self.label)
+                let image = egui::Image::new(icon).fit_to_exact_size(egui::Vec2::splat(icon_size)).tint(ui.visuals().text_color());
+                egui::Button::image_and_text(image, text)
             }
-            None => egui::Button::new(self.label),
+            None => egui::Button::new(text),
         };
-        button = button.selected(self.lit).min_size(self.min_size);
+        button = button.selected(self.lit);
+        let padding = ui.spacing().button_padding;
+        let mut min_size = self.min_size;
         if self.small {
+            // egui's takes off the margins above and below alone.
             button = button.small();
+            min_size.y = min_size.y.max(SMALL_HEIGHT);
+            ui.spacing_mut().button_padding.x = SMALL_PAD;
         }
-        match self.size {
+        button = button.min_size(min_size);
+        let r = match self.size {
             Some(size) => ui.add_enabled_ui(self.enabled, |ui| ui.add_sized(size, button.truncate())).inner,
             None => ui.add_enabled(self.enabled, button),
-        }
+        };
+        ui.spacing_mut().button_padding = padding;
+        r
     }
 }
 
