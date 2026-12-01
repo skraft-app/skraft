@@ -20,10 +20,11 @@ Une ligne par pièce, quel que soit le nombre de ses copies : les deux montants 
 une seule ligne, avec 2 dans la colonne « Qté ». Les colonnes :
 
 - « Nom » : le nom de la pièce ;
-- « Matériau » : sa matière, ou « Aucun » ;
+- « Qté » : combien de fois elle est posée dans le modèle, les pièces masquées comprises ;
 - « Longueur », « Largeur », « Épaisseur » : ses dimensions, le long de ses axes rouge, vert et
   bleu ;
-- « Qté » : combien de fois elle est posée dans le modèle, les pièces masquées comprises.
+- « Long. débit », « Larg. débit » : ses dimensions de débit, en gras, quand sa matière a des
+  surcotes : la pièce et sa surcote.
 
 Ce qu'on indique dans la « Provenance » d'une pièce ou d'un assemblage, dans les « Infos sur
 l'entité », change ce qui est compté :
@@ -36,11 +37,18 @@ l'entité », change ce qui est compté :
 
 ## Les groupes
 
-Les lignes se rangent par matière et par dimension standard, comme on les achète : les pièces de
-18 d'un panneau ensemble, celles de 22 à part. L'en-tête d'un groupe donne la matière et sa
-dimension (CP Bouleau · 18), ce qu'il faut acheter (la surface d'un panneau, le volume d'un
-bois massif, la longueur d'un profilé) et le nombre de pièces. Un clic sur l'en-tête replie ou
-déplie le groupe. Les articles achetés, puis les pièces sans matière, viennent à la fin.
+Les pièces se rangent par matière et par dimension standard, comme on les achète : celles de 18
+d'un panneau ensemble, celles de 22 à part. Chaque groupe a son propre tableau, bordé à gauche de
+la couleur de sa catégorie. Son titre donne la matière et sa dimension (CP Bouleau / 18). Ses
+colonnes sont celles de sa catégorie : l'épaisseur d'un panneau et la
+section d'un profilé sont dans le titre, un profilé n'a que sa longueur, un article acheté que sa
+quantité. Les articles achetés, puis les pièces sans matière, viennent à la fin.
+
+En tête de liste, le « Récapitulatif » reprend chaque groupe sur une ligne : son nombre de pièces
+et ce qu'il faut acheter, la surface d'un panneau, le volume d'un bois massif, la longueur d'un
+profilé. Un clic sur la ligne, ou sur sa flèche, amène à son tableau. L'œil, à côté de la flèche
+ou au début du titre du tableau, masque le groupe ; il n'en reste que le titre, grisé, et un
+second clic le montre de nouveau.
 
 La dimension standard vient de la [catégorie de la matière](materials.md) : l'épaisseur d'un
 panneau, la section d'un profilé, l'épaisseur brute d'un bois massif (la plus petite qui couvre la
@@ -55,7 +63,7 @@ sont sans doute à reprendre avec [Réorienter](reorient.md).
 ## Trier
 
 Un clic sur le titre d'une colonne trie les lignes de chaque groupe par elle, un second clic dans
-l'autre sens. Une petite flèche à côté du titre dit lequel. Les noms et les matières se rangent de A à Z, les
+l'autre sens. Une petite flèche à côté du titre dit lequel. Les noms se rangent de A à Z, les
 nombres du plus grand au plus petit.
 
 ![Trié par quantité : les tablettes en tête](../images/fr/parts-03-sorted.png)

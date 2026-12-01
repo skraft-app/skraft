@@ -37,21 +37,50 @@ placed, in which material, of which size, how many.
   thickness covering the part's plus its thickness allowance; a generic material, one group. The
   materials by name, each by its dimension; then the components bought (« Articles achetés »),
   then the parts without material. A part whose size is not known yet goes by its material
-  alone. Each group a header line: its material and dimension (« CP Bouleau · 18 »), its total
-  (a sheet's area, solid wood's volume at its rough thickness, a profile's length: m², m³, m —
-  ft², ft³, ft in inches or feet), its parts' count; a click on it folds or unfolds it
-  (`PartsListState::folded`, every group open at first). **Off standard** (`Fit::Off`): its
-  real dimension, a warning mark (its tip « Épaisseur non standard », « Section non standard »)
-  and « Ajouter », which adds the dimension to the material's standards
-  (`Operation::SetMaterialSpec`). A material declaring none (`Fit::Undeclared`) groups by the real
-  dimension, unflagged. A row whose thickness is larger than its width has a warning mark: its
-  axes to check (« Réorienter »).
+  alone.
+- **A block per group**, as OpenCutList's cut list (one table per group, not one table of
+  foldable rows): the kit's `band_block`, its left band the group's category's colour
+  (OpenCutList's: solid wood green, sheet amber, profile pink, bought dark grey, generic and none
+  grey), square cornered. Its title, in the titles' bold: its eye first, the material's swatch,
+  its name and dimension (« CP Bouleau / 18 »); its count and total are the summary's, not
+  repeated.
+  **Off standard** (`Fit::Off`): the dimension in the warning's colour, « Épaisseur non
+  standard » / « Section non standard », « Ajouter », which adds the dimension to the material's
+  standards (`Operation::SetMaterialSpec`). A material declaring none (`Fit::Undeclared`) groups
+  by the real dimension, unflagged.
+- **Its table ruled, not striped**: a line under each row but the last (the block's frame
+  closes it) and between the columns, in the outlines' colour, numbers off the right border
+  (`grid`); right under its title, no margin above nor below; its header row a little taller
+  than its rows, its titles centred but the name's. **Why:** rows of alternate grounds
+  broke the reading (asked on 2026-12-01); OpenCutList's tables are ruled.
+- **Its columns, its category's** (`Group::columns`, OpenCutList's per type): name, quantity,
+  then a sheet's length and width (its thickness in the title), solid wood's length, width and
+  thickness, a profile's length (its section in the title), a generic material's or none's three,
+  a bought item none. When the material has allowances, the cutting dimensions (« Long.
+  débit », « Larg. débit »: the part's plus its allowances, in bold) come before the part's. A
+  row whose thickness is larger than its width has a warning mark: its axes to check
+  (« Réorienter »). No material column: the block says it. A block narrower than its columns
+  scrolls sideways on its own; on a phone the whole list does.
+- **The summary first** (« Récapitulatif »), ruled as the blocks, without a band, its title row dark
+  (`BlockLook::Strong`: the theme's dark, the title bar's, as OpenCutList's dark summary): a row
+  per group (« Matériau / Dimensions »), its mark — the material's swatch, the « Aucune » swatch
+  without material, the bought mark for the bought items: the titles lined up —, its
+  title (a warning mark off standard) and at the cell's right end its mini-tools — an arrow to
+  its block (« Aller au groupe »), its eye —, its count (« Qté »), its total in its column (« Surface »,
+  « Volume », « Longueur », each shown when a group has one, its unit in its header: m², m³ at
+  three decimals, m — ft², ft³, ft in inches or feet; a sheet's area, solid wood's volume at its
+  rough thickness, a profile's length). A click on a row, but on a mini-tool, does as its arrow,
+  the default: the list scrolls to its block.
+- **Hidden** (the eye, in the summary or the block's title): the block dimmed, its title alone,
+  its row in the summary weak with a struck eye; per document, for the session
+  (`PartsListState::hidden`). **Why:** OpenCutList's, a group set aside rather than folded; it
+  will leave the group out of exports and prints.
 - **Sorted** within each group by a column's header: a click sorts by it (names and materials ascending, numbers
   descending), a second click the other way; the chevron beside the header says which. Equal
   rows by name; no material last. By name at first. Names and materials compare as the
   navigator's names ([Sorting](interface.md#sorting), `NameKey`): case and accents ignored,
   numbers as numbers (« Pièce#2 » before « Pièce#10 »).
-- **Kept** per document (`Doc::parts_list`: the sort, the groups folded, the groups for the history's revision —
+- **Kept** per document (`Doc::parts_list`: the sort, the groups hidden, the groups for the history's revision —
   built again while a shape is not known yet).
 
 ## Selection
