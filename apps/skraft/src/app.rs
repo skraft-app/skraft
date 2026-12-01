@@ -75,8 +75,6 @@ pub struct SkraftApp {
     export: Option<crate::workspaces::common::dialogs::export::Dialog>,
     /// The cutting plan's box open (decisions 0066, 0067).
     cutting: Option<crate::workspaces::parts::dialogs::cutting::Dialog>,
-    /// The export's format and options last chosen, for the session.
-    export_choice: crate::workspaces::common::dialogs::export::Choice,
     /// The confirmation of « Empreindre » (decision 0055).
     imprint: Option<crate::workspaces::modelling::dialogs::imprint::Dialog>,
     /// A coat to delete that sequences lay, waiting for its confirmation: its document, its id,
@@ -350,7 +348,6 @@ impl SkraftApp {
             naming: None,
             export: None,
             cutting: None,
-            export_choice: Default::default(),
             imprint: None,
             deleting_coat: None,
             quit_ok: false,

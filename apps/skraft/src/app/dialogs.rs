@@ -54,7 +54,9 @@ impl SkraftApp {
         let Some(d) = self.docs.active() else { return };
         let model = model_stem(&d.name());
         let count = |selection| d.editor.export_plan(selection, &model, skraft_model::ExportFormat::Step).map(|p| p.parts);
-        self.export = Some(crate::workspaces::common::dialogs::export::Dialog::new(d.id, self.export_choice, count(false), count(true)));
+        // The last run's choice, else the user's defaults (decision 0067).
+        let choice = self.prefs.presets.last::<crate::workspaces::common::dialogs::export::Choice>(&d.editor.document().settings().units);
+        self.export = Some(crate::workspaces::common::dialogs::export::Dialog::new(d.id, choice, count(false), count(true)));
     }
 
     /// The export box: « Exporter » has the kernel write the file, then asks where to save it.
@@ -64,14 +66,24 @@ impl SkraftApp {
             self.export = None;
             return;
         };
-        match dialog.show(ctx) {
-            crate::workspaces::common::dialogs::export::Answer::Open => {}
-            crate::workspaces::common::dialogs::export::Answer::Cancel => self.export = None,
-            crate::workspaces::common::dialogs::export::Answer::Export { selection, choice } => {
+        use crate::workspaces::common::dialogs::export::{Answer, Choice};
+        let names = self.prefs.presets.names::<Choice>();
+        match dialog.show(ctx, &names) {
+            Answer::Open => {}
+            Answer::Cancel => self.export = None,
+            Answer::Export { selection, choice } => {
                 let model = model_stem(&d.name());
                 d.editor.export(selection, &model, choice.format());
-                self.export_choice = choice;
+                self.prefs.presets.set_last(&choice);
                 self.export = None;
+            }
+            Answer::Preset(event, choice) => {
+                let units = d.editor.document().settings().units.clone();
+                match self.prefs.presets.handle(event, &choice, &units) {
+                    crate::presets::Handled::Fill(choice) => dialog.choice = choice,
+                    crate::presets::Handled::Changed(said) => self.toasts.push(Note::success(said)),
+                    crate::presets::Handled::Refused(why) => self.toasts.push(Note::info(why)),
+                }
             }
         }
     }

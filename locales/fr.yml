@@ -358,7 +358,6 @@ export:
   parts_plural: "%{count} pièces"
   nothing: "Aucun solide visible à exporter"
   export: "Exporter"
-  cancel: "Annuler"
 
 delete_coat:
   title: "Supprimer la couche ?"

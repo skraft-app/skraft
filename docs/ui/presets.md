@@ -36,7 +36,7 @@ over the app's values, it takes theirs.
 `Preferences::presets` (`presets::Presets`): per **dictionary**, a kind of action's settings
 (`Preset::DICTIONARY`: `cutting`, `export`), a `Dictionary` — `mine`, the user's defaults;
 `named`, the named presets by name (the cutting plan's: `cutting`,
-[Parts list](parts-list.md#a-groups-cutting-plan)); `last`, the last run's settings when they are not the
+[Parts list](parts-list.md#a-groups-cutting-plan); the export's: `export`, [Export](../io/export.md)); `last`, the last run's settings when they are not the
 project's. An empty dictionary is dropped, and empty presets leave the preferences file as it
 was.
 

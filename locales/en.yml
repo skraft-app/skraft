@@ -311,7 +311,6 @@ export:
   parts_plural: "%{count} parts"
   nothing: "No visible solid to export"
   export: "Export"
-  cancel: "Cancel"
 
 delete_coat:
   title: "Delete the Coat?"
