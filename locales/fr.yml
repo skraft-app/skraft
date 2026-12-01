@@ -882,6 +882,7 @@ drawing:
 parts_list:
   title: "$t(ribbon.workspace.parts)"
   column:
+    number: "N°"
     name: "Nom"
     cut_length: "Long. débit"
     cut_width: "Larg. débit"
@@ -892,6 +893,24 @@ parts_list:
     with_unit: "%{name} (%{unit})"
   empty: "Aucune pièce dans le modèle"
   summary: "Récapitulatif"
+  plan:
+    open: "Calepinage"
+    open_tip: "Le plan de débit de ce groupe"
+    back: "‹ Liste"
+    back_tip: "Revenir à la liste des pièces"
+    title: "Calepinage · %{group}"
+    computing: "Calcul du plan"
+    no_stock: "Aucun format ni chute à débiter : donner des formats au matériau"
+    pending: "Les dimensions des pièces sont en cours de calcul"
+    not_cut: "Ce groupe ne se débite pas d'un stock"
+    failed: "Pas de plan : %{error}"
+    sheet: "Panneau"
+    bar: "Barre"
+    offcut: "Chute"
+    efficiency: "Rendement"
+    kept: "Chutes gardées"
+    cuts: "Coupes"
+    cost: "Coût"
   summary_total: "Total"
   summary_column:
     group: "Matériau / Dimensions"

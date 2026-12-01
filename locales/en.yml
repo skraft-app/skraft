@@ -797,6 +797,7 @@ drawing:
 parts_list:
   title: "$t(ribbon.workspace.parts)"
   column:
+    number: "No."
     name: "Name"
     cut_length: "Cut length"
     cut_width: "Cut width"
@@ -807,6 +808,24 @@ parts_list:
     with_unit: "%{name} (%{unit})"
   empty: "No part in the model"
   summary: "Summary"
+  plan:
+    open: "Cutting plan"
+    open_tip: "This group's cutting plan"
+    back: "‹ List"
+    back_tip: "Back to the parts list"
+    title: "Cutting plan · %{group}"
+    computing: "Computing the plan"
+    no_stock: "No format nor offcut to cut from: give the material formats"
+    pending: "The parts' sizes are being computed"
+    not_cut: "This group is not cut from stock"
+    failed: "No plan: %{error}"
+    sheet: "Sheet"
+    bar: "Bar"
+    offcut: "Offcut"
+    efficiency: "Efficiency"
+    kept: "Offcuts kept"
+    cuts: "Cuts"
+    cost: "Cost"
   summary_total: "Total"
   summary_column:
     group: "Material / Dimensions"

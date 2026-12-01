@@ -28,12 +28,34 @@ pub struct Row {
     pub paths: Vec<EntityPath>,
     /// Its thickness larger than its width: its axes to check (« Réorienter »).
     pub suspect: bool,
+    /// Its place in its group (0 first), in the order the rows come: its letter on the plans,
+    /// whatever the list's sort (docs/decisions/0066-cutting-plans-in-the-parts-list.md).
+    pub number: usize,
 }
 
 impl Row {
     pub fn quantity(&self) -> usize {
         self.paths.len()
     }
+
+    /// Its letter on the plans: A, B… Z, AA, AB…
+    pub fn letter(&self) -> String {
+        letter(self.number)
+    }
+}
+
+/// The `n`-th letter (0: A): A… Z, AA… AZ, BA…
+pub fn letter(mut n: usize) -> String {
+    let mut out = Vec::new();
+    loop {
+        out.push(b'A' + (n % 26) as u8);
+        if n < 26 {
+            break;
+        }
+        n = n / 26 - 1;
+    }
+    out.reverse();
+    String::from_utf8(out).unwrap_or_default()
 }
 
 /// The rows of `doc`: one per part made and component bought it counts
@@ -52,7 +74,17 @@ pub fn rows(doc: &Document, bounds: impl Fn(&Arc<Solid>) -> Option<(DVec3, DVec3
             let material_name = material.and_then(|m| doc.material(m).ok()).map(|m| m.name.clone());
             let dims = dims.map(|(lo, hi)| (hi - lo).to_array());
             let suspect = !article && dims.is_some_and(|d| d[2] > d[1] + PRECISION);
-            out.push(Row { component: c.id, material, name: c.name.clone(), material_name, article, dims, paths: Vec::new(), suspect });
+            out.push(Row {
+                component: c.id,
+                material,
+                name: c.name.clone(),
+                material_name,
+                article,
+                dims,
+                paths: Vec::new(),
+                suspect,
+                number: 0,
+            });
             out.len() - 1
         });
         out[i].paths.push(listed.path);
@@ -152,6 +184,11 @@ pub fn groups(doc: &Document, rows: Vec<Row>, tolerance: f64) -> Vec<Group> {
                 g.rows.push(row);
             }
             None => out.push(Group { kind, category, cut, rows: vec![row], total: share.total, mass: share.mass, cost: share.cost }),
+        }
+    }
+    for g in &mut out {
+        for (k, r) in g.rows.iter_mut().enumerate() {
+            r.number = k;
         }
     }
     out

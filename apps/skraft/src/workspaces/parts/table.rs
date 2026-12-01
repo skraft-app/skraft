@@ -49,7 +49,7 @@ fn sort_groups(out: &mut [Group]) {
 /// its title's; the cutting dimensions (with the allowances) before the part's, when it has
 /// allowances; a bought item counted alone.
 fn columns(g: &Group) -> Vec<Column> {
-    let mut out = vec![Column::Name, Column::Quantity];
+    let mut out = vec![Column::Number, Column::Name, Column::Quantity];
     let cut = g.cut.is_some();
     match g.category {
         Category::Bought => {}
@@ -108,7 +108,7 @@ fn total_kind(total: Total) -> usize {
 }
 
 /// A standard dimension as shown: `18`, `45 x 70`.
-fn dim_text(dim: StdDim, units: &Units) -> Option<String> {
+pub(super) fn dim_text(dim: StdDim, units: &Units) -> Option<String> {
     match dim {
         StdDim::None => None,
         StdDim::Thickness(t) => Some(units.format(t)),
@@ -119,6 +119,8 @@ fn dim_text(dim: StdDim, units: &Units) -> Option<String> {
 /// The columns a block may have, in their order.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Column {
+    /// The row's letter on the plans (decision 0066).
+    Number,
     #[default]
     Name,
     Quantity,
@@ -133,6 +135,7 @@ pub enum Column {
 impl Column {
     fn label(self) -> String {
         match self {
+            Column::Number => t!("parts_list.column.number"),
             Column::Name => t!("parts_list.column.name"),
             Column::Quantity => t!("parts_list.column.quantity"),
             Column::CutLength => t!("parts_list.column.cut_length"),
@@ -146,7 +149,7 @@ impl Column {
     /// Its header: a length's says the unit when the document shows it.
     fn header(self, units: &Units) -> String {
         match self {
-            Column::Name | Column::Quantity => self.label(),
+            Column::Number | Column::Name | Column::Quantity => self.label(),
             _ if units.symbol => t!("parts_list.column.with_unit", name = self.label(), unit = units.length.symbol()),
             _ => self.label(),
         }
@@ -164,7 +167,7 @@ impl Column {
             Column::Length => Some((0, false)),
             Column::Width => Some((1, false)),
             Column::Thickness => Some((2, false)),
-            Column::Name | Column::Quantity => None,
+            Column::Number | Column::Name | Column::Quantity => None,
         }
     }
 
@@ -178,6 +181,7 @@ impl Column {
         let by = match self.dim() {
             Some((k, _)) => dim(a, k).total_cmp(&dim(b, k)),
             None if self == Column::Quantity => a.quantity().cmp(&b.quantity()),
+            None if self == Column::Number => a.number.cmp(&b.number),
             None => Ordering::Equal,
         };
         by.then_with(|| text(&a.name).cmp(&text(&b.name)))
@@ -190,6 +194,7 @@ impl Column {
                 row.dims.map_or_else(|| "—".to_owned(), |d| units.number(d[k] + if with { cut.map_or(0.0, |c| c[k]) } else { 0.0 }))
             }
             None if self == Column::Quantity => row.quantity().to_string(),
+            None if self == Column::Number => row.letter(),
             None => row.name.clone(),
         }
     }
@@ -225,6 +230,12 @@ pub struct PartsListState {
     hidden: FastSet<egui::Id>,
     scroll_to: Option<egui::Id>,
     groups: Option<(u64, Sort, Vec<Group>)>,
+    /// The group whose cutting plan slides over the list, and the plans computed
+    /// (docs/decisions/0066-cutting-plans-in-the-parts-list.md).
+    slide: Option<egui::Id>,
+    /// The group whose plan is drawn while it slides out, back to the list.
+    shown: Option<egui::Id>,
+    plans: super::plan::Plans,
 }
 
 impl PartsListState {
@@ -267,6 +278,8 @@ const HEADER_HEIGHT: f32 = 28.0;
 /// The room between two blocks (points).
 const GAP: f32 = 10.0;
 const QUANTITY_WIDTH: f32 = 56.0;
+/// The « N° » column: a letter or two.
+const NUMBER_WIDTH: f32 = 40.0;
 const NAME_WIDTH: f32 = 120.0;
 /// The room between a number and its column's right border (points).
 const CELL_PAD: f32 = 4.0;
@@ -303,11 +316,64 @@ fn eye(ui: &mut egui::Ui, key: egui::Id, hidden: &mut FastSet<egui::Id>, handle:
 /// per group, one narrower than its columns scrolled sideways on its own. With `sideways` (a
 /// phone's, docs/ui/touch.md), the whole list as wide as its widest block, scrolled both ways.
 pub fn ui(ui: &mut egui::Ui, editor: &Editor, state: &mut PartsListState, sideways: bool, actions: &mut Vec<Action>) {
+    // A group's plan slides over the list from the right, as OpenCutList's slides, and slides
+    // out back to it, the list where it was.
+    let open = state.slide.is_some();
+    if open {
+        state.shown = state.slide;
+    }
+    let t = ui.ctx().animate_bool_with_time(egui::Id::unique("parts_list_slide"), open, SLIDE_TIME);
+    if t <= 0.0 || state.shown.is_none() {
+        state.shown = None;
+        list(ui, editor, state, sideways, actions);
+        return;
+    }
+    if t >= 1.0 {
+        plan(ui, editor, state, actions);
+        return;
+    }
+    // Sliding: the list, and the plan over it, `1 - t` of the width to the right.
+    let rect = ui.available_rect_before_wrap();
+    let mut under = ui.new_child(egui::UiBuilder::new().max_rect(rect));
+    list(&mut under, editor, state, sideways, actions);
+    let over = rect.translate(vec2((1.0 - t) * rect.width(), 0.0));
+    let mut top = ui.new_child(egui::UiBuilder::new().max_rect(over));
+    top.set_clip_rect(rect.intersect(ui.clip_rect()));
+    top.painter().rect_filled(over.intersect(rect), 0.0, top.visuals().window_fill);
+    plan(&mut top, editor, state, actions);
+    ui.allocate_rect(rect, Sense::hover());
+}
+
+/// How long the plan takes to slide in or out (seconds).
+const SLIDE_TIME: f32 = 0.2;
+
+/// The plan of the group shown, in `ui`; « ‹ Liste » closes it (it then slides out).
+fn plan(ui: &mut egui::Ui, editor: &Editor, state: &mut PartsListState, actions: &mut Vec<Action>) {
+    let units = editor.document().settings().units.clone();
+    let groups = state.groups(editor).to_vec();
+    match state.shown.and_then(|key| groups.iter().find(|g| group_key(g) == key)) {
+        Some(g) => {
+            if super::plan::show(ui, editor, g, &mut state.plans, &units, actions) {
+                state.slide = None;
+            }
+        }
+        // Its group gone (its parts changed): back to the list.
+        None => {
+            state.slide = None;
+            state.shown = None;
+        }
+    }
+}
+
+/// The list: its summary and its blocks.
+fn list(ui: &mut egui::Ui, editor: &Editor, state: &mut PartsListState, sideways: bool, actions: &mut Vec<Action>) {
     let units = editor.document().settings().units.clone();
     let mut sort = state.sort;
     let mut hidden = std::mem::take(&mut state.hidden);
     let mut scroll_to = state.scroll_to.take();
-    let groups = state.groups(editor);
+    let groups = state.groups(editor).to_vec();
+    let mut opened = None;
+    let groups = groups.as_slice();
     if groups.is_empty() {
         ui.centered_and_justified(|ui| ui.weak(t!("parts_list.empty")));
         state.hidden = hidden;
@@ -326,7 +392,7 @@ pub fn ui(ui: &mut egui::Ui, editor: &Editor, state: &mut PartsListState, sidewa
     let least = |g: &Group| {
         let columns = columns(g);
         let dims: f32 = columns.iter().filter(|c| c.dim().is_some()).map(|c| dim_width(*c)).sum();
-        NAME_WIDTH + QUANTITY_WIDTH + dims + (columns.len() as f32 + 1.0) * spacing + 16.0
+        NUMBER_WIDTH + NAME_WIDTH + QUANTITY_WIDTH + dims + (columns.len() as f32 + 1.0) * spacing + 16.0
     };
     // A phone's (docs/ui/touch.md): the whole list as wide as its widest block, scrolled both
     // ways, the drag of a finger the area's; else each block too wide scrolls on its own.
@@ -349,7 +415,7 @@ pub fn ui(ui: &mut egui::Ui, editor: &Editor, state: &mut PartsListState, sidewa
                 ui,
                 Some(band(g.category)),
                 if dimmed { crate::kit::widgets::BlockLook::Dimmed } else { crate::kit::widgets::BlockLook::Plain },
-                |ui| block_title(ui, editor, g, k, &units, &mut hidden, &mut added),
+                |ui| block_title(ui, editor, g, k, &units, &mut hidden, &mut opened, &mut added),
                 |ui| {
                     let least = least(g);
                     if ui.available_width() < least {
@@ -374,6 +440,9 @@ pub fn ui(ui: &mut egui::Ui, editor: &Editor, state: &mut PartsListState, sidewa
     state.sort = sort;
     state.hidden = hidden;
     state.scroll_to = scroll_to;
+    if opened.is_some() {
+        state.slide = opened;
+    }
 }
 
 /// The summary: a row per group, its title and at its right its mini-tools (to its block, its
@@ -619,6 +688,7 @@ fn warning(ui: &mut egui::Ui, tip: String) {
 /// A block's title: its eye first, its swatch, its material and dimension in bold (off
 /// standard: the dimension in the warning's colour, « non standard » and « Ajouter »); its count
 /// and total are the summary's.
+#[allow(clippy::too_many_arguments)]
 fn block_title(
     ui: &mut egui::Ui,
     editor: &Editor,
@@ -626,6 +696,7 @@ fn block_title(
     k: usize,
     units: &Units,
     hidden: &mut FastSet<egui::Id>,
+    opened: &mut Option<egui::Id>,
     actions: &mut Vec<Action>,
 ) {
     eye(ui, group_key(g), hidden, format!("parts_list_hide:{k}"));
@@ -663,6 +734,16 @@ fn block_title(
             }
         }
     }
+    // A sheet's or a profile's group: its cutting plan, at the title's right end.
+    if matches!(g.category, Category::Sheet | Category::Profile) {
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            let r = crate::kit::widgets::TextButton::new(t!("parts_list.plan.open")).small().show(ui).tip(t!("parts_list.plan.open_tip"));
+            crate::kit::handles::publish(|| format!("parts_list_plan:{k}"), r.rect);
+            if r.clicked() {
+                *opened = Some(group_key(g));
+            }
+        });
+    }
 }
 
 /// A block's table: its columns (its category's), the sort shared by every block (a header
@@ -693,6 +774,7 @@ fn block_table(
         table = table.column(match c {
             Column::Name => TableColumn::remainder().at_least(NAME_WIDTH).clip(true),
             Column::Quantity => TableColumn::exact(QUANTITY_WIDTH),
+            Column::Number => TableColumn::exact(NUMBER_WIDTH),
             _ => TableColumn::exact(dim_width(*c)),
         });
     }
@@ -799,6 +881,7 @@ mod tests {
             dims: Some(dims),
             paths: vec![EntityPath::new(Vec::new(), Id(1)); n],
             suspect: false,
+            number: 0,
         };
         let mut rows = vec![
             row("b", [100.0, 50.0, 18.0], 1, Some("Pin")),

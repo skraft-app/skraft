@@ -1,7 +1,8 @@
 # Cutting plans in the app: a group's plan beside the parts list
 
 - Status: proposed (2026-12-01; step 1 built: the cut list and the plans' settings in the model,
-  the solver's instance of a group)
+  the solver's instance of a group; step 2 built: the plan sliding over the list, computed on a
+  thread on desktop and cached, drawn; the web computes it at once for now)
 - Design: [Parts list](../ui/parts-list.md), [Cutting plans](../model/packing.md) (on the
   solver's branch)
 - Follows [0062](0062-cutting-plans-our-own-solver-measured-against-packingsolver.md) and

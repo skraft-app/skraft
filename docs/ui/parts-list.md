@@ -1,6 +1,6 @@
 ---
 status: built
-code: [apps/skraft/src/workspaces/parts/table.rs, crates/model/src/cutlist.rs, crates/model/src/cutting.rs, apps/skraft/src/app.rs, apps/skraft/src/app/, apps/skraft/src/workspaces.rs, crates/tools/src/editor/library.rs]
+code: [apps/skraft/src/workspaces/parts/table.rs, apps/skraft/src/workspaces/parts/plan.rs, crates/model/src/cutlist.rs, crates/model/src/cutting.rs, apps/skraft/src/app.rs, apps/skraft/src/app/, apps/skraft/src/workspaces.rs, crates/tools/src/editor/library.rs]
 ---
 
 # Parts list
@@ -103,7 +103,34 @@ dimensions in tenths of a millimetre, turned only when the material has no direc
 material's formats (a sheet's) or lengths (a profile's) as the settings offer them, each at its
 price per piece in hundredths of the currency (looked up at the group's standard and that
 format or length), then the shelf's offcuts, free; `NoPlan` for a group not cut from stock, one
-without stock, or one whose sizes the kernel is still computing. Nothing shows a plan yet.
+without stock, or one whose sizes the kernel is still computing.
+
+## A group's cutting plan
+
+A sheet's or a profile's block has « Calepinage » at its title's right end (handle
+`parts_list_plan:<k>`). Its plan **slides over the list** from the right in 0.2 s, as
+OpenCutList's slides (both drawn meanwhile, the plan on the card's ground over the list): « ‹
+Liste » (`parts_list_plan:back`) and its title (« Calepinage · CP Bouleau / 18 »); back, it
+slides out to the right and the list is where it was; the 3D view stays beside it. The plan (`plan.rs`) is the solver's, for the
+group's instance with its settings (the document's, else the defaults), its rows in their
+group's order; **computed off the UI thread** (a thread on desktop, « Calcul du plan » meanwhile;
+at once on the web for now, the kernel worker's later), **cached** per document under the key of
+its instance — the parts, the stock and its costs, the settings —, so a plan opened again for
+the same question is shown at once, and computed again when any of them changed. It shows:
+
+- **a summary**: the sheets or bars used per stock (« Panneau 2440 x 1220 × 2 », « Chute … »),
+  the efficiency (the parts' area or length over the stock's), the offcuts kept (count, area or
+  length), the cuts (count, length), the cost when every stock used has a price;
+- **each sheet or bar drawn**, identical ones once with their count: the parts in the material's
+  colour, lighter, each its letter and its cutting size, a turned one marked « ↻ »; the kept
+  offcuts hatched with their size. A part hovered lights; clicked, its occurrences are
+  selected.
+
+**A part's letter** (`Row::number`, `Row::letter`: A, B… Z, AA…) is its row's place in its group,
+in the order the rows come — the same on the plan and in the block's first column, « N° »,
+whatever the list's sort.
+
+
 
 ## Selection
 
