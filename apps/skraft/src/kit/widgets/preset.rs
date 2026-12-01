@@ -4,9 +4,8 @@ use skraft_i18n::t;
 
 use super::button::{Confirm, TextButton, confirm_buttons};
 use super::field::{FieldLook, live_field};
-use super::form::form_message;
 use super::menu::MenuEntry;
-use super::segmented::{Segment, segmented};
+use super::modal::ModalBox;
 use crate::kit::style::Tip;
 use crate::presets::{PresetEvent, Source, name_refusal};
 
@@ -100,8 +99,13 @@ impl PresetMenu {
             _ => None,
         };
         let mut answer = None;
-        let modal = crate::app::modal(ctx, egui::Id::unique("preset_prompt").with(id), 340.0, title, |ui| {
-            match prompt {
+        let box_id = egui::Id::unique("preset_prompt").with(id);
+        let modal = match prompt {
+            Prompt::New { .. } | Prompt::Rename { .. } => ModalBox::form(box_id, 340.0, title),
+            Prompt::Replace(_) | Prompt::Delete(_) => ModalBox::question(box_id, 340.0, title),
+        };
+        let modal = modal.show(ctx, |m| {
+            m.body(|ui| match prompt {
                 Prompt::New { text } | Prompt::Rename { text, .. } => {
                     let field_id = egui::Id::unique("preset_name").with(id);
                     let hint = t!("preset.name_hint");
@@ -113,14 +117,13 @@ impl PresetMenu {
                         lit: false,
                         bad: why.is_some() && !text.is_empty(),
                         addon: None,
+                        unit: "",
                         handle: Some(format!("{id}:preset_name")),
                     };
                     let field = live_field(ui, field_id, text, look);
                     if !ui.memory(|m| m.has_focus(field_id)) && ui.memory(|m| m.focused().is_none()) {
                         field.request_focus();
                     }
-                    ui.add_space(2.0);
-                    form_message(ui, why.as_deref().filter(|_| !text.is_empty()));
                 }
                 Prompt::Replace(name) => {
                     let name = name.clone().unwrap_or_else(|| t!("preset.mine"));
@@ -129,18 +132,20 @@ impl PresetMenu {
                 Prompt::Delete(name) => {
                     ui.label(t!("preset.delete_question", name = name.clone()));
                 }
+            });
+            if let Prompt::New { text } | Prompt::Rename { text, .. } = prompt {
+                m.message(why.as_deref().filter(|_| !text.is_empty()));
             }
-            ui.add_space(8.0);
-            ui.horizontal(|ui| match confirm_buttons(ui, &format!("{id}:preset_prompt"), ok, why.is_none(), t!("preset.cancel")) {
+            m.foot(|ui| match confirm_buttons(ui, &format!("{id}:preset_prompt"), ok, why.is_none(), t!("preset.cancel")) {
                 Some(Confirm::Ok) => answer = Some(true),
                 Some(Confirm::Cancel) => answer = Some(false),
                 None => {}
             });
         });
-        if answer.is_none() && why.is_none() && ctx.input(|i| i.key_pressed(egui::Key::Enter)) {
+        if answer.is_none() && why.is_none() && modal.entered() {
             answer = Some(true);
         }
-        if answer.is_none() && modal.should_close() {
+        if answer.is_none() && modal.cancelled() {
             answer = Some(false);
         }
         let done = answer?;
@@ -179,7 +184,7 @@ pub(crate) enum BoxAnswer {
 
 /// The box of an action with settings (decision 0067): its title and subject, the « Préréglages »
 /// menu and the guide's page in its header, its settings (in tabs when it has some), then a side
-/// button if any, « Annuler » and the action's. Enter runs it while no field is typed in, Esc
+/// button if any, « Annuler » and the action's. Enter runs it, typed in a field too, Esc
 /// cancels.
 pub(crate) struct ActionBox<'a> {
     id: &'a str,
@@ -191,6 +196,8 @@ pub(crate) struct ActionBox<'a> {
     side: Option<String>,
     guide: Option<&'a str>,
     tabs: Vec<String>,
+    /// What is wrong, if anything; None: nothing can be.
+    message: Option<Option<String>>,
 }
 
 impl<'a> ActionBox<'a> {
@@ -206,6 +213,7 @@ impl<'a> ActionBox<'a> {
             side: None,
             guide: None,
             tabs: Vec::new(),
+            message: None,
         }
     }
 
@@ -244,6 +252,12 @@ impl<'a> ActionBox<'a> {
         self
     }
 
+    /// What is wrong in its settings, if anything, its place kept ([`ModalParts::message`](super::ModalParts::message)).
+    pub(crate) fn message(mut self, text: Option<String>) -> Self {
+        self.message = Some(text);
+        self
+    }
+
     /// Draws the box: `body` its top, then its settings, given the tab shown. What the user did, and what its
     /// presets' menu decided when it has one (`presets`: the menu and the named presets).
     pub(crate) fn show(
@@ -261,12 +275,8 @@ impl<'a> ActionBox<'a> {
             Some(s) => egui::RichText::new(format!("{} · {s}", self.title)),
             None => egui::RichText::new(self.title.clone()),
         };
-        let modal = crate::app::modal_with_tools(
-            ctx,
-            egui::Id::unique("action_box").with(id),
-            self.width,
-            title,
-            |ui| {
+        let modal = ModalBox::form(egui::Id::unique("action_box").with(id), self.width, title).show(ctx, |m| {
+            let tools = |ui: &mut egui::Ui| {
                 if let Some(page) = self.guide {
                     let help = TextButton::new(t!("action_box.help")).small().show(ui).tip(t!("action_box.help_tip"));
                     crate::kit::handles::publish(|| format!("{id}:help"), help.rect);
@@ -277,41 +287,38 @@ impl<'a> ActionBox<'a> {
                 if let Some((menu, names)) = presets {
                     event = menu.show(ui, id, names);
                 }
-            },
-            |ui| {
-                body(ui, BoxPart::Top);
-                if !self.tabs.is_empty() {
-                    let segments: Vec<Segment> = self.tabs.iter().enumerate().map(|(k, l)| Segment::new(l, "", None, k == tab)).collect();
-                    if let Some(k) = segmented(ui, egui::Id::unique("action_box_tabs").with(id), &segments, |k| format!("{id}:tab:{k}")) {
-                        tab = k;
-                        ui.ctx().data_mut(|d| d.insert_persisted(tab_id, k));
+            };
+            m.head(tools, |ui| body(ui, BoxPart::Top));
+            if !self.tabs.is_empty()
+                && let Some(k) = m.tabs(&self.tabs, tab, |k| format!("{id}:tab:{k}"))
+            {
+                tab = k;
+                ctx.data_mut(|d| d.insert_persisted(tab_id, k));
+            }
+            m.body(|ui| body(ui, BoxPart::Tab(tab)));
+            if let Some(text) = &self.message {
+                m.message(text.as_deref());
+            }
+            m.foot(|ui| {
+                if let Some(side) = &self.side {
+                    let r = TextButton::new(format!("{side}…")).show(ui);
+                    crate::kit::handles::publish(|| format!("{id}:side"), r.rect);
+                    if r.clicked() {
+                        answer = BoxAnswer::Side;
                     }
-                    ui.add_space(10.0);
                 }
-                body(ui, BoxPart::Tab(tab));
-                ui.add_space(12.0);
-                ui.horizontal(|ui| {
-                    if let Some(side) = &self.side {
-                        let r = TextButton::new(format!("{side}…")).show(ui);
-                        crate::kit::handles::publish(|| format!("{id}:side"), r.rect);
-                        if r.clicked() {
-                            answer = BoxAnswer::Side;
-                        }
-                    }
-                    // Against the right edge, as every box's.
-                    match confirm_buttons(ui, id, self.run.clone(), self.run_enabled, t!("action_box.cancel")) {
-                        Some(Confirm::Ok) => answer = BoxAnswer::Run,
-                        Some(Confirm::Cancel) => answer = BoxAnswer::Cancel,
-                        None => {}
-                    }
-                });
-            },
-        );
-        let typing = ctx.memory(|m| m.focused().is_some());
-        if answer == BoxAnswer::Open && self.run_enabled && !typing && event.is_none() && ctx.input(|i| i.key_pressed(egui::Key::Enter)) {
+                // Against the right edge, as every box's.
+                match confirm_buttons(ui, id, self.run.clone(), self.run_enabled, t!("action_box.cancel")) {
+                    Some(Confirm::Ok) => answer = BoxAnswer::Run,
+                    Some(Confirm::Cancel) => answer = BoxAnswer::Cancel,
+                    None => {}
+                }
+            });
+        });
+        if answer == BoxAnswer::Open && self.run_enabled && event.is_none() && modal.entered() {
             answer = BoxAnswer::Run;
         }
-        if answer == BoxAnswer::Open && modal.should_close() && event.is_none() {
+        if answer == BoxAnswer::Open && event.is_none() && modal.cancelled() {
             answer = BoxAnswer::Cancel;
         }
         (answer, event)

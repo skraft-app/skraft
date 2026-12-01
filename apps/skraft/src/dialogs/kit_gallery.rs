@@ -14,11 +14,12 @@ use crate::commands::CommandView;
 use crate::kit::style::{self, BAR_BUTTON, BAR_ICON, Tip};
 use crate::kit::widgets::color::{Rgb, color_box, paint_swatch};
 use crate::kit::widgets::{
-    ActionBox, BlockLook, BoxAnswer, ChoiceList, Field, FieldLook, Fold, FormField, IconButton, Keycaps, LabelButton, Look, MenuEntry,
-    MenuFace, PinEvent, PinItem, PinMenu, PinTexts, PresetMenu, RENAMING, Segment, TextButton, Tick, TreeLine, badge, badge_button,
-    band_block, bar_menu, choice_field, choice_item, command_item, confirm_buttons, cut_label, form_choice, form_list, form_message,
-    form_row, framed_field, key_toggle, keycaps, keypad, linked_badge, linked_mark, live_field, option_button, picture_badge, pin_list,
-    pin_menu, rename_field, segmented, segmented_sized, start_rename, tick, tree_line, tree_row, unpin_menu, warning, warning_box,
+    ActionBox, BlockLook, BoxAnswer, ChoiceList, Field, FieldLook, Fold, FormColumn, FormField, FormNumber, FormTable, FormValue,
+    IconButton, Keycaps, LabelButton, Look, MenuEntry, MenuFace, ModalBox, PinEvent, PinItem, PinMenu, PinTexts, PresetMenu, RENAMING,
+    Segment, TableEvent, TextButton, Tick, TreeLine, badge, badge_button, band_block, bar_menu, choice_field, choice_item, command_item,
+    confirm_buttons, cut_label, form, form_number, framed_field, key_toggle, keycaps, keypad, linked_badge, linked_mark, live_field,
+    option_button, picture_badge, pin_list, pin_menu, rename_field, segmented, segmented_field, segmented_sized, start_rename, tick,
+    tree_line, tree_row, unpin_menu, warning, warning_box,
 };
 use crate::kit::{icons, overlay, search};
 use crate::window::ribbon::{Corners, tab_strip};
@@ -86,6 +87,7 @@ pub struct KitGallery {
     form: [String; 2],
     form_choice: usize,
     form_list: usize,
+    form_rows: Vec<[String; 2]>,
     search: String,
     keypad: String,
     color: Rgb,
@@ -102,6 +104,7 @@ pub struct KitGallery {
     box_menu: PresetMenu,
     sample: Sample,
     box_open: bool,
+    question_open: bool,
 }
 
 /// The settings of the presets' specimens.
@@ -136,6 +139,7 @@ impl Default for KitGallery {
             form: ["600".to_owned(), "18".to_owned()],
             form_choice: 0,
             form_list: 0,
+            form_rows: vec![["2500".to_owned(), "4".to_owned()], ["1200".to_owned(), String::new()]],
             search: String::new(),
             keypad: String::new(),
             color: [196, 152, 98],
@@ -150,6 +154,7 @@ impl Default for KitGallery {
             box_menu: PresetMenu::default(),
             sample: <Sample as crate::presets::Preset>::origin(&skraft_model::Units::default()),
             box_open: false,
+            question_open: false,
         }
     }
 }
@@ -324,6 +329,7 @@ fn buttons(ui: &mut egui::Ui, g: &mut KitGallery) {
             specimen(ui, 1, ".lit(true)", |ui| TextButton::new(&label).lit(true).show(ui));
             specimen(ui, 1, ".enabled(false)", |ui| TextButton::new(&label).enabled(false).show(ui));
             specimen(ui, 1, ".small()", |ui| TextButton::new(&label).small().show(ui));
+            specimen(ui, 1, ".small().icon(…)", |ui| TextButton::new(&label).small().icon(icons::ADD).show(ui));
         });
         row(ui, |ui| {
             let label = t!("gallery.sample.label");
@@ -528,6 +534,7 @@ fn fields(ui: &mut egui::Ui, g: &mut KitGallery) {
                 lit: false,
                 bad,
                 addon: None,
+                unit: "",
                 handle: None,
             };
             specimen(ui, 2, "bad: false", |ui| live_field(ui, window_id().with("live"), &mut g.live, look(false)));
@@ -540,46 +547,24 @@ fn fields(ui: &mut egui::Ui, g: &mut KitGallery) {
             specimen(ui, 2, "cut_label(ui, text, 140.0)", |ui| cut_label(ui, t!("gallery.sample.long"), width(2)));
         });
     });
-    entry(ui, "form_choice", |ui| {
-        block(ui, 4, |ui| {
-            let labels = [t!("gallery.sample.one"), t!("gallery.sample.two"), t!("gallery.sample.three")];
-            let segments: Vec<Segment> =
-                labels.iter().enumerate().map(|(i, l)| Segment::new(l, l, None, i == g.form_choice).enabled(i != 2)).collect();
-            if let Some(i) = form_choice(ui, window_id().with("form_choice"), &t!("gallery.sample.length"), &segments, |i| {
-                format!("gallery:form_choice:{i}")
-            }) {
-                g.form_choice = i;
-            }
-            ui.label(egui::RichText::new("third segment .enabled(false)").monospace().small().weak());
+    entry(ui, "form · FormField · FormValue · FormTable · FormColumn · form_number", |ui| {
+        block(ui, 4, |ui| form_specimen(ui, g));
+    });
+    entry(ui, "segmented_field", |ui| {
+        row(ui, |ui| {
+            specimen(ui, 3, "segmented_field(ui, id, segments, width, handle)", |ui| {
+                let labels = [t!("gallery.sample.one"), t!("gallery.sample.two")];
+                let segments: Vec<Segment> =
+                    labels.iter().enumerate().map(|(i, l)| Segment::new(l, "", None, i == g.form_choice)).collect();
+                let id = window_id().with("segmented_field");
+                if let Some(i) = segmented_field(ui, id, &segments, width(3), |i| format!("gallery:segmented_field:{i}")) {
+                    g.form_choice = i;
+                }
+            });
         });
     });
-    entry(ui, "form_list · FormValue", |ui| {
-        block(ui, 4, |ui| {
-            let labels = [t!("gallery.sample.one"), t!("gallery.sample.two"), t!("gallery.sample.three")];
-            let values: Vec<crate::kit::widgets::FormValue> = labels
-                .iter()
-                .enumerate()
-                .map(|(i, l)| crate::kit::widgets::FormValue { label: l.clone(), help: t!("gallery.sample.tip"), enabled: i != 2 })
-                .collect();
-            if let Some(i) = form_list(ui, window_id().with("form_list"), &t!("gallery.sample.length"), &values, g.form_list) {
-                g.form_list = i;
-            }
-            ui.label(egui::RichText::new("third value enabled: false").monospace().small().weak());
-        });
-    });
-    entry(ui, "form_row · form_message · warning_box", |ui| {
-        block(ui, 4, |ui| {
-            let [length, width] = &mut g.form;
-            let unreadable = length.trim().parse::<f64>().is_err();
-            let f = |label, lit, bad, handle| FormField { label, unit: "mm", lit, bad, handle };
-            let (l, w) = (t!("gallery.sample.length"), t!("gallery.sample.width"));
-            form_row(ui, window_id().with("length"), length, f(&l, false, unreadable, "gallery:form:length"));
-            form_row(ui, window_id().with("width"), width, f(&w, true, false, "gallery:form:width"));
-            form_message(ui, unreadable.then(|| t!("gallery.sample.unreadable")).as_deref());
-            ui.label(egui::RichText::new("lit: true · bad: <length unreadable> · form_message(Some/None)").monospace().small().weak());
-            ui.add_space(6.0);
-            warning_box(ui, &t!("gallery.sample.warning"));
-        });
+    entry(ui, "warning_box", |ui| {
+        block(ui, 4, |ui| warning_box(ui, &t!("gallery.sample.warning")));
     });
     entry(ui, "search::field", |ui| {
         block(ui, 4, |ui| {
@@ -597,6 +582,61 @@ fn fields(ui: &mut egui::Ui, g: &mut KitGallery) {
                 }
             });
         });
+    });
+}
+
+/// A whole form: two sections, a choice and what depends on it, a table.
+fn form_specimen(ui: &mut egui::Ui, g: &mut KitGallery) {
+    let names = [t!("gallery.sample.one"), t!("gallery.sample.two"), t!("gallery.sample.three")];
+    let KitGallery { form: texts, form_choice: choice, form_list: list, form_rows: rows, .. } = g;
+    let [length, across] = texts;
+    let wrong = |text: &str| text.trim().parse::<f64>().is_err();
+    form(ui, |f| {
+        f.section(&t!("gallery.sample.section"));
+        let (l, w) = (t!("gallery.sample.length"), t!("gallery.sample.width"));
+        let field = |label, lit, bad, handle| FormField { label, unit: "mm", lit, bad, handle };
+        f.number(window_id().with("form_length"), length, field(&l, false, wrong(length), "gallery:form2:length"));
+        let values = names.clone().map(|label| FormValue { label, help: t!("gallery.sample.tip"), enabled: true });
+        if let Some(i) = f.list(&t!("gallery.sample.name"), &values, *list, "gallery:form2:list") {
+            *list = i;
+        }
+        f.note(t!("gallery.sample.note"));
+        f.section(&t!("gallery.sample.card"));
+        let segments: Vec<Segment> = names.iter().enumerate().map(|(i, n)| Segment::new(n, "", None, i == *choice)).collect();
+        let id = window_id().with("form_choice2");
+        if let Some(i) = f.choice(id, &t!("gallery.sample.label"), &segments, |i| format!("gallery:form2:choice:{i}")) {
+            *choice = i;
+        }
+        if *choice == 1 {
+            f.under(|f| f.number(window_id().with("form_width"), across, field(&w, false, wrong(across), "gallery:form2:width")));
+        }
+        let columns = [FormColumn::rest(t!("gallery.sample.name")), FormColumn::number(l.clone(), 90.0), FormColumn::number("×", 56.0)];
+        let table = FormTable::new("gallery:table", &columns).editable(t!("gallery.sample.item"), t!("gallery.sample.unpin"));
+        let event = f.across(|ui| {
+            table.empty(t!("gallery.sample.hidden")).show(ui, rows.len(), |ui, k, c| {
+                let id = window_id().with(("table", k, c));
+                let handle = format!("gallery:table:{k}:{c}");
+                match c {
+                    0 => {
+                        ui.label(format!("{} {}", t!("gallery.sample.item"), k + 1));
+                    }
+                    1 => {
+                        let bad = wrong(&rows[k][0]);
+                        form_number(ui, id, &mut rows[k][0], FormNumber { unit: "mm", bad, handle, ..Default::default() });
+                    }
+                    _ => {
+                        form_number(ui, id, &mut rows[k][1], FormNumber { hint: Some("∞"), handle, ..Default::default() });
+                    }
+                }
+            })
+        });
+        match event {
+            Some(TableEvent::Add) => rows.push([String::new(), String::new()]),
+            Some(TableEvent::Remove(k)) => {
+                rows.remove(k);
+            }
+            None => {}
+        }
     });
 }
 
@@ -695,7 +735,7 @@ fn presets(ui: &mut egui::Ui, g: &mut KitGallery) {
             g.sample = s;
         }
     };
-    entry(ui, "PresetMenu · ActionBox", |ui| {
+    entry(ui, "PresetMenu · ActionBox · ModalBox", |ui| {
         row(ui, |ui| {
             let event = specimen(ui, 2, "PresetMenu::show(ui, id, names)", |ui| g.preset_menu.show(ui, "gallery", &names));
             if let Some(event) = event {
@@ -710,6 +750,11 @@ fn presets(ui: &mut egui::Ui, g: &mut KitGallery) {
                     g.box_open = true;
                 }
             });
+            specimen(ui, 2, "ModalBox::question(…).show", |ui| {
+                let open = TextButton::new(t!("gallery.sample.action_open")).show(ui);
+                crate::kit::handles::publish(|| "gallery:question".to_owned(), open.rect);
+                g.question_open |= open.clicked();
+            });
             block(ui, 2, |ui| {
                 ui.label(style::caption(format!(
                     "{} {} · {} {}",
@@ -721,6 +766,17 @@ fn presets(ui: &mut egui::Ui, g: &mut KitGallery) {
             });
         });
     });
+    if g.question_open {
+        let title = t!("gallery.sample.action_title");
+        let modal = ModalBox::question(window_id().with("question"), 340.0, title).show(ui.ctx(), |m| {
+            m.body(|ui| ui.label(t!("gallery.sample.label")));
+            m.foot(|ui| {
+                let answer = confirm_buttons(ui, "gallery:question", t!("gallery.sample.ok"), true, t!("gallery.sample.cancel"));
+                g.question_open = answer.is_none();
+            });
+        });
+        g.question_open &= !modal.entered() && !modal.cancelled();
+    }
     if !g.box_open {
         return;
     }
@@ -733,6 +789,7 @@ fn presets(ui: &mut egui::Ui, g: &mut KitGallery) {
         .tabs(tabs)
         .width(420.0)
         .run_enabled(sample.kerf > 0.0)
+        .message((sample.kerf <= 0.0).then(|| t!("gallery.sample.unreadable")))
         .show(ui.ctx(), Some((&mut g.box_menu, &names)), |ui, part| {
             let crate::kit::widgets::BoxPart::Tab(tab) = part else { return };
             if tab == 0 {

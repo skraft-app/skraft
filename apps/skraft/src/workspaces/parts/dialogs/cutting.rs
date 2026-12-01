@@ -10,12 +10,12 @@ use skraft_model::cutting::{Bars, CuttingSettings, FirstCuts, FormatUse, Guillot
 use skraft_model::{Document, Id, MaterialSpec, Spec, StdDim, Units, measure};
 
 use crate::docs::DocId;
+use crate::kit::handles;
 use crate::kit::style::Tip;
 use crate::kit::widgets::{
-    ActionBox, BoxAnswer, BoxPart, FORM_FIELD_WIDTH, FieldLook, FormField, FormValue, IconButton, PresetMenu, Segment, TextButton, Tick,
-    form_choice, form_list, form_message, form_row, live_field, tick,
+    ActionBox, BoxAnswer, BoxPart, Form, FormColumn, FormField, FormNumber, FormTable, FormValue, PresetMenu, Segment, TableEvent, Tick,
+    form, form_number, tick,
 };
-use crate::kit::{handles, icons};
 use crate::presets::{Preset, PresetEvent};
 
 impl Preset for CuttingSettings {
@@ -159,12 +159,8 @@ impl Dialog {
 
     /// The settings the box says, when every field reads.
     fn read(&self, units: &Units) -> Option<CuttingSettings> {
-        let length = |text: &str| measure::length(text, units, 0.0).ok().filter(|x| x.is_finite() && *x >= 0.0);
-        let positive = |text: &str| length(text).filter(|x| *x > 0.0);
-        let copies = |text: &str| -> Option<Option<u32>> {
-            let t = text.trim();
-            if t.is_empty() { Some(None) } else { t.parse::<u32>().ok().filter(|c| *c >= 1).map(Some) }
-        };
+        let length = |text: &str| length(text, units);
+        let positive = |text: &str| positive(text, units);
         let s = &self.settings;
         let t = &self.texts;
         let guillotine = Guillotine {
@@ -236,16 +232,15 @@ impl Dialog {
             .guide("parts")
             .tabs(tabs)
             .run_enabled(read.is_some())
+            .message(read.is_none().then(|| t!("cutting.bad_value")))
             .show(ctx, Some((&mut menu, names)), |ui, part| match part {
                 BoxPart::Top => self.problem_row(ui),
                 BoxPart::Tab(tab) => {
                     if tab == 0 {
-                        self.cut_tab(ui, &unit);
+                        self.cut_tab(ui, units, &unit);
                     } else {
-                        self.stock_tab(ui, units, &unit);
+                        self.stock_tab(ui, units);
                     }
-                    ui.add_space(4.0);
-                    form_message(ui, read.is_none().then(|| t!("cutting.bad_value")).as_deref());
                 }
             });
         self.menu = menu;
@@ -278,177 +273,193 @@ impl Dialog {
             })
             .collect();
         let id = egui::Id::unique("cutting.problem");
-        if let Some(k) = form_choice(ui, id, &t!("cutting.problem.label"), &segments, |k| format!("{ID}:problem:{k}")) {
+        if let Some(k) = form(ui, |f| f.choice(id, &t!("cutting.problem.label"), &segments, |k| format!("{ID}:problem:{k}"))) {
             self.settings.problem = ALL[k];
         }
-        ui.add_space(6.0);
     }
 
-    /// « Coupe »: the kerf, the trim, then the type's own.
-    fn cut_tab(&mut self, ui: &mut egui::Ui, unit: &str) {
-        let units_row = |ui: &mut egui::Ui, salt: &str, label: String, text: &mut String| {
+    /// « Coupe »: the saw's kerf and trim, then the plan's settings, the type's own.
+    fn cut_tab(&mut self, ui: &mut egui::Ui, units: &Units, unit: &str) {
+        let number = |f: &mut Form, salt: &str, label: String, text: &mut String| {
             let id = egui::Id::unique("cutting.field").with(salt);
             let handle = format!("{ID}:{salt}");
-            form_row(ui, id, text, FormField { label: &label, unit, lit: false, bad: false, handle: &handle });
-            ui.add_space(4.0);
+            let bad = length(text, units).is_none();
+            f.number(id, text, FormField { label: &label, unit, lit: false, bad, handle: &handle });
         };
-        units_row(ui, "kerf", t!("cutting.kerf"), &mut self.texts.kerf);
-        units_row(ui, "trim", t!("cutting.trim"), &mut self.texts.trim);
-        match self.settings.problem {
-            Problem::Guillotine => {
-                let g = &mut self.settings.guillotine;
-                const STAGES: [Option<u32>; 3] = [Some(2), Some(3), None];
-                let stages = [t!("cutting.stages_2"), t!("cutting.stages_3"), t!("cutting.stages_any")].map(|label| FormValue {
-                    label,
-                    help: t!("cutting.stages_tip"),
-                    enabled: true,
-                });
-                let at = STAGES.iter().position(|s| *s == g.stages).unwrap_or(1);
-                if let Some(k) = form_list(ui, egui::Id::unique("cutting.stages"), &t!("cutting.stages"), &stages, at) {
-                    g.stages = STAGES[k];
+        let Dialog { settings, texts, .. } = self;
+        form(ui, |f| {
+            f.section(&t!("cutting.section.saw"));
+            number(f, "kerf", t!("cutting.kerf"), &mut texts.kerf);
+            number(f, "trim", t!("cutting.trim"), &mut texts.trim);
+            f.section(&t!("cutting.section.plan"));
+            match settings.problem {
+                Problem::Guillotine => {
+                    let g = &mut settings.guillotine;
+                    const STAGES: [Option<u32>; 3] = [Some(2), Some(3), None];
+                    let stages = [t!("cutting.stages_2"), t!("cutting.stages_3"), t!("cutting.stages_any")].map(|label| FormValue {
+                        label,
+                        help: t!("cutting.stages_tip"),
+                        enabled: true,
+                    });
+                    let at = STAGES.iter().position(|s| *s == g.stages).unwrap_or(1);
+                    if let Some(k) = f.list(&t!("cutting.stages"), &stages, at, "cutting:stages") {
+                        g.stages = STAGES[k];
+                    }
+                    const FIRST: [FirstCuts; 3] = [FirstCuts::Any, FirstCuts::AcrossLength, FirstCuts::AcrossWidth];
+                    let first = [
+                        (t!("cutting.first_any"), t!("cutting.first_any_tip")),
+                        (t!("cutting.first_across_length"), t!("cutting.first_across_length_tip")),
+                        (t!("cutting.first_across_width"), t!("cutting.first_across_width_tip")),
+                    ]
+                    .map(|(label, help)| FormValue { label, help, enabled: true });
+                    let at = FIRST.iter().position(|f| *f == g.first_cuts).unwrap_or(0);
+                    if let Some(k) = f.list(&t!("cutting.first_cuts"), &first, at, "cutting:first_cuts") {
+                        g.first_cuts = FIRST[k];
+                    }
+                    keep_choice(f, &mut texts.keep_modes[0]);
+                    if texts.keep_modes[0] == Keep::AtLeast {
+                        let [l, w] = &mut texts.guillotine_keep;
+                        f.under(|f| {
+                            number(f, "keep_length", t!("cutting.keep_length"), l);
+                            number(f, "keep_width", t!("cutting.keep_width"), w);
+                        });
+                    }
                 }
-                ui.add_space(4.0);
-                const FIRST: [FirstCuts; 3] = [FirstCuts::Any, FirstCuts::AcrossLength, FirstCuts::AcrossWidth];
-                let first = [
-                    (t!("cutting.first_any"), t!("cutting.first_any_tip")),
-                    (t!("cutting.first_across_length"), t!("cutting.first_across_length_tip")),
-                    (t!("cutting.first_across_width"), t!("cutting.first_across_width_tip")),
-                ]
-                .map(|(label, help)| FormValue { label, help, enabled: true });
-                let at = FIRST.iter().position(|f| *f == g.first_cuts).unwrap_or(0);
-                if let Some(k) = form_list(ui, egui::Id::unique("cutting.first_cuts"), &t!("cutting.first_cuts"), &first, at) {
-                    g.first_cuts = FIRST[k];
-                }
-                ui.add_space(4.0);
-                if let Some(mode) = keep_choice(ui, self.texts.keep_modes[0]) {
-                    self.texts.keep_modes[0] = mode;
-                }
-                if self.texts.keep_modes[0] == Keep::AtLeast {
-                    let [l, w] = &mut self.texts.guillotine_keep;
-                    units_row(ui, "keep_length", t!("cutting.keep_length"), l);
-                    units_row(ui, "keep_width", t!("cutting.keep_width"), w);
+                Problem::Bars => {
+                    keep_choice(f, &mut texts.keep_modes[1]);
+                    if texts.keep_modes[1] == Keep::AtLeast {
+                        f.under(|f| number(f, "keep_length", t!("cutting.keep_length"), &mut texts.bars_keep));
+                    }
                 }
             }
-            Problem::Bars => {
-                if let Some(mode) = keep_choice(ui, self.texts.keep_modes[1]) {
-                    self.texts.keep_modes[1] = mode;
-                }
-                if self.texts.keep_modes[1] == Keep::AtLeast {
-                    units_row(ui, "keep_length", t!("cutting.keep_length"), &mut self.texts.bars_keep);
-                }
-            }
-        }
+        });
     }
 
     /// « Stock »: the material's formats, or a sheet's strips' bars; then the shelf.
-    fn stock_tab(&mut self, ui: &mut egui::Ui, units: &Units, unit: &str) {
-        let strips = self.sheets() && self.settings.problem == Problem::Bars;
-        let count_hint = t!("cutting.copies_hint");
-        let count_tip = t!("cutting.copies_tip");
-        let count = |ui: &mut egui::Ui, salt: String, text: &mut String| {
-            let look = FieldLook {
-                hint: Some(&count_hint),
-                tip: Some(&count_tip),
-                width: 56.0,
-                align: egui::Align2::RIGHT_CENTER,
-                lit: false,
-                bad: false,
-                addon: None,
-                handle: Some(format!("{ID}:{salt}")),
-            };
-            live_field(ui, egui::Id::unique("cutting.count").with(&salt), text, look);
-        };
-        let length = |ui: &mut egui::Ui, salt: String, text: &mut String| {
-            let look = FieldLook {
-                hint: None,
-                tip: None,
-                width: FORM_FIELD_WIDTH,
-                align: egui::Align2::RIGHT_CENTER,
-                lit: false,
-                bad: false,
-                addon: None,
-                handle: Some(format!("{ID}:{salt}")),
-            };
-            live_field(ui, egui::Id::unique("cutting.length").with(&salt), text, look);
-        };
-        if strips {
-            ui.label(crate::kit::style::caption(t!("cutting.lengths")));
-            let mut remove = None;
-            for (k, [l, c]) in self.texts.lengths.iter_mut().enumerate() {
-                ui.horizontal(|ui| {
-                    length(ui, format!("length:{k}"), l);
-                    ui.weak(unit);
-                    ui.weak("×");
-                    count(ui, format!("length_copies:{k}"), c);
-                    if IconButton::new(icons::CLOSE, 18.0, 12.0).show(ui).tip(t!("cutting.remove")).clicked() {
-                        remove = Some(k);
-                    }
+    fn stock_tab(&mut self, ui: &mut egui::Ui, units: &Units) {
+        let formats = self.formats();
+        let all_sheets = self.sheets();
+        let strips = all_sheets && self.settings.problem == Problem::Bars;
+        let sheets = all_sheets && !strips;
+        let Dialog { settings, texts, .. } = self;
+        let size = |title: String| FormColumn::number(title, SIZE);
+        let quantity = || FormColumn::number(t!("cutting.column.quantity"), QUANTITY);
+        form(ui, |f| {
+            if strips {
+                f.section(&t!("cutting.lengths"));
+                let columns = [size(t!("cutting.column.length")), FormColumn::rest(""), quantity()];
+                let table = FormTable::new("cutting:lengths", &columns).editable(t!("cutting.length_add"), t!("cutting.remove"));
+                let rows = texts.lengths.len();
+                let event = f.across(|ui| {
+                    table.show(ui, rows, |ui, k, c| match c {
+                        0 => length_cell(ui, format!("length:{k}"), &mut texts.lengths[k][0], units),
+                        2 => count_cell(ui, format!("length_copies:{k}"), &mut texts.lengths[k][1]),
+                        _ => {}
+                    })
                 });
-            }
-            if let Some(k) = remove {
-                self.texts.lengths.remove(k);
-            }
-            let add = TextButton::new(t!("cutting.length_add")).icon(icons::ADD).small().show(ui);
-            handles::publish(|| format!("{ID}:length_add"), add.rect);
-            if add.clicked() {
-                let first = self.formats().first().map_or(2440.0, |f| f[0]);
-                self.texts.lengths.push([units.exact_number(first), String::new()]);
-            }
-        } else {
-            ui.label(crate::kit::style::caption(t!("cutting.formats")));
-            let formats = self.formats();
-            if formats.is_empty() {
-                ui.weak(t!("cutting.no_formats"));
-            }
-            for (k, f) in formats.iter().enumerate() {
-                let off = self.settings.formats.iter().any(|u| same(u.size, *f) && u.off);
-                ui.horizontal(|ui| {
-                    let r = tick(ui, if off { Tick::No } else { Tick::Yes }).tip(t!("cutting.format_tip"));
-                    handles::publish(|| format!("{ID}:format:{k}"), r.rect);
-                    if r.clicked() {
-                        set_off(&mut self.settings.formats, *f, !off);
+                match event {
+                    Some(TableEvent::Add) => {
+                        let first = formats.first().map_or(2440.0, |f| f[0]);
+                        texts.lengths.push([units.exact_number(first), String::new()]);
                     }
-                    let n = if self.sheets() { 2 } else { 1 };
-                    ui.label(f[..n].iter().map(|x| units.format(*x)).collect::<Vec<_>>().join(" x "));
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if let Some(text) = self.texts.copies.get_mut(k) {
-                            count(ui, format!("format_copies:{k}"), text);
+                    Some(TableEvent::Remove(k)) => {
+                        texts.lengths.remove(k);
+                    }
+                    None => {}
+                }
+            } else {
+                f.section(&t!("cutting.formats"));
+                let columns = [FormColumn::rest(t!("cutting.column.format")), quantity()];
+                let table = FormTable::new("cutting:formats", &columns).empty(t!("cutting.no_formats"));
+                f.across(|ui| {
+                    table.show(ui, formats.len(), |ui, k, c| {
+                        let size = formats[k];
+                        if c == 1 {
+                            count_cell(ui, format!("format_copies:{k}"), &mut texts.copies[k]);
+                            return;
                         }
-                    });
+                        let off = settings.formats.iter().any(|u| same(u.size, size) && u.off);
+                        let r = tick(ui, if off { Tick::No } else { Tick::Yes }).tip(t!("cutting.format_tip"));
+                        handles::publish(|| format!("{ID}:format:{k}"), r.rect);
+                        if r.clicked() {
+                            set_off(&mut settings.formats, size, !off);
+                        }
+                        let n = if all_sheets { 2 } else { 1 };
+                        ui.label(size[..n].iter().map(|x| units.format(*x)).collect::<Vec<_>>().join(" x "));
+                    })
                 });
             }
-        }
-        ui.add_space(8.0);
-        ui.label(crate::kit::style::caption(t!("cutting.shelf")));
-        let sheets = self.sheets() && !strips;
-        let mut remove = None;
-        for (k, [l, w, c]) in self.texts.offcuts.iter_mut().enumerate() {
-            ui.horizontal(|ui| {
-                length(ui, format!("offcut_length:{k}"), l);
-                if sheets {
-                    ui.weak("x");
-                    length(ui, format!("offcut_width:{k}"), w);
-                }
-                ui.weak(unit);
-                ui.weak("×");
-                count(ui, format!("offcut_copies:{k}"), c);
-                if IconButton::new(icons::CLOSE, 18.0, 12.0).show(ui).tip(t!("cutting.remove")).clicked() {
-                    remove = Some(k);
-                }
+            f.section(&t!("cutting.shelf"));
+            let mut columns = vec![size(t!("cutting.column.length"))];
+            if sheets {
+                columns.push(size(t!("cutting.column.width")));
+            }
+            columns.extend([FormColumn::rest(""), quantity()]);
+            let last = columns.len() - 1;
+            let table = FormTable::new("cutting:offcuts", &columns).editable(t!("cutting.offcut_add"), t!("cutting.remove"));
+            let rows = texts.offcuts.len();
+            let event = f.across(|ui| {
+                table.show(ui, rows, |ui, k, c| {
+                    let [l, w, n] = &mut texts.offcuts[k];
+                    match c {
+                        0 => length_cell(ui, format!("offcut_length:{k}"), l, units),
+                        _ if c == last => count_cell(ui, format!("offcut_copies:{k}"), n),
+                        1 if sheets => length_cell(ui, format!("offcut_width:{k}"), w, units),
+                        _ => {}
+                    }
+                })
             });
-        }
-        if let Some(k) = remove {
-            self.texts.offcuts.remove(k);
-        }
-        let add = TextButton::new(t!("cutting.offcut_add")).icon(icons::ADD).small().show(ui);
-        handles::publish(|| format!("{ID}:offcut_add"), add.rect);
-        if add.clicked() {
-            // Half the first format, to be typed over.
-            let f = self.formats().first().copied().unwrap_or([1000.0, 500.0]);
-            let w = if sheets { units.exact_number(f[1] / 2.0) } else { "0".into() };
-            self.texts.offcuts.push([units.exact_number(f[0] / 2.0), w, "1".into()]);
-        }
+            match event {
+                Some(TableEvent::Add) => {
+                    // Half the first format, to be typed over.
+                    let f = formats.first().copied().unwrap_or([1000.0, 500.0]);
+                    let w = if sheets { units.exact_number(f[1] / 2.0) } else { "0".into() };
+                    texts.offcuts.push([units.exact_number(f[0] / 2.0), w, "1".into()]);
+                }
+                Some(TableEvent::Remove(k)) => {
+                    texts.offcuts.remove(k);
+                }
+                None => {}
+            }
+        });
     }
+}
+
+/// The width of the stock's tables' lengths, and of their quantities (points).
+const SIZE: f32 = 100.0;
+const QUANTITY: f32 = 72.0;
+
+/// A length typed, 0 or more (mm).
+fn length(text: &str, units: &Units) -> Option<f64> {
+    measure::length(text, units, 0.0).ok().filter(|x| x.is_finite() && *x >= 0.0)
+}
+
+/// A length typed, more than 0 (mm).
+fn positive(text: &str, units: &Units) -> Option<f64> {
+    length(text, units).filter(|x| *x > 0.0)
+}
+
+/// How many typed: Some(None) for as many as needed (empty).
+fn copies(text: &str) -> Option<Option<u32>> {
+    let t = text.trim();
+    if t.is_empty() { Some(None) } else { t.parse::<u32>().ok().filter(|c| *c >= 1).map(Some) }
+}
+
+/// A quantity's cell in a stock's table.
+fn count_cell(ui: &mut egui::Ui, salt: String, text: &mut String) {
+    let (hint, tip) = (t!("cutting.copies_hint"), t!("cutting.copies_tip"));
+    let id = egui::Id::unique("cutting.count").with(&salt);
+    let bad = copies(text).is_none();
+    let n = FormNumber { hint: Some(&hint), tip: Some(&tip), bad, handle: format!("{ID}:{salt}"), ..FormNumber::default() };
+    form_number(ui, id, text, n);
+}
+
+/// A length's cell in a stock's table.
+fn length_cell(ui: &mut egui::Ui, salt: String, text: &mut String, units: &Units) {
+    let id = egui::Id::unique("cutting.length").with(&salt);
+    let bad = positive(text, units).is_none();
+    let n = FormNumber { unit: units.length.symbol(), bad, handle: format!("{ID}:{salt}"), ..FormNumber::default() };
+    form_number(ui, id, text, n);
 }
 
 /// How the offcuts are kept.
@@ -468,15 +479,16 @@ fn keep_mode(keep: Option<f64>) -> Keep {
     }
 }
 
-/// « Chutes gardées »: none, every one, at least a size. The mode chosen, when changed.
-fn keep_choice(ui: &mut egui::Ui, mode: Keep) -> Option<Keep> {
+/// « Chutes gardées »: every one, at least a size, none.
+fn keep_choice(f: &mut Form, mode: &mut Keep) {
     const MODES: [Keep; 3] = [Keep::All, Keep::AtLeast, Keep::None];
     let labels = [t!("cutting.keep_all"), t!("cutting.keep_at_least"), t!("cutting.keep_none")];
     let segments: Vec<Segment> =
-        MODES.iter().zip(&labels).map(|(m, l)| Segment::new(l, &t!("cutting.keep_tip"), None, *m == mode)).collect();
-    let picked = form_choice(ui, egui::Id::unique("cutting.keep"), &t!("cutting.keep"), &segments, |k| format!("{ID}:keep:{k}"));
-    ui.add_space(4.0);
-    picked.map(|k| MODES[k])
+        MODES.iter().zip(&labels).map(|(m, l)| Segment::new(l, &t!("cutting.keep_tip"), None, m == mode)).collect();
+    let id = egui::Id::unique("cutting.keep");
+    if let Some(k) = f.choice(id, &t!("cutting.keep"), &segments, |k| format!("{ID}:keep:{k}")) {
+        *mode = MODES[k];
+    }
 }
 
 fn same(a: [f64; 2], b: [f64; 2]) -> bool {

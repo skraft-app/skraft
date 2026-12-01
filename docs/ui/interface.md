@@ -257,8 +257,10 @@ In `apps/skraft/src/kit/widgets.rs`:
   body's sign).
 - **`TextButton`**, the one text button: egui's framed button, an icon before its label when it
   has one (« + Nouvelle propriété »), enabled or not, lit (a toggle on: a gesture's modifier
-  key, the keypad open), small (« Purger »), at least or exactly a size (its label cut with
-  « … »: a view's subject in its row of fields).
+  key, the keypad open), at least or exactly a size (its label cut with « … »: a view's subject
+  in its row of fields). **`.small()`**, the mini button beside a title or under a list
+  (« Purger », « Préréglages », « Aide », « + Ajouter une chute »): a smaller text (11 pt) and icon, its
+  height and side margins its own, the same in a card and in a modal box.
 - **`bar_menu`**, a bar's menu button (the title bar's « Fichier », its remote control mark):
   frameless, lit while its menu is open (`menu_open`), its menu in the app's style.
 - **`pin_menu`**, the menus choosing what a bar shows (the ribbon's groups, the ▾ of the view
@@ -280,16 +282,12 @@ In `apps/skraft/src/kit/widgets.rs`:
   checks what is typed as it comes (« Empreindre »'s lengths, a name). Apart, `rename_field` and
   `start_rename` (a name edited in its row, as the row draws it), `cut_label`. A field whose text
   cannot be used is outlined in the error colour (`FieldLook::bad`).
-- **A modal box's form** (`form.rs`): **`form_row`**, a row — the label on the left (lit, in
-  semibold and the accent's ink, while a figure beside the form shows what its value sets), the
-  field (`FORM_FIELD_WIDTH`) and its unit against the right edge, so that the fields line up
-  with each other and with the buttons; **`form_choice`**, a row choosing among a few values,
-  the label on the left, a `segmented` control against the right edge; **`form_list`**, the
-  same with a `ChoiceList` of one width (`FORM_LIST_WIDTH`), its values (`FormValue`) with
-  their help in the list's note and greyed when they cannot be chosen (the export box);
-  **`form_message`**, the line saying what is wrong, kept empty so the box does not jump;
-  **`warning_box`**, a warning in a box tinted with the error colour (« Empreindre »'s
-  confirmation, the naming box's message).
+- **A modal box's form** (`form.rs`, `table.rs`): **`form`**, its rows, sections and notes, and
+  **`FormTable`**, its lists ([Forms](#forms)); **`form_number`**, a number's field, its unit in
+  its frame (`FieldLook::unit`), in a row or a table's cell; **`segmented_field`**, a `segmented`
+  control framed as the fields, its segments sharing the width given.
+- **`warning_box`**, a warning in a box tinted with the error colour (« Empreindre »'s
+  confirmation).
 - **`overlay::leader`**, a figure's leader to its text — a dot, a slant, a short shelf —, in
   the dim ink, in the accent's when what it points at is picked or typed: the mouse of the
   Preferences to its gestures, « Empreindre »'s tenon to its clearances.
@@ -299,7 +297,7 @@ In `apps/skraft/src/kit/widgets.rs`:
 - **A block of a list of groups** (`block.rs`): **`band_block`**, square cornered, framed on the cards' ground, a
   band of a colour, if any, down its left edge (a group's category), its title row on a fainter ground,
   then its body; its `BlockLook`: `Plain`, `Dimmed` (a group hidden: half opaque, its title
-  alone), `Strong` (its title row on the theme's dark, the title bar's ground and text, `style::title_bar_colors`: the block heading the others); the band against the title and the body, no gap; the parts
+  alone), `Strong` (its title row on the theme's dark, the title bar's ground and text, `style::title_bar_colors`: the block heading the others); the band against the title and the body, no gap; a button in a title on the cards' ground, the title's being a button's at rest (`style::buttons_on_band`, a modal box's band too); the parts
   list's groups and summary ([Parts list](parts-list.md)).
 - **The choices among values listed** (`choice.rs`): **`ChoiceList`**, the one drop-down list,
   framed as the fields (their ground, their outline telling hovered and open, their height),
@@ -319,6 +317,7 @@ In `apps/skraft/src/kit/widgets.rs`:
   « Préréglages » menu and « Aide » at the title's right end, tabs, a side button, « Annuler » and
   the action's —; **`PresetMenu`**, that menu (restore, save into, new, rename, delete), the
   name or confirmation it needs asked in a box over the action's.
+- **`ModalBox`** (`modal.rs`), the frame of every modal box ([Modal boxes](#modal-boxes)).
 - **`confirm_buttons`**, the buttons closing a modal box: its main one, filled, then the one
   cancelling; Enter and Esc stay the box's.
 - **`tree_row`** and the drag ghost, the rows of the navigators and the lists; **`tree_line`**,
@@ -360,13 +359,11 @@ Elsewhere:
   left, the app's window may have shrunk since; movable while open —, held under the title bar
   on a phone; `window_body`, their content
   as high as its content up to 80 % of the screen, then scrolled — egui's window keeps its
-  last size, 420 pt at first, and a body scrolling within it would never make it grow), a modal box's place (`modal_area`), the width of what
+  last size, 420 pt at first, and a body scrolling within it would never make it grow), a modal box's place (`modal_place`), the width of what
   floats over a narrow screen (`window_width`, `fit_width`: the toasts, the modal boxes), a
   phone's side (`PHONE_SIDE`).
 - **`kit::touch::TwoFingers`**: two fingers panning and pinching a stage, hidden from its tools
   (the 3D view's, the sheet's; [Touch screens](touch.md)).
-- **`app::modal`**: a modal box (its frame, its buttons' padding, its title);
-  `modal_with_tools`, tools at its title's right end (an action box's).
 - **`kit::list_select`**: a list's or a tree's selection by the system's gestures, its anchor
   and its arrow keys ([Selecting in a list](#selecting-in-a-list)).
 - **The shared slots**: the « Navigateur » and « Infos sur l'entité » cards take their content
@@ -382,6 +379,66 @@ Elsewhere:
 
 *Why:* each screen had grown its own copy, and the copies drifted apart (the code cleanliness
 review of 2026-11-23 found five icon buttons, three menu rows, two selection rectangles).
+
+## Modal boxes
+
+Every modal box is a `kit::widgets::ModalBox`, drawn in parts, from its top (`ModalParts`):
+
+- **`head`**: its band, on the ground of the windows' title bars, holding what commands the
+  rest: the title, tools at its right end (« Préréglages », « Aide »), a setting the whole body
+  depends on (a cutting plan's type). Drawn with the title alone when a box does not ask for it.
+- **`tabs`**: the ribbon's tabs, ending the band, the one shown open onto the body.
+- **`body`**: as high as its content. When the screen lacks room it alone scrolls: the band and
+  the foot stay in sight.
+- **`message`**: when what is typed may be wrong, a small line above the foot saying what is,
+  out of the body's scroll, its place kept so that the box does not jump (an action box's:
+  `ActionBox::message`).
+- **`foot`**: under a line, the buttons, those closing the box against its right edge.
+
+The same margin on every side of the band, the body and the foot. No ✕ (« Annuler » does it),
+not movable. Two kinds:
+
+| | A form (`form`) | A question (`question`) |
+|---|---|---|
+| For | What is filled in or picked: an action's settings, a name, what a view shows | A confirmation, a progress, the update box |
+| Stands | Its top at 15 % of the screen, higher on a low one (`style::modal_place`): its content changing moves only its bottom edge | Centred |
+| A click beside it | Does nothing | Cancels |
+
+On a phone both stand just under the title bar. Esc cancels both (`ModalShown::cancelled`).
+Enter runs a form, typed in a field too (`ModalShown::entered`), unless a button or a list holds
+the focus; only the box above the others answers, and not while a menu is open. The question
+boxes of the app (saving, deleting a coat, updating) read Enter themselves.
+
+**Why:** a centred box jumps at each change of height, under the pointer of who fills it in;
+centring it as it opens then holding it would place it by the tab it opens on. A click beside a
+form lost what was typed.
+
+## Forms
+
+A modal box's form is drawn by `kit::widgets::form`, which keeps every room between its parts:
+the caller adds none (`add_space`).
+
+- **Two columns** (`Form::row`): the labels, one width in every form, **against the fields**,
+  which all start at the same place. A list and a segmented control fill the fields' column; a
+  number has one width, its unit within its field.
+- **Sections** (`section`, a title over a line) when there are two groups or more; none in a
+  short form.
+- **What depends on a value** (`under`) comes right under it, shown for that value only, its
+  label faint.
+- **Two or three short values** side by side (`choice`); more, or values that need explaining,
+  in a list (`list`, their help in its note). A check box goes in the fields' column (`row`).
+- **What the values make** (`note`): a small faint line in the fields' column.
+- **A list of things each set by a few values** is a `FormTable`, across the form (`across`):
+  its columns' titles over a line, the numbers' against their right edge; when it can be edited,
+  a ✕ ends each row (its room kept in every table: those of a form line up) and « Ajouter »
+  comes under them, scrolled back into sight once it has added a row. Its columns narrow
+  together when the box has no room for them.
+- **A wrong value** is outlined in its field (`bad`); the box's `message` says why.
+
+The entity info's cards, narrower, keep their own grid (`info_grid`).
+
+**Why** the labels against the fields: a short label on the left was far from its field. An
+indent would not read there, hence the faint labels of what depends on a value.
 
 ## The kit's gallery
 

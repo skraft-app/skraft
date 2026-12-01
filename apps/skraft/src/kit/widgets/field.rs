@@ -32,6 +32,8 @@ pub(crate) struct FieldLook<'a> {
     pub(crate) bad: bool,
     /// A letter in a colour, in a box on the left (an axis' `X`).
     pub(crate) addon: Option<(&'a str, egui::Color32)>,
+    /// After the text, faint, within the frame (`mm`); none when empty.
+    pub(crate) unit: &'a str,
     /// Its name among the named handles (docs/control-protocol.md), if published.
     pub(crate) handle: Option<String>,
 }
@@ -131,6 +133,10 @@ fn draw_field(ui: &mut egui::Ui, field_id: egui::Id, text: &mut String, f: Field
                 Some(hint) => field.hint_text(hint),
                 None => field,
             };
+            let field = match f.unit {
+                "" => field,
+                unit => field.suffix(egui::RichText::new(unit).color(ui.visuals().weak_text_color())),
+            };
             let r = ui.add(field);
             match f.tip {
                 Some(tip) => r.tip(tip),
@@ -163,8 +169,17 @@ pub(crate) fn framed_field(ui: &mut egui::Ui, id: egui::Id, shown: &str, exact: 
     let focused = ui.memory(|m| m.has_focus(field_id));
     // While focused, the text typed (kept across frames); else the value.
     let mut text: String = focused.then(|| ui.data(|d| d.get_temp(id))).flatten().unwrap_or_else(|| shown.to_owned());
-    let look =
-        FieldLook { hint: f.hint, tip: f.tip, width: f.width, align: f.align, lit: f.lit, bad: false, addon: f.addon, handle: f.handle };
+    let look = FieldLook {
+        hint: f.hint,
+        tip: f.tip,
+        width: f.width,
+        align: f.align,
+        lit: f.lit,
+        bad: false,
+        addon: f.addon,
+        unit: "",
+        handle: f.handle,
+    };
     let r = draw_field(ui, field_id, &mut text, look);
     // Just focused (clicked, tabbed into): the real value, all of it selected, to be typed over.
     if r.gained_focus() {

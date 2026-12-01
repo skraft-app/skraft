@@ -8,7 +8,7 @@ use skraft_model::{ComponentKind, Document, EntityPath, Id, Subject};
 use skraft_tools::Editor;
 use skraft_tools::search::Matcher;
 
-use crate::kit::widgets::{Confirm, Tick, confirm_buttons, tick, tree_row};
+use crate::kit::widgets::{Confirm, ModalBox, Tick, confirm_buttons, tick, tree_row};
 use crate::workspaces::common::cards::catalog::{LIST_ROW, LIST_THUMB};
 
 /// The list's height and the dialog's width (points); a level's indent.
@@ -179,81 +179,83 @@ impl ViewPicker {
             Purpose::New => t!("drawing.picker.title_new"),
             Purpose::Change(_) => t!("drawing.picker.title_change"),
         };
-        let modal = crate::app::modal(ctx, egui::Id::unique("view_picker"), WIDTH, title, |ui| {
-            let salt = ui.make_persistent_id("view_picker_search");
-            crate::kit::search::field(ui, salt, "view_picker", &mut self.search, |_, _| {});
-            ui.add_space(6.0);
-            let rows = crate::kit::search::listed(&mut self.rows, revision, &self.search, || {
-                let mut rows = Vec::new();
-                walk(doc, doc.root(), &self.unfolded, &Matcher::new(&self.search), &mut Vec::new(), &mut rows);
-                rows
-            })
-            .clone();
-            let searching = !self.search.trim().is_empty();
-            // The whole model, above the tree.
-            let (whole, ticked) = tree_row(ui, LIST_ROW, self.checked.is_empty(), false, false, |ui| {
-                let ticked = tick(ui, if self.checked.is_empty() { Tick::Yes } else { Tick::No }).clicked();
-                ui.add(egui::Label::new(t!("drawing.subject.model")).selectable(false));
-                ticked
-            });
-            crate::kit::handles::publish(|| "view_picker.model".into(), whole.rect);
-            if whole.clicked() || ticked {
-                self.whole_model();
-            }
-            ui.separator();
-            let (mut toggled, mut folded) = (None, None);
-            // The library's size: one thumbnail each, drawn once.
-            let px = ((crate::system::thumbnails::TILE * ctx.pixels_per_point()).round() as u32).clamp(16, 512);
-            egui::ScrollArea::vertical()
-                .id_salt("view_picker_rows")
-                .max_height(LIST_HEIGHT)
-                .min_scrolled_height(LIST_HEIGHT)
-                .auto_shrink(false)
-                .show_rows(ui, LIST_ROW, rows.len(), |ui, range| {
-                    ui.set_min_width(ui.available_width());
-                    for row in &rows[range] {
-                        let ticks = self.tick(&row.path);
-                        let key = chain(&row.path);
-                        let open = self.unfolded.contains(&key);
-                        let (response, (fold, ticked)) = tree_row(ui, LIST_ROW, ticks == Tick::Yes, ticks == Tick::Covered, false, |ui| {
-                            ui.add_space(row.depth as f32 * INDENT);
-                            let (square, chevron) = ui.allocate_exact_size(egui::Vec2::splat(14.0), egui::Sense::click());
-                            if row.folder && !searching {
-                                let angle = if open { 0.0 } else { -std::f32::consts::FRAC_PI_2 };
-                                crate::kit::icons::chevron(ui, square.center(), 12.0, ui.visuals().weak_text_color(), angle);
-                            }
-                            let ticked = tick(ui, ticks).clicked();
-                            let (thumb, _) = ui.allocate_exact_size(egui::Vec2::splat(LIST_THUMB), egui::Sense::hover());
-                            if let Some(texture) = thumbnails.get(doc_id, e, row.component, px) {
-                                let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
-                                ui.painter().image(texture, thumb, uv, egui::Color32::WHITE);
-                            }
-                            ui.add(egui::Label::new(&row.name).selectable(false).truncate());
-                            (row.folder && !searching && chevron.clicked(), ticked)
-                        });
-                        crate::kit::handles::publish(|| format!("view_picker.row:{}", row.path.entity.0), response.rect);
-                        if fold {
-                            folded = Some(key);
-                        } else if response.clicked() || ticked {
-                            toggled = Some(row.path.clone());
-                        }
-                    }
+        let modal = ModalBox::form(egui::Id::unique("view_picker"), WIDTH, title).show(ctx, |m| {
+            m.body(|ui| {
+                let salt = ui.make_persistent_id("view_picker_search");
+                crate::kit::search::field(ui, salt, "view_picker", &mut self.search, |_, _| {});
+                ui.add_space(6.0);
+                let rows = crate::kit::search::listed(&mut self.rows, revision, &self.search, || {
+                    let mut rows = Vec::new();
+                    walk(doc, doc.root(), &self.unfolded, &Matcher::new(&self.search), &mut Vec::new(), &mut rows);
+                    rows
+                })
+                .clone();
+                let searching = !self.search.trim().is_empty();
+                // The whole model, above the tree.
+                let (whole, ticked) = tree_row(ui, LIST_ROW, self.checked.is_empty(), false, false, |ui| {
+                    let ticked = tick(ui, if self.checked.is_empty() { Tick::Yes } else { Tick::No }).clicked();
+                    ui.add(egui::Label::new(t!("drawing.subject.model")).selectable(false));
+                    ticked
                 });
-            if let Some(path) = toggled {
-                self.toggle(&path);
-            }
-            if let Some(key) = folded {
-                if !self.unfolded.remove(&key) {
-                    self.unfolded.insert(key);
+                crate::kit::handles::publish(|| "view_picker.model".into(), whole.rect);
+                if whole.clicked() || ticked {
+                    self.whole_model();
                 }
-                self.rows = None;
-            }
-            ui.add_space(12.0);
+                ui.separator();
+                let (mut toggled, mut folded) = (None, None);
+                // The library's size: one thumbnail each, drawn once.
+                let px = ((crate::system::thumbnails::TILE * ctx.pixels_per_point()).round() as u32).clamp(16, 512);
+                egui::ScrollArea::vertical()
+                    .id_salt("view_picker_rows")
+                    .max_height(LIST_HEIGHT)
+                    .min_scrolled_height(LIST_HEIGHT)
+                    .auto_shrink(false)
+                    .show_rows(ui, LIST_ROW, rows.len(), |ui, range| {
+                        ui.set_min_width(ui.available_width());
+                        for row in &rows[range] {
+                            let ticks = self.tick(&row.path);
+                            let key = chain(&row.path);
+                            let open = self.unfolded.contains(&key);
+                            let (response, (fold, ticked)) =
+                                tree_row(ui, LIST_ROW, ticks == Tick::Yes, ticks == Tick::Covered, false, |ui| {
+                                    ui.add_space(row.depth as f32 * INDENT);
+                                    let (square, chevron) = ui.allocate_exact_size(egui::Vec2::splat(14.0), egui::Sense::click());
+                                    if row.folder && !searching {
+                                        let angle = if open { 0.0 } else { -std::f32::consts::FRAC_PI_2 };
+                                        crate::kit::icons::chevron(ui, square.center(), 12.0, ui.visuals().weak_text_color(), angle);
+                                    }
+                                    let ticked = tick(ui, ticks).clicked();
+                                    let (thumb, _) = ui.allocate_exact_size(egui::Vec2::splat(LIST_THUMB), egui::Sense::hover());
+                                    if let Some(texture) = thumbnails.get(doc_id, e, row.component, px) {
+                                        let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
+                                        ui.painter().image(texture, thumb, uv, egui::Color32::WHITE);
+                                    }
+                                    ui.add(egui::Label::new(&row.name).selectable(false).truncate());
+                                    (row.folder && !searching && chevron.clicked(), ticked)
+                                });
+                            crate::kit::handles::publish(|| format!("view_picker.row:{}", row.path.entity.0), response.rect);
+                            if fold {
+                                folded = Some(key);
+                            } else if response.clicked() || ticked {
+                                toggled = Some(row.path.clone());
+                            }
+                        }
+                    });
+                if let Some(path) = toggled {
+                    self.toggle(&path);
+                }
+                if let Some(key) = folded {
+                    if !self.unfolded.remove(&key) {
+                        self.unfolded.insert(key);
+                    }
+                    self.rows = None;
+                }
+            });
             let label = match self.purpose {
                 Purpose::New => t!("drawing.picker.place"),
                 Purpose::Change(_) => t!("drawing.picker.apply"),
             };
-            ui.horizontal(|ui| match confirm_buttons(ui, "view_picker", label, true, t!("naming.cancel")) {
+            m.foot(|ui| match confirm_buttons(ui, "view_picker", label, true, t!("naming.cancel")) {
                 Some(Confirm::Ok) => answer = Answer::Done(self.subject(doc)),
                 Some(Confirm::Cancel) => answer = Answer::Cancel,
                 None => {}
@@ -262,10 +264,10 @@ impl ViewPicker {
         if thumbnails.pending() {
             ctx.request_repaint();
         }
-        if matches!(answer, Answer::Open) && !typing && ctx.input(|i| i.key_pressed(egui::Key::Enter)) {
+        if matches!(answer, Answer::Open) && !typing && modal.entered() {
             answer = Answer::Done(self.subject(doc));
         }
-        if matches!(answer, Answer::Open) && modal.should_close() {
+        if matches!(answer, Answer::Open) && modal.cancelled() {
             answer = Answer::Cancel;
         }
         answer

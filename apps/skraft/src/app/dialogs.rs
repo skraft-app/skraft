@@ -1,6 +1,7 @@
 //! The modal dialogs and the command palette.
 
 use super::*;
+use crate::kit::widgets::ModalBox;
 
 impl SkraftApp {
     /// The dialog choosing what a view shows (decision 0051), on the shown document.
@@ -187,10 +188,9 @@ impl SkraftApp {
             return;
         };
         let mut chosen = None;
-        let modal = modal(ctx, egui::Id::unique("delete_coat"), 360.0, t!("delete_coat.title"), |ui| {
-            ui.label(skraft_i18n::tp!("delete_coat.question", count, name = name));
-            ui.add_space(10.0);
-            ui.horizontal(|ui| {
+        let modal = ModalBox::question(egui::Id::unique("delete_coat"), 360.0, t!("delete_coat.title")).show(ctx, |m| {
+            m.body(|ui| ui.label(skraft_i18n::tp!("delete_coat.question", count, name = name)));
+            m.foot(|ui| {
                 match crate::kit::widgets::confirm_buttons(ui, "delete_coat", t!("delete_coat.delete"), true, t!("delete_coat.cancel")) {
                     Some(crate::kit::widgets::Confirm::Ok) => chosen = Some(true),
                     Some(crate::kit::widgets::Confirm::Cancel) => chosen = Some(false),
@@ -201,7 +201,7 @@ impl SkraftApp {
         if ui_key(ctx, egui::Key::Enter) {
             chosen = chosen.or(Some(true));
         }
-        if modal.should_close() {
+        if modal.cancelled() {
             chosen = chosen.or(Some(false));
         }
         if let Some(delete) = chosen {
@@ -220,11 +220,12 @@ impl SkraftApp {
             return;
         };
         let mut chosen = None;
-        let modal = modal(ctx, egui::Id::unique("save_prompt"), 360.0, t!("save_prompt.title"), |ui| {
-            ui.label(t!("save_prompt.question", name = name));
-            ui.weak(t!("save_prompt.note"));
-            ui.add_space(10.0);
-            ui.horizontal(|ui| {
+        let modal = ModalBox::question(egui::Id::unique("save_prompt"), 360.0, t!("save_prompt.title")).show(ctx, |m| {
+            m.body(|ui| {
+                ui.label(t!("save_prompt.question", name = name));
+                ui.weak(t!("save_prompt.note"));
+            });
+            m.foot(|ui| {
                 if crate::kit::widgets::TextButton::new(t!("save_prompt.dont_save")).show(ui).clicked() {
                     chosen = Some(Answer::DontSave);
                 }
@@ -238,7 +239,7 @@ impl SkraftApp {
         if ui_key(ctx, egui::Key::Enter) {
             chosen = chosen.or(Some(Answer::Save));
         }
-        if modal.should_close() {
+        if modal.cancelled() {
             chosen = chosen.or(Some(Answer::Cancel));
         }
         if let Some(a) = chosen {
@@ -284,39 +285,42 @@ impl SkraftApp {
             ui.end_row();
         };
         let mut cancel = false;
-        let modal = modal(ctx, egui::Id::unique("loading"), 380.0, title, |ui| {
-            egui::Grid::new("loading_stages").num_columns(2).spacing([12.0, 8.0]).min_col_width(90.0).show(ui, |ui| {
-                if let Some(load) = &load {
-                    match load.reading {
-                        Some(Progress::Bodies { done, total }) => row(ui, t!("loading.bodies"), done as usize, total as usize, true),
-                        Some(Progress::Reading) => {
-                            ui.label(t!("loading.reading"));
-                            ui.add(egui::Spinner::new());
-                            ui.end_row();
+        let modal = ModalBox::question(egui::Id::unique("loading"), 380.0, title).show(ctx, |m| {
+            m.body(|ui| {
+                egui::Grid::new("loading_stages").num_columns(2).spacing([12.0, 8.0]).min_col_width(90.0).show(ui, |ui| {
+                    if let Some(load) = &load {
+                        match load.reading {
+                            Some(Progress::Bodies { done, total }) => row(ui, t!("loading.bodies"), done as usize, total as usize, true),
+                            Some(Progress::Reading) => {
+                                ui.label(t!("loading.reading"));
+                                ui.add(egui::Spinner::new());
+                                ui.end_row();
+                            }
+                            None => {}
                         }
-                        None => {}
+                        let (pd, pt) = load.previews;
+                        let (fd, ft) = load.finals;
+                        if load.reading.is_none() || pt > 0 {
+                            row(ui, t!("loading.previews"), pd, pt, pd < pt);
+                            row(ui, t!("loading.finals"), fd, ft, pd >= pt);
+                        }
                     }
-                    let (pd, pt) = load.previews;
-                    let (fd, ft) = load.finals;
-                    if load.reading.is_none() || pt > 0 {
-                        row(ui, t!("loading.previews"), pd, pt, pd < pt);
-                        row(ui, t!("loading.finals"), fd, ft, pd >= pt);
+                    if textures.1 > 0 {
+                        row(ui, t!("loading.textures"), textures.0, textures.1, waiting);
                     }
-                }
-                if textures.1 > 0 {
-                    row(ui, t!("loading.textures"), textures.0, textures.1, waiting);
-                }
+                })
             });
-            ui.add_space(10.0);
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                // Only textures left: the model is there, usable without them.
-                let label = if load.is_some() { t!("loading.cancel") } else { t!("loading.skip") };
-                if crate::kit::widgets::TextButton::new(label).show(ui).clicked() {
-                    cancel = true;
-                }
+            m.foot(|ui| {
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    // Only textures left: the model is there, usable without them.
+                    let label = if load.is_some() { t!("loading.cancel") } else { t!("loading.skip") };
+                    if crate::kit::widgets::TextButton::new(label).show(ui).clicked() {
+                        cancel = true;
+                    }
+                })
             });
         });
-        if modal.should_close() || ui_key(ctx, egui::Key::Escape) {
+        if modal.cancelled() || ui_key(ctx, egui::Key::Escape) {
             cancel = true;
         }
         if cancel && let Some(d) = self.docs.active_mut() {
@@ -432,54 +436,3 @@ impl SkraftApp {
 fn model_stem(name: &str) -> String {
     std::path::Path::new(name).file_stem().map_or_else(|| name.to_owned(), |s| s.to_string_lossy().into_owned())
 }
-
-/// One of the app's modal boxes, under `id`, `width` wide: egui's popup frame with room around
-/// the content, buttons roomier than the app's compact ones, its title and the room under it,
-/// then `body`.
-pub(crate) fn modal<R>(
-    ctx: &egui::Context,
-    id: egui::Id,
-    width: f32,
-    title: impl Into<egui::RichText>,
-    body: impl FnOnce(&mut egui::Ui) -> R,
-) -> egui::ModalResponse<R> {
-    modal_with_tools(ctx, id, width, title, |_| {}, body)
-}
-
-/// A [`modal`] box with `tools` at its title's right end, right to left (an action box's
-/// « Préréglages » and « Aide », decision 0067).
-pub(crate) fn modal_with_tools<R>(
-    ctx: &egui::Context,
-    id: egui::Id,
-    width: f32,
-    title: impl Into<egui::RichText>,
-    tools: impl FnOnce(&mut egui::Ui),
-    body: impl FnOnce(&mut egui::Ui) -> R,
-) -> egui::ModalResponse<R> {
-    let frame = egui::Frame::popup(&ctx.global_style()).inner_margin(egui::Margin::same(MODAL_MARGIN));
-    // Narrower in a narrow window (a phone's, docs/ui/touch.md): its margins and a gap on either
-    // side.
-    let width = crate::kit::style::fit_width(ctx, width, &frame);
-    let shown = egui::Modal::new(id).area(crate::kit::style::modal_area(ctx, id)).frame(frame).show(ctx, |ui| {
-        ui.set_width(width);
-        ui.spacing_mut().button_padding = MODAL_BUTTON_PADDING;
-        ui.horizontal(|ui| {
-            ui.heading(title);
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), tools);
-        });
-        ui.add_space(MODAL_TITLE_GAP);
-        body(ui)
-    });
-    // The box shown, whichever: one at a time (the user guide's images frame it).
-    crate::kit::handles::publish(|| "modal".into(), shown.response.rect);
-    shown
-}
-
-/// The room between a modal box's border and its content (points).
-const MODAL_MARGIN: i8 = 20;
-
-/// The padding of a modal box's buttons (points).
-const MODAL_BUTTON_PADDING: egui::Vec2 = egui::vec2(14.0, 5.0);
-
-/// The room under a modal box's title (points).
-const MODAL_TITLE_GAP: f32 = 8.0;

@@ -9,7 +9,7 @@ use skraft_i18n::t;
 use skraft_tools::Naming;
 
 use crate::docs::DocId;
-use crate::kit::widgets::{Confirm, FieldLook, confirm_buttons, live_field};
+use crate::kit::widgets::{Confirm, FieldLook, ModalBox, confirm_buttons, live_field};
 
 /// The dialog open: on what a document's editor names.
 pub struct Dialog {
@@ -44,48 +44,49 @@ impl Dialog {
     pub fn show(&mut self, ctx: &egui::Context, refusal: impl Fn(&str) -> Option<String>) -> Answer {
         let mut answer = Answer::Open;
         let why = refusal(&self.text);
-        let modal = crate::app::modal(ctx, egui::Id::unique("naming"), 340.0, self.naming.title.clone(), |ui| {
-            let id = egui::Id::unique("naming.field");
-            let look = FieldLook {
-                hint: None,
-                tip: None,
-                width: ui.available_width(),
-                align: egui::Align2::LEFT_CENTER,
-                lit: false,
-                bad: why.is_some(),
-                addon: None,
-                handle: Some("naming.field".into()),
-            };
-            let field = live_field(ui, id, &mut self.text, look);
-            if !self.selected {
-                // The whole name selected, typing replaces it (OCL's inputbox): once the field
-                // has the focus (egui places the cursor when it takes it). The memory's focus,
-                // not the response's, false while the window is not the frontmost one.
-                if ui.memory(|m| m.has_focus(id)) {
-                    let mut state = egui::text_edit::TextEditState::load(ctx, id).unwrap_or_default();
-                    let all =
-                        egui::text::CCursorRange::two(egui::text::CCursor::new(0), egui::text::CCursor::new(self.text.chars().count()));
-                    state.cursor.set_char_range(Some(all));
-                    state.store(ctx, id);
-                    self.selected = true;
-                } else {
-                    field.request_focus();
+        let modal = ModalBox::form(egui::Id::unique("naming"), 340.0, self.naming.title.clone()).show(ctx, |m| {
+            m.body(|ui| {
+                let id = egui::Id::unique("naming.field");
+                let look = FieldLook {
+                    hint: None,
+                    tip: None,
+                    width: ui.available_width(),
+                    align: egui::Align2::LEFT_CENTER,
+                    lit: false,
+                    bad: why.is_some(),
+                    addon: None,
+                    unit: "",
+                    handle: Some("naming.field".into()),
+                };
+                let field = live_field(ui, id, &mut self.text, look);
+                if !self.selected {
+                    // The whole name selected, typing replaces it (OCL's inputbox): once the field
+                    // has the focus (egui places the cursor when it takes it). The memory's focus,
+                    // not the response's, false while the window is not the frontmost one.
+                    if ui.memory(|m| m.has_focus(id)) {
+                        let mut state = egui::text_edit::TextEditState::load(ctx, id).unwrap_or_default();
+                        let all =
+                            egui::text::CCursorRange::two(egui::text::CCursor::new(0), egui::text::CCursor::new(self.text.chars().count()));
+                        state.cursor.set_char_range(Some(all));
+                        state.store(ctx, id);
+                        self.selected = true;
+                    } else {
+                        field.request_focus();
+                    }
+                    ctx.request_repaint();
                 }
-                ctx.request_repaint();
-            }
-            ui.add_space(2.0);
-            crate::kit::widgets::form_message(ui, why.as_deref());
-            ui.add_space(8.0);
-            ui.horizontal(|ui| match confirm_buttons(ui, "naming", t!("naming.ok"), why.is_none(), t!("naming.cancel")) {
+            });
+            m.message(why.as_deref());
+            m.foot(|ui| match confirm_buttons(ui, "naming", t!("naming.ok"), why.is_none(), t!("naming.cancel")) {
                 Some(Confirm::Ok) => answer = Answer::Name(self.text.clone()),
                 Some(Confirm::Cancel) => answer = Answer::Cancel,
                 None => {}
             });
         });
-        if matches!(answer, Answer::Open) && why.is_none() && ctx.input(|i| i.key_pressed(egui::Key::Enter)) {
+        if matches!(answer, Answer::Open) && why.is_none() && modal.entered() {
             answer = Answer::Name(self.text.clone());
         }
-        if matches!(answer, Answer::Open) && modal.should_close() {
+        if matches!(answer, Answer::Open) && modal.cancelled() {
             answer = Answer::Cancel;
         }
         answer

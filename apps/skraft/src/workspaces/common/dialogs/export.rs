@@ -11,7 +11,7 @@ use skraft_model::ExportFormat;
 use skraft_model::kernel::{Facets, SkpRelease};
 
 use crate::docs::DocId;
-use crate::kit::widgets::{ActionBox, BoxAnswer, BoxPart, FormValue, PresetMenu, form_list};
+use crate::kit::widgets::{ActionBox, BoxAnswer, BoxPart, FormValue, PresetMenu, form};
 use crate::presets::{Preset, PresetEvent};
 
 /// A format of the box, in its list's order.
@@ -104,7 +104,7 @@ impl Dialog {
             .run_enabled(parts.is_some())
             .show(ctx, Some((&mut menu, names)), |ui, part| {
                 if part == BoxPart::Tab(0) {
-                    self.body(ui);
+                    form(ui, |f| self.body(f));
                 }
             });
         self.menu = menu;
@@ -119,7 +119,7 @@ impl Dialog {
     }
 
     /// The format, its options, the content, and the parts that makes.
-    fn body(&mut self, ui: &mut egui::Ui) {
+    fn body(&mut self, f: &mut crate::kit::widgets::Form) {
         let v = |label: String, help: String, enabled: bool| FormValue { label, help, enabled };
         let c = &mut self.choice;
         let formats = [
@@ -129,45 +129,37 @@ impl Dialog {
             v(t!("export.3mf"), t!("export.3mf_tip"), true),
         ];
         let at = KINDS.iter().position(|k| *k == c.kind).unwrap_or(0);
-        if let Some(i) = form_list(ui, egui::Id::unique("export.format"), &t!("export.format"), &formats, at) {
+        if let Some(i) = f.list(&t!("export.format"), &formats, at, "export:format") {
             c.kind = KINDS[i];
         }
         if c.kind == Kind::Skp {
-            ui.add_space(4.0);
             const RELEASES: [SkpRelease; 2] = [SkpRelease::R2017, SkpRelease::R2026];
             let releases = [v(t!("export.r2017"), t!("export.r2017_tip"), true), v(t!("export.r2026"), t!("export.r2026_tip"), true)];
             let at = RELEASES.iter().position(|r| *r == c.release).unwrap_or(0);
-            if let Some(i) = form_list(ui, egui::Id::unique("export.release"), &t!("export.release"), &releases, at) {
+            if let Some(i) = f.under(|f| f.list(&t!("export.release"), &releases, at, "export:release")) {
                 c.release = RELEASES[i];
             }
         }
         if c.kind != Kind::Step {
-            ui.add_space(4.0);
             const FACETS: [Facets; 3] = [Facets::Coarse, Facets::Normal, Facets::Fine];
             let facets = [t!("export.coarse"), t!("export.normal"), t!("export.fine")].map(|l| v(l, t!("export.facets_tip"), true));
             let at = FACETS.iter().position(|f| *f == c.facets).unwrap_or(1);
-            if let Some(i) = form_list(ui, egui::Id::unique("export.facets"), &t!("export.facets"), &facets, at) {
+            if let Some(i) = f.under(|f| f.list(&t!("export.facets"), &facets, at, "export:facets")) {
                 c.facets = FACETS[i];
             }
         }
-        ui.add_space(4.0);
         let selection_tip = if self.selected.is_some() { t!("export.selection_tip") } else { t!("export.selection_none") };
         let contents = [
             v(t!("export.model"), t!("export.model_tip"), self.model.is_some()),
             v(t!("export.selection"), selection_tip, self.selected.is_some()),
         ];
-        if let Some(i) = form_list(ui, egui::Id::unique("export.content"), &t!("export.content"), &contents, usize::from(self.selection)) {
+        if let Some(i) = f.list(&t!("export.content"), &contents, usize::from(self.selection), "export:content") {
             self.selection = i == 1;
         }
-        ui.add_space(6.0);
         let summary = match self.parts() {
             Some(count) => tp!("export.parts", count),
             None => t!("export.nothing"),
         };
-        // One line high: a right-to-left layout alone would take all the height left.
-        let line = egui::vec2(ui.available_width(), ui.text_style_height(&egui::TextStyle::Small));
-        ui.allocate_ui_with_layout(line, egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            ui.label(crate::kit::style::caption(summary))
-        });
+        f.note(summary);
     }
 }

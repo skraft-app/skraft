@@ -113,21 +113,23 @@ box of [Presets and action boxes](presets.md), decision 0067), on the group's se
 user's defaults (the `cutting` presets' « Mes valeurs par défaut », else the app's: a 3.2 mm kerf
 and a 10 mm trim, ⅛″ and ½″ in inches):
 
-- **the problem type** above its tabs, « Guillotine » or « Barre » (`cutting:problem:<k>`), a
+- **the problem type** in its band, « Guillotine » or « Barre » (`cutting:problem:<k>`), a
   type the group cannot take greyed (a profile is cut as bars only; a sheet as either, its
   strips laid by their length);
-- **« Coupe »**: « Trait de scie », « Rognage » (`cutting:kerf`, `cutting:trim`), then the type's
-  own — the guillotine's « Étages » (2, 3, « Illimité ») and « Premières coupes » (« Indifférent »,
-  across the length or the width) —, and « Chutes gardées », per type: « Toutes », « Au moins »
+- **« Coupe »**: under « Scie », « Trait de scie » and « Rognage » (`cutting:kerf`,
+  `cutting:trim`); under « Plan », the type's own — the guillotine's « Étages » (2, 3,
+  « Illimité »; `cutting:stages`) and « Premières coupes » (« Indifférent », across the length
+  or the width; `cutting:first_cuts`) —, and « Chutes gardées », per type: « Toutes », « Au moins »
   a length (and a width for the guillotine), « Aucune » (`cutting:keep:<k>`);
 - **« Stock »**: the « Formats de la matière » (a profile's lengths), each offered or not
   (`cutting:format:<k>`) and how many (`cutting:format_copies:<k>`, empty for as many as
-  needed); for a sheet cut as bars, its « Barres » instead, lengths given (`cutting:length_add`);
-  then the « Chutes en stock, gratuites », each its size and quantity (`cutting:offcut_add`, a
+  needed); for a sheet cut as bars, its « Barres » instead, lengths given (`cutting:lengths:add`);
+  then the « Chutes en stock, gratuites », each its size and quantity (`cutting:offcuts:add`, a
   half format to type over).
 
-Its fields are typed in the document's unit, exact; one that does not read greys « Calculer »
-and says so. **« Calculer »** (`cutting.ok`) sets the group's settings when they changed
+Its fields are typed in the document's unit, exact; one that does not read is outlined in red,
+greys « Calculer », and the line above the buttons says so.
+**« Calculer »** (`cutting.ok`) sets the group's settings when they changed
 (`Operation::SetCutting`) and its plan slides in, or is computed again in place; **« Modifier
 la matière »** chooses the material and closes the box. Its « Préréglages » keep everything but
 the stock (`PROJECT_KEYS`: the formats, the strips' bars, the shelf).

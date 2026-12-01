@@ -48,15 +48,53 @@ pub fn segmented_sized(
     ui: &mut egui::Ui,
     id: egui::Id,
     segments: &[Segment],
+    size: (f32, f32),
+    handle: impl Fn(usize) -> String,
+) -> Option<usize> {
+    draw(ui, id, segments, size, None, handle)
+}
+
+/// A [`segmented`] control as a form's field: framed as the fields (their ground, their
+/// outline), its segments sharing `width` (no narrower than their labels).
+pub(crate) fn segmented_field(
+    ui: &mut egui::Ui,
+    id: egui::Id,
+    segments: &[Segment],
+    width: f32,
+    handle: impl Fn(usize) -> String,
+) -> Option<usize> {
+    draw(ui, id, segments, (OPTION_HEIGHT, OPTION_ICON), Some(width), handle)
+}
+
+/// The room between a [`segmented_field`]'s frame and its mark (points).
+const FIELD_INSET: f32 = 2.0;
+
+/// A segmented control, framed and `field` points wide when it is a form's.
+fn draw(
+    ui: &mut egui::Ui,
+    id: egui::Id,
+    segments: &[Segment],
     (height, icon): (f32, f32),
+    field: Option<f32>,
     handle: impl Fn(usize) -> String,
 ) -> Option<usize> {
     let faces: Vec<Face> = segments.iter().map(|s| Face::new(ui, &s.label, s.icon.clone())).collect();
-    let widths: Vec<f32> = faces.iter().map(|f| f.width(height)).collect();
+    let mut widths: Vec<f32> = faces.iter().map(|f| f.width(height)).collect();
+    if let Some(width) = field {
+        let more = (width - widths.iter().sum::<f32>()).max(0.0) / widths.len().max(1) as f32;
+        widths.iter_mut().for_each(|w| *w += more);
+    }
+    let inset = if field.is_some() { FIELD_INSET } else { 0.0 };
     let (row, _) = ui.allocate_exact_size(egui::vec2(widths.iter().sum(), height), egui::Sense::hover());
     let radius = ui.visuals().widgets.inactive.corner_radius;
     // The marks faded with their card while it is translucent (docs/ui/interface.md#look).
     let alpha = crate::kit::style::fill_alpha(ui);
+
+    if field.is_some() {
+        let v = ui.visuals();
+        let (ground, line) = (v.extreme_bg_color.gamma_multiply(alpha), faded(v.widgets.noninteractive.bg_stroke, alpha));
+        ui.painter().rect(row, radius, ground, line, egui::StrokeKind::Inside);
+    }
 
     // The segments' places along the row, from its left.
     let lefts: Vec<f32> = widths.iter().scan(0.0, |x, w| Some(std::mem::replace(x, *x + w))).collect();
@@ -72,7 +110,7 @@ pub fn segmented_sized(
             response.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, s.enabled, s.selected, &s.label));
             if response.hovered() && !s.selected && s.enabled {
                 let visuals = ui.style().interact(&response);
-                ui.painter().rect_filled(place(i), radius, visuals.weak_bg_fill.gamma_multiply(alpha));
+                ui.painter().rect_filled(place(i).shrink(inset), radius, visuals.weak_bg_fill.gamma_multiply(alpha));
             }
             response
         })
@@ -83,7 +121,7 @@ pub fn segmented_sized(
         let mark = egui::Rect::from_x_y_ranges(row.left() + left..=row.left() + right, row.y_range());
         let selected = ui.style().interact_selectable(&responses[c], true);
         ui.painter().rect(
-            mark,
+            mark.shrink(inset),
             radius,
             selected.weak_bg_fill.gamma_multiply(alpha),
             faded(selected.bg_stroke, alpha),

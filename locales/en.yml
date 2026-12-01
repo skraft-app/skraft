@@ -2169,6 +2169,15 @@ cutting:
   tab:
     cut: "Cut"
     stock: "Stock"
+  section:
+    saw: "Saw"
+    plan: "Plan"
+  # The stock's tables.
+  column:
+    format: "Format"
+    length: "Length"
+    width: "Width"
+    quantity: "Quantity"
   problem:
     label: "Type"
     guillotine: "Guillotine"

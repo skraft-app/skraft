@@ -7,7 +7,7 @@ use skraft_model::measure;
 use skraft_model::{Document, ImprintPlan, Units};
 
 use crate::docs::DocId;
-use crate::kit::widgets::{Confirm, FormField, OPTION_HEIGHT, confirm_buttons, form_message, form_row, warning_box};
+use crate::kit::widgets::{Confirm, FormField, ModalBox, confirm_buttons, form, warning_box};
 
 /// The box's width (points).
 const WIDTH: f32 = 470.0;
@@ -115,45 +115,47 @@ impl Dialog {
         let (around, deep) = (read(&self.around), read(&self.deep));
         let values = around.zip(deep);
         let ids = (egui::Id::unique("imprint.around"), egui::Id::unique("imprint.deep"));
-        let modal = crate::app::modal(ctx, egui::Id::unique("imprint"), WIDTH, t!("imprint.title"), |ui| {
-            // What will be done, then what is set.
-            ui.label(egui::RichText::new(&self.summary).strong());
-            ui.label(egui::RichText::new(&self.into).color(ui.visuals().weak_text_color()));
-            ui.add_space(6.0);
-            ui.separator();
-            ui.add_space(6.0);
-            ui.horizontal_top(|ui| {
-                let focus = ui.memory(|m| (m.has_focus(ids.0), m.has_focus(ids.1)));
-                let anchors = figure(ui, focus);
-                ui.add_space(LEAD);
-                // Where each row's label starts: its leader's end.
-                let mut ends = Vec::new();
-                ui.vertical(|ui| {
-                    let unit = units.length.symbol();
-                    for (id, text, label, handle, lit, value) in [
-                        (ids.0, &mut self.around, t!("imprint.around"), "imprint.around", focus.0, around),
-                        (ids.1, &mut self.deep, t!("imprint.deep"), "imprint.deep", focus.1, deep),
-                    ] {
-                        let at = ui.cursor().min;
-                        ends.push(egui::pos2(at.x - 4.0, at.y + OPTION_HEIGHT / 2.0));
-                        form_row(ui, id, text, FormField { label: &label, unit, lit, bad: value.is_none(), handle });
-                        ui.add_space(4.0);
+        let modal = ModalBox::form(egui::Id::unique("imprint"), WIDTH, t!("imprint.title")).show(ctx, |m| {
+            m.body(|ui| {
+                // What will be done, then what is set.
+                ui.label(egui::RichText::new(&self.summary).strong());
+                ui.label(egui::RichText::new(&self.into).color(ui.visuals().weak_text_color()));
+                ui.add_space(6.0);
+                ui.separator();
+                ui.add_space(6.0);
+                ui.horizontal_top(|ui| {
+                    let focus = ui.memory(|m| (m.has_focus(ids.0), m.has_focus(ids.1)));
+                    let anchors = figure(ui, focus);
+                    ui.add_space(LEAD);
+                    // Where each row's label starts: its leader's end.
+                    let mut ends = Vec::new();
+                    form(ui, |f| {
+                        let unit = units.length.symbol();
+                        for (id, text, label, handle, lit, value) in [
+                            (ids.0, &mut self.around, t!("imprint.around"), "imprint.around", focus.0, around),
+                            (ids.1, &mut self.deep, t!("imprint.deep"), "imprint.deep", focus.1, deep),
+                        ] {
+                            let label = f.number(id, text, FormField { label: &label, unit, lit, bad: value.is_none(), handle });
+                            ends.push(label.left_center() - egui::vec2(4.0, 0.0));
+                        }
+                    });
+                    let v = ui.visuals();
+                    for ((anchor, end), lit) in [anchors.0, anchors.1].into_iter().zip(ends).zip([focus.0, focus.1]) {
+                        let stroke = if lit {
+                            egui::Stroke::new(1.5, v.selection.stroke.color)
+                        } else {
+                            egui::Stroke::new(1.0, v.weak_text_color())
+                        };
+                        crate::kit::overlay::leader(ui.painter(), anchor, end, SHELF, stroke);
                     }
-                    form_message(ui, values.is_none().then(|| t!("imprint.bad_value")).as_deref());
                 });
-                let v = ui.visuals();
-                for ((anchor, end), lit) in [anchors.0, anchors.1].into_iter().zip(ends).zip([focus.0, focus.1]) {
-                    let stroke =
-                        if lit { egui::Stroke::new(1.5, v.selection.stroke.color) } else { egui::Stroke::new(1.0, v.weak_text_color()) };
-                    crate::kit::overlay::leader(ui.painter(), anchor, end, SHELF, stroke);
+                if let Some(partial) = &self.partial {
+                    ui.add_space(10.0);
+                    warning_box(ui, partial);
                 }
             });
-            if let Some(partial) = &self.partial {
-                ui.add_space(10.0);
-                warning_box(ui, partial);
-            }
-            ui.add_space(14.0);
-            ui.horizontal(|ui| match confirm_buttons(ui, "imprint", t!("imprint.ok"), values.is_some(), t!("naming.cancel")) {
+            m.message(values.is_none().then(|| t!("imprint.bad_value")).as_deref());
+            m.foot(|ui| match confirm_buttons(ui, "imprint", t!("imprint.ok"), values.is_some(), t!("naming.cancel")) {
                 Some(Confirm::Ok) => {
                     if let Some((around, deep)) = values {
                         answer = Answer::Imprint(around, deep);
@@ -165,11 +167,11 @@ impl Dialog {
         });
         if matches!(answer, Answer::Open)
             && let Some((around, deep)) = values
-            && ctx.input(|i| i.key_pressed(egui::Key::Enter))
+            && modal.entered()
         {
             answer = Answer::Imprint(around, deep);
         }
-        if matches!(answer, Answer::Open) && modal.should_close() {
+        if matches!(answer, Answer::Open) && modal.cancelled() {
             answer = Answer::Cancel;
         }
         answer
