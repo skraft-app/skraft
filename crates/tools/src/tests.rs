@@ -6604,6 +6604,43 @@ fn the_pivot_is_the_style_s() {
 }
 
 #[test]
+fn the_pivot_falls_back_on_what_is_open_or_aimed_at() {
+    use crate::navigation::Pivot;
+    use skraft_model::{Scope, Sign};
+    let mut e = top_editor(Document::new());
+    let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(100.0, 100.0, 0.0), "100");
+    draw_box(&mut e, DVec3::new(600.0, 0.0, 0.0), DVec3::new(700.0, 100.0, 0.0), "100");
+    let op = Operation::AddBody {
+        target: EntityPath::root(a),
+        primitive: Primitive::Box { origin: DVec3::new(10.0, 10.0, 100.0), size: DVec3::new(20.0, 20.0, 20.0) },
+        placement: glam::DAffine3::IDENTITY,
+        sign: Sign::Positive,
+        scope: Scope::All,
+    };
+    let block = e.apply(op).unwrap().unwrap().bodies[0];
+    let pivot = |e: &mut Editor, at: DVec2, p: Pivot| {
+        e.nav_begin_about(at, p);
+        e.pivot()
+    };
+    // The part open, nothing selected: its centre, not the model's (issue #19).
+    e.enter(a);
+    e.select(Vec::new());
+    let c = pivot(&mut e, DVec2::ZERO, Pivot::SelectionOrModel);
+    assert!(close(c, DVec3::new(50.0, 50.0, 60.0)), "{c}");
+    // A body of it selected: the body's centre.
+    e.select(vec![block]);
+    let c = pivot(&mut e, DVec2::ZERO, Pivot::SelectionOrModel);
+    assert!(close(c, DVec3::new(20.0, 20.0, 110.0)), "{c}");
+    let c = pivot(&mut e, DVec2::ZERO, Pivot::SelectionOrAimed);
+    assert!(close(c, DVec3::new(20.0, 20.0, 110.0)), "{c}");
+    // Nothing selected: the point aimed at.
+    e.select(Vec::new());
+    let at = px(&e, DVec3::new(70.0, 40.0, 100.0));
+    let c = pivot(&mut e, at, Pivot::SelectionOrAimed);
+    assert!(close(c, DVec3::new(70.0, 40.0, 100.0)), "{c}");
+}
+
+#[test]
 fn move_picks_first_by_a_click_a_rectangle_or_shift_clicks() {
     let (mut e, [b1, b2, b3]) = three_boards_editor();
     let none = Modifiers::default();

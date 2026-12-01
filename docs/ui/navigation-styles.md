@@ -41,7 +41,7 @@ pub struct NavStyle {
     pub custom: bool,              // edited since: the full style is stored
     pub bindings: Vec<Binding>,    // the mouse's gestures
     pub trackpad: TrackpadBindings,// two-finger scroll, Shift+scroll → Orbit | Pan; pinch = zoom
-    pub pivot: Pivot,              // Aimed | SelectionOrModel | ScreenCentre
+    pub pivot: Pivot,              // Aimed | SelectionOrAimed | SelectionOrModel | ScreenCentre
     pub wheel_reversed: bool,      // forward = zoom out (Fusion, SolidWorks)
 }
 pub enum Preset { SketchUp, Fusion, SolidWorks, Onshape, Rhino, Blender }
@@ -100,7 +100,11 @@ pub enum NavAction { Orbit, Pan, ZoomDrag, ZoomWindow, Recentre, ZoomExtents, Pr
 - **The middle and side buttons**: a drag starts at once (`drag_started_by`).
 - **The pivot** (`Editor::nav_begin_about`):
   - `Aimed`: the point picked under the cursor, else the camera's target;
-  - `SelectionOrModel`: the centre of the selection's bounds, else the scene's bounds;
+  - `SelectionOrAimed`: the centre of the selection's bounds, else the point under the
+    cursor (else the camera's target);
+  - `SelectionOrModel`: the centre of the selection's bounds, else of what is open (the body
+    whose profile is edited, the part open, the assembly edited: the grey context box), else
+    the scene's bounds. The model's centre alone would turn a part open far off it;
   - `ScreenCentre`: the camera's target (`eye + forward * focus`).
   `Recentre` always takes the point under the cursor.
 - **ZoomDrag**: vertical motion, up = closer (the other way when `wheel_reversed`), towards the

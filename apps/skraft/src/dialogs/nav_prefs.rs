@@ -502,6 +502,7 @@ fn action_name(a: NavAction) -> String {
 fn pivot_name(p: Pivot) -> String {
     match p {
         Pivot::Aimed => t!("prefs.navigation.pivot.aimed"),
+        Pivot::SelectionOrAimed => t!("prefs.navigation.pivot.selection_or_aimed"),
         Pivot::SelectionOrModel => t!("prefs.navigation.pivot.selection_or_model"),
         Pivot::ScreenCentre => t!("prefs.navigation.pivot.screen_centre"),
     }
