@@ -21,6 +21,11 @@
       "call": "app.run", "params": { "id": "components.purge" }, "window": true },
     { "call": "app.wait", "params": { "idle": true }, "window": true },
     { "call": "model.components", "expect": { "/components/1": null }, "window": true },
-    { "shot": "library-02-purged", "around": "card:view.library" }
+    { "shot": "library-02-purged", "around": "card:view.library" },
+    { "note": "The panels as they were, for the scenarios played after it in the same app.",
+      "call": "app.run", "params": { "id": "view.library" }, "window": true },
+    { "call": "app.run", "params": { "id": "view.materials" }, "window": true },
+    { "call": "app.run", "params": { "id": "view.entity_info" }, "window": true },
+    { "call": "app.wait", "params": { "idle": true }, "window": true }
   ]
 }
