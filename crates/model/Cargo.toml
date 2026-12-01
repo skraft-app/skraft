@@ -17,6 +17,7 @@ doctest = false
 [dependencies]
 skraft-i18n.workspace = true
 skraft-kernel.workspace = true
+skraft-packing.workspace = true
 # sRGB to linear and back, a finish's coats composed (src/paint.rs).
 skraft-theme.workspace = true
 glam.workspace = true

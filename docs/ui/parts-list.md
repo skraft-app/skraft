@@ -1,6 +1,6 @@
 ---
 status: built
-code: [apps/skraft/src/workspaces/parts/table.rs, apps/skraft/src/app.rs, apps/skraft/src/app/, apps/skraft/src/workspaces.rs, crates/tools/src/editor/library.rs]
+code: [apps/skraft/src/workspaces/parts/table.rs, crates/model/src/cutlist.rs, crates/model/src/cutting.rs, apps/skraft/src/app.rs, apps/skraft/src/app/, apps/skraft/src/workspaces.rs, crates/tools/src/editor/library.rs]
 ---
 
 # Parts list
@@ -87,6 +87,23 @@ placed, in which material, of which size, how many.
   numbers as numbers (« Pièce#2 » before « Pièce#10 »).
 - **Kept** per document (`Doc::parts_list`: the sort, the groups hidden, the groups for the history's revision —
   built again while a shape is not known yet).
+
+## The cut list and the plans' settings, in the model
+
+The rows and their groups — their standards, totals, masses and costs — are computed by the
+model (`skraft_model::cutlist`: `rows`, `groups`, in the order their first rows come), which
+the list shows, sorting the groups by name for display, and from which the cutting plans are
+built ([decision 0066](../decisions/0066-cutting-plans-in-the-parts-list.md)). A group's plan
+settings (`skraft_model::cutting::CuttingSettings`: kerf, trim, stages, first cuts, offcuts to
+keep, the formats offered and their quantities, the offcuts on the shelf; by default a kerf of
+3.2, a trim of 10, three stages, every offcut kept) are kept per group in the document
+(`Document::cutting`, `Operation::SetCutting`), and go with their material when it is deleted.
+`cutting::instance` builds the solver's instance of a group: its rows at their cutting
+dimensions in tenths of a millimetre, turned only when the material has no direction; the
+material's formats (a sheet's) or lengths (a profile's) as the settings offer them, each at its
+price per piece in hundredths of the currency (looked up at the group's standard and that
+format or length), then the shelf's offcuts, free; `NoPlan` for a group not cut from stock, one
+without stock, or one whose sizes the kernel is still computing. Nothing shows a plan yet.
 
 ## Selection
 

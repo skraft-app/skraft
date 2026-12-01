@@ -1,9 +1,23 @@
-//! The cutting plans' settings (docs/decisions/0066-cutting-plans-in-the-parts-list.md): per
-//! group — its material and standard dimension —, kept in the document.
+//! The cutting plans' settings and the solver's instance of a group
+//! (docs/decisions/0066-cutting-plans-in-the-parts-list.md): per group — its material and
+//! standard dimension —, kept in the document; the instance built from the cut list's group, the
+//! material's formats or lengths and prices, and the settings. The solver (`skraft-packing`)
+//! never reads the document.
 
 use serde::{Deserialize, Serialize};
+use skraft_packing::linear::{LinearInstance, LinearItem, LinearStock};
+use skraft_packing::sheet::{FirstCuts as SolverFirstCuts, SheetInstance, SheetItem, SheetStock};
+use skraft_packing::{Cost, Length};
 
-use crate::document::{Document, Id, StdDim};
+use crate::cutlist::{Group, GroupKind};
+use crate::document::{Document, Id, MaterialSpec, Spec, Std, StdDim};
+
+/// The solver's unit: a tenth of a millimetre (docs/model/packing.md).
+const TENTHS: f64 = 10.0;
+
+fn tenths(mm: f64) -> Length {
+    (mm * TENTHS).round() as Length
+}
 
 /// Which way the first cuts of a sheet run.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -82,7 +96,6 @@ impl CuttingSettings {
             && self.offcuts.iter().all(|o| o.size.iter().all(|x| ok(*x)) && o.size[0] > 0.0 && o.copies >= 1)
     }
 
-    #[allow(dead_code)]
     fn format_use(&self, size: [f64; 2]) -> Option<&FormatUse> {
         self.formats.iter().find(|f| (f.size[0] - size[0]).abs() < 1e-6 && (f.size[1] - size[1]).abs() < 1e-6)
     }
@@ -121,21 +134,215 @@ impl Document {
     }
 }
 
+/// What the solver is given for a group, and which of the group's rows each of its items is.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Instance {
+    Sheets { instance: SheetInstance, rows: Vec<usize> },
+    Bars { instance: LinearInstance, rows: Vec<usize> },
+}
+
+/// Why a group has no plan.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NoPlan {
+    /// Not a sheet's nor a profile's group.
+    NotCut,
+    /// No format nor offcut to cut from.
+    NoStock,
+    /// A part's size not known yet: the kernel is computing it.
+    Pending,
+}
+
+/// The solver's instance for `group` (docs/decisions/0066-cutting-plans-in-the-parts-list.md):
+/// its rows at their cutting dimensions, turned only when the material has no direction; the
+/// material's formats or lengths offered (as `settings` say), each costing its price per piece
+/// in hundredths of the currency, then the offcuts on the shelf, free; lengths in tenths of a
+/// millimetre. `tolerance`: the document's precision, the prices' lookup.
+pub fn instance(doc: &Document, group: &Group, settings: &CuttingSettings, tolerance: f64) -> Result<Instance, NoPlan> {
+    let GroupKind::Material { material, dim, .. } = &group.kind else { return Err(NoPlan::NotCut) };
+    let Ok(m) = doc.material(*material) else { return Err(NoPlan::NotCut) };
+    let Spec::Material { kind, rates, .. } = &m.spec else { return Err(NoPlan::NotCut) };
+    let cut = group.cut.unwrap_or([0.0, 0.0]);
+    // A format's price per piece, in hundredths: its price per mm³ at the key times its volume.
+    let cents = |key: Std, then: Std, stock: [f64; 3]| -> Option<Cost> {
+        let per = rates.price_per_mm3(key, Some(then), tolerance, stock.map(Some))?;
+        Some((per * stock[0] * stock[1] * stock[2] * 100.0).round() as Cost)
+    };
+    let mut rows = Vec::new();
+    match (kind, *dim) {
+        (MaterialSpec::Sheet { formats, directed, .. }, StdDim::Thickness(t)) => {
+            let mut items = Vec::new();
+            for (k, r) in group.rows.iter().enumerate() {
+                let [l, w, _] = r.dims.ok_or(NoPlan::Pending)?;
+                let copies = r.quantity() as u32;
+                items.push(SheetItem { length: tenths(l + cut[0]), width: tenths(w + cut[1]), copies, rotate: !directed });
+                rows.push(k);
+            }
+            let mut stock: Vec<SheetStock> = formats
+                .iter()
+                .filter_map(|f| {
+                    let u = settings.format_use(*f);
+                    (!u.is_some_and(|u| u.off)).then(|| SheetStock {
+                        length: tenths(f[0]),
+                        width: tenths(f[1]),
+                        copies: u.and_then(|u| u.copies),
+                        cost: cents(Std::Thickness(t), Std::Format(*f), [t, f[1], f[0]]),
+                        offcut: false,
+                    })
+                })
+                .collect();
+            stock.extend(settings.offcuts.iter().map(|o| SheetStock {
+                length: tenths(o.size[0]),
+                width: tenths(o.size[1]),
+                copies: Some(o.copies),
+                cost: None,
+                offcut: true,
+            }));
+            if stock.is_empty() {
+                return Err(NoPlan::NoStock);
+            }
+            let instance = SheetInstance {
+                stock,
+                kerf: tenths(settings.kerf),
+                trim: tenths(settings.trim),
+                stages: settings.stages,
+                first_cuts: match settings.first_cuts {
+                    FirstCuts::Any => SolverFirstCuts::Any,
+                    FirstCuts::AcrossLength => SolverFirstCuts::AcrossLength,
+                    FirstCuts::AcrossWidth => SolverFirstCuts::AcrossWidth,
+                },
+                keep: settings.keep.map(|[a, b]| (tenths(a), tenths(b))),
+                items,
+            };
+            Ok(Instance::Sheets { instance, rows })
+        }
+        (MaterialSpec::Profile { lengths, .. }, StdDim::Section([sw, st])) => {
+            let mut items = Vec::new();
+            for (k, r) in group.rows.iter().enumerate() {
+                let [l, _, _] = r.dims.ok_or(NoPlan::Pending)?;
+                items.push(LinearItem { length: tenths(l + cut[0]), copies: r.quantity() as u32 });
+                rows.push(k);
+            }
+            let mut stock: Vec<LinearStock> = lengths
+                .iter()
+                .filter_map(|l| {
+                    let u = settings.format_use([*l, 0.0]);
+                    (!u.is_some_and(|u| u.off)).then(|| LinearStock {
+                        length: tenths(*l),
+                        copies: u.and_then(|u| u.copies),
+                        cost: cents(Std::Section([sw, st]), Std::Length(*l), [st, sw, *l]),
+                        offcut: false,
+                    })
+                })
+                .collect();
+            stock.extend(settings.offcuts.iter().map(|o| LinearStock {
+                length: tenths(o.size[0]),
+                copies: Some(o.copies),
+                cost: None,
+                offcut: true,
+            }));
+            if stock.is_empty() {
+                return Err(NoPlan::NoStock);
+            }
+            let instance = LinearInstance {
+                stock,
+                kerf: tenths(settings.kerf),
+                trim: tenths(settings.trim),
+                keep: settings.keep.map(|[a, _]| tenths(a)),
+                items,
+            };
+            Ok(Instance::Bars { instance, rows })
+        }
+        _ => Err(NoPlan::NotCut),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{History, Operation};
+    use crate::cutlist::{groups, rows};
+    use crate::{Allowance2, EntityPath, History, Operation, Per, Price, Primitive, Rated, Rates, Scope, TypeSpec};
+    use glam::DVec3;
 
-    #[test]
-    fn a_groups_settings_are_kept_by_the_document_and_its_file() {
+    /// Two shelves 800 × 300 × 18 and a side 700 × 300 × 18 of one plywood, its formats and
+    /// prices as given; the plywood's group.
+    fn plywood(formats: Vec<[f64; 2]>, directed: bool, allowances: Allowance2, prices: Rated<Price>) -> (History, Id, Group) {
         let mut h = History::new(Document::new());
+        let root = h.document().root();
+        let add = |h: &mut History, at: f64, size: DVec3| {
+            let primitive = Primitive::Box { origin: DVec3::new(at, 0.0, 0.0), size };
+            let op = Operation::AddPrimitive { context: root, primitive, placement: glam::DAffine3::IDENTITY, material: None };
+            h.apply(op).unwrap().created[0]
+        };
+        let shelf = add(&mut h, 0.0, DVec3::new(800.0, 300.0, 18.0));
+        let side = add(&mut h, 1000.0, DVec3::new(700.0, 300.0, 18.0));
+        h.apply(Operation::Duplicate {
+            context: root,
+            entities: vec![shelf],
+            transform: glam::DAffine3::from_translation(DVec3::Z * 100.0),
+        })
+        .unwrap();
+        let spec = TypeSpec::Material(MaterialSpec::Sheet { thicknesses: vec![18.0], formats, allowances, directed });
         let birch = h
-            .apply(Operation::AddMaterial { name: "CP Bouleau".into(), color: [1, 2, 3], kind: Some(crate::MaterialKind::Sheet), spec: None })
+            .apply(Operation::AddMaterial { name: "CP Bouleau".into(), color: [1, 2, 3], kind: None, spec: Some(spec) })
             .unwrap()
             .material
             .unwrap();
-        let settings = CuttingSettings { offcuts: vec![ShelfOffcut { size: [900.0, 400.0], copies: 1 }], ..Default::default() };
-        h.apply(Operation::SetCutting { material: birch, dim: StdDim::Thickness(18.0), settings: Some(settings.clone()) }).unwrap();
+        h.apply(Operation::SetMaterialRates { material: birch, rates: Rates { prices, ..Default::default() } }).unwrap();
+        for o in [shelf, side] {
+            let targets = vec![EntityPath::new(Vec::new(), o)];
+            h.apply(Operation::PaintParts { targets, layer: crate::Family::Material, material: Some(birch), scope: Scope::All }).unwrap();
+        }
+        let doc = h.document();
+        let group = groups(doc, rows(doc, |s| s.vertex_bounds()), 0.5).into_iter().next().unwrap();
+        (h, birch, group)
+    }
+
+    #[test]
+    fn a_sheet_group_is_an_instance_of_its_parts_formats_and_prices() {
+        let price = Rated { default: Some(Price { amount: 20.0, per: Per::M2 }), by_std: Vec::new() };
+        let (h, _, group) = plywood(vec![[2500.0, 1250.0], [2440.0, 1220.0]], true, Allowance2 { length: 10.0, width: 5.0 }, price);
+        let settings = CuttingSettings::default();
+        let Ok(Instance::Sheets { instance, rows }) = instance(h.document(), &group, &settings, 0.5) else { panic!("sheets") };
+        // The parts at their cutting dimensions, in tenths; not turned: the plywood has a direction.
+        let items: Vec<_> = instance.items.iter().map(|i| (i.length, i.width, i.copies, i.rotate)).collect();
+        assert_eq!(items, [(8100, 3050, 2, false), (7100, 3050, 1, false)]);
+        assert_eq!(rows, [0, 1]);
+        // Each format at its price per piece: 20 €/m² × its area, in cents.
+        let stock: Vec<_> = instance.stock.iter().map(|s| (s.length, s.width, s.copies, s.cost, s.offcut)).collect();
+        assert_eq!(stock, [(24400, 12200, None, Some(5954), false), (25000, 12500, None, Some(6250), false)], "the formats sorted");
+        assert_eq!((instance.kerf, instance.trim, instance.stages, instance.keep), (32, 100, Some(3), Some((0, 0))));
+        // The solver plans it: one sheet takes the three parts.
+        let plan = skraft_packing::sheet::solve(&instance).unwrap();
+        assert_eq!(plan.sheets.len(), 1);
+    }
+
+    #[test]
+    fn the_settings_choose_the_formats_and_add_the_shelf() {
+        let (mut h, birch, group) = plywood(vec![[2500.0, 1250.0], [2440.0, 1220.0]], false, Allowance2::default(), Rated::default());
+        let settings = CuttingSettings {
+            formats: vec![
+                FormatUse { size: [2500.0, 1250.0], off: true, copies: None },
+                FormatUse { size: [2440.0, 1220.0], off: false, copies: Some(2) },
+            ],
+            offcuts: vec![ShelfOffcut { size: [900.0, 400.0], copies: 1 }],
+            ..Default::default()
+        };
+        let Ok(Instance::Sheets { instance, .. }) = instance(h.document(), &group, &settings, 0.5) else { panic!("sheets") };
+        let stock: Vec<_> = instance.stock.iter().map(|s| (s.length, s.width, s.copies, s.cost, s.offcut)).collect();
+        assert_eq!(stock, [(24400, 12200, Some(2), None, false), (9000, 4000, Some(1), None, true)], "no price: the solver's default");
+        assert!(instance.items.iter().all(|i| i.rotate), "no direction: turned at will");
+        // Every format off, no offcut: no plan.
+        let none = CuttingSettings {
+            formats: vec![
+                FormatUse { size: [2500.0, 1250.0], off: true, copies: None },
+                FormatUse { size: [2440.0, 1220.0], off: true, copies: None },
+            ],
+            ..Default::default()
+        };
+        assert_eq!(instance_err(h.document(), &group, &none), Some(NoPlan::NoStock));
+        // Kept by the document, per group, and by its file.
+        let op = Operation::SetCutting { material: birch, dim: StdDim::Thickness(18.0), settings: Some(settings.clone()) };
+        h.apply(op).unwrap();
         assert_eq!(h.document().cutting(birch, StdDim::Thickness(18.0)), Some(&settings));
         assert_eq!(h.document().cutting(birch, StdDim::Thickness(15.0)), None);
         let read = Document::from_json(&h.document().to_json().unwrap()).unwrap();
@@ -144,5 +351,9 @@ mod tests {
         assert!(h.apply(Operation::SetCutting { material: birch, dim: StdDim::Thickness(18.0), settings: Some(bad) }).is_err());
         h.apply(Operation::DeleteMaterial { material: birch }).unwrap();
         assert!(h.document().cutting.is_empty(), "with its material");
+    }
+
+    fn instance_err(doc: &Document, group: &Group, settings: &CuttingSettings) -> Option<NoPlan> {
+        instance(doc, group, settings, 0.5).err()
     }
 }

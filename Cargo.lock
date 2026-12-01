@@ -3459,6 +3459,7 @@ dependencies = [
  "serde_json",
  "skraft-i18n",
  "skraft-kernel",
+ "skraft-packing",
  "skraft-theme",
  "web-time",
  "zip",
