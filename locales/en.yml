@@ -1818,6 +1818,7 @@ operation:
   paste_elements: "Paste on Sheet"
   move_elements: "Move to Sheet"
   edit_material: "Edit Material"
+  set_cutting: "Edit Cutting Plan"
   set_material_kind: "Change Material Type"
   delete_material: "Delete Material"
   set_props: "Edit Properties"

@@ -571,7 +571,8 @@ impl Spec {
 /// (docs/decisions/0064-material-standards-and-parts-list-groups.md): none (a generic
 /// material: the material alone), a thickness (a sheet's; solid wood's rough one), a section
 /// (a profile's, width × thickness as the standard is declared).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum StdDim {
     None,
     Thickness(f64),

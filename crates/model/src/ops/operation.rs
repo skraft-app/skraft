@@ -12,7 +12,8 @@ use std::collections::BTreeMap;
 
 use crate::clipboard::BodyFragment;
 use crate::document::{
-    Behavior, BlendMode, Document, EntityPath, Family, GuideShape, Id, MaterialKind, Rates, Sign, Source, Texture, TypeSpec, is_identity,
+    Behavior, BlendMode, Document, EntityPath, Family, GuideShape, Id, MaterialKind, Rates, Sign, Source, StdDim, Texture, TypeSpec,
+    is_identity,
 };
 use crate::drawing::{Border, Container, ElementKind, FieldOn, Paper, Projection};
 use crate::io::assets::Asset;
@@ -445,6 +446,10 @@ pub enum Operation {
     /// Sets the prices and densities of a material or a covering, at its standards; changes in a
     /// row to one item undo in one go (docs/decisions/0064-material-standards-and-parts-list-groups.md).
     SetMaterialRates { material: Id, rates: Rates },
+    /// Sets the cutting plan settings of the group of `material` at `dim`, or takes them off
+    /// (`None`: the defaults again); changes in a row to one group undo in one go
+    /// (docs/decisions/0066-cutting-plans-in-the-parts-list.md).
+    SetCutting { material: Id, dim: StdDim, settings: Option<crate::cutting::CuttingSettings> },
     /// Renames or recolours a material.
     EditMaterial { material: Id, name: String, color: [u8; 3] },
     /// Sets a coat's blend and intensity (0 to 1); changes in a row to one coat undo in one go
@@ -696,6 +701,7 @@ impl Operation {
             Operation::EditMaterial { .. } => t!("operation.edit_material"),
             Operation::SetMaterialKind { .. } => t!("operation.set_material_kind"),
             Operation::SetMaterialSpec { .. } | Operation::SetMaterialRates { .. } => t!("operation.edit_material"),
+            Operation::SetCutting { .. } => t!("operation.set_cutting"),
             Operation::SetCoat { .. } | Operation::SetCoats { .. } => t!("operation.edit_material"),
             Operation::DeleteMaterial { .. } => t!("operation.delete_material"),
             Operation::PurgeMaterials => t!("operation.purge_materials"),
@@ -804,6 +810,7 @@ impl Operation {
             (Operation::SetCoat { material: a, .. }, Operation::SetCoat { material: b, .. }) => a == b,
             (Operation::SetMaterialSpec { material: a, .. }, Operation::SetMaterialSpec { material: b, .. }) => a == b,
             (Operation::SetMaterialRates { material: a, .. }, Operation::SetMaterialRates { material: b, .. }) => a == b,
+            (Operation::SetCutting { material: a, dim: d, .. }, Operation::SetCutting { material: b, dim: e, .. }) => a == b && d == e,
             (Operation::SetElement { element: a, .. }, Operation::SetElement { element: b, .. }) => a == b,
             (Operation::SetBehavior { component: a, .. }, Operation::SetBehavior { component: b, .. }) => a == b,
             (Operation::SetProps { target: a, props: pa }, Operation::SetProps { target: b, props: pb }) => {

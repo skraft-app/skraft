@@ -1996,6 +1996,7 @@ operation:
   paste_elements: "Coller sur la feuille"
   move_elements: "Déplacer vers la feuille"
   edit_material: "Modifier la matière"
+  set_cutting: "Modifier le calepinage"
   set_material_kind: "Changer le type de la matière"
   delete_material: "Supprimer la matière"
   set_props: "Modifier les propriétés"
