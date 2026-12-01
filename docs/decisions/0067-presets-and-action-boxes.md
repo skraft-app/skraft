@@ -202,5 +202,7 @@ défaut ». The progress and its « Arrêter », the best plan so far, are 0066'
 - The cutting plan's settings section, built and not committed, moves into the box.
 - `CuttingSettings` (decision 0066, built on its branch, not released) is reshaped around its
   problem type: the common settings, then one struct per type.
-- Open: the solvers of « Rectangle » and « Imbriqué » (decision 0062's own solver, or
-  PackingSolver's for these two), and the parts' outlines « Imbriqué » needs.
+- « Rectangle » and « Imbriqué » get solvers of our own, in `skraft-packing` beside the bars'
+  and the guillotine's, as decision 0062 chose (PackingSolver as the yardstick, not a
+  dependency), each with its own decision; « Imbriqué » also needs the parts' outlines from the
+  kernel.
