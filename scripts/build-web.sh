@@ -48,7 +48,7 @@ sed -e "s/__UI_WASM_BYTES__/$(wc -c < dist/web/pkg/skraft_bg.wasm | tr -d ' ')/"
     web/index.html > dist/web/index.html
 # The user guide (docs/guide.md#on-the-web): its pages as HTML, beside the app, at /guide/.
 rm -rf dist/web/guide
-cargo run -q -p skraft-guide-site -- dist/web/guide
+cargo run -q --bin skraft-guide-site -- dist/web/guide
 # What the « À propos » window links to (docs/ui/interface.md#about); cargo-about is slow to run.
 if [ "$profile" != "dev" ]; then
   scripts/third-party-licenses.sh dist/web/THIRD-PARTY-LICENSES.txt > /dev/null
