@@ -92,7 +92,7 @@ impl<'a, S: Hash + std::fmt::Debug> ChoiceList<'a, S> {
         ui.painter_at(clip).galley(egui::pos2(left, inner.center().y - text.size().y / 2.0), text, ink);
         let close = if self.keep_open { egui::PopupCloseBehavior::CloseOnClickOutside } else { egui::PopupCloseBehavior::CloseOnClick };
         egui::Popup::menu(&response).id(id).close_behavior(close).style(crate::kit::style::menu).show(|ui| {
-            ui.set_min_width(width);
+            crate::kit::style::menu_under(ui, width);
             let mut list = Choices { ui, hovered: None, chosen: None, handle: self.handle.as_deref(), next: 0 };
             items(&mut list);
             // The note under the values, as the ribbon's menus have (`pin_list`): it wraps
@@ -221,4 +221,41 @@ pub(crate) fn choice_field_handled(
         }
     });
     picked
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_menu_is_as_wide_as_its_field() {
+        let ctx = egui::Context::default();
+        let (mut field, mut id) = (egui::Rect::NOTHING, egui::Id::NULL);
+        let mut frame = |open: bool| {
+            let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(600.0, 400.0));
+            let input = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
+            ctx.run_ui(input, |ui| {
+                crate::kit::style::menu(ui.style_mut());
+                id = ui.make_persistent_id("list");
+                if open {
+                    egui::Popup::open_id(ui.ctx(), id);
+                }
+                field = ChoiceList::new("list", "One")
+                    .width(300.0)
+                    .show(ui, |list| {
+                        list.item(true, "One");
+                        list.item(false, "Two");
+                    })
+                    .rect;
+            })
+            .textures_delta
+            .clear();
+        };
+        frame(true);
+        for _ in 0..3 {
+            frame(false);
+        }
+        let menu = ctx.memory(|m| m.area_rect(id)).expect("the menu is open");
+        assert!((menu.width() - field.width()).abs() < 1.0, "{menu:?} {field:?}");
+    }
 }

@@ -361,6 +361,14 @@ pub fn menu(style: &mut egui::Style) {
     style.spacing.button_padding.x = MENU_PADDING_X;
 }
 
+/// In the menu `ui` opened under a field `width` wide: at least as wide as it, its frame
+/// included (the popup's margins and outline go around its content), wider only for a value
+/// that does not fit.
+pub fn menu_under(ui: &mut egui::Ui, width: f32) {
+    let frame = egui::Frame::popup(ui.style()).total_margin().sum().x;
+    ui.set_min_width((width - frame).max(0.0));
+}
+
 /// A caption: small text in the dim ink (a box's name under it, a note under a menu's rows).
 pub fn caption(text: impl Into<String>) -> egui::RichText {
     egui::RichText::new(text.into()).small().weak()
