@@ -47,38 +47,89 @@ pub struct ShelfOffcut {
     pub copies: u32,
 }
 
-/// A group's plan settings (decision 0063's criteria): mm.
+/// How a group is cut: its problem type (decision 0067, OpenCutList's `problem_type`).
+/// « Rectangle » and « Imbriqué » come with their solvers.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Problem {
+    /// Rectangles on sheets, every cut through the piece, in stages.
+    #[default]
+    Guillotine,
+    /// Lengths on bars: a profile's, or a sheet's strips.
+    Bars,
+}
+
+/// The settings of « Guillotine ».
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Guillotine {
+    /// The stages of cuts; none: no limit.
+    pub stages: Option<u32>,
+    pub first_cuts: FirstCuts,
+    /// The smallest offcut worth keeping, length × width; none: the stock alone counts.
+    pub keep: Option<[f64; 2]>,
+}
+
+impl Default for Guillotine {
+    /// Three stages, every offcut kept (decision 0063).
+    fn default() -> Self {
+        Guillotine { stages: Some(3), first_cuts: FirstCuts::Any, keep: Some([0.0, 0.0]) }
+    }
+}
+
+/// The settings of « Barre ».
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Bars {
+    /// The shortest offcut worth keeping; none: the stock alone counts.
+    pub keep: Option<f64>,
+}
+
+impl Default for Bars {
+    /// Every offcut kept (decision 0063).
+    fn default() -> Self {
+        Bars { keep: Some(0.0) }
+    }
+}
+
+/// A group's plan settings (decision 0063's criteria, decision 0067's problem type): mm. The
+/// problem type, the common settings, each type's own — all kept, so that switching back finds
+/// them —, then the project's stock.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct CuttingSettings {
+    /// The type asked; a group that cannot take it is cut by its first ([`problems`]).
+    pub problem: Problem,
     /// The saw's kerf.
     pub kerf: f64,
     /// What is cut off every edge of a sheet, each end of a bar.
     pub trim: f64,
-    /// A sheet's stages of cuts; none: no limit.
-    pub stages: Option<u32>,
-    pub first_cuts: FirstCuts,
-    /// The smallest offcut worth keeping (a bar's: its first value); none: the stock alone counts.
-    pub keep: Option<[f64; 2]>,
-    /// The material's formats as the plan takes them; one not listed is offered, as many as
-    /// needed.
+    pub guillotine: Guillotine,
+    pub bars: Bars,
+    /// The material's formats (or lengths) as the plan takes them; one not listed is offered, as
+    /// many as needed.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub formats: Vec<FormatUse>,
+    /// The bars a sheet's strips are laid on (`[length, 0]`), cut as « Barre »: a sheet has no
+    /// lengths of its own.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub lengths: Vec<FormatUse>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub offcuts: Vec<ShelfOffcut>,
 }
 
 impl Default for CuttingSettings {
-    /// A panel saw's: a kerf of 3.2, a trim of 10, three stages, every offcut kept (decision
-    /// 0063); the user's preferences give a new group's own.
+    /// A panel saw's: a kerf of 3.2, a trim of 10 (decision 0063); the user's presets give a new
+    /// group's own (decision 0067).
     fn default() -> Self {
         CuttingSettings {
+            problem: Problem::Guillotine,
             kerf: 3.2,
             trim: 10.0,
-            stages: Some(3),
-            first_cuts: FirstCuts::Any,
-            keep: Some([0.0, 0.0]),
+            guillotine: Guillotine::default(),
+            bars: Bars::default(),
             formats: Vec::new(),
+            lengths: Vec::new(),
             offcuts: Vec::new(),
         }
     }
@@ -88,11 +139,14 @@ impl CuttingSettings {
     /// Its lengths finite and not negative, its stages one at least, its quantities one at least.
     pub fn is_valid(&self) -> bool {
         let ok = |x: f64| x.is_finite() && x >= 0.0;
+        let g = &self.guillotine;
         ok(self.kerf)
             && ok(self.trim)
-            && self.stages.is_none_or(|s| s >= 1)
-            && self.keep.is_none_or(|[a, b]| ok(a) && ok(b))
-            && self.formats.iter().all(|f| f.size.iter().all(|x| ok(*x)) && f.copies.is_none_or(|c| c >= 1))
+            && g.stages.is_none_or(|s| s >= 1)
+            && g.keep.is_none_or(|[a, b]| ok(a) && ok(b))
+            && self.bars.keep.is_none_or(ok)
+            && self.formats.iter().chain(&self.lengths).all(|f| f.size.iter().all(|x| ok(*x)) && f.copies.is_none_or(|c| c >= 1))
+            && self.lengths.iter().all(|f| f.size[0] > 0.0)
             && self.offcuts.iter().all(|o| o.size.iter().all(|x| ok(*x)) && o.size[0] > 0.0 && o.copies >= 1)
     }
 
@@ -134,6 +188,22 @@ impl Document {
     }
 }
 
+/// The problem types a material's group can take, its first the one it falls to: a sheet's
+/// « Guillotine » and « Barre » (strips), a profile's « Barre »; none for the others.
+pub fn problems(kind: &MaterialSpec) -> &'static [Problem] {
+    match kind {
+        MaterialSpec::Sheet { .. } => &[Problem::Guillotine, Problem::Bars],
+        MaterialSpec::Profile { .. } => &[Problem::Bars],
+        _ => &[],
+    }
+}
+
+/// The type a group of `kind` is cut by: the one asked when it can take it, else its first.
+pub fn problem_of(kind: &MaterialSpec, asked: Problem) -> Option<Problem> {
+    let can = problems(kind);
+    if can.contains(&asked) { Some(asked) } else { can.first().copied() }
+}
+
 /// What the solver is given for a group, and which of the group's rows each of its items is.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Instance {
@@ -168,8 +238,9 @@ pub fn instance(doc: &Document, group: &Group, settings: &CuttingSettings, toler
         Some((per * stock[0] * stock[1] * stock[2] * 100.0).round() as Cost)
     };
     let mut rows = Vec::new();
-    match (kind, *dim) {
-        (MaterialSpec::Sheet { formats, directed, .. }, StdDim::Thickness(t)) => {
+    let problem = problem_of(kind, settings.problem).ok_or(NoPlan::NotCut)?;
+    match (kind, *dim, problem) {
+        (MaterialSpec::Sheet { formats, directed, .. }, StdDim::Thickness(t), Problem::Guillotine) => {
             let mut items = Vec::new();
             for (k, r) in group.rows.iter().enumerate() {
                 let [l, w, _] = r.dims.ok_or(NoPlan::Pending)?;
@@ -204,36 +275,47 @@ pub fn instance(doc: &Document, group: &Group, settings: &CuttingSettings, toler
                 stock,
                 kerf: tenths(settings.kerf),
                 trim: tenths(settings.trim),
-                stages: settings.stages,
-                first_cuts: match settings.first_cuts {
+                stages: settings.guillotine.stages,
+                first_cuts: match settings.guillotine.first_cuts {
                     FirstCuts::Any => SolverFirstCuts::Any,
                     FirstCuts::AcrossLength => SolverFirstCuts::AcrossLength,
                     FirstCuts::AcrossWidth => SolverFirstCuts::AcrossWidth,
                 },
-                keep: settings.keep.map(|[a, b]| (tenths(a), tenths(b))),
+                keep: settings.guillotine.keep.map(|[a, b]| (tenths(a), tenths(b))),
                 items,
             };
             Ok(Instance::Sheets { instance, rows })
         }
-        (MaterialSpec::Profile { lengths, .. }, StdDim::Section([sw, st])) => {
+        (MaterialSpec::Profile { .. } | MaterialSpec::Sheet { .. }, _, Problem::Bars) => {
             let mut items = Vec::new();
             for (k, r) in group.rows.iter().enumerate() {
                 let [l, _, _] = r.dims.ok_or(NoPlan::Pending)?;
                 items.push(LinearItem { length: tenths(l + cut[0]), copies: r.quantity() as u32 });
                 rows.push(k);
             }
-            let mut stock: Vec<LinearStock> = lengths
-                .iter()
-                .filter_map(|l| {
-                    let u = settings.format_use([*l, 0.0]);
-                    (!u.is_some_and(|u| u.off)).then(|| LinearStock {
-                        length: tenths(*l),
-                        copies: u.and_then(|u| u.copies),
-                        cost: cents(Std::Section([sw, st]), Std::Length(*l), [st, sw, *l]),
-                        offcut: false,
+            let mut stock: Vec<LinearStock> = match (kind, *dim) {
+                // A profile's lengths, at their prices.
+                (MaterialSpec::Profile { lengths, .. }, StdDim::Section([sw, st])) => lengths
+                    .iter()
+                    .filter_map(|l| {
+                        let u = settings.format_use([*l, 0.0]);
+                        (!u.is_some_and(|u| u.off)).then(|| LinearStock {
+                            length: tenths(*l),
+                            copies: u.and_then(|u| u.copies),
+                            cost: cents(Std::Section([sw, st]), Std::Length(*l), [st, sw, *l]),
+                            offcut: false,
+                        })
                     })
-                })
-                .collect();
+                    .collect(),
+                // A sheet's strips: the lengths given, without a price.
+                (MaterialSpec::Sheet { .. }, _) => settings
+                    .lengths
+                    .iter()
+                    .filter(|f| !f.off)
+                    .map(|f| LinearStock { length: tenths(f.size[0]), copies: f.copies, cost: None, offcut: false })
+                    .collect(),
+                _ => return Err(NoPlan::NotCut),
+            };
             stock.extend(settings.offcuts.iter().map(|o| LinearStock {
                 length: tenths(o.size[0]),
                 copies: Some(o.copies),
@@ -247,7 +329,7 @@ pub fn instance(doc: &Document, group: &Group, settings: &CuttingSettings, toler
                 stock,
                 kerf: tenths(settings.kerf),
                 trim: tenths(settings.trim),
-                keep: settings.keep.map(|[a, _]| tenths(a)),
+                keep: settings.bars.keep.map(tenths),
                 items,
             };
             Ok(Instance::Bars { instance, rows })
@@ -311,6 +393,20 @@ mod tests {
         let stock: Vec<_> = instance.stock.iter().map(|s| (s.length, s.width, s.copies, s.cost, s.offcut)).collect();
         assert_eq!(stock, [(24400, 12200, None, Some(5954), false), (25000, 12500, None, Some(6250), false)], "the formats sorted");
         assert_eq!((instance.kerf, instance.trim, instance.stages, instance.keep), (32, 100, Some(3), Some((0, 0))));
+        // Cut as « Barre », the same parts by their lengths on the bars given.
+        let strips = CuttingSettings {
+            problem: Problem::Bars,
+            lengths: vec![FormatUse { size: [2440.0, 0.0], off: false, copies: Some(3) }],
+            ..CuttingSettings::default()
+        };
+        let Ok(Instance::Bars { instance: bars, .. }) = super::instance(h.document(), &group, &strips, 0.5) else { panic!("bars") };
+        let items: Vec<_> = bars.items.iter().map(|i| (i.length, i.copies)).collect();
+        assert_eq!(items, [(8100, 2), (7100, 1)]);
+        let stock: Vec<_> = bars.stock.iter().map(|s| (s.length, s.copies, s.cost)).collect();
+        assert_eq!(stock, [(24400, Some(3), None)]);
+        assert_eq!(bars.keep, Some(0));
+        let none = CuttingSettings { problem: Problem::Bars, ..CuttingSettings::default() };
+        assert_eq!(instance_err(h.document(), &group, &none), Some(NoPlan::NoStock), "no length given");
         // The solver plans it: one sheet takes the three parts.
         let plan = skraft_packing::sheet::solve(&instance).unwrap();
         assert_eq!(plan.sheets.len(), 1);
@@ -351,6 +447,18 @@ mod tests {
         assert!(h.apply(Operation::SetCutting { material: birch, dim: StdDim::Thickness(18.0), settings: Some(bad) }).is_err());
         h.apply(Operation::DeleteMaterial { material: birch }).unwrap();
         assert!(h.document().cutting.is_empty(), "with its material");
+    }
+
+    #[test]
+    fn a_group_falls_to_a_type_it_can_take() {
+        let sheet =
+            MaterialSpec::Sheet { thicknesses: Vec::new(), formats: Vec::new(), allowances: Allowance2::default(), directed: false };
+        assert_eq!(problem_of(&sheet, Problem::Bars), Some(Problem::Bars));
+        let profile = MaterialSpec::Profile { sections: Vec::new(), lengths: Vec::new(), allowance: 0.0 };
+        assert_eq!(problem_of(&profile, Problem::Guillotine), Some(Problem::Bars));
+        // Older settings without a type nor a type's struct read with their defaults.
+        let read: CuttingSettings = serde_json::from_str(r#"{"kerf": 4.0}"#).unwrap();
+        assert_eq!((read.problem, read.kerf, read.guillotine.stages), (Problem::Guillotine, 4.0, Some(3)));
     }
 
     fn instance_err(doc: &Document, group: &Group, settings: &CuttingSettings) -> Option<NoPlan> {
