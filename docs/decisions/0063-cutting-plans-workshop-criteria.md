@@ -4,6 +4,8 @@
   amended 2026-12-01: the far trims, every offcut kept by default, prices from 0064)
 - Design: [Cutting plans](../model/packing.md)
 - Follows [0062](0062-cutting-plans-our-own-solver-measured-against-packingsolver.md)
+- Moved 2026-12-01 to the solvers' repository as their
+  [0002](https://github.com/skraft-app/skraft-packing/blob/main/docs/decisions/0002-workshop-criteria.md): this copy is no longer updated
 
 ## Context
 
