@@ -58,7 +58,7 @@ jobs:
       matrix: ${{ steps.plan.outputs.matrix }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: taiki-e/install-action@25f51f6b1bf4e18876107cece836f4f77ac17c8c # v2
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2
         with:
           tool: cargo-deny@0.21.0
       - name: Check the dependencies' licenses
@@ -139,7 +139,7 @@ jobs:
           wix extension add --global WixToolset.UI.wixext/5.0.2
 
       # The third-party notices (scripts/third-party-licenses.sh).
-      - uses: taiki-e/install-action@25f51f6b1bf4e18876107cece836f4f77ac17c8c # v2
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2
         with:
           tool: cargo-about@0.9.3
 
@@ -177,7 +177,7 @@ jobs:
           path: dist
           merge-multiple: true
       # This version's notices among its files: the « À propos » window's fallback.
-      - uses: taiki-e/install-action@25f51f6b1bf4e18876107cece836f4f77ac17c8c # v2
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2
         with:
           tool: cargo-about@0.9.3
       - name: Third-party notices
