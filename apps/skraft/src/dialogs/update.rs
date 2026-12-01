@@ -9,6 +9,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
 use skraft_i18n::t;
 
+use crate::kit::widgets::{ModalBox, ModalParts};
 use crate::window::toasts::{Act, Note};
 
 mod notes;
@@ -246,10 +247,10 @@ impl Updates {
         }
         let enter = ctx.input(|i| i.key_pressed(egui::Key::Enter));
         let mut done = false;
-        let modal = crate::app::modal(ctx, egui::Id::unique("update"), WIDTH, t!("update.title"), |ui| match prefs.newer().cloned() {
-            Some(release) => done = available(ui, &release, prefs, enter, std::mem::take(&mut self.top)),
+        let modal = ModalBox::question(egui::Id::unique("update"), WIDTH, t!("update.title")).show(ctx, |m| match prefs.newer().cloned() {
+            Some(release) => done = available(m, &release, prefs, enter, std::mem::take(&mut self.top)),
             None => {
-                match &self.status {
+                m.body(|ui| match &self.status {
                     Status::Failed(e) => {
                         ui.label(t!("update.failed"));
                         ui.small(e);
@@ -263,36 +264,38 @@ impl Updates {
                             ui.label(t!("update.checking"));
                         });
                     }
-                }
-                ui.add_space(10.0);
+                });
                 // Checking, the box only closes: the answer still comes, for the badge.
                 let label = if matches!(self.status, Status::Idle | Status::Checking) { t!("update.cancel") } else { t!("update.ok") };
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let r = crate::kit::widgets::TextButton::new(label).show(ui);
-                    crate::kit::handles::publish(|| "update.close".to_owned(), r.rect);
-                    done = r.clicked() || enter;
+                m.foot(|ui| {
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        let r = crate::kit::widgets::TextButton::new(label).show(ui);
+                        crate::kit::handles::publish(|| "update.close".to_owned(), r.rect);
+                        done = r.clicked() || enter;
+                    })
                 });
             }
         });
-        self.window = !done && !modal.should_close();
+        self.window = !done && !modal.cancelled();
     }
 }
 
 /// A newer version: what it brings, and what to do — « Ignorer cette version » alone on the
 /// left, « Plus tard » and « Télécharger » (Enter) on the right, as the save prompt's. Whether
 /// the box is done.
-fn available(ui: &mut egui::Ui, release: &Release, prefs: &mut Prefs, enter: bool, top: bool) -> bool {
-    ui.strong(t!("update.available", version = &release.version));
-    ui.weak(t!("update.current", version = VERSION));
-    ui.add_space(8.0);
-    let mut scroll = egui::ScrollArea::vertical().max_height(280.0).auto_shrink([false, true]);
-    if top {
-        scroll = scroll.vertical_scroll_offset(0.0);
-    }
-    scroll.show(ui, |ui| notes::show(ui, &release.notes));
-    ui.add_space(10.0);
+fn available(m: &mut ModalParts, release: &Release, prefs: &mut Prefs, enter: bool, top: bool) -> bool {
+    m.body(|ui| {
+        ui.strong(t!("update.available", version = &release.version));
+        ui.weak(t!("update.current", version = VERSION));
+        ui.add_space(8.0);
+        let mut scroll = egui::ScrollArea::vertical().max_height(280.0).auto_shrink([false, true]);
+        if top {
+            scroll = scroll.vertical_scroll_offset(0.0);
+        }
+        scroll.show(ui, |ui| notes::show(ui, &release.notes));
+    });
     let mut done = false;
-    ui.horizontal(|ui| {
+    m.foot(|ui| {
         let skip = crate::kit::widgets::TextButton::new(t!("update.skip")).show(ui);
         crate::kit::handles::publish(|| "update.skip".to_owned(), skip.rect);
         if skip.clicked() {

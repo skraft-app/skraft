@@ -302,18 +302,21 @@ impl SkraftApp {
             return;
         }
         let mut cancel = false;
-        let modal = modal(ctx, egui::Id::unique("pdf_waiting"), 380.0, t!("loading.pdf"), |ui| {
-            ui.horizontal(|ui| {
-                ui.label(t!("loading.textures"));
-                let fraction = ready as f32 / total as f32;
-                ui.add(egui::ProgressBar::new(fraction).text(format!("{ready} / {total}")).animate(true));
+        let modal = crate::kit::widgets::ModalBox::question(egui::Id::unique("pdf_waiting"), 380.0, t!("loading.pdf")).show(ctx, |m| {
+            m.body(|ui| {
+                ui.horizontal(|ui| {
+                    ui.label(t!("loading.textures"));
+                    let fraction = ready as f32 / total as f32;
+                    ui.add(egui::ProgressBar::new(fraction).text(format!("{ready} / {total}")).animate(true));
+                })
             });
-            ui.add_space(10.0);
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                cancel = crate::kit::widgets::TextButton::new(t!("loading.cancel")).show(ui).clicked();
+            m.foot(|ui| {
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    cancel = crate::kit::widgets::TextButton::new(t!("loading.cancel")).show(ui).clicked();
+                })
             });
         });
-        if cancel || modal.should_close() || ui_key(ctx, egui::Key::Escape) {
+        if cancel || modal.cancelled() || ui_key(ctx, egui::Key::Escape) {
             self.pdf_asked = None;
         }
     }

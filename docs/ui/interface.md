@@ -287,9 +287,8 @@ In `apps/skraft/src/kit/widgets.rs`:
   the label on the left, a `segmented` control against the right edge; **`form_list`**, the
   same with a `ChoiceList` of one width (`FORM_LIST_WIDTH`), its values (`FormValue`) with
   their help in the list's note and greyed when they cannot be chosen (the export box);
-  **`form_message`**, the line saying what is wrong, kept empty so the box does not jump;
   **`warning_box`**, a warning in a box tinted with the error colour (« Empreindre »'s
-  confirmation, the naming box's message).
+  confirmation).
 - **`overlay::leader`**, a figure's leader to its text — a dot, a slant, a short shelf —, in
   the dim ink, in the accent's when what it points at is picked or typed: the mouse of the
   Preferences to its gestures, « Empreindre »'s tenon to its clearances.
@@ -319,6 +318,7 @@ In `apps/skraft/src/kit/widgets.rs`:
   « Préréglages » menu and « Aide » at the title's right end, tabs, a side button, « Annuler » and
   the action's —; **`PresetMenu`**, that menu (restore, save into, new, rename, delete), the
   name or confirmation it needs asked in a box over the action's.
+- **`ModalBox`** (`modal.rs`), the frame of every modal box ([Modal boxes](#modal-boxes)).
 - **`confirm_buttons`**, the buttons closing a modal box: its main one, filled, then the one
   cancelling; Enter and Esc stay the box's.
 - **`tree_row`** and the drag ghost, the rows of the navigators and the lists; **`tree_line`**,
@@ -360,13 +360,11 @@ Elsewhere:
   left, the app's window may have shrunk since; movable while open —, held under the title bar
   on a phone; `window_body`, their content
   as high as its content up to 80 % of the screen, then scrolled — egui's window keeps its
-  last size, 420 pt at first, and a body scrolling within it would never make it grow), a modal box's place (`modal_area`), the width of what
+  last size, 420 pt at first, and a body scrolling within it would never make it grow), a modal box's place (`modal_place`), the width of what
   floats over a narrow screen (`window_width`, `fit_width`: the toasts, the modal boxes), a
   phone's side (`PHONE_SIDE`).
 - **`kit::touch::TwoFingers`**: two fingers panning and pinching a stage, hidden from its tools
   (the 3D view's, the sheet's; [Touch screens](touch.md)).
-- **`app::modal`**: a modal box (its frame, its buttons' padding, its title);
-  `modal_with_tools`, tools at its title's right end (an action box's).
 - **`kit::list_select`**: a list's or a tree's selection by the system's gestures, its anchor
   and its arrow keys ([Selecting in a list](#selecting-in-a-list)).
 - **The shared slots**: the « Navigateur » and « Infos sur l'entité » cards take their content
@@ -382,6 +380,39 @@ Elsewhere:
 
 *Why:* each screen had grown its own copy, and the copies drifted apart (the code cleanliness
 review of 2026-11-23 found five icon buttons, three menu rows, two selection rectangles).
+
+## Modal boxes
+
+Every modal box is a `kit::widgets::ModalBox`, drawn in parts, from its top (`ModalParts`):
+
+- **`head`**: its band, on the ground of the windows' title bars, holding what commands the
+  rest: the title, tools at its right end (« Préréglages », « Aide »), a setting the whole body
+  depends on (a cutting plan's type). Drawn with the title alone when a box does not ask for it.
+- **`tabs`**: the ribbon's tabs, ending the band, the one shown open onto the body.
+- **`body`**: as high as its content. When the screen lacks room it alone scrolls: the band and
+  the foot stay in sight.
+- **`message`**: when what is typed may be wrong, a small line above the foot saying what is,
+  out of the body's scroll, its place kept so that the box does not jump (an action box's:
+  `ActionBox::message`).
+- **`foot`**: under a line, the buttons, those closing the box against its right edge.
+
+The same margin on every side of the band, the body and the foot. No ✕ (« Annuler » does it),
+not movable. Two kinds:
+
+| | A form (`form`) | A question (`question`) |
+|---|---|---|
+| For | What is filled in or picked: an action's settings, a name, what a view shows | A confirmation, a progress, the update box |
+| Stands | Its top at 15 % of the screen, higher on a low one (`style::modal_place`): its content changing moves only its bottom edge | Centred |
+| A click beside it | Does nothing | Cancels |
+
+On a phone both stand just under the title bar. Esc cancels both (`ModalShown::cancelled`).
+Enter runs a form, typed in a field too (`ModalShown::entered`), unless a button or a list holds
+the focus; only the box above the others answers, and not while a menu is open. The question
+boxes of the app (saving, deleting a coat, updating) read Enter themselves.
+
+**Why:** a centred box jumps at each change of height, under the pointer of who fills it in;
+centring it as it opens then holding it would place it by the tab it opens on. A click beside a
+form lost what was typed.
 
 ## The kit's gallery
 

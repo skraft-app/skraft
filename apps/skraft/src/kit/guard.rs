@@ -60,6 +60,7 @@ const NOT_IN_GALLERY: &[&str] = &[
     "Confirm",
     "BoxAnswer",
     "BoxPart",
+    "ModalParts",
     "KeypadAct",
     "PinEvent",
     "OPTION_HEIGHT",

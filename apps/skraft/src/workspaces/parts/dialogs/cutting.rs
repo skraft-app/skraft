@@ -13,7 +13,7 @@ use crate::docs::DocId;
 use crate::kit::style::Tip;
 use crate::kit::widgets::{
     ActionBox, BoxAnswer, BoxPart, FORM_FIELD_WIDTH, FieldLook, FormField, FormValue, IconButton, PresetMenu, Segment, TextButton, Tick,
-    form_choice, form_list, form_message, form_row, live_field, tick,
+    form_choice, form_list, form_row, live_field, tick,
 };
 use crate::kit::{handles, icons};
 use crate::presets::{Preset, PresetEvent};
@@ -236,6 +236,7 @@ impl Dialog {
             .guide("parts")
             .tabs(tabs)
             .run_enabled(read.is_some())
+            .message(read.is_none().then(|| t!("cutting.bad_value")))
             .show(ctx, Some((&mut menu, names)), |ui, part| match part {
                 BoxPart::Top => self.problem_row(ui),
                 BoxPart::Tab(tab) => {
@@ -244,8 +245,6 @@ impl Dialog {
                     } else {
                         self.stock_tab(ui, units, &unit);
                     }
-                    ui.add_space(4.0);
-                    form_message(ui, read.is_none().then(|| t!("cutting.bad_value")).as_deref());
                 }
             });
         self.menu = menu;
@@ -281,7 +280,6 @@ impl Dialog {
         if let Some(k) = form_choice(ui, id, &t!("cutting.problem.label"), &segments, |k| format!("{ID}:problem:{k}")) {
             self.settings.problem = ALL[k];
         }
-        ui.add_space(6.0);
     }
 
     /// « Coupe »: the kerf, the trim, then the type's own.

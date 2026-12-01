@@ -113,7 +113,7 @@ box of [Presets and action boxes](presets.md), decision 0067), on the group's se
 user's defaults (the `cutting` presets' « Mes valeurs par défaut », else the app's: a 3.2 mm kerf
 and a 10 mm trim, ⅛″ and ½″ in inches):
 
-- **the problem type** above its tabs, « Guillotine » or « Barre » (`cutting:problem:<k>`), a
+- **the problem type** in its band, « Guillotine » or « Barre » (`cutting:problem:<k>`), a
   type the group cannot take greyed (a profile is cut as bars only; a sheet as either, its
   strips laid by their length);
 - **« Coupe »**: « Trait de scie », « Rognage » (`cutting:kerf`, `cutting:trim`), then the type's

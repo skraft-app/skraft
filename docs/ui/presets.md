@@ -78,14 +78,15 @@ restores.
 
 ## The action box
 
-`kit::widgets::ActionBox`, an app's modal box (`app::modal_with_tools`): its title and what it
+`kit::widgets::ActionBox`, a form ([Modal boxes](interface.md#modal-boxes)): in its band, its title and what it
 acts on (« Calepinage · CP Bouleau / 18 »); at the title's right end the « Préréglages » menu and
 « Aide » (`<id>:help`: its page of the user guide on the web, `app::guide_page_url`); its tabs
-when it has some, a segmented control (`<id>:tab:<k>`; the tab shown comes back the next time,
+when it has some, the ribbon's (`<id>:tab:<k>`; the tab shown comes back the next time,
 kept by egui); its settings; at its foot a side button if any (« Modifier la matière… »,
 `<id>:side`), then « Annuler » and the action's button against the right edge (`<id>.cancel`,
-`<id>.ok`; greyed while its settings cannot run). Enter runs it while no field is typed in, Esc
-cancels; neither while the menu decided something that frame. It answers `BoxAnswer::{Open,
+`<id>.ok`; greyed while its settings cannot run). Enter runs it, typed in a field too, Esc
+cancels; neither while its menu or the box over it is open, nor when the menu decided something
+that frame. A click beside it does nothing. It answers `BoxAnswer::{Open,
 Cancel, Run, Side}`, and what its menu decided.
 
 The kit's gallery shows both (Menus tab, `gallery:presets`, `gallery:action_box`), on presets of

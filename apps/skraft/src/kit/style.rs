@@ -159,15 +159,31 @@ fn shown_at_pass(id: egui::Id) -> egui::Id {
     id.with("shown_at_pass")
 }
 
-/// A modal box's area: centred, or on a narrow screen just under the title bar (the system's
-/// keyboard rises from the bottom).
-pub fn modal_area(ctx: &egui::Context, id: egui::Id) -> egui::Area {
+/// A modal box's area, and how high the box may be there: a `form`'s top at a fixed height
+/// ([`form_top`]), so that only its bottom edge moves when its content changes; a question
+/// centred; either on a narrow screen just under the title bar (the system's keyboard rises from
+/// the bottom).
+pub fn modal_place(ctx: &egui::Context, id: egui::Id, form: bool) -> (egui::Area, f32) {
     let area = egui::Modal::default_area(id);
-    if !narrow_screen(ctx) {
-        return area;
-    }
-    let below = under_the_bar(ctx).y - ctx.content_rect().top();
-    area.anchor(egui::Align2::CENTER_TOP, egui::vec2(0.0, below))
+    let screen = ctx.content_rect();
+    let top = if narrow_screen(ctx) {
+        under_the_bar(ctx).y - screen.top()
+    } else if form {
+        form_top(screen.height())
+    } else {
+        return (area, screen.height() - 2.0 * FLOAT_GAP);
+    };
+    (area.anchor(egui::Align2::CENTER_TOP, egui::vec2(0.0, top)), screen.height() - top - FLOAT_GAP)
+}
+
+/// The height a form's box is left, if the screen has it, before its top goes down (points).
+const FORM_ROOM: f32 = 560.0;
+
+/// Where a form's top is on a screen `height` points high: at 15 % as the windows'
+/// ([`WindowPlace::Top`]), higher on a low screen. It depends on the screen alone, never on
+/// what the form holds.
+fn form_top(height: f32) -> f32 {
+    (height * 0.15).min(height - FORM_ROOM).max(FLOAT_GAP)
 }
 
 /// The frame of a panel's card.

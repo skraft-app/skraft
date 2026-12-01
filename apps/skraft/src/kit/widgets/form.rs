@@ -1,6 +1,6 @@
 //! A modal box's form (docs/ui/interface.md#widgets): its fields in rows, the labels on the left,
-//! the fields of one width against the right edge, each followed by its unit; the line saying what
-//! is wrong; a warning in a tinted box.
+//! the fields of one width against the right edge, each followed by its unit;
+//! a warning in a tinted box.
 
 use super::button::OPTION_HEIGHT;
 use super::choice::ChoiceList;
@@ -111,17 +111,6 @@ pub(crate) fn form_list(ui: &mut egui::Ui, id: egui::Id, label: &str, values: &[
         .inner
     })
     .inner
-}
-
-/// The line saying what is wrong, small, in the error colour, right-aligned under the fields;
-/// kept when there is nothing to say: the box does not jump.
-pub(crate) fn form_message(ui: &mut egui::Ui, text: Option<&str>) {
-    let height = ui.text_style_height(&egui::TextStyle::Small);
-    ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), height), egui::Layout::right_to_left(egui::Align::Center), |ui| {
-        if let Some(text) = text {
-            ui.label(egui::RichText::new(text).small().color(ui.visuals().error_fg_color));
-        }
-    });
 }
 
 /// A warning in a box tinted with the error colour, its sign before it, wrapped to the width.

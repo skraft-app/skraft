@@ -15,8 +15,8 @@ use crate::kit::style::{self, BAR_BUTTON, BAR_ICON, Tip};
 use crate::kit::widgets::color::{Rgb, color_box, paint_swatch};
 use crate::kit::widgets::{
     ActionBox, BlockLook, BoxAnswer, ChoiceList, Field, FieldLook, Fold, FormField, IconButton, Keycaps, LabelButton, Look, MenuEntry,
-    MenuFace, PinEvent, PinItem, PinMenu, PinTexts, PresetMenu, RENAMING, Segment, TextButton, Tick, TreeLine, badge, badge_button,
-    band_block, bar_menu, choice_field, choice_item, command_item, confirm_buttons, cut_label, form_choice, form_list, form_message,
+    MenuFace, ModalBox, PinEvent, PinItem, PinMenu, PinTexts, PresetMenu, RENAMING, Segment, TextButton, Tick, TreeLine, badge,
+    badge_button, band_block, bar_menu, choice_field, choice_item, command_item, confirm_buttons, cut_label, form_choice, form_list,
     form_row, framed_field, key_toggle, keycaps, keypad, linked_badge, linked_mark, live_field, option_button, picture_badge, pin_list,
     pin_menu, rename_field, segmented, segmented_sized, start_rename, tick, tree_line, tree_row, unpin_menu, warning, warning_box,
 };
@@ -102,6 +102,7 @@ pub struct KitGallery {
     box_menu: PresetMenu,
     sample: Sample,
     box_open: bool,
+    question_open: bool,
 }
 
 /// The settings of the presets' specimens.
@@ -150,6 +151,7 @@ impl Default for KitGallery {
             box_menu: PresetMenu::default(),
             sample: <Sample as crate::presets::Preset>::origin(&skraft_model::Units::default()),
             box_open: false,
+            question_open: false,
         }
     }
 }
@@ -568,7 +570,7 @@ fn fields(ui: &mut egui::Ui, g: &mut KitGallery) {
             ui.label(egui::RichText::new("third value enabled: false").monospace().small().weak());
         });
     });
-    entry(ui, "form_row · form_message · warning_box", |ui| {
+    entry(ui, "form_row · warning_box", |ui| {
         block(ui, 4, |ui| {
             let [length, width] = &mut g.form;
             let unreadable = length.trim().parse::<f64>().is_err();
@@ -576,8 +578,7 @@ fn fields(ui: &mut egui::Ui, g: &mut KitGallery) {
             let (l, w) = (t!("gallery.sample.length"), t!("gallery.sample.width"));
             form_row(ui, window_id().with("length"), length, f(&l, false, unreadable, "gallery:form:length"));
             form_row(ui, window_id().with("width"), width, f(&w, true, false, "gallery:form:width"));
-            form_message(ui, unreadable.then(|| t!("gallery.sample.unreadable")).as_deref());
-            ui.label(egui::RichText::new("lit: true · bad: <length unreadable> · form_message(Some/None)").monospace().small().weak());
+            ui.label(egui::RichText::new("lit: true · bad: <length unreadable>").monospace().small().weak());
             ui.add_space(6.0);
             warning_box(ui, &t!("gallery.sample.warning"));
         });
@@ -696,7 +697,7 @@ fn presets(ui: &mut egui::Ui, g: &mut KitGallery) {
             g.sample = s;
         }
     };
-    entry(ui, "PresetMenu · ActionBox", |ui| {
+    entry(ui, "PresetMenu · ActionBox · ModalBox", |ui| {
         row(ui, |ui| {
             let event = specimen(ui, 2, "PresetMenu::show(ui, id, names)", |ui| g.preset_menu.show(ui, "gallery", &names));
             if let Some(event) = event {
@@ -711,6 +712,11 @@ fn presets(ui: &mut egui::Ui, g: &mut KitGallery) {
                     g.box_open = true;
                 }
             });
+            specimen(ui, 2, "ModalBox::question(…).show", |ui| {
+                let open = TextButton::new(t!("gallery.sample.action_open")).show(ui);
+                crate::kit::handles::publish(|| "gallery:question".to_owned(), open.rect);
+                g.question_open |= open.clicked();
+            });
             block(ui, 2, |ui| {
                 ui.label(style::caption(format!(
                     "{} {} · {} {}",
@@ -722,6 +728,17 @@ fn presets(ui: &mut egui::Ui, g: &mut KitGallery) {
             });
         });
     });
+    if g.question_open {
+        let title = t!("gallery.sample.action_title");
+        let modal = ModalBox::question(window_id().with("question"), 340.0, title).show(ui.ctx(), |m| {
+            m.body(|ui| ui.label(t!("gallery.sample.label")));
+            m.foot(|ui| {
+                let answer = confirm_buttons(ui, "gallery:question", t!("gallery.sample.ok"), true, t!("gallery.sample.cancel"));
+                g.question_open = answer.is_none();
+            });
+        });
+        g.question_open &= !modal.entered() && !modal.cancelled();
+    }
     if !g.box_open {
         return;
     }
@@ -734,6 +751,7 @@ fn presets(ui: &mut egui::Ui, g: &mut KitGallery) {
         .tabs(tabs)
         .width(420.0)
         .run_enabled(sample.kerf > 0.0)
+        .message((sample.kerf <= 0.0).then(|| t!("gallery.sample.unreadable")))
         .show(ui.ctx(), Some((&mut g.box_menu, &names)), |ui, part| {
             let crate::kit::widgets::BoxPart::Tab(tab) = part else { return };
             if tab == 0 {
