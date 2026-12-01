@@ -14,11 +14,12 @@ The guide's pages are written in French (`guide/fr/`), the reference. A translat
 
 1. **Language.** The argument; else ask. Its catalog `locales/<language>.yml` must exist (the
    interface's words come from it). A new language: create `guide/<language>/`.
-2. **What to do.** `cargo run -q -p skraft-guide -- status <language>`: page by page, the
+2. **What to do.** `cargo build --workspace` first (never `cargo run -p`, it rebuilds SolidCore
+   from scratch), then `target/debug/skraft-guide status <language>`: page by page, the
    French segments to translate, each with its mark (`<!-- src: <fingerprint> -->`), and the
    translated segments gone stale (their French changed or went). Nothing to do when every
    page says `ok`.
-3. **The interface's words.** `cargo run -q -p skraft-guide -- labels <language>`: every word
+3. **The interface's words.** `target/debug/skraft-guide labels <language>`: every word
    the French pages quote between « », with its text in that language. Quote that text exactly,
    between “ ” (« » are French only). When two texts are given, pick the one of the key that
    fits the sentence (« Annuler » undoing is `menu.edit.undo`, “Undo”; in a dialog, “Cancel”).
@@ -33,7 +34,7 @@ The guide's pages are written in French (`guide/fr/`), the reference. A translat
    (`18;300`, `<582;0;0>`, `2x`) and the code blocks unchanged. Images: the same file names,
    from `../images/<language>/`; their alt text translated. Keys named by their platform
    names (Option on Mac, Ctrl elsewhere).
-6. **Check.** `cargo run -q -p skraft-guide -- status <language>` says `ok` for every page;
+6. **Check.** `target/debug/skraft-guide status <language>` says `ok` for every page;
    `cargo nextest run --workspace -E 'package(skraft-guide)'` passes
    (`apps/guide/tests/guide/translations.rs`, `pages.rs`: the quoted words, the images).
 7. **Images.** `scripts/guide-shots.sh --language <language>` makes them in
