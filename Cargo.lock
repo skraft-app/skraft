@@ -3472,6 +3472,7 @@ version = "0.0.9"
 name = "skraft-packing-bench"
 version = "0.0.9"
 dependencies = [
+ "serde_json",
  "skraft-packing",
 ]
 
