@@ -91,98 +91,141 @@ pub enum Handled<T> {
     Refused(String),
 }
 
+/// A dictionary and how its values are made: a [`Preset`]'s, or one named at run time (a
+/// material type's, `material.<kind>`, its app values its type's).
+pub struct Dict<'a, T> {
+    pub name: &'a str,
+    /// « Valeurs d'origine ».
+    pub origin: T,
+    /// The project's keys ([`Preset::PROJECT_KEYS`]).
+    pub project_keys: &'a [&'a str],
+}
+
+impl<T: Preset> Dict<'static, T> {
+    /// `T`'s, in `units`.
+    pub fn of(units: &Units) -> Self {
+        Dict { name: T::DICTIONARY, origin: T::origin(units), project_keys: T::PROJECT_KEYS }
+    }
+}
+
 impl Presets {
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
 
-    fn dictionary<T: Preset>(&self) -> Option<&Dictionary> {
-        self.0.get(T::DICTIONARY)
+    fn dictionary(&self, name: &str) -> Option<&Dictionary> {
+        self.0.get(name)
     }
 
-    fn dictionary_mut<T: Preset>(&mut self) -> &mut Dictionary {
-        self.0.entry(T::DICTIONARY.to_owned()).or_default()
+    fn dictionary_mut(&mut self, name: &str) -> &mut Dictionary {
+        self.0.entry(name.to_owned()).or_default()
     }
 
     /// Drops a dictionary left empty, so the file says nothing of it.
-    fn tidy<T: Preset>(&mut self) {
-        if self.dictionary::<T>().is_some_and(Dictionary::is_empty) {
-            self.0.remove(T::DICTIONARY);
+    fn tidy(&mut self, name: &str) {
+        if self.dictionary(name).is_some_and(Dictionary::is_empty) {
+            self.0.remove(name);
         }
     }
 
     /// The named presets of `T`, in order.
     pub fn names<T: Preset>(&self) -> Vec<String> {
-        self.dictionary::<T>().map(|d| d.named.keys().cloned().collect()).unwrap_or_default()
+        self.names_in(T::DICTIONARY)
+    }
+
+    /// The named presets of the dictionary `name`, in order.
+    pub fn names_in(&self, name: &str) -> Vec<String> {
+        self.dictionary(name).map(|d| d.named.keys().cloned().collect()).unwrap_or_default()
     }
 
     /// « Mes valeurs par défaut », laid over the app's values.
     pub fn mine<T: Preset>(&self, units: &Units) -> T {
-        layered(T::origin(units), self.dictionary::<T>().and_then(|d| d.mine.as_ref()).into_iter())
+        self.mine_in(Dict::<T>::of(units))
+    }
+
+    /// [`Presets::mine`] of a dictionary named at run time.
+    pub fn mine_in<T: Serialize + DeserializeOwned>(&self, dict: Dict<T>) -> T {
+        layered(dict.origin, self.dictionary(dict.name).and_then(|d| d.mine.as_ref()).into_iter())
+    }
+
+    /// Sets « Mes valeurs par défaut » of the dictionary `name`, unless it has some (values read
+    /// back from an older place: a material type's defaults).
+    pub fn adopt_mine(&mut self, name: &str, values: Value) {
+        let d = self.dictionary_mut(name);
+        if d.mine.is_none() {
+            d.mine = Some(values);
+        }
     }
 
     /// A named preset, laid over the app's values.
-    pub fn named<T: Preset>(&self, name: &str, units: &Units) -> Option<T> {
-        let preset = self.dictionary::<T>()?.named.get(name)?;
-        Some(layered(T::origin(units), std::iter::once(preset)))
+    #[cfg(test)]
+    fn named<T: Preset>(&self, name: &str, units: &Units) -> Option<T> {
+        self.named_in(Dict::<T>::of(units), name)
+    }
+
+    fn named_in<T: Serialize + DeserializeOwned>(&self, dict: Dict<T>, name: &str) -> Option<T> {
+        let preset = self.dictionary(dict.name)?.named.get(name)?;
+        Some(layered(dict.origin, std::iter::once(preset)))
     }
 
     /// What a box opens on when its settings are not the project's: the last run's, laid over
     /// mine, over the app's.
     pub fn last<T: Preset>(&self, units: &Units) -> T {
-        let d = self.dictionary::<T>();
+        let d = self.dictionary(T::DICTIONARY);
         layered(T::origin(units), d.and_then(|d| d.mine.as_ref()).into_iter().chain(d.and_then(|d| d.last.as_ref())))
     }
 
     /// Keeps `settings` as the action's last run (whole: its project's keys too, there are none).
     pub fn set_last<T: Preset>(&mut self, settings: &T) {
-        self.dictionary_mut::<T>().last = Some(value(settings));
-    }
-
-    /// Why `name` cannot name a new preset of `T` (`from`: the one renamed), if it cannot.
-    pub fn name_refusal<T: Preset>(&self, name: &str, from: Option<&str>) -> Option<String> {
-        name_refusal(&self.names::<T>(), name, from)
+        self.dictionary_mut(T::DICTIONARY).last = Some(value(settings));
     }
 
     /// Does what the menu decided, on the box's `current` settings.
     pub fn handle<T: Preset>(&mut self, event: PresetEvent, current: &T, units: &Units) -> Handled<T> {
-        let kept = to_preset(current);
+        self.handle_in(Dict::<T>::of(units), event, current)
+    }
+
+    /// [`Presets::handle`] in a dictionary named at run time.
+    pub fn handle_in<T: Serialize + DeserializeOwned + Clone>(&mut self, dict: Dict<T>, event: PresetEvent, current: &T) -> Handled<T> {
+        let name_of = dict.name;
+        let keys = dict.project_keys;
+        let kept = to_preset(current, keys);
         let handled = match event {
             PresetEvent::Restore(source) => {
                 let from = match &source {
-                    Source::Origin => Some(T::origin(units)),
-                    Source::Mine => Some(self.mine(units)),
-                    Source::Named(name) => self.named(name, units),
+                    Source::Origin => Some(dict.origin),
+                    Source::Mine => Some(self.mine_in(dict)),
+                    Source::Named(name) => self.named_in(dict, name),
                 };
                 match from {
-                    Some(from) => Handled::Fill(restored(current, from)),
+                    Some(from) => Handled::Fill(restored(current, from, keys)),
                     None => Handled::Refused(t!("preset.missing")),
                 }
             }
             PresetEvent::SaveMine => {
-                self.dictionary_mut::<T>().mine = Some(kept);
+                self.dictionary_mut(name_of).mine = Some(kept);
                 Handled::Changed(t!("preset.saved", name = t!("preset.mine")))
             }
-            PresetEvent::Replace(name) => match self.dictionary_mut::<T>().named.get_mut(&name) {
+            PresetEvent::Replace(name) => match self.dictionary_mut(name_of).named.get_mut(&name) {
                 Some(preset) => {
                     *preset = kept;
                     Handled::Changed(t!("preset.saved", name = name))
                 }
                 None => Handled::Refused(t!("preset.missing")),
             },
-            PresetEvent::New(name) => match self.name_refusal::<T>(&name, None) {
+            PresetEvent::New(name) => match name_refusal(&self.names_in(name_of), &name, None) {
                 Some(why) => Handled::Refused(why),
                 None => {
                     let name = name.trim().to_owned();
-                    self.dictionary_mut::<T>().named.insert(name.clone(), kept);
+                    self.dictionary_mut(name_of).named.insert(name.clone(), kept);
                     Handled::Changed(t!("preset.created", name = name))
                 }
             },
-            PresetEvent::Rename { from, to } => match self.name_refusal::<T>(&to, Some(&from)) {
+            PresetEvent::Rename { from, to } => match name_refusal(&self.names_in(name_of), &to, Some(&from)) {
                 Some(why) => Handled::Refused(why),
                 None => {
                     let to = to.trim().to_owned();
-                    let named = &mut self.dictionary_mut::<T>().named;
+                    let named = &mut self.dictionary_mut(name_of).named;
                     match named.remove(&from) {
                         Some(preset) => {
                             named.insert(to.clone(), preset);
@@ -192,12 +235,12 @@ impl Presets {
                     }
                 }
             },
-            PresetEvent::Delete(name) => match self.dictionary_mut::<T>().named.remove(&name) {
+            PresetEvent::Delete(name) => match self.dictionary_mut(name_of).named.remove(&name) {
                 Some(_) => Handled::Changed(t!("preset.deleted", name = name)),
                 None => Handled::Refused(t!("preset.missing")),
             },
         };
-        self.tidy::<T>();
+        self.tidy(name_of);
         handled
     }
 }
@@ -218,22 +261,22 @@ fn value<T: Serialize>(settings: &T) -> Value {
     serde_json::to_value(settings).unwrap_or(Value::Null)
 }
 
-/// `settings` as a preset keeps them: without the project's keys.
-fn to_preset<T: Preset>(settings: &T) -> Value {
+/// `settings` as a preset keeps them: without the project's `keys`.
+fn to_preset<T: Serialize>(settings: &T, keys: &[&str]) -> Value {
     let mut v = value(settings);
     if let Value::Object(map) = &mut v {
-        for key in T::PROJECT_KEYS {
+        for key in keys {
             map.remove(*key);
         }
     }
     v
 }
 
-/// `from`, the project's keys of `current` kept.
-fn restored<T: Preset>(current: &T, from: T) -> T {
+/// `from`, the project's `keys` of `current` kept.
+fn restored<T: Serialize + DeserializeOwned>(current: &T, from: T, keys: &[&str]) -> T {
     let (mut v, now) = (value(&from), value(current));
     if let (Value::Object(map), Value::Object(now)) = (&mut v, &now) {
-        for key in T::PROJECT_KEYS {
+        for key in keys {
             match now.get(*key) {
                 Some(kept) => map.insert((*key).to_owned(), kept.clone()),
                 None => map.remove(*key),
@@ -263,7 +306,7 @@ fn lay(base: &mut Value, over: &Value) {
 
 /// `origin`, each layer laid over it in turn; a layer that would not read back as `T` (a value
 /// of an older version, its type changed) is skipped whole.
-fn layered<'a, T: Preset>(origin: T, layers: impl Iterator<Item = &'a Value>) -> T {
+fn layered<'a, T: Serialize + DeserializeOwned>(origin: T, layers: impl Iterator<Item = &'a Value>) -> T {
     let mut v = value(&origin);
     for layer in layers {
         let mut next = v.clone();
@@ -389,7 +432,7 @@ mod tests {
         let mut p = Presets::default();
         p.handle(PresetEvent::SaveMine, &Saw { stages: Some(2), ..with(4.0, vec![]) }, &mm());
         let raw = serde_json::json!({ "kerf": 1.0 });
-        p.dictionary_mut::<Saw>().last = Some(raw);
+        p.dictionary_mut("saw").last = Some(raw);
         let s = p.last::<Saw>(&mm());
         assert_eq!((s.kerf, s.stages), (1.0, Some(2)));
         p.set_last(&with(6.0, vec![]));

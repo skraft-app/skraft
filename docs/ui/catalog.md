@@ -39,14 +39,18 @@ colours, picture, interaction, section headers.
   repeated there): its family shown (« Type »), its name, a material's or a covering's
   « Catégorie » among its family's (« Générique », « Bois massif », « Panneau », « Profilé »;
   « Générique », « Placage », « Chant »; « Couche », « Séquence »), a new one taking the user's
-  defaults for it (`Action::SetMaterialKind`: `Preferences::material_defaults`, OpenCutList's
-  workshop values until saved, in the document's system), then its type's values
+  defaults for it (`Action::SetMaterialKind`: `Preferences::material_defaults`, the « Mes valeurs
+  par défaut » of its type's presets laid over OpenCutList's workshop values in the document's
+  system), then its type's values
   ([decision 0064](../decisions/0064-material-standards-and-parts-list-groups.md)): standards
   as `;`-separated lengths or pairs (« Épaisseurs », « Épaisseurs brutes », « Formats »
   length x width, « Sections » width x thickness, « Longueurs », « Largeurs »), an edge's or a
   veneer's « Épaisseur », the « Surcote » of each of its dimensions, « Sens »; « Valeurs par
-  défaut »: keep these as the type's (`Action::SaveMaterialDefaults`, handle
-  `info:material_defaults_save`) or take them again (`info:material_defaults_apply`); a
+  défaut »: its type's « Préréglages » menu ([Presets and action boxes](presets.md), the
+  dictionary `material.<kind>`: `prefs::material_dictionary`; handle `info:material:presets`,
+  `Action::MaterialPreset`) — its values saved into « Mes valeurs par défaut », a new material's
+  of that type, or into a named set (« CP du fournisseur A »), restored from either or from
+  OpenCutList's (« Valeurs d'origine »), the type's values replaced (`SetMaterialSpec`); a
   material's or a covering's « Prix » and « Masse volumique », each as OpenCutList's editor of
   standard attributes (`rated_rows`): a row « Par défaut », then a row per value given at a
   standard — its key chosen in a list (a thickness, a section, a width, a format, or one with a

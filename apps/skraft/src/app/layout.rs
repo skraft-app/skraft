@@ -340,7 +340,7 @@ impl SkraftApp {
                                             actions,
                                         )
                                     } else {
-                                        cards::info(ui, &doc.editor, &name, actions)
+                                        cards::info(ui, &doc.editor, &self.prefs.presets, &name, actions)
                                     }
                                 })
                             });

@@ -401,10 +401,8 @@ pub enum Action {
     /// Give this item another type of its family, from the user's defaults for it
     /// (docs/decisions/0064-material-standards-and-parts-list-groups.md).
     SetMaterialKind(Id, skraft_model::MaterialKind),
-    /// Give this item its type's defaults again.
-    ApplyMaterialDefaults(Id),
-    /// Keep these values as their type's defaults (the user's preferences).
-    SaveMaterialDefaults(skraft_model::TypeSpec),
+    /// The presets' menu of this material's type decided this, on its values (decision 0067).
+    MaterialPreset(Id, crate::presets::PresetEvent),
     /// The cutting plan's box of the group of this material at this standard dimension
     /// (decisions 0066, 0067): « Calepinage » on its block, « Relancer » on its plan.
     OpenCutting(Id, skraft_model::StdDim),

@@ -63,9 +63,9 @@ pub struct Preferences {
     pub navigator_by_name: bool,
     /// The colours kept in the colour panels' « Favorites » (docs/ui/interface.md#colours).
     pub favorite_colors: Vec<[u8; 3]>,
-    /// The values a material or a covering takes when given a type, by type: set from one with
-    /// « Enregistrer comme valeurs par défaut »; a type without: OpenCutList's workshop values
-    /// (docs/decisions/0064-material-standards-and-parts-list-groups.md).
+    /// The material types' defaults as an older build kept them: read once into their presets'
+    /// « Mes valeurs par défaut » ([`material_dictionary`], decision 0067), never written.
+    #[serde(default, skip_serializing)]
     pub material_defaults: BTreeMap<skraft_model::MaterialKind, skraft_model::TypeSpec>,
     /// The actions' presets: per kind of action, the user's defaults, named presets, the last
     /// run's settings (docs/ui/presets.md, decision 0067).
@@ -201,12 +201,34 @@ impl Default for Navigation {
     }
 }
 
+/// The presets' dictionary of a material type: `material.sheet` (decision 0067).
+pub fn material_dictionary(kind: skraft_model::MaterialKind) -> String {
+    let key = serde_json::to_value(kind).ok().and_then(|v| v.as_str().map(str::to_owned)).unwrap_or_default();
+    format!("material.{key}")
+}
+
 impl Preferences {
-    /// The values a material or a covering of `kind` takes when given it: the user's, else
-    /// OpenCutList's workshop values in `units`' system.
+    /// The values a material or a covering of `kind` takes when given it: the user's defaults of
+    /// its type's presets, laid over OpenCutList's workshop values in `units`' system (decision
+    /// 0067).
     pub fn material_defaults(&self, kind: skraft_model::MaterialKind, units: &skraft_model::Units) -> skraft_model::TypeSpec {
-        let imperial = matches!(units.length, skraft_model::LengthUnit::Inch | skraft_model::LengthUnit::Foot);
-        self.material_defaults.get(&kind).cloned().unwrap_or_else(|| skraft_model::TypeSpec::workshop(kind, imperial))
+        let dict = material_dictionary(kind);
+        self.presets.mine_in(crate::presets::Dict { name: &dict, origin: Self::material_origin(kind, units), project_keys: &[] })
+    }
+
+    /// The material types' defaults of an older build, into their presets' « Mes valeurs par
+    /// défaut » (those set since kept).
+    fn adopt_material_defaults(&mut self) {
+        for (kind, spec) in std::mem::take(&mut self.material_defaults) {
+            if let Ok(values) = serde_json::to_value(&spec) {
+                self.presets.adopt_mine(&material_dictionary(kind), values);
+            }
+        }
+    }
+
+    /// A material type's « Valeurs d'origine »: OpenCutList's workshop values in `units`' system.
+    pub fn material_origin(kind: skraft_model::MaterialKind, units: &skraft_model::Units) -> skraft_model::TypeSpec {
+        skraft_model::TypeSpec::workshop(kind, crate::presets::imperial(units))
     }
 
     /// Reads the stored preferences: the defaults when there are none, and an error message
@@ -224,6 +246,7 @@ impl Preferences {
                             p.shortcuts.entry(new.to_owned()).or_insert(keys);
                         }
                     }
+                    p.adopt_material_defaults();
                     p.panels.normalize();
                     // A panel new to a workspace's layout shown if the workspace shows it at first.
                     for (id, l) in p.workspace_panels.iter_mut() {
@@ -353,6 +376,29 @@ mod store {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn older_material_defaults_become_their_types_presets() {
+        use skraft_model::{MaterialKind, MaterialSpec, TypeSpec};
+        let mm = skraft_model::Units::default();
+        let sheet = TypeSpec::Material(MaterialSpec::Sheet {
+            thicknesses: vec![9.0, 12.0],
+            formats: vec![[2500.0, 1250.0]],
+            allowances: Default::default(),
+            directed: false,
+        });
+        let text = serde_json::json!({ "material_defaults": { "sheet": sheet } }).to_string();
+        let mut p: Preferences = serde_json::from_str(&text).unwrap();
+        p.adopt_material_defaults();
+        assert!(p.material_defaults.is_empty());
+        assert_eq!(p.material_defaults(MaterialKind::Sheet, &mm), sheet);
+        assert_eq!(material_dictionary(MaterialKind::Sheet), "material.sheet");
+        // Another type: OpenCutList's workshop values; and the old field never written again.
+        assert_eq!(p.material_defaults(MaterialKind::Profile, &mm), TypeSpec::workshop(MaterialKind::Profile, false));
+        let written = serde_json::to_value(&p).unwrap();
+        assert!(written.get("material_defaults").is_none());
+        assert!(written["presets"]["material.sheet"]["mine"].is_object());
+    }
 
     #[test]
     fn the_palette_0_1_0_called_neutral_stays_chosen() {

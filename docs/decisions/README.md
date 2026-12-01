@@ -73,4 +73,4 @@ state and link the records behind it.
 | 0064 | [Material standards, typed by family and type; the parts list grouped by them](0064-material-standards-and-parts-list-groups.md) | accepted (2026-11-30; steps 1, 2 built) |
 | 0065 | [Format revisions during the test builds, their steps dropped at 0.1.0](0065-format-revisions-during-test-builds.md) | accepted (2026-11-30; counter built, no step yet) |
 | 0066 | [Cutting plans in the app: a group's plan beside the parts list](0066-cutting-plans-in-the-parts-list.md) | proposed (2026-12-01; steps 1 to 3 built) |
-| 0067 | [Presets and action boxes: an action's settings asked before it runs, kept by name](0067-presets-and-action-boxes.md) | proposed (2026-12-01; steps 1 to 3 built) |
+| 0067 | [Presets and action boxes: an action's settings asked before it runs, kept by name](0067-presets-and-action-boxes.md) | proposed (2026-12-01; steps 1 to 4 built) |

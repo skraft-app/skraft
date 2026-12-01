@@ -607,7 +607,15 @@ fn length_field(ui: &mut egui::Ui, salt: (&str, Id), value: f64, units: &Units, 
 
 /// The rows of a material's or a covering's type: its standards, allowances and direction, then
 /// its defaults kept or taken again (docs/decisions/0064-material-standards-and-parts-list-groups.md).
-fn spec_rows(ui: &mut egui::Ui, id: Id, m: &skraft_model::Material, units: &Units, width: f32, actions: &mut Vec<Action>) {
+fn spec_rows(
+    ui: &mut egui::Ui,
+    id: Id,
+    m: &skraft_model::Material,
+    units: &Units,
+    presets: &crate::presets::Presets,
+    width: f32,
+    actions: &mut Vec<Action>,
+) {
     let spec = m.spec.type_spec();
     let mut edited = spec.clone();
     let lengths = |ui: &mut egui::Ui, key: &str, label: String, tip: String, values: &mut Vec<f64>| -> bool {
@@ -684,24 +692,20 @@ fn spec_rows(ui: &mut egui::Ui, id: Id, m: &skraft_model::Material, units: &Unit
     if changed && edited != spec {
         actions.push(Action::Apply(Operation::SetMaterialSpec { material: id, spec: edited }));
     }
+    // Its type's presets (decision 0067): « Mes valeurs par défaut », a new material of this
+    // type's, and named sets of standards; the menu's state kept by egui, per material.
     field_label(ui, t!("panel.materials.defaults"));
     ui.horizontal(|ui| {
-        let save = IconButton::new(icons::EXPORT, OPTION_HEIGHT, DEFAULTS_ICON).show(ui).tip(t!("panel.materials.defaults_save_tip"));
-        crate::kit::handles::publish(|| "info:material_defaults_save".to_owned(), save.rect);
-        if save.clicked() {
-            actions.push(Action::SaveMaterialDefaults(spec.clone()));
+        let names = presets.names_in(&crate::prefs::material_dictionary(spec.kind()));
+        let menu_id = egui::Id::unique("material_presets").with(id);
+        let mut menu = ui.data_mut(|d| d.get_temp::<crate::kit::widgets::PresetMenu>(menu_id)).unwrap_or_default();
+        if let Some(event) = menu.show(ui, "info:material", &names) {
+            actions.push(Action::MaterialPreset(id, event));
         }
-        let take = IconButton::new(icons::IMPORT, OPTION_HEIGHT, DEFAULTS_ICON).show(ui).tip(t!("panel.materials.defaults_apply_tip"));
-        crate::kit::handles::publish(|| "info:material_defaults_apply".to_owned(), take.rect);
-        if take.clicked() {
-            actions.push(Action::ApplyMaterialDefaults(id));
-        }
+        ui.data_mut(|d| d.insert_temp(menu_id, menu));
     });
     ui.end_row();
 }
-
-/// The defaults buttons' icons (points).
-const DEFAULTS_ICON: f32 = 14.0;
 
 /// The small unframed button of the material's rows (a coat moved or taken out, a texture
 /// removed).
@@ -805,7 +809,7 @@ const THUMB_PREVIEW: f32 = 256.0;
 
 /// The material chosen in its card: its family and type, name, colour, texture (its image turned
 /// by quarter turns, its real size), its properties (docs/ui/catalog.md); how many parts show it is the card's.
-pub(super) fn material_info(ui: &mut egui::Ui, editor: &Editor, id: Id, actions: &mut Vec<Action>) {
+pub(super) fn material_info(ui: &mut egui::Ui, editor: &Editor, presets: &crate::presets::Presets, id: Id, actions: &mut Vec<Action>) {
     let doc = editor.document();
     let Ok(m) = doc.material(id) else { return };
     let units = &doc.settings().units;
@@ -852,7 +856,7 @@ pub(super) fn material_info(ui: &mut egui::Ui, editor: &Editor, id: Id, actions:
             }
             ui.end_row();
         }
-        spec_rows(ui, id, m, units, width, actions);
+        spec_rows(ui, id, m, units, presets, width, actions);
         rates_rows(ui, doc, id, m, width, actions);
         if m.is_sequence() {
             sequence_rows(ui, doc, id, m, width, actions);

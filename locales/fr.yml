@@ -1184,8 +1184,6 @@ panel:
       board_foot: "pmp"
       piece: "pièce"
     defaults: "Valeurs par défaut"
-    defaults_save_tip: "Enregistrer ces valeurs comme valeurs par défaut de la catégorie"
-    defaults_apply_tip: "Reprendre les valeurs par défaut de la catégorie"
     kind:
       coat: "Couche"
       sequence: "Séquence"
@@ -1280,7 +1278,6 @@ toast:
   prefs_not_saved: "Préférences non enregistrées"
   control_failed: "Canal de pilotage indisponible"
   command_unknown: "Commande inconnue « %{id} »"
-  material_defaults_saved: "Valeurs par défaut de « %{kind} » enregistrées"
   command_unavailable: "« %{id} » n'est pas disponible maintenant"
   # A toast on one line (the control channel, the logs): its title, then what went wrong.
   with_detail: "%{title} : %{detail}"

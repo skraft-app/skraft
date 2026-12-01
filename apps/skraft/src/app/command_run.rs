@@ -587,11 +587,6 @@ impl SkraftApp {
                 return *pref = list;
             }
             Action::NavigatorByName(on) => return self.prefs.navigator_by_name = on,
-            Action::SaveMaterialDefaults(spec) => {
-                let kind = crate::workspaces::common::cards::material::kind_label(spec.kind());
-                self.prefs.material_defaults.insert(spec.kind(), spec);
-                return self.toasts.push(Note::success(t!("toast.material_defaults_saved", kind = kind)));
-            }
             Action::ForgetRecent(k) => {
                 if k < self.prefs.recent_files.len() {
                     self.prefs.recent_files.remove(k);
@@ -625,7 +620,6 @@ impl SkraftApp {
             | Action::ViewBarSide(_)
             | Action::CardList(..)
             | Action::NavigatorByName(_)
-            | Action::SaveMaterialDefaults(_)
             | Action::OpenCutting(..)
             | Action::ForgetRecent(_)
             | Action::QuickMove(..)
@@ -685,10 +679,19 @@ impl SkraftApp {
                     .then(|| self.prefs.material_defaults(kind, &e.document().settings().units));
                 let _ = e.apply(skraft_model::Operation::SetMaterialKind { material: m, kind, defaults });
             }
-            Action::ApplyMaterialDefaults(m) => {
-                if let Ok(kind) = e.document().material(m).map(|x| x.kind()) {
-                    let spec = self.prefs.material_defaults(kind, &e.document().settings().units);
-                    let _ = e.apply(skraft_model::Operation::SetMaterialSpec { material: m, spec });
+            Action::MaterialPreset(m, event) => {
+                use crate::presets::Handled;
+                let Ok(spec) = e.document().material(m).map(|x| x.spec.type_spec().clone()) else { return };
+                let units = e.document().settings().units.clone();
+                let dict = crate::prefs::material_dictionary(spec.kind());
+                let origin =
+                    crate::presets::Dict { name: &dict, origin: Preferences::material_origin(spec.kind(), &units), project_keys: &[] };
+                match self.prefs.presets.handle_in(origin, event, &spec) {
+                    Handled::Fill(spec) => {
+                        let _ = e.apply(skraft_model::Operation::SetMaterialSpec { material: m, spec });
+                    }
+                    Handled::Changed(said) => self.toasts.push(Note::success(said)),
+                    Handled::Refused(why) => self.toasts.push(Note::info(why)),
                 }
             }
             Action::ImportMaterials => file::import_materials(&self.inbox, &self.ctx),
