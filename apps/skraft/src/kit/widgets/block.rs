@@ -1,0 +1,74 @@
+//! A block of a list of groups (docs/ui/interface.md#widgets): the parts list's groups, each
+//! its own table under its title (docs/ui/parts-list.md).
+
+/// The band's width down a block's left edge (points).
+const BAND: f32 = 3.0;
+
+/// How a [`band_block`] looks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum BlockLook {
+    /// Its title row on a fainter ground.
+    Plain,
+    /// A group hidden: half opaque, its title alone.
+    Dimmed,
+    /// Its title row on the theme's dark, the title bar's ground and text: the block heading the
+    /// others (the parts list's summary, OpenCutList's dark summary).
+    Strong,
+}
+
+/// A block as wide as `ui`: square cornered, framed on the cards' ground, a band of `band` (if any) down
+/// its left edge (a group's category), its title row, then its body, as `look` says. The
+/// block's response, for scrolling to it.
+pub(crate) fn band_block(
+    ui: &mut egui::Ui,
+    band: Option<egui::Color32>,
+    look: BlockLook,
+    title: impl FnOnce(&mut egui::Ui),
+    body: impl FnOnce(&mut egui::Ui),
+) -> egui::Response {
+    ui.scope(|ui| {
+        let dimmed = look == BlockLook::Dimmed;
+        if dimmed {
+            ui.multiply_opacity(0.5);
+        }
+        let visuals = ui.visuals().clone();
+        let (title_fill, title_ink) = match look {
+            // The theme's dark, the title bar's; else the text's and the ground's swapped.
+            BlockLook::Strong => match crate::kit::style::title_bar_colors(ui.ctx()) {
+                Some((ground, text)) => (ground, Some(text)),
+                None => (visuals.strong_text_color(), Some(visuals.extreme_bg_color)),
+            },
+            _ => (visuals.faint_bg_color, None),
+        };
+        let frame = egui::Frame::new()
+            .fill(visuals.extreme_bg_color)
+            .stroke(visuals.widgets.noninteractive.bg_stroke)
+            .inner_margin(egui::Margin { left: if band.is_some() { BAND as i8 } else { 0 }, ..egui::Margin::ZERO });
+        let shown = frame.show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.spacing_mut().item_spacing.y = 0.0;
+            egui::Frame::new().fill(title_fill).inner_margin(egui::Margin::symmetric(8, 4)).show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                if let Some(ink) = title_ink {
+                    ui.visuals_mut().override_text_color = Some(ink);
+                }
+                ui.horizontal(title);
+            });
+            if !dimmed {
+                egui::Frame::new().inner_margin(egui::Margin::symmetric(4, 0)).show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    body(ui);
+                });
+            }
+        });
+        if let Some(band) = band {
+            // Over the frame's outline too: the band against the title and the body, no gap.
+            let rect = shown.response.rect;
+            let width = BAND + visuals.widgets.noninteractive.bg_stroke.width;
+            let left = egui::Rect::from_min_max(rect.min, egui::pos2(rect.min.x + width, rect.max.y));
+            ui.painter().rect_filled(left, 0.0, band);
+        }
+        shown.response
+    })
+    .inner
+}

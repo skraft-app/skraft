@@ -620,3 +620,36 @@ fn a_type_change_starts_from_the_defaults_given() {
     };
     assert!(matches!(h.apply(wrong), Err(Error::Invalid(Refusal::MaterialLayer))));
 }
+
+#[test]
+fn a_part_fits_its_materials_standards() {
+    let sheet = MaterialSpec::Sheet { thicknesses: vec![15.0, 18.0], formats: vec![], allowances: Allowance2::default(), directed: false };
+    // Within the precision: 17.98 is 18.
+    assert_eq!(sheet.standard([600.0, 400.0, 17.98], 0.5), (StdDim::Thickness(18.0), Fit::Standard));
+    assert_eq!(sheet.standard([600.0, 400.0, 17.0], 0.5), (StdDim::Thickness(17.0), Fit::Off));
+    let bare = MaterialSpec::Sheet { thicknesses: vec![], formats: vec![], allowances: Allowance2::default(), directed: false };
+    assert_eq!(bare.standard([600.0, 400.0, 17.0], 0.5), (StdDim::Thickness(17.0), Fit::Undeclared));
+
+    // Solid wood: the smallest rough thickness above the part's plus its allowance.
+    let oak = MaterialSpec::Solid {
+        thicknesses: vec![27.0, 35.0, 45.0],
+        allowances: Allowance3 { thickness: 5.0, ..Default::default() },
+        directed: true,
+    };
+    assert_eq!(oak.standard([800.0, 60.0, 22.0], 0.5), (StdDim::Thickness(27.0), Fit::Standard));
+    assert_eq!(oak.standard([800.0, 60.0, 23.0], 0.5), (StdDim::Thickness(35.0), Fit::Standard));
+    assert_eq!(oak.standard([800.0, 60.0, 41.0], 0.5), (StdDim::Thickness(46.0), Fit::Off), "past the largest");
+
+    // A profile's section either way round, as declared.
+    let batten = MaterialSpec::Profile { sections: vec![[45.0, 70.0]], lengths: vec![], allowance: 0.0 };
+    assert_eq!(batten.standard([2000.0, 70.0, 45.0], 0.5), (StdDim::Section([45.0, 70.0]), Fit::Standard));
+    assert_eq!(batten.standard([2000.0, 45.0, 70.0], 0.5), (StdDim::Section([45.0, 70.0]), Fit::Standard));
+    assert_eq!(batten.standard([2000.0, 40.0, 40.0], 0.5), (StdDim::Section([40.0, 40.0]), Fit::Off));
+    assert_eq!(MaterialSpec::Generic.standard([1.0, 2.0, 3.0], 0.5), (StdDim::None, Fit::Standard));
+
+    // Added: then standard.
+    let added = sheet.with_standard(StdDim::Thickness(17.0));
+    let added = TypeSpec::Material(added).normalized().unwrap();
+    let TypeSpec::Material(added) = added else { unreachable!() };
+    assert_eq!(added.standard([600.0, 400.0, 17.0], 0.5).1, Fit::Standard);
+}

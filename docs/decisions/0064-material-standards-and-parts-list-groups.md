@@ -1,7 +1,8 @@
 # Material standards, typed by family and type; the parts list grouped by them
 
 - Status: accepted (2026-11-30; step 1 built: the typed items, their fields edited, the
-  defaults per type, OpenCutList's standards read from SketchUp files)
+  defaults per type, OpenCutList's standards read from SketchUp files; step 2 built 2026-12-01:
+  the parts list grouped)
 - Design: [Parts list](../ui/parts-list.md), [Palette and materials](../render/look.md#palette-and-materials),
   [Data model](../model/data-model.md)
 - Follows [0057](0057-materials-on-the-definition-typed-sources.md); ground for

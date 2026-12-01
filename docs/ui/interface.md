@@ -295,6 +295,11 @@ In `apps/skraft/src/kit/widgets.rs`:
 - **`option_button`** and **`segmented`**, the option bar's toggles and choices; a few values
   side by side elsewhere too (the theme in the preferences, the view framer's directions and
   lens). A segment can be disabled (`Segment::enabled`): dimmed, its tip saying why.
+- **A block of a list of groups** (`block.rs`): **`band_block`**, square cornered, framed on the cards' ground, a
+  band of a colour, if any, down its left edge (a group's category), its title row on a fainter ground,
+  then its body; its `BlockLook`: `Plain`, `Dimmed` (a group hidden: half opaque, its title
+  alone), `Strong` (its title row on the theme's dark, the title bar's ground and text, `style::title_bar_colors`: the block heading the others); the band against the title and the body, no gap; the parts
+  list's groups and summary ([Parts list](parts-list.md)).
 - **The choices among values listed** (`choice.rs`): **`ChoiceList`**, the one drop-down list,
   framed as the fields (their ground, their outline telling hovered and open, their height),
   the value shown in it (« — » for none), the kit's chevron at its right end; its values in a

@@ -548,3 +548,75 @@ impl Spec {
         true
     }
 }
+
+/// The dimension a part is grouped by in the parts list
+/// (docs/decisions/0064-material-standards-and-parts-list-groups.md): none (a generic
+/// material: the material alone), a thickness (a sheet's; solid wood's rough one), a section
+/// (a profile's, width × thickness as the standard is declared).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum StdDim {
+    None,
+    Thickness(f64),
+    Section([f64; 2]),
+}
+
+/// How a part's dimension fits its material's standards.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Fit {
+    /// One of them (or no dimension to fit).
+    Standard,
+    /// None of them: the part's group at its real dimension, flagged.
+    Off,
+    /// The material declares none: grouped by the real dimension, not flagged.
+    Undeclared,
+}
+
+impl MaterialSpec {
+    /// The standard a part of `dims` (length, width, thickness along its axes, mm) is cut
+    /// from, `tolerance` near (mm: the document's precision), and how it fits: a sheet's
+    /// thickness among its thicknesses; a profile's section among its sections, either way
+    /// round; solid wood's smallest rough thickness at least the part's plus its thickness
+    /// allowance — off past its largest.
+    pub fn standard(&self, dims: [f64; 3], tolerance: f64) -> (StdDim, Fit) {
+        let [_, width, thickness] = dims;
+        let near = |a: f64, b: f64| (a - b).abs() <= tolerance;
+        match self {
+            MaterialSpec::Generic => (StdDim::None, Fit::Standard),
+            MaterialSpec::Sheet { thicknesses, .. } => match thicknesses.iter().find(|t| near(**t, thickness)) {
+                Some(t) => (StdDim::Thickness(*t), Fit::Standard),
+                None if thicknesses.is_empty() => (StdDim::Thickness(thickness), Fit::Undeclared),
+                None => (StdDim::Thickness(thickness), Fit::Off),
+            },
+            MaterialSpec::Solid { thicknesses, allowances, .. } => {
+                let rough = thickness + allowances.thickness;
+                match thicknesses.iter().find(|t| **t >= rough - tolerance) {
+                    Some(t) => (StdDim::Thickness(*t), Fit::Standard),
+                    None if thicknesses.is_empty() => (StdDim::Thickness(rough), Fit::Undeclared),
+                    None => (StdDim::Thickness(rough), Fit::Off),
+                }
+            }
+            MaterialSpec::Profile { sections, .. } => {
+                let fits = |[w, t]: &[f64; 2]| (near(*w, width) && near(*t, thickness)) || (near(*w, thickness) && near(*t, width));
+                match sections.iter().find(|s| fits(s)) {
+                    Some(s) => (StdDim::Section(*s), Fit::Standard),
+                    None if sections.is_empty() => (StdDim::Section([width, thickness]), Fit::Undeclared),
+                    None => (StdDim::Section([width, thickness]), Fit::Off),
+                }
+            }
+        }
+    }
+
+    /// Itself with `dim` among its standards (a thickness, a section), as « Ajouter » does for
+    /// an off-standard group; unchanged for a dimension it does not hold.
+    pub fn with_standard(&self, dim: StdDim) -> MaterialSpec {
+        let mut out = self.clone();
+        match (&mut out, dim) {
+            (MaterialSpec::Sheet { thicknesses, .. } | MaterialSpec::Solid { thicknesses, .. }, StdDim::Thickness(t)) => {
+                thicknesses.push(t)
+            }
+            (MaterialSpec::Profile { sections, .. }, StdDim::Section(s)) => sections.push(s),
+            _ => {}
+        }
+        out
+    }
+}

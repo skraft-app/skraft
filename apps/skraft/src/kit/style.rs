@@ -291,6 +291,13 @@ fn title_bar_id(theme: egui::Theme) -> egui::Id {
     egui::Id::unique(("title_bar_tokens", theme == egui::Theme::Dark))
 }
 
+/// The title bar's ground and text in the shown theme (docs/ui/title-bar.md): the dark of the
+/// theme, for what heads others (a [`crate::kit::widgets::BlockLook::Strong`] block).
+pub fn title_bar_colors(ctx: &egui::Context) -> Option<(egui::Color32, egui::Color32)> {
+    let t = ctx.data(|d| d.get_temp::<TitleBarTokens>(title_bar_id(ctx.theme())))?;
+    Some((color(t.ground), color(t.text)))
+}
+
 /// Turns `style` into the title bar's: its dark ground, light text, separators and lit fill
 /// (docs/ui/title-bar.md). The popups it opens (menus, tips) keep the window's
 /// style.
