@@ -297,7 +297,7 @@ In `apps/skraft/src/kit/widgets.rs`:
 - **A block of a list of groups** (`block.rs`): **`band_block`**, square cornered, framed on the cards' ground, a
   band of a colour, if any, down its left edge (a group's category), its title row on a fainter ground,
   then its body; its `BlockLook`: `Plain`, `Dimmed` (a group hidden: half opaque, its title
-  alone), `Strong` (its title row on the theme's dark, the title bar's ground and text, `style::title_bar_colors`: the block heading the others); the band against the title and the body, no gap; the parts
+  alone), `Strong` (its title row on the theme's dark, the title bar's ground and text, `style::title_bar_colors`: the block heading the others); the band against the title and the body, no gap; a button in a title on the cards' ground, the title's being a button's at rest (`style::buttons_on_band`, a modal box's band too); the parts
   list's groups and summary ([Parts list](parts-list.md)).
 - **The choices among values listed** (`choice.rs`): **`ChoiceList`**, the one drop-down list,
   framed as the fields (their ground, their outline telling hovered and open, their height),

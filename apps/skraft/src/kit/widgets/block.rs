@@ -51,6 +51,8 @@ pub(crate) fn band_block(
                 ui.set_width(ui.available_width());
                 if let Some(ink) = title_ink {
                     ui.visuals_mut().override_text_color = Some(ink);
+                } else {
+                    crate::kit::style::buttons_on_band(ui);
                 }
                 ui.horizontal(title);
             });

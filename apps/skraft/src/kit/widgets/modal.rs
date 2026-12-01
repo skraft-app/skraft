@@ -99,9 +99,7 @@ impl ModalParts<'_> {
                 // The tools first: a long title is cut before them.
                 ui.allocate_ui_with_layout(row, egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.scope(|ui| {
-                        // On the band, whose ground is a button's at rest: the body's instead.
-                        let v = ui.visuals_mut();
-                        v.widgets.inactive.weak_bg_fill = v.window_fill;
+                        style::buttons_on_band(ui);
                         tools(ui);
                     });
                     ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
