@@ -35,6 +35,7 @@ icon!(MOVE_OUT, "move_out");
 icon!(EXPLODE, "explode");
 icon!(UNIQUE, "unique");
 icon!(EXTENTS, "extents");
+icon!(EXTENTS_SELECTION, "extents_selection");
 icon!(PERSPECTIVE, "perspective");
 icon!(ERASE, "erase");
 icon!(PAINT, "paint");
@@ -167,6 +168,7 @@ pub fn command(id: &str) -> Option<ImageSource<'static>> {
         "view.materials" => MATERIALS,
         "view.section" => SECTION,
         "view.zoom_extents" => EXTENTS,
+        "view.zoom_selection" => EXTENTS_SELECTION,
         "drawing.new_presentation" => PRESENTATION_ADD,
         "drawing.new_sheet" => SHEET_ADD,
         "drawing.make_composition" => COMPOSITION,

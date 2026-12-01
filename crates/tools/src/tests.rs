@@ -6641,6 +6641,64 @@ fn the_pivot_falls_back_on_what_is_open_or_aimed_at() {
 }
 
 #[test]
+fn zoom_selection_frames_the_selection_else_everything() {
+    use skraft_model::{Scope, Sign};
+    let mut e = top_editor(Document::new());
+    let small = draw_box(&mut e, DVec3::ZERO, DVec3::new(100.0, 100.0, 0.0), "100");
+    draw_box(&mut e, DVec3::new(5000.0, 0.0, 0.0), DVec3::new(5100.0, 100.0, 0.0), "100");
+    e.set_tool(ToolKind::Select);
+    let target = |e: &Editor| e.camera.eye + e.camera.forward() * e.camera.focus;
+    // How wide the box from `lo` to `hi` shows, in pixels.
+    let width = |e: &Editor, lo: DVec3, hi: DVec3| {
+        let (a, b) = (px(e, lo), px(e, hi));
+        (b.x - a.x).abs()
+    };
+    let (lo, hi) = (DVec3::ZERO, DVec3::new(100.0, 100.0, 100.0));
+    // Nothing selected: everything, as zoom extents does.
+    e.select(Vec::new());
+    e.zoom_extents();
+    let all = e.camera.clone();
+    e.zoom_selection();
+    assert_eq!(e.camera, all);
+    let far = width(&e, lo, hi);
+    // The small box selected (issue #22): framed, the view's direction kept, much closer.
+    e.select(vec![small]);
+    e.zoom_selection();
+    assert!(close(target(&e), DVec3::splat(50.0)), "{}", target(&e));
+    assert!((e.camera.forward() - all.forward()).length() < 1e-9);
+    assert!(width(&e, lo, hi) > 10.0 * far, "{} vs {far}", width(&e, lo, hi));
+    // One step of the views gone through.
+    assert!(e.previous_view());
+    assert_eq!(e.camera, all);
+    // A body of the part open selected: the body.
+    let op = Operation::AddBody {
+        target: EntityPath::root(small),
+        primitive: Primitive::Box { origin: DVec3::new(10.0, 10.0, 100.0), size: DVec3::new(20.0, 20.0, 20.0) },
+        placement: glam::DAffine3::IDENTITY,
+        sign: Sign::Positive,
+        scope: Scope::All,
+    };
+    let block = e.apply(op).unwrap().unwrap().bodies[0];
+    e.enter(small);
+    e.select(vec![block]);
+    e.zoom_selection();
+    assert!(close(target(&e), DVec3::new(20.0, 20.0, 110.0)), "{}", target(&e));
+}
+
+#[test]
+fn zoom_selection_frames_parts_selected_at_any_depth() {
+    let (mut e, asm, [a, _], _) = two_in_an_assembly();
+    e.zoom_extents();
+    // A part of the assembly selected under « Parts »: that part, not the assembly.
+    e.select_paths(vec![EntityPath::new(vec![asm], a)]);
+    let (lo, hi) = e.selection_bounds().unwrap();
+    assert!(close(lo, DVec3::ZERO) && close(hi, DVec3::new(100.0, 100.0, 18.0)), "{lo} {hi}");
+    e.zoom_selection();
+    let target = e.camera.eye + e.camera.forward() * e.camera.focus;
+    assert!(close(target, DVec3::new(50.0, 50.0, 9.0)), "{target}");
+}
+
+#[test]
 fn move_picks_first_by_a_click_a_rectangle_or_shift_clicks() {
     let (mut e, [b1, b2, b3]) = three_boards_editor();
     let none = Modifiers::default();

@@ -26,6 +26,19 @@ The top view and the front view:
 <!-- src: 2461b97c736d -->
 ![Front view](../images/en/view-03-front.png)
 
+<!-- src: 65d9a96cdd34 -->
+## Framing
+
+<!-- src: fa7efbea94ff -->
+“Zoom Extents” (Shift+Z) frames the whole model. “Zoom Selection” frames the selection only,
+without changing the view's direction: in a large model, it takes you straight to a small
+part. You find it in the view bar's ▾, the [“Command Palette”](palette.md), and by
+right-clicking a row of the “Navigator”, which picks that row if it is not selected already.
+With nothing selected, it is greyed out.
+
+<!-- src: db0c39891d4c -->
+![The cylinder framed by “Zoom Selection”](../images/en/view-05-zoom-selection.png)
+
 <!-- src: b099260c122a -->
 ## What the view shows
 

@@ -113,10 +113,25 @@ pub enum NavAction { Orbit, Pan, ZoomDrag, ZoomWindow, Recentre, ZoomExtents, Pr
   the view keeps its direction and fits the rectangle; a rectangle smaller than the drag
   threshold does nothing.
 - **Previous / next view**: a history of the camera, per document (the camera is per document,
-  [Several documents](file-tabs.md)). A view is pushed at the end of each navigation gesture, standard view or zoom
-  extents. Wheel zooms closer than 0.5 s to each other make one step. At most 50 views
+  [Several documents](file-tabs.md)). A view is pushed at the end of each navigation gesture, standard view, zoom
+  extents or zoom selection. Wheel zooms closer than 0.5 s to each other make one step. At most 50 views
   (`VIEWS_KEPT`); going
   back then navigating drops the views after it, as a browser does.
+
+## Zoom selection
+
+- **« Zoom étendu »** (`view.zoom_extents`, Shift+Z, and the styles' `ZoomExtents`) always
+  frames everything drawn, the selection ignored. On a sheet, it fits the sheet instead.
+- **« Zoom sélection »** (`view.zoom_selection`, no shortcut) frames the selection's bounds
+  (`Editor::selection_bounds`, world axes), the view's direction kept: the occurrences
+  selected, the bodies of the part open, or the parts selected at any depth under « Parts ».
+  Greyed with nothing selected and on a sheet. It is in the view bar's ▾, the ribbon's view
+  groups and the navigator rows' right-click menu, which selects the row first when it is
+  not in the selection. One step of the views gone through, as zoom extents.
+- **Why a command of its own** (issue #22): the selection often stays after a change, so a
+  zoom extents that framed it would no longer show everything at once, nor answer the gesture
+  every style binds to it. SolidWorks, Rhino and Blender keep the two apart too. No gesture
+  is bound to it yet.
 
 ## Priority to the button
 

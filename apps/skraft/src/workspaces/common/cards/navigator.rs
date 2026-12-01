@@ -1780,7 +1780,7 @@ fn flatten_button(ui: &mut egui::Ui) -> bool {
     crate::kit::widgets::MenuEntry::new(t!("common.flatten")).handle("navigator:menu:flatten").show(ui)
 }
 
-/// A navigator row's right-click menu: « Renommer » (the field a double-click opens, under the
+/// A navigator row's right-click menu: « Zoom sélection », « Renommer » (the field a double-click opens, under the
 /// key `rename`; with an occurrence name, under `own`, one entry for each name), what `move_out`
 /// adds (with its own separator), then « Aplatir » (`flatten`), « Éclater » where the row can be
 /// (`explodable`), « Effacer ». Opening it changes nothing; the commands act on the selection
@@ -1795,6 +1795,11 @@ fn row_menu(
     flatten: impl FnOnce(&mut egui::Ui, &mut Vec<Action>),
 ) {
     egui::Popup::context_menu(response).style(crate::kit::style::menu).show(|ui| {
+        if crate::kit::widgets::MenuEntry::new(t!("menu.view.zoom_selection")).handle("navigator:menu:zoom_selection").show(ui) {
+            actions.extend(select.take());
+            actions.push(Action::Command("view.zoom_selection"));
+        }
+        ui.separator();
         let names = match own {
             Some(own) => vec![
                 (t!("panel.navigator.rename_occurrence"), own, "rename_occurrence"),

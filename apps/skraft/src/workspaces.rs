@@ -72,10 +72,20 @@ pub const COMMON: &[&str] = &[
     "tool.select",
 ];
 
-const STANDARD_VIEWS: &[&str] = &["view.zoom_extents", "view.top", "view.front", "view.right", "view.back", "view.left", "view.iso"];
+const STANDARD_VIEWS: &[&str] =
+    &["view.zoom_extents", "view.zoom_selection", "view.top", "view.front", "view.right", "view.back", "view.left", "view.iso"];
 /// …and « Capturer » after them, in Modelling (docs/ui/capture.md).
-const VIEWS_AND_CAPTURE: &[&str] =
-    &["view.zoom_extents", "view.top", "view.front", "view.right", "view.back", "view.left", "view.iso", "tool.capture"];
+const VIEWS_AND_CAPTURE: &[&str] = &[
+    "view.zoom_extents",
+    "view.zoom_selection",
+    "view.top",
+    "view.front",
+    "view.right",
+    "view.back",
+    "view.left",
+    "view.iso",
+    "tool.capture",
+];
 
 /// Every workspace, the first the one a document opens in. Drawing and a cut list are planned
 /// (decision 0047).

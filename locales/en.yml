@@ -154,6 +154,7 @@ menu:
     left: "Left"
     iso: "Iso"
     zoom_extents: "Zoom Extents"
+    zoom_selection: "Zoom Selection"
     home: "Start Page"
     next_tab: "Next Tab"
     previous_tab: "Previous Tab"

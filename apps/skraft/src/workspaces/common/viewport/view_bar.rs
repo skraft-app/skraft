@@ -20,6 +20,7 @@ const STANDARD_VIEWS: [&str; 6] = ["view.top", "view.front", "view.right", "view
 pub const COMMANDS: &[&str] = &[
     VIEWS,
     "view.zoom_extents",
+    "view.zoom_selection",
     "view.parallel",
     "view.xray",
     "view.hide_rest_of_model",

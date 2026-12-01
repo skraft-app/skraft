@@ -169,6 +169,7 @@ pub const COMMANDS: &[Command] = &[
     c("view.left", || t!("menu.view.left"), M::View, Some("Cmd+5")),
     c("view.iso", || t!("menu.view.iso"), M::View, Some("Cmd+6")),
     g("view.zoom_extents", || t!("menu.view.zoom_extents"), M::View, Some("Shift+Z")),
+    c("view.zoom_selection", || t!("menu.view.zoom_selection"), M::View, None),
     // The start page, the documents staying open (also a click on the title bar's mark).
     g("view.home", || t!("menu.view.home"), M::View, None),
     // Ctrl+Tab and Ctrl+Shift+Tab too, whatever these are given ([`crate::app`]).
