@@ -34,6 +34,10 @@ couleur, que le logiciel de découpe (le slicer) déplace ou oriente à part ; l
 sont en millimètres. Le STL met tout dans un seul maillage, sans couleur ; les logiciels de
 découpe le lisent en millimètres.
 
+La boîte rouvre sur le format du dernier export. Le menu « Préréglages » garde des formats
+nommés (« STL pour l'imprimante », « SKP pour le client ») à reprendre d'un clic, et « Mes valeurs
+par défaut ».
+
 ![La boîte « Exporter »](../images/fr/files-03-export.png)
 
 ## Les onglets
