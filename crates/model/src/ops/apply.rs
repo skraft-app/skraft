@@ -135,6 +135,16 @@ impl Document {
                 m.spec.set_type(spec);
                 Ok(Outcome::default())
             }
+            Operation::SetMaterialRates { material, rates } => {
+                if !rates.is_valid() {
+                    return Err(Error::Invalid(Refusal::BadMaterialSpec));
+                }
+                let m = self.materials.get_mut(material).ok_or(Error::NotFound(*material))?;
+                if !m.spec.set_rates(rates.clone()) {
+                    return Err(Error::Invalid(Refusal::MaterialLayer));
+                }
+                Ok(Outcome::default())
+            }
             Operation::SetMaterialSpec { material, spec } => {
                 let spec = self.checked_spec(spec.clone())?;
                 let m = self.materials.get_mut(material).ok_or(Error::NotFound(*material))?;

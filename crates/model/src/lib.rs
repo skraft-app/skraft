@@ -29,10 +29,10 @@ mod tests;
 pub use clipboard::BodyFragment;
 pub use dimensions::{Anchor, DIM_TEXT_MM, DIM_TEXT_RANGE, DimKind, Dimension, Entity, Found, Orient, part_names};
 pub use document::{
-    Allowance2, Allowance3, Assembly, Behavior, BlendMode, Body, BodyDef, BodyGroup, BodySource, Catalog, Component, ComponentKind,
-    CoveringSpec, Document, EntityPath, Family, FinishSpec, Fit, Guide, GuidePath, GuideShape, Id, Listed, MAX_DEPTH, Material,
-    MaterialKind, MaterialSpec, Nature, Occurrence, Part, PlacedGuide, PlacedPart, RawCache, RawCell, Seen, Sign, Source, Spec, StdDim,
-    StretchMask, Texture, TypeSpec, name_base,
+    Allowance2, Allowance3, Assembly, AtStd, Behavior, BlendMode, Body, BodyDef, BodyGroup, BodySource, Catalog, Component, ComponentKind,
+    CoveringSpec, Density, Document, EntityPath, Family, FinishSpec, Fit, Guide, GuidePath, GuideShape, Id, Listed, MAX_DEPTH, MassUnit,
+    Material, MaterialKind, MaterialSpec, Nature, Occurrence, Part, Per, PlacedGuide, PlacedPart, Price, Rated, Rates, RawCache, RawCell,
+    Seen, Sign, Source, Spec, Std, StdDim, StretchMask, Texture, TypeSpec, name_base,
 };
 pub use drawing::{
     Border, Composition, Container, Corner, Crop, Direction, Drawing, Element, ElementKind, FieldOn, Frame, Look, Paper, Perspective,
@@ -52,7 +52,7 @@ pub use ops::{Applied, BodiesTo, Boolean, MAX_ARRAY, NodeRaw, Operation, Outcome
 pub use paint::{Coat, compose};
 pub use profile::BodyProfile;
 pub use props::{EntityKind, PropDef, PropTarget, Props, Value, ValueKind};
-pub use settings::{APPROX, Display, LengthUnit, Section, Settings, Units};
+pub use settings::{APPROX, Currency, Display, LengthUnit, Section, Settings, Units};
 use skraft_i18n::t;
 pub use skraft_kernel as kernel;
 pub use skraft_kernel::Primitive;

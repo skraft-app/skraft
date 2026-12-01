@@ -454,7 +454,7 @@ impl Document {
                 return Err(Error::File(FileError::UnknownMaterial(*id)));
             }
             // Its type's values (docs/decisions/0064-material-standards-and-parts-list-groups.md).
-            if m.spec.type_spec().normalized().is_none() {
+            if m.spec.type_spec().normalized().is_none() || m.spec.rates().is_some_and(|r| !r.is_valid()) {
                 return Err(Error::File(FileError::BadMaterialId(*id)));
             }
         }
