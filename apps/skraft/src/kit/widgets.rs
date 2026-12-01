@@ -27,7 +27,7 @@ pub(crate) use field::{Field, FieldLook, cut_label, field_stroke, framed_field, 
 pub(crate) use form::{Form, FormField, FormNumber, FormValue, form, form_number, warning_box};
 pub(crate) use keypad::{KeypadAct, keypad};
 pub(crate) use menu::{MenuEntry, PinEvent, PinItem, PinMenu, PinTexts, command_item, is_toggle, pin_list, pin_menu, unpin_menu};
-pub(crate) use modal::{ModalBox, ModalParts};
+pub(crate) use modal::{FORM_WIDTH, ModalBox, ModalParts};
 pub(crate) use preset::{ActionBox, BoxAnswer, BoxPart, PresetMenu};
 pub(crate) use segmented::{Segment, segmented, segmented_field, segmented_sized};
 pub(crate) use table::{FormColumn, FormTable, TableEvent};

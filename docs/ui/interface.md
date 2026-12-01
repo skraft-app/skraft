@@ -395,8 +395,9 @@ Every modal box is a `kit::widgets::ModalBox`, drawn in parts, from its top (`Mo
   `ActionBox::message`).
 - **`foot`**: under a line, the buttons, those closing the box against its right edge.
 
-The same margin on every side of the band, the body and the foot. No ✕ (« Annuler » does it),
-not movable. Two kinds:
+One margin on every side of the band and of the foot, a wider one around the body. The boxes of
+settings (an action's, « Empreindre »'s) have one width, `FORM_WIDTH`. No ✕ (« Annuler » does
+it), not movable. Two kinds:
 
 | | A form (`form`) | A question (`question`) |
 |---|---|---|
@@ -418,8 +419,8 @@ form lost what was typed.
 A modal box's form is drawn by `kit::widgets::form`, which keeps every room between its parts:
 the caller adds none (`add_space`).
 
-- **Two columns** (`Form::row`): the labels, one width in every form, **against the fields**,
-  which all start at the same place. A list and a segmented control fill the fields' column; a
+- **Two columns** (`Form::row`): the labels, a third of the form's width, **against the
+  fields**, which all start at the same place, from a tab to another too. A list and a segmented control fill the fields' column; a
   number has one width, its unit within its field.
 - **Sections** (`section`, a title over a line) when there are two groups or more; none in a
   short form.

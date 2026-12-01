@@ -5,7 +5,7 @@ use skraft_i18n::t;
 use super::button::{Confirm, TextButton, confirm_buttons};
 use super::field::{FieldLook, live_field};
 use super::menu::MenuEntry;
-use super::modal::ModalBox;
+use super::modal::{FORM_WIDTH, ModalBox};
 use crate::kit::style::Tip;
 use crate::presets::{PresetEvent, Source, name_refusal};
 
@@ -207,7 +207,7 @@ impl<'a> ActionBox<'a> {
             id,
             title: title.into(),
             subject: None,
-            width: 440.0,
+            width: FORM_WIDTH,
             run: run.into(),
             run_enabled: true,
             side: None,
