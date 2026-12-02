@@ -3495,6 +3495,7 @@ name = "skraft-tools"
 version = "0.0.10"
 dependencies = [
  "glam",
+ "image",
  "pollster",
  "serde",
  "serde_json",
