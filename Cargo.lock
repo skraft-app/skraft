@@ -3469,7 +3469,7 @@ dependencies = [
 [[package]]
 name = "skraft-packing"
 version = "0.1.0"
-source = "git+https://github.com/skraft-app/skraft-packing?rev=0125f0d117e6e48cf8cbb37d32bee602c4b0a12f#0125f0d117e6e48cf8cbb37d32bee602c4b0a12f"
+source = "git+https://github.com/skraft-app/skraft-packing?rev=8ce20cd15bf9d119844a4039bbbc2c35114cb5a3#8ce20cd15bf9d119844a4039bbbc2c35114cb5a3"
 
 [[package]]
 name = "skraft-render"

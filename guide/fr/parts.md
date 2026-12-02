@@ -68,7 +68,9 @@ Le titre du tableau d'un panneau ou d'un profilé porte le bouton « Calepinage 
 d'abord les réglages du plan de ce groupe :
 
 - le type : « Guillotine », des pièces débitées dans un panneau par des coupes qui le traversent,
-  ou « Barre », des longueurs dans des barres (un profilé, ou un panneau débité en bandes) ;
+  « Rectangle », des pièces posées librement sur le panneau, découpées sans le traverser (une
+  CNC, un laser), ou « Barre », des longueurs dans des barres (un profilé, ou un panneau débité
+  en bandes) ;
 - l'onglet « Matériau » : les « Panneaux standards » ou les « Barres standards » à utiliser, une
   ligne par taille, et combien il y en a (vide : autant qu'il faut). Cliquer une ligne pour
   changer de taille ; « + » et « − » ajoutent et retirent une ligne. Puis les « Chutes de
@@ -93,7 +95,9 @@ gardées, les coupes et, si la matière a un prix, le coût. Puis chaque panneau
 à l'échelle : ses pièces avec leur lettre (celle de la colonne « N° ») et leurs cotes de débit,
 ses chutes gardées hachurées. Les panneaux identiques ne sont dessinés qu'une fois, avec leur
 nombre. Un clic sur une pièce la sélectionne dans la vue. Dans la barre de titre du plan,
-« Calepinage » rouvre les réglages pour un autre plan et « Fermer » ramène à la liste.
+« Calepinage » rouvre les réglages pour un autre plan et « Fermer » ramène à la liste. En
+« Rectangle », le plan ne dit que où poser les pièces : ni coupes ni chutes, le chemin de l'outil
+est l'affaire de la FAO.
 
 Le plan part des formats de la matière et de ses prix ([Les matières](materials.md)). Il est
 calculé une fois : rouvert sans que ses pièces ni ses réglages aient changé, il s'affiche

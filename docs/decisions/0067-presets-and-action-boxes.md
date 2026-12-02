@@ -1,7 +1,8 @@
 # Presets and action boxes: an action's settings asked before it runs, kept by name
 
 - Status: proposed (2026-12-01; step 1 built: the presets, the layers, the kit's action box
-  and presets' menu; step 2 built: the cutting plan's box, its problem type; step 3 built: the export box; step 4 built: the material types' defaults)
+  and presets' menu; step 2 built: the cutting plan's box, its problem type; step 3 built: the export box; step 4 built: the material types' defaults; 2026-12-02:
+  « Rectangle » in the box, its solver `skraft-packing`'s decision 0003)
 - Design: [Presets and action boxes](../ui/presets.md), [Interface](../ui/interface.md#widgets), [Parts
   list](../ui/parts-list.md) (the cutting plan's box), [Export](../io/export.md)
 - Amends [0066](0066-cutting-plans-in-the-parts-list.md)'s step 3 (the plan's settings: a box
@@ -113,8 +114,8 @@ type**, OpenCutList's four —
 - « Barre »: lengths on bars (`skraft-packing`'s `linear`, built);
 - « Guillotine »: rectangles on sheets, every cut through the piece, in stages (`sheet`,
   built);
-- « Rectangle »: rectangles on sheets placed freely, not cut through (a CNC, a laser; no solver
-  yet);
+- « Rectangle »: rectangles on sheets placed freely, not cut through (a CNC, a laser;
+  `rectangle`, built: guillotine plans for now, `skraft-packing`'s decision 0003);
 - « Imbriqué »: the parts' true outlines nested on sheets, turned and mirrored as allowed (a
   CNC; no solver yet, and it needs the parts' outlines from the kernel).
 
@@ -124,7 +125,8 @@ is chosen (the guillotine's stages, first cuts, offcuts kept at a length and a w
 offcuts kept at a length; the rectangle's offcut mode; the nesting's rotations allowed, its
 mirroring, its offcut mode). **A type without a solver is not offered**: « Rectangle » and
 « Imbriqué » enter the box with their solvers, each with its own decision, their settings then
-added to the object (an option added: the layers give it its value).
+added to the object (an option added: the layers give it its value). « Rectangle » came in with
+no setting of its own: its offcut mode waits for its solver's offcuts (0003's step 2).
 
 **One settings object holds the type and every type's settings** (`CuttingSettings { problem,
 kerf, trim, bars: Bars { .. }, guillotine: Guillotine { .. }, .. }`, later `rectangle`,

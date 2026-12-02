@@ -6,6 +6,7 @@
 
 use serde::{Deserialize, Serialize};
 use skraft_packing::linear::{LinearInstance, LinearItem, LinearStock};
+use skraft_packing::rectangle::RectangleInstance;
 use skraft_packing::sheet::{FirstCuts as SolverFirstCuts, SheetInstance, SheetItem, SheetStock};
 use skraft_packing::{Cost, Length};
 
@@ -48,13 +49,16 @@ pub struct ShelfOffcut {
 }
 
 /// How a group is cut: its problem type (decision 0067, OpenCutList's `problem_type`).
-/// « Rectangle » and « Imbriqué » come with their solvers.
+/// « Imbriqué » comes with its solver.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Problem {
     /// Rectangles on sheets, every cut through the piece, in stages.
     #[default]
     Guillotine,
+    /// Rectangles laid freely on sheets, not cut through: a CNC router's, a laser's
+    /// (`skraft-packing`'s decision 0003: guillotine plans in any number of stages for now).
+    Rectangle,
     /// Lengths on bars: a profile's, or a sheet's strips.
     Bars,
 }
@@ -191,10 +195,11 @@ impl Document {
 }
 
 /// The problem types a material's group can take, its first the one it falls to: a sheet's
-/// « Guillotine » and « Barre » (strips), a profile's « Barre »; none for the others.
+/// « Guillotine », « Rectangle » and « Barre » (strips), a profile's « Barre »; none for the
+/// others.
 pub fn problems(kind: &MaterialSpec) -> &'static [Problem] {
     match kind {
-        MaterialSpec::Sheet { .. } => &[Problem::Guillotine, Problem::Bars],
+        MaterialSpec::Sheet { .. } => &[Problem::Guillotine, Problem::Rectangle, Problem::Bars],
         MaterialSpec::Profile { .. } => &[Problem::Bars],
         _ => &[],
     }
@@ -210,6 +215,7 @@ pub fn problem_of(kind: &MaterialSpec, asked: Problem) -> Option<Problem> {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Instance {
     Sheets { instance: SheetInstance, rows: Vec<usize> },
+    Rectangle { instance: RectangleInstance, rows: Vec<usize> },
     Bars { instance: LinearInstance, rows: Vec<usize> },
 }
 
@@ -242,7 +248,7 @@ pub fn instance(doc: &Document, group: &Group, settings: &CuttingSettings, toler
     let mut rows = Vec::new();
     let problem = problem_of(kind, settings.problem).ok_or(NoPlan::NotCut)?;
     match (kind, *dim, problem) {
-        (MaterialSpec::Sheet { formats, directed, .. }, StdDim::Thickness(t), Problem::Guillotine) => {
+        (MaterialSpec::Sheet { formats, directed, .. }, StdDim::Thickness(t), Problem::Guillotine | Problem::Rectangle) => {
             let mut items = Vec::new();
             for (k, r) in group.rows.iter().enumerate() {
                 let [l, w, _] = r.dims.ok_or(NoPlan::Pending)?;
@@ -272,6 +278,18 @@ pub fn instance(doc: &Document, group: &Group, settings: &CuttingSettings, toler
             }));
             if stock.is_empty() {
                 return Err(NoPlan::NoStock);
+            }
+            if problem == Problem::Rectangle {
+                // No setting of its own yet: the plan leaving the largest offcut, as the
+                // guillotine's default (its offcuts are `skraft-packing`'s decision 0003, step 2).
+                let instance = RectangleInstance {
+                    stock,
+                    spacing: tenths(settings.spacing),
+                    margin: tenths(settings.margin),
+                    keep: Some((0, 0)),
+                    items,
+                };
+                return Ok(Instance::Rectangle { instance, rows });
             }
             let instance = SheetInstance {
                 stock,
@@ -407,6 +425,13 @@ mod tests {
         let stock: Vec<_> = bars.stock.iter().map(|s| (s.length, s.copies, s.cost)).collect();
         assert_eq!(stock, [(24400, Some(3), None)]);
         assert_eq!(bars.keep, Some(0));
+        // Laid freely, the same parts and formats, the spacing and the margin.
+        let free = CuttingSettings { problem: Problem::Rectangle, ..CuttingSettings::default() };
+        let Ok(Instance::Rectangle { instance: rect, .. }) = super::instance(h.document(), &group, &free, 0.5) else { panic!("rectangle") };
+        assert_eq!((&rect.items, &rect.stock, rect.spacing, rect.margin), (&instance.items, &instance.stock, 32, 100));
+        let plan = skraft_packing::rectangle::solve(&rect).unwrap();
+        skraft_packing::rectangle::check(&rect, &plan).unwrap();
+        assert_eq!(plan.sheets.len(), 1);
         let none = CuttingSettings { problem: Problem::Bars, ..CuttingSettings::default() };
         assert_eq!(instance_err(h.document(), &group, &none), Some(NoPlan::NoStock), "no length given");
         // The solver plans it: one sheet takes the three parts.
@@ -468,6 +493,8 @@ mod tests {
         assert_eq!(problem_of(&sheet, Problem::Bars), Some(Problem::Bars));
         let profile = MaterialSpec::Profile { sections: Vec::new(), lengths: Vec::new(), allowance: 0.0 };
         assert_eq!(problem_of(&profile, Problem::Guillotine), Some(Problem::Bars));
+        assert_eq!(problem_of(&profile, Problem::Rectangle), Some(Problem::Bars));
+        assert_eq!(problem_of(&sheet, Problem::Rectangle), Some(Problem::Rectangle));
         // Older settings without a type nor a type's struct read with their defaults.
         let read: CuttingSettings = serde_json::from_str(r#"{"spacing": 4.0}"#).unwrap();
         assert_eq!((read.problem, read.spacing, read.guillotine.stages), (Problem::Guillotine, 4.0, Some(3)));
