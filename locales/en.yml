@@ -812,7 +812,7 @@ parts_list:
     again_tip: "Compute the plan again, its settings first"
     open: "Cutting plan"
     open_tip: "This group's cutting plan"
-    back: "‹ List"
+    back: "Back"
     back_tip: "Back to the parts list"
     title: "Cutting plan · %{group}"
     computing: "Computing the plan"
@@ -2120,6 +2120,9 @@ gallery:
     turned: "Turned text"
     card: "A card"
     section: "A section"
+    slide: "A face over it"
+    slide_open: "Open"
+    slide_back: "Back"
 
 guide_site:
   title: "Skraft guide"

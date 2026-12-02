@@ -267,7 +267,7 @@ pub fn window_title_frame(ctx: &egui::Context) -> egui::Frame {
     egui::Frame::window(&style).fill(style.visuals.widgets.open.weak_bg_fill)
 }
 
-/// `ui`'s framed buttons on a band (a modal box's, a block's title): the band's ground is a
+/// `ui`'s framed buttons on a band (a modal box's, a block's title, a card's): the band's ground is a
 /// button's at rest, only its label would show; the cards' ground instead.
 pub fn buttons_on_band(ui: &mut egui::Ui) {
     let v = ui.visuals_mut();

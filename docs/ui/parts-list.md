@@ -144,10 +144,11 @@ la matière »** chooses the material and closes the box. Its « Préréglages �
 the stock (`PROJECT_KEYS`: the formats, the strips' bars, the shelf).
 
 Its plan **slides over the list** from the right in 0.2 s, as
-OpenCutList's slides (both drawn meanwhile, the plan on the card's ground over the list): « ‹
-Liste » (`parts_list_plan:back`), its title (« Calepinage · CP Bouleau / 18 ») and « Relancer »
-(`parts_list_plan:again`: its box again, on the settings it was computed with); back, it
-slides out to the right and the list is where it was; the 3D view stays beside it. The plan (`plan.rs`) is the solver's, for the
+OpenCutList's slides, **its title bar over the card's** (`kit::widgets::card_slide`, decision
+0068: both drawn meanwhile, the card's frame and size kept): its title (« Calepinage · CP Bouleau
+/ 18 »), then at the bar's right end « Relancer… » (`parts_list_plan:again`: its box again, on
+the settings it was computed with) and « Retour » (`parts_list_plan:back`); back, it slides out
+to the right and the list is where it was; the 3D view stays beside it. The plan (`plan.rs`) is the solver's, for the
 group's instance with its settings (the document's, else the user's defaults), its rows in their
 group's order; **computed off the UI thread** (a thread on desktop, « Calcul du plan » meanwhile;
 at once on the web for now, the kernel worker's later), **cached** per document under the key of

@@ -70,6 +70,7 @@ const NOT_IN_GALLERY: &[&str] = &[
     "PinEvent",
     "OPTION_HEIGHT",
     "Form",
+    "HEAD_PAD",
     "VEIL_RADIUS",
     "BADGE",
     "RENAMING",

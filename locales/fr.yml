@@ -897,7 +897,7 @@ parts_list:
     again_tip: "Calculer le plan de nouveau, ses réglages d'abord"
     open: "Calepinage"
     open_tip: "Le plan de débit de ce groupe"
-    back: "‹ Liste"
+    back: "Retour"
     back_tip: "Revenir à la liste des pièces"
     title: "Calepinage · %{group}"
     computing: "Calcul du plan"
@@ -2323,6 +2323,9 @@ gallery:
     turned: "Texte tourné"
     card: "Une carte"
     section: "Une section"
+    slide: "Une face par-dessus"
+    slide_open: "Ouvrir"
+    slide_back: "Retour"
 
 # The user guide as a web site, around its pages (apps/guide-site, docs/guide.md#on-the-web).
 guide_site:

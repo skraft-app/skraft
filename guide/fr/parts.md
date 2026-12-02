@@ -93,7 +93,7 @@ et, si la matière a un prix, le coût. Puis chaque panneau ou barre, dessiné �
 pièces avec leur lettre (celle de la colonne « N° ») et leurs cotes de débit, ses chutes gardées
 hachurées. Les panneaux identiques ne sont dessinés qu'une fois, avec leur nombre. Un clic sur
 une pièce la sélectionne dans la vue. « Relancer » rouvre les réglages pour un autre plan ;
-« ‹ Liste » ramène à la liste.
+« Retour » ramène à la liste.
 
 Le plan part des formats de la matière et de ses prix ([Les matières](materials.md)). Il est
 calculé une fois : rouvert sans que ses pièces ni ses réglages aient changé, il s'affiche

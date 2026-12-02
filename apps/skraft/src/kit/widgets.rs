@@ -5,6 +5,7 @@ use crate::kit::icons;
 
 mod block;
 mod button;
+mod card;
 mod choice;
 pub(crate) mod color;
 mod field;
@@ -22,6 +23,7 @@ pub(crate) use button::{
     Confirm, IconButton, LabelButton, Look, MenuFace, OPTION_HEIGHT, TextButton, VEIL_RADIUS, bar_menu, confirm_buttons, menu_open,
     option_button, veil,
 };
+pub(crate) use card::{Face, HEAD_PAD, card_slide, card_title};
 pub(crate) use choice::{ChoiceList, choice_field, choice_field_handled, choice_item};
 pub(crate) use field::{Field, FieldLook, cut_label, field_stroke, framed_field, live_field, rename_field};
 pub(crate) use form::{Form, FormField, FormValue, form, warning_box};

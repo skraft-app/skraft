@@ -14,12 +14,12 @@ use crate::commands::CommandView;
 use crate::kit::style::{self, BAR_BUTTON, BAR_ICON, Tip};
 use crate::kit::widgets::color::{Rgb, color_box, paint_swatch};
 use crate::kit::widgets::{
-    ActionBox, BlockLook, BoxAnswer, ChoiceList, Field, FieldLook, Fold, FormField, FormValue, IconButton, Keycaps, LabelButton, Look,
-    MenuEntry, MenuFace, ModalBox, PinEvent, PinItem, PinMenu, PinTexts, PresetMenu, RENAMING, Segment, SizeEvent, SizeRow, SizeTexts,
-    TextButton, Tick, TreeLine, badge, badge_button, band_block, bar_menu, choice_bar, choice_field, choice_item, command_item,
-    confirm_buttons, cut_label, form, framed_field, key_toggle, keycaps, keypad, linked_badge, linked_mark, live_field, option_button,
-    picture_badge, pin_list, pin_menu, rename_field, segmented, segmented_sized, size_input, size_list, start_rename, tick, tree_line,
-    tree_row, unpin_menu, warning, warning_box,
+    ActionBox, BlockLook, BoxAnswer, ChoiceList, Face, Field, FieldLook, Fold, FormField, FormValue, IconButton, Keycaps, LabelButton,
+    Look, MenuEntry, MenuFace, ModalBox, PinEvent, PinItem, PinMenu, PinTexts, PresetMenu, RENAMING, Segment, SizeEvent, SizeRow,
+    SizeTexts, TextButton, Tick, TreeLine, badge, badge_button, band_block, bar_menu, card_slide, card_title, choice_bar, choice_field,
+    choice_item, command_item, confirm_buttons, cut_label, form, framed_field, key_toggle, keycaps, keypad, linked_badge, linked_mark,
+    live_field, option_button, picture_badge, pin_list, pin_menu, rename_field, segmented, segmented_sized, size_input, size_list,
+    start_rename, tick, tree_line, tree_row, unpin_menu, warning, warning_box,
 };
 use crate::kit::{icons, overlay, search};
 use crate::window::ribbon::{Corners, tab_strip};
@@ -1070,6 +1070,35 @@ fn frames(ui: &mut egui::Ui) {
                 style::hover_card(ui, frame, window_id().with("hover_card"), |ui| ui.label(&card))
             });
         });
+    });
+    entry(ui, "card_title · card_slide · Face", |ui| {
+        let open_id = window_id().with("card_slide");
+        let mut open = ui.data(|d| d.get_temp::<bool>(open_id)).unwrap_or(false);
+        let frame = style::card_frame(ui.style());
+        let m = frame.total_margin();
+        let inner = egui::vec2(width(3), 96.0) - m.sum();
+        let header = ui.spacing().interact_size.y;
+        frame.show(ui, |ui| {
+            ui.set_min_size(inner);
+            ui.set_max_size(inner);
+            let content = ui.max_rect();
+            let rect = egui::Rect::from_min_max(content.min - egui::vec2(m.left, m.top), content.max + egui::vec2(m.right, m.bottom));
+            card_slide(ui, window_id().with("card_slide_t"), rect, open, |ui, card, face| {
+                let (head, _) = ui.allocate_exact_size(egui::vec2(inner.x, header), egui::Sense::hover());
+                let (title, tool, opens) = match face {
+                    Face::Under => (t!("gallery.sample.card"), t!("gallery.sample.slide_open"), true),
+                    Face::Over => (t!("gallery.sample.slide"), t!("gallery.sample.slide_back"), false),
+                };
+                card_title(ui, card, head, &title, false, true, |ui| {
+                    let r = TextButton::new(tool).small().show(ui);
+                    crate::kit::handles::publish(|| format!("gallery:card_slide:{}", if opens { "open" } else { "back" }), r.rect);
+                    if r.clicked() {
+                        open = opens;
+                    }
+                });
+            });
+        });
+        ui.data_mut(|d| d.insert_temp(open_id, open));
     });
     entry(ui, "style::settings_section · settings_grid", |ui| {
         style::settings_section(ui, &t!("gallery.sample.section"));
