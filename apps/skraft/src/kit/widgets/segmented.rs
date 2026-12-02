@@ -116,8 +116,8 @@ const BAR_ICON_GAP: f32 = 6.0;
 
 /// The choice that commands a whole box (a cutting plan's type), as OpenCutList's: `label`
 /// faint, then blocks of one width, each its icon and its label, the ends rounded, the chosen
-/// one on the theme's dark; all of it centred across `ui`, its blocks narrower when they do not
-/// fit. The index of one clicked other than the chosen one, each published as
+/// one on the theme's dark; the blocks centred across `ui`, the label before them, the blocks
+/// narrower when they do not fit beside it. The index of one clicked other than the chosen one, each published as
 /// `handle(index)`.
 pub(crate) fn choice_bar(
     ui: &mut egui::Ui,
@@ -133,11 +133,12 @@ pub(crate) fn choice_bar(
     let lead = label.size().x + BAR_LABEL_GAP;
     let n = segments.len().max(1);
     let gaps = BAR_GAP * (n - 1) as f32;
-    let each = ((across.width() - lead - gaps) / n as f32).clamp(0.0, BAR_BLOCK);
+    // Centred, the label's room kept on both sides.
+    let each = ((across.width() - 2.0 * lead - gaps) / n as f32).clamp(0.0, BAR_BLOCK);
     let width = each * n as f32 + gaps;
-    let left = across.center().x - (lead + width) / 2.0;
-    ui.painter().galley(egui::pos2(left, across.center().y - label.size().y / 2.0), label, v.weak_text_color());
-    let row = egui::Rect::from_min_size(egui::pos2(left + lead, across.top()), egui::vec2(width, BAR_HEIGHT));
+    let left = across.center().x - width / 2.0;
+    ui.painter().galley(egui::pos2(left - lead, across.center().y - label.size().y / 2.0), label, v.weak_text_color());
+    let row = egui::Rect::from_min_size(egui::pos2(left, across.top()), egui::vec2(width, BAR_HEIGHT));
     // In the dark theme that dark would not tell from the band: the text's and the ground's
     // swapped.
     let (dark, light) = match crate::kit::style::title_bar_colors(ui.ctx()) {

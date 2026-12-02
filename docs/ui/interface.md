@@ -287,7 +287,8 @@ In `apps/skraft/src/kit/widgets.rs`:
   a number's unit in its field's frame (`FieldLook::unit`). Its sizes (`size.rs`): **`size_list`**,
   sizes and their quantities, and **`size_input`**, a size alone. **`choice_bar`**, the choice
   that commands a whole box, in its band: blocks of one width, each its icon and its label, the
-  chosen one on the theme's dark (its text's ink in the dark theme), centred with its label.
+  chosen one on the theme's dark (its text's ink in the dark theme), the blocks centred across
+  the box, its label before them.
 - **`warning_box`**, a warning in a box tinted with the error colour (« Empreindre »'s
   confirmation).
 - **`overlay::leader`**, a figure's leader to its text — a dot, a slant, a short shelf —, in
