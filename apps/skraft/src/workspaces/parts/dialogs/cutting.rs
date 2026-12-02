@@ -280,10 +280,10 @@ impl Dialog {
 
     /// The problem type, the types the group cannot take greyed.
     fn problem_row(&mut self, ui: &mut egui::Ui) {
-        const ALL: [Problem; 2] = [Problem::Bars, Problem::Guillotine];
-        let labels = [t!("cutting.problem.bars"), t!("cutting.problem.guillotine")];
-        let icons = [icons::CUTTING_BARS, icons::CUTTING_GUILLOTINE];
-        let tips = [t!("cutting.problem.bars_tip"), t!("cutting.problem.guillotine_tip")];
+        const ALL: [Problem; 3] = [Problem::Bars, Problem::Guillotine, Problem::Rectangle];
+        let labels = [t!("cutting.problem.bars"), t!("cutting.problem.guillotine"), t!("cutting.problem.rectangle")];
+        let icons = [icons::CUTTING_BARS, icons::CUTTING_GUILLOTINE, icons::CUTTING_RECTANGLE];
+        let tips = [t!("cutting.problem.bars_tip"), t!("cutting.problem.guillotine_tip"), t!("cutting.problem.rectangle_tip")];
         let segments: Vec<Segment> = ALL
             .iter()
             .zip(icons)
@@ -301,7 +301,8 @@ impl Dialog {
         }
     }
 
-    /// « Configuration »: the spacing and the margin, then the plan's settings, the type's own.
+    /// « Configuration »: the spacing and the margin, then the plan's settings, the type's own
+    /// (« Rectangle » has none yet).
     fn config_tab(&mut self, ui: &mut egui::Ui, units: &Units, unit: &str) {
         let number = |f: &mut Form, salt: &str, label: String, text: &mut String| {
             let id = egui::Id::unique("cutting.field").with(salt);
@@ -314,9 +315,9 @@ impl Dialog {
             f.section(&t!("cutting.section.saw"));
             number(f, "spacing", t!("cutting.spacing"), &mut texts.spacing);
             number(f, "margin", t!("cutting.margin"), &mut texts.margin);
-            f.section(&t!("cutting.section.plan"));
             match settings.problem {
                 Problem::Guillotine => {
+                    f.section(&t!("cutting.section.plan"));
                     let g = &mut settings.guillotine;
                     const STAGES: [Option<u32>; 3] = [Some(2), Some(3), None];
                     let stages = [t!("cutting.stages_2"), t!("cutting.stages_3"), t!("cutting.stages_any")].map(|label| FormValue {
@@ -348,7 +349,9 @@ impl Dialog {
                         f.under(|f| f.row(&t!("cutting.keep_size"), false, input));
                     }
                 }
+                Problem::Rectangle => {}
                 Problem::Bars => {
+                    f.section(&t!("cutting.section.plan"));
                     keep_choice(f, &mut texts.keep_modes[1]);
                     if texts.keep_modes[1] == Keep::AtLeast {
                         f.under(|f| number(f, "keep_length", t!("cutting.keep_length"), &mut texts.bars_keep));
@@ -548,7 +551,7 @@ mod tests {
             dim: StdDim::Thickness(18.0),
             subject: String::new(),
             stock: Stock::Sheets(vec![[2500.0, 1250.0], [2440.0, 1220.0]]),
-            problems: &[Problem::Guillotine, Problem::Bars],
+            problems: &[Problem::Guillotine, Problem::Rectangle, Problem::Bars],
             settings: CuttingSettings::default(),
             texts: Texts::default(),
             menu: PresetMenu::default(),

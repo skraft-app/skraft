@@ -2192,6 +2192,8 @@ cutting:
     label: "Type"
     guillotine: "Guillotine"
     guillotine_tip: "Rectangles on sheets, every cut through the piece, in stages"
+    rectangle: "Rectangle"
+    rectangle_tip: "Rectangles laid freely on sheets, no cut through: a CNC router, a laser"
     bars: "Bar"
     bars_tip: "Lengths on bars: a profile, or a sheet cut in strips"
     cannot: "This material is not cut this way"

@@ -13,7 +13,8 @@ use skraft_model::cutlist::{Group, GroupKind};
 use skraft_model::cutting::{CuttingSettings, Instance, NoPlan, instance};
 use skraft_model::{FastMap, Units};
 use skraft_packing::linear::{self, LinearInstance, LinearPlan};
-use skraft_packing::sheet::{self, SheetInstance, SheetPlan};
+use skraft_packing::rectangle::{self, RectangleInstance, RectanglePlan};
+use skraft_packing::sheet::{self, Offcut, Placement, SheetInstance, SheetItem, SheetPlan, SheetStock};
 use skraft_tools::Editor;
 
 use crate::commands::Action;
@@ -22,6 +23,7 @@ use crate::kit::style::Tip;
 /// A plan computed, or why not.
 pub enum Solved {
     Sheets { instance: SheetInstance, plan: SheetPlan, rows: Vec<usize> },
+    Rectangle { instance: RectangleInstance, plan: RectanglePlan, rows: Vec<usize> },
     Bars { instance: LinearInstance, plan: LinearPlan, rows: Vec<usize> },
     Failed(String),
 }
@@ -30,6 +32,10 @@ fn solve(instance: Instance) -> Solved {
     match instance {
         Instance::Sheets { instance, rows } => match sheet::solve(&instance) {
             Ok(plan) => Solved::Sheets { instance, plan, rows },
+            Err(e) => Solved::Failed(format!("{e:?}")),
+        },
+        Instance::Rectangle { instance, rows } => match rectangle::solve(&instance) {
+            Ok(plan) => Solved::Rectangle { instance, plan, rows },
             Err(e) => Solved::Failed(format!("{e:?}")),
         },
         Instance::Bars { instance, rows } => match linear::solve(&instance) {
@@ -164,7 +170,20 @@ pub fn show(
     let color = doc.material(*material).map_or([200, 200, 200], |m| m.color);
     let currency = doc.settings().currency.symbol().to_owned();
     egui::ScrollArea::vertical().id_salt("parts_list_plan").auto_shrink(false).show(ui, |ui| match solved.as_ref() {
-        Solved::Sheets { instance, plan, rows } => sheets(ui, &ordered, instance, plan, rows, units, color, &currency, actions),
+        Solved::Sheets { instance, plan, rows } => {
+            let laid: Vec<_> = plan.sheets.iter().map(|s| (s.stock, s.placements())).collect();
+            let kept = sheet::kept_offcuts(instance, plan);
+            let cuts: Vec<_> = plan.sheets.iter().flat_map(|s| s.cut.cuts()).collect();
+            let cuts = (cuts.len(), cuts.iter().map(|c| mm(c.length)).sum::<f64>());
+            let sheets = Sheets { stock: &instance.stock, items: &instance.items, laid, kept: Some(kept), cuts: Some(cuts) };
+            sheets.show(ui, &ordered, rows, units, color, &currency, actions)
+        }
+        // Laid freely: no cut tree, so neither cuts nor offcuts (`skraft-packing`'s decision 0003).
+        Solved::Rectangle { instance, plan, rows } => {
+            let laid = plan.sheets.iter().map(|s| (s.stock, s.placements.clone())).collect();
+            let sheets = Sheets { stock: &instance.stock, items: &instance.items, laid, kept: None, cuts: None };
+            sheets.show(ui, &ordered, rows, units, color, &currency, actions)
+        }
         Solved::Bars { instance, plan, rows } => bars(ui, &ordered, instance, plan, rows, units, color, &currency, actions),
         Solved::Failed(e) => {
             ui.weak(t!("parts_list.plan.failed", error = e));
@@ -195,135 +214,146 @@ fn part_fill(color: [u8; 3]) -> egui::Color32 {
     egui::Color32::from_rgb(r, g, b)
 }
 
-#[allow(clippy::too_many_arguments)]
-fn sheets(
-    ui: &mut egui::Ui,
-    group: &Group,
-    instance: &SheetInstance,
-    plan: &SheetPlan,
-    rows: &[usize],
-    units: &Units,
-    color: [u8; 3],
-    currency: &str,
-    actions: &mut Vec<Action>,
-) {
-    // The summary: the sheets per stock, the efficiency, the offcuts kept, the cuts, the cost.
-    let area = |l: i64, w: i64| mm(l) * mm(w);
-    let mut per_stock: Vec<(usize, usize)> = Vec::new();
-    for s in &plan.sheets {
-        match per_stock.iter_mut().find(|(k, _)| *k == s.stock) {
-            Some((_, n)) => *n += 1,
-            None => per_stock.push((s.stock, 1)),
-        }
-    }
-    let stock_area: f64 = plan.sheets.iter().map(|s| area(instance.stock[s.stock].length, instance.stock[s.stock].width)).sum();
-    let parts_area: f64 = plan
-        .sheets
-        .iter()
-        .flat_map(|s| s.placements())
-        .map(|p| {
-            let i = &instance.items[p.item];
-            area(i.length, i.width)
-        })
-        .sum();
-    let kept = sheet::kept_offcuts(instance, plan);
-    let cuts: Vec<_> = plan.sheets.iter().flat_map(|s| s.cut.cuts()).collect();
-    // An offcut of the shelf is free; a format without a price, no cost at all.
-    let cost: Option<i64> =
-        plan.sheets.iter().map(|s| if instance.stock[s.stock].offcut { Some(0) } else { instance.stock[s.stock].cost }).sum();
-    egui::Grid::new("plan_summary").num_columns(2).spacing(vec2(16.0, 4.0)).show(ui, |ui| {
-        for (k, n) in &per_stock {
-            let s = &instance.stock[*k];
-            let what = if s.offcut { t!("parts_list.plan.offcut") } else { t!("parts_list.plan.sheet") };
-            line(ui, format!("{what} {} x {}", units.format(mm(s.length)), units.format(mm(s.width))), format!("× {n}"));
-        }
-        if stock_area > 0.0 {
-            line(
-                ui,
-                t!("parts_list.plan.efficiency"),
-                format!("{} %", skraft_i18n::number(&format!("{:.1}", parts_area / stock_area * 100.0))),
-            );
-        }
-        let kept_area: f64 = kept.iter().map(|o| area(o.length, o.width)).sum::<f64>() / 1e6;
-        line(ui, t!("parts_list.plan.kept"), format!("{} · {} m²", kept.len(), skraft_i18n::number(&format!("{kept_area:.2}"))));
-        let cut_length: f64 = cuts.iter().map(|c| mm(c.length)).sum::<f64>() / 1000.0;
-        line(ui, t!("parts_list.plan.cuts"), format!("{} · {} m", cuts.len(), skraft_i18n::number(&format!("{cut_length:.2}"))));
-        if let Some(c) = cost {
-            line(ui, t!("parts_list.plan.cost"), money(c, currency));
-        }
-    });
-    ui.add_space(10.0);
-    // Each sheet, identical ones once with their count.
-    let mut seen: Vec<(String, usize, usize)> = Vec::new();
-    for (k, s) in plan.sheets.iter().enumerate() {
-        let sig = format!("{}:{:?}", s.stock, s.placements());
-        match seen.iter_mut().find(|(g, _, _)| *g == sig) {
-            Some((_, _, n)) => *n += 1,
-            None => seen.push((sig, k, 1)),
-        }
-    }
-    for (_, k, n) in seen {
-        let s = &plan.sheets[k];
-        let stock = &instance.stock[s.stock];
-        let what = if stock.offcut { t!("parts_list.plan.offcut") } else { t!("parts_list.plan.sheet") };
-        let size = format!("{} x {}", units.format(mm(stock.length)), units.format(mm(stock.width)));
-        ui.label(egui::RichText::new(if n > 1 { format!("{what} {size} · × {n}") } else { format!("{what} {size}") }).strong());
-        let width = ui.available_width().max(100.0);
-        let scale = width / mm(stock.length) as f32;
-        let (rect, _) = ui.allocate_exact_size(vec2(width, mm(stock.width) as f32 * scale), Sense::hover());
-        let to = |x: i64, y: i64| egui::pos2(rect.left() + mm(x) as f32 * scale, rect.top() + mm(y) as f32 * scale);
-        let painter = ui.painter_at(rect.expand(1.0));
-        let v = ui.visuals();
-        let stroke = egui::Stroke::new(1.0, v.text_color());
-        painter.rect_filled(rect, 0.0, v.faint_bg_color);
-        painter.rect_stroke(rect, 0.0, stroke, egui::StrokeKind::Inside);
-        // The kept offcuts, hatched.
-        for o in kept.iter().filter(|o| o.sheet == k) {
-            let r = egui::Rect::from_min_max(to(o.x, o.y), to(o.x + o.length, o.y + o.width));
-            hatch(&painter, r, v.weak_text_color());
-            if r.width() > 60.0 && r.height() > 14.0 {
-                let text = format!("{} x {}", units.format(mm(o.length)), units.format(mm(o.width)));
-                painter.text(r.center(), egui::Align2::CENTER_CENTER, text, egui::FontId::proportional(10.0), v.weak_text_color());
+/// Sheets laid, by a guillotine plan or freely: each its stock and its pieces; the offcuts kept
+/// and the cuts (how many, their length in mm), when the plan knows them.
+struct Sheets<'a> {
+    stock: &'a [SheetStock],
+    items: &'a [SheetItem],
+    laid: Vec<(usize, Vec<Placement>)>,
+    kept: Option<Vec<Offcut>>,
+    cuts: Option<(usize, f64)>,
+}
+
+impl Sheets<'_> {
+    #[allow(clippy::too_many_arguments)]
+    fn show(
+        &self,
+        ui: &mut egui::Ui,
+        group: &Group,
+        rows: &[usize],
+        units: &Units,
+        color: [u8; 3],
+        currency: &str,
+        actions: &mut Vec<Action>,
+    ) {
+        let Sheets { stock, items, laid, kept, cuts } = self;
+        // The summary: the sheets per stock, the efficiency, the offcuts kept, the cuts, the cost.
+        let area = |l: i64, w: i64| mm(l) * mm(w);
+        let mut per_stock: Vec<(usize, usize)> = Vec::new();
+        for (s, _) in laid {
+            match per_stock.iter_mut().find(|(k, _)| k == s) {
+                Some((_, n)) => *n += 1,
+                None => per_stock.push((*s, 1)),
             }
         }
-        // The parts, by their letter.
-        for p in s.placements() {
-            let item = &instance.items[p.item];
-            let (l, w) = item.size(p.turned);
-            let r = egui::Rect::from_min_max(to(p.x, p.y), to(p.x + l, p.y + w));
-            let row = &group.rows[rows[p.item]];
-            let hover = ui.interact(r, ui.scope_id().with(("plan_part", k, p.x, p.y)), Sense::click());
-            let fill = if hover.hovered() { v.selection.bg_fill } else { part_fill(color) };
-            painter.rect(r, 0.0, fill, stroke, egui::StrokeKind::Inside);
-            let letter = row.letter();
-            if r.height() > 26.0 && r.width() > 50.0 {
-                painter.text(
-                    r.center() - vec2(0.0, 7.0),
-                    egui::Align2::CENTER_CENTER,
-                    &letter,
-                    egui::FontId::proportional(13.0),
-                    v.strong_text_color(),
+        let stock_area: f64 = laid.iter().map(|(s, _)| area(stock[*s].length, stock[*s].width)).sum();
+        let parts_area: f64 = laid.iter().flat_map(|(_, p)| p).map(|p| area(items[p.item].length, items[p.item].width)).sum();
+        // An offcut of the shelf is free; a format without a price, no cost at all.
+        let cost: Option<i64> = laid.iter().map(|(s, _)| if stock[*s].offcut { Some(0) } else { stock[*s].cost }).sum();
+        egui::Grid::new("plan_summary").num_columns(2).spacing(vec2(16.0, 4.0)).show(ui, |ui| {
+            for (k, n) in &per_stock {
+                let s = &stock[*k];
+                let what = if s.offcut { t!("parts_list.plan.offcut") } else { t!("parts_list.plan.sheet") };
+                line(ui, format!("{what} {} x {}", units.format(mm(s.length)), units.format(mm(s.width))), format!("× {n}"));
+            }
+            if stock_area > 0.0 {
+                line(
+                    ui,
+                    t!("parts_list.plan.efficiency"),
+                    format!("{} %", skraft_i18n::number(&format!("{:.1}", parts_area / stock_area * 100.0))),
                 );
-                let dims = format!("{} x {}", units.format(mm(item.length)), units.format(mm(item.width)));
-                painter.text(
-                    r.center() + vec2(0.0, 7.0),
-                    egui::Align2::CENTER_CENTER,
-                    dims,
-                    egui::FontId::proportional(10.0),
-                    v.text_color(),
-                );
-            } else {
-                painter.text(r.center(), egui::Align2::CENTER_CENTER, &letter, egui::FontId::proportional(11.0), v.strong_text_color());
             }
-            if p.turned {
-                painter.text(r.left_top() + vec2(3.0, 2.0), egui::Align2::LEFT_TOP, "↻", egui::FontId::proportional(10.0), v.text_color());
+            if let Some(kept) = kept {
+                let kept_area: f64 = kept.iter().map(|o| area(o.length, o.width)).sum::<f64>() / 1e6;
+                line(ui, t!("parts_list.plan.kept"), format!("{} · {} m²", kept.len(), skraft_i18n::number(&format!("{kept_area:.2}"))));
             }
-            let hover = hover.on_hover_text(format!("{letter} · {}", row.name));
-            if hover.clicked() {
-                actions.push(Action::SelectParts(row.paths.clone()));
+            if let Some((n, length)) = cuts {
+                let metres = length / 1000.0;
+                line(ui, t!("parts_list.plan.cuts"), format!("{n} · {} m", skraft_i18n::number(&format!("{metres:.2}"))));
+            }
+            if let Some(c) = cost {
+                line(ui, t!("parts_list.plan.cost"), money(c, currency));
+            }
+        });
+        ui.add_space(10.0);
+        // Each sheet, identical ones once with their count.
+        let mut seen: Vec<(String, usize, usize)> = Vec::new();
+        for (k, (s, placements)) in laid.iter().enumerate() {
+            let sig = format!("{s}:{placements:?}");
+            match seen.iter_mut().find(|(g, _, _)| *g == sig) {
+                Some((_, _, n)) => *n += 1,
+                None => seen.push((sig, k, 1)),
             }
         }
-        ui.add_space(12.0);
+        for (_, k, n) in seen {
+            let (s, placements) = &laid[k];
+            let stock = &stock[*s];
+            let what = if stock.offcut { t!("parts_list.plan.offcut") } else { t!("parts_list.plan.sheet") };
+            let size = format!("{} x {}", units.format(mm(stock.length)), units.format(mm(stock.width)));
+            ui.label(egui::RichText::new(if n > 1 { format!("{what} {size} · × {n}") } else { format!("{what} {size}") }).strong());
+            let width = ui.available_width().max(100.0);
+            let scale = width / mm(stock.length) as f32;
+            let (rect, _) = ui.allocate_exact_size(vec2(width, mm(stock.width) as f32 * scale), Sense::hover());
+            let to = |x: i64, y: i64| egui::pos2(rect.left() + mm(x) as f32 * scale, rect.top() + mm(y) as f32 * scale);
+            let painter = ui.painter_at(rect.expand(1.0));
+            let v = ui.visuals();
+            let stroke = egui::Stroke::new(1.0, v.text_color());
+            painter.rect_filled(rect, 0.0, v.faint_bg_color);
+            painter.rect_stroke(rect, 0.0, stroke, egui::StrokeKind::Inside);
+            // The kept offcuts, hatched.
+            for o in kept.iter().flatten().filter(|o| o.sheet == k) {
+                let r = egui::Rect::from_min_max(to(o.x, o.y), to(o.x + o.length, o.y + o.width));
+                hatch(&painter, r, v.weak_text_color());
+                if r.width() > 60.0 && r.height() > 14.0 {
+                    let text = format!("{} x {}", units.format(mm(o.length)), units.format(mm(o.width)));
+                    painter.text(r.center(), egui::Align2::CENTER_CENTER, text, egui::FontId::proportional(10.0), v.weak_text_color());
+                }
+            }
+            // The parts, by their letter.
+            for p in placements {
+                let item = &items[p.item];
+                let (l, w) = item.size(p.turned);
+                let r = egui::Rect::from_min_max(to(p.x, p.y), to(p.x + l, p.y + w));
+                let row = &group.rows[rows[p.item]];
+                let hover = ui.interact(r, ui.scope_id().with(("plan_part", k, p.x, p.y)), Sense::click());
+                let fill = if hover.hovered() { v.selection.bg_fill } else { part_fill(color) };
+                painter.rect(r, 0.0, fill, stroke, egui::StrokeKind::Inside);
+                let letter = row.letter();
+                if r.height() > 26.0 && r.width() > 50.0 {
+                    painter.text(
+                        r.center() - vec2(0.0, 7.0),
+                        egui::Align2::CENTER_CENTER,
+                        &letter,
+                        egui::FontId::proportional(13.0),
+                        v.strong_text_color(),
+                    );
+                    let dims = format!("{} x {}", units.format(mm(item.length)), units.format(mm(item.width)));
+                    painter.text(
+                        r.center() + vec2(0.0, 7.0),
+                        egui::Align2::CENTER_CENTER,
+                        dims,
+                        egui::FontId::proportional(10.0),
+                        v.text_color(),
+                    );
+                } else {
+                    painter.text(r.center(), egui::Align2::CENTER_CENTER, &letter, egui::FontId::proportional(11.0), v.strong_text_color());
+                }
+                if p.turned {
+                    painter.text(
+                        r.left_top() + vec2(3.0, 2.0),
+                        egui::Align2::LEFT_TOP,
+                        "↻",
+                        egui::FontId::proportional(10.0),
+                        v.text_color(),
+                    );
+                }
+                let hover = hover.on_hover_text(format!("{letter} · {}", row.name));
+                if hover.clicked() {
+                    actions.push(Action::SelectParts(row.paths.clone()));
+                }
+            }
+            ui.add_space(12.0);
+        }
     }
 }
 

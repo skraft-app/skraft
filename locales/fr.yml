@@ -2396,6 +2396,8 @@ cutting:
     label: "Type"
     guillotine: "Guillotine"
     guillotine_tip: "Des rectangles sur des panneaux, chaque coupe traversant la pièce, par étages"
+    rectangle: "Rectangle"
+    rectangle_tip: "Des rectangles posés librement sur des panneaux, sans coupe traversante : une CNC, un laser"
     bars: "Barre"
     bars_tip: "Des longueurs sur des barres : un profilé, ou un panneau débité en bandes"
     cannot: "Cette matière ne se coupe pas ainsi"
