@@ -113,9 +113,9 @@ box of [Presets and action boxes](presets.md), decision 0067), on the group's se
 user's defaults (the `cutting` presets' « Mes valeurs par défaut », else the app's: a 3.2 mm spacing
 and a 10 mm margin, ⅛″ and ½″ in inches):
 
-- **the problem type** in its band, « Barre » or « Guillotine » (`cutting:problem:<k>`), a type
-  the group cannot take greyed (a profile is cut as bars only; a sheet as either, its strips
-  laid by their length);
+- **the problem type** in its band, « Barre », « Guillotine » or « Rectangle »
+  (`cutting:problem:<k>`, in that order, OpenCutList's), a type the group cannot take greyed (a
+  profile is cut as bars only; a sheet as any, its strips laid by their length as bars);
 - **« Matériau »**: « Panneaux standards » (« Barres standards » for a profile), one row a
   format of the material used, every one at first, picked among those left (`cutting:formats`),
   with how many there are (empty for as many as needed), « Ajouter une taille… » choosing the
@@ -131,7 +131,7 @@ and a 10 mm margin, ⅛″ and ½″ in inches):
   `cutting:stages`) and « Premières coupes » (« Indifférent », across the length or the width;
   `cutting:first_cuts`) —, and « Chutes gardées », per type: « Toutes »,
   « Au moins » a size (`cutting:keep_size`; a length for bars, `cutting:keep_length`),
-  « Aucune » (`cutting:keep`).
+  « Aucune » (`cutting:keep`). « Rectangle » has no « Plan » of its own yet.
 
 The handles of the lists of sizes are `size_list`'s: `<id>:<row>:<cell>`, `<id>:add`,
 `<id>:remove:<row>`, `<id>:pick:<k>`, `<id>:action`.
@@ -162,6 +162,10 @@ the same question is shown at once, and computed again when any of them changed.
   colour, lighter, each its letter and its cutting size, a turned one marked « ↻ »; the kept
   offcuts hatched with their size. A part hovered lights; clicked, its occurrences are
   selected.
+
+**Laid freely** (« Rectangle »), a plan has no cut tree: neither offcuts kept nor cuts in its
+summary, none hatched. **Why**: its solver's plan is each sheet's placements only, the toolpaths
+being the CAM's; its offcuts come with `skraft-packing`'s decision 0003, step 2.
 
 **A part's letter** (`Row::number`, `Row::letter`: A, B… Z, AA…) is its row's place in its group,
 in the order the rows come — the same on the plan and in the block's first column, « N° »,

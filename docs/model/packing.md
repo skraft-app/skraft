@@ -11,7 +11,8 @@ what was tried and measured: [its experiments](https://github.com/skraft-app/skr
 
 - **A pinned dependency**: `skraft-packing` in the workspace's `Cargo.toml`, by a git `rev`;
   `model` builds the solvers' instances from a parts list group (`crates/model/src/cutting.rs`)
-  and the app shows their plans ([Cutting plans in the parts list](../decisions/0066-cutting-plans-in-the-parts-list.md)).
+  and the app shows their plans ([Cutting plans in the parts list](../decisions/0066-cutting-plans-in-the-parts-list.md)):
+  `linear` for « Barre », `sheet` for « Guillotine », `rectangle` for « Rectangle ».
   It is built optimised in the dev profile too.
 - **Units**: the solvers take integers; Skraft gives them lengths in tenths of a millimetre and
   a stock's cost from its material's price ([0064](../decisions/0064-material-standards-and-parts-list-groups.md)),
