@@ -218,6 +218,32 @@ pub fn methods() -> Vec<Method> {
         m("components.delete", "Deletes a component and all its occurrences, at any depth.", true, schema::<ComponentParams>),
         m("components.purge", "Deletes every component not in the model (the unused ones).", true, schema::<NoParams>),
         m(
+            "model.materials",
+            "The document's catalog (docs/ui/catalog.md): every material, covering and finish with its id, name, family, kind, colour, texture (image, real size, rotation), description, URL and how many placed parts show it; the one « Peindre » lays (`chosen`).",
+            true,
+            schema::<NoParams>,
+        ),
+        m(
+            "materials.add",
+            "Adds an item to the catalog: a name, a type (`kind`, which says its family; default `generic`, a material) and a colour (default a wood's). Answers its id.",
+            true,
+            schema::<MaterialAddParams>,
+        ),
+        m(
+            "materials.edit",
+            "Changes an item of the catalog, in one undo: name, colour (not while textured), type within its family, description, URL, texture — an image from a file (`path`) or base64 (`data`), its real size in mm and rotation; `texture: null` takes it off.",
+            true,
+            schema::<MaterialEditParams>,
+        ),
+        m(
+            "materials.choose",
+            "Chooses the item « Peindre » lays, as a click on its thumbnail; none: « Aucune ».",
+            true,
+            schema::<MaterialChooseParams>,
+        ),
+        m("materials.delete", "Deletes an item of the catalog: what was painted with it is not any more.", true, schema::<MaterialParams>),
+        m("materials.purge", "Deletes the items of the catalog nothing refers to.", true, schema::<NoParams>),
+        m(
             "tool.state",
             "The active tool: status, measurements box, options, axis lock, its preview as data, the inference under the cursor.",
             true,

@@ -3354,9 +3354,11 @@ dependencies = [
 name = "skraft-control"
 version = "0.0.10"
 dependencies = [
+ "base64 0.22.1",
  "dirs",
  "getrandom 0.4.3",
  "glam",
+ "image",
  "schemars",
  "serde",
  "serde_json",

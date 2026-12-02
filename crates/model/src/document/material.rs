@@ -94,6 +94,10 @@ pub struct Material {
 }
 
 impl Material {
+    /// The colour a new item starts with, a wood's: in its box, changed there
+    /// (docs/decisions/0069-resource-editors-in-modal-boxes.md), and through the control protocol.
+    pub const NEW_COLOR: [u8; 3] = [196, 152, 98];
+
     /// A coat of `color`, named `name`, covering, without properties.
     pub fn new(name: String, color: [u8; 3]) -> Self {
         Material::of_kind(name, color, None)
