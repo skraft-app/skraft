@@ -182,6 +182,75 @@ pub fn drop_file(file: egui::DroppedFileHandle, inbox: &Inbox, ctx: &egui::Conte
     Ok(())
 }
 
+/// Is the file at `path` an image a texture takes (PNG, JPEG), by its extension?
+pub fn is_image(path: &std::path::Path) -> bool {
+    path.extension().and_then(|e| e.to_str()).is_some_and(|ext| IMAGE_EXTENSIONS.iter().any(|e| e.eq_ignore_ascii_case(ext)))
+}
+
+/// Are files carried over the window, all of them images a texture takes (by their path on the
+/// desktop, their type on the web)?
+pub fn hovered_images(ctx: &egui::Context) -> bool {
+    ctx.input(|i| {
+        let image = |f: &egui::HoveredFile| match &f.path {
+            Some(path) => is_image(path),
+            None => matches!(f.mime.as_str(), "image/png" | "image/jpeg"),
+        };
+        !i.raw.hovered_files.is_empty() && i.raw.hovered_files.iter().all(image)
+    })
+}
+
+/// Where the entity info's texture box records the material it showed, for an image dropped
+/// at the next frame.
+const INFO_DROP: &str = "file::info_texture_drop";
+/// Set while the material box is open: images dropped are its, not the entity info's.
+const BOX_DROP: &str = "file::box_texture_drop";
+
+/// The frame's start: whether the material box takes images dropped (it is open on an item
+/// with a texture), and the material the entity info showed a texture box for last frame, taken.
+pub fn drop_targets(ctx: &egui::Context, to_box: bool) -> Option<skraft_model::Id> {
+    ctx.data_mut(|d| {
+        d.insert_temp(egui::Id::unique(BOX_DROP), to_box);
+        d.remove_temp::<Option<skraft_model::Id>>(egui::Id::unique(INFO_DROP)).flatten()
+    })
+}
+
+/// The entity info shows `material`'s texture box: an image dropped goes to it, unless the
+/// material box is open. Whether images are carried over the window for it now.
+pub fn info_drop_target(ctx: &egui::Context, material: skraft_model::Id) -> bool {
+    ctx.data_mut(|d| d.insert_temp(egui::Id::unique(INFO_DROP), Some(material)));
+    !ctx.data(|d| d.get_temp::<bool>(egui::Id::unique(BOX_DROP)).unwrap_or(false)) && hovered_images(ctx)
+}
+
+/// Does a texture box say this frame where an image dropped goes (the material box's, the
+/// entity info's)?
+pub fn texture_drop_shown(ctx: &egui::Context) -> bool {
+    ctx.data(|d| {
+        d.get_temp::<bool>(egui::Id::unique(BOX_DROP)).unwrap_or(false)
+            || d.get_temp::<Option<skraft_model::Id>>(egui::Id::unique(INFO_DROP)).flatten().is_some()
+    })
+}
+
+/// Reads an image dropped on the window for the texture of `material` (document `doc`) — the
+/// material box's, else the entity info's: its bytes arrive in `inbox` as an image picked in
+/// the dialog.
+pub fn drop_texture(file: egui::DroppedFileHandle, doc: DocId, material: skraft_model::Id, inbox: &Inbox, ctx: &egui::Context) {
+    let inbox = inbox.clone();
+    let ctx = ctx.clone();
+    spawn(async move {
+        #[cfg(not(target_arch = "wasm32"))]
+        let bytes = file.bytes();
+        #[cfg(target_arch = "wasm32")]
+        let bytes = file.bytes_async().await;
+        inbox.put(match bytes {
+            Ok(bytes) => Outcome::TextureImage { doc, material, bytes },
+            Err(error) => {
+                Outcome::ReadFailed { name: file.path().file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned()), error }
+            }
+        });
+        ctx.request_repaint();
+    });
+}
+
 /// Asks for an image for the texture of `material` (document `doc`); its bytes arrive in `inbox`.
 pub fn pick_texture(doc: DocId, material: skraft_model::Id, inbox: &Inbox, ctx: &egui::Context) {
     let inbox = inbox.clone();

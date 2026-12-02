@@ -193,7 +193,8 @@ pub(crate) fn look_boxes(ui: &mut egui::Ui, doc: &Document, id: Id, m: &skraft_m
             caption(ui, if m.texture().is_some() { t!("panel.materials.color_mean") } else { t!("panel.materials.color") });
         });
         look_half(ui, half.x, |ui| {
-            texture_field(ui, doc, id, m, half, actions);
+            let drop = crate::system::file::info_drop_target(ui.ctx(), id);
+            texture_field(ui, doc, id, m, half, drop, actions);
             caption(ui, t!("panel.materials.texture"));
         });
     });
@@ -217,6 +218,7 @@ pub(crate) fn texture_field(
     id: Id,
     m: &skraft_model::Material,
     size: egui::Vec2,
+    drop: bool,
     actions: &mut Vec<Action>,
 ) {
     let thumb = m.texture().and_then(|t| materials::thumbnail(ui.ctx(), doc, &t.image, materials::quarters(t.rotation)));
@@ -232,6 +234,10 @@ pub(crate) fn texture_field(
     };
     if change {
         actions.push(Action::PickTexture(id));
+    }
+    if drop {
+        drop_target(ui, rect);
+        return;
     }
     if m.texture().is_some() && remove_badge(ui, rect, id) {
         actions.push(Action::Apply(Operation::SetTexture { material: id, texture: None, image: None, color: None }));
@@ -323,6 +329,31 @@ fn empty_texture_box(ui: &mut egui::Ui, size: egui::Vec2) -> (egui::Rect, bool) 
     ui.painter().text(rect.center() + egui::vec2(0.0, 12.0), egui::Align2::CENTER_CENTER, t!("panel.materials.texture_add"), font, ink);
     let clicked = r.on_hover_cursor(egui::CursorIcon::PointingHand).tip(t!("panel.materials.texture_tip")).clicked();
     (rect, clicked)
+}
+
+/// Over a texture box, images carried over the window: where one dropped goes, lit in the
+/// accent (docs/render/look.md#textures).
+fn drop_target(ui: &egui::Ui, rect: egui::Rect) {
+    let visuals = ui.visuals();
+    let accent = visuals.selection.stroke.color;
+    let painter = ui.painter();
+    // Over what the box showed: opaque.
+    painter.rect_filled(rect, BOX_RADIUS, visuals.extreme_bg_color);
+    painter.rect_filled(rect, BOX_RADIUS, visuals.selection.bg_fill);
+    crate::kit::overlay::dashed_rect(painter, rect.shrink(1.0), egui::Stroke::new(2.0, accent), crate::kit::overlay::GHOST);
+    // In the body's size, or the small one wrapped when the box is narrow (the entity info's).
+    let text = |style: egui::TextStyle| {
+        let mut job =
+            egui::text::LayoutJob::simple(t!("panel.materials.texture_drop"), style.resolve(ui.style()), accent, rect.width() - 8.0);
+        job.halign = egui::Align::Center;
+        painter.layout_job(job)
+    };
+    let mut galley = text(egui::TextStyle::Body);
+    if galley.rows.len() > 1 {
+        galley = text(egui::TextStyle::Small);
+    }
+    // Centred lines: the galley's x is their middle.
+    painter.galley(egui::pos2(rect.center().x, rect.center().y - galley.size().y / 2.0), galley, accent);
 }
 
 /// The texture's remove button, over its box's top right corner: whether it was clicked.

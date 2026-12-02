@@ -50,10 +50,21 @@ impl SkraftApp {
                 self.toasts.push(Note::error(t!("toast.open_failed", file = file_name(&path)), e));
             }
         }
+        // An image dropped is a texture's (docs/render/look.md#textures): the material box's
+        // when it is open on an item with one, else the one the entity info showed.
+        let to_box = self.material_box.as_ref().filter(|b| b.takes_texture()).map(|b| (b.doc, b.material));
+        let info = file::drop_targets(ctx, to_box.is_some());
+        let target = to_box.or_else(|| Some((self.docs.active()?.id, info?)));
         // The files dropped on the window: read in the background, they come back below.
         for file in ctx.input_mut(|i| std::mem::take(&mut i.raw.dropped_files)) {
             #[cfg(not(target_arch = "wasm32"))]
             self.user_acted();
+            if let Some((doc, material)) = target
+                && file::is_image(file.path())
+            {
+                file::drop_texture(file, doc, material, &self.inbox, ctx);
+                continue;
+            }
             if let Err(name) = file::drop_file(file, &self.inbox, ctx) {
                 self.toasts.push(Note::error(t!("toast.drop_unknown", file = name), t!("toast.drop_supported")));
             }
