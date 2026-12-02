@@ -265,6 +265,11 @@ fn samples() -> Vec<Sample> {
             }),
         },
         |h| Operation::EditMaterial { material: oak(h), name: "Chêne blanc".into(), color: [200, 170, 120] },
+        |h| Operation::SetMaterialNotes {
+            material: oak(h),
+            description: "Chêne blanc d'Amérique, quartier".into(),
+            url: "https://example.com/chene-blanc".into(),
+        },
         |h| Operation::SetCoat { material: material(h, "Teinte noyer", None), blend: BlendMode::Tint, intensity: 0.4 },
         |h| {
             let stain = material(h, "Teinte noyer", None);
