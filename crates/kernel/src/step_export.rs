@@ -96,6 +96,8 @@ pub(crate) mod write {
                         .filter(|(f, _)| (*f as usize) < record.faces.len())
                         .map(|(f, c)| (*f as usize, colour(c)))
                         .collect(),
+                    // No presentation layers: a body's folder is its product.
+                    layer: String::new(),
                 });
             }
             let children = p.children.iter().map(|(c, t, name)| (*c, row_major(t), name.clone())).collect();
