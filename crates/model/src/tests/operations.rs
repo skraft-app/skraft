@@ -247,7 +247,7 @@ fn samples() -> Vec<Sample> {
         |h| Operation::SetCutting {
             material: oak(h),
             dim: StdDim::Thickness(18.0),
-            settings: Some(crate::cutting::CuttingSettings { kerf: 4.0, ..Default::default() }),
+            settings: Some(crate::cutting::CuttingSettings { spacing: 4.0, ..Default::default() }),
         },
         |h| Operation::SetMaterialRates {
             material: oak(h),

@@ -100,10 +100,12 @@ impl Default for Bars {
 pub struct CuttingSettings {
     /// The type asked; a group that cannot take it is cut by its first ([`problems`]).
     pub problem: Problem,
-    /// The saw's kerf.
-    pub kerf: f64,
-    /// What is cut off every edge of a sheet, each end of a bar.
-    pub trim: f64,
+    /// The least length between two parts, the same for every type: a saw's kerf, a tool's
+    /// diameter.
+    pub spacing: f64,
+    /// The least length between an edge of a sheet, or an end of a bar, and its parts: what a
+    /// saw trims off.
+    pub margin: f64,
     pub guillotine: Guillotine,
     pub bars: Bars,
     /// The material's formats (or lengths) as the plan takes them; one not listed is offered, as
@@ -119,13 +121,13 @@ pub struct CuttingSettings {
 }
 
 impl Default for CuttingSettings {
-    /// A panel saw's: a kerf of 3.2, a trim of 10 (decision 0063); the user's presets give a new
-    /// group's own (decision 0067).
+    /// A panel saw's: a spacing (its kerf) of 3.2, a margin of 10 (decision 0063); the user's
+    /// presets give a new group's own (decision 0067).
     fn default() -> Self {
         CuttingSettings {
             problem: Problem::Guillotine,
-            kerf: 3.2,
-            trim: 10.0,
+            spacing: 3.2,
+            margin: 10.0,
             guillotine: Guillotine::default(),
             bars: Bars::default(),
             formats: Vec::new(),
@@ -140,8 +142,8 @@ impl CuttingSettings {
     pub fn is_valid(&self) -> bool {
         let ok = |x: f64| x.is_finite() && x >= 0.0;
         let g = &self.guillotine;
-        ok(self.kerf)
-            && ok(self.trim)
+        ok(self.spacing)
+            && ok(self.margin)
             && g.stages.is_none_or(|s| s >= 1)
             && g.keep.is_none_or(|[a, b]| ok(a) && ok(b))
             && self.bars.keep.is_none_or(ok)
@@ -273,8 +275,8 @@ pub fn instance(doc: &Document, group: &Group, settings: &CuttingSettings, toler
             }
             let instance = SheetInstance {
                 stock,
-                kerf: tenths(settings.kerf),
-                trim: tenths(settings.trim),
+                spacing: tenths(settings.spacing),
+                margin: tenths(settings.margin),
                 stages: settings.guillotine.stages,
                 first_cuts: match settings.guillotine.first_cuts {
                     FirstCuts::Any => SolverFirstCuts::Any,
@@ -327,8 +329,8 @@ pub fn instance(doc: &Document, group: &Group, settings: &CuttingSettings, toler
             }
             let instance = LinearInstance {
                 stock,
-                kerf: tenths(settings.kerf),
-                trim: tenths(settings.trim),
+                spacing: tenths(settings.spacing),
+                margin: tenths(settings.margin),
                 keep: settings.bars.keep.map(tenths),
                 items,
             };
@@ -392,7 +394,7 @@ mod tests {
         // Each format at its price per piece: 20 €/m² × its area, in cents.
         let stock: Vec<_> = instance.stock.iter().map(|s| (s.length, s.width, s.copies, s.cost, s.offcut)).collect();
         assert_eq!(stock, [(24400, 12200, None, Some(5954), false), (25000, 12500, None, Some(6250), false)], "the formats sorted");
-        assert_eq!((instance.kerf, instance.trim, instance.stages, instance.keep), (32, 100, Some(3), Some((0, 0))));
+        assert_eq!((instance.spacing, instance.margin, instance.stages, instance.keep), (32, 100, Some(3), Some((0, 0))));
         // Cut as « Barre », the same parts by their lengths on the bars given.
         let strips = CuttingSettings {
             problem: Problem::Bars,
@@ -443,7 +445,17 @@ mod tests {
         assert_eq!(h.document().cutting(birch, StdDim::Thickness(15.0)), None);
         let read = Document::from_json(&h.document().to_json().unwrap()).unwrap();
         assert_eq!(read.cutting(birch, StdDim::Thickness(18.0)), Some(&settings));
-        let bad = CuttingSettings { kerf: -1.0, ..Default::default() };
+        // A file of revision 1 named them `kerf` and `trim` (docs/io/file-format.md#revisions).
+        let mut file: serde_json::Value = serde_json::from_str(&h.document().to_json().unwrap()).unwrap();
+        file["revision"] = 1.into();
+        let old = file["document"]["cutting"][0]["settings"].as_object_mut().unwrap();
+        for (new, old_name) in [("spacing", "kerf"), ("margin", "trim")] {
+            let v = old.remove(new).unwrap();
+            old.insert(old_name.to_owned(), v);
+        }
+        let read = Document::from_json(&file.to_string()).unwrap();
+        assert_eq!(read.cutting(birch, StdDim::Thickness(18.0)), Some(&settings));
+        let bad = CuttingSettings { spacing: -1.0, ..Default::default() };
         assert!(h.apply(Operation::SetCutting { material: birch, dim: StdDim::Thickness(18.0), settings: Some(bad) }).is_err());
         h.apply(Operation::DeleteMaterial { material: birch }).unwrap();
         assert!(h.document().cutting.is_empty(), "with its material");
@@ -457,8 +469,8 @@ mod tests {
         let profile = MaterialSpec::Profile { sections: Vec::new(), lengths: Vec::new(), allowance: 0.0 };
         assert_eq!(problem_of(&profile, Problem::Guillotine), Some(Problem::Bars));
         // Older settings without a type nor a type's struct read with their defaults.
-        let read: CuttingSettings = serde_json::from_str(r#"{"kerf": 4.0}"#).unwrap();
-        assert_eq!((read.problem, read.kerf, read.guillotine.stages), (Problem::Guillotine, 4.0, Some(3)));
+        let read: CuttingSettings = serde_json::from_str(r#"{"spacing": 4.0}"#).unwrap();
+        assert_eq!((read.problem, read.spacing, read.guillotine.stages), (Problem::Guillotine, 4.0, Some(3)));
     }
 
     fn instance_err(doc: &Document, group: &Group, settings: &CuttingSettings) -> Option<NoPlan> {

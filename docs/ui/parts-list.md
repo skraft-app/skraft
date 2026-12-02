@@ -94,9 +94,9 @@ The rows and their groups — their standards, totals, masses and costs — are 
 model (`skraft_model::cutlist`: `rows`, `groups`, in the order their first rows come), which
 the list shows, sorting the groups by name for display, and from which the cutting plans are
 built ([decision 0066](../decisions/0066-cutting-plans-in-the-parts-list.md)). A group's plan
-settings (`skraft_model::cutting::CuttingSettings`: kerf, trim, stages, first cuts, offcuts to
-keep, the formats offered and their quantities, the offcuts on the shelf; by default a kerf of
-3.2, a trim of 10, three stages, every offcut kept) are kept per group in the document
+settings (`skraft_model::cutting::CuttingSettings`: spacing, margin, stages, first cuts, offcuts
+to keep, the formats offered and their quantities, the offcuts on the shelf; by default a
+spacing of 3.2, a margin of 10, three stages, every offcut kept) are kept per group in the document
 (`Document::cutting`, `Operation::SetCutting`), and go with their material when it is deleted.
 `cutting::instance` builds the solver's instance of a group: its rows at their cutting
 dimensions in tenths of a millimetre, turned only when the material has no direction; the
@@ -110,8 +110,8 @@ without stock, or one whose sizes the kernel is still computing.
 A sheet's or a profile's block has « Calepinage » at its title's right end (handle
 `parts_list_plan:<k>`). It opens **the plan's box** first (`parts/dialogs/cutting.rs`, an action
 box of [Presets and action boxes](presets.md), decision 0067), on the group's settings, else the
-user's defaults (the `cutting` presets' « Mes valeurs par défaut », else the app's: a 3.2 mm kerf
-and a 10 mm trim, ⅛″ and ½″ in inches):
+user's defaults (the `cutting` presets' « Mes valeurs par défaut », else the app's: a 3.2 mm spacing
+and a 10 mm margin, ⅛″ and ½″ in inches):
 
 - **the problem type** in its band, « Barre » or « Guillotine » (`cutting:problem:<k>`), a type
   the group cannot take greyed (a profile is cut as bars only; a sheet as either, its strips
@@ -123,10 +123,13 @@ and a 10 mm trim, ⅛″ and ½″ in inches):
   instead, lengths typed (`cutting:lengths`); then « Chutes de panneau » or « Chutes de barre »,
   each its size and quantity (1 when empty), free and used first (`cutting:offcuts`). An offcut
   of a sheet cut as bars needs no width;
-- **« Configuration »**: under « Scie », « Trait de scie » and « Rognage » (`cutting:kerf`,
-  `cutting:trim`); under « Plan », the type's own — the guillotine's « Étages » (2, 3,
-  « Illimité »; `cutting:stages`) and « Premières coupes » (« Indifférent », across the length
-  or the width; `cutting:first_cuts`) —, and « Chutes gardées », per type: « Toutes »,
+- **« Configuration »**: under « Scie », « Espacement » and « Marge » (`cutting:spacing`,
+  `cutting:margin`): the least length between two parts (the saw's kerf) and from the edges
+  (what the saw trims off). **Why** these names: they are the same for every type, a router's
+  diameter or a margin kept clear as much as a saw's, so that switching types keeps them. Under
+  « Plan », the type's own — the guillotine's « Étages » (2, 3, « Illimité »;
+  `cutting:stages`) and « Premières coupes » (« Indifférent », across the length or the width;
+  `cutting:first_cuts`) —, and « Chutes gardées », per type: « Toutes »,
   « Au moins » a size (`cutting:keep_size`; a length for bars, `cutting:keep_length`),
   « Aucune » (`cutting:keep`).
 
