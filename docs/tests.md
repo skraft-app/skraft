@@ -1,6 +1,6 @@
 ---
 status: under way
-code: [crates/model/src/tests/operations.rs, crates/model/src/tests/unsampled.txt, apps/skraft/src/guide_coverage.rs, guide/undocumented.txt, apps/skraft/src/kit/guard.rs, crates/i18n/src/tests.rs, crates/kernel/tests/kernel/solidcore_quirks.rs]
+code: [scripts/check.sh, crates/model/src/tests/operations.rs, crates/model/src/tests/unsampled.txt, apps/skraft/src/guide_coverage.rs, guide/undocumented.txt, apps/skraft/src/kit/guard.rs, crates/i18n/src/tests.rs, crates/kernel/tests/kernel/solidcore_quirks.rs]
 ---
 
 # Tests
@@ -14,11 +14,20 @@ crate's inside), its tests through the public API in its `tests/` folder, one bi
 
 - **While working**: the tests of the topic only, by name — `cargo nextest run --workspace
   stretch` (always `--workspace`: `-p` rebuilds SolidCore, [Crates](README.md)).
-- **Before a merge**: the whole suite, with `cargo fmt --all -- --check` and `cargo clippy
-  --workspace --all-targets -- -D warnings`, once, on the tree that lands on `main` — the
-  branch's when `main` has not moved since the branch left it, else the merge's, before
-  pushing. A tree already checked is not checked again.
-- **On a pull request**: the same, in CI (`.github/workflows/checks.yml`).
+- **Before a merge**: `scripts/check.sh`, once, on the tree that lands on `main` — the
+  branch's when `main` has not moved since the branch left it (the script says when it has),
+  else the merge's, before pushing. It runs what the diff from the branch's base calls for:
+
+  | The diff touches | Runs | Takes (warm cache) |
+  |---|---|---|
+  | `docs/`, `.claude/`, `.github/`, `scripts/`, `*.md` at the root, only | nothing | 0 s |
+  | `guide/` too | the guide's tests (its binary, `guide_coverage`) | 5 to 10 s |
+  | anything else | `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, the whole suite | 15 s to 2 min, the build's |
+
+  A clean tree checked is noted in the repository's git folder (`skraft-checked`, shared by the
+  worktrees) and not checked again: the `merge --no-ff` of a branch checked lands the same
+  tree. `--full` runs everything whatever the diff.
+- **On a pull request**: every check, in CI (`.github/workflows/checks.yml`).
 
 nextest runs every test in a process of its own, all side by side, where `cargo test` runs the
 binaries one after another: the suite takes the time of its CPU over the cores, not the sum of
@@ -26,6 +35,11 @@ its binaries. A test over 2 s is flagged `SLOW` (`.config/nextest.toml`): split 
 fuzz shares its cases among 8 tests — or make it lighter. No doctests (`doctest = false` in each
 crate): a doc example is not run; a test that has no test is turned off (`test = false`), an
 empty binary costing its build all the same.
+
+**Why** checks scoped by the diff: the tests run in 12 s, but a merge took tens of minutes
+when every one also built everything again, and translated the guide and made its images again
+for a change that touched neither. A finer scope (the crates changed and those using them)
+would save seconds of the 12, the build being due anyway: not worth a missed test.
 
 **Why** nextest: on 2026-11-30, 1150 tests ran in 54 s under `cargo test` (31 binaries in
 turn, doctests compiled for none), in 14 s under nextest. The build after a change is the rest
