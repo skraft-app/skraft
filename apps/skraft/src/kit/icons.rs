@@ -115,6 +115,8 @@ icon!(SORT_NAME, "sort_name");
 icon!(HIDE_REST, "hide_rest");
 icon!(BOUGHT, "bought");
 icon!(EXISTING, "existing");
+icon!(HELP, "help");
+icon!(PRESETS, "presets");
 
 /// The chevron (pointing down, turned by `angle` clockwise) `side` wide centered on `at`: the
 /// one fold and drop-down mark of the app (panels' title bars, navigator rows, menus, combo boxes).

@@ -6,6 +6,7 @@ use super::button::{Confirm, TextButton, confirm_buttons};
 use super::field::{FieldLook, live_field};
 use super::menu::MenuEntry;
 use super::modal::{FORM_WIDTH, ModalBox};
+use crate::kit::icons;
 use crate::kit::style::Tip;
 use crate::presets::{PresetEvent, Source, name_refusal};
 
@@ -29,7 +30,7 @@ impl PresetMenu {
     /// The menu's button in `ui` (handle `<id>:presets`), its menu, then the box asking what it
     /// needs: what was decided, once named or confirmed. `names`: the named presets.
     pub(crate) fn show(&mut self, ui: &mut egui::Ui, id: &str, names: &[String]) -> Option<PresetEvent> {
-        let button = TextButton::new(t!("preset.label")).small().show(ui).tip(t!("preset.tip"));
+        let button = TextButton::new(t!("preset.label")).icon(icons::PRESETS).menu().small().show(ui).tip(t!("preset.tip"));
         crate::kit::handles::publish(|| format!("{id}:presets"), button.rect);
         let mut event = None;
         let mut prompt = None;
@@ -296,7 +297,7 @@ impl<'a> ActionBox<'a> {
         let modal = ModalBox::form(egui::Id::unique("action_box").with(id), self.width, title).show(ctx, |m| {
             let tools = |ui: &mut egui::Ui| {
                 if let Some(page) = self.guide {
-                    let help = TextButton::new(t!("action_box.help")).small().show(ui).tip(t!("action_box.help_tip"));
+                    let help = TextButton::new(t!("action_box.help")).icon(icons::HELP).small().show(ui).tip(t!("action_box.help_tip"));
                     crate::kit::handles::publish(|| format!("{id}:help"), help.rect);
                     if help.clicked() {
                         crate::app::open_url(ui.ctx(), crate::app::guide_page_url(&skraft_i18n::locale(), page));

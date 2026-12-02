@@ -256,7 +256,8 @@ In `apps/skraft/src/kit/widgets.rs`:
   compact title bar); `inert`, a `Plain` one only tells, neither clicked nor dimmed (a linked
   body's sign).
 - **`TextButton`**, the one text button: egui's framed button, an icon before its label when it
-  has one (« + Nouvelle propriété »), enabled or not, lit (a toggle on: a gesture's modifier
+  has one (« + Nouvelle propriété »), a chevron after it when it opens a menu (`menu`:
+  « Préréglages »), enabled or not, lit (a toggle on: a gesture's modifier
   key, the keypad open), at least or exactly a size (its label cut with « … »: a view's subject
   in its row of fields). **`.small()`**, the mini button beside a title or under a list
   (« Purger », « Préréglages », « Aide », « + Ajouter une chute »): a smaller text (11 pt) and icon, its

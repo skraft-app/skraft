@@ -148,6 +148,7 @@ const SMALL_PAD: f32 = 6.0;
 pub(crate) struct TextButton {
     label: String,
     icon: Option<egui::ImageSource<'static>>,
+    menu: bool,
     enabled: bool,
     lit: bool,
     small: bool,
@@ -157,7 +158,16 @@ pub(crate) struct TextButton {
 
 impl TextButton {
     pub(crate) fn new(label: impl Into<String>) -> Self {
-        TextButton { label: label.into(), icon: None, enabled: true, lit: false, small: false, min_size: egui::Vec2::ZERO, size: None }
+        TextButton {
+            label: label.into(),
+            icon: None,
+            menu: false,
+            enabled: true,
+            lit: false,
+            small: false,
+            min_size: egui::Vec2::ZERO,
+            size: None,
+        }
     }
 
     /// An icon before its label, as wide as the text is high.
@@ -168,6 +178,12 @@ impl TextButton {
 
     pub(crate) fn enabled(mut self, enabled: bool) -> Self {
         self.enabled = enabled;
+        self
+    }
+
+    /// It opens a menu: the chevron after its label (« Préréglages »).
+    pub(crate) fn menu(mut self) -> Self {
+        self.menu = true;
         self
     }
 
@@ -203,13 +219,18 @@ impl TextButton {
         if self.small {
             (text, icon_size) = (text.size(SMALL_TEXT), SMALL_ICON);
         }
+        let ink = ui.visuals().text_color();
         let mut button = match self.icon {
             Some(icon) => {
-                let image = egui::Image::new(icon).fit_to_exact_size(egui::Vec2::splat(icon_size)).tint(ui.visuals().text_color());
+                let image = egui::Image::new(icon).fit_to_exact_size(egui::Vec2::splat(icon_size)).tint(ink);
                 egui::Button::image_and_text(image, text)
             }
             None => egui::Button::new(text),
         };
+        if self.menu {
+            button = button
+                .right_text(egui::Image::new(crate::kit::icons::CHEVRON_DOWN).fit_to_exact_size(egui::Vec2::splat(icon_size)).tint(ink));
+        }
         button = button.selected(self.lit);
         let padding = ui.spacing().button_padding;
         let mut min_size = self.min_size;
