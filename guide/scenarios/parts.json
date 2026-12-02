@@ -23,6 +23,8 @@
     { "note": "A material, « Panneau »: its standard thicknesses the defaults (8 to 22).",
       "call": "ui.click", "params": { "where": { "handle": "materials:list" } }, "window": true },
     { "call": "ui.click", "params": { "where": { "handle": "materials:new" } }, "window": true },
+    { "note": "Its box: « Créer », as it is.",
+      "call": "ui.click", "params": { "where": { "handle": "material_box.ok" } }, "window": true },
     { "call": "app.wait", "params": { "idle": true }, "window": true },
     { "call": "ui.click", "params": { "where": { "handle": "materials:17" } }, "window": true },
     { "call": "ui.click", "params": { "where": { "handle": "info:material_kind" } }, "window": true },

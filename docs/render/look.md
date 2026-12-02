@@ -155,7 +155,7 @@ symbols the code writes, and of Greek.
   refused (`Refusal::MaterialLayer`).
 - **Operations**: `AddMaterial` (its type: its family; its type's values when given, the
   user's defaults, else empty), `EditMaterial` (name, colour; dragging a colour merges into one
-  step), `SetMaterialKind`, `SetMaterialSpec` (a type's values; typing in a row merges into one
+  step), `SetMaterialNotes` (its optional description and URL), `SetMaterialKind`, `SetMaterialSpec` (a type's values; typing in a row merges into one
   step), `DeleteMaterial` (unpaints what used it), `PaintParts`, `PaintFaces` (each
   on a family's layer),
   `SetTexture`, `ImportMaterials`. None calls the kernel. A file painting with an unknown
@@ -229,8 +229,8 @@ A finish never does (`Refusal::FinishTexture`; a file's is dropped when it is re
   images of their materials. **A colour or a texture, not both**: an image picked gives the
   material its mean colour (averaged in linear light on a 64 × 64 copy, `SetTexture`'s
   `color`), which shows until the image is loaded and wherever no image is drawn; it is not
-  edited while the texture is there (`EditMaterial` keeps it, the entity info hides the colour
-  row). The texture removed, that colour stays and is edited again. Colour and image together
+  edited while the texture is there (`EditMaterial` keeps it; the entity info and the material
+  box show it locked, « Couleur moyenne »). The texture removed, that colour stays and is edited again. Colour and image together
   are made with a finish over the material
   ([decision 0057](../decisions/0057-materials-on-the-definition-typed-sources.md)). A size
   or a rotation changed keeps the colour.

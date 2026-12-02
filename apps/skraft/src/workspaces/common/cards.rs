@@ -5,8 +5,8 @@
 use glam::{DAffine3, DVec3};
 use skraft_i18n::{t, tp};
 use skraft_model::{
-    BlendMode, BodiesTo, ComponentKind, Document, EntityPath, Family, FastMap, FastSet, GuideShape, Id, MaterialKind, Nature, Occurrence,
-    Operation, PropTarget, Scope, Sign, Source, Units, measure,
+    BodiesTo, ComponentKind, Document, EntityPath, Family, FastMap, FastSet, GuideShape, Id, MaterialKind, Nature, Occurrence, Operation,
+    PropTarget, Scope, Sign, Source, Units, measure,
 };
 use skraft_tools::Editor;
 
@@ -17,7 +17,7 @@ use crate::kit::widgets::{
     paint_drag_ghost, rename_field, set_drag_ghost, start_rename, tree_line, tree_row, warning,
 };
 
-mod props;
+pub(crate) mod props;
 
 use crate::commands::Action;
 

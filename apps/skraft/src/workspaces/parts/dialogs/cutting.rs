@@ -13,7 +13,7 @@ use crate::docs::DocId;
 use crate::kit::icons;
 use crate::kit::widgets::{
     ActionBox, BoxAnswer, BoxPart, Form, FormField, FormValue, Offered, PresetMenu, Segment, SizeEvent, SizeRow, SizeTexts, choice_bar,
-    form, size_input, size_list,
+    form, move_row, size_input, size_list,
 };
 use crate::presets::{Preset, PresetEvent};
 
@@ -308,7 +308,7 @@ impl Dialog {
             let id = egui::Id::unique("cutting.field").with(salt);
             let handle = format!("{ID}:{salt}");
             let bad = length(text, units).is_none();
-            f.number(id, text, FormField { label: &label, unit, lit: false, bad, handle: &handle });
+            f.number(id, text, FormField { label: &label, unit, lit: false, bad, handle: &handle, help: "" });
         };
         let Dialog { settings, texts, .. } = self;
         form(ui, |f| {
@@ -380,6 +380,7 @@ impl Dialog {
             none: &none,
             add: &add,
             remove: &remove,
+            help: "",
         };
         let bad_length = |text: &str| positive(text, units).is_none();
         let mut edit = false;
@@ -394,12 +395,13 @@ impl Dialog {
                     })
                     .collect();
                 let event =
-                    f.rows(&t!("cutting.stock.bars"), |ui| size_list(ui, "cutting:lengths", &size_texts(&endless), None, &mut rows));
+                    f.rows(&t!("cutting.stock.bars"), |ui| size_list(ui, "cutting:lengths", &size_texts(&endless), None, true, &mut rows));
                 match event {
                     Some(SizeEvent::Add) => texts.lengths.push(Default::default()),
                     Some(SizeEvent::Remove(k)) => {
                         texts.lengths.remove(k);
                     }
+                    Some(SizeEvent::Move(from, to)) => move_row(&mut texts.lengths, from, to),
                     _ => {}
                 }
             } else {
@@ -425,7 +427,7 @@ impl Dialog {
                     .collect();
                 let label = if all_sheets { t!("cutting.stock.sheets") } else { t!("cutting.stock.bars") };
                 let offered = Some(Offered { sizes: &sizes, action: &action });
-                let event = f.rows(&label, |ui| size_list(ui, "cutting:formats", &size_texts(&endless), offered, &mut rows));
+                let event = f.rows(&label, |ui| size_list(ui, "cutting:formats", &size_texts(&endless), offered, true, &mut rows));
                 match event {
                     Some(SizeEvent::Add) => texts.used.extend(left.first()),
                     Some(SizeEvent::Remove(k)) => {
@@ -433,6 +435,7 @@ impl Dialog {
                     }
                     Some(SizeEvent::Pick(k, i)) => texts.used[k] = left[i],
                     Some(SizeEvent::Action) => edit = true,
+                    Some(SizeEvent::Move(from, to)) => move_row(&mut texts.used, from, to),
                     None => {}
                 }
             }
@@ -446,12 +449,13 @@ impl Dialog {
                 })
                 .collect();
             let label = if sheets { t!("cutting.shelf.sheets") } else { t!("cutting.shelf.bars") };
-            let event = f.rows(&label, |ui| size_list(ui, "cutting:offcuts", &size_texts("1"), None, &mut rows));
+            let event = f.rows(&label, |ui| size_list(ui, "cutting:offcuts", &size_texts("1"), None, true, &mut rows));
             match event {
                 Some(SizeEvent::Add) => texts.offcuts.push(Default::default()),
                 Some(SizeEvent::Remove(k)) => {
                     texts.offcuts.remove(k);
                 }
+                Some(SizeEvent::Move(from, to)) => move_row(&mut texts.offcuts, from, to),
                 _ => {}
             }
             f.note(t!("cutting.shelf.note"));

@@ -653,3 +653,25 @@ fn a_part_fits_its_materials_standards() {
     let TypeSpec::Material(added) = added else { unreachable!() };
     assert_eq!(added.standard([600.0, 400.0, 17.0], 0.5).1, Fit::Standard);
 }
+
+#[test]
+fn a_materials_description_and_url_are_optional_and_kept_in_the_file() {
+    let mut h = History::new(Document::new());
+    let oak = h
+        .apply(Operation::AddMaterial { name: "Chêne".into(), color: [180, 140, 90], kind: Some(MaterialKind::Solid), spec: None })
+        .unwrap()
+        .material
+        .unwrap();
+    // None given: nothing in the file.
+    assert!(!h.document().to_json().unwrap().contains("\"description\""));
+    let notes =
+        |description: &str, url: &str| Operation::SetMaterialNotes { material: oak, description: description.into(), url: url.into() };
+    h.apply(notes("  Chêne blanc, quartier\nséché à 12 %  ", " https://example.com/chene ")).unwrap();
+    let m = h.document().material(oak).unwrap();
+    assert_eq!((m.description.as_str(), m.url.as_str()), ("Chêne blanc, quartier\nséché à 12 %", "https://example.com/chene"));
+    assert_eq!(&Document::from_json(&h.document().to_json().unwrap()).unwrap(), h.document());
+    // Typed in a row: one step.
+    h.apply(notes("Chêne blanc", "")).unwrap();
+    h.undo();
+    assert_eq!(h.document().material(oak).unwrap().description, "");
+}

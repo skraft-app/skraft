@@ -24,12 +24,14 @@ pub(crate) struct ChoiceList<'a, S> {
     keep_open: bool,
     lead: Option<Lead<'a>>,
     handle: Option<String>,
+    /// The value shown, laid out (parts in their own weights and inks), over `shown`.
+    rich: Option<egui::text::LayoutJob>,
 }
 
 impl<'a, S: Hash + std::fmt::Debug> ChoiceList<'a, S> {
     /// Under the key `salt`, showing `shown` (the value chosen, or what stands for it).
     pub(crate) fn new(salt: S, shown: impl Into<String>) -> Self {
-        ChoiceList { salt, shown: shown.into(), width: None, keep_open: false, lead: None, handle: None }
+        ChoiceList { salt, shown: shown.into(), width: None, keep_open: false, lead: None, handle: None, rich: None }
     }
 
     /// Published as the handle `name` (docs/control-protocol.md#real-input-and-named-handles),
@@ -43,6 +45,12 @@ impl<'a, S: Hash + std::fmt::Debug> ChoiceList<'a, S> {
     /// its row's [`Choices::item_lead`] in the list.
     pub(crate) fn lead(mut self, paint: impl Fn(&egui::Ui, egui::Rect) + 'a) -> Self {
         self.lead = Some(Box::new(paint));
+        self
+    }
+
+    /// The value shown as `job` lays it out (a standard in two parts, the first in bold).
+    pub(crate) fn rich(mut self, job: egui::text::LayoutJob) -> Self {
+        self.rich = Some(job);
         self
     }
 
@@ -67,7 +75,10 @@ impl<'a, S: Hash + std::fmt::Debug> ChoiceList<'a, S> {
         let font = egui::TextStyle::Body.resolve(ui.style());
         let shown = if self.shown.is_empty() { "—".to_owned() } else { self.shown };
         let ink = ui.visuals().text_color();
-        let text = ui.fonts_mut(|f| f.layout_no_wrap(shown, font, ink));
+        let text = match self.rich {
+            Some(job) => ui.fonts_mut(|f| f.layout_job(job)),
+            None => ui.fonts_mut(|f| f.layout_no_wrap(shown, font, ink)),
+        };
         let natural = (PAD + text.size().x + 4.0 + CHEVRON + PAD).max(ui.spacing().combo_width);
         let width = self.width.unwrap_or(natural);
         let (rect, response) = ui.allocate_exact_size(egui::vec2(width, super::OPTION_HEIGHT), egui::Sense::click());
@@ -139,7 +150,7 @@ impl Choices<'_> {
     /// A value, `on` when it is the one chosen, greyed unless `enabled`; what it does (or why it
     /// is greyed), `help`, in the note under the values while the pointer is on it — the chosen
     /// one's else —, as the ribbon's menus have theirs: no tip over the next values. Clicked?
-    pub(crate) fn option(&mut self, on: bool, enabled: bool, label: &str, help: &str) -> bool {
+    pub(crate) fn option(&mut self, on: bool, enabled: bool, label: impl Into<egui::WidgetText>, help: &str) -> bool {
         let r = self.ui.add_enabled(enabled, egui::Button::selectable(on, label));
         self.publish(&r);
         if !help.is_empty() {

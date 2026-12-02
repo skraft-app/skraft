@@ -47,12 +47,10 @@ impl SkraftApp {
             // The window as wide as its tabs (it takes its content's width) when the screen leaves
             // room for them; else (a phone's) as wide as it is, the tabs scrolled. Out of the
             // body's scroll, their band reaches the title bar and the window's sides.
-            let tabs_width = crate::window::ribbon::tab_strip_width(ui.painter(), &labels);
+            let tabs_width = crate::kit::widgets::TabStrip::needed(ui.painter(), &labels);
             let fits = tabs_width <= crate::kit::style::window_width(ui.ctx(), f32::INFINITY);
             let width = if fits { ui.available_width().max(tabs_width) } else { ui.available_width() };
-            if let Some(k) =
-                crate::window::ribbon::tab_strip(ui, &labels, &ids, shown, width, inset, crate::window::ribbon::Corners::Square, &[])
-            {
+            if let Some(k) = crate::kit::widgets::TabStrip::new(&labels, &ids, shown).width(width).inset(inset).show(ui) {
                 tab = tabs[k].0;
             }
             ui.add_space(4.0);

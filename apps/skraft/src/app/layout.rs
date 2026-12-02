@@ -23,6 +23,10 @@ pub(super) struct Split {
 
 /// The least and most of the room a split stage's table takes.
 const TABLE_SHARE: (f32, f32) = (0.2, 0.8);
+/// What a card opening on tabs and a search (the materials', the library's) keeps more than the
+/// others' least height, its list's room kept under them: its row of tabs, its search and the
+/// room around it (points).
+const TABBED_MIN: f32 = crate::kit::widgets::TAB_ROW_HEIGHT + crate::kit::widgets::OPTION_HEIGHT + 2.0 * crate::kit::search::GAP;
 
 impl SkraftApp {
     /// The paint tool or « Prélever » just started (whatever started it: the ribbon, its key,
@@ -188,11 +192,16 @@ impl SkraftApp {
         let mut navigator_shown = false;
         let mut columns = Vec::new();
         for (side, (x, width)) in [Dock::Left, Dock::Right].into_iter().zip(xs) {
-            let placed = dock::place_with(self.prefs.layout(self.workspace().id).column(side), top, room, metrics, dragged, PanelId::fills);
+            // A card opening on tabs and a search keeps room for them above its list.
+            let sheet = self.workspace().stage == Stage::Sheet;
+            let tabbed = |id: PanelId| id == PanelId::Materials || id == PanelId::Library && !sheet;
+            let min = |id: PanelId| metrics.min_height + if tabbed(id) { TABBED_MIN } else { 0.0 };
+            let placed =
+                dock::place_with(self.prefs.layout(self.workspace().id).column(side), top, room, metrics, dragged, PanelId::fills, &min);
             for p in &placed {
                 let rect = egui::Rect::from_min_size(egui::pos2(x, p.top), egui::vec2(width, p.height));
                 // Every card but the one filling the column has a bottom edge to drag.
-                let edges = Edges { side: Some(side), bottom: !p.fills, sheet: None, max_width, min_height: metrics.min_height };
+                let edges = Edges { side: Some(side), bottom: !p.fills, sheet: None, max_width, min_height: min(p.id) };
                 if let Some(e) = self.panel_card(ctx, p.id, rect, header, edges, &mut navigator_shown, actions) {
                     event = Some(e);
                 }
@@ -271,8 +280,9 @@ impl SkraftApp {
         actions: &mut Vec<Action>,
     ) -> Option<CardEvent> {
         let workspace = self.workspace().id;
-        // The library shows the components' tabs, but on a sheet.
-        let tabbed = id == PanelId::Library && self.workspace().stage != Stage::Sheet;
+        // The cards that open on a row of tabs: the materials' families, the library's components
+        // but on a sheet.
+        let tabbed = id == PanelId::Materials || id == PanelId::Library && self.workspace().stage != Stage::Sheet;
         let folded = edges.sheet.is_none() && self.prefs.layout(workspace).card(id).is_some_and(|c| c.folded);
         let floating = edges.side.is_none();
         let mut event = None;
@@ -292,8 +302,8 @@ impl SkraftApp {
                     ui.set_max_size(inner);
                     let (head_rect, _) = ui.allocate_exact_size(egui::vec2(inner.x, header), egui::Sense::hover());
                     let head = ui.interact(head_rect, egui::Id::unique(("panel_head", id)), egui::Sense::click_and_drag());
-                    // No line above the components' tabs, whose band of the same colour goes on
-                    // from the title's.
+                    // No line above a card's tabs, whose band of the same colour goes on from the
+                    // title's.
                     let band = card_title(ui, rect, head_rect, &panel_title(id), folded, !tabbed, |_| {});
                     let stroke = ui.visuals().window_stroke;
                     let color = ui.visuals().strong_text_color();
@@ -329,6 +339,17 @@ impl SkraftApp {
                     if folded {
                         return;
                     }
+                    // The body within the card's height, cut at its bottom: what does not fit in a
+                    // short card is hidden, the card never growing over what is under it (the
+                    // status bar). Cut across the whole card: a band of tabs reaches its edges.
+                    let body_rect = egui::Rect::from_min_max(ui.cursor().min, ui.max_rect().max);
+                    let clip =
+                        egui::Rect::from_x_y_ranges(rect.x_range(), head_rect.bottom()..=body_rect.bottom()).intersect(ui.clip_rect());
+                    let builder = egui::UiBuilder::new().id_salt("card_body").max_rect(body_rect).layout(*ui.layout());
+                    let mut body_ui = ui.new_child(builder);
+                    body_ui.set_clip_rect(clip);
+                    ui.advance_cursor_after_rect(body_rect);
+                    let ui = &mut body_ui;
                     let Some(doc) = docs.iter_mut().nth(i) else { return };
                     // The navigator's rows close under the title bar (their backgrounds have
                     // their own room, `cards::navigator`); the other cards' content further down.
@@ -367,7 +388,7 @@ impl SkraftApp {
                                             actions,
                                         )
                                     } else {
-                                        cards::info(ui, &doc.editor, &self.prefs.presets, &name, actions)
+                                        cards::info(ui, &doc.editor, &name, actions)
                                     }
                                 })
                             });

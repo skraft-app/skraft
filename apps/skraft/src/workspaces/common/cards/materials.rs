@@ -14,9 +14,8 @@ use skraft_tools::{Editor, ToolKind};
 use crate::commands::Action;
 use crate::kit::icons;
 use crate::kit::style::Tip;
+use crate::kit::widgets::{Corners, TabStrip};
 use crate::system::images::{Decoder, Size};
-use crate::window::ribbon::Corners;
-use crate::workspaces::common::cards::NEW_COLORS;
 use crate::workspaces::common::cards::catalog::{self, Card, Ink, LIST_ROW, Renaming, Rows, Shelf};
 use crate::workspaces::common::cards::library::natural_cmp;
 
@@ -81,9 +80,7 @@ pub fn card(ui: &mut egui::Ui, editor: &Editor, state: &mut MaterialsState, look
     let inset = egui::Margin { left: m, right: m, top: (ui.cursor().top() - look.band_top).max(0.0).ceil() as i8, bottom: 0 };
     let handles = ["materials:materials_tab", "materials:coverings_tab", "materials:finishes_tab"];
     let shown = Family::ALL.iter().position(|f| *f == state.family).unwrap_or(0);
-    if let Some(k) =
-        crate::window::ribbon::tab_strip(ui, &labels, &ids, Some(shown), ui.available_width(), inset, Corners::Square, &handles)
-    {
+    if let Some(k) = TabStrip::new(&labels, &ids, Some(shown)).inset(inset).corners(Corners::Square).handles(&handles).show(ui) {
         state.family = Family::ALL[k];
     }
     ui.add_space(crate::kit::search::GAP - ui.spacing().item_spacing.y);
@@ -134,17 +131,9 @@ fn buttons(ui: &mut egui::Ui, doc: &Document, side: f32, family: Family, actions
         Family::Covering => t!("panel.materials.new_covering"),
         Family::Finish => t!("panel.materials.new_finish"),
     };
+    // A new item is made in its box, empty (docs/decisions/0069-resource-editors-in-modal-boxes.md).
     if button(ui, true, icons::ADD, tip, "materials:new") {
-        let count = doc.materials().count();
-        let taken = |n: &str| doc.materials().any(|(_, m)| m.name == n);
-        let named = |k| match family {
-            Family::Material => t!("default_name.material", number = k),
-            Family::Covering => t!("default_name.covering", number = k),
-            Family::Finish => t!("default_name.finish", number = k),
-        };
-        let name = (1..).map(named).find(|n| !taken(n)).unwrap_or_default();
-        let kind = family.kinds().first().copied();
-        actions.push(Action::Apply(Operation::AddMaterial { name, color: NEW_COLORS[count % NEW_COLORS.len()], kind, spec: None }));
+        actions.push(Action::NewMaterial(family));
     }
 }
 
@@ -202,7 +191,11 @@ impl Shelf for Materials<'_> {
         let response = response.tip(format!("{name}\n{tip}"));
         let key = rename.key;
         let chosen = self.editor.chosen_material() == Some(id);
-        if let Some(name) = rename.gesture(ui, &response, chosen)
+        // A double-click opens its box (docs/decisions/0069-resource-editors-in-modal-boxes.md).
+        if response.double_clicked() {
+            actions.push(Action::EditMaterial(id));
+        }
+        if let Some(name) = rename.gesture(ui, &response, false, chosen)
             && let Ok(m) = self.doc.material(id)
         {
             actions.push(Action::Apply(Operation::EditMaterial { material: id, name, color: m.color }));
@@ -222,6 +215,9 @@ impl Shelf for Materials<'_> {
                 actions.push(Action::PaintWith(Some(id)));
             }
             ui.separator();
+            if crate::kit::widgets::MenuEntry::new(t!("panel.materials.edit")).show(ui) {
+                actions.push(Action::EditMaterial(id));
+            }
             if crate::kit::widgets::MenuEntry::new(t!("panel.components.rename")).show(ui) {
                 Renaming::start(ui, key);
             }

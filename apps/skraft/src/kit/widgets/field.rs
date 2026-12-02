@@ -1,6 +1,6 @@
 //! The text fields of the interface (docs/ui/interface.md#widgets).
 
-use super::button::{OPTION_HEIGHT, faded};
+use super::input::{TextInput, Tool, ToolKind};
 use crate::kit::style::Tip;
 
 /// A value of the entity info cut short (…) at `width` rather than widening the panel; whole
@@ -75,80 +75,81 @@ pub(crate) fn field_stroke(visuals: &egui::Visuals, focused: bool, lit: bool, ho
     }
 }
 
-/// The one text field of the interface, as it is drawn: always framed, the fields' ground, an
-/// outline telling its state — the border's colour at rest, the hovered ink's when hovered, the
-/// selection's when lit, twice as thick when focused. `text` in the egui field `field_id`.
-fn draw_field(ui: &mut egui::Ui, field_id: egui::Id, text: &mut String, f: FieldLook) -> egui::Response {
+/// The one text field of the interface, as it is drawn: a [`TextInput`] — its outline telling
+/// its state, an add-on on its left, a « × » emptying it on its right while it is not empty
+/// (OpenCutList's reset button) —, `text` in the egui field `field_id` between them. Its
+/// response, and whether its « × » was clicked (the text then emptied by the caller).
+fn draw_field(ui: &mut egui::Ui, field_id: egui::Id, text: &mut String, f: FieldLook) -> (egui::Response, bool) {
+    draw_field_as(ui, field_id, text, f, Kind::Line)
+}
+
+/// What a [`draw_field`] holds: a line, lines, a link.
+#[derive(Clone, Copy, PartialEq)]
+enum Kind {
+    Line,
+    /// So many lines high, Enter starting a new one.
+    Lines(usize),
+    /// A web address, its « ↗ » opening it.
+    Link,
+}
+
+/// [`draw_field`], holding `kind`.
+fn draw_field_as(ui: &mut egui::Ui, field_id: egui::Id, text: &mut String, f: FieldLook, kind: Kind) -> (egui::Response, bool) {
     // The outline from the state of the last frame (the field's is only known once drawn).
     let focused = ui.memory(|m| m.has_focus(field_id));
     let hovered = ui.ctx().read_response(field_id).is_some_and(|r| r.hovered());
-    let visuals = ui.visuals();
-    // Faded with its card while it is translucent (the option bar's, docs/ui/interface.md#look),
-    // its text not.
-    let alpha = crate::kit::style::fill_alpha(ui);
-    let border = faded(visuals.widgets.noninteractive.bg_stroke, alpha);
-    let mut stroke = field_stroke(visuals, focused, f.lit, hovered);
-    if f.bad {
-        stroke.color = visuals.error_fg_color;
+    let clear = skraft_i18n::t!("common.clear");
+    let mut input = TextInput::new(field_id, f.width).state(focused, hovered).lit(f.lit).bad(f.bad).handle(f.handle);
+    if let Some((letter, color)) = f.addon {
+        input = input.left(Tool::Addon(letter, color));
     }
-    let stroke = faded(stroke, alpha);
-    let radius = visuals.widgets.inactive.corner_radius;
-    let addon = f.addon.map(|_| OPTION_HEIGHT).unwrap_or(0.0);
-    let mut corners = radius;
-    if addon > 0.0 {
-        (corners.nw, corners.sw) = (0, 0);
+    let mut input = input.right(Tool::Clear { filled: !text.is_empty(), tip: &clear });
+    let (open, url) = (skraft_i18n::t!("common.open_link"), text.trim().to_owned());
+    if kind == Kind::Link {
+        input = input.right(Tool::Link { url: &url, tip: &open });
     }
-    // The margin keeps room for the thicker outline: focusing does not move the text.
-    let frame = egui::Frame::new()
-        .fill(visuals.extreme_bg_color.gamma_multiply(alpha))
-        .stroke(stroke)
-        .corner_radius(corners)
-        .inner_margin(egui::Margin::symmetric(6, 2) - egui::Margin::from(stroke.width));
-    let (ground, ink) = (visuals.widgets.inactive.bg_fill, visuals.text_color());
-
-    // Its row as high as the field from the start: `ui.horizontal` starts one at
-    // `interact_size.y`, centered in the parent's row, and grows it downwards to the field's
-    // height — the field lower than its neighbours, the parent's row taller for those after it.
-    let row = egui::vec2(f.width, OPTION_HEIGHT);
-    let r = ui
-        .allocate_ui_with_layout(row, egui::Layout::left_to_right(egui::Align::Center), |ui| {
-            // The add-on's border and the field's are one line: the field's, drawn over it.
-            ui.spacing_mut().item_spacing.x = -border.width;
-            if let Some((letter, color)) = f.addon {
-                let (rect, _) = ui.allocate_exact_size(egui::Vec2::splat(OPTION_HEIGHT), egui::Sense::hover());
-                let p = ui.painter();
-                let rect_corners = egui::CornerRadius { nw: radius.nw, sw: radius.sw, ne: 0, se: 0 };
-                p.rect(rect, rect_corners, ground.lerp_to_gamma(ink, 0.04).gamma_multiply(alpha), border, egui::StrokeKind::Inside);
-                let font = egui::TextStyle::Button.resolve(ui.style());
-                p.text(rect.center(), egui::Align2::CENTER_CENTER, letter, font, color);
-            }
-            let width = f.width - addon + if addon > 0.0 { border.width } else { 0.0 };
-            let field = egui::TextEdit::singleline(text)
-                .id(field_id)
-                .frame(frame)
-                .desired_width(width)
-                .min_size(egui::vec2(width, OPTION_HEIGHT))
-                .align(f.align);
-            let field = match f.hint {
-                Some(hint) => field.hint_text(hint),
-                None => field,
-            };
-            let field = match f.unit {
-                "" => field,
-                unit => field.suffix(egui::RichText::new(unit).color(ui.visuals().weak_text_color())),
-            };
-            let r = ui.add(field);
-            match f.tip {
-                Some(tip) => r.tip(tip),
-                None => r,
-            }
-        })
-        .inner;
-    if let Some(name) = f.handle {
-        crate::kit::handles::publish(|| name, r.rect);
+    if let Kind::Lines(rows) = kind {
+        // Enter is a new line here, not the box's (`ModalShown::entered`).
+        ui.data_mut(|d| d.insert_temp(field_id.with(MULTILINE), true));
+        let row = ui.text_style_height(&egui::TextStyle::Body);
+        input = input.height((rows as f32 * row + 2.0 * LINES_PAD).max(super::button::OPTION_HEIGHT));
     }
-    r
+    let weak = ui.visuals().weak_text_color();
+    let shown = input.show(ui, |ui, at| {
+        let (field, layout, at) = match kind {
+            Kind::Lines(rows) => (
+                egui::TextEdit::multiline(text).desired_rows(rows),
+                egui::Layout::top_down(egui::Align::Min),
+                at.shrink2(egui::vec2(0.0, LINES_PAD)),
+            ),
+            _ => (egui::TextEdit::singleline(text), egui::Layout::left_to_right(egui::Align::Center), at),
+        };
+        let mut field = field.id(field_id).frame(egui::Frame::NONE).desired_width(at.width()).min_size(at.size()).align(f.align);
+        if let Some(hint) = f.hint {
+            field = field.hint_text(hint);
+        }
+        if !f.unit.is_empty() {
+            field = field.suffix(egui::RichText::new(f.unit).color(weak));
+        }
+        let builder = egui::UiBuilder::new().id_salt(field_id).max_rect(at).layout(layout);
+        let r = ui.new_child(builder).add(field);
+        match f.tip {
+            Some(tip) => r.tip(tip),
+            None => r,
+        }
+    });
+    // A click on the frame beside the text types in it.
+    if shown.frame.clicked() {
+        ui.memory_mut(|m| m.request_focus(field_id));
+    }
+    let cleared = shown.clicked(ToolKind::Clear);
+    (shown.inner, cleared)
 }
+
+/// The key, under a field's id, telling a modal box that Enter is the field's (a new line).
+pub(super) const MULTILINE: &str = "multiline";
+/// The room above and under a field's lines (points).
+const LINES_PAD: f32 = 5.0;
 
 /// All of the field `r`'s text selected, to be typed over.
 pub(super) fn select_all(ui: &egui::Ui, r: &egui::Response, text: &str) {
@@ -180,11 +181,23 @@ pub(crate) fn framed_field(ui: &mut egui::Ui, id: egui::Id, shown: &str, exact: 
         unit: "",
         handle: f.handle,
     };
-    let r = draw_field(ui, field_id, &mut text, look);
-    // Just focused (clicked, tabbed into): the real value, all of it selected, to be typed over.
+    let (r, cleared) = draw_field(ui, field_id, &mut text, look);
+    // Its « × »: emptied and typed in, the value kept until something is applied.
+    let emptied = id.with("emptied");
+    if cleared {
+        text.clear();
+        ui.data_mut(|d| d.insert_temp(emptied, true));
+        ui.memory_mut(|m| m.request_focus(field_id));
+    }
+    // Just focused (clicked, tabbed into): the real value, all of it selected, to be typed over
+    // — empty when its « × » focused it.
     if r.gained_focus() {
-        text = exact.to_owned();
-        select_all(ui, &r, &text);
+        if ui.data_mut(|d| d.remove_temp::<bool>(emptied)).unwrap_or(false) {
+            text.clear();
+        } else {
+            text = exact.to_owned();
+            select_all(ui, &r, &text);
+        }
     }
     if r.lost_focus() {
         ui.data_mut(|d| d.remove::<String>(id));
@@ -205,8 +218,36 @@ pub(crate) fn framed_field(ui: &mut egui::Ui, id: egui::Id, shown: &str, exact: 
 /// look, `text` changed at each keystroke, in the egui field `id`. Focused, all of it is selected
 /// to be typed over. Enter and Esc are the box's.
 pub(crate) fn live_field(ui: &mut egui::Ui, id: egui::Id, text: &mut String, look: FieldLook) -> egui::Response {
-    let r = draw_field(ui, id, text, look);
-    if r.gained_focus() {
+    let (r, cleared) = draw_field(ui, id, text, look);
+    if cleared {
+        text.clear();
+        ui.memory_mut(|m| m.request_focus(id));
+    } else if r.gained_focus() {
+        select_all(ui, &r, text);
+    }
+    r
+}
+
+/// A text of several lines (a material's description), `rows` high, as a [`live_field`]: `text`
+/// changed at each keystroke, its « × » at its top right. Enter starts a new line; Esc is the
+/// box's.
+pub(crate) fn live_area(ui: &mut egui::Ui, id: egui::Id, text: &mut String, look: FieldLook, rows: usize) -> egui::Response {
+    let (r, cleared) = draw_field_as(ui, id, text, look, Kind::Lines(rows));
+    if cleared {
+        text.clear();
+        ui.memory_mut(|m| m.request_focus(id));
+    }
+    r
+}
+
+/// A web address (a supplier's page), as a [`live_field`]: its « ↗ » opens it in the browser
+/// while it is not empty, OpenCutList's `textinput-url`.
+pub(crate) fn live_link(ui: &mut egui::Ui, id: egui::Id, text: &mut String, look: FieldLook) -> egui::Response {
+    let (r, cleared) = draw_field_as(ui, id, text, look, Kind::Link);
+    if cleared {
+        text.clear();
+        ui.memory_mut(|m| m.request_focus(id));
+    } else if r.gained_focus() {
         select_all(ui, &r, text);
     }
     r

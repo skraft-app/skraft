@@ -10,7 +10,7 @@ use skraft_tools::journal::{Entry, Event, Failure, JobKind, Journal, Origin};
 use skraft_tools::{Modifiers, ToolInput};
 
 use crate::kit::style::Tip;
-use crate::window::ribbon::Corners;
+use crate::kit::widgets::{Corners, TabStrip};
 
 /// The width of the entries' kind column (« Début de glisser » fits).
 const KIND_WIDTH: f32 = 120.0;
@@ -144,7 +144,7 @@ pub fn show(ctx: &egui::Context, state: &mut Option<JournalWindow>, doc: Option<
             // Up to the title bar's line: the window's margin and a spacing above the content.
             let m = ui.style().spacing.window_margin;
             let inset = egui::Margin { top: m.top + ui.spacing().item_spacing.y as i8, ..m };
-            match crate::window::ribbon::tab_strip(ui, &labels, &ids, Some(shown), ui.available_width(), inset, Corners::Square, &[]) {
+            match TabStrip::new(&labels, &ids, Some(shown)).inset(inset).corners(Corners::Square).show(ui) {
                 Some(0) => w.tab = Tab::Log,
                 Some(_) => w.tab = Tab::Failures,
                 None => {}

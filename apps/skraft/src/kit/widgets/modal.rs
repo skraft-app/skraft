@@ -16,6 +16,9 @@ const BUTTON_PADDING: egui::Vec2 = egui::vec2(14.0, 5.0);
 const TABS_TOP: f32 = 3.0;
 /// The room under a message, above the foot's line (points).
 const MESSAGE: f32 = 6.0;
+/// The height of a row of tabs with tools at its end ([`ModalParts::tabs_with`]): its tools'
+/// button with room above and under it (points).
+const TABS_TOOLS_HEIGHT: f32 = 28.0;
 /// The height of what is under the body until it has been drawn once (points).
 const FOOT: f32 = 60.0;
 
@@ -142,11 +145,10 @@ impl ModalParts<'_> {
         }
     }
 
-    /// A row of tabs ending the band, the Preferences' ([`tab_strip`](crate::window::ribbon::tab_strip)):
+    /// A row of tabs ending the band, the Preferences' ([`TabStrip`](super::TabStrip)):
     /// the one clicked, other than the one `shown`. Those `wrong`, holding
     /// what cannot be read, have the warning sign. Each is published as `handle(index)`.
     pub(crate) fn tabs(&mut self, labels: &[String], shown: usize, wrong: &[bool], handle: impl Fn(usize) -> String) -> Option<usize> {
-        use crate::window::ribbon::tab_strip_marked;
         self.plain_head();
         self.edge = None;
         let ids: Vec<egui::Id> = (0..labels.len()).map(|k| self.id.with(("tab", k))).collect();
@@ -157,7 +159,60 @@ impl ModalParts<'_> {
         self.ui.add_space(TABS_TOP);
         let inset = egui::Margin { top: TABS_TOP as i8, ..egui::Margin::ZERO };
         let width = self.width + 2.0 * f32::from(MARGIN);
-        tab_strip_marked(self.ui, labels, &ids, shown, width, inset, &handles, &marked)
+        super::TabStrip::new(labels, &ids, Some(shown)).width(width).inset(inset).handles(&handles).marked(&marked).show(self.ui)
+    }
+
+    /// What the tabs depend on, between the band and them, on the body's ground (a material's
+    /// name, look and category): not scrolled.
+    pub(crate) fn intro<R>(&mut self, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+        self.plain_head();
+        self.close_head();
+        let (spacing, width) = (self.spacing, self.body_width());
+        let sides = egui::Margin { bottom: MARGIN, ..egui::Margin::same(BODY) };
+        egui::Frame::new()
+            .inner_margin(sides)
+            .show(self.ui, |ui| {
+                ui.set_width(width);
+                ui.spacing_mut().item_spacing = spacing;
+                add(ui)
+            })
+            .inner
+    }
+
+    /// A row of tabs from the left, `tools` at its right end, over what the tabs hold (their
+    /// presets), between the [`intro`](Self::intro) and the body: otherwise as [`tabs`](Self::tabs).
+    pub(crate) fn tabs_with(
+        &mut self,
+        labels: &[String],
+        shown: usize,
+        wrong: &[bool],
+        handle: impl Fn(usize) -> String,
+        tools: impl FnOnce(&mut egui::Ui),
+    ) -> Option<usize> {
+        self.plain_head();
+        self.edge = None;
+        let ids: Vec<egui::Id> = (0..labels.len()).map(|k| self.id.with(("tabs_with", k))).collect();
+        let handles: Vec<String> = (0..labels.len()).map(handle).collect();
+        let handles: Vec<&str> = handles.iter().map(String::as_str).collect();
+        let marked: Vec<bool> = (0..labels.len()).map(|k| wrong.get(k) == Some(&true)).collect();
+        self.ui.add_space(TABS_TOP);
+        let inset = egui::Margin { top: TABS_TOP as i8, ..egui::Margin::ZERO };
+        let width = self.width + 2.0 * f32::from(MARGIN);
+        let spacing = self.spacing;
+        super::TabStrip::new(labels, &ids, Some(shown))
+            .width(width)
+            .align(super::TabsAlign::Left)
+            .ground(super::TabsGround::Clear)
+            // Its presets' button as high as in a title's band.
+            .height(TABS_TOOLS_HEIGHT)
+            .inset(inset)
+            .handles(&handles)
+            .marked(&marked)
+            .tools(f32::from(MARGIN), move |ui| {
+                ui.spacing_mut().item_spacing = spacing;
+                tools(ui)
+            })
+            .show(self.ui)
     }
 
     /// The body: as high as its content, scrolled when the screen has no room for it between
@@ -266,7 +321,10 @@ impl ModalShown {
     pub(crate) fn entered(&self) -> bool {
         let ctx = &self.shown.response.ctx;
         let pressing = ctx.memory(|m| m.focused().is_some()) && !ctx.text_edit_focused();
-        self.above() && !pressing && ctx.input(|i| i.key_pressed(egui::Key::Enter))
+        // Typed in a text of several lines, Enter starts a new one.
+        let lines =
+            ctx.memory(|m| m.focused()).is_some_and(|f| ctx.data(|d| d.get_temp::<bool>(f.with(super::field::MULTILINE))).unwrap_or(false));
+        self.above() && !pressing && !lines && ctx.input(|i| i.key_pressed(egui::Key::Enter))
     }
 
     fn above(&self) -> bool {

@@ -33,7 +33,10 @@ On a phone's screen the window takes the compact arrangement instead: [Touch scr
   docs/ui/drawing.md#the-compositions-card) (command palette, shortcuts) close or show each one
   (`PanelId::command`). A card keeps the height given by dragging its bottom edge, except the
   last unfolded list of its column (Materials, Navigator or Library; never Entity info, which would only
-  grow empty: `PanelId::fills`), which fills the height left; the inner edge sets the column's
+  grow empty: `PanelId::fills`), which fills the height left. A card keeps a least height, more
+  for one opening on tabs and a search (Materials, Library: room for them and some of the list,
+  `TABBED_MIN`); its body is cut at its bottom, never growing over what is under it (the status
+  bar), and no line separates its title from its tabs, whose band goes on from the title's; the inner edge sets the column's
   width (`dock::COLUMN_WIDTH` 270 pt by default, `COLUMN_MIN_WIDTH` 200 at least; double click:
   default). Order, columns, sizes, folded and closed cards are kept in the preferences
   (`panels`, per workspace: [Workspaces](workspaces.md#panels)), written once the pointer is
@@ -277,15 +280,25 @@ In `apps/skraft/src/kit/widgets.rs`:
   `ui.button`.
 - **`unpin_menu`**, the right click on a button these menus pinned: « Retirer de… » (the pin's
   tip), then the bar's own items if it has some (the ribbon's), after a separator.
-- **The one text field**, framed, its outline telling its state, typed two ways:
-  **`framed_field`** applies a value once typed (Enter or a click away; Esc puts it back: the
-  entity info, the tool options), **`live_field`** keeps each keystroke for a modal box that
-  checks what is typed as it comes (« Empreindre »'s lengths, a name). Apart, `rename_field` and
+- **The one text field**, drawn in one frame (`input.rs`, `TextInput`, OpenCutList's
+  `abstract-textinput`): its outline telling its state, tools on its left (an axis' letter,
+  `FieldLook::addon`; a list row's grip; a unit's pill) and on its right (the « × » emptying it
+  while it is not empty, OpenCutList's reset button; a menu's chevron; a link's « ↗ »), what is
+  typed between them; a square tool the same room above, under and beside it. Every field of the
+  kit is drawn in it, typed two ways: **`framed_field`** applies a value once typed (Enter or a
+  click away; Esc puts it back: the entity info, the tool options; its « × » empties it and types
+  in it, nothing applied until a value is), **`live_field`** keeps each keystroke for a modal box
+  that checks what is typed as it comes (« Empreindre »'s lengths, a name). **`live_area`**, a
+  text of several lines (a material's description: Enter a new line, not the box's), and
+  **`live_link`**, a web address (its « ↗ » opening it). Apart, `rename_field` and
   `start_rename` (a name edited in its row, as the row draws it), `cut_label`. A field whose text
   cannot be used is outlined in the error colour (`FieldLook::bad`).
-- **A modal box's form** (`form.rs`): **`form`**, its rows, sections and notes ([Forms](#forms)),
-  a number's unit in its field's frame (`FieldLook::unit`). Its sizes (`size.rs`): **`size_list`**,
-  sizes and their quantities, and **`size_input`**, a size alone. **`choice_bar`**, the choice
+- **A modal box's form** (`form.rs`): **`form`** and **`form_columns`**, its rows, sections and
+  notes ([Forms](#forms)), a number's unit in its field's frame (`FieldLook::unit`). Its lists of
+  rows share one mould (`size.rs`, `list_frame`): **`size_list`**, sizes and their quantities
+  (or none: a material's standards), and **`size_input`**, a size alone; **`std_attributes`**
+  (`attributes.rs`), values at standards, OpenCutList's editor; `move_row`, a row dragged applied
+  to the values behind the rows. **`choice_bar`**, the choice
   that commands a whole box, in its band: blocks of one width, each its icon and its label, the
   chosen one on the theme's dark (its text's ink in the dark theme), the blocks centred across
   the box, its label before them.
@@ -311,8 +324,10 @@ In `apps/skraft/src/kit/widgets.rs`:
   framed as the fields (their ground, their outline telling hovered and open, their height),
   the value shown in it (« — » for none), the kit's chevron at its right end; its values in a
   menu of the app's style, at least as wide (`keep_open` for a list of check boxes, the
-  journal's « Quoi »; `lead`, a mark before the value, a material's swatch), added by `item`,
-  `item_lead`, `value`, `option` (greyed or not; what it does in a note under the values, the value pointed at's, else the chosen one's, wrapped within the list's width as the ribbon's menus' note: no tip over the next values), `check` and `separator`; `handle`, the list published as a named handle, its values as `<handle>:<k>` in their order (checks and separators not counted); `choice_field`, a
+  journal's « Quoi »; `lead`, a mark before the value, a material's swatch; `rich`, the value
+  laid out in parts of their own weights and inks, a standard « **18 mm** | 2500 mm x 1250 mm »),
+  added by `item`,
+  `item_lead`, `value`, `option` (greyed or not, its label laid out or not; what it does in a note under the values, the value pointed at's, else the chosen one's, wrapped within the list's width as the ribbon's menus' note: no tip over the next values), `check` and `separator`; `handle`, the list published as a named handle, its values as `<handle>:<k>` in their order (checks and separators not counted); `choice_field`, a
   `ChoiceList` among texts (`choice_field_handled`: with a handle). **`choice_item`**, a value's row, lit when chosen, in those lists
   and in a menu (the tabs' ⋯).
   **Why:** in a card or a box a list is read as a value, like the fields beside it; egui's
@@ -376,8 +391,15 @@ Elsewhere:
   and its arrow keys ([Selecting in a list](#selecting-in-a-list)).
 - **The shared slots**: the « Navigateur » and « Infos sur l'entité » cards take their content
   from the workspace shown (`workspaces::common::cards`, `workspaces::drawing::cards`).
-- **`ribbon::tab_strip`**: a band of tabs (the ribbon's, the Preferences', the journal's, the
-  library's components').
+- **`TabStrip`** (`kit/widgets/tabs.rs`): a row of tabs, the ribbon's, the Preferences', the
+  journal's, the cards' (the library's components, the materials' families), the modal boxes'.
+  Built then shown: its tabs centred (on what is seen of it: `seen`, the ribbon's under short
+  columns) or from its left (`TabsAlign`), its band faint (`TabsGround::Band`) or none — what is
+  under it shows, the line under the tabs and the shown one's outline drawing it alone; fading
+  in, it leaves no trace (`TabsGround::Clear`) —, its height (`TAB_ROW_HEIGHT` by default),
+  `tools` at its right end (a box's presets over what its tabs hold, laid over the band: they
+  take no room), its tabs `marked` with the warning sign. The open tab's shape (`open_tab`) is
+  the file tabs' too.
 - **`search::field`** and **`search::listed`**: a search line, and what it lets through as
   last listed; **`workspaces::common::cards::catalog`**: the cards listing definitions as
   tiles or rows ([Catalog cards](catalog.md)).
@@ -399,7 +421,11 @@ Every modal box is a `kit::widgets::ModalBox`, drawn in parts, from its top (`Mo
   type, a `choice_bar`), as much room above it as under it.
 - **`tabs`**: the ribbon's tabs, ending the band, the one shown open onto the body; one holding
   what cannot be read has the warning sign after its label, its room kept so that the tabs do
-  not move (`ribbon::tab_strip_marked`, an action box's `ActionBox::wrong`).
+  not move (`TabStrip::marked`, an action box's `ActionBox::wrong`).
+- **`intro`**: what tabs under it depend on, on the body's ground, not scrolled (a material's
+  name and category); **`tabs_with`**: then a row of tabs from the left on no ground, between two
+  white zones, taller, with tools at its end (the presets over what the tabs hold: OpenCutList's
+  boxes).
 - **`body`**: as high as its content. When the screen lacks room it alone scrolls: the band and
   the foot stay in sight.
 - **`message`**: when what is typed may be wrong, a small line above the foot saying what is,
@@ -431,10 +457,12 @@ form lost what was typed.
 A modal box's form is drawn by `kit::widgets::form`, which keeps every room between its parts:
 the caller adds none (`add_space`).
 
-- **Two columns** on a grid of 12 (`Form::row`): the labels, five columns, **against the
+- **Two columns** on a grid of 12 (`Form::row`): the labels, four columns, **against the
   fields**, which all start at the same place, from a tab to another too, and take the next
-  six; the last stays empty, but for a list of sizes' « − » and « + ». A list fills the
-  fields' column; a number has one width, its unit within its field.
+  seven; the last holds a list's « − » and « + » and a « ? », what a row is for under the
+  pointer (`FormField::help`, a list's help). Every field fills the fields' column, a number's
+  unit within it. Values at standards take six columns of labels (`form_columns`): their
+  standards are chosen across them.
 - **Sections** (`section`, a title over a line) when there are two groups or more; none in a
   short form.
 - **What depends on a value** (`under`) comes right under it, shown for that value only, its
@@ -443,14 +471,29 @@ the caller adds none (`add_space`).
   fields' column (`row`). A list's menu is as wide as its field, its frame included
   (`style::menu_under`).
 - **What the values make** (`note`): a small faint line in the fields' column.
+- **A list of rows** has one mould (`list_frame`): each row exactly as wide, then the same room
+  and its « − » (none on a default row: its « ? » there); « + » under the rows' right end, the
+  list's « ? » after it, scrolled back into sight once it has added a row, greyed while nothing
+  can be added for now, absent when nothing ever can; two rows or more that can move each have
+  a grip (`⇕`, OpenCutList's `sortable`), dragged: a line shows where the row goes, put there on
+  release.
 - **Sizes** are a `size_list` under one label (`rows`), OpenCutList's editor: one field a row,
-  its length, its width if any and its quantity (« 2440 mm x 1220 mm Qté ∞ »), each value a
-  zone of its own (room around the « x » and before « Qté »), a « − » after it, « + » under them, scrolled back into sight once it has added a row; « Aucune », clicked,
+  its grip inside it on the left when the rows may be ordered, its length, its width if any and
+  its quantity if any (« 2440 mm x 1220 mm Qté ∞ »), each value a zone of its own (room around
+  the « x » and before « Qté »), its « × » or its chevron at the right; « Aucune », clicked,
   adds the first. **Typed** (offcuts), `x` or `;` goes to the next cell, `+` adds a row, which
   takes the focus, `-` removes this one; a row left empty is left out. **Picked** (the
   material's formats), a click lists those no row has yet, then goes to where they are set;
   only the quantity is typed. A size alone is a `size_input` (`x` the same, `+` and `-` typed:
   `500+20`).
+- **Values at standards** are a `std_attributes` across the form (`wide`), OpenCutList's
+  editor of standard attributes: the default's field against the attribute's name, then a row
+  per value at a standard, its grip and its standard chosen across the labels' column — each
+  once, the others' greyed; in two parts, the first in bold, a line between the groups of one
+  first part (`StdKey`) —, its value under the default's: its unit a pill on its left listing
+  the others, its amount on its right, its « × ».
+- **What is taller than a row** (a colour, a texture, a sequence's coats) is a `block`, level
+  with its label's top.
 - **A wrong value** is outlined in its field (`bad`); the box's `message` says why, and its
   tab, if it has some, is marked. Only what is shown is read: a value that cannot be seen never
   stops the box.
@@ -683,7 +726,7 @@ Two levels, after SketchUp's styles.
   memory of the history), *Model* tab (document settings, with "Use for new models" / "Restore
   the default settings"), *Navigation*, *Interface* (theme, palette, [zoom](#interface-zoom), ribbon labels, panels), *Shortcuts* and, on the desktop, *Débogage*
   (the control channel, [Command registry and external driving](commands.md)). Its tabs are the
-  ribbon's (`ribbon::tab_strip`, as the journal window's), the window at least as wide as they
+  ribbon's (`TabStrip`, the kit's, as the journal window's), the window at least as wide as they
   are. The commands `view.grid` and `view.axes` change the document too.
 
 Decision record: [Document settings and user preferences](../decisions/0003-document-settings-and-user-preferences.md)

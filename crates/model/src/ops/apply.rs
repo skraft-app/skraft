@@ -171,6 +171,12 @@ impl Document {
                 }
                 Ok(Outcome::default())
             }
+            Operation::SetMaterialNotes { material, description, url } => {
+                let m = self.materials.get_mut(material).ok_or(Error::NotFound(*material))?;
+                m.description = description.trim().to_owned();
+                m.url = url.trim().to_owned();
+                Ok(Outcome::default())
+            }
             Operation::SetProps { target, props } => {
                 self.set_props(target, props)?;
                 Ok(Outcome::default())

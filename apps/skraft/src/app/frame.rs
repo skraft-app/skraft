@@ -167,28 +167,23 @@ impl SkraftApp {
         }
     }
 
-    /// An image picked for a material's texture.
+    /// An image picked for a material's texture: into the material's box when it is open on it
+    /// (docs/decisions/0069-resource-editors-in-modal-boxes.md).
     fn texture_read(&mut self, doc: DocId, material: skraft_model::Id, bytes: Vec<u8>) {
-        let Some(d) = self.docs.by_id_mut(doc) else { return };
         let Some(image) = skraft_model::Asset::new(bytes) else {
             self.toasts.push(Note::error(t!("toast.texture_failed"), t!("toast.texture_not_image")));
             return;
         };
-        // Its size kept when it had one; else 600 mm wide, its height as the image's.
-        let current = d.editor.document().material(material).ok().and_then(|m| m.texture().cloned());
-        let size = match current {
-            Some(t) => t.size,
-            None => {
-                let (w, h) = image_size(&image.bytes).unwrap_or((1, 1));
-                [600.0, 600.0 * h as f64 / w.max(1) as f64]
-            }
-        };
-        let rotation = d.editor.document().material(material).ok().and_then(|m| m.texture()).map_or(0.0, |t| t.rotation);
-        let texture = skraft_model::Texture { image: image.id(), size, rotation };
-        // Its colour the image's mean: a material has a colour or a texture
-        // (docs/render/look.md#textures).
-        let color = mean_color(&image.bytes);
-        let op = skraft_model::Operation::SetTexture { material, texture: Some(texture), image: Some(image), color };
+        if let Some(b) = &mut self.material_box
+            && b.doc == doc
+            && b.material == material
+        {
+            let op = texture_op(b.draft(), material, image);
+            b.apply(op);
+            return;
+        }
+        let Some(d) = self.docs.by_id_mut(doc) else { return };
+        let op = texture_op(d.editor.document(), material, image);
         let _ = d.editor.apply(op);
     }
 
@@ -335,4 +330,23 @@ pub(super) fn guide_shots() -> bool {
     return crate::system::control::guide_shots();
     #[cfg(target_arch = "wasm32")]
     false
+}
+
+/// The texture of `image` given to `material` of `document`: its size kept when it had one, else
+/// 600 mm wide, its height as the image's.
+fn texture_op(document: &skraft_model::Document, material: skraft_model::Id, image: skraft_model::Asset) -> skraft_model::Operation {
+    let current = document.material(material).ok().and_then(|m| m.texture().cloned());
+    let size = match &current {
+        Some(t) => t.size,
+        None => {
+            let (w, h) = image_size(&image.bytes).unwrap_or((1, 1));
+            [600.0, 600.0 * h as f64 / w.max(1) as f64]
+        }
+    };
+    let rotation = current.map_or(0.0, |t| t.rotation);
+    let texture = skraft_model::Texture { image: image.id(), size, rotation };
+    // Its colour the image's mean: a material has a colour or a texture
+    // (docs/render/look.md#textures).
+    let color = mean_color(&image.bytes);
+    skraft_model::Operation::SetTexture { material, texture: Some(texture), image: Some(image), color }
 }

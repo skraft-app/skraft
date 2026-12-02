@@ -106,6 +106,8 @@ icon!(IMAGE, "image");
 icon!(EXPORT, "export");
 icon!(IMPORT, "import");
 icon!(OPEN, "open");
+// A link opened in the browser: a box, an arrow leaving it.
+icon!(LINK_OUT, "link_out");
 icon!(MORE, "more");
 icon!(MENU, "menu");
 icon!(WARNING, "warning");

@@ -75,6 +75,8 @@ pub struct SkraftApp {
     export: Option<crate::workspaces::common::dialogs::export::Dialog>,
     /// The cutting plan's box open (decisions 0066, 0067).
     cutting: Option<crate::workspaces::parts::dialogs::cutting::Dialog>,
+    /// A material's box open (docs/decisions/0069-resource-editors-in-modal-boxes.md).
+    material_box: Option<crate::workspaces::common::dialogs::material::Dialog>,
     /// The confirmation of « Empreindre » (decision 0055).
     imprint: Option<crate::workspaces::modelling::dialogs::imprint::Dialog>,
     /// A coat to delete that sequences lay, waiting for its confirmation: its document, its id,
@@ -348,6 +350,7 @@ impl SkraftApp {
             naming: None,
             export: None,
             cutting: None,
+            material_box: None,
             imprint: None,
             deleting_coat: None,
             quit_ok: false,
@@ -614,6 +617,7 @@ impl eframe::App for SkraftApp {
         self.naming_dialog(&ctx);
         self.export_dialog(&ctx);
         self.cutting_dialog(&ctx);
+        self.material_dialog(&ctx);
         self.imprint_dialog(&ctx);
         self.view_picker_dialog(&ctx);
         for a in actions {

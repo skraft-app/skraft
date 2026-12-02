@@ -452,6 +452,9 @@ pub enum Operation {
     SetCutting { material: Id, dim: StdDim, settings: Option<crate::cutting::CuttingSettings> },
     /// Renames or recolours a material.
     EditMaterial { material: Id, name: String, color: [u8; 3] },
+    /// Sets an item's description and URL, each optional (empty: none); changes in a row to one
+    /// item undo in one go (docs/decisions/0069-resource-editors-in-modal-boxes.md).
+    SetMaterialNotes { material: Id, description: String, url: String },
     /// Sets a coat's blend and intensity (0 to 1); changes in a row to one coat undo in one go
     /// (docs/decisions/0057-materials-on-the-definition-typed-sources.md).
     SetCoat { material: Id, blend: BlendMode, intensity: f32 },
@@ -698,7 +701,7 @@ impl Operation {
             Operation::PasteElements { .. } => t!("operation.paste_elements"),
             Operation::MoveElements { .. } => t!("operation.move_elements"),
             Operation::AddMaterial { .. } => t!("operation.add_material"),
-            Operation::EditMaterial { .. } => t!("operation.edit_material"),
+            Operation::EditMaterial { .. } | Operation::SetMaterialNotes { .. } => t!("operation.edit_material"),
             Operation::SetMaterialKind { .. } => t!("operation.set_material_kind"),
             Operation::SetMaterialSpec { .. } | Operation::SetMaterialRates { .. } => t!("operation.edit_material"),
             Operation::SetCutting { .. } => t!("operation.set_cutting"),
@@ -807,6 +810,7 @@ impl Operation {
         match (self, prev) {
             (Operation::SetSettings(_), Operation::SetSettings(_)) => true,
             (Operation::EditMaterial { material: a, .. }, Operation::EditMaterial { material: b, .. }) => a == b,
+            (Operation::SetMaterialNotes { material: a, .. }, Operation::SetMaterialNotes { material: b, .. }) => a == b,
             (Operation::SetCoat { material: a, .. }, Operation::SetCoat { material: b, .. }) => a == b,
             (Operation::SetMaterialSpec { material: a, .. }, Operation::SetMaterialSpec { material: b, .. }) => a == b,
             (Operation::SetMaterialRates { material: a, .. }, Operation::SetMaterialRates { material: b, .. }) => a == b,

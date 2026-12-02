@@ -69,6 +69,9 @@ const NOT_IN_GALLERY: &[&str] = &[
     "KeypadAct",
     "PinEvent",
     "OPTION_HEIGHT",
+    "TAB_ROW_HEIGHT",
+    // The open tab's shape: a `TabStrip`'s, and the file tabs'.
+    "open_tab",
     "Form",
     "HEAD_PAD",
     "VEIL_RADIUS",

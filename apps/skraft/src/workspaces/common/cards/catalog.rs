@@ -124,14 +124,14 @@ impl Renaming {
         ui.data_mut(|d| d.insert_temp(egui::Id::unique(crate::kit::widgets::RENAMING), key));
     }
 
-    /// Its gestures: ended by its field, started by a double-click or by F2 when `f2` (the item
-    /// alone chosen). The name to apply, when one was typed (never empty).
-    pub fn gesture(self, ui: &egui::Ui, response: &egui::Response, f2: bool) -> Option<String> {
+    /// Its gestures: ended by its field, started by a double-click when `double` or by F2 when
+    /// `f2` (the item alone chosen). The name to apply, when one was typed (never empty).
+    pub fn gesture(self, ui: &egui::Ui, response: &egui::Response, double: bool, f2: bool) -> Option<String> {
         let key = egui::Id::unique(crate::kit::widgets::RENAMING);
         let f2 = || f2 && ui.memory(|m| m.focused().is_none()) && ui.input(|i| i.key_pressed(egui::Key::F2));
         if self.renamed.is_some() {
             ui.data_mut(|d| d.remove::<egui::Id>(key));
-        } else if !self.active && (response.double_clicked() || f2()) {
+        } else if !self.active && ((double && response.double_clicked()) || f2()) {
             Renaming::start(ui, self.key);
         }
         self.renamed.flatten().filter(|name| !name.is_empty())

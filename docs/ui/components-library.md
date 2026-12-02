@@ -37,7 +37,7 @@ Decision [0038](../decisions/0038-components-library-card.md).
   boolean's tool) stays until purged, but an empty assembly, which holds nothing
   (`Document::drop_unused_empty_assemblies`, after every operation). The second is hidden
   when empty.
-- **Two tabs**, « Pièces (n) » and « Assemblages (n) », the ribbon's (`ribbon::tab_strip`),
+- **Two tabs**, « Pièces (n) » and « Assemblages (n) », the ribbon's (`TabStrip`, the kit's),
   their band going on from the card's title bar, of the same colour, without the line that
   parts a title bar from the other cards' content, then the search row; each tab's
   count is what it shows (under a search, what the search lets through, so a match in the

@@ -172,7 +172,7 @@ their top just under the title bar (the system's keyboard rises from the bottom)
 moved, rather than where they were left; « À propos » drops its licenses' column, its links one
 under the other. A strip of tabs wider than its room (the preferences') scrolls sideways under a
 finger, a wheel or a trackpad, faded at the ends that hide some, the band staying as it is
-(`ribbon::tab_strip`, every strip of tabs).
+(`TabStrip`, the kit's, every strip of tabs).
 
 
 What scrolls under a finger here does so from the first touch on (`ScrollSource::ALL`): egui's
