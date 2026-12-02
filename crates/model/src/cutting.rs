@@ -20,13 +20,17 @@ fn tenths(mm: f64) -> Length {
     (mm * TENTHS).round() as Length
 }
 
-/// Which way the first cuts of a sheet run.
+/// Which way the first cuts of a sheet run. « Across » is `skraft-packing`'s word: the cuts
+/// follow one another across that side, each running the other way.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum FirstCuts {
     #[default]
     Any,
+    /// Cuts along the sheet's width, side by side along its length: vertical on the plan.
     AcrossLength,
+    /// Cuts along the sheet's length, one above the other along its width: horizontal on the
+    /// plan.
     AcrossWidth,
 }
 

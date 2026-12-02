@@ -136,8 +136,9 @@ and a 10 mm margin, ⅛″ and ½″ in inches):
   (what the saw trims off). **Why** these names: they are the same for every type, a router's
   diameter or a margin kept clear as much as a saw's, so that switching types keeps them. Under
   « Plan », the type's own — the guillotine's « Étages » (2, 3, « Illimité »;
-  `cutting:stages`) and « Premières coupes » (« Indifférent », across the length or the width;
-  `cutting:first_cuts`) —, and « Chutes gardées », per type: « Toutes »,
+  `cutting:stages`) and « Premières coupes » (« Indifférent », « Horizontales » or « Verticales » as the plan
+  draws them, the sheet's length across — OpenCutList's words, « across the width » having
+  read both ways; `cutting:first_cuts`) —, and « Chutes gardées », per type: « Toutes »,
   « Au moins » a size (`cutting:keep_size`; a length for bars, `cutting:keep_length`),
   « Aucune » (`cutting:keep`). « Rectangle » has no « Plan » of its own yet.
 
