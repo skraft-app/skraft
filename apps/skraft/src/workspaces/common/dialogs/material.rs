@@ -176,6 +176,12 @@ impl Dialog {
         }
     }
 
+    /// Does its item take a texture (all but a finish), an image dropped on the window then
+    /// its texture?
+    pub fn takes_texture(&self) -> bool {
+        self.draft.material(self.material).is_ok_and(|m| m.family() != Family::Finish)
+    }
+
     /// The draft: the document as the box has changed it.
     pub fn draft(&self) -> &Document {
         &self.draft
@@ -313,6 +319,11 @@ impl Dialog {
         let pages: Vec<Page> = if m.is_sequence() { vec![Page::General] } else { vec![Page::General, Page::Look] };
         if !pages.contains(&self.page) {
             self.page = Page::General;
+        }
+        // Images carried over the window: the page of the texture's frame, where one dropped
+        // goes.
+        if self.takes_texture() && crate::system::file::hovered_images(ctx) {
+            self.page = Page::Look;
         }
         let wrong_pages = [self.wrong_general() || wrong.iter().any(|w| *w), self.wrong_look()];
         let bad = wrong_pages.iter().any(|w| *w);
@@ -460,13 +471,15 @@ impl Dialog {
         let doc = &self.draft;
         let id = self.material;
         let texts = &mut self.texts;
+        // Images carried over the window: one dropped is the texture's.
+        let drop = crate::system::file::hovered_images(ui.ctx());
         form(ui, |f| {
             let size = |ui: &egui::Ui, height: f32| egui::vec2(ui.available_width() - TOOLS_ROOM, height);
             let color = if m.texture().is_some() { t!("panel.materials.color_mean") } else { t!("panel.materials.color") };
             f.block(&color, |ui| color_field(ui, id, m, size(ui, COLOR_HEIGHT), actions));
             // A finish has its colour alone (docs/decisions/0057-materials-on-the-definition-typed-sources.md).
             if m.family() != Family::Finish {
-                f.block(&t!("panel.materials.texture"), |ui| texture_field(ui, doc, id, m, size(ui, TEXTURE_HEIGHT), actions));
+                f.block(&t!("panel.materials.texture"), |ui| texture_field(ui, doc, id, m, size(ui, TEXTURE_HEIGHT), drop, actions));
                 if m.texture().is_some() {
                     let units = &doc.settings().units;
                     let unit = units.length.symbol().to_owned();

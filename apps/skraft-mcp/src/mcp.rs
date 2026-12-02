@@ -121,15 +121,7 @@ impl<B: Backend> Server<B> {
             return Err((-32602, format!("unknown tool {name:?}")));
         };
         let mut arguments = params.get("arguments").cloned().unwrap_or(Value::Null);
-        match method.name {
-            "app.save" => absolute_path(&mut arguments),
-            "materials.edit" => {
-                if let Some(texture) = arguments.get_mut("texture") {
-                    absolute_path(texture);
-                }
-            }
-            _ => {}
-        }
+        absolute_paths(method.name, &mut arguments);
         let outcome = self.backend.call(&Call::new(method.name, arguments));
         Ok(match outcome {
             Ok(Answer::Json(v)) => json!({
@@ -145,9 +137,29 @@ impl<B: Backend> Server<B> {
     }
 }
 
-/// A `path` — `app.save`'s, a texture's of `materials.edit` —, relative to this server's
-/// folder, made absolute: the app's own folder means nothing to the client
-/// (docs/control-protocol.md).
+/// The paths of `method`'s `arguments` — `app.save`'s, a texture's of `materials.edit`,
+/// `ui.drop`'s —, relative to this server's folder, made absolute: the app's own folder means
+/// nothing to the client (docs/control-protocol.md).
+fn absolute_paths(method: &str, arguments: &mut Value) {
+    match method {
+        "app.save" => absolute_path(arguments),
+        "materials.edit" => {
+            if let Some(texture) = arguments.get_mut("texture") {
+                absolute_path(texture);
+            }
+        }
+        "ui.drop" => {
+            for p in arguments.get_mut("paths").and_then(Value::as_array_mut).into_iter().flatten() {
+                if let Some(path) = p.as_str().and_then(|s| std::path::absolute(s).ok()) {
+                    *p = json!(path);
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
+/// `arguments`' `path`, made absolute.
 fn absolute_path(arguments: &mut Value) {
     let Some(path) = arguments.get("path").and_then(Value::as_str) else { return };
     if let Ok(p) = std::path::absolute(path) {
@@ -287,5 +299,9 @@ mod tests {
         ask(&mut s, texture);
         let oak = std::env::current_dir().unwrap().join("oak.jpg");
         assert_eq!(s.backend.calls[2].params["texture"]["path"], json!(oak));
+        // Files dropped on the window (a method of the window's, which the fake backend lacks).
+        let mut drop = json!({ "paths": ["oak.jpg"] });
+        absolute_paths("ui.drop", &mut drop);
+        assert_eq!(drop["paths"], json!([oak]));
     }
 }

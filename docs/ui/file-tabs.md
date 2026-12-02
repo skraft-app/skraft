@@ -86,7 +86,9 @@ Files dropped on the window, on the desktop and the web, take the same paths by 
 (`file::drop_file`): `.skraft`, `.skraftmat` and `.skrafttpl` are opened, STEP and SketchUp files
 imported; another format is refused by a toast naming what the app takes. A veil says what
 letting go does while they are over the window. The editor reads one import at a time: of several
-dropped together, the others are refused by a toast.
+dropped together, the others are refused by a toast. A PNG or a JPEG is a texture's
+([Look](../render/look.md#textures)) when a texture box is shown — the material box's, else
+the entity info's —, the veil left to that box.
 
 ## Reopening
 

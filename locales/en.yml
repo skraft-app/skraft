@@ -1077,6 +1077,7 @@ panel:
     color_locked_tip: "The image's mean color, the one of views without textures: remove the image to change it"
     texture: "Texture"
     texture_add: "Add"
+    texture_drop: "Drop the image"
     texture_width: "Width"
     texture_height: "Height"
     paint: "Paint"

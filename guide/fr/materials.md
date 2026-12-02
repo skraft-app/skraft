@@ -90,7 +90,9 @@ Les **Surcotes** : ce qui s'ajoute à la pièce pour la débiter, pour chacune d
 ## Apparence
 
 La **Couleur** de la matière, et sa **Texture** : une image (PNG, JPEG) choisie d'un clic dans
-le cadre « Ajouter ». Avec une texture, la couleur devient la couleur moyenne de l'image,
+le cadre « Ajouter », ou glissée depuis le Finder ou l'Explorateur et déposée sur la fenêtre :
+le cadre s'allume, « Déposer l'image », et l'image va à la matière de la boîte ouverte, sinon à
+celle qu'affiche « Infos sur l'entité ». Avec une texture, la couleur devient la couleur moyenne de l'image,
 verrouillée tant que l'image reste. Sur l'image, un bouton la tourne d'un quart de tour (le fil
 dans l'autre sens), un autre la retire. Sa **Taille réelle**, largeur x hauteur, dit la surface
 que couvre l'image sur les pièces.

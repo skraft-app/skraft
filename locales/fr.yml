@@ -1176,6 +1176,7 @@ panel:
     color_locked_tip: "Couleur moyenne de l'image, celle des vues sans texture : retirer l'image pour la modifier"
     texture: "Texture"
     texture_add: "Ajouter"
+    texture_drop: "Déposer l'image"
     texture_width: "Largeur"
     texture_height: "Hauteur"
     paint: "Peindre"

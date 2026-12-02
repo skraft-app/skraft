@@ -654,6 +654,20 @@ pub struct UiTextParams {
     pub text: String,
 }
 
+/// `ui.drop`: files carried over the window from outside, as the system's drag and drop.
+#[derive(Clone, Debug, Default, PartialEq, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct UiDropParams {
+    /// The files, absolute paths (desktop); none: the files hovering are taken away.
+    pub paths: Vec<String>,
+    /// Frames they hover the window before the drop (default 4, at most 100).
+    #[serde(default)]
+    pub hover: Option<u32>,
+    /// Let go on the window (default); `false`: left hovering, until another `ui.drop`.
+    #[serde(default)]
+    pub drop: Option<bool>,
+}
+
 /// `ui.scroll`: the wheel, at a place.
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]

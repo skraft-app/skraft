@@ -613,7 +613,10 @@ impl eframe::App for SkraftApp {
             status_top = status_top.min(top);
         }
         self.secondary_windows(&ctx, &views, &mut actions);
-        drop_hint(&ctx);
+        // Images over the window for a texture: its box says it.
+        if !(crate::system::file::texture_drop_shown(&ctx) && crate::system::file::hovered_images(&ctx)) {
+            drop_hint(&ctx);
+        }
         self.show_toasts(&ctx, status_top);
         self.zoom_label.show(&ctx, self.prefs.zoom);
         self.naming_dialog(&ctx);

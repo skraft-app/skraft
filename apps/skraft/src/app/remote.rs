@@ -89,6 +89,13 @@ impl SkraftApp {
                 self.driving.screenshot(ctx, asker);
                 return;
             }
+            "ui.drop" => match ui_drop_paths(call) {
+                Ok((paths, hover, drop)) => {
+                    self.driving.take_files(asker, paths, hover, drop);
+                    return;
+                }
+                Err(e) => Err(e),
+            },
             // The web draws the viewport in the window's canvas: the window's image.
             #[cfg(target_arch = "wasm32")]
             "app.screenshot" => match call.params::<skraft_control::params::ScreenshotParams>() {
@@ -553,4 +560,28 @@ impl SkraftApp {
             }
         }
     }
+}
+
+/// `ui.drop`'s files, absolute and there (desktop), its frames hovering, whether dropped.
+fn ui_drop_paths(call: &skraft_control::Call) -> Result<(Vec<std::path::PathBuf>, usize, bool), skraft_control::Error> {
+    use skraft_control::Error;
+    let p = call.params::<skraft_control::params::UiDropParams>()?;
+    if cfg!(target_arch = "wasm32") {
+        return Err(Error::Unavailable("ui.drop: the browser gives no files from a path".into()));
+    }
+    let paths = p
+        .paths
+        .iter()
+        .map(|path| {
+            let path = std::path::PathBuf::from(path);
+            if !path.is_absolute() {
+                return Err(Error::BadParams(format!("ui.drop: {} is not an absolute path", path.display())));
+            }
+            if !path.is_file() {
+                return Err(Error::Failed(format!("ui.drop: no file {}", path.display())));
+            }
+            Ok(path)
+        })
+        .collect::<Result<Vec<_>, Error>>()?;
+    Ok((paths, p.hover.unwrap_or(4).min(100) as usize, p.drop.unwrap_or(true)))
 }

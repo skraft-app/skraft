@@ -313,6 +313,12 @@ pub fn methods() -> Vec<Method> {
         ),
         m("ui.key", "A real key pressed and let go (egui's names), with modifiers.", false, schema::<UiKeyParams>),
         m("ui.text", "Real text typed, in the field with the focus.", false, schema::<UiTextParams>),
+        m(
+            "ui.drop",
+            "Real files carried over the window from outside, then dropped (`drop: false`: left hovering; no path: taken away), as the system's drag and drop; desktop.",
+            false,
+            schema::<UiDropParams>,
+        ),
         m("ui.scroll", "The real wheel at a place (zooms the view).", false, schema::<UiScrollParams>),
         m("ui.screenshot", "The whole window as a PNG (panels and bars included).", false, schema::<NoParams>),
         m("ui.messages", "The status bar's messages of this run, oldest first (the last 200).", false, schema::<UiMessagesParams>),
