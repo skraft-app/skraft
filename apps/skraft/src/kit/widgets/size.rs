@@ -11,9 +11,14 @@ use crate::kit::{handles, icons};
 const GAP: f32 = 6.0;
 /// The side of « + » and « − » (points).
 const TOOL: f32 = 20.0;
+/// What a list's « − » takes after its fields, its room before it included (points).
+pub(super) const TOOLS: f32 = GAP + TOOL;
 /// The margin within a field, and the rooms of its « x », quantity and chevron (points).
 const PAD: f32 = 6.0;
-const CROSS: f32 = 14.0;
+const CROSS: f32 = 28.0;
+/// The room between a size's unit and its quantity's label: each value reads as a zone of its
+/// own (points).
+const ZONE: f32 = 12.0;
 const QUANTITY: f32 = 34.0;
 const CHEVRON: f32 = 16.0;
 
@@ -188,7 +193,7 @@ fn size_field(
     let font = egui::TextStyle::Body.resolve(ui.style());
     let wide = |t: &str| ui.painter().layout_no_wrap(t.to_owned(), font.clone(), egui::Color32::PLACEHOLDER).size().x;
     if !alone {
-        let label = take(wide(texts.quantity) + PAD);
+        let label = take(wide(texts.quantity) + ZONE);
         text(ui, label, egui::Align2::RIGHT_CENTER, texts.quantity);
     }
     let n = row.dims.len().max(1);

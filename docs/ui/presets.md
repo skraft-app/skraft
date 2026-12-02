@@ -57,8 +57,8 @@ deletes (`Handled::Changed`, a toast's text; the preferences to write), or refus
 
 ## The « Préréglages » menu
 
-`kit::widgets::PresetMenu`, kept by the box that shows it: a small button « Préréglages »
-(handle `<id>:presets`), its menu —
+`kit::widgets::PresetMenu`, kept by the box that shows it: a small button « Préréglages »,
+its icon (sliders) before it and a chevron after it (handle `<id>:presets`), its menu —
 
 - *Reprendre*: « Valeurs d'origine » (`<id>:preset:origin`), « Mes valeurs par défaut »
   (`:mine`), each named preset (`:named:<k>`), in order;
@@ -80,10 +80,11 @@ restores.
 
 `kit::widgets::ActionBox`, a form ([Modal boxes](interface.md#modal-boxes)): in its band, its title and what it
 acts on (« Calepinage · CP Bouleau / 18 »); at the title's right end the « Préréglages » menu and
-« Aide » (`<id>:help`: its page of the user guide on the web, `app::guide_page_url`); the
+« Aide », a question mark before it (`<id>:help`: its page of the user guide on the web,
+`app::guide_page_url`); the
 setting commanding the others, if any (`command`, `BoxPart::Command`); its tabs when it has
 some, the ribbon's (`<id>:tab:<k>`; the tab shown comes back the next time, kept by egui;
-those `wrong` marked); its settings; at its foot a side button if any (« Modifier la matière… »,
+those `wrong` marked); its settings; at its foot a side button if any (the kit's gallery has one,
 `<id>:side`), then « Annuler » and the action's button against the right edge (`<id>.cancel`,
 `<id>.ok`; greyed while its settings cannot run). Enter runs it, typed in a field too, Esc
 cancels; neither while its menu or the box over it is open, nor when the menu decided something

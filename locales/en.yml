@@ -2164,7 +2164,6 @@ action_box:
 cutting:
   title: "Cutting plan"
   run: "Compute"
-  edit_material: "Edit the material"
   bad_value: "A value cannot be read"
   tab:
     material: "Material"

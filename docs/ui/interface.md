@@ -256,7 +256,8 @@ In `apps/skraft/src/kit/widgets.rs`:
   compact title bar); `inert`, a `Plain` one only tells, neither clicked nor dimmed (a linked
   body's sign).
 - **`TextButton`**, the one text button: egui's framed button, an icon before its label when it
-  has one (« + Nouvelle propriété »), enabled or not, lit (a toggle on: a gesture's modifier
+  has one (« + Nouvelle propriété »), a chevron after it when it opens a menu (`menu`:
+  « Préréglages »), enabled or not, lit (a toggle on: a gesture's modifier
   key, the keypad open), at least or exactly a size (its label cut with « … »: a view's subject
   in its row of fields). **`.small()`**, the mini button beside a title or under a list
   (« Purger », « Préréglages », « Aide », « + Ajouter une chute »): a smaller text (11 pt) and icon, its
@@ -286,7 +287,8 @@ In `apps/skraft/src/kit/widgets.rs`:
   a number's unit in its field's frame (`FieldLook::unit`). Its sizes (`size.rs`): **`size_list`**,
   sizes and their quantities, and **`size_input`**, a size alone. **`choice_bar`**, the choice
   that commands a whole box, in its band: blocks of one width, each its icon and its label, the
-  chosen one on the theme's dark (its text's ink in the dark theme), centred with its label.
+  chosen one on the theme's dark (its text's ink in the dark theme), the blocks centred across
+  the box, its label before them.
 - **`warning_box`**, a warning in a box tinted with the error colour (« Empreindre »'s
   confirmation).
 - **`overlay::leader`**, a figure's leader to its text — a dot, a slant, a short shelf —, in
@@ -424,8 +426,9 @@ form lost what was typed.
 A modal box's form is drawn by `kit::widgets::form`, which keeps every room between its parts:
 the caller adds none (`add_space`).
 
-- **Two columns** (`Form::row`): the labels, a third of the form's width, **against the
-  fields**, which all start at the same place, from a tab to another too. A list fills the
+- **Two columns** on a grid of 12 (`Form::row`): the labels, five columns, **against the
+  fields**, which all start at the same place, from a tab to another too, and take the next
+  six; the last stays empty, but for a list of sizes' « − » and « + ». A list fills the
   fields' column; a number has one width, its unit within its field.
 - **Sections** (`section`, a title over a line) when there are two groups or more; none in a
   short form.
@@ -436,8 +439,8 @@ the caller adds none (`add_space`).
   (`style::menu_under`).
 - **What the values make** (`note`): a small faint line in the fields' column.
 - **Sizes** are a `size_list` under one label (`rows`), OpenCutList's editor: one field a row,
-  its length, its width if any and its quantity (« 2440 mm x 1220 mm Qté ∞ »), a « − » after
-  it, « + » under them, scrolled back into sight once it has added a row; « Aucune », clicked,
+  its length, its width if any and its quantity (« 2440 mm x 1220 mm Qté ∞ »), each value a
+  zone of its own (room around the « x » and before « Qté »), a « − » after it, « + » under them, scrolled back into sight once it has added a row; « Aucune », clicked,
   adds the first. **Typed** (offcuts), `x` or `;` goes to the next cell, `+` adds a row, which
   takes the focus, `-` removes this one; a row left empty is left out. **Picked** (the
   material's formats), a click lists those no row has yet, then goes to where they are set;
