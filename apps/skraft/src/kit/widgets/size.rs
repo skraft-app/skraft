@@ -11,6 +11,8 @@ use crate::kit::{handles, icons};
 const GAP: f32 = 6.0;
 /// The side of « + » and « − » (points).
 const TOOL: f32 = 20.0;
+/// What a list's « − » takes after its fields, its room before it included (points).
+pub(super) const TOOLS: f32 = GAP + TOOL;
 /// The margin within a field, and the rooms of its « x », quantity and chevron (points).
 const PAD: f32 = 6.0;
 const CROSS: f32 = 28.0;

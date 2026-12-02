@@ -4,11 +4,15 @@
 use super::button::OPTION_HEIGHT;
 use super::choice::ChoiceList;
 use super::field::{FieldLook, live_field};
+use super::size;
 use crate::kit::style;
 
-/// The labels' column's share of a form's width, and the room between it and the fields
+/// A form's width in columns: the labels' take five, the fields' the next six, the last stays
+/// empty but for a list's « − » and « + »; and the room between the labels and the fields
 /// (points).
-const LABELS: f32 = 1.0 / 3.0;
+const COLUMNS: f32 = 12.0;
+const LABEL_COLUMNS: f32 = 5.0;
+const FIELD_COLUMNS: f32 = 6.0;
 const LABEL_GAP: f32 = 12.0;
 /// The room between two rows, and above a section but the first (points).
 const ROW_GAP: f32 = 6.0;
@@ -20,8 +24,9 @@ const NUMBER: f32 = 110.0;
 /// none.
 pub(crate) struct Form<'u> {
     ui: &'u mut egui::Ui,
-    /// The labels' column's width (points).
+    /// The labels' column's width, its room to the fields included, and the fields' (points).
     labels: f32,
+    fields: f32,
     /// Its rows depend on the one before them ([`Form::under`]).
     under: bool,
     /// Nothing drawn yet: a first section has no room above.
@@ -31,10 +36,11 @@ pub(crate) struct Form<'u> {
 /// A form across what `ui` has left, drawn by `add`: its rows one under the other, beside a
 /// figure too (`ui` then laid out from left to right).
 pub(crate) fn form<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut Form) -> R) -> R {
-    let labels = ui.available_width() * LABELS;
+    let column = ui.available_width() / COLUMNS;
+    let (labels, fields) = (column * LABEL_COLUMNS, column * FIELD_COLUMNS);
     ui.vertical(|ui| {
         ui.spacing_mut().item_spacing.y = ROW_GAP;
-        add(&mut Form { ui, labels, under: false, first: true })
+        add(&mut Form { ui, labels, fields, under: false, first: true })
     })
     .inner
 }
@@ -53,7 +59,7 @@ impl Form<'_> {
     /// Rows shown for the value of the one before them: right under it, their labels faint (an
     /// indent would not read against the fields).
     pub(crate) fn under<R>(&mut self, add: impl FnOnce(&mut Form) -> R) -> R {
-        add(&mut Form { ui: self.ui, labels: self.labels, under: true, first: false })
+        add(&mut Form { ui: self.ui, labels: self.labels, fields: self.fields, under: true, first: false })
     }
 
     /// A row: `label` against the fields' column, where `field` draws. What it answers, and
@@ -61,28 +67,31 @@ impl Form<'_> {
     pub(crate) fn row<R>(&mut self, label: &str, lit: bool, field: impl FnOnce(&mut egui::Ui) -> R) -> (R, egui::Rect) {
         let faint = self.under;
         self.first = false;
-        let labels = self.labels;
+        let (labels, fields) = (self.labels, self.fields);
         let ui = &mut *self.ui;
         let row = egui::vec2(ui.available_width(), OPTION_HEIGHT);
-        ui.allocate_ui_with_layout(row, egui::Layout::left_to_right(egui::Align::Center), |ui| {
+        let layout = egui::Layout::left_to_right(egui::Align::Center);
+        ui.allocate_ui_with_layout(row, layout, |ui| {
             let spacing = std::mem::take(&mut ui.spacing_mut().item_spacing.x);
             let label = label_column(ui, labels, label, lit, faint);
             ui.spacing_mut().item_spacing.x = spacing;
-            (field(ui), label)
+            (ui.allocate_ui_with_layout(egui::vec2(fields, OPTION_HEIGHT), layout, field).inner, label)
         })
         .inner
     }
 
     /// Several rows of fields under one `label`, level with the first: a
-    /// [`size_list`](super::size_list).
+    /// [`size_list`](super::size_list), its fields as wide as the others, its « − » and « + »
+    /// in the last column.
     pub(crate) fn rows<R>(&mut self, label: &str, fields: impl FnOnce(&mut egui::Ui) -> R) -> R {
         self.first = false;
         let (labels, faint) = (self.labels, self.under);
+        let width = self.fields + size::TOOLS;
         self.ui
             .horizontal_top(|ui| {
                 ui.spacing_mut().item_spacing.x = 0.0;
                 label_column(ui, labels, label, false, faint);
-                ui.vertical(fields).inner
+                ui.allocate_ui_with_layout(egui::vec2(width, 0.0), egui::Layout::top_down(egui::Align::Min), fields).inner
             })
             .inner
     }
@@ -129,18 +138,21 @@ impl Form<'_> {
     /// A small faint line in the fields' column: what the values above make.
     pub(crate) fn note(&mut self, text: impl Into<String>) {
         self.first = false;
-        let labels = self.labels;
+        let (labels, fields) = (self.labels, self.fields);
         self.ui.horizontal_top(|ui| {
             // As high as its text, not as a button.
             ui.spacing_mut().interact_size.y = 0.0;
             ui.spacing_mut().item_spacing.x = 0.0;
-            ui.add_space(labels + LABEL_GAP);
-            ui.add(egui::Label::new(style::caption(text.into())).wrap());
+            ui.add_space(labels);
+            ui.allocate_ui_with_layout(egui::vec2(fields, 0.0), egui::Layout::top_down(egui::Align::Min), |ui| {
+                ui.add(egui::Label::new(style::caption(text.into())).wrap());
+            });
         });
     }
 }
 
-/// A row's label in its column, against the fields', and the room after it: where the label is.
+/// A row's label in its column, `width` wide with its room to the fields' column: where the
+/// label is.
 fn label_column(ui: &mut egui::Ui, width: f32, label: &str, lit: bool, faint: bool) -> egui::Rect {
     let mut text = egui::RichText::new(label);
     if lit {
@@ -149,6 +161,7 @@ fn label_column(ui: &mut egui::Ui, width: f32, label: &str, lit: bool, faint: bo
     } else if faint {
         text = text.color(ui.visuals().weak_text_color());
     }
+    let width = (width - LABEL_GAP).max(0.0);
     let column = egui::vec2(width, OPTION_HEIGHT);
     let rect = ui
         .allocate_ui_with_layout(column, egui::Layout::right_to_left(egui::Align::Center), |ui| {

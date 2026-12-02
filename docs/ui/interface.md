@@ -426,8 +426,9 @@ form lost what was typed.
 A modal box's form is drawn by `kit::widgets::form`, which keeps every room between its parts:
 the caller adds none (`add_space`).
 
-- **Two columns** (`Form::row`): the labels, a third of the form's width, **against the
-  fields**, which all start at the same place, from a tab to another too. A list fills the
+- **Two columns** on a grid of 12 (`Form::row`): the labels, five columns, **against the
+  fields**, which all start at the same place, from a tab to another too, and take the next
+  six; the last stays empty, but for a list of sizes' « − » and « + ». A list fills the
   fields' column; a number has one width, its unit within its field.
 - **Sections** (`section`, a title over a line) when there are two groups or more; none in a
   short form.
