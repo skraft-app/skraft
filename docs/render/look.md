@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/render/src/lib.rs, crates/render/src/shader.wgsl, crates/model/src/io/assets.rs, crates/theme/src/lib.rs, apps/skraft/src/kit/style.rs, apps/skraft/src/workspaces/common/viewport.rs, crates/tools/src/section_cut.rs, crates/tools/src/tools/paint.rs, crates/tools/src/tools/sample.rs, crates/tools/src/editor/view.rs, crates/tools/src/tools/section.rs, crates/model/src/settings.rs]
+code: [crates/render/src/lib.rs, crates/render/src/shader.wgsl, crates/model/src/io/assets.rs, crates/theme/src/lib.rs, apps/skraft/src/kit/style.rs, apps/skraft/src/workspaces/common/viewport.rs, crates/tools/src/section_cut.rs, crates/tools/src/tools/paint.rs, crates/tools/src/texture.rs, crates/tools/src/tools/sample.rs, crates/tools/src/editor/view.rs, crates/tools/src/tools/section.rs, crates/model/src/settings.rs]
 ---
 
 # Rendering and look
@@ -228,7 +228,7 @@ A finish never does (`Refusal::FinishTexture`; a file's is dropped when it is re
   images no material uses are dropped (`Document::prune_assets`). Pastes and imports bring the
   images of their materials. **A colour or a texture, not both**: an image picked gives the
   material its mean colour (averaged in linear light on a 64 × 64 copy, `SetTexture`'s
-  `color`), which shows until the image is loaded and wherever no image is drawn; it is not
+  `color`; `skraft_tools::texture`, for the box and the control protocol's `materials.edit`), which shows until the image is loaded and wherever no image is drawn; it is not
   edited while the texture is there (`EditMaterial` keeps it; the entity info and the material
   box show it locked, « Couleur moyenne »). The texture removed, that colour stays and is edited again. Colour and image together
   are made with a finish over the material

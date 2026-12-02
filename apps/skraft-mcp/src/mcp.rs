@@ -26,6 +26,9 @@ of the Skraft repository).
 (the recipe), `tool_state` (the active tool, its preview, the inference under the cursor).
 - `app_save` writes the document to its file, or to `path` (relative to this server's folder), \
 which becomes its file; without it, a headless session's work ends with it.
+- Materials: `model_materials` lists the catalog; `materials_add`, `materials_edit` (a texture \
+from an image file, `path` relative to this server's folder), `materials_choose` (what the paint \
+tool lays).
 - `ui_*` tools (when connected to the window) send real input: clicks on named widgets \
 (`ui_handles` lists them) or points; `app_screenshot` / `ui_screenshot` show the view / window.
 - `journal_log`, `journal_failures` tell what happened and what the kernel failed (its job, to \
@@ -118,8 +121,14 @@ impl<B: Backend> Server<B> {
             return Err((-32602, format!("unknown tool {name:?}")));
         };
         let mut arguments = params.get("arguments").cloned().unwrap_or(Value::Null);
-        if method.name == "app.save" {
-            absolute_path(&mut arguments);
+        match method.name {
+            "app.save" => absolute_path(&mut arguments),
+            "materials.edit" => {
+                if let Some(texture) = arguments.get_mut("texture") {
+                    absolute_path(texture);
+                }
+            }
+            _ => {}
         }
         let outcome = self.backend.call(&Call::new(method.name, arguments));
         Ok(match outcome {
@@ -136,8 +145,9 @@ impl<B: Backend> Server<B> {
     }
 }
 
-/// `app.save`'s `path`, relative to this server's folder, made absolute: the app's own folder
-/// means nothing to the client (docs/control-protocol.md).
+/// A `path` — `app.save`'s, a texture's of `materials.edit` —, relative to this server's
+/// folder, made absolute: the app's own folder means nothing to the client
+/// (docs/control-protocol.md).
 fn absolute_path(arguments: &mut Value) {
     let Some(path) = arguments.get("path").and_then(Value::as_str) else { return };
     if let Ok(p) = std::path::absolute(path) {
@@ -262,7 +272,7 @@ mod tests {
     }
 
     #[test]
-    fn a_relative_save_path_is_this_servers() {
+    fn a_relative_path_is_this_servers() {
         let mut s = Server::new(Fake::default());
         let call = |path: &str| json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": { "name": "app_save", "arguments": { "path": path } } });
         ask(&mut s, call("table.skraft"));
@@ -271,5 +281,11 @@ mod tests {
         let absolute = here.parent().unwrap().join("other.skraft");
         ask(&mut s, call(absolute.to_str().unwrap()));
         assert_eq!(s.backend.calls[1].params["path"], json!(absolute));
+        // A texture's image too.
+        let texture = json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {
+            "name": "materials_edit", "arguments": { "material": 1, "texture": { "path": "oak.jpg" } } } });
+        ask(&mut s, texture);
+        let oak = std::env::current_dir().unwrap().join("oak.jpg");
+        assert_eq!(s.backend.calls[2].params["texture"]["path"], json!(oak));
     }
 }

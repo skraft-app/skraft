@@ -5,7 +5,7 @@ use std::collections::HashMap;
 
 use glam::{DMat3, DVec2, DVec3};
 use serde_json::{Value, json};
-use skraft_model::{Id, PlacedPart};
+use skraft_model::{Asset, Id, Material, Operation, PlacedPart};
 use skraft_tools::{Editor, Key, Modifiers, OptionValue, Projection, StandardView, ToolInput, ToolKind};
 
 use crate::json::{self, v3};
@@ -15,6 +15,7 @@ use crate::params::{
 };
 use crate::params::{CloseParams, OpenParams, OptionInput, OptionSetting, SelectParams, SignName, SignParams};
 use crate::params::{FailuresParams, LogParams, RecordAction, RecordParams};
+use crate::params::{KindName, MaterialAddParams, MaterialChooseParams, MaterialEditParams, MaterialParams, TextureInput};
 use crate::{Answer, Call, Error, Outcome};
 
 /// Answers `call` if it is one of the editor's methods (`model.*`, `tool.*`, `view.*`,
@@ -35,6 +36,12 @@ pub fn call(e: &mut Editor, call: &Call) -> Option<Outcome> {
         "components.replace" => call.params().and_then(|p| library(e, &p, Library::Replace)),
         "components.delete" => call.params().and_then(|p| library(e, &p, Library::Delete)),
         "components.purge" => call.params::<NoParams>().and_then(|_| purge(e)),
+        "model.materials" => call.params::<NoParams>().map(|_| Answer::Json(materials(e))),
+        "materials.add" => call.params().and_then(|p| material_add(e, &p)),
+        "materials.edit" => call.params().and_then(|p| material_edit(e, &p)),
+        "materials.choose" => call.params().and_then(|p| material_choose(e, &p)),
+        "materials.delete" => call.params().and_then(|p| material_delete(e, &p)),
+        "materials.purge" => call.params::<NoParams>().and_then(|_| material_purge(e)),
         "context.open" => call.params().and_then(|p| open(e, &p)),
         "context.close" => call.params().map(|p| close(e, &p)),
         "context.select" => call.params().and_then(|p| select(e, &p)),
@@ -51,9 +58,9 @@ pub fn call(e: &mut Editor, call: &Call) -> Option<Outcome> {
     })
 }
 
-/// Is `method` one the editor answers?
-fn is_editors(method: &str) -> bool {
-    ["model.", "tool.", "view.", "journal.", "components.", "context."].iter().any(|p| method.starts_with(p))
+/// Is `method` one the editor answers (an open document's)?
+pub fn is_editors(method: &str) -> bool {
+    ["model.", "tool.", "view.", "journal.", "components.", "materials.", "context."].iter().any(|p| method.starts_with(p))
 }
 
 /// The editor's part of `app.state`: the tool, the level open (context, part, group), the
@@ -275,6 +282,196 @@ fn purge(e: &mut Editor) -> Outcome {
     }
     e.purge_unused();
     Ok(library_state(e))
+}
+
+// ---- model.materials, materials.* -------------------------------------------------------------
+
+/// `model.materials`: the catalog (docs/ui/catalog.md), family by family, each item with how
+/// many placed parts show it; the one « Peindre » lays.
+fn materials(e: &Editor) -> Value {
+    let d = e.document();
+    let counts = d.material_counts();
+    let list: Vec<Value> = d
+        .materials()
+        .map(|(id, m)| {
+            json!({
+                "id": id.0,
+                "name": m.name,
+                "family": m.family(),
+                "kind": m.kind(),
+                "color": m.color,
+                "texture": m.texture().map(|t| json!({
+                    "image": t.image,
+                    "size": t.size,
+                    "rotation_deg": t.rotation.to_degrees(),
+                })),
+                "description": m.description,
+                "url": m.url,
+                "count": counts.get(&id).copied().unwrap_or(0),
+            })
+        })
+        .collect();
+    json!({ "revision": e.history().revision(), "chosen": e.paint_material().map(|m| m.0), "materials": list })
+}
+
+/// Applies `op` as the user's actions do (one undo, the journal's): its outcome.
+fn apply(e: &mut Editor, op: Operation) -> Result<skraft_model::Outcome, Error> {
+    match e.apply(op) {
+        Ok(Some(outcome)) => Ok(outcome),
+        Ok(None) => Err(Error::Failed("the kernel is busy: try again once idle".into())),
+        Err(msg) => Err(Error::Failed(msg)),
+    }
+}
+
+/// The item `id`, or the error naming it.
+fn material(e: &Editor, id: u64) -> Result<&Material, Error> {
+    e.document().material(Id(id)).map_err(|_| Error::Failed(format!("no material {id} (model.materials lists them)")))
+}
+
+/// What `materials.*` answers after a change: the revision, the item, the one chosen.
+fn material_state(e: &Editor, id: Option<Id>) -> Answer {
+    Answer::Json(json!({
+        "revision": e.history().revision(),
+        "material": id.map(|i| i.0),
+        "chosen": e.paint_material().map(|m| m.0),
+    }))
+}
+
+fn material_add(e: &mut Editor, p: &MaterialAddParams) -> Outcome {
+    if p.name.trim().is_empty() {
+        return Err(Error::BadParams("materials.add: `name` is empty".into()));
+    }
+    let kind = p.kind.unwrap_or(KindName::Generic).into();
+    let op = Operation::AddMaterial { name: p.name.clone(), color: p.color.unwrap_or(Material::NEW_COLOR), kind: Some(kind), spec: None };
+    let id = apply(e, op)?.material.ok_or_else(|| Error::Failed("no material added".into()))?;
+    Ok(material_state(e, Some(id)))
+}
+
+fn material_edit(e: &mut Editor, p: &MaterialEditParams) -> Outcome {
+    let id = Id(p.material);
+    let m = material(e, p.material)?.clone();
+    let mut ops = Vec::new();
+    if let Some(kind) = p.kind {
+        let kind: skraft_model::MaterialKind = kind.into();
+        if kind.family() != m.family() {
+            return Err(Error::Failed(format!("{kind:?} is not a type of the {:?} family", m.family())));
+        }
+        if kind != m.kind() {
+            ops.push(Operation::SetMaterialKind { material: id, kind, defaults: None });
+        }
+    }
+    // The texture first: a textured material keeps its image's colour, so a colour given with
+    // the texture taken off goes on after it (docs/render/look.md#textures).
+    match &p.texture {
+        None => {}
+        Some(None) => ops.push(Operation::SetTexture { material: id, texture: None, image: None, color: None }),
+        Some(Some(t)) => ops.push(texture(e, id, &m, t)?),
+    }
+    if p.name.is_some() || p.color.is_some() {
+        let textured = match &p.texture {
+            Some(t) => t.is_some(),
+            None => m.texture().is_some(),
+        };
+        if p.color.is_some() && textured {
+            return Err(Error::Failed(
+                "a textured material takes its image's mean colour: take its texture off (`texture: null`) to colour it".into(),
+            ));
+        }
+        let name = p.name.clone().unwrap_or_else(|| m.name.clone());
+        if name.trim().is_empty() {
+            return Err(Error::BadParams("materials.edit: `name` is empty".into()));
+        }
+        ops.push(Operation::EditMaterial { material: id, name, color: p.color.unwrap_or(m.color) });
+    }
+    if p.description.is_some() || p.url.is_some() {
+        let description = p.description.clone().unwrap_or_else(|| m.description.clone());
+        let url = p.url.clone().unwrap_or_else(|| m.url.clone());
+        ops.push(Operation::SetMaterialNotes { material: id, description, url });
+    }
+    match ops.len() {
+        0 => return Err(Error::BadParams("materials.edit: nothing to change".into())),
+        1 => apply(e, ops.pop().unwrap())?,
+        _ => apply(e, Operation::Batch(ops))?,
+    };
+    Ok(material_state(e, Some(id)))
+}
+
+/// The operation giving `m` (`id`) the texture `t`: a new image (`path` or `data`), else its
+/// own with another size or rotation.
+fn texture(e: &Editor, id: Id, m: &Material, t: &TextureInput) -> Result<Operation, Error> {
+    let bytes = match (&t.path, &t.data) {
+        (Some(_), Some(_)) => return Err(Error::BadParams("materials.edit: `texture` takes `path` or `data`, not both".into())),
+        (Some(path), None) => Some(read_image(path)?),
+        (None, Some(data)) => Some(
+            base64::Engine::decode(&base64::engine::general_purpose::STANDARD, data.trim())
+                .map_err(|err| Error::BadParams(format!("materials.edit: `texture.data` is not base64: {err}")))?,
+        ),
+        (None, None) => None,
+    };
+    if let Some([w, h]) = t.size
+        && !(w.is_finite() && h.is_finite() && w > 0.0 && h > 0.0)
+    {
+        return Err(Error::BadParams("materials.edit: `texture.size` must be positive".into()));
+    }
+    let rotation = |op: Operation| match (op, t.rotation_deg) {
+        (Operation::SetTexture { material, texture: Some(tex), image, color }, Some(deg)) => {
+            Operation::SetTexture { material, texture: Some(skraft_model::Texture { rotation: deg.to_radians(), ..tex }), image, color }
+        }
+        (op, _) => op,
+    };
+    match bytes {
+        Some(bytes) => {
+            let image = Asset::new(bytes).ok_or_else(|| Error::Failed("not an image: a PNG or a JPEG".into()))?;
+            if skraft_tools::texture::image_size(&image.bytes).is_none() {
+                return Err(Error::Failed("not an image: a PNG or a JPEG".into()));
+            }
+            Ok(rotation(skraft_tools::texture::texture_op(e.document(), id, image, t.size)))
+        }
+        None => {
+            let Some(current) = m.texture() else {
+                return Err(Error::BadParams("materials.edit: the material has no texture yet: give its image (`path` or `data`)".into()));
+            };
+            let texture = skraft_model::Texture { size: t.size.unwrap_or(current.size), ..current.clone() };
+            Ok(rotation(Operation::SetTexture { material: id, texture: Some(texture), image: None, color: None }))
+        }
+    }
+}
+
+/// The bytes of the image at `path`, absolute (desktop).
+#[cfg(not(target_arch = "wasm32"))]
+fn read_image(path: &str) -> Result<Vec<u8>, Error> {
+    if !std::path::Path::new(path).is_absolute() {
+        return Err(Error::BadParams(format!("materials.edit: `texture.path` must be absolute: {path:?}")));
+    }
+    std::fs::read(path).map_err(|err| Error::Failed(format!("{path}: {err}")))
+}
+
+#[cfg(target_arch = "wasm32")]
+fn read_image(_: &str) -> Result<Vec<u8>, Error> {
+    Err(Error::BadParams("materials.edit: no files on the web: give the image as `texture.data`".into()))
+}
+
+fn material_choose(e: &mut Editor, p: &MaterialChooseParams) -> Outcome {
+    if let Some(id) = p.material {
+        material(e, id)?;
+    }
+    e.set_paint_material(p.material.map(Id));
+    Ok(material_state(e, p.material.map(Id)))
+}
+
+fn material_delete(e: &mut Editor, p: &MaterialParams) -> Outcome {
+    material(e, p.material)?;
+    apply(e, Operation::DeleteMaterial { material: Id(p.material) })?;
+    Ok(material_state(e, None))
+}
+
+fn material_purge(e: &mut Editor) -> Outcome {
+    let referenced = e.document().materials_referenced();
+    if e.document().materials().all(|(id, _)| referenced.contains(&id)) {
+        return Err(Error::Failed("nothing to purge".into()));
+    }
+    apply(e, Operation::PurgeMaterials)?;
+    Ok(material_state(e, None))
 }
 
 fn document(e: &Editor, p: &DocumentParams) -> Outcome {
@@ -1083,5 +1280,82 @@ mod tests {
         assert!(matches!(call(&mut e, &Call::new("components.delete", json!({ "component": 999 }))), Some(Err(Error::Failed(_)))));
         json_of(&mut e, "components.delete", json!({ "component": id }));
         assert_eq!(json_of(&mut e, "model.components", Value::Null)["components"], json!([]));
+    }
+
+    /// A PNG of `w` × `h`, its left half black, its right half white: a mean of 188.
+    fn png(w: u32, h: u32) -> Vec<u8> {
+        let img = image::RgbImage::from_fn(w, h, |x, _| if x < w / 2 { image::Rgb([0, 0, 0]) } else { image::Rgb([255, 255, 255]) });
+        let mut png = Vec::new();
+        image::DynamicImage::ImageRgb8(img).write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).unwrap();
+        png
+    }
+
+    fn failed(e: &mut Editor, method: &str, params: Value) -> bool {
+        matches!(call(e, &Call::new(method, params)), Some(Err(Error::Failed(_) | Error::BadParams(_))))
+    }
+
+    #[test]
+    fn materials_are_added_edited_and_textured_without_a_dialog() {
+        let mut e = editor();
+        assert_eq!(json_of(&mut e, "model.materials", Value::Null)["materials"], json!([]));
+        let id = json_of(&mut e, "materials.add", json!({ "name": "Chêne", "kind": "sheet" }))["material"].as_u64().unwrap();
+        let listed = &json_of(&mut e, "model.materials", Value::Null)["materials"][0];
+        assert_eq!(
+            (&listed["id"], &listed["name"], &listed["family"], &listed["kind"], &listed["color"], &listed["texture"]),
+            (&json!(id), &json!("Chêne"), &json!("material"), &json!("sheet"), &json!(Material::NEW_COLOR), &Value::Null)
+        );
+        assert!(failed(&mut e, "materials.add", json!({ "name": " " })));
+
+        // Several fields, one undo.
+        let before = e.history().revision();
+        json_of(&mut e, "materials.edit", json!({ "material": id, "name": "Chêne clair", "color": [200, 170, 120], "url": "https://x" }));
+        assert_eq!(e.history().revision(), before + 1);
+        e.undo();
+        assert_eq!(e.document().material(Id(id)).unwrap().name, "Chêne");
+        json_of(&mut e, "materials.edit", json!({ "material": id, "kind": "solid" }));
+        assert!(failed(&mut e, "materials.edit", json!({ "material": id, "kind": "veneer" })), "another family");
+        assert!(failed(&mut e, "materials.edit", json!({ "material": id })), "nothing to change");
+        assert!(failed(&mut e, "materials.edit", json!({ "material": 999, "name": "x" })));
+
+        // A texture from base64: 600 mm wide, its height the image's, its colour the mean.
+        let data = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, png(64, 32));
+        json_of(&mut e, "materials.edit", json!({ "material": id, "texture": { "data": data } }));
+        let m = e.document().material(Id(id)).unwrap().clone();
+        assert_eq!((m.texture().unwrap().size, m.color), ([600.0, 300.0], [188, 188, 188]));
+        assert!(failed(&mut e, "materials.edit", json!({ "material": id, "color": [1, 2, 3] })), "colour locked by the image");
+        // Its size and rotation alone, the image kept.
+        let image = m.texture().unwrap().image.clone();
+        json_of(&mut e, "materials.edit", json!({ "material": id, "texture": { "size": [1000, 250], "rotation_deg": 90 } }));
+        let t = e.document().material(Id(id)).unwrap().texture().unwrap().clone();
+        assert_eq!((&t.image, t.size), (&image, [1000.0, 250.0]));
+        assert!((t.rotation - std::f64::consts::FRAC_PI_2).abs() < 1e-12);
+        // From a file: an absolute path only.
+        let file = std::env::temp_dir().join(format!("skraft-control-texture-{}.png", std::process::id()));
+        std::fs::write(&file, png(32, 32)).unwrap();
+        json_of(&mut e, "materials.edit", json!({ "material": id, "texture": { "path": file } }));
+        assert_ne!(e.document().material(Id(id)).unwrap().texture().unwrap().image, t.image);
+        assert!(failed(&mut e, "materials.edit", json!({ "material": id, "texture": { "path": "oak.png" } })));
+        let _ = std::fs::remove_file(&file);
+        assert!(failed(&mut e, "materials.edit", json!({ "material": id, "texture": { "data": "bm90IGFuIGltYWdl" } })), "not an image");
+        // Taken off, and coloured in the same call.
+        json_of(&mut e, "materials.edit", json!({ "material": id, "texture": null, "color": [1, 2, 3] }));
+        let m = e.document().material(Id(id)).unwrap();
+        assert_eq!((m.texture(), m.color), (None, [1, 2, 3]));
+
+        // Chosen for « Peindre », then « Aucune ».
+        assert_eq!(json_of(&mut e, "materials.choose", json!({ "material": id }))["chosen"], json!(id));
+        assert_eq!(e.paint_material(), Some(Id(id)));
+        assert!(failed(&mut e, "materials.choose", json!({ "material": 999 })));
+        json_of(&mut e, "materials.choose", json!({}));
+        assert_eq!(e.paint_material(), None);
+
+        // Nothing refers to it: purged; then nothing to purge.
+        json_of(&mut e, "materials.purge", Value::Null);
+        assert_eq!(json_of(&mut e, "model.materials", Value::Null)["materials"], json!([]));
+        assert!(failed(&mut e, "materials.purge", Value::Null));
+        let other = json_of(&mut e, "materials.add", json!({ "name": "Noyer", "kind": "coat" }))["material"].as_u64().unwrap();
+        assert_eq!(json_of(&mut e, "model.materials", Value::Null)["materials"][0]["family"], "finish");
+        json_of(&mut e, "materials.delete", json!({ "material": other }));
+        assert!(failed(&mut e, "materials.delete", json!({ "material": other })));
     }
 }

@@ -8,8 +8,8 @@
 
 use skraft_i18n::t;
 use skraft_model::{
-    BlendMode, CoveringSpec, Density, Document, Family, Id, MassUnit, MaterialKind, MaterialSpec, Operation, Per, Prepared, Price,
-    PropTarget, Rated, Rates, Spec, Std, TypeSpec, Units, measure,
+    BlendMode, CoveringSpec, Density, Document, Family, Id, MassUnit, Material, MaterialKind, MaterialSpec, Operation, Per, Prepared,
+    Price, PropTarget, Rated, Rates, Spec, Std, TypeSpec, Units, measure,
 };
 
 use crate::commands::Action;
@@ -18,7 +18,7 @@ use crate::kit::widgets::{
     AttrEvent, AttrRow, AttrTexts, Confirm, FieldLook, Form, FormField, FormValue, ModalBox, PresetMenu, SizeEvent, SizeRow, SizeTexts,
     StdKey, confirm_buttons, form, form_columns, live_area, live_field, live_link, move_row, size_input, size_list, std_attributes,
 };
-use crate::workspaces::common::cards::{NEW_COLOR, color_field, family_label, kind_label, props, sequence_list, texture_field};
+use crate::workspaces::common::cards::{color_field, family_label, kind_label, props, sequence_list, texture_field};
 
 /// The description's height, in lines.
 const DESCRIPTION_ROWS: usize = 3;
@@ -152,7 +152,7 @@ impl Dialog {
         };
         let name = (1..).map(named).find(|n| !taken(n)).unwrap_or_default();
         let kind = family.kinds().first().copied();
-        let add = Operation::AddMaterial { name, color: NEW_COLOR, kind, spec: None };
+        let add = Operation::AddMaterial { name, color: Material::NEW_COLOR, kind, spec: None };
         let Ok(Prepared::Done(applied)) = document.prepare(&add) else { return None };
         let material = applied.outcome.material?;
         let mut d = Dialog::on(doc, applied.document, material, Some(family));

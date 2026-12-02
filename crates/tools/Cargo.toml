@@ -19,6 +19,8 @@ glam.workspace = true
 serde.workspace = true
 # The journal's clock (src/editor/journal.rs), the web's too.
 web-time = "1.1"
+# A texture's image: its size and mean colour (src/texture.rs).
+image.workspace = true
 
 [dev-dependencies]
 skraft-model = { workspace = true, features = ["engine"] }

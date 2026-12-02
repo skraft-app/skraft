@@ -5,10 +5,6 @@ use crate::kit::widgets::color::{BOX_RADIUS, color32};
 use crate::kit::widgets::{self, IconButton};
 use crate::workspaces::common::cards::materials;
 
-/// The colour a new item starts with in its box, a wood's, changed there
-/// (docs/decisions/0069-resource-editors-in-modal-boxes.md).
-pub(crate) const NEW_COLOR: [u8; 3] = [196, 152, 98];
-
 /// A family of the catalog, as the interface names one of its items.
 pub(crate) fn family_label(family: Family) -> String {
     match family {
