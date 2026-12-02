@@ -51,8 +51,8 @@ pub fn call(e: &mut Editor, call: &Call) -> Option<Outcome> {
     })
 }
 
-/// Is `method` one the editor answers?
-fn is_editors(method: &str) -> bool {
+/// Is `method` one the editor answers (an open document's)?
+pub fn is_editors(method: &str) -> bool {
     ["model.", "tool.", "view.", "journal.", "components.", "context."].iter().any(|p| method.starts_with(p))
 }
 

@@ -512,7 +512,7 @@ impl SkraftApp {
                 }
                 ok(json!({ "messages": list }))
             }
-            m if ["model.", "tool.", "view.", "journal."].iter().any(|p| m.starts_with(p)) => Err(Error::Failed("no document open".into())),
+            m if skraft_control::editor::is_editors(m) => Err(Error::Failed("no document open".into())),
             m => Err(Error::UnknownMethod(m.into())),
         }
     }
