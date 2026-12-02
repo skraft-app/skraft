@@ -354,6 +354,21 @@ material_box:
     width: "Width"
     thickness: "Thickness"
 
+component_box:
+  # A part's or an assembly's box (docs/decisions/0069-resource-editors-in-modal-boxes.md):
+  # what it is, its name.
+  title: "%{kind} · %{name}"
+  bad_name: "The name is empty or already another component's"
+  view:
+    iso: "Iso View"
+    top: "Top View"
+    front: "Front View"
+    right: "Right View"
+    fit: "Zoom Extents (or double click); drag to turn, Shift to pan, the other gestures as in the 3D view"
+  page:
+    general: "General"
+    properties: "Properties"
+
 delete_coat:
   title: "Delete the Coat?"
   question: "« %{name} » is used in %{count} sequence: it will be removed from it."
@@ -848,6 +863,9 @@ parts_list:
     quantity: "Qty"
     with_unit: "%{name} (%{unit})"
   empty: "No part in the model"
+  # The 3D selection filters the list, as OpenCutList's (decision 0069).
+  selection_only: "The selection's parts only: nothing selected, the whole model"
+  row_edit_tip: "Edit the part “%{part}”"
   summary: "Summary"
   plan:
     again_tip: "Compute the plan again, its settings first"
@@ -899,6 +917,8 @@ search:
 
 panel:
   entity_info:
+    # A part's or an assembly's box (docs/decisions/0069-resource-editors-in-modal-boxes.md).
+    edit: "Edit"
     # A round's or a chamfer's edges, picked again (docs/tools/rounds.md).
     blend_edges: "Pick the edges"
     blend_edges_tip: "Open the node and pick its edges again on its children"
@@ -997,6 +1017,7 @@ panel:
     count_tip_plural: "%{count} instances in the model"
     select: "Select Instances"
     replace: "Replace Selection"
+    edit: "Edit"
     rename: "Rename"
     delete: "Delete"
     delete_tip: "Delete this component and all its instances"
@@ -1881,6 +1902,7 @@ operation:
   stretch: "Stretch"
   stretch_behavior: "Cutting Planes"
   set_source: "Source"
+  set_component_notes: "Description"
   set_profile: "Edit Profile"
   round: "Round"
   chamfer: "Chamfer"

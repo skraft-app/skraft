@@ -405,6 +405,9 @@ pub enum Action {
     MaterialPreset(Id, crate::presets::PresetEvent),
     /// The box of this material, to edit it (docs/decisions/0069-resource-editors-in-modal-boxes.md).
     EditMaterial(Id),
+    /// The box of this part or assembly, to edit it
+    /// (docs/decisions/0069-resource-editors-in-modal-boxes.md).
+    EditComponent(Id),
     /// The box of a new item of this family, empty: it is made once validated.
     NewMaterial(skraft_model::Family),
     /// The cutting plan's box of the group of this material at this standard dimension

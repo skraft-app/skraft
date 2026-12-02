@@ -401,6 +401,21 @@ material_box:
     width: "Largeur"
     thickness: "Épaisseur"
 
+component_box:
+  # A part's or an assembly's box (docs/decisions/0069-resource-editors-in-modal-boxes.md):
+  # what it is, its name.
+  title: "%{kind} · %{name}"
+  bad_name: "Le nom est vide ou déjà pris par un autre composant"
+  view:
+    iso: "Vue isométrique"
+    top: "Vue de dessus"
+    front: "Vue de face"
+    right: "Vue de droite"
+    fit: "Tout voir (ou double-clic) ; glisser pour tourner, Maj pour déplacer, les autres gestes comme dans la vue 3D"
+  page:
+    general: "Générales"
+    properties: "Propriétés"
+
 delete_coat:
   title: "Supprimer la couche ?"
   question: "« %{name} » est utilisée dans %{count} séquence : elle en sera retirée."
@@ -933,6 +948,9 @@ parts_list:
     quantity: "Qté"
     with_unit: "%{name} (%{unit})"
   empty: "Aucune pièce dans le modèle"
+  # The 3D selection filters the list, as OpenCutList's (decision 0069).
+  selection_only: "Pièces de la sélection seulement : rien de sélectionné, tout le modèle"
+  row_edit_tip: "Modifier la pièce « %{part} »"
   summary: "Récapitulatif"
   plan:
     again_tip: "Calculer le plan de nouveau, ses réglages d'abord"
@@ -984,6 +1002,8 @@ search:
 
 panel:
   entity_info:
+    # A part's or an assembly's box (docs/decisions/0069-resource-editors-in-modal-boxes.md).
+    edit: "Modifier"
     # A round's or a chamfer's edges, picked again (docs/tools/rounds.md).
     blend_edges: "Choisir les arêtes"
     blend_edges_tip: "Ouvrir le nœud et choisir à nouveau ses arêtes sur ses enfants"
@@ -1094,6 +1114,7 @@ panel:
     count_tip_plural: "%{count} exemplaires dans le modèle"
     select: "Sélectionner les exemplaires"
     replace: "Remplacer la sélection"
+    edit: "Modifier"
     rename: "Renommer"
     delete: "Supprimer"
     delete_tip: "Supprimer ce composant et tous ses exemplaires"
@@ -2059,6 +2080,7 @@ operation:
   stretch: "Étirer"
   stretch_behavior: "Plans de coupe"
   set_source: "Provenance"
+  set_component_notes: "Description"
   set_profile: "Modifier le profil"
   round: "Arrondir"
   chamfer: "Chanfreiner"

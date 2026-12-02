@@ -308,11 +308,14 @@ fn item(
     if cx.disabled {
         return;
     }
-    // Renamed in place: from the menu, by a double-click on its row or tile (the first click
-    // only chooses it), or F2 while it is the one chosen. A component's name is never
-    // empty, and unique (one taken refused, the failure told).
+    // A double-click opens its box (docs/decisions/0069-resource-editors-in-modal-boxes.md);
+    // renamed in place from the menu, or F2 while it is the one chosen. A component's name is
+    // never empty, and unique (one taken refused, the failure told).
     let key = rename.key;
-    if let Some(name) = rename.gesture(ui, &response, true, cx.chosen == Some(id)) {
+    if response.double_clicked() {
+        actions.push(Action::EditComponent(id));
+    }
+    if let Some(name) = rename.gesture(ui, &response, false, cx.chosen == Some(id)) {
         actions.push(Action::Apply(skraft_model::Operation::RenameComponent { component: id, name }));
     }
     // A click chooses it; a drag out of the card carries one more occurrence of it at the
@@ -343,6 +346,9 @@ fn menu(editor: &Editor, response: &egui::Response, id: Id, rename: egui::Id, ac
         row(ui, t!("panel.components.select"), here, Action::SelectOccurrences(id));
         row(ui, t!("panel.components.replace"), editor.can_replace_selection(id), Action::ReplaceSelection(id));
         ui.separator();
+        if crate::kit::widgets::MenuEntry::new(t!("panel.components.edit")).show(ui) {
+            actions.push(Action::EditComponent(id));
+        }
         if crate::kit::widgets::MenuEntry::new(t!("panel.components.rename")).show(ui) {
             Renaming::start(ui, rename);
         }
