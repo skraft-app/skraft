@@ -26,13 +26,14 @@ une seule ligne, avec 2 dans la colonne « Qté ». Les colonnes :
 - « Long. débit », « Larg. débit » : ses dimensions de débit, en gras, quand sa matière a des
   surcotes : la pièce et sa surcote.
 
-Ce qu'on indique dans la « Provenance » d'une pièce ou d'un assemblage, dans les « Infos sur
-l'entité », change ce qui est compté :
+Ce qu'on indique dans la « Provenance » d'une pièce ou d'un assemblage, dans [sa
+boîte](#modifier-une-pièce) ou dans les « Infos sur l'entité », change ce qui est compté :
 
 - « Fabriqué » : la pièce est une ligne ; un assemblage fabriqué n'en est pas une, ses pièces le
   sont ;
-- « Acheté » : une seule ligne, sans détailler ce qu'il contient (une coulisse de tiroir est un
-  article) ;
+- « Acheté » : une seule ligne, dans « Articles achetés », sans détailler ce qu'il contient (une
+  coulisse de tiroir est un article) ; une pièce achetée y va aussi, hors du groupe de sa
+  matière et de ses calepinages ;
 - « Existant » : aucune ligne (un mur, un appareil déjà là).
 
 ## Les groupes
@@ -48,11 +49,11 @@ En tête de liste, le « Récapitulatif » reprend chaque groupe sur une ligne :
 et ce qu'il faut acheter, la surface d'un panneau, le volume d'un bois massif, la longueur d'un
 profilé, surcotes comprises. Quand ses matières ont un [prix ou une masse
 volumique](materials.md), il donne aussi la masse et le coût de chaque groupe, et leur total.
-Un clic sur la ligne, ou sur sa flèche, amène à son tableau. Le crayon, sur la ligne, au bout du
-titre du tableau ou dans la barre du plan de débit, ouvre la [boîte de la matière](materials.md)
-pour en changer les formats, les surcotes ou les prix sans quitter la liste. L'œil, à côté du
-crayon ou au début du titre du tableau, masque le groupe ; il n'en reste que le titre, grisé, et
-un second clic le montre de nouveau.
+Chaque ligne commence par l'icône du type de sa matière et sa couleur. Un clic sur la ligne, ou
+sur sa flèche, amène à son tableau. Le crayon, sur la ligne ou dans la barre du plan de débit,
+ouvre la [boîte de la matière](materials.md) pour en changer les formats, les surcotes ou les
+prix sans quitter la liste. L'œil, à côté du crayon ou au début du titre du tableau, masque le
+groupe ; il n'en reste que le titre, grisé, et un second clic le montre de nouveau.
 
 La dimension standard vient de la [catégorie de la matière](materials.md) : l'épaisseur d'un
 panneau, la section d'un profilé, l'épaisseur brute d'un bois massif (la plus petite qui couvre la
@@ -96,7 +97,7 @@ qu'il faut acheter : combien de panneaux ou de barres de chaque format, le rende
 gardées, les coupes et, si la matière a un prix, le coût. Puis chaque panneau ou barre, dessiné
 à l'échelle : ses pièces avec leur lettre (celle de la colonne « N° ») et leurs cotes de débit,
 ses chutes gardées hachurées. Les panneaux identiques ne sont dessinés qu'une fois, avec leur
-nombre. Un clic sur une pièce la sélectionne dans la vue. Dans la barre de titre du plan,
+nombre. Un clic sur une pièce ouvre [sa boîte](#modifier-une-pièce). Dans la barre de titre du plan,
 le crayon ouvre la boîte de la matière, « Calepinage » rouvre les réglages pour un autre plan et
 « Fermer » ramène à la liste. En
 « Rectangle », le plan ne dit que où poser les pièces : ni coupes ni chutes, le chemin de l'outil
@@ -116,9 +117,37 @@ nombres du plus grand au plus petit.
 
 ![Trié par quantité : les tablettes en tête](../images/fr/parts-03-sorted.png)
 
-## Retrouver une pièce dans le modèle
+## La liste d'une sélection
 
-Un clic sur une ligne sélectionne toutes les copies de cette pièce dans la vue. Dans l'autre sens,
-une pièce sélectionnée dans la vue allume sa ligne.
+Ce qui est sélectionné dans la vue limite la liste à ses pièces : leurs lignes, leurs quantités,
+leurs groupes et leurs calepinages ne comptent que les exemplaires sélectionnés. Une ligne le
+rappelle en tête de liste. Rien de sélectionné, la liste compte tout le modèle.
 
-![La ligne des tablettes cliquée : les trois tablettes sélectionnées](../images/fr/parts-04-selected.png)
+![Les trois tablettes sélectionnées dans la vue : la liste ne compte qu'elles](../images/fr/parts-04-selection.png)
+
+Dans l'autre sens, passer le pointeur sur une ligne marque dans la vue tous les exemplaires de
+cette pièce.
+
+## Modifier une pièce
+
+Un clic sur une ligne, ou sur le crayon au bout de son nom, ouvre la boîte de la pièce. Elle
+s'ouvre aussi par « Modifier… » dans les « Infos sur l'entité », et dans la
+[bibliothèque](library.md) d'un double-clic ou par « Modifier » dans son menu.
+
+En haut, la pièce en 3D. On la tourne en glissant, on la déplace avec Maj, et les autres gestes
+sont ceux de la vue 3D, réglés dans les préférences. Les boutons à gauche la montrent en vue
+isométrique, de dessus, de face ou de droite ; « Tout voir », ou un double-clic, la recadre.
+
+Dessous :
+
+- « Nom » ;
+- « Matériau », choisi dans la liste des matières, chacune avec l'icône de son type et sa
+  couleur, et « Finition » ;
+- « Provenance » : « Fabriqué », « Acheté » ou « Existant » ;
+- « Description » et « URL », facultatives : ce qu'est la pièce, d'où elle vient.
+
+Une page « Propriétés » s'ajoute quand la pièce en a. Rien ne change tant que la boîte est
+ouverte : « Valider » applique tout d'un coup, une seule annulation ; « Annuler » ou Échap
+n'appliquent rien. Un assemblage a la même boîte, sans matière ni finition.
+
+![La boîte d'une tablette : sa vue 3D, son nom, sa matière](../images/fr/parts-08-box.png)
