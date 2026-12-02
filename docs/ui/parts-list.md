@@ -1,6 +1,6 @@
 ---
 status: built
-code: [apps/skraft/src/workspaces/parts/table.rs, apps/skraft/src/workspaces/parts/plan.rs, crates/model/src/cutlist.rs, crates/model/src/cutting.rs, apps/skraft/src/app.rs, apps/skraft/src/app/, apps/skraft/src/workspaces.rs, crates/tools/src/editor/library.rs]
+code: [apps/skraft/src/workspaces/parts/table.rs, apps/skraft/src/workspaces/parts/plan.rs, crates/model/src/cutlist.rs, crates/model/src/cutting.rs, apps/skraft/src/app.rs, apps/skraft/src/app/, apps/skraft/src/workspaces.rs, crates/tools/src/editor/library.rs, apps/skraft/src/workspaces/common/dialogs/component.rs]
 ---
 
 # Parts list
@@ -15,11 +15,12 @@ placed, in which material, of which size, how many.
   [decision 0057](../decisions/0057-materials-on-the-definition-typed-sources.md)): a part
   « Fabriqué » is a row, an assembly « Fabriqué » is gone through; a component « Acheté », part
   or assembly, is **one row, not gone through** (a drawer slide: one article, whatever its
-  parts); a component « Existant » is **no row, not gone through** (a wall, a fridge). The source
-  is chosen in the entity info (« Provenance »).
+  parts), an article without material, in the bought items' group — a part bought too, out of its
+  material's group and its plans; a component « Existant » is **no row, not gone through** (a
+  wall, a fridge). The source is chosen in the part's box or the entity info (« Provenance »).
 - **One row per component** so reached: its occurrences, at any depth. Its material is the
   part's (`Part::material`, what it is made of, not its finish: two copies in two materials
-  are two parts); an assembly bought has none (« — »): what identifies it (a reference, a
+  are two parts); a component bought has none (« — »): what identifies it (a reference, a
   supplier, a price) comes later. Hidden occurrences count: they are in the model. Components
   not placed are not listed.
 - **Columns**: name (the part's), material (« Matériau »; « Aucune » when none), length, width, thickness —
@@ -43,16 +44,15 @@ placed, in which material, of which size, how many.
   (OpenCutList's: solid wood green, sheet amber, profile pink, bought dark grey, generic and none
   grey), square cornered. Its title, in the titles' bold: its eye first, the material's swatch,
   its name and dimension (« CP Bouleau / 18 »); its count and total are the summary's, not
-  repeated. At its right end, a material's group: a pencil opening the material's box
-  (`parts_list_block_edit:<k>`, [Materials catalog](catalog.md), decision 0069), then
-  « Calepinage… » for a sheet or a profile.
+  repeated; « Calepinage… » at its right end for a sheet or a profile. Its title row closed by a
+  line in the outline's colour (`band_block`).
   **Off standard** (`Fit::Off`): the dimension in the warning's colour, « Épaisseur non
   standard » / « Section non standard », « Ajouter », which adds the dimension to the material's
   standards (`Operation::SetMaterialSpec`). A material declaring none (`Fit::Undeclared`) groups
   by the real dimension, unflagged.
 - **Its table ruled, not striped**: a line under each row but the last (the block's frame
-  closes it) and between the columns, in the outlines' colour, numbers off the right border
-  (`grid`); right under its title, no margin above nor below; its header row a little taller
+  closes it) and between the columns, in the outlines' colour, numbers off the right border, the
+  letters of « N° » centred (`grid`); right under its title, no margin above nor below; its header row a little taller
   than its rows, its titles centred but the name's. **Why:** rows of alternate grounds
   broke the reading (asked on 2026-12-01); OpenCutList's tables are ruled.
 - **Its columns, its category's** (`Group::columns`, OpenCutList's per type): name, quantity,
@@ -61,16 +61,20 @@ placed, in which material, of which size, how many.
   a bought item none. When the material has allowances, the cutting dimensions (« Long.
   débit », « Larg. débit »: the part's plus its allowances, in bold) come before the part's. A
   row whose thickness is larger than its width has a warning mark: its axes to check
-  (« Réorienter »). No material column: the block says it. A block narrower than its columns
+  (« Réorienter »). At the name's right end, a pencil (`parts_list_row_edit:<component>`) opens
+  [the part's box](#a-parts-box), as a click on the row does. No material column: the block says it. A block narrower than its columns
   scrolls sideways on its own; on a phone the whole list does.
 - **The summary first** (« Récapitulatif »), ruled as the blocks, without a band, its title row dark
   (`BlockLook::Strong`: the theme's dark, the title bar's, as OpenCutList's dark summary): a row
-  per group (« Matériau / Dimensions »), its mark — the material's swatch, the « Aucune » swatch
-  without material, the bought mark for the bought items: the titles lined up —, its
+  per group (« Matériau / Dimensions »), its marks — its material's type's icon
+  (`cards::kind_icon`, OpenCutList's), then the material's swatch, the « Aucune » swatch without
+  material, the bought mark for the bought items: the titles lined up —, its
   title (a warning mark off standard) and at the cell's right end its mini-tools, OpenCutList's —
   an arrow to its block (« Aller au groupe »), a pencil opening its material's box
   (`parts_list_edit:<k>`, « Modifier la matière « … » », none for the bought items nor « Aucune »),
-  its eye —, its count (« Qté »), its total in its column (« Surface »,
+  its eye — close together (16 pt, 2 pt apart), the kit's `Look::Mini`: fainter than the faint
+  text, the strong text's hovered, and the arrow too while its row is hovered (what a click on the
+  row does) —, its count (« Qté »), its total in its column (« Surface »,
   « Volume », « Longueur », each shown when a group has one, its unit in its header: m², m³ at
   three decimals, m — ft², ft³, ft in inches or feet; a sheet's area, solid wood's volume at its
   rough thickness, a profile's length — all at the cutting dimensions, the parts and their
@@ -166,8 +170,7 @@ the same question is shown at once, and computed again when any of them changed.
   length), the cuts (count, length), the cost when every stock used has a price;
 - **each sheet or bar drawn**, identical ones once with their count: the parts in the material's
   colour, lighter, each its letter and its cutting size, a turned one marked « ↻ »; the kept
-  offcuts hatched with their size. A part hovered lights; clicked, its occurrences are
-  selected.
+  offcuts hatched with their size. A part hovered lights; clicked, its box opens.
 
 **Laid freely** (« Rectangle »), a plan has no cut tree: neither offcuts kept nor cuts in its
 summary, none hatched. **Why**: its solver's plan is each sheet's placements only, the toolpaths
@@ -181,13 +184,43 @@ whatever the list's sort.
 
 ## Selection
 
-Both ways, the 3D view's selection being the one:
+One way, OpenCutList's (decision 0069): **the 3D view's selection filters the list**, the list
+selects nothing.
 
-- **A row clicked selects its occurrences** under the context edited
-  (`Editor::select_occurrences`, as « Sélectionner les occurrences » of the library's components:
-  the scope turned to « Pièces » when one lies deeper than the context's children).
-- **A row is lit** when one of its occurrences is selected, picked at any depth or under an
-  occurrence selected in the context edited.
+- **Selected, the selection's parts only**: each row its occurrences selected — picked at any
+  depth, itself or an assembly above it (a level of the tree drop-up), or under an occurrence
+  selected in the context edited (`selected_path`, `leads_to`) —, its quantity theirs, the groups,
+  totals and plans theirs; a line says so above the summary (« Pièces de la sélection
+  seulement »). A selection holding no part (a guide): the whole model. Built again when the
+  selection changes (`selection_key`).
+- **A row clicked opens [the part's box](#a-parts-box)**, as its pencil, the pencil lit while
+  the row is hovered; **a row hovered marks its occurrences in the view**, as a navigator's row
+  (`Editor::set_parts_hover`, `Action::HoverParts`).
+
+## A part's box
+
+A part's or an assembly's box ([decision 0069](../decisions/0069-resource-editors-in-modal-boxes.md),
+`workspaces/common/dialogs/component.rs`), OpenCutList's « Propriétés de la pièce »: « Pièce ·
+Étagère » or « Assemblage · Caisson ». Opened from the parts list's rows and plans, the entity
+info's « Modifier… » (`info:component_edit`) and the library (a double click, its menu's
+« Modifier »), on a component of the document but the model.
+
+- **Its view** on top: the draft's look of it, drawn off screen as the library's thumbnails
+  (`Thumbnails::preview`, its own picture and texture, drawn again when what it shows or how
+  changes, freed once the box is closed), on the box's ground, unframed. Its scale is the one
+  framing it from the view chosen (the box opening: iso), kept while it turns; turned, moved
+  and zoomed as the 3D view, by the navigation preferences ([Navigation
+  styles](navigation-styles.md): the style's buttons and modifiers, the trackpad's scroll, the
+  wheel, a pinch, their speeds and directions), the left button turning it and Shift moving it
+  (no tool here). Down its left side, centred, « Vue isométrique », « Vue de dessus », « Vue de
+  face », « Vue de droite », then « Tout voir » (or a double click): framed again from where it
+  looks, its move and zoom undone.
+- **« Générales »**: its name (none empty, none another component's), a part's material
+  (`material_choice`: « Aucune », a line, each material its type's icon and its swatch, as
+  OpenCutList's list; no « Créer… ») and finish, its source, its description and URL (optional,
+  `Operation::SetComponentNotes`). A page « Propriétés » when it has some.
+- **Edited on a draft** as the material's box: « Valider » applies what was done in one step
+  (`Operation::Batch`), « Annuler », Esc, nothing.
 
 ## The stage
 

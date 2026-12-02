@@ -109,7 +109,8 @@ Decision [0038](../decisions/0038-components-library-card.md).
   it). Put down, the new occurrence is selected and the tool before comes back; another drag
   from the card places another one. **Why:** a click placing too made every click on the card
   start a carry — choosing a component to read it in the entity info, or the first click of a
-  double-click to rename it (asked on 2026-11-19).
+  double-click (asked on 2026-11-19). **A double-click opens its box**, as a material's
+  ([Parts list](parts-list.md#a-parts-box), decision 0069).
 - **Shown only over the view**: from the drag's start on the card until the pointer reaches the view,
   and whenever it leaves it (over a card, out of the window), the carried occurrence is drawn
   neither where it was put in place nor at the cursor (`Preview::away`, set by the Move tool
@@ -158,7 +159,8 @@ Decision [0038](../decisions/0038-components-library-card.md).
     not only of it (`Editor::can_replace_selection`). At any depth, the paths grouped per
     parent (`Cx::moved_deep`), made unique first as the part scope says. The components left
     unused stay, in « Inutilisés ».
-  - « Renommer » (also F2 on the chosen component, and a double-click on its row or tile):
+  - « Modifier »: its box ([A part's box](parts-list.md#a-parts-box)).
+  - « Renommer » (also F2 on the chosen component; a double-click opens its box instead):
     the name edited in place, as the navigator's (`Operation::RenameComponent`,
     `widgets::rename_field`; in the grid, under the tile).
   - « Supprimer »: the component and **all its occurrences**, at any depth
