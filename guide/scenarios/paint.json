@@ -12,6 +12,8 @@
     { "shot": "paint-01-panel", "around": "card:view.materials", "mark": ["materials:new"] },
     { "note": "« + »: a new material.",
       "call": "ui.click", "params": { "where": { "handle": "materials:new" } }, "window": true },
+    { "note": "Its box: « Créer », as it is.",
+      "call": "ui.click", "params": { "where": { "handle": "material_box.ok" } }, "window": true },
     { "call": "app.wait", "params": { "idle": true }, "window": true },
     { "note": "Its tile clicked: the material « Peindre » paints with.",
       "call": "ui.click", "params": { "where": { "handle": "materials:6" } }, "window": true },
