@@ -9,8 +9,9 @@ A simple, intuitive 3D modeller on real solids: exact B-reps computed by the Sol
 - `cargo build --workspace`, `cargo nextest run --workspace`: always `--workspace`, never
   `-p <crate>` (it unifies the dependencies' features differently and rebuilds SolidCore from
   scratch); a program runs with `cargo run --bin <name>`, which keeps the workspace's. While
-  working, only the topic's tests, by name; the whole suite once before a merge,
-  on the tree that lands on `main` ([docs/tests.md](docs/tests.md#running-them)).
+  working, only the topic's tests, by name; before a merge, `scripts/check.sh` once, on the
+  tree that lands on `main`: the checks the diff calls for, none for docs, the guide's for the
+  guide, all for code ([docs/tests.md](docs/tests.md#running-them)).
 - Run the app from the debug build, `cargo run --bin skraft` (`target/debug/skraft`); never
   `--release` to try something (a full rebuild).
 - Web: `scripts/build-web.sh` (into `dist/web`), then `scripts/serve-web.sh` (`--https` for a
@@ -73,7 +74,10 @@ workspaces' (`workspaces/common/`, then one folder per workspace, each with `car
   scenario and its images, in the same branch: a test fails while a command is neither quoted
   in a page nor listed in `guide/undocumented.txt`, a list that only goes down
   ([docs/guide.md](docs/guide.md#coverage)); its files (page, scenario, shots) named in
-  English, the French being the text only. French is written; the other languages
-  (`guide/en/`) follow with `/translate-guide <language>`: the tests fail while a French
-  segment changed has not been translated again.
-- `CHANGELOG.md`: one entry per `v*` tag, for users, written with the `/changelog` skill.
+  English, the French being the text only, its images made again for the scenarios it
+  touches only. French is written; the other languages (`guide/en/`) catch up before a
+  version's tag, with `/translate-guide <language>` and their images: between two tags they
+  may lag, `scripts/check.sh --release` refusing a tag while they do
+  ([docs/guide.md](docs/guide.md#translations)).
+- `CHANGELOG.md`: one entry per `v*` tag, for users, written with the `/changelog` skill,
+  which runs `scripts/check.sh --release` first.

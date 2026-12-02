@@ -59,7 +59,10 @@ its own** (`SKRAFT_PREFERENCES`, [Application interface](ui/interface.md)): Fren
 theme, nothing reopened, no update check, the window at its first size — the same images
 whatever the user's preferences, which stay untouched.
 
-The images are committed with the pages: whoever reads `guide/` on GitHub sees them.
+The images are committed with the pages: whoever reads `guide/` on GitHub sees them. A change
+makes again, in French, the images of the scenarios it touches or whose look it changes
+(`scripts/guide-shots.sh <scenario>…`), never all of them; the other languages' at the
+version's tag ([Translations](#translations)).
 
 The app runs as a user sees it (`SKRAFT_GUIDE_SHOTS=1`, `system::control::guide_shots`): no
 dev build's badge, no control channel's mark, no toasts, the option cards opaque as under the
@@ -113,7 +116,8 @@ The pages hold to the app and to their scenarios (`apps/guide/tests/guide/pages.
   quotes it, named with its line.
 - **The images**: every image a page shows (`![…](../images/<language>/<shot>.png)`) is a
   scenario's shot and is made; every shot is shown by a page; every file of
-  `guide/images/<language>/` is a shot (a stale one: delete it). In every language.
+  `guide/images/<language>/` is a shot (a stale one: delete it). In French; in every language
+  before a version's tag ([Translations](#translations)).
 - **An image after the steps**: right after a numbered list, it belongs to the last step,
   indented as the steps' other images (three spaces); at the line's start it would stand out to
   the left of the list.
@@ -174,10 +178,21 @@ A part is made of solids that add and take away.
 
 `apps/guide/tests/guide/translations.rs` holds every language whole and up to date: each French
 page translated, each French segment's mark there, in the French order, no mark of a French
-segment changed or gone, no segment without a mark. A French page changed fails it until its
-translations follow: `/translate-guide <language>` (the project's skill) translates only the
-segments `skraft-guide status <language>` lists, the interface's words given by
-`skraft-guide labels <language>` (each French label's key and its text there).
+segment changed or gone, no segment without a mark. `/translate-guide <language>` (the
+project's skill) translates only the segments `skraft-guide status <language>` lists, the
+interface's words given by `skraft-guide labels <language>` (each French label's key and its
+text there), then makes that language's images again.
+
+**The translations catch up at a version's tag**, not at each change of the French. Between two
+tags they may lag: the tests hold them, and the other languages' pages to their catalog and
+images ([Checks](#checks)), only under `SKRAFT_GUIDE_STRICT` (`pages::checked_languages`), set
+by `scripts/check.sh --release`, which the `/changelog` skill runs before a version's entry;
+`scripts/check.sh` says by how much they lag. The checks of a page's structure (an image after
+the steps) hold in every language always.
+
+**Why** at the tag: the guide in other languages is read on try.skraft.app, published at the
+tag only ([On the web](#on-the-web)); translating and making the images again at each merge
+took longer than the change itself, for pages nobody reads before the tag.
 
 **Why** segments and not whole pages: a translation read once stays as it is; a change to the
 French asks again for the paragraphs it touched only. **Why** fingerprints in the page and not

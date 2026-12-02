@@ -1,16 +1,18 @@
 //! Every translation of the guide is whole and up to date (docs/guide.md#translations): each
 //! French page has its page in every language of `guide/`, each French segment its translation
-//! under its fingerprint, in the French order, and none whose French changed or went.
+//! under its fingerprint, in the French order, and none whose French changed or went. Held
+//! under `SKRAFT_GUIDE_STRICT` only, before a version's tag (`scripts/check.sh --release`):
+//! between two versions a translation may lag behind the French.
 //! `cargo run --bin skraft-guide -- status <language>` says the same, with the texts to translate.
 
-use skraft_guide::pages::{languages, pages};
+use skraft_guide::pages::{checked_languages, pages};
 use skraft_guide::segments::status;
 
 #[test]
 fn translations_are_whole_and_up_to_date() {
     let french = pages("fr").unwrap();
     let mut problems = Vec::new();
-    for language in languages().into_iter().filter(|l| l != "fr") {
+    for language in checked_languages().into_iter().filter(|l| l != "fr") {
         let translated = pages(&language).unwrap();
         for page in &translated {
             if !french.iter().any(|f| f.name == page.name) {

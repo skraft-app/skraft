@@ -8,6 +8,9 @@
 #   --unmerged   its branch goes even if main does not hold it (work given up); without it, a
 #                branch not merged into main stops everything
 #
+# A worktree on main (scripts/new-worktree.sh <name> main, to merge into main while the main
+# worktree is on another branch, with the build cache) is removed, main kept.
+#
 # Refused, nothing removed: changes not committed in the worktree (commit them, or remove it
 # by hand with `git worktree remove --force`), or a process running from it (an app, a build,
 # an MCP server: stop it first).
@@ -96,6 +99,7 @@ fi
 # 3. The worktree (its target/ with it), then its branch.
 git -C "$main" worktree remove "$dest"
 # Merged into main or given up, as checked above (`-d` would ask the branch checked out in the
-# main worktree, maybe not main).
-[ -z "$branch" ] || git -C "$main" branch -D "$branch"
+# main worktree, maybe not main). A worktree on main itself (made to merge into it while the
+# main worktree is on another branch) leaves main where it is.
+[ -z "$branch" ] || [ "$branch" = "main" ] || git -C "$main" branch -D "$branch"
 echo "$dest removed."
