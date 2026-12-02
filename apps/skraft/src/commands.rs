@@ -404,7 +404,7 @@ pub enum Action {
     /// The presets' menu of this material's type decided this, on its values (decision 0067).
     MaterialPreset(Id, crate::presets::PresetEvent),
     /// The cutting plan's box of the group of this material at this standard dimension
-    /// (decisions 0066, 0067): « Calepinage » on its block, « Relancer » on its plan.
+    /// (decisions 0066, 0067): « Calepinage » on its block and in its plan's title bar.
     OpenCutting(Id, skraft_model::StdDim),
     /// Export the document's materials (`.skraftmat`): one, or all (`None`); import some
     /// (docs/io/file-format.md).

@@ -180,7 +180,7 @@ pub(crate) enum BoxAnswer {
     Cancel,
     /// Its action's button, or Enter.
     Run,
-    /// Its side button (« Modifier la matière »).
+    /// Its side button (the kit's gallery has one).
     Side,
 }
 

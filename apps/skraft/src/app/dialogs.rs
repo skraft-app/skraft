@@ -105,7 +105,7 @@ impl SkraftApp {
         self.cutting = crate::workspaces::parts::dialogs::cutting::Dialog::new(d.id, doc, material, dim, subject, settings);
     }
 
-    /// The cutting plan's box: « Calculer » keeps its settings as the group's and shows its plan;
+    /// The cutting plan's box: « Calepinage » keeps its settings as the group's and shows its plan;
     /// its presets kept in the preferences.
     pub(super) fn cutting_dialog(&mut self, ctx: &egui::Context) {
         use crate::presets::Handled;

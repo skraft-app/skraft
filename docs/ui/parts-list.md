@@ -141,8 +141,7 @@ its tab marked, and greys « Calepinage »; the line above the buttons says so.
 **« Calepinage »** (`cutting.ok`, the same text as the block's button, without « … »: the plan
 comes next, not another box) sets the group's settings when they changed
 (`Operation::SetCutting`) and its plan slides in, or is computed again in place. Its
-« Préréglages » keep everything but
-the stock (`PROJECT_KEYS`: the formats, the strips' bars, the shelf).
+« Préréglages » keep everything but the stock (`PROJECT_KEYS`: the formats, the strips' bars, the shelf).
 
 Its plan **slides over the list** from the right in 0.2 s, as
 OpenCutList's slides, **its title bar over the card's** (`kit::widgets::card_slide`, decision

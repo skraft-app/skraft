@@ -2,8 +2,8 @@
 //! a group's settings asked before its plan is computed — its problem type, then « Coupe » (the
 //! spacing and the margin, the type's own) and « Stock » (the material's formats offered and how
 //! many, a sheet's strips' bars, the offcuts on the shelf) —, its presets in its header.
-//! « Calculer » keeps them as the group's and shows its plan; the plan's « Relancer » opens it
-//! again.
+//! « Calepinage » keeps them as the group's and shows its plan; « Calepinage » in the plan's
+//! title bar opens it again.
 
 use skraft_i18n::t;
 use skraft_model::cutting::{Bars, CuttingSettings, FirstCuts, FormatUse, Guillotine, Problem, ShelfOffcut, problem_of, problems};
