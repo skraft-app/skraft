@@ -329,11 +329,13 @@ impl Dialog {
                     if let Some(k) = f.list(&t!("cutting.stages"), &stages, at, "cutting:stages") {
                         g.stages = STAGES[k];
                     }
-                    const FIRST: [FirstCuts; 3] = [FirstCuts::Any, FirstCuts::AcrossLength, FirstCuts::AcrossWidth];
+                    // Named as the plan draws them, the sheet's length across (OpenCutList's
+                    // « Horizontale » / « Verticale »).
+                    const FIRST: [FirstCuts; 3] = [FirstCuts::Any, FirstCuts::AcrossWidth, FirstCuts::AcrossLength];
                     let first = [
                         (t!("cutting.first_any"), t!("cutting.first_any_tip")),
-                        (t!("cutting.first_across_length"), t!("cutting.first_across_length_tip")),
-                        (t!("cutting.first_across_width"), t!("cutting.first_across_width_tip")),
+                        (t!("cutting.first_horizontal"), t!("cutting.first_horizontal_tip")),
+                        (t!("cutting.first_vertical"), t!("cutting.first_vertical_tip")),
                     ]
                     .map(|(label, help)| FormValue { label, help, enabled: true });
                     let at = FIRST.iter().position(|f| *f == g.first_cuts).unwrap_or(0);
