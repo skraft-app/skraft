@@ -128,7 +128,7 @@ and tasks, serialisable): an operation's job that failed, a recipe that skipped 
   ones in red; the pilot's marked with the channel's green mark, the client on hover; copied as
   JSON lines, as `journal.log` gives them), its kernel failures (each copied in full with its
   job, as `journal.failures` `seq` gives it: `skraft_control::json` is public for this), and a
-  recording under way. Its two tabs are drawn as the ribbon's (`ribbon::tab_strip`), their band
+  recording under way. Its two tabs are drawn as the ribbon's (`TabStrip`, the kit's), their band
   joining the window's title bar.
 
 ### Real input and named handles

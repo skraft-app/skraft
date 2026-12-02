@@ -32,7 +32,7 @@ model.skraft
   the parts' bodies and body definitions with their profiles and `source`, the components' guides
   ([Tape measure and guides](../tools/tape-measure.md)), the drawing's presentations, sheets and compositions
   ([Drawing](../ui/drawing.md)), the catalog (`catalog`: its three tables, `materials`,
-  `coverings`, `finishes`), the settings
+  `coverings`, `finishes`; an item's optional `description` and `url` written only when given), the settings
   (`settings`: display, units, the prices' `currency`; missing: default values), the cutting plans' settings per group (`cutting`: material, standard dimension, settings; [Parts list](../ui/parts-list.md)). Its solids are the **names** of their entries. Indented,
   arrays of plain values on one line (`"transform": [1.0, 0.0, …]`): read with `unzip -p
   model.skraft document.json`.

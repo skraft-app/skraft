@@ -133,8 +133,9 @@ and a 10 mm margin, ⅛″ and ½″ in inches):
   « Au moins » a size (`cutting:keep_size`; a length for bars, `cutting:keep_length`),
   « Aucune » (`cutting:keep`). « Rectangle » has no « Plan » of its own yet.
 
-The handles of the lists of sizes are `size_list`'s: `<id>:<row>:<cell>`, `<id>:add`,
-`<id>:remove:<row>`, `<id>:pick:<k>`, `<id>:action`.
+The handles of the lists of sizes are `size_list`'s: `<id>:<row>:<cell>`, `<id>:<row>:clear`,
+`<id>:grip:<row>` (its rows moved by their grips), `<id>:add`, `<id>:remove:<row>`,
+`<id>:pick:<k>`, `<id>:action`.
 
 Its fields are typed in the document's unit, exact; one shown that does not read is outlined in red,
 its tab marked, and greys « Calepinage »; the line above the buttons says so.

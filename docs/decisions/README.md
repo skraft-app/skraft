@@ -75,3 +75,4 @@ state and link the records behind it.
 | 0066 | [Cutting plans in the app: a group's plan beside the parts list](0066-cutting-plans-in-the-parts-list.md) | proposed (2026-12-01; steps 1 to 3 built) |
 | 0067 | [Presets and action boxes: an action's settings asked before it runs, kept by name](0067-presets-and-action-boxes.md) | proposed (2026-12-01; steps 1 to 4 built) |
 | 0068 | [A card's face slides over another, its title bar included](0068-card-faces-slide.md) | accepted (2026-12-02; built for the parts list's plan) |
+| 0069 | [A material and a part are edited in a box of their own, opened from anywhere](0069-resource-editors-in-modal-boxes.md) | proposed (2026-12-02; step 1 built) |
