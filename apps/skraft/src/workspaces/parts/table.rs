@@ -296,6 +296,8 @@ const QUANTITY_WIDTH: f32 = 56.0;
 /// The « N° » column: a letter or two.
 const NUMBER_WIDTH: f32 = 40.0;
 const NAME_WIDTH: f32 = 120.0;
+/// The room of a summary row's mini-tools: to its block, its material's box, its eye.
+const MINI_TOOLS: f32 = 72.0;
 /// The room between a number and its column's right border (points).
 const CELL_PAD: f32 = 4.0;
 
@@ -324,6 +326,19 @@ fn eye(ui: &mut egui::Ui, key: egui::Id, hidden: &mut FastSet<egui::Id>, handle:
         } else {
             hidden.remove(&key);
         }
+    }
+}
+
+/// The pencil that opens the box of a group's material, published as `handle`; none for a
+/// group without one (docs/decisions/0069-resource-editors-in-modal-boxes.md).
+pub(crate) fn edit(ui: &mut egui::Ui, g: &Group, handle: String, actions: &mut Vec<Action>) {
+    let GroupKind::Material { material, name, .. } = &g.kind else { return };
+    let r = crate::kit::widgets::IconButton::new(crate::kit::icons::EDIT, 18.0, 14.0)
+        .show(ui)
+        .tip(format!("{}…", t!("parts_list.group.edit_tip", material = name)));
+    crate::kit::handles::publish(|| handle, r.rect);
+    if r.clicked() {
+        actions.push(Action::EditMaterial(*material));
     }
 }
 
@@ -428,7 +443,7 @@ pub fn list(ui: &mut egui::Ui, editor: &Editor, state: &mut PartsListState, side
         if sideways {
             ui.set_width(widest.max(ui.available_width()));
         }
-        summary(ui, editor, groups, &units, &dim_width_of, &mut hidden, &mut scroll_to);
+        summary(ui, editor, groups, &units, &dim_width_of, &mut hidden, &mut scroll_to, actions);
         let first = groups.iter().position(|g| !hidden.contains(&group_key(g)));
         for (k, g) in groups.iter().enumerate() {
             ui.add_space(GAP);
@@ -474,8 +489,9 @@ pub fn list(ui: &mut egui::Ui, editor: &Editor, state: &mut PartsListState, side
 }
 
 /// The summary: a row per group, its title and at its right its mini-tools (to its block, its
-/// eye), its count, its total in its column (area, volume, length: those the groups have); a
+/// material's box, its eye: OpenCutList's), its count, its total in its column (area, volume, length: those the groups have); a
 /// click on the row goes to its block, as its first mini-tool.
+#[allow(clippy::too_many_arguments)]
 fn summary(
     ui: &mut egui::Ui,
     editor: &Editor,
@@ -484,6 +500,7 @@ fn summary(
     width_of: &dyn Fn(String) -> f32,
     hidden: &mut FastSet<egui::Id>,
     scroll_to: &mut Option<egui::Id>,
+    actions: &mut Vec<Action>,
 ) {
     let heading = |ui: &mut egui::Ui| {
         ui.label(bold(ui, &t!("parts_list.summary")));
@@ -522,7 +539,7 @@ fn summary(
     // Its least width: its columns'; narrower, it scrolls sideways on its own, as a block.
     let spacing = ui.spacing().item_spacing.x;
     let least = NAME_WIDTH
-        + 48.0
+        + MINI_TOOLS
         + QUANTITY_WIDTH
         + kinds.iter().map(|(_, h)| h).chain(&extra).map(|h| width_of(h.clone())).sum::<f32>()
         + (kinds.len() + extra.len() + 2) as f32 * spacing
@@ -537,7 +554,7 @@ fn summary(
                 .resizable(false)
                 .sense(Sense::click())
                 .cell_layout(Layout::left_to_right(Align::Center))
-                .column(TableColumn::remainder().at_least(NAME_WIDTH + 48.0).clip(true))
+                .column(TableColumn::remainder().at_least(NAME_WIDTH + MINI_TOOLS).clip(true))
                 .column(TableColumn::exact(QUANTITY_WIDTH));
             for header in kinds.iter().map(|(_, h)| h).chain(&extra) {
                 table = table.column(TableColumn::exact(width_of(header.clone())));
@@ -595,9 +612,11 @@ fn summary(
                         let ink = |text: String| if shown { egui::RichText::new(text) } else { egui::RichText::new(text).weak() };
                         row.col(|ui| {
                             grid(ui, clip, false, bottom);
-                            // Its mini-tools at the cell's right end: to its block, its eye.
+                            // Its mini-tools at the cell's right end: to its block, its
+                            // material's box, its eye.
                             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                                 eye(ui, key, hidden, format!("parts_list_eye:{k}"));
+                                edit(ui, g, format!("parts_list_edit:{k}"), actions);
                                 let go = crate::kit::widgets::IconButton::new(crate::kit::icons::ARROW_DOWN, 18.0, 14.0)
                                     .show(ui)
                                     .tip(t!("parts_list.group.go_tip"));
@@ -762,9 +781,10 @@ fn block_title(
             }
         }
     }
-    // A sheet's or a profile's group: its cutting plan, at the title's right end.
-    if matches!(g.category, Category::Sheet | Category::Profile) {
-        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+    // At the title's right end: a sheet's or a profile's group, its cutting plan; then its
+    // material's box.
+    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+        if matches!(g.category, Category::Sheet | Category::Profile) {
             let r = crate::kit::widgets::TextButton::new(format!("{}…", t!("parts_list.plan.open")))
                 .small()
                 .show(ui)
@@ -773,8 +793,9 @@ fn block_title(
             if r.clicked() {
                 *opened = Some(group_key(g));
             }
-        });
-    }
+        }
+        edit(ui, g, format!("parts_list_block_edit:{k}"), actions);
+    });
 }
 
 /// A block's table: its columns (its category's), the sort shared by every block (a header

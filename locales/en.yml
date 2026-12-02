@@ -881,6 +881,7 @@ parts_list:
     title: "%{material} / %{dim}"
     hide_tip: "Hide the group"
     go_tip: "Go to the group"
+    edit_tip: "Edit the material “%{material}”"
     show_tip: "Show the group"
     off_tip: "Non-standard dimension"
     bought: "Bought items"
