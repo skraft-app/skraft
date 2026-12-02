@@ -103,6 +103,13 @@ impl App {
         // A few frames: the new document's view laid out before a click is aimed in it.
         self.json("app.wait", json!({ "idle": true }))?;
         std::thread::sleep(Duration::from_millis(500));
+        // The ribbon keeps the tab a scenario left it on (« Inspecter » after `capture`): a
+        // ribbon too narrow for all its groups starts again on its first tab.
+        let tabs = self.json("ui.handles", json!({ "prefix": "ribbon_tab:build" }))?;
+        if tabs["handles"].as_array().is_some_and(|h| !h.is_empty()) {
+            self.json("ui.click", json!({ "where": { "handle": "ribbon_tab:build" } }))?;
+            std::thread::sleep(Duration::from_millis(200));
+        }
         Ok(())
     }
 }
