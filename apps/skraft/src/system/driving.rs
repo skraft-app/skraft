@@ -5,6 +5,7 @@
 //! messages.
 
 use std::collections::VecDeque;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use skraft_control::params::{UiButton, UiMods, WaitParams};
@@ -35,11 +36,41 @@ pub struct Waiting {
     pub deadline: Instant,
 }
 
-/// The events of one frame, the modifiers held during it, the client that asked for them.
+/// The events of one frame, the modifiers held during it, the client that asked for them,
+/// files carried over the window or dropped on it (`ui.drop`).
 struct Frame {
     events: Vec<egui::Event>,
     modifiers: egui::Modifiers,
     client: Option<String>,
+    files: Option<Files>,
+}
+
+/// What `ui.drop` does to the files over the window in a frame.
+enum Files {
+    /// These hover it from now on (none: taken away).
+    Hover(Vec<PathBuf>),
+    /// These are let go on it.
+    Drop(Vec<PathBuf>),
+}
+
+/// A file `ui.drop` lets go on the window, read from its path as the system's.
+#[derive(Debug)]
+struct PathFile(PathBuf);
+
+impl egui::DroppedFile for PathFile {
+    fn path(&self) -> &Path {
+        &self.0
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn bytes(&self) -> Result<Vec<u8>, String> {
+        std::fs::read(&self.0).map_err(|e| e.to_string())
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    fn bytes_async(&self) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<Vec<u8>, String>> + '_>> {
+        Box::pin(async { Err("no files on the web".to_owned()) })
+    }
 }
 
 /// A `ui.*` request whose events are queued: answered once the frame after its last one has
@@ -99,6 +130,8 @@ pub struct Driving {
     /// pointer where the pilot left it — goes on with the last one's).
     origin: Origin,
     taking: Vec<Taking>,
+    /// The files `ui.drop` left hovering the window.
+    hovering: Vec<PathBuf>,
     /// The window's screenshot asked for, and the image once there.
     shot: Vec<Asker>,
     image: Arc<Mutex<Option<Arc<egui::ColorImage>>>>,
@@ -117,6 +150,7 @@ impl Default for Driving {
             held: egui::Modifiers::NONE,
             origin: Origin::User,
             taking: Vec::new(),
+            hovering: Vec::new(),
             shot: Vec::new(),
             image: Arc::new(Mutex::new(None)),
             messages: VecDeque::new(),
@@ -150,9 +184,23 @@ impl Driving {
     /// Queues `frames` of events for `asker`, answered once taken in.
     pub fn take_in(&mut self, asker: Asker, frames: Vec<(Vec<egui::Event>, egui::Modifiers)>) {
         for (events, modifiers) in frames {
-            self.queue.push_back(Frame { events, modifiers, client: asker.call.client.clone() });
+            self.queue.push_back(Frame { events, modifiers, client: asker.call.client.clone(), files: None });
             self.queued += 1;
         }
+        self.taking.push(Taking { asker, ticket: self.queued, fed_at: None });
+    }
+
+    /// Queues `ui.drop` for `asker`: `paths` hovering the window `hover` frames (at least one),
+    /// then let go on it unless not `drop`; no path: the files hovering taken away.
+    pub fn take_files(&mut self, asker: Asker, paths: Vec<PathBuf>, hover: usize, drop: bool) {
+        let client = asker.call.client.clone();
+        let frame = |files| Frame { events: Vec::new(), modifiers: self.held, client: client.clone(), files: Some(files) };
+        let mut frames: Vec<Frame> = (0..hover.max(1)).map(|_| frame(Files::Hover(paths.clone()))).collect();
+        if drop && !paths.is_empty() {
+            frames.push(frame(Files::Drop(paths)));
+        }
+        self.queued += frames.len() as u64;
+        self.queue.extend(frames);
         self.taking.push(Taking { asker, ticket: self.queued, fed_at: None });
     }
 
@@ -168,6 +216,7 @@ impl Driving {
                 self.held = egui::Modifiers::NONE;
                 raw.events.push(egui::Event::ModifiersChanged(egui::Modifiers::NONE));
             }
+            self.feed_hovering(raw);
             return;
         };
         if f.modifiers != self.held {
@@ -175,12 +224,28 @@ impl Driving {
             raw.events.push(egui::Event::ModifiersChanged(f.modifiers));
         }
         raw.events.extend(f.events);
+        match f.files {
+            Some(Files::Hover(paths)) => self.hovering = paths,
+            Some(Files::Drop(paths)) => {
+                self.hovering.clear();
+                raw.dropped_files.extend(paths.into_iter().map(|p| Arc::new(PathFile(p)) as egui::DroppedFileHandle));
+            }
+            None => {}
+        }
+        self.feed_hovering(raw);
         self.origin = Origin::control(f.client.as_deref());
         self.fed += 1;
         // The frame about to run takes them in.
         let next = self.frame + 1;
         for t in self.taking.iter_mut().filter(|t| t.fed_at.is_none() && t.ticket <= self.fed) {
             t.fed_at = Some(next);
+        }
+    }
+
+    /// The files `ui.drop` left hovering, as the system says them every frame.
+    fn feed_hovering(&self, raw: &mut egui::RawInput) {
+        if !self.hovering.is_empty() {
+            raw.hovered_files = self.hovering.iter().map(|p| egui::HoveredFile { path: Some(p.clone()), mime: String::new() }).collect();
         }
     }
 
@@ -356,6 +421,31 @@ mod tests {
             assert_eq!(done.get(), frames > 3, "frame {frames}");
         }
         assert_eq!(frames, 4);
+    }
+
+    #[test]
+    fn files_hover_their_frames_then_drop_or_stay() {
+        let oak = PathBuf::from("/tmp/oak.jpg");
+        let frame = |d: &mut Driving| {
+            let mut raw = egui::RawInput::default();
+            d.feed(&mut raw);
+            (raw.hovered_files.len(), raw.dropped_files.iter().map(|f| f.path().to_path_buf()).collect::<Vec<_>>())
+        };
+        let done = std::rc::Rc::new(std::cell::Cell::new(false));
+        let mut d = Driving::default();
+        d.take_files(asker(&done), vec![oak.clone()], 2, true);
+        assert_eq!(frame(&mut d), (1, vec![]));
+        assert_eq!(frame(&mut d), (1, vec![]));
+        // Let go: dropped, no longer hovering.
+        assert_eq!(frame(&mut d), (0, vec![oak.clone()]));
+        assert_eq!(frame(&mut d), (0, vec![]));
+        // Left hovering frame after frame, then taken away.
+        d.take_files(asker(&done), vec![oak], 1, false);
+        for _ in 0..3 {
+            assert_eq!(frame(&mut d), (1, vec![]));
+        }
+        d.take_files(asker(&done), Vec::new(), 1, true);
+        assert_eq!(frame(&mut d), (0, vec![]));
     }
 
     #[test]

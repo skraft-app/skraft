@@ -50,7 +50,7 @@ Decision record: [One control protocol, several transports](decisions/0020-contr
 | `tool.*` | `state` (tool, status, busy, revision, copying, the [cursor](ui/cursors.md), the VCB's label and value shown, takes typing, axis and face locks, options with their choices, selection, the last inference, the preview's `drawing`), `input` (a list of inputs, below) | yes |
 | `view.*` | `camera` (read; set: `perspective`, `view` — a standard view —, `eye` + `target`, `fov_deg` or `height`, `fit`), `project` (world points → pixels, and whether each is in view), `pick` (pixels or world points → path, part, name, B-rep face, point, normal, distance) | yes (a virtual viewport) |
 | `journal.*` | `log`, `failures`, `record` (below) | yes |
-| `ui.*` | real egui events (`click`, `move`, `drag`, `touch`, `key`, `text`, `scroll`), `handles`, `screenshot` (the whole window, PNG), `messages` (the status bar's) | no: the window |
+| `ui.*` | real egui events (`click`, `move`, `drag`, `touch`, `key`, `text`, `scroll`; `drop`: files by path carried over the window, dropped or left hovering, as the system's drag and drop), `handles`, `screenshot` (the whole window, PNG), `messages` (the status bar's) | no: the window |
 
 ### Saving
 
