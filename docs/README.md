@@ -117,10 +117,11 @@ The cutting-plan solvers, `skraft-packing`, are a repository of their own
 
 - Rust **1.97.1** pinned by `rust-toolchain.toml` (the SolidCore crates ask for ≥ 1.88), with
   the `wasm32-unknown-unknown` target.
-- `solidcore` is on crates.io, but `solidcore-record`, `-convert` and `-tess` are not: all four
-  come from the git mirror `tangency-labs/solidcore`, **pinned to one commit**. Its known bugs
-  are reproduced on SolidCore alone in `crates/kernel/tests/kernel/solidcore_quirks.rs`, each test
-  asserting the bug is still there: run first on an upgrade.
+- `solidcore` is on crates.io, but `solidcore-record`, `-convert`, `-tess`, `-ops` and `-step`
+  are not: all of them come from the git mirror `tangency-labs/solidcore`, **pinned to one
+  commit**. Its known bugs are reproduced on SolidCore alone in
+  `crates/kernel/tests/kernel/solidcore_quirks.rs`, each test asserting the bug is still there:
+  run first on an upgrade.
 - wasm: an 8 MiB stack (`.cargo/config.toml`) — SolidCore recurses legitimately and wasm has no
   guard page. Kernel panics cannot be caught in wasm (`panic = abort`): they are confined to the
   kernel's Web Worker ([The kernel](model/kernel.md)).
