@@ -4,17 +4,19 @@
 #
 #   - docs, notes, scripts, CI only (docs/, .claude/, .github/, scripts/, *.md at the root):
 #     nothing to run;
-#   - the user guide only (guide/): its tests;
+#   - the user guide only (guide/): its tests, the French held, the translations left to lag;
 #   - anything else: rustfmt, Clippy with its warnings denied, the whole suite.
 #
 # A tree checked (clean, committed) is noted in the repository's git folder, shared by its
 # worktrees, and never checked again at the same scope: the merge --no-ff of a branch checked
 # when main had not moved lands that same tree.
 #
-#   scripts/check.sh [--base <rev>] [--full]
+#   scripts/check.sh [--base <rev>] [--full] [--release]
 #     --base <rev>   what the tree is compared with: by default, where the branch left main;
 #                    on main, origin/main (what is not pushed yet)
 #     --full         every check, whatever the diff
+#     --release      every check, the guide's translations held too (SKRAFT_GUIDE_STRICT):
+#                    before a version's tag
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
@@ -25,7 +27,8 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --base) base="${2:?--base needs a revision}"; shift 2 ;;
     --full) want="full"; shift ;;
-    *) echo "usage: scripts/check.sh [--base <rev>] [--full]" >&2; exit 2 ;;
+    --release) want="release"; shift ;;
+    *) echo "usage: scripts/check.sh [--base <rev>] [--full] [--release]" >&2; exit 2 ;;
   esac
 done
 
@@ -35,7 +38,7 @@ if [ -z "$base" ]; then
 fi
 
 # The scopes, ordered: a tree checked at one is checked at the ones below.
-level() { case "$1" in none) echo 0 ;; guide) echo 1 ;; full) echo 2 ;; esac; }
+level() { case "$1" in none) echo 0 ;; guide) echo 1 ;; full) echo 2 ;; release) echo 3 ;; esac; }
 
 # What the tree changes: committed since the base, staged, edited, untracked.
 changed="$( { git diff --name-only "$base"; git ls-files --others --exclude-standard; } | sort -u)"
@@ -87,11 +90,29 @@ case "$scope" in
     echo "check: nothing to run (docs, notes, scripts, CI)" ;;
   guide)
     step "the guide's tests" cargo nextest run --workspace --no-fail-fast -E "$guide_tests" ;;
-  full)
+  full|release)
     step "rustfmt" cargo fmt --all -- --check
     step "clippy" cargo clippy --workspace --all-targets -- -D warnings
-    step "the suite" cargo nextest run --workspace ;;
+    if [ "$scope" = "release" ]; then
+      step "the suite, translations held" env SKRAFT_GUIDE_STRICT=1 cargo nextest run --workspace
+    else
+      step "the suite" cargo nextest run --workspace
+    fi ;;
 esac
+
+# How far the translations lag behind the French: caught up at the version's tag.
+if [ "$scope" = "guide" ] || [ "$scope" = "full" ]; then
+  for dir in guide/*/; do
+    language="$(basename "$dir")"
+    case "$language" in fr|images|scenarios) continue ;; esac
+    status="$(target/debug/skraft-guide status "$language" 2>/dev/null || true)"
+    pages="$(grep -c '^TODO' <<< "$status" || true)"
+    if [ "$pages" -gt 0 ]; then
+      segments="$(grep -cE '^  (to translate|stale|no mark)' <<< "$status" || true)"
+      echo "check: guide/$language lags behind the French (pages: $pages, segments: $segments — skraft-guide status $language), translated before the next tag (/translate-guide $language)"
+    fi
+  done
+fi
 
 if [ -n "$tree" ] && [ "$scope" != "none" ]; then
   echo "$tree $scope $(date +%Y-%m-%dT%H:%M:%S)" >> "$stamps"

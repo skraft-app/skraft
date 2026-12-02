@@ -97,8 +97,9 @@ theme, your preferences untouched); commit them with the page.
 
 ## Translating
 
-Change the French only; then `/translate-guide en` translates what changed (the tests fail
-until it is). Never edit a translation's `<!-- src: … -->` marks by hand.
+Change the French only: the translations catch up before a version's tag, when
+`/translate-guide en` translates what changed since (the tests hold them then only,
+`scripts/check.sh --release`). Never edit a translation's `<!-- src: … -->` marks by hand.
 
 ## Pages
 

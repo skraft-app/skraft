@@ -74,7 +74,10 @@ workspaces' (`workspaces/common/`, then one folder per workspace, each with `car
   scenario and its images, in the same branch: a test fails while a command is neither quoted
   in a page nor listed in `guide/undocumented.txt`, a list that only goes down
   ([docs/guide.md](docs/guide.md#coverage)); its files (page, scenario, shots) named in
-  English, the French being the text only. French is written; the other languages
-  (`guide/en/`) follow with `/translate-guide <language>`: the tests fail while a French
-  segment changed has not been translated again.
-- `CHANGELOG.md`: one entry per `v*` tag, for users, written with the `/changelog` skill.
+  English, the French being the text only, its images made again for the scenarios it
+  touches only. French is written; the other languages (`guide/en/`) catch up before a
+  version's tag, with `/translate-guide <language>` and their images: between two tags they
+  may lag, `scripts/check.sh --release` refusing a tag while they do
+  ([docs/guide.md](docs/guide.md#translations)).
+- `CHANGELOG.md`: one entry per `v*` tag, for users, written with the `/changelog` skill,
+  which runs `scripts/check.sh --release` first.

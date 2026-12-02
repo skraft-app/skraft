@@ -21,13 +21,15 @@ crate's inside), its tests through the public API in its `tests/` folder, one bi
   | The diff touches | Runs | Takes (warm cache) |
   |---|---|---|
   | `docs/`, `.claude/`, `.github/`, `scripts/`, `*.md` at the root, only | nothing | 0 s |
-  | `guide/` too | the guide's tests (its binary, `guide_coverage`) | 5 to 10 s |
+  | `guide/` too | the guide's tests (its binary, `guide_coverage`), the translations left to lag | 5 to 10 s |
   | anything else | `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, the whole suite | 15 s to 2 min, the build's |
 
   A clean tree checked is noted in the repository's git folder (`skraft-checked`, shared by the
   worktrees) and not checked again: the `merge --no-ff` of a branch checked lands the same
-  tree. `--full` runs everything whatever the diff.
-- **On a pull request**: every check, in CI (`.github/workflows/checks.yml`).
+  tree. `--full` runs everything whatever the diff; `--release`, before a version's tag, holds
+  the guide's translations too ([User guide](guide.md#translations)).
+- **On a pull request**: every check, in CI (`.github/workflows/checks.yml`), the guide's
+  translations left to lag.
 
 nextest runs every test in a process of its own, all side by side, where `cargo test` runs the
 binaries one after another: the suite takes the time of its CPU over the cores, not the sum of

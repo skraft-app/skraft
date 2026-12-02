@@ -1,6 +1,6 @@
 ---
 name: translate-guide
-description: Translate the Skraft user guide (guide/fr, the French reference) into another language, segment by segment — only the segments missing or gone stale — with the interface's words taken from that language's catalog, then make its images. Use when the user asks to translate the guide, to bring a translation up to date, or when the translations test fails.
+description: Translate the Skraft user guide (guide/fr, the French reference) into another language, segment by segment — only the segments missing or gone stale — with the interface's words taken from that language's catalog, then make its images. Use before a version's tag (the `/changelog` skill's check says the translations lag), when the user asks to translate the guide or to bring a translation up to date, or when `scripts/check.sh --release` fails on the translations.
 argument-hint: "<language, e.g. en>"
 ---
 
@@ -8,7 +8,8 @@ argument-hint: "<language, e.g. en>"
 
 The guide's pages are written in French (`guide/fr/`), the reference. A translation lives in
 `guide/<language>/`, one page per French page, same file name. How it is checked:
-`docs/guide.md#translations`.
+`docs/guide.md#translations`. The translations catch up **before a version's tag**, not at each
+change of the French: between two tags they lag, and `scripts/check.sh` says by how much.
 
 ## Steps
 
@@ -34,10 +35,17 @@ The guide's pages are written in French (`guide/fr/`), the reference. A translat
    (`18;300`, `<582;0;0>`, `2x`) and the code blocks unchanged. Images: the same file names,
    from `../images/<language>/`; their alt text translated. Keys named by their platform
    names (Option on Mac, Ctrl elsewhere).
-6. **Check.** `target/debug/skraft-guide status <language>` says `ok` for every page;
-   `cargo nextest run --workspace -E 'package(skraft-guide)'` passes
-   (`apps/guide/tests/guide/translations.rs`, `pages.rs`: the quoted words, the images).
-7. **Images.** `scripts/guide-shots.sh --language <language>` makes them in
-   `guide/images/<language>/` (the app launched in that language). Look at one or two.
+6. **Check the texts.** `target/debug/skraft-guide status <language>` says `ok` for every
+   page; `SKRAFT_GUIDE_STRICT=1 cargo nextest run --workspace -E 'package(skraft-guide)'`
+   passes but for images not made yet (`apps/guide/tests/guide/translations.rs`, `pages.rs`:
+   the quoted words, the images; without `SKRAFT_GUIDE_STRICT` they hold French only).
+7. **Images.** Only the scenarios that changed since the language's images were last made
+   (the last `v*` tag: `git diff --name-only $(git describe --tags --abbrev=0 --match 'v*') --
+   guide/scenarios guide/images/fr`; a French image's scenario is the one naming its shot,
+   `grep -l '"<shot>"' guide/scenarios/*.json`), plus those of the images the strict check
+   says are not made: `scripts/guide-shots.sh --language <language> <scenario>…` makes them in
+   `guide/images/<language>/` (the app launched in that language; say first that windows will
+   open). Never the whole guide without the user asking. Look at each image made; then the
+   strict check above passes whole.
 8. **Report** to the user what was translated (pages, segments) and what to read. Do not
    commit unless asked.

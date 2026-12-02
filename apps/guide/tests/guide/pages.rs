@@ -1,17 +1,18 @@
-//! The guide's pages hold to the app and to their scenarios (docs/guide.md#checks), in every
-//! language: every word quoted between its quotes (« » in French, “ ” in the others) is a text
-//! of the app in that language, every image shown is a scenario's shot, made for that language,
-//! and every shot made is shown.
+//! The guide's pages hold to the app and to their scenarios (docs/guide.md#checks): every word
+//! quoted between its quotes (« » in French, “ ” in the others) is a text of the app in that
+//! language, every image shown is a scenario's shot, made for that language, and every shot made
+//! is shown. In French; in every language under `SKRAFT_GUIDE_STRICT` (`checked_languages`),
+//! the translations catching up at a version's tag (docs/guide.md#translations).
 
 use std::collections::BTreeSet;
 
 use skraft_guide::guide_dir;
-use skraft_guide::pages::{images, is_text, labels, languages, pages, quotes};
+use skraft_guide::pages::{checked_languages, images, is_text, labels, languages, pages, quotes};
 
 #[test]
 fn quoted_words_are_the_apps() {
     let mut unknown = Vec::new();
-    for language in languages() {
+    for language in checked_languages() {
         let texts: BTreeSet<String> = skraft_i18n::texts(&language).into_values().collect();
         let (opening, closing) = quotes(&language);
         for page in pages(&language).unwrap() {
@@ -33,7 +34,7 @@ fn images_are_the_scenarios_shots() {
     let shots: BTreeSet<String> =
         skraft_guide::scenarios().unwrap().iter().flat_map(|s| s.shots().map(str::to_string).collect::<Vec<_>>()).collect();
     let mut problems = Vec::new();
-    for language in languages() {
+    for language in checked_languages() {
         let dir = guide_dir().join("images").join(&language);
         let mut shown = BTreeSet::new();
         for page in pages(&language).unwrap() {
