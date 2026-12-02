@@ -305,6 +305,8 @@ pub fn instance(doc: &Document, group: &Group, settings: &CuttingSettings, toler
                     FirstCuts::AcrossLength => SolverFirstCuts::AcrossLength,
                     FirstCuts::AcrossWidth => SolverFirstCuts::AcrossWidth,
                 },
+                // The first cuts the way asked, not skipped (issue #25).
+                skip_first_stage: false,
                 keep: settings.guillotine.keep.map(|[a, b]| (tenths(a), tenths(b))),
                 items,
             };
