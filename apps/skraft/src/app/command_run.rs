@@ -638,7 +638,6 @@ impl SkraftApp {
             Action::SelectPath(p, false) => e.select_path(&p),
             Action::SelectPath(p, true) => e.toggle_path(&p),
             Action::SelectPathRange(paths, add) => e.select_path_range(&paths, add),
-            Action::SelectParts(paths) => e.select_occurrences(paths),
             Action::SelectModel => e.select_model(),
             Action::ChooseComponent(c) => e.choose_component(c),
             Action::ChooseMaterial(m) => e.choose_material(m),
@@ -675,6 +674,11 @@ impl SkraftApp {
             // The view is drawn before the panels: again, for the hover to show this frame.
             Action::HoverNavigator(p) => {
                 if e.set_navigator_hover(p) {
+                    self.ctx.request_repaint();
+                }
+            }
+            Action::HoverParts(paths) => {
+                if e.set_parts_hover(paths) {
                     self.ctx.request_repaint();
                 }
             }

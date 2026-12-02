@@ -439,14 +439,14 @@ pub enum Action {
     EditProfile(EntityPath, Id),
     /// The occurrence hovered in the navigator, if any.
     HoverNavigator(Option<EntityPath>),
+    /// The occurrences of the parts list's row hovered, if any (docs/ui/parts-list.md).
+    HoverParts(Vec<EntityPath>),
     /// Hide the occurrence (true) or show it again: the navigator's eye.
     SetHidden(EntityPath, bool),
     /// The ribbon's own state: tab, pins, labels (docs/ui/ribbon.md).
     Ribbon(crate::window::ribbon::Change),
     /// The shown document into workspace `id` (decision 0047).
     Workspace(&'static str),
-    /// The parts `paths` (from the root) selected: a row of the parts list (docs/ui/parts-list.md).
-    SelectParts(Vec<EntityPath>),
     /// A tool started from the quick tools' card, on what was just made (docs/tools/quick-tools.md).
     QuickTool(&'static str),
     /// A command of the quick tools' card pinned, or unpinned.

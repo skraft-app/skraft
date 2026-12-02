@@ -830,6 +830,10 @@ impl Editor {
         for h in preview.marquee.iter().flat_map(|m| &m.hits).filter(|h| !selected.contains(h)) {
             mark(&mut v.highlights, &self.context, *h, taking, DAffine3::IDENTITY);
         }
+        // The row of the parts list hovered: its occurrences (docs/ui/parts-list.md).
+        for p in &self.parts_hover {
+            mark(&mut v.highlights, &p.occurrences, p.entity, Mark::Hover, DAffine3::IDENTITY);
+        }
         // The row hovered in the tree drop-up (docs/tools/selection.md).
         if let Some(p) = self.tree_hovered() {
             mark(&mut v.highlights, &p.occurrences, p.entity, Mark::Hover, DAffine3::IDENTITY);

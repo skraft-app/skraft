@@ -173,6 +173,8 @@ pub struct Editor {
     chosen_material: Option<library::ChosenMaterial>,
     /// The occurrence hovered in the navigator (drawn hovered in the view).
     navigator_hover: Option<EntityPath>,
+    /// The occurrences of the parts list's row hovered (drawn hovered in the view).
+    parts_hover: Vec<EntityPath>,
     /// The stretch the scene's preview mesh was made for, and the revisions handed out.
     stretch_meshed: Option<tools::StretchPreview>,
     preview_revision: u64,
@@ -340,6 +342,7 @@ impl Editor {
             tree: None,
             tree_tap: false,
             navigator_hover: None,
+            parts_hover: Vec::new(),
             stretch_meshed: None,
             preview_revision: 0,
             held: None,
@@ -488,6 +491,14 @@ impl Editor {
     pub fn set_navigator_hover(&mut self, path: Option<EntityPath>) -> bool {
         let changed = self.navigator_hover != path;
         self.navigator_hover = path;
+        changed
+    }
+
+    /// The occurrences of the parts list's row hovered, from the root (none: left): drawn
+    /// hovered in the view. Did they change (the view to draw again)?
+    pub fn set_parts_hover(&mut self, paths: Vec<EntityPath>) -> bool {
+        let changed = self.parts_hover != paths;
+        self.parts_hover = paths;
         changed
     }
 

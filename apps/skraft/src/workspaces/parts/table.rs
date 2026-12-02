@@ -229,7 +229,10 @@ pub struct PartsListState {
     pub sort: Sort,
     hidden: FastSet<egui::Id>,
     scroll_to: Option<egui::Id>,
-    groups: Option<(u64, Sort, Vec<Group>)>,
+    /// The groups at a revision, a sort and a selection ([`selection_key`]), and whether they
+    /// are the selection's only.
+    groups: Option<(u64, Sort, u64, Vec<Group>)>,
+    filtered: bool,
     /// The group whose cutting plan slides over the list, and the plans computed
     /// (docs/decisions/0066-cutting-plans-in-the-parts-list.md).
     slide: Option<egui::Id>,
@@ -256,35 +259,67 @@ impl PartsListState {
 
     fn groups(&mut self, editor: &Editor) -> &[Group] {
         let revision = editor.history().revision();
-        let fresh = self.groups.as_ref().is_some_and(|(r, s, groups)| {
-            *r == revision && *s == self.sort && groups.iter().flat_map(|g| &g.rows).all(|r| r.dims.is_some())
+        let selected = selection_key(editor);
+        let fresh = self.groups.as_ref().is_some_and(|(r, s, k, groups)| {
+            *r == revision && *s == self.sort && *k == selected && groups.iter().flat_map(|g| &g.rows).all(|r| r.dims.is_some())
         });
         if !fresh {
             let scene = editor.scene();
             let doc = editor.document();
-            let rows = rows(doc, |shape| scene.bounds_of(shape).or_else(|| shape.vertex_bounds()));
+            let mut rows = rows(doc, |shape| scene.bounds_of(shape).or_else(|| shape.vertex_bounds()));
+            // The selection's parts only, as OpenCutList's list of a selection: each row its
+            // occurrences selected; a selection holding none, the whole model.
+            let chosen: Vec<Row> = rows
+                .iter()
+                .filter_map(|r| {
+                    let paths: Vec<EntityPath> = r.paths.iter().filter(|p| selected_path(editor, p)).cloned().collect();
+                    (!paths.is_empty()).then(|| Row { paths, ..r.clone() })
+                })
+                .collect();
+            self.filtered = !chosen.is_empty();
+            if self.filtered {
+                rows = chosen;
+            }
             let mut groups = groups(doc, rows, tolerance(&doc.settings().units));
             sort_groups(&mut groups);
             for g in &mut groups {
                 sort(&mut g.rows, self.sort);
             }
-            self.groups = Some((revision, self.sort, groups));
+            self.groups = Some((revision, self.sort, selected, groups));
         }
-        self.groups.as_ref().map_or(&[], |(_, _, groups)| groups)
+        self.groups.as_ref().map_or(&[], |(_, _, _, groups)| groups)
     }
 }
 
-/// Is any of `row`'s occurrences selected: picked at any depth, or under an occurrence
-/// selected in the context edited?
-fn lit(editor: &Editor, row: &Row) -> bool {
+/// Is the occurrence `p` (from the root) selected: picked at any depth, itself or an assembly
+/// above it, or under an occurrence selected in the context edited?
+fn selected_path(editor: &Editor, p: &EntityPath) -> bool {
     let context = editor.context();
     let (selection, deep) = (editor.selection(), editor.deep_selection());
     // The occurrence of the context's assembly a part is placed under: the next one of its
     // chain after the context's.
-    let under = |p: &EntityPath| p.occurrences.starts_with(context).then(|| p.occurrences.get(context.len()).copied().unwrap_or(p.entity));
-    row.paths.iter().any(|p| {
-        deep.iter().any(|d| d.occurrences == p.occurrences && d.entity == p.entity) || under(p).is_some_and(|id| selection.contains(&id))
-    })
+    let under = p.occurrences.starts_with(context).then(|| p.occurrences.get(context.len()).copied().unwrap_or(p.entity));
+    deep.iter().any(|d| leads_to(d, p)) || under.is_some_and(|id| selection.contains(&id))
+}
+
+/// Does the path `d` lead to `p`: `p` itself, or an assembly above it (a level of its path
+/// picked in the tree drop-up)?
+fn leads_to(d: &EntityPath, p: &EntityPath) -> bool {
+    let chain = |e: &EntityPath| e.occurrences.iter().copied().chain([e.entity]).collect::<Vec<_>>();
+    chain(p).starts_with(&chain(d))
+}
+
+/// What the list's filter depends on: the context, the selection in it and at any depth.
+fn selection_key(editor: &Editor) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::hash::DefaultHasher::new();
+    editor.context().hash(&mut h);
+    editor.selection().hash(&mut h);
+    for d in editor.deep_selection() {
+        d.occurrences.hash(&mut h);
+        d.entity.hash(&mut h);
+    }
+    h.finish()
 }
 
 const ROW_HEIGHT: f32 = 22.0;
@@ -297,7 +332,7 @@ const QUANTITY_WIDTH: f32 = 56.0;
 const NUMBER_WIDTH: f32 = 40.0;
 const NAME_WIDTH: f32 = 120.0;
 /// The room of a summary row's mini-tools: to its block, its material's box, its eye.
-const MINI_TOOLS: f32 = 72.0;
+const MINI_TOOLS: f32 = 3.0 * MINI_SIDE + 2.0 * MINI_GAP + 8.0;
 /// The room between a number and its column's right border (points).
 const CELL_PAD: f32 = 4.0;
 
@@ -310,15 +345,30 @@ fn title(g: &Group, units: &Units) -> (String, Option<String>) {
     }
 }
 
-/// The eye that hides a group or shows it again, published as `handle`.
-fn eye(ui: &mut egui::Ui, key: egui::Id, hidden: &mut FastSet<egui::Id>, handle: String) {
+/// A row's mini-tools' side and the room between them (points): close together, as
+/// OpenCutList's.
+const MINI_SIDE: f32 = 16.0;
+const MINI_GAP: f32 = 2.0;
+
+/// A mini-tool's look: a summary row's (`Some`, lit while its row is hovered), else plain.
+fn mini_look(row: Option<bool>) -> crate::kit::widgets::Look {
+    match row {
+        Some(hot) => crate::kit::widgets::Look::Mini { hot },
+        None => crate::kit::widgets::Look::Plain,
+    }
+}
+
+/// The eye that hides a group or shows it again, published as `handle`; a row's mini-tool
+/// when `row` is given ([`mini_look`]).
+fn eye(ui: &mut egui::Ui, key: egui::Id, hidden: &mut FastSet<egui::Id>, handle: String, row: Option<bool>) {
     let shown = !hidden.contains(&key);
     let (icon, tip) = if shown {
         (crate::kit::icons::EYE, t!("parts_list.group.hide_tip"))
     } else {
         (crate::kit::icons::EYE_OFF, t!("parts_list.group.show_tip"))
     };
-    let r = crate::kit::widgets::IconButton::new(icon, 18.0, 14.0).show(ui).tip(tip);
+    let side = if row.is_some() { MINI_SIDE } else { 18.0 };
+    let r = crate::kit::widgets::IconButton::new(icon, side, 14.0).look(mini_look(row)).show(ui).tip(tip);
     crate::kit::handles::publish(|| handle, r.rect);
     if r.clicked() {
         if shown {
@@ -330,10 +380,13 @@ fn eye(ui: &mut egui::Ui, key: egui::Id, hidden: &mut FastSet<egui::Id>, handle:
 }
 
 /// The pencil that opens the box of a group's material, published as `handle`; none for a
-/// group without one (docs/decisions/0069-resource-editors-in-modal-boxes.md).
-pub(crate) fn edit(ui: &mut egui::Ui, g: &Group, handle: String, actions: &mut Vec<Action>) {
+/// group without one (docs/decisions/0069-resource-editors-in-modal-boxes.md). A row's
+/// mini-tool when `row` is given ([`mini_look`]).
+pub(crate) fn edit(ui: &mut egui::Ui, g: &Group, handle: String, row: Option<bool>, actions: &mut Vec<Action>) {
     let GroupKind::Material { material, name, .. } = &g.kind else { return };
-    let r = crate::kit::widgets::IconButton::new(crate::kit::icons::EDIT, 18.0, 14.0)
+    let side = if row.is_some() { MINI_SIDE } else { 18.0 };
+    let r = crate::kit::widgets::IconButton::new(crate::kit::icons::EDIT, side, 14.0)
+        .look(mini_look(row))
         .show(ui)
         .tip(format!("{}…", t!("parts_list.group.edit_tip", material = name)));
     crate::kit::handles::publish(|| handle, r.rect);
@@ -412,7 +465,9 @@ pub fn list(ui: &mut egui::Ui, editor: &Editor, state: &mut PartsListState, side
     let mut hidden = std::mem::take(&mut state.hidden);
     let mut scroll_to = state.scroll_to.take();
     let groups = state.groups(editor).to_vec();
+    let filtered = state.filtered;
     let mut opened = None;
+    let mut hovered: Option<Vec<EntityPath>> = None;
     let groups = groups.as_slice();
     if groups.is_empty() {
         ui.centered_and_justified(|ui| ui.weak(t!("parts_list.empty")));
@@ -443,6 +498,11 @@ pub fn list(ui: &mut egui::Ui, editor: &Editor, state: &mut PartsListState, side
         if sideways {
             ui.set_width(widest.max(ui.available_width()));
         }
+        // The selection's parts only: said first, as OpenCutList's list of a selection.
+        if filtered {
+            ui.label(crate::kit::style::caption(t!("parts_list.selection_only")));
+            ui.add_space(GAP / 2.0);
+        }
         summary(ui, editor, groups, &units, &dim_width_of, &mut hidden, &mut scroll_to, actions);
         let first = groups.iter().position(|g| !hidden.contains(&group_key(g)));
         for (k, g) in groups.iter().enumerate() {
@@ -461,10 +521,10 @@ pub fn list(ui: &mut egui::Ui, editor: &Editor, state: &mut PartsListState, side
                     if ui.available_width() < least {
                         egui::ScrollArea::horizontal().id_salt(("parts_list_block_scroll", k)).show(ui, |ui| {
                             ui.set_width(least);
-                            block_table(ui, editor, g, k, first == Some(k), &units, &dim_width, &mut sort, actions)
+                            block_table(ui, g, k, first == Some(k), &units, &dim_width, &mut sort, &mut hovered, actions)
                         });
                     } else {
-                        block_table(ui, editor, g, k, first == Some(k), &units, &dim_width, &mut sort, actions)
+                        block_table(ui, g, k, first == Some(k), &units, &dim_width, &mut sort, &mut hovered, actions)
                     }
                 },
             );
@@ -480,6 +540,7 @@ pub fn list(ui: &mut egui::Ui, editor: &Editor, state: &mut PartsListState, side
     state.sort = sort;
     state.hidden = hidden;
     state.scroll_to = scroll_to;
+    actions.push(Action::HoverParts(hovered.unwrap_or_default()));
     // « Calepinage »: its box first (decision 0067), the plan once it is run.
     if let Some(key) = opened
         && let Some(GroupKind::Material { material, dim, .. }) = groups.iter().find(|g| group_key(g) == key).map(|g| &g.kind)
@@ -612,19 +673,27 @@ fn summary(
                         let ink = |text: String| if shown { egui::RichText::new(text) } else { egui::RichText::new(text).weak() };
                         row.col(|ui| {
                             grid(ui, clip, false, bottom);
-                            // Its mini-tools at the cell's right end: to its block, its
-                            // material's box, its eye.
+                            // Its mini-tools at the cell's right end: to its block — lit
+                            // while the row is hovered, a click on it going there too —,
+                            // its material's box, its eye.
+                            let hot = row_hovered(ui, clip);
                             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                eye(ui, key, hidden, format!("parts_list_eye:{k}"));
-                                edit(ui, g, format!("parts_list_edit:{k}"), actions);
-                                let go = crate::kit::widgets::IconButton::new(crate::kit::icons::ARROW_DOWN, 18.0, 14.0)
+                                let spacing = ui.spacing().item_spacing.x;
+                                ui.spacing_mut().item_spacing.x = MINI_GAP;
+                                eye(ui, key, hidden, format!("parts_list_eye:{k}"), Some(false));
+                                edit(ui, g, format!("parts_list_edit:{k}"), Some(false), actions);
+                                let go = crate::kit::widgets::IconButton::new(crate::kit::icons::ARROW_DOWN, MINI_SIDE, 14.0)
+                                    .look(crate::kit::widgets::Look::Mini { hot })
                                     .show(ui)
                                     .tip(t!("parts_list.group.go_tip"));
                                 crate::kit::handles::publish(|| format!("parts_list_go:{k}"), go.rect);
                                 if go.clicked() {
                                     *scroll_to = Some(key);
                                 }
+                                ui.add_space(spacing - MINI_GAP);
                                 ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                                    ui.spacing_mut().item_spacing.x = spacing;
+                                    kind_mark(ui, editor, g);
                                     swatch(ui, editor, g);
                                     // Before the title, which may be cut: never over the tools.
                                     if matches!(g.kind, GroupKind::Material { fit: Fit::Off, .. }) {
@@ -725,6 +794,24 @@ fn swatch(ui: &mut egui::Ui, editor: &Editor, g: &Group) {
     }
 }
 
+/// Is the row of the cell `ui` hovered, the pointer anywhere across `clip` (the table's) on its
+/// height, over this layer (not a box above it)?
+fn row_hovered(ui: &egui::Ui, clip: egui::Rect) -> bool {
+    let row = egui::Rect::from_x_y_ranges(clip.x_range(), ui.max_rect().y_range());
+    ui.ctx().pointer_hover_pos().is_some_and(|p| row.contains(p) && ui.ctx().layer_id_at(p) == Some(ui.layer_id()))
+}
+
+/// A summary row's mark before its swatch: its material's type's icon (OpenCutList's); its room
+/// kept for the others, the titles lined up.
+fn kind_mark(ui: &mut egui::Ui, editor: &Editor, g: &Group) {
+    let (rect, _) = ui.allocate_exact_size(vec2(14.0, 14.0), Sense::hover());
+    let GroupKind::Material { material, .. } = &g.kind else { return };
+    let Ok(m) = editor.document().material(*material) else { return };
+    if let Some(icon) = crate::workspaces::common::cards::kind_icon(m.kind()) {
+        egui::Image::new(icon).tint(ui.visuals().text_color()).paint_at(ui, rect);
+    }
+}
+
 /// The warning mark, `tip` under the pointer.
 fn warning(ui: &mut egui::Ui, tip: String) {
     let (rect, mark) = ui.allocate_exact_size(vec2(14.0, 14.0), Sense::hover());
@@ -746,7 +833,7 @@ fn block_title(
     opened: &mut Option<egui::Id>,
     actions: &mut Vec<Action>,
 ) {
-    eye(ui, group_key(g), hidden, format!("parts_list_hide:{k}"));
+    eye(ui, group_key(g), hidden, format!("parts_list_hide:{k}"), None);
     swatch(ui, editor, g);
     let (name, dim) = title(g, units);
     let r = ui.add(egui::Label::new(bold(ui, &name)).selectable(false));
@@ -781,10 +868,9 @@ fn block_title(
             }
         }
     }
-    // At the title's right end: a sheet's or a profile's group, its cutting plan; then its
-    // material's box.
-    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-        if matches!(g.category, Category::Sheet | Category::Profile) {
+    // A sheet's or a profile's group: its cutting plan, at the title's right end.
+    if matches!(g.category, Category::Sheet | Category::Profile) {
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             let r = crate::kit::widgets::TextButton::new(format!("{}…", t!("parts_list.plan.open")))
                 .small()
                 .show(ui)
@@ -793,9 +879,8 @@ fn block_title(
             if r.clicked() {
                 *opened = Some(group_key(g));
             }
-        }
-        edit(ui, g, format!("parts_list_block_edit:{k}"), actions);
-    });
+        });
+    }
 }
 
 /// A block's table: its columns (its category's), the sort shared by every block (a header
@@ -803,13 +888,13 @@ fn block_title(
 #[allow(clippy::too_many_arguments)]
 fn block_table(
     ui: &mut egui::Ui,
-    editor: &Editor,
     g: &Group,
     k: usize,
     first: bool,
     units: &Units,
     dim_width: &dyn Fn(Column) -> f32,
     sort: &mut Sort,
+    hovered: &mut Option<Vec<EntityPath>>,
     actions: &mut Vec<Action>,
 ) {
     let columns = columns(g);
@@ -873,16 +958,34 @@ fn block_table(
             body.rows(ROW_HEIGHT, g.rows.len(), |mut row| {
                 let bottom = row.index() + 1 == g.rows.len();
                 let r = &g.rows[row.index()];
-                row.set_selected(lit(editor, r));
                 for (i, c) in columns.iter().enumerate() {
                     let c = *c;
                     row.col(|ui| {
                         grid(ui, clip, i == last, bottom);
+                        if c == Column::Number {
+                            ui.centered_and_justified(|ui| ui.add(egui::Label::new(c.cell(r, g.cut, units)).selectable(false)));
+                            return;
+                        }
                         if c == Column::Name {
-                            if r.suspect {
-                                warning(ui, t!("parts_list.suspect_tip"));
-                            }
-                            ui.add(egui::Label::new(&r.name).selectable(false).truncate());
+                            // Its pencil at the cell's right end, as a group's (its box): lit
+                            // while the row is hovered, a click on it opening the box too.
+                            let hot = row_hovered(ui, clip);
+                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                let r_edit = crate::kit::widgets::IconButton::new(crate::kit::icons::EDIT, MINI_SIDE, 14.0)
+                                    .look(crate::kit::widgets::Look::Mini { hot })
+                                    .show(ui)
+                                    .tip(format!("{}…", t!("parts_list.row_edit_tip", part = r.name)));
+                                crate::kit::handles::publish(|| format!("parts_list_row_edit:{}", r.component.0), r_edit.rect);
+                                if r_edit.clicked() {
+                                    actions.push(Action::EditComponent(r.component));
+                                }
+                                ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                                    if r.suspect {
+                                        warning(ui, t!("parts_list.suspect_tip"));
+                                    }
+                                    ui.add(egui::Label::new(&r.name).selectable(false).truncate());
+                                });
+                            });
                             return;
                         }
                         let text = egui::RichText::new(c.cell(r, g.cut, units));
@@ -893,10 +996,16 @@ fn block_table(
                         });
                     });
                 }
-                let response = row.response();
+                // A click opens its box, as OpenCutList's (decision 0069): the 3D selection
+                // filters the list, the list selects nothing.
+                let response = row.response().on_hover_cursor(egui::CursorIcon::PointingHand);
                 crate::kit::handles::publish(|| format!("parts_list_row:{}", r.component.0), response.rect);
                 if response.clicked() {
-                    actions.push(Action::SelectParts(r.paths.clone()));
+                    actions.push(Action::EditComponent(r.component));
+                }
+                // Hovered: its parts marked in the view, as the navigator's rows.
+                if response.hovered() {
+                    *hovered = Some(r.paths.clone());
                 }
             });
         });
@@ -906,6 +1015,16 @@ fn block_table(
 mod tests {
     use super::*;
     use skraft_model::{EntityPath, Id};
+
+    #[test]
+    fn a_part_is_selected_by_its_path_or_an_assembly_above_it() {
+        let part = EntityPath::new(vec![Id(1), Id(2)], Id(3));
+        assert!(leads_to(&part, &part));
+        assert!(leads_to(&EntityPath::new(vec![Id(1)], Id(2)), &part), "its assembly, from the drop-up");
+        assert!(leads_to(&EntityPath::root(Id(1)), &part), "the assembly at the top");
+        assert!(!leads_to(&EntityPath::new(vec![Id(1)], Id(4)), &part), "another branch");
+        assert!(!leads_to(&EntityPath::new(vec![Id(1), Id(2), Id(3)], Id(5)), &part), "below it");
+    }
 
     #[test]
     fn a_total_is_its_number_and_its_unit() {
