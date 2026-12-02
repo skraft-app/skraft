@@ -1,6 +1,6 @@
 # A material and a part are edited in a box of their own, opened from anywhere
 
-- Status: proposed (2026-12-02; step 1 built)
+- Status: proposed (2026-12-02; steps 1 and 2 built)
 - Design: [Materials catalog](../ui/catalog.md), [Components library](../ui/components-library.md),
   [Interface](../ui/interface.md#modal-boxes)
 
@@ -57,7 +57,9 @@ once in the entity info.
 1. The material box, editing and new, the entity info cut to its first rows and « Modifier… »;
    the « Matières » card, the entity info and the cutting box open it. Built: a material's
    description and URL added (optional, `SetMaterialNotes`).
-2. The parts list's groups and a cutting plan's title bar open it.
+2. The parts list's groups and a cutting plan's title bar open it. Built: a pencil, as
+   OpenCutList's mini-tool, in the summary's rows, the blocks' titles and the plan's title bar
+   (`kit::icons::EDIT`).
 3. The part's box, from the library, the entity info and the parts list's rows.
 
 ## Alternatives
