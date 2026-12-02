@@ -22,6 +22,27 @@ const TABS_TOOLS_HEIGHT: f32 = 28.0;
 /// The height of what is under the body until it has been drawn once (points).
 const FOOT: f32 = 60.0;
 
+/// The backdrop's darkness once faded in (egui's), and how long it takes (seconds).
+const BACKDROP_ALPHA: u8 = 100;
+const BACKDROP_FADE: f64 = 0.15;
+
+/// How far the backdrop of the box `id` has faded in, 0 to 1: from the first frame it is shown
+/// again (not shown the frame before), a repaint asked until it has.
+fn backdrop_in(ctx: &egui::Context, id: egui::Id) -> f32 {
+    let (now, frame) = (ctx.input(|i| i.time), ctx.cumulative_frame_nr());
+    let key = id.with("backdrop_in");
+    let start = match ctx.data(|d| d.get_temp::<(f64, u64)>(key)) {
+        Some((start, last)) if frame.saturating_sub(last) <= 1 => start,
+        _ => now,
+    };
+    ctx.data_mut(|d| d.insert_temp(key, (start, frame)));
+    let t = ((now - start) / BACKDROP_FADE).clamp(0.0, 1.0) as f32;
+    if t < 1.0 {
+        ctx.request_repaint();
+    }
+    t
+}
+
 /// One of the app's modal boxes: a **form**, to be filled in — its top stays where it is as its
 /// height changes, and a click beside it does nothing, what was typed would be lost — or a
 /// **question** (a confirmation, a progress), centred, a click beside it cancelling.
@@ -51,7 +72,10 @@ impl ModalBox {
         let width = style::fit_width(ctx, width, &sides);
         let (area, room) = style::modal_place(ctx, id, form);
         let room = room - frame.total_margin().sum().y;
-        let shown = egui::Modal::new(id).area(area).frame(frame).show(ctx, |ui| {
+        // The box shown at once, no fade in (a form fading in shows its fields' frames late); its
+        // backdrop alone fades in.
+        let backdrop = egui::Color32::from_black_alpha((f32::from(BACKDROP_ALPHA) * backdrop_in(ctx, id)).round() as u8);
+        let shown = egui::Modal::new(id).area(area.fade_in(false)).backdrop_color(backdrop).frame(frame).show(ctx, |ui| {
             ui.set_width(width + 2.0 * f32::from(MARGIN));
             // The parts touch; each one's content keeps the app's spacing.
             let spacing = std::mem::take(&mut ui.spacing_mut().item_spacing);
