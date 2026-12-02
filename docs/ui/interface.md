@@ -438,8 +438,8 @@ the caller adds none (`add_space`).
   (`style::menu_under`).
 - **What the values make** (`note`): a small faint line in the fields' column.
 - **Sizes** are a `size_list` under one label (`rows`), OpenCutList's editor: one field a row,
-  its length, its width if any and its quantity (« 2440 mm x 1220 mm Qté ∞ »), a « − » after
-  it, « + » under them, scrolled back into sight once it has added a row; « Aucune », clicked,
+  its length, its width if any and its quantity (« 2440 mm x 1220 mm Qté ∞ »), each value a
+  zone of its own (room around the « x » and before « Qté »), a « − » after it, « + » under them, scrolled back into sight once it has added a row; « Aucune », clicked,
   adds the first. **Typed** (offcuts), `x` or `;` goes to the next cell, `+` adds a row, which
   takes the focus, `-` removes this one; a row left empty is left out. **Picked** (the
   material's formats), a click lists those no row has yet, then goes to where they are set;
