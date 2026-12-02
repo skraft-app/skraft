@@ -185,7 +185,7 @@ fn item(
     let here = occurrences_here(d, st, id);
     let alone = !here.is_empty() && st.selected == here;
     let key = rename.key;
-    if let Some(name) = rename.gesture(ui, &response, alone) {
+    if let Some(name) = rename.gesture(ui, &response, true, alone) {
         actions.push(Action::Apply(Operation::RenameComposition { composition: id, name }));
     }
     let can_place = placeable(d, st, id);

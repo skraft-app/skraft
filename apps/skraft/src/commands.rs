@@ -403,6 +403,10 @@ pub enum Action {
     SetMaterialKind(Id, skraft_model::MaterialKind),
     /// The presets' menu of this material's type decided this, on its values (decision 0067).
     MaterialPreset(Id, crate::presets::PresetEvent),
+    /// The box of this material, to edit it (docs/decisions/0069-resource-editors-in-modal-boxes.md).
+    EditMaterial(Id),
+    /// The box of a new item of this family, empty: it is made once validated.
+    NewMaterial(skraft_model::Family),
     /// The cutting plan's box of the group of this material at this standard dimension
     /// (decisions 0066, 0067): « Calepinage » on its block and in its plan's title bar.
     OpenCutting(Id, skraft_model::StdDim),

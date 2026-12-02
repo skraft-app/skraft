@@ -363,6 +363,44 @@ export:
   nothing: "Aucun solide visible à exporter"
   export: "Exporter"
 
+material_box:
+  # A material's box (docs/decisions/0069-resource-editors-in-modal-boxes.md): its family, its name.
+  title: "%{family} · %{name}"
+  create: "Créer"
+  ok: "Valider"
+  cancel: "Annuler"
+  description: "Description"
+  url: "URL"
+  texture_size: "Taille réelle"
+  directed_no: "Sans sens"
+  directed_yes: "Le sens suit la longueur"
+  value_add: "Ajouter une valeur à une dimension standard"
+  size_add: "Ajouter une dimension"
+  size_remove: "Retirer cette dimension"
+  none: "Aucune"
+  bad_value: "Une valeur ne peut être lue"
+  page:
+    general: "Générales"
+    look: "Apparence"
+  tab:
+    formats: "Formats"
+    attributes: "Attributs"
+    cutting: "Options de débit"
+    properties: "Propriétés"
+  help:
+    densities: "Masse volumique par défaut, puis à une dimension standard : la masse des pièces en est estimée"
+    prices: "Prix par défaut, puis à une dimension standard : le coût des pièces en est estimé"
+    thicknesses: "Épaisseurs du commerce : la liste des pièces groupe les pièces par épaisseur standard"
+    thicknesses_rough: "Épaisseurs brutes du commerce : une pièce est débitée dans la plus petite qui contient son épaisseur et sa surcote"
+    formats: "Formats du commerce, longueur x largeur : les calepinages y débitent les pièces"
+    sections: "Sections du commerce, largeur x épaisseur : la liste des pièces groupe les pièces par section"
+    lengths: "Longueurs du commerce : les calepinages y débitent les pièces"
+    widths: "Largeurs du commerce : la liste des pièces groupe les pièces par largeur"
+  hint:
+    length: "Longueur"
+    width: "Largeur"
+    thickness: "Épaisseur"
+
 delete_coat:
   title: "Supprimer la couche ?"
   question: "« %{name} » est utilisée dans %{count} séquence : elle en sera retirée."
@@ -1138,8 +1176,6 @@ panel:
     delete_tip: "Supprimer (ce qui en est peint ne l'est plus)"
     texture_tip: "Choisir une image de texture (PNG, JPEG), à la place de la couleur"
     texture_change_tip: "Changer l'image de la texture"
-    texture_width_tip: "Largeur réelle de l'image, le long du fil"
-    texture_height_tip: "Hauteur réelle de l'image"
     texture_rotate_tip: "Tourner d'un quart de tour : le fil dans l'autre sens"
     # A coat's blend (docs/decisions/0057): laid over what is under, or tinting it.
     blend: "Mode"
@@ -1154,6 +1190,7 @@ panel:
     coat_up_tip: "Monter d'un cran"
     coat_down_tip: "Descendre d'un cran"
     # An item's family (docs/decisions/0057-materials-on-the-definition-typed-sources.md).
+    edit: "Modifier"
     family:
       material: "Matériau"
       covering: "Revêtement"
@@ -1165,12 +1202,9 @@ panel:
     thickness: "Épaisseur"
     thickness_tip: "Son épaisseur unique : deux épaisseurs font deux matières"
     formats: "Formats"
-    formats_tip: "Longueur x largeur, séparés par ; (2440 x 1220; 2500 x 1250)"
     sections: "Sections"
-    sections_tip: "Largeur x épaisseur, séparées par ; (45 x 70; 45 x 90)"
     lengths: "Longueurs"
     widths: "Largeurs"
-    lengths_tip: "Dimensions standard, séparées par ; (18; 22)"
     allowance_length: "Surcote longueur"
     allowance_width: "Surcote largeur"
     allowance_thickness: "Surcote épaisseur"
@@ -1180,13 +1214,10 @@ panel:
     directed_tip: "Ses pièces ont un sens le long de leur longueur : le fil du bois, un décor"
     prices: "Prix"
     densities: "Masse volumique"
-    rate_default: "Par défaut"
-    rate_add: "Ajouter"
     rate_remove_tip: "Retirer cette valeur"
     per:
       board_foot: "pmp"
       piece: "pièce"
-    defaults: "Valeurs par défaut"
     kind:
       coat: "Couche"
       sequence: "Séquence"

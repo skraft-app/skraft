@@ -316,6 +316,44 @@ export:
   nothing: "No visible solid to export"
   export: "Export"
 
+material_box:
+  # A material's box (docs/decisions/0069-resource-editors-in-modal-boxes.md): its family, its name.
+  title: "%{family} · %{name}"
+  create: "Create"
+  ok: "OK"
+  cancel: "Cancel"
+  description: "Description"
+  url: "URL"
+  texture_size: "Real size"
+  directed_no: "No direction"
+  directed_yes: "Directed along the length"
+  value_add: "Add a value at a standard dimension"
+  size_add: "Add a dimension"
+  size_remove: "Remove this dimension"
+  none: "None"
+  bad_value: "A value cannot be read"
+  page:
+    general: "General"
+    look: "Appearance"
+  tab:
+    formats: "Formats"
+    attributes: "Attributes"
+    cutting: "Cutting options"
+    properties: "Properties"
+  help:
+    densities: "Density by default, then at a standard dimension: the parts' mass is estimated from it"
+    prices: "Price by default, then at a standard dimension: the parts' cost is estimated from it"
+    thicknesses: "Thicknesses sold: the parts list groups the parts by standard thickness"
+    thicknesses_rough: "Rough thicknesses sold: a part is cut from the smallest holding its thickness and its allowance"
+    formats: "Sheet sizes sold, length x width: the cutting plans cut the parts from them"
+    sections: "Sections sold, width x thickness: the parts list groups the parts by section"
+    lengths: "Lengths sold: the cutting plans cut the parts from them"
+    widths: "Widths sold: the parts list groups the parts by width"
+  hint:
+    length: "Length"
+    width: "Width"
+    thickness: "Thickness"
+
 delete_coat:
   title: "Delete the Coat?"
   question: "« %{name} » is used in %{count} sequence: it will be removed from it."
@@ -1039,8 +1077,6 @@ panel:
     delete_tip: "Delete (what is painted with it no longer is)"
     texture_tip: "Choose a texture image (PNG, JPEG), instead of the color"
     texture_change_tip: "Change the texture's image"
-    texture_width_tip: "Real width of the image, along the grain"
-    texture_height_tip: "Real height of the image"
     texture_rotate_tip: "Turn a quarter turn: the grain the other way"
     blend: "Mode"
     blend_cover: "Covering"
@@ -1052,6 +1088,7 @@ panel:
     coat_remove_tip: "Remove from the sequence"
     coat_up_tip: "Move up"
     coat_down_tip: "Move down"
+    edit: "Edit"
     family:
       material: "Material"
       covering: "Covering"
@@ -1062,12 +1099,9 @@ panel:
     thickness: "Thickness"
     thickness_tip: "Its one thickness: two thicknesses are two materials"
     formats: "Formats"
-    formats_tip: "Length x width, separated by ; (2440 x 1220; 2500 x 1250)"
     sections: "Sections"
-    sections_tip: "Width x thickness, separated by ; (45 x 70; 45 x 90)"
     lengths: "Lengths"
     widths: "Widths"
-    lengths_tip: "Standard dimensions, separated by ; (18; 22)"
     allowance_length: "Length allowance"
     allowance_width: "Width allowance"
     allowance_thickness: "Thickness allowance"
@@ -1077,13 +1111,10 @@ panel:
     directed_tip: "Its parts have a direction along their length: the wood's grain, a pattern"
     prices: "Prices"
     densities: "Density"
-    rate_default: "Default"
-    rate_add: "Add"
     rate_remove_tip: "Remove this value"
     per:
       board_foot: "fbm"
       piece: "piece"
-    defaults: "Defaults"
     kind:
       coat: "Coat"
       sequence: "Sequence"

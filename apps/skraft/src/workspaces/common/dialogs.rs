@@ -2,4 +2,5 @@
 //! document.
 
 pub(crate) mod export;
+pub(crate) mod material;
 pub(crate) mod naming;

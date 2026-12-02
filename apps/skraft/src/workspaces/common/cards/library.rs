@@ -312,7 +312,7 @@ fn item(
     // only chooses it), or F2 while it is the one chosen. A component's name is never
     // empty, and unique (one taken refused, the failure told).
     let key = rename.key;
-    if let Some(name) = rename.gesture(ui, &response, cx.chosen == Some(id)) {
+    if let Some(name) = rename.gesture(ui, &response, true, cx.chosen == Some(id)) {
         actions.push(Action::Apply(skraft_model::Operation::RenameComponent { component: id, name }));
     }
     // A click chooses it; a drag out of the card carries one more occurrence of it at the

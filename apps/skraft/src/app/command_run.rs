@@ -605,6 +605,8 @@ impl SkraftApp {
                 return;
             }
             Action::OpenCutting(material, dim) => return self.open_cutting(material, dim),
+            Action::EditMaterial(m) => return self.open_material(m),
+            Action::NewMaterial(family) => return self.new_material(family),
             _ => {}
         }
         let Some(doc) = self.docs.active_mut() else { return };
@@ -621,6 +623,8 @@ impl SkraftApp {
             | Action::CardList(..)
             | Action::NavigatorByName(_)
             | Action::OpenCutting(..)
+            | Action::EditMaterial(_)
+            | Action::NewMaterial(_)
             | Action::ForgetRecent(_)
             | Action::QuickMove(..)
             | Action::QuickTool(_)
@@ -674,24 +678,11 @@ impl SkraftApp {
             }
             Action::PickTexture(m) => file::pick_texture(doc.id, m, &self.inbox, &self.ctx),
             Action::SetMaterialKind(m, kind) => {
-                // A finish's types hold nothing to default.
-                let defaults = (kind.family() != skraft_model::Family::Finish)
-                    .then(|| self.prefs.material_defaults(kind, &e.document().settings().units));
-                let _ = e.apply(skraft_model::Operation::SetMaterialKind { material: m, kind, defaults });
+                let _ = e.apply(material_kind_op(&self.prefs, e.document(), m, kind));
             }
             Action::MaterialPreset(m, event) => {
-                use crate::presets::Handled;
-                let Ok(spec) = e.document().material(m).map(|x| x.spec.type_spec().clone()) else { return };
-                let units = e.document().settings().units.clone();
-                let dict = crate::prefs::material_dictionary(spec.kind());
-                let origin =
-                    crate::presets::Dict { name: &dict, origin: Preferences::material_origin(spec.kind(), &units), project_keys: &[] };
-                match self.prefs.presets.handle_in(origin, event, &spec) {
-                    Handled::Fill(spec) => {
-                        let _ = e.apply(skraft_model::Operation::SetMaterialSpec { material: m, spec });
-                    }
-                    Handled::Changed(said) => self.toasts.push(Note::success(said)),
-                    Handled::Refused(why) => self.toasts.push(Note::info(why)),
+                if let Some(op) = material_preset_op(&mut self.prefs, &mut self.toasts, e.document(), m, event) {
+                    let _ = e.apply(op);
                 }
             }
             Action::ImportMaterials => file::import_materials(&self.inbox, &self.ctx),
@@ -721,6 +712,41 @@ impl SkraftApp {
             }
         }
     }
+}
+
+/// The operation giving the item `m` of `doc` the type `kind`, from the user's defaults for it
+/// (docs/decisions/0064-material-standards-and-parts-list-groups.md).
+pub(super) fn material_kind_op(
+    prefs: &Preferences,
+    doc: &skraft_model::Document,
+    m: skraft_model::Id,
+    kind: skraft_model::MaterialKind,
+) -> skraft_model::Operation {
+    // A finish's types hold nothing to default.
+    let defaults = (kind.family() != skraft_model::Family::Finish).then(|| prefs.material_defaults(kind, &doc.settings().units));
+    skraft_model::Operation::SetMaterialKind { material: m, kind, defaults }
+}
+
+/// What the presets' menu of the item `m` of `doc` decided (decision 0067): the operation filling
+/// its values, if any; what was kept or refused said in a toast.
+pub(super) fn material_preset_op(
+    prefs: &mut Preferences,
+    toasts: &mut crate::window::toasts::Toasts,
+    doc: &skraft_model::Document,
+    m: skraft_model::Id,
+    event: crate::presets::PresetEvent,
+) -> Option<skraft_model::Operation> {
+    use crate::presets::Handled;
+    let spec = doc.material(m).ok()?.spec.type_spec().clone();
+    let units = doc.settings().units.clone();
+    let dict = crate::prefs::material_dictionary(spec.kind());
+    let origin = crate::presets::Dict { name: &dict, origin: Preferences::material_origin(spec.kind(), &units), project_keys: &[] };
+    match prefs.presets.handle_in(origin, event, &spec) {
+        Handled::Fill(spec) => return Some(skraft_model::Operation::SetMaterialSpec { material: m, spec }),
+        Handled::Changed(said) => toasts.push(Note::success(said)),
+        Handled::Refused(why) => toasts.push(Note::info(why)),
+    }
+    None
 }
 
 /// The user guide on the web (docs/guide.md#on-the-web), in the interface's language if the

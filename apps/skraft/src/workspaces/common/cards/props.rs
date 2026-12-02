@@ -210,6 +210,14 @@ fn value_editor(
 /// The « Propriétés » rows of the entity `target` under `title`: a row per definition applying
 /// to it (its value, else its default greyed), then its values without one, as they are; each
 /// value set with a button to remove it. Nothing when it has none and none applies.
+/// Whether [`section`] shows anything for `target`: a property defined for its kind, or one
+/// without definition.
+pub fn any(doc: &Document, target: &PropTarget) -> bool {
+    let (Ok(kind), Ok(props)) = (doc.prop_kind(target), doc.props(target)) else { return false };
+    let defs = doc.prop_defs();
+    defs.values().any(|d| d.applies(kind)) || props.iter().any(|(k, _)| !defs.contains_key(k))
+}
+
 pub fn section(ui: &mut egui::Ui, doc: &Document, target: &PropTarget, title: String, actions: &mut Vec<Action>) {
     let (Ok(kind), Ok(props)) = (doc.prop_kind(target), doc.props(target)) else { return };
     let defs = doc.prop_defs();
