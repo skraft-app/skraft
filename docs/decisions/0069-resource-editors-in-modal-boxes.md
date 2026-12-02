@@ -58,8 +58,8 @@ once in the entity info.
    the « Matières » card, the entity info and the cutting box open it. Built: a material's
    description and URL added (optional, `SetMaterialNotes`).
 2. The parts list's groups and a cutting plan's title bar open it. Built: a pencil, as
-   OpenCutList's mini-tool, in the summary's rows, the blocks' titles and the plan's title bar
-   (`kit::icons::EDIT`).
+   OpenCutList's mini-tool, in the summary's rows and the plan's title bar
+   (`kit::icons::EDIT`); the one first put in the blocks' titles was dropped at step 3.
 3. The part's box, from the library, the entity info and the parts list's rows. Built: one box
    for a part and an assembly (no material nor finish), OpenCutList's « Générales » — a view of
    it on top (turned, moved and zoomed as the 3D view, its views' buttons), its name, material,
