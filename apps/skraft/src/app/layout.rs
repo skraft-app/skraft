@@ -1,6 +1,7 @@
 //! The window's layout: the columns, the panels' cards, the stage, the status bar.
 
 use super::*;
+use crate::kit::widgets::{Face, HEAD_PAD, card_slide, card_title};
 
 /// A side panel dragged by its header to another place.
 #[derive(Clone, Copy)]
@@ -101,16 +102,42 @@ impl SkraftApp {
                 ui.set_max_size(inner);
                 crate::kit::handles::publish(|| "parts_list".into(), rect);
                 // A title bar as the side panels' (neither folded nor moved: no chevron, but risen
-                // from the bottom).
+                // from the bottom), the card's whatever face it shows: a group's plan slides over
+                // the list, its title bar over the card's (decision 0068).
                 let header = ui.spacing().interact_size.y;
+                let head_rect = egui::Rect::from_min_size(ui.cursor().min, egui::vec2(inner.x, header));
                 let sense = if sheet.is_some() { egui::Sense::click_and_drag() } else { egui::Sense::hover() };
-                let (head_rect, head) = ui.allocate_exact_size(egui::vec2(inner.x, header), sense);
-                title_bar(ui, rect, head_rect, &t!("parts_list.title"), false, true);
+                let head = ui.interact(head_rect, egui::Id::unique("parts_list_head"), sense);
+                let list = &mut d.parts_list;
+                let open = list.plan_open(&d.editor);
+                let shown = card_slide(ui, egui::Id::unique("parts_list_slide"), rect, open, |ui, card, face| {
+                    let (head_rect, _) = ui.allocate_exact_size(egui::vec2(inner.x, header), egui::Sense::hover());
+                    match face {
+                        Face::Under => {
+                            card_title(ui, card, head_rect, &t!("parts_list.title"), false, true, |_| {});
+                            ui.add_space(2.0 * HEAD_PAD);
+                            crate::workspaces::parts::table::list(ui, &d.editor, list, sheet.is_some(), actions);
+                        }
+                        Face::Over => {
+                            let title = list.plan_title(&d.editor);
+                            card_title(ui, card, head_rect, &title, false, true, |ui| {
+                                // The risen card's chevron at the right end, before them.
+                                if sheet.is_some() {
+                                    ui.add_space(SHEET_CHEVRON);
+                                }
+                                list.plan_tools(ui, &d.editor, actions);
+                            });
+                            ui.add_space(2.0 * HEAD_PAD);
+                            list.plan(ui, &d.editor, &cutting, actions);
+                        }
+                    }
+                });
+                if !shown {
+                    list.plan_closed();
+                }
                 if let Some(full) = sheet {
                     event = sheet_header(ui, &head, head_rect, full);
                 }
-                ui.add_space(2.0 * HEAD_PAD);
-                crate::workspaces::parts::table::ui(ui, &d.editor, &mut d.parts_list, sheet.is_some(), &cutting, actions);
             });
         });
         if sheet.is_some() {
@@ -267,7 +294,7 @@ impl SkraftApp {
                     let head = ui.interact(head_rect, egui::Id::unique(("panel_head", id)), egui::Sense::click_and_drag());
                     // No line above the components' tabs, whose band of the same colour goes on
                     // from the title's.
-                    let band = title_bar(ui, rect, head_rect, &panel_title(id), folded, !tabbed);
+                    let band = card_title(ui, rect, head_rect, &panel_title(id), folded, !tabbed, |_| {});
                     let stroke = ui.visuals().window_stroke;
                     let color = ui.visuals().strong_text_color();
                     if let Some(full) = edges.sheet {
@@ -930,29 +957,9 @@ pub(super) struct Edges {
     pub(super) min_height: f32,
 }
 
-/// Room under a side panel's title before its bar's bottom line, and as much again under the
-/// line before the content.
-const HEAD_PAD: f32 = 4.0;
-
-/// A card's title bar (docs/ui/interface.md#layout): a band of its own colour across the top of
-/// the card `rect`, around `head` (the title's row), `line` under it parting it from the content
-/// (the whole card once `folded`), the title semibold at its left. Gives the band.
-pub(super) fn title_bar(ui: &egui::Ui, rect: egui::Rect, head: egui::Rect, title: &str, folded: bool, line: bool) -> egui::Rect {
-    let painter = ui.painter();
-    let stroke = ui.visuals().window_stroke;
-    let card = rect.shrink(stroke.width);
-    let bottom = if folded { card.bottom() } else { head.bottom() + HEAD_PAD };
-    let band = egui::Rect::from_x_y_ranges(card.x_range(), card.top()..=bottom);
-    let r = ui.visuals().window_corner_radius;
-    let corners = if folded { r } else { egui::CornerRadius { sw: 0, se: 0, ..r } };
-    painter.rect_filled(band, corners, ui.visuals().faint_bg_color);
-    if !folded && line {
-        painter.hline(band.x_range(), band.bottom(), stroke);
-    }
-    let font = crate::kit::style::semibold(egui::TextStyle::Body.resolve(ui.style()).size + 1.0);
-    painter.text(egui::pos2(head.left() + 4.0, head.center().y), egui::Align2::LEFT_CENTER, title, font, ui.visuals().strong_text_color());
-    band
-}
+/// The room of a risen card's chevron at its header's right end ([`sheet_header`]), kept by the
+/// tools of its title bar (points).
+const SHEET_CHEVRON: f32 = 18.0;
 
 /// What a side panel's header did.
 pub(super) enum CardEvent {

@@ -327,79 +327,71 @@ fn eye(ui: &mut egui::Ui, key: egui::Id, hidden: &mut FastSet<egui::Id>, handle:
     }
 }
 
+impl PartsListState {
+    /// Whether a group's plan is open over the list (decision 0068): the one whose box was just
+    /// run, else the one open. Its group is drawn until it has slid out ([`Self::plan_closed`]).
+    pub fn plan_open(&mut self, editor: &Editor) -> bool {
+        if let Some((material, dim)) = self.asked.take()
+            && let Some(key) = self.group_of(editor, material, dim)
+        {
+            self.slide = Some(key);
+        }
+        if self.slide.is_some() {
+            self.shown = self.slide;
+        }
+        self.slide.is_some()
+    }
+
+    /// The plan has slid out: the list is drawn alone.
+    pub fn plan_closed(&mut self) {
+        self.shown = None;
+    }
+
+    /// The group whose plan is drawn; None when it is gone (its parts changed): back to the list.
+    fn shown_group(&mut self, editor: &Editor) -> Option<Group> {
+        let key = self.shown?;
+        let group = self.groups(editor).iter().find(|g| group_key(g) == key).cloned();
+        if group.is_none() {
+            (self.slide, self.shown) = (None, None);
+        }
+        group
+    }
+
+    /// The title of the plan's face (« Calepinage · CP Bouleau / 18 »).
+    pub fn plan_title(&mut self, editor: &Editor) -> String {
+        let units = &editor.document().settings().units;
+        self.shown_group(editor).map_or_else(String::new, |g| super::plan::title(&g, units))
+    }
+
+    /// The tools of the plan's title bar, from its right end; « Fermer » closes it (it then
+    /// slides out).
+    pub fn plan_tools(&mut self, ui: &mut egui::Ui, editor: &Editor, actions: &mut Vec<Action>) {
+        if let Some(g) = self.shown_group(editor)
+            && super::plan::tools(ui, &g, actions)
+        {
+            self.slide = None;
+        }
+    }
+
+    /// The plan of the group shown, under its title bar.
+    pub fn plan(
+        &mut self,
+        ui: &mut egui::Ui,
+        editor: &Editor,
+        defaults: &skraft_model::cutting::CuttingSettings,
+        actions: &mut Vec<Action>,
+    ) {
+        let units = editor.document().settings().units.clone();
+        if let Some(g) = self.shown_group(editor) {
+            super::plan::show(ui, editor, &g, &mut self.plans, &units, defaults, actions);
+        }
+    }
+}
+
 /// The parts list of the shown document, filling `ui`: the summary of its groups, then a block
 /// per group, one narrower than its columns scrolled sideways on its own. With `sideways` (a
 /// phone's, docs/ui/touch.md), the whole list as wide as its widest block, scrolled both ways.
-pub fn ui(
-    ui: &mut egui::Ui,
-    editor: &Editor,
-    state: &mut PartsListState,
-    sideways: bool,
-    defaults: &skraft_model::cutting::CuttingSettings,
-    actions: &mut Vec<Action>,
-) {
-    // A group's plan slides over the list from the right, as OpenCutList's slides, and slides
-    // out back to it, the list where it was.
-    if let Some((material, dim)) = state.asked.take()
-        && let Some(key) = state.group_of(editor, material, dim)
-    {
-        state.slide = Some(key);
-    }
-    let open = state.slide.is_some();
-    if open {
-        state.shown = state.slide;
-    }
-    let t = ui.ctx().animate_bool_with_time(egui::Id::unique("parts_list_slide"), open, SLIDE_TIME);
-    if t <= 0.0 || state.shown.is_none() {
-        state.shown = None;
-        list(ui, editor, state, sideways, actions);
-        return;
-    }
-    if t >= 1.0 {
-        plan(ui, editor, state, defaults, actions);
-        return;
-    }
-    // Sliding: the list, and the plan over it, `1 - t` of the width to the right.
-    let rect = ui.available_rect_before_wrap();
-    let mut under = ui.new_child(egui::UiBuilder::new().max_rect(rect));
-    list(&mut under, editor, state, sideways, actions);
-    let over = rect.translate(vec2((1.0 - t) * rect.width(), 0.0));
-    let mut top = ui.new_child(egui::UiBuilder::new().max_rect(over));
-    top.set_clip_rect(rect.intersect(ui.clip_rect()));
-    top.painter().rect_filled(over.intersect(rect), 0.0, top.visuals().window_fill);
-    plan(&mut top, editor, state, defaults, actions);
-    ui.allocate_rect(rect, Sense::hover());
-}
-
-/// How long the plan takes to slide in or out (seconds).
-const SLIDE_TIME: f32 = 0.2;
-
-/// The plan of the group shown, in `ui`; « ‹ Liste » closes it (it then slides out).
-fn plan(
-    ui: &mut egui::Ui,
-    editor: &Editor,
-    state: &mut PartsListState,
-    defaults: &skraft_model::cutting::CuttingSettings,
-    actions: &mut Vec<Action>,
-) {
-    let units = editor.document().settings().units.clone();
-    let groups = state.groups(editor).to_vec();
-    match state.shown.and_then(|key| groups.iter().find(|g| group_key(g) == key)) {
-        Some(g) => {
-            if super::plan::show(ui, editor, g, &mut state.plans, &units, defaults, actions) {
-                state.slide = None;
-            }
-        }
-        // Its group gone (its parts changed): back to the list.
-        None => {
-            state.slide = None;
-            state.shown = None;
-        }
-    }
-}
-
-/// The list: its summary and its blocks.
-fn list(ui: &mut egui::Ui, editor: &Editor, state: &mut PartsListState, sideways: bool, actions: &mut Vec<Action>) {
+pub fn list(ui: &mut egui::Ui, editor: &Editor, state: &mut PartsListState, sideways: bool, actions: &mut Vec<Action>) {
     let units = editor.document().settings().units.clone();
     let mut sort = state.sort;
     let mut hidden = std::mem::take(&mut state.hidden);
@@ -773,7 +765,10 @@ fn block_title(
     // A sheet's or a profile's group: its cutting plan, at the title's right end.
     if matches!(g.category, Category::Sheet | Category::Profile) {
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            let r = crate::kit::widgets::TextButton::new(t!("parts_list.plan.open")).small().show(ui).tip(t!("parts_list.plan.open_tip"));
+            let r = crate::kit::widgets::TextButton::new(format!("{}…", t!("parts_list.plan.open")))
+                .small()
+                .show(ui)
+                .tip(t!("parts_list.plan.open_tip"));
             crate::kit::handles::publish(|| format!("parts_list_plan:{k}"), r.rect);
             if r.clicked() {
                 *opened = Some(group_key(g));

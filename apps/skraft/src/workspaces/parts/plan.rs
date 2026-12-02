@@ -97,8 +97,34 @@ impl Plans {
     }
 }
 
-/// The plan of `group`, sliding over the list: a way back, its title, then its plan. Whether to
-/// go back.
+/// The title of the plan of `group`, in its face's title bar (« Calepinage · CP Bouleau / 18 »).
+pub fn title(group: &Group, units: &Units) -> String {
+    let GroupKind::Material { name, dim, .. } = &group.kind else { return String::new() };
+    let shown = super::table::dim_text(*dim, units).map_or(String::new(), |d| format!(" / {d}"));
+    t!("parts_list.plan.title", group = format!("{name}{shown}"))
+}
+
+/// The tools of the plan's title bar, laid from its right end: « Fermer », then « Calepinage »
+/// (its box again). Whether to close it.
+pub fn tools(ui: &mut egui::Ui, group: &Group, actions: &mut Vec<Action>) -> bool {
+    let r = crate::kit::widgets::TextButton::new(t!("parts_list.plan.close")).small().show(ui).tip(t!("parts_list.plan.close_tip"));
+    crate::kit::handles::publish(|| "parts_list_plan:close".to_owned(), r.rect);
+    let close = r.clicked();
+    // Computed again: its box, on the settings it was computed with (decision 0067).
+    if let GroupKind::Material { material, dim, .. } = &group.kind {
+        let r = crate::kit::widgets::TextButton::new(format!("{}…", t!("parts_list.plan.open")))
+            .small()
+            .show(ui)
+            .tip(t!("parts_list.plan.again_tip"));
+        crate::kit::handles::publish(|| "parts_list_plan:again".to_owned(), r.rect);
+        if r.clicked() {
+            actions.push(Action::OpenCutting(*material, *dim));
+        }
+    }
+    close
+}
+
+/// The plan of `group`, on the face sliding over the list (its title bar drawn).
 pub fn show(
     ui: &mut egui::Ui,
     editor: &Editor,
@@ -107,32 +133,9 @@ pub fn show(
     units: &Units,
     defaults: &CuttingSettings,
     actions: &mut Vec<Action>,
-) -> bool {
+) {
     let doc = editor.document();
-    let mut back = false;
-    let GroupKind::Material { material, name, dim, .. } = &group.kind else { return true };
-    ui.horizontal(|ui| {
-        let r = crate::kit::widgets::TextButton::new(t!("parts_list.plan.back")).small().show(ui).tip(t!("parts_list.plan.back_tip"));
-        crate::kit::handles::publish(|| "parts_list_plan:back".to_owned(), r.rect);
-        back = r.clicked();
-        let shown = super::table::dim_text(*dim, units).map_or(String::new(), |d| format!(" / {d}"));
-        let size = egui::TextStyle::Body.resolve(ui.style()).size;
-        ui.label(
-            egui::RichText::new(t!("parts_list.plan.title", group = format!("{name}{shown}"))).font(crate::kit::style::semibold(size)),
-        );
-        // Computed again: its box, on the settings it was computed with (decision 0067).
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let r = crate::kit::widgets::TextButton::new(format!("{}…", t!("parts_list.plan.again")))
-                .small()
-                .show(ui)
-                .tip(t!("parts_list.plan.again_tip"));
-            crate::kit::handles::publish(|| "parts_list_plan:again".to_owned(), r.rect);
-            if r.clicked() {
-                actions.push(Action::OpenCutting(*material, *dim));
-            }
-        });
-    });
-    ui.add_space(6.0);
+    let GroupKind::Material { material, dim, .. } = &group.kind else { return };
     // The rows in their group's order: one instance, one key, whatever the list's sort.
     let mut ordered = group.clone();
     ordered.rows.sort_by_key(|r| r.number);
@@ -148,7 +151,7 @@ pub fn show(
                 NoPlan::NotCut => t!("parts_list.plan.not_cut"),
             };
             ui.weak(text);
-            return back;
+            return;
         }
     };
     let Some(solved) = plans.get(inst, ui.ctx()) else {
@@ -156,7 +159,7 @@ pub fn show(
             ui.spinner();
             ui.weak(t!("parts_list.plan.computing"));
         });
-        return back;
+        return;
     };
     let color = doc.material(*material).map_or([200, 200, 200], |m| m.color);
     let currency = doc.settings().currency.symbol().to_owned();
@@ -167,7 +170,6 @@ pub fn show(
             ui.weak(t!("parts_list.plan.failed", error = e));
         }
     });
-    back
 }
 
 /// The solver's lengths (tenths of a millimetre) in mm.

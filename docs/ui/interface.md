@@ -289,6 +289,11 @@ In `apps/skraft/src/kit/widgets.rs`:
   that commands a whole box, in its band: blocks of one width, each its icon and its label, the
   chosen one on the theme's dark (its text's ink in the dark theme), the blocks centred across
   the box, its label before them.
+- **A card's title bar** (`card.rs`): **`card_title`**, the band of a side panel's or the parts
+  list's header, the title semibold at its left, cut with « … » before the tools laid from its
+  right end (framed buttons on the cards' ground, as a block's title's). **`card_slide`**, a
+  card's face sliding over another from the right, its title bar included (`Face::Under`,
+  `Face::Over`; decision 0068): the parts list's plan.
 - **`warning_box`**, a warning in a box tinted with the error colour (« Empreindre »'s
   confirmation).
 - **`overlay::leader`**, a figure's leader to its text — a dot, a slant, a short shelf —, in
