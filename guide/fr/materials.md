@@ -23,7 +23,8 @@ l'entité » en montre l'essentiel (nom, catégorie, aspect) et le bouton « Mod
 ## Modifier une matière
 
 La boîte d'une matière s'ouvre d'un double-clic sur elle dans le panneau, par « Modifier » dans
-son menu (clic droit), ou par « Modifier… » dans « Infos sur l'entité ». Elle se renomme aussi
+son menu (clic droit), par « Modifier… » dans « Infos sur l'entité », ou par le crayon d'un
+groupe de la [liste des pièces](parts.md). Elle se renomme aussi
 par « Renommer » dans le même menu, ou avec F2.
 
 Rien ne change tant que la boîte est ouverte : « Valider » applique tout ce qui y a été fait,

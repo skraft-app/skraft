@@ -55,7 +55,8 @@ colours, picture, interaction, section headers.
 
 An item of the catalog is edited in a modal box of its own, « Matériau · Chêne », opened from
 anywhere by `Action::EditMaterial`: a double-click on it in the card, its menu's « Modifier »,
-the entity info's « Modifier… », the cutting box's « Ajouter une taille »; a new one by
+the entity info's « Modifier… », the cutting box's « Ajouter une taille », the pencil of a
+group of the [parts list](parts-list.md) and of its cutting plan's title bar; a new one by
 `Action::NewMaterial`, the card's « + » (`workspaces/common/dialogs/material.rs`,
 [decision 0069](../decisions/0069-resource-editors-in-modal-boxes.md)).
 

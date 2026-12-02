@@ -48,9 +48,11 @@ En tête de liste, le « Récapitulatif » reprend chaque groupe sur une ligne :
 et ce qu'il faut acheter, la surface d'un panneau, le volume d'un bois massif, la longueur d'un
 profilé, surcotes comprises. Quand ses matières ont un [prix ou une masse
 volumique](materials.md), il donne aussi la masse et le coût de chaque groupe, et leur total.
-Un clic sur la ligne, ou sur sa flèche, amène à son tableau. L'œil, à côté de la flèche ou au
-début du titre du tableau, masque le groupe ; il n'en reste que le titre, grisé, et un second
-clic le montre de nouveau.
+Un clic sur la ligne, ou sur sa flèche, amène à son tableau. Le crayon, sur la ligne, au bout du
+titre du tableau ou dans la barre du plan de débit, ouvre la [boîte de la matière](materials.md)
+pour en changer les formats, les surcotes ou les prix sans quitter la liste. L'œil, à côté du
+crayon ou au début du titre du tableau, masque le groupe ; il n'en reste que le titre, grisé, et
+un second clic le montre de nouveau.
 
 La dimension standard vient de la [catégorie de la matière](materials.md) : l'épaisseur d'un
 panneau, la section d'un profilé, l'épaisseur brute d'un bois massif (la plus petite qui couvre la
@@ -95,7 +97,8 @@ gardées, les coupes et, si la matière a un prix, le coût. Puis chaque panneau
 à l'échelle : ses pièces avec leur lettre (celle de la colonne « N° ») et leurs cotes de débit,
 ses chutes gardées hachurées. Les panneaux identiques ne sont dessinés qu'une fois, avec leur
 nombre. Un clic sur une pièce la sélectionne dans la vue. Dans la barre de titre du plan,
-« Calepinage » rouvre les réglages pour un autre plan et « Fermer » ramène à la liste. En
+le crayon ouvre la boîte de la matière, « Calepinage » rouvre les réglages pour un autre plan et
+« Fermer » ramène à la liste. En
 « Rectangle », le plan ne dit que où poser les pièces : ni coupes ni chutes, le chemin de l'outil
 est l'affaire de la FAO.
 

@@ -68,6 +68,7 @@ icon!(REMOTE, "remote");
 icon!(MATERIALS, "materials");
 icon!(EYE, "eye");
 icon!(EYE_OFF, "eye_off");
+icon!(EDIT, "edit");
 icon!(LOCK, "lock");
 icon!(UNLOCK, "unlock");
 icon!(ARROW_UP, "arrow_up");

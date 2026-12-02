@@ -111,7 +111,7 @@ pub fn title(group: &Group, units: &Units) -> String {
 }
 
 /// The tools of the plan's title bar, laid from its right end: « Fermer », then « Calepinage »
-/// (its box again). Whether to close it.
+/// (its box again), its material's box. Whether to close it.
 pub fn tools(ui: &mut egui::Ui, group: &Group, actions: &mut Vec<Action>) -> bool {
     let r = crate::kit::widgets::TextButton::new(t!("parts_list.plan.close")).small().show(ui).tip(t!("parts_list.plan.close_tip"));
     crate::kit::handles::publish(|| "parts_list_plan:close".to_owned(), r.rect);
@@ -127,6 +127,7 @@ pub fn tools(ui: &mut egui::Ui, group: &Group, actions: &mut Vec<Action>) -> boo
             actions.push(Action::OpenCutting(*material, *dim));
         }
     }
+    super::table::edit(ui, group, "parts_list_plan:edit".to_owned(), actions);
     close
 }
 

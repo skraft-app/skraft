@@ -43,7 +43,9 @@ placed, in which material, of which size, how many.
   (OpenCutList's: solid wood green, sheet amber, profile pink, bought dark grey, generic and none
   grey), square cornered. Its title, in the titles' bold: its eye first, the material's swatch,
   its name and dimension (« CP Bouleau / 18 »); its count and total are the summary's, not
-  repeated.
+  repeated. At its right end, a material's group: a pencil opening the material's box
+  (`parts_list_block_edit:<k>`, [Materials catalog](catalog.md), decision 0069), then
+  « Calepinage… » for a sheet or a profile.
   **Off standard** (`Fit::Off`): the dimension in the warning's colour, « Épaisseur non
   standard » / « Section non standard », « Ajouter », which adds the dimension to the material's
   standards (`Operation::SetMaterialSpec`). A material declaring none (`Fit::Undeclared`) groups
@@ -65,8 +67,10 @@ placed, in which material, of which size, how many.
   (`BlockLook::Strong`: the theme's dark, the title bar's, as OpenCutList's dark summary): a row
   per group (« Matériau / Dimensions »), its mark — the material's swatch, the « Aucune » swatch
   without material, the bought mark for the bought items: the titles lined up —, its
-  title (a warning mark off standard) and at the cell's right end its mini-tools — an arrow to
-  its block (« Aller au groupe »), its eye —, its count (« Qté »), its total in its column (« Surface »,
+  title (a warning mark off standard) and at the cell's right end its mini-tools, OpenCutList's —
+  an arrow to its block (« Aller au groupe »), a pencil opening its material's box
+  (`parts_list_edit:<k>`, « Modifier la matière « … » », none for the bought items nor « Aucune »),
+  its eye —, its count (« Qté »), its total in its column (« Surface »,
   « Volume », « Longueur », each shown when a group has one, its unit in its header: m², m³ at
   three decimals, m — ft², ft³, ft in inches or feet; a sheet's area, solid wood's volume at its
   rough thickness, a profile's length — all at the cutting dimensions, the parts and their
@@ -147,7 +151,8 @@ comes next, not another box) sets the group's settings when they changed
 Its plan **slides over the list** from the right in 0.2 s, as
 OpenCutList's slides, **its title bar over the card's** (`kit::widgets::card_slide`, decision
 0068: both drawn meanwhile, the card's frame and size kept): its title (« Calepinage · CP Bouleau
-/ 18 »), then at the bar's right end « Calepinage… » (`parts_list_plan:again`: its box again, on
+/ 18 »), then at the bar's right end the material's pencil (`parts_list_plan:edit`, its box),
+« Calepinage… » (`parts_list_plan:again`: its box again, on
 the settings it was computed with) and « Fermer » (`parts_list_plan:close`); closed, it slides out
 to the right and the list is where it was; the 3D view stays beside it. The plan (`plan.rs`) is the solver's, for the
 group's instance with its settings (the document's, else the user's defaults), its rows in their
