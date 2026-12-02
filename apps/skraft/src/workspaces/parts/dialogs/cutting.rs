@@ -243,7 +243,7 @@ impl Dialog {
         let tabs = vec![t!("cutting.tab.material"), t!("cutting.tab.config")];
         let mut edit = false;
         let mut menu = std::mem::take(&mut self.menu);
-        let (answer, event) = ActionBox::new(ID, t!("cutting.title"), t!("cutting.run"))
+        let (answer, event) = ActionBox::new(ID, t!("cutting.title"), t!("parts_list.plan.open"))
             .subject(self.subject.clone())
             .side(t!("cutting.edit_material"))
             .guide("parts")

@@ -107,7 +107,7 @@ without stock, or one whose sizes the kernel is still computing.
 
 ## A group's cutting plan
 
-A sheet's or a profile's block has « Calepinage » at its title's right end (handle
+A sheet's or a profile's block has « Calepinage… » at its title's right end (handle
 `parts_list_plan:<k>`). It opens **the plan's box** first (`parts/dialogs/cutting.rs`, an action
 box of [Presets and action boxes](presets.md), decision 0067), on the group's settings, else the
 user's defaults (the `cutting` presets' « Mes valeurs par défaut », else the app's: a 3.2 mm spacing
@@ -137,8 +137,9 @@ The handles of the lists of sizes are `size_list`'s: `<id>:<row>:<cell>`, `<id>:
 `<id>:remove:<row>`, `<id>:pick:<k>`, `<id>:action`.
 
 Its fields are typed in the document's unit, exact; one shown that does not read is outlined in red,
-its tab marked, and greys « Calculer »; the line above the buttons says so.
-**« Calculer »** (`cutting.ok`) sets the group's settings when they changed
+its tab marked, and greys « Calepinage »; the line above the buttons says so.
+**« Calepinage »** (`cutting.ok`, the same text as the block's button, without « … »: the plan
+comes next, not another box) sets the group's settings when they changed
 (`Operation::SetCutting`) and its plan slides in, or is computed again in place; **« Modifier
 la matière »** chooses the material and closes the box. Its « Préréglages » keep everything but
 the stock (`PROJECT_KEYS`: the formats, the strips' bars, the shelf).
@@ -146,8 +147,8 @@ the stock (`PROJECT_KEYS`: the formats, the strips' bars, the shelf).
 Its plan **slides over the list** from the right in 0.2 s, as
 OpenCutList's slides, **its title bar over the card's** (`kit::widgets::card_slide`, decision
 0068: both drawn meanwhile, the card's frame and size kept): its title (« Calepinage · CP Bouleau
-/ 18 »), then at the bar's right end « Relancer… » (`parts_list_plan:again`: its box again, on
-the settings it was computed with) and « Retour » (`parts_list_plan:back`); back, it slides out
+/ 18 »), then at the bar's right end « Calepinage… » (`parts_list_plan:again`: its box again, on
+the settings it was computed with) and « Fermer » (`parts_list_plan:close`); closed, it slides out
 to the right and the list is where it was; the 3D view stays beside it. The plan (`plan.rs`) is the solver's, for the
 group's instance with its settings (the document's, else the user's defaults), its rows in their
 group's order; **computed off the UI thread** (a thread on desktop, « Calcul du plan » meanwhile;

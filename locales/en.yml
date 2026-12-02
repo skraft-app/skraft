@@ -808,12 +808,11 @@ parts_list:
   empty: "No part in the model"
   summary: "Summary"
   plan:
-    again: "Run again"
     again_tip: "Compute the plan again, its settings first"
     open: "Cutting plan"
     open_tip: "This group's cutting plan"
-    back: "Back"
-    back_tip: "Back to the parts list"
+    close: "Close"
+    close_tip: "Back to the parts list"
     title: "Cutting plan · %{group}"
     computing: "Computing the plan"
     no_stock: "No format nor offcut to cut from: give the material formats"
@@ -2166,7 +2165,6 @@ action_box:
   cancel: "Cancel"
 cutting:
   title: "Cutting plan"
-  run: "Compute"
   edit_material: "Edit the material"
   bad_value: "A value cannot be read"
   tab:

@@ -104,15 +104,15 @@ pub fn title(group: &Group, units: &Units) -> String {
     t!("parts_list.plan.title", group = format!("{name}{shown}"))
 }
 
-/// The tools of the plan's title bar, laid from its right end: « Retour », then « Relancer ».
-/// Whether to go back.
+/// The tools of the plan's title bar, laid from its right end: « Fermer », then « Calepinage »
+/// (its box again). Whether to close it.
 pub fn tools(ui: &mut egui::Ui, group: &Group, actions: &mut Vec<Action>) -> bool {
-    let r = crate::kit::widgets::TextButton::new(t!("parts_list.plan.back")).small().show(ui).tip(t!("parts_list.plan.back_tip"));
-    crate::kit::handles::publish(|| "parts_list_plan:back".to_owned(), r.rect);
-    let back = r.clicked();
+    let r = crate::kit::widgets::TextButton::new(t!("parts_list.plan.close")).small().show(ui).tip(t!("parts_list.plan.close_tip"));
+    crate::kit::handles::publish(|| "parts_list_plan:close".to_owned(), r.rect);
+    let close = r.clicked();
     // Computed again: its box, on the settings it was computed with (decision 0067).
     if let GroupKind::Material { material, dim, .. } = &group.kind {
-        let r = crate::kit::widgets::TextButton::new(format!("{}…", t!("parts_list.plan.again")))
+        let r = crate::kit::widgets::TextButton::new(format!("{}…", t!("parts_list.plan.open")))
             .small()
             .show(ui)
             .tip(t!("parts_list.plan.again_tip"));
@@ -121,7 +121,7 @@ pub fn tools(ui: &mut egui::Ui, group: &Group, actions: &mut Vec<Action>) -> boo
             actions.push(Action::OpenCutting(*material, *dim));
         }
     }
-    back
+    close
 }
 
 /// The plan of `group`, on the face sliding over the list (its title bar drawn).

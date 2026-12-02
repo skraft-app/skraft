@@ -363,7 +363,7 @@ impl PartsListState {
         self.shown_group(editor).map_or_else(String::new, |g| super::plan::title(&g, units))
     }
 
-    /// The tools of the plan's title bar, from its right end; « Retour » closes it (it then
+    /// The tools of the plan's title bar, from its right end; « Fermer » closes it (it then
     /// slides out).
     pub fn plan_tools(&mut self, ui: &mut egui::Ui, editor: &Editor, actions: &mut Vec<Action>) {
         if let Some(g) = self.shown_group(editor)
@@ -765,7 +765,10 @@ fn block_title(
     // A sheet's or a profile's group: its cutting plan, at the title's right end.
     if matches!(g.category, Category::Sheet | Category::Profile) {
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            let r = crate::kit::widgets::TextButton::new(t!("parts_list.plan.open")).small().show(ui).tip(t!("parts_list.plan.open_tip"));
+            let r = crate::kit::widgets::TextButton::new(format!("{}…", t!("parts_list.plan.open")))
+                .small()
+                .show(ui)
+                .tip(t!("parts_list.plan.open_tip"));
             crate::kit::handles::publish(|| format!("parts_list_plan:{k}"), r.rect);
             if r.clicked() {
                 *opened = Some(group_key(g));
