@@ -283,11 +283,17 @@ pub(crate) fn menu_open(r: &egui::Response) -> bool {
     egui::Popup::is_id_open(&r.ctx, egui::Popup::default_response_id(r))
 }
 
+/// How much fainter than the faint text a [`Look::Mini`]'s icon is at rest.
+const MINI_FAINT: f32 = 0.55;
+
 /// How an [`IconButton`] shows itself.
 #[derive(Clone, Copy)]
 pub(crate) enum Look {
     /// No frame at all (a navigator row's).
     Plain,
+    /// A table row's mini-tool: no frame, its icon fainter than the text, darker hovered — or
+    /// while its row is (`hot`: the tool a click on the row runs), as OpenCutList's.
+    Mini { hot: bool },
     /// egui's button frame (the entity info's).
     Framed,
     /// A [`veil`] when hovered or pressed, the selection's fill when lit (the title bar, the tabs).
@@ -359,6 +365,7 @@ impl IconButton {
                 let button = self.button(ui).frame(false);
                 if inert { ui.add(button.sense(egui::Sense::hover())) } else { ui.add_enabled(enabled, button) }
             }
+            Look::Mini { hot } => self.mini(ui, hot),
             Look::Framed => self.framed(ui),
             Look::Veil => self.veiled(ui),
             Look::Bar => self.bar(ui),
@@ -382,6 +389,22 @@ impl IconButton {
         let ink = self.ink.unwrap_or_else(|| ui.visuals().text_color());
         let image = egui::Image::new(self.icon).fit_to_exact_size(egui::Vec2::splat(self.glyph)).tint(ink);
         egui::Button::image(image).min_size(egui::Vec2::splat(self.side))
+    }
+
+    /// A [`Look::Mini`]: its icon alone, in the faint text's colour, the strong text's when it
+    /// or its row (`hot`) is hovered.
+    fn mini(self, ui: &mut egui::Ui, hot: bool) -> egui::Response {
+        let sense = if self.enabled { egui::Sense::click() } else { egui::Sense::hover() };
+        let (rect, response) = ui.allocate_exact_size(egui::Vec2::splat(self.side), sense);
+        let response = if self.enabled { response.on_hover_cursor(egui::CursorIcon::PointingHand) } else { response };
+        let visuals = ui.visuals();
+        let rest = visuals.weak_text_color().gamma_multiply(MINI_FAINT);
+        let mut ink = if self.enabled && (hot || response.hovered()) { visuals.strong_text_color() } else { rest };
+        if !self.enabled {
+            ink = ink.gamma_multiply(0.35);
+        }
+        egui::Image::new(self.icon).tint(ink).paint_at(ui, egui::Rect::from_center_size(rect.center(), egui::Vec2::splat(self.glyph)));
+        response
     }
 
     /// Drawn here, not as egui's button, which puts its image at the top left of a button larger
