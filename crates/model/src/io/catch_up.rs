@@ -10,7 +10,7 @@ pub(crate) type Step = fn(&mut Value);
 
 /// The steps, in order: `STEPS[n]` brings revision `n` to `n + 1`. A step is added, never
 /// changed nor removed, each with a file of its revision in the tests.
-const STEPS: &[Step] = &[typed_catalog];
+const STEPS: &[Step] = &[typed_catalog, spacing_and_margin];
 
 /// 0 → 1 (2026-11-30): the catalog's items typed by family then by type
 /// (docs/decisions/0064-material-standards-and-parts-list-groups.md). An item's `kind` becomes
@@ -45,6 +45,19 @@ fn typed_catalog(document: &mut Value) {
                 _ => {}
             }
             item.insert("type".to_owned(), Value::String(kind));
+        }
+    }
+}
+
+/// 1 → 2 (2026-12-02): a group's cutting settings name their common lengths alike for every
+/// type (docs/ui/parts-list.md): `kerf` becomes `spacing`, `trim` becomes `margin`.
+fn spacing_and_margin(document: &mut Value) {
+    let Some(groups) = document.get_mut("cutting").and_then(Value::as_array_mut) else { return };
+    for settings in groups.iter_mut().filter_map(|g| g.get_mut("settings").and_then(Value::as_object_mut)) {
+        for (old, new) in [("kerf", "spacing"), ("trim", "margin")] {
+            if let Some(v) = settings.remove(old) {
+                settings.insert(new.to_owned(), v);
+            }
         }
     }
 }
@@ -101,6 +114,18 @@ mod tests {
         assert_eq!(c["finishes"]["5"], json!({ "name": "Teinte", "color": [1, 2, 3], "type": "coat", "blend": "tint", "intensity": 0.5 }));
         assert_eq!(c["finishes"]["6"], json!({ "name": "Noyer verni", "color": [1, 2, 3], "type": "sequence", "coats": [5] }));
         assert_eq!(c["finishes"]["7"]["type"], "coat");
+    }
+
+    #[test]
+    fn spacing_and_margin_renamed() {
+        let mut document = json!({ "cutting": [
+            { "material": 2, "dim": "None", "settings": { "problem": "Bars", "kerf": 4.0, "trim": 5.0 } },
+            { "material": 3, "dim": "None", "settings": { "kerf": 2.0 } },
+        ]});
+        spacing_and_margin(&mut document);
+        let c = &document["cutting"];
+        assert_eq!(c[0]["settings"], json!({ "problem": "Bars", "spacing": 4.0, "margin": 5.0 }));
+        assert_eq!(c[1]["settings"], json!({ "spacing": 2.0 }));
     }
 
     #[test]

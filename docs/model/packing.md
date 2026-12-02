@@ -1,6 +1,6 @@
 # Cutting plans
 
-The solvers that lay lengths on bars and parts on sheets — guillotine cuts, kerf, trims,
+The solvers that lay lengths on bars and parts on sheets — guillotine cuts, spacing, margins,
 stages, several stocks at a cost, offcuts kept —, their lower bounds, the checker of every plan
 and the bench that measures them live in a repository of their own:
 [skraft-app/skraft-packing](https://github.com/skraft-app/skraft-packing). How they work:

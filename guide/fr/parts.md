@@ -75,9 +75,10 @@ d'abord les réglages du plan de ce groupe :
   panneau » ou les « Chutes de barre » : gratuites, elles sont utilisées en premier. Leurs
   tailles se tapent d'un trait, comme `1850x900x2` : la longueur, la largeur, la quantité ; la
   touche `+` passe à une nouvelle ligne, `-` retire celle-ci ;
-- l'onglet « Configuration » : le « Trait de scie », le « Rognage » des bords, pour la guillotine
-  le nombre d'« Étages » de coupes et le sens des « Premières coupes », puis les « Chutes
-  gardées » : « Toutes », « Au moins » une taille, ou « Aucune ».
+- l'onglet « Configuration » : l'« Espacement » entre les pièces (le trait de scie), la
+  « Marge » aux bords (le rognage), pour la guillotine le nombre d'« Étages » de coupes et le
+  sens des « Premières coupes », puis les « Chutes gardées » : « Toutes », « Au moins » une
+  taille, ou « Aucune ».
 
 Le groupe garde ses réglages. Le menu « Préréglages » les enregistre dans « Mes valeurs par
 défaut », que reprend un groupe qui n'a pas les siens, ou dans un préréglage nommé (« Scie sur

@@ -187,6 +187,7 @@ The steps so far:
 | Revision | Date | What it brings older files through |
 |---|---|---|
 | 1 | 2026-11-30 | The catalog's items typed by family then by type ([decision 0064](../decisions/0064-material-standards-and-parts-list-groups.md)): `kind` → `type`, what the type does not hold dropped |
+| 2 | 2026-12-02 | A group's cutting settings name their common lengths alike for every type: `kerf` → `spacing`, `trim` → `margin` |
  **Why:** a counter tells apart what the content cannot (a field keeping its name and
 changing its meaning); steps on the JSON keep the older shapes out of the model.
 

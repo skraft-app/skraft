@@ -1,6 +1,6 @@
 //! The cutting plan's box (docs/ui/parts-list.md#a-groups-cutting-plan, decisions 0066, 0067):
 //! a group's settings asked before its plan is computed — its problem type, then « Coupe » (the
-//! saw's kerf, the trim, the type's own) and « Stock » (the material's formats offered and how
+//! spacing and the margin, the type's own) and « Stock » (the material's formats offered and how
 //! many, a sheet's strips' bars, the offcuts on the shelf) —, its presets in its header.
 //! « Calculer » keeps them as the group's and shows its plan; the plan's « Relancer » opens it
 //! again.
@@ -22,10 +22,10 @@ impl Preset for CuttingSettings {
     /// A group's stock is the project's: its material's formats, its strips' bars, its shelf.
     const PROJECT_KEYS: &'static [&'static str] = &["formats", "lengths", "offcuts"];
 
-    /// A panel saw's (decision 0063): a 3.2 mm kerf and a 10 mm trim, or ⅛″ and ½″.
+    /// A panel saw's (decision 0063): a 3.2 mm spacing (its kerf) and a 10 mm margin, or ⅛″ and ½″.
     fn origin(units: &Units) -> Self {
         if crate::presets::imperial(units) {
-            CuttingSettings { kerf: 3.175, trim: 12.7, ..CuttingSettings::default() }
+            CuttingSettings { spacing: 3.175, margin: 12.7, ..CuttingSettings::default() }
         } else {
             CuttingSettings::default()
         }
@@ -44,8 +44,8 @@ enum Stock {
 /// The texts of the box's fields, as typed: numbers in the document's unit.
 #[derive(Default)]
 struct Texts {
-    kerf: String,
-    trim: String,
+    spacing: String,
+    margin: String,
     guillotine_keep: [String; 2],
     bars_keep: String,
     /// How the offcuts are kept, as chosen: « Au moins » stays chosen at 0.
@@ -135,8 +135,8 @@ impl Dialog {
         let use_of = |f: &[f64; 2]| settings.formats.iter().find(|u| same(u.size, *f)).copied();
         let g = settings.guillotine.keep.unwrap_or([0.0, 0.0]);
         self.texts = Texts {
-            kerf: n(settings.kerf),
-            trim: n(settings.trim),
+            spacing: n(settings.spacing),
+            margin: n(settings.margin),
             guillotine_keep: g.map(some),
             bars_keep: some(settings.bars.keep.unwrap_or(0.0)),
             keep_modes: [keep_mode(settings.guillotine.keep.map(|[a, b]| a.max(b))), keep_mode(settings.bars.keep)],
@@ -169,10 +169,10 @@ impl Dialog {
     /// The settings the box says, when every field shown reads: what is not shown (the other
     /// type's, an unused format's quantity) never stops it, as it could not be seen.
     fn read(&self, units: &Units) -> Option<CuttingSettings> {
-        let (kerf, trim, guillotine, bars) = self.read_config(units)?;
+        let (spacing, margin, guillotine, bars) = self.read_config(units)?;
         let (formats, lengths, offcuts) = self.read_material(units)?;
         let problem = self.settings.problem;
-        let read = CuttingSettings { problem, kerf, trim, guillotine, bars, formats, lengths, offcuts };
+        let read = CuttingSettings { problem, spacing, margin, guillotine, bars, formats, lengths, offcuts };
         read.is_valid().then_some(read)
     }
 
@@ -192,7 +192,7 @@ impl Dialog {
             Keep::AtLeast => length(&t.bars_keep, units).map(Some),
         };
         let keep = if s.problem == Problem::Bars { keep? } else { keep.unwrap_or(s.bars.keep) };
-        Some((length(&t.kerf, units)?, length(&t.trim, units)?, guillotine, Bars { keep }))
+        Some((length(&t.spacing, units)?, length(&t.margin, units)?, guillotine, Bars { keep }))
     }
 
     /// « Matériau » as read: the formats, the strips' bars, the shelf.
@@ -303,7 +303,7 @@ impl Dialog {
         }
     }
 
-    /// « Configuration »: the saw's kerf and trim, then the plan's settings, the type's own.
+    /// « Configuration »: the spacing and the margin, then the plan's settings, the type's own.
     fn config_tab(&mut self, ui: &mut egui::Ui, units: &Units, unit: &str) {
         let number = |f: &mut Form, salt: &str, label: String, text: &mut String| {
             let id = egui::Id::unique("cutting.field").with(salt);
@@ -314,8 +314,8 @@ impl Dialog {
         let Dialog { settings, texts, .. } = self;
         form(ui, |f| {
             f.section(&t!("cutting.section.saw"));
-            number(f, "kerf", t!("cutting.kerf"), &mut texts.kerf);
-            number(f, "trim", t!("cutting.trim"), &mut texts.trim);
+            number(f, "spacing", t!("cutting.spacing"), &mut texts.spacing);
+            number(f, "margin", t!("cutting.margin"), &mut texts.margin);
             f.section(&t!("cutting.section.plan"));
             match settings.problem {
                 Problem::Guillotine => {
@@ -526,7 +526,7 @@ mod tests {
         let mut p = Presets::default();
         let mine = CuttingSettings {
             problem: Problem::Bars,
-            kerf: 4.0,
+            spacing: 4.0,
             offcuts: vec![ShelfOffcut { size: [900.0, 400.0], copies: 1 }],
             ..CuttingSettings::default()
         };
@@ -534,11 +534,11 @@ mod tests {
         let group =
             CuttingSettings { lengths: vec![FormatUse { size: [2000.0, 0.0], off: false, copies: None }], ..CuttingSettings::default() };
         let Handled::Fill(s) = p.handle(PresetEvent::Restore(Source::Named("Scie".into())), &group, &units) else { panic!() };
-        assert_eq!((s.problem, s.kerf), (Problem::Bars, 4.0));
+        assert_eq!((s.problem, s.spacing), (Problem::Bars, 4.0));
         assert!(s.offcuts.is_empty(), "the group's shelf, not the preset's");
         assert_eq!(s.lengths, group.lengths);
         let inches = Units { length: skraft_model::LengthUnit::Inch, ..units };
-        assert_eq!(p.mine::<CuttingSettings>(&inches).trim, 12.7);
+        assert_eq!(p.mine::<CuttingSettings>(&inches).margin, 12.7);
     }
 
     /// The box on a sheet of two formats.
