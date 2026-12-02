@@ -2368,7 +2368,6 @@ action_box:
 cutting:
   title: "Calepinage"
   run: "Calculer"
-  edit_material: "Modifier la matière"
   bad_value: "Une valeur ne peut pas être lue"
   tab:
     material: "Matériau"

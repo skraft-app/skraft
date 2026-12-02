@@ -81,7 +81,7 @@ pub enum Answer {
     Cancel,
     /// Compute the plan on these settings.
     Run(CuttingSettings),
-    /// « Modifier la matière »: the box closes, the material chosen.
+    /// « Ajouter une taille » in a format's menu: the box closes, the material chosen.
     EditMaterial,
     /// The presets' menu decided this, on the box's settings now.
     Preset(PresetEvent, CuttingSettings),
@@ -245,7 +245,6 @@ impl Dialog {
         let mut menu = std::mem::take(&mut self.menu);
         let (answer, event) = ActionBox::new(ID, t!("cutting.title"), t!("cutting.run"))
             .subject(self.subject.clone())
-            .side(t!("cutting.edit_material"))
             .guide("parts")
             .tabs(tabs)
             .command()
@@ -270,9 +269,8 @@ impl Dialog {
             return Answer::Preset(event, self.current(units));
         }
         match answer {
-            BoxAnswer::Open => Answer::Open,
+            BoxAnswer::Open | BoxAnswer::Side => Answer::Open,
             BoxAnswer::Cancel => Answer::Cancel,
-            BoxAnswer::Side => Answer::EditMaterial,
             BoxAnswer::Run => match read {
                 Some(s) => Answer::Run(s),
                 None => Answer::Open,

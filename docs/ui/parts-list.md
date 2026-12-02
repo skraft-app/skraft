@@ -118,8 +118,8 @@ and a 10 mm trim, ⅛″ and ½″ in inches):
   laid by their length);
 - **« Matériau »**: « Panneaux standards » (« Barres standards » for a profile), one row a
   format of the material used, every one at first, picked among those left (`cutting:formats`),
-  with how many there are (empty for as many as needed), « Ajouter une taille… » going to the
-  material as « Modifier la matière » does; for a sheet cut as bars, its « Barres standards »
+  with how many there are (empty for as many as needed), « Ajouter une taille… » choosing the
+  material and closing the box; for a sheet cut as bars, its « Barres standards »
   instead, lengths typed (`cutting:lengths`); then « Chutes de panneau » or « Chutes de barre »,
   each its size and quantity (1 when empty), free and used first (`cutting:offcuts`). An offcut
   of a sheet cut as bars needs no width;
@@ -136,8 +136,7 @@ The handles of the lists of sizes are `size_list`'s: `<id>:<row>:<cell>`, `<id>:
 Its fields are typed in the document's unit, exact; one shown that does not read is outlined in red,
 its tab marked, and greys « Calculer »; the line above the buttons says so.
 **« Calculer »** (`cutting.ok`) sets the group's settings when they changed
-(`Operation::SetCutting`) and its plan slides in, or is computed again in place; **« Modifier
-la matière »** chooses the material and closes the box. Its « Préréglages » keep everything but
+(`Operation::SetCutting`) and its plan slides in, or is computed again in place. Its « Préréglages » keep everything but
 the stock (`PROJECT_KEYS`: the formats, the strips' bars, the shelf).
 
 Its plan **slides over the list** from the right in 0.2 s, as
