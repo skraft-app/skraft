@@ -37,7 +37,7 @@ pub(crate) fn kind_label(kind: MaterialKind) -> String {
 /// A material picked among those `keep` lets through (`none` first, the word agreeing with the
 /// row's: « Aucun » matériau, « Aucune » finish), framed as a [`framed_field`]: its name and
 /// a downward triangle. `Some(choice)` when it changed.
-pub(super) fn material_choice(
+pub(crate) fn material_choice(
     ui: &mut egui::Ui,
     doc: &Document,
     salt: (&str, Id),
@@ -62,6 +62,19 @@ pub(crate) fn material_choice_titled(
     item_choice(ui, doc, salt, None, width, keep, (title, false))
 }
 
+/// A part's material's type icon, before its swatch in a list (OpenCutList's); none for a
+/// covering's or a finish's.
+pub(crate) fn kind_icon(kind: MaterialKind) -> Option<egui::ImageSource<'static>> {
+    use crate::kit::icons::{KIND_GENERIC, KIND_PROFILE, KIND_SHEET, KIND_SOLID};
+    match kind {
+        MaterialKind::Generic => Some(KIND_GENERIC),
+        MaterialKind::Solid => Some(KIND_SOLID),
+        MaterialKind::Sheet => Some(KIND_SHEET),
+        MaterialKind::Profile => Some(KIND_PROFILE),
+        _ => None,
+    }
+}
+
 /// [`material_choice`]'s field and menu: `empty` the text shown for none, and whether it is
 /// offered.
 fn item_choice(
@@ -83,27 +96,39 @@ fn item_choice(
         Some(id) => materials::paint_material(ui, doc, r, id, 2.0),
         None => materials::paint_none(ui, r, ui.visuals().weak_text_color(), 2.0),
     };
+    // A part's materials: each its type's icon before its swatch, as OpenCutList's list.
+    let items: Vec<(Id, &skraft_model::Material)> = doc.materials().filter(|(_, m)| keep(m)).collect();
+    let icons = !items.is_empty() && items.iter().all(|(_, m)| kind_icon(m.kind()).is_some());
+    let icon_of = |item: Option<Id>| item.and_then(|id| doc.material(id).ok()).and_then(|m| kind_icon(m.kind()));
     // Laid out as the label beside it (`field_label`): level with it.
     ui.vertical(|ui| {
         let mut picked = current;
         let mut list = crate::kit::widgets::ChoiceList::new(salt, name(current)).width(width);
         // The choice's swatch first, as its menu row shows it (not for a title: nothing chosen).
         if offer_none {
+            if icons && let Some(icon) = icon_of(current) {
+                list = list.icon(icon);
+            }
             list = list.lead(move |ui, r| swatch(ui, r, current));
         }
         list.show(ui, |list| {
             // Each row its swatch where the menus' check boxes go: full width, the names lined up.
-            let mut row = |item: Option<Id>, label: &str| {
+            let mut row = |list: &mut crate::kit::widgets::Choices<'_>, item: Option<Id>, label: &str| {
                 let lead = crate::kit::style::menu_mark(move |ui, r, _| swatch(ui, r, item));
-                if list.item_lead(picked == item, lead, label) {
+                let on = picked == item;
+                let clicked = if icons { list.item_marks(on, icon_of(item), lead, label) } else { list.item_lead(on, lead, label) };
+                if clicked {
                     picked = item;
                 }
             };
             if offer_none {
-                row(None, &empty);
+                row(list, None, &empty);
+                if !items.is_empty() {
+                    list.separator();
+                }
             }
-            for (id, m) in doc.materials().filter(|(_, m)| keep(m)) {
-                row(Some(id), &m.name);
+            for (id, m) in &items {
+                row(list, Some(*id), &m.name);
             }
         });
         (picked != current).then_some(picked)

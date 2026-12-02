@@ -186,7 +186,8 @@ stay, to look into an assembly or a part without entering it.
 
 The entity info shows the selection, whatever it is: an assembly or a part — first its
 definition's rows (name, source — « Provenance »: « Fabriqué », « Acheté », « Existant »,
-[Parts list](parts-list.md#rows) —, material, finish, dimensions), then under a separator
+[Parts list](parts-list.md#rows) —, material, finish, dimensions, then « Modifier… », its box:
+[A part's box](parts-list.md#a-parts-box)), then under a separator
 the occurrence's own (« Exemplaire », position) —, a guide, and a part open, the body or group
 selected in it — its name as the navigator gives it (« Extrusion 3 »), blank or machining (read
 only: the sign is toggled in the navigator), failed or empty, its solid's size, how many bodies
@@ -257,7 +258,9 @@ In `apps/skraft/src/kit/widgets.rs`:
   floating bars' (the view bar, the quick tools): it senses drags even when it cannot run, so it
   is dimmed rather than disabled. `natural` keeps an icon's own colours (the app's mark in the
   compact title bar); `inert`, a `Plain` one only tells, neither clicked nor dimmed (a linked
-  body's sign).
+  body's sign). `Mini { hot }`, a table row's mini-tool, OpenCutList's: no frame, its icon
+  fainter than the faint text, the strong text's when hovered or while its row is (`hot`: the
+  tool a click on the row runs; the parts list's).
 - **`TextButton`**, the one text button: egui's framed button, an icon before its label when it
   has one (« + Nouvelle propriété »), a chevron after it when it opens a menu (`menu`:
   « Préréglages »), enabled or not, lit (a toggle on: a gesture's modifier
@@ -316,18 +319,20 @@ In `apps/skraft/src/kit/widgets.rs`:
   side by side elsewhere too (the theme in the preferences, the view framer's directions and
   lens). A segment can be disabled (`Segment::enabled`): dimmed, its tip saying why.
 - **A block of a list of groups** (`block.rs`): **`band_block`**, square cornered, framed on the cards' ground, a
-  band of a colour, if any, down its left edge (a group's category), its title row on a fainter ground,
-  then its body; its `BlockLook`: `Plain`, `Dimmed` (a group hidden: half opaque, its title
+  band of a colour, if any, down its left edge (a group's category), its title row on a fainter ground
+  closed by a line in the outline's colour, then its body; its `BlockLook`: `Plain`, `Dimmed` (a group hidden: half opaque, its title
   alone), `Strong` (its title row on the theme's dark, the title bar's ground and text, `style::title_bar_colors`: the block heading the others); the band against the title and the body, no gap; a button in a title on the cards' ground, the title's being a button's at rest (`style::buttons_on_band`, a modal box's band too); the parts
   list's groups and summary ([Parts list](parts-list.md)).
 - **The choices among values listed** (`choice.rs`): **`ChoiceList`**, the one drop-down list,
   framed as the fields (their ground, their outline telling hovered and open, their height),
   the value shown in it (« — » for none), the kit's chevron at its right end; its values in a
   menu of the app's style, at least as wide (`keep_open` for a list of check boxes, the
-  journal's « Quoi »; `lead`, a mark before the value, a material's swatch; `rich`, the value
+  journal's « Quoi »; `lead`, a mark before the value, a material's swatch; `icon`, an icon
+  before that mark, a material's type's; `rich`, the value
   laid out in parts of their own weights and inks, a standard « **18 mm** | 2500 mm x 1250 mm »),
   added by `item`,
-  `item_lead`, `value`, `option` (greyed or not, its label laid out or not; what it does in a note under the values, the value pointed at's, else the chosen one's, wrapped within the list's width as the ribbon's menus' note: no tip over the next values), `check` and `separator`; `handle`, the list published as a named handle, its values as `<handle>:<k>` in their order (checks and separators not counted); `choice_field`, a
+  `item_lead`, `item_marks` (an icon, its room kept when none, then a mark: a part's materials,
+  their types' icons and swatches), `value`, `option` (greyed or not, its label laid out or not; what it does in a note under the values, the value pointed at's, else the chosen one's, wrapped within the list's width as the ribbon's menus' note: no tip over the next values), `check` and `separator`; `handle`, the list published as a named handle, its values as `<handle>:<k>` in their order (checks and separators not counted); `choice_field`, a
   `ChoiceList` among texts (`choice_field_handled`: with a handle). **`choice_item`**, a value's row, lit when chosen, in those lists
   and in a menu (the tabs' ⋯).
   **Why:** in a card or a box a list is read as a value, like the fields beside it; egui's
@@ -340,7 +345,9 @@ In `apps/skraft/src/kit/widgets.rs`:
   « Préréglages » menu and « Aide » at the title's right end, tabs, a side button, « Annuler » and
   the action's —; **`PresetMenu`**, that menu (restore, save into, new, rename, delete), the
   name or confirmation it needs asked in a box over the action's.
-- **`ModalBox`** (`modal.rs`), the frame of every modal box ([Modal boxes](#modal-boxes)).
+- **`ModalBox`** (`modal.rs`), the frame of every modal box ([Modal boxes](#modal-boxes)):
+  shown at once, its backdrop alone fading in (0.15 s; a form fading in showed its fields'
+  frames late).
 - **`confirm_buttons`**, the buttons closing a modal box: its main one, filled, then the one
   cancelling; Enter and Esc stay the box's.
 - **`tree_row`** and the drag ghost, the rows of the navigators and the lists; **`tree_line`**,

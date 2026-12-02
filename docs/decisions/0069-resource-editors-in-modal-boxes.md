@@ -1,6 +1,6 @@
 # A material and a part are edited in a box of their own, opened from anywhere
 
-- Status: proposed (2026-12-02; steps 1 and 2 built)
+- Status: accepted (2026-12-02; steps 1 to 3 built)
 - Design: [Materials catalog](../ui/catalog.md), [Components library](../ui/components-library.md),
   [Interface](../ui/interface.md#modal-boxes)
 
@@ -60,7 +60,14 @@ once in the entity info.
 2. The parts list's groups and a cutting plan's title bar open it. Built: a pencil, as
    OpenCutList's mini-tool, in the summary's rows, the blocks' titles and the plan's title bar
    (`kit::icons::EDIT`).
-3. The part's box, from the library, the entity info and the parts list's rows.
+3. The part's box, from the library, the entity info and the parts list's rows. Built: one box
+   for a part and an assembly (no material nor finish), OpenCutList's « Générales » — a view of
+   it on top (turned, moved and zoomed as the 3D view, its views' buttons), its name, material,
+   finish, source, description and URL (optional, `SetComponentNotes`), its properties on a
+   page —; badges, per part attributes (grain, allowances, layers) and editing several parts
+   at once later. The material list as OpenCutList's, without « Créer… ». The parts list
+   reversed, as OpenCutList's: a row clicked opens the box, its pencil too, a row hovered marks
+   its parts in the view; **the 3D selection filters the list**, which selects nothing any more.
 
 ## Alternatives
 
@@ -86,3 +93,11 @@ once in the entity info.
 - A texture picked while the box is open goes to the draft of the item it was picked for.
 - The materials made by « + » no longer take colours in turn: the box's starts as a wood's
   (`NEW_COLOR`), changed there.
+- The parts list selects nothing: a row clicked opens the part's box, and the 3D selection
+  filters the list (its quantities, groups and plans the selection's), as OpenCutList's list of
+  a selection. A part bought is an article, as an assembly bought.
+- The library's double-click opens the box, as the materials'; F2 or the menu rename.
+- The thumbnails draw one picture more, the box's view, on the box's ground
+  (`Thumbnails::preview`, `framed_camera`'s framing direction and pan); the kit grew
+  `Look::Mini`, `ChoiceList::icon` and `item_marks`, the material types' icons, and modal boxes
+  shown at once, their backdrop alone fading in.

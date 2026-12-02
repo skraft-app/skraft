@@ -127,7 +127,7 @@ pub fn tools(ui: &mut egui::Ui, group: &Group, actions: &mut Vec<Action>) -> boo
             actions.push(Action::OpenCutting(*material, *dim));
         }
     }
-    super::table::edit(ui, group, "parts_list_plan:edit".to_owned(), actions);
+    super::table::edit(ui, group, "parts_list_plan:edit".to_owned(), None, actions);
     close
 }
 
@@ -350,7 +350,7 @@ impl Sheets<'_> {
                 }
                 let hover = hover.on_hover_text(format!("{letter} · {}", row.name));
                 if hover.clicked() {
-                    actions.push(Action::SelectParts(row.paths.clone()));
+                    actions.push(Action::EditComponent(row.component));
                 }
             }
             ui.add_space(12.0);
@@ -449,7 +449,7 @@ fn bars(
             painter.text(r.center(), egui::Align2::CENTER_CENTER, text, egui::FontId::proportional(11.0), v.strong_text_color());
             let hover = hover.on_hover_text(format!("{letter} · {}", row.name));
             if hover.clicked() {
-                actions.push(Action::SelectParts(row.paths.clone()));
+                actions.push(Action::EditComponent(row.component));
             }
         }
         ui.add_space(10.0);

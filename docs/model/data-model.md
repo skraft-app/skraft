@@ -22,10 +22,11 @@ Document
 ├─ materials  : Catalog — materials, coverings, finishes: Id → Material { name, color, props, spec } (spec: by family then type)
 └─ prop_defs  : key → PropDef — the properties' definitions (Properties)
 
-Component { id, name, named, kind, guides, behavior, props, source }
+Component { id, name, named, kind, guides, behavior, props, source, description, url }
   guides   : construction lines and circles in the component's axes (Tape measure and guides)
   behavior : how it is stretched — its cutters and locked axes (Stretch)
   source   = Made | Bought | Existing — what the parts list counts of it (Parts list)
+  description, url : what it is and where it comes from, optional (A part's box)
   kind     = Part     { defs, bodies, shape, failed, material, finish, coverings, faces }
                                                                     — a part (Bodies)
            | Assembly { occurrences: Vec<Occurrence>, links: Vec<Link> } — an assembly
@@ -90,6 +91,11 @@ Not yet: the cut list itself; the cut-list dimensions show in the entity info.
   the entity info (`Operation::SetSource`; never the model's), kept by the copies of the
   component. The paint tool and the materials are not concerned: what is inside an article or
   an existing component is painted and seen as anywhere else.
+- Its **description and URL**, OpenCutList's — what it is in the user's words, where it comes
+  from — are optional (empty: none, nothing in the file), set together
+  (`Operation::SetComponentNotes`, trimmed; changes in a row to one component one step), kept by
+  its copies (made unique, stretched). Edited in its box ([A part's
+  box](../ui/parts-list.md#a-parts-box)).
 
 ## Occurrences and transformation
 

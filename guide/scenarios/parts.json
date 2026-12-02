@@ -1,5 +1,5 @@
 {
-  "summary": "A small shelf with a top counted in the « Liste des pièces » workspace: sorted, a row selected (guide/fr/parts.md).",
+  "summary": "A small shelf with a top counted in the « Liste des pièces » workspace: sorted, filtered by the selection, a part's box (guide/fr/parts.md).",
   "steps": [
     { "note": "Two uprights, 18 thick, 300 deep, 800 high: one and its copy.",
       "call": "tool.input", "params": { "inputs": [{ "tool": "cuboid" }, { "click": { "at": [0, 0, 0] } }, { "vcb": "18;300" }, { "vcb": "800" }, { "tool": "select" }] } },
@@ -50,11 +50,19 @@
     { "call": "app.wait", "params": { "idle": true }, "window": true },
     { "shot": "parts-03-sorted", "around": "parts_list", "mark": ["parts_list_header:quantity"] },
 
-    { "note": "A row clicked: its three shelves selected in the view.",
-      "call": "ui.click", "params": { "where": { "handle": "parts_list_row:9" } }, "window": true },
+    { "note": "The three shelves selected in the view: the list counts them alone.",
+      "call": "components.select", "params": { "component": 9 }, "window": true },
     { "call": "app.wait", "params": { "idle": true }, "window": true },
     { "call": "app.state", "expect": { "/selection": [10, 11, 12] }, "window": true },
-    { "shot": "parts-04-selected", "around": "window" },
+    { "shot": "parts-04-selection", "around": "window" },
+    { "call": "context.select", "params": { "ids": [] }, "window": true },
+    { "call": "app.wait", "params": { "idle": true }, "window": true },
+    { "note": "A row clicked: the shelf's box, its 3D view on top.",
+      "call": "ui.click", "params": { "where": { "handle": "parts_list_row:9" } }, "window": true },
+    { "call": "app.wait", "params": { "idle": true }, "window": true },
+    { "shot": "parts-08-box", "around": "modal" },
+    { "call": "ui.click", "params": { "where": { "handle": "component_box.cancel" } }, "window": true },
+    { "call": "app.wait", "params": { "idle": true }, "window": true },
 
     { "note": "The groups: the 18 thick parts together, the top off standard, « Ajouter » beside it.",
       "call": "app.wait", "params": { "idle": true }, "window": true },

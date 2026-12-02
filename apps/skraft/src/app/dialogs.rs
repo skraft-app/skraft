@@ -205,6 +205,45 @@ impl SkraftApp {
         }
     }
 
+    /// Opens the box of the part or assembly `component` of the shown document
+    /// (docs/decisions/0069-resource-editors-in-modal-boxes.md).
+    pub(super) fn open_component(&mut self, component: skraft_model::Id) {
+        let Some(d) = self.docs.active() else { return };
+        self.component_box = crate::workspaces::common::dialogs::component::Dialog::edit(d.id, d.editor.document(), component);
+    }
+
+    /// A component's box: what its rows ask applied to its draft; « Valider » applies the
+    /// draft's operations to the document in one step.
+    pub(super) fn component_dialog(&mut self, ctx: &egui::Context) {
+        use crate::commands::Action;
+        use crate::workspaces::common::dialogs::component::Answer;
+        let Some(dialog) = &mut self.component_box else { return };
+        let Some(d) = self.docs.by_id_mut(dialog.doc) else {
+            self.component_box = None;
+            return;
+        };
+        let (answer, actions) = dialog.show(ctx, &mut self.viewport.thumbnails, &d.editor, &self.prefs.navigation);
+        // Its rows first: a field typed then Enter is kept before the box closes.
+        for action in actions {
+            if let Action::Apply(op) = action {
+                dialog.apply(op);
+            }
+        }
+        match answer {
+            Answer::Open => {}
+            Answer::Cancel => self.component_box = None,
+            Answer::Validate => {
+                if let Some(op) = dialog.operation() {
+                    let label = op.label();
+                    if let Err(e) = d.editor.apply(op) {
+                        self.toasts.push(Note::error(t!("notice.op_failed", op = label), e));
+                    }
+                }
+                self.component_box = None;
+            }
+        }
+    }
+
     /// « Empreindre »: the selection imprinted at once, else the tool; the kernel's answer opens
     /// the confirmation (`imprint_dialog`).
     pub(super) fn start_imprint(&mut self) {

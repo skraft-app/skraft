@@ -23,6 +23,8 @@ pub(crate) struct ChoiceList<'a, S> {
     width: Option<f32>,
     keep_open: bool,
     lead: Option<Lead<'a>>,
+    /// An icon before the mark (a material's type), as its row's [`Choices::item_marks`].
+    icon: Option<egui::ImageSource<'a>>,
     handle: Option<String>,
     /// The value shown, laid out (parts in their own weights and inks), over `shown`.
     rich: Option<egui::text::LayoutJob>,
@@ -31,7 +33,7 @@ pub(crate) struct ChoiceList<'a, S> {
 impl<'a, S: Hash + std::fmt::Debug> ChoiceList<'a, S> {
     /// Under the key `salt`, showing `shown` (the value chosen, or what stands for it).
     pub(crate) fn new(salt: S, shown: impl Into<String>) -> Self {
-        ChoiceList { salt, shown: shown.into(), width: None, keep_open: false, lead: None, handle: None, rich: None }
+        ChoiceList { salt, shown: shown.into(), width: None, keep_open: false, lead: None, icon: None, handle: None, rich: None }
     }
 
     /// Published as the handle `name` (docs/control-protocol.md#real-input-and-named-handles),
@@ -45,6 +47,12 @@ impl<'a, S: Hash + std::fmt::Debug> ChoiceList<'a, S> {
     /// its row's [`Choices::item_lead`] in the list.
     pub(crate) fn lead(mut self, paint: impl Fn(&egui::Ui, egui::Rect) + 'a) -> Self {
         self.lead = Some(Box::new(paint));
+        self
+    }
+
+    /// An icon before the value shown and its mark (a material's type), tinted as the text.
+    pub(crate) fn icon(mut self, icon: egui::ImageSource<'a>) -> Self {
+        self.icon = Some(icon);
         self
     }
 
@@ -94,6 +102,12 @@ impl<'a, S: Hash + std::fmt::Debug> ChoiceList<'a, S> {
         let chevron = egui::pos2(inner.right() - CHEVRON / 2.0 + 2.0, inner.center().y);
         crate::kit::icons::chevron(ui, chevron, CHEVRON, ink, 0.0);
         let mut left = inner.left();
+        if let Some(icon) = self.icon.clone() {
+            let side = crate::kit::style::MENU_MARK;
+            let r = egui::Rect::from_min_size(egui::pos2(left, inner.center().y - side / 2.0), egui::Vec2::splat(side));
+            egui::Image::new(icon).tint(ink).paint_at(ui, r);
+            left += side + ui.spacing().icon_spacing;
+        }
         if let Some(paint) = &self.lead {
             let side = crate::kit::style::MENU_MARK;
             paint(ui, egui::Rect::from_min_size(egui::pos2(left, inner.center().y - side / 2.0), egui::Vec2::splat(side)));
@@ -168,6 +182,25 @@ impl Choices<'_> {
     /// menus' check boxes go, the labels lined up; `on` when it is the one chosen: clicked?
     pub(crate) fn item_lead(&mut self, on: bool, lead: egui::Atom<'_>, label: impl Into<String>) -> bool {
         let r = self.ui.add(crate::kit::style::menu_item_lead(lead, label).selected(on));
+        self.publish(&r);
+        r.clicked()
+    }
+
+    /// A value with an icon (none: its room kept, the labels lined up) then a mark before its
+    /// label (a material's type, then its swatch), `on` when it is the one chosen: clicked?
+    pub(crate) fn item_marks(
+        &mut self,
+        on: bool,
+        icon: Option<egui::ImageSource<'_>>,
+        lead: egui::Atom<'_>,
+        label: impl Into<String>,
+    ) -> bool {
+        let icon = crate::kit::style::menu_mark(move |ui, r, ink| {
+            if let Some(icon) = icon.clone() {
+                egui::Image::new(icon).tint(ink).paint_at(ui, r);
+            }
+        });
+        let r = self.ui.add(egui::Button::new((icon, lead, label.into())).selected(on));
         self.publish(&r);
         r.clicked()
     }

@@ -17,7 +17,8 @@ pub(crate) enum BlockLook {
 }
 
 /// A block as wide as `ui`: square cornered, framed on the cards' ground, a band of `band` (if any) down
-/// its left edge (a group's category), its title row, then its body, as `look` says. The
+/// its left edge (a group's category), its title row — a line in the outline's colour under it
+/// —, then its body, as `look` says. The
 /// block's response, for scrolling to it.
 pub(crate) fn band_block(
     ui: &mut egui::Ui,
@@ -47,7 +48,7 @@ pub(crate) fn band_block(
         let shown = frame.show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.spacing_mut().item_spacing.y = 0.0;
-            egui::Frame::new().fill(title_fill).inner_margin(egui::Margin::symmetric(8, 4)).show(ui, |ui| {
+            let head = egui::Frame::new().fill(title_fill).inner_margin(egui::Margin::symmetric(8, 4)).show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 if let Some(ink) = title_ink {
                     ui.visuals_mut().override_text_color = Some(ink);
@@ -57,6 +58,10 @@ pub(crate) fn band_block(
                 ui.horizontal(title);
             });
             if !dimmed {
+                // Its title row closed by a line in the outline's colour, above the body.
+                let r = head.response.rect;
+                let stroke = visuals.widgets.noninteractive.bg_stroke;
+                ui.painter().hline(r.x_range(), r.bottom() - stroke.width / 2.0, stroke);
                 egui::Frame::new().inner_margin(egui::Margin::symmetric(4, 0)).show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     body(ui);

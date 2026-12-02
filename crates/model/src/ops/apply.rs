@@ -936,6 +936,12 @@ impl Document {
                 self.component_mut(*component)?.source = *source;
                 Ok(Outcome::default())
             }
+            Operation::SetComponentNotes { component, description, url } => {
+                let c = self.component_mut(*component)?;
+                c.description = description.trim().to_owned();
+                c.url = url.trim().to_owned();
+                Ok(Outcome::default())
+            }
             Operation::SetBehavior { component, behavior } => {
                 let behavior = behavior.clone().normalized();
                 if !behavior.is_valid() {

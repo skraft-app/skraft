@@ -8,7 +8,8 @@ code: [crates/tools/src/navigation.rs, crates/tools/src/editor/navigation.rs, cr
 Not every CAD program moves the camera with the same buttons: SketchUp orbits with the middle
 button, Fusion 360 pans with it, Onshape and Rhino orbit with the right one. Skraft lets you pick the habits of the program you come from, as
 FreeCAD's « navigation styles » do. You start from a preset and can change each gesture. The
-keyboard and the tools' modifiers stay Skraft's own.
+keyboard and the tools' modifiers stay Skraft's own. A part's box's view moves by them too
+([A part's box](parts-list.md#a-parts-box)), its left button turning it.
 
 Decision record: [Navigation styles: presets of other programs, each gesture editable](../decisions/0026-navigation-styles-presets.md)
 

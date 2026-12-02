@@ -153,7 +153,7 @@ impl Editor {
     }
 
     /// The occurrences `paths` (from the root) selected, those under the active context: as
-    /// [`Editor::select_occurrences_of`] does (the parts list's rows, docs/ui/parts-list.md).
+    /// [`Editor::select_occurrences_of`] does.
     pub fn select_occurrences(&mut self, paths: Vec<EntityPath>) {
         if self.library_disabled() {
             return;

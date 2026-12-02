@@ -675,3 +675,31 @@ fn a_materials_description_and_url_are_optional_and_kept_in_the_file() {
     h.undo();
     assert_eq!(h.document().material(oak).unwrap().description, "");
 }
+
+#[test]
+fn a_components_description_and_url_are_optional_kept_in_the_file_and_by_its_copies() {
+    let mut h = History::new(Document::new());
+    let root = h.document().root();
+    let a = h
+        .apply(Operation::AddPrimitive { context: root, primitive: cube(DVec3::ZERO, 10.0), placement: DAffine3::IDENTITY, material: None })
+        .unwrap()
+        .created[0];
+    h.apply(Operation::Duplicate { context: root, entities: vec![a], transform: DAffine3::from_translation(DVec3::X * 20.0) }).unwrap();
+    let occurrences = h.document().assembly(root).unwrap().occurrences().iter().map(|o| (o.id, o.component)).collect::<Vec<_>>();
+    let part = occurrences[0].1;
+    assert!(!h.document().to_json().unwrap().contains("\"description\""), "none given: nothing in the file");
+    let notes =
+        |description: &str, url: &str| Operation::SetComponentNotes { component: part, description: description.into(), url: url.into() };
+    h.apply(notes(" Tablette du haut ", " https://example.com/plans ")).unwrap();
+    let c = h.document().component(part).unwrap();
+    assert_eq!((c.description.as_str(), c.url.as_str()), ("Tablette du haut", "https://example.com/plans"));
+    let doc = Document::from_file(&h.document().to_file().unwrap()).unwrap();
+    assert_eq!(doc.component(part).unwrap().description, "Tablette du haut", "saved");
+    h.apply(Operation::MakeUnique { context: root, occurrence: occurrences[1].0 }).unwrap();
+    let copy = h.document().assembly(root).unwrap().occurrence(occurrences[1].0).unwrap().component;
+    assert_eq!(h.document().component(copy).unwrap().url, "https://example.com/plans", "copied");
+    // Typed in a row: one step.
+    h.apply(notes("Tablette", "")).unwrap();
+    h.undo();
+    assert_eq!(h.document().component(part).unwrap().description, "Tablette du haut");
+}

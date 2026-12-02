@@ -238,6 +238,7 @@ pub fn info(ui: &mut egui::Ui, editor: &Editor, name: &str, actions: &mut Vec<Ac
                     }
                 }
             });
+            edit_button(ui, c.id, actions);
             // The definition's rows above, the occurrence's own below.
             ui.separator();
             info_grid_salted(ui, "info_occurrence").show(ui, |ui| {
@@ -378,6 +379,17 @@ fn component_info(ui: &mut egui::Ui, editor: &Editor, id: Id, actions: &mut Vec<
             ui.end_row();
         }
     });
+    edit_button(ui, c.id, actions);
+}
+
+/// « Modifier… » under a part's or an assembly's first rows: its box, the rest of it
+/// (docs/decisions/0069-resource-editors-in-modal-boxes.md).
+fn edit_button(ui: &mut egui::Ui, component: Id, actions: &mut Vec<Action>) {
+    let edit = crate::kit::widgets::TextButton::new(format!("{}…", t!("panel.entity_info.edit"))).show(ui);
+    crate::kit::handles::publish(|| "info:component_edit".to_owned(), edit.rect);
+    if edit.clicked() {
+        actions.push(Action::EditComponent(component));
+    }
 }
 
 /// The model, chosen (the navigator's first row clicked): its name (`name`, its file's), its

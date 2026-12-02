@@ -117,6 +117,8 @@ impl Document {
             behavior: Behavior::default(),
             props: Props::default(),
             source: Source::Made,
+            description: String::new(),
+            url: String::new(),
         };
         Document {
             components: BTreeMap::from([(root, Arc::new(c))]),

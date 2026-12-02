@@ -36,7 +36,8 @@ impl Content {
         Content::of(doc, doc.root())
     }
 
-    fn of(doc: &Document, component: Id) -> Content {
+    /// What `component` of `doc` draws, in its own axes.
+    pub fn of(doc: &Document, component: Id) -> Content {
         let mut parts: Vec<PartPlaces> = Vec::new();
         let mut count = 0;
         // Each part in its own material.
@@ -107,6 +108,33 @@ pub struct Thumbnails {
     tick: u64,
     /// A hash of the theme's colours a thumbnail is drawn in ([`Thumbnails::set_theme`]).
     theme: u64,
+    /// The view of a component's box ([`Thumbnails::preview`]).
+    preview: Preview,
+}
+
+/// The view of a component's box (docs/decisions/0069-resource-editors-in-modal-boxes.md): one
+/// picture, turned and zoomed, drawn again when what it shows or how changes.
+#[derive(Default)]
+struct Preview {
+    want: Option<PreviewWant>,
+    /// Its picture, its texture and the key it was drawn at.
+    shown: Option<(skraft_render::Picture, egui::TextureId, u64)>,
+    /// Asked for since the last frame: else the box closed, its texture freed.
+    asked: bool,
+}
+
+/// The view asked for: its content, the direction it looks from and the one its scale frames it
+/// from, its zoom (1: framed on its box), its size in pixels, its ground (linear RGB).
+pub struct PreviewWant {
+    pub content: Rc<Content>,
+    pub eye: glam::DVec3,
+    pub framed: glam::DVec3,
+    pub zoom: f64,
+    /// How far it is moved across the picture, in its widths and heights (down positive).
+    pub pan: glam::DVec2,
+    pub ground: [f32; 3],
+    pub size: [u32; 2],
+    key: u64,
 }
 
 impl Thumbnails {
@@ -151,7 +179,58 @@ impl Thumbnails {
 
     /// Are thumbnails waiting to be drawn?
     pub fn pending(&self) -> bool {
-        !self.wanted.is_empty()
+        !self.wanted.is_empty() || self.preview.want.is_some()
+    }
+
+    /// The box's view of `content` (shown by `editor`), looked at from the direction `eye`,
+    /// its scale framing it from `framed`, zoomed by `zoom` and moved by `pan`, `size` pixels, on `ground`: the one
+    /// drawn before while a new one is due.
+    pub fn preview(
+        &mut self,
+        editor: &Editor,
+        content: Rc<Content>,
+        (eye, framed): (glam::DVec3, glam::DVec3),
+        (zoom, pan): (f64, glam::DVec2),
+        size: [u32; 2],
+        ground: [f32; 3],
+    ) -> Option<egui::TextureId> {
+        self.preview.asked = true;
+        let key = key(editor, &content, self.theme, size[0]).map(|k| {
+            let mut h = std::hash::DefaultHasher::new();
+            (k, size[1], eye.to_array().map(f64::to_bits), framed.to_array().map(f64::to_bits), zoom.to_bits()).hash(&mut h);
+            pan.to_array().map(f64::to_bits).hash(&mut h);
+            ground.map(f32::to_bits).hash(&mut h);
+            h.finish()
+        });
+        let current = self.preview.shown.as_ref().is_some_and(|(_, _, k)| Some(*k) == key);
+        if let Some(key) = key.filter(|_| !current) {
+            self.preview.want = Some(PreviewWant { content, eye, framed, zoom, pan, ground, size, key });
+        }
+        self.preview.shown.as_ref().map(|(_, t, _)| *t)
+    }
+
+    /// The box's view asked for, to draw now (taken out).
+    pub fn take_preview(&mut self) -> Option<PreviewWant> {
+        self.preview.want.take()
+    }
+
+    /// The picture to draw the box's view into: its own again when of `size`.
+    pub fn preview_picture(&self, size: [u32; 2]) -> Option<&skraft_render::Picture> {
+        self.preview.shown.as_ref().filter(|(p, _, _)| p.size() == size).map(|(p, _, _)| p)
+    }
+
+    /// The box's view drawn as `w` asked, into `picture` shown as `texture` (none: its own
+    /// picture again). Returns the texture it replaces, to free.
+    pub fn preview_drawn(&mut self, w: &PreviewWant, new: Option<(skraft_render::Picture, egui::TextureId)>) -> Option<egui::TextureId> {
+        match new {
+            None => {
+                if let Some(s) = &mut self.preview.shown {
+                    s.2 = w.key;
+                }
+                None
+            }
+            Some((picture, texture)) => self.preview.shown.replace((picture, texture, w.key)).map(|(_, t, _)| t).filter(|t| *t != texture),
+        }
     }
 
     /// The thumbnails asked for, to draw now (taken out).
@@ -187,6 +266,13 @@ impl Thumbnails {
     pub fn evict(&mut self) -> Vec<egui::TextureId> {
         self.tick += 1;
         let mut freed = Vec::new();
+        // The box closed: its view goes.
+        if !std::mem::take(&mut self.preview.asked) {
+            self.preview.want = None;
+            if let Some((_, t, _)) = self.preview.shown.take() {
+                freed.push(t);
+            }
+        }
         if !self.dropped.is_empty() {
             let dropped = std::mem::take(&mut self.dropped);
             self.shown.retain(|(doc, _), t| {

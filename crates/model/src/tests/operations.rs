@@ -270,6 +270,14 @@ fn samples() -> Vec<Sample> {
             description: "Chêne blanc d'Amérique, quartier".into(),
             url: "https://example.com/chene-blanc".into(),
         },
+        |h| Operation::SetComponentNotes {
+            component: {
+                let a = board(h);
+                part_of(h, a)
+            },
+            description: "Bibliothèque du salon".into(),
+            url: "https://example.com/plans".into(),
+        },
         |h| Operation::SetCoat { material: material(h, "Teinte noyer", None), blend: BlendMode::Tint, intensity: 0.4 },
         |h| {
             let stain = material(h, "Teinte noyer", None);
