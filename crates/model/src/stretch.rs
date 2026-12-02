@@ -611,6 +611,7 @@ impl Document {
         let copy = self.insert_component(&src.name, src.named, src.kind);
         let c = self.component_mut(copy)?;
         (c.guides, c.behavior, c.props, c.source) = (src.guides, src.behavior, src.props, src.source);
+        (c.description, c.url) = (src.description, src.url);
         Ok(copy)
     }
 

@@ -416,6 +416,10 @@ pub enum Operation {
     SetBehavior { component: Id, behavior: Behavior },
     /// Where a part or an assembly comes from (docs/ui/parts-list.md#rows); never the model.
     SetSource { component: Id, source: Source },
+    /// Sets a part's or an assembly's description and URL, each optional (empty: none); changes
+    /// in a row to one component undo in one go
+    /// (docs/decisions/0069-resource-editors-in-modal-boxes.md).
+    SetComponentNotes { component: Id, description: String, url: String },
     /// Replaces the document's settings (display style, units).
     SetSettings(Settings),
     /// A new item of the catalog (docs/render/look.md): a material or a covering of `kind`, a
@@ -750,6 +754,7 @@ impl Operation {
             Operation::Stretch { .. } | Operation::StretchBodies { .. } => t!("operation.stretch"),
             Operation::SetBehavior { .. } => t!("operation.stretch_behavior"),
             Operation::SetSource { .. } => t!("operation.set_source"),
+            Operation::SetComponentNotes { .. } => t!("operation.set_component_notes"),
             Operation::SetProfile { .. } => t!("operation.set_profile"),
             Operation::Blend { blend: Blend::Round, .. } => t!("operation.round"),
             Operation::Blend { blend: Blend::Chamfer, .. } => t!("operation.chamfer"),
@@ -811,6 +816,7 @@ impl Operation {
             (Operation::SetSettings(_), Operation::SetSettings(_)) => true,
             (Operation::EditMaterial { material: a, .. }, Operation::EditMaterial { material: b, .. }) => a == b,
             (Operation::SetMaterialNotes { material: a, .. }, Operation::SetMaterialNotes { material: b, .. }) => a == b,
+            (Operation::SetComponentNotes { component: a, .. }, Operation::SetComponentNotes { component: b, .. }) => a == b,
             (Operation::SetCoat { material: a, .. }, Operation::SetCoat { material: b, .. }) => a == b,
             (Operation::SetMaterialSpec { material: a, .. }, Operation::SetMaterialSpec { material: b, .. }) => a == b,
             (Operation::SetMaterialRates { material: a, .. }, Operation::SetMaterialRates { material: b, .. }) => a == b,
