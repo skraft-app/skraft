@@ -31,7 +31,7 @@ const VIEW_BURST_GAP: f64 = 0.5;
 const ZOOM_DRAG_PX: f64 = 20.0;
 
 /// The buttons a navigation style may use, and egui's.
-const BUTTONS: [(Button, egui::PointerButton); 4] = [
+pub(crate) const BUTTONS: [(Button, egui::PointerButton); 4] = [
     (Button::Middle, egui::PointerButton::Middle),
     (Button::Right, egui::PointerButton::Secondary),
     (Button::Back, egui::PointerButton::Extra1),
@@ -1294,40 +1294,10 @@ impl Viewport {
                 continue;
             }
             let Some((bounds, batches)) = content_batches(renderer, &self.slots, scene, &w.content) else { continue };
-            let (view, proj) = thumbnail_camera(bounds, 1.0);
-            let [r, g, b, _] = theme.ui.view;
-            let frame = render::Frame {
-                view,
-                proj,
-                background: [r, g, b],
-                style: render::Style {
-                    face_front: rgb(theme.face_front),
-                    face_back: rgb(theme.face_back),
-                    edge: rgb(theme.edge),
-                    grid: rgb(theme.grid),
-                    palette: &self.palette,
-                    textures: &self.textures,
-                    overlays: &self.overlays,
-                    silhouettes: true,
-                    section: None,
-                    ..render::Style::default()
-                },
-                batches: &batches,
-                highlights: &[],
-                lines: &[],
-                axis_lines: &[],
-                faint_lines: &[],
-                boxes: &[],
-                overlay: &[],
-                hidden_lines: &[],
-                fills: &[],
-                grid: None,
-                axes: false,
-                axes_frame: DMat4::IDENTITY,
-                // Edges and silhouettes finer than the view's, at the thumbnail's small scale.
-                pixels_per_point: ppp * THUMBNAIL_EDGE_SCALE,
-                model_per_point: 1.0,
-            };
+            let (view, proj) = framed_camera(bounds, 1.0, ISO_EYE, ISO_EYE, 1.0, glam::DVec2::ZERO);
+            let colours = (&self.palette[..], &self.textures[..], &self.overlays[..]);
+            // Edges and silhouettes finer than the view's, at the thumbnail's small scale.
+            let frame = still_frame(theme, colours, view, proj, &batches, ppp * THUMBNAIL_EDGE_SCALE);
             let device = &state.device;
             if let Some(picture) = self.thumbnails.picture_for(&w, size) {
                 renderer.render_picture(device, &state.queue, &frame, picture);
@@ -1344,6 +1314,31 @@ impl Viewport {
         }
         let more = !rest.is_empty();
         self.thumbnails.defer(rest);
+        // The view of a component's box (decision 0069), at the view's scale.
+        if let Some(w) = self.thumbnails.take_preview()
+            && let Some((bounds, batches)) = content_batches(renderer, &self.slots, scene, &w.content)
+        {
+            let aspect = f64::from(w.size[0]) / f64::from(w.size[1].max(1));
+            let (view, proj) = framed_camera(bounds, aspect, w.eye, w.framed, w.zoom, w.pan);
+            let colours = (&self.palette[..], &self.textures[..], &self.overlays[..]);
+            let mut frame = still_frame(theme, colours, view, proj, &batches, ppp);
+            // On the box's ground: no frame of its own.
+            frame.background = w.ground;
+            let device = &state.device;
+            if let Some(picture) = self.thumbnails.preview_picture(w.size) {
+                renderer.render_picture(device, &state.queue, &frame, picture);
+                self.thumbnails.preview_drawn(&w, None);
+            } else {
+                let picture = renderer.new_picture(device, w.size);
+                renderer.render_picture(device, &state.queue, &frame, &picture);
+                let mut egui_renderer = state.renderer.write();
+                let texture = egui_renderer.register_native_texture(device, picture.display_view(), wgpu::FilterMode::Linear);
+                if let Some(old) = self.thumbnails.preview_drawn(&w, Some((picture, texture))) {
+                    egui_renderer.free_texture(&old);
+                }
+                ctx.request_repaint();
+            }
+        }
         if more {
             ctx.request_repaint();
         }
@@ -1603,25 +1598,84 @@ const SHEET_KEPT_BYTES: u64 = if cfg!(target_arch = "wasm32") { 64 << 20 } else 
 /// The time the thumbnails may take per frame (milliseconds): the others wait for the next.
 const THUMBNAIL_BUDGET_MS: f64 = 6.0;
 
-/// A thumbnail's camera: a parallel iso view from the front, right and above, framed tight on
-/// `bounds` (their corners' extent across the view, a margin around), `aspect` (width over
-/// height) the picture's.
-fn thumbnail_camera((lo, hi): (DVec3, DVec3), aspect: f64) -> (DMat4, glam::Mat4) {
-    let forward = DVec3::new(-1.0, 1.0, -1.0).normalize();
-    let right = forward.cross(DVec3::Z).normalize();
-    let up = right.cross(forward);
+/// Where a thumbnail looks from: the front, right and above (an iso view).
+pub const ISO_EYE: DVec3 = DVec3::new(1.0, -1.0, 1.0);
+
+/// The palette's colours, their textures and overlays, as [`render::Style`] takes them.
+type StillColours<'a> = (&'a [[f32; 4]], &'a [[f32; 4]], &'a [[f32; 4]]);
+
+/// A still picture's frame (a thumbnail, a box's view): the view's colours and palette, its
+/// meshes `batches` alone, its edges at `pixels_per_point`.
+fn still_frame<'a>(
+    theme: &Theme,
+    (palette, textures, overlays): StillColours<'a>,
+    view: DMat4,
+    proj: glam::Mat4,
+    batches: &'a [render::Batch],
+    pixels_per_point: f32,
+) -> render::Frame<'a> {
+    let [r, g, b, _] = theme.ui.view;
+    render::Frame {
+        view,
+        proj,
+        background: [r, g, b],
+        style: render::Style {
+            face_front: rgb(theme.face_front),
+            face_back: rgb(theme.face_back),
+            edge: rgb(theme.edge),
+            grid: rgb(theme.grid),
+            palette,
+            textures,
+            overlays,
+            silhouettes: true,
+            section: None,
+            ..render::Style::default()
+        },
+        batches,
+        highlights: &[],
+        lines: &[],
+        axis_lines: &[],
+        faint_lines: &[],
+        boxes: &[],
+        overlay: &[],
+        hidden_lines: &[],
+        fills: &[],
+        grid: None,
+        axes: false,
+        axes_frame: DMat4::IDENTITY,
+        pixels_per_point,
+        model_per_point: 1.0,
+    }
+}
+
+/// A still picture's camera: a parallel view looking from the direction `eye` (from `bounds`'
+/// centre), its scale the one framing `bounds` tight as seen from `framed` (their corners'
+/// extent across that view, a margin around) at `zoom` 1, closer above — turned about them, a
+/// box's view keeps its scale —, moved across the picture by `pan` (in its widths and heights,
+/// down positive); `aspect` (width over height) the picture's. Seen from straight
+/// above or below, the up of the picture is the model's Y.
+fn framed_camera((lo, hi): (DVec3, DVec3), aspect: f64, eye: DVec3, framed: DVec3, zoom: f64, pan: glam::DVec2) -> (DMat4, glam::Mat4) {
+    let basis = |eye: DVec3| {
+        let forward = -eye.normalize();
+        let right = if forward.cross(DVec3::Z).length() < 1e-6 { DVec3::X } else { forward.cross(DVec3::Z).normalize() };
+        (forward, right, right.cross(forward))
+    };
+    let (forward, right, up) = basis(eye);
+    let (_, fit_right, fit_up) = basis(framed);
     let center = (lo + hi) * 0.5;
     let (mut w, mut h, mut d) = (0.0f64, 0.0f64, 0.0f64);
     for i in 0..8 {
         let c =
             DVec3::new(if i & 1 == 0 { lo.x } else { hi.x }, if i & 2 == 0 { lo.y } else { hi.y }, if i & 4 == 0 { lo.z } else { hi.z })
                 - center;
-        w = w.max(c.dot(right).abs());
-        h = h.max(c.dot(up).abs());
+        w = w.max(c.dot(fit_right).abs());
+        h = h.max(c.dot(fit_up).abs());
         d = d.max(c.dot(forward).abs());
     }
-    let half = (w.max(h * aspect) * 1.12).max(1e-3);
+    let half = (w.max(h * aspect) * 1.12 / zoom.max(1e-3)).max(1e-3);
     let half_h = half / aspect;
+    // Panned: what it looks at moved across the picture by `pan`, in its widths and heights.
+    let center = center - right * (pan.x * 2.0 * half) + up * (pan.y * 2.0 * half_h);
     let eye = center - forward * (2.0 * d + half + 1.0);
     let view = glam::dcamera::rh::view::look_to_mat4(eye, forward, up);
     let dist = (center - eye).dot(forward);
@@ -2042,7 +2096,7 @@ impl Viewport {
         let content = crate::system::thumbnails::Content::model(editor.document());
         let (bounds, batches) = content_batches(renderer, &self.slots, editor.scene(), &content)?;
         let [w, h] = FILE_PICTURE;
-        let (view, proj) = thumbnail_camera(bounds, f64::from(w) / f64::from(h));
+        let (view, proj) = framed_camera(bounds, f64::from(w) / f64::from(h), ISO_EYE, ISO_EYE, 1.0, glam::DVec2::ZERO);
         let picture = renderer.new_picture(&state.device, FILE_PICTURE);
         let mut shot = |background: [f32; 3]| {
             let frame = render::Frame {
