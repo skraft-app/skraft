@@ -122,6 +122,14 @@ The cutting-plan solvers, `skraft-packing`, are a repository of their own
   commit**. Its known bugs are reproduced on SolidCore alone in
   `crates/kernel/tests/kernel/solidcore_quirks.rs`, each test asserting the bug is still there:
   run first on an upgrade.
+- Upstream moves by about a hundred pull requests a day. The branch `feature/solidcore-next`
+  follows it ahead of main, with the adaptations its API asks for, and
+  `scripts/solidcore-next.sh` tries a new revision there against main: build, quirk tests,
+  suite, STEP imports timed with the bodies they leave out. Run weekly, it keeps each
+  adaptation small and dates a regression to a few days of upstream commits. Main takes a
+  revision only once its measures are worth it.
+  *Why:* the API breaks are few and additive (four in a thousand commits); what costs, left to
+  pile up, is a change of behaviour found weeks late among hundreds of commits.
 - wasm: an 8 MiB stack (`.cargo/config.toml`) — SolidCore recurses legitimately and wasm has no
   guard page. Kernel panics cannot be caught in wasm (`panic = abort`): they are confined to the
   kernel's Web Worker ([The kernel](model/kernel.md)).
