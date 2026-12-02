@@ -28,6 +28,11 @@ crate's inside), its tests through the public API in its `tests/` folder, one bi
   worktrees) and not checked again: the `merge --no-ff` of a branch checked lands the same
   tree. `--full` runs everything whatever the diff; `--release`, before a version's tag, holds
   the guide's translations too ([User guide](guide.md#translations)).
+
+  The merge's tree is checked where the build cache is warm: the main worktree when it is on
+  `main`, else a worktree on `main` made with the cache (`scripts/new-worktree.sh merge-main
+  main`, removed, `main` kept, by `scripts/drop-worktree.sh merge-main`) — never a bare `git
+  worktree add`, which builds everything again (several minutes).
 - **On a pull request**: every check, in CI (`.github/workflows/checks.yml`), the guide's
   translations left to lag.
 
