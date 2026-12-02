@@ -69,6 +69,11 @@ icon!(MATERIALS, "materials");
 icon!(EYE, "eye");
 icon!(EYE_OFF, "eye_off");
 icon!(EDIT, "edit");
+// A part's material's type, before its swatch in a list (OpenCutList's type icons).
+icon!(KIND_GENERIC, "kind_generic");
+icon!(KIND_SOLID, "kind_solid");
+icon!(KIND_SHEET, "kind_sheet");
+icon!(KIND_PROFILE, "kind_profile");
 icon!(LOCK, "lock");
 icon!(UNLOCK, "unlock");
 icon!(ARROW_UP, "arrow_up");
