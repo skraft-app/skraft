@@ -11,7 +11,7 @@ use skraft_i18n::t;
 
 use crate::kit::icons;
 use crate::kit::style::Tip;
-use crate::kit::widgets::IconButton;
+use crate::kit::widgets::{IconButton, open_tab};
 
 /// What the app tells the strip about one open document, anew each frame.
 pub struct Tab {
@@ -126,9 +126,6 @@ pub struct Ground {
     pub fill: egui::Color32,
     pub ink: egui::Color32,
 }
-
-/// The shown tab's top corners, and the radius of the curves joining it to the bar's edge.
-pub const TAB_RADIUS: f32 = 6.0;
 
 /// Draws `tabs` in `rect` (`shown`: the lit one, none on the start page; `ground`: what it
 /// opens onto, else it is only lit). `window_moves`: the tabs are in the window's title bar
@@ -373,63 +370,6 @@ fn tab_menu(resp: &egui::Response, s: &Strip<'_>, i: usize, out: &mut Vec<TabAct
             row(ui, MenuRow::Reveal, label, tab.path.is_some());
         }
     });
-}
-
-/// The shown tab, `rect` down to the bar's edge, filled with `fill`: rounded at the top, and
-/// at the bottom curving out into the edge, as a tab of the view under it.
-pub fn open_tab(p: &egui::Painter, rect: egui::Rect, fill: egui::Color32) {
-    let r = TAB_RADIUS;
-    let round = r as u8;
-    p.rect_filled(rect, egui::CornerRadius { nw: round, ne: round, sw: 0, se: 0 }, fill);
-    for (corner, out) in [(rect.left_bottom(), -1.0), (rect.right_bottom(), 1.0)] {
-        // The room between the tab's side, the bar's edge and a quarter circle centred `r`
-        // out and `r` up: a fan from the corner, its arc stroked for a smooth edge.
-        let centre = corner + egui::vec2(out * r, -r);
-        let arc: Vec<egui::Pos2> = (0..=8)
-            .map(|k| {
-                let a = k as f32 / 8.0 * std::f32::consts::FRAC_PI_2;
-                centre + egui::vec2(-out * r * a.cos(), r * a.sin())
-            })
-            .collect();
-        let mut mesh = egui::Mesh::default();
-        mesh.colored_vertex(corner, fill);
-        for &q in &arc {
-            mesh.colored_vertex(q, fill);
-        }
-        for k in 1..arc.len() as u32 {
-            mesh.add_triangle(0, k, k + 1);
-        }
-        p.add(mesh);
-        p.add(egui::Shape::line(arc, egui::Stroke::new(1.0, fill)));
-    }
-}
-
-/// The edge under a band from `left` to `right`, going round the shown tab `rect` (as
-/// [`open_tab`] draws it, down to the edge at its bottom): along the edge, up the curve, over
-/// the tab's rounded top and back down. Stroked, it outlines the tab as part of the ground under
-/// the band. `inset`: the stroke's half width, which keeps it inside the tab.
-pub fn open_tab_outline(rect: egui::Rect, left: f32, right: f32, inset: f32) -> Vec<egui::Pos2> {
-    let r = TAB_RADIUS;
-    let y = rect.bottom() - inset;
-    let quarter = |centre: egui::Pos2, from: f32, radius: f32| -> Vec<egui::Pos2> {
-        (0..=8)
-            .map(|k| {
-                let a = from + k as f32 / 8.0 * std::f32::consts::FRAC_PI_2;
-                centre + radius * egui::vec2(a.cos(), a.sin())
-            })
-            .collect()
-    };
-    use std::f32::consts::{FRAC_PI_2, PI};
-    let (l, t, rr) = (rect.left() + inset, rect.top() + inset, rect.right() - inset);
-    // Up the left curve (centred out and up of the tab's corner), the top's corners, down the
-    // right curve.
-    let mut out = vec![egui::pos2(left, y)];
-    out.extend(quarter(egui::pos2(l - r, y - r), 0.0, r).into_iter().rev());
-    out.extend(quarter(egui::pos2(l + r, t + r), PI, r));
-    out.extend(quarter(egui::pos2(rr - r, t + r), PI + FRAC_PI_2, r));
-    out.extend(quarter(egui::pos2(rr + r, y - r), FRAC_PI_2, r).into_iter().rev());
-    out.push(egui::pos2(right, y));
-    out
 }
 
 #[cfg(test)]

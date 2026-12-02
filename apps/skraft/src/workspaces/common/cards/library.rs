@@ -14,8 +14,8 @@ use skraft_tools::search::Matcher;
 use crate::commands::Action;
 use crate::kit::icons;
 use crate::kit::style::Tip;
+use crate::kit::widgets::{Corners, TabStrip};
 use crate::system::thumbnails::Thumbnails;
-use crate::window::ribbon::Corners;
 use crate::workspaces::common::cards::catalog::{self, Card, Ink, Renaming, Rows, Shelf};
 
 /// What the card keeps of a document between frames, in the document itself (never on disk):
@@ -160,7 +160,7 @@ pub fn components(
         Tab::Assemblies => 1,
     };
     let handles = ["library:parts", "library:assemblies"];
-    match crate::window::ribbon::tab_strip(ui, &labels, &ids, Some(shown), ui.available_width(), inset, Corners::Square, &handles) {
+    match TabStrip::new(&labels, &ids, Some(shown)).inset(inset).corners(Corners::Square).handles(&handles).show(ui) {
         Some(0) => state.tab = Tab::Parts,
         Some(_) => state.tab = Tab::Assemblies,
         None => {}

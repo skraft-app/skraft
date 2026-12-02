@@ -133,7 +133,7 @@ impl Dialog {
                             (ids.0, &mut self.around, t!("imprint.around"), "imprint.around", focus.0, around),
                             (ids.1, &mut self.deep, t!("imprint.deep"), "imprint.deep", focus.1, deep),
                         ] {
-                            let label = f.number(id, text, FormField { label: &label, unit, lit, bad: value.is_none(), handle });
+                            let label = f.number(id, text, FormField { label: &label, unit, lit, bad: value.is_none(), handle, help: "" });
                             ends.push(label.left_center() - egui::vec2(4.0, 0.0));
                         }
                     });

@@ -10,6 +10,10 @@ locale:
   name: "English"
 
 common:
+  # A field's link opened in the browser (its « ↗ »).
+  open_link: "Open the link"
+  # A field emptied by its « × ».
+  clear: "Clear"
   undo: "Undo"
   redo: "Redo"
   erase: "Erase"

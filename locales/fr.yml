@@ -18,6 +18,10 @@ locale:
 # and would be another key as a dialog's Cancel. A text taken in is used as is: no change of
 # case, so a term inside a sentence is written in the sentence.
 common:
+  # A field's link opened in the browser (its « ↗ »).
+  open_link: "Ouvrir le lien"
+  # A field emptied by its « × ».
+  clear: "Effacer"
   undo: "Annuler"
   redo: "Rétablir"
   erase: "Effacer"

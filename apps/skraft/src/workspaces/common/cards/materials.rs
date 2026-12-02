@@ -14,8 +14,8 @@ use skraft_tools::{Editor, ToolKind};
 use crate::commands::Action;
 use crate::kit::icons;
 use crate::kit::style::Tip;
+use crate::kit::widgets::{Corners, TabStrip};
 use crate::system::images::{Decoder, Size};
-use crate::window::ribbon::Corners;
 use crate::workspaces::common::cards::NEW_COLORS;
 use crate::workspaces::common::cards::catalog::{self, Card, Ink, LIST_ROW, Renaming, Rows, Shelf};
 use crate::workspaces::common::cards::library::natural_cmp;
@@ -81,9 +81,7 @@ pub fn card(ui: &mut egui::Ui, editor: &Editor, state: &mut MaterialsState, look
     let inset = egui::Margin { left: m, right: m, top: (ui.cursor().top() - look.band_top).max(0.0).ceil() as i8, bottom: 0 };
     let handles = ["materials:materials_tab", "materials:coverings_tab", "materials:finishes_tab"];
     let shown = Family::ALL.iter().position(|f| *f == state.family).unwrap_or(0);
-    if let Some(k) =
-        crate::window::ribbon::tab_strip(ui, &labels, &ids, Some(shown), ui.available_width(), inset, Corners::Square, &handles)
-    {
+    if let Some(k) = TabStrip::new(&labels, &ids, Some(shown)).inset(inset).corners(Corners::Square).handles(&handles).show(ui) {
         state.family = Family::ALL[k];
     }
     ui.add_space(crate::kit::search::GAP - ui.spacing().item_spacing.y);

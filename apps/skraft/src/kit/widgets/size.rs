@@ -1,49 +1,62 @@
 //! A form's list of sizes (docs/ui/interface.md#forms), OpenCutList's sizes editor
-//! (`jquery.ladb.editor-sizes.js`, `jquery.ladb.textinput-size.js`).
+//! (`jquery.ladb.editor-sizes.js`, `jquery.ladb.textinput-size.js`), and the frame of a form's
+//! lists of rows, the values at standards' too ([`list_frame`]).
 
 use super::button::{IconButton, Look, OPTION_HEIGHT};
 use super::field::{field_stroke, select_all};
+use super::input::{TextInput, Tool, ToolKind};
 use super::menu::MenuEntry;
 use crate::kit::style::Tip;
 use crate::kit::{handles, icons};
 
 /// The room between two rows, and between a row and its « − » (points).
-const GAP: f32 = 6.0;
+pub(super) const GAP: f32 = 6.0;
 /// The side of « + » and « − » (points).
 const TOOL: f32 = 20.0;
 /// What a list's « − » takes after its fields, its room before it included (points).
 pub(super) const TOOLS: f32 = GAP + TOOL;
-/// The margin within a field, and the rooms of its « x », quantity and chevron (points).
+/// The margin within a field, and the room of its « x » (points).
 const PAD: f32 = 6.0;
 const CROSS: f32 = 28.0;
 /// The room between a size's unit and its quantity's label: each value reads as a zone of its
 /// own (points).
 const ZONE: f32 = 12.0;
 const QUANTITY: f32 = 34.0;
-const CHEVRON: f32 = 16.0;
 
-/// A row of a [`SizeList`]: one size, and how many there are.
+/// A faint « ? » in a form's last column (a list's, a field's), `text` under the pointer;
+/// nothing for no text.
+pub(super) fn help(ui: &mut egui::Ui, text: &str) {
+    if text.is_empty() {
+        return;
+    }
+    let ink = ui.visuals().weak_text_color();
+    IconButton::new(icons::HELP, TOOL, 14.0).inert(true).ink(ink).show(ui).tip(text);
+}
+
+/// A row of a [`size_list`]: one size, and how many there are.
 pub(crate) struct SizeRow<'a> {
     /// Its length, and its width when it has one: as typed, or as shown when it is picked.
     pub(crate) dims: Vec<&'a mut String>,
-    /// None: a size alone ([`size_input`]).
+    /// None: a size without quantity (a standard size, a size alone: [`size_input`]).
     pub(crate) quantity: Option<&'a mut String>,
     /// What cannot be read: one of its dimensions, its quantity.
     pub(crate) bad: (bool, bool),
 }
 
-/// What the user did in a [`SizeList`] this frame, other than typing.
+/// What the user did in a [`size_list`] this frame, other than typing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum SizeEvent {
     Add,
     Remove(usize),
     /// The row takes the offered size of this index.
     Pick(usize, usize),
+    /// The row dragged by its grip goes to this place, the others moving up or down.
+    Move(usize, usize),
     /// The last entry of the menu of sizes.
     Action,
 }
 
-/// The sizes picked in a [`SizeList`] rather than typed.
+/// The sizes picked in a [`size_list`] rather than typed.
 pub(crate) struct Offered<'a> {
     /// Those no row has yet.
     pub(crate) sizes: &'a [String],
@@ -51,7 +64,7 @@ pub(crate) struct Offered<'a> {
     pub(crate) action: &'a str,
 }
 
-/// The texts of a [`SizeList`].
+/// The texts of a [`size_list`].
 pub(crate) struct SizeTexts<'a> {
     /// Within each field, faint: after a dimension, and before the quantity (« Qté »).
     pub(crate) unit: &'a str,
@@ -62,50 +75,185 @@ pub(crate) struct SizeTexts<'a> {
     pub(crate) none: &'a str,
     pub(crate) add: &'a str,
     pub(crate) remove: &'a str,
+    /// What the list is for, under a « ? » beside « + » (empty: none).
+    pub(crate) help: &'a str,
 }
 
 /// A list of sizes, each with its quantity, in one field a row: « 2440 mm x 1220 mm Qté ∞ ».
-/// Typed, `x` (or `;`) goes to the next cell; `offered`, a click lists the sizes left. « − »
-/// ends each row, « + » comes under them; the keys `+` and `-` do the same in a cell. A click on
-/// « Aucun » adds the first. Handles: `<id>:<row>` the field, `<id>:<row>:<cell>` its typed
-/// cells, `<id>:remove:<row>`, `<id>:add`, `<id>:pick:<k>` and `<id>:action` in its menu.
+/// Typed, `x` (or `;`) goes to the next cell, its « × » empties it; `offered`, a click lists the
+/// sizes left. The rows are a [`list_frame`]'s, their grips inside their fields when `sortable`
+/// (not for values kept sorted: a material's standards). The keys `+` and
+/// `-` add and remove rows in a cell. A click on « Aucun » adds the first. Handles: `<id>:<row>`
+/// the field, `<id>:<row>:<cell>` its typed cells, `<id>:<row>:clear`, `<id>:grip:<row>`,
+/// `<id>:remove:<row>`, `<id>:add`, `<id>:pick:<k>` and `<id>:action` in its menu.
 pub(crate) fn size_list(
     ui: &mut egui::Ui,
     id: &str,
     texts: &SizeTexts,
     offered: Option<Offered>,
+    sortable: bool,
     rows: &mut [SizeRow],
 ) -> Option<SizeEvent> {
     let mut event = None;
-    let width = (ui.available_width() - GAP - TOOL).max(60.0);
     let count = rows.len();
+    let more = offered.as_ref().is_none_or(|o| !o.sizes.is_empty());
+    let look = ListLook { add: texts.add, remove: texts.remove, none: Some(texts.none), fixed: 0, addable: true, help: texts.help };
+    let framed = list_frame(ui, id, count, more, &look, |ui, k, width, grip| {
+        let (e, grip) = size_field(ui, id, k, width, texts, offered.as_ref(), &mut rows[k], (true, grip && sortable));
+        let add = e == Some(SizeEvent::Add);
+        event = event.or(e);
+        RowOut { add, grip }
+    });
+    let event = match framed {
+        Some(Framed::Add) => Some(SizeEvent::Add),
+        Some(Framed::Remove(k)) => Some(SizeEvent::Remove(k)),
+        Some(Framed::Move(from, to)) => Some(SizeEvent::Move(from, to)),
+        None => event.filter(|e| *e != SizeEvent::Add || more),
+    };
+    // A typed row added takes the focus, and the last one left does once one is removed by
+    // its key.
+    if offered.is_none() {
+        let typing = (0..count).any(|k| (0..3).any(|c| ui.memory(|m| m.has_focus(cell_id(id, k, c)))));
+        match event {
+            Some(SizeEvent::Add) => ui.memory_mut(|m| m.request_focus(cell_id(id, count, 0))),
+            Some(SizeEvent::Remove(_)) if typing && count > 1 => ui.memory_mut(|m| m.request_focus(cell_id(id, count - 2, 0))),
+            _ => {}
+        }
+    }
+    event
+}
+
+/// Moves the item `from` of `items` to `to`, the others in between shifting: what a list's
+/// [`SizeEvent::Move`] or `AttrEvent::Move` asks of the values behind its rows.
+pub(crate) fn move_row<T>(items: &mut Vec<T>, from: usize, to: usize) {
+    if from < items.len() && to < items.len() {
+        let item = items.remove(from);
+        items.insert(to, item);
+    }
+}
+
+/// What a list's frame says ([`list_frame`]): its « + » or a row's ask, a row's « − », a row
+/// dragged.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Framed {
+    Add,
+    Remove(usize),
+    /// The row dragged by its grip goes to this place.
+    Move(usize, usize),
+}
+
+/// The texts of a list's frame, and how many of its first rows have no « − » nor grip (a
+/// default).
+pub(super) struct ListLook<'a> {
+    pub(super) add: &'a str,
+    pub(super) remove: &'a str,
+    /// The field shown for no row, a click adding the first; none: nothing.
+    pub(super) none: Option<&'a str>,
+    pub(super) fixed: usize,
+    /// Whether rows can be added at all: else no « + » (values at standards, none being any).
+    pub(super) addable: bool,
+    /// What the list is for, under a « ? » in the last column: on its first row when it does not
+    /// move (a default), else beside « + » (empty: none).
+    pub(super) help: &'a str,
+}
+
+/// What a row of a [`list_frame`] tells it: it asked for one more (a key), its grip.
+pub(super) struct RowOut {
+    pub(super) add: bool,
+    pub(super) grip: Option<egui::Response>,
+}
+
+/// The one mould of a form's lists of rows, OpenCutList's editors': each row drawn by `row` (its
+/// index, the width it takes exactly, whether it shows a grip) then, after the same room, its
+/// « − » — or the list's « ? » on a default row —; « + » under them, under the rows' right end,
+/// enabled when `more`, the « ? » after it. With two rows or more that can move, `row` shows a
+/// grip and gives it back: dragged, a line shows where the row goes, put there on release
+/// (OpenCutList's `sortable`). A row added keeps « + » in sight. Handles: `<id>:grip:<row>`,
+/// `<id>:remove:<row>`, `<id>:add`, `<id>:none`.
+pub(super) fn list_frame(
+    ui: &mut egui::Ui,
+    id: &str,
+    count: usize,
+    more: bool,
+    look: &ListLook,
+    mut row: impl FnMut(&mut egui::Ui, usize, f32, bool) -> RowOut,
+) -> Option<Framed> {
+    let mut event = None;
+    let width = (ui.available_width() - TOOLS).max(60.0);
     ui.scope(|ui| {
-        ui.spacing_mut().item_spacing = egui::Vec2::splat(GAP);
-        if rows.is_empty() {
+        // Every room its own: the rows' parts laid edge to edge, the rows `GAP` apart.
+        ui.spacing_mut().item_spacing = egui::vec2(0.0, GAP);
+        if count == 0
+            && let Some(none) = look.none
+        {
             let (rect, response) = ui.allocate_exact_size(egui::vec2(width, OPTION_HEIGHT), egui::Sense::click());
             let v = ui.visuals();
             let stroke = field_stroke(v, false, false, response.hovered());
             ui.painter().rect(rect, v.widgets.inactive.corner_radius, v.extreme_bg_color, stroke, egui::StrokeKind::Inside);
-            text(ui, rect.shrink2(egui::vec2(PAD, 0.0)), egui::Align2::LEFT_CENTER, texts.none);
+            text(ui, rect.shrink2(egui::vec2(PAD, 0.0)), egui::Align2::LEFT_CENTER, none);
             handles::publish(|| format!("{id}:none"), rect);
             if response.clicked() {
-                event = Some(SizeEvent::Add);
+                event = Some(Framed::Add);
             }
         }
-        for (k, row) in rows.iter_mut().enumerate() {
-            ui.horizontal(|ui| {
-                event = event.or(size_field(ui, id, k, width, texts, offered.as_ref(), row));
-                let r = IconButton::new(icons::MINUS, TOOL, 12.0).look(Look::Framed).show(ui).tip(texts.remove);
+        let movable = count.saturating_sub(look.fixed) > 1;
+        let dragged_id = egui::Id::unique("list_frame_dragged").with(id);
+        let dragged = ui.data(|d| d.get_temp::<usize>(dragged_id)).filter(|k| *k < count);
+        let mut rects = Vec::with_capacity(count);
+        for k in 0..count {
+            let r = ui.horizontal(|ui| {
+                let out = row(ui, k, width, movable && k >= look.fixed);
+                if out.add {
+                    event = event.or(Some(Framed::Add));
+                }
+                if let Some(grip) = out.grip {
+                    handles::publish(|| format!("{id}:grip:{k}"), grip.rect);
+                    if grip.drag_started() {
+                        ui.data_mut(|d| d.insert_temp(dragged_id, k));
+                    }
+                }
+                ui.add_space(GAP);
+                if k < look.fixed {
+                    if k == 0 {
+                        help(ui, look.help);
+                    }
+                    return;
+                }
+                let r = IconButton::new(icons::MINUS, TOOL, 12.0).look(Look::Framed).show(ui).tip(look.remove);
                 handles::publish(|| format!("{id}:remove:{k}"), r.rect);
                 if r.clicked() {
-                    event = Some(SizeEvent::Remove(k));
+                    event = Some(Framed::Remove(k));
                 }
             });
+            rects.push(r.response.rect);
         }
-        let more = offered.as_ref().is_none_or(|o| !o.sizes.is_empty());
+        // A row dragged: where it would go, shown by a line between the rows; put there on
+        // release.
+        if let Some(from) = dragged {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+            let y = ui.ctx().pointer_latest_pos().map_or(rects[from].center().y, |p| p.y);
+            let place = (look.fixed..count).filter(|k| rects[*k].center().y < y).count() + look.fixed;
+            let line_y = match place {
+                p if p >= count => rects[count - 1].bottom() + GAP / 2.0,
+                p => rects[p].top() - GAP / 2.0,
+            };
+            let x = rects[from].left()..=rects[from].left() + width;
+            ui.painter().hline(x, line_y, egui::Stroke::new(2.0, ui.visuals().selection.stroke.color));
+            if ui.input(|i| i.pointer.any_released()) {
+                ui.data_mut(|d| d.remove::<usize>(dragged_id));
+                let to = if place > from { place - 1 } else { place };
+                if to != from {
+                    event = Some(Framed::Move(from, to));
+                }
+            }
+        }
+        // Nothing to add, ever: no « + » (greyed, it says that all are there for now).
+        if !look.addable {
+            return;
+        }
         ui.horizontal(|ui| {
             ui.add_space((width - TOOL).max(0.0));
-            let r = IconButton::new(icons::ADD, TOOL, 12.0).look(Look::Framed).enabled(more).show(ui).tip(texts.add);
+            let r = IconButton::new(icons::ADD, TOOL, 12.0).look(Look::Framed).enabled(more).show(ui).tip(look.add);
             handles::publish_enabled(|| format!("{id}:add"), r.rect, more);
             // The row added pushes the button down: kept in sight, to add another.
             let added = egui::Id::unique("size_list_added").with(id);
@@ -114,9 +262,13 @@ pub(crate) fn size_list(
                 r.scroll_to_me(None);
             }
             if r.clicked() {
-                event = Some(SizeEvent::Add);
+                event = Some(Framed::Add);
             }
-            if event == Some(SizeEvent::Add) {
+            if look.fixed == 0 {
+                ui.add_space(GAP);
+                help(ui, look.help);
+            }
+            if event == Some(Framed::Add) {
                 if more {
                     ui.data_mut(|d| d.insert_temp(added, count));
                 } else {
@@ -124,37 +276,31 @@ pub(crate) fn size_list(
                 }
             }
         });
-        // A typed row added takes the focus, and the last one left does once one is removed by
-        // its key.
-        if offered.is_none() {
-            let typing = (0..count).any(|k| (0..3).any(|c| ui.memory(|m| m.has_focus(cell_id(id, k, c)))));
-            match event {
-                Some(SizeEvent::Add) => ui.memory_mut(|m| m.request_focus(cell_id(id, count, 0))),
-                Some(SizeEvent::Remove(_)) if typing && count > 1 => ui.memory_mut(|m| m.request_focus(cell_id(id, count - 2, 0))),
-                _ => {}
-            }
-        }
     });
     event
 }
 
 /// A size alone, across `ui`, in one field: « 500 mm x 300 mm », `x` (or `;`) going from the
-/// length to the width. `bad`: it cannot be read. Handles as a [`size_list`]'s row 0.
+/// length to the width, its « × » emptying it. `bad`: it cannot be read. Handles as a
+/// [`size_list`]'s row 0.
 pub(crate) fn size_input(ui: &mut egui::Ui, id: &str, unit: &str, hints: [&str; 2], dims: Vec<&mut String>, bad: bool) {
-    let texts = SizeTexts { unit, quantity: "", hints: [hints[0], hints[1], ""], none: "", add: "", remove: "" };
+    let texts = SizeTexts { unit, quantity: "", hints: [hints[0], hints[1], ""], none: "", add: "", remove: "", help: "" };
     let width = ui.available_width();
-    size_field(ui, id, 0, width, &texts, None, &mut SizeRow { dims, quantity: None, bad: (bad, false) });
+    size_field(ui, id, 0, width, &texts, None, &mut SizeRow { dims, quantity: None, bad: (bad, false) }, (false, false));
 }
 
 /// The quantity's cell.
 const QUANTITY_CELL: usize = 2;
 
 /// The egui field of a cell: 0 the length, 1 the width, 2 the quantity.
-fn cell_id(id: &str, row: usize, cell: usize) -> egui::Id {
+pub(super) fn cell_id(id: &str, row: usize, cell: usize) -> egui::Id {
     egui::Id::unique("size_list").with((id, row, cell))
 }
 
-/// One row's field, `width` wide.
+/// One row's field, `width` wide, a [`TextInput`]: its grip on its left when `grip`, its « × »
+/// (typed) or its menu's chevron (`offered`) on its right; `listed`, in a list (its keys `+` and
+/// `-`). What the user did, and the grip's response.
+#[allow(clippy::too_many_arguments)]
 fn size_field(
     ui: &mut egui::Ui,
     id: &str,
@@ -163,75 +309,86 @@ fn size_field(
     texts: &SizeTexts,
     offered: Option<&Offered>,
     row: &mut SizeRow,
-) -> Option<SizeEvent> {
-    let (rect, response) = ui.allocate_exact_size(egui::vec2(width, OPTION_HEIGHT), egui::Sense::click());
-    handles::publish(|| format!("{id}:{k}"), rect);
+    (listed, grip): (bool, bool),
+) -> (Option<SizeEvent>, Option<egui::Response>) {
     let focused = (0..3).any(|c| ui.memory(|m| m.has_focus(cell_id(id, k, c))));
     let menu_id = egui::Id::unique("size_list_menu").with((id, k));
     let open = egui::Popup::is_id_open(ui.ctx(), menu_id);
-    let v = ui.visuals();
-    let mut stroke = field_stroke(v, focused || open, false, response.hovered());
-    if row.bad.0 || row.bad.1 {
-        stroke.color = v.error_fg_color;
+    let filled = row.dims.iter().any(|d| !d.is_empty()) || row.quantity.as_ref().is_some_and(|q| !q.is_empty());
+    let clear = skraft_i18n::t!("common.clear");
+    let mut input = TextInput::new(egui::Id::unique("size_list_field").with((id, k)), width)
+        .state(focused || open, false)
+        .bad(row.bad.0 || row.bad.1)
+        .handle(Some(format!("{id}:{k}")));
+    if grip {
+        input = input.left(Tool::Grip);
     }
-    ui.painter().rect(rect, v.widgets.inactive.corner_radius, v.extreme_bg_color, stroke, egui::StrokeKind::Inside);
-
-    // From the right: the chevron, the quantity, its label; the dimensions share the rest.
-    let inner = rect.shrink2(egui::vec2(PAD, 0.0));
-    let mut right = inner.right();
-    let mut take = |w: f32| {
-        right -= w;
-        egui::Rect::from_x_y_ranges(right..=right + w, rect.y_range())
+    input = match offered {
+        Some(_) => input.right(Tool::Chevron),
+        None => input.right(Tool::Clear { filled, tip: &clear }),
     };
-    // Its room always in a list: the quantities of a form's lists line up.
     let alone = row.quantity.is_none();
-    let chevron = take(if alone { 0.0 } else { CHEVRON });
-    if offered.is_some() {
-        icons::chevron(ui, egui::pos2(chevron.right() - CHEVRON / 2.0 + 2.0, chevron.center().y), 14.0, ui.visuals().text_color(), 0.0);
-    }
-    let quantity = take(if alone { 0.0 } else { QUANTITY });
     let font = egui::TextStyle::Body.resolve(ui.style());
-    let wide = |t: &str| ui.painter().layout_no_wrap(t.to_owned(), font.clone(), egui::Color32::PLACEHOLDER).size().x;
-    if !alone {
-        let label = take(wide(texts.quantity) + ZONE);
-        text(ui, label, egui::Align2::RIGHT_CENTER, texts.quantity);
-    }
-    let n = row.dims.len().max(1);
-    let each = ((right - inner.left() - CROSS * (n - 1) as f32) / n as f32).max(10.0);
-    let dims: Vec<egui::Rect> = (0..n)
-        .map(|c| {
-            egui::Rect::from_min_size(egui::pos2(inner.left() + c as f32 * (each + CROSS), rect.top()), egui::vec2(each, rect.height()))
-        })
-        .collect();
-    for d in dims.iter().skip(1) {
-        let cross = egui::Rect::from_x_y_ranges(d.left() - CROSS..=d.left(), rect.y_range());
-        text(ui, cross, egui::Align2::CENTER_CENTER, "x");
-    }
-
-    let mut event = None;
-    for (c, (at, value)) in dims.iter().zip(row.dims.iter_mut()).enumerate() {
-        if offered.is_some() {
-            let (painter, v) = (ui.painter_at(*at), ui.visuals());
-            let unit = painter.text(at.right_center(), egui::Align2::RIGHT_CENTER, texts.unit, font.clone(), v.weak_text_color());
-            let end = egui::pos2(unit.left() - ui.spacing().icon_spacing, at.center().y);
-            painter.text(end, egui::Align2::RIGHT_CENTER, value.as_str(), font.clone(), v.text_color());
-            continue;
+    let shown = input.show(ui, |ui, inner| {
+        // From the right: the quantity, its label; the dimensions share the rest.
+        let mut right = inner.right();
+        let mut take = |w: f32| {
+            right -= w;
+            egui::Rect::from_x_y_ranges(right..=right + w, inner.y_range())
+        };
+        let quantity = take(if alone { 0.0 } else { QUANTITY });
+        let wide = |t: &str| ui.painter().layout_no_wrap(t.to_owned(), font.clone(), egui::Color32::PLACEHOLDER).size().x;
+        if !alone {
+            let label = take(wide(texts.quantity) + ZONE);
+            text(ui, label, egui::Align2::RIGHT_CENTER, texts.quantity);
         }
-        let next = if c + 1 < n { Some(c + 1) } else { (!alone).then_some(QUANTITY_CELL) };
-        event = event.or(cell(ui, id, (k, c), *at, value, (texts.hints[c.min(1)], texts.unit), next, !alone));
+        let n = row.dims.len().max(1);
+        let each = ((right - inner.left() - CROSS * (n - 1) as f32) / n as f32).max(10.0);
+        let dims: Vec<egui::Rect> = (0..n)
+            .map(|c| {
+                egui::Rect::from_min_size(
+                    egui::pos2(inner.left() + c as f32 * (each + CROSS), inner.top()),
+                    egui::vec2(each, inner.height()),
+                )
+            })
+            .collect();
+        for d in dims.iter().skip(1) {
+            let cross = egui::Rect::from_x_y_ranges(d.left() - CROSS..=d.left(), inner.y_range());
+            text(ui, cross, egui::Align2::CENTER_CENTER, "x");
+        }
+        let mut event = None;
+        for (c, (at, value)) in dims.iter().zip(row.dims.iter_mut()).enumerate() {
+            if offered.is_some() {
+                let (painter, v) = (ui.painter_at(*at), ui.visuals());
+                let unit = painter.text(at.right_center(), egui::Align2::RIGHT_CENTER, texts.unit, font.clone(), v.weak_text_color());
+                let end = egui::pos2(unit.left() - ui.spacing().icon_spacing, at.center().y);
+                painter.text(end, egui::Align2::RIGHT_CENTER, value.as_str(), font.clone(), v.text_color());
+                continue;
+            }
+            let next = if c + 1 < n { Some(c + 1) } else { (!alone).then_some(QUANTITY_CELL) };
+            event = event.or(cell(ui, id, (k, c), *at, value, (texts.hints[c.min(1)], texts.unit), next, listed));
+        }
+        if let Some(value) = &mut row.quantity {
+            event = event.or(cell(ui, id, (k, QUANTITY_CELL), quantity, value, (texts.hints[2], ""), None, true));
+        }
+        event
+    });
+    let mut event = shown.inner;
+    if shown.clicked(ToolKind::Clear) {
+        row.dims.iter_mut().for_each(|d| d.clear());
+        if let Some(q) = &mut row.quantity {
+            q.clear();
+        }
+        ui.memory_mut(|m| m.request_focus(cell_id(id, k, 0)));
     }
-    if let Some(value) = &mut row.quantity {
-        event = event.or(cell(ui, id, (k, QUANTITY_CELL), quantity, value, (texts.hints[2], ""), None, true));
-    }
-
     match offered {
         None => {
-            if response.clicked() {
+            if shown.frame.clicked() {
                 ui.memory_mut(|m| m.request_focus(cell_id(id, k, 0)));
             }
         }
         Some(offered) => {
-            let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
+            let response = shown.frame.clone().on_hover_cursor(egui::CursorIcon::PointingHand);
             egui::Popup::menu(&response).id(menu_id).style(crate::kit::style::menu).show(|ui| {
                 crate::kit::style::menu_under(ui, width);
                 for (i, size) in offered.sizes.iter().enumerate() {
@@ -248,13 +405,13 @@ fn size_field(
             });
         }
     }
-    event
+    (event, shown.tool(ToolKind::Grip).cloned())
 }
 
-/// A typed cell (its row, its place) of a field, frameless; `next`, the cell `x` goes to, if
+/// A typed cell (its row, its place) of a field, frameless, right-aligned; `next`, the cell `x` goes to, if
 /// any; `listed`, in a list, `+` and `-` add and remove rows (else typed: `500+20`).
 #[allow(clippy::too_many_arguments)]
-fn cell(
+pub(super) fn cell(
     ui: &mut egui::Ui,
     id: &str,
     (k, c): (usize, usize),
@@ -332,7 +489,7 @@ fn take_key(ui: &egui::Ui, quantity: bool, listed: bool) -> Option<Key> {
 }
 
 /// `text` in `rect`, faint, cut to it.
-fn text(ui: &egui::Ui, rect: egui::Rect, align: egui::Align2, text: &str) {
+pub(super) fn text(ui: &egui::Ui, rect: egui::Rect, align: egui::Align2, text: &str) {
     let font = egui::TextStyle::Body.resolve(ui.style());
     ui.painter_at(rect).text(align.pos_in_rect(&rect), align, text, font, ui.visuals().weak_text_color());
 }
@@ -343,7 +500,15 @@ mod tests {
 
     /// One frame of a typed list of `rows`, with `events`.
     fn frame(ctx: &egui::Context, rows: &mut [[String; 3]], events: Vec<egui::Event>) -> Option<SizeEvent> {
-        let texts = SizeTexts { unit: "mm", quantity: "Qty", hints: ["Length", "Width", "1"], none: "None", add: "Add", remove: "Remove" };
+        let texts = SizeTexts {
+            unit: "mm",
+            quantity: "Qty",
+            hints: ["Length", "Width", "1"],
+            none: "None",
+            add: "Add",
+            remove: "Remove",
+            help: "",
+        };
         let input = egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0))),
             events,
@@ -353,7 +518,7 @@ mod tests {
         ctx.run_ui(input, |ui| {
             let mut shown: Vec<SizeRow> =
                 rows.iter_mut().map(|[l, w, q]| SizeRow { dims: vec![l, w], quantity: Some(q), bad: (false, false) }).collect();
-            event = event.or(size_list(ui, "test", &texts, None, &mut shown));
+            event = event.or(size_list(ui, "test", &texts, None, true, &mut shown));
         })
         .textures_delta
         .clear();
