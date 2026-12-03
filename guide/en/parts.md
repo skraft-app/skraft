@@ -121,13 +121,14 @@ list. On the left, a column of thumbnails; on the right, large, the one chosen. 
 arrows go from one to the next while the mouse is over the cutting diagram. When the list is
 narrow, the thumbnails go to a strip above.
 
-<!-- src: ba1805d9589c -->
+<!-- src: 0e48ec6c58c2 -->
 The first thumbnail, chosen when it opens, is the “Summary”: the efficiency and the number of
 sheets or bars. Large, it shows the “Stock” (for each format and each offcut: how many are
 available, used and left, “—” when as many as needed are taken), then the “Result”: the
 efficiency, the offcuts kept, the cuts and, when the material has a price, the cost. When the
-stock does not hold every part, the cutting diagram says so: add formats or quantities in its
-settings.
+stock does not hold every part, the cutting diagram places what it can and the summary lists the
+“Parts not placed”, with their “Reason”: “Larger than every format” or “Stock used up”. Add
+formats or quantities in its settings.
 
 <!-- src: be73519f0e74 -->
 Then come the sheets or the bars: first the sheet or bar offcuts, then the formats in the order

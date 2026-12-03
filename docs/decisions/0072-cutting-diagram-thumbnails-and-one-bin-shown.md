@@ -1,6 +1,7 @@
 # A cutting diagram shows its bins as thumbnails beside the one chosen
 
-- Status: accepted (2026-12-03; built)
+- Status: accepted (2026-12-03; built; amended 2026-12-03: the parts not placed shown, the
+  solvers giving a partial solution)
 - Design: [Parts list](../ui/parts-list.md#a-groups-cutting-diagram), [Interface](../ui/interface.md#widgets)
 
 ## Context
@@ -47,6 +48,6 @@ stock used and left, which a line of figures over the sheets could not hold.
   `count_badge`), the catalog's and the diagram's tiles alike.
 - The parts list's block table serves a bin's parts too (`pieces_block`), with handles of its own
   (`parts_list_diagram_row:<component>`…); `text_table` draws a table of texts the same way.
-- Parts not placed are counted (asked copies less those laid), but the solvers fail on a stock
-  too small (`NotEnoughStock`, now said in words) rather than giving a partial solution: until
-  they do, the block never shows.
+- Parts not placed are the solvers' (`skraft_packing::unplaced`: the copies asked less those
+  laid, with why), since they place what a stock too small holds rather than fail
+  (`NotEnoughStock` gone, amended 2026-12-03).

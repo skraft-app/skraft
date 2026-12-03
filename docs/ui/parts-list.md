@@ -182,8 +182,9 @@ spinner meanwhile, in the middle of the face;
 in the solvers' web worker on the web, [0071](../decisions/0071-cutting-diagrams-in-a-web-worker-of-their-own.md)), **cached** per document under the key of
 its instance — the parts, the stock and its costs, the settings —, so a diagram opened again for
 the same question is shown at once, and computed again when any of them changed. A stock too
-small for every part is said in words (« Le stock ne suffit pas pour toutes les pièces… »): the
-solvers give no partial solution yet.
+small for every part still gives a diagram: the solvers place what it holds
+([skraft-packing's 0006](https://github.com/skraft-app/skraft-packing/blob/main/docs/decisions/0006-short-stock-places-what-it-can.md)),
+and the summary lists the rest.
 
 **Thumbnails beside what is chosen** ([0072](../decisions/0072-cutting-diagram-thumbnails-and-one-bin-shown.md)):
 a column of tiles on the left (`kit::widgets::tile_outline`, the chosen one's outline in the
@@ -200,8 +201,9 @@ diagram is computed again (the summary when there are fewer). Sheets and bars al
   could use, in its order — « Disponibles », « Utilisés », « Restants » (« — »: as many as
   needed), the unused ones faint (`parts_list_diagram_stock`); « Résultat », the efficiency, the
   offcuts kept (count, area or length), the cuts (count, length), the cost when every stock used
-  has a price (`parts_list_diagram_figures`); « Pièces non placées », the copies asked less those
-  laid, when there are some;
+  has a price (`parts_list_diagram_figures`); « Pièces non placées », when there are some, each
+  row's pieces the solvers left out (`skraft_packing::unplaced`) with their « Raison »: « Plus
+  grande que tous les formats », or « Stock épuisé » (`parts_list_diagram_unplaced`);
 - **then a tile per layout** (`parts_list_diagram_bin:<i>`), identical sheets or bars once, their
   « ×n » on its corner (`kit::widgets::count_badge`), **in the solver's order** (the shelf's
   offcuts first, then the formats as the « Matériau » tab lists them, each the fullest first;
