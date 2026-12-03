@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds the browser version into dist/web (served by scripts/serve-web.sh):
 # the UI's wasm in pkg/, the kernel's in worker/ with the script that runs it in a web worker
-# (docs/model/kernel.md), and the user guide's pages in guide/ (docs/guide.md#on-the-web).
+# (docs/model/kernel.md), the cutting solvers' in packing/ with theirs (docs/model/packing.md), and the user guide's pages in guide/ (docs/guide.md#on-the-web).
 #
 # wasm-pack runs wasm-bindgen and wasm-opt every time, even on an unchanged build, and wasm-opt
 # takes a while. So cargo builds first (a no-op when nothing changed), and wasm-pack runs only
@@ -40,7 +40,8 @@ if [[ "$stamp" != *+* ]] && git tag --points-at HEAD | grep -qx "v$version"; the
 
 package skraft apps/skraft skraft_app pkg skraft
 package skraft-kernel-worker apps/kernel-worker skraft_kernel_worker worker skraft_kernel_worker
-cp web/kernel-worker.js web/image-worker.js web/wheel.js web/favicon.svg web/apple-touch-icon.png dist/web/
+package skraft-packing-worker apps/packing-worker skraft_packing_worker packing skraft_packing_worker
+cp web/kernel-worker.js web/packing-worker.js web/image-worker.js web/wheel.js web/favicon.svg web/apple-touch-icon.png dist/web/
 # The loading screen's progress needs the decompressed sizes.
 sed -e "s/__UI_WASM_BYTES__/$(wc -c < dist/web/pkg/skraft_bg.wasm | tr -d ' ')/" \
     -e "s/__KERNEL_WASM_BYTES__/$(wc -c < dist/web/worker/skraft_kernel_worker_bg.wasm | tr -d ' ')/" \

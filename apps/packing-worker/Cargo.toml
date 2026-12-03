@@ -1,0 +1,20 @@
+[package]
+name = "skraft-packing-worker"
+description = "Skraft: the cutting solvers in a web worker — solves the cutting diagrams the web UI posts (docs/model/packing.md)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+skraft-packing.workspace = true
+serde.workspace = true
+rmp-serde.workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "0.2"
+web-sys = { version = "0.3", features = ["console"] }

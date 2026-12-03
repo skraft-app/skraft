@@ -33,6 +33,8 @@ pub enum Solved {
     Failed(String),
 }
 
+/// `instance` solved here (desktop: on a thread; the web solves in its worker).
+#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 fn solve(instance: Instance) -> Solved {
     match instance {
         Instance::Sheets { instance, rows } => match skraft_packing::solve(&instance) {
@@ -57,12 +59,26 @@ fn key(instance: &Instance) -> u64 {
     h.finish()
 }
 
-/// A document's solutions: those computed, by their instance's key, and the one being computed.
+/// A document's solutions: those computed, by their instance's key, and the one being computed:
+/// on a thread (desktop), in the solvers' web worker (the web, docs/model/packing.md#in-skraft).
 #[derive(Default)]
 pub struct Solutions {
     cache: FastMap<u64, Arc<Solved>>,
-    #[cfg(not(target_arch = "wasm32"))]
-    running: Option<(u64, std::sync::mpsc::Receiver<Solved>)>,
+    running: Option<(u64, Running)>,
+    #[cfg(target_arch = "wasm32")]
+    packer: crate::system::packing::Packer,
+}
+
+/// What is being computed: the thread's answer to come.
+#[cfg(not(target_arch = "wasm32"))]
+type Running = std::sync::mpsc::Receiver<Solved>;
+
+/// What is being computed: the worker's diagram, and its instance, which the answer is read
+/// against.
+#[cfg(target_arch = "wasm32")]
+struct Running {
+    id: u32,
+    instance: Instance,
 }
 
 impl Solutions {
@@ -70,42 +86,88 @@ impl Solutions {
     /// when it is not, the solution computed before for another instance given up).
     fn get(&mut self, instance: Instance, ctx: &egui::Context) -> Option<Arc<Solved>> {
         let k = key(&instance);
-        #[cfg(not(target_arch = "wasm32"))]
-        if let Some((rk, rx)) = &self.running {
-            match rx.try_recv() {
-                Ok(solved) => {
-                    self.cache.insert(*rk, Arc::new(solved));
-                    self.running = None;
-                }
-                Err(std::sync::mpsc::TryRecvError::Disconnected) => self.running = None,
-                Err(std::sync::mpsc::TryRecvError::Empty) => {}
-            }
-        }
+        self.receive();
         if let Some(solved) = self.cache.get(&k) {
             return Some(solved.clone());
         }
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            if self.running.as_ref().is_none_or(|(rk, _)| *rk != k) {
-                let (tx, rx) = std::sync::mpsc::channel();
-                let ctx = ctx.clone();
-                std::thread::spawn(move || {
-                    let _ = tx.send(solve(instance));
-                    ctx.request_repaint();
-                });
-                self.running = Some((k, rx));
-            }
-            None
+        if self.running.as_ref().is_none_or(|(rk, _)| *rk != k) {
+            self.running = Some((k, self.start(instance, ctx)));
         }
-        // The web: no thread, computed at once (the kernel worker's later, decision 0066).
-        #[cfg(target_arch = "wasm32")]
-        {
-            let _ = ctx;
-            let solved = Arc::new(solve(instance));
-            self.cache.insert(k, solved.clone());
-            Some(solved)
+        None
+    }
+
+    /// Caches the solution being computed once it has come.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn receive(&mut self) {
+        let Some((rk, rx)) = &self.running else { return };
+        match rx.try_recv() {
+            Ok(solved) => {
+                self.cache.insert(*rk, Arc::new(solved));
+                self.running = None;
+            }
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => self.running = None,
+            Err(std::sync::mpsc::TryRecvError::Empty) => {}
         }
     }
+
+    #[cfg(target_arch = "wasm32")]
+    fn receive(&mut self) {
+        for (id, answer) in self.packer.take() {
+            if let Some((rk, running)) = self.running.take_if(|(_, r)| r.id == id) {
+                self.cache.insert(rk, Arc::new(answered(running.instance, answer)));
+            }
+        }
+    }
+
+    /// Computes `instance` on a thread; what it computed before goes on, its solution dropped.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn start(&mut self, instance: Instance, ctx: &egui::Context) -> Running {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let ctx = ctx.clone();
+        std::thread::spawn(move || {
+            let _ = tx.send(solve(instance));
+            ctx.request_repaint();
+        });
+        rx
+    }
+
+    /// Sends `instance` to the worker, which gives up what it computed before.
+    #[cfg(target_arch = "wasm32")]
+    fn start(&mut self, instance: Instance, ctx: &egui::Context) -> Running {
+        self.packer.stop();
+        let (name, bytes) = request(&instance);
+        Running { id: self.packer.solve(ctx, name, &bytes), instance }
+    }
+}
+
+/// What the solvers' worker is sent for `instance` (the protocol of `apps/packing-worker`): its
+/// problem's name, its solver's instance in MessagePack.
+#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+fn request(instance: &Instance) -> (&'static str, Vec<u8>) {
+    let (name, bytes) = match instance {
+        Instance::Sheets { instance, .. } => ("guillotine", rmp_serde::to_vec(instance)),
+        Instance::Rectangle { instance, .. } => ("rectangle", rmp_serde::to_vec(instance)),
+        Instance::Bars { instance, .. } => ("linear", rmp_serde::to_vec(instance)),
+    };
+    // Plain data: it always encodes.
+    (name, bytes.unwrap_or_default())
+}
+
+/// The solution of `instance` the worker answered (`Err`: why it gave none).
+#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+fn answered(instance: Instance, answer: Result<Vec<u8>, String>) -> Solved {
+    fn read<P: skraft_packing::Problem>(answer: Result<Vec<u8>, String>) -> Result<Solution<P>, String>
+    where
+        Solution<P>: serde::de::DeserializeOwned,
+    {
+        rmp_serde::from_slice::<Result<Solution<P>, String>>(&answer?).map_err(|e| format!("answer: {e}"))?
+    }
+    let solved = match instance {
+        Instance::Sheets { instance, rows } => read(answer).map(|solution| Solved::Sheets { instance, solution, rows }),
+        Instance::Rectangle { instance, rows } => read(answer).map(|solution| Solved::Rectangle { instance, solution, rows }),
+        Instance::Bars { instance, rows } => read(answer).map(|solution| Solved::Bars { instance, solution, rows }),
+    };
+    solved.unwrap_or_else(Solved::Failed)
 }
 
 /// A part's colours on the diagrams (its fill, its outline), by its number in its group: the
@@ -633,5 +695,56 @@ mod tests {
         assert_eq!(copy, [vec![0, 0, 1], vec![2, 3]]);
         let seen = alike(["x", "y", "x"].into_iter().map(String::from));
         assert_eq!(seen, [vec![0, 2], vec![1]], "identical sheets together, in order");
+    }
+
+    /// What the web sends its solvers' worker reads there, and its answer here: the worker's
+    /// own `run`, natively, in between.
+    #[test]
+    fn the_worker_answers_what_it_is_sent() {
+        use skraft_packing::linear::{LinearItem, LinearStock};
+        let sheets = skraft_packing::Instance {
+            stock: vec![SheetStock::format(25000, 12500)],
+            spacing: 40,
+            margin: 100,
+            keep: Some((0, 0)),
+            items: vec![RectItem { length: 8000, width: 4000, copies: 3, rotate: true }],
+            rules: Guillotine::default(),
+        };
+        let bars = skraft_packing::Instance {
+            stock: vec![LinearStock::format(24000)],
+            spacing: 40,
+            margin: 0,
+            keep: None,
+            items: vec![LinearItem { length: 7000, copies: 4 }],
+            rules: Linear,
+        };
+        let cases = [
+            Instance::Rectangle {
+                instance: skraft_packing::Instance {
+                    stock: sheets.stock.clone(),
+                    spacing: sheets.spacing,
+                    margin: sheets.margin,
+                    keep: sheets.keep,
+                    items: sheets.items.clone(),
+                    rules: Rectangle,
+                },
+                rows: vec![0],
+            },
+            Instance::Sheets { instance: sheets, rows: vec![0] },
+            Instance::Bars { instance: bars, rows: vec![0] },
+        ];
+        for instance in cases.clone() {
+            let (name, bytes) = request(&instance);
+            let here = solve(instance.clone());
+            let there = answered(instance, skraft_packing_worker::run(name, &bytes));
+            match (here, there) {
+                (Solved::Sheets { solution: a, .. }, Solved::Sheets { solution: b, .. }) => assert_eq!(a, b),
+                (Solved::Rectangle { solution: a, .. }, Solved::Rectangle { solution: b, .. }) => assert_eq!(a, b),
+                (Solved::Bars { solution: a, .. }, Solved::Bars { solution: b, .. }) => assert_eq!(a, b),
+                _ => panic!("{name}: not the same answer"),
+            }
+        }
+        let failed = answered(cases[2].clone(), Err("trap".into()));
+        assert!(matches!(failed, Solved::Failed(why) if why == "trap"));
     }
 }

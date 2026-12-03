@@ -3326,6 +3326,7 @@ dependencies = [
  "raw-window-handle",
  "resvg",
  "rfd",
+ "rmp-serde",
  "rustls",
  "rustls-native-certs",
  "serde",
@@ -3337,6 +3338,7 @@ dependencies = [
  "skraft-mcp",
  "skraft-model",
  "skraft-packing",
+ "skraft-packing-worker",
  "skraft-render",
  "skraft-theme",
  "skraft-tools",
@@ -3476,6 +3478,17 @@ version = "0.0.3"
 source = "git+https://github.com/skraft-app/skraft-packing?rev=62f1494a313ae943e8a49effd88803e976dde723#62f1494a313ae943e8a49effd88803e976dde723"
 dependencies = [
  "serde",
+]
+
+[[package]]
+name = "skraft-packing-worker"
+version = "0.0.11"
+dependencies = [
+ "rmp-serde",
+ "serde",
+ "skraft-packing",
+ "wasm-bindgen",
+ "web-sys",
 ]
 
 [[package]]
