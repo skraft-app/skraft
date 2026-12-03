@@ -227,9 +227,9 @@ call `apps/skraft-mcp`'s library (`run`), the app before anything of its own.
   the method's parameters' (schemars), `readOnlyHint` for the methods that only read; a JSON
   result is a text block, a PNG an image block (base64), a method's refusal a result with
   `isError` and its message (for the model to correct), an unknown tool a JSON-RPC error.
-  `initialize` gives instructions: units, `tool_input` at world points, `app_wait` after a
-  change, the reading tools, several apps; then which backend serves and the folder of relative
-  paths.
+  `initialize` gives instructions: units, `tool_input` at world points (a cuboid as an
+  example), `app_wait` after a change, the reading tools, « Pilotage distant » to work in the
+  user's window, several apps; then which backend serves and the folder of relative paths.
 - **Paths** (`app.save`'s, a texture's, `ui.drop`'s) made absolute before the call: `~/…` in
   the home folder, a relative one in the folder the client started the server in when it is
   under the home folder (Claude Code's project), else in the user's Documents. **Why:** a

@@ -20,8 +20,10 @@ Skraft: a simple direct-modelling 3D app on real solids (exact B-reps; parts wit
 OpenCutList-like cut list dimensions). Every tool is a method of its control protocol (docs/control-protocol.md \
 of the Skraft repository).
 - Units: millimetres; world Z up. A part's `dims` are its length, width, thickness (along its red, green, blue axes).
-- Drive tools with `tool_input` at world points (`at`: exact) — e.g. the cuboid tool: `{\"tool\": \
-\"cuboid\"}`, two `click`s at the base's corners, then `{\"vcb\": \"18\"}` for its height.
+- Drive tools with `tool_input`, a list of `inputs` at world points (`at`: exact) — e.g. a \
+cuboid: `{\"inputs\": [{\"tool\": \"cuboid\"}, {\"click\": {\"at\": [0, 0, 0]}}, {\"click\": \
+{\"at\": [600, 400, 0]}}, {\"vcb\": \"18\"}]}`: the tool, the base's two corners, its height \
+typed.
 - The kernel computes in the background in the app: after a change, `app_wait` with \
 `{\"idle\": true}` before reading geometry or picking what it made.
 - Read the model with `model_geometry` (summary; `brep`, `mesh` on demand), `model_document` \
@@ -34,8 +36,10 @@ from an image file, `path`), `materials_choose` (what the paint tool lays).
 (`ui_handles` lists them) or points; `app_screenshot` / `ui_screenshot` show the view / window.
 - `journal_log`, `journal_failures` tell what happened and what the kernel failed (its job, to \
 replay headless); each entry's `origin` says whether the user or a pilot (`client`) caused it.
-- Several apps may run (one per worktree): `app_state`'s `instance` says which one answers \
-(build, worktree, who launched it), `app_instances` lists them all. Launch yours from your \
+- To work in the user's Skraft window, the app must be open with \"Remote Control\" on (its \
+Edit menu; \"Pilotage distant\" in French); otherwise this server models alone, without a window (below: which one it is).
+- Several apps may run (a developer's builds, one per worktree): `app_state`'s `instance` says \
+which one answers, `app_instances` lists them all. A developer launches theirs from their \
 worktree with `SKRAFT_CONTROL=1` and a port of its own.";
 
 /// The tool's name of `method`.
@@ -362,5 +366,6 @@ mod tests {
         let init = ask(&mut s, json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": { "protocolVersion": "2025-06-18" } }));
         let text = init["result"]["instructions"].as_str().unwrap();
         assert!(text.contains("taken in /Users/me/Documents."), "{text}");
+        assert!(text.contains("\"inputs\": [{\"tool\": \"cuboid\"}"), "{text}");
     }
 }
