@@ -8,8 +8,9 @@ code: [crates/control/src/lib.rs, crates/control/src/params.rs, crates/control/s
 The protocol an agent, a script or a test drives the app with: the active tool, its preview and
 inferences, the geometry, the journal, real input into the window. One method set reached over
 loopback HTTP (desktop), from JavaScript in the page (web), and through an MCP server. It grows
-the control channel of [Command registry and external driving](ui/commands.md). A developer's
-tool, not a feature of the product: it stays off by default, in the *Débogage* tab.
+the control channel of [Command registry and external driving](ui/commands.md), which stays off
+by default: the title bar's mark starts it, an AI assistant's way in (the guide's
+`ai-assistant.md`).
 
 After SolidCraft's control channel and MCP server (`crates/control`, `crates/mcp`,
 `crates/mcp-server`, `docs/control-protocol.md`, `docs/mcp.md`, `docs/browser-api.md` there).

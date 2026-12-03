@@ -29,9 +29,12 @@ réussis ; « Copier le calcul » en copie un, de quoi le rejouer pour le corrig
 piloter Skraft : choisir les outils, cliquer, lire le modèle. Il est arrêté par défaut, et
 n'accepte que les programmes de l'ordinateur lui-même. Dans la version web, il n'existe pas.
 
-Tant qu'il est actif, une marque dans la barre de titre le signale ; son menu propose de
-« Copier une commande de test » ou de « Copier la configuration MCP », d'ouvrir le « Journal »
-ou d'« Arrêter le pilotage distant ». Dans le journal, ce que le pilote a fait est marqué comme
+Sa marque, dans la barre de titre à gauche des « Préférences », est grise tant qu'il est
+arrêté ; un clic ouvre son menu : « Activer le pilotage distant », « Copier la configuration
+MCP » ou la page « Connecter un assistant d'IA ». Actif, la marque est verte et clignote à
+chaque requête ; son menu propose alors de « Copier une commande de test » ou la configuration
+MCP, d'ouvrir le « Journal » ou d'« Arrêter le pilotage distant ». Il se règle aussi dans les
+« Préférences », onglet « Général » : « Pilotage distant » et « Port du pilotage distant ». Dans le journal, ce que le pilote a fait est marqué comme
 tel.
 
 Un assistant d'IA s'y branche une fois pour toutes, puis modélise dans Skraft :

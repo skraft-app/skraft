@@ -526,8 +526,8 @@ impl SkraftApp {
 }
 
 impl SkraftApp {
-    /// The title bar's mark of the control channel, while it is on; frames follow while it
-    /// flashes.
+    /// The title bar's mark of the control channel (desktop; faint while off); frames follow
+    /// while it flashes.
     pub(super) fn remote_mark(&mut self, ctx: &egui::Context) -> Option<titlebar::RemoteMark> {
         #[cfg(target_arch = "wasm32")]
         {
@@ -547,15 +547,22 @@ impl SkraftApp {
                 log::warn!("the registry of running apps: {e}");
             }
             match status {
-                Status::Off => None,
+                Status::Off => Some(titlebar::RemoteMark {
+                    on: false,
+                    port: self.prefs.remote_port,
+                    served: 0,
+                    flash: 0.0,
+                    error: None,
+                    token_file: None,
+                }),
                 Status::On { port, served, flash, token_file } => {
                     if flash > 0.0 {
                         ctx.request_repaint();
                     }
-                    Some(titlebar::RemoteMark { port, served, flash, error: None, token_file })
+                    Some(titlebar::RemoteMark { on: true, port, served, flash, error: None, token_file })
                 }
                 Status::Failed { port, error } => {
-                    Some(titlebar::RemoteMark { port, served: 0, flash: 0.0, error: Some(error), token_file: None })
+                    Some(titlebar::RemoteMark { on: true, port, served: 0, flash: 0.0, error: Some(error), token_file: None })
                 }
             }
         }

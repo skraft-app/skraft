@@ -275,8 +275,13 @@ view_bar:
 titlebar:
   modified: "Modifié depuis le dernier enregistrement"
   search: "Commande"
-  # The control channel's mark, shown while it is on.
+  # The control channel's mark, always shown on the desktop: faint while off.
   remote:
+    off: "Pilotage distant arrêté"
+    # The off mark's menu: what it is for, start it, the guide's page about it.
+    about: "Le pilotage distant laisse un programme de cet ordinateur — un assistant d'IA, un script — piloter Skraft."
+    start: "Activer le pilotage distant"
+    guide: "Connecter un assistant d'IA"
     on: "Pilotage distant actif sur %{address} — %{n} requête(s)"
     failed: "Pilotage distant impossible : %{error}"
     copy_ping: "Copier une commande de test"
@@ -673,7 +678,6 @@ prefs:
     navigation: "Navigation"
     interface: "Interface"
     shortcuts: "Raccourcis"
-    debug: "$t(menu.debug.title)"
   general:
     check_updates: "Vérifier les mises à jour"
     check_updates_tip: "Au lancement, au plus une fois par jour, Skraft demande à GitHub le numéro de la dernière version. Aucune donnée personnelle ni document n'est envoyé."
@@ -687,11 +691,12 @@ prefs:
     history_memory: "Mémoire de l'historique"
     history_memory_unit: "Mo"
     history_memory_tip: "Ce que les étapes à annuler et à rétablir de tous les documents ouverts peuvent occuper ensemble. Au-delà, les plus anciennes sont oubliées, d'abord dans les documents affichés il y a le plus longtemps ; la dernière étape à annuler de chaque document reste."
-  # Desktop: the control channel, an HTTP server on 127.0.0.1 driving the app from a script.
-  debug:
-    remote_control: "Pilotage distant"
-    remote_port: "Port du pilotage distant"
-    remote_control_tip: "Un serveur local (127.0.0.1) permet à un script de piloter l'application : commandes, état, captures. Indiqué dans la barre de titre tant qu'il est actif."
+  # Desktop, the General tab's last rows: the control channel, an HTTP server on 127.0.0.1
+  # driving the app from a script or an AI assistant.
+  remote:
+    on: "Pilotage distant"
+    port: "Port du pilotage distant"
+    on_tip: "Un serveur local (127.0.0.1) permet à un programme de cet ordinateur — un assistant d'IA, un script — de piloter l'application : commandes, état, captures. Sa marque, dans la barre de titre, est verte tant qu'il est actif."
   model:
     intro: "Réglages de ce modèle, enregistrés avec lui."
     # The Model tab with no document open (the start page).

@@ -238,6 +238,10 @@ titlebar:
   modified: "Modified since last saved"
   search: "Command"
   remote:
+    off: "Remote control off"
+    about: "Remote control lets a program on this computer — an AI assistant, a script — drive Skraft."
+    start: "Turn On Remote Control"
+    guide: "Connect an AI Assistant"
     on: "Remote control on at %{address} — %{n} request(s)"
     failed: "Remote control unavailable: %{error}"
     copy_ping: "Copy a Test Command"
@@ -601,7 +605,6 @@ prefs:
     navigation: "Navigation"
     interface: "Interface"
     shortcuts: "Shortcuts"
-    debug: "$t(menu.debug.title)"
   general:
     check_updates: "Check for updates"
     check_updates_tip: "At launch, at most once a day, Skraft asks GitHub for the latest version number. No personal data or document is sent."
@@ -611,10 +614,10 @@ prefs:
     history_memory: "History memory"
     history_memory_unit: "MB"
     history_memory_tip: "What the steps to undo and redo of all open documents may take up together. Beyond it, the oldest are forgotten, first in the documents shown longest ago; each document keeps its last step to undo."
-  debug:
-    remote_control: "Remote control"
-    remote_port: "Remote control port"
-    remote_control_tip: "A local server (127.0.0.1) lets a script drive the app: commands, state, screenshots. Shown in the title bar while it is on."
+  remote:
+    on: "Remote control"
+    port: "Remote control port"
+    on_tip: "A local server (127.0.0.1) lets a program on this computer — an AI assistant, a script — drive the app: commands, state, screenshots. Its mark, in the title bar, is green while it is on."
   model:
     intro: "Settings of this model, saved with it."
     no_document: "No document open."
