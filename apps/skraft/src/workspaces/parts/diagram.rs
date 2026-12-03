@@ -413,7 +413,6 @@ impl Sheets<'_> {
         // An offcut of the shelf is free; a format without a price, no cost at all.
         let cost: Option<i64> = laid.iter().map(|(s, _)| if stock[*s].offcut { Some(0) } else { stock[*s].cost }).sum();
         egui::Grid::new("diagram_summary").num_columns(2).spacing(vec2(16.0, 4.0)).show(ui, |ui| {
-            per_stock.sort_by_key(|(k, _)| (stock[*k].offcut, std::cmp::Reverse(stock[*k].length), std::cmp::Reverse(stock[*k].width)));
             for (k, n) in &per_stock {
                 let s = &stock[*k];
                 let what = if s.offcut { t!("parts_list.diagram.offcut") } else { t!("parts_list.diagram.sheet") };
@@ -439,12 +438,10 @@ impl Sheets<'_> {
             }
         });
         ui.add_space(10.0);
-        // Each sheet, identical ones once with their count.
-        let mut seen = alike(laid.iter().map(|(s, placements)| format!("{s}:{placements:?}")));
-        // By format: the standard ones, the largest first, then the shelf's offcuts; each in the
-        // diagram's order.
-        let order = |s: usize| (stock[s].offcut, std::cmp::Reverse(stock[s].length), std::cmp::Reverse(stock[s].width));
-        seen.sort_by_key(|sheets| order(laid[sheets[0]].0));
+        // Each sheet, identical ones once with their count, in the solver's order: the shelf's
+        // offcuts first, then the formats as the box lists them, the fullest first
+        // (docs/model/packing.md).
+        let seen = alike(laid.iter().map(|(s, placements)| format!("{s}:{placements:?}")));
         let copy = copies(laid.iter().map(|(_, p)| p.iter().map(|p| p.item)));
         let look = Look::of(ui);
         let origin = settings.origin;
@@ -588,7 +585,6 @@ fn bars(
     let cost: Option<i64> =
         solution.bins.iter().map(|b| if instance.stock[b.stock].offcut { Some(0) } else { instance.stock[b.stock].cost }).sum();
     egui::Grid::new("diagram_summary").num_columns(2).spacing(vec2(16.0, 4.0)).show(ui, |ui| {
-        per_stock.sort_by_key(|(k, _)| (instance.stock[*k].offcut, std::cmp::Reverse(instance.stock[*k].length)));
         for (k, n) in &per_stock {
             let s = &instance.stock[*k];
             let what = if s.offcut { t!("parts_list.diagram.offcut") } else { t!("parts_list.diagram.bar") };
@@ -618,11 +614,10 @@ fn bars(
         }
     });
     ui.add_space(10.0);
-    let mut seen =
+    // In the solver's order: the shelf's offcuts first, then the lengths as the box lists them,
+    // the fullest first (docs/model/packing.md).
+    let seen =
         alike(solution.bins.iter().map(|b| format!("{}:{:?}", b.stock, b.layout.iter().map(|p| (p.item, p.offset)).collect::<Vec<_>>())));
-    // By length: the standard ones, the longest first, then the shelf's offcuts.
-    let order = |s: usize| (instance.stock[s].offcut, std::cmp::Reverse(instance.stock[s].length));
-    seen.sort_by_key(|bars| order(solution.bins[bars[0]].stock));
     let copy = copies(solution.bins.iter().map(|b| b.layout.iter().map(|p| p.item)));
     let look = Look::of(ui);
     let origin = settings.origin;
