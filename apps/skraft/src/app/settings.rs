@@ -39,23 +39,30 @@ impl SkraftApp {
             // Up to the title bar's line: the window's margin and a spacing above the content.
             let m = ui.style().spacing.window_margin;
             let inset = egui::Margin { top: m.top + ui.spacing().item_spacing.y as i8, ..m };
-            // The window as wide as its tabs (it takes its content's width) when the screen leaves
-            // room for them; else (a phone's) as wide as it is, the tabs scrolled. Out of the
-            // body's scroll, their band reaches the title bar and the window's sides.
-            let tabs_width = crate::kit::widgets::TabStrip::needed(ui.painter(), &labels);
-            let fits = tabs_width <= crate::kit::style::window_width(ui.ctx(), f32::INFINITY);
-            let width = if fits { ui.available_width().max(tabs_width) } else { ui.available_width() };
+            // The window as wide as its tabs and the widest tab's content shown yet (the body
+            // scrolls rather than widen the window: what it overflowed by is remembered) when the
+            // screen leaves room for them; else (a phone's) as wide as it is, the tabs scrolled.
+            // Out of the body's scroll, their band reaches the title bar and the window's sides.
+            let content_id = prefs_window_id().with("content_width");
+            let content = ui.ctx().data(|d| d.get_temp::<f32>(content_id)).unwrap_or(0.0);
+            let wanted = crate::kit::widgets::TabStrip::needed(ui.painter(), &labels).max(content);
+            let fits = wanted <= crate::kit::style::window_width(ui.ctx(), f32::INFINITY);
+            let width = if fits { ui.available_width().max(wanted) } else { ui.available_width() };
             if let Some(k) = crate::kit::widgets::TabStrip::new(&labels, &ids, shown).width(width).inset(inset).show(ui) {
                 tab = tabs[k].0;
             }
             ui.add_space(4.0);
-            crate::kit::style::window_body(ui, |ui| match tab {
+            let ((), overflow) = crate::kit::style::window_body_overflow(ui, |ui| match tab {
                 PrefsTab::General => self.general_settings(ui),
                 PrefsTab::Model => self.model_settings(ui),
                 PrefsTab::Navigation => crate::dialogs::nav_prefs::navigation_settings(ui, &mut self.prefs.navigation),
                 PrefsTab::Interface => interface_settings(ui, &mut self.prefs, workspace),
                 PrefsTab::Shortcuts => self.shortcut_settings(ui),
-            })
+            });
+            if fits && overflow > 0.5 {
+                ui.ctx().data_mut(|d| d.insert_temp(content_id, width + overflow));
+                ui.ctx().request_repaint();
+            }
         });
         if tab != PrefsTab::Shortcuts || !open {
             self.capturing = None;
