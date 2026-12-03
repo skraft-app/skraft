@@ -122,7 +122,7 @@ computed once: opened again while neither its parts nor its settings have change
 once.
 
 <!-- src: 5f30b7b91c7f -->
-![The cutting plan of the 18 thick parts: one sheet, its parts lettered, its offcuts](../images/en/parts-07-plan.png)
+![The cutting plan of the 18 thick parts: one sheet, its parts lettered, its offcuts](../images/en/parts-07-diagram.png)
 
 <!-- src: 1abdbc9323f3 -->
 ## Sorting

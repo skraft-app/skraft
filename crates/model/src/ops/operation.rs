@@ -450,7 +450,7 @@ pub enum Operation {
     /// Sets the prices and densities of a material or a covering, at its standards; changes in a
     /// row to one item undo in one go (docs/decisions/0064-material-standards-and-parts-list-groups.md).
     SetMaterialRates { material: Id, rates: Rates },
-    /// Sets the cutting plan settings of the group of `material` at `dim`, or takes them off
+    /// Sets the cutting diagram settings of the group of `material` at `dim`, or takes them off
     /// (`None`: the defaults again); changes in a row to one group undo in one go
     /// (docs/decisions/0066-cutting-plans-in-the-parts-list.md).
     SetCutting { material: Id, dim: StdDim, settings: Option<crate::cutting::CuttingSettings> },

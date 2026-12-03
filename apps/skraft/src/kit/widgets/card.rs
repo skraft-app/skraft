@@ -55,7 +55,7 @@ pub(crate) fn card_title(
 pub(crate) enum Face {
     /// The card's own: its list.
     Under,
-    /// The one sliding over it, title bar included: a plan.
+    /// The one sliding over it, title bar included: a diagram.
     Over,
 }
 

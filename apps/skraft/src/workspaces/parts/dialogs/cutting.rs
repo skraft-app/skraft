@@ -1,8 +1,9 @@
-//! The cutting plan's box (docs/ui/parts-list.md#a-groups-cutting-plan, decisions 0066, 0067):
-//! a group's settings asked before its plan is computed — its problem type, then « Coupe » (the
-//! spacing and the margin, the type's own) and « Stock » (the material's formats offered and how
-//! many, a sheet's strips' bars, the offcuts on the shelf) —, its presets in its header.
-//! « Calepinage » keeps them as the group's and shows its plan; « Calepinage » in the plan's
+//! The cutting diagram's box (docs/ui/parts-list.md#a-groups-cutting-diagram, decisions 0066,
+//! 0067): a group's settings asked before its diagram is computed — its problem type, then
+//! « Coupe » (the spacing and the margin, the type's own) and « Stock » (the material's formats
+//! offered and how many, a sheet's strips' bars, the offcuts on the shelf) —, its presets in its
+//! header.
+//! « Calepinage » keeps them as the group's and shows its diagram; « Calepinage » in the diagram's
 //! title bar opens it again.
 
 use skraft_i18n::t;
@@ -79,7 +80,7 @@ pub struct Dialog {
 pub enum Answer {
     Open,
     Cancel,
-    /// Compute the plan on these settings.
+    /// Compute the diagram on these settings.
     Run(CuttingSettings),
     /// « Ajouter une taille » in a format's menu: the box closes, the material chosen.
     EditMaterial,
@@ -89,7 +90,7 @@ pub enum Answer {
 
 impl Dialog {
     /// The box on the group of `material` at `dim`, on `settings` (the group's, else the user's
-    /// defaults); `subject`, the group's name. None for a material no plan cuts.
+    /// defaults); `subject`, the group's name. None for a material no solver cuts.
     pub fn new(doc: DocId, document: &Document, material: Id, dim: StdDim, subject: String, settings: CuttingSettings) -> Option<Dialog> {
         let m = document.material(material).ok()?;
         let Spec::Material { kind, .. } = &m.spec else { return None };
@@ -237,14 +238,14 @@ impl Dialog {
         self.read(units).unwrap_or_else(|| self.settings.clone())
     }
 
-    /// Draws the box; `names`, the named presets of a cutting plan.
+    /// Draws the box; `names`, the named presets of a cutting diagram.
     pub fn show(&mut self, ctx: &egui::Context, units: &Units, names: &[String]) -> Answer {
         let read = self.read(units);
         let unit = units.length.symbol().to_owned();
         let tabs = vec![t!("cutting.tab.material"), t!("cutting.tab.config")];
         let mut edit = false;
         let mut menu = std::mem::take(&mut self.menu);
-        let (answer, event) = ActionBox::new(ID, t!("cutting.title"), t!("parts_list.plan.open"))
+        let (answer, event) = ActionBox::new(ID, t!("cutting.title"), t!("parts_list.diagram.open"))
             .subject(self.subject.clone())
             .guide("parts")
             .tabs(tabs)
@@ -302,8 +303,8 @@ impl Dialog {
         }
     }
 
-    /// « Configuration »: the spacing and the margin, then the plan's settings, the type's own
-    /// (« Rectangle » has none yet), then how the plan is drawn: its origin, the first cuts lit.
+    /// « Configuration »: the spacing and the margin, then the solver's settings, the type's own
+    /// (« Rectangle » has none yet), then how the diagram is drawn: its origin, the first cuts lit.
     fn config_tab(&mut self, ui: &mut egui::Ui, units: &Units, unit: &str) {
         let number = |f: &mut Form, salt: &str, label: String, text: &mut String| {
             let id = egui::Id::unique("cutting.field").with(salt);
@@ -318,7 +319,7 @@ impl Dialog {
             number(f, "margin", t!("cutting.margin"), &mut texts.margin);
             match settings.problem {
                 Problem::Guillotine => {
-                    f.section(&t!("cutting.section.plan"));
+                    f.divider();
                     let g = &mut settings.guillotine;
                     const STAGES: [Option<u32>; 3] = [Some(2), Some(3), None];
                     let stages = [t!("cutting.stages_2"), t!("cutting.stages_3"), t!("cutting.stages_any")].map(|label| FormValue {
@@ -330,7 +331,7 @@ impl Dialog {
                     if let Some(k) = f.list(&t!("cutting.stages"), &stages, at, "cutting:stages") {
                         g.stages = STAGES[k];
                     }
-                    // Named as the plan draws them, the sheet's length across (OpenCutList's
+                    // Named as the diagram draws them, the sheet's length across (OpenCutList's
                     // « Horizontale » / « Verticale »).
                     const FIRST: [FirstCuts; 3] = [FirstCuts::Any, FirstCuts::AcrossWidth, FirstCuts::AcrossLength];
                     let first = [
@@ -354,7 +355,7 @@ impl Dialog {
                 }
                 Problem::Rectangle => {}
                 Problem::Bars => {
-                    f.section(&t!("cutting.section.plan"));
+                    f.divider();
                     keep_choice(f, &mut texts.keep_modes[1]);
                     if texts.keep_modes[1] == Keep::AtLeast {
                         f.under(|f| number(f, "keep_length", t!("cutting.keep_length"), &mut texts.bars_keep));

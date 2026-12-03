@@ -312,9 +312,9 @@ In `apps/skraft/src/kit/widgets.rs`:
   list's header, the title semibold at its left, cut with « … » before the tools laid from its
   right end (framed buttons on a band's ground, as a block's title's). **`card_slide`**, a
   card's face sliding over another from the right, its title bar included (`Face::Under`,
-  `Face::Over`; decision 0068): the parts list's plan. **`style::card_scroll_bar`**, a card's body scrolled: the floating
+  `Face::Over`; decision 0068): the parts list's diagram. **`style::card_scroll_bar`**, a card's body scrolled: the floating
   scroll bar out in the card's right margin, a pixel short of its border, never over the rows'
-  right end (the side cards, the parts list and its plan); the scroll style it replaces is given
+  right end (the side cards, the parts list and its diagram); the scroll style it replaces is given
   back for the areas within the body (a block scrolled sideways keeps its bar in it).
 - **`warning_box`**, a warning in a box tinted with the error colour (« Empreindre »'s
   confirmation).
@@ -430,7 +430,7 @@ Every modal box is a `kit::widgets::ModalBox`, drawn in parts, from its top (`Mo
 - **`head`**: its band, on the ground of the windows' title bars, holding what commands the
   rest: the title, tools at its right end (« Préréglages », « Aide »). Drawn with the title alone
   when a box does not ask for it.
-- **`command`**: still on the band, the setting the whole body depends on (a cutting plan's
+- **`command`**: still on the band, the setting the whole body depends on (a cutting diagram's
   type, a `choice_bar`), as much room above it as under it.
 - **`tabs`**: the ribbon's tabs, ending the band, the one shown open onto the body; one holding
   what cannot be read has the warning sign after its label, its room kept so that the tabs do
@@ -477,7 +477,8 @@ the caller adds none (`add_space`).
   unit within it. Values at standards take six columns of labels (`form_columns`): their
   standards are chosen across them.
 - **Sections** (`section`, a title over a line) when there are two groups or more; none in a
-  short form.
+  short form. A line alone (`divider`) sets rows apart that no title would name better than
+  their own labels.
 - **What depends on a value** (`under`) comes right under it, shown for that value only, its
   label faint.
 - **A choice among values** is a list (`list`, their help in its note). A check box goes in the

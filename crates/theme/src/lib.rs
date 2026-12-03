@@ -488,8 +488,9 @@ impl Default for Theme {
     }
 }
 
-/// The colours of a part on the cutting plans (docs/ui/parts-list.md#a-groups-cutting-plan), by its
-/// number in its group (0: A): its fill, soft, and its outline, deeper. A letter always takes
+/// The colours of a part on the cutting diagrams
+/// (docs/ui/parts-list.md#a-groups-cutting-diagram), by its number in its group (0: A): its
+/// fill, soft, and its outline, deeper. A letter always takes
 /// the same hue, whatever its group (OpenCutList derives it from the number too); one hue to
 /// the next turns by the golden angle, so that neighbours differ. Lightness and chroma are
 /// fixed per mode, in OKLCH, for an even softness: pale on a light ground, muted on a dark one.

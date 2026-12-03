@@ -2,7 +2,7 @@
 //! docs/decisions/0066-cutting-plans-in-the-parts-list.md): the parts made and the components
 //! bought placed in the model, one row per component, grouped by material and standard
 //! dimension, each group its stock's measure at the cutting dimensions, its mass and its cost.
-//! The parts list shows it, the cutting plans are built from it.
+//! The parts list shows it, the cutting diagrams are built from it.
 
 use std::sync::Arc;
 
@@ -28,7 +28,7 @@ pub struct Row {
     pub paths: Vec<EntityPath>,
     /// Its thickness larger than its width: its axes to check (« Réorienter »).
     pub suspect: bool,
-    /// Its place in its group (0 first), in the order the rows come: its letter on the plans,
+    /// Its place in its group (0 first), in the order the rows come: its letter on the diagrams,
     /// whatever the list's sort (docs/decisions/0066-cutting-plans-in-the-parts-list.md).
     pub number: usize,
 }
@@ -38,7 +38,7 @@ impl Row {
         self.paths.len()
     }
 
-    /// Its letter on the plans: A, B… Z, AA, AB…
+    /// Its letter on the diagrams: A, B… Z, AA, AB…
     pub fn letter(&self) -> String {
         letter(self.number)
     }

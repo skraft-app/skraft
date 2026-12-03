@@ -23,7 +23,7 @@ skraft-mcp = { path = "apps/skraft-mcp" }
 skraft-guide = { path = "apps/guide" }
 skraft-theme = { path = "crates/theme" }
 
-# The cutting-plan solvers (skraft-app/skraft-packing, GPL-3.0-or-later): a repository of their
+# The cutting solvers (skraft-app/skraft-packing, GPL-3.0-or-later): a repository of their
 # own, with their bench and experiments (docs/model/packing.md). Pinned to a commit; to work on
 # both at once, a `[patch."https://github.com/skraft-app/skraft-packing"]` to a local checkout.
 skraft-packing = { git = "https://github.com/skraft-app/skraft-packing", rev = "558a8a29ee243a86839527afa7861a5739e5463c" }
@@ -93,7 +93,7 @@ debug = "line-tables-only"
 opt-level = 1
 
 [profile.dev.package.skraft-packing]
-# The cutting-plan solvers search: unoptimised, a plan takes many times longer.
+# The cutting solvers search: unoptimised, a solution takes many times longer.
 opt-level = 3
 
 [profile.dev.package."*"]

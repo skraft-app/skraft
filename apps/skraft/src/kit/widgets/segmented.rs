@@ -114,7 +114,7 @@ const BAR_CORNERS: u8 = 8;
 const BAR_ICON: f32 = 14.0;
 const BAR_ICON_GAP: f32 = 6.0;
 
-/// The choice that commands a whole box (a cutting plan's type), as OpenCutList's: `label`
+/// The choice that commands a whole box (a cutting diagram's type), as OpenCutList's: `label`
 /// faint, then blocks of one width, each its icon and its label, the ends rounded, the chosen
 /// one on the theme's dark; the blocks centred across `ui`, the label before them, the blocks
 /// narrower when they do not fit beside it. The index of one clicked other than the chosen one, each published as

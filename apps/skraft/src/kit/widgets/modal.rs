@@ -141,7 +141,7 @@ impl ModalParts<'_> {
         self.edge = Some(band.response.rect.bottom());
     }
 
-    /// What commands the whole body (a cutting plan's type), on the band under the title: as
+    /// What commands the whole body (a cutting diagram's type), on the band under the title: as
     /// much room above it as under it, to the tabs' tops.
     pub(crate) fn command(&mut self, add: impl FnOnce(&mut egui::Ui)) {
         self.plain_head();

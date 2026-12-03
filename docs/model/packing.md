@@ -1,7 +1,7 @@
-# Cutting plans
+# Cutting solvers
 
 The solvers that lay lengths on bars and parts on sheets — guillotine cuts, spacing, margins,
-stages, several stocks at a cost, offcuts kept —, their lower bounds, the checker of every plan
+stages, several stocks at a cost, offcuts kept —, their lower bounds, the checker of every solution
 and the bench that measures them live in a repository of their own:
 [skraft-app/skraft-packing](https://github.com/skraft-app/skraft-packing). How they work:
 [its design page](https://github.com/skraft-app/skraft-packing/blob/main/docs/model/packing.md);
@@ -11,7 +11,7 @@ what was tried and measured: [its experiments](https://github.com/skraft-app/skr
 
 - **A pinned dependency**: `skraft-packing` in the workspace's `Cargo.toml`, by a git `rev`;
   `model` builds the solvers' instances from a parts list group (`crates/model/src/cutting.rs`)
-  and the app shows their plans ([Cutting plans in the parts list](../decisions/0066-cutting-plans-in-the-parts-list.md)):
+  and the app shows their diagrams ([Cutting plans in the parts list](../decisions/0066-cutting-plans-in-the-parts-list.md)):
   `linear` for « Barre », `sheet` for « Guillotine », `rectangle` for « Rectangle ».
   It is built optimised in the dev profile too.
 - **Units**: the solvers take integers; Skraft gives them lengths in tenths of a millimetre and

@@ -345,9 +345,9 @@ material_box:
     prices: "Price by default, then at a standard dimension: the parts' cost is estimated from it"
     thicknesses: "Thicknesses sold: the parts list groups the parts by standard thickness"
     thicknesses_rough: "Rough thicknesses sold: a part is cut from the smallest holding its thickness and its allowance"
-    formats: "Sheet sizes sold, length x width: the cutting plans cut the parts from them"
+    formats: "Sheet sizes sold, length x width: the cutting diagrams cut the parts from them"
     sections: "Sections sold, width x thickness: the parts list groups the parts by section"
-    lengths: "Lengths sold: the cutting plans cut the parts from them"
+    lengths: "Lengths sold: the cutting diagrams cut the parts from them"
     widths: "Widths sold: the parts list groups the parts by width"
   hint:
     length: "Length"
@@ -867,18 +867,18 @@ parts_list:
   selection_only: "The selection's parts only: nothing selected, the whole model"
   row_edit_tip: "Edit the part “%{part}”"
   summary: "Summary"
-  plan:
-    again_tip: "Compute the plan again, its settings first"
-    open: "Cutting plan"
-    open_tip: "This group's cutting plan"
+  diagram:
+    again_tip: "Compute the diagram again, its settings first"
+    open: "Cutting diagram"
+    open_tip: "This group's cutting diagram"
     close: "Close"
     close_tip: "Back to the parts list"
-    title: "Cutting plan · %{group}"
-    computing: "Computing the plan"
+    title: "Cutting diagram · %{group}"
+    computing: "Computing the diagram"
     no_stock: "No format nor offcut to cut from: give the material formats"
     pending: "The parts' sizes are being computed"
     not_cut: "This group is not cut from stock"
-    failed: "No plan: %{error}"
+    failed: "No diagram: %{error}"
     sheet: "Sheet"
     bar: "Bar"
     offcut: "Offcut"
@@ -886,7 +886,7 @@ parts_list:
     kept: "Offcuts kept"
     cuts: "Cuts"
     cost: "Cost"
-    # A saw cut hovered on a plan: what it is, where from the origin, how long.
+    # A saw cut hovered on a diagram: what it is, where from the origin, how long.
     cut_trim: "Trim cut"
     cut_first: "First cut"
     cut_stage: "Cut · stage %{stage}"
@@ -1900,7 +1900,7 @@ operation:
   paste_elements: "Paste on Sheet"
   move_elements: "Move to Sheet"
   edit_material: "Edit Material"
-  set_cutting: "Edit Cutting Plan"
+  set_cutting: "Edit Cutting Diagram"
   set_material_kind: "Change Material Type"
   delete_material: "Delete Material"
   set_props: "Edit Properties"
@@ -2151,7 +2151,7 @@ gallery:
     frames: "Frames"
     overlays: "Overlays"
   sample:
-    action_title: "Cutting plan"
+    action_title: "Cutting diagram"
     action_run: "Compute"
     action_side: "Edit the material"
     tab_cut: "Cut"
@@ -2231,14 +2231,13 @@ action_box:
   help_tip: "Open the guide's page"
   cancel: "Cancel"
 cutting:
-  title: "Cutting plan"
+  title: "Cutting diagram"
   bad_value: "A value cannot be read"
   tab:
     material: "Material"
     config: "Settings"
   section:
     saw: "Saw"
-    plan: "Plan"
     display: "Display"
   # The sizes the group is cut from: the material's, then the shelf's.
   stock:
@@ -2274,12 +2273,12 @@ cutting:
   stages_any: "Unlimited"
   first_cuts: "First cuts"
   first_any: "Either way"
-  first_any_tip: "The way that gives the best plan"
+  first_any_tip: "The way that gives the best diagram"
   first_horizontal: "Horizontal"
   first_horizontal_tip: "The first cuts run along the sheet's length: strips as long as the sheet"
   first_vertical: "Vertical"
   first_vertical_tip: "The first cuts run along the sheet's width: strips as wide as the sheet"
-  # The corner the plan is measured and drawn from (a bar's: its end).
+  # The corner the diagram is measured and drawn from (a bar's: its end).
   origin: "Origin"
   origin_top_left: "Top left"
   origin_bottom_left: "Bottom left"
@@ -2293,7 +2292,7 @@ cutting:
   highlight_first: "First cuts"
   highlight_first_tip: "The first stage's cuts stay lit"
   keep: "Offcuts kept"
-  keep_tip: "At equal cost, the plan leaving the largest offcuts"
+  keep_tip: "At equal cost, the diagram leaving the largest offcuts"
   keep_all: "All"
   keep_at_least: "At least"
   keep_none: "None"

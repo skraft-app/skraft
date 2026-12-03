@@ -73,7 +73,7 @@ pub struct SkraftApp {
     naming: Option<crate::workspaces::common::dialogs::naming::Dialog>,
     /// The export box open (docs/io/export.md).
     export: Option<crate::workspaces::common::dialogs::export::Dialog>,
-    /// The cutting plan's box open (decisions 0066, 0067).
+    /// The cutting diagram's box open (decisions 0066, 0067).
     cutting: Option<crate::workspaces::parts::dialogs::cutting::Dialog>,
     /// A material's box open (docs/decisions/0069-resource-editors-in-modal-boxes.md).
     material_box: Option<crate::workspaces::common::dialogs::material::Dialog>,

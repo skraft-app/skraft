@@ -50,7 +50,7 @@ et ce qu'il faut acheter, la surface d'un panneau, le volume d'un bois massif, l
 profilé, surcotes comprises. Quand ses matières ont un [prix ou une masse
 volumique](materials.md), il donne aussi la masse et le coût de chaque groupe, et leur total.
 Chaque ligne commence par l'icône du type de sa matière et sa couleur. Un clic sur la ligne, ou
-sur sa flèche, amène à son tableau. Le crayon, sur la ligne ou dans la barre du plan de débit,
+sur sa flèche, amène à son tableau. Le crayon, sur la ligne ou dans la barre du calepinage,
 ouvre la [boîte de la matière](materials.md) pour en changer les formats, les surcotes ou les
 prix sans quitter la liste. L'œil, à côté du crayon ou au début du titre du tableau, masque le
 groupe ; il n'en reste que le titre, grisé, et un second clic le montre de nouveau.
@@ -68,7 +68,7 @@ sont sans doute à reprendre avec [Réorienter](reorient.md).
 ## Le calepinage
 
 Le titre du tableau d'un panneau ou d'un profilé porte le bouton « Calepinage », précédé de
-l'icône du type de plan du groupe. Il ouvre d'abord les réglages du plan de ce groupe :
+l'icône du type de calepinage du groupe. Il ouvre d'abord les réglages du calepinage de ce groupe :
 
 - le type : « Guillotine », des pièces débitées dans un panneau par des coupes qui le traversent,
   « Rectangle », des pièces posées librement sur le panneau, découpées sans le traverser (une
@@ -83,7 +83,7 @@ l'icône du type de plan du groupe. Il ouvre d'abord les réglages du plan de ce
 - l'onglet « Configuration » : l'« Espacement » entre les pièces (le trait de scie), la
   « Marge » aux bords (le rognage), pour la guillotine le nombre d'« Étages » de coupes et le
   sens des « Premières coupes », puis les « Chutes gardées » : « Toutes », « Au moins » une
-  taille, ou « Aucune ». Sous « Affichage », l'« Origine » : le coin du panneau d'où le plan est
+  taille, ou « Aucune ». Sous « Affichage », l'« Origine » : le coin du panneau d'où le calepinage est
   mesuré et dessiné (le bout d'une barre), et pour la guillotine la « Mise en évidence » des
   « Premières coupes », qui les garde éclairées.
 
@@ -94,7 +94,7 @@ groupe.
 
 ![Les réglages du calepinage des pièces de 18](../images/fr/parts-06-settings.png)
 
-« Calepinage », au pied des réglages, lance le plan, qui glisse par-dessus la liste. En tête, ce
+« Calepinage », au pied des réglages, lance le calepinage, qui glisse par-dessus la liste. En tête, ce
 qu'il faut acheter : combien de panneaux ou de barres de chaque format, le rendement, les chutes
 gardées, les coupes et, si la matière a un prix, le coût. Puis chaque panneau ou barre, rangés
 par format, du plus grand au plus petit, et tous à la même échelle. Une petite croix marque
@@ -105,20 +105,20 @@ sont hachurées, avec leurs cotes. Les panneaux identiques ne sont dessinés qu'
 nombre.
 
 Les traits de scie sont dessinés à l'épaisseur de la lame : les deux coupes de rive du côté de
-l'origine, puis les coupes du plan. Survolé, un trait s'éclaire et dit ce qu'il est (« Coupe de
+l'origine, puis les coupes du calepinage. Survolé, un trait s'éclaire et dit ce qu'il est (« Coupe de
 rive », « Première coupe », « Coupe · étage 2 »…), sa position depuis l'origine, sa longueur et
 le trait de scie. Survolée, une pièce s'éclaire dans la vue 3D : celle-là seulement, pas les
-autres exemplaires. Un clic sur une pièce ouvre [sa boîte](#modifier-une-pièce). Dans la barre de titre du plan,
-le crayon ouvre la boîte de la matière, « Calepinage » rouvre les réglages pour un autre plan et
+autres exemplaires. Un clic sur une pièce ouvre [sa boîte](#modifier-une-pièce). Dans la barre de titre du calepinage,
+le crayon ouvre la boîte de la matière, « Calepinage » rouvre les réglages pour un autre calepinage et
 « Fermer » ramène à la liste. En
-« Rectangle », le plan ne dit que où poser les pièces : ni coupes ni chutes, le chemin de l'outil
+« Rectangle », le calepinage ne dit que où poser les pièces : ni coupes ni chutes, le chemin de l'outil
 est l'affaire de la FAO.
 
-Le plan part des formats de la matière et de ses prix ([Les matières](materials.md)). Il est
+Le calepinage part des formats de la matière et de ses prix ([Les matières](materials.md)). Il est
 calculé une fois : rouvert sans que ses pièces ni ses réglages aient changé, il s'affiche
 aussitôt.
 
-![Le calepinage des pièces de 18 : un panneau, ses pièces en couleur, ses chutes, ses coupes](../images/fr/parts-07-plan.png)
+![Le calepinage des pièces de 18 : un panneau, ses pièces en couleur, ses chutes, ses coupes](../images/fr/parts-07-diagram.png)
 
 ## Trier
 

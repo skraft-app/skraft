@@ -70,7 +70,7 @@ pub struct Document {
     /// (docs/decisions/0057-materials-on-the-definition-typed-sources.md).
     #[serde(default, rename = "catalog", skip_serializing_if = "Catalog::is_empty")]
     pub(crate) materials: Catalog,
-    /// The cutting plans' settings, per group of the cut list: its material and standard
+    /// The cutting diagrams' settings, per group of the cut list: its material and standard
     /// dimension (docs/decisions/0066-cutting-plans-in-the-parts-list.md).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) cutting: Vec<crate::cutting::GroupCutting>,

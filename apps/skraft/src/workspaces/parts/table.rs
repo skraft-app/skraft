@@ -119,7 +119,7 @@ pub(crate) fn dim_text(dim: StdDim, units: &Units) -> Option<String> {
 /// The columns a block may have, in their order.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Column {
-    /// The row's letter on the plans (decision 0066).
+    /// The row's letter on the diagrams (decision 0066).
     Number,
     #[default]
     Name,
@@ -233,21 +233,21 @@ pub struct PartsListState {
     /// are the selection's only.
     groups: Option<(u64, Sort, u64, Vec<Group>)>,
     filtered: bool,
-    /// The group whose cutting plan slides over the list, and the plans computed
+    /// The group whose cutting diagram slides over the list, and the solutions computed
     /// (docs/decisions/0066-cutting-plans-in-the-parts-list.md).
     slide: Option<egui::Id>,
-    /// The group whose plan is drawn while it slides out, back to the list.
+    /// The group whose diagram is drawn while it slides out, back to the list.
     shown: Option<egui::Id>,
-    /// The plan to show once the list is drawn again: the group of this material at this
+    /// The diagram to show once the list is drawn again: the group of this material at this
     /// dimension, its box just run.
     asked: Option<(skraft_model::Id, skraft_model::StdDim)>,
-    plans: super::plan::Plans,
+    solutions: super::diagram::Solutions,
 }
 
 impl PartsListState {
-    /// Shows the plan of the group of `material` at `dim` (its box run): it slides in, or is
+    /// Shows the diagram of the group of `material` at `dim` (its box run): it slides in, or is
     /// computed again in place.
-    pub fn show_plan(&mut self, material: skraft_model::Id, dim: skraft_model::StdDim) {
+    pub fn show_diagram(&mut self, material: skraft_model::Id, dim: skraft_model::StdDim) {
         self.asked = Some((material, dim));
     }
 
@@ -396,9 +396,9 @@ pub(crate) fn edit(ui: &mut egui::Ui, g: &Group, handle: String, row: Option<boo
 }
 
 impl PartsListState {
-    /// Whether a group's plan is open over the list (decision 0068): the one whose box was just
-    /// run, else the one open. Its group is drawn until it has slid out ([`Self::plan_closed`]).
-    pub fn plan_open(&mut self, editor: &Editor) -> bool {
+    /// Whether a group's diagram is open over the list (decision 0068): the one whose box was just
+    /// run, else the one open. Its group is drawn until it has slid out ([`Self::diagram_closed`]).
+    pub fn diagram_open(&mut self, editor: &Editor) -> bool {
         if let Some((material, dim)) = self.asked.take()
             && let Some(key) = self.group_of(editor, material, dim)
         {
@@ -410,12 +410,13 @@ impl PartsListState {
         self.slide.is_some()
     }
 
-    /// The plan has slid out: the list is drawn alone.
-    pub fn plan_closed(&mut self) {
+    /// The diagram has slid out: the list is drawn alone.
+    pub fn diagram_closed(&mut self) {
         self.shown = None;
     }
 
-    /// The group whose plan is drawn; None when it is gone (its parts changed): back to the list.
+    /// The group whose diagram is drawn; None when it is gone (its parts changed): back to the
+    /// list.
     fn shown_group(&mut self, editor: &Editor) -> Option<Group> {
         let key = self.shown?;
         let group = self.groups(editor).iter().find(|g| group_key(g) == key).cloned();
@@ -425,24 +426,24 @@ impl PartsListState {
         group
     }
 
-    /// The title of the plan's face (« Calepinage · CP Bouleau / 18 »).
-    pub fn plan_title(&mut self, editor: &Editor) -> String {
+    /// The title of the diagram's face (« Calepinage · CP Bouleau / 18 »).
+    pub fn diagram_title(&mut self, editor: &Editor) -> String {
         let units = &editor.document().settings().units;
-        self.shown_group(editor).map_or_else(String::new, |g| super::plan::title(&g, units))
+        self.shown_group(editor).map_or_else(String::new, |g| super::diagram::title(&g, units))
     }
 
-    /// The tools of the plan's title bar, from its right end; « Fermer » closes it (it then
+    /// The tools of the diagram's title bar, from its right end; « Fermer » closes it (it then
     /// slides out).
-    pub fn plan_tools(&mut self, ui: &mut egui::Ui, editor: &Editor, actions: &mut Vec<Action>) {
+    pub fn diagram_tools(&mut self, ui: &mut egui::Ui, editor: &Editor, actions: &mut Vec<Action>) {
         if let Some(g) = self.shown_group(editor)
-            && super::plan::tools(ui, &g, actions)
+            && super::diagram::tools(ui, &g, actions)
         {
             self.slide = None;
         }
     }
 
-    /// The plan of the group shown, under its title bar.
-    pub fn plan(
+    /// The diagram of the group shown, under its title bar.
+    pub fn diagram(
         &mut self,
         ui: &mut egui::Ui,
         editor: &Editor,
@@ -450,10 +451,10 @@ impl PartsListState {
         actions: &mut Vec<Action>,
     ) {
         let units = editor.document().settings().units.clone();
-        // A part hovered in the plan: its occurrences marked in the view, as a row's.
+        // A part hovered in the diagram: its occurrences marked in the view, as a row's.
         let mut hovered = None;
         if let Some(g) = self.shown_group(editor) {
-            super::plan::show(ui, editor, &g, &mut self.plans, &units, defaults, &mut hovered, actions);
+            super::diagram::show(ui, editor, &g, &mut self.solutions, &units, defaults, &mut hovered, actions);
         }
         actions.push(Action::HoverParts(hovered.unwrap_or_default()));
     }
@@ -554,7 +555,7 @@ pub fn list(
     state.hidden = hidden;
     state.scroll_to = scroll_to;
     actions.push(Action::HoverParts(hovered.unwrap_or_default()));
-    // « Calepinage »: its box first (decision 0067), the plan once it is run.
+    // « Calepinage »: its box first (decision 0067), the diagram once it is run.
     if let Some(key) = opened
         && let Some(GroupKind::Material { material, dim, .. }) = groups.iter().find(|g| group_key(g) == key).map(|g| &g.kind)
     {
@@ -882,16 +883,16 @@ fn block_title(
             }
         }
     }
-    // A sheet's or a profile's group: its cutting plan, at the title's right end, the icon of
+    // A sheet's or a profile's group: its cutting diagram, at the title's right end, the icon of
     // the type it is cut by.
     if matches!(g.category, Category::Sheet | Category::Profile) {
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            let mut button = crate::kit::widgets::TextButton::new(format!("{}…", t!("parts_list.plan.open"))).small();
-            if let Some(icon) = super::plan::problem_icon(editor.document(), g, defaults) {
+            let mut button = crate::kit::widgets::TextButton::new(format!("{}…", t!("parts_list.diagram.open"))).small();
+            if let Some(icon) = super::diagram::problem_icon(editor.document(), g, defaults) {
                 button = button.icon(icon);
             }
-            let r = button.show(ui).tip(t!("parts_list.plan.open_tip"));
-            crate::kit::handles::publish(|| format!("parts_list_plan:{k}"), r.rect);
+            let r = button.show(ui).tip(t!("parts_list.diagram.open_tip"));
+            crate::kit::handles::publish(|| format!("parts_list_diagram:{k}"), r.rect);
             if r.clicked() {
                 *opened = Some(group_key(g));
             }
@@ -979,8 +980,8 @@ fn block_table(
                     row.col(|ui| {
                         grid(ui, clip, i == last, bottom);
                         if c == Column::Number {
-                            // Its letter on its colour on the plans, as a chip.
-                            let (fill, outline) = super::plan::part_colors(ui, r.number);
+                            // Its letter on its colour on the diagrams, as a chip.
+                            let (fill, outline) = super::diagram::part_colors(ui, r.number);
                             let text = c.cell(r, g.cut, units);
                             let galley = ui.painter().layout_no_wrap(
                                 text,
