@@ -5,9 +5,10 @@
 //! never reads the document.
 
 use serde::{Deserialize, Serialize};
-use skraft_packing::linear::{LinearInstance, LinearItem, LinearStock};
-use skraft_packing::rectangle::RectangleInstance;
-use skraft_packing::sheet::{FirstCuts as SolverFirstCuts, SheetInstance, SheetItem, SheetStock};
+use skraft_packing::linear::{Linear, LinearItem, LinearStock};
+use skraft_packing::sheet::guillotine::{self, FirstCuts as SolverFirstCuts};
+use skraft_packing::sheet::rectangle::Rectangle;
+use skraft_packing::sheet::{RectItem, SheetStock};
 use skraft_packing::{Cost, Length};
 
 use crate::cutlist::{Group, GroupKind};
@@ -260,9 +261,9 @@ pub fn problem_of(kind: &MaterialSpec, asked: Problem) -> Option<Problem> {
 /// What the solver is given for a group, and which of the group's rows each of its items is.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Instance {
-    Sheets { instance: SheetInstance, rows: Vec<usize> },
-    Rectangle { instance: RectangleInstance, rows: Vec<usize> },
-    Bars { instance: LinearInstance, rows: Vec<usize> },
+    Sheets { instance: skraft_packing::Instance<guillotine::Guillotine>, rows: Vec<usize> },
+    Rectangle { instance: skraft_packing::Instance<Rectangle>, rows: Vec<usize> },
+    Bars { instance: skraft_packing::Instance<Linear>, rows: Vec<usize> },
 }
 
 /// Why a group has no plan.
@@ -299,7 +300,7 @@ pub fn instance(doc: &Document, group: &Group, settings: &CuttingSettings, toler
             for (k, r) in group.rows.iter().enumerate() {
                 let [l, w, _] = r.dims.ok_or(NoPlan::Pending)?;
                 let copies = r.quantity() as u32;
-                items.push(SheetItem { length: tenths(l + cut[0]), width: tenths(w + cut[1]), copies, rotate: !directed });
+                items.push(RectItem { length: tenths(l + cut[0]), width: tenths(w + cut[1]), copies, rotate: !directed });
                 rows.push(k);
             }
             let mut stock: Vec<SheetStock> = formats
@@ -328,29 +329,32 @@ pub fn instance(doc: &Document, group: &Group, settings: &CuttingSettings, toler
             if problem == Problem::Rectangle {
                 // No setting of its own yet: the plan leaving the largest offcut, as the
                 // guillotine's default (its offcuts are `skraft-packing`'s decision 0003, step 2).
-                let instance = RectangleInstance {
+                let instance = skraft_packing::Instance {
                     stock,
                     spacing: tenths(settings.spacing),
                     margin: tenths(settings.margin),
                     keep: Some((0, 0)),
                     items,
+                    rules: Rectangle,
                 };
                 return Ok(Instance::Rectangle { instance, rows });
             }
-            let instance = SheetInstance {
+            let instance = skraft_packing::Instance {
                 stock,
                 spacing: tenths(settings.spacing),
                 margin: tenths(settings.margin),
-                stages: settings.guillotine.stages,
-                first_cuts: match settings.guillotine.first_cuts {
-                    FirstCuts::Any => SolverFirstCuts::Any,
-                    FirstCuts::AcrossLength => SolverFirstCuts::AcrossLength,
-                    FirstCuts::AcrossWidth => SolverFirstCuts::AcrossWidth,
-                },
-                // The first cuts the way asked, not skipped (issue #25).
-                skip_first_stage: false,
                 keep: settings.guillotine.keep.map(|[a, b]| (tenths(a), tenths(b))),
                 items,
+                rules: guillotine::Guillotine {
+                    stages: settings.guillotine.stages,
+                    first_cuts: match settings.guillotine.first_cuts {
+                        FirstCuts::Any => SolverFirstCuts::Any,
+                        FirstCuts::AcrossLength => SolverFirstCuts::AcrossLength,
+                        FirstCuts::AcrossWidth => SolverFirstCuts::AcrossWidth,
+                    },
+                    // The first cuts the way asked, not skipped (issue #25).
+                    skip_first_stage: false,
+                },
             };
             Ok(Instance::Sheets { instance, rows })
         }
@@ -393,12 +397,13 @@ pub fn instance(doc: &Document, group: &Group, settings: &CuttingSettings, toler
             if stock.is_empty() {
                 return Err(NoPlan::NoStock);
             }
-            let instance = LinearInstance {
+            let instance = skraft_packing::Instance {
                 stock,
                 spacing: tenths(settings.spacing),
                 margin: tenths(settings.margin),
                 keep: settings.bars.keep.map(tenths),
                 items,
+                rules: Linear,
             };
             Ok(Instance::Bars { instance, rows })
         }
@@ -460,7 +465,7 @@ mod tests {
         // Each format at its price per piece: 20 €/m² × its area, in cents.
         let stock: Vec<_> = instance.stock.iter().map(|s| (s.length, s.width, s.copies, s.cost, s.offcut)).collect();
         assert_eq!(stock, [(24400, 12200, None, Some(5954), false), (25000, 12500, None, Some(6250), false)], "the formats sorted");
-        assert_eq!((instance.spacing, instance.margin, instance.stages, instance.keep), (32, 100, Some(3), Some((0, 0))));
+        assert_eq!((instance.spacing, instance.margin, instance.rules.stages, instance.keep), (32, 100, Some(3), Some((0, 0))));
         // Cut as « Barre », the same parts by their lengths on the bars given.
         let strips = CuttingSettings {
             problem: Problem::Bars,
@@ -477,14 +482,14 @@ mod tests {
         let free = CuttingSettings { problem: Problem::Rectangle, ..CuttingSettings::default() };
         let Ok(Instance::Rectangle { instance: rect, .. }) = super::instance(h.document(), &group, &free, 0.5) else { panic!("rectangle") };
         assert_eq!((&rect.items, &rect.stock, rect.spacing, rect.margin), (&instance.items, &instance.stock, 32, 100));
-        let plan = skraft_packing::rectangle::solve(&rect).unwrap();
-        skraft_packing::rectangle::check(&rect, &plan).unwrap();
-        assert_eq!(plan.sheets.len(), 1);
+        let solution = skraft_packing::solve(&rect).unwrap();
+        skraft_packing::check(&rect, &solution).unwrap();
+        assert_eq!(solution.bins.len(), 1);
         let none = CuttingSettings { problem: Problem::Bars, ..CuttingSettings::default() };
         assert_eq!(instance_err(h.document(), &group, &none), Some(NoPlan::NoStock), "no length given");
         // The solver plans it: one sheet takes the three parts.
-        let plan = skraft_packing::sheet::solve(&instance).unwrap();
-        assert_eq!(plan.sheets.len(), 1);
+        let solution = skraft_packing::solve(&instance).unwrap();
+        assert_eq!(solution.bins.len(), 1);
     }
 
     #[test]
