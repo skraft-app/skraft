@@ -19,6 +19,7 @@ mod preset;
 mod segmented;
 mod size;
 mod tabs;
+mod tile;
 mod tree;
 
 pub(crate) use attributes::{AttrEvent, AttrRow, AttrTexts, StdKey, std_attributes};
@@ -38,6 +39,7 @@ pub(crate) use preset::{ActionBox, BoxAnswer, BoxPart, PresetMenu};
 pub(crate) use segmented::{Segment, choice_bar, segmented, segmented_sized};
 pub(crate) use size::{Offered, SizeEvent, SizeRow, SizeTexts, move_row, size_input, size_list};
 pub(crate) use tabs::{Corners, TAB_ROW_HEIGHT, TabStrip, TabsAlign, TabsGround, open_tab};
+pub(crate) use tile::{count_badge, tile_outline};
 pub(crate) use tree::{
     Fold, RENAMING, Tick, TreeLine, band_color, hidden_color, paint_drag_ghost, set_drag_ghost, start_rename, tick, tree_line, tree_row,
 };

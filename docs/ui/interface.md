@@ -316,6 +316,9 @@ In `apps/skraft/src/kit/widgets.rs`:
   scroll bar out in the card's right margin, a pixel short of its border, never over the rows'
   right end (the side cards, the parts list and its diagram); the scroll style it replaces is given
   back for the areas within the body (a block scrolled sideways keeps its bar in it).
+- **A tile of pictures** (`tile.rs`): **`tile_outline`**, a tile's outline (the selection's
+  colour, 2 pt, when chosen; egui's hovered stroke), **`count_badge`**, « ×n » on its corner: the
+  catalog cards' tiles and the cutting diagram's thumbnails.
 - **`warning_box`**, a warning in a box tinted with the error colour (« Empreindre »'s
   confirmation).
 - **`overlay::leader`**, a figure's leader to its text — a dot, a slant, a short shelf —, in
