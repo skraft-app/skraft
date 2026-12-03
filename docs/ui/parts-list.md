@@ -181,19 +181,47 @@ group's order; **computed off the UI thread** (a thread on desktop, « Calcul du
 spinner meanwhile, in the middle of the face;
 in the solvers' web worker on the web, [0071](../decisions/0071-cutting-diagrams-in-a-web-worker-of-their-own.md)), **cached** per document under the key of
 its instance — the parts, the stock and its costs, the settings —, so a diagram opened again for
-the same question is shown at once, and computed again when any of them changed. It shows:
+the same question is shown at once, and computed again when any of them changed.
 
-- **a summary**: the sheets or bars used per stock (« Panneau 2440 x 1220 × 2 », « Chute … »),
-  the efficiency (the parts' area or length over the stock's), the offcuts kept (count, area or
-  length), the cuts (count, length), the cost when every stock used has a price;
-- **each sheet or bar drawn** (`diagram/draw.rs`, as OpenCutList's `cutlist_packing_worker.rb`
-  draws them), identical ones once with their count, **in the solver's order** (the shelf's
+**Thumbnails beside what is chosen** ([0072](../decisions/0072-cutting-diagram-thumbnails-and-one-bin-shown.md)):
+a column of tiles on the left (`kit::widgets::tile_outline`, the chosen one's outline in the
+accent), what is chosen large on the right, scrolled on its own; under 480 pt of width the tiles
+go to a strip on top, the large one across the whole width. The arrows go from one to the next
+while the pointer is over the diagram, nothing typed; the one chosen is kept per group while the
+diagram is computed again (the summary when there are fewer). Sheets and bars alike:
+
+- **the summary's tile first, chosen at first** (`parts_list_diagram_summary`): the efficiency
+  (the parts' area or length over the stock's used) large, the sheets or bars used
+  (« 3 panneaux »), « Récapitulatif » under it, in the error's colour when parts are not placed.
+  Chosen, the large column holds three blocks, tables as the list's (`table::text_table`, no
+  category's band, 4 pt from the column's edges): « Stock », each format and offcut the solver
+  could use, in its order — « Disponibles », « Utilisés », « Restants » (« — »: as many as
+  needed), the unused ones faint (`parts_list_diagram_stock`); « Résultat », the efficiency, the
+  offcuts kept (count, area or length), the cuts (count, length), the cost when every stock used
+  has a price (`parts_list_diagram_figures`); « Pièces non placées », the copies asked less those
+  laid, when there are some;
+- **then a tile per layout** (`parts_list_diagram_bin:<i>`), identical sheets or bars once, their
+  « ×n » on its corner (`kit::widgets::count_badge`), **in the solver's order** (the shelf's
   offcuts first, then the formats as the « Matériau » tab lists them, each the fullest first;
-  the summary's lines in the same order), **at one
-  scale**, the longest across the width, so that their proportions hold from one to the next.
-  Each is **mirrored to its origin** (`Frame`: the solver lays from its own corner), the origin
-  a small cross on its corner, what the margins leave dashed (OpenCutList's `bin-trimming`; a
-  bar's two ends);
+  the stock's rows in the same order): its pieces in their colours, its number and efficiency
+  under it, its name in its tip;
+- **all at one scale**, the thumbnails' and the large one's: the longest stock across the room,
+  the widest (a sheet higher than long too) at most as high as the room (a thumbnail 120 pt);
+  a narrower one centred. Their proportions hold from one to the next;
+- **a sheet or bar chosen, drawn large** (`parts_list_diagram_shown`), its size outside it on the
+  origin's sides as OpenCutList's bins (the length along the edge across, the width turned a
+  quarter down the other; a bar's length over it, its pieces' under it), the same room kept on
+  both sides; under it, across the column, its name and count at the left, its efficiency at the
+  right, one under the other when both do not fit; then « Pièces » (`parts_list_diagram_pieces`),
+  the list's table for the parts laid on it, their quantity on one of them, sorted as the list,
+  its handles `parts_list_diagram_row:<component>`…: a row hovered lights its pieces on the
+  drawing and marks them in the view, on every identical one; clicked, the part's box.
+
+Each sheet or bar is drawn (`diagram/draw.rs`, as OpenCutList's `cutlist_packing_worker.rb`
+draws them) **mirrored to its origin** (`Frame`: the solver lays from its own corner), the origin
+a small cross on its corner, what the margins leave dashed (OpenCutList's `bin-trimming`; a
+bar's two ends). On it:
+
 - **the parts in their letter's colour** (`skraft_theme::part_colors`, [Look](../render/look.md#part-colours)):
   a soft fill, a deeper outline; their letter in the middle, sized to the room; their **cutting
   dimensions as OpenCutList places them**, along the edges on the origin's side, at their far

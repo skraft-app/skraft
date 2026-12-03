@@ -454,7 +454,7 @@ impl PartsListState {
         // A part hovered in the diagram: its occurrences marked in the view, as a row's.
         let mut hovered = None;
         if let Some(g) = self.shown_group(editor) {
-            super::diagram::show(ui, editor, &g, &mut self.solutions, &units, defaults, &mut hovered, actions);
+            super::diagram::show(ui, editor, &g, &mut self.solutions, &units, defaults, &mut self.sort, &mut hovered, actions);
         }
         actions.push(Action::HoverParts(hovered.unwrap_or_default()));
     }
@@ -485,21 +485,10 @@ pub fn list(
         state.hidden = hidden;
         return;
     }
-    let font = egui::TextStyle::Body.resolve(ui.style());
-    let painter = ui.painter().clone();
-    let width = |text: String| painter.layout_no_wrap(text, font.clone(), egui::Color32::WHITE).size().x;
-    // The widest number at these decimals, rounded; not measured on the rows, at every frame.
-    let numbers = width(format!("{}00000,{}", skraft_model::APPROX, "0".repeat(units.decimals.max(1) as usize)));
-    // A header's room: its text and the sort's chevron.
-    let dim_width_of = |header: String| numbers.max(width(header) + 14.0).max(56.0) + 4.0 + CELL_PAD;
+    let dim_width_of = header_width(ui, &units);
     let dim_width = |c: Column| dim_width_of(c.header(&units));
     let spacing = ui.spacing().item_spacing.x;
-    // A block's least width: its columns', the band and the margins.
-    let least = |g: &Group| {
-        let columns = columns(g);
-        let dims: f32 = columns.iter().filter(|c| c.dim().is_some()).map(|c| dim_width(*c)).sum();
-        NUMBER_WIDTH + NAME_WIDTH + QUANTITY_WIDTH + dims + (columns.len() as f32 + 1.0) * spacing + 16.0
-    };
+    let least = |g: &Group| least_width(spacing, g, &dim_width);
     // A phone's (docs/ui/touch.md): the whole list as wide as its widest block, scrolled both
     // ways, the drag of a finger the area's; else each block too wide scrolls on its own.
     let widest = groups.iter().map(&least).fold(0.0, f32::max);
@@ -535,10 +524,32 @@ pub fn list(
                     if ui.available_width() < least {
                         egui::ScrollArea::horizontal().id_salt(("parts_list_block_scroll", k)).show(ui, |ui| {
                             ui.set_width(least);
-                            block_table(ui, g, k, first == Some(k), &units, &dim_width, &mut sort, &mut hovered, actions)
+                            block_table(
+                                ui,
+                                g,
+                                "parts_list",
+                                Some((k, first == Some(k))),
+                                &units,
+                                &dim_width,
+                                &mut sort,
+                                &|r| r.paths.clone(),
+                                &mut hovered,
+                                actions,
+                            );
                         });
                     } else {
-                        block_table(ui, g, k, first == Some(k), &units, &dim_width, &mut sort, &mut hovered, actions)
+                        block_table(
+                            ui,
+                            g,
+                            "parts_list",
+                            Some((k, first == Some(k))),
+                            &units,
+                            &dim_width,
+                            &mut sort,
+                            &|r| r.paths.clone(),
+                            &mut hovered,
+                            actions,
+                        );
                     }
                 },
             );
@@ -561,6 +572,131 @@ pub fn list(
     {
         actions.push(Action::OpenCutting(*material, *dim));
     }
+}
+
+/// A column's width for its `header`: the widest number at the document's decimals, else the
+/// header's text and the sort's chevron.
+fn header_width(ui: &egui::Ui, units: &Units) -> impl Fn(String) -> f32 + use<> {
+    let font = egui::TextStyle::Body.resolve(ui.style());
+    let painter = ui.painter().clone();
+    let width = move |text: String| painter.layout_no_wrap(text, font.clone(), egui::Color32::WHITE).size().x;
+    // The widest number at these decimals, rounded; not measured on the rows, at every frame.
+    let numbers = width(format!("{}00000,{}", skraft_model::APPROX, "0".repeat(units.decimals.max(1) as usize)));
+    move |header: String| numbers.max(width(header) + 14.0).max(56.0) + 4.0 + CELL_PAD
+}
+
+/// A block's least width: its columns', the band and the margins.
+fn least_width(spacing: f32, g: &Group, dim_width: &dyn Fn(Column) -> f32) -> f32 {
+    let columns = columns(g);
+    let dims: f32 = columns.iter().filter(|c| c.dim().is_some()).map(|c| dim_width(*c)).sum();
+    NUMBER_WIDTH + NAME_WIDTH + QUANTITY_WIDTH + dims + (columns.len() as f32 + 1.0) * spacing + 16.0
+}
+
+/// A cutting diagram's sheet or bar's parts (docs/ui/parts-list.md#a-groups-cutting-diagram):
+/// a block as a group's, under `title`, `g`'s rows (their quantities on it), sorted as the
+/// list's, a row hovered marking `marks` of it in the view; the component of the row hovered.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn pieces_block(
+    ui: &mut egui::Ui,
+    g: &Group,
+    title: &str,
+    units: &Units,
+    sort: &mut Sort,
+    marks: &dyn Fn(&Row) -> Vec<EntityPath>,
+    hovered: &mut Option<Vec<EntityPath>>,
+    actions: &mut Vec<Action>,
+) -> Option<skraft_model::Id> {
+    let dim_width_of = header_width(ui, units);
+    let dim_width = |c: Column| dim_width_of(c.header(units));
+    let least = least_width(ui.spacing().item_spacing.x, g, &dim_width);
+    let mut lit = None;
+    let heading = |ui: &mut egui::Ui| {
+        ui.label(bold(ui, title));
+    };
+    let body = |ui: &mut egui::Ui| {
+        let handles = "parts_list_diagram";
+        if ui.available_width() < least {
+            egui::ScrollArea::horizontal().id_salt("parts_list_diagram_pieces_scroll").show(ui, |ui| {
+                ui.set_width(least);
+                lit = block_table(ui, g, handles, None, units, &dim_width, sort, marks, hovered, actions);
+            });
+        } else {
+            lit = block_table(ui, g, handles, None, units, &dim_width, sort, marks, hovered, actions);
+        }
+    };
+    // No category's band: the diagram's group says it.
+    let r = crate::kit::widgets::band_block(ui, None, crate::kit::widgets::BlockLook::Plain, heading, body);
+    crate::kit::handles::publish(|| "parts_list_diagram_pieces".to_owned(), r.rect);
+    lit
+}
+
+/// A cell of a [`text_table`]: its text, faint or not.
+pub(super) struct Cell {
+    pub text: String,
+    pub weak: bool,
+}
+
+/// A table of texts drawn as a block's (its borders, its headers; none when they are all
+/// empty), its first column the remainder, the others as wide as their header, a number or
+/// their widest text, right-aligned.
+pub(super) fn text_table(ui: &mut egui::Ui, salt: &str, units: &Units, headers: &[String], rows: &[Vec<Cell>]) {
+    let width_of = header_width(ui, units);
+    let font = egui::TextStyle::Body.resolve(ui.style());
+    let painter = ui.painter().clone();
+    let measure = |t: &str| painter.layout_no_wrap(t.to_owned(), font.clone(), egui::Color32::WHITE).size().x;
+    let clip = ui.clip_rect();
+    let last = headers.len().saturating_sub(1);
+    let mut table = TableBuilder::new(ui)
+        .id_salt(salt)
+        .vscroll(false)
+        .striped(false)
+        .resizable(false)
+        .cell_layout(Layout::left_to_right(Align::Center))
+        .column(TableColumn::remainder().at_least(NAME_WIDTH).clip(true));
+    for (i, h) in headers.iter().enumerate().skip(1) {
+        let widest = rows.iter().filter_map(|r| r.get(i)).map(|c| measure(&c.text)).fold(0.0, f32::max);
+        table = table.column(TableColumn::exact((width_of(h.clone()) - 14.0).max(widest + 2.0 * CELL_PAD + 4.0)));
+    }
+    let titled = headers.iter().any(|h| !h.is_empty());
+    let body = |body: egui_extras::TableBody| {
+        body.rows(ROW_HEIGHT, rows.len(), |mut row| {
+            let bottom = row.index() + 1 == rows.len();
+            for (i, cell) in rows[row.index()].iter().enumerate() {
+                row.col(|ui| {
+                    grid(ui, clip, i == last, bottom);
+                    let text = egui::RichText::new(&cell.text);
+                    let text = if cell.weak { text.weak() } else { text };
+                    let layout = if i == 0 { Layout::left_to_right(Align::Center) } else { Layout::right_to_left(Align::Center) };
+                    ui.with_layout(layout, |ui| {
+                        // A number off the right border; the first column's text under its header.
+                        if i > 0 {
+                            ui.add_space(CELL_PAD);
+                        }
+                        ui.add(egui::Label::new(text).selectable(false).truncate());
+                    });
+                });
+            }
+        });
+    };
+    if !titled {
+        table.body(body);
+        return;
+    }
+    table
+        .header(HEADER_HEIGHT, |mut header| {
+            for (i, h) in headers.iter().enumerate() {
+                header.col(|ui| {
+                    grid(ui, clip, i == last, false);
+                    ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                        if i > 0 {
+                            centre(ui, h, 0.0);
+                        }
+                        ui.add(egui::Label::new(egui::RichText::new(h).strong()).selectable(false));
+                    });
+                });
+            }
+        })
+        .body(body);
 }
 
 /// The summary: a row per group, its title and at its right its mini-tools (to its block, its
@@ -901,24 +1037,29 @@ fn block_title(
 }
 
 /// A block's table: its columns (its category's), the sort shared by every block (a header
-/// clicked sorts them all), its rows, a cutting dimension in bold.
+/// clicked sorts them all), its rows, a cutting dimension in bold; a row hovered marking
+/// `marks` of it in the view. Its handles `<handles>_header:…`, `<handles>_row:…`; `block`, the
+/// list's block it is, its headers' handles numbered, the first's (`Some((k, true))`) also
+/// published without. The component of the row hovered.
 #[allow(clippy::too_many_arguments)]
 fn block_table(
     ui: &mut egui::Ui,
     g: &Group,
-    k: usize,
-    first: bool,
+    handles: &str,
+    block: Option<(usize, bool)>,
     units: &Units,
     dim_width: &dyn Fn(Column) -> f32,
     sort: &mut Sort,
+    marks: &dyn Fn(&Row) -> Vec<EntityPath>,
     hovered: &mut Option<Vec<EntityPath>>,
     actions: &mut Vec<Action>,
-) {
+) -> Option<skraft_model::Id> {
+    let mut lit = None;
     let columns = columns(g);
     let clip = ui.clip_rect();
     let last = columns.len() - 1;
     let mut table = TableBuilder::new(ui)
-        .id_salt(("parts_list_block", k))
+        .id_salt((handles, "block", block.map(|(k, _)| k)))
         .vscroll(false)
         .striped(false)
         .resizable(false)
@@ -950,9 +1091,14 @@ fn block_table(
                             .selectable(false);
                         let response = ui.add(label);
                         let name = format!("{c:?}").to_lowercase();
-                        crate::kit::handles::publish(|| format!("parts_list_header:{k}:{name}"), response.rect);
-                        if first {
-                            crate::kit::handles::publish(|| format!("parts_list_header:{name}"), response.rect);
+                        match block {
+                            Some((k, first)) => {
+                                crate::kit::handles::publish(|| format!("{handles}_header:{k}:{name}"), response.rect);
+                                if first {
+                                    crate::kit::handles::publish(|| format!("{handles}_header:{name}"), response.rect);
+                                }
+                            }
+                            None => crate::kit::handles::publish(|| format!("{handles}_header:{name}"), response.rect),
                         }
                         if shown {
                             let (rect, _) = ui.allocate_exact_size(vec2(12.0, 12.0), Sense::hover());
@@ -1004,7 +1150,7 @@ fn block_table(
                                     .look(crate::kit::widgets::Look::Mini { hot })
                                     .show(ui)
                                     .tip(format!("{}…", t!("parts_list.row_edit_tip", part = r.name)));
-                                crate::kit::handles::publish(|| format!("parts_list_row_edit:{}", r.component.0), r_edit.rect);
+                                crate::kit::handles::publish(|| format!("{handles}_row_edit:{}", r.component.0), r_edit.rect);
                                 if r_edit.clicked() {
                                     actions.push(Action::EditComponent(r.component));
                                 }
@@ -1028,16 +1174,18 @@ fn block_table(
                 // A click opens its box, as OpenCutList's (decision 0069): the 3D selection
                 // filters the list, the list selects nothing.
                 let response = row.response().on_hover_cursor(egui::CursorIcon::PointingHand);
-                crate::kit::handles::publish(|| format!("parts_list_row:{}", r.component.0), response.rect);
+                crate::kit::handles::publish(|| format!("{handles}_row:{}", r.component.0), response.rect);
                 if response.clicked() {
                     actions.push(Action::EditComponent(r.component));
                 }
                 // Hovered: its parts marked in the view, as the navigator's rows.
                 if response.hovered() {
-                    *hovered = Some(r.paths.clone());
+                    *hovered = Some(marks(r));
+                    lit = Some(r.component);
                 }
             });
         });
+    lit
 }
 
 #[cfg(test)]

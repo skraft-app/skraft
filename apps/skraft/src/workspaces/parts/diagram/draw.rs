@@ -246,6 +246,34 @@ pub(super) fn trim_frame(painter: &egui::Painter, look: &Look, frame: &Frame, ma
     }
 }
 
+/// The room a stock's size takes outside it, its text and the gap to its edge (points).
+pub(super) const STOCK_DIMS: f32 = 18.0;
+const STOCK_GAP: f32 = 4.0;
+const STOCK_FONT: f32 = 11.0;
+
+/// A stock's size outside it, on the origin's sides, as OpenCutList's bins: its `length` along
+/// the edge across the screen's x, centred on it; a sheet's `width` turned a quarter, along the
+/// edge down it.
+pub(super) fn stock_size(painter: &egui::Painter, look: &Look, frame: &Frame, length: &str, width: Option<&str>) {
+    let r = frame.rect;
+    let font = FontId::proportional(STOCK_FONT);
+    let gl = painter.layout_no_wrap(length.to_owned(), font.clone(), look.ink);
+    let il = ink_of(&gl);
+    // A bar's length over it: its pieces' are under it.
+    let below = frame.width.is_some() && frame.origin.bottom();
+    let top = if below { r.bottom() + STOCK_GAP } else { r.top() - STOCK_GAP - il.height() };
+    painter.galley(pos2(r.center().x - il.width() / 2.0, top) - il.min.to_vec2(), gl, look.ink);
+    if let Some(width) = width {
+        let gw = painter.layout_no_wrap(width.to_owned(), font, look.ink);
+        let iw = ink_of(&gw);
+        // Turned a quarter, read upwards (see `dimensions`): its ink `iw.height()` across.
+        let left = if frame.origin.right() { r.right() + STOCK_GAP } else { r.left() - STOCK_GAP - iw.height() };
+        let spot = Rect::from_min_size(pos2(left, r.center().y - iw.width() / 2.0), vec2(iw.height(), iw.width()));
+        let at = pos2(spot.left() - iw.top(), spot.bottom() + iw.left());
+        painter.add(egui::epaint::TextShape::new(at, gw, look.ink).with_angle(-std::f32::consts::FRAC_PI_2));
+    }
+}
+
 /// The origin: a small cross on its corner (OpenCutList's `bin-origin`).
 pub(super) fn origin_mark(painter: &egui::Painter, look: &Look, frame: &Frame) {
     let c = frame.corner();

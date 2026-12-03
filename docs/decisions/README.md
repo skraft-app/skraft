@@ -78,3 +78,4 @@ state and link the records behind it.
 | 0069 | [A material and a part are edited in a box of their own, opened from anywhere](0069-resource-editors-in-modal-boxes.md) | proposed (2026-12-02; step 1 built) |
 | 0070 | [The MCP server ships in the app's binary, as `skraft --mcp`](0070-mcp-server-in-the-app-binary.md) | accepted (2026-12-03) |
 | 0071 | [The web computes the cutting diagrams in a web worker of their own](0071-cutting-diagrams-in-a-web-worker-of-their-own.md) | accepted (2026-12-03; built) |
+| 0072 | [A cutting diagram shows its bins as thumbnails beside the one chosen](0072-cutting-diagram-thumbnails-and-one-bin-shown.md) | accepted (2026-12-03; built) |
