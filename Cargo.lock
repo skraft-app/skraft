@@ -3474,8 +3474,8 @@ dependencies = [
 
 [[package]]
 name = "skraft-packing"
-version = "0.0.4"
-source = "git+https://github.com/skraft-app/skraft-packing?rev=43cd29bcd41f3b32eb5eb85d0937140989cdeaf0#43cd29bcd41f3b32eb5eb85d0937140989cdeaf0"
+version = "0.0.5"
+source = "git+https://github.com/skraft-app/skraft-packing?rev=0ef59726b56ce9a6685d25095665df769a1d4ea8#0ef59726b56ce9a6685d25095665df769a1d4ea8"
 dependencies = [
  "serde",
 ]
