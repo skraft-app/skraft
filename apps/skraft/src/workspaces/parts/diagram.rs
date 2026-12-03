@@ -245,7 +245,7 @@ pub fn show(
     });
 }
 
-/// « Calcul du plan » and its spinner, in the middle of the face.
+/// « Calcul du calepinage » and its spinner, in the middle of the face.
 fn computing(ui: &mut egui::Ui) {
     let text = t!("parts_list.diagram.computing");
     let font = egui::TextStyle::Body.resolve(ui.style());
