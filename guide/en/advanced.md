@@ -39,10 +39,10 @@ lists the computations the kernel failed; “Copy Job” copies one, enough to r
 choose the tools, click, read the model. It is off by default, and accepts only the computer's
 own programs. The web version does not have it.
 
-<!-- src: c2af614682b8 -->
-While it is on, a mark in the title bar says so; its menu offers to “Copy a Test Command”, to
-open the “Journal” or to “Stop Remote Control”. In the journal, what the pilot did is marked as
-such.
+<!-- src: 74bdd24fa2b7 -->
+While it is on, a mark in the title bar says so; its menu offers to “Copy a Test Command” or to
+“Copy the MCP Configuration” (see below), to open the “Journal” or to “Stop Remote Control”. In
+the journal, what the pilot did is marked as such.
 
 <!-- src: d3d553924a3c -->
 ### Connecting an AI assistant
@@ -74,6 +74,11 @@ Claude Desktop is restarted:
   }
 }
 ```
+
+<!-- src: 35a90b33d2cb -->
+Rather than copying this text by hand, “Copy the MCP Configuration”, in the remote control mark's
+menu, puts it on the clipboard, with the app's path on this computer: all that is left is to
+paste it.
 
 <!-- src: c0c7dd84516f -->
 On Windows, the path is written with doubled backslashes:
