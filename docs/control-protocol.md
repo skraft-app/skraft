@@ -56,7 +56,7 @@ Decision record: [One control protocol, several transports](decisions/0020-contr
 
 `app.save` writes the active document to its file, or to `path`, which then becomes its file,
 as « Enregistrer sous »: `path` absolute (the control channel has no folder of the client's;
-`skraft-mcp` makes a relative one its own folder's), `.skraft` added when missing; another file
+the MCP server makes a relative one absolute, [below](#mcp-skraft---mcp)), `.skraft` added when missing; another file
 already there is refused unless `force`, its own file rewritten. It answers once written,
 `path` and the `revision` saved; the document is no longer modified. The window saves it as
 « Enregistrer » does (its picture drawn, the view kept, the toast); a headless session keeps
@@ -67,7 +67,7 @@ headless lost its work when the session ended (issue #7, 2026-11-27).
 ### Textures
 
 `materials.edit` gives an item the image of `texture.path` (absolute, as `app.save`'s path;
-`skraft-mcp` makes a relative one its own folder's; desktop only) or of `texture.data` (base64,
+the MCP server makes a relative one absolute; desktop only) or of `texture.data` (base64,
 the web's way too), a PNG or a JPEG; as an image chosen in the box, the item's colour becomes
 its mean, its real size kept if it had one, else 600 mm wide and as high as the image's
 proportions say (`skraft_tools::texture`). **Why:** the box takes an image only through the
@@ -228,7 +228,13 @@ call `apps/skraft-mcp`'s library (`run`), the app before anything of its own.
   result is a text block, a PNG an image block (base64), a method's refusal a result with
   `isError` and its message (for the model to correct), an unknown tool a JSON-RPC error.
   `initialize` gives instructions: units, `tool_input` at world points, `app_wait` after a
-  change, the reading tools, several apps.
+  change, the reading tools, several apps; then which backend serves and the folder of relative
+  paths.
+- **Paths** (`app.save`'s, a texture's, `ui.drop`'s) made absolute before the call: `~/…` in
+  the home folder, a relative one in the folder the client started the server in when it is
+  under the home folder (Claude Code's project), else in the user's Documents. **Why:** a
+  desktop client (Claude Desktop) starts its servers in `/` or a system folder, where a
+  « save as table.skraft » failed or wrote nowhere the user looks.
 - **Backends** (`src/backend.rs`, a `Backend` trait): `Remote` — the running app, its port and
   token read again at every call (`skraft_control::server::discover` and `call`, a client of the
   loopback server), so an app started or started again later is found; `Headless` — an `Editor`

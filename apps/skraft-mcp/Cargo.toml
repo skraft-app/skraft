@@ -20,3 +20,5 @@ skraft-kernel = { workspace = true, features = ["engine"] }
 skraft-tools.workspace = true
 glam.workspace = true
 serde_json.workspace = true
+# The user's folders: where a relative path goes (src/mcp.rs).
+dirs = "7"
