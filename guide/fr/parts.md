@@ -81,7 +81,7 @@ l'icône du type de calepinage du groupe. Il ouvre d'abord les réglages du cale
   tailles se tapent d'un trait, comme `1850x900x2` : la longueur, la largeur, la quantité ; la
   touche `+` passe à une nouvelle ligne, `-` retire celle-ci ;
 - l'onglet « Configuration » : l'« Espacement » entre les pièces (le trait de scie), la
-  « Marge » aux bords (le rognage), pour la guillotine le nombre d'« Étages » de coupes et le
+  « Marge » aux bords (le rognage), pour la guillotine le nombre de « Niveaux » de coupes et le
   sens des « Premières coupes », puis les « Chutes gardées » : « Toutes », « Au moins » une
   taille, ou « Aucune ». Sous « Affichage », l'« Origine » : le coin du panneau d'où le calepinage est
   mesuré et dessiné (le bout d'une barre), et pour la guillotine la « Mise en évidence » des
@@ -106,7 +106,7 @@ nombre.
 
 Les traits de scie sont dessinés à l'épaisseur de la lame : les deux coupes de rive du côté de
 l'origine, puis les coupes du calepinage. Survolé, un trait s'éclaire et dit ce qu'il est (« Coupe de
-rive », « Première coupe », « Coupe · étage 2 »…), sa position depuis l'origine, sa longueur et
+rive », « Première coupe », « Coupe · niveau 2 »…), sa position depuis l'origine, sa longueur et
 le trait de scie. Survolée, une pièce s'éclaire dans la vue 3D : celle-là seulement, pas les
 autres exemplaires. Un clic sur une pièce ouvre [sa boîte](#modifier-une-pièce). Dans la barre de titre du calepinage,
 le crayon ouvre la boîte de la matière, « Calepinage » rouvre les réglages pour un autre calepinage et
