@@ -8,6 +8,7 @@ commande, pas à pas, avec des images tirées de l'application.
 
 ## Par où commencer
 
+- [Installer Skraft](install.md) : dans le navigateur, ou sur macOS, Windows et Linux.
 - [L'écran de Skraft](screen.md) : les zones de la fenêtre, auxquelles renvoient toutes les
   pages.
 - [Le principe de modélisation](modelling.md) : une petite étagère dessinée de bout en bout,
