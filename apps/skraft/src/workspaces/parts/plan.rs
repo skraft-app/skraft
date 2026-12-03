@@ -186,10 +186,7 @@ pub fn show(
         }
     };
     let Some(solved) = plans.get(inst, ui.ctx()) else {
-        ui.horizontal(|ui| {
-            ui.spinner();
-            ui.weak(t!("parts_list.plan.computing"));
-        });
+        computing(ui);
         return;
     };
     let currency = doc.settings().currency.symbol().to_owned();
@@ -242,6 +239,22 @@ pub fn show(
             ui.weak(t!("parts_list.plan.failed", error = e));
         }
     });
+}
+
+/// « Calcul du plan » and its spinner, in the middle of the face.
+fn computing(ui: &mut egui::Ui) {
+    let text = t!("parts_list.plan.computing");
+    let font = egui::TextStyle::Body.resolve(ui.style());
+    let width = ui.painter().layout_no_wrap(text.clone(), font, egui::Color32::WHITE).size().x;
+    let spinner = ui.spacing().interact_size.y;
+    let area = ui.available_rect_before_wrap();
+    let size = vec2(spinner + ui.spacing().item_spacing.x + width, spinner);
+    let rect = egui::Rect::from_center_size(area.center(), size);
+    ui.scope_builder(egui::UiBuilder::new().max_rect(rect).layout(egui::Layout::left_to_right(egui::Align::Center)), |ui| {
+        ui.spinner();
+        ui.weak(text);
+    });
+    ui.allocate_rect(area, Sense::hover());
 }
 
 /// A dimension on a plan: its value without the « ~ » of a rounded one (OpenCutList's).

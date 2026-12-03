@@ -174,7 +174,8 @@ OpenCutList's slides, **its title bar over the card's** (`kit::widgets::card_sli
 the settings it was computed with) and « Fermer » (`parts_list_plan:close`); closed, it slides out
 to the right and the list is where it was; the 3D view stays beside it. The plan (`plan.rs`) is the solver's, for the
 group's instance with its settings (the document's, else the user's defaults), its rows in their
-group's order; **computed off the UI thread** (a thread on desktop, « Calcul du plan » meanwhile;
+group's order; **computed off the UI thread** (a thread on desktop, « Calcul du plan » and its
+spinner meanwhile, in the middle of the face;
 at once on the web for now, the kernel worker's later), **cached** per document under the key of
 its instance — the parts, the stock and its costs, the settings —, so a plan opened again for
 the same question is shown at once, and computed again when any of them changed. It shows:
