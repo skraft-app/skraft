@@ -33,6 +33,22 @@ pub fn env_port() -> Option<u16> {
     std::env::var("SKRAFT_CONTROL_PORT").ok().and_then(|p| p.parse().ok())
 }
 
+/// The MCP configuration of this app, as an MCP client's file takes it (Claude Desktop's
+/// `claude_desktop_config.json`, others alike): this executable with `--mcp`
+/// (docs/control-protocol.md). An AppImage's path is the file's (`APPIMAGE`), not the one it
+/// runs from, mounted for the run only.
+pub fn mcp_config() -> Option<String> {
+    let exe = std::env::var_os("APPIMAGE").map(PathBuf::from).or_else(|| std::env::current_exe().ok())?;
+    Some(mcp_config_of(&exe))
+}
+
+fn mcp_config_of(exe: &std::path::Path) -> String {
+    let config = serde_json::json!({
+        "mcpServers": { "skraft": { "command": exe, "args": ["--mcp"] } }
+    });
+    serde_json::to_string_pretty(&config).unwrap_or_default()
+}
+
 /// How long the title bar's mark flashes after a request.
 pub const FLASH: Duration = Duration::from_millis(600);
 
@@ -144,6 +160,16 @@ mod tests {
         let mut out = String::new();
         s.read_to_string(&mut out).unwrap();
         out
+    }
+
+    #[test]
+    fn the_mcp_configuration_names_this_executable() {
+        let config = mcp_config_of(std::path::Path::new(r"C:\Program Files\Skraft\skraft.exe"));
+        let v: serde_json::Value = serde_json::from_str(&config).unwrap();
+        assert_eq!(v["mcpServers"]["skraft"]["command"], r"C:\Program Files\Skraft\skraft.exe");
+        assert_eq!(v["mcpServers"]["skraft"]["args"], serde_json::json!(["--mcp"]));
+        // Written as the guide shows it, the backslashes doubled.
+        assert!(config.contains(r#""C:\\Program Files\\Skraft\\skraft.exe""#), "{config}");
     }
 
     #[test]
