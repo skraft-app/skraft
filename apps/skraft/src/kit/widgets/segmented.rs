@@ -145,7 +145,7 @@ pub(crate) fn choice_bar(
         Some(colors) if !v.dark_mode => colors,
         _ => (v.text_color(), v.extreme_bg_color),
     };
-    let rest = crate::kit::style::window_title_frame(ui.ctx()).fill.lerp_to_gamma(v.text_color(), 0.08);
+    let (rest, hovered) = crate::kit::style::on_band(&v);
     let mut clicked = None;
     for (i, s) in segments.iter().enumerate() {
         let at = egui::pos2(row.left() + i as f32 * (each + BAR_GAP), row.top());
@@ -159,7 +159,7 @@ pub(crate) fn choice_bar(
         let (fill, ink) = match (s.selected, s.enabled) {
             (true, _) => (dark, light),
             (_, false) => (rest, v.text_color().gamma_multiply(0.35)),
-            _ if response.hovered() => (rest.lerp_to_gamma(v.text_color(), 0.08), v.text_color()),
+            _ if response.hovered() => (hovered, v.text_color()),
             _ => (rest, v.text_color()),
         };
         ui.painter().rect_filled(rect, corners, fill);

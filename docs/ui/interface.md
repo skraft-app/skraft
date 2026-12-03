@@ -305,11 +305,12 @@ In `apps/skraft/src/kit/widgets.rs`:
   (`attributes.rs`), values at standards, OpenCutList's editor; `move_row`, a row dragged applied
   to the values behind the rows. **`choice_bar`**, the choice
   that commands a whole box, in its band: blocks of one width, each its icon and its label, the
-  chosen one on the theme's dark (its text's ink in the dark theme), the blocks centred across
-  the box, its label before them; their labels raised as a `TextButton`'s.
+  chosen one on the theme's dark (its text's ink in the dark theme), the others on the ground of
+  a band's buttons (`style::on_band`), the blocks centred across the box, its label before them;
+  their labels raised as a `TextButton`'s.
 - **A card's title bar** (`card.rs`): **`card_title`**, the band of a side panel's or the parts
   list's header, the title semibold at its left, cut with « … » before the tools laid from its
-  right end (framed buttons on the cards' ground, as a block's title's). **`card_slide`**, a
+  right end (framed buttons on a band's ground, as a block's title's). **`card_slide`**, a
   card's face sliding over another from the right, its title bar included (`Face::Under`,
   `Face::Over`; decision 0068): the parts list's plan. **`style::card_scroll_bar`**, a card's body scrolled: the floating
   scroll bar out in the card's right margin, a pixel short of its border, never over the rows'
@@ -326,7 +327,7 @@ In `apps/skraft/src/kit/widgets.rs`:
 - **A block of a list of groups** (`block.rs`): **`band_block`**, square cornered, framed on the cards' ground, a
   band of a colour, if any, down its left edge (a group's category), its title row on a fainter ground
   closed by a line in the outline's colour, then its body; its `BlockLook`: `Plain`, `Dimmed` (a group hidden: half opaque, its title
-  alone), `Strong` (its title row on the theme's dark, the title bar's ground and text, `style::title_bar_colors`: the block heading the others); the band against the title and the body, no gap; its title's right margin its top's and bottom's (a button at its right end as far from all three edges); a button in a title on the cards' ground, the title's being a button's at rest (`style::buttons_on_band`, a modal box's band too); the parts
+  alone), `Strong` (its title row on the theme's dark, the title bar's ground and text, `style::title_bar_colors`: the block heading the others); the band against the title and the body, no gap; its title's right margin its top's and bottom's (a button at its right end as far from all three edges); a button in a title on the outlines' colour, a tone deeper than the band in the theme's hue, a little deeper hovered, the band's being a button's at rest (`style::buttons_on_band` and `style::on_band`, a modal box's band and a card's title too); the parts
   list's groups and summary ([Parts list](parts-list.md)).
 - **The choices among values listed** (`choice.rs`): **`ChoiceList`**, the one drop-down list,
   framed as the fields (their ground, their outline telling hovered and open, their height),
