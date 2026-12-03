@@ -271,6 +271,76 @@ pub(crate) fn warning_box(ui: &mut egui::Ui, text: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::kit::widgets::ChoiceList;
+
+    /// Tab goes from a field's text to the next field, Shift+Tab back: never on a frame, its
+    /// « × », a row's grip, its « − » or « + ».
+    #[test]
+    fn tab_goes_from_field_to_field() {
+        use super::super::field::live_area;
+        let ctx = egui::Context::default();
+        let ids = ["a", "b", "area", "c"].map(egui::Id::unique);
+        let list = std::cell::Cell::new(egui::Id::NULL);
+        let mut texts = ["1", "2", "x", "3"].map(String::from);
+        let mut rows = [["10", "20", "1"].map(String::from), Default::default()];
+        let mut frame = |modifiers| {
+            let tab = egui::Event::Key { key: egui::Key::Tab, physical_key: None, pressed: true, repeat: false, modifiers };
+            for events in [vec![tab], Vec::new()] {
+                let input = egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(600.0, 600.0))),
+                    events,
+                    ..Default::default()
+                };
+                ctx.run_ui(input, |ui| {
+                    let [a, b, area, c] = &mut texts;
+                    let field = |label| FormField { label, unit: "mm", lit: false, bad: false, handle: "", help: "" };
+                    form(ui, |f| {
+                        f.number(ids[0], a, field("A"));
+                        f.row("L", false, |ui| list.set(ChoiceList::new("list", "x").show(ui, |_| {}).id));
+                        f.number(ids[1], b, field("B"));
+                        let texts =
+                            size::SizeTexts { unit: "mm", quantity: "Q", hints: ["", "", ""], none: "", add: "", remove: "", help: "" };
+                        f.rows("S", |ui| {
+                            let mut shown: Vec<size::SizeRow> = rows
+                                .iter_mut()
+                                .map(|[l, w, q]| size::SizeRow { dims: vec![l, w], quantity: Some(q), bad: (false, false) })
+                                .collect();
+                            size::size_list(ui, "sizes", &texts, None, true, &mut shown)
+                        });
+                        f.block("D", |ui| {
+                            let look = FieldLook {
+                                hint: None,
+                                tip: None,
+                                width: ui.available_width(),
+                                align: egui::Align2::LEFT_TOP,
+                                lit: false,
+                                bad: false,
+                                addon: None,
+                                unit: "",
+                                handle: None,
+                            };
+                            live_area(ui, ids[2], area, look, 3)
+                        });
+                        f.number(ids[3], c, field("C"));
+                    });
+                })
+                .textures_delta
+                .clear();
+            }
+            ctx.memory(|m| m.focused())
+        };
+        frame(egui::Modifiers::NONE);
+        ctx.memory_mut(|m| m.request_focus(ids[0]));
+        let cell = |k, c| size::cell_id("sizes", k, c);
+        let order = [ids[0], list.get(), ids[1], cell(0, 0), cell(0, 1), cell(0, 2), cell(1, 0), cell(1, 1), cell(1, 2), ids[2], ids[3]];
+        for next in &order[1..] {
+            assert_eq!(frame(egui::Modifiers::NONE), Some(*next));
+        }
+        for back in order[..order.len() - 1].iter().rev() {
+            assert_eq!(frame(egui::Modifiers::SHIFT), Some(*back));
+        }
+        assert_eq!(texts[2], "x", "Tab types nothing in a text of several lines");
+    }
 
     #[test]
     fn rows_stay_one_under_the_other_beside_a_figure() {

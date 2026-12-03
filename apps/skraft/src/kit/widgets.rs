@@ -191,5 +191,5 @@ pub fn badge_button(
 ) -> egui::Response {
     let rect = badge_rect(on, corner);
     ui.painter().circle_filled(rect.center(), BADGE / 2.0, picture_ground(ui));
-    IconButton::new(icon, BADGE, glyph).show_at(ui, rect, id)
+    IconButton::new(icon, BADGE, glyph).untabbed().show_at(ui, rect, id)
 }
