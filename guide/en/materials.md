@@ -112,11 +112,14 @@ The **Allowances**: what is added to the part to cut it, for each of its dimensi
 <!-- src: b0abb0b21385 -->
 ## Appearance
 
-<!-- src: f81a1b4d172e -->
+<!-- src: c912b8001fe0 -->
 The material's **Color**, and its **Texture**: an image (PNG, JPEG) chosen with a click in the
-“Add” frame. With a texture, the color becomes the image's mean color, locked while the image
-stays. On the image, one button turns it a quarter turn (the grain the other way), another
-removes it. Its **Real size**, width x height, tells the area the image covers on the parts.
+“Add” frame, or dragged from the Finder or the Explorer and dropped on the window: the frame
+lights up, “Drop the image”, and the image goes to the material of the open box, otherwise to
+the one “Entity Info” shows. With a texture, the color becomes the image's mean color, locked
+while the image stays. On the image, one button turns it a quarter turn (the grain the other
+way), another removes it. Its **Real size**, width x height, tells the area the image covers on
+the parts.
 
 <!-- src: e63fd43d5bb6 -->
 A coat also has its **Mode** (“Covering” or “Tinting”) and its **Intensity**.
