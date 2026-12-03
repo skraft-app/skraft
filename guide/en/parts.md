@@ -85,7 +85,7 @@ The title of a sheet's or a profile's table has the “Cutting diagram” button
 icon of the group's cutting diagram type. It first opens the settings of that group's cutting
 diagram:
 
-<!-- src: 2bb0d0690ae9 -->
+<!-- src: 5735b5eefa2c -->
 - the type: “Guillotine”, parts cut from a sheet by cuts running right through it, “Rectangle”,
   parts laid freely on the sheet, cut out without running through it (a CNC, a laser), or
   “Bar”, lengths cut from bars (a profile, or a sheet cut in strips);
@@ -95,10 +95,17 @@ diagram:
   Their sizes are typed in one go, as `1850x900x2`: the length, the width, the quantity; the `+`
   key goes to a new row, `-` removes this one;
 - the “Settings” tab: the “Spacing” between the parts (the saw kerf), the “Margin” at the edges
-  (the trim), for the guillotine the number of “Stages” of cuts and the way of the “First cuts”,
-  then the “Offcuts kept”: “All”, “At least” a size, or “None”. Under “Display”, the “Origin”:
-  the sheet's corner the cutting diagram is measured and drawn from (a bar's end), and for the
-  guillotine the “Highlight” of the “First cuts”, which keeps them lit.
+  (the trim), for the guillotine the number of “Stages” of cuts, the way of the “First cuts” and
+  the “Stage sorting”, then the “Offcuts kept”: “All”, “At least” a size, or “None”. Under
+  “Display”, the “Origin”: the sheet's corner the cutting diagram is measured and drawn from (a
+  bar's end), and for the guillotine the “Highlight” of the “First cuts”, which keeps them lit.
+
+<!-- src: 30d18a140565 -->
+The “Stage sorting” orders, at each stage of cuts, the strips and the parts side by side: “By
+decreasing size”, the largest first, or “By decreasing density”, the fullest first. A strip is
+measured by its parts, not by the offcut it holds; the offcuts go last, and a strip whose offcut
+runs along the sheet's edge stays there, so that this offcut stays whole. The sorting changes
+neither the cuts nor the offcuts, only their order.
 
 <!-- src: 2c827d8e8c53 -->
 The group keeps its settings. The “Presets” menu saves them to “My defaults”, which a group
@@ -108,17 +115,37 @@ formats and offcuts stay the group's.
 <!-- src: 03caeb6abca2 -->
 ![The cutting diagram settings of the 18 thick parts](../images/en/parts-06-settings.png)
 
-<!-- src: fb27f0b8c9d6 -->
+<!-- src: a27e9fcbe57e -->
 “Cutting diagram”, at the foot of the settings, runs the cutting diagram, which slides over the
-list. First, what is to be bought: how many sheets or bars of each format, the efficiency, the
-offcuts kept, the cuts and, when the material has a price, the cost. Then each sheet or bar,
-sorted by format, from the largest to the smallest, and all at the same scale. A small cross
-marks the origin, a dotted frame what the margin leaves. Each part has its letter's color, the
-same as beside the letter in the “No.” column; its cutting sizes run along the edges on the
-origin's side, at their far end, in red when an allowance changes them. The kept offcuts are
-hatched, with their sizes. Identical sheets are drawn only once, with their count.
+list. On the left, a column of thumbnails; on the right, large, the one chosen. The keyboard's
+arrows go from one to the next while the mouse is over the cutting diagram. When the list is
+narrow, the thumbnails go to a strip above.
 
-<!-- src: 07e500440c83 -->
+<!-- src: ba1805d9589c -->
+The first thumbnail, chosen when it opens, is the “Summary”: the efficiency and the number of
+sheets or bars. Large, it shows the “Stock” (for each format and each offcut: how many are
+available, used and left, “—” when as many as needed are taken), then the “Result”: the
+efficiency, the offcuts kept, the cuts and, when the material has a price, the cost. When the
+stock does not hold every part, the cutting diagram says so: add formats or quantities in its
+settings.
+
+<!-- src: be73519f0e74 -->
+Then come the sheets or the bars: first the sheet or bar offcuts, then the formats in the order
+of the “Material” tab, each from the fullest to the emptiest. Identical sheets have a single
+thumbnail, with their count (“×2”) in its corner; under each thumbnail, its number and its
+efficiency. All are at the same scale, thumbnails and large drawing alike: an offcut is seen at
+a glance to be smaller than a sheet.
+
+<!-- src: 016f1c382a76 -->
+Large, the sheet has its size written outside it, along the origin's sides; under it, its
+format and its efficiency, then the table of its “Parts”, with their quantity on this sheet. A
+small cross marks the origin, a dotted frame what the margin leaves. Each part has its letter's
+color, the same as beside the letter in the “No.” column; its cutting sizes run along the edges
+on the origin's side, at their far end, in red when an allowance changes them. The kept offcuts
+are hatched, with their sizes. Hovered, a row of the table lights up its parts on the sheet and
+in the 3D view.
+
+<!-- src: 1a3e1feacb29 -->
 The saw kerfs are drawn at the blade's thickness: the two trim cuts on the origin's side, then
 the cutting diagram's cuts. Hovered, a kerf lights up and tells what it is (“Trim cut”, “First
 cut”, “Cut · stage 2”…), its position from the origin, its length and the saw kerf. Hovered, a
@@ -133,8 +160,8 @@ The cutting diagram starts from the material's formats and prices ([Materials](m
 It is computed once: opened again while neither its parts nor its settings have changed, it
 shows at once.
 
-<!-- src: 009a9ed2d38a -->
-![The cutting diagram of the 18 thick parts: one sheet, its parts in color, its offcuts, its cuts](../images/en/parts-07-diagram.png)
+<!-- src: 080b25a68203 -->
+![The cutting diagram of the 18 thick parts: the thumbnails on the left, the sheet chosen large, its parts under it](../images/en/parts-07-diagram.png)
 
 <!-- src: 1abdbc9323f3 -->
 ## Sorting
