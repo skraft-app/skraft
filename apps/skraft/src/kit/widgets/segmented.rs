@@ -145,7 +145,7 @@ pub(crate) fn choice_bar(
         Some(colors) if !v.dark_mode => colors,
         _ => (v.text_color(), v.extreme_bg_color),
     };
-    let rest = crate::kit::style::window_title_frame(ui.ctx()).fill.lerp_to_gamma(v.text_color(), 0.08);
+    let (rest, hovered) = crate::kit::style::on_band(&v);
     let mut clicked = None;
     for (i, s) in segments.iter().enumerate() {
         let at = egui::pos2(row.left() + i as f32 * (each + BAR_GAP), row.top());
@@ -159,7 +159,7 @@ pub(crate) fn choice_bar(
         let (fill, ink) = match (s.selected, s.enabled) {
             (true, _) => (dark, light),
             (_, false) => (rest, v.text_color().gamma_multiply(0.35)),
-            _ if response.hovered() => (rest.lerp_to_gamma(v.text_color(), 0.08), v.text_color()),
+            _ if response.hovered() => (hovered, v.text_color()),
             _ => (rest, v.text_color()),
         };
         ui.painter().rect_filled(rect, corners, fill);
@@ -172,7 +172,8 @@ pub(crate) fn choice_bar(
             egui::Image::new(icon.clone()).tint(ink).paint_at(ui, egui::Rect::from_center_size(at, egui::Vec2::splat(BAR_ICON)));
             x += lead;
         }
-        ui.painter_at(rect).galley(egui::pos2(x, rect.center().y - label.size().y / 2.0), label, ink);
+        let y = rect.center().y - label.size().y / 2.0 - super::button::TEXT_RISE;
+        ui.painter_at(rect).galley(egui::pos2(x, y), label, ink);
         if response.tip(s.tip.as_str()).clicked() && !s.selected && s.enabled {
             clicked = Some(i);
         }

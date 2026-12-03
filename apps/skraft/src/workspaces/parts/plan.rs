@@ -12,8 +12,8 @@ mod draw;
 use egui::{Sense, vec2};
 use skraft_i18n::t;
 use skraft_model::cutlist::{Group, GroupKind};
-use skraft_model::cutting::{CuttingSettings, Instance, NoPlan, instance};
-use skraft_model::{FastMap, Units};
+use skraft_model::cutting::{CuttingSettings, Instance, NoPlan, Problem, instance};
+use skraft_model::{FastMap, Spec, Units};
 use skraft_packing::linear::{self, LinearInstance, LinearPlan};
 use skraft_packing::rectangle::{self, RectangleInstance, RectanglePlan};
 use skraft_packing::sheet::{self, Offcut, Placement, SawCut, SheetInstance, SheetItem, SheetPlan, SheetStock};
@@ -112,6 +112,19 @@ pub fn part_colors(ui: &egui::Ui, number: usize) -> (egui::Color32, egui::Color3
     Look::of(ui).part(number)
 }
 
+/// The icon of the problem type `group` is cut by (its settings', else the user's defaults,
+/// its material's when they ask one it cannot take): the cutting box's type bar's.
+pub fn problem_icon(doc: &skraft_model::Document, group: &Group, defaults: &CuttingSettings) -> Option<egui::ImageSource<'static>> {
+    let GroupKind::Material { material, dim, .. } = &group.kind else { return None };
+    let Spec::Material { kind, .. } = &doc.material(*material).ok()?.spec else { return None };
+    let asked = doc.cutting(*material, *dim).map_or(defaults.problem, |s| s.problem);
+    Some(match skraft_model::cutting::problem_of(kind, asked)? {
+        Problem::Bars => crate::kit::icons::CUTTING_BARS,
+        Problem::Guillotine => crate::kit::icons::CUTTING_GUILLOTINE,
+        Problem::Rectangle => crate::kit::icons::CUTTING_RECTANGLE,
+    })
+}
+
 /// The title of the plan of `group`, in its face's title bar (« Calepinage · CP Bouleau / 18 »).
 pub fn title(group: &Group, units: &Units) -> String {
     let GroupKind::Material { name, dim, .. } = &group.kind else { return String::new() };
@@ -173,10 +186,7 @@ pub fn show(
         }
     };
     let Some(solved) = plans.get(inst, ui.ctx()) else {
-        ui.horizontal(|ui| {
-            ui.spinner();
-            ui.weak(t!("parts_list.plan.computing"));
-        });
+        computing(ui);
         return;
     };
     let currency = doc.settings().currency.symbol().to_owned();
@@ -229,6 +239,22 @@ pub fn show(
             ui.weak(t!("parts_list.plan.failed", error = e));
         }
     });
+}
+
+/// « Calcul du plan » and its spinner, in the middle of the face.
+fn computing(ui: &mut egui::Ui) {
+    let text = t!("parts_list.plan.computing");
+    let font = egui::TextStyle::Body.resolve(ui.style());
+    let width = ui.painter().layout_no_wrap(text.clone(), font, egui::Color32::WHITE).size().x;
+    let spinner = ui.spacing().interact_size.y;
+    let area = ui.available_rect_before_wrap();
+    let size = vec2(spinner + ui.spacing().item_spacing.x + width, spinner);
+    let rect = egui::Rect::from_center_size(area.center(), size);
+    ui.scope_builder(egui::UiBuilder::new().max_rect(rect).layout(egui::Layout::left_to_right(egui::Align::Center)), |ui| {
+        ui.spinner();
+        ui.weak(text);
+    });
+    ui.allocate_rect(area, Sense::hover());
 }
 
 /// A dimension on a plan: its value without the « ~ » of a rounded one (OpenCutList's).

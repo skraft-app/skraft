@@ -67,8 +67,8 @@ sont sans doute à reprendre avec [Réorienter](reorient.md).
 
 ## Le calepinage
 
-Le titre du tableau d'un panneau ou d'un profilé porte le bouton « Calepinage ». Il ouvre
-d'abord les réglages du plan de ce groupe :
+Le titre du tableau d'un panneau ou d'un profilé porte le bouton « Calepinage », précédé de
+l'icône du type de plan du groupe. Il ouvre d'abord les réglages du plan de ce groupe :
 
 - le type : « Guillotine », des pièces débitées dans un panneau par des coupes qui le traversent,
   « Rectangle », des pièces posées librement sur le panneau, découpées sans le traverser (une

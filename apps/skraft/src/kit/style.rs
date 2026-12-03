@@ -281,10 +281,20 @@ pub fn window_title_frame(ctx: &egui::Context) -> egui::Frame {
 }
 
 /// `ui`'s framed buttons on a band (a modal box's, a block's title, a card's): the band's ground is a
-/// button's at rest, only its label would show; the cards' ground instead.
+/// button's at rest, only its label would show; [`on_band`]'s grounds instead.
 pub fn buttons_on_band(ui: &mut egui::Ui) {
-    let v = ui.visuals_mut();
-    v.widgets.inactive.weak_bg_fill = v.window_fill;
+    let (rest, hovered) = on_band(ui.visuals());
+    let w = &mut ui.visuals_mut().widgets;
+    w.inactive.weak_bg_fill = rest;
+    w.hovered.weak_bg_fill = hovered;
+}
+
+/// The ground of what is clicked on a band (a button, a `choice_bar`'s segments not chosen), at
+/// rest and hovered: the outlines' colour, a tone deeper than the band in the theme's hue, a
+/// little more hovered.
+pub fn on_band(v: &egui::Visuals) -> (egui::Color32, egui::Color32) {
+    let outline = v.widgets.noninteractive.bg_stroke.color;
+    (outline, outline.lerp_to_gamma(v.text_color(), 0.08))
 }
 
 /// The width of a settings window's labels' column (points), the same in every section.

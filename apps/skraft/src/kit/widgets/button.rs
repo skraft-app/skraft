@@ -141,6 +141,10 @@ const SMALL_ICON: f32 = 12.0;
 const SMALL_TEXT: f32 = 11.0;
 const SMALL_HEIGHT: f32 = 20.0;
 const SMALL_PAD: f32 = 6.0;
+/// How far above its box's middle a button's label is painted (points), a text button's or a
+/// `choice_bar`'s segment's: its letters sit low in that box (room for the descenders), egui's
+/// centring then sets them under the button's middle and its icon's.
+pub(crate) const TEXT_RISE: f32 = 1.0;
 
 /// The one text button: egui's framed button, its label, an icon before it when it has one
 /// (the « + » of a list's « add »). Enabled or not, lit (a toggle on), small, at least or
@@ -215,17 +219,31 @@ impl TextButton {
 
     /// Laid out in `ui`.
     pub(crate) fn show(self, ui: &mut egui::Ui) -> egui::Response {
+        let label = self.label.clone();
         let (mut text, mut icon_size) = (egui::RichText::new(self.label), TEXT_ICON);
         if self.small {
             (text, icon_size) = (text.size(SMALL_TEXT), SMALL_ICON);
         }
-        let ink = ui.visuals().text_color();
-        let mut button = match self.icon {
-            Some(icon) => {
-                let image = egui::Image::new(icon).fit_to_exact_size(egui::Vec2::splat(icon_size)).tint(ink);
+        // The label's colour, its state's (a button on a band has its own:
+        // `style::buttons_on_band`); egui's would be the text's whatever the button's ground.
+        let ink = ui.visuals().widgets.inactive.text_color();
+        text = text.color(ink);
+        // The icon's room and the label's in the button, painted there after, the label raised
+        // to the button's middle; cut to a size, egui's label (it cuts it).
+        let (icon_id, text_id) = (egui::IdSalt::new("text_button_icon"), egui::IdSalt::new("text_button_text"));
+        let galley = self.size.is_none().then(|| {
+            egui::WidgetText::from(text.clone()).into_galley(ui, Some(egui::TextWrapMode::Extend), f32::INFINITY, egui::TextStyle::Button)
+        });
+        let mut button = match (&self.icon, &galley) {
+            (Some(icon), None) => {
+                let image = egui::Image::new(icon.clone()).fit_to_exact_size(egui::Vec2::splat(icon_size)).tint(ink);
                 egui::Button::image_and_text(image, text)
             }
-            None => egui::Button::new(text),
+            (None, None) => egui::Button::new(text),
+            (Some(_), Some(g)) => {
+                egui::Button::new((egui::Atom::custom(icon_id, egui::Vec2::splat(icon_size)), egui::Atom::custom(text_id, g.size())))
+            }
+            (None, Some(g)) => egui::Button::new(egui::Atom::custom(text_id, g.size())),
         };
         if self.menu {
             button = button
@@ -243,7 +261,22 @@ impl TextButton {
         button = button.min_size(min_size);
         let r = match self.size {
             Some(size) => ui.add_enabled_ui(self.enabled, |ui| ui.add_sized(size, button.truncate())).inner,
-            None => ui.add_enabled(self.enabled, button),
+            None => {
+                ui.add_enabled_ui(self.enabled, |ui| {
+                    let shown = button.atom_ui(ui);
+                    if let (Some(icon), Some(rect)) = (self.icon, shown.rect(icon_id)) {
+                        egui::Image::new(icon).tint(ink).paint_at(ui, rect);
+                    }
+                    if let (Some(galley), Some(rect)) = (galley, shown.rect(text_id)) {
+                        ui.painter().galley(rect.min - egui::vec2(0.0, TEXT_RISE), galley, ink);
+                    }
+                    // Its name, the label painted being no text of egui's.
+                    let enabled = ui.is_enabled();
+                    shown.response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, &label));
+                    shown.response
+                })
+                .inner
+            }
         };
         ui.spacing_mut().button_padding = padding;
         r
