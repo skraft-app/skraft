@@ -5,6 +5,8 @@
 //! parameters'. A JSON result is a text block; a screenshot an image block; a method's refusal
 //! a result flagged `isError`, its message for the model to read and correct.
 
+use std::path::{Path, PathBuf};
+
 use serde_json::{Value, json};
 use skraft_control::{Answer, Call, Error, Method};
 
@@ -18,23 +20,26 @@ Skraft: a simple direct-modelling 3D app on real solids (exact B-reps; parts wit
 OpenCutList-like cut list dimensions). Every tool is a method of its control protocol (docs/control-protocol.md \
 of the Skraft repository).
 - Units: millimetres; world Z up. A part's `dims` are its length, width, thickness (along its red, green, blue axes).
-- Drive tools with `tool_input` at world points (`at`: exact) — e.g. the cuboid tool: `{\"tool\": \
-\"cuboid\"}`, two `click`s at the base's corners, then `{\"vcb\": \"18\"}` for its height.
+- Drive tools with `tool_input`, a list of `inputs` at world points (`at`: exact) — e.g. a \
+cuboid: `{\"inputs\": [{\"tool\": \"cuboid\"}, {\"click\": {\"at\": [0, 0, 0]}}, {\"click\": \
+{\"at\": [600, 400, 0]}}, {\"vcb\": \"18\"}]}`: the tool, the base's two corners, its height \
+typed.
 - The kernel computes in the background in the app: after a change, `app_wait` with \
 `{\"idle\": true}` before reading geometry or picking what it made.
 - Read the model with `model_geometry` (summary; `brep`, `mesh` on demand), `model_document` \
 (the recipe), `tool_state` (the active tool, its preview, the inference under the cursor).
-- `app_save` writes the document to its file, or to `path` (relative to this server's folder), \
-which becomes its file; without it, a headless session's work ends with it.
+- `app_save` writes the document to its file, or to `path`, which becomes its file; without \
+it, a headless session's work ends with it.
 - Materials: `model_materials` lists the catalog; `materials_add`, `materials_edit` (a texture \
-from an image file, `path` relative to this server's folder), `materials_choose` (what the paint \
-tool lays).
+from an image file, `path`), `materials_choose` (what the paint tool lays).
 - `ui_*` tools (when connected to the window) send real input: clicks on named widgets \
 (`ui_handles` lists them) or points; `app_screenshot` / `ui_screenshot` show the view / window.
 - `journal_log`, `journal_failures` tell what happened and what the kernel failed (its job, to \
 replay headless); each entry's `origin` says whether the user or a pilot (`client`) caused it.
-- Several apps may run (one per worktree): `app_state`'s `instance` says which one answers \
-(build, worktree, who launched it), `app_instances` lists them all. Launch yours from your \
+- To work in the user's Skraft window, the app must be open with \"Remote Control\" on (its \
+Edit menu; \"Pilotage distant\" in French); otherwise this server models alone, without a window (below: which one it is).
+- Several apps may run (a developer's builds, one per worktree): `app_state`'s `instance` says \
+which one answers, `app_instances` lists them all. A developer launches theirs from their \
 worktree with `SKRAFT_CONTROL=1` and a port of its own.";
 
 /// The tool's name of `method`.
@@ -45,11 +50,19 @@ pub fn tool_name(method: &str) -> String {
 pub struct Server<B: Backend> {
     backend: B,
     initialized: bool,
+    /// Where a relative path goes ([`files_folder`]).
+    folder: PathBuf,
 }
 
 impl<B: Backend> Server<B> {
     pub fn new(backend: B) -> Self {
-        Server { backend, initialized: false }
+        let cwd = std::env::current_dir().unwrap_or_default();
+        Self::in_folder(backend, files_folder(&cwd, dirs::home_dir().as_deref(), dirs::document_dir().as_deref()))
+    }
+
+    /// A server whose relative paths go to `folder`.
+    pub fn in_folder(backend: B, folder: PathBuf) -> Self {
+        Server { backend, initialized: false, folder }
     }
 
     /// Answers one message (a line): the line to write back, none for a notification.
@@ -85,7 +98,12 @@ impl<B: Backend> Server<B> {
             "protocolVersion": version,
             "capabilities": { "tools": { "listChanged": false } },
             "serverInfo": { "name": "skraft", "title": "Skraft", "version": env!("CARGO_PKG_VERSION") },
-            "instructions": format!("{INSTRUCTIONS}\n\nThis server: {}", self.backend.describe()),
+            "instructions": format!(
+                "{INSTRUCTIONS}\n\nThis server: {}\n\nA relative path (`app_save`, a texture's image) is \
+                 taken in {}.",
+                self.backend.describe(),
+                self.folder.display()
+            ),
         })
     }
 
@@ -121,7 +139,7 @@ impl<B: Backend> Server<B> {
             return Err((-32602, format!("unknown tool {name:?}")));
         };
         let mut arguments = params.get("arguments").cloned().unwrap_or(Value::Null);
-        absolute_paths(method.name, &mut arguments);
+        absolute_paths(&self.folder, method.name, &mut arguments);
         let outcome = self.backend.call(&Call::new(method.name, arguments));
         Ok(match outcome {
             Ok(Answer::Json(v)) => json!({
@@ -137,21 +155,33 @@ impl<B: Backend> Server<B> {
     }
 }
 
+/// The folder a relative path goes to: the one the client started the server in when it is the
+/// user's — Claude Code's project, under the home folder —, else their Documents (else their
+/// home): a desktop client starts its servers in `/` or a system folder, where nothing should
+/// be written (docs/control-protocol.md).
+pub fn files_folder(cwd: &Path, home: Option<&Path>, documents: Option<&Path>) -> PathBuf {
+    match home {
+        Some(home) if cwd.starts_with(home) => cwd.to_path_buf(),
+        Some(home) => documents.unwrap_or(home).to_path_buf(),
+        None => cwd.to_path_buf(),
+    }
+}
+
 /// The paths of `method`'s `arguments` — `app.save`'s, a texture's of `materials.edit`,
-/// `ui.drop`'s —, relative to this server's folder, made absolute: the app's own folder means
-/// nothing to the client (docs/control-protocol.md).
-fn absolute_paths(method: &str, arguments: &mut Value) {
+/// `ui.drop`'s —, relative to `folder`, made absolute: the app's own folder means nothing to the
+/// client (docs/control-protocol.md).
+fn absolute_paths(folder: &Path, method: &str, arguments: &mut Value) {
     match method {
-        "app.save" => absolute_path(arguments),
+        "app.save" => absolute_path(folder, arguments),
         "materials.edit" => {
             if let Some(texture) = arguments.get_mut("texture") {
-                absolute_path(texture);
+                absolute_path(folder, texture);
             }
         }
         "ui.drop" => {
             for p in arguments.get_mut("paths").and_then(Value::as_array_mut).into_iter().flatten() {
-                if let Some(path) = p.as_str().and_then(|s| std::path::absolute(s).ok()) {
-                    *p = json!(path);
+                if let Some(path) = p.as_str() {
+                    *p = json!(resolve(folder, path));
                 }
             }
         }
@@ -159,11 +189,18 @@ fn absolute_paths(method: &str, arguments: &mut Value) {
     }
 }
 
-/// `arguments`' `path`, made absolute.
-fn absolute_path(arguments: &mut Value) {
+/// `arguments`' `path`, made absolute ([`resolve`]).
+fn absolute_path(folder: &Path, arguments: &mut Value) {
     let Some(path) = arguments.get("path").and_then(Value::as_str) else { return };
-    if let Ok(p) = std::path::absolute(path) {
-        arguments["path"] = json!(p);
+    arguments["path"] = json!(resolve(folder, path));
+}
+
+/// `path` made absolute: `~/…` in the home folder, a relative one in `folder`, an absolute one
+/// as it is. Agents write `~` as a shell would; nothing else here expands it.
+fn resolve(folder: &Path, path: &str) -> PathBuf {
+    match (path.strip_prefix("~/"), dirs::home_dir()) {
+        (Some(rest), Some(home)) => home.join(rest),
+        _ => folder.join(path),
     }
 }
 
@@ -285,10 +322,11 @@ mod tests {
 
     #[test]
     fn a_relative_path_is_this_servers() {
-        let mut s = Server::new(Fake::default());
+        let folder = std::env::temp_dir().join("skraft-mcp-folder");
+        let mut s = Server::in_folder(Fake::default(), folder.clone());
         let call = |path: &str| json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": { "name": "app_save", "arguments": { "path": path } } });
         ask(&mut s, call("table.skraft"));
-        let here = std::env::current_dir().unwrap().join("table.skraft");
+        let here = folder.join("table.skraft");
         assert_eq!(s.backend.calls[0].params["path"], json!(here));
         let absolute = here.parent().unwrap().join("other.skraft");
         ask(&mut s, call(absolute.to_str().unwrap()));
@@ -297,11 +335,37 @@ mod tests {
         let texture = json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {
             "name": "materials_edit", "arguments": { "material": 1, "texture": { "path": "oak.jpg" } } } });
         ask(&mut s, texture);
-        let oak = std::env::current_dir().unwrap().join("oak.jpg");
+        let oak = folder.join("oak.jpg");
         assert_eq!(s.backend.calls[2].params["texture"]["path"], json!(oak));
         // Files dropped on the window (a method of the window's, which the fake backend lacks).
         let mut drop = json!({ "paths": ["oak.jpg"] });
-        absolute_paths("ui.drop", &mut drop);
+        absolute_paths(&folder, "ui.drop", &mut drop);
         assert_eq!(drop["paths"], json!([oak]));
+        // `~` is the home folder, as in a shell.
+        let home = dirs::home_dir().unwrap();
+        assert_eq!(resolve(&folder, "~/Desktop/table.skraft"), home.join("Desktop/table.skraft"));
+    }
+
+    #[test]
+    fn relative_paths_go_to_the_users_folder() {
+        let home = Path::new("/Users/me");
+        let documents = Path::new("/Users/me/Documents");
+        // Claude Code: the project it runs in.
+        let project = Path::new("/Users/me/work/shelf");
+        assert_eq!(files_folder(project, Some(home), Some(documents)), project);
+        // A desktop client: `/`, a system folder.
+        assert_eq!(files_folder(Path::new("/"), Some(home), Some(documents)), documents);
+        assert_eq!(files_folder(Path::new("/Applications"), Some(home), None), home);
+        // No home known: the folder it was started in.
+        assert_eq!(files_folder(Path::new("/srv"), None, None), Path::new("/srv"));
+    }
+
+    #[test]
+    fn the_instructions_name_the_folder() {
+        let mut s = Server::in_folder(Fake::default(), PathBuf::from("/Users/me/Documents"));
+        let init = ask(&mut s, json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": { "protocolVersion": "2025-06-18" } }));
+        let text = init["result"]["instructions"].as_str().unwrap();
+        assert!(text.contains("taken in /Users/me/Documents."), "{text}");
+        assert!(text.contains("\"inputs\": [{\"tool\": \"cuboid\"}"), "{text}");
     }
 }
