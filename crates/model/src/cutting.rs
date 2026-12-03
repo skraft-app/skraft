@@ -354,6 +354,7 @@ pub fn instance(doc: &Document, group: &Group, settings: &CuttingSettings, toler
                     },
                     // The first cuts the way asked, not skipped (issue #25).
                     skip_first_stage: false,
+                    ..Default::default()
                 },
             };
             Ok(Instance::Sheets { instance, rows })
