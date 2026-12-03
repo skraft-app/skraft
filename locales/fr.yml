@@ -2435,6 +2435,7 @@ cutting:
   section:
     saw: "Scie"
     plan: "Plan"
+    display: "Affichage"
   # The sizes the group is cut from: the material's, then the shelf's.
   stock:
     sheets: "Panneaux standards"
@@ -2474,6 +2475,19 @@ cutting:
   first_horizontal_tip: "Les premières coupes suivent la longueur du panneau : des bandes aussi longues que lui"
   first_vertical: "Verticales"
   first_vertical_tip: "Les premières coupes suivent la largeur du panneau : des bandes aussi larges que lui"
+  # The corner the plan is measured and drawn from (a bar's: its end).
+  origin: "Origine"
+  origin_top_left: "En haut à gauche"
+  origin_bottom_left: "En bas à gauche"
+  origin_top_right: "En haut à droite"
+  origin_bottom_right: "En bas à droite"
+  origin_left: "À gauche"
+  origin_right: "À droite"
+  highlight: "Mise en évidence"
+  highlight_none: "Aucune"
+  highlight_none_tip: "Les coupes s'éclairent au survol"
+  highlight_first: "Premières coupes"
+  highlight_first_tip: "Les coupes du premier étage restent éclairées"
   keep: "Chutes gardées"
   keep_tip: "À coût égal, le plan qui laisse les plus grandes chutes"
   keep_all: "Toutes"

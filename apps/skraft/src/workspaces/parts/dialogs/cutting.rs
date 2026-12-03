@@ -6,7 +6,7 @@
 //! title bar opens it again.
 
 use skraft_i18n::t;
-use skraft_model::cutting::{Bars, CuttingSettings, FirstCuts, FormatUse, Guillotine, Problem, ShelfOffcut, problem_of, problems};
+use skraft_model::cutting::{Bars, CuttingSettings, FirstCuts, FormatUse, Guillotine, Origin, Problem, ShelfOffcut, problem_of, problems};
 use skraft_model::{Document, Id, MaterialSpec, Spec, StdDim, Units, measure};
 
 use crate::docs::DocId;
@@ -172,7 +172,8 @@ impl Dialog {
         let (spacing, margin, guillotine, bars) = self.read_config(units)?;
         let (formats, lengths, offcuts) = self.read_material(units)?;
         let problem = self.settings.problem;
-        let read = CuttingSettings { problem, spacing, margin, guillotine, bars, formats, lengths, offcuts };
+        let origin = self.settings.origin;
+        let read = CuttingSettings { problem, spacing, margin, guillotine, bars, origin, formats, lengths, offcuts };
         read.is_valid().then_some(read)
     }
 
@@ -302,7 +303,7 @@ impl Dialog {
     }
 
     /// « Configuration »: the spacing and the margin, then the plan's settings, the type's own
-    /// (« Rectangle » has none yet).
+    /// (« Rectangle » has none yet), then how the plan is drawn: its origin, the first cuts lit.
     fn config_tab(&mut self, ui: &mut egui::Ui, units: &Units, unit: &str) {
         let number = |f: &mut Form, salt: &str, label: String, text: &mut String| {
             let id = egui::Id::unique("cutting.field").with(salt);
@@ -358,6 +359,38 @@ impl Dialog {
                     if texts.keep_modes[1] == Keep::AtLeast {
                         f.under(|f| number(f, "keep_length", t!("cutting.keep_length"), &mut texts.bars_keep));
                     }
+                }
+            }
+            f.section(&t!("cutting.section.display"));
+            let value = |label: String| FormValue { label, help: String::new(), enabled: true };
+            if settings.problem == Problem::Bars {
+                // A bar's: its side.
+                let sides = [t!("cutting.origin_left"), t!("cutting.origin_right")].map(value);
+                let at = usize::from(settings.origin.right());
+                if let Some(k) = f.list(&t!("cutting.origin"), &sides, at, "cutting:origin") {
+                    settings.origin = settings.origin.with_right(k == 1);
+                }
+            } else {
+                let corners = [
+                    t!("cutting.origin_top_left"),
+                    t!("cutting.origin_bottom_left"),
+                    t!("cutting.origin_top_right"),
+                    t!("cutting.origin_bottom_right"),
+                ]
+                .map(value);
+                let at = Origin::ALL.iter().position(|o| *o == settings.origin).unwrap_or(0);
+                if let Some(k) = f.list(&t!("cutting.origin"), &corners, at, "cutting:origin") {
+                    settings.origin = Origin::ALL[k];
+                }
+            }
+            if settings.problem == Problem::Guillotine {
+                let lit = [
+                    FormValue { label: t!("cutting.highlight_none"), help: t!("cutting.highlight_none_tip"), enabled: true },
+                    FormValue { label: t!("cutting.highlight_first"), help: t!("cutting.highlight_first_tip"), enabled: true },
+                ];
+                let g = &mut settings.guillotine;
+                if let Some(k) = f.list(&t!("cutting.highlight"), &lit, usize::from(g.highlight_first_cuts), "cutting:highlight") {
+                    g.highlight_first_cuts = k == 1;
                 }
             }
         });
@@ -537,11 +570,12 @@ mod tests {
             offcuts: vec![ShelfOffcut { size: [900.0, 400.0], copies: 1 }],
             ..CuttingSettings::default()
         };
+        let mine = CuttingSettings { origin: Origin::BottomRight, ..mine };
         p.handle(PresetEvent::New("Scie".into()), &mine, &units);
         let group =
             CuttingSettings { lengths: vec![FormatUse { size: [2000.0, 0.0], off: false, copies: None }], ..CuttingSettings::default() };
         let Handled::Fill(s) = p.handle(PresetEvent::Restore(Source::Named("Scie".into())), &group, &units) else { panic!() };
-        assert_eq!((s.problem, s.spacing), (Problem::Bars, 4.0));
+        assert_eq!((s.problem, s.spacing, s.origin), (Problem::Bars, 4.0, Origin::BottomRight));
         assert!(s.offcuts.is_empty(), "the group's shelf, not the preset's");
         assert_eq!(s.lengths, group.lengths);
         let inches = Units { length: skraft_model::LengthUnit::Inch, ..units };
