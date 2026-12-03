@@ -191,6 +191,19 @@ pub fn card_frame(style: &egui::Style) -> egui::Frame {
     egui::Frame::window(style).inner_margin(CARD_MARGIN)
 }
 
+/// A card's body scrolled vertically: the floating scroll bar out in the card's right margin, a
+/// pixel short of its border, and no wider than that margin once hovered (over the content it
+/// hid the rows' right end: the navigator's eyes, a table's last column). Set on `ui` before its
+/// area; the scroll style it replaces is returned, for the areas within the body (a block
+/// scrolled sideways keeps its bar inside it).
+pub fn card_scroll_bar(ui: &mut egui::Ui) -> egui::style::ScrollStyle {
+    let scroll = &mut ui.spacing_mut().scroll;
+    let before = *scroll;
+    scroll.bar_outer_margin = -(CARD_MARGIN - 1.0);
+    scroll.bar_width = CARD_MARGIN;
+    before
+}
+
 /// The frame of the option bar's cards (docs/ui/interface.md#context-card): as tight above and
 /// below its buttons as the view bar around its own, a little more room on the sides for the
 /// groups' names.

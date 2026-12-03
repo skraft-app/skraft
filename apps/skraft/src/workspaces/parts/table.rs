@@ -494,7 +494,10 @@ pub fn list(ui: &mut egui::Ui, editor: &Editor, state: &mut PartsListState, side
     let widest = groups.iter().map(&least).fold(0.0, f32::max);
     let area = if sideways { egui::ScrollArea::both() } else { egui::ScrollArea::vertical() };
     let area = area.id_salt("parts_list").auto_shrink(false).scroll_source(egui::scroll_area::ScrollSource::ALL);
+    let inner = crate::kit::style::card_scroll_bar(ui);
     area.show(ui, |ui| {
+        // The blocks scrolled sideways keep their bar within them.
+        ui.spacing_mut().scroll = inner;
         if sideways {
             ui.set_width(widest.max(ui.available_width()));
         }

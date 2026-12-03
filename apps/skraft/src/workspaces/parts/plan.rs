@@ -170,6 +170,7 @@ pub fn show(
     };
     let color = doc.material(*material).map_or([200, 200, 200], |m| m.color);
     let currency = doc.settings().currency.symbol().to_owned();
+    crate::kit::style::card_scroll_bar(ui);
     egui::ScrollArea::vertical().id_salt("parts_list_plan").auto_shrink(false).show(ui, |ui| match solved.as_ref() {
         Solved::Sheets { instance, plan, rows } => {
             let laid: Vec<_> = plan.sheets.iter().map(|s| (s.stock, s.placements())).collect();
