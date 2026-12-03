@@ -26,7 +26,7 @@ skraft-theme = { path = "crates/theme" }
 # The cutting solvers (skraft-app/skraft-packing, GPL-3.0-or-later): a repository of their
 # own, with their bench and experiments (docs/model/packing.md). Pinned to a commit; to work on
 # both at once, a `[patch."https://github.com/skraft-app/skraft-packing"]` to a local checkout.
-skraft-packing = { git = "https://github.com/skraft-app/skraft-packing", rev = "558a8a29ee243a86839527afa7861a5739e5463c" }
+skraft-packing = { git = "https://github.com/skraft-app/skraft-packing", rev = "62f1494a313ae943e8a49effd88803e976dde723", features = ["serde"] }
 
 # SolidCore (tangency-labs/solidcore, Apache-2.0): the B-rep kernel, its record (geometry as
 # data) and its mesher. Only `solidcore` is on crates.io; the others come from the mirror,
