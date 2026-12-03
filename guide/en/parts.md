@@ -54,15 +54,15 @@ columns are its category's: a sheet's thickness and a profile's section are in t
 profile has its length only, a bought item its quantity only. The bought items, then the parts
 without material, come last.
 
-<!-- src: e532c4de3b78 -->
+<!-- src: 238f0a71315b -->
 At the top of the list, the “Summary” gives each group on a line: its number of parts and what is
 to be bought, a sheet's area, solid wood's volume, a profile's length, allowances included. When
 its materials have a [price or a density](materials.md), it also gives each group's mass and
 cost, and their total. Each line starts with its material type's icon and its color. A click on
 the line, or on its arrow, brings you to its table. The pencil, on the line or in the cutting
-plan's bar, opens the [material's box](materials.md) to change its formats, allowances or prices
-without leaving the list. The eye, beside the pencil or at the start of the table's title, hides
-the group; only its title is left, greyed, and a second click shows it again.
+diagram's bar, opens the [material's box](materials.md) to change its formats, allowances or
+prices without leaving the list. The eye, beside the pencil or at the start of the table's title,
+hides the group; only its title is left, greyed, and a second click shows it again.
 
 <!-- src: e58d33fe862a -->
 The standard dimension comes from the [material's category](materials.md): a sheet's thickness,
@@ -80,11 +80,12 @@ need setting again with [Reorient](reorient.md).
 <!-- src: 642864f7628f -->
 ## The cutting plan
 
-<!-- src: 10529e104c19 -->
-The title of a sheet's or a profile's table has the “Cutting plan” button. It first opens the
-settings of that group's plan:
+<!-- src: 659c1a5f5581 -->
+The title of a sheet's or a profile's table has the “Cutting diagram” button, preceded by the
+icon of the group's cutting diagram type. It first opens the settings of that group's cutting
+diagram:
 
-<!-- src: 5694db95a9e8 -->
+<!-- src: 2bb0d0690ae9 -->
 - the type: “Guillotine”, parts cut from a sheet by cuts running right through it, “Rectangle”,
   parts laid freely on the sheet, cut out without running through it (a CNC, a laser), or
   “Bar”, lengths cut from bars (a profile, or a sheet cut in strips);
@@ -95,7 +96,9 @@ settings of that group's plan:
   key goes to a new row, `-` removes this one;
 - the “Settings” tab: the “Spacing” between the parts (the saw kerf), the “Margin” at the edges
   (the trim), for the guillotine the number of “Stages” of cuts and the way of the “First cuts”,
-  then the “Offcuts kept”: “All”, “At least” a size, or “None”.
+  then the “Offcuts kept”: “All”, “At least” a size, or “None”. Under “Display”, the “Origin”:
+  the sheet's corner the cutting diagram is measured and drawn from (a bar's end), and for the
+  guillotine the “Highlight” of the “First cuts”, which keeps them lit.
 
 <!-- src: 2c827d8e8c53 -->
 The group keeps its settings. The “Presets” menu saves them to “My defaults”, which a group
@@ -105,24 +108,33 @@ formats and offcuts stay the group's.
 <!-- src: 03caeb6abca2 -->
 ![The cutting plan settings of the 18 thick parts](../images/en/parts-06-settings.png)
 
-<!-- src: 0aa0ff3cd560 -->
-“Cutting plan”, at the foot of the settings, runs the plan, which slides over the list. First,
-what is to be bought: how many sheets or bars of each format, the efficiency, the offcuts kept,
-the cuts and, when the material has a price, the cost. Then each sheet or bar, drawn to scale:
-its parts with their letter (the one in the “No.” column) and their cutting sizes, its kept
-offcuts hatched. Identical sheets are drawn once, with their count. A click on a part opens [its
-box](#editing-a-part). In the plan's title bar, the pencil opens the material's box, “Cutting
-plan” opens the settings again for another plan and “Close” brings the list back. In
-“Rectangle”, the plan only tells where to lay the parts: neither cuts nor offcuts, the tool's
-path is the CAM's business.
+<!-- src: fb27f0b8c9d6 -->
+“Cutting diagram”, at the foot of the settings, runs the cutting diagram, which slides over the
+list. First, what is to be bought: how many sheets or bars of each format, the efficiency, the
+offcuts kept, the cuts and, when the material has a price, the cost. Then each sheet or bar,
+sorted by format, from the largest to the smallest, and all at the same scale. A small cross
+marks the origin, a dotted frame what the margin leaves. Each part has its letter's color, the
+same as beside the letter in the “No.” column; its cutting sizes run along the edges on the
+origin's side, at their far end, in red when an allowance changes them. The kept offcuts are
+hatched, with their sizes. Identical sheets are drawn only once, with their count.
 
-<!-- src: bbc5ae8caec6 -->
-The plan starts from the material's formats and prices ([Materials](materials.md)). It is
-computed once: opened again while neither its parts nor its settings have changed, it shows at
-once.
+<!-- src: 07e500440c83 -->
+The saw kerfs are drawn at the blade's thickness: the two trim cuts on the origin's side, then
+the cutting diagram's cuts. Hovered, a kerf lights up and tells what it is (“Trim cut”, “First
+cut”, “Cut · stage 2”…), its position from the origin, its length and the saw kerf. Hovered, a
+part lights up in the 3D view: that one only, not its other copies. A click on a part opens [its
+box](#editing-a-part). In the cutting diagram's title bar, the pencil opens the material's box,
+“Cutting diagram” opens the settings again for another cutting diagram and “Close” brings the
+list back. In “Rectangle”, the cutting diagram only tells where to lay the parts: neither cuts
+nor offcuts, the tool's path is the CAM's business.
 
-<!-- src: 5f30b7b91c7f -->
-![The cutting plan of the 18 thick parts: one sheet, its parts lettered, its offcuts](../images/en/parts-07-diagram.png)
+<!-- src: 2e83af6f12a9 -->
+The cutting diagram starts from the material's formats and prices ([Materials](materials.md)).
+It is computed once: opened again while neither its parts nor its settings have changed, it
+shows at once.
+
+<!-- src: 009a9ed2d38a -->
+![The cutting diagram of the 18 thick parts: one sheet, its parts in color, its offcuts, its cuts](../images/en/parts-07-diagram.png)
 
 <!-- src: 1abdbc9323f3 -->
 ## Sorting
