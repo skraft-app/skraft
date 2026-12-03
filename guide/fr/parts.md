@@ -83,7 +83,9 @@ d'abord les réglages du plan de ce groupe :
 - l'onglet « Configuration » : l'« Espacement » entre les pièces (le trait de scie), la
   « Marge » aux bords (le rognage), pour la guillotine le nombre d'« Étages » de coupes et le
   sens des « Premières coupes », puis les « Chutes gardées » : « Toutes », « Au moins » une
-  taille, ou « Aucune ».
+  taille, ou « Aucune ». Sous « Affichage », l'« Origine » : le coin du panneau d'où le plan est
+  mesuré et dessiné (le bout d'une barre), et pour la guillotine la « Mise en évidence » des
+  « Premières coupes », qui les garde éclairées.
 
 Le groupe garde ses réglages. Le menu « Préréglages » les enregistre dans « Mes valeurs par
 défaut », que reprend un groupe qui n'a pas les siens, ou dans un préréglage nommé (« Scie sur
@@ -94,10 +96,19 @@ groupe.
 
 « Calepinage », au pied des réglages, lance le plan, qui glisse par-dessus la liste. En tête, ce
 qu'il faut acheter : combien de panneaux ou de barres de chaque format, le rendement, les chutes
-gardées, les coupes et, si la matière a un prix, le coût. Puis chaque panneau ou barre, dessiné
-à l'échelle : ses pièces avec leur lettre (celle de la colonne « N° ») et leurs cotes de débit,
-ses chutes gardées hachurées. Les panneaux identiques ne sont dessinés qu'une fois, avec leur
-nombre. Un clic sur une pièce ouvre [sa boîte](#modifier-une-pièce). Dans la barre de titre du plan,
+gardées, les coupes et, si la matière a un prix, le coût. Puis chaque panneau ou barre, rangés
+par format, du plus grand au plus petit, et tous à la même échelle. Une petite croix marque
+l'origine, un cadre en pointillé ce que laisse la marge. Chaque pièce a la couleur de sa lettre,
+la même qu'à côté de la lettre dans la colonne « N° » ; ses cotes de débit longent les bords du
+côté de l'origine, à leur bout opposé, en rouge quand une surcote les change. Les chutes gardées
+sont hachurées, avec leurs cotes. Les panneaux identiques ne sont dessinés qu'une fois, avec leur
+nombre.
+
+Les traits de scie sont dessinés à l'épaisseur de la lame : les deux coupes de rive du côté de
+l'origine, puis les coupes du plan. Survolé, un trait s'éclaire et dit ce qu'il est (« Coupe de
+rive », « Première coupe », « Coupe · étage 2 »…), sa position depuis l'origine, sa longueur et
+le trait de scie. Survolée, une pièce s'éclaire dans la vue 3D : celle-là seulement, pas les
+autres exemplaires. Un clic sur une pièce ouvre [sa boîte](#modifier-une-pièce). Dans la barre de titre du plan,
 le crayon ouvre la boîte de la matière, « Calepinage » rouvre les réglages pour un autre plan et
 « Fermer » ramène à la liste. En
 « Rectangle », le plan ne dit que où poser les pièces : ni coupes ni chutes, le chemin de l'outil
@@ -107,7 +118,7 @@ Le plan part des formats de la matière et de ses prix ([Les matières](material
 calculé une fois : rouvert sans que ses pièces ni ses réglages aient changé, il s'affiche
 aussitôt.
 
-![Le calepinage des pièces de 18 : un panneau, ses pièces repérées, ses chutes](../images/fr/parts-07-plan.png)
+![Le calepinage des pièces de 18 : un panneau, ses pièces en couleur, ses chutes, ses coupes](../images/fr/parts-07-plan.png)
 
 ## Trier
 

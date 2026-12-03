@@ -971,6 +971,14 @@ parts_list:
     kept: "Chutes gardées"
     cuts: "Coupes"
     cost: "Coût"
+    # A saw cut hovered on a plan: what it is, where from the origin, how long.
+    cut_trim: "Coupe de rive"
+    cut_first: "Première coupe"
+    cut_stage: "Coupe · étage %{stage}"
+    cut: "Coupe"
+    cut_at: "Position"
+    cut_length: "Longueur"
+    cut_kerf: "Trait de scie"
   summary_total: "Total"
   summary_column:
     group: "Matériau / Dimensions"

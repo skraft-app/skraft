@@ -886,6 +886,14 @@ parts_list:
     kept: "Offcuts kept"
     cuts: "Cuts"
     cost: "Cost"
+    # A saw cut hovered on a plan: what it is, where from the origin, how long.
+    cut_trim: "Trim cut"
+    cut_first: "First cut"
+    cut_stage: "Cut · stage %{stage}"
+    cut: "Cut"
+    cut_at: "Position"
+    cut_length: "Length"
+    cut_kerf: "Kerf"
   summary_total: "Total"
   summary_column:
     group: "Material / Dimensions"

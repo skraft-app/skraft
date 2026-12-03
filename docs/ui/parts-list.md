@@ -1,6 +1,6 @@
 ---
 status: built
-code: [apps/skraft/src/workspaces/parts/table.rs, apps/skraft/src/workspaces/parts/plan.rs, crates/model/src/cutlist.rs, crates/model/src/cutting.rs, apps/skraft/src/app.rs, apps/skraft/src/app/, apps/skraft/src/workspaces.rs, crates/tools/src/editor/library.rs, apps/skraft/src/workspaces/common/dialogs/component.rs]
+code: [apps/skraft/src/workspaces/parts/table.rs, apps/skraft/src/workspaces/parts/plan.rs, apps/skraft/src/workspaces/parts/plan/draw.rs, crates/model/src/cutlist.rs, crates/model/src/cutting.rs, apps/skraft/src/app.rs, apps/skraft/src/app/, apps/skraft/src/workspaces.rs, crates/tools/src/editor/library.rs, apps/skraft/src/workspaces/common/dialogs/component.rs]
 ---
 
 # Parts list
@@ -103,7 +103,8 @@ model (`skraft_model::cutlist`: `rows`, `groups`, in the order their first rows 
 the list shows, sorting the groups by name for display, and from which the cutting plans are
 built ([decision 0066](../decisions/0066-cutting-plans-in-the-parts-list.md)). A group's plan
 settings (`skraft_model::cutting::CuttingSettings`: spacing, margin, stages, first cuts, offcuts
-to keep, the formats offered and their quantities, the offcuts on the shelf; by default a
+to keep, the formats offered and their quantities, the offcuts on the shelf, and how the plan is
+drawn: its origin, its first cuts lit; by default a
 spacing of 3.2, a margin of 10, three stages, every offcut kept) are kept per group in the document
 (`Document::cutting`, `Operation::SetCutting`), and go with their material when it is deleted.
 `cutting::instance` builds the solver's instance of a group: its rows at their cutting
@@ -140,7 +141,16 @@ and a 10 mm margin, ⅛″ and ½″ in inches):
   draws them, the sheet's length across — OpenCutList's words, « across the width » having
   read both ways; `cutting:first_cuts`) —, and « Chutes gardées », per type: « Toutes »,
   « Au moins » a size (`cutting:keep_size`; a length for bars, `cutting:keep_length`),
-  « Aucune » (`cutting:keep`). « Rectangle » has no « Plan » of its own yet.
+  « Aucune » (`cutting:keep`). « Rectangle » has no « Plan » of its own yet. Under
+  « Affichage », how the plan is drawn, which never computes it again: « Origine »
+  (`cutting:origin`), the sheet's corner it is measured and drawn from (« En haut à gauche »,
+  « En bas à gauche », « En haut à droite », « En bas à droite »; a bar's end, « À gauche » or
+  « À droite »: `Origin`, OpenCutList's `origin_corner`), and for the guillotine « Mise en
+  évidence » (`cutting:highlight`): « Aucune », the cuts lit when hovered only, or « Premières
+  coupes », the first stage's lit always (OpenCutList's `highlight_primary_cuts`). **Why** the
+  origin in the group's settings and its presets, not the user's preferences: OpenCutList's, and
+  a project may cut one material on one machine and another elsewhere; nesting, when it comes,
+  will lay from that corner and take it into its instance.
 
 The handles of the lists of sizes are `size_list`'s: `<id>:<row>:<cell>`, `<id>:<row>:clear`,
 `<id>:grip:<row>` (its rows moved by their grips), `<id>:add`, `<id>:remove:<row>`,
@@ -169,9 +179,36 @@ the same question is shown at once, and computed again when any of them changed.
 - **a summary**: the sheets or bars used per stock (« Panneau 2440 x 1220 × 2 », « Chute … »),
   the efficiency (the parts' area or length over the stock's), the offcuts kept (count, area or
   length), the cuts (count, length), the cost when every stock used has a price;
-- **each sheet or bar drawn**, identical ones once with their count: the parts in the material's
-  colour, lighter, each its letter and its cutting size, a turned one marked « ↻ »; the kept
-  offcuts hatched with their size. A part hovered lights; clicked, its box opens.
+- **each sheet or bar drawn** (`plan/draw.rs`, as OpenCutList's `cutlist_packing_worker.rb`
+  draws them), identical ones once with their count, **sorted by format** (the standard ones,
+  the largest first, then the shelf's offcuts; the summary's lines in the same order), **at one
+  scale**, the longest across the width, so that their proportions hold from one to the next.
+  Each is **mirrored to its origin** (`Frame`: the solver lays from its own corner), the origin
+  a small cross on its corner, what the margins leave dashed (OpenCutList's `bin-trimming`; a
+  bar's two ends);
+- **the parts in their letter's colour** (`skraft_theme::part_colors`, [Look](../render/look.md#part-colours)):
+  a soft fill, a deeper outline; their letter in the middle, sized to the room; their **cutting
+  dimensions as OpenCutList places them**, along the edges on the origin's side, at their far
+  ends — from the top left, the length at the top right, the width turned a quarter at the
+  bottom left —, placed by their figures' ink so as to stand as far from both edges of their
+  corner (`dim_spots`), sized to the room, dropped when they do not fit or touch the letter, in
+  the error's colour when an allowance makes them differ from the part's; a turned part marked
+  « ↻ » in its origin's corner. A bar's lengths are written under it. The kept offcuts are
+  hatched lightly, their sizes over them as a part's, in the faint ink;
+- **the saw's cuts** (a guillotine's or a bar's; none laid freely), at their kerf, one point at
+  least, easy to hover (seven points across): the tree's cuts (`Cut::cuts`) and **the trims on
+  the origin's two sides**, the first in the way of the plan's first cuts (the tree's, else the
+  setting's), across the whole sheet, the second along what the first left; a cut reaching the
+  far margin runs on to the sheet's edge. Hovered, a cut lights — grey a trim, rose a first cut,
+  the accent the others — and its tip says what it is (« Coupe de rive », « Première coupe »,
+  « Coupe · étage n », a bar's « Coupe »), where it is from the origin, its length and the kerf.
+  The summary counts the cuts as drawn. **Why** no trim on the far sides: what lies there is an
+  offcut, its margin with it (`skraft-packing` joins the far margin to the offcuts that touch
+  it); a cut is never made there;
+- a part hovered lights and **marks its own occurrence in the view** (on each identical sheet
+  drawn once): the copies of an item are alike to the solver, so they are dealt in the plan's
+  order, sheet by sheet, the n-th piece of a row its n-th occurrence (`copies`, OpenCutList's
+  `position_in_batch`); clicked, its box opens.
 
 **Laid freely** (« Rectangle »), a plan has no cut tree: neither offcuts kept nor cuts in its
 summary, none hatched. **Why**: its solver's plan is each sheet's placements only, the toolpaths
@@ -179,7 +216,7 @@ being the CAM's; its offcuts come with `skraft-packing`'s decision 0003, step 2.
 
 **A part's letter** (`Row::number`, `Row::letter`: A, B… Z, AA…) is its row's place in its group,
 in the order the rows come — the same on the plan and in the block's first column, « N° »,
-whatever the list's sort.
+whatever the list's sort, where it is drawn on its colour on the plans (`plan::part_colors`).
 
 
 

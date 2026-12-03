@@ -131,4 +131,6 @@ an « Améliorer » that searches longer.
 - The file gets an optional `cutting` table; a document without it opens as before.
 - The parts list's code shrinks to its display; its groups' tests move with them.
 - The web build runs the solver in the kernel worker, which takes a second kind of job.
-- Open: the plan's look in the dark theme, and printing, wait for step 2.
+- The plan's look, the dark theme's included, is OpenCutList's since 2026-12-03 (each part in
+  its letter's colour, the origin chosen, the saw's cuts hovered:
+  [Parts list](../ui/parts-list.md#a-groups-cutting-plan)); printing still waits.

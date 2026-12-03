@@ -450,9 +450,12 @@ impl PartsListState {
         actions: &mut Vec<Action>,
     ) {
         let units = editor.document().settings().units.clone();
+        // A part hovered in the plan: its occurrences marked in the view, as a row's.
+        let mut hovered = None;
         if let Some(g) = self.shown_group(editor) {
-            super::plan::show(ui, editor, &g, &mut self.plans, &units, defaults, actions);
+            super::plan::show(ui, editor, &g, &mut self.plans, &units, defaults, &mut hovered, actions);
         }
+        actions.push(Action::HoverParts(hovered.unwrap_or_default()));
     }
 }
 
@@ -966,7 +969,19 @@ fn block_table(
                     row.col(|ui| {
                         grid(ui, clip, i == last, bottom);
                         if c == Column::Number {
-                            ui.centered_and_justified(|ui| ui.add(egui::Label::new(c.cell(r, g.cut, units)).selectable(false)));
+                            // Its letter on its colour on the plans, as a chip.
+                            let (fill, outline) = super::plan::part_colors(ui, r.number);
+                            let text = c.cell(r, g.cut, units);
+                            let galley = ui.painter().layout_no_wrap(
+                                text,
+                                egui::TextStyle::Body.resolve(ui.style()),
+                                ui.visuals().strong_text_color(),
+                            );
+                            let size = egui::vec2((galley.size().x + 10.0).max(20.0), ROW_HEIGHT - 6.0);
+                            let chip = egui::Rect::from_center_size(ui.max_rect().center(), size);
+                            let p = ui.painter();
+                            p.rect(chip, 3.0, fill, egui::Stroke::new(1.0, outline), egui::StrokeKind::Inside);
+                            p.galley(chip.center() - galley.size() / 2.0, galley, ui.visuals().strong_text_color());
                             return;
                         }
                         if c == Column::Name {
