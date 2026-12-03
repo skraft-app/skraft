@@ -187,8 +187,10 @@ pub(super) fn list_frame(
             && let Some(none) = look.none
         {
             let (rect, response) = ui.allocate_exact_size(egui::vec2(width, OPTION_HEIGHT), egui::Sense::click());
+            // Tab's stop while the list is empty, Space adding its first row.
+            let focused = ui.memory(|m| m.has_focus(response.id));
             let v = ui.visuals();
-            let stroke = field_stroke(v, false, false, response.hovered());
+            let stroke = field_stroke(v, focused, false, response.hovered());
             ui.painter().rect(rect, v.widgets.inactive.corner_radius, v.extreme_bg_color, stroke, egui::StrokeKind::Inside);
             text(ui, rect.shrink2(egui::vec2(PAD, 0.0)), egui::Align2::LEFT_CENTER, none);
             handles::publish(|| format!("{id}:none"), rect);
@@ -219,7 +221,7 @@ pub(super) fn list_frame(
                     }
                     return;
                 }
-                let r = IconButton::new(icons::MINUS, TOOL, 12.0).look(Look::Framed).show(ui).tip(look.remove);
+                let r = IconButton::new(icons::MINUS, TOOL, 12.0).look(Look::Framed).untabbed().show(ui).tip(look.remove);
                 handles::publish(|| format!("{id}:remove:{k}"), r.rect);
                 if r.clicked() {
                     event = Some(Framed::Remove(k));
@@ -253,7 +255,7 @@ pub(super) fn list_frame(
         }
         ui.horizontal(|ui| {
             ui.add_space((width - TOOL).max(0.0));
-            let r = IconButton::new(icons::ADD, TOOL, 12.0).look(Look::Framed).enabled(more).show(ui).tip(look.add);
+            let r = IconButton::new(icons::ADD, TOOL, 12.0).look(Look::Framed).enabled(more).untabbed().show(ui).tip(look.add);
             handles::publish_enabled(|| format!("{id}:add"), r.rect, more);
             // The row added pushes the button down: kept in sight, to add another.
             let added = egui::Id::unique("size_list_added").with(id);

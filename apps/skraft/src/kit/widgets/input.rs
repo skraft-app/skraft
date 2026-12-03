@@ -159,7 +159,9 @@ impl<'a> TextInput<'a> {
 
     /// Draws it: `content` lays what is typed in the room left between the tools.
     pub(super) fn show<R>(self, ui: &mut egui::Ui, content: impl FnOnce(&mut egui::Ui, egui::Rect) -> R) -> Shown<R> {
-        let (rect, frame) = ui.allocate_exact_size(egui::vec2(self.width, self.height), egui::Sense::click());
+        // Neither the frame nor its tools take Tab, which goes from a field's text to the next
+        // one's (docs/ui/interface.md#forms): `Sense::CLICK`, `Sense::DRAG`, not focusable.
+        let (rect, frame) = ui.allocate_exact_size(egui::vec2(self.width, self.height), egui::Sense::CLICK);
         if let Some(name) = &self.handle {
             handles::publish(|| name.clone(), rect);
         }
@@ -229,12 +231,12 @@ impl<'a> TextInput<'a> {
                     ui.painter().text(at.center(), egui::Align2::CENTER_CENTER, letter, font, color);
                 }
                 Tool::Grip => {
-                    let r = ui.interact(at, key, egui::Sense::drag()).on_hover_cursor(egui::CursorIcon::Grab);
+                    let r = ui.interact(at, key, egui::Sense::DRAG).on_hover_cursor(egui::CursorIcon::Grab);
                     paint_grip(ui, at, r.hovered() || r.dragged());
                     tools.push((ToolKind::Grip, r));
                 }
                 Tool::Pill(label) => {
-                    let r = ui.interact(at, key, egui::Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
+                    let r = ui.interact(at, key, egui::Sense::CLICK).on_hover_cursor(egui::CursorIcon::PointingHand);
                     let fill = if r.hovered() { v.widgets.hovered.weak_bg_fill } else { v.widgets.inactive.weak_bg_fill };
                     ui.painter().rect_filled(at, radius, fill);
                     let galley = ui.painter().layout_no_wrap(label.to_owned(), font.clone(), v.text_color());
@@ -251,7 +253,7 @@ impl<'a> TextInput<'a> {
                     if !filled {
                         continue;
                     }
-                    let r = ui.interact(at, key, egui::Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
+                    let r = ui.interact(at, key, egui::Sense::CLICK).on_hover_cursor(egui::CursorIcon::PointingHand);
                     let ink = if r.hovered() { v.text_color() } else { v.weak_text_color() };
                     let (c, d) = (at.center(), CROSS);
                     let stroke = egui::Stroke::new(1.2, ink);
@@ -271,7 +273,7 @@ impl<'a> TextInput<'a> {
                     if url.is_empty() {
                         continue;
                     }
-                    let r = ui.interact(at, key, egui::Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
+                    let r = ui.interact(at, key, egui::Sense::CLICK).on_hover_cursor(egui::CursorIcon::PointingHand);
                     let ink = if r.hovered() { v.text_color() } else { v.weak_text_color() };
                     let icon = egui::Rect::from_center_size(at.center(), egui::Vec2::splat(12.0));
                     egui::Image::new(crate::kit::icons::LINK_OUT).tint(ink).paint_at(ui, icon);
@@ -314,7 +316,7 @@ fn triangle(ui: &egui::Ui, at: egui::Pos2, ink: egui::Color32) {
 /// A grip alone, before what is not a [`TextInput`] (a [`std_attributes`](super::std_attributes)
 /// row's standard), `width` wide: its response, to drag.
 pub(super) fn grip(ui: &mut egui::Ui, width: f32) -> egui::Response {
-    let (at, r) = ui.allocate_exact_size(egui::vec2(width, OPTION_HEIGHT), egui::Sense::drag());
+    let (at, r) = ui.allocate_exact_size(egui::vec2(width, OPTION_HEIGHT), egui::Sense::DRAG);
     let r = r.on_hover_cursor(egui::CursorIcon::Grab);
     paint_grip(ui, at, r.hovered() || r.dragged());
     r

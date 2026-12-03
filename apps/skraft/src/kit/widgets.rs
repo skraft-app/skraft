@@ -29,7 +29,9 @@ pub(crate) use button::{
 };
 pub(crate) use card::{Face, HEAD_PAD, card_slide, card_title};
 pub(crate) use choice::{ChoiceList, Choices, choice_field, choice_field_handled, choice_item};
-pub(crate) use field::{Field, FieldLook, cut_label, field_stroke, framed_field, live_area, live_field, live_link, rename_field};
+pub(crate) use field::{
+    Field, FieldLook, cut_label, field_stroke, focus_ring, framed_field, live_area, live_field, live_link, rename_field,
+};
 pub(crate) use form::{Form, FormField, FormValue, form, form_columns, warning_box};
 pub(crate) use keypad::{KeypadAct, keypad};
 pub(crate) use menu::{MenuEntry, PinEvent, PinItem, PinMenu, PinTexts, command_item, is_toggle, pin_list, pin_menu, unpin_menu};
@@ -191,5 +193,5 @@ pub fn badge_button(
 ) -> egui::Response {
     let rect = badge_rect(on, corner);
     ui.painter().circle_filled(rect.center(), BADGE / 2.0, picture_ground(ui));
-    IconButton::new(icon, BADGE, glyph).show_at(ui, rect, id)
+    IconButton::new(icon, BADGE, glyph).untabbed().show_at(ui, rect, id)
 }

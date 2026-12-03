@@ -229,7 +229,9 @@ fn strip(
     let (mut offset, was_shown) = ui.data(|d| d.get_temp::<(f32, Option<usize>)>(scroll_id)).unwrap_or((0.0, None));
     let clip = Rect::from_x_y_ranges(row.x_range(), band.top()..=band.bottom());
     if overflow > 0.0 {
-        let strip = ui.interact(clip, scroll_id.with("drag"), Sense::drag());
+        // Neither the strip nor its tabs take the keyboard's Tab, which goes from field to
+        // field (docs/ui/interface.md#forms): `Sense::DRAG`, `Sense::CLICK`.
+        let strip = ui.interact(clip, scroll_id.with("drag"), Sense::DRAG);
         offset -= strip.drag_delta().x;
         if strip.hovered() {
             let d = ui.input(|i| i.smooth_scroll_delta);
@@ -266,7 +268,7 @@ fn strip(
         if !seen_rect.is_positive() {
             continue;
         }
-        let response = ui.interact(seen_rect, ids[k], Sense::click());
+        let response = ui.interact(seen_rect, ids[k], Sense::CLICK);
         if let Some(fill) = crate::kit::widgets::veil(ui, &response) {
             painter.rect_filled(rect.shrink2(vec2(0.0, 2.0)), crate::kit::widgets::VEIL_RADIUS, fill);
         }

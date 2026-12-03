@@ -75,6 +75,16 @@ pub(crate) fn field_stroke(visuals: &egui::Visuals, focused: bool, lit: bool, ho
     }
 }
 
+/// The outline of what is not typed in but takes Tab in a form (a colour box, a texture's),
+/// drawn over it at `rect` with corners of `radius` while it holds the keyboard's focus: a
+/// focused field's ([`field_stroke`]). Clicks do not focus it; Tab does.
+pub(crate) fn focus_ring(ui: &egui::Ui, r: &egui::Response, rect: egui::Rect, radius: f32) {
+    if ui.memory(|m| m.has_focus(r.id)) {
+        let stroke = field_stroke(ui.visuals(), true, false, false);
+        ui.painter().rect_stroke(rect, radius, stroke, egui::StrokeKind::Inside);
+    }
+}
+
 /// The one text field of the interface, as it is drawn: a [`TextInput`] — its outline telling
 /// its state, an add-on on its left, a « × » emptying it on its right while it is not empty
 /// (OpenCutList's reset button) —, `text` in the egui field `field_id` between them. Its

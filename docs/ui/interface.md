@@ -256,7 +256,8 @@ In `apps/skraft/src/kit/widgets.rs`:
   navigator row's), `Framed` egui's frame (the entity info's; lit, a segment chosen's frame and its icon in the accent: the navigator's by name), `Veil` a veil of its ink when
   hovered or pressed (the title bar, the tabs; `show_at` for a strip laid out by hand), `Bar` the
   floating bars' (the view bar, the quick tools): it senses drags even when it cannot run, so it
-  is dimmed rather than disabled. `natural` keeps an icon's own colours (the app's mark in the
+  is dimmed rather than disabled. `untabbed`: Tab passes it by (a list's « − » and « + », a
+  picture's badges). `natural` keeps an icon's own colours (the app's mark in the
   compact title bar); `inert`, a `Plain` one only tells, neither clicked nor dimmed (a linked
   body's sign). `Mini { hot }`, a table row's mini-tool, OpenCutList's: no frame, its icon
   fainter than the faint text, the strong text's when hovered or while its row is (`hot`: the
@@ -297,7 +298,9 @@ In `apps/skraft/src/kit/widgets.rs`:
   text of several lines (a material's description: Enter a new line, not the box's), and
   **`live_link`**, a web address (its « ↗ » opening it). Apart, `rename_field` and
   `start_rename` (a name edited in its row, as the row draws it), `cut_label`. A field whose text
-  cannot be used is outlined in the error colour (`FieldLook::bad`).
+  cannot be used is outlined in the error colour (`FieldLook::bad`). Its frame and its tools are
+  no Tab stops, only what is typed ([Forms](#forms)); **`focus_ring`** outlines as a focused
+  field what takes Tab without being typed in (a colour box, a texture's).
 - **A modal box's form** (`form.rs`): **`form`** and **`form_columns`**, its rows, sections and
   notes ([Forms](#forms)), a number's unit in its field's frame (`FieldLook::unit`). Its lists of
   rows share one mould (`size.rs`, `list_frame`): **`size_list`**, sizes and their quantities
@@ -508,6 +511,12 @@ the caller adds none (`add_space`).
   the others, its amount on its right, its « × ».
 - **What is taller than a row** (a colour, a texture, a sequence's coats) is a `block`, level
   with its label's top.
+- **Tab** goes from field to field, Shift+Tab back, in the order they are drawn, then to the
+  box's buttons: a text, a size's cell, a list (outlined as a field typed in, Space opening
+  it), a check box, a colour or a texture box (`focus_ring`). Never on what is a field's tool
+  or a list's — a frame, its « × », a grip, a unit's pill, « − », « + » — nor on a box's tabs;
+  in a text of several lines too, never a tab character. While a modal box is shown, no key
+  goes to the tool nor to the shortcuts (`keys_to_tools`).
 - **A wrong value** is outlined in its field (`bad`); the box's `message` says why, and its
   tab, if it has some, is marked. Only what is shown is read: a value that cannot be seen never
   stops the box.
@@ -516,6 +525,10 @@ The entity info's cards, narrower, keep their own grid (`info_grid`).
 
 **Why** the labels against the fields: a short label on the left was far from its field. An
 indent would not read there, hence the faint labels of what depends on a value.
+
+**Why** Tab passes a field's tools by: egui gives Tab to whatever senses a click
+(`Sense::click()`; `Sense::CLICK` does not), so it stopped, unseen, on frames, « × » and grips
+between two fields. A modal box keeps the keys: else Tab, once on a list, went to the tool.
 
 **Why** `+` and `-` add and remove rows in a list of sizes, where the other fields compute with
 them: OpenCutList's keys, sizes typed in a row without the mouse.

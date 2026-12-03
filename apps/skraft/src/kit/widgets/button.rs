@@ -347,11 +347,30 @@ pub(crate) struct IconButton {
     lit: bool,
     enabled: bool,
     inert: bool,
+    /// Tab stops on it.
+    tab: bool,
 }
 
 impl IconButton {
     pub(crate) fn new(icon: egui::ImageSource<'static>, side: f32, glyph: f32) -> Self {
-        IconButton { icon, side, glyph, look: Look::Plain, ink: None, natural: false, lit: false, enabled: true, inert: false }
+        let (ink, natural, lit, enabled, inert, tab) = (None, false, false, true, false, true);
+        IconButton { icon, side, glyph, look: Look::Plain, ink, natural, lit, enabled, inert, tab }
+    }
+
+    /// Tab passes it by, going from a field to the next (a form's list's « − » and « + »,
+    /// docs/ui/interface.md#forms; a picture's badges). Not a [`Look::Plain`] nor a [`Look::Bar`].
+    pub(crate) fn untabbed(mut self) -> Self {
+        self.tab = false;
+        self
+    }
+
+    /// What it senses: clicks while enabled, focusable unless [`untabbed`](Self::untabbed).
+    fn sense(&self) -> egui::Sense {
+        match (self.enabled, self.tab) {
+            (false, _) => egui::Sense::hover(),
+            (true, true) => egui::Sense::click(),
+            (true, false) => egui::Sense::CLICK,
+        }
     }
 
     /// Not clickable but not dimmed either: a mark that only tells (a linked body's sign); its
@@ -408,7 +427,8 @@ impl IconButton {
     /// At `rect`, under the key `id`, with a [`veil`] of its ink: a button of a strip laid out by
     /// hand (the tabs'), which keeps its key as the others move.
     pub(crate) fn show_at(self, ui: &mut egui::Ui, rect: egui::Rect, id: egui::Id) -> egui::Response {
-        let response = ui.interact(rect, id, egui::Sense::click());
+        let sense = if self.tab { egui::Sense::click() } else { egui::Sense::CLICK };
+        let response = ui.interact(rect, id, sense);
         let ink = self.ink.unwrap_or_else(|| ui.visuals().text_color());
         if let Some(fill) = veil_of(ink, &response) {
             ui.painter().rect_filled(rect, VEIL_RADIUS, fill);
@@ -427,8 +447,7 @@ impl IconButton {
     /// A [`Look::Mini`]: its icon alone, in the faint text's colour, the strong text's when it
     /// or its row (`hot`) is hovered.
     fn mini(self, ui: &mut egui::Ui, hot: bool) -> egui::Response {
-        let sense = if self.enabled { egui::Sense::click() } else { egui::Sense::hover() };
-        let (rect, response) = ui.allocate_exact_size(egui::Vec2::splat(self.side), sense);
+        let (rect, response) = ui.allocate_exact_size(egui::Vec2::splat(self.side), self.sense());
         let response = if self.enabled { response.on_hover_cursor(egui::CursorIcon::PointingHand) } else { response };
         let visuals = ui.visuals();
         let rest = visuals.weak_text_color().gamma_multiply(MINI_FAINT);
@@ -443,8 +462,7 @@ impl IconButton {
     /// Drawn here, not as egui's button, which puts its image at the top left of a button larger
     /// than it and its margins (the compact title bar's): the icon always in the middle.
     fn veiled(self, ui: &mut egui::Ui) -> egui::Response {
-        let sense = if self.enabled { egui::Sense::click() } else { egui::Sense::hover() };
-        let (rect, response) = ui.allocate_exact_size(egui::Vec2::splat(self.side), sense);
+        let (rect, response) = ui.allocate_exact_size(egui::Vec2::splat(self.side), self.sense());
         let fill = if self.lit { Some(ui.visuals().selection.bg_fill) } else { veil(ui, &response).filter(|_| self.enabled) };
         if let Some(fill) = fill {
             ui.painter().rect_filled(rect, VEIL_RADIUS, fill);
@@ -463,8 +481,7 @@ impl IconButton {
     /// segmented control's segment chosen (a toggle on: the grid / list one's): the selection's
     /// frame, its icon in the accent.
     fn framed(self, ui: &mut egui::Ui) -> egui::Response {
-        let sense = if self.enabled { egui::Sense::click() } else { egui::Sense::hover() };
-        let (rect, response) = ui.allocate_exact_size(egui::Vec2::splat(self.side), sense);
+        let (rect, response) = ui.allocate_exact_size(egui::Vec2::splat(self.side), self.sense());
         let visuals = match (self.enabled, self.lit) {
             (false, _) => ui.visuals().widgets.inactive,
             (true, false) => *ui.style().interact(&response),

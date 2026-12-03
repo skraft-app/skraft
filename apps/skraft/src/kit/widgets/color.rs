@@ -216,10 +216,13 @@ pub fn color_box(
     enabled: bool,
 ) -> (egui::Response, Option<Rgb>) {
     let id = ui.make_persistent_id(id_salt);
-    let (rect, response) = ui.allocate_exact_size(size, Sense::click());
+    // Locked, not a Tab stop.
+    let sense = if enabled { Sense::click() } else { Sense::CLICK };
+    let (rect, response) = ui.allocate_exact_size(size, sense);
     let visuals = ui.visuals();
     let edge = if enabled { visuals.text_color() } else { visuals.widgets.noninteractive.bg_stroke.color };
     paint_swatch(ui, rect, Some(color), Stroke::new(1.0, edge));
+    super::focus_ring(ui, &response, rect, BOX_RADIUS);
     let mut picked = None;
     if response.hovered() {
         picked = clipboard_keys(ui, color, enabled);

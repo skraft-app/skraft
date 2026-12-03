@@ -73,6 +73,7 @@ const NOT_IN_GALLERY: &[&str] = &[
     // The open tab's shape: a `TabStrip`'s, and the file tabs'.
     "open_tab",
     "Form",
+    "focus_ring",
     "HEAD_PAD",
     "VEIL_RADIUS",
     "BADGE",
