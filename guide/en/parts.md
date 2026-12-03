@@ -40,7 +40,7 @@ What you set in the “Source” of a part or an assembly, in [its box](#editing
 <!-- src: d89c85a7804f -->
 - “Made”: the part is a row; a made assembly is not one, its parts are;
 - “Bought”: a single row, in “Bought items”, without detailing what it holds (a drawer slide is
-  one article); a bought part goes there too, out of its material's group and its cutting plans;
+  one article); a bought part goes there too, out of its material's group and its cutting diagrams;
 - “Existing”: no row (a wall, an appliance already there).
 
 <!-- src: 5c273eaac9a3 -->
@@ -78,7 +78,7 @@ A triangle before a part's name points out a thickness larger than its width: it
 need setting again with [Reorient](reorient.md).
 
 <!-- src: 642864f7628f -->
-## The cutting plan
+## The cutting diagram
 
 <!-- src: 659c1a5f5581 -->
 The title of a sheet's or a profile's table has the “Cutting diagram” button, preceded by the
@@ -106,7 +106,7 @@ without its own takes, or to a named preset (“Table saw”, “CNC”), taken 
 formats and offcuts stay the group's.
 
 <!-- src: 03caeb6abca2 -->
-![The cutting plan settings of the 18 thick parts](../images/en/parts-06-settings.png)
+![The cutting diagram settings of the 18 thick parts](../images/en/parts-06-settings.png)
 
 <!-- src: fb27f0b8c9d6 -->
 “Cutting diagram”, at the foot of the settings, runs the cutting diagram, which slides over the
@@ -152,7 +152,7 @@ to the smallest.
 
 <!-- src: 9debbdbd8e1a -->
 What is selected in the view limits the list to its parts: their rows, their quantities, their
-groups and their cutting plans count only the selected copies. A line says so at the top of the
+groups and their cutting diagrams count only the selected copies. A line says so at the top of the
 list. With nothing selected, the list counts the whole model.
 
 <!-- src: 745061e5e92c -->
