@@ -15,11 +15,11 @@ use skraft_i18n::t;
 use skraft_model::cutlist::{Group, GroupKind, Row};
 use skraft_model::cutting::{CuttingSettings, Instance, NoDiagram, Problem, instance};
 use skraft_model::{FastMap, Spec, Units};
-use skraft_packing::{Reason, Solution, Unplaced};
 use skraft_packing::linear::{self, Linear};
 use skraft_packing::sheet::guillotine::{self, Guillotine, Offcut, SawCut};
 use skraft_packing::sheet::rectangle::Rectangle;
 use skraft_packing::sheet::{Placement, RectItem, SheetStock};
+use skraft_packing::{Reason, Solution, Unplaced};
 use skraft_tools::Editor;
 
 use super::table::{Cell, Sort};
@@ -619,8 +619,7 @@ impl Summary {
                         ui.label(bold(ui, t!("parts_list.diagram.unplaced")).color(error));
                     },
                     |ui| {
-                        let headers =
-                            [t!("parts_list.column.name"), t!("parts_list.column.quantity"), t!("parts_list.diagram.reason")];
+                        let headers = [t!("parts_list.column.name"), t!("parts_list.column.quantity"), t!("parts_list.diagram.reason")];
                         let rows: Vec<Vec<Cell>> = self
                             .unplaced
                             .iter()
