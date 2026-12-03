@@ -23,7 +23,7 @@ Decision record: [A title bar instead of a menu strip](../decisions/0006-title-b
   ([Several documents: file tabs](file-tabs.md)), and at the right the command search (opens
   the palette, shows its shortcut; only its icon when the window is narrow), between two
   separators, and the preferences;
-  the control channel's mark, while it is on, left of the preferences
+  the control channel's mark (desktop), left of the preferences
   ([Command registry and external driving](commands.md)). Every button is a registry command,
   its state and tip from it. The standard views and the view's toggles are in the view bar
   ([View bar](view-bar.md)), the tools in the ribbon ([Workspaces and ribbon](ribbon.md)).

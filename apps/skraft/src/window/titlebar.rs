@@ -51,7 +51,7 @@ pub struct Bar<'a> {
     /// The 3D view's background under the bar and the text drawn on it (none: the start
     /// page): the shown tab opens onto it.
     pub ground: Option<(egui::Color32, egui::Color32)>,
-    /// The control channel, while it is on (desktop).
+    /// The control channel's mark (desktop, always; none on the web).
     pub remote: Option<RemoteMark>,
     /// The newer version to announce (docs/ui/updates.md; desktop).
     pub update: Option<String>,
@@ -68,10 +68,13 @@ pub struct Bar<'a> {
     pub reserve: f32,
 }
 
-/// The control channel's mark (docs/ui/commands.md): green while it runs,
-/// flashing at each request; in red when it could not start. Its menu: the address, copy a
-/// test command, stop (or try again).
+/// The control channel's mark (docs/ui/commands.md#external-driving): faint while it is off,
+/// green while it runs, flashing at each request; in red when it could not start. Its menu: off,
+/// what it is for, start it, copy the MCP configuration, the guide's page; on, the address, copy
+/// a test command or the MCP configuration, the journal, stop (or try again).
 pub struct RemoteMark {
+    /// Asked for (running, or failed to start).
+    pub on: bool,
     pub port: u16,
     /// The requests served since it started.
     pub served: u64,
@@ -459,16 +462,27 @@ fn search(ui: &mut egui::Ui, v: &CommandView, width: f32) -> bool {
 
 /// The control channel's mark and its menu.
 fn remote_mark(ui: &mut egui::Ui, mark: &RemoteMark, actions: &mut Vec<Action>) {
-    let ink = if mark.error.is_some() { ALERT } else { ACTIVE };
+    let ink = if !mark.on {
+        ui.visuals().weak_text_color()
+    } else if mark.error.is_some() {
+        ALERT
+    } else {
+        ACTIVE
+    };
     let img = egui::Image::new(icons::REMOTE).fit_to_exact_size(egui::vec2(18.0, 18.0)).tint(ink);
     let address = format!("127.0.0.1:{}", mark.port);
     let tip = match &mark.error {
+        _ if !mark.on => t!("titlebar.remote.off"),
         Some(e) => t!("titlebar.remote.failed", error = e),
         None => t!("titlebar.remote.on", address = address, n = mark.served),
     };
     // The flash: its green behind the mark, fading.
     let behind = ui.painter().add(egui::Shape::Noop);
     let r = bar_menu(ui, MenuFace::Image(img), 26.0, |ui| {
+        if !mark.on {
+            remote_off_menu(ui, actions);
+            return;
+        }
         ui.weak(&tip);
         ui.separator();
         if mark.error.is_some() {
@@ -485,14 +499,7 @@ fn remote_mark(ui: &mut egui::Ui, mark: &RemoteMark, actions: &mut Vec<Action>) 
                 note: t!("titlebar.remote.copied_ping"),
             });
         }
-        // What an AI assistant's configuration takes to drive this app (the guide's ai-assistant.md);
-        // none on the web, which has no executable to start.
-        #[cfg(not(target_arch = "wasm32"))]
-        if let Some(config) = crate::system::control::mcp_config()
-            && crate::kit::widgets::MenuEntry::new(t!("titlebar.remote.copy_mcp")).show(ui)
-        {
-            actions.push(Action::Copy { text: config, note: t!("titlebar.remote.copied_mcp") });
-        }
+        copy_mcp_entry(ui, actions);
         if crate::kit::widgets::MenuEntry::new(t!("titlebar.remote.journal")).show(ui) {
             actions.push(Action::Command("app.journal"));
         }
@@ -507,4 +514,33 @@ fn remote_mark(ui: &mut egui::Ui, mark: &RemoteMark, actions: &mut Vec<Action>) 
     if !menu_open(&r) {
         r.tip(tip);
     }
+}
+
+/// The mark's menu while the control channel is off: what it is for, start it, the MCP
+/// configuration (an assistant starts its own app: no channel needed), the guide's page.
+fn remote_off_menu(ui: &mut egui::Ui, actions: &mut Vec<Action>) {
+    ui.set_max_width(260.0);
+    ui.add(egui::Label::new(egui::RichText::new(t!("titlebar.remote.about")).weak()).wrap());
+    ui.separator();
+    if crate::kit::widgets::MenuEntry::new(t!("titlebar.remote.start")).show(ui) {
+        actions.push(Action::Command("app.remote_control"));
+    }
+    copy_mcp_entry(ui, actions);
+    ui.separator();
+    if crate::kit::widgets::MenuEntry::new(t!("titlebar.remote.guide")).show(ui) {
+        crate::app::open_url(ui.ctx(), crate::app::guide_page_url(&skraft_i18n::locale(), "ai-assistant"));
+    }
+}
+
+/// « Copier la configuration MCP »: what an AI assistant's configuration takes to drive this app
+/// (the guide's ai-assistant.md); none on the web, which has no executable to start.
+fn copy_mcp_entry(ui: &mut egui::Ui, actions: &mut Vec<Action>) {
+    #[cfg(not(target_arch = "wasm32"))]
+    if let Some(config) = crate::system::control::mcp_config()
+        && crate::kit::widgets::MenuEntry::new(t!("titlebar.remote.copy_mcp")).show(ui)
+    {
+        actions.push(Action::Copy { text: config, note: t!("titlebar.remote.copied_mcp") });
+    }
+    #[cfg(target_arch = "wasm32")]
+    let _ = (ui, actions);
 }

@@ -755,8 +755,11 @@ Two levels, after SketchUp's styles.
   migration.
 - **Preferences** window (Cmd/Ctrl+,): *General* tab (language, reopen documents at launch,
   memory of the history), *Model* tab (document settings, with "Use for new models" / "Restore
-  the default settings"), *Navigation*, *Interface* (theme, palette, [zoom](#interface-zoom), ribbon labels, panels), *Shortcuts* and, on the desktop, *Débogage*
-  (the control channel, [Command registry and external driving](commands.md)). Its tabs are the
+  the default settings"), *Navigation*, *Interface* (theme, palette, [zoom](#interface-zoom), ribbon labels, panels), *Shortcuts*; on the desktop, *General* ends
+  with the control channel's rows ([Command registry and external driving](commands.md)).
+  The window is as wide as its tabs and the widest tab's content shown yet: its body scrolls
+  rather than widen it, so what the body overflowed by (`window_body_overflow`) widens it at the
+  next pass. Its tabs are the
   ribbon's (`TabStrip`, the kit's, as the journal window's), the window at least as wide as they
   are. The commands `view.grid` and `view.axes` change the document too.
 

@@ -23,9 +23,8 @@ Selon le système :
 - Windows : `C:\Program Files\Skraft\skraft.exe`
 - Linux : le fichier AppImage téléchargé, là où il a été rangé
 
-Le plus simple est de laisser Skraft l'écrire : activer « Pilotage distant » (menu « Édition »),
-puis, dans le menu de la marque qui apparaît dans la barre de titre, choisir « Copier la
-configuration MCP ». Le presse-papiers reçoit la configuration complète, avec le chemin de
+Le plus simple est de laisser Skraft l'écrire : cliquer la marque du pilotage distant, dans la
+barre de titre à gauche des « Préférences », puis choisir « Copier la configuration MCP ». Le presse-papiers reçoit la configuration complète, avec le chemin de
 l'application sur cet ordinateur : il n'y a plus qu'à la coller.
 
 ## Dans Claude Desktop
@@ -67,7 +66,8 @@ comme argument, `--mcp`.
 
 ## Travailler avec l'assistant
 
-**Skraft ouvert, « Pilotage distant » actif** : l'assistant travaille dans sa fenêtre. Ce qu'il
+**Skraft ouvert, « Pilotage distant » actif** (« Activer le pilotage distant », dans le menu de
+la marque) : l'assistant travaille dans sa fenêtre. Ce qu'il
 fait se voit à mesure et s'annule comme le reste ; dans le « Journal », ses actions sont
 marquées comme celles du « Pilote ». « Pilotage distant » reste actif d'un lancement à
 l'autre, jusqu'à ce qu'on l'arrête (« Arrêter le pilotage distant », dans le menu de la marque).

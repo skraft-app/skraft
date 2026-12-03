@@ -9,8 +9,6 @@ pub(super) enum PrefsTab {
     Navigation,
     Interface,
     Shortcuts,
-    /// The control channel (desktop).
-    Debug,
 }
 
 impl SkraftApp {
@@ -28,43 +26,43 @@ impl SkraftApp {
             let workspace = self.workspace().id;
             // The ribbon's tabs (as the journal window's), their band across the window
             // under its title bar.
-            let mut tabs = vec![
+            let tabs = [
                 (PrefsTab::General, t!("prefs.tab.general")),
                 (PrefsTab::Model, t!("prefs.tab.model")),
                 (PrefsTab::Navigation, t!("prefs.tab.navigation")),
                 (PrefsTab::Interface, t!("prefs.tab.interface")),
                 (PrefsTab::Shortcuts, t!("prefs.tab.shortcuts")),
             ];
-            if !cfg!(target_arch = "wasm32") {
-                tabs.push((PrefsTab::Debug, t!("prefs.tab.debug")));
-            }
             let labels: Vec<String> = tabs.iter().map(|(_, l)| l.clone()).collect();
             let ids: Vec<egui::Id> = tabs.iter().map(|(k, _)| egui::Id::unique(("prefs_tab", *k as u8))).collect();
             let shown = tabs.iter().position(|(k, _)| *k == tab);
             // Up to the title bar's line: the window's margin and a spacing above the content.
             let m = ui.style().spacing.window_margin;
             let inset = egui::Margin { top: m.top + ui.spacing().item_spacing.y as i8, ..m };
-            // The window as wide as its tabs (it takes its content's width) when the screen leaves
-            // room for them; else (a phone's) as wide as it is, the tabs scrolled. Out of the
-            // body's scroll, their band reaches the title bar and the window's sides.
-            let tabs_width = crate::kit::widgets::TabStrip::needed(ui.painter(), &labels);
-            let fits = tabs_width <= crate::kit::style::window_width(ui.ctx(), f32::INFINITY);
-            let width = if fits { ui.available_width().max(tabs_width) } else { ui.available_width() };
+            // The window as wide as its tabs and the widest tab's content shown yet (the body
+            // scrolls rather than widen the window: what it overflowed by is remembered) when the
+            // screen leaves room for them; else (a phone's) as wide as it is, the tabs scrolled.
+            // Out of the body's scroll, their band reaches the title bar and the window's sides.
+            let content_id = prefs_window_id().with("content_width");
+            let content = ui.ctx().data(|d| d.get_temp::<f32>(content_id)).unwrap_or(0.0);
+            let wanted = crate::kit::widgets::TabStrip::needed(ui.painter(), &labels).max(content);
+            let fits = wanted <= crate::kit::style::window_width(ui.ctx(), f32::INFINITY);
+            let width = if fits { ui.available_width().max(wanted) } else { ui.available_width() };
             if let Some(k) = crate::kit::widgets::TabStrip::new(&labels, &ids, shown).width(width).inset(inset).show(ui) {
                 tab = tabs[k].0;
             }
             ui.add_space(4.0);
-            crate::kit::style::window_body(ui, |ui| match tab {
-                PrefsTab::General => general_settings(ui, &mut self.prefs),
-                #[cfg(not(target_arch = "wasm32"))]
-                PrefsTab::Debug => self.debug_settings(ui),
-                #[cfg(target_arch = "wasm32")]
-                PrefsTab::Debug => {}
+            let ((), overflow) = crate::kit::style::window_body_overflow(ui, |ui| match tab {
+                PrefsTab::General => self.general_settings(ui),
                 PrefsTab::Model => self.model_settings(ui),
                 PrefsTab::Navigation => crate::dialogs::nav_prefs::navigation_settings(ui, &mut self.prefs.navigation),
                 PrefsTab::Interface => interface_settings(ui, &mut self.prefs, workspace),
                 PrefsTab::Shortcuts => self.shortcut_settings(ui),
-            })
+            });
+            if fits && overflow > 0.5 {
+                ui.ctx().data_mut(|d| d.insert_temp(content_id, width + overflow));
+                ui.ctx().request_repaint();
+            }
         });
         if tab != PrefsTab::Shortcuts || !open {
             self.capturing = None;
@@ -75,27 +73,37 @@ impl SkraftApp {
         self.prefs_window = open.then_some(tab);
     }
 
-    /// The control channel: its switch, showing it on whatever started it, and its port, set
-    /// once typed or dragged to its value (not at each step).
-    #[cfg(not(target_arch = "wasm32"))]
-    fn debug_settings(&mut self, ui: &mut egui::Ui) {
+    /// The General tab; on the desktop, its last rows the control channel's: its switch,
+    /// showing it on whatever started it, and its port, set once typed or dragged to its value
+    /// (not at each step). One grid, one labels' column.
+    fn general_settings(&mut self, ui: &mut egui::Ui) {
+        #[cfg(not(target_arch = "wasm32"))]
         let mut on = self.remote.is_on();
         let mut port_set = false;
-        egui::Grid::new("debug").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
-            ui.label(t!("prefs.debug.remote_control")).tip(t!("prefs.debug.remote_control_tip"));
-            ui.checkbox(&mut on, "");
-            ui.end_row();
-            ui.label(t!("prefs.debug.remote_port"));
-            let r = ui.add(egui::DragValue::new(&mut self.prefs.remote_port).range(1024..=65535).speed(1.0));
-            port_set = r.drag_stopped() || r.lost_focus();
-            ui.end_row();
+        crate::kit::style::settings_grid(ui, "general", |ui| {
+            general_rows(ui, &mut self.prefs);
+            #[cfg(not(target_arch = "wasm32"))]
+            {
+                ui.label(t!("prefs.remote.on")).tip(t!("prefs.remote.on_tip"));
+                ui.checkbox(&mut on, "");
+                ui.end_row();
+                ui.label(t!("prefs.remote.port"));
+                let r = ui.add(egui::DragValue::new(&mut self.prefs.remote_port).range(1024..=65535).speed(1.0));
+                port_set = r.drag_stopped() || r.lost_focus();
+                ui.end_row();
+            }
         });
-        if on != self.remote.is_on() {
-            self.set_remote(on);
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            if on != self.remote.is_on() {
+                self.set_remote(on);
+            }
+            if port_set && let Err(e) = self.remote.set_port(self.prefs.remote_port) {
+                self.toasts.push(Note::error(t!("toast.control_failed"), e));
+            }
         }
-        if port_set && let Err(e) = self.remote.set_port(self.prefs.remote_port) {
-            self.toasts.push(Note::error(t!("toast.control_failed"), e));
-        }
+        #[cfg(target_arch = "wasm32")]
+        let _ = port_set;
     }
 
     fn model_settings(&mut self, ui: &mut egui::Ui) {
@@ -406,40 +414,39 @@ fn shortcut_row(ui: &mut egui::Ui, row: &ShortcutRow) -> Option<RowAct> {
 
 /// The language (every text changes at once), reopening the documents, the undo histories'
 /// memory.
-fn general_settings(ui: &mut egui::Ui, prefs: &mut Preferences) {
-    egui::Grid::new("general").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
-        ui.label(t!("prefs.general.language"));
-        let before = prefs.locale.clone();
-        let system = t!("prefs.general.language_system", language = skraft_i18n::locale_name(crate::system::language::system()));
-        let shown = prefs.locale.as_deref().map_or_else(|| system.clone(), skraft_i18n::locale_name);
-        crate::kit::widgets::ChoiceList::new("locale", shown).show(ui, |list| {
-            list.value(&mut prefs.locale, None, system);
-            list.separator();
-            for l in skraft_i18n::available_locales() {
-                let name = skraft_i18n::locale_name(&l);
-                list.value(&mut prefs.locale, Some(l), name);
-            }
-        });
-        if prefs.locale != before {
-            crate::system::language::apply(prefs.locale.as_deref());
+/// The General tab's rows, every platform's.
+fn general_rows(ui: &mut egui::Ui, prefs: &mut Preferences) {
+    ui.label(t!("prefs.general.language"));
+    let before = prefs.locale.clone();
+    let system = t!("prefs.general.language_system", language = skraft_i18n::locale_name(crate::system::language::system()));
+    let shown = prefs.locale.as_deref().map_or_else(|| system.clone(), skraft_i18n::locale_name);
+    crate::kit::widgets::ChoiceList::new("locale", shown).show(ui, |list| {
+        list.value(&mut prefs.locale, None, system);
+        list.separator();
+        for l in skraft_i18n::available_locales() {
+            let name = skraft_i18n::locale_name(&l);
+            list.value(&mut prefs.locale, Some(l), name);
         }
-        ui.end_row();
-        if !cfg!(target_arch = "wasm32") {
-            ui.label(t!("prefs.general.reopen"));
-            ui.checkbox(&mut prefs.reopen_documents, "");
-            ui.end_row();
-        }
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            ui.label(t!("prefs.general.check_updates")).tip(t!("prefs.general.check_updates_tip"));
-            ui.checkbox(&mut prefs.updates.check, "");
-            ui.end_row();
-        }
-        ui.label(t!("prefs.general.history_memory")).tip(t!("prefs.general.history_memory_tip"));
-        let unit = format!(" {}", t!("prefs.general.history_memory_unit"));
-        ui.add(egui::DragValue::new(&mut prefs.history_memory).range(64..=65536).speed(16.0).suffix(unit));
-        ui.end_row();
     });
+    if prefs.locale != before {
+        crate::system::language::apply(prefs.locale.as_deref());
+    }
+    ui.end_row();
+    if !cfg!(target_arch = "wasm32") {
+        ui.label(t!("prefs.general.reopen"));
+        ui.checkbox(&mut prefs.reopen_documents, "");
+        ui.end_row();
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        ui.label(t!("prefs.general.check_updates")).tip(t!("prefs.general.check_updates_tip"));
+        ui.checkbox(&mut prefs.updates.check, "");
+        ui.end_row();
+    }
+    ui.label(t!("prefs.general.history_memory")).tip(t!("prefs.general.history_memory_tip"));
+    let unit = format!(" {}", t!("prefs.general.history_memory_unit"));
+    ui.add(egui::DragValue::new(&mut prefs.history_memory).range(64..=65536).speed(16.0).suffix(unit));
+    ui.end_row();
 }
 
 pub(super) fn palette_header(ui: &mut egui::Ui, menu: Menu) -> egui::Rect {
