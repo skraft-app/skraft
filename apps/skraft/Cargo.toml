@@ -57,6 +57,8 @@ sys-locale = "0.3"
 skraft-kernel = { workspace = true, features = ["engine"] }
 # The control protocol and its server (docs/control-protocol.md); volumes by the kernel.
 skraft-control = { workspace = true, features = ["engine"] }
+# The MCP server, `skraft --mcp` (src/main.rs, docs/control-protocol.md).
+skraft-mcp.workspace = true
 rfd.workspace = true
 # Runs the asynchronous file dialogs on a thread (src/system/file.rs).
 pollster.workspace = true

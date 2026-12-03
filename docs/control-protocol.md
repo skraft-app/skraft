@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/control/src/lib.rs, crates/control/src/params.rs, crates/control/src/editor.rs, crates/control/src/json.rs, crates/control/src/server.rs, crates/control/src/instances.rs, crates/control/src/record.rs, crates/tools/src/editor/journal.rs, apps/skraft/src/system/control.rs, apps/skraft/src/system/driving.rs, apps/skraft/src/kit/handles.rs, apps/skraft/src/system/web.rs, apps/skraft/src/system/identity.rs, apps/skraft/src/dialogs/journal_window.rs, apps/skraft/build.rs, apps/skraft-mcp/src/main.rs, apps/skraft-mcp/src/mcp.rs, apps/skraft-mcp/src/backend.rs, scripts/control.sh]
+code: [crates/control/src/lib.rs, crates/control/src/params.rs, crates/control/src/editor.rs, crates/control/src/json.rs, crates/control/src/server.rs, crates/control/src/instances.rs, crates/control/src/record.rs, crates/tools/src/editor/journal.rs, apps/skraft/src/system/control.rs, apps/skraft/src/system/driving.rs, apps/skraft/src/kit/handles.rs, apps/skraft/src/system/web.rs, apps/skraft/src/system/identity.rs, apps/skraft/src/dialogs/journal_window.rs, apps/skraft/build.rs, apps/skraft-mcp/src/lib.rs, apps/skraft-mcp/src/main.rs, apps/skraft-mcp/src/mcp.rs, apps/skraft/src/main.rs, apps/skraft-mcp/src/backend.rs, scripts/control.sh]
 ---
 
 # Control protocol
@@ -212,10 +212,13 @@ power; it reaches nothing outside the tab.
 - What drives it: an agent able to run JavaScript in the tab (Claude in Chrome), a Playwright
   test, the console.
 
-### MCP: `skraft-mcp`
+### MCP: `skraft --mcp`
 
-`apps/skraft-mcp`, an MCP server over stdio (JSON-RPC 2.0, one message per line; revisions
-2025-06-18, 2025-03-26, 2024-11-05: `initialize`, `ping`, `tools/list`, `tools/call`).
+An MCP server over stdio (JSON-RPC 2.0, one message per line; revisions 2025-06-18,
+2025-03-26, 2024-11-05: `initialize`, `ping`, `tools/list`, `tools/call`): the app's binary
+started with `--mcp`, the installers' way
+([0070](decisions/0070-mcp-server-in-the-app-binary.md)), or `skraft-mcp` in a checkout. Both
+call `apps/skraft-mcp`'s library (`run`), the app before anything of its own.
 
 - **Hand-written** (`src/mcp.rs`, ~200 lines, `serde_json` only), not `rmcp`. **Why:** the subset
   is small, and the SDK would bring tokio and its own `schemars`.
@@ -234,7 +237,11 @@ power; it reaches nothing outside the tab.
   inline), the window's refused, said why; `app.save` writes its document. Without option the server takes the app if its
   channel answers, else headless; `--remote`, `--connect PORT`, `--headless`, `--in FILE`
   choose. The log goes to stderr.
-- In Claude Code: `claude mcp add skraft -- <repository>/target/debug/skraft-mcp`.
+- **Where it is**: the app's executable — `/Applications/Skraft.app/Contents/MacOS/skraft`,
+  `C:\Program Files\Skraft\skraft.exe` (or the zip's), the AppImage itself — with `--mcp`. In
+  Claude Code: `claude mcp add skraft -- <that executable> --mcp`; from a checkout,
+  `claude mcp add skraft -- <repository>/target/debug/skraft-mcp`. Connecting an agent, for the
+  user: the guide's [Pour aller plus loin](../guide/fr/advanced.md).
 
 ## Several apps, and who did what
 
@@ -287,4 +294,5 @@ doing from the pilot's.
 - `apps/skraft/src/system/control.rs`, `driving.rs`, `web.rs` and `apps/skraft/src/kit/handles.rs`:
   what the window adds — documents, registry commands, `ui.*`, screenshots, the title bar's
   mark — and the web's `window.skraft`.
-- `apps/skraft-mcp`: the MCP server and its two backends.
+- `apps/skraft-mcp`: the MCP server and its two backends, a library (`run`) the app's `--mcp`
+  calls, and the `skraft-mcp` binary of a checkout.

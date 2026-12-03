@@ -107,7 +107,7 @@ decision replaced. What is not built yet is not described here.
 | `apps/skraft` | eframe: title bar, ribbon, navigator, entity info, status bar + VCB, viewport (`render`'s off-screen target shown as an egui texture), kernel service (native threads or a Web Worker), translation of egui events into tool events, opening/saving. Native and wasm. | all of the above, `eframe`, `egui-wgpu` |
 | `apps/kernel-worker` | The kernel in a web worker: runs the jobs the web UI posts. | `kernel` |
 | `apps/import` — `skraft-import` | Converts a SketchUp (`.skp`) or STEP file to a `.skraft` file, as the app imports it, with counts and timings. | `model`, `kernel` |
-| `apps/skraft-mcp` | An MCP server (stdio) over the control protocol: the running app, or an editor of its own without a window. | `control`, `tools`, `model`, `kernel` |
+| `apps/skraft-mcp` | An MCP server (stdio) over the control protocol: the running app, or an editor of its own without a window. A library the app serves as `skraft --mcp`, and a binary for a checkout. | `control`, `tools`, `model`, `kernel` |
 | `apps/guide` — `skraft-guide` | The user guide's scenarios (`guide/scenarios`) played over the control protocol: headless as tests ([User guide](guide.md)). | `control`, `tools`, `model`, `kernel` |
 
 The cutting-plan solvers, `skraft-packing`, are a repository of their own

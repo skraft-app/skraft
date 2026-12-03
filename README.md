@@ -69,20 +69,25 @@ Skraft exposes a control protocol: an AI agent or a script can read the model, d
 at exact points, move the camera and follow the journal of what happened, through the same
 calls as the user's actions (all undoable).
 
-`skraft-mcp` serves this protocol as an [MCP](https://modelcontextprotocol.io) server over
-stdio. It talks to the running app, or, if none is running, to an editor of its own without a
-window. It is not part of the installers yet: build it from source.
+The app serves this protocol as an [MCP](https://modelcontextprotocol.io) server over stdio
+when started with `--mcp`: it talks to the running app, or, if none is running, to an editor of
+its own without a window. The installers carry it, in the app's executable:
+
+| System | Command |
+|---|---|
+| macOS | `/Applications/Skraft.app/Contents/MacOS/skraft --mcp` |
+| Windows | `"C:\Program Files\Skraft\skraft.exe" --mcp` |
+| Linux | `/path/to/Skraft-<version>-linux-x86_64.AppImage --mcp` |
 
 ```sh
-cargo build --release -p skraft-mcp
-claude mcp add skraft -- "$PWD/target/release/skraft-mcp"
+claude mcp add skraft -- /Applications/Skraft.app/Contents/MacOS/skraft --mcp
 ```
 
-The app's side is off by default: turn it on in the preferences' debug tab, or launch the app
-with `SKRAFT_CONTROL=1`. Options of `skraft-mcp`: `--remote` (the running app), `--connect PORT`,
-`--headless`, `--in FILE.skraft`. For a quick call from the shell, `scripts/control.sh <method>
-[json]`. The protocol is described in
-[docs/control-protocol.md](docs/control-protocol.md).
+The app's side is off by default: turn on “Remote Control” (Edit menu), or launch the app with
+`SKRAFT_CONTROL=1`. Options after `--mcp`: `--remote` (the running app), `--connect PORT`,
+`--headless`, `--in FILE.skraft`. From a checkout, `target/debug/skraft-mcp` is the same
+server; for a quick call from the shell, `scripts/control.sh <method> [json]`. The protocol is
+described in [docs/control-protocol.md](docs/control-protocol.md).
 
 ## Building from source
 
