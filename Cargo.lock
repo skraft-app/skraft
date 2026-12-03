@@ -3334,6 +3334,7 @@ dependencies = [
  "skraft-guide",
  "skraft-i18n",
  "skraft-kernel",
+ "skraft-mcp",
  "skraft-model",
  "skraft-packing",
  "skraft-render",

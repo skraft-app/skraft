@@ -19,6 +19,7 @@ skraft-model = { path = "crates/model" }
 skraft-render = { path = "crates/render" }
 skraft-tools = { path = "crates/tools" }
 skraft-control = { path = "crates/control" }
+skraft-mcp = { path = "apps/skraft-mcp" }
 skraft-guide = { path = "apps/guide" }
 skraft-theme = { path = "crates/theme" }
 
