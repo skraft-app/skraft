@@ -98,7 +98,7 @@ mod tests {
             spacing: 4,
             margin: 0,
             keep: None,
-            items: vec![LinearItem { length: 700, copies: 1 }],
+            items: vec![LinearItem { length: 0, copies: 1 }],
             rules: Linear,
         };
         let bytes = run(Linear::NAME, &rmp_serde::to_vec(&instance).unwrap()).unwrap();
