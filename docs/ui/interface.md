@@ -361,7 +361,8 @@ In `apps/skraft/src/kit/widgets.rs`:
   shown at once, its backdrop alone fading in (0.15 s; a form fading in showed its fields'
   frames late).
 - **`confirm_buttons`**, the buttons closing a modal box: its main one, filled, then the one
-  cancelling; Enter and Esc stay the box's.
+  cancelling, on its left; Tab reaches them left to right, the cancelling one first. Enter and
+  Esc stay the box's.
 - **`tree_row`** and the drag ghost, the rows of the navigators and the lists; **`tree_line`**,
   a tree's line in its row (indents, fold, icon, what its right end holds, its name), the
   navigator's and the sheets' alike.
