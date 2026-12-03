@@ -25,49 +25,49 @@ use crate::commands::Action;
 use crate::kit::style::Tip;
 use draw::{Frame, Kerf, Look, mm};
 
-/// A plan computed, or why not.
+/// A solution computed, or why not.
 pub enum Solved {
-    Sheets { instance: skraft_packing::Instance<Guillotine>, plan: Solution<Guillotine>, rows: Vec<usize> },
-    Rectangle { instance: skraft_packing::Instance<Rectangle>, plan: Solution<Rectangle>, rows: Vec<usize> },
-    Bars { instance: skraft_packing::Instance<Linear>, plan: Solution<Linear>, rows: Vec<usize> },
+    Sheets { instance: skraft_packing::Instance<Guillotine>, solution: Solution<Guillotine>, rows: Vec<usize> },
+    Rectangle { instance: skraft_packing::Instance<Rectangle>, solution: Solution<Rectangle>, rows: Vec<usize> },
+    Bars { instance: skraft_packing::Instance<Linear>, solution: Solution<Linear>, rows: Vec<usize> },
     Failed(String),
 }
 
 fn solve(instance: Instance) -> Solved {
     match instance {
         Instance::Sheets { instance, rows } => match skraft_packing::solve(&instance) {
-            Ok(plan) => Solved::Sheets { instance, plan, rows },
+            Ok(solution) => Solved::Sheets { instance, solution, rows },
             Err(e) => Solved::Failed(format!("{e:?}")),
         },
         Instance::Rectangle { instance, rows } => match skraft_packing::solve(&instance) {
-            Ok(plan) => Solved::Rectangle { instance, plan, rows },
+            Ok(solution) => Solved::Rectangle { instance, solution, rows },
             Err(e) => Solved::Failed(format!("{e:?}")),
         },
         Instance::Bars { instance, rows } => match skraft_packing::solve(&instance) {
-            Ok(plan) => Solved::Bars { instance, plan, rows },
+            Ok(solution) => Solved::Bars { instance, solution, rows },
             Err(e) => Solved::Failed(format!("{e:?}")),
         },
     }
 }
 
-/// The key of an instance: what a plan was computed from.
+/// The key of an instance: what a solution was computed from.
 fn key(instance: &Instance) -> u64 {
     let mut h = DefaultHasher::new();
     format!("{instance:?}").hash(&mut h);
     h.finish()
 }
 
-/// A document's plans: those computed, by their instance's key, and the one being computed.
+/// A document's solutions: those computed, by their instance's key, and the one being computed.
 #[derive(Default)]
-pub struct Plans {
+pub struct Solutions {
     cache: FastMap<u64, Arc<Solved>>,
     #[cfg(not(target_arch = "wasm32"))]
     running: Option<(u64, std::sync::mpsc::Receiver<Solved>)>,
 }
 
-impl Plans {
-    /// The plan of `instance`: the cached one, else none while it is computed (started here when
-    /// it is not, the plan computed before for another instance given up).
+impl Solutions {
+    /// The solution of `instance`: the cached one, else none while it is computed (started here
+    /// when it is not, the solution computed before for another instance given up).
     fn get(&mut self, instance: Instance, ctx: &egui::Context) -> Option<Arc<Solved>> {
         let k = key(&instance);
         #[cfg(not(target_arch = "wasm32"))]
@@ -161,7 +161,7 @@ pub fn show(
     ui: &mut egui::Ui,
     editor: &Editor,
     group: &Group,
-    plans: &mut Plans,
+    solutions: &mut Solutions,
     units: &Units,
     defaults: &CuttingSettings,
     hovered: &mut Option<Vec<skraft_model::EntityPath>>,
@@ -187,19 +187,19 @@ pub fn show(
             return;
         }
     };
-    let Some(solved) = plans.get(inst, ui.ctx()) else {
+    let Some(solved) = solutions.get(inst, ui.ctx()) else {
         computing(ui);
         return;
     };
     let currency = doc.settings().currency.symbol().to_owned();
     crate::kit::style::card_scroll_bar(ui);
     egui::ScrollArea::vertical().id_salt("parts_list_plan").auto_shrink(false).show(ui, |ui| match solved.as_ref() {
-        Solved::Sheets { instance, plan, rows } => {
-            let laid: Vec<_> = plan.bins.iter().map(|s| (s.stock, s.placements())).collect();
-            let kept = guillotine::kept_offcuts(instance, plan);
-            let saw: Vec<Vec<SawCut>> = plan.bins.iter().map(|s| s.layout.cuts()).collect();
+        Solved::Sheets { instance, solution, rows } => {
+            let laid: Vec<_> = solution.bins.iter().map(|s| (s.stock, s.placements())).collect();
+            let kept = guillotine::kept_offcuts(instance, solution);
+            let saw: Vec<Vec<SawCut>> = solution.bins.iter().map(|s| s.layout.cuts()).collect();
             // Counted as drawn: the origin's trims, the tree's cuts.
-            let kerfs: Vec<Kerf> = plan
+            let kerfs: Vec<Kerf> = solution
                 .bins
                 .iter()
                 .zip(&saw)
@@ -222,8 +222,8 @@ pub fn show(
             sheets.show(ui, &ordered, rows, units, &settings, &currency, hovered, actions)
         }
         // Laid freely: no cut tree, so neither cuts nor offcuts (`skraft-packing`'s decision 0003).
-        Solved::Rectangle { instance, plan, rows } => {
-            let laid = plan.bins.iter().map(|s| (s.stock, s.layout.clone())).collect();
+        Solved::Rectangle { instance, solution, rows } => {
+            let laid = solution.bins.iter().map(|s| (s.stock, s.layout.clone())).collect();
             let sheets = Sheets {
                 stock: &instance.stock,
                 items: &instance.items,
@@ -236,7 +236,9 @@ pub fn show(
             };
             sheets.show(ui, &ordered, rows, units, &settings, &currency, hovered, actions)
         }
-        Solved::Bars { instance, plan, rows } => bars(ui, &ordered, instance, plan, rows, units, &settings, &currency, hovered, actions),
+        Solved::Bars { instance, solution, rows } => {
+            bars(ui, &ordered, instance, solution, rows, units, &settings, &currency, hovered, actions)
+        }
         Solved::Failed(e) => {
             ui.weak(t!("parts_list.plan.failed", error = e));
         }
@@ -502,7 +504,7 @@ fn bars(
     ui: &mut egui::Ui,
     group: &Group,
     instance: &skraft_packing::Instance<Linear>,
-    plan: &Solution<Linear>,
+    solution: &Solution<Linear>,
     rows: &[usize],
     units: &Units,
     settings: &CuttingSettings,
@@ -511,17 +513,17 @@ fn bars(
     actions: &mut Vec<Action>,
 ) {
     let mut per_stock: Vec<(usize, usize)> = Vec::new();
-    for b in &plan.bins {
+    for b in &solution.bins {
         match per_stock.iter_mut().find(|(k, _)| *k == b.stock) {
             Some((_, n)) => *n += 1,
             None => per_stock.push((b.stock, 1)),
         }
     }
-    let stock_length: f64 = plan.bins.iter().map(|b| mm(instance.stock[b.stock].length)).sum();
-    let parts_length: f64 = plan.bins.iter().flat_map(|b| &b.layout).map(|p| mm(instance.items[p.item].length)).sum();
-    let kept = linear::kept_offcuts(instance, plan);
+    let stock_length: f64 = solution.bins.iter().map(|b| mm(instance.stock[b.stock].length)).sum();
+    let parts_length: f64 = solution.bins.iter().flat_map(|b| &b.layout).map(|p| mm(instance.items[p.item].length)).sum();
+    let kept = linear::kept_offcuts(instance, solution);
     let cost: Option<i64> =
-        plan.bins.iter().map(|b| if instance.stock[b.stock].offcut { Some(0) } else { instance.stock[b.stock].cost }).sum();
+        solution.bins.iter().map(|b| if instance.stock[b.stock].offcut { Some(0) } else { instance.stock[b.stock].cost }).sum();
     egui::Grid::new("plan_summary").num_columns(2).spacing(vec2(16.0, 4.0)).show(ui, |ui| {
         per_stock.sort_by_key(|(k, _)| (instance.stock[*k].offcut, std::cmp::Reverse(instance.stock[*k].length)));
         for (k, n) in &per_stock {
@@ -539,7 +541,7 @@ fn bars(
         let kept_length: f64 = kept.iter().map(|o| mm(o.length)).sum::<f64>() / 1000.0;
         line(ui, t!("parts_list.plan.kept"), format!("{} · {} m", kept.len(), skraft_i18n::number(&format!("{kept_length:.2}"))));
         // Counted as drawn: the origin's trim, a cut past each piece short of the far margin.
-        let cuts: usize = plan
+        let cuts: usize = solution
             .bins
             .iter()
             .map(|b| {
@@ -554,18 +556,18 @@ fn bars(
     });
     ui.add_space(10.0);
     let mut seen =
-        alike(plan.bins.iter().map(|b| format!("{}:{:?}", b.stock, b.layout.iter().map(|p| (p.item, p.offset)).collect::<Vec<_>>())));
+        alike(solution.bins.iter().map(|b| format!("{}:{:?}", b.stock, b.layout.iter().map(|p| (p.item, p.offset)).collect::<Vec<_>>())));
     // By length: the standard ones, the longest first, then the shelf's offcuts.
     let order = |s: usize| (instance.stock[s].offcut, std::cmp::Reverse(instance.stock[s].length));
-    seen.sort_by_key(|bars| order(plan.bins[bars[0]].stock));
-    let copy = copies(plan.bins.iter().map(|b| b.layout.iter().map(|p| p.item)));
+    seen.sort_by_key(|bars| order(solution.bins[bars[0]].stock));
+    let copy = copies(solution.bins.iter().map(|b| b.layout.iter().map(|p| p.item)));
     let look = Look::of(ui);
     let origin = settings.origin;
     let cut = group.cut.unwrap_or([0.0, 0.0]);
-    let longest = plan.bins.iter().map(|b| instance.stock[b.stock].length).max().unwrap_or(1).max(1);
+    let longest = solution.bins.iter().map(|b| instance.stock[b.stock].length).max().unwrap_or(1).max(1);
     for bars in seen {
         let (k, n) = (bars[0], bars.len());
-        let b = &plan.bins[k];
+        let b = &solution.bins[k];
         let stock = &instance.stock[b.stock];
         let what = if stock.offcut { t!("parts_list.plan.offcut") } else { t!("parts_list.plan.bar") };
         let size = units.format(mm(stock.length));

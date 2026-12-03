@@ -62,7 +62,7 @@ pub enum Problem {
     #[default]
     Guillotine,
     /// Rectangles laid freely on sheets, not cut through: a CNC router's, a laser's
-    /// (`skraft-packing`'s decision 0003: guillotine plans in any number of stages for now).
+    /// (`skraft-packing`'s decision 0003: guillotine solutions in any number of stages for now).
     Rectangle,
     /// Lengths on bars: a profile's, or a sheet's strips.
     Bars,
@@ -327,7 +327,7 @@ pub fn instance(doc: &Document, group: &Group, settings: &CuttingSettings, toler
                 return Err(NoPlan::NoStock);
             }
             if problem == Problem::Rectangle {
-                // No setting of its own yet: the plan leaving the largest offcut, as the
+                // No setting of its own yet: the solution leaving the largest offcut, as the
                 // guillotine's default (its offcuts are `skraft-packing`'s decision 0003, step 2).
                 let instance = skraft_packing::Instance {
                     stock,
@@ -487,7 +487,7 @@ mod tests {
         assert_eq!(solution.bins.len(), 1);
         let none = CuttingSettings { problem: Problem::Bars, ..CuttingSettings::default() };
         assert_eq!(instance_err(h.document(), &group, &none), Some(NoPlan::NoStock), "no length given");
-        // The solver plans it: one sheet takes the three parts.
+        // The solver's solution: one sheet takes the three parts.
         let solution = skraft_packing::solve(&instance).unwrap();
         assert_eq!(solution.bins.len(), 1);
     }

@@ -233,7 +233,7 @@ pub struct PartsListState {
     /// are the selection's only.
     groups: Option<(u64, Sort, u64, Vec<Group>)>,
     filtered: bool,
-    /// The group whose cutting plan slides over the list, and the plans computed
+    /// The group whose cutting plan slides over the list, and the solutions computed
     /// (docs/decisions/0066-cutting-plans-in-the-parts-list.md).
     slide: Option<egui::Id>,
     /// The group whose plan is drawn while it slides out, back to the list.
@@ -241,7 +241,7 @@ pub struct PartsListState {
     /// The plan to show once the list is drawn again: the group of this material at this
     /// dimension, its box just run.
     asked: Option<(skraft_model::Id, skraft_model::StdDim)>,
-    plans: super::plan::Plans,
+    solutions: super::plan::Solutions,
 }
 
 impl PartsListState {
@@ -453,7 +453,7 @@ impl PartsListState {
         // A part hovered in the plan: its occurrences marked in the view, as a row's.
         let mut hovered = None;
         if let Some(g) = self.shown_group(editor) {
-            super::plan::show(ui, editor, &g, &mut self.plans, &units, defaults, &mut hovered, actions);
+            super::plan::show(ui, editor, &g, &mut self.solutions, &units, defaults, &mut hovered, actions);
         }
         actions.push(Action::HoverParts(hovered.unwrap_or_default()));
     }
