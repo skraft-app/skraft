@@ -110,6 +110,7 @@ page is in a part and every heading's French is its keys'.
 
 ### Premiers pas · `guide_site.part.start`
 
+- [Installer Skraft](fr/install.md) · [Installing Skraft](en/install.md)
 - [L'écran de Skraft](fr/screen.md) · [The Skraft window](en/screen.md)
 - [La palette de commandes](fr/palette.md) · [The command palette](en/palette.md)
 - [Taper des valeurs](fr/values.md) · [Typing values](en/values.md)
