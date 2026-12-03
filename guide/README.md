@@ -181,3 +181,4 @@ page is in a part and every heading's French is its keys'.
 - [La vue](fr/view.md) · [The view](en/view.md)
 - [Éditer](fr/editing.md) · [Editing](en/editing.md)
 - [Pour aller plus loin](fr/advanced.md) · [Going further](en/advanced.md)
+- [Connecter un assistant d'IA](fr/ai-assistant.md) · [Connecting an AI assistant](en/ai-assistant.md)
