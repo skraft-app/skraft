@@ -86,13 +86,34 @@ with `SKRAFT_CONTROL=1`. Options of `skraft-mcp`: `--remote` (the running app), 
 
 ## Building from source
 
-The Rust toolchain is pinned by `rust-toolchain.toml` (rustup installs it on the first build).
-On Linux, install `libwayland-dev` and `libxkbcommon-dev` first.
+What you need:
+
+- **Rust**, through [rustup](https://rustup.rs): the toolchain is pinned by
+  `rust-toolchain.toml`, and rustup installs it on the first build. The dependencies (the
+  SolidCore kernel, the cutting-plan solvers) are fetched by cargo from their public
+  repositories.
+- **macOS**: the Xcode command line tools (`xcode-select --install`).
+- **Windows**: the Visual Studio Build Tools, with the "Desktop development with C++" workload
+  (the MSVC linker).
+- **Linux**: a C compiler and the Wayland and xkbcommon headers (Debian, Ubuntu:
+  `sudo apt install build-essential libwayland-dev libxkbcommon-dev`).
+- **The browser version** also needs [wasm-pack](https://rustwasm.github.io/wasm-pack/)
+  (`cargo install wasm-pack`).
 
 ```sh
-cargo run --bin skraft           # the desktop app
-scripts/build-web.sh             # the browser version, into dist/web
+git clone https://github.com/skraft-app/skraft.git
+cd skraft
+cargo run --bin skraft                 # the desktop app, debug build (target/debug/skraft)
+cargo build --release --bin skraft     # an optimised build, target/release/skraft
+scripts/build-web.sh                   # the browser version, into dist/web
+scripts/serve-web.sh                   # serves it on http://localhost:8080
 ```
+
+The first build compiles the kernel and takes a while; the next ones are incremental. The
+debug build is already optimised where it matters (the kernel), and is what development uses;
+the release build is the one the installers ship. The installers themselves are made by
+`scripts/package-macos.sh`, `package-windows.sh` and `package-linux.sh`, run by the release
+workflow (`.github/workflows/build-and-publish-releases.yml`).
 
 How Skraft is designed (data model, tools, rendering, kernel) is in [docs/](docs/README.md),
 one page per topic, with the decision records behind it; what changes from one release to the next is in
