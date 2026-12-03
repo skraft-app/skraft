@@ -2,7 +2,8 @@
 
 - Status: proposed (2026-12-01; step 1 built: the cut list and the plans' settings in the model,
   the solver's instance of a group; step 2 built: the plan sliding over the list, computed on a
-  thread on desktop and cached, drawn; the web computes it at once for now; step 3 built as
+  thread on desktop and cached, drawn; on the web in a worker of its own since
+  [0071](0071-cutting-diagrams-in-a-web-worker-of-their-own.md); step 3 built as
   decision 0067's action box: the settings asked before the plan, their presets)
 - Design: [Parts list](../ui/parts-list.md), [Cutting plans](../model/packing.md) (on the
   solver's branch)
@@ -130,7 +131,8 @@ an « Améliorer » that searches longer.
 - The model takes `skraft-packing` as a dependency (no dependency of its own, built for the web).
 - The file gets an optional `cutting` table; a document without it opens as before.
 - The parts list's code shrinks to its display; its groups' tests move with them.
-- The web build runs the solver in the kernel worker, which takes a second kind of job.
+- The web build runs the solver in a web worker of its own, not the kernel's
+  ([0071](0071-cutting-diagrams-in-a-web-worker-of-their-own.md)).
 - The plan's look, the dark theme's included, is OpenCutList's since 2026-12-03 (each part in
   its letter's colour, the origin chosen, the saw's cuts hovered:
   [Parts list](../ui/parts-list.md#a-groups-cutting-plan)); printing still waits.

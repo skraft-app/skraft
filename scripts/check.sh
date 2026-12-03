@@ -98,7 +98,7 @@ case "$scope" in
       # The tag publishes the web too: its crates, those scripts/build-web.sh packages, must
       # compile for wasm, which no other check builds (code gated on the target).
       step "the web's crates, wasm" cargo check --lib --target wasm32-unknown-unknown \
-        -p skraft -p skraft-kernel-worker
+        -p skraft -p skraft-kernel-worker -p skraft-packing-worker
     else
       step "the suite" cargo nextest run --workspace
     fi ;;

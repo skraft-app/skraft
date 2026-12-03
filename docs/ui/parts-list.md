@@ -176,7 +176,7 @@ to the right and the list is where it was; the 3D view stays beside it. The diag
 group's instance with its settings (the document's, else the user's defaults), its rows in their
 group's order; **computed off the UI thread** (a thread on desktop, « Calcul du calepinage » and its
 spinner meanwhile, in the middle of the face;
-at once on the web for now, the kernel worker's later), **cached** per document under the key of
+in the solvers' web worker on the web, [0071](../decisions/0071-cutting-diagrams-in-a-web-worker-of-their-own.md)), **cached** per document under the key of
 its instance — the parts, the stock and its costs, the settings —, so a diagram opened again for
 the same question is shown at once, and computed again when any of them changed. It shows:
 

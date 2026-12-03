@@ -1,6 +1,6 @@
 //! What the app needs from its platform and process: files and their dialogs, the web page
 //! and its workers, crashes, the build's identity, the documents the system opens, the
-//! language and separators, dates, images off the interface's thread, thumbnails, the
+//! language and separators, dates, images and cutting diagrams off the interface's thread, thumbnails, the
 //! clipboard, the control channel and its driving.
 
 pub(crate) mod clipboard;
@@ -16,6 +16,8 @@ pub(crate) mod images;
 pub(crate) mod language;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod opened;
+#[cfg(target_arch = "wasm32")]
+pub(crate) mod packing;
 pub(crate) mod separators;
 pub(crate) mod thumbnails;
 #[cfg(target_arch = "wasm32")]
