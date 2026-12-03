@@ -12,7 +12,8 @@ with images taken from the app.
 <!-- src: 7cb6abf85860 -->
 ## Where to start
 
-<!-- src: af4ffe879189 -->
+<!-- src: 90cc80dd44a2 -->
+- [Installing Skraft](install.md): in the browser, or on macOS, Windows and Linux.
 - [The Skraft window](screen.md): the window's regions, which every page refers to.
 - [How Skraft models](modelling.md): a small shelf drawn from start to end, which presents
   parts, their copies and their machinings.
