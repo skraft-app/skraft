@@ -7,6 +7,20 @@ What changes in Skraft from one release to the next, for its users. The format f
 An entry is written when a version is tagged (`/changelog` in Claude Code, from
 `scripts/changelog.sh`); the release workflow publishes it as the GitHub Release's text.
 
+## [0.0.11] - 2026-12-03
+
+### Added
+- Connect an AI assistant such as Claude Desktop to Skraft: the app itself serves it, and **Copy the MCP Configuration** in the remote control's menu of the title bar copies what the assistant needs. The assistant can now also manage materials and their textures, and saves files in your project folder or your Documents.
+- Drop a PNG or JPEG image on the window to make it a material's texture, in the material box when it is open, else in the entity info.
+- User Guide: an **Install Skraft** page, and a footer on every page leading back to skraft.app and to the source code.
+
+### Changed
+- The cutting plan is now called the **Cutting diagram** and is drawn as in OpenCutList: each part in its letter's own colour, dimensions along the origin's edges, saw cuts at their kerf width, lit when hovered; a part hovered marks its occurrence in the view. The origin and the first cuts can be highlighted.
+- The **Cutting diagram** button of the **Parts list** shows the problem type's icon.
+
+### Fixed
+- **First cuts** now read **Horizontal** or **Vertical**, as the diagram draws them, instead of the ambiguous "across the width"; with a direction set, a sheet's first cuts always run that way.
+
 ## [0.0.10] - 2026-12-02
 
 ### Added
