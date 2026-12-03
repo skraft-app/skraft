@@ -19,7 +19,8 @@ what was tried and measured: [its experiments](https://github.com/skraft-app/skr
   `dist/web/packing/`), started at a document's first diagram
   ([0071](../decisions/0071-cutting-diagrams-in-a-web-worker-of-their-own.md)). It is sent a
   problem's name and the solver's instance in MessagePack (the solvers' feature `serde`) and
-  answers a `Result<Solution, String>`; a diagram given up, or a solver's panic, terminates
+  answers a `Result<Solution, String>`: a stock too small is no error, the solution places what
+  it holds and `skraft_packing::unplaced` tells the rest; a diagram given up, or a solver's panic, terminates
   the worker and the next diagram starts another (`apps/skraft/src/system/packing.rs`).
 - **Units**: the solvers take integers; Skraft gives them lengths in tenths of a millimetre and
   a stock's cost from its material's price ([0064](../decisions/0064-material-standards-and-parts-list-groups.md)),

@@ -109,8 +109,9 @@ La première vignette, choisie à l'ouverture, est le « Récapitulatif » : le 
 de panneaux ou de barres. En grand, il montre le « Stock » (pour chaque format et chaque chute :
 combien sont disponibles, utilisés et restants, « — » quand on en prend autant qu'il faut), puis
 le « Résultat » : le rendement, les chutes gardées, les coupes et, si la matière a un prix, le
-coût. Si le stock ne suffit pas pour toutes les pièces, le calepinage le dit : ajouter des
-formats ou des quantités dans ses réglages.
+coût. Si le stock ne suffit pas pour toutes les pièces, le calepinage place ce qu'il peut et le
+récapitulatif liste les « Pièces non placées », avec leur « Raison » : « Plus grande que tous les
+formats » ou « Stock épuisé ». Ajouter des formats ou des quantités dans ses réglages.
 
 Viennent ensuite les panneaux ou les barres : d'abord les chutes de panneau ou de barre, puis
 les formats dans l'ordre de l'onglet « Matériau », chacun du plus rempli au moins rempli. Les

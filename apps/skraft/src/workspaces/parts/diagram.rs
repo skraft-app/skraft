@@ -15,7 +15,7 @@ use skraft_i18n::t;
 use skraft_model::cutlist::{Group, GroupKind, Row};
 use skraft_model::cutting::{CuttingSettings, Instance, NoDiagram, Problem, instance};
 use skraft_model::{FastMap, Spec, Units};
-use skraft_packing::Solution;
+use skraft_packing::{Reason, Solution, Unplaced};
 use skraft_packing::linear::{self, Linear};
 use skraft_packing::sheet::guillotine::{self, Guillotine, Offcut, SawCut};
 use skraft_packing::sheet::rectangle::Rectangle;
@@ -266,6 +266,7 @@ pub fn show(
                 rows,
                 laid: solution.bins.iter().map(|s| (s.stock, s.placements())).collect(),
                 kept: Some(guillotine::kept_offcuts(instance, solution)),
+                unplaced: skraft_packing::unplaced(instance, solution),
                 saw: Some(solution.bins.iter().map(|s| s.layout.cuts()).collect()),
                 spacing: instance.spacing,
                 margin: instance.margin,
@@ -281,6 +282,7 @@ pub fn show(
                 laid: solution.bins.iter().map(|s| (s.stock, s.layout.clone())).collect(),
                 kept: None,
                 saw: None,
+                unplaced: skraft_packing::unplaced(instance, solution),
                 spacing: instance.spacing,
                 margin: instance.margin,
             };
@@ -289,11 +291,6 @@ pub fn show(
         Solved::Bars { instance, solution, rows } => {
             let bars = Bars { instance, solution, rows, kept: linear::kept_offcuts(instance, solution) };
             browse(ui, &bars, ctx, sort, hovered, actions);
-        }
-        // The stock fixed holds not every part: said as such (the solvers give no partial
-        // solution yet). The error comes as its name, from the thread or the web worker alike.
-        Solved::Failed(e) if *e == format!("{:?}", skraft_packing::PackingError::NotEnoughStock) => {
-            ui.weak(t!("parts_list.diagram.not_enough_stock"));
         }
         Solved::Failed(e) => {
             ui.weak(t!("parts_list.diagram.failed", error = e));
@@ -325,8 +322,9 @@ trait Bins {
     fn stocks(&self) -> Vec<(i64, Option<i64>, bool, Option<u32>)>;
     /// Which of them bin `k` is.
     fn stock_of(&self, k: usize) -> usize;
-    /// How many copies of each item are asked.
-    fn item_copies(&self) -> Vec<u32>;
+    /// The pieces the stock could not hold, item by item, with why (`skraft-packing`'s decision
+    /// 0006: a short stock places what it can).
+    fn unplaced(&self) -> Vec<Unplaced>;
     /// The parts' share of the stock used; none when none is.
     fn total_efficiency(&self) -> Option<f64>;
     /// The group's row of an item.
@@ -516,8 +514,8 @@ struct Summary {
     efficiency: Option<f64>,
     bins: usize,
     sheets: bool,
-    /// Each part not placed, its row and how many.
-    unplaced: Vec<(usize, usize)>,
+    /// Each part not placed, its row, how many and why.
+    unplaced: Vec<(usize, usize, Reason)>,
 }
 
 impl Summary {
@@ -532,19 +530,13 @@ impl Summary {
             .zip(used)
             .map(|((l, w, offcut, copies), n)| (bin_name((l, w, offcut), ctx.units), copies, n))
             .collect();
-        // Each item's copies less those laid, by row.
-        let mut left: Vec<i64> = bins.item_copies().into_iter().map(i64::from).collect();
-        for k in 0..bins.count() {
-            for item in bins.items(k) {
-                left[item] -= 1;
-            }
-        }
-        let mut unplaced: Vec<(usize, usize)> = Vec::new();
-        for (item, n) in left.into_iter().enumerate().filter(|(_, n)| *n > 0) {
-            let row = bins.row(item);
-            match unplaced.iter_mut().find(|(r, _)| *r == row) {
-                Some((_, m)) => *m += n as usize,
-                None => unplaced.push((row, n as usize)),
+        // The solvers' pieces left out, by row and reason (a row's items may be several).
+        let mut unplaced: Vec<(usize, usize, Reason)> = Vec::new();
+        for u in bins.unplaced() {
+            let row = bins.row(u.item);
+            match unplaced.iter_mut().find(|(r, _, why)| *r == row && *why == u.reason) {
+                Some((_, m, _)) => *m += u.copies as usize,
+                None => unplaced.push((row, u.copies as usize, u.reason)),
             }
         }
         Summary {
@@ -627,14 +619,23 @@ impl Summary {
                         ui.label(bold(ui, t!("parts_list.diagram.unplaced")).color(error));
                     },
                     |ui| {
-                        let headers = [t!("parts_list.column.name"), t!("parts_list.column.quantity")];
+                        let headers =
+                            [t!("parts_list.column.name"), t!("parts_list.column.quantity"), t!("parts_list.diagram.reason")];
                         let rows: Vec<Vec<Cell>> = self
                             .unplaced
                             .iter()
-                            .map(|(row, n)| {
+                            .map(|(row, n, reason)| {
                                 let row = &ctx.group.rows[*row];
                                 let name = format!("{} · {}", row.letter(), row.name);
-                                vec![Cell { text: name, weak: false }, Cell { text: n.to_string(), weak: false }]
+                                let why = match reason {
+                                    Reason::TooLarge => t!("parts_list.diagram.too_large"),
+                                    Reason::OutOfStock => t!("parts_list.diagram.out_of_stock"),
+                                };
+                                vec![
+                                    Cell { text: name, weak: false },
+                                    Cell { text: n.to_string(), weak: false },
+                                    Cell { text: why, weak: true },
+                                ]
                             })
                             .collect();
                         super::table::text_table(ui, "parts_list_diagram_unplaced", ctx.units, &headers, &rows);
@@ -889,6 +890,7 @@ struct Sheets<'a> {
     laid: Vec<(usize, Vec<Placement>)>,
     kept: Option<Vec<Offcut>>,
     saw: Option<Vec<Vec<SawCut>>>,
+    unplaced: Vec<Unplaced>,
     spacing: i64,
     margin: i64,
 }
@@ -929,8 +931,8 @@ impl Bins for Sheets<'_> {
         self.laid[k].0
     }
 
-    fn item_copies(&self) -> Vec<u32> {
-        self.items.iter().map(|i| i.copies).collect()
+    fn unplaced(&self) -> Vec<Unplaced> {
+        self.unplaced.clone()
     }
 
     fn total_efficiency(&self) -> Option<f64> {
@@ -1132,8 +1134,8 @@ impl Bins for Bars<'_> {
         self.solution.bins[k].stock
     }
 
-    fn item_copies(&self) -> Vec<u32> {
-        self.instance.items.iter().map(|i| i.copies).collect()
+    fn unplaced(&self) -> Vec<Unplaced> {
+        skraft_packing::unplaced(self.instance, self.solution)
     }
 
     fn total_efficiency(&self) -> Option<f64> {
