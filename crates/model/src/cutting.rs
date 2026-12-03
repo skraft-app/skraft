@@ -6,13 +6,14 @@
 
 use serde::{Deserialize, Serialize};
 use skraft_packing::linear::{Linear, LinearItem, LinearStock};
-use skraft_packing::sheet::guillotine::{self, FirstCuts as SolverFirstCuts};
+use skraft_packing::sheet::guillotine::{self, FirstCuts as SolverFirstCuts, StageOrder as SolverStageOrder};
 use skraft_packing::sheet::rectangle::Rectangle;
 use skraft_packing::sheet::{RectItem, SheetStock};
 use skraft_packing::{Cost, Length};
 
 use crate::cutlist::{Group, GroupKind};
 use crate::document::{Document, Id, MaterialSpec, Spec, Std, StdDim};
+use crate::drawing::is_default;
 
 /// The solver's unit: a tenth of a millimetre (docs/model/packing.md).
 const TENTHS: f64 = 10.0;
@@ -33,6 +34,17 @@ pub enum FirstCuts {
     /// Cuts along the sheet's length, one above the other along its width: horizontal on the
     /// diagram.
     AcrossWidth,
+}
+
+/// The order of the parts side by side at each stage of a sheet's cuts (OpenCutList's « levels
+/// sorting », PackingSolver's criteria), the offcuts last: the largest first, OpenCutList's
+/// default, or the densest.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StageOrder {
+    #[default]
+    Size,
+    Density,
 }
 
 /// A format of the material, as the solver takes it: offered or not, how many when limited.
@@ -110,6 +122,9 @@ pub struct Guillotine {
     /// The stages of cuts; none: no limit.
     pub stages: Option<u32>,
     pub first_cuts: FirstCuts,
+    /// The order of each stage's parts.
+    #[serde(skip_serializing_if = "is_default")]
+    pub stage_order: StageOrder,
     /// The smallest offcut worth keeping, length × width; none: the stock alone counts.
     pub keep: Option<[f64; 2]>,
     /// The first stage's cuts drawn lit, not only when hovered (OpenCutList's
@@ -121,7 +136,13 @@ pub struct Guillotine {
 impl Default for Guillotine {
     /// Three stages, every offcut kept (decision 0063).
     fn default() -> Self {
-        Guillotine { stages: Some(3), first_cuts: FirstCuts::Any, keep: Some([0.0, 0.0]), highlight_first_cuts: false }
+        Guillotine {
+            stages: Some(3),
+            first_cuts: FirstCuts::Any,
+            stage_order: StageOrder::Size,
+            keep: Some([0.0, 0.0]),
+            highlight_first_cuts: false,
+        }
     }
 }
 
@@ -354,6 +375,10 @@ pub fn instance(doc: &Document, group: &Group, settings: &CuttingSettings, toler
                     },
                     // The first cuts the way asked, not skipped (issue #25).
                     skip_first_stage: false,
+                    order: match settings.guillotine.stage_order {
+                        StageOrder::Size => SolverStageOrder::Size,
+                        StageOrder::Density => SolverStageOrder::Density,
+                    },
                 },
             };
             Ok(Instance::Sheets { instance, rows })
@@ -466,6 +491,13 @@ mod tests {
         let stock: Vec<_> = instance.stock.iter().map(|s| (s.length, s.width, s.copies, s.cost, s.offcut)).collect();
         assert_eq!(stock, [(24400, 12200, None, Some(5954), false), (25000, 12500, None, Some(6250), false)], "the formats sorted");
         assert_eq!((instance.spacing, instance.margin, instance.rules.stages, instance.keep), (32, 100, Some(3), Some((0, 0))));
+        // The levels by size, OpenCutList's default, not written; by density when asked.
+        assert_eq!(instance.rules.order, SolverStageOrder::Size);
+        assert!(!serde_json::to_string(&settings).unwrap().contains("stage_order"));
+        let dense =
+            CuttingSettings { guillotine: Guillotine { stage_order: StageOrder::Density, ..Guillotine::default() }, ..settings.clone() };
+        let Ok(Instance::Sheets { instance: sorted, .. }) = super::instance(h.document(), &group, &dense, 0.5) else { panic!("sheets") };
+        assert_eq!(sorted.rules.order, SolverStageOrder::Density);
         // Cut as « Barre », the same parts by their lengths on the bars given.
         let strips = CuttingSettings {
             problem: Problem::Bars,

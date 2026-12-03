@@ -81,11 +81,17 @@ l'icône du type de calepinage du groupe. Il ouvre d'abord les réglages du cale
   tailles se tapent d'un trait, comme `1850x900x2` : la longueur, la largeur, la quantité ; la
   touche `+` passe à une nouvelle ligne, `-` retire celle-ci ;
 - l'onglet « Configuration » : l'« Espacement » entre les pièces (le trait de scie), la
-  « Marge » aux bords (le rognage), pour la guillotine le nombre d'« Étages » de coupes et le
-  sens des « Premières coupes », puis les « Chutes gardées » : « Toutes », « Au moins » une
+  « Marge » aux bords (le rognage), pour la guillotine le nombre de « Niveaux » de coupes, le
+  sens des « Premières coupes » et le « Tri des niveaux », puis les « Chutes gardées » : « Toutes », « Au moins » une
   taille, ou « Aucune ». Sous « Affichage », l'« Origine » : le coin du panneau d'où le calepinage est
   mesuré et dessiné (le bout d'une barre), et pour la guillotine la « Mise en évidence » des
   « Premières coupes », qui les garde éclairées.
+
+Le « Tri des niveaux » range, à chaque niveau de coupe, les bandes et les pièces côte à côte :
+« Par taille décroissante », les plus grandes d'abord, ou « Par densité décroissante », les plus
+remplies d'abord. Une bande se mesure par ses pièces, pas par la chute qu'elle contient ; les
+chutes passent à la fin, et une bande dont la chute longe le bord du panneau y reste, pour que
+cette chute reste entière. Le tri ne change ni les coupes ni les chutes, seulement leur ordre.
 
 Le groupe garde ses réglages. Le menu « Préréglages » les enregistre dans « Mes valeurs par
 défaut », que reprend un groupe qui n'a pas les siens, ou dans un préréglage nommé (« Scie sur
@@ -96,8 +102,9 @@ groupe.
 
 « Calepinage », au pied des réglages, lance le calepinage, qui glisse par-dessus la liste. En tête, ce
 qu'il faut acheter : combien de panneaux ou de barres de chaque format, le rendement, les chutes
-gardées, les coupes et, si la matière a un prix, le coût. Puis chaque panneau ou barre, rangés
-par format, du plus grand au plus petit, et tous à la même échelle. Une petite croix marque
+gardées, les coupes et, si la matière a un prix, le coût. Puis chaque panneau ou barre, tous à
+la même échelle : d'abord les chutes de panneau ou de barre, puis les formats dans l'ordre de
+l'onglet « Matériau », chacun du plus rempli au moins rempli. Une petite croix marque
 l'origine, un cadre en pointillé ce que laisse la marge. Chaque pièce a la couleur de sa lettre,
 la même qu'à côté de la lettre dans la colonne « N° » ; ses cotes de débit longent les bords du
 côté de l'origine, à leur bout opposé, en rouge quand une surcote les change. Les chutes gardées
@@ -106,7 +113,7 @@ nombre.
 
 Les traits de scie sont dessinés à l'épaisseur de la lame : les deux coupes de rive du côté de
 l'origine, puis les coupes du calepinage. Survolé, un trait s'éclaire et dit ce qu'il est (« Coupe de
-rive », « Première coupe », « Coupe · étage 2 »…), sa position depuis l'origine, sa longueur et
+rive », « Première coupe », « Coupe · niveau 2 »…), sa position depuis l'origine, sa longueur et
 le trait de scie. Survolée, une pièce s'éclaire dans la vue 3D : celle-là seulement, pas les
 autres exemplaires. Un clic sur une pièce ouvre [sa boîte](#modifier-une-pièce). Dans la barre de titre du calepinage,
 le crayon ouvre la boîte de la matière, « Calepinage » rouvre les réglages pour un autre calepinage et

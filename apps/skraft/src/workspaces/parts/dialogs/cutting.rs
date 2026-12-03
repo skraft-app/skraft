@@ -7,7 +7,9 @@
 //! title bar opens it again.
 
 use skraft_i18n::t;
-use skraft_model::cutting::{Bars, CuttingSettings, FirstCuts, FormatUse, Guillotine, Origin, Problem, ShelfOffcut, problem_of, problems};
+use skraft_model::cutting::{
+    Bars, CuttingSettings, FirstCuts, FormatUse, Guillotine, Origin, Problem, ShelfOffcut, StageOrder, problem_of, problems,
+};
 use skraft_model::{Document, Id, MaterialSpec, Spec, StdDim, Units, measure};
 
 use crate::docs::DocId;
@@ -343,6 +345,17 @@ impl Dialog {
                     let at = FIRST.iter().position(|f| *f == g.first_cuts).unwrap_or(0);
                     if let Some(k) = f.list(&t!("cutting.first_cuts"), &first, at, "cutting:first_cuts") {
                         g.first_cuts = FIRST[k];
+                    }
+                    // OpenCutList's « Tri des niveaux ».
+                    const ORDER: [StageOrder; 2] = [StageOrder::Size, StageOrder::Density];
+                    let order = [
+                        (t!("cutting.stage_order_size"), t!("cutting.stage_order_size_tip")),
+                        (t!("cutting.stage_order_density"), t!("cutting.stage_order_density_tip")),
+                    ]
+                    .map(|(label, help)| FormValue { label, help, enabled: true });
+                    let at = ORDER.iter().position(|o| *o == g.stage_order).unwrap_or(0);
+                    if let Some(k) = f.list(&t!("cutting.stage_order"), &order, at, "cutting:stage_order") {
+                        g.stage_order = ORDER[k];
                     }
                     keep_choice(f, &mut texts.keep_modes[0]);
                     if texts.keep_modes[0] == Keep::AtLeast {

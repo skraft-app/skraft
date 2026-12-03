@@ -139,10 +139,13 @@ and a 10 mm margin, ⅛″ and ½″ in inches):
   `cutting:margin`): the least length between two parts (the saw's kerf) and from the edges
   (what the saw trims off). **Why** these names: they are the same for every type, a router's
   diameter or a margin kept clear as much as a saw's, so that switching types keeps them. Under
-  a line with no title, the type's own — the guillotine's « Étages » (2, 3, « Illimité »;
-  `cutting:stages`) and « Premières coupes » (« Indifférent », « Horizontales » or « Verticales » as the diagram
+  a line with no title, the type's own — the guillotine's « Niveaux » (2, 3, « Illimité »;
+  `cutting:stages`), « Premières coupes » (« Indifférent », « Horizontales » or « Verticales » as the diagram
   draws them, the sheet's length across — OpenCutList's words, « across the width » having
-  read both ways; `cutting:first_cuts`) —, and « Chutes gardées », per type: « Toutes »,
+  read both ways; `cutting:first_cuts`) and « Tri des niveaux » (« Par taille décroissante »,
+  the default, or « Par densité décroissante »; `cutting:stage_order`: OpenCutList's, by
+  PackingSolver's criteria, which the solver applies, docs/model/packing.md) —, and « Chutes
+  gardées », per type: « Toutes »,
   « Au moins » a size (`cutting:keep_size`; a length for bars, `cutting:keep_length`),
   « Aucune » (`cutting:keep`). « Rectangle » has none of its own yet. Under
   « Affichage », how the diagram is drawn, which never computes it again: « Origine »
@@ -184,8 +187,9 @@ the same question is shown at once, and computed again when any of them changed.
   the efficiency (the parts' area or length over the stock's), the offcuts kept (count, area or
   length), the cuts (count, length), the cost when every stock used has a price;
 - **each sheet or bar drawn** (`diagram/draw.rs`, as OpenCutList's `cutlist_packing_worker.rb`
-  draws them), identical ones once with their count, **sorted by format** (the standard ones,
-  the largest first, then the shelf's offcuts; the summary's lines in the same order), **at one
+  draws them), identical ones once with their count, **in the solver's order** (the shelf's
+  offcuts first, then the formats as the « Matériau » tab lists them, each the fullest first;
+  the summary's lines in the same order), **at one
   scale**, the longest across the width, so that their proportions hold from one to the next.
   Each is **mirrored to its origin** (`Frame`: the solver lays from its own corner), the origin
   a small cross on its corner, what the margins leave dashed (OpenCutList's `bin-trimming`; a
