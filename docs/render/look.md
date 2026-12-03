@@ -88,6 +88,16 @@ where they are drawn covers them all.
   switches with its theme, nothing is restyled per frame. *Preferences › Interface* shows each
   palette as a card drawn in its colours (the variant shown now); a click applies it at once.
 
+### Part colours
+
+A part on the cutting plans, and its letter in the parts list's « N° » column, takes a colour of
+its letter (`skraft_theme::part_colors`, [Parts list](../ui/parts-list.md#a-groups-cutting-plan)):
+the same letter the same colour in every group, as OpenCutList derives it from the number. Its
+hue turns by the golden angle from one letter to the next (A a pale rose), so that neighbours
+differ; its lightness and chroma are fixed per mode in OKLCH — a fill pale on the light ground
+(L 0.89, C 0.05), muted on the dark one (L 0.40, C 0.05), an outline deeper or lighter —, for
+an even softness, the letter in the text's ink read on any of them (a test holds it).
+
 ### Fonts
 
 IBM Plex Sans (variable) and IBM Plex Mono (regular), SIL OFL (`apps/skraft/assets/fonts/`),

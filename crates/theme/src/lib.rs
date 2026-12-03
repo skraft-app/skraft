@@ -488,6 +488,44 @@ impl Default for Theme {
     }
 }
 
+/// The colours of a part on the cutting plans (docs/ui/parts-list.md#a-groups-cutting-plan), by its
+/// number in its group (0: A): its fill, soft, and its outline, deeper. A letter always takes
+/// the same hue, whatever its group (OpenCutList derives it from the number too); one hue to
+/// the next turns by the golden angle, so that neighbours differ. Lightness and chroma are
+/// fixed per mode, in OKLCH, for an even softness: pale on a light ground, muted on a dark one.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PartColors {
+    pub fill: Rgba,
+    pub outline: Rgba,
+}
+
+/// The golden angle, degrees.
+const GOLDEN_ANGLE: f32 = 137.507_77;
+/// A's hue (degrees, OKLCH): a pale rose.
+const FIRST_HUE: f32 = 20.0;
+
+pub fn part_colors(number: usize, mode: Mode) -> PartColors {
+    let hue = (FIRST_HUE + number as f32 * GOLDEN_ANGLE).rem_euclid(360.0);
+    let (fill, outline) = match mode {
+        Mode::Light => ((0.89, 0.05), (0.55, 0.09)),
+        Mode::Dark => ((0.40, 0.05), (0.70, 0.08)),
+    };
+    PartColors { fill: oklch(fill.0, fill.1, hue), outline: oklch(outline.0, outline.1, hue) }
+}
+
+/// An OKLCH colour (`l` 0–1, `c`, `h` degrees), as a linear token, clamped into sRGB.
+fn oklch(l: f32, c: f32, h: f32) -> Rgba {
+    let (a, b) = (c * h.to_radians().cos(), c * h.to_radians().sin());
+    let l_ = l + 0.396_337_78 * a + 0.215_803_76 * b;
+    let m_ = l - 0.105_561_346 * a - 0.063_854_17 * b;
+    let s_ = l - 0.089_484_18 * a - 1.291_485_5 * b;
+    let (l3, m3, s3) = (l_ * l_ * l_, m_ * m_ * m_, s_ * s_ * s_);
+    let r = 4.076_741_7 * l3 - 3.307_711_6 * m3 + 0.230_969_94 * s3;
+    let g = -1.268_438 * l3 + 2.609_757_4 * m3 - 0.341_319_38 * s3;
+    let b = -0.004_196_086_3 * l3 - 0.703_418_6 * m3 + 1.707_614_7 * s3;
+    [r.clamp(0.0, 1.0), g.clamp(0.0, 1.0), b.clamp(0.0, 1.0), 1.0]
+}
+
 /// An sRGB byte, to linear.
 pub fn linear(c: u8) -> f32 {
     let c = c as f32 / 255.0;
@@ -528,6 +566,25 @@ mod tests {
     fn contrast(a: Rgba, b: Rgba) -> f32 {
         let (a, b) = (luminance(a), luminance(b));
         (a.max(b) + 0.05) / (a.min(b) + 0.05)
+    }
+
+    #[test]
+    fn part_colors_are_soft_distinct_and_readable() {
+        let ink = |mode| if mode == Mode::Light { srgb(0, 0, 0) } else { srgb(255, 255, 255) };
+        for mode in [Mode::Light, Mode::Dark] {
+            let colors: Vec<_> = (0..26).map(|n| part_colors(n, mode)).collect();
+            for (n, c) in colors.iter().enumerate() {
+                // In sRGB without clamping a channel to its end: the hue kept.
+                assert!(c.fill[..3].iter().all(|x| *x > 0.0 && *x < 1.0), "{mode:?} {n} in gamut");
+                assert!(contrast(ink(mode), c.fill) >= 7.0, "{mode:?} {n} letter readable");
+                assert!(contrast(c.outline, c.fill) >= 2.0, "{mode:?} {n} outline seen");
+            }
+            for w in colors.windows(2) {
+                let d: f32 = (0..3).map(|k| (w[0].fill[k] - w[1].fill[k]).abs()).sum();
+                assert!(d > 0.02, "{mode:?} neighbours differ");
+            }
+            assert_eq!(part_colors(3, mode), colors[3], "a letter keeps its colour");
+        }
     }
 
     #[test]
