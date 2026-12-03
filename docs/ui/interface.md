@@ -309,7 +309,10 @@ In `apps/skraft/src/kit/widgets.rs`:
   list's header, the title semibold at its left, cut with « … » before the tools laid from its
   right end (framed buttons on the cards' ground, as a block's title's). **`card_slide`**, a
   card's face sliding over another from the right, its title bar included (`Face::Under`,
-  `Face::Over`; decision 0068): the parts list's plan.
+  `Face::Over`; decision 0068): the parts list's plan. **`style::card_scroll_bar`**, a card's body scrolled: the floating
+  scroll bar out in the card's right margin, a pixel short of its border, never over the rows'
+  right end (the side cards, the parts list and its plan); the scroll style it replaces is given
+  back for the areas within the body (a block scrolled sideways keeps its bar in it).
 - **`warning_box`**, a warning in a box tinted with the error colour (« Empreindre »'s
   confirmation).
 - **`overlay::leader`**, a figure's leader to its text — a dot, a slant, a short shelf —, in

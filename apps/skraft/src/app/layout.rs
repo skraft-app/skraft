@@ -358,12 +358,7 @@ impl SkraftApp {
                     let body = (inner.y - header - pad - 2.0 * ui.spacing().item_spacing.y).max(0.0);
                     // The bottom of the line under the title bar.
                     let title_line = band.bottom() + stroke.width / 2.0;
-                    // The floating scroll bar out in the card's right margin, a pixel short of its
-                    // border, and no wider than that margin once hovered: over the content it hid
-                    // the rows' right end (the navigator's eyes, signs).
-                    let scroll = &mut ui.spacing_mut().scroll;
-                    scroll.bar_outer_margin = -(CARD_MARGIN - 1.0);
-                    scroll.bar_width = CARD_MARGIN;
+                    crate::kit::style::card_scroll_bar(ui);
                     // Under a finger, dragged from the first touch on (docs/ui/touch.md#lists).
                     let area = egui::ScrollArea::vertical()
                         .auto_shrink(false)

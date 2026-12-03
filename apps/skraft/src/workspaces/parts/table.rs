@@ -450,9 +450,12 @@ impl PartsListState {
         actions: &mut Vec<Action>,
     ) {
         let units = editor.document().settings().units.clone();
+        // A part hovered in the plan: its occurrences marked in the view, as a row's.
+        let mut hovered = None;
         if let Some(g) = self.shown_group(editor) {
-            super::plan::show(ui, editor, &g, &mut self.plans, &units, defaults, actions);
+            super::plan::show(ui, editor, &g, &mut self.plans, &units, defaults, &mut hovered, actions);
         }
+        actions.push(Action::HoverParts(hovered.unwrap_or_default()));
     }
 }
 
@@ -494,7 +497,10 @@ pub fn list(ui: &mut egui::Ui, editor: &Editor, state: &mut PartsListState, side
     let widest = groups.iter().map(&least).fold(0.0, f32::max);
     let area = if sideways { egui::ScrollArea::both() } else { egui::ScrollArea::vertical() };
     let area = area.id_salt("parts_list").auto_shrink(false).scroll_source(egui::scroll_area::ScrollSource::ALL);
+    let inner = crate::kit::style::card_scroll_bar(ui);
     area.show(ui, |ui| {
+        // The blocks scrolled sideways keep their bar within them.
+        ui.spacing_mut().scroll = inner;
         if sideways {
             ui.set_width(widest.max(ui.available_width()));
         }
@@ -963,7 +969,19 @@ fn block_table(
                     row.col(|ui| {
                         grid(ui, clip, i == last, bottom);
                         if c == Column::Number {
-                            ui.centered_and_justified(|ui| ui.add(egui::Label::new(c.cell(r, g.cut, units)).selectable(false)));
+                            // Its letter on its colour on the plans, as a chip.
+                            let (fill, outline) = super::plan::part_colors(ui, r.number);
+                            let text = c.cell(r, g.cut, units);
+                            let galley = ui.painter().layout_no_wrap(
+                                text,
+                                egui::TextStyle::Body.resolve(ui.style()),
+                                ui.visuals().strong_text_color(),
+                            );
+                            let size = egui::vec2((galley.size().x + 10.0).max(20.0), ROW_HEIGHT - 6.0);
+                            let chip = egui::Rect::from_center_size(ui.max_rect().center(), size);
+                            let p = ui.painter();
+                            p.rect(chip, 3.0, fill, egui::Stroke::new(1.0, outline), egui::StrokeKind::Inside);
+                            p.galley(chip.center() - galley.size() / 2.0, galley, ui.visuals().strong_text_color());
                             return;
                         }
                         if c == Column::Name {

@@ -886,6 +886,14 @@ parts_list:
     kept: "Offcuts kept"
     cuts: "Cuts"
     cost: "Cost"
+    # A saw cut hovered on a plan: what it is, where from the origin, how long.
+    cut_trim: "Trim cut"
+    cut_first: "First cut"
+    cut_stage: "Cut · stage %{stage}"
+    cut: "Cut"
+    cut_at: "Position"
+    cut_length: "Length"
+    cut_kerf: "Kerf"
   summary_total: "Total"
   summary_column:
     group: "Material / Dimensions"
@@ -2231,6 +2239,7 @@ cutting:
   section:
     saw: "Saw"
     plan: "Plan"
+    display: "Display"
   # The sizes the group is cut from: the material's, then the shelf's.
   stock:
     sheets: "Standard sheets"
@@ -2270,6 +2279,19 @@ cutting:
   first_horizontal_tip: "The first cuts run along the sheet's length: strips as long as the sheet"
   first_vertical: "Vertical"
   first_vertical_tip: "The first cuts run along the sheet's width: strips as wide as the sheet"
+  # The corner the plan is measured and drawn from (a bar's: its end).
+  origin: "Origin"
+  origin_top_left: "Top left"
+  origin_bottom_left: "Bottom left"
+  origin_top_right: "Top right"
+  origin_bottom_right: "Bottom right"
+  origin_left: "Left"
+  origin_right: "Right"
+  highlight: "Highlight"
+  highlight_none: "None"
+  highlight_none_tip: "The cuts light up when hovered"
+  highlight_first: "First cuts"
+  highlight_first_tip: "The first stage's cuts stay lit"
   keep: "Offcuts kept"
   keep_tip: "At equal cost, the plan leaving the largest offcuts"
   keep_all: "All"

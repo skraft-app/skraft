@@ -67,6 +67,41 @@ pub enum Problem {
     Bars,
 }
 
+/// The corner of a sheet its plan is measured from, and drawn from (OpenCutList's
+/// `origin_corner`): the solver lays from its own corner, the plan drawn mirrored to put it
+/// there; a bar's, its side (left or right). Only the drawing: no plan is computed again.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Origin {
+    #[default]
+    TopLeft,
+    BottomLeft,
+    TopRight,
+    BottomRight,
+}
+
+impl Origin {
+    pub const ALL: [Origin; 4] = [Origin::TopLeft, Origin::BottomLeft, Origin::TopRight, Origin::BottomRight];
+
+    pub fn right(self) -> bool {
+        matches!(self, Origin::TopRight | Origin::BottomRight)
+    }
+
+    pub fn bottom(self) -> bool {
+        matches!(self, Origin::BottomLeft | Origin::BottomRight)
+    }
+
+    /// The same corner's row, on the side `right`: a bar's origin chosen.
+    pub fn with_right(self, right: bool) -> Origin {
+        match (self.bottom(), right) {
+            (false, false) => Origin::TopLeft,
+            (true, false) => Origin::BottomLeft,
+            (false, true) => Origin::TopRight,
+            (true, true) => Origin::BottomRight,
+        }
+    }
+}
+
 /// The settings of « Guillotine ».
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -76,12 +111,16 @@ pub struct Guillotine {
     pub first_cuts: FirstCuts,
     /// The smallest offcut worth keeping, length × width; none: the stock alone counts.
     pub keep: Option<[f64; 2]>,
+    /// The first stage's cuts drawn lit, not only when hovered (OpenCutList's
+    /// `highlight_primary_cuts`).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub highlight_first_cuts: bool,
 }
 
 impl Default for Guillotine {
     /// Three stages, every offcut kept (decision 0063).
     fn default() -> Self {
-        Guillotine { stages: Some(3), first_cuts: FirstCuts::Any, keep: Some([0.0, 0.0]) }
+        Guillotine { stages: Some(3), first_cuts: FirstCuts::Any, keep: Some([0.0, 0.0]), highlight_first_cuts: false }
     }
 }
 
@@ -116,6 +155,8 @@ pub struct CuttingSettings {
     pub margin: f64,
     pub guillotine: Guillotine,
     pub bars: Bars,
+    /// The corner the plan is drawn from.
+    pub origin: Origin,
     /// The material's formats (or lengths) as the plan takes them; one not listed is offered, as
     /// many as needed.
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -138,6 +179,7 @@ impl Default for CuttingSettings {
             margin: 10.0,
             guillotine: Guillotine::default(),
             bars: Bars::default(),
+            origin: Origin::default(),
             formats: Vec::new(),
             lengths: Vec::new(),
             offcuts: Vec::new(),
