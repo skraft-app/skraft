@@ -499,7 +499,7 @@ impl eframe::App for SkraftApp {
         // its keyboard navigation — and from then on keep every key from the tool. In a text
         // field, they go from field to field; a shortcut being captured, or a modal dialog,
         // takes them as they are.
-        if self.keys_to_tools() && !ctx.text_edit_focused() && self.capturing.is_none() {
+        if self.keys_to_tools(ctx) && !ctx.text_edit_focused() && self.capturing.is_none() {
             let tabs = &mut self.tabs;
             raw_input.events.retain(|e| {
                 let tab =
@@ -551,7 +551,7 @@ impl eframe::App for SkraftApp {
         }
         self.take_dropped_files(&ctx);
         self.take_file_outcomes();
-        if self.keys_to_tools() {
+        if self.keys_to_tools(&ctx) {
             self.keyboard(&ctx);
         }
         self.serve_control(&ctx, frame);

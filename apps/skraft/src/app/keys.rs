@@ -30,9 +30,11 @@ impl SkraftApp {
     /// Keyboard: the tool's keys, the measurements box fed from anywhere (SketchUp), then the
     /// commands' shortcuts.
     /// Do the keys go to the shown document's tool and the shortcuts ([`Self::keyboard`]), no
-    /// modal dialog (closing, naming a part) taking them?
-    pub(super) fn keys_to_tools(&self) -> bool {
-        self.closing.as_ref().is_none_or(|c| c.asking.is_none())
+    /// modal dialog (closing, naming a part, a kit's modal box as of the last frame: a material's,
+    /// a cutting diagram's) taking them?
+    pub(super) fn keys_to_tools(&self, ctx: &egui::Context) -> bool {
+        ctx.memory(|m| m.top_modal_layer()).is_none()
+            && self.closing.as_ref().is_none_or(|c| c.asking.is_none())
             && self.naming.is_none()
             && self
                 .docs
