@@ -74,7 +74,10 @@
     { "note": "Computed, its plan slides over the list.",
       "call": "ui.click", "params": { "where": { "handle": "cutting.ok" } }, "window": true },
     { "call": "app.wait", "params": { "idle": true }, "window": true },
-    { "shot": "parts-07-diagram", "around": "parts_list", "mark": ["parts_list_diagram:again"] },
+    { "note": "Its first sheet chosen among the thumbnails: drawn large, its parts under it.",
+      "call": "ui.click", "params": { "where": { "handle": "parts_list_diagram_bin:0" } }, "window": true },
+    { "call": "app.wait", "params": { "idle": true }, "window": true },
+    { "shot": "parts-07-diagram", "around": "parts_list", "mark": ["parts_list_diagram_bin:0"] },
     { "call": "ui.click", "params": { "where": { "handle": "parts_list_diagram:close" } }, "window": true }
   ]
 }
