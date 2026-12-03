@@ -319,7 +319,7 @@ impl Dialog {
             number(f, "margin", t!("cutting.margin"), &mut texts.margin);
             match settings.problem {
                 Problem::Guillotine => {
-                    f.section(&t!("cutting.section.plan"));
+                    f.divider();
                     let g = &mut settings.guillotine;
                     const STAGES: [Option<u32>; 3] = [Some(2), Some(3), None];
                     let stages = [t!("cutting.stages_2"), t!("cutting.stages_3"), t!("cutting.stages_any")].map(|label| FormValue {
@@ -355,7 +355,7 @@ impl Dialog {
                 }
                 Problem::Rectangle => {}
                 Problem::Bars => {
-                    f.section(&t!("cutting.section.plan"));
+                    f.divider();
                     keep_choice(f, &mut texts.keep_modes[1]);
                     if texts.keep_modes[1] == Keep::AtLeast {
                         f.under(|f| number(f, "keep_length", t!("cutting.keep_length"), &mut texts.bars_keep));

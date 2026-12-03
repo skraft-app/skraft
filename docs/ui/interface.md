@@ -477,7 +477,8 @@ the caller adds none (`add_space`).
   unit within it. Values at standards take six columns of labels (`form_columns`): their
   standards are chosen across them.
 - **Sections** (`section`, a title over a line) when there are two groups or more; none in a
-  short form.
+  short form. A line alone (`divider`) sets rows apart that no title would name better than
+  their own labels.
 - **What depends on a value** (`under`) comes right under it, shown for that value only, its
   label faint.
 - **A choice among values** is a list (`list`, their help in its note). A check box goes in the

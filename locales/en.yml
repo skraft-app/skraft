@@ -2238,7 +2238,6 @@ cutting:
     config: "Settings"
   section:
     saw: "Saw"
-    plan: "Plan"
     display: "Display"
   # The sizes the group is cut from: the material's, then the shelf's.
   stock:

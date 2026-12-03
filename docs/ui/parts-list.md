@@ -139,12 +139,12 @@ and a 10 mm margin, ⅛″ and ½″ in inches):
   `cutting:margin`): the least length between two parts (the saw's kerf) and from the edges
   (what the saw trims off). **Why** these names: they are the same for every type, a router's
   diameter or a margin kept clear as much as a saw's, so that switching types keeps them. Under
-  « Plan », the type's own — the guillotine's « Étages » (2, 3, « Illimité »;
+  a line with no title, the type's own — the guillotine's « Étages » (2, 3, « Illimité »;
   `cutting:stages`) and « Premières coupes » (« Indifférent », « Horizontales » or « Verticales » as the diagram
   draws them, the sheet's length across — OpenCutList's words, « across the width » having
   read both ways; `cutting:first_cuts`) —, and « Chutes gardées », per type: « Toutes »,
   « Au moins » a size (`cutting:keep_size`; a length for bars, `cutting:keep_length`),
-  « Aucune » (`cutting:keep`). « Rectangle » has no « Plan » of its own yet. Under
+  « Aucune » (`cutting:keep`). « Rectangle » has none of its own yet. Under
   « Affichage », how the diagram is drawn, which never computes it again: « Origine »
   (`cutting:origin`), the sheet's corner it is measured and drawn from (« En haut à gauche »,
   « En bas à gauche », « En haut à droite », « En bas à droite »; a bar's end, « À gauche » or

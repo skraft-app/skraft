@@ -51,10 +51,25 @@ pub(crate) fn form_columns<R>(ui: &mut egui::Ui, labels: f32, add: impl FnOnce(&
 impl Form<'_> {
     /// A section's title over a line: when the form has several.
     pub(crate) fn section(&mut self, title: &str) {
+        self.section_gap();
+        style::section_title(self.ui, title);
+        self.section_line();
+    }
+
+    /// A section without a title, its line alone: rows of the section before, set apart, that no
+    /// name would say better than their own labels.
+    pub(crate) fn divider(&mut self) {
+        self.section_gap();
+        self.section_line();
+    }
+
+    fn section_gap(&mut self) {
         if !std::mem::take(&mut self.first) {
             self.ui.add_space(SECTION_GAP);
         }
-        style::section_title(self.ui, title);
+    }
+
+    fn section_line(&mut self) {
         let (_, line) = self.ui.allocate_space(egui::vec2(self.ui.available_width(), 1.0));
         self.ui.painter().hline(line.x_range(), line.top(), self.ui.visuals().widgets.noninteractive.bg_stroke);
     }

@@ -2442,7 +2442,6 @@ cutting:
     config: "Configuration"
   section:
     saw: "Scie"
-    plan: "Plan"
     display: "Affichage"
   # The sizes the group is cut from: the material's, then the shelf's.
   stock:
