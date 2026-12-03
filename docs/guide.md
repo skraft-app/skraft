@@ -212,6 +212,8 @@ the version the web runs. `apps/guide-site` (`skraft-guide-site <out>`, run by
   page scrolls: the logo and the guide's name leading to its
   contents, the same page in the other languages, the way to the app (`../../`); the site's few
   words from the catalogs (`guide_site.*`);
+- under each page, a footer, the sheet's bottom row: the way out of the guide, to skraft.app
+  (which sends the reader to their language), the source code and its licence on GitHub;
 - the look of skraft.app, the home page: its paper, ink and accent (dark mode too), its fonts
   (IBM Plex Sans and Mono, OFL, kept in `web/fonts/` and served beside the pages), the page as
   a sheet in its double frame, a section's number in a box, the images framed by a rule;

@@ -2400,6 +2400,9 @@ guide_site:
   home: "Accueil"
   open_app: "Ouvrir Skraft"
   description: "Le guide de Skraft, le modeleur 3D sur de vrais solides"
+  # The footer's links (skraft.app beside them, as it is).
+  source: "Code source"
+  license: "Licence GPL v3"
   # The contents' parts beside the workspaces (guide/README.md).
   part:
     start: "Premiers pas"
