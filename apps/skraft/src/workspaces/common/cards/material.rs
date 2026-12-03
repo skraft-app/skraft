@@ -228,6 +228,7 @@ pub(crate) fn texture_field(
         (Some(_), None) => {
             let (rect, r) = ui.allocate_exact_size(size, egui::Sense::click());
             ui.painter().rect_filled(rect, BOX_RADIUS, color32(m.color));
+            widgets::focus_ring(ui, &r, rect, BOX_RADIUS);
             (rect, r.on_hover_cursor(egui::CursorIcon::PointingHand).clicked())
         }
         (None, _) => empty_texture_box(ui, size),
@@ -298,6 +299,7 @@ fn locked_color_box(ui: &mut egui::Ui, id: Id, color: [u8; 3], size: egui::Vec2)
 fn texture_box(ui: &mut egui::Ui, tex: &egui::TextureHandle, size: egui::Vec2) -> (egui::Rect, bool) {
     let (rect, r) = ui.allocate_exact_size(size, egui::Sense::click());
     materials::paint_texture(ui, tex, rect, true, BOX_RADIUS);
+    widgets::focus_ring(ui, &r, rect, BOX_RADIUS);
     let r = r.on_hover_cursor(egui::CursorIcon::PointingHand);
     crate::kit::handles::publish(|| "info:texture".to_owned(), rect);
     let clicked = r
@@ -323,6 +325,7 @@ fn empty_texture_box(ui: &mut egui::Ui, size: egui::Vec2) -> (egui::Rect, bool) 
     let painter = ui.painter();
     painter.rect_filled(rect, BOX_RADIUS, visuals.extreme_bg_color);
     crate::kit::overlay::dashed_rect(painter, rect.shrink(0.5), egui::Stroke::new(1.0, ink), crate::kit::overlay::GHOST);
+    widgets::focus_ring(ui, &r, rect, BOX_RADIUS);
     let icon = egui::Rect::from_center_size(rect.center() - egui::vec2(0.0, 8.0), egui::Vec2::splat(20.0));
     egui::Image::new(icons::IMAGE).tint(ink).paint_at(ui, icon);
     let font = egui::TextStyle::Small.resolve(ui.style());

@@ -222,6 +222,7 @@ pub fn color_box(
     let visuals = ui.visuals();
     let edge = if enabled { visuals.text_color() } else { visuals.widgets.noninteractive.bg_stroke.color };
     paint_swatch(ui, rect, Some(color), Stroke::new(1.0, edge));
+    super::focus_ring(ui, &response, rect, BOX_RADIUS);
     let mut picked = None;
     if response.hovered() {
         picked = clipboard_keys(ui, color, enabled);

@@ -187,8 +187,10 @@ pub(super) fn list_frame(
             && let Some(none) = look.none
         {
             let (rect, response) = ui.allocate_exact_size(egui::vec2(width, OPTION_HEIGHT), egui::Sense::click());
+            // Tab's stop while the list is empty, Space adding its first row.
+            let focused = ui.memory(|m| m.has_focus(response.id));
             let v = ui.visuals();
-            let stroke = field_stroke(v, false, false, response.hovered());
+            let stroke = field_stroke(v, focused, false, response.hovered());
             ui.painter().rect(rect, v.widgets.inactive.corner_radius, v.extreme_bg_color, stroke, egui::StrokeKind::Inside);
             text(ui, rect.shrink2(egui::vec2(PAD, 0.0)), egui::Align2::LEFT_CENTER, none);
             handles::publish(|| format!("{id}:none"), rect);

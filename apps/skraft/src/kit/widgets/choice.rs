@@ -95,8 +95,10 @@ impl<'a, S: Hash + std::fmt::Debug> ChoiceList<'a, S> {
             crate::kit::handles::publish(|| name.clone(), rect);
         }
         let open = egui::Popup::is_id_open(ui.ctx(), id);
+        // Outlined as a field typed in while it is open, or Tab's stop (Space opens it).
+        let focused = open || ui.memory(|m| m.has_focus(response.id));
         let visuals = ui.visuals();
-        let stroke = super::field_stroke(visuals, open, false, response.hovered());
+        let stroke = super::field_stroke(visuals, focused, false, response.hovered());
         ui.painter().rect(rect, visuals.widgets.inactive.corner_radius, visuals.extreme_bg_color, stroke, egui::StrokeKind::Inside);
         let inner = rect.shrink2(egui::vec2(PAD, 0.0));
         let chevron = egui::pos2(inner.right() - CHEVRON / 2.0 + 2.0, inner.center().y);
