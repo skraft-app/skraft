@@ -410,8 +410,8 @@ pub enum Action {
     EditComponent(Id),
     /// The box of a new item of this family, empty: it is made once validated.
     NewMaterial(skraft_model::Family),
-    /// The cutting plan's box of the group of this material at this standard dimension
-    /// (decisions 0066, 0067): « Calepinage » on its block and in its plan's title bar.
+    /// The cutting diagram's box of the group of this material at this standard dimension
+    /// (decisions 0066, 0067): « Calepinage » on its block and in its diagram's title bar.
     OpenCutting(Id, skraft_model::StdDim),
     /// Export the document's materials (`.skraftmat`): one, or all (`None`); import some
     /// (docs/io/file-format.md).

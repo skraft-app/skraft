@@ -5,7 +5,7 @@ code: [apps/skraft/src/presets.rs, apps/skraft/src/kit/widgets/preset.rs, apps/s
 
 # Presets and action boxes
 
-An action with settings — a cutting plan, an export — asks for them in **a box before it runs**,
+An action with settings — a cutting diagram, an export — asks for them in **a box before it runs**,
 and its result offers to run it again through the same box. The box's **« Préréglages »** menu
 takes settings back from the app's values, the user's defaults or a named preset, and saves
 the box's settings into them. As OpenCutList's boxes and presets. Decision record:
@@ -19,7 +19,7 @@ A box opens on, from the bottom up:
    (`presets::imperial`: inches and feet), never stored;
 2. **« Mes valeurs par défaut »**, the user's;
 3. **the action's last settings**: in the document when they are the project's (a cutting
-   plan's), else in the preferences (`Presets::last`, `set_last`: an export's).
+   diagram's), else in the preferences (`Presets::last`, `set_last`: an export's).
 
 A stored layer is a JSON object **laid over the one below key by key** (`lay`): an object's keys
 one by one, those the layer below lacks added, anything else replaced; the result read into the
@@ -35,8 +35,8 @@ over the app's values, it takes theirs.
 
 `Preferences::presets` (`presets::Presets`): per **dictionary**, a kind of action's settings
 (`Preset::DICTIONARY`: `cutting`, `export`), a `Dictionary` — `mine`, the user's defaults;
-`named`, the named presets by name (the cutting plan's: `cutting`,
-[Parts list](parts-list.md#a-groups-cutting-plan); the export's: `export`, [Export](../io/export.md);
+`named`, the named presets by name (the cutting diagram's: `cutting`,
+[Parts list](parts-list.md#a-groups-cutting-diagram); the export's: `export`, [Export](../io/export.md);
 a material type's: `material.<kind>`, [Catalog cards](catalog.md)); `last`, the last run's settings when they are not the
 project's. A dictionary may be named at run time (`Dict`, `names_in`, `mine_in`, `handle_in`), its app
 values given by its caller: a material type's, OpenCutList's workshop values of that type
@@ -46,7 +46,7 @@ défaut », unless set since, and never written again. An empty dictionary is dr
 was.
 
 **The project's keys never go into a preset** (`Preset::PROJECT_KEYS`, top level: a cutting
-plan's formats offered, their quantities, the offcuts on the shelf); restoring a preset leaves
+diagram's formats offered, their quantities, the offcuts on the shelf); restoring a preset leaves
 the box's as they are.
 
 A name is refused empty or another preset's of the dictionary (`name_refusal`: « Donnez-lui un

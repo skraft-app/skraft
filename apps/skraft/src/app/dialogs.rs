@@ -89,7 +89,7 @@ impl SkraftApp {
         }
     }
 
-    /// Opens the cutting plan's box of a group (decision 0067): on its settings, else the user's
+    /// Opens the cutting diagram's box of a group (decision 0067): on its settings, else the user's
     /// defaults.
     pub(super) fn open_cutting(&mut self, material: skraft_model::Id, dim: skraft_model::StdDim) {
         use skraft_model::cutting::CuttingSettings;
@@ -105,8 +105,8 @@ impl SkraftApp {
         self.cutting = crate::workspaces::parts::dialogs::cutting::Dialog::new(d.id, doc, material, dim, subject, settings);
     }
 
-    /// The cutting plan's box: « Calepinage » keeps its settings as the group's and shows its plan;
-    /// its presets kept in the preferences.
+    /// The cutting diagram's box: « Calepinage » keeps its settings as the group's and shows its
+    /// diagram; its presets kept in the preferences.
     pub(super) fn cutting_dialog(&mut self, ctx: &egui::Context) {
         use crate::presets::Handled;
         use crate::workspaces::parts::dialogs::cutting::Answer;
@@ -133,7 +133,7 @@ impl SkraftApp {
                         self.toasts.push(Note::error(t!("notice.op_failed", op = t!("operation.set_cutting")), e));
                     }
                 }
-                d.parts_list.show_plan(material, dim);
+                d.parts_list.show_diagram(material, dim);
                 self.cutting = None;
             }
             Answer::Preset(event, current) => match self.prefs.presets.handle(event, &current, &units) {

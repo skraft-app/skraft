@@ -90,8 +90,8 @@ where they are drawn covers them all.
 
 ### Part colours
 
-A part on the cutting plans, and its letter in the parts list's « N° » column, takes a colour of
-its letter (`skraft_theme::part_colors`, [Parts list](../ui/parts-list.md#a-groups-cutting-plan)):
+A part on the cutting diagrams, and its letter in the parts list's « N° » column, takes a colour of
+its letter (`skraft_theme::part_colors`, [Parts list](../ui/parts-list.md#a-groups-cutting-diagram)):
 the same letter the same colour in every group, as OpenCutList derives it from the number. Its
 hue turns by the golden angle from one letter to the next (A a pale rose), so that neighbours
 differ; its lightness and chroma are fixed per mode in OKLCH — a fill pale on the light ground

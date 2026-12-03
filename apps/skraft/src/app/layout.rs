@@ -106,14 +106,14 @@ impl SkraftApp {
                 ui.set_max_size(inner);
                 crate::kit::handles::publish(|| "parts_list".into(), rect);
                 // A title bar as the side panels' (neither folded nor moved: no chevron, but risen
-                // from the bottom), the card's whatever face it shows: a group's plan slides over
-                // the list, its title bar over the card's (decision 0068).
+                // from the bottom), the card's whatever face it shows: a group's diagram slides
+                // over the list, its title bar over the card's (decision 0068).
                 let header = ui.spacing().interact_size.y;
                 let head_rect = egui::Rect::from_min_size(ui.cursor().min, egui::vec2(inner.x, header));
                 let sense = if sheet.is_some() { egui::Sense::click_and_drag() } else { egui::Sense::hover() };
                 let head = ui.interact(head_rect, egui::Id::unique("parts_list_head"), sense);
                 let list = &mut d.parts_list;
-                let open = list.plan_open(&d.editor);
+                let open = list.diagram_open(&d.editor);
                 let shown = card_slide(ui, egui::Id::unique("parts_list_slide"), rect, open, |ui, card, face| {
                     let (head_rect, _) = ui.allocate_exact_size(egui::vec2(inner.x, header), egui::Sense::hover());
                     match face {
@@ -123,21 +123,21 @@ impl SkraftApp {
                             crate::workspaces::parts::table::list(ui, &d.editor, list, sheet.is_some(), &cutting, actions);
                         }
                         Face::Over => {
-                            let title = list.plan_title(&d.editor);
+                            let title = list.diagram_title(&d.editor);
                             card_title(ui, card, head_rect, &title, false, true, |ui| {
                                 // The risen card's chevron at the right end, before them.
                                 if sheet.is_some() {
                                     ui.add_space(SHEET_CHEVRON);
                                 }
-                                list.plan_tools(ui, &d.editor, actions);
+                                list.diagram_tools(ui, &d.editor, actions);
                             });
                             ui.add_space(2.0 * HEAD_PAD);
-                            list.plan(ui, &d.editor, &cutting, actions);
+                            list.diagram(ui, &d.editor, &cutting, actions);
                         }
                     }
                 });
                 if !shown {
-                    list.plan_closed();
+                    list.diagram_closed();
                 }
                 if let Some(full) = sheet {
                     event = sheet_header(ui, &head, head_rect, full);

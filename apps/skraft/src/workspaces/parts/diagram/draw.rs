@@ -1,4 +1,4 @@
-//! A plan's sheets and bars drawn (docs/ui/parts-list.md#a-groups-cutting-plan), as
+//! A diagram's sheets and bars drawn (docs/ui/parts-list.md#a-groups-cutting-diagram), as
 //! OpenCutList's `cutlist_packing_worker.rb` draws them: mirrored to the origin the group's
 //! settings choose, each part in its letter's colour, its letter in its middle and its
 //! dimensions along its edges on the origin's side, at their far ends; the saw's cuts at their
@@ -50,7 +50,7 @@ impl Frame {
     }
 }
 
-/// The colours a plan is drawn with, in the theme's mode.
+/// The colours a diagram is drawn with, in the theme's mode.
 pub(super) struct Look {
     pub mode: Mode,
     pub ink: Color32,
@@ -255,7 +255,7 @@ pub(super) fn origin_mark(painter: &egui::Painter, look: &Look, frame: &Frame) {
     painter.line_segment([c - vec2(0.0, half), c + vec2(0.0, half)], stroke);
 }
 
-/// A saw's cut on a plan, in the solver's lengths: where its kerf starts, how long, how thick;
+/// A saw's cut on a diagram, in the solver's lengths: where its kerf starts, how long, how thick;
 /// `across_x`, it runs along the width (parts side by side along the length); its stage, 0 a
 /// trim.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -269,7 +269,7 @@ pub(super) struct Kerf {
 }
 
 /// The trims of a stock (a sheet's when it has a `width`, else a bar's): one cut within each
-/// margin on the origin's sides, its kerf against the part of the stock the plan uses, the
+/// margin on the origin's sides, its kerf against the part of the stock the solution uses, the
 /// first `across_x` (along the width) or not; the second runs only along what the first left.
 /// The far sides' are not cut: what lies there is an offcut, its margin with it.
 fn trims(length: i64, width: Option<i64>, margin: i64, spacing: i64, across_x: bool) -> Vec<Kerf> {

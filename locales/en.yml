@@ -867,7 +867,7 @@ parts_list:
   selection_only: "The selection's parts only: nothing selected, the whole model"
   row_edit_tip: "Edit the part “%{part}”"
   summary: "Summary"
-  plan:
+  diagram:
     again_tip: "Compute the plan again, its settings first"
     open: "Cutting plan"
     open_tip: "This group's cutting plan"

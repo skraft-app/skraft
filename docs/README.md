@@ -48,7 +48,7 @@ decision replaced. What is not built yet is not described here.
 
 **Model** — [Data model](model/data-model.md) · [Bodies](model/bodies.md) ·
 [Opening a part](model/opening-a-part.md) · [Properties](model/properties.md) · [The kernel](model/kernel.md) ·
-[Undo / redo](model/undo.md) · [Cutting plans](model/packing.md)
+[Undo / redo](model/undo.md) · [Cutting solvers](model/packing.md)
 
 **Tools** — [Interaction](tools/interaction.md) · [Inferences](tools/inferences.md) ·
 [Selection](tools/selection.md) · [Tape measure and guides](tools/tape-measure.md) ·
@@ -110,8 +110,8 @@ decision replaced. What is not built yet is not described here.
 | `apps/skraft-mcp` | An MCP server (stdio) over the control protocol: the running app, or an editor of its own without a window. | `control`, `tools`, `model`, `kernel` |
 | `apps/guide` — `skraft-guide` | The user guide's scenarios (`guide/scenarios`) played over the control protocol: headless as tests ([User guide](guide.md)). | `control`, `tools`, `model`, `kernel` |
 
-The cutting-plan solvers, `skraft-packing`, are a repository of their own
-([Cutting plans](model/packing.md)), which `model` and the app take as a pinned dependency.
+The cutting solvers, `skraft-packing`, are a repository of their own
+([Cutting solvers](model/packing.md)), which `model` and the app take as a pinned dependency.
 
 ## Toolchain and dependencies
 

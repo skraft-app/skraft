@@ -1,6 +1,6 @@
 ---
 status: built
-code: [apps/skraft/src/workspaces/parts/table.rs, apps/skraft/src/workspaces/parts/plan.rs, apps/skraft/src/workspaces/parts/plan/draw.rs, crates/model/src/cutlist.rs, crates/model/src/cutting.rs, apps/skraft/src/app.rs, apps/skraft/src/app/, apps/skraft/src/workspaces.rs, crates/tools/src/editor/library.rs, apps/skraft/src/workspaces/common/dialogs/component.rs]
+code: [apps/skraft/src/workspaces/parts/table.rs, apps/skraft/src/workspaces/parts/diagram.rs, apps/skraft/src/workspaces/parts/diagram/draw.rs, crates/model/src/cutlist.rs, crates/model/src/cutting.rs, apps/skraft/src/app.rs, apps/skraft/src/app/, apps/skraft/src/workspaces.rs, crates/tools/src/editor/library.rs, apps/skraft/src/workspaces/common/dialogs/component.rs]
 ---
 
 # Parts list
@@ -16,7 +16,7 @@ placed, in which material, of which size, how many.
   « Fabriqué » is a row, an assembly « Fabriqué » is gone through; a component « Acheté », part
   or assembly, is **one row, not gone through** (a drawer slide: one article, whatever its
   parts), an article without material, in the bought items' group — a part bought too, out of its
-  material's group and its plans; a component « Existant » is **no row, not gone through** (a
+  material's group and its diagrams; a component « Existant » is **no row, not gone through** (a
   wall, a fridge). The source is chosen in the part's box or the entity info (« Provenance »).
 - **One row per component** so reached: its occurrences, at any depth. Its material is the
   part's (`Part::material`, what it is made of, not its finish: two copies in two materials
@@ -97,14 +97,14 @@ placed, in which material, of which size, how many.
 - **Kept** per document (`Doc::parts_list`: the sort, the groups hidden, the groups for the history's revision —
   built again while a shape is not known yet).
 
-## The cut list and the plans' settings, in the model
+## The cut list and the diagrams' settings, in the model
 
 The rows and their groups — their standards, totals, masses and costs — are computed by the
 model (`skraft_model::cutlist`: `rows`, `groups`, in the order their first rows come), which
-the list shows, sorting the groups by name for display, and from which the cutting plans are
-built ([decision 0066](../decisions/0066-cutting-plans-in-the-parts-list.md)). A group's plan
+the list shows, sorting the groups by name for display, and from which the cutting diagrams are
+built ([decision 0066](../decisions/0066-cutting-plans-in-the-parts-list.md)). A group's diagram
 settings (`skraft_model::cutting::CuttingSettings`: spacing, margin, stages, first cuts, offcuts
-to keep, the formats offered and their quantities, the offcuts on the shelf, and how the plan is
+to keep, the formats offered and their quantities, the offcuts on the shelf, and how the diagram is
 drawn: its origin, its first cuts lit; by default a
 spacing of 3.2, a margin of 10, three stages, every offcut kept) are kept per group in the document
 (`Document::cutting`, `Operation::SetCutting`), and go with their material when it is deleted.
@@ -112,15 +112,15 @@ spacing of 3.2, a margin of 10, three stages, every offcut kept) are kept per gr
 dimensions in tenths of a millimetre, turned only when the material has no direction; the
 material's formats (a sheet's) or lengths (a profile's) as the settings offer them, each at its
 price per piece in hundredths of the currency (looked up at the group's standard and that
-format or length), then the shelf's offcuts, free; `NoPlan` for a group not cut from stock, one
+format or length), then the shelf's offcuts, free; `NoDiagram` for a group not cut from stock, one
 without stock, or one whose sizes the kernel is still computing.
 
-## A group's cutting plan
+## A group's cutting diagram
 
 A sheet's or a profile's block has « Calepinage… » at its title's right end (handle
-`parts_list_plan:<k>`), the icon of its problem type before the label (`plan::problem_icon`:
+`parts_list_diagram:<k>`), the icon of its problem type before the label (`diagram::problem_icon`:
 the group's settings', else the user's defaults', its material's first type when it cannot take
-that one, as the plan's instance). It opens **the plan's box** first (`parts/dialogs/cutting.rs`, an action
+that one, as the diagram's instance). It opens **the diagram's box** first (`parts/dialogs/cutting.rs`, an action
 box of [Presets and action boxes](presets.md), decision 0067), on the group's settings, else the
 user's defaults (the `cutting` presets' « Mes valeurs par défaut », else the app's: a 3.2 mm spacing
 and a 10 mm margin, ⅛″ and ½″ in inches):
@@ -140,12 +140,12 @@ and a 10 mm margin, ⅛″ and ½″ in inches):
   (what the saw trims off). **Why** these names: they are the same for every type, a router's
   diameter or a margin kept clear as much as a saw's, so that switching types keeps them. Under
   « Plan », the type's own — the guillotine's « Étages » (2, 3, « Illimité »;
-  `cutting:stages`) and « Premières coupes » (« Indifférent », « Horizontales » or « Verticales » as the plan
+  `cutting:stages`) and « Premières coupes » (« Indifférent », « Horizontales » or « Verticales » as the diagram
   draws them, the sheet's length across — OpenCutList's words, « across the width » having
   read both ways; `cutting:first_cuts`) —, and « Chutes gardées », per type: « Toutes »,
   « Au moins » a size (`cutting:keep_size`; a length for bars, `cutting:keep_length`),
   « Aucune » (`cutting:keep`). « Rectangle » has no « Plan » of its own yet. Under
-  « Affichage », how the plan is drawn, which never computes it again: « Origine »
+  « Affichage », how the diagram is drawn, which never computes it again: « Origine »
   (`cutting:origin`), the sheet's corner it is measured and drawn from (« En haut à gauche »,
   « En bas à gauche », « En haut à droite », « En bas à droite »; a bar's end, « À gauche » or
   « À droite »: `Origin`, OpenCutList's `origin_corner`), and for the guillotine « Mise en
@@ -161,29 +161,29 @@ The handles of the lists of sizes are `size_list`'s: `<id>:<row>:<cell>`, `<id>:
 
 Its fields are typed in the document's unit, exact; one shown that does not read is outlined in red,
 its tab marked, and greys « Calepinage »; the line above the buttons says so.
-**« Calepinage »** (`cutting.ok`, the same text as the block's button, without « … »: the plan
+**« Calepinage »** (`cutting.ok`, the same text as the block's button, without « … »: the diagram
 comes next, not another box) sets the group's settings when they changed
-(`Operation::SetCutting`) and its plan slides in, or is computed again in place. Its
+(`Operation::SetCutting`) and its diagram slides in, or is computed again in place. Its
 « Préréglages » keep everything but the stock (`PROJECT_KEYS`: the formats, the strips' bars, the shelf).
 
-Its plan **slides over the list** from the right in 0.2 s, as
+Its diagram **slides over the list** from the right in 0.2 s, as
 OpenCutList's slides, **its title bar over the card's** (`kit::widgets::card_slide`, decision
 0068: both drawn meanwhile, the card's frame and size kept): its title (« Calepinage · CP Bouleau
-/ 18 »), then at the bar's right end the material's pencil (`parts_list_plan:edit`, its box),
-« Calepinage… » (`parts_list_plan:again`: its box again, on
-the settings it was computed with) and « Fermer » (`parts_list_plan:close`); closed, it slides out
-to the right and the list is where it was; the 3D view stays beside it. The plan (`plan.rs`) is the solver's, for the
+/ 18 »), then at the bar's right end the material's pencil (`parts_list_diagram:edit`, its box),
+« Calepinage… » (`parts_list_diagram:again`: its box again, on
+the settings it was computed with) and « Fermer » (`parts_list_diagram:close`); closed, it slides out
+to the right and the list is where it was; the 3D view stays beside it. The diagram (`diagram.rs`) draws the solver's solution for the
 group's instance with its settings (the document's, else the user's defaults), its rows in their
 group's order; **computed off the UI thread** (a thread on desktop, « Calcul du plan » and its
 spinner meanwhile, in the middle of the face;
 at once on the web for now, the kernel worker's later), **cached** per document under the key of
-its instance — the parts, the stock and its costs, the settings —, so a plan opened again for
+its instance — the parts, the stock and its costs, the settings —, so a diagram opened again for
 the same question is shown at once, and computed again when any of them changed. It shows:
 
 - **a summary**: the sheets or bars used per stock (« Panneau 2440 x 1220 × 2 », « Chute … »),
   the efficiency (the parts' area or length over the stock's), the offcuts kept (count, area or
   length), the cuts (count, length), the cost when every stock used has a price;
-- **each sheet or bar drawn** (`plan/draw.rs`, as OpenCutList's `cutlist_packing_worker.rb`
+- **each sheet or bar drawn** (`diagram/draw.rs`, as OpenCutList's `cutlist_packing_worker.rb`
   draws them), identical ones once with their count, **sorted by format** (the standard ones,
   the largest first, then the shelf's offcuts; the summary's lines in the same order), **at one
   scale**, the longest across the width, so that their proportions hold from one to the next.
@@ -201,7 +201,7 @@ the same question is shown at once, and computed again when any of them changed.
   hatched lightly, their sizes over them as a part's, in the faint ink;
 - **the saw's cuts** (a guillotine's or a bar's; none laid freely), at their kerf, one point at
   least, easy to hover (seven points across): the tree's cuts (`Cut::cuts`) and **the trims on
-  the origin's two sides**, the first in the way of the plan's first cuts (the tree's, else the
+  the origin's two sides**, the first in the way of the diagram's first cuts (the tree's, else the
   setting's), across the whole sheet, the second along what the first left; a cut reaching the
   far margin runs on to the sheet's edge. Hovered, a cut lights — grey a trim, rose a first cut,
   the accent the others — and its tip says what it is (« Coupe de rive », « Première coupe »,
@@ -210,17 +210,17 @@ the same question is shown at once, and computed again when any of them changed.
   offcut, its margin with it (`skraft-packing` joins the far margin to the offcuts that touch
   it); a cut is never made there;
 - a part hovered lights and **marks its own occurrence in the view** (on each identical sheet
-  drawn once): the copies of an item are alike to the solver, so they are dealt in the plan's
+  drawn once): the copies of an item are alike to the solver, so they are dealt in the diagram's
   order, sheet by sheet, the n-th piece of a row its n-th occurrence (`copies`, OpenCutList's
   `position_in_batch`); clicked, its box opens.
 
-**Laid freely** (« Rectangle »), a plan has no cut tree: neither offcuts kept nor cuts in its
-summary, none hatched. **Why**: its solver's plan is each sheet's placements only, the toolpaths
+**Laid freely** (« Rectangle »), a diagram has no cut tree: neither offcuts kept nor cuts in its
+summary, none hatched. **Why**: its solver's solution is each sheet's placements only, the toolpaths
 being the CAM's; its offcuts come with `skraft-packing`'s decision 0003, step 2.
 
 **A part's letter** (`Row::number`, `Row::letter`: A, B… Z, AA…) is its row's place in its group,
-in the order the rows come — the same on the plan and in the block's first column, « N° »,
-whatever the list's sort, where it is drawn on its colour on the plans (`plan::part_colors`).
+in the order the rows come — the same on the diagram and in the block's first column, « N° »,
+whatever the list's sort, where it is drawn on its colour on the diagrams (`diagram::part_colors`).
 
 
 
@@ -232,7 +232,7 @@ selects nothing.
 - **Selected, the selection's parts only**: each row its occurrences selected — picked at any
   depth, itself or an assembly above it (a level of the tree drop-up), or under an occurrence
   selected in the context edited (`selected_path`, `leads_to`) —, its quantity theirs, the groups,
-  totals and plans theirs; a line says so above the summary (« Pièces de la sélection
+  totals and diagrams theirs; a line says so above the summary (« Pièces de la sélection
   seulement »). A selection holding no part (a guide): the whole model. Built again when the
   selection changes (`selection_key`).
 - **A row clicked opens [the part's box](#a-parts-box)**, as its pencil, the pencil lit while
@@ -243,7 +243,7 @@ selects nothing.
 
 A part's or an assembly's box ([decision 0069](../decisions/0069-resource-editors-in-modal-boxes.md),
 `workspaces/common/dialogs/component.rs`), OpenCutList's « Propriétés de la pièce »: « Pièce ·
-Étagère » or « Assemblage · Caisson ». Opened from the parts list's rows and plans, the entity
+Étagère » or « Assemblage · Caisson ». Opened from the parts list's rows and diagrams, the entity
 info's « Modifier… » (`info:component_edit`) and the library (a double click, its menu's
 « Modifier »), on a component of the document but the model.
 

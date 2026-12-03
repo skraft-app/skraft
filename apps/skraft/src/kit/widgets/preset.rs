@@ -165,7 +165,7 @@ impl PresetMenu {
 }
 
 /// What an action box's `body` draws: the setting commanding the others, in its band (a cutting
-/// plan's type, [`ActionBox::command`]),
+/// diagram's type, [`ActionBox::command`]),
 /// or the settings of a tab.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum BoxPart {

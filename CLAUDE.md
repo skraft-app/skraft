@@ -32,7 +32,7 @@ A simple, intuitive 3D modeller on real solids: exact B-reps computed by the Sol
 (egui app). Also `control` (control protocol), `i18n`, `theme`; `apps/kernel-worker` (the
 kernel in a web worker), `apps/import` (a `.skp` or STEP file to a `.skraft` file),
 `apps/skraft-mcp` (MCP server over the control protocol), `apps/guide` (the user guide's
-scenarios, [docs/guide.md](docs/guide.md)). The cutting-plan solvers are a repository of their
+scenarios, [docs/guide.md](docs/guide.md)). The cutting solvers are a repository of their
 own, `skraft-packing`, pinned in `Cargo.toml` ([docs/model/packing.md](docs/model/packing.md)):
 work on them there, with its bench and its rules.
 

@@ -1,4 +1,4 @@
-//! The cutting plans' settings and the solver's instance of a group
+//! The cutting diagrams' settings and the solver's instance of a group
 //! (docs/decisions/0066-cutting-plans-in-the-parts-list.md): per group — its material and
 //! standard dimension —, kept in the document; the instance built from the cut list's group, the
 //! material's formats or lengths and prices, and the settings. The solver (`skraft-packing`)
@@ -28,14 +28,14 @@ fn tenths(mm: f64) -> Length {
 pub enum FirstCuts {
     #[default]
     Any,
-    /// Cuts along the sheet's width, side by side along its length: vertical on the plan.
+    /// Cuts along the sheet's width, side by side along its length: vertical on the diagram.
     AcrossLength,
     /// Cuts along the sheet's length, one above the other along its width: horizontal on the
-    /// plan.
+    /// diagram.
     AcrossWidth,
 }
 
-/// A format of the material, as the plan takes it: offered or not, how many when limited.
+/// A format of the material, as the solver takes it: offered or not, how many when limited.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct FormatUse {
     /// The format: a sheet's length × width, a bar's length (`[length, 0]`), mm.
@@ -68,9 +68,9 @@ pub enum Problem {
     Bars,
 }
 
-/// The corner of a sheet its plan is measured from, and drawn from (OpenCutList's
-/// `origin_corner`): the solver lays from its own corner, the plan drawn mirrored to put it
-/// there; a bar's, its side (left or right). Only the drawing: no plan is computed again.
+/// The corner of a sheet its diagram is measured from, and drawn from (OpenCutList's
+/// `origin_corner`): the solver lays from its own corner, the diagram drawn mirrored to put it
+/// there; a bar's, its side (left or right). Only the drawing: no solution is computed again.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Origin {
@@ -140,7 +140,7 @@ impl Default for Bars {
     }
 }
 
-/// A group's plan settings (decision 0063's criteria, decision 0067's problem type): mm. The
+/// A group's diagram settings (decision 0063's criteria, decision 0067's problem type): mm. The
 /// problem type, the common settings, each type's own — all kept, so that switching back finds
 /// them —, then the project's stock.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -156,9 +156,9 @@ pub struct CuttingSettings {
     pub margin: f64,
     pub guillotine: Guillotine,
     pub bars: Bars,
-    /// The corner the plan is drawn from.
+    /// The corner the diagram is drawn from.
     pub origin: Origin,
-    /// The material's formats (or lengths) as the plan takes them; one not listed is offered, as
+    /// The material's formats (or lengths) as the solver takes them; one not listed is offered, as
     /// many as needed.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub formats: Vec<FormatUse>,
@@ -227,7 +227,7 @@ fn same(a: StdDim, b: StdDim) -> bool {
 }
 
 impl Document {
-    /// The plan settings of the group of `material` at `dim`, when set.
+    /// The diagram settings of the group of `material` at `dim`, when set.
     pub fn cutting(&self, material: Id, dim: StdDim) -> Option<&CuttingSettings> {
         self.cutting.iter().find(|c| c.material == material && same(c.dim, dim)).map(|c| &c.settings)
     }
@@ -266,9 +266,9 @@ pub enum Instance {
     Bars { instance: skraft_packing::Instance<Linear>, rows: Vec<usize> },
 }
 
-/// Why a group has no plan.
+/// Why a group has no diagram.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum NoPlan {
+pub enum NoDiagram {
     /// Not a sheet's nor a profile's group.
     NotCut,
     /// No format nor offcut to cut from.
@@ -282,10 +282,10 @@ pub enum NoPlan {
 /// material's formats or lengths offered (as `settings` say), each costing its price per piece
 /// in hundredths of the currency, then the offcuts on the shelf, free; lengths in tenths of a
 /// millimetre. `tolerance`: the document's precision, the prices' lookup.
-pub fn instance(doc: &Document, group: &Group, settings: &CuttingSettings, tolerance: f64) -> Result<Instance, NoPlan> {
-    let GroupKind::Material { material, dim, .. } = &group.kind else { return Err(NoPlan::NotCut) };
-    let Ok(m) = doc.material(*material) else { return Err(NoPlan::NotCut) };
-    let Spec::Material { kind, rates, .. } = &m.spec else { return Err(NoPlan::NotCut) };
+pub fn instance(doc: &Document, group: &Group, settings: &CuttingSettings, tolerance: f64) -> Result<Instance, NoDiagram> {
+    let GroupKind::Material { material, dim, .. } = &group.kind else { return Err(NoDiagram::NotCut) };
+    let Ok(m) = doc.material(*material) else { return Err(NoDiagram::NotCut) };
+    let Spec::Material { kind, rates, .. } = &m.spec else { return Err(NoDiagram::NotCut) };
     let cut = group.cut.unwrap_or([0.0, 0.0]);
     // A format's price per piece, in hundredths: its price per mm³ at the key times its volume.
     let cents = |key: Std, then: Std, stock: [f64; 3]| -> Option<Cost> {
@@ -293,12 +293,12 @@ pub fn instance(doc: &Document, group: &Group, settings: &CuttingSettings, toler
         Some((per * stock[0] * stock[1] * stock[2] * 100.0).round() as Cost)
     };
     let mut rows = Vec::new();
-    let problem = problem_of(kind, settings.problem).ok_or(NoPlan::NotCut)?;
+    let problem = problem_of(kind, settings.problem).ok_or(NoDiagram::NotCut)?;
     match (kind, *dim, problem) {
         (MaterialSpec::Sheet { formats, directed, .. }, StdDim::Thickness(t), Problem::Guillotine | Problem::Rectangle) => {
             let mut items = Vec::new();
             for (k, r) in group.rows.iter().enumerate() {
-                let [l, w, _] = r.dims.ok_or(NoPlan::Pending)?;
+                let [l, w, _] = r.dims.ok_or(NoDiagram::Pending)?;
                 let copies = r.quantity() as u32;
                 items.push(RectItem { length: tenths(l + cut[0]), width: tenths(w + cut[1]), copies, rotate: !directed });
                 rows.push(k);
@@ -324,7 +324,7 @@ pub fn instance(doc: &Document, group: &Group, settings: &CuttingSettings, toler
                 offcut: true,
             }));
             if stock.is_empty() {
-                return Err(NoPlan::NoStock);
+                return Err(NoDiagram::NoStock);
             }
             if problem == Problem::Rectangle {
                 // No setting of its own yet: the solution leaving the largest offcut, as the
@@ -361,7 +361,7 @@ pub fn instance(doc: &Document, group: &Group, settings: &CuttingSettings, toler
         (MaterialSpec::Profile { .. } | MaterialSpec::Sheet { .. }, _, Problem::Bars) => {
             let mut items = Vec::new();
             for (k, r) in group.rows.iter().enumerate() {
-                let [l, _, _] = r.dims.ok_or(NoPlan::Pending)?;
+                let [l, _, _] = r.dims.ok_or(NoDiagram::Pending)?;
                 items.push(LinearItem { length: tenths(l + cut[0]), copies: r.quantity() as u32 });
                 rows.push(k);
             }
@@ -386,7 +386,7 @@ pub fn instance(doc: &Document, group: &Group, settings: &CuttingSettings, toler
                     .filter(|f| !f.off)
                     .map(|f| LinearStock { length: tenths(f.size[0]), copies: f.copies, cost: None, offcut: false })
                     .collect(),
-                _ => return Err(NoPlan::NotCut),
+                _ => return Err(NoDiagram::NotCut),
             };
             stock.extend(settings.offcuts.iter().map(|o| LinearStock {
                 length: tenths(o.size[0]),
@@ -395,7 +395,7 @@ pub fn instance(doc: &Document, group: &Group, settings: &CuttingSettings, toler
                 offcut: true,
             }));
             if stock.is_empty() {
-                return Err(NoPlan::NoStock);
+                return Err(NoDiagram::NoStock);
             }
             let instance = skraft_packing::Instance {
                 stock,
@@ -407,7 +407,7 @@ pub fn instance(doc: &Document, group: &Group, settings: &CuttingSettings, toler
             };
             Ok(Instance::Bars { instance, rows })
         }
-        _ => Err(NoPlan::NotCut),
+        _ => Err(NoDiagram::NotCut),
     }
 }
 
@@ -486,7 +486,7 @@ mod tests {
         skraft_packing::check(&rect, &solution).unwrap();
         assert_eq!(solution.bins.len(), 1);
         let none = CuttingSettings { problem: Problem::Bars, ..CuttingSettings::default() };
-        assert_eq!(instance_err(h.document(), &group, &none), Some(NoPlan::NoStock), "no length given");
+        assert_eq!(instance_err(h.document(), &group, &none), Some(NoDiagram::NoStock), "no length given");
         // The solver's solution: one sheet takes the three parts.
         let solution = skraft_packing::solve(&instance).unwrap();
         assert_eq!(solution.bins.len(), 1);
@@ -507,7 +507,7 @@ mod tests {
         let stock: Vec<_> = instance.stock.iter().map(|s| (s.length, s.width, s.copies, s.cost, s.offcut)).collect();
         assert_eq!(stock, [(24400, 12200, Some(2), None, false), (9000, 4000, Some(1), None, true)], "no price: the solver's default");
         assert!(instance.items.iter().all(|i| i.rotate), "no direction: turned at will");
-        // Every format off, no offcut: no plan.
+        // Every format off, no offcut: no diagram.
         let none = CuttingSettings {
             formats: vec![
                 FormatUse { size: [2500.0, 1250.0], off: true, copies: None },
@@ -515,7 +515,7 @@ mod tests {
             ],
             ..Default::default()
         };
-        assert_eq!(instance_err(h.document(), &group, &none), Some(NoPlan::NoStock));
+        assert_eq!(instance_err(h.document(), &group, &none), Some(NoDiagram::NoStock));
         // Kept by the document, per group, and by its file.
         let op = Operation::SetCutting { material: birch, dim: StdDim::Thickness(18.0), settings: Some(settings.clone()) };
         h.apply(op).unwrap();
@@ -553,7 +553,7 @@ mod tests {
         assert_eq!((read.problem, read.spacing, read.guillotine.stages), (Problem::Guillotine, 4.0, Some(3)));
     }
 
-    fn instance_err(doc: &Document, group: &Group, settings: &CuttingSettings) -> Option<NoPlan> {
+    fn instance_err(doc: &Document, group: &Group, settings: &CuttingSettings) -> Option<NoDiagram> {
         instance(doc, group, settings, 0.5).err()
     }
 }
