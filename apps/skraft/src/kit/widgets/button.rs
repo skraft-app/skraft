@@ -32,14 +32,21 @@ pub(crate) enum Confirm {
 }
 
 /// The buttons closing a modal box, from the right edge of the row they end: `ok`, filled with
-/// the selection's colour and clickable while `enabled`, then `cancel`. Published as
-/// `<handle>.ok` and `<handle>.cancel`. Enter and Esc stay the box's to answer.
+/// the selection's colour and clickable while `enabled`, then `cancel`. Tab reaches `cancel`
+/// first, as it reads left to right. Published as `<handle>.ok` and `<handle>.cancel`. Enter
+/// and Esc stay the box's to answer.
 pub(crate) fn confirm_buttons(ui: &mut egui::Ui, handle: &str, ok: String, enabled: bool, cancel: String) -> Option<Confirm> {
     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
         let fill = ui.visuals().selection.bg_fill;
-        let ok = ui.add_enabled(enabled, egui::Button::new(ok).fill(fill));
-        crate::kit::handles::publish_enabled(|| format!("{handle}.ok"), ok.rect, enabled);
+        let ok_button = || egui::Button::new(ok.as_str()).fill(fill);
+        // Tab follows the order widgets are added in: `ok`'s place is kept, measured in an
+        // invisible (so unfocusable) child, and `ok` put there after `cancel`.
+        let size = ui.new_child(egui::UiBuilder::new().invisible()).add(ok_button()).rect.size();
+        let (place, _) = ui.allocate_exact_size(size, egui::Sense::hover());
         let cancel = ui.button(cancel);
+        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(place));
+        let ok = child.add_enabled_ui(enabled, |ui| ui.put(place, ok_button())).inner;
+        crate::kit::handles::publish_enabled(|| format!("{handle}.ok"), ok.rect, enabled);
         crate::kit::handles::publish(|| format!("{handle}.cancel"), cancel.rect);
         if ok.clicked() {
             Some(Confirm::Ok)
@@ -614,4 +621,46 @@ fn ink_on(fill: egui::Color32) -> egui::Color32 {
     let l = egui::Rgba::from(fill);
     let luminance = 0.2126 * l.r() + 0.7152 * l.g() + 0.0722 * l.b();
     if luminance > 0.18 { egui::Color32::BLACK } else { egui::Color32::WHITE }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tab_reaches_cancel_before_ok() {
+        let ctx = egui::Context::default();
+        let field = egui::Id::unique("field");
+        let mut text = String::new();
+        let mut frame = || {
+            let tab = egui::Event::Key {
+                key: egui::Key::Tab,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            };
+            for events in [vec![tab], Vec::new()] {
+                let input = egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 200.0))),
+                    events,
+                    ..Default::default()
+                };
+                ctx.run_ui(input, |ui| {
+                    ui.add(egui::TextEdit::singleline(&mut text).id(field));
+                    ui.horizontal(|ui| confirm_buttons(ui, "box", "Créer".into(), true, "Annuler".into()));
+                })
+                .textures_delta
+                .clear();
+            }
+            let focused = ctx.memory(|m| m.focused()).expect("a widget has the focus");
+            ctx.read_response(focused).expect("the focused widget is drawn").rect
+        };
+        frame();
+        ctx.memory_mut(|m| m.request_focus(field));
+        let first = frame();
+        let second = frame();
+        assert!(first.right() < second.left(), "Tab goes left to right: {first:?} then {second:?}");
+        assert!(second.right() > 350.0, "ok stays against the right edge: {second:?}");
+    }
 }
