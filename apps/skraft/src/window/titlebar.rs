@@ -485,7 +485,9 @@ fn remote_mark(ui: &mut egui::Ui, mark: &RemoteMark, actions: &mut Vec<Action>) 
                 note: t!("titlebar.remote.copied_ping"),
             });
         }
-        // What an AI assistant's configuration takes to drive this app (the guide's advanced.md).
+        // What an AI assistant's configuration takes to drive this app (the guide's advanced.md);
+        // none on the web, which has no executable to start.
+        #[cfg(not(target_arch = "wasm32"))]
         if let Some(config) = crate::system::control::mcp_config()
             && crate::kit::widgets::MenuEntry::new(t!("titlebar.remote.copy_mcp")).show(ui)
         {
