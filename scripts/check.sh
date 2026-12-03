@@ -15,8 +15,8 @@
 #     --base <rev>   what the tree is compared with: by default, where the branch left main;
 #                    on main, origin/main (what is not pushed yet)
 #     --full         every check, whatever the diff
-#     --release      every check, the guide's translations held too (SKRAFT_GUIDE_STRICT):
-#                    before a version's tag
+#     --release      every check, the guide's translations held too (SKRAFT_GUIDE_STRICT),
+#                    and the web's crates compiled for wasm: before a version's tag
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
@@ -95,6 +95,10 @@ case "$scope" in
     step "clippy" cargo clippy --workspace --all-targets -- -D warnings
     if [ "$scope" = "release" ]; then
       step "the suite, translations held" env SKRAFT_GUIDE_STRICT=1 cargo nextest run --workspace
+      # The tag publishes the web too: its crates, those scripts/build-web.sh packages, must
+      # compile for wasm, which no other check builds (code gated on the target).
+      step "the web's crates, wasm" cargo check --lib --target wasm32-unknown-unknown \
+        -p skraft -p skraft-kernel-worker
     else
       step "the suite" cargo nextest run --workspace
     fi ;;
