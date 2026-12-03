@@ -2285,10 +2285,8 @@ cutting:
   first_vertical: "Vertical"
   first_vertical_tip: "The first cuts run along the sheet's width: strips as wide as the sheet"
   stage_order: "Stage sorting"
-  stage_order_none: "None"
-  stage_order_none_tip: "In the order the solver laid them"
   stage_order_size: "By decreasing size"
-  stage_order_size_tip: "At each stage, the largest strips and parts first, the offcuts last"
+  stage_order_size_tip: "At each stage, the largest strips and parts first, measured by their parts, the offcuts last"
   stage_order_density: "By decreasing density"
   stage_order_density_tip: "At each stage, the fullest strips first, the offcuts last"
   # The corner the diagram is measured and drawn from (a bar's: its end).

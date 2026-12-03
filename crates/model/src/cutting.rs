@@ -37,12 +37,12 @@ pub enum FirstCuts {
 }
 
 /// The order of the parts side by side at each stage of a sheet's cuts (OpenCutList's « levels
-/// sorting »), the offcuts last: as the solver laid them, the largest first or the densest.
+/// sorting », PackingSolver's criteria), the offcuts last: the largest first, OpenCutList's
+/// default, or the densest.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum StageOrder {
     #[default]
-    None,
     Size,
     Density,
 }
@@ -139,7 +139,7 @@ impl Default for Guillotine {
         Guillotine {
             stages: Some(3),
             first_cuts: FirstCuts::Any,
-            stage_order: StageOrder::None,
+            stage_order: StageOrder::Size,
             keep: Some([0.0, 0.0]),
             highlight_first_cuts: false,
         }
@@ -376,7 +376,6 @@ pub fn instance(doc: &Document, group: &Group, settings: &CuttingSettings, toler
                     // The first cuts the way asked, not skipped (issue #25).
                     skip_first_stage: false,
                     order: match settings.guillotine.stage_order {
-                        StageOrder::None => SolverStageOrder::Solver,
                         StageOrder::Size => SolverStageOrder::Size,
                         StageOrder::Density => SolverStageOrder::Density,
                     },
@@ -492,13 +491,13 @@ mod tests {
         let stock: Vec<_> = instance.stock.iter().map(|s| (s.length, s.width, s.copies, s.cost, s.offcut)).collect();
         assert_eq!(stock, [(24400, 12200, None, Some(5954), false), (25000, 12500, None, Some(6250), false)], "the formats sorted");
         assert_eq!((instance.spacing, instance.margin, instance.rules.stages, instance.keep), (32, 100, Some(3), Some((0, 0))));
-        // The levels as the solver laid them, unless asked; the setting written only when asked.
-        assert_eq!(instance.rules.order, SolverStageOrder::Solver);
+        // The levels by size, OpenCutList's default, not written; by density when asked.
+        assert_eq!(instance.rules.order, SolverStageOrder::Size);
         assert!(!serde_json::to_string(&settings).unwrap().contains("stage_order"));
-        let by_size =
-            CuttingSettings { guillotine: Guillotine { stage_order: StageOrder::Size, ..Guillotine::default() }, ..settings.clone() };
-        let Ok(Instance::Sheets { instance: sorted, .. }) = super::instance(h.document(), &group, &by_size, 0.5) else { panic!("sheets") };
-        assert_eq!(sorted.rules.order, SolverStageOrder::Size);
+        let dense =
+            CuttingSettings { guillotine: Guillotine { stage_order: StageOrder::Density, ..Guillotine::default() }, ..settings.clone() };
+        let Ok(Instance::Sheets { instance: sorted, .. }) = super::instance(h.document(), &group, &dense, 0.5) else { panic!("sheets") };
+        assert_eq!(sorted.rules.order, SolverStageOrder::Density);
         // Cut as « Barre », the same parts by their lengths on the bars given.
         let strips = CuttingSettings {
             problem: Problem::Bars,

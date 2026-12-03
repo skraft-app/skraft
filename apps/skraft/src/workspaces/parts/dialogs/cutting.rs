@@ -347,9 +347,8 @@ impl Dialog {
                         g.first_cuts = FIRST[k];
                     }
                     // OpenCutList's « Tri des niveaux ».
-                    const ORDER: [StageOrder; 3] = [StageOrder::None, StageOrder::Size, StageOrder::Density];
+                    const ORDER: [StageOrder; 2] = [StageOrder::Size, StageOrder::Density];
                     let order = [
-                        (t!("cutting.stage_order_none"), t!("cutting.stage_order_none_tip")),
                         (t!("cutting.stage_order_size"), t!("cutting.stage_order_size_tip")),
                         (t!("cutting.stage_order_density"), t!("cutting.stage_order_density_tip")),
                     ]

@@ -2491,10 +2491,8 @@ cutting:
   first_vertical: "Verticales"
   first_vertical_tip: "Les premières coupes suivent la largeur du panneau : des bandes aussi larges que lui"
   stage_order: "Tri des niveaux"
-  stage_order_none: "Aucun"
-  stage_order_none_tip: "Dans l'ordre où le calcul les a posés"
   stage_order_size: "Par taille décroissante"
-  stage_order_size_tip: "À chaque niveau, les bandes et les pièces les plus grandes d'abord, les chutes à la fin"
+  stage_order_size_tip: "À chaque niveau, les bandes et les pièces les plus grandes d'abord, mesurées par leurs pièces, les chutes à la fin"
   stage_order_density: "Par densité décroissante"
   stage_order_density_tip: "À chaque niveau, les bandes les plus remplies d'abord, les chutes à la fin"
   # The corner the diagram is measured and drawn from (a bar's: its end).
