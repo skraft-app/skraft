@@ -267,7 +267,9 @@ In `apps/skraft/src/kit/widgets.rs`:
   key, the keypad open), at least or exactly a size (its label cut with « … »: a view's subject
   in its row of fields). **`.small()`**, the mini button beside a title or under a list
   (« Purger », « Préréglages », « Aide », « + Ajouter une chute »): a smaller text (11 pt) and icon, its
-  height and side margins its own, the same in a card and in a modal box.
+  height and side margins its own, the same in a card and in a modal box. Its label painted by
+  the kit, 1 pt above egui's place (`TEXT_RISE`: egui's sets the letters low, under the
+  button's middle and its icon's), in its state's ink (on a band, the band's buttons').
 - **`bar_menu`**, a bar's menu button (the title bar's « Fichier », its remote control mark):
   frameless, lit while its menu is open (`menu_open`), its menu in the app's style.
 - **`pin_menu`**, the menus choosing what a bar shows (the ribbon's groups, the ▾ of the view
@@ -304,7 +306,7 @@ In `apps/skraft/src/kit/widgets.rs`:
   to the values behind the rows. **`choice_bar`**, the choice
   that commands a whole box, in its band: blocks of one width, each its icon and its label, the
   chosen one on the theme's dark (its text's ink in the dark theme), the blocks centred across
-  the box, its label before them.
+  the box, its label before them; their labels raised as a `TextButton`'s.
 - **A card's title bar** (`card.rs`): **`card_title`**, the band of a side panel's or the parts
   list's header, the title semibold at its left, cut with « … » before the tools laid from its
   right end (framed buttons on the cards' ground, as a block's title's). **`card_slide`**, a
@@ -324,7 +326,7 @@ In `apps/skraft/src/kit/widgets.rs`:
 - **A block of a list of groups** (`block.rs`): **`band_block`**, square cornered, framed on the cards' ground, a
   band of a colour, if any, down its left edge (a group's category), its title row on a fainter ground
   closed by a line in the outline's colour, then its body; its `BlockLook`: `Plain`, `Dimmed` (a group hidden: half opaque, its title
-  alone), `Strong` (its title row on the theme's dark, the title bar's ground and text, `style::title_bar_colors`: the block heading the others); the band against the title and the body, no gap; a button in a title on the cards' ground, the title's being a button's at rest (`style::buttons_on_band`, a modal box's band too); the parts
+  alone), `Strong` (its title row on the theme's dark, the title bar's ground and text, `style::title_bar_colors`: the block heading the others); the band against the title and the body, no gap; its title's right margin its top's and bottom's (a button at its right end as far from all three edges); a button in a title on the cards' ground, the title's being a button's at rest (`style::buttons_on_band`, a modal box's band too); the parts
   list's groups and summary ([Parts list](parts-list.md)).
 - **The choices among values listed** (`choice.rs`): **`ChoiceList`**, the one drop-down list,
   framed as the fields (their ground, their outline telling hovered and open, their height),

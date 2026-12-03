@@ -48,7 +48,9 @@ pub(crate) fn band_block(
         let shown = frame.show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.spacing_mut().item_spacing.y = 0.0;
-            let head = egui::Frame::new().fill(title_fill).inner_margin(egui::Margin::symmetric(8, 4)).show(ui, |ui| {
+            // A button at its right end as far from the edge as from the top and the bottom.
+            let margin = egui::Margin { left: 8, right: 4, top: 4, bottom: 4 };
+            let head = egui::Frame::new().fill(title_fill).inner_margin(margin).show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 if let Some(ink) = title_ink {
                     ui.visuals_mut().override_text_color = Some(ink);

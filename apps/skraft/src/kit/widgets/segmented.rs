@@ -172,7 +172,8 @@ pub(crate) fn choice_bar(
             egui::Image::new(icon.clone()).tint(ink).paint_at(ui, egui::Rect::from_center_size(at, egui::Vec2::splat(BAR_ICON)));
             x += lead;
         }
-        ui.painter_at(rect).galley(egui::pos2(x, rect.center().y - label.size().y / 2.0), label, ink);
+        let y = rect.center().y - label.size().y / 2.0 - super::button::TEXT_RISE;
+        ui.painter_at(rect).galley(egui::pos2(x, y), label, ink);
         if response.tip(s.tip.as_str()).clicked() && !s.selected && s.enabled {
             clicked = Some(i);
         }
