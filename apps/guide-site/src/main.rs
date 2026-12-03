@@ -46,6 +46,9 @@ struct Words {
     home: String,
     open_app: String,
     description: String,
+    /// The footer's links: the source code, the licence.
+    source: String,
+    license: String,
     /// The language's name in itself (« Français »).
     name: String,
 }
@@ -64,6 +67,8 @@ fn words(languages: &[String]) -> Vec<(String, Words)> {
                 home: t!("guide_site.home"),
                 open_app: t!("guide_site.open_app"),
                 description: t!("guide_site.description"),
+                source: t!("guide_site.source"),
+                license: t!("guide_site.license"),
                 name: skraft_i18n::locale_name(l),
             };
             (l.clone(), w)
@@ -356,7 +361,8 @@ fn contents_body(contents: &Contents, w: &Words) -> String {
 }
 
 /// A page of `language` around `body`: its header leads to the contents, to the same page in
-/// the other languages (`page`, if it has a name), and to the app; `menu`, if any, beside it.
+/// the other languages (`page`, if it has a name), and to the app; `menu`, if any, beside it;
+/// its footer to the home page (skraft.app), the source code and the licence.
 fn document(language: &str, all: &[(String, Words)], page: Option<&str>, title: &str, body: &str, menu: Option<&str>) -> String {
     let w = of(all, language);
     let site = w.title.clone();
@@ -388,6 +394,7 @@ fn document(language: &str, all: &[(String, Words)], page: Option<&str>, title: 
 <nav>{others}<a class="try" href="../../">{open_app} <span aria-hidden="true">→</span></a></nav>
 </header>
 {layout}
+<footer class="foot"><a href="{SITE}">skraft.app</a><a href="{REPOSITORY}">{source}</a><a href="{REPOSITORY}/blob/main/LICENSE">{license}</a></footer>
 </div>
 </body>
 </html>
@@ -397,6 +404,8 @@ fn document(language: &str, all: &[(String, Words)], page: Option<&str>, title: 
         wide = if menu.is_some() { " wide" } else { "" },
         site = escape(&site),
         open_app = escape(&w.open_app),
+        source = escape(&w.source),
+        license = escape(&w.license),
         layout = match menu {
             Some(menu) =>
                 format!("<div class=\"with-menu\">\n<main tabindex=\"-1\">\n{body}</main>\n{menu}</div>\n<script>{MENU_SCRIPT}</script>"),
@@ -404,6 +413,11 @@ fn document(language: &str, all: &[(String, Words)], page: Option<&str>, title: 
         },
     )
 }
+
+/// Skraft's home page: it sends the reader to their language.
+const SITE: &str = "https://skraft.app/";
+/// Skraft's source code.
+const REPOSITORY: &str = "https://github.com/skraft-app/skraft";
 
 /// The site into `out`; how many pages it has.
 fn write_site(guide: &Path, out: &Path) -> Result<usize, String> {
@@ -605,6 +619,11 @@ a:hover { color: var(--accent); }
 .bar .try { gap: 6px; background: var(--accent); color: var(--on-accent); font-weight: 600; }
 .bar .try:hover { color: var(--on-accent); filter: brightness(.93); }
 
+/* The footer: the sheet's bottom row, its rule above; the way out of the guide. */
+.foot { display: flex; flex-wrap: wrap; border-top: 1.5px solid var(--rule); font: 12px/1 var(--mono); }
+.foot a { padding: 11px 16px; border-right: 1px solid var(--rule); color: var(--soft); text-decoration: none; }
+.foot a:hover { background: var(--ink); color: var(--paper); }
+
 /* The page: a sheet, its frame and its hairline beside; the bar at its top, the text under. */
 .sheet {
   max-width: 860px;
@@ -681,6 +700,7 @@ h1 + h2 { border-top: 0; color: var(--soft); font: 12px/1.5 var(--mono); margin:
   .brand { padding: 8px 12px; font-size: 16px; }
   .brand img { width: 26px; height: 26px; }
   .bar nav a { padding: 0 10px; font-size: 13px; }
+  .foot a { padding: 11px 12px; }
   .sheet { margin: 14px 10px 24px; outline-offset: 4px; }
   .sheet main { padding: 18px 16px 22px; }
   /* The menu under the page. */
@@ -726,6 +746,11 @@ mod tests {
             for name in &names {
                 let html = std::fs::read_to_string(out.join(&language).join(format!("{name}.html"))).unwrap();
                 assert!(!html.contains(".md\""), "{language}/{name}: a link still to Markdown");
+                // Its footer leads out of the guide: the home page, the source code.
+                assert!(
+                    html.contains(&format!(r#"<a href="{SITE}">"#)) && html.contains(&format!(r#"<a href="{REPOSITORY}">"#)),
+                    "{language}/{name}: no footer"
+                );
                 // Every image it shows is there.
                 for part in html.split("src=\"../images/").skip(1) {
                     let file = &part[..part.find('"').unwrap()];
