@@ -247,7 +247,7 @@ call `apps/skraft-mcp`'s library (`run`), the app before anything of its own.
   `C:\Program Files\Skraft\skraft.exe` (or the zip's), the AppImage itself — with `--mcp`. In
   Claude Code: `claude mcp add skraft -- <that executable> --mcp`; from a checkout,
   `claude mcp add skraft -- <repository>/target/debug/skraft-mcp`. Connecting an agent, for the
-  user: the guide's [Pour aller plus loin](../guide/fr/advanced.md).
+  user: the guide's [Connecter un assistant d'IA](../guide/fr/ai-assistant.md).
 
 ## Several apps, and who did what
 
