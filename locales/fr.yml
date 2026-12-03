@@ -280,6 +280,8 @@ titlebar:
     on: "Pilotage distant actif sur %{address} — %{n} requête(s)"
     failed: "Pilotage distant impossible : %{error}"
     copy_ping: "Copier une commande de test"
+    # Their toasts, once copied.
+    copied_ping: "Commande de test copiée dans le presse-papiers"
     journal: "$t(menu.edit.journal)"
     retry: "Réessayer"
     stop: "Arrêter le pilotage distant"

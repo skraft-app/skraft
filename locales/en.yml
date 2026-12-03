@@ -241,6 +241,7 @@ titlebar:
     on: "Remote control on at %{address} — %{n} request(s)"
     failed: "Remote control unavailable: %{error}"
     copy_ping: "Copy a Test Command"
+    copied_ping: "Test command copied to the clipboard"
     journal: "$t(menu.edit.journal)"
     retry: "Retry"
     stop: "Stop Remote Control"

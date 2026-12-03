@@ -565,6 +565,10 @@ impl SkraftApp {
             Action::RemoteRetry => return self.set_remote(true),
             #[cfg(target_arch = "wasm32")]
             Action::RemoteRetry => return,
+            Action::Copy { text, note } => {
+                self.ctx.copy_text(text);
+                return self.toasts.push(Note::success(note));
+            }
             Action::Ribbon(change) => {
                 let w = self.workspace();
                 return self.prefs.ribbon.apply(change, w);
@@ -630,7 +634,8 @@ impl SkraftApp {
             | Action::ForgetRecent(_)
             | Action::QuickMove(..)
             | Action::QuickTool(_)
-            | Action::RemoteRetry => {}
+            | Action::RemoteRetry
+            | Action::Copy { .. } => {}
             // A body chosen in the navigator: its part opened.
             Action::SelectBody(path, body, toggle) => e.toggle_body(&path, body, toggle),
             Action::SelectBodyRange(path, bodies, add) => e.select_body_range(&path, &bodies, add),
