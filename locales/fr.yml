@@ -968,6 +968,7 @@ parts_list:
     no_stock: "Aucun format ni chute à débiter : donner des formats au matériau"
     pending: "Les dimensions des pièces sont en cours de calcul"
     not_cut: "Ce groupe ne se débite pas d'un stock"
+    not_enough_stock: "Le stock ne suffit pas pour toutes les pièces : en ajouter dans « Calepinage »"
     failed: "Pas de calepinage : %{error}"
     sheet: "Panneau"
     bar: "Barre"

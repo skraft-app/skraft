@@ -48,5 +48,5 @@ stock used and left, which a line of figures over the sheets could not hold.
 - The parts list's block table serves a bin's parts too (`pieces_block`), with handles of its own
   (`parts_list_diagram_row:<component>`…); `text_table` draws a table of texts the same way.
 - Parts not placed are counted (asked copies less those laid), but the solvers fail on a stock
-  too small (`NotEnoughStock`) rather than giving a partial solution: until
+  too small (`NotEnoughStock`, now said in words) rather than giving a partial solution: until
   they do, the block never shows.

@@ -181,7 +181,9 @@ group's order; **computed off the UI thread** (a thread on desktop, « Calcul du
 spinner meanwhile, in the middle of the face;
 in the solvers' web worker on the web, [0071](../decisions/0071-cutting-diagrams-in-a-web-worker-of-their-own.md)), **cached** per document under the key of
 its instance — the parts, the stock and its costs, the settings —, so a diagram opened again for
-the same question is shown at once, and computed again when any of them changed.
+the same question is shown at once, and computed again when any of them changed. A stock too
+small for every part is said in words (« Le stock ne suffit pas pour toutes les pièces… »): the
+solvers give no partial solution yet.
 
 **Thumbnails beside what is chosen** ([0072](../decisions/0072-cutting-diagram-thumbnails-and-one-bin-shown.md)):
 a column of tiles on the left (`kit::widgets::tile_outline`, the chosen one's outline in the

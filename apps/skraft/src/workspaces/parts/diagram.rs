@@ -290,6 +290,11 @@ pub fn show(
             let bars = Bars { instance, solution, rows, kept: linear::kept_offcuts(instance, solution) };
             browse(ui, &bars, ctx, sort, hovered, actions);
         }
+        // The stock fixed holds not every part: said as such (the solvers give no partial
+        // solution yet). The error comes as its name, from the thread or the web worker alike.
+        Solved::Failed(e) if *e == format!("{:?}", skraft_packing::PackingError::NotEnoughStock) => {
+            ui.weak(t!("parts_list.diagram.not_enough_stock"));
+        }
         Solved::Failed(e) => {
             ui.weak(t!("parts_list.diagram.failed", error = e));
         }
