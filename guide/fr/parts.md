@@ -100,16 +100,31 @@ groupe.
 
 ![Les réglages du calepinage des pièces de 18](../images/fr/parts-06-settings.png)
 
-« Calepinage », au pied des réglages, lance le calepinage, qui glisse par-dessus la liste. En tête, ce
-qu'il faut acheter : combien de panneaux ou de barres de chaque format, le rendement, les chutes
-gardées, les coupes et, si la matière a un prix, le coût. Puis chaque panneau ou barre, tous à
-la même échelle : d'abord les chutes de panneau ou de barre, puis les formats dans l'ordre de
-l'onglet « Matériau », chacun du plus rempli au moins rempli. Une petite croix marque
-l'origine, un cadre en pointillé ce que laisse la marge. Chaque pièce a la couleur de sa lettre,
-la même qu'à côté de la lettre dans la colonne « N° » ; ses cotes de débit longent les bords du
-côté de l'origine, à leur bout opposé, en rouge quand une surcote les change. Les chutes gardées
-sont hachurées, avec leurs cotes. Les panneaux identiques ne sont dessinés qu'une fois, avec leur
-nombre.
+« Calepinage », au pied des réglages, lance le calepinage, qui glisse par-dessus la liste. À
+gauche, une colonne de vignettes ; à droite, en grand, celle qui est choisie. Les flèches du
+clavier passent de l'une à l'autre quand la souris est sur le calepinage. Quand la liste est
+étroite, les vignettes passent en bandeau au-dessus.
+
+La première vignette, choisie à l'ouverture, est le « Récapitulatif » : le rendement et le nombre
+de panneaux ou de barres. En grand, il montre le « Stock » (pour chaque format et chaque chute :
+combien sont disponibles, utilisés et restants, « — » quand on en prend autant qu'il faut), puis
+le « Résultat » : le rendement, les chutes gardées, les coupes et, si la matière a un prix, le
+coût. Si le stock ne suffit pas pour toutes les pièces, le calepinage le dit : ajouter des
+formats ou des quantités dans ses réglages.
+
+Viennent ensuite les panneaux ou les barres : d'abord les chutes de panneau ou de barre, puis
+les formats dans l'ordre de l'onglet « Matériau », chacun du plus rempli au moins rempli. Les
+panneaux identiques n'ont qu'une vignette, avec leur nombre (« ×2 ») dans le coin ; sous chaque
+vignette, son numéro et son rendement. Tous sont à la même échelle, vignettes comme grand dessin :
+on voit d'un coup d'œil qu'une chute est plus petite qu'un panneau.
+
+En grand, le panneau a sa taille écrite à l'extérieur, le long des côtés de l'origine ; dessous,
+son format et son rendement, puis le tableau de ses « Pièces », avec leur quantité sur ce
+panneau. Une petite croix marque l'origine, un cadre en pointillé ce que laisse la marge. Chaque
+pièce a la couleur de sa lettre, la même qu'à côté de la lettre dans la colonne « N° » ; ses
+cotes de débit longent les bords du côté de l'origine, à leur bout opposé, en rouge quand une
+surcote les change. Les chutes gardées sont hachurées, avec leurs cotes. Survolée, une ligne du
+tableau éclaire ses pièces sur le panneau et dans la vue 3D.
 
 Les traits de scie sont dessinés à l'épaisseur de la lame : les deux coupes de rive du côté de
 l'origine, puis les coupes du calepinage. Survolé, un trait s'éclaire et dit ce qu'il est (« Coupe de
@@ -125,7 +140,7 @@ Le calepinage part des formats de la matière et de ses prix ([Les matières](ma
 calculé une fois : rouvert sans que ses pièces ni ses réglages aient changé, il s'affiche
 aussitôt.
 
-![Le calepinage des pièces de 18 : un panneau, ses pièces en couleur, ses chutes, ses coupes](../images/fr/parts-07-diagram.png)
+![Le calepinage des pièces de 18 : les vignettes à gauche, le panneau choisi en grand, ses pièces dessous](../images/fr/parts-07-diagram.png)
 
 ## Trier
 

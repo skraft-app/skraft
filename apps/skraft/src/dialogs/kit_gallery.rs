@@ -18,9 +18,9 @@ use crate::kit::widgets::{
     FormValue, IconButton, Keycaps, LabelButton, Look, MenuEntry, MenuFace, ModalBox, PinEvent, PinItem, PinMenu, PinTexts, PresetMenu,
     RENAMING, Segment, SizeEvent, SizeRow, SizeTexts, StdKey, TabStrip, TabsAlign, TabsGround, TextButton, Tick, TreeLine, badge,
     badge_button, band_block, bar_menu, card_slide, card_title, choice_bar, choice_field, choice_item, command_item, confirm_buttons,
-    cut_label, form, form_columns, framed_field, key_toggle, keycaps, keypad, linked_badge, linked_mark, live_area, live_field, live_link,
-    option_button, picture_badge, pin_list, pin_menu, rename_field, segmented, segmented_sized, size_input, size_list, start_rename,
-    std_attributes, tick, tree_line, tree_row, unpin_menu, warning, warning_box,
+    count_badge, cut_label, form, form_columns, framed_field, key_toggle, keycaps, keypad, linked_badge, linked_mark, live_area,
+    live_field, live_link, option_button, picture_badge, pin_list, pin_menu, rename_field, segmented, segmented_sized, size_input,
+    size_list, start_rename, std_attributes, tick, tile_outline, tree_line, tree_row, unpin_menu, warning, warning_box,
 };
 use crate::kit::{icons, overlay, search};
 
@@ -1083,6 +1083,28 @@ fn marks(ui: &mut egui::Ui, doc: Option<&Document>) {
                 let rect = picture(ui);
                 badge_button(ui, rect, egui::Align2::RIGHT_TOP, icons::CLOSE, 8.0, window_id().with("close"));
                 badge_button(ui, rect, egui::Align2::RIGHT_BOTTOM, icons::ROTATE, 10.0, window_id().with("turn"));
+            });
+        });
+    });
+    entry(ui, "tile_outline · count_badge", |ui| {
+        row(ui, |ui| {
+            let tile = |ui: &mut egui::Ui| {
+                let (rect, response) = ui.allocate_exact_size(egui::vec2(72.0, 48.0), egui::Sense::click());
+                paint_swatch(ui, rect.shrink(6.0), Some([92, 128, 160]), egui::Stroke::NONE);
+                (rect, response)
+            };
+            specimen(ui, 1, "tile_outline", |ui| {
+                let (rect, response) = tile(ui);
+                tile_outline(ui, rect, false, response.hovered());
+            });
+            specimen(ui, 1, "tile_outline · chosen", |ui| {
+                let (rect, _) = tile(ui);
+                tile_outline(ui, rect, true, false);
+            });
+            specimen(ui, 1, "count_badge", |ui| {
+                let (rect, response) = tile(ui);
+                tile_outline(ui, rect, false, response.hovered());
+                count_badge(ui, rect, 3, ui.visuals().weak_text_color());
             });
         });
     });

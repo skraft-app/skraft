@@ -1,7 +1,8 @@
 //! A group's cutting diagram (docs/decisions/0066-cutting-plans-in-the-parts-list.md): it slides
 //! over the parts list, as OpenCutList's; computed off the UI thread from the solver's instance
-//! of the group, cached under that instance; a summary, then each sheet or bar drawn, its parts
-//! by their letter, identical ones once with their count.
+//! of the group, cached under that instance; its summary's tile heading its sheets or bars as
+//! thumbnails, identical ones once with their count, beside the one chosen, drawn large, its
+//! parts by their letter and listed under it.
 
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
@@ -11,7 +12,7 @@ mod draw;
 
 use egui::{Sense, vec2};
 use skraft_i18n::t;
-use skraft_model::cutlist::{Group, GroupKind};
+use skraft_model::cutlist::{Group, GroupKind, Row};
 use skraft_model::cutting::{CuttingSettings, Instance, NoDiagram, Problem, instance};
 use skraft_model::{FastMap, Spec, Units};
 use skraft_packing::Solution;
@@ -21,6 +22,7 @@ use skraft_packing::sheet::rectangle::Rectangle;
 use skraft_packing::sheet::{Placement, RectItem, SheetStock};
 use skraft_tools::Editor;
 
+use super::table::{Cell, Sort};
 use crate::commands::Action;
 use crate::kit::style::Tip;
 use draw::{Frame, Kerf, Look, mm};
@@ -226,6 +228,7 @@ pub fn show(
     solutions: &mut Solutions,
     units: &Units,
     defaults: &CuttingSettings,
+    sort: &mut Sort,
     hovered: &mut Option<Vec<skraft_model::EntityPath>>,
     actions: &mut Vec<Action>,
 ) {
@@ -254,57 +257,569 @@ pub fn show(
         return;
     };
     let currency = doc.settings().currency.symbol().to_owned();
-    crate::kit::style::card_scroll_bar(ui);
-    egui::ScrollArea::vertical().id_salt("parts_list_diagram").auto_shrink(false).show(ui, |ui| match solved.as_ref() {
+    let ctx = Ctx { group: &ordered, units, settings: &settings, currency: &currency, lit: None };
+    match solved.as_ref() {
         Solved::Sheets { instance, solution, rows } => {
-            let laid: Vec<_> = solution.bins.iter().map(|s| (s.stock, s.placements())).collect();
-            let kept = guillotine::kept_offcuts(instance, solution);
-            let saw: Vec<Vec<SawCut>> = solution.bins.iter().map(|s| s.layout.cuts()).collect();
-            // Counted as drawn: the origin's trims, the tree's cuts.
-            let kerfs: Vec<Kerf> = solution
-                .bins
-                .iter()
-                .zip(&saw)
-                .flat_map(|(s, saw)| {
-                    let stock = &instance.stock[s.stock];
-                    draw::sheet_kerfs(saw, stock.length, stock.width, instance.margin, instance.spacing, settings.guillotine.first_cuts)
-                })
-                .collect();
-            let cuts = (kerfs.len(), kerfs.iter().map(|c| mm(c.length)).sum::<f64>());
             let sheets = Sheets {
                 stock: &instance.stock,
                 items: &instance.items,
-                laid,
-                kept: Some(kept),
-                cuts: Some(cuts),
-                saw: Some(saw),
+                rows,
+                laid: solution.bins.iter().map(|s| (s.stock, s.placements())).collect(),
+                kept: Some(guillotine::kept_offcuts(instance, solution)),
+                saw: Some(solution.bins.iter().map(|s| s.layout.cuts()).collect()),
                 spacing: instance.spacing,
                 margin: instance.margin,
             };
-            sheets.show(ui, &ordered, rows, units, &settings, &currency, hovered, actions)
+            browse(ui, &sheets, ctx, sort, hovered, actions);
         }
         // Laid freely: no cut tree, so neither cuts nor offcuts (`skraft-packing`'s decision 0003).
         Solved::Rectangle { instance, solution, rows } => {
-            let laid = solution.bins.iter().map(|s| (s.stock, s.layout.clone())).collect();
             let sheets = Sheets {
                 stock: &instance.stock,
                 items: &instance.items,
-                laid,
+                rows,
+                laid: solution.bins.iter().map(|s| (s.stock, s.layout.clone())).collect(),
                 kept: None,
-                cuts: None,
                 saw: None,
                 spacing: instance.spacing,
                 margin: instance.margin,
             };
-            sheets.show(ui, &ordered, rows, units, &settings, &currency, hovered, actions)
+            browse(ui, &sheets, ctx, sort, hovered, actions);
         }
         Solved::Bars { instance, solution, rows } => {
-            bars(ui, &ordered, instance, solution, rows, units, &settings, &currency, hovered, actions)
+            let bars = Bars { instance, solution, rows, kept: linear::kept_offcuts(instance, solution) };
+            browse(ui, &bars, ctx, sort, hovered, actions);
+        }
+        // The stock fixed holds not every part: said as such (the solvers give no partial
+        // solution yet). The error comes as its name, from the thread or the web worker alike.
+        Solved::Failed(e) if *e == format!("{:?}", skraft_packing::PackingError::NotEnoughStock) => {
+            ui.weak(t!("parts_list.diagram.not_enough_stock"));
         }
         Solved::Failed(e) => {
             ui.weak(t!("parts_list.diagram.failed", error = e));
         }
-    });
+    }
+}
+
+/// What a diagram draws with: its group (its rows in their order), the settings it was
+/// computed with, and the row hovered in its sheet's parts.
+struct Ctx<'a> {
+    group: &'a Group,
+    units: &'a Units,
+    settings: &'a CuttingSettings,
+    currency: &'a str,
+    /// The component of the row hovered under the sheet shown (the frame before): its pieces lit.
+    lit: Option<skraft_model::Id>,
+}
+
+/// A solution's bins, sheets or bars, as the diagram shows them.
+trait Bins {
+    /// How many the solution uses.
+    fn count(&self) -> usize;
+    /// Bin `k`'s stock: its length, its width (none: a bar), whether an offcut of the shelf.
+    fn stock(&self, k: usize) -> (i64, Option<i64>, bool);
+    /// The items laid on bin `k`, in its order.
+    fn items(&self, k: usize) -> Vec<usize>;
+    /// Each stock that may be used: its length, its width, whether an offcut, how many there
+    /// are (none: as many as needed).
+    fn stocks(&self) -> Vec<(i64, Option<i64>, bool, Option<u32>)>;
+    /// Which of them bin `k` is.
+    fn stock_of(&self, k: usize) -> usize;
+    /// How many copies of each item are asked.
+    fn item_copies(&self) -> Vec<u32>;
+    /// The parts' share of the stock used; none when none is.
+    fn total_efficiency(&self) -> Option<f64>;
+    /// The group's row of an item.
+    fn row(&self, item: usize) -> usize;
+    /// What tells identical bins apart.
+    fn signature(&self, k: usize) -> String;
+    /// The parts' share of bin `k`'s stock.
+    fn efficiency(&self, k: usize) -> f64;
+    /// The summary's figures after the stock used: the efficiency, the offcuts kept, the cuts,
+    /// the cost.
+    fn figures(&self, ctx: &Ctx) -> Vec<(String, String)>;
+    /// Bin `k` small, on its ground: its pieces in their colours.
+    fn thumb(&self, painter: &egui::Painter, look: &Look, frame: &Frame, ctx: &Ctx, k: usize);
+    /// Bin `k` drawn on its ground, its pieces and cuts hovered and clicked; `set`, the
+    /// identical bins it stands for, `copy` each piece's occurrence (`copies`).
+    #[allow(clippy::too_many_arguments)]
+    fn draw(
+        &self,
+        ui: &mut egui::Ui,
+        painter: &egui::Painter,
+        look: &Look,
+        frame: &Frame,
+        ctx: &Ctx,
+        set: &[usize],
+        copy: &[Vec<usize>],
+        hovered: &mut Option<Vec<skraft_model::EntityPath>>,
+        actions: &mut Vec<Action>,
+    );
+}
+
+/// The thumbnails' column, and under it the card too narrow for it: they go to a strip.
+const COLUMN: f32 = 112.0;
+const NARROW: f32 = 480.0;
+/// A thumbnail's picture's width for the longest stock, its margin within its tile, a bar's
+/// height in it (points).
+const THUMB: f32 = 96.0;
+const THUMB_PAD: f32 = 5.0;
+const THUMB_BAR: f32 = 8.0;
+/// The highest a thumbnail's picture goes: a sheet higher than long kept small.
+const THUMB_HIGH: f32 = 120.0;
+/// The room around the tables of the large column, on top and on the sides (points).
+const TABLE_PAD: f32 = 4.0;
+/// The room between the thumbnails and the sheet shown.
+const SPLIT: f32 = 12.0;
+
+/// A bin's name: « Panneau 2440 x 1220 », « Barre 2500 », « Chute … ».
+fn bin_name((length, width, offcut): (i64, Option<i64>, bool), units: &Units) -> String {
+    let what = match (offcut, width) {
+        (true, _) => t!("parts_list.diagram.offcut"),
+        (false, Some(_)) => t!("parts_list.diagram.sheet"),
+        (false, None) => t!("parts_list.diagram.bar"),
+    };
+    match width {
+        Some(w) => format!("{what} {} x {}", units.format(mm(length)), units.format(mm(w))),
+        None => format!("{what} {}", units.format(mm(length))),
+    }
+}
+
+/// A share as a percentage, `decimals` after the point.
+fn percent(share: f64, decimals: usize) -> String {
+    format!("{} %", skraft_i18n::number(&format!("{:.*}", decimals, share * 100.0)))
+}
+
+/// The diagram (docs/ui/parts-list.md#a-groups-cutting-diagram): its summary's tile, then the
+/// bins' thumbnails, identical ones once, in a column (a strip when the card is narrow) beside
+/// what is chosen, large: the summary, or a bin drawn, its parts listed under it; all the bins
+/// at one scale.
+fn browse(
+    ui: &mut egui::Ui,
+    bins: &dyn Bins,
+    mut ctx: Ctx,
+    sort: &mut Sort,
+    hovered: &mut Option<Vec<skraft_model::EntityPath>>,
+    actions: &mut Vec<Action>,
+) {
+    let sets = alike((0..bins.count()).map(|k| bins.signature(k)));
+    let copy = copies((0..bins.count()).map(|k| bins.items(k).into_iter()));
+    // What is chosen, per group, kept while the diagram is computed again: 0 the summary, then
+    // the bins; the summary when there are fewer.
+    let id = egui::Id::unique(("parts_list_diagram_bin", title(ctx.group, ctx.units)));
+    let lit_id = id.with("lit");
+    let mut chosen = ui.data(|d| d.get_temp::<usize>(id)).unwrap_or(0);
+    if chosen > sets.len() {
+        chosen = 0;
+    }
+    ctx.lit = ui.data(|d| d.get_temp::<Option<skraft_model::Id>>(lit_id)).flatten();
+    let whole = ui.available_rect_before_wrap();
+    // The arrows go from one to the next while the pointer is over the diagram, nothing typed.
+    let mut moved = false;
+    if ui.rect_contains_pointer(whole) && ui.memory(|m| m.focused().is_none()) {
+        let none = egui::Modifiers::NONE;
+        let (back, on) = ui.input_mut(|i| {
+            let back = i.consume_key(none, egui::Key::ArrowUp) | i.consume_key(none, egui::Key::ArrowLeft);
+            let on = i.consume_key(none, egui::Key::ArrowDown) | i.consume_key(none, egui::Key::ArrowRight);
+            (back, on)
+        });
+        let was = chosen;
+        if back {
+            chosen = chosen.saturating_sub(1);
+        }
+        if on {
+            chosen = (chosen + 1).min(sets.len());
+        }
+        moved = chosen != was;
+    }
+    let look = Look::of(ui);
+    let summary = Summary::of(bins, &ctx);
+    // One scale for every bin, the thumbnails' and the large one's: their proportions kept
+    // from one to the next, the longest across, the widest (a sheet higher than long too) at
+    // most as high as given.
+    let longest = (0..bins.count()).map(|k| bins.stock(k).0).max().unwrap_or(1).max(1);
+    let widest = (0..bins.count()).filter_map(|k| bins.stock(k).1).max();
+    let scale_for = |across: f32, high: f32| {
+        let fit = across / mm(longest) as f32;
+        widest.map_or(fit, |w| fit.min(high / mm(w) as f32))
+    };
+    let scale = scale_for(THUMB, THUMB_HIGH);
+    let inner = crate::kit::style::card_scroll_bar(ui);
+    let mut thumbs = |ui: &mut egui::Ui| {
+        let r = summary_tile(ui, &summary, &look, chosen == 0);
+        if r.clicked() {
+            chosen = 0;
+        }
+        if moved && chosen == 0 {
+            r.scroll_to_me(None);
+        }
+        for (i, set) in sets.iter().enumerate() {
+            let r = thumb(ui, bins, &ctx, &look, i, set, scale, chosen == i + 1);
+            if r.clicked() {
+                chosen = i + 1;
+            }
+            if moved && chosen == i + 1 {
+                r.scroll_to_me(None);
+            }
+        }
+    };
+    let strip = whole.width() < NARROW;
+    let detail_rect = if strip {
+        // The thumbnails in a strip on top, the sheet across the whole width.
+        egui::ScrollArea::horizontal().id_salt("parts_list_diagram_bins").show(ui, |ui| {
+            ui.spacing_mut().scroll = inner;
+            ui.horizontal_top(|ui| thumbs(ui));
+        });
+        ui.add_space(4.0);
+        let r = ui.available_rect_before_wrap();
+        ui.painter().hline(r.x_range(), r.top(), ui.visuals().widgets.noninteractive.bg_stroke);
+        r.with_min_y(r.top() + 6.0)
+    } else {
+        let column = egui::Rect::from_min_size(whole.min, vec2(COLUMN, whole.height()));
+        let mut left = ui.new_child(egui::UiBuilder::new().max_rect(column).layout(egui::Layout::top_down(egui::Align::Min)));
+        left.spacing_mut().scroll = inner;
+        egui::ScrollArea::vertical().id_salt("parts_list_diagram_bins").auto_shrink(false).show(&mut left, |ui| {
+            ui.spacing_mut().item_spacing.y = 6.0;
+            thumbs(ui)
+        });
+        let x = column.right() + SPLIT / 2.0;
+        ui.painter().vline(x, whole.y_range(), ui.visuals().widgets.noninteractive.bg_stroke);
+        whole.with_min_x(column.right() + SPLIT)
+    };
+    ui.advance_cursor_after_rect(whole);
+    ui.data_mut(|d| d.insert_temp(id, chosen));
+    let mut right = ui.new_child(egui::UiBuilder::new().max_rect(detail_rect).layout(egui::Layout::top_down(egui::Align::Min)));
+    // Across the column, the widest seen whole with its name under it.
+    let side = draw::STOCK_DIMS;
+    let large = scale_for((detail_rect.width() - 2.0 * side).max(100.0), (detail_rect.height() - 48.0 - side).max(120.0));
+    let lit = egui::ScrollArea::vertical()
+        .id_salt(("parts_list_diagram", chosen))
+        .auto_shrink(false)
+        .show(&mut right, |ui| match chosen {
+            0 => {
+                summary.show(ui, &ctx);
+                None
+            }
+            i => detail(ui, bins, &ctx, &look, &sets[i - 1], &copy, large, sort, hovered, actions),
+        })
+        .inner;
+    ui.data_mut(|d| d.insert_temp(lit_id, lit));
+}
+
+/// The diagram's summary, as OpenCutList's: the stock, each format or offcut available, how
+/// many used and left; the figures; the parts the stock could not hold.
+struct Summary {
+    /// Each stock's name, how many there are (none: as many as needed), how many used.
+    stock: Vec<(String, Option<u32>, usize)>,
+    figures: Vec<(String, String)>,
+    /// The parts' efficiency, and how many bins.
+    efficiency: Option<f64>,
+    bins: usize,
+    sheets: bool,
+    /// Each part not placed, its row and how many.
+    unplaced: Vec<(usize, usize)>,
+}
+
+impl Summary {
+    fn of(bins: &dyn Bins, ctx: &Ctx) -> Summary {
+        let mut used = vec![0usize; bins.stocks().len()];
+        for k in 0..bins.count() {
+            used[bins.stock_of(k)] += 1;
+        }
+        let stock = bins
+            .stocks()
+            .into_iter()
+            .zip(used)
+            .map(|((l, w, offcut, copies), n)| (bin_name((l, w, offcut), ctx.units), copies, n))
+            .collect();
+        // Each item's copies less those laid, by row.
+        let mut left: Vec<i64> = bins.item_copies().into_iter().map(i64::from).collect();
+        for k in 0..bins.count() {
+            for item in bins.items(k) {
+                left[item] -= 1;
+            }
+        }
+        let mut unplaced: Vec<(usize, usize)> = Vec::new();
+        for (item, n) in left.into_iter().enumerate().filter(|(_, n)| *n > 0) {
+            let row = bins.row(item);
+            match unplaced.iter_mut().find(|(r, _)| *r == row) {
+                Some((_, m)) => *m += n as usize,
+                None => unplaced.push((row, n as usize)),
+            }
+        }
+        Summary {
+            stock,
+            figures: bins.figures(ctx),
+            efficiency: bins.total_efficiency(),
+            bins: bins.count(),
+            sheets: bins.stocks().first().is_some_and(|s| s.1.is_some()),
+            unplaced,
+        }
+    }
+
+    /// In the large column: its blocks, the stock, the figures, the parts not placed.
+    fn show(&self, ui: &mut egui::Ui, ctx: &Ctx) {
+        let margin = egui::Margin::symmetric(TABLE_PAD as i8, 0);
+        let bold = |ui: &egui::Ui, text: String| {
+            let size = egui::TextStyle::Body.resolve(ui.style()).size;
+            egui::RichText::new(text).font(crate::kit::style::semibold(size))
+        };
+        egui::Frame::NONE.inner_margin(margin).show(ui, |ui| {
+            ui.add_space(TABLE_PAD);
+            let r = crate::kit::widgets::band_block(
+                ui,
+                None,
+                crate::kit::widgets::BlockLook::Plain,
+                |ui| {
+                    ui.label(bold(ui, t!("parts_list.diagram.stock")));
+                },
+                |ui| {
+                    let headers = [
+                        t!("parts_list.diagram.format"),
+                        t!("parts_list.diagram.available"),
+                        t!("parts_list.diagram.used"),
+                        t!("parts_list.diagram.left"),
+                    ];
+                    let count = |c: Option<u32>, f: &dyn Fn(u32) -> String| c.map_or_else(|| "—".to_owned(), f);
+                    let rows: Vec<Vec<Cell>> = self
+                        .stock
+                        .iter()
+                        .map(|(name, copies, used)| {
+                            let weak = *used == 0;
+                            vec![
+                                Cell { text: name.clone(), weak },
+                                Cell { text: count(*copies, &|c| c.to_string()), weak },
+                                Cell { text: used.to_string(), weak },
+                                Cell { text: count(*copies, &|c| (c as usize).saturating_sub(*used).to_string()), weak },
+                            ]
+                        })
+                        .collect();
+                    super::table::text_table(ui, "parts_list_diagram_stock", ctx.units, &headers, &rows);
+                },
+            );
+            crate::kit::handles::publish(|| "parts_list_diagram_stock".to_owned(), r.rect);
+            ui.add_space(10.0);
+            let r = crate::kit::widgets::band_block(
+                ui,
+                None,
+                crate::kit::widgets::BlockLook::Plain,
+                |ui| {
+                    ui.label(bold(ui, t!("parts_list.diagram.result")));
+                },
+                |ui| {
+                    let rows: Vec<Vec<Cell>> = self
+                        .figures
+                        .iter()
+                        .map(|(label, value)| vec![Cell { text: label.clone(), weak: true }, Cell { text: value.clone(), weak: false }])
+                        .collect();
+                    super::table::text_table(ui, "parts_list_diagram_figures", ctx.units, &[String::new(), String::new()], &rows);
+                },
+            );
+            crate::kit::handles::publish(|| "parts_list_diagram_figures".to_owned(), r.rect);
+            if !self.unplaced.is_empty() {
+                ui.add_space(10.0);
+                let error = ui.visuals().error_fg_color;
+                crate::kit::widgets::band_block(
+                    ui,
+                    Some(error),
+                    crate::kit::widgets::BlockLook::Plain,
+                    |ui| {
+                        ui.label(bold(ui, t!("parts_list.diagram.unplaced")).color(error));
+                    },
+                    |ui| {
+                        let headers = [t!("parts_list.column.name"), t!("parts_list.column.quantity")];
+                        let rows: Vec<Vec<Cell>> = self
+                            .unplaced
+                            .iter()
+                            .map(|(row, n)| {
+                                let row = &ctx.group.rows[*row];
+                                let name = format!("{} · {}", row.letter(), row.name);
+                                vec![Cell { text: name, weak: false }, Cell { text: n.to_string(), weak: false }]
+                            })
+                            .collect();
+                        super::table::text_table(ui, "parts_list_diagram_unplaced", ctx.units, &headers, &rows);
+                    },
+                );
+            }
+        });
+    }
+}
+
+/// The summary's tile, heading the thumbnails: the efficiency, how many bins, « Récapitulatif »
+/// under it (in the error's colour when parts could not be placed).
+fn summary_tile(ui: &mut egui::Ui, summary: &Summary, look: &Look, chosen: bool) -> egui::Response {
+    let small = egui::TextStyle::Small.resolve(ui.style());
+    let tile = vec2(THUMB + 2.0 * THUMB_PAD, 52.0);
+    let (rect, response) = ui.allocate_exact_size(tile + vec2(0.0, small.size + 4.0), Sense::click());
+    let tile = egui::Rect::from_min_size(rect.min, tile);
+    if ui.is_rect_visible(rect) {
+        let painter = ui.painter();
+        let big = crate::kit::style::semibold(18.0);
+        let efficiency = summary.efficiency.map_or_else(|| "—".to_owned(), |e| percent(e, 1));
+        painter.text(tile.center() - vec2(0.0, 8.0), egui::Align2::CENTER_CENTER, efficiency, big, look.strong);
+        let count = if summary.sheets {
+            skraft_i18n::tp!("parts_list.diagram.sheets", summary.bins)
+        } else {
+            skraft_i18n::tp!("parts_list.diagram.bars", summary.bins)
+        };
+        painter.text(tile.center() + vec2(0.0, 12.0), egui::Align2::CENTER_CENTER, count, small.clone(), look.weak);
+        crate::kit::widgets::tile_outline(ui, tile, chosen, response.hovered());
+        let ink = if !summary.unplaced.is_empty() {
+            look.error
+        } else if chosen {
+            look.strong
+        } else {
+            look.weak
+        };
+        let at = egui::pos2(tile.center().x, tile.bottom() + 2.0);
+        ui.painter().text(at, egui::Align2::CENTER_TOP, t!("parts_list.summary"), small, ink);
+    }
+    crate::kit::handles::publish(|| "parts_list_diagram_summary".to_owned(), tile);
+    response.on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
+/// The `i`-th thumbnail, of the bins `set` (identical ones, their count on its corner), at
+/// `scale` (one for all: their sizes compare), its number and efficiency under it.
+#[allow(clippy::too_many_arguments)]
+fn thumb(ui: &mut egui::Ui, bins: &dyn Bins, ctx: &Ctx, look: &Look, i: usize, set: &[usize], scale: f32, chosen: bool) -> egui::Response {
+    let k = set[0];
+    let stock = bins.stock(k);
+    let (length, width, _) = stock;
+    let picture = vec2(mm(length) as f32 * scale, width.map_or(THUMB_BAR, |w| mm(w) as f32 * scale));
+    let tile = vec2(THUMB + 2.0 * THUMB_PAD, picture.y.max(THUMB_BAR) + 2.0 * THUMB_PAD);
+    let small = egui::TextStyle::Small.resolve(ui.style());
+    let caption = small.size + 4.0;
+    let (rect, response) = ui.allocate_exact_size(tile + vec2(0.0, caption), Sense::click());
+    let tile = egui::Rect::from_min_size(rect.min, tile);
+    if ui.is_rect_visible(rect) {
+        let r = egui::Rect::from_center_size(tile.center(), picture);
+        let painter = ui.painter_at(tile);
+        painter.rect_filled(r, 0.0, look.ground);
+        let frame = Frame { rect: r, scale, length, width, origin: ctx.settings.origin };
+        bins.thumb(&painter, look, &frame, ctx, k);
+        painter.rect_stroke(r, 0.0, egui::Stroke::new(1.0, look.weak), egui::StrokeKind::Outside);
+        crate::kit::widgets::tile_outline(ui, tile, chosen, response.hovered());
+        if set.len() > 1 {
+            crate::kit::widgets::count_badge(ui, tile, set.len() as u64, look.weak);
+        }
+        let text = format!("{} · {}", i + 1, percent(bins.efficiency(k), 0));
+        let ink = if chosen { look.strong } else { look.weak };
+        let at = egui::pos2(tile.center().x, tile.bottom() + 2.0);
+        ui.painter().text(at, egui::Align2::CENTER_TOP, text, small, ink);
+    }
+    crate::kit::handles::publish(|| format!("parts_list_diagram_bin:{i}"), tile);
+    response.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(bin_name(stock, ctx.units))
+}
+
+/// The bins `set` chosen, drawn large at `scale` (the diagram's), centred across the column,
+/// its name, count and efficiency under it, its parts listed under them. The component of the row hovered there.
+#[allow(clippy::too_many_arguments)]
+fn detail(
+    ui: &mut egui::Ui,
+    bins: &dyn Bins,
+    ctx: &Ctx,
+    look: &Look,
+    set: &[usize],
+    copy: &[Vec<usize>],
+    scale: f32,
+    sort: &mut Sort,
+    hovered: &mut Option<Vec<skraft_model::EntityPath>>,
+    actions: &mut Vec<Action>,
+) -> Option<skraft_model::Id> {
+    let k = set[0];
+    let stock = bins.stock(k);
+    let (length, width, _) = stock;
+    let size = vec2(mm(length) as f32 * scale, width.map_or(BAR, |w| mm(w) as f32 * scale));
+    let under = if width.is_none() { BAR_DIMS } else { 0.0 };
+    // Across the column, centred, its size outside it on the origin's sides: the same room on
+    // both sides, the parts' table and the caption within it too.
+    let side = draw::STOCK_DIMS;
+    let below = width.is_some() && ctx.settings.origin.bottom();
+    let (above, beneath) = if below { (4.0, side) } else { (side, 4.0) };
+    let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), above + size.y + under + beneath), Sense::hover());
+    let rect = egui::Rect::from_min_size(egui::pos2(row.center().x - size.x / 2.0, row.top() + above), size);
+    let frame = Frame { rect, scale, length, width, origin: ctx.settings.origin };
+    let painter = ui.painter_at(row);
+    painter.rect_filled(rect, 0.0, look.ground);
+    painter.rect_stroke(rect, 0.0, egui::Stroke::new(1.0, look.ink), egui::StrokeKind::Outside);
+    bins.draw(ui, &painter, look, &frame, ctx, set, copy, hovered, actions);
+    draw::origin_mark(&painter, look, &frame);
+    let width_text = width.map(|w| dim(ctx.units, w));
+    draw::stock_size(&painter, look, &frame, &dim(ctx.units, length), width_text.as_deref());
+    let area = rect;
+    crate::kit::handles::publish(|| "parts_list_diagram_shown".to_owned(), area);
+    // Under it, across the column: its name and count at the left, its efficiency at the right;
+    // one under the other when both do not fit.
+    let n = set.len();
+    let name = bin_name(stock, ctx.units);
+    let name = if n > 1 { format!("{name} · × {n}") } else { name };
+    let efficiency = format!("{} {}", t!("parts_list.diagram.efficiency"), percent(bins.efficiency(k), 1));
+    let body = egui::TextStyle::Body.resolve(ui.style());
+    let strong = crate::kit::style::semibold(body.size);
+    let name_job = ui.painter().layout_no_wrap(name.clone(), strong.clone(), look.strong);
+    let efficiency_job = ui.painter().layout_no_wrap(efficiency.clone(), body, look.weak);
+    let room = ui.available_width() - 2.0 * side;
+    let name = egui::Label::new(egui::RichText::new(name).font(strong)).selectable(false).truncate();
+    let efficiency = egui::Label::new(egui::RichText::new(efficiency).weak()).selectable(false);
+    if name_job.size().x + efficiency_job.size().x + 16.0 <= room {
+        ui.horizontal(|ui| {
+            ui.add_space(side);
+            ui.add(name);
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.add_space(side);
+                ui.add(efficiency);
+            });
+        });
+    } else {
+        ui.horizontal(|ui| {
+            ui.add_space(side);
+            ui.add(name);
+        });
+        ui.horizontal(|ui| {
+            ui.add_space(side);
+            ui.add(efficiency);
+        });
+    }
+    ui.add_space(12.0);
+    let margin = egui::Margin::symmetric(TABLE_PAD as i8, 0);
+    egui::Frame::NONE.inner_margin(margin).show(ui, |ui| pieces(ui, bins, ctx, set, copy, sort, hovered, actions)).inner
+}
+
+/// The parts of the bins `set`, a row per part, its quantity on one of them; hovered, its pieces
+/// on them all marked in the view. The component of the row hovered.
+#[allow(clippy::too_many_arguments)]
+fn pieces(
+    ui: &mut egui::Ui,
+    bins: &dyn Bins,
+    ctx: &Ctx,
+    set: &[usize],
+    copy: &[Vec<usize>],
+    sort: &mut Sort,
+    hovered: &mut Option<Vec<skraft_model::EntityPath>>,
+    actions: &mut Vec<Action>,
+) -> Option<skraft_model::Id> {
+    let k = set[0];
+    let mut group = ctx.group.clone();
+    group.rows.clear();
+    let mut marks: Vec<(skraft_model::Id, Vec<skraft_model::EntityPath>)> = Vec::new();
+    for (j, item) in bins.items(k).into_iter().enumerate() {
+        let row = &ctx.group.rows[bins.row(item)];
+        let i = match group.rows.iter().position(|r| r.component == row.component) {
+            Some(i) => i,
+            None => {
+                group.rows.push(Row { paths: Vec::new(), ..row.clone() });
+                marks.push((row.component, Vec::new()));
+                group.rows.len() - 1
+            }
+        };
+        if let Some(p) = row.paths.get(copy[k][j]) {
+            group.rows[i].paths.push(p.clone());
+        }
+        marks[i].1.extend(set.iter().filter_map(|s| row.paths.get(copy[*s][j]).cloned()));
+    }
+    super::table::sort(&mut group.rows, *sort);
+    let marks = |r: &Row| marks.iter().find(|(c, _)| *c == r.component).map(|(_, m)| m.clone()).unwrap_or_default();
+    super::table::pieces_block(ui, &group, &t!("parts_list.diagram.pieces"), ctx.units, sort, &marks, hovered, actions)
 }
 
 /// « Calcul du calepinage » and its spinner, in the middle of the face.
@@ -359,158 +874,176 @@ fn copies<I: Iterator<Item = usize>>(stocks: impl Iterator<Item = I>) -> Vec<Vec
         .collect()
 }
 
-/// A line of the summary.
-fn line(ui: &mut egui::Ui, label: String, value: String) {
-    ui.label(egui::RichText::new(label).weak());
-    ui.label(value);
-    ui.end_row();
-}
-
 /// The solution's cost when every stock used has a price: hundredths of the currency.
 fn money(cents: i64, currency: &str) -> String {
     format!("{} {currency}", skraft_i18n::number(&format!("{:.2}", cents as f64 / 100.0)))
 }
 
 /// Sheets laid, by a guillotine solution or freely: each its stock and its pieces; the offcuts
-/// kept, the cuts (how many, their length in mm) and each sheet's cuts, when the solution knows
-/// them.
+/// kept and each sheet's cuts, when the solution knows them.
 struct Sheets<'a> {
     stock: &'a [SheetStock],
     items: &'a [RectItem],
+    /// The group's row of each item.
+    rows: &'a [usize],
     laid: Vec<(usize, Vec<Placement>)>,
     kept: Option<Vec<Offcut>>,
-    cuts: Option<(usize, f64)>,
     saw: Option<Vec<Vec<SawCut>>>,
     spacing: i64,
     margin: i64,
 }
 
 impl Sheets<'_> {
-    #[allow(clippy::too_many_arguments)]
-    fn show(
+    /// Sheet `k`'s cuts as drawn: the origin's trims, the tree's cuts.
+    fn kerfs(&self, k: usize, settings: &CuttingSettings) -> Option<Vec<Kerf>> {
+        let saw = self.saw.as_ref()?;
+        let stock = &self.stock[self.laid[k].0];
+        Some(draw::sheet_kerfs(&saw[k], stock.length, stock.width, self.margin, self.spacing, settings.guillotine.first_cuts))
+    }
+}
+
+/// An area in mm².
+fn area(l: i64, w: i64) -> f64 {
+    mm(l) * mm(w)
+}
+
+impl Bins for Sheets<'_> {
+    fn count(&self) -> usize {
+        self.laid.len()
+    }
+
+    fn stock(&self, k: usize) -> (i64, Option<i64>, bool) {
+        let s = &self.stock[self.laid[k].0];
+        (s.length, Some(s.width), s.offcut)
+    }
+
+    fn items(&self, k: usize) -> Vec<usize> {
+        self.laid[k].1.iter().map(|p| p.item).collect()
+    }
+
+    fn stocks(&self) -> Vec<(i64, Option<i64>, bool, Option<u32>)> {
+        self.stock.iter().map(|s| (s.length, Some(s.width), s.offcut, s.copies)).collect()
+    }
+
+    fn stock_of(&self, k: usize) -> usize {
+        self.laid[k].0
+    }
+
+    fn item_copies(&self) -> Vec<u32> {
+        self.items.iter().map(|i| i.copies).collect()
+    }
+
+    fn total_efficiency(&self) -> Option<f64> {
+        let stock: f64 = self.laid.iter().map(|(s, _)| area(self.stock[*s].length, self.stock[*s].width)).sum();
+        let parts: f64 = self.laid.iter().flat_map(|(_, p)| p).map(|p| area(self.items[p.item].length, self.items[p.item].width)).sum();
+        (stock > 0.0).then(|| parts / stock)
+    }
+
+    fn row(&self, item: usize) -> usize {
+        self.rows[item]
+    }
+
+    fn signature(&self, k: usize) -> String {
+        let (s, placements) = &self.laid[k];
+        format!("{s}:{placements:?}")
+    }
+
+    fn efficiency(&self, k: usize) -> f64 {
+        let (s, placements) = &self.laid[k];
+        let parts: f64 = placements.iter().map(|p| area(self.items[p.item].length, self.items[p.item].width)).sum();
+        parts / area(self.stock[*s].length, self.stock[*s].width).max(1.0)
+    }
+
+    fn figures(&self, ctx: &Ctx) -> Vec<(String, String)> {
+        let mut out = Vec::new();
+        let stock_area: f64 = self.laid.iter().map(|(s, _)| area(self.stock[*s].length, self.stock[*s].width)).sum();
+        let parts_area: f64 =
+            self.laid.iter().flat_map(|(_, p)| p).map(|p| area(self.items[p.item].length, self.items[p.item].width)).sum();
+        if stock_area > 0.0 {
+            out.push((t!("parts_list.diagram.efficiency"), percent(parts_area / stock_area, 1)));
+        }
+        if let Some(kept) = &self.kept {
+            let kept_area: f64 = kept.iter().map(|o| area(o.length, o.width)).sum::<f64>() / 1e6;
+            out.push((t!("parts_list.diagram.kept"), format!("{} · {} m²", kept.len(), skraft_i18n::number(&format!("{kept_area:.2}")))));
+        }
+        // Counted as drawn: the origin's trims, the tree's cuts.
+        if self.saw.is_some() {
+            let kerfs: Vec<Kerf> = (0..self.count()).flat_map(|k| self.kerfs(k, ctx.settings).unwrap_or_default()).collect();
+            let metres = kerfs.iter().map(|c| mm(c.length)).sum::<f64>() / 1000.0;
+            out.push((t!("parts_list.diagram.cuts"), format!("{} · {} m", kerfs.len(), skraft_i18n::number(&format!("{metres:.2}")))));
+        }
+        // An offcut of the shelf is free; a format without a price, no cost at all.
+        let cost: Option<i64> = self.laid.iter().map(|(s, _)| if self.stock[*s].offcut { Some(0) } else { self.stock[*s].cost }).sum();
+        if let Some(c) = cost {
+            out.push((t!("parts_list.diagram.cost"), money(c, ctx.currency)));
+        }
+        out
+    }
+
+    fn thumb(&self, painter: &egui::Painter, look: &Look, frame: &Frame, ctx: &Ctx, k: usize) {
+        for p in &self.laid[k].1 {
+            let (l, w) = self.items[p.item].size(p.turned);
+            let (fill, outline) = look.part(ctx.group.rows[self.rows[p.item]].number);
+            painter.rect(frame.rect(p.x, p.y, l, w), 0.0, fill, egui::Stroke::new(0.5, outline), egui::StrokeKind::Inside);
+        }
+    }
+
+    fn draw(
         &self,
         ui: &mut egui::Ui,
-        group: &Group,
-        rows: &[usize],
-        units: &Units,
-        settings: &CuttingSettings,
-        currency: &str,
+        painter: &egui::Painter,
+        look: &Look,
+        frame: &Frame,
+        ctx: &Ctx,
+        set: &[usize],
+        copy: &[Vec<usize>],
         hovered: &mut Option<Vec<skraft_model::EntityPath>>,
         actions: &mut Vec<Action>,
     ) {
-        let Sheets { stock, items, laid, kept, cuts, .. } = self;
-        // The summary: the sheets per stock, the efficiency, the offcuts kept, the cuts, the cost.
-        let area = |l: i64, w: i64| mm(l) * mm(w);
-        let mut per_stock: Vec<(usize, usize)> = Vec::new();
-        for (s, _) in laid {
-            match per_stock.iter_mut().find(|(k, _)| k == s) {
-                Some((_, n)) => *n += 1,
-                None => per_stock.push((*s, 1)),
+        let k = set[0];
+        let units = ctx.units;
+        let origin = ctx.settings.origin;
+        let cut = ctx.group.cut.unwrap_or([0.0, 0.0]);
+        draw::trim_frame(painter, look, frame, self.margin);
+        // The kept offcuts, hatched, their sizes.
+        for o in self.kept.iter().flatten().filter(|o| o.sheet == k) {
+            let r = frame.rect(o.x, o.y, o.length, o.width);
+            draw::hatch(painter, r, look.weak);
+            let (l, w) = (dim(units, o.length), dim(units, o.width));
+            draw::dimensions(painter, look, r, [(&l, false), (&w, false)], None, look.weak, origin);
+        }
+        // The parts in their letter's colour, their letter, their cutting dimensions.
+        for (j, p) in self.laid[k].1.iter().enumerate() {
+            let item = &self.items[p.item];
+            let (l, w) = item.size(p.turned);
+            let r = frame.rect(p.x, p.y, l, w);
+            let row = &ctx.group.rows[self.rows[p.item]];
+            let hover = ui.interact(r, ui.scope_id().with(("diagram_part", k, p.x, p.y)), Sense::click());
+            let (fill, outline) = look.part(row.number);
+            let fill = if hover.hovered() || ctx.lit == Some(row.component) { look.hover } else { fill };
+            painter.rect(r, 0.0, fill, egui::Stroke::new(1.0, outline), egui::StrokeKind::Inside);
+            let letter = row.letter();
+            let at = draw::label(painter, look, r, &letter);
+            // Along the screen's x, its length, or its width when turned.
+            let (x_cut, y_cut) = if p.turned { (cut[1] != 0.0, cut[0] != 0.0) } else { (cut[0] != 0.0, cut[1] != 0.0) };
+            let (x_text, y_text) = (dim(units, l), dim(units, w));
+            draw::dimensions(painter, look, r, [(&x_text, x_cut), (&y_text, y_cut)], Some(at), look.ink, origin);
+            if p.turned {
+                draw::turned(painter, look, r, origin);
+            }
+            let hover = hover.on_hover_text(format!("{letter} · {}", row.name));
+            // Hovered: its occurrence marked in the view, on each identical sheet.
+            if hover.hovered() {
+                *hovered = Some(set.iter().filter_map(|s| row.paths.get(copy[*s][j]).cloned()).collect());
+            }
+            if hover.clicked() {
+                actions.push(Action::EditComponent(row.component));
             }
         }
-        let stock_area: f64 = laid.iter().map(|(s, _)| area(stock[*s].length, stock[*s].width)).sum();
-        let parts_area: f64 = laid.iter().flat_map(|(_, p)| p).map(|p| area(items[p.item].length, items[p.item].width)).sum();
-        // An offcut of the shelf is free; a format without a price, no cost at all.
-        let cost: Option<i64> = laid.iter().map(|(s, _)| if stock[*s].offcut { Some(0) } else { stock[*s].cost }).sum();
-        egui::Grid::new("diagram_summary").num_columns(2).spacing(vec2(16.0, 4.0)).show(ui, |ui| {
-            for (k, n) in &per_stock {
-                let s = &stock[*k];
-                let what = if s.offcut { t!("parts_list.diagram.offcut") } else { t!("parts_list.diagram.sheet") };
-                line(ui, format!("{what} {} x {}", units.format(mm(s.length)), units.format(mm(s.width))), format!("× {n}"));
-            }
-            if stock_area > 0.0 {
-                line(
-                    ui,
-                    t!("parts_list.diagram.efficiency"),
-                    format!("{} %", skraft_i18n::number(&format!("{:.1}", parts_area / stock_area * 100.0))),
-                );
-            }
-            if let Some(kept) = kept {
-                let kept_area: f64 = kept.iter().map(|o| area(o.length, o.width)).sum::<f64>() / 1e6;
-                line(ui, t!("parts_list.diagram.kept"), format!("{} · {} m²", kept.len(), skraft_i18n::number(&format!("{kept_area:.2}"))));
-            }
-            if let Some((n, length)) = cuts {
-                let metres = length / 1000.0;
-                line(ui, t!("parts_list.diagram.cuts"), format!("{n} · {} m", skraft_i18n::number(&format!("{metres:.2}"))));
-            }
-            if let Some(c) = cost {
-                line(ui, t!("parts_list.diagram.cost"), money(c, currency));
-            }
-        });
-        ui.add_space(10.0);
-        // Each sheet, identical ones once with their count, in the solver's order: the shelf's
-        // offcuts first, then the formats as the box lists them, the fullest first
-        // (docs/model/packing.md).
-        let seen = alike(laid.iter().map(|(s, placements)| format!("{s}:{placements:?}")));
-        let copy = copies(laid.iter().map(|(_, p)| p.iter().map(|p| p.item)));
-        let look = Look::of(ui);
-        let origin = settings.origin;
-        let cut = group.cut.unwrap_or([0.0, 0.0]);
-        let longest = laid.iter().map(|(s, _)| stock[*s].length).max().unwrap_or(1).max(1);
-        for sheets in seen {
-            let (k, n) = (sheets[0], sheets.len());
-            let (s, placements) = &laid[k];
-            let stock = &stock[*s];
-            let what = if stock.offcut { t!("parts_list.diagram.offcut") } else { t!("parts_list.diagram.sheet") };
-            let size = format!("{} x {}", units.format(mm(stock.length)), units.format(mm(stock.width)));
-            ui.label(egui::RichText::new(if n > 1 { format!("{what} {size} · × {n}") } else { format!("{what} {size}") }).strong());
-            // Room around for the origin's cross.
-            ui.add_space(4.0);
-            // One scale for every sheet of the diagram, the longest across the width: their
-            // proportions kept from one to the next, as the bars'.
-            let scale = (ui.available_width() - 8.0).max(100.0) / mm(longest) as f32;
-            let size = vec2(mm(stock.length) as f32 * scale, mm(stock.width) as f32 * scale);
-            let (area, _) = ui.allocate_exact_size(size + vec2(8.0, 8.0), Sense::hover());
-            let rect = area.shrink(4.0);
-            let frame = Frame { rect, scale, length: stock.length, width: Some(stock.width), origin };
-            let painter = ui.painter_at(area);
-            painter.rect_filled(rect, 0.0, look.ground);
-            painter.rect_stroke(rect, 0.0, egui::Stroke::new(1.0, look.ink), egui::StrokeKind::Outside);
-            draw::trim_frame(&painter, &look, &frame, self.margin);
-            // The kept offcuts, hatched, their sizes.
-            for o in kept.iter().flatten().filter(|o| o.sheet == k) {
-                let r = frame.rect(o.x, o.y, o.length, o.width);
-                draw::hatch(&painter, r, look.weak);
-                let (l, w) = (dim(units, o.length), dim(units, o.width));
-                draw::dimensions(&painter, &look, r, [(&l, false), (&w, false)], None, look.weak, origin);
-            }
-            // The parts in their letter's colour, their letter, their cutting dimensions.
-            for (j, p) in placements.iter().enumerate() {
-                let item = &items[p.item];
-                let (l, w) = item.size(p.turned);
-                let r = frame.rect(p.x, p.y, l, w);
-                let row = &group.rows[rows[p.item]];
-                let hover = ui.interact(r, ui.scope_id().with(("diagram_part", k, p.x, p.y)), Sense::click());
-                let (fill, outline) = look.part(row.number);
-                let fill = if hover.hovered() { look.hover } else { fill };
-                painter.rect(r, 0.0, fill, egui::Stroke::new(1.0, outline), egui::StrokeKind::Inside);
-                let letter = row.letter();
-                let at = draw::label(&painter, &look, r, &letter);
-                // Along the screen's x, its length, or its width when turned.
-                let (x_cut, y_cut) = if p.turned { (cut[1] != 0.0, cut[0] != 0.0) } else { (cut[0] != 0.0, cut[1] != 0.0) };
-                let (x_text, y_text) = (dim(units, l), dim(units, w));
-                draw::dimensions(&painter, &look, r, [(&x_text, x_cut), (&y_text, y_cut)], Some(at), look.ink, origin);
-                if p.turned {
-                    draw::turned(&painter, &look, r, origin);
-                }
-                let hover = hover.on_hover_text(format!("{letter} · {}", row.name));
-                // Hovered: its occurrence marked in the view, on each identical sheet.
-                if hover.hovered() {
-                    *hovered = Some(sheets.iter().filter_map(|s| row.paths.get(copy[*s][j]).cloned()).collect());
-                }
-                if hover.clicked() {
-                    actions.push(Action::EditComponent(row.component));
-                }
-            }
-            // The saw's cuts, over the parts: a guillotine solution's.
-            if let Some(saw) = &self.saw {
-                let kerfs =
-                    draw::sheet_kerfs(&saw[k], stock.length, stock.width, self.margin, self.spacing, settings.guillotine.first_cuts);
-                let highlight = settings.guillotine.highlight_first_cuts;
-                show_kerfs(ui, &painter, &look, &frame, &kerfs, true, highlight, self.spacing, units, k);
-            }
-            draw::origin_mark(&painter, &look, &frame);
-            ui.add_space(12.0);
+        // The saw's cuts, over the parts: a guillotine solution's.
+        if let Some(kerfs) = self.kerfs(k, ctx.settings) {
+            let highlight = ctx.settings.guillotine.highlight_first_cuts;
+            show_kerfs(ui, painter, look, frame, &kerfs, true, highlight, self.spacing, units, k);
         }
     }
 }
@@ -559,87 +1092,117 @@ fn show_kerfs(
 const BAR: f32 = 26.0;
 const BAR_DIMS: f32 = 14.0;
 
-#[allow(clippy::too_many_arguments)]
-fn bars(
-    ui: &mut egui::Ui,
-    group: &Group,
-    instance: &skraft_packing::Instance<Linear>,
-    solution: &Solution<Linear>,
-    rows: &[usize],
-    units: &Units,
-    settings: &CuttingSettings,
-    currency: &str,
-    hovered: &mut Option<Vec<skraft_model::EntityPath>>,
-    actions: &mut Vec<Action>,
-) {
-    let mut per_stock: Vec<(usize, usize)> = Vec::new();
-    for b in &solution.bins {
-        match per_stock.iter_mut().find(|(k, _)| *k == b.stock) {
-            Some((_, n)) => *n += 1,
-            None => per_stock.push((b.stock, 1)),
+/// Bars cut: each its stock and its pieces, the offcuts kept.
+struct Bars<'a> {
+    instance: &'a skraft_packing::Instance<Linear>,
+    solution: &'a Solution<Linear>,
+    /// The group's row of each item.
+    rows: &'a [usize],
+    kept: Vec<linear::Offcut>,
+}
+
+impl Bars<'_> {
+    /// Bar `k`'s cuts as drawn: the origin's trim, a cut past each piece short of the far margin.
+    fn kerfs(&self, k: usize) -> Vec<Kerf> {
+        let b = &self.solution.bins[k];
+        let pieces: Vec<(i64, i64)> = b.layout.iter().map(|p| (p.offset, self.instance.items[p.item].length)).collect();
+        draw::bar_kerfs(&pieces, self.instance.stock[b.stock].length, self.instance.margin, self.instance.spacing)
+    }
+}
+
+impl Bins for Bars<'_> {
+    fn count(&self) -> usize {
+        self.solution.bins.len()
+    }
+
+    fn stock(&self, k: usize) -> (i64, Option<i64>, bool) {
+        let s = &self.instance.stock[self.solution.bins[k].stock];
+        (s.length, None, s.offcut)
+    }
+
+    fn items(&self, k: usize) -> Vec<usize> {
+        self.solution.bins[k].layout.iter().map(|p| p.item).collect()
+    }
+
+    fn stocks(&self) -> Vec<(i64, Option<i64>, bool, Option<u32>)> {
+        self.instance.stock.iter().map(|s| (s.length, None, s.offcut, s.copies)).collect()
+    }
+
+    fn stock_of(&self, k: usize) -> usize {
+        self.solution.bins[k].stock
+    }
+
+    fn item_copies(&self) -> Vec<u32> {
+        self.instance.items.iter().map(|i| i.copies).collect()
+    }
+
+    fn total_efficiency(&self) -> Option<f64> {
+        let bins = &self.solution.bins;
+        let stock: i64 = bins.iter().map(|b| self.instance.stock[b.stock].length).sum();
+        let parts: i64 = bins.iter().flat_map(|b| &b.layout).map(|p| self.instance.items[p.item].length).sum();
+        (stock > 0).then(|| parts as f64 / stock as f64)
+    }
+
+    fn row(&self, item: usize) -> usize {
+        self.rows[item]
+    }
+
+    fn signature(&self, k: usize) -> String {
+        let b = &self.solution.bins[k];
+        format!("{}:{:?}", b.stock, b.layout.iter().map(|p| (p.item, p.offset)).collect::<Vec<_>>())
+    }
+
+    fn efficiency(&self, k: usize) -> f64 {
+        let b = &self.solution.bins[k];
+        let parts: i64 = b.layout.iter().map(|p| self.instance.items[p.item].length).sum();
+        parts as f64 / self.instance.stock[b.stock].length.max(1) as f64
+    }
+
+    fn figures(&self, ctx: &Ctx) -> Vec<(String, String)> {
+        let (instance, solution) = (self.instance, self.solution);
+        let mut out = Vec::new();
+        let stock_length: f64 = solution.bins.iter().map(|b| mm(instance.stock[b.stock].length)).sum();
+        let parts_length: f64 = solution.bins.iter().flat_map(|b| &b.layout).map(|p| mm(instance.items[p.item].length)).sum();
+        if stock_length > 0.0 {
+            out.push((t!("parts_list.diagram.efficiency"), percent(parts_length / stock_length, 1)));
+        }
+        let kept_length: f64 = self.kept.iter().map(|o| mm(o.length)).sum::<f64>() / 1000.0;
+        out.push((t!("parts_list.diagram.kept"), format!("{} · {} m", self.kept.len(), skraft_i18n::number(&format!("{kept_length:.2}")))));
+        let cuts: usize = (0..self.count()).map(|k| self.kerfs(k).len()).sum();
+        out.push((t!("parts_list.diagram.cuts"), cuts.to_string()));
+        let cost: Option<i64> =
+            solution.bins.iter().map(|b| if instance.stock[b.stock].offcut { Some(0) } else { instance.stock[b.stock].cost }).sum();
+        if let Some(c) = cost {
+            out.push((t!("parts_list.diagram.cost"), money(c, ctx.currency)));
+        }
+        out
+    }
+
+    fn thumb(&self, painter: &egui::Painter, look: &Look, frame: &Frame, ctx: &Ctx, k: usize) {
+        for p in &self.solution.bins[k].layout {
+            let r = frame.rect(p.offset, 0, self.instance.items[p.item].length, 0);
+            let (fill, outline) = look.part(ctx.group.rows[self.rows[p.item]].number);
+            painter.rect(r, 0.0, fill, egui::Stroke::new(0.5, outline), egui::StrokeKind::Inside);
         }
     }
-    let stock_length: f64 = solution.bins.iter().map(|b| mm(instance.stock[b.stock].length)).sum();
-    let parts_length: f64 = solution.bins.iter().flat_map(|b| &b.layout).map(|p| mm(instance.items[p.item].length)).sum();
-    let kept = linear::kept_offcuts(instance, solution);
-    let cost: Option<i64> =
-        solution.bins.iter().map(|b| if instance.stock[b.stock].offcut { Some(0) } else { instance.stock[b.stock].cost }).sum();
-    egui::Grid::new("diagram_summary").num_columns(2).spacing(vec2(16.0, 4.0)).show(ui, |ui| {
-        for (k, n) in &per_stock {
-            let s = &instance.stock[*k];
-            let what = if s.offcut { t!("parts_list.diagram.offcut") } else { t!("parts_list.diagram.bar") };
-            line(ui, format!("{what} {}", units.format(mm(s.length))), format!("× {n}"));
-        }
-        if stock_length > 0.0 {
-            line(
-                ui,
-                t!("parts_list.diagram.efficiency"),
-                format!("{} %", skraft_i18n::number(&format!("{:.1}", parts_length / stock_length * 100.0))),
-            );
-        }
-        let kept_length: f64 = kept.iter().map(|o| mm(o.length)).sum::<f64>() / 1000.0;
-        line(ui, t!("parts_list.diagram.kept"), format!("{} · {} m", kept.len(), skraft_i18n::number(&format!("{kept_length:.2}"))));
-        // Counted as drawn: the origin's trim, a cut past each piece short of the far margin.
-        let cuts: usize = solution
-            .bins
-            .iter()
-            .map(|b| {
-                let pieces: Vec<(i64, i64)> = b.layout.iter().map(|p| (p.offset, instance.items[p.item].length)).collect();
-                draw::bar_kerfs(&pieces, instance.stock[b.stock].length, instance.margin, instance.spacing).len()
-            })
-            .sum();
-        line(ui, t!("parts_list.diagram.cuts"), cuts.to_string());
-        if let Some(c) = cost {
-            line(ui, t!("parts_list.diagram.cost"), money(c, currency));
-        }
-    });
-    ui.add_space(10.0);
-    // In the solver's order: the shelf's offcuts first, then the lengths as the box lists them,
-    // the fullest first (docs/model/packing.md).
-    let seen =
-        alike(solution.bins.iter().map(|b| format!("{}:{:?}", b.stock, b.layout.iter().map(|p| (p.item, p.offset)).collect::<Vec<_>>())));
-    let copy = copies(solution.bins.iter().map(|b| b.layout.iter().map(|p| p.item)));
-    let look = Look::of(ui);
-    let origin = settings.origin;
-    let cut = group.cut.unwrap_or([0.0, 0.0]);
-    let longest = solution.bins.iter().map(|b| instance.stock[b.stock].length).max().unwrap_or(1).max(1);
-    for bars in seen {
-        let (k, n) = (bars[0], bars.len());
-        let b = &solution.bins[k];
-        let stock = &instance.stock[b.stock];
-        let what = if stock.offcut { t!("parts_list.diagram.offcut") } else { t!("parts_list.diagram.bar") };
-        let size = units.format(mm(stock.length));
-        ui.label(egui::RichText::new(if n > 1 { format!("{what} {size} · × {n}") } else { format!("{what} {size}") }).strong());
-        ui.add_space(4.0);
-        // Bars at one scale, the longest across the width; under each, its pieces' lengths.
-        let scale = (ui.available_width() - 8.0).max(100.0) / mm(longest) as f32;
-        let (area, _) = ui.allocate_exact_size(vec2(mm(stock.length) as f32 * scale + 8.0, BAR + BAR_DIMS + 4.0), Sense::hover());
-        let rect = egui::Rect::from_min_size(area.min + vec2(4.0, 4.0), vec2(mm(stock.length) as f32 * scale, BAR));
-        let frame = Frame { rect, scale, length: stock.length, width: None, origin };
-        let painter = ui.painter_at(area);
-        painter.rect_filled(rect, 0.0, look.ground);
-        painter.rect_stroke(rect, 0.0, egui::Stroke::new(1.0, look.ink), egui::StrokeKind::Outside);
-        draw::trim_frame(&painter, &look, &frame, instance.margin);
+
+    fn draw(
+        &self,
+        ui: &mut egui::Ui,
+        painter: &egui::Painter,
+        look: &Look,
+        frame: &Frame,
+        ctx: &Ctx,
+        set: &[usize],
+        copy: &[Vec<usize>],
+        hovered: &mut Option<Vec<skraft_model::EntityPath>>,
+        actions: &mut Vec<Action>,
+    ) {
+        let k = set[0];
+        let units = ctx.units;
+        let cut = ctx.group.cut.unwrap_or([0.0, 0.0]);
+        let rect = frame.rect;
+        draw::trim_frame(painter, look, frame, self.instance.margin);
         // A length under its rectangle, when it fits.
         let under = |r: egui::Rect, text: String, color: egui::Color32| {
             let galley = painter.layout_no_wrap(text, egui::FontId::proportional(10.0), color);
@@ -647,35 +1210,31 @@ fn bars(
                 painter.galley(egui::pos2(r.center().x - galley.size().x / 2.0, rect.bottom() + 2.0), galley, color);
             }
         };
-        for o in kept.iter().filter(|o| o.bar == k) {
+        for o in self.kept.iter().filter(|o| o.bar == k) {
             let r = frame.rect(o.offset, 0, o.length, 0);
-            draw::hatch(&painter, r, look.weak);
+            draw::hatch(painter, r, look.weak);
             under(r, dim(units, o.length), look.weak);
         }
-        for (j, p) in b.layout.iter().enumerate() {
-            let length = instance.items[p.item].length;
+        for (j, p) in self.solution.bins[k].layout.iter().enumerate() {
+            let length = self.instance.items[p.item].length;
             let r = frame.rect(p.offset, 0, length, 0);
-            let row = &group.rows[rows[p.item]];
+            let row = &ctx.group.rows[self.rows[p.item]];
             let hover = ui.interact(r, ui.scope_id().with(("diagram_piece", k, p.offset)), Sense::click());
             let (fill, outline) = look.part(row.number);
-            let fill = if hover.hovered() { look.hover } else { fill };
+            let fill = if hover.hovered() || ctx.lit == Some(row.component) { look.hover } else { fill };
             painter.rect(r, 0.0, fill, egui::Stroke::new(1.0, outline), egui::StrokeKind::Inside);
             let letter = row.letter();
-            draw::label(&painter, &look, r, &letter);
+            draw::label(painter, look, r, &letter);
             under(r, dim(units, length), if cut[0] != 0.0 { look.error } else { look.ink });
             let hover = hover.on_hover_text(format!("{letter} · {}", row.name));
             if hover.hovered() {
-                *hovered = Some(bars.iter().filter_map(|b| row.paths.get(copy[*b][j]).cloned()).collect());
+                *hovered = Some(set.iter().filter_map(|b| row.paths.get(copy[*b][j]).cloned()).collect());
             }
             if hover.clicked() {
                 actions.push(Action::EditComponent(row.component));
             }
         }
-        let pieces: Vec<(i64, i64)> = b.layout.iter().map(|p| (p.offset, instance.items[p.item].length)).collect();
-        let kerfs = draw::bar_kerfs(&pieces, stock.length, instance.margin, instance.spacing);
-        show_kerfs(ui, &painter, &look, &frame, &kerfs, false, false, instance.spacing, units, k);
-        draw::origin_mark(&painter, &look, &frame);
-        ui.add_space(10.0);
+        show_kerfs(ui, painter, look, frame, &self.kerfs(k), false, false, self.instance.spacing, units, k);
     }
 }
 
