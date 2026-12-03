@@ -6,7 +6,7 @@
 
 use egui::{Align2, Color32, FontId, Pos2, Rect, Stroke, StrokeKind, Vec2, pos2, vec2};
 use skraft_model::cutting::{FirstCuts, Origin};
-use skraft_packing::sheet::SawCut;
+use skraft_packing::sheet::guillotine::SawCut;
 use skraft_theme::{Mode, part_colors, to_srgba8};
 
 /// The solver's lengths (tenths of a millimetre) in mm.
