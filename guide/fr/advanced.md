@@ -30,8 +30,9 @@ piloter Skraft : choisir les outils, cliquer, lire le modèle. Il est arrêté p
 n'accepte que les programmes de l'ordinateur lui-même. Dans la version web, il n'existe pas.
 
 Tant qu'il est actif, une marque dans la barre de titre le signale ; son menu propose de
-« Copier une commande de test », d'ouvrir le « Journal » ou d'« Arrêter le pilotage distant ».
-Dans le journal, ce que le pilote a fait est marqué comme tel.
+« Copier une commande de test » ou de « Copier la configuration MCP » (voir plus bas), d'ouvrir
+le « Journal » ou d'« Arrêter le pilotage distant ». Dans le journal, ce que le pilote a fait est
+marqué comme tel.
 
 ### Connecter un assistant d'IA
 
@@ -58,6 +59,10 @@ configuration"), puis Claude Desktop se relance :
   }
 }
 ```
+
+Plutôt que de recopier ce texte, « Copier la configuration MCP », dans le menu de la marque du
+pilotage distant, le met dans le presse-papiers, avec le chemin de l'application sur cet
+ordinateur : il n'y a plus qu'à le coller.
 
 Sous Windows, le chemin s'écrit avec des barres doublées :
 `"C:\\Program Files\\Skraft\\skraft.exe"`. Dans Claude Code, une commande suffit :

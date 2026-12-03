@@ -47,7 +47,8 @@ has its own page ([Control protocol](../control-protocol.md)).
   with `app.run` on `app.remote_control` (its answer still comes).
 - While on, the **title bar** shows its mark (left of the preferences): green, flashing at each
   request; in red when it could not start (port taken), still counted as on. Its menu: the
-  address and requests served, copy a `curl` calling `app.ping` (reading the token file), stop
-  (or try again).
+  address and requests served, copy a `curl` calling `app.ping` (reading the token file), copy
+  the MCP configuration (this executable with `--mcp`, as Claude Desktop's file takes it;
+  an AppImage's own path), stop (or try again). A copy says so in a toast.
 - Its requests, token and methods: [Control protocol](../control-protocol.md) (one route,
   `POST /call`). Each request is handed to the UI thread, which answers at its next frame.

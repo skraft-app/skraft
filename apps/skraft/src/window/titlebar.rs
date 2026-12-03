@@ -478,9 +478,18 @@ fn remote_mark(ui: &mut egui::Ui, mark: &RemoteMark, actions: &mut Vec<Action>) 
         } else if crate::kit::widgets::MenuEntry::new(t!("titlebar.remote.copy_ping")).show(ui) {
             let token =
                 mark.token_file.as_ref().map_or_else(|| "$SKRAFT_CONTROL_TOKEN".to_owned(), |f| format!("$(cat '{}')", f.display()));
-            ui.ctx().copy_text(format!(
-                "curl -s -H 'X-Skraft: 1' -H \"Authorization: Bearer {token}\" -d '{{\"method\": \"app.ping\"}}' http://{address}/call"
-            ));
+            actions.push(Action::Copy {
+                text: format!(
+                    "curl -s -H 'X-Skraft: 1' -H \"Authorization: Bearer {token}\" -d '{{\"method\": \"app.ping\"}}' http://{address}/call"
+                ),
+                note: t!("titlebar.remote.copied_ping"),
+            });
+        }
+        // What an AI assistant's configuration takes to drive this app (the guide's advanced.md).
+        if let Some(config) = crate::system::control::mcp_config()
+            && crate::kit::widgets::MenuEntry::new(t!("titlebar.remote.copy_mcp")).show(ui)
+        {
+            actions.push(Action::Copy { text: config, note: t!("titlebar.remote.copied_mcp") });
         }
         if crate::kit::widgets::MenuEntry::new(t!("titlebar.remote.journal")).show(ui) {
             actions.push(Action::Command("app.journal"));
