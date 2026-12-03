@@ -120,7 +120,7 @@ impl SkraftApp {
                         Face::Under => {
                             card_title(ui, card, head_rect, &t!("parts_list.title"), false, true, |_| {});
                             ui.add_space(2.0 * HEAD_PAD);
-                            crate::workspaces::parts::table::list(ui, &d.editor, list, sheet.is_some(), actions);
+                            crate::workspaces::parts::table::list(ui, &d.editor, list, sheet.is_some(), &cutting, actions);
                         }
                         Face::Over => {
                             let title = list.plan_title(&d.editor);

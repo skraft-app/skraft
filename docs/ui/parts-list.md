@@ -44,7 +44,8 @@ placed, in which material, of which size, how many.
   (OpenCutList's: solid wood green, sheet amber, profile pink, bought dark grey, generic and none
   grey), square cornered. Its title, in the titles' bold: its eye first, the material's swatch,
   its name and dimension (« CP Bouleau / 18 »); its count and total are the summary's, not
-  repeated; « Calepinage… » at its right end for a sheet or a profile. Its title row closed by a
+  repeated; « Calepinage… » at its right end for a sheet or a profile, with the icon of the
+  problem type the group is cut by (the box's type bar's). Its title row closed by a
   line in the outline's colour (`band_block`).
   **Off standard** (`Fit::Off`): the dimension in the warning's colour, « Épaisseur non
   standard » / « Section non standard », « Ajouter », which adds the dimension to the material's
@@ -117,7 +118,9 @@ without stock, or one whose sizes the kernel is still computing.
 ## A group's cutting plan
 
 A sheet's or a profile's block has « Calepinage… » at its title's right end (handle
-`parts_list_plan:<k>`). It opens **the plan's box** first (`parts/dialogs/cutting.rs`, an action
+`parts_list_plan:<k>`), the icon of its problem type before the label (`plan::problem_icon`:
+the group's settings', else the user's defaults', its material's first type when it cannot take
+that one, as the plan's instance). It opens **the plan's box** first (`parts/dialogs/cutting.rs`, an action
 box of [Presets and action boxes](presets.md), decision 0067), on the group's settings, else the
 user's defaults (the `cutting` presets' « Mes valeurs par défaut », else the app's: a 3.2 mm spacing
 and a 10 mm margin, ⅛″ and ½″ in inches):
