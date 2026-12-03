@@ -95,7 +95,7 @@ What you need:
 
 - **Rust**, through [rustup](https://rustup.rs): the toolchain is pinned by
   `rust-toolchain.toml`, and rustup installs it on the first build. The dependencies (the
-  SolidCore kernel, the cutting-plan solvers) are fetched by cargo from their public
+  SolidCore kernel, the cutting solvers) are fetched by cargo from their public
   repositories.
 - **macOS**: the Xcode command line tools (`xcode-select --install`).
 - **Windows**: the Visual Studio Build Tools, with the "Desktop development with C++" workload
