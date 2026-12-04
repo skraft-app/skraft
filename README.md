@@ -83,11 +83,12 @@ its own without a window. The installers carry it, in the app's executable:
 claude mcp add skraft -- /Applications/Skraft.app/Contents/MacOS/skraft --mcp
 ```
 
-The app's side is off by default: turn on “Remote Control” (Edit menu), or launch the app with
-`SKRAFT_CONTROL=1`. Options after `--mcp`: `--remote` (the running app), `--connect PORT`,
-`--headless`, `--in FILE.skraft`. From a checkout, `target/debug/skraft-mcp` is the same
-server; for a quick call from the shell, `scripts/control.sh <method> [json]`. The protocol is
-described in [docs/control-protocol.md](docs/control-protocol.md).
+The app's side is off by default: turn it on from its mark in the title bar (“Turn On Remote
+Control”) or in the Preferences' General tab, or launch the app with `SKRAFT_CONTROL=1`.
+Options after `--mcp`: `--remote` (the running app), `--connect PORT`, `--headless`,
+`--in FILE.skraft`. From a checkout, `target/debug/skraft-mcp` is the same server; for a quick
+call from the shell, `scripts/control.sh <method> [json]`. The protocol is described in
+[docs/control-protocol.md](docs/control-protocol.md).
 
 ## Building from source
 
