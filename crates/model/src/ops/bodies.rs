@@ -36,8 +36,8 @@ impl Document {
         Ok((part, guides, bodies))
     }
 
-    /// `def` with fresh ids for a group's children, its failures following them: a copy of a
-    /// group holds bodies of its own (body ids are unique in a part, groups included).
+    /// `def` with fresh ids for a composition's children, its failures following them: a copy of a
+    /// composition holds bodies of its own (body ids are unique in a part, compositions included).
     pub(crate) fn renamed_children(&mut self, def: BodyDef) -> BodyDef {
         self.renamed_children_map(def).0
     }
@@ -45,7 +45,7 @@ impl Document {
     /// [`Self::renamed_children`], with its children's ids, old → new.
     pub(crate) fn renamed_children_map(&mut self, mut def: BodyDef) -> (BodyDef, Vec<(Id, Id)>) {
         let mut renamed_ids = Vec::new();
-        if let Some(g) = &mut def.group {
+        if let Some(g) = &mut def.composition {
             let mut map: Vec<(Id, Id)> = Vec::with_capacity(g.children.len());
             for c in &mut g.children {
                 let id = self.fresh_id();
@@ -62,11 +62,11 @@ impl Document {
         (def, renamed_ids)
     }
 
-    /// The result of a group of `children` (`defs` the part's): `(∪ positives) − (∪
+    /// The result of a composition of `children` (`defs` the part's): `(∪ positives) − (∪
     /// negatives)`, and the children whose boolean failed. A single positive child, unplaced,
     /// is the result: no kernel.
-    /// With its face map, when every child's faces are named (a leaf, or a group with its own).
-    pub(crate) fn group_result(
+    /// With its face map, when every child's faces are named (a leaf, or a composition with its own).
+    pub(crate) fn composition_result(
         defs: &[BodyDef],
         children: &[Body],
         solver: &mut dyn Solver,
@@ -98,30 +98,30 @@ impl Document {
         Ok((shape, failed.iter().filter_map(|k| named.get(*k).copied()).collect(), faces))
     }
 
-    /// `group` computed again (`defs` the part's): a plain group's result, or a body node's —
+    /// `group` computed again (`defs` the part's): a plain composition's result, or a body node's —
     /// its children computed from their leaves, then its operation, its edges by their names
     /// or (`picks` given) nearest those points, named (docs/decisions/0042-body-nodes-operators.md).
-    /// The group returned with its failures, its node's edges and why the node was refused.
-    pub(crate) fn computed_group(
+    /// The composition returned with its failures, its node's edges and why the node was refused.
+    pub(crate) fn computed_composition(
         defs: &[BodyDef],
-        group: crate::BodyGroup,
+        composition: crate::BodyComposition,
         picks: &[[f64; 3]],
         solver: &mut dyn Solver,
-    ) -> Result<(Arc<Solid>, crate::BodyGroup, InnerRefusals)> {
-        let Some(op) = group.op.clone() else {
-            let (solid, failed, faces) = Self::group_result(defs, &group.children, solver)?;
-            let group = crate::BodyGroup { failed, refused: None, ..group }.with_faces(&solid, faces);
-            return Ok((solid, group, Vec::new()));
+    ) -> Result<(Arc<Solid>, crate::BodyComposition, InnerRefusals)> {
+        let Some(op) = composition.op.clone() else {
+            let (solid, failed, faces) = Self::composition_result(defs, &composition.children, solver)?;
+            let composition = crate::BodyComposition { failed, refused: None, ..composition }.with_faces(&solid, faces);
+            return Ok((solid, composition, Vec::new()));
         };
         let mut leaves = Vec::new();
-        let children = tree(defs, &group.children, &mut leaves)?;
+        let children = tree(defs, &composition.children, &mut leaves)?;
         // From its children's result when it holds: their booleans not done again.
-        let (task, task_leaves, cached) = node_input(&group, &children, &leaves);
+        let (task, task_leaves, cached) = node_input(&composition, &children, &leaves);
         let out = solver.node(&task_leaves, &task, &op, picks)?;
         let mut failed: BTreeSet<Id> = out.failed.iter().filter_map(|p| p.first()).map(|&i| Id(i)).collect();
         if cached {
             // Those before the cutters added failed as they did.
-            failed.extend(group.failed.iter().copied().filter(|f| group.children.iter().any(|c| c.id == *f)));
+            failed.extend(composition.failed.iter().copied().filter(|f| composition.children.iter().any(|c| c.id == *f)));
         }
         // Its children's result kept: the one the kernel gives, or (it was given it as it is,
         // and gives none back) the one it had.
@@ -129,13 +129,13 @@ impl Document {
             Some((solid, faces)) => {
                 crate::RawCell(Some(Arc::new(crate::RawCache { tree: children.clone(), leaves: leaves.clone(), solid, faces })))
             }
-            None if cached && task.len() == 1 => group.raw.clone(),
+            None if cached && task.len() == 1 => composition.raw.clone(),
             None => crate::RawCell::default(),
         };
         // A node inside refused: its definition, down its path of bodies.
         let def_at = |path: &[u64]| {
             let mut def = None;
-            let mut bodies: &[Body] = &group.children;
+            let mut bodies: &[Body] = &composition.children;
             for id in path {
                 let d = defs.iter().find(|d| bodies.iter().any(|b| b.id.0 == *id && b.def == d.id))?;
                 def = Some(d.id);
@@ -145,12 +145,13 @@ impl Document {
         };
         let inner = out.inner.into_iter().filter_map(|(path, why)| Some((def_at(&path)?, why))).collect();
         let op = op.with_edges(out.edges);
-        let node = crate::BodyGroup { failed, op: Some(op), refused: out.refusal, raw, ..group }.with_faces(&out.solid, Some(out.faces));
+        let node = crate::BodyComposition { failed, op: Some(op), refused: out.refusal, raw, ..composition }
+            .with_faces(&out.solid, Some(out.faces));
         Ok((out.solid, node, inner))
     }
 
     /// [`Operation::GroupBodies`]: the bodies `ids` of `part` (each one of its own) replaced
-    /// by one body of a new group of them, where the first of them stood; returns its id.
+    /// by one body of a new composition of them, where the first of them stood; returns its id.
     pub(super) fn group_bodies(&mut self, part: Id, ids: &[Id], solver: &mut dyn Solver) -> Result<Id> {
         let p = self.part(part)?;
         let mut children: Vec<Body> = p.bodies.iter().filter(|b| ids.contains(&b.id)).cloned().collect();
@@ -160,12 +161,12 @@ impl Document {
         }
         // Negatives alone: a compound machining, its children the shape it takes away; an intersection
         // alone, the shape it limits by.
-        let sign = group_sign(&mut children);
+        let sign = composition_sign(&mut children);
         // Negatives or intersections beside positives: they no longer act on the positives outside it.
         let mixed = children.iter().any(|b| b.sign != Sign::Positive);
-        let (solid, failed, faces) = Self::group_result(&p.defs, &children, solver)?;
-        let mut def = BodyDef::group(self.fresh_id(), solid, children, failed);
-        def.group = def.group.take().map(|g| g.with_faces(&def.solid, faces));
+        let (solid, failed, faces) = Self::composition_result(&p.defs, &children, solver)?;
+        let mut def = BodyDef::composition(self.fresh_id(), solid, children, failed);
+        def.composition = def.composition.take().map(|g| g.with_faces(&def.solid, faces));
         let body = Body::new(self.fresh_id(), def.id, sign, DAffine3::IDENTITY);
         let id = body.id;
         let p = self.part_mut(part)?;
@@ -174,44 +175,44 @@ impl Document {
         p.bodies.insert(at.min(p.bodies.len()), body);
         p.defs.push(def);
         p.failed.retain(|f| !ids.contains(f));
-        // The same bodies of one sign: the part is the same, unless it is now its group alone.
-        // Mixed, the group's negatives no longer cut the positives outside it.
+        // The same bodies of one sign: the part is the same, unless it is now its composition alone.
+        // Mixed, the composition's negatives no longer cut the positives outside it.
         if mixed || self.part(part)?.is_plain() {
             self.recompute(part, None, solver)?;
         }
         Ok(id)
     }
 
-    /// [`Operation::FlattenBodies`]: the groups among the bodies `ids` of `part` made free
+    /// [`Operation::FlattenBodies`]: the compositions among the bodies `ids` of `part` made free
     /// shapes of their results, their faces' names kept for the nodes above: the part's shape
     /// is the same, nothing to compute. A definition some copy not given still uses is left to
     /// it. Returns the bodies flattened.
     pub(super) fn flatten_bodies(&mut self, part: Id, ids: &[Id], solver: &mut dyn Solver) -> Result<Vec<Id>> {
         let p = self.part(part)?.clone();
-        let groups: Vec<&Body> = p.bodies.iter().filter(|b| ids.contains(&b.id) && p.def_of(b).is_group()).collect();
-        if groups.iter().any(|b| !p.is_sound(b) || p.solid_of(b).is_empty()) {
+        let compositions: Vec<&Body> = p.bodies.iter().filter(|b| ids.contains(&b.id) && p.def_of(b).is_composition()).collect();
+        if compositions.iter().any(|b| !p.is_sound(b) || p.solid_of(b).is_empty()) {
             return Err(Error::Invalid(Refusal::FlattenFailed));
         }
         let mut made: BTreeMap<Id, BodyDef> = BTreeMap::new();
-        for b in &groups {
+        for b in &compositions {
             if made.contains_key(&b.def) {
                 continue;
             }
             let def = p.def_of(b);
-            let group = def.group.clone().expect("a group");
+            let group = def.composition.clone().expect("a group");
             let (solid, kept_faces, kept_faces_of) = match def.face_map() {
                 Some(map) => (def.solid.clone(), map.clone(), group.faces_of),
                 // No map yet (its solid came from elsewhere): computed, for the names.
                 None => {
-                    let (solid, group, _) = Self::computed_group(&p.defs, group, &[], solver)?;
+                    let (solid, group, _) = Self::computed_composition(&p.defs, group, &[], solver)?;
                     (solid, group.faces, group.faces_of)
                 }
             };
             let alone = p.all_bodies().filter(|x| x.def == b.def).all(|x| ids.contains(&x.id));
             let id = if alone { b.def } else { self.fresh_id() };
-            made.insert(b.def, BodyDef { id, solid, group: None, profile: None, kept_faces, kept_faces_of, ..def.clone() });
+            made.insert(b.def, BodyDef { id, solid, composition: None, profile: None, kept_faces, kept_faces_of, ..def.clone() });
         }
-        let flat: Vec<Id> = groups.iter().map(|b| b.id).collect();
+        let flat: Vec<Id> = compositions.iter().map(|b| b.id).collect();
         let q = self.part_mut(part)?;
         for b in q.bodies.iter_mut().filter(|b| flat.contains(&b.id)) {
             b.def = made[&b.def].id;
@@ -226,23 +227,23 @@ impl Document {
         Ok(flat)
     }
 
-    /// [`Operation::UngroupBodies`]: the groups among the bodies `ids` of `part` exploded in
+    /// [`Operation::UngroupBodies`]: the compositions among the bodies `ids` of `part` ungrouped in
     /// place — their children brought up, placements and signs composed (fresh ids when the
-    /// group is shared); returns the bodies brought up.
+    /// composition is shared); returns the bodies brought up.
     pub(super) fn ungroup_bodies(&mut self, part: Id, ids: &[Id], solver: &mut dyn Solver) -> Result<(Vec<Id>, Relocated)> {
         let p = self.part(part)?.clone();
-        let is_group = |b: &Body| ids.contains(&b.id) && p.def_of(b).is_group();
-        if !p.bodies.iter().any(is_group) {
+        let is_composition = |b: &Body| ids.contains(&b.id) && p.def_of(b).is_composition();
+        if !p.bodies.iter().any(is_composition) {
             return Ok((Vec::new(), Vec::new()));
         }
-        if let Some(r) = p.bodies.iter().filter(|b| is_group(b)).find_map(|b| ungroup_refusal(&p, b)) {
+        if let Some(r) = p.bodies.iter().filter(|b| is_composition(b)).find_map(|b| ungroup_refusal(&p, b)) {
             return Err(Error::Invalid(r));
         }
         let mut bodies = Vec::with_capacity(p.bodies.len());
         let mut created = Vec::new();
         let mut relocated = Vec::new();
         for b in &p.bodies {
-            if !is_group(b) {
+            if !is_composition(b) {
                 bodies.push(b.clone());
                 continue;
             }
@@ -275,9 +276,9 @@ impl Document {
     }
 
     /// [`Operation::DissolveNode`]: every body of definition `def`, at every level of `part`,
-    /// replaced by its children; the names of the nodes above follow them, the groups that
+    /// replaced by its children; the names of the nodes above follow them, the compositions that
     /// held it computed again from the inside out. Returns the moves by level (`None`: the
-    /// part's own bodies, else the group definition).
+    /// part's own bodies, else the composition definition).
     pub(super) fn dissolve_node(&mut self, part: Id, def: Id, solver: &mut dyn Solver) -> Result<FastMap<Option<Id>, Relocated>> {
         let mut p = self.part(part)?.clone();
         let before = p.defs.clone();
@@ -289,7 +290,7 @@ impl Document {
         p.bodies = bodies;
         moves.insert(None, moved);
         for d in p.defs.iter_mut().filter(|d| d.id != def) {
-            let Some(g) = d.group.as_mut() else { continue };
+            let Some(g) = d.composition.as_mut() else { continue };
             if g.children.iter().any(|b| b.def == def) {
                 let (bodies, moved) = self.bodies_brought_up(&g.children, def, &children, shared);
                 g.children = bodies;
@@ -297,12 +298,12 @@ impl Document {
             }
         }
         for d in p.defs.iter_mut().filter(|d| d.id != def) {
-            if let Some(g) = d.group.as_mut() {
+            if let Some(g) = d.composition.as_mut() {
                 follow_moves(&before, d.id, &mut Vec::new(), &moves, g);
             }
         }
         p.drop_unused_defs();
-        // The groups that held it, each after those inside it.
+        // The compositions that held it, each after those inside it.
         let mut order = Vec::new();
         for d in &before {
             held_first(&before, d.id, &mut order);
@@ -312,12 +313,12 @@ impl Document {
             if id == def || !held {
                 continue;
             }
-            let Some(group) = p.def(id).and_then(|d| d.group.clone()) else { continue };
-            let (solid, group, inner) = Self::computed_group(&p.defs, group, &[], solver)?;
+            let Some(group) = p.def(id).and_then(|d| d.composition.clone()) else { continue };
+            let (solid, group, inner) = Self::computed_composition(&p.defs, group, &[], solver)?;
             note_refused(&mut p.defs, inner);
             if let Some(d) = p.defs.iter_mut().find(|d| d.id == id) {
                 d.solid = solid;
-                d.group = Some(group);
+                d.composition = Some(group);
             }
         }
         *self.part_mut(part)? = p;
@@ -438,16 +439,16 @@ impl Document {
         Ok(())
     }
 
-    /// `op`, an operation on the bodies of the part `path` places (no group in it), applied
-    /// inside its group of bodies `group` (docs/model/bodies.md#body-groups): the group's definition is
+    /// `op`, an operation on the bodies of the part `path` places (no composition in it), applied
+    /// inside its composition `group` (docs/model/bodies.md#compositions): the composition's definition is
     /// put in the part's place as a part of its own — its children the bodies, its result the
-    /// shape —, `op` applied to it as to any part (in the group's axes), then the definition
-    /// takes the result: every copy of the group shows it. The groups above it, then the part,
-    /// are computed again. A group made to hold itself, at any depth, is refused.
-    pub(super) fn apply_in_group(
+    /// shape —, `op` applied to it as to any part (in the composition's axes), then the definition
+    /// takes the result: every copy of the composition shows it. The compositions above it, then the part,
+    /// are computed again. A composition made to hold itself, at any depth, is refused.
+    pub(super) fn apply_in_composition(
         &mut self,
         path: &EntityPath,
-        group: &[Id],
+        composition: &[Id],
         scope: Scope,
         op: &Operation,
         solver: &mut dyn Solver,
@@ -458,16 +459,16 @@ impl Document {
         }
         let (part, p, _) = self.resolve_part(path)?;
         let original = p.clone();
-        let (chain, placed) = original.group_chain(group)?;
-        let last = original.def(*chain.last().expect("a group path is not empty")).ok_or(Error::NotFound(path.entity))?;
-        *self.part_mut(part)? = original.group_as_part(last);
-        // The part's guides, in the group's axes while the operation runs (moved, copied with
+        let (chain, placed) = original.composition_chain(composition)?;
+        let last = original.def(*chain.last().expect("a composition path is not empty")).ok_or(Error::NotFound(path.entity))?;
+        *self.part_mut(part)? = original.composition_as_part(last);
+        // The part's guides, in the composition's axes while the operation runs (moved, copied with
         // bodies in them), then back in the part's: those it left alone as they were, exactly.
         let guides = self.component(part)?.guides.clone();
         let into = placed.inverse();
         let inside: Vec<Guide> = guides.iter().map(|g| g.moved(g.id, &into)).collect();
         self.component_mut(part)?.guides = inside.clone();
-        // In a node, or a group under one: the node computes the group from its children
+        // In a node, or a composition under one: the node computes the composition from its children
         // afterwards, the part standing for it is not computed meanwhile.
         let in_node = chain.iter().any(|id| original.def(*id).is_some_and(|d| d.op().is_some()));
         self.deferred = in_node.then_some(part);
@@ -485,62 +486,62 @@ impl Document {
             .collect();
         self.component_mut(part)?.guides = back;
         let edited = self.part(part)?.clone();
-        // The definitions: the group's part's, then those it never saw used elsewhere.
+        // The definitions: the composition's part's, then those it never saw used elsewhere.
         let mut defs = edited.defs.clone();
         for d in &original.defs {
             if !defs.iter().any(|e| e.id == d.id) {
                 defs.push(d.clone());
             }
         }
-        // Bodies moved in the tree under the group: the names of the nodes on the way (the
-        // group and those above it) follow them, from each node down.
+        // Bodies moved in the tree under the composition: the names of the nodes on the way (the
+        // composition and those above it) follow them, from each node down.
         let relocated = std::mem::take(&mut outcome.relocated);
         if !relocated.is_empty() {
             for (k, id) in chain.iter().enumerate() {
-                if let Some(g) = defs.iter_mut().find(|d| d.id == *id).and_then(|d| d.group.as_mut()) {
-                    relocate(g, &group[k + 1..], &relocated);
+                if let Some(g) = defs.iter_mut().find(|d| d.id == *id).and_then(|d| d.composition.as_mut()) {
+                    relocate(g, &composition[k + 1..], &relocated);
                 }
             }
         }
-        let last = *chain.last().expect("a group path is not empty");
+        let last = *chain.last().expect("a composition path is not empty");
         let edited_shape = edited.shape().clone();
         let edited_faces = edited.face_names();
-        let edited_group = crate::BodyGroup {
+        let edited_composition = crate::BodyComposition {
             children: edited.bodies,
             failed: edited.failed,
-            ..defs.iter().find(|d| d.id == last).and_then(|d| d.group.clone()).unwrap_or_default()
+            ..defs.iter().find(|d| d.id == last).and_then(|d| d.composition.clone()).unwrap_or_default()
         };
         // A node: its operation applied to its children's result (computed again from their
         // leaves, for the names).
-        // Under a node too, a plain group: computed again with its face map, for the node not to
+        // Under a node too, a plain composition: computed again with its face map, for the node not to
         // compute it from its leaves (docs/decisions/0042-body-nodes-operators.md).
         let under_node = chain.iter().any(|id| defs.iter().any(|d| d.id == *id && d.op().is_some()));
-        let (shape, edited_group, inner) = match edited_group.op {
-            Some(_) => Self::computed_group(&defs, edited_group, &[], solver)?,
-            None if under_node => Self::computed_group(&defs, edited_group, &[], solver)?,
+        let (shape, edited_composition, inner) = match edited_composition.op {
+            Some(_) => Self::computed_composition(&defs, edited_composition, &[], solver)?,
+            None if under_node => Self::computed_composition(&defs, edited_composition, &[], solver)?,
             None => {
-                let group = edited_group.with_faces(&edited_shape, edited_faces);
-                (edited_shape, group, Vec::new())
+                let composition = edited_composition.with_faces(&edited_shape, edited_faces);
+                (edited_shape, composition, Vec::new())
             }
         };
         note_refused(&mut defs, inner);
         if let Some(d) = defs.iter_mut().find(|d| d.id == last) {
             d.solid = shape;
-            d.group = Some(edited_group);
+            d.composition = Some(edited_composition);
         }
-        for d in defs.iter().filter(|d| d.is_group()) {
+        for d in defs.iter().filter(|d| d.is_composition()) {
             if crate::document::used_defs(&defs, d.children()).contains(&d.id) {
                 return Err(Error::Cycle);
             }
         }
-        // The groups above, innermost first.
+        // The compositions above, innermost first.
         for id in chain.iter().rev().skip(1) {
-            let Some(group) = defs.iter().find(|d| d.id == *id).and_then(|d| d.group.clone()) else { continue };
-            let (solid, group, inner) = Self::computed_group(&defs, group, &[], solver)?;
+            let Some(composition) = defs.iter().find(|d| d.id == *id).and_then(|d| d.composition.clone()) else { continue };
+            let (solid, composition, inner) = Self::computed_composition(&defs, composition, &[], solver)?;
             note_refused(&mut defs, inner);
             if let Some(d) = defs.iter_mut().find(|d| d.id == *id) {
                 d.solid = solid;
-                d.group = Some(group);
+                d.composition = Some(composition);
             }
         }
         let mut next = original;
@@ -553,7 +554,7 @@ impl Document {
 
     /// The part `q` as one positive body of another part, placed by `relative` in its axes,
     /// with the definitions it needs (fresh ids): its single positive body when it is plain
-    /// (its profile kept), else a group of copies of its bodies, the group's result `q`'s shape.
+    /// (its profile kept), else a composition of copies of its bodies, the composition's result `q`'s shape.
     /// `named`: the name of `q`'s part, given by the user, for the body's definition unless it
     /// has one.
     pub(crate) fn tool_as_body(&mut self, q: &Part, relative: &DAffine3, named: Option<String>) -> (Vec<BodyDef>, Body) {
@@ -571,19 +572,19 @@ impl Document {
         let (mut defs, children) = self.copies_of_bodies(&q.defs, &q.bodies, &DAffine3::IDENTITY);
         let failed = q.bodies.iter().zip(&children).filter(|(b, _)| q.failed.contains(&b.id)).map(|(_, c)| c.id).collect();
         // The part's faces' names, its bodies' ids following their copies' (as a copied
-        // group's, `renamed_children`).
+        // composition's, `renamed_children`).
         let moves: Vec<(Vec<Id>, Vec<Id>)> = q.bodies.iter().zip(&children).map(|(b, c)| (vec![b.id], vec![c.id])).collect();
-        let mut group = BodyDef::group(self.fresh_id(), q.shape().clone(), children, failed);
-        group.group = group.group.take().map(|g| {
+        let mut composition = BodyDef::composition(self.fresh_id(), q.shape().clone(), children, failed);
+        composition.composition = composition.composition.take().map(|g| {
             let mut g = g.with_faces(q.shape(), q.face_names());
             relocate(&mut g, &[], &moves);
             g
         });
         if named.is_some() {
-            group.set_name(named);
+            composition.set_name(named);
         }
-        let body = Body::new(self.fresh_id(), group.id, Sign::Positive, *relative);
-        defs.push(group);
+        let body = Body::new(self.fresh_id(), composition.id, Sign::Positive, *relative);
+        defs.push(composition);
         (defs, body)
     }
 
@@ -610,11 +611,11 @@ impl Document {
     }
 }
 
-/// How the faces of `b` (a body of a part or a group, `defs` the part's) are named, if they
-/// are: a leaf by its recipe, a group or a node by its map.
+/// How the faces of `b` (a body of a part or a composition, `defs` the part's) are named, if they
+/// are: a leaf by its recipe, a composition or a node by its map.
 fn input_names(defs: &[BodyDef], b: &Body) -> Result<Option<InputNames>> {
     let d = defs.iter().find(|d| d.id == b.def).ok_or(Error::NotFound(b.def))?;
-    Ok(match (d.face_map(), &d.group) {
+    Ok(match (d.face_map(), &d.composition) {
         (Some(m), _) => Some(InputNames::Map(m.clone())),
         (None, None) => Some(InputNames::Recipe(d.profile.as_ref().map(|p| p.primitive()))),
         (None, Some(_)) => None,
@@ -630,7 +631,7 @@ fn recipe_names(defs: &[BodyDef], positives: &[&Body], negatives: &[&Body], inte
     })
 }
 
-/// Why the group body `b` of `p` cannot be exploded, if so.
+/// Why the composition body `b` of `p` cannot be ungrouped, if so.
 fn ungroup_refusal(p: &Part, b: &Body) -> Option<Refusal> {
     let children = p.def_of(b).children();
     // `parent − (P − N)`: no body of the parent's takes away P but leaves N.
@@ -644,8 +645,8 @@ fn ungroup_refusal(p: &Part, b: &Body) -> Option<Refusal> {
     None
 }
 
-/// The child `c` of the group body `b` brought up to `b`'s level under the id `id`: placement
-/// composed; a negative group's or an intersection's children each what the group was.
+/// The child `c` of the composition body `b` brought up to `b`'s level under the id `id`: placement
+/// composed; a negative composition's or an intersection's children each what the composition was.
 fn brought_up(b: &Body, c: &Body, id: Id) -> Body {
     let sign = if b.sign == Sign::Positive { c.sign } else { b.sign };
     Body { id, name: c.name.clone(), def: c.def, sign, placement: b.placement * c.placement, props: c.props.clone() }
@@ -653,21 +654,27 @@ fn brought_up(b: &Body, c: &Body, id: Id) -> Body {
 
 /// [`relocate`] of `group` for the moves of every level under it, reached through the tree as
 /// it was (`defs`): `prefix` is the way from `group` to the level `at`.
-fn follow_moves(defs: &[BodyDef], at: Id, prefix: &mut Vec<Id>, moves: &FastMap<Option<Id>, Relocated>, group: &mut crate::BodyGroup) {
+fn follow_moves(
+    defs: &[BodyDef],
+    at: Id,
+    prefix: &mut Vec<Id>,
+    moves: &FastMap<Option<Id>, Relocated>,
+    composition: &mut crate::BodyComposition,
+) {
     if let Some(m) = moves.get(&Some(at)) {
-        relocate(group, prefix, m);
+        relocate(composition, prefix, m);
     }
     let Some(d) = defs.iter().find(|d| d.id == at) else { return };
     for c in d.children() {
-        if defs.iter().any(|x| x.id == c.def && x.is_group()) {
+        if defs.iter().any(|x| x.id == c.def && x.is_composition()) {
             prefix.push(c.id);
-            follow_moves(defs, c.def, prefix, moves, group);
+            follow_moves(defs, c.def, prefix, moves, composition);
             prefix.pop();
         }
     }
 }
 
-/// Pushes `id` onto `order` after the group definitions it holds, each once.
+/// Pushes `id` onto `order` after the composition definitions it holds, each once.
 fn held_first(defs: &[BodyDef], id: Id, order: &mut Vec<Id>) {
     if order.contains(&id) {
         return;
@@ -676,7 +683,7 @@ fn held_first(defs: &[BodyDef], id: Id, order: &mut Vec<Id>) {
         for c in d.children() {
             held_first(defs, c.def, order);
         }
-        if d.is_group() {
+        if d.is_composition() {
             order.push(id);
         }
     }
@@ -686,15 +693,15 @@ fn held_first(defs: &[BodyDef], id: Id, order: &mut Vec<Id>) {
 /// (docs/decisions/0042-body-nodes-operators.md): `moves`, old path → new path, from the bodies
 /// `prefix` leads to (`group`'s descendants), in their order — a tag whose path starts with
 /// `prefix` + old starts with `prefix` + new.
-pub(crate) fn relocate(group: &mut crate::BodyGroup, prefix: &[Id], moves: &[(Vec<Id>, Vec<Id>)]) {
+pub(crate) fn relocate(composition: &mut crate::BodyComposition, prefix: &[Id], moves: &[(Vec<Id>, Vec<Id>)]) {
     let prefix: Vec<u64> = prefix.iter().map(|i| i.0).collect();
     let moves: Vec<(Vec<u64>, Vec<u64>)> =
         moves.iter().map(|(old, new)| (old.iter().map(|i| i.0).collect(), new.iter().map(|i| i.0).collect())).collect();
     let mut follow = |t: &mut skraft_kernel::names::FaceTag| relocate_tag(t, &prefix, &moves);
-    if let Some(op) = &mut group.op {
+    if let Some(op) = &mut composition.op {
         op.tags_mut().for_each(&mut follow);
     }
-    group.faces.iter_mut().flatten().for_each(&mut follow);
+    composition.faces.iter_mut().flatten().for_each(&mut follow);
 }
 
 /// [`relocate`] for one tag: its path, and for a face a node on the way made (a round's, a
@@ -715,10 +722,10 @@ fn relocate_tag(t: &mut skraft_kernel::names::FaceTag, prefix: &[u64], moves: &[
     }
 }
 
-/// The sign of a group (or node) made of `children`, them made what it holds: negatives alone a
+/// The sign of a composition (or node) made of `children`, them made what it holds: negatives alone a
 /// compound machining, intersections alone a compound intersection — their children then positive, the
 /// shape it takes away or limits by —; else positive, as they are.
-pub(super) fn group_sign(children: &mut [Body]) -> Sign {
+pub(super) fn composition_sign(children: &mut [Body]) -> Sign {
     let alone = |s: Sign| children.iter().all(|b| b.sign == s);
     let sign = if alone(Sign::Negative) {
         Sign::Negative
@@ -738,8 +745,8 @@ pub(super) fn tree(defs: &[BodyDef], children: &[Body], leaves: &mut Vec<Arc<Sol
         .iter()
         .map(|b| {
             let d = defs.iter().find(|d| d.id == b.def).ok_or(Error::NotFound(b.def))?;
-            let node = match &d.group {
-                // Computed already, its faces named (a flattened group's too): as it is, not from
+            let node = match &d.composition {
+                // Computed already, its faces named (a flattened composition's too): as it is, not from
                 // its leaves.
                 _ if d.face_map().is_some() => {
                     leaves.push(d.solid.clone());

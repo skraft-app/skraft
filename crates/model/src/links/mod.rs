@@ -748,13 +748,13 @@ impl Document {
         self.reroute_links(&|at, rest| (at == context && entities.contains(&rest[0])).then(|| (1, vec![made, rest[0]])));
     }
 
-    /// The occurrence `exploded` of `context`, an occurrence of `assembly`, replaced by copies
+    /// The occurrence `ungrouped` of `context`, an occurrence of `assembly`, replaced by copies
     /// of its content (`copies`: each occurrence of `assembly`, and its copy in `context`). The
     /// links through it go through its copies; those it held are held by `context` too.
-    pub(crate) fn links_exploded(&mut self, context: Id, exploded: Id, assembly: Id, copies: &[(Id, Id)]) -> Result<()> {
+    pub(crate) fn links_ungrouped(&mut self, context: Id, ungrouped: Id, assembly: Id, copies: &[(Id, Id)]) -> Result<()> {
         let copy = |id: Id| copies.iter().find(|(old, _)| *old == id).map(|(_, new)| *new);
         self.reroute_links(&|at, rest| {
-            (at == context && rest[0] == exploded).then(|| rest.get(1).and_then(|c| copy(*c)).map(|c| (2, vec![c]))).flatten()
+            (at == context && rest[0] == ungrouped).then(|| rest.get(1).and_then(|c| copy(*c)).map(|c| (2, vec![c]))).flatten()
         });
         let inner: Vec<Link> = self.assembly(assembly)?.links().to_vec();
         for l in inner {

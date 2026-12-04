@@ -111,7 +111,7 @@ pub struct Editor {
     kernel: Box<dyn KernelService>,
     next_job: JobId,
     pending: Option<Pending>,
-    /// Operations of one action (explode several assemblies), applied one after the other.
+    /// Operations of one action (ungroup several assemblies), applied one after the other.
     queue: VecDeque<(Operation, After)>,
     collected: Vec<Id>,
     /// What the operations of « Rendre unique » gave their own definition, offered to be named
@@ -141,9 +141,9 @@ pub struct Editor {
     context: Vec<Id>,
     /// The part open in the context, by its occurrence there (docs/model/opening-a-part.md).
     open_part: Option<Id>,
-    /// The group of bodies open in the open part (docs/model/bodies.md#body-groups): the bodies leading
+    /// The composition open in the open part (docs/model/bodies.md#compositions): the bodies leading
     /// to it, the part's own first; empty, the part itself.
-    open_group: Vec<Id>,
+    open_composition: Vec<Id>,
     /// What a change to the open part reaches (docs/model/data-model.md): every occurrence, until said otherwise
     /// for this opening.
     part_scope: Scope,
@@ -330,7 +330,7 @@ impl Editor {
             size: DVec2::new(800.0, 600.0),
             context: Vec::new(),
             open_part: None,
-            open_group: Vec::new(),
+            open_composition: Vec::new(),
             part_scope: Scope::All,
             body_sign: Sign::Negative,
             listed_hover: None,
@@ -436,19 +436,18 @@ impl Editor {
         self.open_part
     }
 
-    /// The group of bodies open in the open part: the bodies leading to it (docs/model/bodies.md « Body
-    /// groups »); empty, the part itself.
-    pub fn open_group(&self) -> &[Id] {
-        &self.open_group
+    /// The composition open in the open part: the bodies leading to it (docs/model/bodies.md#compositions); empty, the part itself.
+    pub fn open_composition(&self) -> &[Id] {
+        &self.open_composition
     }
 
-    /// The body of the part (or group) open whose profile is edited (the tool « Profil »), if
+    /// The body of the part (or composition) open whose profile is edited (the tool « Profil »), if
     /// any: the body open, the deepest level of the editing (docs/model/bodies.md#edit-levels).
     pub fn profile_body(&self) -> Option<Id> {
         self.tool.profile_body(&self.cx())
     }
 
-    /// Leaves the body open (its profile edited) for the part or group holding it, the body
+    /// Leaves the body open (its profile edited) for the part or composition holding it, the body
     /// selected: was one open?
     fn leave_body(&mut self) -> bool {
         if self.tool.kind() != ToolKind::Profile {
@@ -461,9 +460,9 @@ impl Editor {
         true
     }
 
-    /// The path of the open part's occurrence, into its group open (docs/model/bodies.md#body-groups).
+    /// The path of the open part's occurrence, into its composition open (docs/model/bodies.md#compositions).
     pub fn open_part_path(&self) -> Option<EntityPath> {
-        self.open_part.map(|id| EntityPath::new(self.context.clone(), id).in_group(self.open_group.clone()))
+        self.open_part.map(|id| EntityPath::new(self.context.clone(), id).in_composition(self.open_composition.clone()))
     }
 
     /// How many occurrences of the open part the scene shows (through copies of assemblies
@@ -558,8 +557,8 @@ impl Editor {
     /// docs/tools/rounds.md).
     fn update_node_raw(&mut self) {
         use skraft_model::NodeRaw;
-        let wanted = self.open_group.split_last().and_then(|(&node, above)| {
-            let parent = EntityPath::new(self.context.clone(), self.open_part?).in_group(above.to_vec());
+        let wanted = self.open_composition.split_last().and_then(|(&node, above)| {
+            let parent = EntityPath::new(self.context.clone(), self.open_part?).in_composition(above.to_vec());
             self.document().node_raw(&parent, node, self.node_raw.as_ref()).ok()
         });
         match wanted {
@@ -616,17 +615,17 @@ impl Editor {
             .unwrap_or(DAffine3::IDENTITY)
     }
 
-    /// The axes of what is open in the context's: the open part's, or its group open's
-    /// (docs/model/bodies.md#body-groups); identity without one.
+    /// The axes of what is open in the context's: the open part's, or its composition open's
+    /// (docs/model/bodies.md#compositions); identity without one.
     fn axes_in_context(&self) -> DAffine3 {
         let doc = self.document();
-        let group = self
+        let composition = self
             .open_part
-            .filter(|_| !self.open_group.is_empty())
+            .filter(|_| !self.open_composition.is_empty())
             .and_then(|id| doc.assembly(self.context_definition()).ok()?.occurrence(id).and_then(|o| doc.part(o.component).ok()))
-            .and_then(|p| p.group_chain(&self.open_group).ok())
+            .and_then(|p| p.composition_chain(&self.open_composition).ok())
             .map_or(DAffine3::IDENTITY, |(_, t)| t);
-        self.part_in_context() * group
+        self.part_in_context() * composition
     }
 
     /// The frame tools draw and infer in, to world: the open part's axes, else the context's
@@ -820,7 +819,7 @@ impl Editor {
         }
     }
 
-    /// The body node open (the group open is one, docs/tools/rounds.md): its id, its name, its
+    /// The body node open (the composition open is one, docs/tools/rounds.md): its id, its name, its
     /// operation.
     pub fn open_node(&self) -> Option<(Id, String, skraft_model::kernel::names::BlendOp)> {
         let (parent, node, op) = tools::BlendTool::node(&self.cx())?;
@@ -857,7 +856,7 @@ impl Editor {
             context_def: doc.context_of(&self.context).unwrap_or(doc.root()),
             context_transform: doc.transform_of(&self.context).unwrap_or(DAffine3::IDENTITY),
             open_part: self.open_part,
-            open_group: &self.open_group,
+            open_composition: &self.open_composition,
             part_in_context: self.part_in_context(),
             axes_in_context: self.axes_in_context(),
             recipe: self.scene.recipe().filter(|_| self.showing_machinings()),
@@ -1497,7 +1496,7 @@ impl Editor {
         let mut body_swaps = HashMap::new();
         if let Some(s) = wanted.as_ref().filter(|s| s.bodies.is_some()) {
             // Bodies of the open part, each from its recipe mesh, in its own axes (docs/model/bodies.md).
-            let path = EntityPath::new(s.context.clone(), s.occurrences[0]).in_group(self.open_group.clone());
+            let path = EntityPath::new(s.context.clone(), s.occurrences[0]).in_composition(self.open_composition.clone());
             let stretch = skraft_model::kernel::Stretch::new(s.axis, s.cuts.clone(), s.moves.clone());
             let doc = self.document().clone();
             let recipe = self.scene.recipe().cloned();

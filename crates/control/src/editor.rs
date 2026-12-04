@@ -63,7 +63,7 @@ pub fn is_editors(method: &str) -> bool {
     ["model.", "tool.", "view.", "journal.", "components.", "materials.", "context."].iter().any(|p| method.starts_with(p))
 }
 
-/// The editor's part of `app.state`: the tool, the level open (context, part, group), the
+/// The editor's part of `app.state`: the tool, the level open (context, part, composition), the
 /// selection, the sign of the bodies drawn, the status, busy, idle, the revision. The window
 /// and a headless session add theirs.
 pub fn state(e: &Editor) -> Value {
@@ -71,7 +71,7 @@ pub fn state(e: &Editor) -> Value {
         "tool": e.tool_kind().id(),
         "context": json::ids(e.context()),
         "open_part": e.open_part().map(|i| i.0),
-        "open_group": json::ids(e.open_group()),
+        "open_composition": json::ids(e.open_composition()),
         "body_sign": e.body_sign(),
         "selection": json::ids(e.selection()),
         "status": e.status(),
@@ -98,10 +98,10 @@ fn links(e: &Editor) -> Value {
 
 // ---- context.* -------------------------------------------------------------------------------
 
-/// The level the editor is at: the context's depth, the part open, the group's depth, and
+/// The level the editor is at: the context's depth, the part open, the composition's depth, and
 /// whether a body is open (its profile edited).
 fn level(e: &Editor) -> (usize, Option<Id>, usize, bool) {
-    (e.context().len(), e.open_part(), e.open_group().len(), e.tool_kind() == ToolKind::Profile)
+    (e.context().len(), e.open_part(), e.open_composition().len(), e.tool_kind() == ToolKind::Profile)
 }
 
 /// `context.open`: each id opened in turn, as a double-click does.
@@ -118,7 +118,7 @@ fn open(e: &mut Editor, p: &OpenParams) -> Outcome {
     Ok(Answer::Json(state(e)))
 }
 
-/// `context.close`: levels left as Esc leaves them (a body open, a group, the part, an
+/// `context.close`: levels left as Esc leaves them (a body open, a composition, the part, an
 /// assembly), what was left selected.
 fn close(e: &mut Editor, p: &CloseParams) -> Answer {
     let n = if p.all { u32::MAX } else { p.levels.unwrap_or(1) };
@@ -132,7 +132,7 @@ fn close(e: &mut Editor, p: &CloseParams) -> Answer {
     Answer::Json(state(e))
 }
 
-/// What can be selected at the level open: the bodies of the part or group open, else the
+/// What can be selected at the level open: the bodies of the part or composition open, else the
 /// occurrences of the assembly edited; its guides shown.
 fn selectable(e: &Editor) -> Vec<Id> {
     let doc = e.document();
@@ -576,9 +576,9 @@ fn part(e: &Editor, pp: &PlacedPart, p: &GeometryParams, volumes: &mut HashMap<u
                         "failed": part.is_failed(b.id),
                         "linked": d.source == skraft_model::BodySource::Linked,
                     });
-                    // A group's children (opened by `context.open`); a node's operation, and why
+                    // A composition's children (opened by `context.open`); a node's operation, and why
                     // it is in error (docs/model/bodies.md#body-nodes).
-                    if d.is_group() {
+                    if d.is_composition() {
                         v["children"] = json::ids(&d.children().iter().map(|c| c.id).collect::<Vec<_>>());
                     }
                     if let Some(op) = d.op() {
@@ -1008,7 +1008,7 @@ mod tests {
         assert_eq!(part["bodies"][0]["nature"], json!("extrusion"));
         // The part opened by its occurrence; an id that is not there refused.
         let s = json_of(&mut e, "context.open", json!({ "ids": [occ] }));
-        assert_eq!((s["open_part"].clone(), s["open_group"].clone()), (json!(occ), json!([])));
+        assert_eq!((s["open_part"].clone(), s["open_composition"].clone()), (json!(occ), json!([])));
         assert!(refused(&mut e, "context.open", json!({ "ids": [987654] })).contains("ids 0"));
         // Its body selected; the occurrence is not selectable in it.
         assert_eq!(json_of(&mut e, "context.select", json!({ "ids": [body] }))["selection"], json!([body]));
@@ -1056,9 +1056,9 @@ mod tests {
         // Opened down to the node in one call.
         let (occ, id) = (part["path"]["entity"].as_u64().unwrap(), node["id"].as_u64().unwrap());
         let s = json_of(&mut e, "context.open", json!({ "ids": [occ, id] }));
-        assert_eq!(s["open_group"], json!([id]));
+        assert_eq!(s["open_composition"], json!([id]));
         let s = json_of(&mut e, "context.close", json!({ "all": true }));
-        assert_eq!((s["open_part"].clone(), s["open_group"].clone(), s["context"].clone()), (Value::Null, json!([]), json!([])));
+        assert_eq!((s["open_part"].clone(), s["open_composition"].clone(), s["context"].clone()), (Value::Null, json!([]), json!([])));
     }
 
     #[test]

@@ -23,7 +23,7 @@ fn pasting_in_the_same_document_gives_occurrences_of_the_same_parts() {
     let root = h.document().root();
     let a = add(&mut h, cube(DVec3::ZERO, 10.0));
     let b = add(&mut h, cube(DVec3::new(20.0, 0.0, 0.0), 10.0));
-    let asm = h.apply(Operation::MakeAssembly { context: root, entities: vec![a, b], name: None }).unwrap().created[0];
+    let asm = h.apply(Operation::Group { context: root, entities: vec![a, b], name: None }).unwrap().created[0];
     let line = GuideShape::Line { origin: DVec3::new(0.0, 5.0, 0.0), dir: DVec3::X };
     let g = h.apply(Operation::AddGuide { component: root, shape: line }).unwrap().guide.unwrap();
     let components = h.document().components().count();
@@ -65,7 +65,7 @@ fn the_fragment_is_in_world_axes_and_pastes_in_place_in_any_context() {
     let root = h.document().root();
     let a = add(&mut h, cube(DVec3::new(10.0, 0.0, 0.0), 10.0));
     let b = add(&mut h, cube(DVec3::new(40.0, 0.0, 0.0), 10.0));
-    let asm = h.apply(Operation::MakeAssembly { context: root, entities: vec![a, b], name: None }).unwrap().created[0];
+    let asm = h.apply(Operation::Group { context: root, entities: vec![a, b], name: None }).unwrap().created[0];
     h.apply(Operation::Transform { context: root, entities: vec![asm], transform: DAffine3::from_translation(DVec3::Y * 100.0) }).unwrap();
     let before = world_bounds(h.document(), &EntityPath::new(vec![asm], a));
 
@@ -205,10 +205,10 @@ fn machinings_paste_into_another_part() {
 }
 
 #[test]
-fn parts_paste_into_a_part_as_groups_unless_plain() {
+fn parts_paste_into_a_part_as_compositions_unless_plain() {
     let mut h = History::new(Document::new());
     let root = h.document().root();
-    // A drilled board (a group of its bodies) and a plain dowel (kept whole, its profile with
+    // A drilled board (a composition of its bodies) and a plain dowel (kept whole, its profile with
     // it), into a board elsewhere.
     let (drilled, drilled_part, _) = drilled_board(&mut h);
     let dowel = add(&mut h, Primitive::Cylinder { origin: DVec3::new(0.0, 100.0, 0.0), radius: 4.0, height: 30.0 });
@@ -225,11 +225,11 @@ fn parts_paste_into_a_part_as_groups_unless_plain() {
     assert_eq!(out.machinings().len(), 2);
     let p = h.document().part(part).unwrap();
     assert_eq!(p.positives().count(), 3);
-    // The drilled board, a group of its blank and its hole, its shape the final one, at its
+    // The drilled board, a composition of its blank and its hole, its shape the final one, at its
     // world place.
     let group = p.body(out.machinings()[0]).unwrap();
     let def = p.def_of(group);
-    assert!(def.is_group() && p.profile_of(group).is_none());
+    assert!(def.is_composition() && p.profile_of(group).is_none());
     assert_eq!(def.children().iter().map(|c| c.sign).collect::<Vec<_>>(), vec![Sign::Positive, Sign::Negative]);
     assert!(Arc::ptr_eq(p.solid_of(group), h.document().part(drilled_part).unwrap().shape()));
     assert!(def.children().iter().all(|c| p.def(c.def).is_some()));
@@ -245,7 +245,7 @@ fn parts_paste_into_a_part_as_groups_unless_plain() {
     let a = add(&mut h, cube(DVec3::new(500.0, 0.0, 0.0), 10.0));
     let b = add(&mut h, cube(DVec3::new(520.0, 0.0, 0.0), 10.0));
     let c = add(&mut h, cube(DVec3::new(540.0, 0.0, 0.0), 10.0));
-    let asm = h.apply(Operation::MakeAssembly { context: root, entities: vec![a, b, c], name: None }).unwrap().created[0];
+    let asm = h.apply(Operation::Group { context: root, entities: vec![a, b, c], name: None }).unwrap().created[0];
     h.apply(Operation::SetHidden { context: asm_def(&h, asm), entities: vec![c], hidden: true }).unwrap();
     let fragment = Arc::new(h.document().entities_fragment(&[], &[asm]).unwrap());
     assert_eq!(fragment.parts_as_bodies().unwrap().bodies.len(), 2);

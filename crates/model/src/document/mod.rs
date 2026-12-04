@@ -85,9 +85,9 @@ pub struct Document {
     /// The sheets of its drawing (docs/ui/drawing.md): shared by the history's snapshots.
     #[serde(default, skip_serializing_if = "crate::drawing::Drawing::is_empty")]
     pub(crate) drawing: Arc<crate::drawing::Drawing>,
-    /// While an operation runs in a group of bodies a node computes (the group itself or one
-    /// under it), the part standing for that group: its shape is not computed, the node computes
-    /// the group from its children afterwards (docs/model/bodies.md#body-nodes).
+    /// While an operation runs in a composition a node computes (the composition itself or one
+    /// under it), the part standing for that composition: its shape is not computed, the node computes
+    /// the composition from its children afterwards (docs/model/bodies.md#body-nodes).
     #[serde(skip)]
     pub(crate) deferred: Option<Id>,
 }

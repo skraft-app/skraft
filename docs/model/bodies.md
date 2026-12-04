@@ -8,7 +8,7 @@ code: [crates/model/src/document/body.rs, crates/model/src/document/part.rs, cra
 A part is made of **bodies**: placed solids with a sign, the positive ones (blanks) adding
 material, the negative ones (machinings) taking it away, by a fixed formula with no history.
 Bodies share shapes through definitions, as occurrences share components, and definitions may
-be groups of bodies — a CSG tree. This page is the reference for the part's content: the
+be compositions of bodies — a CSG tree. This page is the reference for the part's content: the
 model, how the part is computed, how bodies are shown, edited, named, and how booleans between
 parts and Stretch go through them. Opening a part to edit its bodies: [Opening a part](opening-a-part.md).
 
@@ -18,9 +18,9 @@ parts and Stretch go through them. Opening a part to edit its bodies: [Opening a
 Part = (∪ positive bodies) − (∪ negative bodies)
 
 Part    { defs: Vec<BodyDef>, bodies: Vec<Body>, shape, failed, faces }
-BodyDef { id, name, named, solid, profile, source, group }   — a shape, in its own axes
+BodyDef { id, name, named, solid, profile, source, composition }   — a shape, in its own axes
           profile : Option<BodyProfile>                      — a profile (Prism tool), solid its cache
-          group   : Option<BodyGroup { children, failed }>   — « Body groups » below
+          group   : Option<BodyComposition { children, failed }>   — « Compositions » below
 Body    { id, name, def, sign: Positive | Negative | Intersect | Imprint, placement: T }
                                                              — an occurrence of a definition, placed in the part's axes
 ```
@@ -62,7 +62,7 @@ Decision record: [A part is positive and negative bodies](../decisions/0018-part
 
 - The union of the positives minus the union of the negatives, intersected with each
   intersection (`(∪P − ∪N) ∩ I1 ∩ I2 …`, [A third sign](#a-third-sign-the-intersection)). **Every negative
-  cuts every positive of its group** — the part's, at the top level ([Body groups](#body-groups))
+  cuts every positive of its composition** — the part's, at the top level ([Compositions](#compositions))
   —, those added later included; the order bodies were made in does not matter. A hole is
   filled by deleting its negative, not by adding a positive into it.
 - **Incremental computation** (`Document::recompute`): adding negatives = subtractions on the
@@ -71,28 +71,28 @@ Decision record: [A part is positive and negative bodies](../decisions/0018-part
   a part with a single positive, the common case, makes no union at all. Removing or moving a
   body computes the part again from its bodies.
 - **Failures**: a body whose boolean fails is skipped and reported by its id, the others still
-  computed (`Part::failed`; a group's children in `BodyGroup::failed`).
+  computed (`Part::failed`; a composition's children in `BodyComposition::failed`).
 
 ## A third sign: the intersection
 
 A body adds (positive), takes away (negative), or **intersects (∩, « Intersection »)**: its
-level — the part's root, a group — keeps only what lies inside it
+level — the part's root, a composition — keeps only what lies inside it
 ([0045](../decisions/0045-intersection-a-third-sign.md)). `Sign::Intersect`, written
 `"intersect"`.
 
 - **Each intersection limits**: `(∪P − ∪N) ∩ I1 ∩ I2 …`, the order of none mattering
   (`(X − N) ∩ I = (X ∩ I) − N`). Their union limits by grouping them first in an intersection
-  group, whose children are positive (the shape it limits by, as a negative group's the shape
+  composition, whose children are positive (the shape it limits by, as a negative composition's the shape
   it takes away).
 - **The kernel's recipe** takes them after the positives and the negatives (`Task::Recipe`'s
   `intersects`, `RecipeNames::intersects`; the node task's tree, `TreeBody::intersect`);
   failures are reported by index, positives, negatives then intersections. A level limited to
   nothing is empty.
-- **Grouping several intersections alone, or ungrouping an intersection group of several
+- **Grouping several intersections alone, or ungrouping an intersection composition of several
   bodies, is refused** (`Refusal::IntersectsRegrouped`): the union of the shapes is not their
-  intersection. An intersection alone groups (an intersection group of one positive child) and
+  intersection. An intersection alone groups (an intersection composition of one positive child) and
   ungroups freely; intersections beside positives group as negatives do (they then limit that
-  group only).
+  composition only).
 - **Drawn**: the drawing tools' « Solide » in an open part has a third choice, « Intersecter »
   (`Editor::body_sign`); `context.sign` takes `intersect` (docs/control-protocol.md).
 - **Shown** in an open part as a ghost of its own hue (`theme.intersect`, a blue-green; the
@@ -100,7 +100,7 @@ level — the part's root, a group — keeps only what lies inside it
   button cycles `− → + → ∩ → −`, the order of the drawing tools' choices (« Intersection : la
   pièce ne garde que ce qui est dedans »).
 - **Moved in the tree**, an intersection stays one ([Moving bodies](#moving-bodies)). A node
-  over intersections alone is an intersection rounded (`group_sign`).
+  over intersections alone is an intersection rounded (`composition_sign`).
 
 ## Links
 
@@ -168,7 +168,7 @@ Link     { id, source: path, receiver: path, body, seat: T }
   leave it where it is, and a source no longer reaching into the receiver's box leaves it too.
   Decided on transforms and on the solids before the operation, so the job records and replays
   alike; an occurrence moved needs the kernel only when it carries a linked body.
-- **Changes of structure** keep the links: gathering occurrences in an assembly, exploding one,
+- **Changes of structure** keep the links: gathering occurrences in an assembly, ungrouping one,
   moving them between assemblies rewrite the paths, each link going to the lowest assembly
   holding both its ends. Changing a source's or a receiver's axes brings the seats along.
 - **What is told** (`Document::link_status`, kept by the editor for the current document): the
@@ -247,11 +247,11 @@ a 14 nm skin).
   onto the nearest reference, once (a face welded is no reference: no chains); never onto a
   face of its own body. Only extruded bodies move (caps along their axis, straight sides across
   it); any body with planar faces is a reference.
-- **Through groups**: welding works on the part's leaves (no group), each reached through its
-  groups and placed in the part's axes (`Leaf`); a leaf the operation changed is welded onto
-  the faces of the leaves it left alone, anywhere in the part — in its group or out of it —,
-  then the groups on its way are computed again, the deepest first, and the part. A leaf in a
-  group shown by copies is never moved (a face lies elsewhere in each copy), a reference still.
+- **Through groups**: welding works on the part's leaves (no composition), each reached through its
+  compositions and placed in the part's axes (`Leaf`); a leaf the operation changed is welded onto
+  the faces of the leaves it left alone, anywhere in the part — in its composition or out of it —,
+  then the compositions on its way are computed again, the deepest first, and the part. A leaf in a
+  composition shown by copies is never moved (a face lies elsewhere in each copy), a reference still.
 - Each weld is in the operation's `Outcome::welds` and the journal (`welded`: part, body,
   reference, distance). Opening a file welds nothing.
 
@@ -272,7 +272,7 @@ split the part (a groove right through). The part is then **in error**:
   corriger »), and shown whole so the problem can be seen;
 - **no cut-list dimensions** while it is in error: the entity info says « en N morceaux, à
   corriger » instead;
-- checked **at the root only**: a sub-group in several lumps can be meant (a jig of three
+- checked **at the root only**: a sub-composition in several lumps can be meant (a jig of three
   holes).
 
 Not yet: the positives apart — those outside the lump holding the first positive — drawn and
@@ -297,18 +297,18 @@ Decision record: [A part may be empty](../decisions/0025-empty-parts.md).
   failing (nothing cut from nothing, nothing cut by nothing, a tool swallowing the target); an
   empty solid is moved as it is and displayed as nothing. An intersection with nothing in
   common still fails.
-- A **group** without a positive child is accepted: its result is empty, so it fails in its
-  parent (skipped, marked) as a group whose boolean fails — its navigator row, as any failed
-  group's, with ⚠ before its name in the error colour (« Groupe vide : à corriger », « Groupe
-  en échec : à corriger »). A **node** whose only child is deleted is such a group: it stays,
+- A **composition** without a positive child is accepted: its result is empty, so it fails in its
+  parent (skipped, marked) as a composition whose boolean fails — its navigator row, as any failed
+  composition's, with ⚠ before its name in the error colour (« Composition vide : à corriger », « Groupe
+  en échec : à corriger »). A **node** whose only child is deleted is such a composition: it stays,
   empty and in error, and so do the nodes above it. Deleting a node deletes its solid;
-  « Éclater » is what gives its children back.
-- The ⚠ goes up to the groups and the part holding a failed body, at any depth, their names as
-  they are (« Un corps de ce groupe / cette pièce est en échec : à corriger »), and to the
+  « Dégrouper » is what gives its children back.
+- The ⚠ goes up to the compositions and the part holding a failed body, at any depth, their names as
+  they are (« Un corps de cette composition / pièce est en échec : à corriger »), and to the
   assemblies holding a part in error or holding one (« Une pièce de cet assemblage est en
   erreur : à corriger »; each definition looked at once per frame), so a folded tree still
   shows it.
-- The file accepts a part or a group without a positive body.
+- The file accepts a part or a composition without a positive body.
 
 ## The interface of bodies
 
@@ -347,7 +347,7 @@ components.
   rules when it stays one, else becoming a free shape; the guides selected follow their
   section. Their cutters are kept for the session only (nothing on the body in the file). The
   preview draws each body stretched from its recipe mesh (`Editor::body_swaps`).
-- Shared definitions: « Body definitions » below; groups: « Body groups » below.
+- Shared definitions: « Body definitions » below; groups: « Compositions » below.
 
 ## Booleans between parts
 
@@ -356,29 +356,29 @@ occurrence leaves the model unless kept, under the scope ([Booleans across conte
 several targets and tools in one operation, each target with the tools reaching it
 ([Solid tools](../tools/solid-tools.md)).
 A tool that is its single positive body, unplaced (a shape drawn), comes as a copy of that
-body, its profile with it — still editable; any other comes as a group of copies of its bodies
-(`tool_as_body`, its shape the group's: no more kernel work). **Occurrences of one tool part**
+body, its profile with it — still editable; any other comes as a composition of copies of its bodies
+(`tool_as_body`, its shape the composition's: no more kernel work). **Occurrences of one tool part**
 reaching a target come as bodies of **one definition** there, each placed as its occurrence
 (`tools_as_bodies`): a part less four copies of a drill holds four machinings of one shape,
 changed together until made unique ([Body definitions](#body-definitions)). Tools of different
 parts keep definitions of their own, even of one shape: they are components of their own.
 
-- **Union**: the tool part's root comes **as a positive sub-group** of the target, its
-  structure kept, its negatives reaching that sub-group only; a through-hole meant to drill
-  the target too is had by exploding the group (« Éclater »). A target with machinings at
-  its top level first has its bodies put in **a positive group of their own**, at the
+- **Union**: the tool part's root comes **as a positive sub-composition** of the target, its
+  structure kept, its negatives reaching that sub-composition only; a through-hole meant to drill
+  the target too is had by ungrouping the composition (« Dégrouper »). A target with machinings at
+  its top level first has its bodies put in **a positive composition of their own**, at the
   identity (its result the part as it was: no kernel; named after the part when the user
-  named it, else « Groupe#n »), so they keep off the tools: `A ∪ B`, not `(A ∪ B) − N_A`. A
+  named it, else « Composition#n »), so they keep off the tools: `A ∪ B`, not `(A ∪ B) − N_A`. A
   target without one is left flat, so unions in a row stay at one level.
   **Why** not always, nor for a difference: grouping changes nothing of a difference's result
-  (`(∪P − ∪N) − B` is `Group(P, N) − B`), and would nest one level deeper at each operation.
-- **Difference**: the tool part's root comes **as a negative sub-group** (its bodies kept,
+  (`(∪P − ∪N) − B` is `Composition(P, N) − B`), and would nest one level deeper at each operation.
+- **Difference**: the tool part's root comes **as a negative sub-composition** (its bodies kept,
   still editable); each tool reaching the target is one more negative body, all cut at once
   (`recompute` with the bodies added: one recipe, a failing tool marked as any machining).
 - **Intersection**: the target limited by the union of the tools reaching it, the tools kept
   ([A third sign](#a-third-sign-the-intersection)): one tool comes as an intersection body (as
   a difference's tool as a negative one, its profile kept when it is a shape drawn), several as
-  the positive children of one intersection group — their union limits, not each. The target
+  the positive children of one intersection composition — their union limits, not each. The target
   keeps its bodies.
   **No ∩ node**, nor any ordered operation. **Why:** that would turn the tree into a feature
   history (persistent naming); the intersection needs no order, a sign does it.
@@ -409,128 +409,133 @@ profile, a stretch) shows in every one.
   body marked « related »; the entity info shows `×N` on a shared body; the file writes each
   definition once ([File format](../io/file-format.md)).
 
-## Body groups
+## Compositions
 
-A body definition may itself be a group of bodies, so a part is a tree of CSG without
+A body definition may itself be a composition of bodies, so a part is a tree of CSG without
 history — the same fixed formula at every level.
 
 ```
 BodyDef = Leaf  { id, solid, profile, source }   — a shape, in its own axes
-        | Group { id, children: Vec<Body> }      — (∪ positive children) − (∪ negative children)
+        | Composition { id, children: Vec<Body> } — (∪ positive children) − (∪ negative children)
 Body    = { id, def, sign, placement }           — a placed, signed occurrence
-Part    = the root group (+ its axes, cut-list dimensions)
+Part    = the root composition (+ its axes, cut-list dimensions)
 ```
 
-In the code: `BodyDef { group: Option<BodyGroup> }`, `BodyGroup { children, failed }`
-(`BodyDef::group`, `children`, `is_group`), the group's `solid` its cached result.
+In the code: `BodyDef { composition: Option<BodyComposition> }`, `BodyComposition { children, failed }`
+(`BodyDef::composition`, `children`, `is_composition`), the composition's `solid` its cached result.
 
 Decision record: [Body definitions may be groups: a CSG tree without history](../decisions/0024-body-groups.md).
 
-- **Where the B-rep lives**: a leaf has a **source** B-rep (or profile); a group has **only a
-  cached** B-rep, computed from its children — never one of its own. A group holding a single
+- **Where the B-rep lives**: a leaf has a **source** B-rep (or profile); a composition has **only a
+  cached** B-rep, computed from its children — never one of its own. A composition holding a single
   positive child at the identity *is* that child (no boolean, as `Part::is_plain`).
-- **A negative's reach is its group**: it cuts the positives of its own group only.
-  Exploding a group (its children brought up one level, their placements composed) widens
-  the reach of its negatives to the parent's. A negative group is a compound tool (a
+- **A negative's reach is its composition**: it cuts the positives of its own composition only.
+  Ungrouping a composition (its children brought up one level, their placements composed) widens
+  the reach of its negatives to the parent's. A negative composition is a compound tool (a
   counterbore = two cylinders, a hinge drilling = cup ∪ screws); a negative inside a negative
-  group spares material (`parent − (A − B)`).
-- **No order between siblings**: only nesting carries meaning; adding a body to a group, in
+  composition spares material (`parent − (A − B)`).
+- **No order between siblings**: only nesting carries meaning; adding a body to a composition, in
   any order, gives the same result.
-- **Definitions stay local to their part** (groups included): a group's copies in the part
+- **Definitions stay local to their part** (groups included): a composition's copies in the part
   share it, a change shows in every one, `edit.make_unique` as for leaves; cycles are
-  forbidden (a group cannot contain an occurrence of itself or of an ancestor); a union, a
+  forbidden (a composition cannot contain an occurrence of itself or of an ancestor); a union, a
   difference, a paste elsewhere give the target copies of the definitions, the whole tree
-  (`copies_of_bodies`, `renamed_children`: every copy of a group holds bodies of its own ids).
-  Parts pasted into a part come as groups too.
+  (`copies_of_bodies`, `renamed_children`: every copy of a composition holds bodies of its own ids).
+  Parts pasted into a part come as compositions too.
 - **The model**: `Part::{all_bodies, children_of}`, `copies_of` and `is_failed` go through
-  groups, `drop_unused_defs` through them (`used_defs`); the file refuses failures outside a
-  group's children, or a group holding itself at any depth.
-- **Computing**: a group is computed by one `Task::Recipe` (`Document::group_result`; a single
+  compositions, `drop_unused_defs` through them (`used_defs`); the file refuses failures outside a
+  composition's children, or a composition holding itself at any depth.
+- **Computing**: a composition is computed by one `Task::Recipe` (`Document::composition_result`; a single
   positive child, unplaced, is the result: no kernel), its children's shapes cached in their
-  definitions. A shared group is thus computed once for all its copies. An operation reaching
-  inside a group computes it, then the groups above it, innermost first, then the part, in one
+  definitions. A shared composition is thus computed once for all its copies. An operation reaching
+  inside a composition computes it, then the compositions above it, innermost first, then the part, in one
   job (the recorder's stand-ins chain them): O(depth) booleans, the siblings' results reused.
-- **Failures** are reported by the body's path (group / … / body): a failed child is skipped
-  (`BodyGroup::failed`), the others computed; a group whose result is empty or broken fails as
+- **Failures** are reported by the body's path (composition / … / body): a failed child is skipped
+  (`BodyComposition::failed`), the others computed; a composition whose result is empty or broken fails as
   a whole for its parent.
-- **Grouping**: `Operation::GroupBodies` (the group's axes the part's, the body where the first
-  one stood; negatives alone make a negative group of positive children — a compound
-  machining; the part computed again only when the group mixes signs, or is now the part
-  alone) and `Operation::UngroupBodies` (`Refusal::UngroupNegative` for a negative group
-  holding a negative: it would add material; fresh ids for the children when the group is
+- **Grouping**: `Operation::GroupBodies` (the composition's axes the part's, the body where the first
+  one stood; negatives alone make a negative composition of positive children — a compound
+  machining; the part computed again only when the composition mixes signs, or is now the part
+  alone) and `Operation::UngroupBodies` (`Refusal::UngroupNegative` for a negative composition
+  holding a negative: it would add material; fresh ids for the children when the composition is
   shared).
-- **Stretch**: a group across a cutter has its children stretched in its axes
+- **Stretch**: a composition across a cutter has its children stretched in its axes
   (`stretched_def`, recursively), each one across a cutter given a definition of its own —
-  inside a group, changes never go in place. **Why:** a definition shared with bodies outside
+  inside a composition, changes never go in place. **Why:** a definition shared with bodies outside
   it is not changed under them.
-- Not yet: extracting a sub-group into a part of its own (« Extraire en pièce », the
+- Not yet: extracting a sub-composition into a part of its own (« Extraire en pièce », the
   converse of the union).
 
 ### The interface
 
-- « Grouper les corps » (`edit.group_bodies`, in Assembler › Composants), « Sortir du groupe »
-  ([Moving bodies](#moving-bodies)); in an open part, « Créer un assemblage » (G) groups its
-  bodies too. **« Éclater » (`edit.explode`) is one action whatever is selected**: it puts an
-  assembly's content in its context and, in an open part, brings up the children of a group or a node.
+- **« Grouper » (`edit.group`, G) and « Dégrouper » (`edit.ungroup`), in Assembler ›
+  Composants, are one action each whatever is selected**: « Grouper » makes an assembly of
+  the parts selected and, in an open part, a composition of its bodies selected;
+  « Dégrouper » puts an assembly's content in its context and, in an open part, brings up
+  the children of a composition or a node. « Sortir de la composition » is the body's, in
+  the navigator's menu and the command palette (`edit.move_out`), not in the ribbon
+  ([Moving bodies](#moving-bodies)). **Why** one verb for both: the gesture is the same,
+  what it makes is named by what it holds (decision
+  [0073](../decisions/0073-group-and-compositions.md)).
 - **The navigator shows the bodies of every part under it**, a single one too (folded, open
   while the part is), drawn by their nature — an extrusion (`PRISM`), a revolution (`TURN`), a
-  free B-rep (`SOLID`), a group (`GROUP`) — and named by their definition (« Body names »
-  below), in their order of creation, a group's children under it. Their sign is a toggle at
+  free B-rep (`SOLID`), a composition (`BODY_COMPOSITION`) — and named by their definition (« Body names »
+  below), in their order of creation, a composition's children under it. Their sign is a toggle at
   the right end, where a part's row has its eye (`UNION` / `SUBTRACT`): a click flips it
   (`Operation::SetSign`, the part open or not; the selected siblings too when the body is one
   of them; the open part's scope, else every occurrence), the last positive one too, leaving
-  the part (or group) empty (« Empty parts » above); the rows stay in place (no blanks first).
+  the part (or composition) empty (« Empty parts » above); the rows stay in place (no blanks first).
 - A click on a row opens the part and selects the part's own body the row lies in
-  (`Editor::toggle_body`); on a body in a group, it opens that group and selects the body
-  itself, the groups along the open one unfolded.
+  (`Editor::toggle_body`); on a body in a composition, it opens that composition and selects the body
+  itself, the compositions along the open one unfolded.
 
-### Editing inside a group
+### Editing inside a composition
 
-- A group opens as a part does, nested in it — `EntityPath::group` (the bodies leading to it,
-  the part's own first; `in_group`, `part_path`), the editor's `open_group`
-  (`Editor::open_group`), `open_part_path` carrying it. A double-click on a group body opens it
-  (`Cx::group_body_at`); Échap, or a click off its box, goes back to its parent, the group
-  selected; a group no longer there (undone, ungrouped) closes. The entity info shows the body
-  selected in the group, as in the part.
-- **Every operation on bodies takes it**: `Document::apply_in_group` puts the group's
-  definition in the part's place as a part of its own (`Part::group_as_part`: its children
+- A composition opens as a part does, nested in it — `EntityPath::composition` (the bodies leading to it,
+  the part's own first; `in_composition`, `part_path`), the editor's `open_composition`
+  (`Editor::open_composition`), `open_part_path` carrying it. A double-click on a composition body opens it
+  (`Cx::group_body_at`); Échap, or a click off its box, goes back to its parent, the composition
+  selected; a composition no longer there (undone, ungrouped) closes. The entity info shows the body
+  selected in the composition, as in the part.
+- **Every operation on bodies takes it**: `Document::apply_in_group` puts the composition's
+  definition in the part's place as a part of its own (`Part::composition_as_part`: its children
   the bodies, its result the shape, every definition of the part), applies the operation to
-  it unchanged — in the group's axes —, gives the definition the result (every copy of the
-  group shows it), computes the groups above it, innermost first, then the part, all in the
-  operation's job; a group made to hold itself (pasted into itself) is refused
+  it unchanged — in the composition's axes —, gives the definition the result (every copy of the
+  composition shows it), computes the compositions above it, innermost first, then the part, all in the
+  operation's job; a composition made to hold itself (pasted into itself) is refused
   (`Error::Cycle`); « Celui-ci » makes the part its own first, as for its bodies.
-- `Document::resolve_container` gives what a path leads into — the part, or the group as a
-  part, and its axes to world (`Part::group_chain`) —: the editor, the tools, the scene's
-  recipe (`RecipeMeshes::within`, the group in the part's axes) and the entity info read it,
-  so the tools draw, infer, move, stretch, erase, copy and edit profiles in the group's axes
+- `Document::resolve_container` gives what a path leads into — the part, or the composition as a
+  part, and its axes to world (`Part::composition_chain`) —: the editor, the tools, the scene's
+  recipe (`RecipeMeshes::within`, the composition in the part's axes) and the entity info read it,
+  so the tools draw, infer, move, stretch, erase, copy and edit profiles in the composition's axes
   as in a part's.
 - **Guides**: the part's guides stay the part's, in its axes (`Cx::part_in_context`, where new
-  ones are drawn): while an operation runs in a group they are brought into its axes, then
-  back, those it left alone put back exactly as they were (no drift); a copy made in a group
-  takes its guides in the group's axes, as its bodies.
+  ones are drawn): while an operation runs in a composition they are brought into its axes, then
+  back, those it left alone put back exactly as they were (no drift); a copy made in a composition
+  takes its guides in the composition's axes, as its bodies.
 
-### Machinings inside groups
+### Machinings inside compositions
 
-In an open part (or group), a positive group is drawn as its result and, over it, the
-machinings inside it — at any depth through positive groups — as faint red ghosts
-(`RecipeMeshes::nested`, each with the group of the open level it lies in: hidden with it
-while it is carried, never picked — the click takes the group, a double-click opens it). A
-negative group is one machining, drawn as its result: what it spares inside is not shown in
+In an open part (or group), a positive composition is drawn as its result and, over it, the
+machinings inside it — at any depth through positive compositions — as faint red ghosts
+(`RecipeMeshes::nested`, each with the composition of the open level it lies in: hidden with it
+while it is carried, never picked — the click takes the composition, a double-click opens it). A
+negative composition is one machining, drawn as its result: what it spares inside is not shown in
 red. A [body node](#body-nodes) is drawn as its result too, nothing of its children over it:
 they are its past, their faces no longer those of the result (a rounded rim), and show by
 opening it. X-ray needs nothing more (the ghosts are see-through already).
 
 ## Body nodes
 
-A **body node** is a group with an operation ([0042](../decisions/0042-body-nodes-operators.md)):
+A **body node** is a composition with an operation ([0042](../decisions/0042-body-nodes-operators.md)):
 its children's result, `(∪ positives) − (∪ negatives)`, then rounded or chamfered
-([Rounds and chamfers](../tools/rounds.md)). It is a body as any group is — a sign (a
+([Rounds and chamfers](../tools/rounds.md)). It is a body as any composition is — a sign (a
 machining rounded: a negative node of positive children), a definition its copies share, its
-solid a cache, opened and edited as a group, named « Arrondi#n » / « Chanfrein#n » —; the
+solid a cache, opened and edited as a composition, named « Arrondi#n » / « Chanfrein#n » —; the
 tree is its history: what is under it, its past; what is above, its future.
 
 ```
-BodyGroup { children, failed, op: Option<NodeOp>, refused: Option<NodeRefusal> }
+BodyComposition { children, failed, op: Option<NodeOp>, refused: Option<NodeRefusal> }
 NodeOp    = Blend(BlendOp)                          (a shell to come)
 BlendOp   { kind: Round | Chamfer, size, edges: Vec<NodeEdges { name, near }> }
 ```
@@ -557,40 +562,40 @@ sign of bodies, the mirror no node but a placement (decided 2026-11-20).
   along it — its rails, not the faces its ends meet), a corner's patch where rounds meet by the
   faces around it, its rounds among them (`FaceName::Corner`, named after them): a node above
   names them as any other. A copy's children renamed rename these too.
-- **Computed again** wherever a group is (`Document::computed_group`): an edit inside it, the
-  groups above, welding, a stretch.
+- **Computed again** wherever a composition is (`Document::computed_group`): an edit inside it, the
+  compositions above, welding, a stretch.
 - **From its children's result, while it holds.** A node keeps, in memory only (not in the
   file, nor in its equality), its children's result before its operation and that result's
-  face map, with the children it was computed for (`BodyGroup::raw`, `RawCache`: their tree and
+  face map, with the children it was computed for (`BodyComposition::raw`, `RawCache`: their tree and
   their leaves' solids, the same `Arc`s). Its children the same (its size or edges changed,
   the tool's preview of them), its task starts from that result (`TreeNode::Base`) and only
   the round is done again; cutters added since (a drill drawn in it), from that result cut by
   them alone; else (a body moved, removed, a positive added: a hole cannot be filled back)
-  from its children. While an operation runs in a node or a group under one, the part standing
-  for that group is not computed (`Document::deferred`): the node computes it afterwards.
+  from its children. While an operation runs in a node or a composition under one, the part standing
+  for that composition is not computed (`Document::deferred`): the node computes it afterwards.
   Measured (`bench_a_node_from_its_childrens_result_or_its_leaves`, debug, a board 600 × 300
   drilled 30 times, its front edge rounded): its size changed 100 ms against 210 ms (the node's
   task 41 ms against 150, the result's display mesh 60 ms either way); a drill added inside
   117 ms against 221 ms (194 against 300 while the part standing for the node was computed).
-- **Names beside the caches.** A group's recipe names its inputs (`Task::Recipe`'s `names`: a
-  leaf by its recipe, a group by its face map) and gives its result's **face map** — each
-  record face's tags, relative to the group (`BodyGroup::faces`) —; a node gives its own. The
+- **Names beside the caches.** A composition's recipe names its inputs (`Task::Recipe`'s `names`: a
+  leaf by its recipe, a composition by its face map) and gives its result's **face map** — each
+  record face's tags, relative to the composition (`BodyComposition::faces`) —; a node gives its own. The
   map holds for the solid it was made for only (`faces_of`, a fingerprint of the record:
-  `BodyDef::face_map`). A node's task takes a child group that has one **as it is**, its
+  `BodyDef::face_map`). A node's task takes a child composition that has one **as it is**, its
   cache named by its map (`TreeNode::Mapped`), not computed again from its leaves; one without
-  (a group whose solid came from elsewhere: a part pasted as a group, a group edited while no
-  node is above it) from its leaves, as before. A group edited under a node is computed with
+  (a composition whose solid came from elsewhere: a part pasted as a composition, a composition edited while no
+  node is above it) from its leaves, as before. A composition edited under a node is computed with
   its map. Measured (`bench_a_node_over_a_group_from_its_leaves_or_its_cache`, debug): a node
   over a board drilled 30 times, 99 ms from the cache against 202 ms from its leaves; naming the
-  group's recipe costs nothing measurable (166 ms against 164 ms).
+  composition's recipe costs nothing measurable (166 ms against 164 ms).
 - **A part's shape named the same way** (`Part::face_names`, for the shape of fingerprint
   `face_names_of`), when it is computed from several bodies: its recipe names its bodies as a
-  group's does; added positives joining the part as it is name it, the recipe's **base**, by its
+  composition's does; added positives joining the part as it is name it, the recipe's **base**, by its
   map (`RecipeNames::base`), and added negatives or intersections cutting it name it as their
-  first positive, its tags kept (`InputNames::Own`). A body without names (a group whose solid
+  first positive, its tags kept (`InputNames::Own`). A body without names (a composition whose solid
   came from elsewhere) leaves the shape without them. A change of axes keeps them (the faces in
-  the same order); a part's bodies put in a group give it the part's map (a union's machined
-  target, a tool part brought as a group, its children's ids following their copies'). Read by
+  the same order); a part's bodies put in a composition give it the part's map (a union's machined
+  target, a tool part brought as a composition, its children's ids following their copies'). Read by
   the drawing's dimensions ([Dimensions](../ui/drawing.md#dimensions)), so that one follows its
   corner on a part of several bodies as on one. Measured (`bench_a_parts_recipe_named_or_not`,
   debug): a board drilled 30 times, 81 ms plain against 82 to 83 ms named; a tenon joined to it
@@ -598,10 +603,10 @@ sign of bodies, the mirror no node but a placement (decided 2026-11-20).
 - **Copies**: a definition copied with its children renamed (`renamed_children`: made
   unique, pasted, split by a stretch) renames the first body of its names' and its map's paths
   with them.
-- **Bodies moved in the tree under a node** follow its names: an operation in an opened group
+- **Bodies moved in the tree under a node** follow its names: an operation in an opened composition
   says which bodies it moved, by their paths from there (`Outcome::relocated`: grouped,
-  ungrouped, wrapped by a node, a group made unique and its children renamed), and the nodes on
-  the way — the group and those above it — rewrite the paths of their names and maps from
+  ungrouped, wrapped by a node, a composition made unique and its children renamed), and the nodes on
+  the way — the composition and those above it — rewrite the paths of their names and maps from
   them down (`ops::relocate`; the tags a face made by a node on the way is named by, from that
   node down). Grouping the bodies of a node leaves its edges as they were.
 - **In error** when a name no longer matches an edge, or the kernel refuses its size after an
@@ -616,16 +621,16 @@ sign of bodies, the mirror no node but a placement (decided 2026-11-20).
 ## Flattening
 
 « Aplatir », in a navigator row's menu, keeps the final solid as a plain B-rep and drops the
-tree under it; « Éclater » does the converse, keeping the children and dropping the level.
+tree under it; « Dégrouper » does the converse, keeping the children and dropping the level.
 
-- **`Operation::FlattenBodies { target, bodies, scope }`**, on a group or a node: it becomes a
+- **`Operation::FlattenBodies { target, bodies, scope }`**, on a composition or a node: it becomes a
   free shape of its result, with its name, sign and placement. Only the copies given: the
-  others of a shared group keep their tree (a definition of their own for those flattened).
+  others of a shared composition keep their tree (a definition of their own for those flattened).
 - **`Operation::FlattenPart { target, scope }`**, on a part with a tree: one positive free body,
   unplaced, its shape as it is. The materials of single faces, by their index, still hold.
 - **Nothing computed**: the result is already there, the part's shape the same.
 - **Faces' names kept** (`BodyDef::kept_faces`, for the solid of fingerprint `kept_faces_of`):
-  a node above named its edges by the flattened group's children; the free shape answers with
+  a node above named its edges by the flattened composition's children; the free shape answers with
   the same names through `face_map`, so the round stays on its edges. Once its solid changes
   (a stretch), the names no longer hold, as for any free shape.
 - **Refused when failed or empty** (`Refusal::FlattenFailed`), at any depth: the result would
@@ -634,31 +639,31 @@ tree under it; « Éclater » does the converse, keeping the children and droppi
 
 ## Moving bodies
 
-A body (a leaf, a group, a node) goes from a level of its part to another — the order of the
+A body (a leaf, a composition, a node) goes from a level of its part to another — the order of the
 history changed: a drill taken out of a round drills after it —, or out of the part
 ([0044](../decisions/0044-moving-bodies-in-the-tree.md)). `Operation::MoveBodies { from,
 bodies, to, copy, scope }` (`crates/model/src/moves.rs`), `to` a level of the part
-(`BodiesTo::Level`: the bodies leading to a group from the root, empty for the root),
+(`BodiesTo::Level`: the bodies leading to a composition from the root, empty for the root),
 `BodiesTo::NewPart(occurrences)` (a new part in that assembly) or `BodiesTo::Part(path)` (another
-part, at its level `path.group`).
+part, at its level `path.composition`).
 
 - **Its world place kept**: its placement computed again in the axes of where it goes.
 - **Its id and definition kept** inside the part; the names of the nodes above both levels
   follow it (`[g1, b]` becomes `[g2, b]`). **A node it leaves loses the edges it took on it**:
   in error (⚠), said by a toast (`Warning::Moved`'s `in_error`); Undo takes it back.
-- **A group shared by several copies in the part, left or entered, is made unique first**
+- **A composition shared by several copies in the part, left or entered, is made unique first**
   (its own definition, its children new ids, the names above following them;
   `Warning::Moved`'s `made_unique`); the other copies keep what they hold. The option bar's
   scope is the part's occurrences', as for any edit.
 - **It keeps what it does**: its sign turned when the signs on its way differ — a positive
-  child of a machining group (taking away) out at the root becomes negative; a drill dropped
-  into a machining group (a group of drills) becomes one of its positive children, still
+  child of a machining composition (taking away) out at the root becomes negative; a drill dropped
+  into a machining composition (a composition of drills) becomes one of its positive children, still
   drilling.
 - **Into another part** (`BodiesTo::Part`): bodies pasted into it at that level
   (`PasteBodies`, new ids there), each keeping what it does, then taken away. Another
   occurrence of the same part: its level, as `Level`.
 - **Parts into a part** (`Operation::MoveParts { from, occurrences, to, copy }`): as parts
-  pasted into a part (`PasteParts`: one positive body each, a group of its bodies unless it is
+  pasted into a part (`PasteParts`: one positive body each, a composition of its bodies unless it is
   one; negative where the level takes away), the occurrences then taken away; a part into
   itself, or into a part an assembly moved holds, refused (`Error::Cycle`).
 - **Out of the part** (`BodiesTo::NewPart`): a new part in the assembly given (its own context
@@ -667,20 +672,20 @@ part, at its level `path.group`).
   signs kept, all positive with no positive among them — a drill becomes a pin), then the
   bodies taken from the part.
 - `copy`: a new body of the same definition, the first one left where it was.
-- **« Sortir du groupe »** (`edit.move_out`, Assembler › Composants, after « Grouper les corps »): the
-  bodies selected one level up — out of the group or node open into its parent; at the part's
+- **« Sortir de la composition »** (`edit.move_out`, Assembler › Composants, after « Grouper »): the
+  bodies selected one level up — out of the composition or node open into its parent; at the part's
   root, out of the part —; that level then open, what moved selected (`Editor::move_out`).
 - **The navigator's drag and drop** (`cards::BodiesDrag`, its part open or not): a body's
-  row dragged — the selected siblings with it when it is selected —, dropped on a group's or
+  row dragged — the selected siblings with it when it is selected —, dropped on a composition's or
   node's row (its middle half) goes into it; on its edges, or on a leaf's row, beside it, in
   its level (a line above or under the row); on its part's row, to its root (the row framed).
-  Dropped on another part's row (its body's or group's), into that part at that level; on an
+  Dropped on another part's row (its body's or composition's), into that part at that level; on an
   assembly's row or the model's, a new part there. A part's or assembly's row dragged (its
-  selected siblings with it) and dropped on a part's row (or one of its bodies' or groups'),
+  selected siblings with it) and dropped on a part's row (or one of its bodies' or compositions'),
   into that part as bodies. Where it may not go (where it lies, into itself, its own part),
   the cursor says so. Option
   (Ctrl elsewhere) held at the drop copies. The part's scope when it is open, else every
-  occurrence. A body row's menu (right click): « Sortir du groupe » (« Sortir de la pièce » at
+  occurrence. A body row's menu (right click): « Sortir de la composition » (« Sortir de la pièce » at
   its root), the row's body with its selected siblings.
 - **Occurrences between assemblies** (`Operation::MoveOccurrences { from, occurrences, to,
   copy }`): a part's or assembly's row dropped on an assembly's row, or the model's, goes into
@@ -695,9 +700,9 @@ A body definition takes a name given by the user, as a part's.
   copy shows it, as every occurrence of a part shows the part's name. Not given: automatic
   (« Automatic names » below), the icon its nature's either way.
 - **A body's own name**, as an occurrence's: `Body::name`, empty for none, « Haut <Trou
-  charnière#1> » in the navigator (`Operation::RenameBody { part, body, name }`, a group's
+  charnière#1> » in the navigator (`Operation::RenameBody { part, body, name }`, a composition's
   child too; trimmed, empty to clear). Kept by its copies (as an occurrence's), a body made
-  unique, a group dissolved (its children's). Across a part's boundary it is the
+  unique, a composition dissolved (its children's). Across a part's boundary it is the
   occurrence's: a part pasted into a part or a boolean's tool gives its occurrence's name to
   the body it becomes (a plain part with none, its body's); a single body pasted out as a part
   gives its own to the new occurrence. Edited as an occurrence's: a double-click on it in the
@@ -708,7 +713,7 @@ A body definition takes a name given by the user, as a part's.
 - **`Operation::RenameBodyDef { part, def, name }`**, trimmed, empty to clear (« Renommer » in
   the history).
 - **Kept** wherever the definition goes: its shape changed (stretch, profile, a boolean's
-  result, welding), its copies (copied, arrayed, made unique, pasted), a group exploded (the
+  result, welding), its copies (copied, arrayed, made unique, pasted), a composition ungrouped (the
   children's definitions are the same).
 - **Across a part's boundary**: a part the user named (`Component::named`) becoming a body —
   pasted into a part (`Document::parts_as_bodies`), the tool of a union or a difference
@@ -717,14 +722,14 @@ A body definition takes a name given by the user, as a part's.
   named (made unique as any part's name).
 - **Interface**: the navigator shows the name; a double-click on a body row, or F2 while it is
   the one body selected, edits it in place (Enter or a click away names it, emptied it clears,
-  Esc keeps it). The entity info's « Nom » of a body or group is a field (emptied: cleared).
+  Esc keeps it). The entity info's « Nom » of a body or composition is a field (emptied: cleared).
   A part's or an assembly's row the same: its component's name edited in place
   (`RenameComponent`; emptied, it is kept; one taken, refused and told) — or, where the
   occurrence has a name of its own (« Occurrence <Composant> », the entity info's
   « Occurrence »), that name when the double-click is on it, or on F2 (`RenameOccurrence`;
   emptied, cleared), alone in the field, the row's whole width.
 - **No naming at creation**: « Nommage des pièces » ([Quick tools after a creation, naming what was just made](../tools/quick-tools.md)) stays for parts; a body
-  added to an open part is not asked its name. A group made, or a body made unique, is offered
+  added to an open part is not asked its name. A composition made, or a body made unique, is offered
   its name by a toast ([Naming what was just made](../tools/quick-tools.md#naming-what-was-just-made)).
 
 ## Automatic names
@@ -738,7 +743,7 @@ Decision record: [Automatic names are stored, numbered from #1](../decisions/003
   definition « Extrusion#2 ». Components unique in the document
   ([Components](data-model.md#components-parts-and-assemblies)), body definitions in their part.
 - **Per nature** (`BodyDef::nature`, `Nature::base`: `default_name.extrusion`, `revolution`,
-  `solid`, `group`): « Extrusion#1 », « Révolution#1 », « Solide#1 », « Groupe#1 » in one part.
+  `solid`, `composition`): « Extrusion#1 », « Révolution#1 », « Solide#1 », « Composition#1 » in one part.
 - **Settled after each operation** (`Document::settle_names`, the parts it changed; every part
   of a file read or imported): `Part::settle_names` names anew, from the first number free,
   a definition with no name yet, one whose nature changed (an extrusion stretched askew is a
@@ -756,11 +761,11 @@ assembly, Esc (or a click off the level's grey box) one up:
 - **the part open shows its bodies**, always: blanks as ghosts, machinings as red ghosts, all
   picked and selected ([The interface of bodies](#the-interface-of-bodies)). The shape alone is
   seen once the part is closed;
-- **a group of bodies opens** inside it ([Editing inside a group](#editing-inside-a-group));
+- **a composition of bodies opens** inside it ([Editing inside a composition](#editing-inside-a-composition));
 - **a body with a profile opens**: its profile edited (`Command::EditProfile`, the Profile
   tool on it). It is a level: the grey box is the body's (`Editor::context_bounds` →
   `body_bounds`), Esc at the tool's first step, `Editor::exit` or a click off the box leave it
-  for its part (or group), the body selected (`Editor::leave_body`); another tool chosen
+  for its part (or composition), the body selected (`Editor::leave_body`); another tool chosen
   leaves it too. The part's other bodies are faded, as what lies outside any context
   (`ViewPlacement::faded`), their bottom caps not drawn. A body without a profile does not
   open. No shortcut for a part of one body: two double-clicks reach its profile, as for any

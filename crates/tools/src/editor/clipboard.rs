@@ -162,7 +162,7 @@ impl Editor {
                 transform: self.axes_transform().inverse(),
                 scope: self.part_scope,
             },
-            // Where they were in world space, brought into the open part's axes (or group's).
+            // Where they were in world space, brought into the open part's axes (or composition's).
             (Content::Machinings(fragment), Some(target)) => Operation::PasteBodies {
                 target,
                 fragment: fragment.clone(),

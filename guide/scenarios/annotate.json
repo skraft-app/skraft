@@ -801,7 +801,7 @@
   {
    "call": "app.run",
    "params": {
-    "id": "drawing.make_composition"
+    "id": "drawing.group"
    },
    "window": true
   },

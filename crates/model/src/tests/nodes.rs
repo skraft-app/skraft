@@ -53,7 +53,7 @@ fn a_round_wraps_its_bodies_and_follows_them() {
     assert!((volume(h.document(), part) - (sharp - round_off(3.0, 200.0))).abs() < 1e-2, "{}", volume(h.document(), part));
 
     // The drill moved inside the node: the round is applied again, by its name.
-    let inside = target.clone().in_group(vec![node]);
+    let inside = target.clone().in_composition(vec![node]);
     let moved = Operation::TransformBodies {
         target: inside.clone(),
         bodies: vec![drill],
@@ -62,7 +62,7 @@ fn a_round_wraps_its_bodies_and_follows_them() {
     };
     h.apply(moved).unwrap();
     let p = h.document().part(part).unwrap();
-    assert_eq!(p.def_of(p.body(node).unwrap()).group.as_ref().unwrap().refused, None);
+    assert_eq!(p.def_of(p.body(node).unwrap()).composition.as_ref().unwrap().refused, None);
     assert!((volume(h.document(), part) - (sharp - round_off(3.0, 200.0))).abs() < 1e-2);
 
     // Its size changed, then one too large: refused, the document as it was.
@@ -138,12 +138,12 @@ fn a_pick_near_no_edge_is_refused() {
 }
 
 #[test]
-fn a_node_over_a_group_takes_its_cache_and_face_map() {
+fn a_node_over_a_composition_takes_its_cache_and_face_map() {
     let mut h = History::new(Document::new());
     let (target, part, board, drill) = drilled_board(&mut h);
     let group =
         h.apply(Operation::GroupBodies { target: target.clone(), bodies: vec![board, drill], scope: Scope::All }).unwrap().bodies[0];
-    // The group computed with its face map.
+    // The composition computed with its face map.
     let p = h.document().part(part).unwrap();
     assert!(p.def_of(p.body(group).unwrap()).face_map().is_some(), "the group's face map");
     let node = Operation::Blend {
@@ -154,7 +154,7 @@ fn a_node_over_a_group_takes_its_cache_and_face_map() {
         picks: vec![DVec3::new(100.0, 0.0, 18.0)],
         scope: Scope::All,
     };
-    // Made: the node's task takes the group as it is, not from its leaves.
+    // Made: the node's task takes the composition as it is, not from its leaves.
     let Prepared::Kernel(job) = h.document().prepare(&node).unwrap() else { panic!("a kernel job") };
     let [kernel::Task::Node { children, .. }, ..] = job.tasks.as_slice() else { panic!("{:?}", job.tasks) };
     assert!(matches!(children.as_slice(), [kernel::names::TreeBody { node: kernel::names::TreeNode::Mapped { .. }, .. }]), "{children:?}");
@@ -231,7 +231,7 @@ fn dissolving_a_node_undoes_its_copies_at_every_level() {
         .apply(Operation::DuplicateBodies { target: target.clone(), bodies: vec![node], transform: dx, scope: Scope::All })
         .unwrap()
         .bodies[0];
-    // The copy one level down, in a group.
+    // The copy one level down, in a composition.
     h.apply(Operation::GroupBodies { target: target.clone(), bodies: vec![copy], scope: Scope::All }).unwrap();
     let out = h.apply(Operation::DissolveNode { target: target.clone(), body: node, scope: Scope::All }).unwrap();
     assert_eq!(out.created.len(), 2, "the children brought up at the node's level");
@@ -246,7 +246,7 @@ fn dissolving_a_node_undoes_its_copies_at_every_level() {
 }
 
 #[test]
-fn a_node_that_cannot_be_exploded_is_not_dissolved() {
+fn a_node_that_cannot_be_ungrouped_is_not_dissolved() {
     let mut h = History::new(Document::new());
     let (target, part, board, drill) = drilled_board(&mut h);
     let node = round_front(&mut h, &target, vec![board, drill], 3.0);
@@ -264,7 +264,7 @@ fn grouping_or_ungrouping_inside_a_node_keeps_its_edges() {
     let node = round_front(&mut h, &target, vec![board, drill], 3.0);
     let rounded = sharp - round_off(3.0, 200.0);
     // Grouped inside it: the board and the drill one level down, the round on the same edge.
-    let inside = target.clone().in_group(vec![node]);
+    let inside = target.clone().in_composition(vec![node]);
     let g = h.apply(Operation::GroupBodies { target: inside.clone(), bodies: vec![board, drill], scope: Scope::All }).unwrap().bodies[0];
     let p = h.document().part(part).unwrap();
     assert_eq!(p.refusal_of(node), None);
@@ -298,7 +298,7 @@ fn grouping_inside_an_inner_node_keeps_the_outer_nodes_edges() {
     let made = |f: &kernel::names::FaceTag| matches!(f.face, kernel::names::FaceName::Made(_));
     assert!(p.def_of(p.body(r2).unwrap()).op().unwrap().edges()[0].name.faces.iter().any(made), "r2 on r1's face");
     let before = volume(h.document(), part);
-    let inside = target.clone().in_group(vec![r2, r1]);
+    let inside = target.clone().in_composition(vec![r2, r1]);
     h.apply(Operation::GroupBodies { target: inside, bodies: vec![board, drill], scope: Scope::All }).unwrap();
     let p = h.document().part(part).unwrap();
     assert_eq!((p.refusal_of(r1), p.refusal_of(r2)), (None, None));
@@ -306,14 +306,14 @@ fn grouping_inside_an_inner_node_keeps_the_outer_nodes_edges() {
 }
 
 #[test]
-fn a_group_made_unique_inside_a_node_keeps_its_edges() {
+fn a_composition_made_unique_inside_a_node_keeps_its_edges() {
     let mut h = History::new(Document::new());
     let (target, part, board, drill) = drilled_board(&mut h);
     let g = h.apply(Operation::GroupBodies { target: target.clone(), bodies: vec![board, drill], scope: Scope::All }).unwrap().bodies[0];
     let node = round_front(&mut h, &target, vec![g], 3.0);
-    // A copy of the group inside the node (sharing its definition), then the first made unique:
+    // A copy of the composition inside the node (sharing its definition), then the first made unique:
     // its children get ids of their own.
-    let inside = target.clone().in_group(vec![node]);
+    let inside = target.clone().in_composition(vec![node]);
     let copy = Operation::CopyBodies {
         target: inside.clone(),
         bodies: vec![g],
@@ -359,7 +359,7 @@ fn a_node_inside_computed_with_its_parent_shows_its_refusal() {
     let mut doc = h.document().clone();
     let p = doc.part_mut(part).unwrap();
     let def = p.any_body(r1).unwrap().def;
-    let g = p.defs.iter_mut().find(|d| d.id == def).unwrap().group.as_mut().unwrap();
+    let g = p.defs.iter_mut().find(|d| d.id == def).unwrap().composition.as_mut().unwrap();
     g.faces.clear();
     g.op.as_mut().unwrap().blend_mut().unwrap().size = 30.0;
     let mut h = History::new(doc);
@@ -401,7 +401,7 @@ fn a_node_made_unique_renames_its_made_faces_names() {
     // The copy changed inside r2: computed again from its children, its round's face named by
     // their ids — r2 still finds its edge.
     let set = Operation::SetBlend {
-        target: target.clone().in_group(vec![r2]),
+        target: target.clone().in_composition(vec![r2]),
         body: copy,
         blend: Blend::Round,
         size: 4.0,
@@ -440,7 +440,7 @@ fn a_node_starts_from_its_childrens_result_while_it_holds() {
     h.apply(set).unwrap();
     assert!((volume(h.document(), part) - (sharp - round_off(4.0, 200.0))).abs() < 1e-2);
     // A drill added inside it: that result cut by the drill alone.
-    let inside = target.clone().in_group(vec![node]);
+    let inside = target.clone().in_composition(vec![node]);
     let add = Operation::AddBody {
         target: inside.clone(),
         primitive: Primitive::Cylinder { origin: DVec3::new(150.0, 25.0, -5.0), radius: 4.0, height: 30.0 },
@@ -516,12 +516,12 @@ fn bench_a_node_from_its_childrens_result_or_its_leaves() {
     let t = std::time::Instant::now();
     let node = h.apply(round).unwrap().bodies[0];
     println!("the round made: {:?}", t.elapsed());
-    let inside = target.clone().in_group(vec![node]);
+    let inside = target.clone().in_composition(vec![node]);
     let forget = |doc: &Document| {
         let mut doc = doc.clone();
         let p = doc.part_mut(part).unwrap();
         let def = p.body(node).unwrap().def;
-        p.defs.iter_mut().find(|d| d.id == def).unwrap().group.as_mut().unwrap().raw = RawCell::default();
+        p.defs.iter_mut().find(|d| d.id == def).unwrap().composition.as_mut().unwrap().raw = RawCell::default();
         doc
     };
     for (label, size) in [("its size", 4.0), ("its size again", 5.0)] {
@@ -573,17 +573,17 @@ fn a_node_s_operation_is_written_by_its_kind_and_read_back() {
 }
 
 #[test]
-fn a_group_flattened_under_a_node_keeps_its_edges() {
+fn a_composition_flattened_under_a_node_keeps_its_edges() {
     let mut h = History::new(Document::new());
     let (target, part, board, drill) = drilled_board(&mut h);
     let sharp = volume(h.document(), part);
     let node = round_front(&mut h, &target, vec![board, drill], 3.0);
-    let inside = target.clone().in_group(vec![node]);
+    let inside = target.clone().in_composition(vec![node]);
     let g = h.apply(Operation::GroupBodies { target: inside.clone(), bodies: vec![board, drill], scope: Scope::All }).unwrap().bodies[0];
     h.apply(Operation::FlattenBodies { target: inside, bodies: vec![g], scope: Scope::All }).unwrap();
     let p = h.document().part(part).unwrap();
     let leaf = p.def_of(p.def_of(p.body(node).unwrap()).children().iter().find(|b| b.id == g).unwrap());
-    assert!(!leaf.is_group() && leaf.face_map().is_some());
+    assert!(!leaf.is_composition() && leaf.face_map().is_some());
     assert_eq!(p.refusal_of(node), None);
     assert!(p.any_body(board).is_none(), "its children gone");
     // The round computed again finds its edge on the free shape, saved and read back too.
@@ -647,11 +647,11 @@ fn a_part_flattened_is_one_free_body_its_painted_faces_kept() {
 }
 
 #[test]
-fn an_empty_group_is_not_flattened() {
+fn an_empty_composition_is_not_flattened() {
     let mut h = History::new(Document::new());
     let (target, part, board, drill) = drilled_board(&mut h);
     let g = h.apply(Operation::GroupBodies { target: target.clone(), bodies: vec![board, drill], scope: Scope::All }).unwrap().bodies[0];
-    let inside = target.clone().in_group(vec![g]);
+    let inside = target.clone().in_composition(vec![g]);
     h.apply(Operation::DeleteBodies { target: inside, bodies: vec![board, drill], scope: Scope::All }).unwrap();
     let before = h.document().part(part).unwrap().clone();
     let refused = h.apply(Operation::FlattenBodies { target, bodies: vec![g], scope: Scope::All });
@@ -684,7 +684,7 @@ fn the_body_under_a_stack_of_nodes_deleted_leaves_them_empty() {
         stack.push(top);
     }
     // The first chamfer deleted, from inside the second one.
-    let inside = target.clone().in_group(vec![stack[2], stack[1]]);
+    let inside = target.clone().in_composition(vec![stack[2], stack[1]]);
     h.apply(Operation::DeleteBodies { target: inside.clone(), bodies: vec![stack[0]], scope: Scope::All }).unwrap();
 
     let p = h.document().part(part).unwrap();
@@ -695,7 +695,7 @@ fn the_body_under_a_stack_of_nodes_deleted_leaves_them_empty() {
     // that failure, the part empty (its single body is its shape, not a failure of its own).
     assert_eq!(p.pieces(), 0);
     assert!(p.body(stack[2]).is_some());
-    let (_, outer, _) = h.document().resolve_container(&target.clone().in_group(vec![stack[2]])).unwrap();
+    let (_, outer, _) = h.document().resolve_container(&target.clone().in_composition(vec![stack[2]])).unwrap();
     assert!(outer.body(stack[1]).is_some() && outer.is_failed(stack[1]));
     assert!(!p.is_sound(p.body(stack[2]).unwrap()));
     let back = Document::from_json(&h.document().to_json().unwrap()).unwrap();

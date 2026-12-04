@@ -10,7 +10,7 @@ pub(crate) type Step = fn(&mut Value);
 
 /// The steps, in order: `STEPS[n]` brings revision `n` to `n + 1`. A step is added, never
 /// changed nor removed, each with a file of its revision in the tests.
-const STEPS: &[Step] = &[typed_catalog, spacing_and_margin];
+const STEPS: &[Step] = &[typed_catalog, spacing_and_margin, compositions];
 
 /// 0 → 1 (2026-11-30): the catalog's items typed by family then by type
 /// (docs/decisions/0064-material-standards-and-parts-list-groups.md). An item's `kind` becomes
@@ -59,6 +59,26 @@ fn spacing_and_margin(document: &mut Value) {
                 settings.insert(new.to_owned(), v);
             }
         }
+    }
+}
+
+/// 2 → 3 (2026-12-04): a part's group of bodies is a composition (docs/model/bodies.md#compositions,
+/// docs/decisions/0073-group-and-compositions.md): a body definition's `group` becomes its
+/// `composition`, in every part's `defs`, wherever the part is.
+fn compositions(document: &mut Value) {
+    match document {
+        Value::Object(map) => {
+            if let Some(Value::Array(defs)) = map.get_mut("defs") {
+                for def in defs.iter_mut().filter_map(Value::as_object_mut) {
+                    if let Some(v) = def.remove("group") {
+                        def.insert("composition".to_owned(), v);
+                    }
+                }
+            }
+            map.values_mut().for_each(compositions);
+        }
+        Value::Array(items) => items.iter_mut().for_each(compositions),
+        _ => {}
     }
 }
 
@@ -126,6 +146,18 @@ mod tests {
         let c = &document["cutting"];
         assert_eq!(c[0]["settings"], json!({ "problem": "Bars", "spacing": 4.0, "margin": 5.0 }));
         assert_eq!(c[1]["settings"], json!({ "spacing": 2.0 }));
+    }
+
+    #[test]
+    fn compositions_renamed() {
+        let mut document = json!({ "components": { "2": { "kind": { "Part": { "defs": [
+            { "id": 3, "group": { "children": [] } },
+            { "id": 4, "profile": null },
+        ] } } } } });
+        compositions(&mut document);
+        let defs = &document["components"]["2"]["kind"]["Part"]["defs"];
+        assert_eq!(defs[0], json!({ "id": 3, "composition": { "children": [] } }));
+        assert_eq!(defs[1], json!({ "id": 4, "profile": null }));
     }
 
     #[test]

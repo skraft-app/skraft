@@ -72,7 +72,7 @@ pub(super) fn add(h: &mut History, sheet: Id, element: ElementKind) -> Result<Id
 }
 
 pub(super) fn compose(h: &mut History, elements: Vec<Id>, name: Option<&str>) -> Id {
-    h.apply(Operation::MakeComposition { elements, name: name.map(str::to_owned) }).unwrap().element.unwrap()
+    h.apply(Operation::GroupElements { elements, name: name.map(str::to_owned) }).unwrap().element.unwrap()
 }
 
 pub(super) fn composition_of(h: &History, occurrence: Id) -> Id {
@@ -316,8 +316,8 @@ fn grouping_takes_a_views_family_and_copies_stay_linked() {
     assert_ne!(own_base, f);
     assert!(elements.iter().any(|e| e.kind.hung_on() == Some(own_base)));
     assert_eq!(h.apply(Operation::MakeOccurrenceUnique { occurrence: copy }).unwrap().composition, Some(own), "alone: nothing to do");
-    // Exploded where it shows them; a group placed nowhere goes.
-    let out = h.apply(Operation::ExplodeOccurrence { occurrence: copy }).unwrap().elements;
+    // Ungrouped where it shows them; a composition placed nowhere goes.
+    let out = h.apply(Operation::UngroupOccurrence { occurrence: copy }).unwrap().elements;
     assert_eq!(out.len(), 3);
     let d = h.document().drawing();
     assert!(d.composition(own).is_none(), "not named, placed nowhere");
@@ -356,17 +356,17 @@ fn compositions_refuse_to_hold_themselves() {
 }
 
 #[test]
-fn a_turned_occurrence_explodes_only_what_turns() {
+fn a_turned_occurrence_ungroups_only_what_turns() {
     let mut h = History::new(Document::new());
     let s = sheet(&mut h);
     let turned = Place { corner: None, at: DVec2::new(10.0, 0.0), rotation: std::f64::consts::FRAC_PI_2 };
     let (a, ai) = composition_with(&mut h, s, rect(), "A");
     h.apply(Operation::SetElement { element: ai, kind: occurrence(a, turned) }).unwrap();
-    let err = h.apply(Operation::ExplodeOccurrence { occurrence: ai }).unwrap_err();
+    let err = h.apply(Operation::UngroupOccurrence { occurrence: ai }).unwrap_err();
     assert!(matches!(err, Error::Invalid(Refusal::TurnedOccurrence)));
     let (b, bi) = composition_with(&mut h, s, line(), "B");
     h.apply(Operation::SetElement { element: bi, kind: occurrence(b, turned) }).unwrap();
-    let out = h.apply(Operation::ExplodeOccurrence { occurrence: bi }).unwrap().elements;
+    let out = h.apply(Operation::UngroupOccurrence { occurrence: bi }).unwrap().elements;
     match &h.document().drawing().element(out[0]).unwrap().kind {
         ElementKind::Line { from, to } => assert!(near(*from, DVec2::new(10.0, 0.0)) && near(*to, DVec2::new(10.0, 1.0))),
         k => panic!("{k:?}"),
@@ -514,9 +514,9 @@ fn purging_takes_what_no_sheet_shows_even_placed_in_another_unused() {
     let s = sheet(&mut h);
     let line = ElementKind::Line { from: DVec2::ZERO, to: DVec2::X };
     let (a, kept) = (add(&mut h, s, line.clone()).unwrap(), add(&mut h, s, line).unwrap());
-    let inner = h.apply(Operation::MakeComposition { elements: vec![a], name: Some("Dedans".into()) }).unwrap().element.unwrap();
-    let outer = h.apply(Operation::MakeComposition { elements: vec![inner], name: Some("Dehors".into()) }).unwrap().element.unwrap();
-    let k = h.apply(Operation::MakeComposition { elements: vec![kept], name: Some("Gardée".into()) }).unwrap().element.unwrap();
+    let inner = h.apply(Operation::GroupElements { elements: vec![a], name: Some("Dedans".into()) }).unwrap().element.unwrap();
+    let outer = h.apply(Operation::GroupElements { elements: vec![inner], name: Some("Dehors".into()) }).unwrap().element.unwrap();
+    let k = h.apply(Operation::GroupElements { elements: vec![kept], name: Some("Gardée".into()) }).unwrap().element.unwrap();
     let k = composition_of(&h, k);
     h.apply(Operation::DeleteElements { elements: vec![outer] }).unwrap();
     assert_eq!(h.document().drawing().compositions.len(), 3, "named: they stay");

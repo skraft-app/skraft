@@ -54,9 +54,9 @@ composition : la plus proche du texte l'emporte.
 
 ## Les compositions
 
-Une composition groupe des éléments pour les reposer ailleurs, comme un cartouche sur chaque
+Une composition réunit des éléments pour les reposer ailleurs, comme un cartouche sur chaque
 feuille. Sélectionner les éléments, par exemple d'un rectangle tiré de gauche à droite, puis
-« Créer une composition » (groupe « Organiser », raccourci G) : elle apparaît dans la
+« Grouper » (groupe « Organiser », raccourci G) : elle apparaît dans la
 « Bibliothèque », d'où on la glisse sur une autre feuille. « Placer sur la feuille », dans son
 menu, la pose à la place de son premier exemplaire : un cartouche à son coin. Dans le
 « Navigateur », « Placer une copie », au menu d'un exemplaire, en pose un autre à côté.
@@ -75,7 +75,7 @@ un premier lâche la sélection s'il y en a une.
 ![Une composition ouverte](../images/fr/annotate-05-edit.png)
 
 « Rendre unique » donne à un exemplaire sa propre copie de la composition, à modifier seule ;
-« Éclater » remet ses éléments sur la feuille.
+« Dégrouper » remet ses éléments sur la feuille.
 
 ## Les modèles de feuilles
 

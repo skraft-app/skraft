@@ -135,13 +135,13 @@ pub enum Operation {
     /// of it, copies included, shows the name; empty to clear (named automatically again,
     /// by its nature: « Extrusion#2 »). Names given need not be unique. No scope: the shape is left alone.
     RenameBodyDef { part: Id, def: Id, name: String },
-    /// Names the body `body` of the part `part` (its own, or a group's) by itself, as an
+    /// Names the body `body` of the part `part` (its own, or a composition's) by itself, as an
     /// occurrence (« Haut <Trou#1> », docs/model/bodies.md#body-names); trimmed, empty to clear.
     RenameBody { part: Id, body: Id, name: String },
     /// Moves occurrences of `context` into a new assembly, placed by one new occurrence.
-    MakeAssembly { context: Id, entities: Vec<Id>, name: Option<String> },
+    Group { context: Id, entities: Vec<Id>, name: Option<String> },
     /// Replaces an occurrence of an assembly by the assembly's occurrences, placed by it.
-    Explode { context: Id, occurrence: Id },
+    Ungroup { context: Id, occurrence: Id },
     /// Gives one occurrence a component of its own, a copy of the one it shared ("faire une
     /// pièce à part").
     MakeUnique { context: Id, occurrence: Id },
@@ -199,9 +199,9 @@ pub enum Operation {
         scope: Scope,
     },
     /// Moves (or copies, `copy`) the bodies `bodies` of the level `from` names — the part's
-    /// root, or a group or body node in it (`from.group`) — to `to`, their world place kept
+    /// root, or a composition or body node in it (`from.composition`) — to `to`, their world place kept
     /// (docs/model/bodies.md#moving-bodies, decision 0044): a body keeps its id and definition
-    /// inside the part, the names of the nodes above follow it; a shared group left or entered
+    /// inside the part, the names of the nodes above follow it; a shared composition left or entered
     /// is made unique first; each body keeps what it does (adds or takes away).
     MoveBodies {
         from: EntityPath,
@@ -241,19 +241,19 @@ pub enum Operation {
         #[serde(default)]
         scope: Scope,
     },
-    /// Groups bodies of the part `target` places (docs/model/bodies.md#body-groups): one body of a new
-    /// group definition takes their place, the group's axes the part's. Their negatives then
-    /// cut their positives only. Negatives alone make a negative group of positive children
-    /// (a compound machining); otherwise the group is positive, the signs kept.
+    /// Groups bodies of the part `target` places (docs/model/bodies.md#compositions): one body of a new
+    /// composition definition takes their place, the composition's axes the part's. Their negatives then
+    /// cut their positives only. Negatives alone make a negative composition of positive children
+    /// (a compound machining); otherwise the composition is positive, the signs kept.
     GroupBodies {
         target: EntityPath,
         bodies: Vec<Id>,
         #[serde(default)]
         scope: Scope,
     },
-    /// Explodes groups among bodies of the part `target` places: each one's children brought
-    /// up into the part, their placements and signs composed with the group's — the reach of
-    /// their negatives widened to the part. A negative group holding a negative is refused
+    /// Ungroups compositions among bodies of the part `target` places: each one's children brought
+    /// up into the part, their placements and signs composed with the composition's — the reach of
+    /// their negatives widened to the part. A negative composition holding a negative is refused
     /// (it would add material).
     UngroupBodies {
         target: EntityPath,
@@ -270,9 +270,9 @@ pub enum Operation {
         #[serde(default)]
         scope: Scope,
     },
-    /// Flattens groups among bodies of the part `target` places: each one becomes a free shape,
+    /// Flattens compositions among bodies of the part `target` places: each one becomes a free shape,
     /// its result, without its children (docs/model/bodies.md#flattening). Only the copies
-    /// given: the others of a shared group keep their tree.
+    /// given: the others of a shared composition keep their tree.
     FlattenBodies {
         target: EntityPath,
         bodies: Vec<Id>,
@@ -542,7 +542,7 @@ pub enum Operation {
     },
     /// Adds to the part `target` places the parts copied ([`Document::entities_fragment`], in
     /// world axes) as bodies ([`Document::parts_as_bodies`]): one positive body per part, a
-    /// group of its bodies unless it is its single body, moved by the rigid `transform` from
+    /// composition of its bodies unless it is its single body, moved by the rigid `transform` from
     /// world axes into the part's (docs/tools/copy-paste.md, across the part's boundary).
     PasteParts {
         target: EntityPath,
@@ -614,14 +614,14 @@ pub enum Operation {
     AddSheetFrom { template: Arc<Document>, sheet: Option<Id>, presentation: Option<Id>, name: Option<String> },
     /// Elements of one container gathered into a composition placed there (decision 0049), « Groupe#n »
     /// when `name` is none.
-    MakeComposition { elements: Vec<Id>, name: Option<String> },
+    GroupElements { elements: Vec<Id>, name: Option<String> },
     /// A fragment of a drawing (`Document::elements_fragment`) pasted on top of `to`, moved by
     /// `offset`; `linked` when copied from this document in a state it still knows.
     PasteElements { fragment: Arc<Document>, to: Container, offset: glam::DVec2, linked: bool },
     /// Elements of a sheet, with what hangs on them, moved (or copied) onto sheet `to`.
     MoveElements { elements: Vec<Id>, to: Id, offset: glam::DVec2, copy: bool },
     /// An occurrence replaced by copies of what its composition holds.
-    ExplodeOccurrence { occurrence: Id },
+    UngroupOccurrence { occurrence: Id },
     /// An occurrence given a composition of its own, a copy of the one it shares.
     MakeOccurrenceUnique { occurrence: Id },
     /// A composition named.
@@ -669,8 +669,8 @@ impl Operation {
             | Operation::RenameBody { .. } => {
                 t!("operation.rename")
             }
-            Operation::MakeAssembly { .. } => t!("operation.make_assembly"),
-            Operation::Explode { .. } => t!("operation.explode"),
+            Operation::Group { .. } => t!("operation.group"),
+            Operation::Ungroup { .. } => t!("operation.ungroup"),
             Operation::MakeUnique { .. } | Operation::MakeBodiesUnique { .. } => t!("operation.make_unique"),
             Operation::PlaceOccurrence { .. } => t!("operation.place"),
             Operation::ReplaceOccurrences { .. } => t!("operation.replace"),
@@ -695,8 +695,8 @@ impl Operation {
             Operation::DeletePresentation { .. } => t!("operation.delete_presentation"),
             Operation::SetDimText { .. } => t!("operation.set_dim_text"),
             Operation::SetElementState { .. } | Operation::MoveElement { .. } => t!("operation.set_element"),
-            Operation::MakeComposition { .. } => t!("operation.make_composition"),
-            Operation::ExplodeOccurrence { .. } => t!("operation.explode_occurrence"),
+            Operation::GroupElements { .. } => t!("operation.group"),
+            Operation::UngroupOccurrence { .. } => t!("operation.ungroup"),
             Operation::MakeOccurrenceUnique { .. } => t!("operation.make_occurrence_unique"),
             Operation::RenameComposition { .. } => t!("operation.rename_composition"),
             Operation::DeleteComposition { .. } => t!("operation.delete_composition"),
@@ -774,8 +774,8 @@ impl Operation {
             | Operation::Copies { context, .. }
             | Operation::Delete { context, .. }
             | Operation::SetHidden { context, .. }
-            | Operation::MakeAssembly { context, .. }
-            | Operation::Explode { context, .. }
+            | Operation::Group { context, .. }
+            | Operation::Ungroup { context, .. }
             | Operation::MakeUnique { context, .. }
             | Operation::ReplaceOccurrences { context, .. }
             | Operation::AddPrimitive { context, .. }
@@ -784,7 +784,7 @@ impl Operation {
         }
     }
 
-    /// The part (or group of bodies, docs/model/bodies.md#body-groups) an operation on bodies changes,
+    /// The part (or composition, docs/model/bodies.md#compositions) an operation on bodies changes,
     /// and what it reaches; none for the other operations.
     pub(super) fn body_target_mut(&mut self) -> Option<(&mut EntityPath, Scope)> {
         match self {
@@ -835,14 +835,14 @@ impl Operation {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum BodiesTo {
-    /// A level of the same part: a group or body node, by the bodies leading to it from the
+    /// A level of the same part: a composition or body node, by the bodies leading to it from the
     /// part's root (empty: its root).
     Level(Vec<Id>),
     /// Out of the part: a new part in the assembly the occurrences `occurrences` lead to (empty:
     /// the model; the part's own context: « Sortir de la pièce »), as bodies pasted out of a
     /// part (docs/tools/copy-paste.md).
     NewPart(Vec<Id>),
-    /// Into another part, at the level its path names (its `group`), as bodies pasted into it;
+    /// Into another part, at the level its path names (its `composition`), as bodies pasted into it;
     /// the part's other occurrence (the same part): its level, as [`BodiesTo::Level`].
     Part(EntityPath),
 }

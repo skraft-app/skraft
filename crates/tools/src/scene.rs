@@ -189,20 +189,20 @@ pub struct RecipeTool {
     pub linked: bool,
 }
 
-/// The meshes of the recipe shown, in the axes of what is open — the part, or a group of its
-/// bodies (docs/model/bodies.md#body-groups): its positive bodies (`blanks`) and its negative ones
+/// The meshes of the recipe shown, in the axes of what is open — the part, or a composition of its
+/// bodies (docs/model/bodies.md#compositions): its positive bodies (`blanks`) and its negative ones
 /// (`tools`, the machinings).
 #[derive(Clone, Debug, PartialEq)]
 pub struct RecipeMeshes {
     pub part: Id,
-    /// The group open in the part's axes (identity: the part itself).
+    /// The composition open in the part's axes (identity: the part itself).
     pub within: DAffine3,
     pub blanks: Vec<RecipeTool>,
     pub tools: Vec<RecipeTool>,
-    /// The machinings inside its positive groups, at any depth through positive groups but not
-    /// under a body node (docs/model/bodies.md#machinings-inside-groups), placed in its axes;
-    /// `body` the group of its own they lie in.
-    /// Drawn as faint ghosts, never picked: the group is.
+    /// The machinings inside its positive compositions, at any depth through positive compositions but not
+    /// under a body node (docs/model/bodies.md#machinings-inside-compositions), placed in its axes;
+    /// `body` the composition of its own they lie in.
+    /// Drawn as faint ghosts, never picked: the composition is.
     pub nested: Vec<RecipeTool>,
 }
 
@@ -370,7 +370,8 @@ impl DisplayScene {
         self.recipe = None;
         let shown = self.recipe_path.as_ref().and_then(|path| Some((doc.resolve_container(path).ok()?, path)));
         if let Some(((part, p, _), path)) = shown {
-            let within = doc.part(part).ok().and_then(|q| q.group_chain(&path.group).ok()).map_or(DAffine3::IDENTITY, |(_, t)| t);
+            let within =
+                doc.part(part).ok().and_then(|q| q.composition_chain(&path.composition).ok()).map_or(DAffine3::IDENTITY, |(_, t)| t);
             // One mesh per definition (its copies share it), keyed by it.
             for d in &p.defs {
                 self.define(&d.solid, Id(RECIPE_KEY | TOOL_KEY | d.id.0), &BTreeMap::new(), &mut seen);
@@ -1192,8 +1193,8 @@ fn ray_mesh(o: DVec3, d: DVec3, m: &Mesh, t_min: f64, clip: Option<(DVec3, DVec3
 /// a long triangle by a map bent under it, did).
 ///
 /// With `moves` ([`skraft_kernel::Stretch::mesh_moves`]), a face scaled across a cutter has its
-/// points moved by its group's map, a face in one section by its section's, and a face
-/// lengthened by the blend but its points on a group's edge by that group's map: groups
+/// points moved by its composition's map, a face in one section by its section's, and a face
+/// lengthened by the blend but its points on a composition's edge by that composition's map: compositions
 /// overlapping along the axis (a tube's two circles) each keep their own
 /// (docs/decisions/0058-stretch-scales-curves-across-a-cutter.md).
 pub fn stretched_mesh(
@@ -1220,7 +1221,7 @@ pub fn stretched_mesh(
     // Where the map bends: the knots between which the move changes.
     let mut bends: Vec<f64> = knots.windows(2).filter(|w| (w[0].1 - w[1].1).abs() > 1e-9).flat_map(|w| [w[0].0, w[1].0]).collect();
     bends.dedup_by(|x, y| (*x - *y).abs() < 1e-9);
-    // The points of the groups' edges, by their exact position: those a lengthened face shares.
+    // The points of the compositions' edges, by their exact position: those a lengthened face shares.
     let mut on_group: std::collections::HashMap<[u32; 3], u32> = std::collections::HashMap::new();
     if let Some(mv) = moves {
         for (poly, &id) in mesh.edges.iter().zip(&mesh.edge_ids) {
@@ -1232,7 +1233,7 @@ pub fn stretched_mesh(
         }
     }
     // Cut only the triangles the blend moves: a face scaled or in one section moves by an
-    // affine map, and a triangle with a corner on a group's edge keeps its corners' own moves
+    // affine map, and a triangle with a corner on a composition's edge keeps its corners' own moves
     // (cut, its inner points would take the blend's and stand out of the shape).
     let blended = |t: usize| {
         let Some(mv) = moves else { return true };
@@ -1331,16 +1332,23 @@ fn cut_at(mesh: &Mesh, a: DVec3, at: &[f64], cut: impl Fn(usize) -> bool) -> Mes
     Mesh { positions, normals, indices, tri_face, ..mesh.clone() }
 }
 
-/// Adds to `out` the machinings and intersections among the children of `group` (a positive group
-/// of `p` placed by `at`, lying in its own body `top`), and those inside their positive groups in
-/// turn; a negative or intersection group is one (its result), what it spares inside never shown
+/// Adds to `out` the machinings and intersections among the children of `group` (a positive composition
+/// of `p` placed by `at`, lying in its own body `top`), and those inside their positive compositions in
+/// turn; a negative or intersection composition is one (its result), what it spares inside never shown
 /// in red. A body node shows nothing of its children: they are its past, seen by opening it
-/// (docs/model/bodies.md#machinings-inside-groups).
-fn nested_tools(p: &skraft_model::Part, group: &skraft_model::BodyDef, at: DAffine3, top: Id, out: &mut Vec<RecipeTool>, depth: usize) {
-    if depth > skraft_model::MAX_DEPTH || group.op().is_some() {
+/// (docs/model/bodies.md#machinings-inside-compositions).
+fn nested_tools(
+    p: &skraft_model::Part,
+    composition: &skraft_model::BodyDef,
+    at: DAffine3,
+    top: Id,
+    out: &mut Vec<RecipeTool>,
+    depth: usize,
+) {
+    if depth > skraft_model::MAX_DEPTH || composition.op().is_some() {
         return;
     }
-    for b in group.children() {
+    for b in composition.children() {
         let placement = at * b.placement;
         match b.sign {
             Sign::Negative | Sign::Intersect => out.push(RecipeTool {

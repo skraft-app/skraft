@@ -35,29 +35,29 @@ pub struct EntityPath {
     /// Occurrence ids from the root, outermost first; empty for an occurrence of the root.
     pub occurrences: Vec<Id>,
     pub entity: Id,
-    /// In the part `entity` places, the group of bodies open (docs/model/bodies.md#body-groups): the
-    /// bodies leading to it, the part's own first, each a group's. Empty: the part itself. Only
+    /// In the part `entity` places, the composition open (docs/model/bodies.md#compositions): the
+    /// bodies leading to it, the part's own first, each a composition's. Empty: the part itself. Only
     /// the operations on bodies, and [`Document::resolve_container`], read it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub group: Vec<Id>,
+    pub composition: Vec<Id>,
 }
 
 impl EntityPath {
     pub fn new(occurrences: Vec<Id>, entity: Id) -> Self {
-        EntityPath { occurrences, entity, group: Vec::new() }
+        EntityPath { occurrences, entity, composition: Vec::new() }
     }
 
     pub fn root(entity: Id) -> Self {
         EntityPath::new(Vec::new(), entity)
     }
 
-    /// This path into the group of bodies `group` of its part.
-    pub fn in_group(mut self, group: Vec<Id>) -> Self {
-        self.group = group;
+    /// This path into the composition `group` of its part.
+    pub fn in_composition(mut self, composition: Vec<Id>) -> Self {
+        self.composition = composition;
         self
     }
 
-    /// This path to the part itself, out of any group.
+    /// This path to the part itself, out of any composition.
     pub fn part_path(&self) -> EntityPath {
         EntityPath::new(self.occurrences.clone(), self.entity)
     }
@@ -134,17 +134,16 @@ impl Document {
     }
 
     /// What `path` leads into: the part it places — its id, the part, part to world — or,
-    /// when it names a group of bodies (`path.group`), that group seen as a part (docs/model/bodies.md « Body
-    /// groups »): its children as the bodies, its result as the shape, every definition of
-    /// the part, and group to world.
+    /// when it names a composition (`path.composition`), that composition seen as a part (docs/model/bodies.md#compositions): its children as the bodies, its result as the shape, every definition of
+    /// the part, and composition to world.
     pub fn resolve_container(&self, path: &EntityPath) -> Result<(Id, std::borrow::Cow<'_, Part>, DAffine3)> {
         let (id, p, t) = self.resolve_part(path)?;
-        if path.group.is_empty() {
+        if path.composition.is_empty() {
             return Ok((id, std::borrow::Cow::Borrowed(p), t));
         }
-        let (chain, placed) = p.group_chain(&path.group)?;
+        let (chain, placed) = p.composition_chain(&path.composition)?;
         let def = p.def(*chain.last().expect("a group path is not empty")).ok_or(Error::NotFound(path.entity))?;
-        Ok((id, std::borrow::Cow::Owned(p.group_as_part(def)), t * placed))
+        Ok((id, std::borrow::Cow::Owned(p.composition_as_part(def)), t * placed))
     }
 
     /// Is the occurrence `id` of the assembly `context` an assembly's (can it be entered)?

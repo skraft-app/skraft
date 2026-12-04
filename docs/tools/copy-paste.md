@@ -29,7 +29,7 @@ guides. **Cut** = copy, then the existing erase (one undo step for the erase).
   transformation applied), its guides the copied guides, in world axes too.
 - **Bodies copied from an open part** go into a fragment of their own kind, a `BodyFragment {
   defs, bodies, guides, world }`: the bodies and their placements **in the part's axes** (in an
-  open group, the group's, [Bodies](../model/bodies.md) « Body groups »), the definitions they
+  open composition, the composition's, [Bodies](../model/bodies.md) « Compositions »), the definitions they
   use, the part's guides in those axes, and `world`, the world transformation of the part copied
   from.
 - Built by `crates/model/src/clipboard.rs`: `Document::entities_fragment(from, ids)`,
@@ -105,8 +105,8 @@ Everything pastes anywhere (`Editor::can_paste`: nothing computing, the tool idl
   placed by its world transformation, **positive** whatever the « Solide » choice (the ＋/－
   badge changes it after). As the difference's tool ([Bodies](../model/bodies.md)): a part that
   is its single positive body (a shape drawn) gives that body whole, its profile with it — still
-  editable; any other part comes as **a group of its bodies** ([Bodies](../model/bodies.md)
-  « Body groups »), its shape the group's: nothing lost. Copies of one part share one
+  editable; any other part comes as **a composition of its bodies** ([Bodies](../model/bodies.md)
+  « Compositions »), its shape the composition's: nothing lost. Copies of one part share one
   definition. A part the user named names the body it becomes, unless that body has a name
   ([Bodies](../model/bodies.md) « Body names »). The guides copied go into the part. The bodies
   pasted are seen, selected and carried.

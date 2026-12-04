@@ -385,7 +385,7 @@ pub enum OptionSetting {
 #[serde(deny_unknown_fields)]
 pub struct OpenParams {
     /// Opened in turn, each from the level the one before opened: an occurrence of an
-    /// assembly (edited), of a part (opened), a group or a body node of the part or group open
+    /// assembly (edited), of a part (opened), a composition or a body node of the part or composition open
     /// (opened). The first that cannot be stops the rest.
     pub ids: Vec<u64>,
 }
@@ -406,7 +406,7 @@ pub struct CloseParams {
 #[serde(deny_unknown_fields)]
 pub struct SelectParams {
     /// The entities of the level open: occurrences of its assembly, bodies of the part or
-    /// group open, its guides. Empty: nothing selected.
+    /// composition open, its guides. Empty: nothing selected.
     pub ids: Vec<u64>,
     /// Added to the selection rather than replacing it.
     #[serde(default)]

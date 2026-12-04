@@ -5,9 +5,9 @@
 mod axes;
 mod bodies;
 mod booleans;
+mod compositions;
 mod drawing;
 mod file;
-mod groups;
 mod guides;
 mod history;
 mod library;

@@ -11,8 +11,8 @@ use crate::{Error, FastSet, Refusal, Result};
 use super::{MAX_ARRAY, Outcome};
 
 impl Document {
-    /// Gathers the occurrences `entities` of `context` in a new assembly ([`Operation::MakeAssembly`]).
-    pub(super) fn make_assembly(&mut self, context: Id, entities: &[Id], name: &Option<String>) -> Result<Outcome> {
+    /// Gathers the occurrences `entities` of `context` in a new assembly ([`Operation::Group`]).
+    pub(super) fn group(&mut self, context: Id, entities: &[Id], name: &Option<String>) -> Result<Outcome> {
         // The guides go along, where they stand.
         let (guides, entities) = &self.split_guides(context, entities)?;
         if entities.is_empty() {

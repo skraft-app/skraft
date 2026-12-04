@@ -245,7 +245,7 @@ fn a_linked_body_leads_to_its_source() {
     let mut h = History::new(Document::new());
     let (rail, leg) = rail_and_leg(&mut h);
     let root = h.document().root();
-    let cabinet = h.apply(Operation::MakeAssembly { context: root, entities: vec![rail, leg], name: None }).unwrap().created[0];
+    let cabinet = h.apply(Operation::Group { context: root, entities: vec![rail, leg], name: None }).unwrap().created[0];
     let assembly = h.document().root_assembly().occurrence(cabinet).unwrap().component;
     h.apply(Operation::Imprint { context: assembly, pairs: vec![pair(rail, leg)], around: 0.0, deep: 0.0 }).unwrap();
     let body = h.document().assembly(assembly).unwrap().links()[0].body;
@@ -257,7 +257,7 @@ fn a_copied_assembly_keeps_its_links() {
     let mut h = History::new(Document::new());
     let (rail, leg) = rail_and_leg(&mut h);
     let root = h.document().root();
-    let cabinet = h.apply(Operation::MakeAssembly { context: root, entities: vec![rail, leg], name: None }).unwrap().created[0];
+    let cabinet = h.apply(Operation::Group { context: root, entities: vec![rail, leg], name: None }).unwrap().created[0];
     let assembly = h.document().root_assembly().occurrence(cabinet).unwrap().component;
     h.apply(Operation::Imprint { context: assembly, pairs: vec![pair(rail, leg)], around: 0.0, deep: 0.0 }).unwrap();
 
@@ -632,7 +632,7 @@ fn gathering_the_two_ends_lowers_the_link_and_a_copy_follows() {
     let (rail, leg) = rail_and_leg(&mut h);
     link(&mut h, rail, leg);
     let root = h.document().root();
-    let cabinet = h.apply(Operation::MakeAssembly { context: root, entities: vec![rail, leg], name: None }).unwrap().created[0];
+    let cabinet = h.apply(Operation::Group { context: root, entities: vec![rail, leg], name: None }).unwrap().created[0];
     let assembly = h.document().root_assembly().occurrence(cabinet).unwrap().component;
     assert!(h.document().root_assembly().links().is_empty());
     let a = h.document().assembly(assembly).unwrap();
@@ -653,7 +653,7 @@ fn gathering_one_end_keeps_the_link_where_it_is() {
     let (rail, leg) = rail_and_leg(&mut h);
     link(&mut h, rail, leg);
     let root = h.document().root();
-    let made = h.apply(Operation::MakeAssembly { context: root, entities: vec![rail], name: None }).unwrap().created[0];
+    let made = h.apply(Operation::Group { context: root, entities: vec![rail], name: None }).unwrap().created[0];
     let links = root_links(&h);
     assert_eq!((links[0].source.clone(), links[0].receiver.clone()), (vec![made, rail], vec![leg]));
     assert_eq!(states(&h), vec![LinkState::Seated]);
@@ -665,26 +665,26 @@ fn gathering_one_end_keeps_the_link_where_it_is() {
 }
 
 #[test]
-fn exploding_an_assembly_brings_its_links_up() {
+fn ungrouping_an_assembly_brings_its_links_up() {
     let mut h = History::new(Document::new());
     let (rail, leg) = rail_and_leg(&mut h);
     link(&mut h, rail, leg);
     let root = h.document().root();
-    let cabinet = h.apply(Operation::MakeAssembly { context: root, entities: vec![rail, leg], name: None }).unwrap().created[0];
-    let made = h.apply(Operation::Explode { context: root, occurrence: cabinet }).unwrap().created;
+    let cabinet = h.apply(Operation::Group { context: root, entities: vec![rail, leg], name: None }).unwrap().created[0];
+    let made = h.apply(Operation::Ungroup { context: root, occurrence: cabinet }).unwrap().created;
     let links = root_links(&h);
     assert_eq!(links.len(), 1);
     assert!(made.contains(&links[0].source[0]) && made.contains(&links[0].receiver[0]));
     assert_eq!(states(&h), vec![LinkState::Seated]);
 
-    // Exploding the assembly holding one end only.
+    // Ungrouping the assembly holding one end only.
     let mut h = History::new(Document::new());
     let (rail, leg) = rail_and_leg(&mut h);
     link(&mut h, rail, leg);
     let root = h.document().root();
-    let group = h.apply(Operation::MakeAssembly { context: root, entities: vec![leg], name: None }).unwrap().created[0];
+    let group = h.apply(Operation::Group { context: root, entities: vec![leg], name: None }).unwrap().created[0];
     assert_eq!(root_links(&h)[0].receiver, vec![group, leg]);
-    let made = h.apply(Operation::Explode { context: root, occurrence: group }).unwrap().created;
+    let made = h.apply(Operation::Ungroup { context: root, occurrence: group }).unwrap().created;
     assert_eq!(root_links(&h)[0].receiver, made);
     assert_eq!(states(&h), vec![LinkState::Seated]);
 }
@@ -696,7 +696,7 @@ fn an_occurrence_moved_between_assemblies_keeps_its_links() {
     let spare = add_part(&mut h, DVec3::splat(10.0), moved(at(500.0, 0.0, 0.0)));
     link(&mut h, rail, leg);
     let root = h.document().root();
-    let group = h.apply(Operation::MakeAssembly { context: root, entities: vec![spare], name: None }).unwrap().created[0];
+    let group = h.apply(Operation::Group { context: root, entities: vec![spare], name: None }).unwrap().created[0];
 
     // Into the assembly: the path goes through it.
     h.apply(Operation::MoveOccurrences { from: vec![], occurrences: vec![rail], to: vec![group], copy: false }).unwrap();
@@ -769,8 +769,8 @@ fn the_status_tells_the_sources_off_up_the_tree() {
     link(&mut h, rail, leg);
     let root = h.document().root();
     assert_eq!(h.document().link_status(), LinkStatus::default());
-    let group = h.apply(Operation::MakeAssembly { context: root, entities: vec![leg], name: None }).unwrap().created[0];
-    let outer = h.apply(Operation::MakeAssembly { context: root, entities: vec![group], name: None }).unwrap().created[0];
+    let group = h.apply(Operation::Group { context: root, entities: vec![leg], name: None }).unwrap().created[0];
+    let outer = h.apply(Operation::Group { context: root, entities: vec![group], name: None }).unwrap().created[0];
     let outer_part = part_of(&h, outer);
     let inner = h.document().assembly(outer_part).unwrap().occurrence(group).unwrap().component;
 

@@ -384,7 +384,7 @@ impl Editor {
     }
 
     /// What to draw now.
-    /// When a body node lies on the way to the group open (docs/tools/rounds.md): the bodies of
+    /// When a body node lies on the way to the composition open (docs/tools/rounds.md): the bodies of
     /// each level above it but those on the way — their meshes (the recipe's), placed in the
     /// world, and signs —, drawn faded instead of the part's shape.
     fn around_open_node(&self) -> Option<Vec<(Id, DAffine3, skraft_model::Sign)>> {
@@ -392,8 +392,8 @@ impl Editor {
         let doc = self.document();
         let mut out = Vec::new();
         let mut node = false;
-        for (level, &next) in open.group.iter().enumerate() {
-            let path = open.part_path().in_group(open.group[..level].to_vec());
+        for (level, &next) in open.composition.iter().enumerate() {
+            let path = open.part_path().in_composition(open.composition[..level].to_vec());
             let (_, p, t) = doc.resolve_container(&path).ok()?;
             node |= p.body(next).is_some_and(|b| p.def_of(b).op().is_some());
             out.extend(p.bodies.iter().filter(|b| b.id != next).map(|b| (crate::scene::recipe_key(b.def), t * b.placement, b.sign)));
@@ -411,7 +411,7 @@ impl Editor {
         let hide_original = (preview.ghost.is_some() || preview.away) && !self.tool_copying();
         let depth = self.context.len();
         let open = self.open_part_path();
-        // A body node on the way to the group open (docs/tools/rounds.md): the part's shape is its
+        // A body node on the way to the composition open (docs/tools/rounds.md): the part's shape is its
         // result, not drawn over its children shown raw; the bodies around the way, faded.
         let around_node = self.around_open_node();
         // What a tool previews stretched (docs/tools/stretch.md): each occurrence it changes drawn from its
@@ -587,7 +587,7 @@ impl Editor {
                 };
                 push_to(out, key, p);
             }
-            // The machinings inside groups: faint ghosts, with their group (docs/model/bodies.md#body-groups).
+            // The machinings inside compositions: faint ghosts, with their composition (docs/model/bodies.md#compositions).
             for tool in r
                 .nested
                 .iter()

@@ -7,7 +7,7 @@ use std::sync::Arc;
 use glam::DVec2;
 use skraft_i18n::t;
 
-use super::{Border, Composition, Corner, Drawing, Element, ElementKind, Occurrence, Paper, Place, Presentation, Sheet};
+use super::{Border, Corner, Drawing, Element, ElementComposition, ElementKind, Occurrence, Paper, Place, Presentation, Sheet};
 use crate::{Document, Error, Id, Result};
 
 /// The composition of the template Skraft comes with, whatever the language it was made in.
@@ -20,8 +20,8 @@ fn without_views(elements: &[Element]) -> Vec<Element> {
 
 /// The name a composition goes by as a template's: the hash of what a template keeps of it. The same
 /// composition saved twice has the same one, and a document holding it knows it when it comes back.
-fn source_of(b: &Composition) -> Option<String> {
-    let kept = Composition { elements: without_views(&b.elements), source: None, ..b.clone() };
+fn source_of(b: &ElementComposition) -> Option<String> {
+    let kept = ElementComposition { elements: without_views(&b.elements), source: None, ..b.clone() };
     serde_json::to_vec(&kept).ok().map(|json| crate::io::assets::id_of(&json))
 }
 
@@ -33,7 +33,7 @@ impl Document {
     pub fn template_of(&self, presentation: Id) -> Result<Document> {
         let p = self.drawing.presentation(presentation).ok_or(Error::NotFound(presentation))?;
         let mut sheets: Vec<Sheet> = p.sheets.iter().map(|s| Sheet { elements: without_views(&s.elements), ..s.clone() }).collect();
-        let mut compositions: BTreeMap<Id, Composition> = BTreeMap::new();
+        let mut compositions: BTreeMap<Id, ElementComposition> = BTreeMap::new();
         let mut todo: Vec<Id> =
             sheets.iter().flat_map(|s| &s.elements).filter_map(|e| e.kind.occurrence().map(|i| i.composition)).collect();
         while let Some(id) = todo.pop() {
@@ -41,7 +41,7 @@ impl Document {
                 continue;
             }
             let b = self.drawing.composition(id).ok_or(Error::NotFound(id))?;
-            let mut kept = Composition { elements: without_views(&b.elements), ..b.clone() };
+            let mut kept = ElementComposition { elements: without_views(&b.elements), ..b.clone() };
             todo.extend(kept.elements.iter().filter_map(|e| e.kind.occurrence().map(|i| i.composition)));
             if kept.source.is_none() {
                 kept.source = source_of(b);
@@ -91,7 +91,7 @@ impl Document {
         let d = t.drawing_mut();
         d.compositions.insert(
             composition,
-            Composition {
+            ElementComposition {
                 id: composition,
                 name: t!("drawing.composition.title_block"),
                 named: true,
@@ -143,7 +143,9 @@ impl Document {
         let elements = self.brought_elements(template, &b.elements, brought)?;
         let new = self.fresh_id();
         let name = self.free_composition_name(&b.name, None);
-        self.drawing_mut().compositions.insert(new, Composition { id: new, name, named: b.named, elements, source: b.source.clone() });
+        self.drawing_mut()
+            .compositions
+            .insert(new, ElementComposition { id: new, name, named: b.named, elements, source: b.source.clone() });
         brought.insert(id, new);
         Ok(new)
     }

@@ -20,7 +20,7 @@ fn a_difference_machines_the_part_for_all_its_occurrences() {
         .created[0];
     // A drill through the first board's top, in an assembly moved elsewhere.
     let drill = add(&mut h, Primitive::Cylinder { origin: DVec3::new(0.0, 0.0, 6.0), radius: 4.0, height: 20.0 });
-    let g = h.apply(Operation::MakeAssembly { context: root, entities: vec![drill], name: None }).unwrap().created[0];
+    let g = h.apply(Operation::Group { context: root, entities: vec![drill], name: None }).unwrap().created[0];
     h.apply(Operation::Transform {
         context: root,
         entities: vec![g],
@@ -127,7 +127,7 @@ fn occurrences_of_one_tool_part_share_one_definition_in_the_target() {
     let cut = 200.0 * 100.0 * 18.0 - 5.0 * one * 18.0 / 30.0;
     assert!((volume(doc, part) - cut).abs() < 1e-3 * cut, "five holes: {} vs {cut}", volume(doc, part));
 
-    // An intersection's group too.
+    // An intersection's composition too.
     let mut h = History::new(Document::new());
     let root = h.document().root();
     let board = add(&mut h, Primitive::Box { origin: DVec3::ZERO, size: DVec3::new(200.0, 100.0, 18.0) });

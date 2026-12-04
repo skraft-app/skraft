@@ -30,8 +30,10 @@ common:
   move: "Déplacer"
   rotate: "Faire pivoter"
   paint: "Peindre"
-  make_assembly: "Créer un assemblage"
-  explode: "Éclater"
+  # « Grouper » gathers the selection into a new component (an assembly of parts, a composition
+  # of bodies in an open part, a composition on a sheet); « Dégrouper » undoes it.
+  group: "Grouper"
+  ungroup: "Dégrouper"
   # Keeps only the final solid, without its tree of bodies (docs/model/bodies.md#flattening).
   flatten: "Aplatir"
   make_unique: "Faire une pièce à part"
@@ -116,13 +118,11 @@ menu:
     paste: "Coller"
     paste_in_place: "Coller sur place"
     erase: "$t(common.erase)"
-    make_assembly: "$t(common.make_assembly)"
-    explode: "$t(common.explode)"
+    group: "$t(common.group)"
+    ungroup: "$t(common.ungroup)"
     make_unique: "$t(common.make_unique)"
-    # In an open part (docs/model/bodies.md#body-groups).
-    group_bodies: "Grouper les corps"
     imprint: "Empreindre"
-    move_out: "Sortir du groupe"
+    move_out: "Sortir de la composition"
     move_out_of_part: "Sortir de la pièce"
     delete_guides: "Supprimer les guides"
     # The components not in the model, the named ones too (docs/ui/components-library.md).
@@ -137,8 +137,8 @@ menu:
   drawing:
     new_sheet: "Nouvelle feuille"
     new_presentation: "Nouvelle présentation"
-    make_composition: "Créer une composition"
-    explode: "Éclater"
+    group: "$t(common.group)"
+    ungroup: "$t(common.ungroup)"
     make_unique: "Rendre unique"
     edit_composition: "Modifier la composition"
     add_view: "Nouvelle vue"
@@ -1084,9 +1084,9 @@ panel:
     sheets: "Feuilles"
     values: "Valeurs"
     type_image: "Image"
-    # A body of the open part (docs/model/bodies.md), or a group of its bodies.
+    # A body of the open part (docs/model/bodies.md), or a composition of its bodies.
     type_body: "Corps"
-    type_group: "Groupe de corps"
+    type_composition: "Composition de corps"
     # A body's profile, edited (the tool « Profil »): its body, its corners.
     type_profile: "Profil"
     body: "Corps"
@@ -1307,12 +1307,12 @@ panel:
     # A part in several pieces (docs/model/bodies.md).
     pieces: "Pièce en %{count} morceaux : à corriger"
     empty_part: "Pièce vide : à corriger"
-    # A group of bodies failed in its part (docs/model/bodies.md#empty-parts).
-    empty_group: "Groupe vide : à corriger"
-    failed_group: "Groupe en échec : à corriger"
-    # A part or group holding a body failed, at any depth.
+    # A composition of bodies failed in its part (docs/model/bodies.md#empty-parts).
+    empty_composition: "Composition vide : à corriger"
+    failed_composition: "Composition en échec : à corriger"
+    # A part or composition holding a body failed, at any depth.
     failed_inside_part: "Un corps de cette pièce est en échec : à corriger"
-    failed_inside_group: "Un corps de ce groupe est en échec : à corriger"
+    failed_inside_composition: "Un corps de cette composition est en échec : à corriger"
     error_inside_assembly: "Une pièce de cet assemblage est en erreur : à corriger"
     # Linked bodies (decision 0055): a source off its seat, a machining that lost its link.
     link_off: "Cette pièce n'est plus dans son usinage lié. Clic droit pour la replacer"
@@ -1393,14 +1393,14 @@ notice:
   export_failed: "Export de %{file} impossible"
   # What the SketchUp release chosen could not hold, left out of the file (the writer's notes under it).
   export_notes: "%{file} : certains éléments ne tiennent pas dans cette version de SketchUp"
-  # A creation tool made a part, « Créer un assemblage » an assembly or a group of bodies,
+  # A creation tool made a part, « Grouper » an assembly or a composition of bodies,
   # « Rendre unique » a definition of its own (docs/tools/quick-tools.md); the toast's button names it.
   part_created: "Nouvelle pièce créée : %{name}"
   assembly_created: "Nouvel assemblage créé : %{name}"
-  group_created: "Nouveau groupe créé : %{name}"
+  composition_created: "Nouvelle composition créée : %{name}"
   part_made_unique: "Pièce rendue unique : %{name}"
   assembly_made_unique: "Assemblage rendu unique : %{name}"
-  group_made_unique: "Groupe rendu unique : %{name}"
+  composition_made_unique: "Composition rendue unique : %{name}"
   body_made_unique: "Corps rendu unique : %{name}"
   # Several made unique at once: no button.
   many_made_unique: "%{count} éléments rendus uniques"
@@ -1440,7 +1440,7 @@ imprint:
 naming:
   title_part: "Nom de la pièce"
   title_assembly: "Nom de l'assemblage"
-  title_group: "Nom du groupe"
+  title_composition: "Nom de la composition"
   title_body: "Nom du corps"
   ok: "OK"
   cancel: "Annuler"
@@ -1469,11 +1469,11 @@ status:
   busy: "Un calcul est déjà en cours"
   op_failed: "%{op} : %{error}"
   unexpected_reply: "réponse inattendue du noyau"
-  nothing_to_group: "Sélectionner d'abord ce qu'il faut regrouper"
+  nothing_to_group: "Sélectionner d'abord ce qu'il faut grouper"
   # « Sélectionner les exemplaires » of a component placed nowhere under the context (docs/ui/components-library.md).
   no_occurrence_here: "Aucun exemplaire de ce composant ici"
-  # « Créer un assemblage » under « Pièces » (docs/tools/selection.md).
-  group_one_assembly: "Les éléments à regrouper doivent être dans un même assemblage"
+  # « Grouper » under « Pièces » (docs/tools/selection.md).
+  group_one_assembly: "Les éléments à grouper doivent être dans un même assemblage"
   no_guides: "Aucun guide ici"
   # Typing a count after a copy, when the copy was undone or replaced since.
   copy_not_last: "Le dernier pas n'est plus cette copie"
@@ -2026,7 +2026,7 @@ infer:
 operation:
   # A component given new axes (decision 0054).
   change_axes: "Changer les axes"
-  # A body or group moved (copied) to another level of the tree (decision 0044).
+  # A body or composition moved (copied) to another level of the tree (decision 0044).
   move_bodies_to: "Changer de niveau"
   copy_bodies_to: "Copier à un autre niveau"
   # Parts put into a part, as its bodies (decision 0044).
@@ -2055,9 +2055,9 @@ operation:
   unlink: "Rompre le lien"
   remove_linked: "Retirer les usinages"
   set_clearance: "Régler l'empreinte"
-  # Bodies grouped, a group flattened (docs/model/bodies.md#body-groups).
-  group: "Grouper"
-  ungroup: "$t(common.explode)"
+  # Bodies grouped into a composition, a composition ungrouped (docs/model/bodies.md#body-groups).
+  group: "$t(common.group)"
+  ungroup: "$t(common.ungroup)"
   add_guide: "Guide"
   transform: "$t(common.move)"
   duplicate: "$t(common.copy)"
@@ -2067,8 +2067,6 @@ operation:
   distribute: "Répartir"
   delete: "$t(common.erase)"
   rename: "Renommer"
-  make_assembly: "$t(common.make_assembly)"
-  explode: "$t(common.explode)"
   make_unique: "$t(common.make_unique)"
   place: "Placer"
   replace: "Remplacer"
@@ -2092,8 +2090,6 @@ operation:
   set_presentation: "Modifier la présentation"
   set_dim_text: "Modifier le texte des cotes"
   delete_presentation: "Supprimer la présentation"
-  make_composition: "Créer une composition"
-  explode_occurrence: "Éclater"
   make_occurrence_unique: "Rendre unique"
   rename_composition: "Renommer la composition"
   delete_composition: "Supprimer la composition"
@@ -2144,11 +2140,11 @@ default_name:
   # Every part a drawing tool makes, whatever its shape.
   part: "$t(common.part)"
   # A part's body definitions, by their nature: a profile extruded, a profile turned, a free
-  # shape, a group of bodies.
+  # shape, a composition of bodies.
   extrusion: "Extrusion"
   revolution: "Révolution"
   solid: "Solide"
-  group: "Groupe"
+  composition: "Composition"
   # A body node rounding or chamfering edges of its children (docs/decisions/0042).
   round: "Arrondi"
   chamfer: "Chanfrein"
@@ -2205,7 +2201,7 @@ property:
 warning:
   # Pasted or imported properties whose key is defined otherwise here (%{keys}: « old → new », …).
   props_renamed: "propriétés renommées, définies autrement ici : %{keys}"
-  # Bodies moved in the tree (decision 0044): the shared groups made their own on the way.
+  # Bodies moved in the tree (decision 0044): the shared compositions made their own on the way.
   made_unique: "rendu unique : %{names}"
   # … and the body nodes whose edges were on a body that left them (now in error).
   nodes_lost_edges: "arêtes perdues : %{names}"
@@ -2247,7 +2243,7 @@ error:
     root_source: "le modèle n'a pas de provenance : ses pièces en ont une"
     name_taken: "une autre pièce ou un autre assemblage porte ce nom"
     empty_assembly: "rien à mettre dans l'assemblage"
-    not_exploded: "seul un assemblage ou un groupe s'éclate"
+    not_ungrouped: "seul un assemblage ou une composition se dégroupe"
     root_placed: "le modèle ne se place pas"
     root_deleted: "le modèle ne se supprime pas"
     self_boolean: "une pièce ne se combine pas avec elle-même"
@@ -2259,10 +2255,10 @@ error:
     bad_material_spec: "une dimension standard doit être positive, une surcote ne peut pas être négative"
     finish_texture: "une finition n'a pas de texture, seulement une couleur"
     no_bodies: "aucun corps désigné"
-    ungroup_negative: "un usinage composé qui épargne de la matière ne s'éclate pas"
+    ungroup_negative: "un usinage composé qui épargne de la matière ne se dégroupe pas"
     flatten_failed: "une forme en échec ou vide ne s'aplatit pas : à corriger d'abord"
-    # Grouping several intersections, or ungrouping an intersection group of several bodies: the shape would change.
-    intersects_regrouped: "des intersections ne se groupent ni ne s'éclatent ensemble : chacune limite la pièce, la forme changerait"
+    # Grouping several intersections, or ungrouping an intersection composition of several bodies: the shape would change.
+    intersects_regrouped: "des intersections ne se groupent ni ne se dégroupent ensemble : chacune limite la pièce, la forme changerait"
     # Linked bodies (decision 0055).
     bad_link: "lien impossible : il relie deux pièces placées"
     linked_body: "usinage lié : il suit sa pièce source. Modifiez cette pièce ou rompez le lien"
@@ -2289,7 +2285,7 @@ error:
     composition_loop: "une composition ne peut pas se contenir elle-même"
     nothing_to_paste: "rien à coller : les vues et les cotes restent dans leur document"
     split_view: "une vue, ses projections et ses cotes restent ensemble"
-    turned_occurrence: "un exemplaire tourné ne s'éclate pas : ses textes, rectangles, images ou vues ne tournent pas"
+    turned_occurrence: "un exemplaire tourné ne se dégroupe pas : ses textes, rectangles, images ou vues ne tournent pas"
     blend_lost: "%{count} arête n'existe plus"
     blend_lost_plural: "%{count} arêtes n'existent plus"
     blend_no_edge: "aucune arête à cet endroit"

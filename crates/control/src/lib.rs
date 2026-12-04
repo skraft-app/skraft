@@ -118,7 +118,7 @@ pub fn methods() -> Vec<Method> {
         m("app.methods", "The methods, with their parameters' JSON Schemas.", true, schema::<NoParams>),
         m(
             "app.state",
-            "The active document: tool, the level open (`context`, `open_part`, `open_group`), selection, the sign of the bodies drawn (`body_sign`), status, revision, busy, modified, path; and which app answers (`instance`: its build, worktree, pid, who launched it).",
+            "The active document: tool, the level open (`context`, `open_part`, `open_composition`), selection, the sign of the bodies drawn (`body_sign`), status, revision, busy, modified, path; and which app answers (`instance`: its build, worktree, pid, who launched it).",
             true,
             schema::<NoParams>,
         ),

@@ -78,7 +78,7 @@ preview is held until the kernel gives the part its new shape (`Editor::held`, a
   the selection tool back. ✓ shows only once its edges or its size changed; Esc takes its edges
   back as they are. **Its last edge let go**, Enter undoes the node (`Operation::DissolveNode`):
   every copy of it in the part, at any level, gives way to its children, in one undo step. A
-  copy that cannot be exploded (« Éclater »'s refusals) refuses it whole, the node left open.
+  copy that cannot be ungrouped (« Dégrouper »'s refusals) refuses it whole, the node left open.
   **Why:** the node's edges are shared by its copies, so all of them lose it together. Edges
   not known (the children's result to come, names no longer matching) never read as let go.
 - **A node open, under another tool than its own** (the selection's, after a double click):
@@ -86,7 +86,7 @@ preview is held until the kernel gives the part its new shape (`Editor::held`, a
   « Modifier » (its tool started on it: its edges, its size), and the status bar says so first
   (`Editor::open_node`). The navigator marks the node's row open, as a part's, the levels above
   it on the way only by their name in the accent's colour.
-- **Its children**, by opening it as a group: they are edited as in a group, and the node
+- **Its children**, by opening it as a composition: they are edited as in a composition, and the node
   applied again by its names. Opened, the part's shape is not drawn (it holds the node's
   result, which would show over its children raw): the bodies of the levels above it, but those
   on the way to it, are drawn faded instead, each where it is (`Editor::around_open_node`); a

@@ -525,7 +525,7 @@ impl Document {
                     let defs: HashMap<Id, Id> = p.defs.iter().map(|d| (d.id, self.fresh_id())).collect();
                     for d in &mut p.defs {
                         d.id = defs[&d.id];
-                        if let Some(g) = &mut d.group {
+                        if let Some(g) = &mut d.composition {
                             g.children.iter_mut().for_each(|b| b.def = defs.get(&b.def).copied().unwrap_or(b.def));
                         }
                     }
@@ -537,7 +537,7 @@ impl Document {
                         b.def = defs.get(&b.def).copied().unwrap_or(b.def);
                     }
                     p.failed = p.failed.iter().filter_map(|id| bodies.get(id).copied()).collect();
-                    for g in p.defs.iter_mut().filter_map(|d| d.group.as_mut()) {
+                    for g in p.defs.iter_mut().filter_map(|d| d.composition.as_mut()) {
                         let mut own: HashMap<Id, Id> = HashMap::new();
                         for b in &mut g.children {
                             let id = self.fresh_id();

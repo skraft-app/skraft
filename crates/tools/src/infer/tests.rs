@@ -207,12 +207,12 @@ fn in_x_ray_nothing_hides() {
 }
 
 #[test]
-fn exact_in_a_moved_group_and_far_away() {
+fn exact_in_a_moved_assembly_and_far_away() {
     for far in [DVec3::ZERO, DVec3::new(1e8, -3e7, 0.0)] {
         let mut e = top_editor(far);
         let a = add_box(&mut e, far, DVec3::new(100.0, 100.0, 37.5));
         e.select(vec![a]);
-        e.make_assembly();
+        e.group();
         let g = e.selection()[0];
         let root = e.document().root();
         let t = DAffine3::from_translation(DVec3::new(500.0, 250.0, 0.0));

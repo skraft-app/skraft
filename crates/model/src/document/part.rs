@@ -143,34 +143,34 @@ impl Part {
         self.def_of(b).profile.as_ref()
     }
 
-    /// How many bodies use the definition `def`, those of groups included (a group's children
-    /// counted once, however many copies of the group there are).
+    /// How many bodies use the definition `def`, those of compositions included (a composition's children
+    /// counted once, however many copies of the composition there are).
     pub fn copies_of(&self, def: Id) -> usize {
         self.all_bodies().filter(|b| b.def == def).count()
     }
 
-    /// Every body of the part: its own, then those of the groups they lead to, at any depth
-    /// (each group's once, however many copies of it there are).
+    /// Every body of the part: its own, then those of the compositions they lead to, at any depth
+    /// (each composition's once, however many copies of it there are).
     pub fn all_bodies(&self) -> impl Iterator<Item = &Body> {
         let used = used_defs(&self.defs, &self.bodies);
         self.bodies.iter().chain(self.defs.iter().filter(move |d| used.contains(&d.id)).flat_map(|d| d.children()))
     }
 
-    /// The bodies of the group `def` uses (none for a leaf or an unknown definition).
+    /// The bodies of the composition `def` uses (none for a leaf or an unknown definition).
     pub fn children_of(&self, def: Id) -> &[Body] {
         self.def(def).map_or(&[], |d| d.children())
     }
 
-    /// The group definitions the bodies `group` lead through (the part's own body first, each
-    /// a group's, the next one among its children), and the last one's placement in the part's
+    /// The composition definitions the bodies `group` lead through (the part's own body first, each
+    /// a composition's, the next one among its children), and the last one's placement in the part's
     /// axes.
-    pub fn group_chain(&self, group: &[Id]) -> crate::Result<(Vec<Id>, DAffine3)> {
-        let mut chain = Vec::with_capacity(group.len());
+    pub fn composition_chain(&self, composition: &[Id]) -> crate::Result<(Vec<Id>, DAffine3)> {
+        let mut chain = Vec::with_capacity(composition.len());
         let mut placed = DAffine3::IDENTITY;
         let mut bodies: &[Body] = &self.bodies;
-        for id in group {
+        for id in composition {
             let b = bodies.iter().find(|b| b.id == *id).ok_or(Error::NotFound(*id))?;
-            let d = self.def(b.def).filter(|d| d.is_group()).ok_or(Error::NotFound(*id))?;
+            let d = self.def(b.def).filter(|d| d.is_composition()).ok_or(Error::NotFound(*id))?;
             placed *= b.placement;
             chain.push(d.id);
             bodies = d.children();
@@ -178,10 +178,10 @@ impl Part {
         Ok((chain, placed))
     }
 
-    /// The group `def` (one of this part's) seen as a part: its children as the bodies, its
+    /// The composition `def` (one of this part's) seen as a part: its children as the bodies, its
     /// result as the shape, every definition of the part.
-    pub(crate) fn group_as_part(&self, def: &BodyDef) -> Part {
-        let g = def.group.clone().unwrap_or_default();
+    pub(crate) fn composition_as_part(&self, def: &BodyDef) -> Part {
+        let g = def.composition.clone().unwrap_or_default();
         let mut p = Part {
             defs: self.defs.clone(),
             bodies: g.children,
@@ -194,7 +194,7 @@ impl Part {
             coverings: BTreeMap::new(),
             faces: BTreeMap::new(),
         };
-        // Only a plain part reads its shape from its body: an emptied group has none to read.
+        // Only a plain part reads its shape from its body: an emptied composition has none to read.
         if !p.is_plain() {
             p.shape = Some(def.solid.clone());
         }
@@ -202,7 +202,7 @@ impl Part {
     }
 
     /// The names of its shape's faces by record index (each face's tags, relative to the part),
-    /// when it has them: a single positive body's — its recipe's, or its group's or node's map —
+    /// when it has them: a single positive body's — its recipe's, or its composition's or node's map —
     /// under the body's id; a shape computed from its bodies, the map the kernel gave with it,
     /// while it is that shape's.
     pub fn face_names(&self) -> Option<FaceMap> {
@@ -215,7 +215,7 @@ impl Part {
     /// The names of the faces of `b`, one of its bodies, seen from the part: under its id.
     pub(crate) fn body_names(&self, b: &Body) -> Option<FaceMap> {
         let def = self.def_of(b);
-        match (def.face_map(), &def.group) {
+        match (def.face_map(), &def.composition) {
             (Some(m), _) => Some(m.iter().map(|tags| tags.iter().map(|t| skraft_kernel::names::under(&[b.id.0], t)).collect()).collect()),
             (None, None) => {
                 Some(skraft_kernel::names::leaf_map(def.solid.record(), def.profile.as_ref().map(|p| p.primitive()).as_ref(), b.id.0))
@@ -246,7 +246,7 @@ impl Part {
         }
     }
 
-    /// Drops the definitions no body uses, through groups.
+    /// Drops the definitions no body uses, through compositions.
     pub(crate) fn drop_unused_defs(&mut self) {
         let used = used_defs(&self.defs, &self.bodies);
         self.defs.retain(|d| used.contains(&d.id));
@@ -308,16 +308,16 @@ impl Part {
         self.bodies.iter().find(|b| b.id == id)
     }
 
-    /// The body `id`, the part's own or a group's (ids are unique in the whole part).
+    /// The body `id`, the part's own or a composition's (ids are unique in the whole part).
     pub fn any_body(&self, id: Id) -> Option<&Body> {
-        let groups = self.defs.iter().filter_map(|d| d.group.as_ref()).flat_map(|g| g.children.iter());
-        self.bodies.iter().chain(groups).find(|b| b.id == id)
+        let compositions = self.defs.iter().filter_map(|d| d.composition.as_ref()).flat_map(|g| g.children.iter());
+        self.bodies.iter().chain(compositions).find(|b| b.id == id)
     }
 
-    /// The body `id`, the part's own or a group's, to change.
+    /// The body `id`, the part's own or a composition's, to change.
     pub(crate) fn any_body_mut(&mut self, id: Id) -> Option<&mut Body> {
-        let groups = self.defs.iter_mut().filter_map(|d| d.group.as_mut()).flat_map(|g| g.children.iter_mut());
-        self.bodies.iter_mut().chain(groups).find(|b| b.id == id)
+        let compositions = self.defs.iter_mut().filter_map(|d| d.composition.as_mut()).flat_map(|g| g.children.iter_mut());
+        self.bodies.iter_mut().chain(compositions).find(|b| b.id == id)
     }
 
     pub fn positives(&self) -> impl Iterator<Item = &Body> {
@@ -338,10 +338,10 @@ impl Part {
         self.positives().find(|b| self.profile_of(b).is_some())
     }
 
-    /// Did the body `id` fail, the last time the shape (or its group) was computed?
+    /// Did the body `id` fail, the last time the shape (or its composition) was computed?
     pub fn is_failed(&self, id: Id) -> bool {
         self.failed.contains(&id)
-            || self.defs.iter().any(|d| d.group.as_ref().is_some_and(|g| g.failed.contains(&id)))
+            || self.defs.iter().any(|d| d.composition.as_ref().is_some_and(|g| g.failed.contains(&id)))
             || self.refusal_of(id).is_some()
     }
 
@@ -349,7 +349,7 @@ impl Part {
     /// (docs/decisions/0042-body-nodes-operators.md).
     pub fn refusal_of(&self, id: Id) -> Option<&skraft_kernel::names::NodeRefusal> {
         let body = self.bodies.iter().chain(self.defs.iter().flat_map(|d| d.children())).find(|b| b.id == id)?;
-        self.def(body.def)?.group.as_ref()?.refused.as_ref()
+        self.def(body.def)?.composition.as_ref()?.refused.as_ref()
     }
 
     /// Is the body `b` computed as it should be, all it holds too (nothing failed, no node
@@ -361,9 +361,9 @@ impl Part {
         sound(self, b, 0)
     }
 
-    /// Does it hold more than one plain body: several, or a group or node?
+    /// Does it hold more than one plain body: several, or a composition or node?
     pub fn has_tree(&self) -> bool {
-        self.bodies.len() > 1 || self.bodies.iter().any(|b| self.def_of(b).is_group())
+        self.bodies.len() > 1 || self.bodies.iter().any(|b| self.def_of(b).is_composition())
     }
 
     /// How many separate lumps of material the shape holds: a part is one piece, more
@@ -373,7 +373,7 @@ impl Part {
     }
 }
 
-/// The definitions `bodies` use, through groups (`defs` the part's).
+/// The definitions `bodies` use, through compositions (`defs` the part's).
 pub(crate) fn used_defs(defs: &[BodyDef], bodies: &[Body]) -> BTreeSet<Id> {
     let mut used = BTreeSet::new();
     let mut stack: Vec<Id> = bodies.iter().map(|b| b.def).collect();
