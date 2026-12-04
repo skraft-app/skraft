@@ -1,6 +1,6 @@
 ---
 status: under way
-code: [apps/skraft/src/workspaces/common/viewport.rs, apps/skraft/src/system/driving.rs, crates/tools/src/tools/select.rs, web/index.html, apps/skraft/src/window/form.rs, apps/skraft/src/app/compact.rs, apps/skraft/src/window/titlebar.rs, apps/skraft/src/kit/touch.rs, apps/skraft/src/workspaces/drawing/sheet/stage.rs]
+code: [apps/skraft/src/workspaces/common/viewport.rs, apps/skraft/src/system/driving.rs, crates/tools/src/tools/select.rs, web/index.html, apps/skraft/src/window/form.rs, apps/skraft/src/app/compact.rs, apps/skraft/src/window/titlebar.rs, apps/skraft/src/kit/touch.rs, apps/skraft/src/workspaces/drawing/sheet/stage.rs, apps/skraft/src/workspaces/parts/table.rs]
 ---
 
 # Touch screens
@@ -113,8 +113,14 @@ a keyboard is a desktop again for them, which only the first key typed tells.
 
 ## Lists
 
-- **A finger dragged scrolls a card's list** — the navigators, the libraries, the materials —,
-  wherever it comes down, a row included, from the first touch on.
+- **A finger dragged scrolls a panel's list** — a card's (the navigators, the libraries, the
+  materials), the parts list and its cutting diagrams, a modal box's body, the preferences, the
+  start page —, wherever it comes down, a row included, from the first touch on. A mouse's drag
+  does not: the wheel and the bar scroll them.
+- **One area takes the finger, the outermost**: what is within it and wider than it (a block of
+  the parts list, a diagram's parts) is not scrolled sideways on its own under a finger; the
+  outer area grows as wide as it and scrolls both ways (`kit::touch::nested_scroll`, the inner
+  ones scrolled by their bar only).
 - **A long press, then a move, picks up** a row or a tile: the long press opens its menu, as
   everywhere; the finger moving on without being lifted closes it, and what is pressed goes with
   the finger as with a mouse's drag — its copy under the finger, the rows it may land on marked,
@@ -125,10 +131,13 @@ a keyboard is a desktop again for them, which only the first key typed tells.
 One place does it (`kit::touch::drag_source`): under a mouse a row senses drags; under a finger
 it senses clicks only, so egui gives the drag to the list's `ScrollArea` behind it, and the row
 is picked up by hand (`DragAndDrop::set_payload`), egui giving a long-pressed widget no drag.
-The cards' lists drag-scroll from the first touch on (`kit::touch::list_scroll`).
+Every panel's area scrolls by one rule (`kit::touch::scroll`): under a finger, dragged from the
+first touch on (egui's default waits to have seen a touch screen); under a mouse, as egui's.
 
 *Why*: as the phones' and tablets' own lists (Files, Photos); a row that took the finger's drag
-left a list no way to scroll but its empty end.
+left a list no way to scroll but its empty end. egui gives a drag to the innermost area, which
+keeps only the part of it along its own axis: a list of blocks each scrolled sideways no longer
+scrolled up and down under a finger.
 
 ## The compact arrangement
 

@@ -73,10 +73,21 @@ pub fn finger(ctx: &egui::Context) -> bool {
     ctx.data(|d| d.get_temp(egui::Id::unique(FINGER))).unwrap_or(false)
 }
 
-/// How a list in a card scrolls: under a finger, dragged from the first touch on (egui's
-/// default waits to have seen a touch screen); under a mouse, as egui's.
-pub fn list_scroll(ctx: &egui::Context) -> egui::scroll_area::ScrollSource {
+/// How a panel's scroll area scrolls (a card's list, the parts list, a modal box's body):
+/// under a finger, dragged from the first touch on (egui's default waits to have seen a touch
+/// screen); under a mouse, by the wheel and the bar only, as egui's.
+pub fn scroll(ctx: &egui::Context) -> egui::scroll_area::ScrollSource {
     if finger(ctx) { egui::scroll_area::ScrollSource::ALL } else { egui::scroll_area::ScrollSource::default() }
+}
+
+/// How a scroll area within another scrolls (a block too wide, in the parts list): never by a
+/// finger's drag, which the outer area takes. egui gives a drag to the innermost area, which
+/// would keep the part of it along the axis it does not scroll: a list of blocks each scrolled
+/// sideways would no longer scroll up and down. Under a finger the outer area scrolls both ways
+/// instead, as wide as what it holds.
+pub fn nested_scroll(ctx: &egui::Context) -> egui::scroll_area::ScrollSource {
+    let source = egui::scroll_area::ScrollSource::default();
+    if finger(ctx) { egui::scroll_area::ScrollSource { drag: egui::scroll_area::DragScroll::Never, ..source } } else { source }
 }
 
 /// The key, in the context's memory, of the element long-pressed: its id, the press's start

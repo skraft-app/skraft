@@ -53,7 +53,13 @@ pub fn window_body_overflow<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui
     let height = ui.ctx().content_rect().height() * 0.8;
     // Its scroll bar within the window's width: the body no wider than the title bar.
     let width = window_width(ui.ctx(), f32::INFINITY) - ui.spacing().scroll.allocated_width();
-    let out = egui::ScrollArea::both().id_salt("window_body").max_width(width).max_height(height).min_scrolled_height(height).show(ui, add);
+    let out = egui::ScrollArea::both()
+        .id_salt("window_body")
+        .max_width(width)
+        .max_height(height)
+        .min_scrolled_height(height)
+        .scroll_source(crate::kit::touch::scroll(ui.ctx()))
+        .show(ui, add);
     let overflow = (out.content_size.x - out.inner_rect.width()).max(0.0);
     (out.inner, overflow)
 }

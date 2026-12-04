@@ -210,6 +210,7 @@ impl ViewPicker {
                     .max_height(LIST_HEIGHT)
                     .min_scrolled_height(LIST_HEIGHT)
                     .auto_shrink(false)
+                    .scroll_source(crate::kit::touch::scroll(ui.ctx()))
                     .show_rows(ui, LIST_ROW, rows.len(), |ui, range| {
                         ui.set_min_width(ui.available_width());
                         for row in &rows[range] {

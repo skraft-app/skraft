@@ -64,7 +64,8 @@ placed, in which material, of which size, how many.
   row whose thickness is larger than its width has a warning mark: its axes to check
   (« Réorienter »). At the name's right end, a pencil (`parts_list_row_edit:<component>`) opens
   [the part's box](#a-parts-box), as a click on the row does. No material column: the block says it. A block narrower than its columns
-  scrolls sideways on its own; on a phone the whole list does.
+  scrolls sideways on its own; on a phone or under a finger the whole list does, as wide as its
+  widest block, the summary included ([Touch screens](touch.md#lists)).
 - **The summary first** (« Récapitulatif »), ruled as the blocks, without a band, its title row dark
   (`BlockLook::Strong`: the theme's dark, the title bar's, as OpenCutList's dark summary): a row
   per group (« Matériau / Dimensions »), its marks — its material's type's icon
@@ -84,7 +85,7 @@ placed, in which material, of which size, how many.
   material's density and price at its standard (`share_of`, docs/decisions/0064); a last row
   « Total » sums the masses and the costs. A click on a row, but on a mini-tool, does as its
   arrow, the default: the list scrolls to its block. Wider than the list, it scrolls sideways on
-  its own, as a block.
+  its own, as a block (under a finger, with the whole list).
 - **Hidden** (the eye, in the summary or the block's title): the block dimmed, its title alone,
   its row in the summary weak with a struck eye; per document, for the session
   (`PartsListState::hidden`). **Why:** OpenCutList's, a group set aside rather than folded; it
@@ -188,7 +189,8 @@ and the summary lists the rest.
 
 **Thumbnails beside what is chosen** ([0072](../decisions/0072-cutting-diagram-thumbnails-and-one-bin-shown.md)):
 a column of tiles on the left (`kit::widgets::tile_outline`, the chosen one's outline in the
-accent), what is chosen large on the right, scrolled on its own; under 480 pt of width the tiles
+accent), what is chosen large on the right, scrolled on its own (both ways under a finger, its parts'
+block as wide as its columns); under 480 pt of width the tiles
 go to a strip on top, the large one across the whole width. The arrows go from one to the next
 while the pointer is over the diagram, nothing typed; the one chosen is kept per group while the
 diagram is computed again (the summary when there are fewer). Sheets and bars alike:

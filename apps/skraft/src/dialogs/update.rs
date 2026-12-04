@@ -292,7 +292,7 @@ fn available(m: &mut ModalParts, release: &Release, prefs: &mut Prefs, enter: bo
         if top {
             scroll = scroll.vertical_scroll_offset(0.0);
         }
-        scroll.show(ui, |ui| notes::show(ui, &release.notes));
+        scroll.scroll_source(crate::kit::touch::scroll(ui.ctx())).show(ui, |ui| notes::show(ui, &release.notes));
     });
     let mut done = false;
     m.foot(|ui| {

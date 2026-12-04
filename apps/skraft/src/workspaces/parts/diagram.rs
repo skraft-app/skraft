@@ -464,7 +464,8 @@ fn browse(
     let strip = whole.width() < NARROW;
     let detail_rect = if strip {
         // The thumbnails in a strip on top, the sheet across the whole width.
-        egui::ScrollArea::horizontal().id_salt("parts_list_diagram_bins").show(ui, |ui| {
+        let source = crate::kit::touch::scroll(ui.ctx());
+        egui::ScrollArea::horizontal().id_salt("parts_list_diagram_bins").scroll_source(source).show(ui, |ui| {
             ui.spacing_mut().scroll = inner;
             ui.horizontal_top(|ui| thumbs(ui));
         });
@@ -476,7 +477,8 @@ fn browse(
         let column = egui::Rect::from_min_size(whole.min, vec2(COLUMN, whole.height()));
         let mut left = ui.new_child(egui::UiBuilder::new().max_rect(column).layout(egui::Layout::top_down(egui::Align::Min)));
         left.spacing_mut().scroll = inner;
-        egui::ScrollArea::vertical().id_salt("parts_list_diagram_bins").auto_shrink(false).show(&mut left, |ui| {
+        let area = egui::ScrollArea::vertical().id_salt("parts_list_diagram_bins").auto_shrink(false);
+        area.scroll_source(crate::kit::touch::scroll(ui.ctx())).show(&mut left, |ui| {
             ui.spacing_mut().item_spacing.y = 6.0;
             thumbs(ui)
         });
@@ -490,9 +492,13 @@ fn browse(
     // Across the column, the widest seen whole with its name under it.
     let side = draw::STOCK_DIMS;
     let large = scale_for((detail_rect.width() - 2.0 * side).max(100.0), (detail_rect.height() - 48.0 - side).max(120.0));
-    let lit = egui::ScrollArea::vertical()
+    // Under a finger both ways, the pieces' block as wide as its columns (docs/ui/touch.md#lists).
+    let finger = crate::kit::touch::finger(ui.ctx());
+    let area = if finger { egui::ScrollArea::both() } else { egui::ScrollArea::vertical() };
+    let lit = area
         .id_salt(("parts_list_diagram", chosen))
         .auto_shrink(false)
+        .scroll_source(crate::kit::touch::scroll(ui.ctx()))
         .show(&mut right, |ui| match chosen {
             0 => {
                 summary.show(ui, &ctx);

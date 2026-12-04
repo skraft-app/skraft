@@ -364,7 +364,7 @@ impl SkraftApp {
                         .auto_shrink(false)
                         .max_height(body)
                         .min_scrolled_height(body)
-                        .scroll_source(crate::kit::touch::list_scroll(ui.ctx()));
+                        .scroll_source(crate::kit::touch::scroll(ui.ctx()));
                     match id {
                         PanelId::EntityInfo => {
                             // Salted by the document: a field focused in one is not another's.
