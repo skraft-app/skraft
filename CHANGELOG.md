@@ -7,6 +7,21 @@ What changes in Skraft from one release to the next, for its users. The format f
 An entry is written when a version is tagged (`/changelog` in Claude Code, from
 `scripts/changelog.sh`); the release workflow publishes it as the GitHub Release's text.
 
+## [0.0.12] - 2026-12-04
+
+### Added
+- **Cutting diagram**: when the stock does not hold every part, the diagram places what it can and its summary lists the **Parts not placed**, each with its **Reason**: **Larger than every format** or **Stock used up**.
+- **Cutting diagram**: **Stage sorting**, as in OpenCutList, lays each stage's strips **By decreasing size** (the default) or **By decreasing density**.
+- User Guide: a **Connect an AI Assistant** page, linked from the home page.
+
+### Changed
+- The **Cutting diagram** shows its sheets and bars as thumbnails beside the one chosen, drawn large at a scale shared by all of them, its parts listed under it; the **Summary** comes first, with the stock used and left and the figures. The sheets and bars come in the solver's order: offcuts first, then each format as the settings list it, the fullest first.
+- The remote control's mark is always in the title bar, grey while it is off: a click opens its menu, to turn it on, copy the MCP configuration or read how to connect an AI assistant. Its settings move to the **General** tab of the **Preferences**, and the **Debug** tab goes.
+- In the web version, a large cutting diagram no longer freezes the page while it is computed.
+
+### Fixed
+- In forms and boxes, Tab goes from one field to the next in reading order, **Cancel** before the main button, and outlines the list or colour it reaches; it no longer stops unseen on a field's frame or buttons, nor gets taken by the current tool.
+
 ## [0.0.11] - 2026-12-03
 
 ### Added
