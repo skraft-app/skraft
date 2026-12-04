@@ -36,8 +36,8 @@ from an image file, `path`), `materials_choose` (what the paint tool lays).
 (`ui_handles` lists them) or points; `app_screenshot` / `ui_screenshot` show the view / window.
 - `journal_log`, `journal_failures` tell what happened and what the kernel failed (its job, to \
 replay headless); each entry's `origin` says whether the user or a pilot (`client`) caused it.
-- To work in the user's Skraft window, the app must be open with \"Remote Control\" on (its \
-Edit menu; \"Pilotage distant\" in French); otherwise this server models alone, without a window (below: which one it is).
+- To work in the user's Skraft window, the app must be open with \"Remote Control\" on (\"Turn On \
+Remote Control\" in its title bar mark's menu; \"Pilotage distant\" in French); otherwise this server models alone, without a window (below: which one it is).
 - Several apps may run (a developer's builds, one per worktree): `app_state`'s `instance` says \
 which one answers, `app_instances` lists them all. A developer launches theirs from their \
 worktree with `SKRAFT_CONTROL=1` and a port of its own.";
