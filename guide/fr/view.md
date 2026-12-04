@@ -5,11 +5,26 @@ trackpad, selon le style de navigation choisi dans les « Préférences ».
 
 ## La barre de vue
 
-La barre de vue, contre le bord gauche de la vue, rassemble ses réglages. Le premier bouton
+La barre de vue, contre le bord gauche de la vue, rassemble ses réglages ; on la passe au bord
+droit en la tirant par sa poignée. Le premier bouton
 ouvre les « Vues standard » : « Dessus », « Face », « Droite », « Arrière », « Gauche » et
 « Iso ». Les suivants : le « Zoom étendu », la « Projection parallèle », le « Rayon X »,
 « Masquer le reste du modèle » et « Afficher la coupe ». Le dernier bouton ▾ en ajoute
 d'autres, à épingler dans la barre.
+
+Les vues standard et les cadrages sont aussi dans l'onglet « Inspecter », groupe « Vue », du
+ruban, avec leurs raccourcis (⌘ sur Mac, Ctrl ailleurs) :
+
+| Commande | Raccourci |
+|---|---|
+| « Dessus » | ⌘1 |
+| « Face » | ⌘2 |
+| « Droite » | ⌘3 |
+| « Arrière » | ⌘4 |
+| « Gauche » | ⌘5 |
+| « Iso » | ⌘6 |
+| « Zoom étendu » | Maj+Z |
+| « Masquer le reste du modèle » | W |
 
 ![La barre de vue : « Vues standard » en haut](../images/fr/view-01-bar.png)
 
@@ -23,7 +38,8 @@ La vue de dessus et la vue de face :
 
 « Zoom étendu » (Maj+Z) cadre tout le modèle. « Zoom sélection » ne cadre que la sélection,
 sans changer la direction de la vue : dans un grand modèle, on va ainsi droit à une petite
-pièce. On le trouve dans le ▾ de la barre de vue, la [« Palette de commandes »](palette.md),
+pièce. On le trouve dans le groupe « Vue » du ruban, le ▾ de la barre de vue, la
+[« Palette de commandes »](palette.md),
 et au clic droit sur une ligne du « Navigateur », qui choisit cette ligne si elle n'est pas
 déjà sélectionnée. Sans sélection, il est grisé.
 
@@ -40,7 +56,8 @@ Dans le ▾ de la barre de vue ou la [« Palette de commandes »](palette.md) :
 
 ## Masquer une pièce
 
-« Effacer », avec Maj maintenu, masque la pièce cliquée au lieu de l'effacer.
+« Effacer », avec Maj maintenu, masque la pièce cliquée au lieu de l'effacer. Dans le
+« Navigateur », l'œil au bout de sa ligne la masque ou la montre.
 
 ![Le cylindre masqué](../images/fr/view-04-hidden.png)
 

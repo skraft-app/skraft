@@ -18,10 +18,15 @@ Où : onglet « Construire », groupe « Manipuler ». Raccourci : Q.
    ![Le rapporteur au coin de la planche : la planche tourne avec la souris](../images/fr/rotate-02-protractor.png)
 
 4. Cliquer l'origine de l'angle : un point dans la direction d'où l'on part.
-5. Cliquer l'angle (le rapporteur accroche tous les 15°), ou le taper en degrés : `90`, puis
-   Entrée.
+5. Cliquer l'angle, ou le taper en degrés : `90`, puis Entrée. Dans le rapporteur, l'angle
+   accroche tous les 15° ; au-delà, il suit les points et les arêtes visés.
 
    ![La planche tournée d'un quart de tour](../images/fr/rotate-03-turned.png)
+
+Une fois la pièce prise, sa boîte s'affiche en pointillés. Ses coins se prennent comme centre.
+La face de la boîte sous la souris offre son centre, l'axe perpendiculaire à la face, et quatre
+poignées, des flèches courbes : un clic sur l'une va droit à l'angle, le centre au milieu de la
+face et l'origine à la poignée. Une flèche du clavier qui bloque l'axe retire les poignées.
 
 La pièce reste sélectionnée : un nouveau clic est un nouveau centre, pour la tourner encore.
 Échap la lâche, et l'outil attend une autre pièce.

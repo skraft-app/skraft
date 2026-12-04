@@ -3,7 +3,7 @@
 ## La page d'accueil
 
 Au lancement, la page d'accueil propose un « Nouveau document », d'« Ouvrir un fichier » ou
-d'« Importer un fichier STEP ou SKP », et liste les « Fichiers récents ». On y revient par
+d'« Importer un fichier STEP ou SKP », et liste les « Fichiers récents ». On y revient d'un clic sur le logo de Skraft, en haut à gauche de la barre de titre, ou par
 « Page d'accueil », dans la [« Palette de commandes »](palette.md).
 
 ![La page d'accueil](../images/fr/files-01-start.png)
@@ -22,6 +22,20 @@ d'« Importer un fichier STEP ou SKP », et liste les « Fichiers récents ». O
 - « À propos de Skraft » donne la version et la licence, et « Guide d'utilisation » ouvre ce
   guide.
 - « Quitter » ferme Skraft.
+
+Le menu liste aussi les derniers fichiers ouverts, à rouvrir d'un clic.
+
+Leurs raccourcis (⌘ sur Mac, Ctrl ailleurs) :
+
+| Commande | Raccourci |
+|---|---|
+| « Nouveau » | ⌘N ou ⌘T |
+| « Ouvrir » | ⌘O |
+| « Importer » | ⌘I |
+| « Exporter » | ⌘E |
+| « Enregistrer » | ⌘S |
+| « Enregistrer sous » | ⇧⌘S |
+| « Fermer l'onglet » | ⌘W |
 
 ## Exporter
 
@@ -44,7 +58,7 @@ par défaut ».
 
 Chaque document ouvert a son onglet dans la barre de titre ; un point après le nom signale des
 changements non enregistrés. Le `+` ouvre un nouveau document. « Onglet suivant » et « Onglet
-précédent » passent de l'un à l'autre au clavier.
+précédent » passent de l'un à l'autre, au clavier Ctrl+Tab et Ctrl+Maj+Tab, sur Mac aussi.
 
 ![Deux documents ouverts](../images/fr/files-04-tabs.png)
 
