@@ -59,6 +59,10 @@ It needs macOS 11 (Big Sur) or later.
 To try Skraft without installing it, take the `.zip` file instead: unzip it and run
 `Skraft.exe`.
 
+<!-- src: 44816f39072f -->
+It needs Windows 10 or later. On Windows 7 or 8, the installer refuses to install and
+`Skraft.exe` does not start; Skraft can still be used in the browser.
+
 <!-- src: 0b6ef14ce4b9 -->
 ### Linux
 
