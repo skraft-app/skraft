@@ -486,11 +486,22 @@ impl PrismTool {
     /// Turning: what the input does before the outline (§ module doc).
     fn input_axis(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
         let blocked = self.closed_at.is_some();
+        // The part aimed at, before the axis's first point: where « Dessiner dans » draws, the
+        // material « Pipette » takes (docs/tools/draw-options.md).
+        let picking = self.axis_start.is_none();
         match input {
-            ToolInput::Hover { px } => self.aim_at(cx, *px),
+            ToolInput::Hover { px } => {
+                if picking {
+                    self.first.pick(cx, *px);
+                }
+                self.aim_at(cx, *px);
+            }
             // The second click (and the double-click) of the one that closed the last profile.
             ToolInput::Click { .. } | ToolInput::DoubleClick { .. } if blocked => {}
             ToolInput::Click { px, .. } => {
+                if picking {
+                    self.first.pick(cx, *px);
+                }
                 self.aim_at(cx, *px);
                 let Some(p) = self.aim else { return vec![] };
                 return self.placed(p, cx.axes_ray(*px).dir);

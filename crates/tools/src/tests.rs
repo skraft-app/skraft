@@ -7373,6 +7373,26 @@ fn draw_in_makes_the_part_in_the_assembly_of_the_part_picked_with_its_material()
 }
 
 #[test]
+fn turn_draws_in_the_assembly_of_the_part_under_its_axis_first_point_with_its_material() {
+    let (mut e, [a, b, _, g, _], oak) = draw_in_editor();
+    e.set_tool(ToolKind::Turn);
+    e.set_tool_option(crate::tools::DRAW_IN, OptionValue::Toggle(true));
+    e.set_tool_option(crate::tools::PICK_MATERIAL, OptionValue::Toggle(true));
+    // The axis from the top of `a`, along green; a rectangle beside it, closed: turned at once.
+    click(&mut e, DVec3::new(20.0, 20.0, 50.0));
+    assert_eq!(e.tool_options().into_iter().find(|o| o.key == crate::tools::PICK_MATERIAL).unwrap().swatch, Some([180, 140, 90]));
+    click(&mut e, DVec3::new(20.0, 80.0, 50.0));
+    for (x, y) in [(20.0, 20.0), (40.0, 20.0), (40.0, 80.0), (20.0, 80.0), (20.0, 20.0)] {
+        click(&mut e, DVec3::new(x, y, 50.0));
+    }
+    let asm = e.document().resolve(&EntityPath::root(g)).unwrap().component;
+    let occs = e.document().assembly(asm).unwrap().occurrences().to_vec();
+    assert_eq!(occs.len(), 3, "made in the assembly");
+    let made = occs.iter().find(|o| o.id != a && o.id != b).unwrap();
+    assert_eq!(part_material(&e, &EntityPath::new(vec![g], made.id)), Some(oak));
+}
+
+#[test]
 fn draw_in_only_this_copy_makes_the_assembly_unique_first() {
     let (mut e, [_, _, _, g, g2], _) = draw_in_editor();
     e.set_part_scope(skraft_model::Scope::This);

@@ -21,7 +21,7 @@ is no new part.
 
 ## The part picked
 
-While either is on, before the first click, the part under the cursor — at any depth under the
+While either is on, before the first click (Turn's: its axis's first point), the part under the cursor — at any depth under the
 active context, whatever the selection scope — is picked at each hover; the first click keeps the
 last one (none over the void). Its own snapping does not change: the part is the one whose face is
 under the cursor.

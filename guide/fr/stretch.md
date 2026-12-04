@@ -98,7 +98,8 @@ s'affiche au bout de l'axe ; le cliquer le débloque.
   tronçons.
 - « 120 dépasse la compression maximale de 80 » : le « Décalage » tapé raccourcit plus que la
   pièce ne le peut.
-- « Longueur invalide : abc » : la valeur tapée n'est pas une longueur.
+- « Longueur invalide : -100 » : avec la « Mesure » « Hors-tout », la longueur tapée est
+  négative.
 - « Bloqué : un corps tourné ne s'étire que le long de son axe ».
 - « Aucune matière n'est entièrement entre ces deux plans de coupe : la poignée n'a rien à
   déplacer ».

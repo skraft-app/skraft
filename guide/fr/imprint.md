@@ -27,7 +27,7 @@ Si l'on remonte la tablette de 100, son logement remonte avec elle :
 ![Le logement a suivi la tablette](../images/fr/imprint-04-moved.png)
 
 Le logement est un usinage lié : il ne se modifie pas directement, il suit la tablette. Pour le
-rendre indépendant, rompre son lien d'un clic droit.
+rendre indépendant, « Rompre le lien » dans le menu de sa ligne du « Navigateur » (clic droit).
 
 Pour creuser une forme une fois pour toutes, sans lien, utiliser plutôt
 [Soustraire](difference.md) avec « Conserver B ».

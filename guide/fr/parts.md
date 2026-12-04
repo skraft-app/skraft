@@ -58,7 +58,9 @@ groupe ; il n'en reste que le titre, grisé, et un second clic le montre de nouv
 La dimension standard vient de la [catégorie de la matière](materials.md) : l'épaisseur d'un
 panneau, la section d'un profilé, l'épaisseur brute d'un bois massif (la plus petite qui couvre la
 pièce et sa surcote). Une pièce dont la dimension n'est pas dans la liste forme son propre groupe,
-marqué d'un triangle : le bouton « Ajouter » ajoute cette dimension aux standards de la matière.
+marqué d'un triangle dans le « Récapitulatif ». Son titre écrit la dimension en couleur
+d'alerte, suivie d'« Épaisseur non standard » ou de « Section non standard » : le bouton
+« Ajouter » ajoute cette dimension aux standards de la matière.
 
 ![Le dessus, de 25, hors standard : « Ajouter » l'ajoute aux épaisseurs du panneau](../images/fr/parts-05-groups.png)
 
@@ -82,8 +84,9 @@ l'icône du type de calepinage du groupe. Il ouvre d'abord les réglages du cale
   touche `+` passe à une nouvelle ligne, `-` retire celle-ci ;
 - l'onglet « Configuration » : l'« Espacement » entre les pièces (le trait de scie), la
   « Marge » aux bords (le rognage), pour la guillotine le nombre de « Niveaux » de coupes, le
-  sens des « Premières coupes » et le « Tri des niveaux », puis les « Chutes gardées » : « Toutes », « Au moins » une
-  taille, ou « Aucune ». Sous « Affichage », l'« Origine » : le coin du panneau d'où le calepinage est
+  sens des « Premières coupes » et le « Tri des niveaux », puis, pour la guillotine et la barre,
+  les « Chutes gardées » : « Toutes », « Au moins » une taille (une « Longueur minimale » pour
+  la barre), ou « Aucune ». Sous « Affichage », l'« Origine » : le coin du panneau d'où le calepinage est
   mesuré et dessiné (le bout d'une barre), et pour la guillotine la « Mise en évidence » des
   « Premières coupes », qui les garde éclairées.
 
@@ -128,10 +131,10 @@ surcote les change. Les chutes gardées sont hachurées, avec leurs cotes. Survo
 tableau éclaire ses pièces sur le panneau et dans la vue 3D.
 
 Les traits de scie sont dessinés à l'épaisseur de la lame : les deux coupes de rive du côté de
-l'origine, puis les coupes du calepinage. Survolé, un trait s'éclaire et dit ce qu'il est (« Coupe de
+l'origine quand il y a une « Marge », puis les coupes du calepinage. Survolé, un trait s'éclaire et dit ce qu'il est (« Coupe de
 rive », « Première coupe », « Coupe · niveau 2 »…), sa position depuis l'origine, sa longueur et
 le trait de scie. Survolée, une pièce s'éclaire dans la vue 3D : celle-là seulement, pas les
-autres exemplaires. Un clic sur une pièce ouvre [sa boîte](#modifier-une-pièce). Dans la barre de titre du calepinage,
+autres exemplaires (une par panneau, quand la vignette en compte plusieurs identiques). Un clic sur une pièce ouvre [sa boîte](#modifier-une-pièce). Dans la barre de titre du calepinage,
 le crayon ouvre la boîte de la matière, « Calepinage » rouvre les réglages pour un autre calepinage et
 « Fermer » ramène à la liste. En
 « Rectangle », le calepinage ne dit que où poser les pièces : ni coupes ni chutes, le chemin de l'outil

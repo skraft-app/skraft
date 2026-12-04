@@ -20,11 +20,31 @@ toutes les feuilles.
 
 Les feuilles sont rangées en présentations : un jeu de feuilles pour quelqu'un, l'atelier ou un
 client, numérotées à part. « Nouvelle présentation » en crée une, avec une feuille A4 en paysage ;
-« Nouvelle feuille » ajoute une feuille à la présentation affichée. Le format, l'orientation et
-la grille d'une feuille se règlent dans les infos sur l'entité, et le navigateur liste les
-présentations, leurs feuilles et ce qu'elles portent.
+« Nouvelle feuille » ajoute une feuille à la présentation affichée, du format de sa dernière
+feuille. Le « Format », l'« Orientation », la « Grille » et le « Cadre » (sa « Marge », son
+« Trait ») d'une feuille se règlent dans les infos sur l'entité. Ceux d'une présentation disent
+de quel côté vont ses vues projetées : « Projection » « Européenne » (la vue de dessus sous la
+vue de face) ou « Américaine » (au-dessus).
 
-Une seule feuille est active, celle qu'on modifie : un clic sur une autre la rend active.
+Une seule feuille est active, celle qu'on modifie : un clic sur une autre la rend active. Un
+double clic sur une autre feuille la rend active et la cadre ; sur le papier vide de la feuille
+active, il la cadre ; hors des feuilles, il cadre toute la table.
+
+## Le navigateur
+
+Le « Navigateur » liste le document, ses présentations, leurs feuilles et ce qu'elles portent.
+Un clic sur une feuille la rend active ; sur un élément, le sélectionne. Un double clic, ou F2,
+renomme une présentation, une feuille ou une vue.
+
+- Une feuille se déplace en tirant sa ligne, vers une autre place ou une autre présentation ;
+  avec la touche de copie (Option sur Mac, Ctrl ailleurs), c'est une copie qui y va.
+- Un élément tiré sur la ligne d'une autre feuille y passe, à la même place du papier.
+- Au bout de la ligne d'un élément : l'œil le masque, le cadenas le verrouille (« Verrouiller »,
+  il ne se sélectionne plus), et les flèches le passent au-dessus ou en dessous du suivant.
+- Le menu d'une présentation (clic droit) : « Enregistrer comme modèle » et « Supprimer la
+  présentation » ; celui d'une feuille : « Supprimer la feuille ».
+- La dernière ligne, « Nouvelle présentation », en crée une vierge (« Présentation vierge ») ou
+  d'un [modèle](annotate.md#les-modèles-de-feuilles).
 
 ## Poser une vue
 
@@ -43,14 +63,15 @@ Une seule feuille est active, celle qu'on modifie : un clic sur une autre la ren
 
 ## Les vues projetées
 
-« Vue projetée », la vue de base sélectionnée : le pointeur d'un côté de la vue montre, en
+« Vue projetée », la vue de base sélectionnée, en projection parallèle : le pointeur d'un côté de la vue montre, en
 pointillés, la vue projetée de ce côté, alignée sur elle. Un clic la pose ; d'autres clics en
 posent d'autres, Espace termine.
 
 ![La vue de dessus, sous la vue de face](../images/fr/drawing-05-project.png)
 
 Une vue projetée reste alignée sur sa vue de base : déplacer la vue de base l'emmène, et elle ne
-se déplace que le long de son côté. Les arêtes cachées sont en pointillés gris.
+se déplace que le long de son côté. Elle prend le style de sa vue de base. Les arêtes cachées
+sont en pointillés gris.
 
 ![Trois vues du bloc percé](../images/fr/drawing-06-views.png)
 
@@ -71,10 +92,15 @@ vue projetée prend le fond de sa vue de base quand elle est créée.
 ## Cadrer une vue
 
 « Cadrer la vue », ou un double clic sur une vue, montre ce qu'elle voit derrière son cadre, qui
-ne bouge pas. Glisser fait tourner l'image, la molette zoome, le bouton droit la décale ; la barre
+ne bouge pas. Glisser fait tourner l'image, la molette zoome, le bouton droit la décale, Maj et
+glisser déplace le point de vue ; la barre
 du bas la remet dans une direction normalisée, en parallèle ou en perspective. « Tout montrer »
 adapte l'échelle à ce qu'elle montre, « Ajuster le cadre » le cadre. « Valider » ou Entrée change
-la vue, « Annuler » ou Échap la laisse.
+la vue, « Annuler » ou Échap la laisse. Sur une vue projetée, « Cadrer la vue » ouvre sa vue de
+base.
+
+Une vue sélectionnée a des poignées aux coins de son cadre : les tirer la recadre, l'image ne
+bougeant pas ; avec Maj, elles changent son échelle, à la plus proche des échelles normalisées.
 
 ![La vue de face tournée dans « Cadrer la vue »](../images/fr/drawing-08-frame.png)
 
