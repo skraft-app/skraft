@@ -25,21 +25,29 @@ Where: the “Build” tab, “Manipulate” group. Shortcut: Q.
 <!-- src: 8aa66b374548 -->
    ![The protractor at the board's corner: the board turns with the mouse](../images/en/rotate-02-protractor.png)
 
-<!-- src: c8257c24f99b -->
+<!-- src: 90b78e6fd80f -->
 4. Click the origin of the angle: a point in the direction you start from.
-5. Click the angle (the protractor snaps every 15°), or type it in degrees: `90`, then Enter.
+5. Click the angle, or type it in degrees: `90`, then Enter. In the protractor, the angle snaps
+   every 15°; beyond it, it follows the points and edges aimed at.
 
 <!-- src: c04383e8beca -->
    ![The board turned a quarter turn](../images/en/rotate-03-turned.png)
+
+<!-- src: 441ac6dc094f -->
+Once the part is taken, its box shows dotted. Its corners can be taken as the centre. The face of
+the box under the mouse offers its centre, the axis square to the face, and four grips, curved
+arrows: a click on one goes straight to the angle, the centre in the middle of the face and the
+origin at the grip. An arrow key locking the axis takes the grips away.
 
 <!-- src: a2b1b43681aa -->
 The part stays selected: a new click is a new centre, to turn it again. Escape lets it go, and
 the tool waits for another part.
 
-<!-- src: d5097544da5d -->
+<!-- src: ff5bcb9417dc -->
 To turn a copy, the original staying in place, tap the copy key (Option on Mac, Ctrl elsewhere)
-before the angle. Right after, `5x` puts five more at the same angle, and `/6` spreads six
-copies over the angle given: six chairs around a round table.
+before the angle. Right after, `5x` makes five copies at the same angle, and `/6` spreads six
+copies over the angle given, the last one at the whole angle. Six chairs around a round table: a
+copy at `60`, then `5x`.
 
 <!-- src: 8638e33fd08a -->
 ## Typing dimensions
@@ -48,8 +56,9 @@ copies over the angle given: six chairs around a round table.
 Values are written in the “Measurements”, without clicking anywhere, and Enter applies them
 ([Typing values](values.md)).
 
-<!-- src: 170ccef5e515 -->
-- **The angle** (“Angle”): `90`, in degrees, the way the mouse goes.
+<!-- src: e8bcdb7be969 -->
+- **The angle** (“Angle”): `90`, in degrees. The way does not follow the mouse: `-90` turns the
+  other way.
 - **After a copy** (“Copies”): `5x` for five copies at the same angle, `/6` for six copies over
   the angle.
 
@@ -75,7 +84,7 @@ They show in the tool's cards, under the ribbon.
 <!-- src: a48435575e3a -->
 On Mac, the copy key is Option; elsewhere, Ctrl.
 
-<!-- src: c9fff743e45a -->
+<!-- src: 83810180d4aa -->
 | Step | Key | Effect |
 |---|---|---|
 | Picking the part | Shift + click | Add or remove a part; release Shift to go on |
@@ -83,7 +92,7 @@ On Mac, the copy key is Option; elsewhere, Ctrl.
 | Any | Tab | Switch from “Context” to “Parts”, and back |
 | Centre | → ← ↑ | Turn about the red, green or blue axis |
 | Centre, angle | Option | Toggle “Copy” |
-| Any | Escape | Go back one step; at the centre, let the selection go |
+| Any | Escape | Back to the centre; at the centre, let the selection go |
 | Any | Enter | Apply the value typed |
 
 <!-- src: af1b7967e28a -->

@@ -114,13 +114,13 @@ axis's end; clicking it unlocks it.
 <!-- src: af1b7967e28a -->
 ## Good to know
 
-<!-- src: 23c4e99d36fb -->
+<!-- src: 6c88f5aaaf8e -->
 - The cutting planes are kept with the part: they are in the same place next time.
 - A section does not shrink past 1 mm before touching the next one.
 - “120 is less than the minimum length of 200”: the length typed would crush sections.
 - “120 exceeds the maximum compression of 80”: the “Offset” typed shortens more than the part
   can.
-- “Invalid length: abc”: the value typed is no length.
+- “Invalid length: -100”: with the “Measure” “Overall”, the length typed is negative.
 - “Locked: a turned body only stretches along its axis”.
 - “No material lies wholly between these two cutting planes: the handle has nothing to move”.
 

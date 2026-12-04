@@ -37,9 +37,9 @@ If the shelf is moved up 100, its housing moves up with it:
 <!-- src: 0bacb719838c -->
 ![The housing followed the shelf](../images/en/imprint-04-moved.png)
 
-<!-- src: 6d87faf26b76 -->
+<!-- src: 604c557132a1 -->
 The housing is a linked machining: it is not changed directly, it follows the shelf. To make it
-independent, break its link with a right click.
+independent, “Break the Link” in the menu of its row in the “Navigator” (right click).
 
 <!-- src: 3a66363b15b9 -->
 To hollow a shape once and for all, with no link, use [Subtract](difference.md) with “Keep B”

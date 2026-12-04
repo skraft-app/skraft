@@ -4,10 +4,10 @@
 <!-- src: c486e5c1ee07 -->
 ## The start page
 
-<!-- src: 5b93090046f6 -->
+<!-- src: c956aeedb776 -->
 At launch, the start page offers a “New Document”, to “Open a File” or to “Import a STEP or SKP
-File”, and lists the “Recent Files”. You come back to it with “Start Page”, in the
-[“Command Palette”](palette.md).
+File”, and lists the “Recent Files”. You come back to it with a click on Skraft's logo, at the
+top left of the title bar, or with “Start Page”, in the [“Command Palette”](palette.md).
 
 <!-- src: 409cde4e85ba -->
 ![The start page](../images/en/files-01-start.png)
@@ -27,6 +27,23 @@ File”, and lists the “Recent Files”. You come back to it with “Start Pag
 - “Close Tab” closes the document; if it has unsaved changes, Skraft offers to save them.
 - “About Skraft” gives the version and the license, and “User Guide” opens this guide.
 - “Quit” closes Skraft.
+
+<!-- src: 06da0df1953d -->
+The menu also lists the last files opened, to open again with a click.
+
+<!-- src: f555d6d5c280 -->
+Their shortcuts (⌘ on Mac, Ctrl elsewhere):
+
+<!-- src: d9c4304d30b8 -->
+| Command | Shortcut |
+|---|---|
+| “New” | ⌘N or ⌘T |
+| “Open” | ⌘O |
+| “Import” | ⌘I |
+| “Export” | ⌘E |
+| “Save” | ⌘S |
+| “Save As” | ⇧⌘S |
+| “Close Tab” | ⌘W |
 
 <!-- src: 546e3a1bbf9c -->
 ## Exporting
@@ -51,10 +68,10 @@ for the printer”, “SKP for the client”) taken back in one click, and “My
 <!-- src: 5d555dcfa23e -->
 ## The tabs
 
-<!-- src: 4add8d5a17c1 -->
+<!-- src: f645ff25ecae -->
 Each open document has its tab in the title bar; a dot after the name flags unsaved changes.
-The `+` opens a new document. “Next Tab” and “Previous Tab” go from one to the other from the
-keyboard.
+The `+` opens a new document. “Next Tab” and “Previous Tab” go from one to the other, from the
+keyboard Ctrl+Tab and Ctrl+Shift+Tab, on Mac too.
 
 <!-- src: 822e41c0accd -->
 ![Two open documents](../images/en/files-04-tabs.png)

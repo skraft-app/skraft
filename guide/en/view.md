@@ -8,11 +8,27 @@ according to the navigation style chosen in the “Preferences”.
 <!-- src: 6ed5507bf8bd -->
 ## The view bar
 
-<!-- src: 96fda957d6f8 -->
-The view bar, against the view's left edge, gathers its settings. The first button opens the
-“Standard Views”: “Top”, “Front”, “Right”, “Back”, “Left” and “Iso”. The next ones: “Zoom
-Extents”, “Parallel Projection”, “X-Ray”, “Hide Rest of Model” and “Show Section Cut”. The last
-button ▾ adds others, to pin in the bar.
+<!-- src: 33a47df4b0a4 -->
+The view bar, against the view's left edge, gathers its settings; it moves to the right edge
+when dragged by its grip. The first button opens the “Standard Views”: “Top”, “Front”, “Right”,
+“Back”, “Left” and “Iso”. The next ones: “Zoom Extents”, “Parallel Projection”, “X-Ray”, “Hide
+Rest of Model” and “Show Section Cut”. The last button ▾ adds others, to pin in the bar.
+
+<!-- src: e91071f57e4d -->
+The standard views and the framings are also in the “Inspect” tab, “View” group, of the
+ribbon, with their shortcuts (⌘ on Mac, Ctrl elsewhere):
+
+<!-- src: f80bdd700fb2 -->
+| Command | Shortcut |
+|---|---|
+| “Top” | ⌘1 |
+| “Front” | ⌘2 |
+| “Right” | ⌘3 |
+| “Back” | ⌘4 |
+| “Left” | ⌘5 |
+| “Iso” | ⌘6 |
+| “Zoom Extents” | Shift+Z |
+| “Hide Rest of Model” | W |
 
 <!-- src: e83bad8aaa94 -->
 ![The view bar: “Standard Views” at the top](../images/en/view-01-bar.png)
@@ -29,12 +45,12 @@ The top view and the front view:
 <!-- src: 65d9a96cdd34 -->
 ## Framing
 
-<!-- src: fa7efbea94ff -->
+<!-- src: 387031aea8d6 -->
 “Zoom Extents” (Shift+Z) frames the whole model. “Zoom Selection” frames the selection only,
 without changing the view's direction: in a large model, it takes you straight to a small
-part. You find it in the view bar's ▾, the [“Command Palette”](palette.md), and by
-right-clicking a row of the “Navigator”, which picks that row if it is not selected already.
-With nothing selected, it is greyed out.
+part. You find it in the ribbon's “View” group, the view bar's ▾, the
+[“Command Palette”](palette.md), and by right-clicking a row of the “Navigator”, which picks
+that row if it is not selected already. With nothing selected, it is greyed out.
 
 <!-- src: db0c39891d4c -->
 ![The cylinder framed by “Zoom Selection”](../images/en/view-05-zoom-selection.png)
@@ -45,17 +61,18 @@ With nothing selected, it is greyed out.
 <!-- src: 2eed4ef13c92 -->
 In the view bar's ▾ or the [“Command Palette”](palette.md):
 
-<!-- src: 03387f78089c -->
+<!-- src: 4b17a6cfed1b -->
 - “Grid” shows a grid on the ground;
 - “Axes” shows or hides the axes;
 - “Guides” shows or hides the guides;
-- “Silhouettes” thickens the parts' outlines.
+- “Silhouettes” draws the apparent outline of curved faces, as a cylinder's side.
 
 <!-- src: e38fcab231c8 -->
 ## Hiding a part
 
-<!-- src: 3160da1e7db6 -->
-“Erase”, with Shift held, hides the part clicked instead of erasing it.
+<!-- src: 40439d6b89fe -->
+“Erase”, with Shift held, hides the part clicked instead of erasing it. In the “Navigator”,
+the eye at the end of its row hides or shows it.
 
 <!-- src: d4e34db57f0d -->
 ![The cylinder hidden](../images/en/view-04-hidden.png)

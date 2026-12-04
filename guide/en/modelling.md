@@ -117,8 +117,9 @@ These solids stay, each with its shape and its place. A machining can be moved, 
 deleted afterwards; deleting it fills the notch again. The order they were drawn in does not
 matter: every machining takes material away from all the blanks of the part.
 
-<!-- src: 00003e90dbfc -->
-To close the part, click beside it, or press Esc with “Select”.
+<!-- src: d5ce7aba102a -->
+To close the part, click beside it, or press Esc with “Select”: a first Esc lets the selection
+go if there is one, the next one closes the part.
 
 <!-- src: e1a2d5c58d5b -->
 ## 5. The copies follow

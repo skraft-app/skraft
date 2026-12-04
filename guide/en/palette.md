@@ -8,10 +8,9 @@ command that has no button in the ribbon. When you no longer know where a comman
 <!-- src: 8a5a1fdf8932 -->
 ## Opening it
 
-<!-- src: e33708d03731 -->
+<!-- src: 4ab855152838 -->
 - ⌘K on Mac, Ctrl+K elsewhere;
-- or click the “Command” field of the title bar, at the top right;
-- or the “Edit” menu, “Command Palette”.
+- or click the “Command” field of the title bar, at the top right.
 
 <!-- src: fe172f613546 -->
 ![The palette open: the commands sorted by menu, their shortcuts on the right](../images/en/palette-01-open.png)
