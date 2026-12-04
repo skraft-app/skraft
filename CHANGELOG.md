@@ -21,6 +21,8 @@ An entry is written when a version is tagged (`/changelog` in Claude Code, from
 
 ### Fixed
 - In forms and boxes, Tab goes from one field to the next in reading order, **Cancel** before the main button, and outlines the list or colour it reaches; it no longer stops unseen on a field's frame or buttons, nor gets taken by the current tool.
+- On a tablet, the **Parts list** scrolls up and down under a finger again, and sideways as a whole; every panel, box and list now follows the finger from the first touch, while a mouse scrolls them only with the wheel or the bar.
+- An AI assistant connected to Skraft is told to turn the remote control on from its mark in the title bar, no longer from a menu that is gone.
 
 ## [0.0.11] - 2026-12-03
 
