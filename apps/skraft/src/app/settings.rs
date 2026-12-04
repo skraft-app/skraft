@@ -78,8 +78,7 @@ impl SkraftApp {
     /// (not at each step). One grid, one labels' column.
     fn general_settings(&mut self, ui: &mut egui::Ui) {
         #[cfg(not(target_arch = "wasm32"))]
-        let mut on = self.remote.is_on();
-        let mut port_set = false;
+        let (mut on, mut port_set) = (self.remote.is_on(), false);
         crate::kit::style::settings_grid(ui, "general", |ui| {
             general_rows(ui, &mut self.prefs);
             #[cfg(not(target_arch = "wasm32"))]
@@ -102,8 +101,6 @@ impl SkraftApp {
                 self.toasts.push(Note::error(t!("toast.control_failed"), e));
             }
         }
-        #[cfg(target_arch = "wasm32")]
-        let _ = port_set;
     }
 
     fn model_settings(&mut self, ui: &mut egui::Ui) {
