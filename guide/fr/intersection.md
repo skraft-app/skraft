@@ -23,7 +23,7 @@ Ici, une planche de 300 × 300 posée sur le quart d'un disque de 300 de rayon.
    ![Le quart de disque qui reste](../images/fr/intersection-03-quarter.png)
 
 Pour plusieurs pièces A, ou plusieurs pièces B, les cliquer avec Maj, puis Entrée. La barre
-d'étapes, en bas de la vue, dit où l'on en est : « Choisir la pièce A à modifier », puis
+d'étapes, en bas de la vue, dit où l'on en est : « Choisir les pièces A à modifier », puis
 « Choisir les pièces outils B ».
 
 ## Taper les cotes

@@ -27,15 +27,17 @@ La pièce reste sélectionnée : un nouveau clic est un nouveau centre, pour la 
 Échap la lâche, et l'outil attend une autre pièce.
 
 Pour tourner une copie, l'original restant en place, taper la touche de copie (Option sur Mac,
-Ctrl ailleurs) avant l'angle. Juste après, `5x` en pose cinq de plus au même angle, et `/6`
-répartit six copies sur l'angle donné : six chaises autour d'une table ronde.
+Ctrl ailleurs) avant l'angle. Juste après, `5x` en fait cinq copies au même angle, et `/6`
+répartit six copies sur l'angle donné, la dernière à l'angle entier. Six chaises autour d'une
+table ronde : une copie à `60`, puis `5x`.
 
 ## Taper les cotes
 
 Les valeurs s'écrivent dans les « Mesures », sans cliquer nulle part, et Entrée les applique
 ([Taper des valeurs](values.md)).
 
-- **L'angle** (« Angle ») : `90`, en degrés, dans le sens où va la souris.
+- **L'angle** (« Angle ») : `90`, en degrés. Le sens ne suit pas la souris : `-90` tourne
+  dans l'autre sens.
 - **Après une copie** (« Copies ») : `5x` pour cinq copies au même angle, `/6` pour six copies
   sur l'angle.
 
@@ -62,7 +64,7 @@ Sur Mac, la touche de copie est Option ; ailleurs, Ctrl.
 | Toutes | Tab | Passer de « Contexte » à « Pièces », et retour |
 | Centre | → ← ↑ | Tourner autour de l'axe rouge, vert ou bleu |
 | Centre, angle | Option | Basculer « Copier » |
-| Toutes | Échap | Revenir d'une étape ; au centre, lâcher la sélection |
+| Toutes | Échap | Revenir au centre ; au centre, lâcher la sélection |
 | Toutes | Entrée | Appliquer la valeur tapée |
 
 ## Bon à savoir

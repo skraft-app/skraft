@@ -23,9 +23,9 @@ Ici, deux planches qui se croisent en L.
 
 La pièce obtenue est faite de deux bruts : on peut encore les déplacer un à un en l'ouvrant.
 
-Pour plusieurs pièces A, ou plusieurs pièces B, les cliquer avec Maj, puis Entrée. La barre
-d'étapes, en bas de la vue, dit où l'on en est : « Choisir la pièce A à modifier », puis
-« Choisir les pièces outils B ».
+L'union part d'une seule pièce A ; pour plusieurs pièces B, les cliquer avec Maj, puis Entrée.
+La barre d'étapes, en bas de la vue, dit où l'on en est : « Choisir la pièce A à modifier »,
+puis « Choisir les pièces outils B ».
 
 ## Taper les cotes
 
@@ -52,15 +52,13 @@ l'autre.
 
 | Étape | Touche | Effet |
 |---|---|---|
-| Pièce A, pièces B | Maj + clic | Ajouter ou retirer une pièce |
-| Pièce A, pièces B | Entrée | Valider les pièces choisies avec Maj |
+| Pièces B | Maj + clic | Ajouter ou retirer une pièce |
+| Pièces B | Entrée | Valider les pièces choisies avec Maj |
 | Toutes | Tab | Passer à l'autre « Portée » |
 | Toutes | Échap | Revenir d'une étape |
 
 ## Bon à savoir
 
-- « Valider (Entrée) pour passer à la sélection de B » : plusieurs pièces A sont choisies ;
-  Entrée passe aux pièces B.
 - « Valider (Entrée) pour appliquer l'opération » : plusieurs pièces B sont choisies ; Entrée
   fait l'union.
 - La sélection en cours ne compte pas : l'outil fait toujours choisir A, puis B.

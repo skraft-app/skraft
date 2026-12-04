@@ -29,7 +29,7 @@ Ici, un cylindre qui traverse une planche.
 Le cylindre n'est plus une pièce du modèle : il est devenu un « Usinage » de la planche.
 
 Pour plusieurs pièces A, ou plusieurs pièces B, les cliquer avec Maj, puis Entrée. La barre
-d'étapes, en bas de la vue, dit où l'on en est : « Choisir la pièce A à modifier », puis
+d'étapes, en bas de la vue, dit où l'on en est : « Choisir les pièces A à modifier », puis
 « Choisir les pièces outils B ».
 
 ## Taper les cotes
@@ -49,7 +49,8 @@ l'autre.
    part.
 3. **« Conserver A »** : garde la pièce A telle quelle, et met le résultat dans une nouvelle
    pièce.
-4. **« Conserver B »** : garde les pièces B après l'opération, au lieu d'en faire des usinages.
+4. **« Conserver B »** : garde les pièces B dans le modèle après l'opération ; A est creusée
+   de la même façon.
 5. **« Supprimer les inutilisées »** : supprime les pièces B qui n'ont plus d'exemplaire après
    l'opération, même nommées.
 

@@ -90,7 +90,8 @@ Ces solides restent là, chacun avec sa forme et sa place. Un usinage se déplac
 se supprime après coup ; le supprimer rebouche la découpe. Peu importe l'ordre dans lequel ils
 ont été dessinés : chaque usinage enlève de la matière à tous les bruts de la pièce.
 
-Pour refermer la pièce, cliquer à côté d'elle, ou taper Échap avec « Sélectionner ».
+Pour refermer la pièce, cliquer à côté d'elle, ou taper Échap avec « Sélectionner » : un
+premier Échap lâche la sélection s'il y en a une, le suivant referme la pièce.
 
 ## 5. Les copies suivent
 

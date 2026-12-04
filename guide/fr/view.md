@@ -36,7 +36,7 @@ Dans le ▾ de la barre de vue ou la [« Palette de commandes »](palette.md) :
 - « Grille » montre une grille au sol ;
 - « Axes » montre ou masque les axes ;
 - « Guides » montre ou masque les guides ;
-- « Silhouettes » épaissit les contours des pièces.
+- « Silhouettes » trace le contour apparent des faces courbes, comme le flanc d'un cylindre.
 
 ## Masquer une pièce
 

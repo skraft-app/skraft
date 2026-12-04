@@ -13,7 +13,7 @@ Commande ; ailleurs, c'est Ctrl.
 | « Coller » | ⌘V |
 | « Coller sur place » | ⇧⌘V |
 | « Tout sélectionner » | ⌘A |
-| « Effacer » | Suppr |
+| « Effacer » | ⌫ |
 
 ## Copier et coller
 
