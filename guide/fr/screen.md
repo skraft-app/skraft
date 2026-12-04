@@ -23,11 +23,16 @@ Toutes les pages du guide renvoient aux zones de cette fenêtre. On les voit ici
 7. **La barre d'état.** À gauche, ce que l'outil en cours attend : quoi cliquer, quelles
    touches l'aident. À droite, les « Mesures » : la valeur qu'on tape au clavier s'y écrit,
    sans avoir à cliquer dedans.
+8. **La [« Palette de commandes »](palette.md).** Retrouve n'importe quelle commande par son nom.
+9. **La marque du pilotage distant.** Pâle tant qu'il est arrêté ; un clic ouvre son menu, qui
+   le met en route pour un script ou un [assistant d'IA](ai-assistant.md) ([Le pilotage
+   distant](advanced.md#le-pilotage-distant)).
+10. **Les « Préférences ».** Les réglages de l'application, rangés en onglets : « Général »,
+    « Modèle », « Navigation », « Interface » et « Raccourcis ».
 
 Au centre, la **vue** montre le modèle en 3D, avec ses trois axes : rouge, vert et bleu (la
 verticale). Les panneaux des zones 3 à 5 se replient d'un clic sur leur titre et se déplacent
 en tirant ce titre.
 
-En haut, la barre de titre porte le menu « Fichier », annuler et rétablir, un onglet par
-document ouvert, la [« Palette de commandes »](palette.md), qui retrouve n'importe quelle commande par son
-nom, et les « Préférences ». Le menu « Fichier » ouvre aussi ce guide : « Guide d'utilisation ».
+En haut, la barre de titre porte aussi le menu « Fichier », annuler et rétablir, et un onglet
+par document ouvert. Le menu « Fichier » ouvre aussi ce guide : « Guide d'utilisation ».

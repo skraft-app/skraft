@@ -507,6 +507,7 @@ fn remote_mark(ui: &mut egui::Ui, mark: &RemoteMark, actions: &mut Vec<Action>) 
             actions.push(Action::Command("app.remote_control"));
         }
     });
+    crate::kit::handles::publish(|| "titlebar:remote".to_owned(), r.rect);
     if mark.flash > 0.0 {
         let fill = ACTIVE.gamma_multiply(0.45 * mark.flash);
         ui.painter().set(behind, egui::Shape::rect_filled(r.rect, VEIL_RADIUS, fill));

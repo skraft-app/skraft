@@ -242,7 +242,14 @@ impl SkraftApp {
                     (viewport::color(self.theme.ui.view), viewport::color(self.theme.ui.view_text))
                 }
             }),
-            remote: self.remote_mark(ctx).filter(|_| !guide_shots()),
+            // The guide's images show the mark as a reader first sees it: off.
+            remote: self.remote_mark(ctx).map(|m| {
+                if guide_shots() {
+                    titlebar::RemoteMark { on: false, served: 0, flash: 0.0, error: None, token_file: None, ..m }
+                } else {
+                    m
+                }
+            }),
             #[cfg(not(target_arch = "wasm32"))]
             update: self.prefs.updates.announce().map(str::to_owned),
             #[cfg(target_arch = "wasm32")]
