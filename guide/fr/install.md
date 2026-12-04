@@ -45,6 +45,9 @@ Il faut macOS 11 (Big Sur) ou plus récent.
 Pour essayer Skraft sans l'installer, prenez plutôt le fichier `.zip` : décompressez-le et
 lancez `Skraft.exe`.
 
+Il faut Windows 10 ou plus récent. Sous Windows 7 ou 8, l'installateur refuse de s'installer
+et `Skraft.exe` ne démarre pas ; Skraft reste utilisable dans le navigateur.
+
 ### Linux
 
 L'AppImage est l'application entière, en un seul fichier, sans installation. Rendez-la
