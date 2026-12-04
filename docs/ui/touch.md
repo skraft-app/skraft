@@ -117,6 +117,10 @@ a keyboard is a desktop again for them, which only the first key typed tells.
   materials), the parts list and its cutting diagrams, a modal box's body, the preferences, the
   start page —, wherever it comes down, a row included, from the first touch on. A mouse's drag
   does not: the wheel and the bar scroll them.
+- **One area takes the finger, the outermost**: what is within it and wider than it (a block of
+  the parts list, a diagram's parts) is not scrolled sideways on its own under a finger; the
+  outer area grows as wide as it and scrolls both ways (`kit::touch::nested_scroll`, the inner
+  ones scrolled by their bar only).
 - **A long press, then a move, picks up** a row or a tile: the long press opens its menu, as
   everywhere; the finger moving on without being lifted closes it, and what is pressed goes with
   the finger as with a mouse's drag — its copy under the finger, the rows it may land on marked,
@@ -131,7 +135,9 @@ Every panel's area scrolls by one rule (`kit::touch::scroll`): under a finger, d
 first touch on (egui's default waits to have seen a touch screen); under a mouse, as egui's.
 
 *Why*: as the phones' and tablets' own lists (Files, Photos); a row that took the finger's drag
-left a list no way to scroll but its empty end.
+left a list no way to scroll but its empty end. egui gives a drag to the innermost area, which
+keeps only the part of it along its own axis: a list of blocks each scrolled sideways no longer
+scrolled up and down under a finger.
 
 ## The compact arrangement
 

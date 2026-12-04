@@ -80,6 +80,16 @@ pub fn scroll(ctx: &egui::Context) -> egui::scroll_area::ScrollSource {
     if finger(ctx) { egui::scroll_area::ScrollSource::ALL } else { egui::scroll_area::ScrollSource::default() }
 }
 
+/// How a scroll area within another scrolls (a block too wide, in the parts list): never by a
+/// finger's drag, which the outer area takes. egui gives a drag to the innermost area, which
+/// would keep the part of it along the axis it does not scroll: a list of blocks each scrolled
+/// sideways would no longer scroll up and down. Under a finger the outer area scrolls both ways
+/// instead, as wide as what it holds.
+pub fn nested_scroll(ctx: &egui::Context) -> egui::scroll_area::ScrollSource {
+    let source = egui::scroll_area::ScrollSource::default();
+    if finger(ctx) { egui::scroll_area::ScrollSource { drag: egui::scroll_area::DragScroll::Never, ..source } } else { source }
+}
+
 /// The key, in the context's memory, of the element long-pressed: its id, the press's start
 /// (an element long-pressed by an earlier touch is not this one's) and where it was.
 const PRESSED: &str = "list_long_pressed";

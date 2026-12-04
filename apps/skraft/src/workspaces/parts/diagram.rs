@@ -492,7 +492,10 @@ fn browse(
     // Across the column, the widest seen whole with its name under it.
     let side = draw::STOCK_DIMS;
     let large = scale_for((detail_rect.width() - 2.0 * side).max(100.0), (detail_rect.height() - 48.0 - side).max(120.0));
-    let lit = egui::ScrollArea::vertical()
+    // Under a finger both ways, the pieces' block as wide as its columns (docs/ui/touch.md#lists).
+    let finger = crate::kit::touch::finger(ui.ctx());
+    let area = if finger { egui::ScrollArea::both() } else { egui::ScrollArea::vertical() };
+    let lit = area
         .id_salt(("parts_list_diagram", chosen))
         .auto_shrink(false)
         .scroll_source(crate::kit::touch::scroll(ui.ctx()))

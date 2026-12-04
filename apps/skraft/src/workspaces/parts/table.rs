@@ -462,7 +462,8 @@ impl PartsListState {
 
 /// The parts list of the shown document, filling `ui`: the summary of its groups, then a block
 /// per group, one narrower than its columns scrolled sideways on its own. With `sideways` (a
-/// phone's, docs/ui/touch.md), the whole list as wide as its widest block, scrolled both ways.
+/// phone's) or under a finger (docs/ui/touch.md#lists), the whole list as wide as its widest
+/// block, scrolled both ways.
 pub fn list(
     ui: &mut egui::Ui,
     editor: &Editor,
@@ -489,9 +490,17 @@ pub fn list(
     let dim_width = |c: Column| dim_width_of(c.header(&units));
     let spacing = ui.spacing().item_spacing.x;
     let least = |g: &Group| least_width(spacing, g, &dim_width);
-    // A phone's (docs/ui/touch.md): the whole list as wide as its widest block, scrolled both
-    // ways, the drag of a finger the area's; else each block too wide scrolls on its own.
-    let widest = groups.iter().map(&least).fold(0.0, f32::max);
+    // A phone's, or under a finger (docs/ui/touch.md#lists): the whole list as wide as its
+    // widest block, scrolled both ways, the drag of a finger the area's; else each block too
+    // wide scrolls on its own.
+    let sideways = sideways || crate::kit::touch::finger(ui.ctx());
+    let widest = if sideways {
+        let (kinds, extra) = summary_columns(editor, groups, &units);
+        let summary = summary_least(spacing, &kinds, &extra, &dim_width_of);
+        groups.iter().map(&least).fold(summary, f32::max)
+    } else {
+        0.0
+    };
     let area = if sideways { egui::ScrollArea::both() } else { egui::ScrollArea::vertical() };
     let area = area.id_salt("parts_list").auto_shrink(false).scroll_source(crate::kit::touch::scroll(ui.ctx()));
     let inner = crate::kit::style::card_scroll_bar(ui);
@@ -522,21 +531,24 @@ pub fn list(
                 |ui| {
                     let least = least(g);
                     if ui.available_width() < least {
-                        egui::ScrollArea::horizontal().id_salt(("parts_list_block_scroll", k)).show(ui, |ui| {
-                            ui.set_width(least);
-                            block_table(
-                                ui,
-                                g,
-                                "parts_list",
-                                Some((k, first == Some(k))),
-                                &units,
-                                &dim_width,
-                                &mut sort,
-                                &|r| r.paths.clone(),
-                                &mut hovered,
-                                actions,
-                            );
-                        });
+                        egui::ScrollArea::horizontal()
+                            .id_salt(("parts_list_block_scroll", k))
+                            .scroll_source(crate::kit::touch::nested_scroll(ui.ctx()))
+                            .show(ui, |ui| {
+                                ui.set_width(least);
+                                block_table(
+                                    ui,
+                                    g,
+                                    "parts_list",
+                                    Some((k, first == Some(k))),
+                                    &units,
+                                    &dim_width,
+                                    &mut sort,
+                                    &|r| r.paths.clone(),
+                                    &mut hovered,
+                                    actions,
+                                );
+                            });
                     } else {
                         block_table(
                             ui,
@@ -585,6 +597,49 @@ fn header_width(ui: &egui::Ui, units: &Units) -> impl Fn(String) -> f32 + use<> 
     move |header: String| numbers.max(width(header) + 14.0).max(56.0) + 4.0 + CELL_PAD
 }
 
+/// The summary's columns after the group's and the quantity: the totals the groups need, each
+/// its header with its unit, then the mass and the cost when a group has them.
+fn summary_columns(editor: &Editor, groups: &[Group], units: &Units) -> (Vec<(usize, String)>, Vec<String>) {
+    // The totals' columns the groups need, each its header with its unit.
+    let mut kinds: Vec<(usize, String)> = Vec::new();
+    for g in groups {
+        if let Some(t) = g.total
+            && !kinds.iter().any(|(k, _)| *k == total_kind(t))
+        {
+            let unit = total_value(t, units).1;
+            let header = match t {
+                Total::Area(_) => t!("parts_list.summary_column.area", unit = unit),
+                Total::Volume(_) => t!("parts_list.summary_column.volume", unit = unit),
+                Total::Length(_) => t!("parts_list.summary_column.length", unit = unit),
+            };
+            kinds.push((total_kind(t), header));
+        }
+    }
+    kinds.sort_by_key(|(k, _)| *k);
+    // The mass and the cost, when a group has them; their totals in a last row.
+    let has_mass = groups.iter().any(|g| g.mass.is_some());
+    let has_cost = groups.iter().any(|g| g.cost.is_some());
+    let currency = editor.document().settings().currency.symbol().to_owned();
+    let mut extra: Vec<String> = Vec::new();
+    if has_mass {
+        extra.push(t!("parts_list.summary_column.mass"));
+    }
+    if has_cost {
+        extra.push(t!("parts_list.summary_column.cost", currency = currency));
+    }
+    (kinds, extra)
+}
+
+/// The summary's least width: its columns', the margins.
+fn summary_least(spacing: f32, kinds: &[(usize, String)], extra: &[String], width_of: &dyn Fn(String) -> f32) -> f32 {
+    NAME_WIDTH
+        + MINI_TOOLS
+        + QUANTITY_WIDTH
+        + kinds.iter().map(|(_, h)| h).chain(extra).map(|h| width_of(h.clone())).sum::<f32>()
+        + (kinds.len() + extra.len() + 2) as f32 * spacing
+        + 16.0
+}
+
 /// A block's least width: its columns', the band and the margins.
 fn least_width(spacing: f32, g: &Group, dim_width: &dyn Fn(Column) -> f32) -> f32 {
     let columns = columns(g);
@@ -613,13 +668,22 @@ pub(super) fn pieces_block(
     let heading = |ui: &mut egui::Ui| {
         ui.label(bold(ui, title));
     };
+    // Under a finger the diagram's area scrolls both ways (docs/ui/touch.md#lists): the block as
+    // wide as its columns, scrolled with it.
+    let finger = crate::kit::touch::finger(ui.ctx());
+    if finger && ui.available_width() < least {
+        ui.set_min_width(least);
+    }
     let body = |ui: &mut egui::Ui| {
         let handles = "parts_list_diagram";
         if ui.available_width() < least {
-            egui::ScrollArea::horizontal().id_salt("parts_list_diagram_pieces_scroll").show(ui, |ui| {
-                ui.set_width(least);
-                lit = block_table(ui, g, handles, None, units, &dim_width, sort, marks, hovered, actions);
-            });
+            egui::ScrollArea::horizontal()
+                .id_salt("parts_list_diagram_pieces_scroll")
+                .scroll_source(crate::kit::touch::nested_scroll(ui.ctx()))
+                .show(ui, |ui| {
+                    ui.set_width(least);
+                    lit = block_table(ui, g, handles, None, units, &dim_width, sort, marks, hovered, actions);
+                });
         } else {
             lit = block_table(ui, g, handles, None, units, &dim_width, sort, marks, hovered, actions);
         }
@@ -716,45 +780,15 @@ fn summary(
     let heading = |ui: &mut egui::Ui| {
         ui.label(bold(ui, &t!("parts_list.summary")));
     };
-    // The totals' columns the groups need, each its header with its unit.
-    let mut kinds: Vec<(usize, String)> = Vec::new();
-    for g in groups {
-        if let Some(t) = g.total
-            && !kinds.iter().any(|(k, _)| *k == total_kind(t))
-        {
-            let unit = total_value(t, units).1;
-            let header = match t {
-                Total::Area(_) => t!("parts_list.summary_column.area", unit = unit),
-                Total::Volume(_) => t!("parts_list.summary_column.volume", unit = unit),
-                Total::Length(_) => t!("parts_list.summary_column.length", unit = unit),
-            };
-            kinds.push((total_kind(t), header));
-        }
-    }
-    kinds.sort_by_key(|(k, _)| *k);
-    // The mass and the cost, when a group has them; their totals in a last row.
+    let (kinds, extra) = summary_columns(editor, groups, units);
     let has_mass = groups.iter().any(|g| g.mass.is_some());
     let has_cost = groups.iter().any(|g| g.cost.is_some());
-    let currency = editor.document().settings().currency.symbol().to_owned();
-    let mut extra: Vec<String> = Vec::new();
-    if has_mass {
-        extra.push(t!("parts_list.summary_column.mass"));
-    }
-    if has_cost {
-        extra.push(t!("parts_list.summary_column.cost", currency = currency));
-    }
     let totals_row = has_mass || has_cost;
     let rows = groups.len() + usize::from(totals_row);
     let money = |x: f64| skraft_i18n::number(&format!("{x:.2}"));
     let last_col = kinds.len() + extra.len() + 1;
     // Its least width: its columns'; narrower, it scrolls sideways on its own, as a block.
-    let spacing = ui.spacing().item_spacing.x;
-    let least = NAME_WIDTH
-        + MINI_TOOLS
-        + QUANTITY_WIDTH
-        + kinds.iter().map(|(_, h)| h).chain(&extra).map(|h| width_of(h.clone())).sum::<f32>()
-        + (kinds.len() + extra.len() + 2) as f32 * spacing
-        + 16.0;
+    let least = summary_least(ui.spacing().item_spacing.x, &kinds, &extra, width_of);
     let mut table =
         |ui: &mut egui::Ui| {
             let clip = ui.clip_rect();
@@ -886,10 +920,13 @@ fn summary(
         };
     let body = |ui: &mut egui::Ui| {
         if ui.available_width() < least {
-            egui::ScrollArea::horizontal().id_salt("parts_list_summary_scroll").show(ui, |ui| {
-                ui.set_width(least);
-                table(ui)
-            });
+            egui::ScrollArea::horizontal()
+                .id_salt("parts_list_summary_scroll")
+                .scroll_source(crate::kit::touch::nested_scroll(ui.ctx()))
+                .show(ui, |ui| {
+                    ui.set_width(least);
+                    table(ui)
+                });
         } else {
             table(ui)
         }
