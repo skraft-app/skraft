@@ -30,10 +30,9 @@ Depending on the system:
 - Windows: `C:\Program Files\Skraft\skraft.exe`
 - Linux: the downloaded AppImage file, wherever it was put
 
-<!-- src: 6b790068e9f2 -->
-The simplest is to let Skraft write it: turn on “Remote Control” (“Edit” menu), then, in the
-menu of the mark that appears in the title bar, choose “Copy the MCP Configuration”. The
-clipboard receives the whole configuration, with the app's path on this computer: all that is
+<!-- src: 7d84533308a2 -->
+The simplest is to let Skraft write it: click the remote control mark, in the title bar left of
+the “Preferences”, then choose “Copy the MCP Configuration”. The clipboard receives the whole configuration, with the app's path on this computer: all that is
 left is to paste it.
 
 <!-- src: 6954b8fb092b -->
@@ -86,8 +85,9 @@ It asks for the same thing, in another form: as the command, the app's path; as 
 <!-- src: ff2b5a19fbe6 -->
 ## Working with the assistant
 
-<!-- src: d1c840e268a6 -->
-**Skraft open, “Remote Control” on**: the assistant works in its window. What it does shows as
+<!-- src: a644b3fdbdc3 -->
+**Skraft open, “Remote Control” on** (“Turn On Remote Control”, in the mark's menu): the
+assistant works in its window. What it does shows as
 it goes and is undone like the rest; in the “Journal”, its actions are marked as the
 “Pilot”'s. “Remote Control” stays on from one launch to the next, until it is stopped (“Stop
 Remote Control”, in the mark's menu).
