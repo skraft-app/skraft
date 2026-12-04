@@ -26,14 +26,37 @@ sheet lies.
 <!-- src: 7a6ae4fd755a -->
 ## Presentations and sheets
 
-<!-- src: f89886ed37a2 -->
+<!-- src: 057d1325f0fa -->
 Sheets are gathered into presentations: a set of sheets for someone, the workshop or a client,
 numbered on their own. “New Presentation” makes one, with an A4 landscape sheet; “New Sheet” adds
-a sheet to the presentation shown. A sheet's size, orientation and grid are set in the entity
-info, and the navigator lists the presentations, their sheets and what they hold.
+a sheet to the presentation shown, of the size of its last sheet. A sheet's “Size”,
+“Orientation”, “Grid” and “Border” (its “Margin”, its “Line”) are set in the entity info. A
+presentation's say on which side its projected views go: “Projection” “First angle” (the top
+view under the front view) or “Third angle” (above it).
 
-<!-- src: 51437faff1b4 -->
-A single sheet is active, the one being edited: a click on another makes it active.
+<!-- src: 462f715c5ffc -->
+A single sheet is active, the one being edited: a click on another makes it active. A double
+click on another sheet makes it active and frames it; on the empty paper of the active sheet, it
+frames it; off the sheets, it frames the whole board.
+
+<!-- src: 2d937a7c4809 -->
+## The navigator
+
+<!-- src: 24fe9d528b06 -->
+The “Navigator” lists the document, its presentations, their sheets and what they hold. A click
+on a sheet makes it active; on an element, selects it. A double click, or F2, renames a
+presentation, a sheet or a view.
+
+<!-- src: bf0a8e13caec -->
+- A sheet moves by dragging its row, to another place or another presentation; with the copy
+  key (Option on Mac, Ctrl elsewhere), a copy goes there instead.
+- An element dragged onto another sheet's row goes there, at the same place on the paper.
+- At the end of an element's row: the eye hides it, the padlock locks it (“Lock”: it can no
+  longer be selected), and the arrows put it above or under the next one.
+- A presentation's menu (right click): “Save as Template” and “Delete Presentation”; a sheet's:
+  “Delete Sheet”.
+- The last row, “New Presentation”, makes a blank one (“Blank presentation”) or one from a
+  [template](annotate.md#sheet-templates).
 
 <!-- src: 8a26da7f737f -->
 ## Placing a view
@@ -59,17 +82,17 @@ A single sheet is active, the one being edited: a click on another makes it acti
 <!-- src: c2b9923053a4 -->
 ## Projected views
 
-<!-- src: 69a2b5412773 -->
-“Projected View”, the base view selected: the pointer on one side of the view shows, dashed, the
-view projected to that side, aligned with it. A click puts it down; more clicks put down others,
-Space ends.
+<!-- src: 6c3cdb9beaab -->
+“Projected View”, the base view selected, in parallel projection: the pointer on one side of the
+view shows, dashed, the view projected to that side, aligned with it. A click puts it down; more
+clicks put down others, Space ends.
 
 <!-- src: b07de69ebf65 -->
 ![The top view, under the front view](../images/en/drawing-05-project.png)
 
-<!-- src: f97966ce2b5c -->
+<!-- src: 5d9b073839ac -->
 A projected view stays aligned with its base view: moving the base view takes it along, and it
-moves only along its side. Hidden edges are dashed grey.
+moves only along its side. It takes its base view's style. Hidden edges are dashed grey.
 
 <!-- src: a58bdcd9ff96 -->
 ![Three views of the drilled block](../images/en/drawing-06-views.png)
@@ -96,11 +119,17 @@ its base view's background when it is made.
 <!-- src: 76c787ebd9ea -->
 ## Framing a view
 
-<!-- src: ed0c921b77aa -->
+<!-- src: efc3f97a7124 -->
 “Frame View”, or a double click on a view, shows what it sees behind its frame, which does not
-move. Dragging turns the picture, the wheel zooms, the right button slides it; the bottom bar puts
-it back on a standard direction, parallel or in perspective. “Show All” fits the scale to what it
-shows, “Fit Frame” the frame. “Validate” or Enter changes the view, “Cancel” or Esc leaves it.
+move. Dragging turns the picture, the wheel zooms, the right button slides it, Shift and a drag
+move the point of view; the bottom bar puts it back on a standard direction, parallel or in
+perspective. “Show All” fits the scale to what it shows, “Fit Frame” the frame. “Validate” or
+Enter changes the view, “Cancel” or Esc leaves it. On a projected view, “Frame View” opens its
+base view.
+
+<!-- src: b913725f65bb -->
+A selected view has handles at the corners of its frame: dragging them crops it, the picture
+staying still; with Shift, they change its scale, to the nearest standard scale.
 
 <!-- src: 8b7006621e8c -->
 ![The front view turned in “Frame View”](../images/en/drawing-08-frame.png)

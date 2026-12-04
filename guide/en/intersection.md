@@ -30,9 +30,9 @@ Here, a 300 × 300 board lying on a quarter of a disc 300 in radius.
 <!-- src: 468e252868f5 -->
    ![The quarter disc left](../images/en/intersection-03-quarter.png)
 
-<!-- src: 465dbf7c8fda -->
+<!-- src: e52e50ba9eb2 -->
 For several parts A, or several parts B, click them with Shift, then Enter. The steps bar, at the
-bottom of the view, says where you are: “Choose the part A to change”, then “Choose the tool
+bottom of the view, says where you are: “Choose the parts A to change”, then “Choose the tool
 parts B”.
 
 <!-- src: 8638e33fd08a -->

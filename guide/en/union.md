@@ -33,10 +33,10 @@ Here, two boards crossing in an L.
 <!-- src: dfc9f65f0be3 -->
 The part made is made of two blanks: you can still move them one by one by opening it.
 
-<!-- src: 465dbf7c8fda -->
-For several parts A, or several parts B, click them with Shift, then Enter. The steps bar, at the
-bottom of the view, says where you are: “Choose the part A to change”, then “Choose the tool
-parts B”.
+<!-- src: 169df4855f1a -->
+A union starts from a single part A; for several parts B, click them with Shift, then Enter. The
+steps bar, at the bottom of the view, says where you are: “Choose the part A to change”, then
+“Choose the tool parts B”.
 
 <!-- src: 8638e33fd08a -->
 ## Typing dimensions
@@ -64,20 +64,18 @@ They show in the tool's card, under the ribbon, and are kept from one time to th
 <!-- src: 033ee144f2c9 -->
 ## The keys
 
-<!-- src: 66b82b7eee6d -->
+<!-- src: 5e4c2161a10e -->
 | Step | Key | Effect |
 |---|---|---|
-| Part A, parts B | Shift + click | Add or remove a part |
-| Part A, parts B | Enter | Confirm the parts chosen with Shift |
+| Parts B | Shift + click | Add or remove a part |
+| Parts B | Enter | Confirm the parts chosen with Shift |
 | Any | Tab | Switch to the other “Scope” |
 | Any | Escape | Go back one step |
 
 <!-- src: af1b7967e28a -->
 ## Good to know
 
-<!-- src: e341408346b1 -->
-- “Confirm (Enter) to proceed to the selection of B”: several parts A are chosen; Enter goes on
-  to the parts B.
+<!-- src: dba44d1b4c08 -->
 - “Confirm (Enter) to apply the operation”: several parts B are chosen; Enter makes the union.
 - The current selection does not count: the tool always has you choose A, then B.
 

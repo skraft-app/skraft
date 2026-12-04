@@ -6,7 +6,7 @@ The editing commands act on the selection. They have their keyboard shortcuts, a
 found by their name in the [“Command Palette”](palette.md). On Mac, ⌘ is the Command key; elsewhere, it is
 Ctrl.
 
-<!-- src: 0a3c8a0d91bf -->
+<!-- src: cfc24040d383 -->
 | Command | Shortcut |
 |---|---|
 | “Undo” | ⌘Z |
@@ -16,7 +16,7 @@ Ctrl.
 | “Paste” | ⌘V |
 | “Paste in Place” | ⇧⌘V |
 | “Select All” | ⌘A |
-| “Erase” | Delete |
+| “Erase” | ⌫ |
 
 <!-- src: e40888dd24b8 -->
 ## Copying and pasting

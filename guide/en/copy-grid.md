@@ -17,17 +17,19 @@ Where: the “Build” tab, “Manipulate” group. No shortcut by default.
 <!-- src: 1983bbc86740 -->
    ![“Copy on Grid” in the ribbon's “Manipulate” group](../images/en/copy-grid-01-tool.png)
 
-<!-- src: 75b96033ff6e -->
-2. Click the part to copy. When parts are already selected, the tool takes them.
-3. Bring the mouse along the diagonal the grid will take: the diagonal copy follows, and the
+<!-- src: a3e8ad3ee7bf -->
+2. In the options, choose the “Measure”: what the steps typed measure. Here “Center to
+   Center”, the step between two copies.
+3. Click the part to copy. When parts are already selected, the tool takes them.
+4. Bring the mouse along the diagonal the grid will take: the diagonal copy follows, and the
    arrows show both directions.
 
 <!-- src: f87523c8002e -->
    ![The diagonal copy follows the mouse](../images/en/copy-grid-02-preview.png)
 
-<!-- src: e86e9556841c -->
+<!-- src: 6237c737ee38 -->
    Type the two steps, separated by a semicolon: `120;120`, then Enter.
-4. Type the number of copies per side: `3x;2x`, then Enter. Three more along the first side, two
+5. Type the number of copies per side: `3x;2x`, then Enter. Three more along the first side, two
    along the second.
 
 <!-- src: e18e6620165c -->

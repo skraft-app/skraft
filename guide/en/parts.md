@@ -64,11 +64,13 @@ diagram's bar, opens the [material's box](materials.md) to change its formats, a
 prices without leaving the list. The eye, beside the pencil or at the start of the table's title,
 hides the group; only its title is left, greyed, and a second click shows it again.
 
-<!-- src: e58d33fe862a -->
+<!-- src: b37b6f2d23f7 -->
 The standard dimension comes from the [material's category](materials.md): a sheet's thickness,
 a profile's section, solid wood's rough thickness (the smallest that covers the part and its
 allowance). A part whose dimension is not in the list makes its own group, marked with a
-triangle: the “Add” button adds that dimension to the material's standards.
+triangle in the “Summary”. Its title writes the dimension in the warning colour, followed by
+“Non-standard thickness” or “Non-standard section”: the “Add” button adds that dimension to the
+material's standards.
 
 <!-- src: 6195c0128210 -->
 ![The top, 25 thick, off standard: “Add” adds it to the sheet's thicknesses](../images/en/parts-05-groups.png)
@@ -85,7 +87,7 @@ The title of a sheet's or a profile's table has the “Cutting diagram” button
 icon of the group's cutting diagram type. It first opens the settings of that group's cutting
 diagram:
 
-<!-- src: 5735b5eefa2c -->
+<!-- src: 1e19631e40bd -->
 - the type: “Guillotine”, parts cut from a sheet by cuts running right through it, “Rectangle”,
   parts laid freely on the sheet, cut out without running through it (a CNC, a laser), or
   “Bar”, lengths cut from bars (a profile, or a sheet cut in strips);
@@ -96,9 +98,10 @@ diagram:
   key goes to a new row, `-` removes this one;
 - the “Settings” tab: the “Spacing” between the parts (the saw kerf), the “Margin” at the edges
   (the trim), for the guillotine the number of “Stages” of cuts, the way of the “First cuts” and
-  the “Stage sorting”, then the “Offcuts kept”: “All”, “At least” a size, or “None”. Under
-  “Display”, the “Origin”: the sheet's corner the cutting diagram is measured and drawn from (a
-  bar's end), and for the guillotine the “Highlight” of the “First cuts”, which keeps them lit.
+  the “Stage sorting”, then, for the guillotine and the bar, the “Offcuts kept”: “All”, “At
+  least” a size (a “Shortest length” for the bar), or “None”. Under “Display”, the “Origin”: the
+  sheet's corner the cutting diagram is measured and drawn from (a bar's end), and for the
+  guillotine the “Highlight” of the “First cuts”, which keeps them lit.
 
 <!-- src: 30d18a140565 -->
 The “Stage sorting” orders, at each stage of cuts, the strips and the parts side by side: “By
@@ -146,11 +149,12 @@ on the origin's side, at their far end, in red when an allowance changes them. T
 are hatched, with their sizes. Hovered, a row of the table lights up its parts on the sheet and
 in the 3D view.
 
-<!-- src: 1a3e1feacb29 -->
-The saw kerfs are drawn at the blade's thickness: the two trim cuts on the origin's side, then
-the cutting diagram's cuts. Hovered, a kerf lights up and tells what it is (“Trim cut”, “First
-cut”, “Cut · stage 2”…), its position from the origin, its length and the saw kerf. Hovered, a
-part lights up in the 3D view: that one only, not its other copies. A click on a part opens [its
+<!-- src: 182d7e110646 -->
+The saw kerfs are drawn at the blade's thickness: the two trim cuts on the origin's side when
+there is a “Margin”, then the cutting diagram's cuts. Hovered, a kerf lights up and tells what it
+is (“Trim cut”, “First cut”, “Cut · stage 2”…), its position from the origin, its length and the
+saw kerf. Hovered, a part lights up in the 3D view: that one only, not its other copies (one per
+sheet, when the thumbnail counts several identical ones). A click on a part opens [its
 box](#editing-a-part). In the cutting diagram's title bar, the pencil opens the material's box,
 “Cutting diagram” opens the settings again for another cutting diagram and “Close” brings the
 list back. In “Rectangle”, the cutting diagram only tells where to lay the parts: neither cuts
