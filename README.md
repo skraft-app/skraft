@@ -47,6 +47,8 @@ Installers for each release are on the
 | Windows | `Skraft-<version>-windows-x86_64.msi` (or `.zip`, without installing) |
 | Linux | `Skraft-<version>-linux-x86_64.AppImage` |
 
+It needs macOS 11 (Big Sur), Windows 10 or a Linux distribution from 2022 or later.
+
 The installers are not signed by a known publisher yet, so your system will warn you the first
 time:
 
