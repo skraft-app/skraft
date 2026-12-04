@@ -57,7 +57,7 @@ impl BodyFragment {
         let mut out = self.clone();
         for d in &mut out.defs {
             d.props = d.props.renamed(renamed);
-            if let Some(g) = &mut d.group {
+            if let Some(g) = &mut d.composition {
                 g.children.iter_mut().for_each(|b| b.props = b.props.renamed(renamed));
             }
         }
@@ -175,13 +175,13 @@ impl Document {
     /// What copying `ids` — bodies and guides of the part `target` places — copies, in the
     /// part's axes.
     pub fn bodies_fragment(&self, target: &EntityPath, ids: &[Id]) -> Result<BodyFragment> {
-        // In an open group, its bodies (docs/model/bodies.md#body-groups), in its axes.
+        // In an open composition, its bodies (docs/model/bodies.md#compositions), in its axes.
         let (part, p, world) = self.resolve_container(target)?;
         let (guides, bodies) = self.split_guides(part, ids)?;
         let bodies: Vec<Body> = bodies.iter().map(|id| p.body(*id).cloned().ok_or(Error::NotFound(*id))).collect::<Result<_>>()?;
         let used = used_defs(&p.defs, &bodies);
         let defs = p.defs.iter().filter(|d| used.contains(&d.id)).cloned().collect();
-        // The part's guides, in the axes of what is open (a group's, docs/model/bodies.md#body-groups).
+        // The part's guides, in the axes of what is open (a composition's, docs/model/bodies.md#compositions).
         let into = self.resolve_part(target)?.2.inverse() * world;
         let into = into.inverse();
         let guides = self.component(part)?.guides.iter().filter(|g| guides.contains(&g.id)).map(|g| g.moved(g.id, &into)).collect();
@@ -191,8 +191,7 @@ impl Document {
     /// This document — an entities' fragment ([`Document::entities_fragment`]) — as the bodies
     /// it pastes into an open part, in world axes: one positive body per part placed, at any
     /// depth (hidden occurrences left out). A part that is its single positive body gives it
-    /// whole, its profile with it; any other comes as a group of its bodies (docs/model/bodies.md « Body
-    /// groups »), its shape the group's, under the part's id: copies of a part share it.
+    /// whole, its profile with it; any other comes as a composition of its bodies (docs/model/bodies.md#compositions), its shape the composition's, under the part's id: copies of a part share it.
     pub fn parts_as_bodies(&self) -> Result<BodyFragment> {
         let mut out = BodyFragment { prop_defs: self.prop_defs.clone(), ..BodyFragment::default() };
         let root = self.component(self.root)?;
@@ -222,8 +221,8 @@ impl Document {
                         true => (p.bodies[0].def, t * p.bodies[0].placement),
                         false => {
                             if !out.defs.iter().any(|d| d.id == id) {
-                                let mut g = BodyDef::group(id, p.shape().clone(), p.bodies.clone(), p.failed.clone());
-                                g.group = g.group.take().map(|x| x.with_faces(p.shape(), p.face_names()));
+                                let mut g = BodyDef::composition(id, p.shape().clone(), p.bodies.clone(), p.failed.clone());
+                                g.composition = g.composition.take().map(|x| x.with_faces(p.shape(), p.face_names()));
                                 out.defs.push(g);
                             }
                             (id, t)

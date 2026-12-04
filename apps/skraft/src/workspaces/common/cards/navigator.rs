@@ -52,7 +52,7 @@ pub struct NavigatorState {
     marks: list_select::Marks<Pickable>,
 }
 
-/// What a navigator row selects: an occurrence, or a body of the part or group a path leads into.
+/// What a navigator row selects: an occurrence, or a body of the part or composition a path leads into.
 #[derive(Clone, Debug, PartialEq)]
 enum Pickable {
     Occurrence(EntityPath),
@@ -65,14 +65,14 @@ impl Pickable {
             None => Some(Pickable::Occurrence(EntityPath::new(row.path.clone(), row.occurrence.id))),
             Some(b) if b.profile => None,
             Some(b) => {
-                let path = EntityPath::new(row.path.clone(), row.occurrence.id).in_group(b.group.clone());
+                let path = EntityPath::new(row.path.clone(), row.occurrence.id).in_composition(b.group.clone());
                 Some(Pickable::Body(path, b.body.id))
             }
         }
     }
 
     /// Can `self` and `other` be selected together: occurrences of one assembly, bodies of one
-    /// part or group?
+    /// part or composition?
     fn same(&self, other: &Pickable) -> bool {
         match (self, other) {
             (Pickable::Occurrence(p), Pickable::Occurrence(q)) => p.occurrences == q.occurrences,
@@ -82,12 +82,12 @@ impl Pickable {
     }
 
     /// Is it selected: an occurrence in the active context, or open with nothing selected in it;
-    /// a body of the part or group open.
+    /// a body of the part or composition open.
     fn selected(&self, editor: &Editor) -> bool {
         match self {
             Pickable::Occurrence(p) => {
                 let here = editor.context() == p.occurrences.as_slice();
-                let open = editor.open_part() == Some(p.entity) && editor.open_group().is_empty() && editor.selection().is_empty();
+                let open = editor.open_part() == Some(p.entity) && editor.open_composition().is_empty() && editor.selection().is_empty();
                 (here && ((editor.open_part().is_none() && editor.selection().contains(&p.entity)) || open))
                     || editor.deep_selection().contains(p)
             }
@@ -140,7 +140,7 @@ pub(super) struct NavigatorRow<'d> {
     /// The occurrences above it.
     pub(super) path: Vec<Id>,
     pub(super) occurrence: &'d Occurrence,
-    /// Its folding state, for an assembly, a part, a group.
+    /// Its folding state, for an assembly, a part, a composition.
     pub(super) fold: Option<Fold>,
     /// An assembly above it is hidden: it is not drawn either.
     hidden_above: bool,
@@ -150,13 +150,13 @@ pub(super) struct NavigatorRow<'d> {
     pub(super) dim: bool,
 }
 
-/// A body in the navigator, under its part (docs/model/bodies.md#body-groups).
+/// A body in the navigator, under its part (docs/model/bodies.md#compositions).
 pub(super) struct BodyRow<'d> {
     pub(super) part: &'d skraft_model::Part,
     pub(super) body: &'d skraft_model::Body,
-    /// The groups it lies in, the part's own body first: a click opens them.
+    /// The compositions it lies in, the part's own body first: a click opens them.
     pub(super) group: Vec<Id>,
-    /// Its siblings, itself included: the bodies of the part or group it lies in.
+    /// Its siblings, itself included: the bodies of the part or composition it lies in.
     siblings: &'d [skraft_model::Body],
     /// The line is the body's profile's, under it, not the body's own.
     pub(super) profile: bool,
@@ -168,7 +168,7 @@ fn nature_icon(nature: Nature) -> egui::ImageSource<'static> {
         Nature::Extrusion => icons::EXTRUSION,
         Nature::Revolution => icons::REVOLUTION,
         Nature::Solid => icons::SOLID,
-        Nature::Group => icons::GROUP,
+        Nature::Composition => icons::BODY_COMPOSITION,
         Nature::Round => icons::ROUND,
         Nature::Chamfer => icons::CHAMFER,
     }
@@ -431,11 +431,11 @@ fn occurrence_look(ui: &egui::Ui, cx: TreeCx<'_>, row: &NavigatorRow<'_>, errors
     let o = row.occurrence;
     // The part open: selected while none of its bodies is (a body selected is marked on
     // its own row, not its part's).
-    // The part open: marked open when it is the level open, else (a group open in it) only
+    // The part open: marked open when it is the level open, else (a composition open in it) only
     // as on the way to it, its name in the accent's colour (docs/model/opening-a-part.md).
     let open_here = editor.open_part() == Some(o.id) && editor.context() == row.path.as_slice();
-    let open = open_here && editor.open_group().is_empty() && selection.is_empty() && editing.is_none();
-    let on_path = open_here && !editor.open_group().is_empty();
+    let open = open_here && editor.open_composition().is_empty() && selection.is_empty() && editing.is_none();
+    let on_path = open_here && !editor.open_composition().is_empty();
     let selected = (editor.context() == row.path.as_slice() && (selection.contains(&o.id) || open))
         || editor.deep_selection().iter().any(|p| p.occurrences == row.path && p.entity == o.id);
     // Hidden, itself or by an assembly above: greyed.
@@ -839,11 +839,11 @@ fn model_row(ui: &mut egui::Ui, editor: &Editor, name: &str, height: f32, action
 }
 
 /// Where the editing is (the navigator's active path): the assemblies edited and the part open,
-/// the groups open in it, the body whose profile is edited.
+/// the compositions open in it, the body whose profile is edited.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(super) struct ActivePath {
     pub(super) occurrences: Vec<Id>,
-    pub(super) groups: Vec<Id>,
+    pub(super) compositions: Vec<Id>,
     pub(super) profile: Option<Id>,
 }
 
@@ -852,8 +852,8 @@ impl ActivePath {
         let mut occurrences = editor.context().to_vec();
         let part = editor.open_part();
         occurrences.extend(part);
-        let groups = if part.is_some() { editor.open_group().to_vec() } else { Vec::new() };
-        Self { occurrences, groups, profile: editor.profile_body().filter(|_| part.is_some()) }
+        let compositions = if part.is_some() { editor.open_composition().to_vec() } else { Vec::new() };
+        Self { occurrences, compositions, profile: editor.profile_body().filter(|_| part.is_some()) }
     }
 
     /// `self` left for `now`: the rows unfolded along `self` beyond what both share, folded
@@ -866,17 +866,17 @@ impl ActivePath {
         for k in shared..self.occurrences.len() {
             fold(births.occurrence_fold(&self.occurrences[..k], self.occurrences[k]));
         }
-        // In the part open: its groups and the body whose profile was edited.
+        // In the part open: its compositions and the body whose profile was edited.
         let Some((&part, above)) = self.occurrences.split_last() else { return };
         let same_part = self.occurrences == now.occurrences;
-        let shared = if same_part { self.groups.iter().zip(&now.groups).take_while(|(a, b)| a == b).count() } else { 0 };
-        for k in shared..self.groups.len() {
-            fold(births.body_fold((above, part), &self.groups[..k], self.groups[k]));
+        let shared = if same_part { self.compositions.iter().zip(&now.compositions).take_while(|(a, b)| a == b).count() } else { 0 };
+        for k in shared..self.compositions.len() {
+            fold(births.body_fold((above, part), &self.compositions[..k], self.compositions[k]));
         }
         if let Some(body) = self.profile
-            && !(same_part && self.groups == now.groups && now.profile == Some(body))
+            && !(same_part && self.compositions == now.compositions && now.profile == Some(body))
         {
-            fold(births.body_fold((above, part), &self.groups, body));
+            fold(births.body_fold((above, part), &self.compositions, body));
         }
     }
 }
@@ -915,7 +915,7 @@ impl Births {
         egui::Id::unique(("navigator", path, id, self.salt(path.iter().chain([&id]))))
     }
 
-    /// The fold of the body `id` in the groups `group` of the part of the occurrence `at`.
+    /// The fold of the body `id` in the compositions `group` of the part of the occurrence `at`.
     fn body_fold(&self, at: (&[Id], Id), group: &[Id], id: Id) -> egui::Id {
         let salt = self.salt(at.0.iter().chain([&at.1]).chain(group).chain([&id]));
         egui::Id::unique(("navigator_body", at.0, at.1, group, id, salt))
@@ -945,7 +945,7 @@ struct Walk<'a, 'd> {
 }
 
 /// `items` as the navigator lists them (docs/ui/interface.md#sorting): those `ahead` first —
-/// the assemblies before the parts, the groups before the bodies —, each kind in its order of
+/// the assemblies before the parts, the compositions before the bodies —, each kind in its order of
 /// creation, or `by_name` by `name` (its order of creation between equal names).
 fn ordered<T>(items: &[T], by_name: bool, ahead: impl Fn(&T) -> bool, name: impl Fn(&T) -> NameKey) -> Vec<&T> {
     let mut rows: Vec<&T> = items.iter().collect();
@@ -967,11 +967,11 @@ fn occurrences_ordered<'d>(doc: &Document, a: &'d skraft_model::Assembly, by_nam
     ordered(a.occurrences(), by_name, |o| doc.assembly(o.component).is_ok(), name)
 }
 
-/// The bodies `bodies` of `p` as the navigator lists them: the groups (and the nodes) first, each
+/// The bodies `bodies` of `p` as the navigator lists them: the compositions (and the nodes) first, each
 /// kind by the name its row shows first (its own, else its definition's) when `by_name`.
 fn bodies_ordered<'d>(p: &skraft_model::Part, bodies: &'d [skraft_model::Body], by_name: bool) -> Vec<&'d skraft_model::Body> {
     let name = |b: &skraft_model::Body| NameKey::new(if b.name.is_empty() { &p.def_of(b).name } else { &b.name });
-    ordered(bodies, by_name, |b| p.def_of(b).is_group(), name)
+    ordered(bodies, by_name, |b| p.def_of(b).is_composition(), name)
 }
 
 /// The rows of the tree under `assembly`, those of folded assemblies left out (`hidden_above`:
@@ -1012,7 +1012,8 @@ fn flatten<'d>(
                 dim: false,
             });
             if open {
-                let open_group = (editor.context() == path.as_slice() && editor.open_part() == Some(o.id)).then(|| editor.open_group());
+                let open_composition =
+                    (editor.context() == path.as_slice() && editor.open_part() == Some(o.id)).then(|| editor.open_composition());
                 let row = |fold, group, body, siblings, profile| NavigatorRow {
                     path: path.clone(),
                     occurrence: o,
@@ -1022,8 +1023,8 @@ fn flatten<'d>(
                     dim: false,
                 };
                 let at = (path.as_slice(), o.id);
-                // The profile edited, in the group open: its body unfolded.
-                let open = Open { group: open_group.unwrap_or(&[]), profile: open_group.and(editor.profile_body()) };
+                // The profile edited, in the composition open: its body unfolded.
+                let open = Open { group: open_composition.unwrap_or(&[]), profile: open_composition.and(editor.profile_body()) };
                 body_rows((births, by_name), folds, at, p, &p.bodies, &mut Vec::new(), open, &mut |r: BodyLine<'d>| {
                     out.push(row(r.0, r.1, r.2, r.3, r.4))
                 });
@@ -1072,7 +1073,7 @@ impl<'d> Filtered<'_, 'd> {
         self.matcher.name([b.name.as_str(), p.def_of(b).name.as_str()])
     }
 
-    /// Does one of `bodies`, or a body in their groups, pass?
+    /// Does one of `bodies`, or a body in their compositions, pass?
     fn holds_body(&self, p: &skraft_model::Part, bodies: &[skraft_model::Body], depth: usize) -> bool {
         depth <= skraft_model::MAX_DEPTH && bodies.iter().any(|b| self.body(p, b) || self.holds_body(p, p.def_of(b).children(), depth + 1))
     }
@@ -1120,8 +1121,8 @@ impl<'d> Filtered<'_, 'd> {
         }
     }
 
-    /// The rows of `bodies` (of the part `o` places, in the groups `group`) that pass, and the
-    /// groups holding one.
+    /// The rows of `bodies` (of the part `o` places, in the compositions `group`) that pass, and the
+    /// compositions holding one.
     #[allow(clippy::too_many_arguments)]
     fn body_rows(
         &self,
@@ -1183,27 +1184,27 @@ fn in_error(doc: &Document, id: Id, memo: &mut FastMap<Id, bool>, depth: usize) 
     e
 }
 
-/// Does one of `bodies` (of the part `p`, `depth` groups down) fail, or a body of a group among
+/// Does one of `bodies` (of the part `p`, `depth` compositions down) fail, or a body of a composition among
 /// them, at any depth?
 fn holds_failure(p: &skraft_model::Part, bodies: &[skraft_model::Body], depth: usize) -> bool {
     depth <= skraft_model::MAX_DEPTH && bodies.iter().any(|b| p.is_failed(b.id) || holds_failure(p, p.def_of(b).children(), depth + 1))
 }
 
-/// A body row's parts: its folding state (a group's, a profiled body's), the groups it lies in,
+/// A body row's parts: its folding state (a composition's, a profiled body's), the compositions it lies in,
 /// the body, its siblings, whether the row is the body's profile's.
 pub(super) type BodyLine<'d> = (Option<Fold>, Vec<Id>, &'d skraft_model::Body, &'d [skraft_model::Body], bool);
 
-/// What is open in a part, its rows unfolded along it: the group open (the bodies leading to
-/// it), the body of that group whose profile is edited.
+/// What is open in a part, its rows unfolded along it: the composition open (the bodies leading to
+/// it), the body of that composition whose profile is edited.
 #[derive(Clone, Copy)]
 pub(super) struct Open<'a> {
     pub(super) group: &'a [Id],
     pub(super) profile: Option<Id>,
 }
 
-/// The rows of `bodies` (of the part `p` the occurrence `at` places, in the groups `group`), in
+/// The rows of `bodies` (of the part `p` the occurrence `at` places, in the compositions `group`), in
 /// their order of creation (a row toggling its sign stays under the pointer) or by name
-/// (`by_name`), the groups first ([`ordered`]); under an open group, its children. The groups along `open` (the group open in the part) are
+/// (`by_name`), the compositions first ([`ordered`]); under an open composition, its children. The compositions along `open` (the composition open in the part) are
 /// unfolded.
 #[allow(clippy::too_many_arguments)]
 fn body_rows<'d>(
@@ -1219,7 +1220,7 @@ fn body_rows<'d>(
     if group.len() > skraft_model::MAX_DEPTH {
         return;
     }
-    // Above the end of the active path (the group open, the profile edited): only its step.
+    // Above the end of the active path (the composition open, the profile edited): only its step.
     let step = match open.group.get(group.len()) {
         Some(&id) if open.group.starts_with(group) => Some(id),
         _ => open.profile.filter(|_| open.group == group.as_slice()),
@@ -1235,7 +1236,7 @@ fn body_rows<'d>(
             continue;
         }
         let key = births.body_fold(at, group, b.id);
-        // Along the group open, or its profile edited: unfolded.
+        // Along the composition open, or its profile edited: unfolded.
         let edited = open.profile == Some(b.id) && open.group == group.as_slice();
         group.push(b.id);
         let opened = unfold(folds, key, edited || open.group.starts_with(group));
@@ -1255,11 +1256,11 @@ fn body_rows<'d>(
 }
 
 /// A body's « Profil » line, under it on the band of its part's bodies: selected while it is
-/// edited (`editing`, in the part or group open), a click editing it (its part and group
+/// edited (`editing`, in the part or composition open), a click editing it (its part and composition
 /// opened).
 fn profile_row(ui: &mut egui::Ui, editor: &Editor, row: &NavigatorRow, height: f32, editing: Option<Id>, actions: &mut Vec<Action>) {
     let Some(b) = &row.body else { return };
-    let path = EntityPath::new(row.path.clone(), row.occurrence.id).in_group(b.group.clone());
+    let path = EntityPath::new(row.path.clone(), row.occurrence.id).in_composition(b.group.clone());
     let selected = editor.open_part_path().as_ref() == Some(&path) && editing == Some(b.body.id);
     let v = ui.visuals();
     let tint = if selected {
@@ -1284,16 +1285,16 @@ fn profile_row(ui: &mut egui::Ui, editor: &Editor, row: &NavigatorRow, height: f
     }
 }
 
-/// One body's line of the navigator, on the band of its part's bodies: its fold for a group, its
+/// One body's line of the navigator, on the band of its part's bodies: its fold for a composition, its
 /// nature's icon and name, its sign toggle at the right end; a click opens its part and selects
 /// the part's own body it lies in (Shift: added). Its part open on its siblings, it is hovered
 /// and selected with the view (`over`: the body hovered here). The toggle
-/// flips its sign — the selected bodies' too when it is one of them, in its part or group
+/// flips its sign — the selected bodies' too when it is one of them, in its part or composition
 /// opened —, in every occurrence of the part unless it is open for this one alone
 /// (« Celui-ci »).
 #[allow(clippy::too_many_arguments)]
 /// Bodies dragged in the navigator (decision 0044, docs/model/bodies.md#moving-bodies): the
-/// level they lie in (its part's path and groups), which of its bodies.
+/// level they lie in (its part's path and compositions), which of its bodies.
 #[derive(Clone, Debug)]
 pub(super) struct BodiesDrag {
     pub(super) from: EntityPath,
@@ -1306,9 +1307,9 @@ impl BodiesDrag {
     /// in another part, into it.
     pub(super) fn to(&self, same: bool, part: &EntityPath, level: Vec<Id>) -> Option<BodiesTo> {
         if !same {
-            return Some(BodiesTo::Part(part.clone().in_group(level)));
+            return Some(BodiesTo::Part(part.clone().in_composition(level)));
         }
-        (level != self.from.group && !level.iter().any(|g| self.bodies.contains(g))).then_some(BodiesTo::Level(level))
+        (level != self.from.composition && !level.iter().any(|g| self.bodies.contains(g))).then_some(BodiesTo::Level(level))
     }
 
     /// The move to `to`, with the scope of their part when it is open.
@@ -1319,7 +1320,7 @@ impl BodiesDrag {
 }
 
 /// The scope a change made from a row acts with: the one its part is open with (here or in one
-/// of its groups), else all.
+/// of its compositions), else all.
 fn scope_in(editor: &Editor, path: &EntityPath) -> Scope {
     let part_open = editor.open_part_path().is_some_and(|o| o.part_path() == path.part_path());
     if part_open { editor.part_scope() } else { Scope::All }
@@ -1354,7 +1355,7 @@ impl PartsDrag {
         (!inside && !itself && !placed).then(|| Operation::MoveParts {
             from: self.from.clone(),
             occurrences: self.occurrences.clone(),
-            to: part.clone().in_group(level),
+            to: part.clone().in_composition(level),
             copy,
         })
     }
@@ -1389,15 +1390,15 @@ fn same_part(doc: &Document, a: &EntityPath, b: &EntityPath) -> bool {
     }
 }
 
-/// The path of the group `id` lying in the groups `group`: the level its children are in.
-fn inner_path(group: &[Id], id: Id) -> Vec<Id> {
-    group.iter().copied().chain([id]).collect()
+/// The path of the composition `id` lying in the compositions `group`: the level its children are in.
+fn inner_path(composition: &[Id], id: Id) -> Vec<Id> {
+    composition.iter().copied().chain([id]).collect()
 }
 
 /// How a row shows where a drop on it goes.
 #[derive(Clone, Copy)]
 pub(super) enum Mark {
-    /// Into the row's group, part or assembly: the row framed.
+    /// Into the row's composition, part or assembly: the row framed.
     Into,
     /// Beside the row, in its level: a line above it (`true`) or under it.
     Beside(bool),
@@ -1453,7 +1454,7 @@ struct BodyLook<'d> {
     tint: egui::Color32,
     weak: egui::Color32,
     failed: bool,
-    /// A group holding a body failed, at any depth.
+    /// A composition holding a body failed, at any depth.
     failed_inside: bool,
     /// ⚠ before its name.
     warned: bool,
@@ -1470,15 +1471,15 @@ struct BodyLook<'d> {
 }
 
 fn body_look<'d>(ui: &egui::Ui, editor: &Editor, row: &NavigatorRow<'d>, b: &BodyRow<'d>) -> BodyLook<'d> {
-    let path = EntityPath::new(row.path.clone(), row.occurrence.id).in_group(b.group.clone());
+    let path = EntityPath::new(row.path.clone(), row.occurrence.id).in_composition(b.group.clone());
     let open = editor.open_part_path().as_ref() == Some(&path);
     let shown = open && editor.showing_machinings();
-    // A group (a node) open: its row marked open, as a part's is, while nothing in it is
+    // A composition (a node) open: its row marked open, as a part's is, while nothing in it is
     // selected; those on the way to it, their name in the accent's colour.
     let inner: Vec<Id> = b.group.iter().copied().chain([b.body.id]).collect();
     let open_path = editor.open_part_path().filter(|o| o.part_path() == path.part_path());
-    let is_open = open_path.as_ref().is_some_and(|o| o.group == inner);
-    let on_path = open_path.as_ref().is_some_and(|o| o.group.len() > inner.len() && o.group.starts_with(&inner));
+    let is_open = open_path.as_ref().is_some_and(|o| o.composition == inner);
+    let on_path = open_path.as_ref().is_some_and(|o| o.composition.len() > inner.len() && o.composition.starts_with(&inner));
     let open_mark = is_open && editor.selection().is_empty() && editor.profile_body().is_none();
     let selected = (shown && editor.selection().contains(&b.body.id)) || open_mark;
     let lit = shown && editor.hovered_machining() == Some(b.body.id);
@@ -1495,12 +1496,12 @@ fn body_look<'d>(ui: &egui::Ui, editor: &Editor, row: &NavigatorRow<'d>, b: &Bod
         v.text_color()
     };
     let failed = b.part.is_failed(b.body.id);
-    // A group failed (empty, or its boolean failing): ⚠ as a part in error, an error to correct
+    // A composition failed (empty, or its boolean failing): ⚠ as a part in error, an error to correct
     // (docs/model/bodies.md#empty-parts); one holding a body failed, at any depth: ⚠ too, its name as it is.
     let def = b.part.def_of(b.body);
-    let inner = def.is_group() && !failed && holds_failure(b.part, def.children(), 0);
+    let inner = def.is_composition() && !failed && holds_failure(b.part, def.children(), 0);
     let link_lost = editor.link_status().broken.contains(&(row.occurrence.component, b.body.id));
-    let warned = (failed && def.is_group()) || inner || link_lost;
+    let warned = (failed && def.is_composition()) || inner || link_lost;
     let linked = def.source == skraft_model::BodySource::Linked;
     let source = editor.link_map().source_of(row.occurrence.component, b.body.id);
     let source = source.and_then(|s| editor.document().component(s).ok()).map(|c| c.name.clone());
@@ -1548,7 +1549,7 @@ fn body_line(
 ) -> (egui::Response, LineOutcome) {
     let BodyLook { def, selected, lit, tint, weak, failed, warned, linked, rename, rename_own, renaming, .. } = *look;
     let icon = egui::Image::new(b.icon()).fit_to_exact_size(egui::vec2(14.0, 14.0)).tint(tint);
-    // Under the part's icon: its level, plus one, plus the groups above.
+    // Under the part's icon: its level, plus one, plus the compositions above.
     let depth = row.path.len() + 1 + b.group.len();
     let line = TreeLine { height, selected, lit, band: true, depth, fold: row.fold, icon };
     // The sign toggle first, at the right end where a part's row has its eye, then the name in
@@ -1614,9 +1615,9 @@ fn body_tip(response: egui::Response, b: &BodyRow<'_>, look: &BodyLook<'_>) -> e
         response.tip(t!("panel.navigator.link_lost"))
     } else if warned {
         let tip = match (inner, def.solid.is_empty()) {
-            (true, _) => t!("panel.navigator.failed_inside_group"),
-            (false, true) => t!("panel.navigator.empty_group"),
-            (false, false) => t!("panel.navigator.failed_group"),
+            (true, _) => t!("panel.navigator.failed_inside_composition"),
+            (false, true) => t!("panel.navigator.empty_composition"),
+            (false, false) => t!("panel.navigator.failed_composition"),
         };
         response.tip(tip)
     } else {
@@ -1625,7 +1626,7 @@ fn body_tip(response: egui::Response, b: &BodyRow<'_>, look: &BodyLook<'_>) -> e
 }
 
 /// Something of the navigator dragged over a body's row (decision 0044): marked where it
-/// would go, moved there when dropped. A group's middle takes it in, its edges and a leaf put
+/// would go, moved there when dropped. A composition's middle takes it in, its edges and a leaf put
 /// it beside them, in their level.
 fn drop_on_body(
     ui: &egui::Ui,
@@ -1643,7 +1644,7 @@ fn drop_on_body(
         let part = path.part_path();
         let r = response.rect;
         let y = ui.input(|i| i.pointer.hover_pos()).map_or(r.center().y, |p| p.y);
-        let into = def.is_group() && (y - r.top()) > r.height() * 0.25 && (r.bottom() - y) > r.height() * 0.25;
+        let into = def.is_composition() && (y - r.top()) > r.height() * 0.25 && (r.bottom() - y) > r.height() * 0.25;
         let (level, mark) = match into {
             true => (inner_path(&b.group, b.body.id), Mark::Into),
             false => (b.group.clone(), Mark::Beside(y < r.center().y)),
@@ -1680,7 +1681,7 @@ fn body_menu(
     // A linked body's name is its source's: only its own can be edited.
     let linked = look.linked;
     let own = (!linked && !b.body.name.is_empty()).then_some(rename_own);
-    let is_group = def.is_group();
+    let is_composition = def.is_composition();
     let move_out = |ui: &mut egui::Ui, actions: &mut Vec<Action>| {
         ui.separator();
         if !linked {
@@ -1699,13 +1700,13 @@ fn body_menu(
         }
     };
     let flatten = |ui: &mut egui::Ui, actions: &mut Vec<Action>| {
-        if is_group && flatten_button(ui) {
+        if is_composition && flatten_button(ui) {
             let scope = scope_in(editor, path);
             actions.push(Action::Apply(Operation::FlattenBodies { target: path.clone(), bodies: with.to_vec(), scope }));
         }
     };
     let named = if linked { rename_own } else { rename };
-    row_menu(response, is_group, (named, own), select, actions, move_out, flatten);
+    row_menu(response, is_composition, (named, own), select, actions, move_out, flatten);
 }
 
 fn body_row(
@@ -1760,7 +1761,7 @@ fn body_row(
             Sign::Positive => Sign::Intersect,
             Sign::Intersect => Sign::Negative,
         };
-        // Selected (in its part or group, opened): the selected siblings with it.
+        // Selected (in its part or composition, opened): the selected siblings with it.
         let scope = scope_in(editor, &look.path);
         actions.push(Action::Apply(Operation::SetSign { target: look.path, bodies: with, sign, scope }));
     } else if list_select::clicked(ui.ctx(), &response) {
@@ -1782,12 +1783,12 @@ fn flatten_button(ui: &mut egui::Ui) -> bool {
 
 /// A navigator row's right-click menu: « Zoom sélection », « Renommer » (the field a double-click opens, under the
 /// key `rename`; with an occurrence name, under `own`, one entry for each name), what `move_out`
-/// adds (with its own separator), then « Aplatir » (`flatten`), « Éclater » where the row can be
-/// (`explodable`), « Effacer ». Opening it changes nothing; the commands act on the selection
+/// adds (with its own separator), then « Aplatir » (`flatten`), « Dégrouper » where the row can be
+/// (`ungroupable`), « Effacer ». Opening it changes nothing; the commands act on the selection
 /// when the row is in it, else on the row alone, `select` choosing it first (docs/ui/interface.md).
 fn row_menu(
     response: &egui::Response,
-    explodable: bool,
+    ungroupable: bool,
     (rename, own): (egui::Id, Option<egui::Id>),
     mut select: Option<Action>,
     actions: &mut Vec<Action>,
@@ -1815,9 +1816,9 @@ fn row_menu(
         move_out(ui, actions);
         ui.separator();
         flatten(ui, actions);
-        if explodable && crate::kit::widgets::MenuEntry::new(t!("menu.edit.explode")).handle("navigator:menu:explode").show(ui) {
+        if ungroupable && crate::kit::widgets::MenuEntry::new(t!("menu.edit.ungroup")).handle("navigator:menu:ungroup").show(ui) {
             actions.extend(select.take());
-            actions.push(Action::Command("edit.explode"));
+            actions.push(Action::Command("edit.ungroup"));
         }
         if crate::kit::widgets::MenuEntry::new(t!("menu.edit.erase")).handle("navigator:menu:delete").show(ui) {
             actions.extend(select.take());

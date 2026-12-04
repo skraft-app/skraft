@@ -800,7 +800,7 @@ fn element_row(
         response.context_menu(|ui| {
             for (label, command) in [
                 (t!("menu.drawing.edit_composition"), "drawing.edit_composition"),
-                (t!("menu.drawing.explode"), "drawing.explode"),
+                (t!("menu.drawing.ungroup"), "drawing.ungroup"),
                 (t!("menu.drawing.make_unique"), "drawing.make_unique"),
             ] {
                 if crate::kit::widgets::MenuEntry::new(label).handle(format!("navigator:menu:{command}")).show(ui) {
@@ -841,7 +841,7 @@ mod tests {
         let s = h.apply(Operation::AddSheet { presentation: None, name: None, paper: Paper::A3 }).unwrap().sheet.unwrap();
         let to = Container::Sheet(s);
         let inner = add(&mut h, to, line_kind());
-        let i = h.apply(Operation::MakeComposition { elements: vec![inner], name: Some("Cartouche".into()) }).unwrap().element.unwrap();
+        let i = h.apply(Operation::GroupElements { elements: vec![inner], name: Some("Cartouche".into()) }).unwrap().element.unwrap();
         let r = add(&mut h, to, ElementKind::Rect { min: DVec2::ZERO, max: DVec2::ONE });
         (h, s, i, r, inner)
     }

@@ -903,7 +903,7 @@ fn rows(ui: &mut egui::Ui, g: &mut KitGallery) {
     entry(ui, "tree_line · start_rename · rename_field · linked_mark", |ui| {
         block(ui, 4, |ui| {
             // An assembly, its part, the part's two bodies (the band), the second hidden.
-            let lines = [(0, true, icons::GROUP), (1, true, icons::PART), (2, false, icons::SOLID), (2, false, icons::SOLID)];
+            let lines = [(0, true, icons::BODY_COMPOSITION), (1, true, icons::PART), (2, false, icons::SOLID), (2, false, icons::SOLID)];
             let salt = window_id().with("tree");
             let KitGallery { folds, selected, names, .. } = g;
             let mut shown = true;

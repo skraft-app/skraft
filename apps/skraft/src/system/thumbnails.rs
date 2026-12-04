@@ -342,7 +342,7 @@ mod tests {
         let root = e.document().root();
         let a = add(&mut e, DVec3::ZERO);
         let b = add(&mut e, DVec3::new(100.0, 0.0, 0.0));
-        let g = e.apply(Operation::MakeAssembly { context: root, entities: vec![a, b], name: None }).unwrap().unwrap().created[0];
+        let g = e.apply(Operation::Group { context: root, entities: vec![a, b], name: None }).unwrap().unwrap().created[0];
         let doc = e.document();
         let asm = doc.resolve(&EntityPath::root(g)).unwrap().component;
         let pa = doc.resolve(&EntityPath::new(vec![g], a)).unwrap().component;

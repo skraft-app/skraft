@@ -73,10 +73,9 @@ impl SkraftApp {
             // On a sheet, the view picked (docs/ui/drawing.md).
             "edit.erase" if d.workspace.stage == Stage::Sheet => !crate::workspaces::drawing::sheet::selection(e, &d.sheet).is_empty(),
             id if crate::workspaces::drawing::sheet::SheetTool::of(id).is_some() => d.sheet.shown(e.document().drawing()).is_some(),
-            "edit.erase" | "edit.make_assembly" => e.anything_selected(),
-            "edit.explode" => e.can_explode(),
+            "edit.erase" | "edit.group" => e.anything_selected(),
+            "edit.ungroup" => e.can_ungroup(),
             "edit.make_unique" => e.can_make_unique(),
-            "edit.group_bodies" => e.can_group_bodies(),
             "edit.move_out" => e.can_move_out(),
             "edit.imprint" => e.can_imprint(),
             "file.export" => !e.is_exporting(),
@@ -101,8 +100,8 @@ impl SkraftApp {
             "components.purge" => !e.library_disabled() && !e.unused_components().is_empty(),
             "drawing.add_view" | "drawing.export_pdf" => d.sheet.shown(e.document().drawing()).is_some(),
             "drawing.project_view" => crate::workspaces::drawing::sheet::can_project(e, &d.sheet),
-            "drawing.make_composition" => !crate::workspaces::drawing::sheet::selection(e, &d.sheet).is_empty(),
-            "drawing.explode" | "drawing.make_unique" | "drawing.edit_composition" => {
+            "drawing.group" => !crate::workspaces::drawing::sheet::selection(e, &d.sheet).is_empty(),
+            "drawing.ungroup" | "drawing.make_unique" | "drawing.edit_composition" => {
                 !crate::workspaces::drawing::sheet::selected_occurrences(e, &d.sheet).is_empty()
             }
             id if crate::workspaces::drawing::sheet::style_of(id).is_some() => {
@@ -415,11 +414,11 @@ impl SkraftApp {
                 return crate::workspaces::drawing::sheet::project_view(&doc.editor, &mut doc.sheet).map_err(Note::info);
             }
             "drawing.frame_view" => return crate::workspaces::drawing::sheet::frame_view(&doc.editor, &mut doc.sheet).map_err(Note::info),
-            "drawing.make_composition" => {
+            "drawing.group" => {
                 return crate::workspaces::drawing::sheet::compose_selected(&mut doc.editor, &mut doc.sheet).map_err(Note::info);
             }
-            "drawing.explode" => {
-                return crate::workspaces::drawing::sheet::explode_selected(&mut doc.editor, &mut doc.sheet).map_err(Note::info);
+            "drawing.ungroup" => {
+                return crate::workspaces::drawing::sheet::ungroup_selected(&mut doc.editor, &mut doc.sheet).map_err(Note::info);
             }
             "drawing.make_unique" => {
                 return crate::workspaces::drawing::sheet::unique_selected(&mut doc.editor, &doc.sheet).map_err(Note::info);
@@ -458,10 +457,9 @@ impl SkraftApp {
             "edit.redo" => e.redo(),
             "edit.select_all" => e.select_all(),
             "edit.erase" => e.delete_selection(),
-            "edit.make_assembly" => e.make_assembly(),
-            "edit.explode" => e.explode(),
+            "edit.group" => e.group(),
+            "edit.ungroup" => e.ungroup(),
             "edit.make_unique" => e.make_unique(),
-            "edit.group_bodies" => e.group_bodies(),
             "edit.move_out" => e.move_out(),
             "edit.delete_guides" => e.delete_guides(),
             "components.purge" => e.purge_unused(),

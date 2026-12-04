@@ -69,12 +69,12 @@ impl BlendTool {
         }
     }
 
-    /// The body node open (the group open is one), a round's or a chamfer's: the path to what
+    /// The body node open (the composition open is one), a round's or a chamfer's: the path to what
     /// holds it, its id, its operation. The tool then picks its edges again rather than
     /// wrapping a body.
     pub(crate) fn node(cx: &Cx<'_>) -> Option<(EntityPath, Id, BlendOp)> {
-        let (&node, above) = cx.open_group.split_last()?;
-        let parent = cx.open_part_path()?.in_group(above.to_vec());
+        let (&node, above) = cx.open_composition.split_last()?;
+        let parent = cx.open_part_path()?.in_composition(above.to_vec());
         let (_, p, _) = cx.doc.resolve_container(&parent).ok()?;
         let op = p.body(node).and_then(|b| p.def_of(b).op())?.blend()?.clone();
         Some((parent, node, op))
@@ -242,7 +242,7 @@ impl BlendTool {
     /// The operation the picks make, with what its preview is drawn instead of.
     fn operation(&self, cx: &Cx<'_>) -> Option<BlendPreview> {
         let first = self.picks.first()?;
-        // In a node opened: its edges picked again, in its axes (the group open's).
+        // In a node opened: its edges picked again, in its axes (the composition open's).
         if let Some((parent, node, now)) = Self::node(cx) {
             let to_node = cx.axes().inverse();
             let picks: Vec<DVec3> = self.picks.iter().map(|p| to_node.transform_point3(p.middle)).collect();

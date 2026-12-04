@@ -179,8 +179,8 @@ struct Target {
     /// Bodies of the part the one occurrence places (open, its bodies shown): they alone are
     /// stretched, `in_context` then placing the stretch's axes in the part's (docs/model/bodies.md).
     bodies: Option<Vec<Id>>,
-    /// The group of bodies open they lie in (docs/model/bodies.md#body-groups), the stretch then in its axes.
-    group: Vec<Id>,
+    /// The composition open they lie in (docs/model/bodies.md#compositions), the stretch then in its axes.
+    composition: Vec<Id>,
     /// Where its cutters are kept.
     keep: Keep,
     /// The stretch's axes in the context's (the operation's frame), and to world.
@@ -290,7 +290,20 @@ impl Target {
             let closed = cx.doc.closed_curve_spans(occs.iter().map(|o| (o.component, to_target * o.transform)), DVec3::AXES[k]);
             clear_ratio(lo[k], hi[k], &closed)
         });
-        Some(Target { context, occurrences, bodies: None, group: Vec::new(), keep, in_context, frame, lo, hi, fixed, filled, defaults })
+        Some(Target {
+            context,
+            occurrences,
+            bodies: None,
+            composition: Vec::new(),
+            keep,
+            in_context,
+            frame,
+            lo,
+            hi,
+            fixed,
+            filled,
+            defaults,
+        })
     }
 
     /// The bodies `ids` of the part `path` places (docs/model/bodies.md): along the body's own axes (one, and
@@ -326,13 +339,26 @@ impl Target {
             clear_ratio(lo[k], hi[k], &closed)
         });
         let (context, occurrences) = (path.occurrences.clone(), vec![path.entity]);
-        let group = path.group.clone();
-        Some(Target { context, occurrences, bodies: Some(ids), group, keep, in_context: in_part, frame, lo, hi, fixed, filled, defaults })
+        let composition = path.composition.clone();
+        Some(Target {
+            context,
+            occurrences,
+            bodies: Some(ids),
+            composition,
+            keep,
+            in_context: in_part,
+            frame,
+            lo,
+            hi,
+            fixed,
+            filled,
+            defaults,
+        })
     }
 
-    /// The path of the part (or group) whose bodies are stretched.
+    /// The path of the part (or composition) whose bodies are stretched.
     fn body_path(&self) -> EntityPath {
-        EntityPath::new(self.context.clone(), self.occurrences[0]).in_group(self.group.clone())
+        EntityPath::new(self.context.clone(), self.occurrences[0]).in_composition(self.composition.clone())
     }
 
     /// The paths of the occurrences stretched.
@@ -711,7 +737,7 @@ impl StretchTool {
         }
         let target = match &key.bodies {
             Some(ids) => {
-                let path = EntityPath::new(key.context.clone(), key.occurrences[0]).in_group(cx.open_group.to_vec());
+                let path = EntityPath::new(key.context.clone(), key.occurrences[0]).in_composition(cx.open_composition.to_vec());
                 Target::of_bodies(cx, &path, ids.clone(), key.axes)
             }
             None => Target::of(cx, key.context.clone(), key.occurrences.clone(), key.axes),

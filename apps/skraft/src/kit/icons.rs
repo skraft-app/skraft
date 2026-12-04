@@ -29,7 +29,7 @@ icon!(UNDO, "undo");
 icon!(REDO, "redo");
 icon!(COMPONENT, "component");
 icon!(MODEL, "model");
-icon!(GROUP, "group");
+icon!(BODY_COMPOSITION, "body_composition");
 icon!(COMPOSITION, "composition");
 icon!(MOVE_OUT, "move_out");
 icon!(EXPLODE, "explode");
@@ -162,10 +162,9 @@ pub fn command(id: &str) -> Option<ImageSource<'static>> {
         "tool.difference" => SUBTRACT,
         "tool.intersection" => INTERSECT,
         "edit.erase" => ERASE,
-        "edit.make_assembly" => COMPONENT,
-        "edit.explode" => EXPLODE,
+        "edit.group" => COMPONENT,
+        "edit.ungroup" => EXPLODE,
         "edit.make_unique" => UNIQUE,
-        "edit.group_bodies" => GROUP,
         "edit.imprint" => IMPRINT,
         "edit.move_out" => MOVE_OUT,
         "edit.delete_guides" => GUIDES_DELETE,
@@ -184,8 +183,8 @@ pub fn command(id: &str) -> Option<ImageSource<'static>> {
         "view.zoom_selection" => EXTENTS_SELECTION,
         "drawing.new_presentation" => PRESENTATION_ADD,
         "drawing.new_sheet" => SHEET_ADD,
-        "drawing.make_composition" => COMPOSITION,
-        "drawing.explode" => EXPLODE,
+        "drawing.group" => COMPOSITION,
+        "drawing.ungroup" => EXPLODE,
         "drawing.make_unique" => UNIQUE,
         "drawing.add_view" => VIEW_ADD,
         "drawing.project_view" => VIEW_PROJECT,

@@ -379,7 +379,7 @@ mod tests {
                     .created[0],
             );
         }
-        e.apply(Operation::MakeAssembly { context: root, entities: vec![ids[0]], name: Some("Caisson".into()) }).unwrap();
+        e.apply(Operation::Group { context: root, entities: vec![ids[0]], name: Some("Caisson".into()) }).unwrap();
         let all = Shelves::of(e.document(), &Matcher::default());
         assert_eq!((all.parts.used.len(), all.assemblies.used.len()), (2, 1), "a tab each");
         assert!(all.parts.used.iter().all(|(id, _)| e.document().part(*id).is_ok()));

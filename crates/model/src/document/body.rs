@@ -1,4 +1,4 @@
-//! A part's bodies and their definitions: a sign, a solid or a group of bodies — a node when an
+//! A part's bodies and their definitions: a sign, a solid or a composition — a node when an
 //! operator rounds it (docs/model/bodies.md, docs/decisions/0042-body-nodes-operators.md).
 
 use std::collections::BTreeSet;
@@ -25,7 +25,7 @@ pub enum Sign {
 }
 
 /// The shape of bodies of a part (docs/model/bodies.md): `solid`, in its own axes — a body's. A leaf holds its
-/// shape (a free one, or built from its profile); a group (docs/model/bodies.md#body-groups) holds bodies,
+/// shape (a free one, or built from its profile); a composition (docs/model/bodies.md#compositions) holds bodies,
 /// `solid` then only their result cached: `(∪ positive children) − (∪ negative children)`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct BodyDef {
@@ -42,15 +42,15 @@ pub struct BodyDef {
     #[serde(with = "crate::io::file::solid")]
     pub solid: Arc<Solid>,
     /// The profile `solid` is built from (docs/tools/prism.md), in its axes: the solid is then its
-    /// cache. None for a free shape (imported, a boolean's result, stretched askew) and a group.
+    /// cache. None for a free shape (imported, a boolean's result, stretched askew) and a composition.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub profile: Option<crate::BodyProfile>,
     #[serde(default)]
     pub source: BodySource,
-    /// The bodies a group is made of, placed in its axes; none for a leaf.
+    /// The bodies a composition is made of, placed in its axes; none for a leaf.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub group: Option<BodyGroup>,
-    /// A free shape flattened from a group (docs/model/bodies.md#flattening): the names its
+    pub composition: Option<BodyComposition>,
+    /// A free shape flattened from a composition (docs/model/bodies.md#flattening): the names its
     /// faces had, for a node above to find its edges again; held only for the solid whose
     /// fingerprint is `kept_faces_of` ([`BodyDef::face_map`]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -76,7 +76,7 @@ impl BodyDef {
             solid,
             profile: None,
             source: BodySource::Local,
-            group: None,
+            composition: None,
             kept_faces: Vec::new(),
             kept_faces_of: 0,
             imprint: None,
@@ -84,30 +84,30 @@ impl BodyDef {
         }
     }
 
-    /// A group of `children`, `solid` their result, `failed` those whose boolean failed.
-    pub fn group(id: Id, solid: Arc<Solid>, children: Vec<Body>, failed: BTreeSet<Id>) -> Self {
-        BodyDef { group: Some(BodyGroup::plain(children, failed)), ..BodyDef::new(id, solid) }
+    /// A composition of `children`, `solid` their result, `failed` those whose boolean failed.
+    pub fn composition(id: Id, solid: Arc<Solid>, children: Vec<Body>, failed: BTreeSet<Id>) -> Self {
+        BodyDef { composition: Some(BodyComposition::plain(children, failed)), ..BodyDef::new(id, solid) }
     }
 
-    /// The bodies of a group, none for a leaf.
+    /// The bodies of a composition, none for a leaf.
     pub fn children(&self) -> &[Body] {
-        self.group.as_ref().map_or(&[], |g| &g.children)
+        self.composition.as_ref().map_or(&[], |g| &g.children)
     }
 
-    pub fn is_group(&self) -> bool {
-        self.group.is_some()
+    pub fn is_composition(&self) -> bool {
+        self.composition.is_some()
     }
 
-    /// Its group's face map, or those a flattened group kept, when it is that of its solid as
+    /// Its composition's face map, or those a flattened composition kept, when it is that of its solid as
     /// it is (docs/decisions/0042-body-nodes-operators.md).
     pub fn face_map(&self) -> Option<&skraft_kernel::names::FaceMap> {
-        let (faces, of) = self.group.as_ref().map_or((&self.kept_faces, self.kept_faces_of), |g| (&g.faces, g.faces_of));
+        let (faces, of) = self.composition.as_ref().map_or((&self.kept_faces, self.kept_faces_of), |g| (&g.faces, g.faces_of));
         (!faces.is_empty() && of == skraft_kernel::names::fingerprint(self.solid.record())).then_some(faces)
     }
 
     /// Its node's operation, when it is a body node (docs/decisions/0042-body-nodes-operators.md).
     pub fn op(&self) -> Option<&skraft_kernel::names::NodeOp> {
-        self.group.as_ref().and_then(|g| g.op.as_ref())
+        self.composition.as_ref().and_then(|g| g.op.as_ref())
     }
 
     /// What it is, which its automatic name and its icon tell.
@@ -118,7 +118,7 @@ impl BodyDef {
                 Blend::Round => Nature::Round,
                 Blend::Chamfer => Nature::Chamfer,
             },
-            _ if self.is_group() => Nature::Group,
+            _ if self.is_composition() => Nature::Composition,
             (_, Some(f)) if f.is_turned() => Nature::Revolution,
             (_, Some(_)) => Nature::Extrusion,
             (_, None) => Nature::Solid,
@@ -134,14 +134,14 @@ impl BodyDef {
     }
 }
 
-/// What a body definition is (docs/model/bodies.md#body-names): a group, a body of a profile extruded or
+/// What a body definition is (docs/model/bodies.md#body-names): a composition, a body of a profile extruded or
 /// turned, else a free solid.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Nature {
     Extrusion,
     Revolution,
     Solid,
-    Group,
+    Composition,
     /// A body node rounding edges of its children's result.
     Round,
     /// A body node chamfering them.
@@ -155,7 +155,7 @@ impl Nature {
             Nature::Extrusion => t!("default_name.extrusion"),
             Nature::Revolution => t!("default_name.revolution"),
             Nature::Solid => t!("default_name.solid"),
-            Nature::Group => t!("default_name.group"),
+            Nature::Composition => t!("default_name.composition"),
             Nature::Round => t!("default_name.round"),
             Nature::Chamfer => t!("default_name.chamfer"),
         }
@@ -175,17 +175,17 @@ pub(crate) fn numbered_name(base: &str, first: u32, taken: impl Fn(&str) -> bool
     (first..).map(|i| format!("{base}#{i}")).find(|n| !taken(n)).unwrap_or_default()
 }
 
-/// The content of a group of bodies (docs/model/bodies.md#body-groups): its bodies, each an occurrence of a
-/// definition of the same part, placed in the group's axes. Its negatives cut its positives
-/// only. Body ids are unique in the whole part, groups included.
+/// The content of a composition (docs/model/bodies.md#compositions): its bodies, each an occurrence of a
+/// definition of the same part, placed in the composition's axes. Its negatives cut its positives
+/// only. Body ids are unique in the whole part, compositions included.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-pub struct BodyGroup {
+pub struct BodyComposition {
     pub children: Vec<Body>,
-    /// The children whose boolean failed when the group was computed (skipped).
+    /// The children whose boolean failed when the composition was computed (skipped).
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub failed: BTreeSet<Id>,
     /// What a body node does to its children's result (a round, a chamfer, of edges named in
-    /// it: docs/decisions/0042-body-nodes-operators.md); none for a plain group.
+    /// it: docs/decisions/0042-body-nodes-operators.md); none for a plain composition.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub op: Option<skraft_kernel::names::NodeOp>,
     /// Why the node last left its children's result as it was (its names lost, its size too
@@ -255,19 +255,19 @@ pub(super) fn is_zero_u64(v: &u64) -> bool {
     *v == 0
 }
 
-impl BodyGroup {
-    /// A plain group of `children`, `failed` those whose boolean failed.
-    pub fn plain(children: Vec<Body>, failed: BTreeSet<Id>) -> BodyGroup {
-        BodyGroup { children, failed, op: None, refused: None, faces: Vec::new(), faces_of: 0, raw: RawCell::default() }
+impl BodyComposition {
+    /// A plain composition of `children`, `failed` those whose boolean failed.
+    pub fn plain(children: Vec<Body>, failed: BTreeSet<Id>) -> BodyComposition {
+        BodyComposition { children, failed, op: None, refused: None, faces: Vec::new(), faces_of: 0, raw: RawCell::default() }
     }
 
     /// The face map `faces` of the solid `solid` (none: forgotten).
-    pub fn with_faces(self, solid: &Solid, faces: Option<skraft_kernel::names::FaceMap>) -> BodyGroup {
+    pub fn with_faces(self, solid: &Solid, faces: Option<skraft_kernel::names::FaceMap>) -> BodyComposition {
         match faces {
             Some(faces) if faces.len() == solid.record().faces.len() && !faces.is_empty() => {
-                BodyGroup { faces, faces_of: skraft_kernel::names::fingerprint(solid.record()), ..self }
+                BodyComposition { faces, faces_of: skraft_kernel::names::fingerprint(solid.record()), ..self }
             }
-            _ => BodyGroup { faces: Vec::new(), faces_of: 0, ..self },
+            _ => BodyComposition { faces: Vec::new(), faces_of: 0, ..self },
         }
     }
 }

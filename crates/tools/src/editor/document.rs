@@ -19,7 +19,7 @@ pub(super) enum After {
     Select,
     /// Gather what it created; the whole gathered is selected once the queue is empty.
     Collect,
-    /// A batch at parent assemblies (« Éclater » under « Pièces », docs/tools/selection.md):
+    /// A batch at parent assemblies (« Dégrouper » under « Pièces », docs/tools/selection.md):
     /// what it created and is still there selected by its paths.
     SelectDeep,
     /// A paste done in place: select what it made, then carry it from this point (world) at
@@ -34,7 +34,7 @@ pub(super) enum After {
     Card {
         ask_name: Option<bool>,
     },
-    /// Select what it created, and offer to name it by a toast: the assembly or the group of
+    /// Select what it created, and offer to name it by a toast: the assembly or the composition of
     /// bodies just made (docs/tools/quick-tools.md#naming-what-was-just-made).
     SelectNamed,
     /// One operation of « Rendre unique »: what it gave its own definition gathered, offered to
@@ -123,7 +123,7 @@ impl Editor {
             }
             _ => None,
         };
-        // « Créer un assemblage » under « Pièces »: what it made selected by its path.
+        // « Grouper » under « Pièces »: what it made selected by its path.
         let deep_parent = match (&op, after) {
             (Operation::At { parent, .. }, After::SelectNamed) => Some(parent.clone()),
             _ => None,
@@ -719,7 +719,7 @@ impl Editor {
         self.made_unique.clear();
         self.context.clear();
         self.open_part = None;
-        self.open_group.clear();
+        self.open_composition.clear();
         self.clear_selection();
         self.tool.reset();
         self.after_change();
@@ -736,19 +736,19 @@ impl Editor {
         while !self.context.is_empty() && doc.context_of(&self.context).is_err() {
             self.context.pop();
             self.open_part = None;
-            self.open_group.clear();
+            self.open_composition.clear();
         }
         let ctx = doc.context_of(&self.context).unwrap_or(doc.root());
         let open = self.open_part.and_then(|id| doc.resolve_part(&EntityPath::new(self.context.clone(), id)).ok());
         if open.is_none() {
             self.open_part = None;
         }
-        // A group open no longer there (undone, ungrouped): closed, up to what still is.
-        while !self.open_group.is_empty() && self.open_part_path().is_none_or(|p| doc.resolve_container(&p).is_err()) {
-            self.open_group.pop();
+        // A composition open no longer there (undone, ungrouped): closed, up to what still is.
+        while !self.open_composition.is_empty() && self.open_part_path().is_none_or(|p| doc.resolve_container(&p).is_err()) {
+            self.open_composition.pop();
         }
         if self.open_part.is_none() {
-            self.open_group.clear();
+            self.open_composition.clear();
         }
         // The guides of the active context stay selected while they are shown.
         let guide_component = match &open {

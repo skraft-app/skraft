@@ -40,7 +40,7 @@ fn materials_paint_parts_assemblies_and_faces() {
     assert_eq!(h.document().part(part_a).unwrap().finish, Some(oak));
 
     // An assembly painted paints every part below it, one painted too; it has none itself.
-    let asm = h.apply(Operation::MakeAssembly { context: root, entities: vec![a, b], name: None }).unwrap().created[0];
+    let asm = h.apply(Operation::Group { context: root, entities: vec![a, b], name: None }).unwrap().created[0];
     h.apply(paint(vec![EntityPath::root(asm)], Some(walnut), Scope::All)).unwrap();
     assert_eq!((placed(&h, a), placed(&h, b)), (Some(walnut), Some(walnut)));
 
@@ -235,7 +235,7 @@ fn painting_only_these_copies_makes_their_parts_unique() {
     let root = h.document().root();
     let a = add(&mut h, cube(DVec3::ZERO, 10.0));
     let b = add(&mut h, cube(DVec3::new(20.0, 0.0, 0.0), 10.0));
-    let asm = h.apply(Operation::MakeAssembly { context: root, entities: vec![a, b], name: None }).unwrap().created[0];
+    let asm = h.apply(Operation::Group { context: root, entities: vec![a, b], name: None }).unwrap().created[0];
     let t = DAffine3::from_translation(DVec3::Y * 50.0);
     let copy = h.apply(Operation::Duplicate { context: root, entities: vec![asm], transform: t }).unwrap().created[0];
     let oak = h
@@ -454,7 +454,7 @@ fn materials_are_counted_per_placed_part_and_purged_when_nothing_refers_to_them(
     let part =
         h.apply(Operation::AddPrimitive { context: root, primitive, placement: DAffine3::IDENTITY, material: Some(oak) }).unwrap().created
             [0];
-    let assembly = h.apply(Operation::MakeAssembly { context: root, entities: vec![part], name: Some("A".into()) }).unwrap().created[0];
+    let assembly = h.apply(Operation::Group { context: root, entities: vec![part], name: Some("A".into()) }).unwrap().created[0];
     let definition = h.document().root_assembly().occurrence(assembly).unwrap().component;
     h.apply(Operation::PlaceOccurrence { context: root, component: definition, transform: DAffine3::IDENTITY }).unwrap();
     let counts = h.document().material_counts();

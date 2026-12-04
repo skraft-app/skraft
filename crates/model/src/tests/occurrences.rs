@@ -102,12 +102,12 @@ fn unused_parts_stay_until_purged() {
 }
 
 #[test]
-fn assemblies_make_explode_and_share() {
+fn assemblies_group_ungroup_and_share() {
     let mut h = History::new(Document::new());
     let root = h.document().root();
     let a = add(&mut h, cube(DVec3::ZERO, 10.0));
     let b = add(&mut h, cube(DVec3::new(20.0, 0.0, 0.0), 10.0));
-    let g = h.apply(Operation::MakeAssembly { context: root, entities: vec![a, b], name: None }).unwrap().created[0];
+    let g = h.apply(Operation::Group { context: root, entities: vec![a, b], name: None }).unwrap().created[0];
     let doc = h.document();
     assert_eq!(doc.root_assembly().occurrences().len(), 1);
     let asm = occ(doc, &EntityPath::root(g)).component;
@@ -135,15 +135,15 @@ fn assemblies_make_explode_and_share() {
     assert_eq!(h.document().component(own).unwrap().name, "Assemblage#2");
     assert_eq!(h.document().components().filter(|c| c.is_part()).count(), 2);
 
-    // Exploding puts its occurrences in place, the assembly's transform composed; the
+    // Ungrouping puts its occurrences in place, the assembly's transform composed; the
     // assembly stays, unused.
-    let out = h.apply(Operation::Explode { context: root, occurrence: g }).unwrap();
+    let out = h.apply(Operation::Ungroup { context: root, occurrence: g }).unwrap();
     assert_eq!(out.created.len(), 2);
     assert!(h.document().component(own).is_ok() && !h.document().counts_in_model().contains_key(&own));
     let xs: Vec<f64> = out.created.iter().map(|id| world_bounds(h.document(), &EntityPath::root(*id)).0.x).collect();
     assert!(xs.iter().zip([100.0, 120.0]).all(|(x, e)| (x - e).abs() < 1e-9), "{xs:?}");
-    // A part's occurrence is not exploded.
-    assert!(h.apply(Operation::Explode { context: root, occurrence: out.created[0] }).is_err());
+    // A part's occurrence is not ungrouped.
+    assert!(h.apply(Operation::Ungroup { context: root, occurrence: out.created[0] }).is_err());
     // No assembly inside itself.
     assert!(matches!(
         h.apply(Operation::PlaceOccurrence { context: asm, component: asm, transform: DAffine3::IDENTITY }),
@@ -209,7 +209,7 @@ fn only_this_one_makes_the_way_to_it_unique() {
         .apply(Operation::Duplicate { context: root, entities: vec![shelf], transform: DAffine3::from_translation(DVec3::Y * 1000.0) })
         .unwrap()
         .created[0];
-    let cab = h.apply(Operation::MakeAssembly { context: root, entities: vec![shelf], name: Some("Caisson".into()) }).unwrap().created[0];
+    let cab = h.apply(Operation::Group { context: root, entities: vec![shelf], name: Some("Caisson".into()) }).unwrap().created[0];
     let cab2 = h
         .apply(Operation::Duplicate { context: root, entities: vec![cab], transform: DAffine3::from_translation(DVec3::X * 1000.0) })
         .unwrap()
@@ -259,7 +259,7 @@ fn occurrences_hide_and_show() {
     let a = add(&mut h, cube(DVec3::ZERO, 10.0));
     let b = add(&mut h, cube(DVec3::new(20.0, 0.0, 0.0), 10.0));
     let c = add(&mut h, cube(DVec3::new(40.0, 0.0, 0.0), 10.0));
-    let asm = h.apply(Operation::MakeAssembly { context: root, entities: vec![a, b], name: None }).unwrap().created[0];
+    let asm = h.apply(Operation::Group { context: root, entities: vec![a, b], name: None }).unwrap().created[0];
     let hidden_at = |h: &History, o: Id| h.document().placed_parts().into_iter().find(|p| p.path.entity == o).unwrap().hidden_at;
     assert_eq!(hidden_at(&h, a), None);
 
@@ -275,9 +275,9 @@ fn occurrences_hide_and_show() {
     assert_eq!(&Document::from_json(&json).unwrap(), h.document());
     assert_eq!(json.matches("\"hidden\":true").count(), 2);
 
-    // Exploded, a hidden assembly leaves its content hidden.
+    // Ungrouped, a hidden assembly leaves its content hidden.
     let mut x = h.clone();
-    let out = x.apply(Operation::Explode { context: root, occurrence: asm }).unwrap();
+    let out = x.apply(Operation::Ungroup { context: root, occurrence: asm }).unwrap();
     assert!(out.created.iter().all(|id| x.document().root_assembly().occurrence(*id).unwrap().hidden));
 
     // Shown again one by one, or all at once; undone in one step.
@@ -331,7 +331,7 @@ fn placed_changes_skip_only_what_is_shared() {
     let a = add(&mut h, cube(DVec3::ZERO, 100.0));
     let b = add(&mut h, cube(DVec3::X * 300.0, 100.0));
     let root = h.document().root();
-    let asm = h.apply(Operation::MakeAssembly { context: root, entities: vec![a], name: None }).unwrap().created[0];
+    let asm = h.apply(Operation::Group { context: root, entities: vec![a], name: None }).unwrap().created[0];
     h.apply(Operation::Duplicate { context: root, entities: vec![asm], transform: DAffine3::from_translation(DVec3::Y * 300.0) }).unwrap();
     let before = h.document().clone();
     let component = before.resolve(&EntityPath::root(asm)).unwrap().component;
@@ -427,9 +427,9 @@ fn placements_are_counted_over_the_distinct_assemblies() {
     h.apply(Operation::Array { context: root, entities: vec![a], step, count: 4 }).unwrap();
     let c = add(&mut h, cube(DVec3::X * 40.0, 10.0));
     h.apply(Operation::Array { context: root, entities: vec![b], step, count: 2 }).unwrap();
-    let inner = h.apply(Operation::MakeAssembly { context: root, entities: vec![a, c], name: None }).unwrap().created[0];
+    let inner = h.apply(Operation::Group { context: root, entities: vec![a, c], name: None }).unwrap().created[0];
     h.apply(Operation::Duplicate { context: root, entities: vec![inner], transform: step }).unwrap();
-    let outer = h.apply(Operation::MakeAssembly { context: root, entities: vec![inner, b], name: None }).unwrap().created[0];
+    let outer = h.apply(Operation::Group { context: root, entities: vec![inner, b], name: None }).unwrap().created[0];
     h.apply(Operation::Array { context: root, entities: vec![outer], step: DAffine3::from_translation(DVec3::Z * 50.0), count: 2 })
         .unwrap();
     let doc = h.document();
@@ -446,7 +446,7 @@ fn operations_at_a_path_reach_one_copy_when_made_unique_and_batch_in_one_step() 
     let root = h.document().root();
     let a = add(&mut h, cube(DVec3::ZERO, 10.0));
     let b = add(&mut h, cube(DVec3::new(20.0, 0.0, 0.0), 10.0));
-    let g = h.apply(Operation::MakeAssembly { context: root, entities: vec![a, b], name: None }).unwrap().created[0];
+    let g = h.apply(Operation::Group { context: root, entities: vec![a, b], name: None }).unwrap().created[0];
     // A second copy of the assembly, 100 further.
     let t = DAffine3::from_translation(DVec3::new(100.0, 0.0, 0.0));
     let g2 = h.apply(Operation::Duplicate { context: root, entities: vec![g], transform: t }).unwrap().created[0];

@@ -18,7 +18,7 @@ fn library() -> (History, Id, Vec<Id>, Id, Id, Id) {
         .unwrap()
         .created[0];
     let b = add(&mut h, cube(DVec3::new(0.0, 40.0, 0.0), 5.0));
-    let g = h.apply(Operation::MakeAssembly { context: root, entities: vec![a, a2, b], name: None }).unwrap().created[0];
+    let g = h.apply(Operation::Group { context: root, entities: vec![a, a2, b], name: None }).unwrap().created[0];
     let g2 = h
         .apply(Operation::Duplicate { context: root, entities: vec![g], transform: DAffine3::from_translation(DVec3::Y * 100.0) })
         .unwrap()

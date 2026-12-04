@@ -1,4 +1,4 @@
-//! Bodies: positive and negative solids, groups, shared definitions, copies (docs/model/bodies.md).
+//! Bodies: positive and negative solids, compositions, shared definitions, copies (docs/model/bodies.md).
 
 use std::sync::Arc;
 
@@ -170,7 +170,7 @@ fn a_placed_body_keeps_its_profile_in_its_own_axes() {
 }
 
 #[test]
-fn a_union_brings_the_tool_as_a_group() {
+fn a_union_brings_the_tool_as_a_composition() {
     let mut h = History::new(Document::new());
     let (target, part, _) = drilled_board(&mut h);
     // A second drilled board, crossing the first's end, turned a quarter.
@@ -182,7 +182,7 @@ fn a_union_brings_the_tool_as_a_group() {
     assert_eq!((p.positives().count(), p.negatives().count()), (2, 0));
     assert!(p.failed.is_empty(), "{:?}", p.failed);
     assert_eq!(p.pieces(), 1);
-    // The target's bodies grouped first, its hole with them; the tool, a group of its blank and
+    // The target's bodies grouped first, its hole with them; the tool, a composition of its blank and
     // its hole, in the target's axes.
     assert_eq!(p.def_of(&p.bodies[0]).children().len(), 2);
     let group = p.positives().nth(1).unwrap();
@@ -206,11 +206,11 @@ fn a_union_keeps_the_target_s_machinings_off_the_tools() {
     let p = h.document().part(part).unwrap();
     let whole = 200.0 * 50.0 * 18.0 - std::f64::consts::PI * 16.0 * 18.0 + 20.0 * 20.0 * 30.0;
     assert!((volume(h.document(), part) - whole).abs() < 1e-3, "{}", volume(h.document(), part));
-    // The board's bodies a group of their own, the first body; the block beside it.
+    // The board's bodies a composition of their own, the first body; the block beside it.
     let group = &p.bodies[0];
-    assert!(p.def_of(group).is_group() && group.sign == Sign::Positive);
+    assert!(p.def_of(group).is_composition() && group.sign == Sign::Positive);
     assert!(p.def_of(group).children().iter().any(|c| c.id == hole));
-    assert!(!p.def_of(&p.bodies[1]).is_group());
+    assert!(!p.def_of(&p.bodies[1]).is_composition());
     let named = p.def_of(group).name.clone();
     assert!(named.contains('#'), "{named}");
     // A second union: no machining at the top level now, nothing grouped again.
@@ -218,11 +218,11 @@ fn a_union_keeps_the_target_s_machinings_off_the_tools() {
     h.apply(Operation::boolean(target, EntityPath::root(other), Boolean::Union, Scope::All)).unwrap();
     let p = h.document().part(part).unwrap();
     assert_eq!(p.bodies.len(), 3);
-    assert_eq!(p.defs.iter().filter(|d| d.is_group()).count(), 1);
+    assert_eq!(p.defs.iter().filter(|d| d.is_composition()).count(), 1);
     // Undone: the board as it was, its hole at the top level.
     assert!(h.undo() && h.undo() && h.undo());
     let p = h.document().part(part).unwrap();
-    assert!(p.body(hole).is_some() && p.defs.iter().all(|d| !d.is_group()));
+    assert!(p.body(hole).is_some() && p.defs.iter().all(|d| !d.is_composition()));
 }
 
 /// A board with a block on it drilled through by a drill longer than it, down into the board,
@@ -255,16 +255,16 @@ fn a_union_s_tool_machinings_cut_the_tool_only_until_ungrouped() {
     let out = h.apply(Operation::UngroupBodies { target: target.clone(), bodies: vec![group], scope: Scope::All }).unwrap();
     assert_eq!(out.bodies.len(), 2);
     let p = h.document().part(part).unwrap();
-    assert!(p.defs.iter().all(|d| !d.is_group()), "the group's definition dropped");
+    assert!(p.defs.iter().all(|d| !d.is_composition()), "the group's definition dropped");
     assert_eq!((p.positives().count(), p.negatives().count()), (2, 1));
     assert!((volume(h.document(), part) - (whole - hole(33.0))).abs() < 1e-3, "{}", volume(h.document(), part));
-    // Grouped again: the drill's reach is the group's once more.
+    // Grouped again: the drill's reach is the composition's once more.
     let ids: Vec<Id> = out.bodies.clone();
     let out = h.apply(Operation::GroupBodies { target: target.clone(), bodies: ids, scope: Scope::All }).unwrap();
     assert_eq!(out.bodies.len(), 1);
     assert!((volume(h.document(), part) - (whole - hole(20.0))).abs() < 1e-3, "{}", volume(h.document(), part));
     assert!(h.undo() && h.undo());
-    assert!(h.document().part(part).unwrap().def_of(h.document().part(part).unwrap().positives().nth(1).unwrap()).is_group());
+    assert!(h.document().part(part).unwrap().def_of(h.document().part(part).unwrap().positives().nth(1).unwrap()).is_composition());
 }
 
 #[test]
@@ -296,13 +296,13 @@ fn negatives_grouped_make_a_compound_machining() {
     h.apply(Operation::ArrayBodies { target: target.clone(), bodies: vec![group.id], step, count: 2, scope: Scope::All }).unwrap();
     let p = h.document().part(part).unwrap();
     assert_eq!(p.negatives().count(), 3);
-    assert_eq!(p.defs.iter().filter(|d| d.is_group()).count(), 1);
+    assert_eq!(p.defs.iter().filter(|d| d.is_composition()).count(), 1);
     assert_eq!(p.copies_of(group.def), 3);
     // Made unique: a definition of its own, its children too.
     let first = p.negatives().next().unwrap().id;
     h.apply(Operation::MakeBodiesUnique { target: target.clone(), bodies: vec![first], scope: Scope::All }).unwrap();
     let p = h.document().part(part).unwrap();
-    let groups: Vec<&BodyDef> = p.defs.iter().filter(|d| d.is_group()).collect();
+    let groups: Vec<&BodyDef> = p.defs.iter().filter(|d| d.is_composition()).collect();
     assert_eq!(groups.len(), 2);
     let ids = |d: &BodyDef| d.children().iter().map(|c| c.id).collect::<Vec<_>>();
     assert!(ids(groups[0]).iter().all(|id| !ids(groups[1]).contains(id)));
@@ -315,7 +315,7 @@ fn negatives_grouped_make_a_compound_machining() {
 }
 
 #[test]
-fn a_negative_group_sparing_material_is_not_flattened() {
+fn a_negative_composition_sparing_material_is_not_flattened() {
     let mut h = History::new(Document::new());
     let board = add(&mut h, Primitive::Box { origin: DVec3::ZERO, size: DVec3::new(200.0, 50.0, 18.0) });
     // A tool that spares material: a pocket with an island (a drilled block, subtracted).
@@ -326,9 +326,9 @@ fn a_negative_group_sparing_material_is_not_flattened() {
     h.apply(Operation::boolean(target.clone(), EntityPath::root(pocket), Boolean::Difference, Scope::All)).unwrap();
     let part = h.document().resolve_part(&target).unwrap().0;
     let p = h.document().part(part).unwrap();
-    // The tool, a negative group of its bodies: still editable.
+    // The tool, a negative composition of its bodies: still editable.
     let group = p.negatives().next().unwrap().clone();
-    assert!(p.def_of(&group).is_group());
+    assert!(p.def_of(&group).is_composition());
     assert_eq!(p.def_of(&group).children().len(), 2);
     let blank = p.positives().next().unwrap().id;
     // The pocket, 8 deep, around a 10 × 10 island left standing.
@@ -353,14 +353,14 @@ fn a_negative_group_sparing_material_is_not_flattened() {
 }
 
 #[test]
-fn a_stretch_goes_through_groups() {
+fn a_stretch_goes_through_compositions() {
     let (mut h, part, target) = board_and_drilled_block();
     // Across the block (x 50..80) at x = 70: the block 30 longer, its hole (at 65) left where it
     // is; the board too, 230 long.
     let op = stretch_x(h.document(), &target, 70.0, 30.0, Scope::All);
     h.apply(op).unwrap();
     let p = h.document().part(part).unwrap();
-    let group = p.positives().find(|b| p.def_of(b).is_group()).unwrap();
+    let group = p.positives().find(|b| p.def_of(b).is_composition()).unwrap();
     let def = p.def_of(group);
     let block = def.children().iter().find(|c| c.sign == Sign::Positive).unwrap();
     let (lo, hi) = p.solid_of(block).vertex_bounds().unwrap();
@@ -377,19 +377,19 @@ fn a_stretch_goes_through_groups() {
 }
 
 #[test]
-fn a_file_with_a_group_holding_itself_is_refused() {
+fn a_file_with_a_composition_holding_itself_is_refused() {
     let (h, part, _) = board_and_drilled_block();
     let p = h.document().part(part).unwrap();
-    let group = p.defs.iter().find(|d| d.is_group()).unwrap();
+    let group = p.defs.iter().find(|d| d.is_composition()).unwrap();
     let json = h.document().to_json().unwrap();
-    // A child of the group made an occurrence of the group itself.
+    // A child of the composition made an occurrence of the composition itself.
     let child = group.children()[0].def;
     let mut v: serde_json::Value = serde_json::from_str(&json).unwrap();
     fn repoint(v: &mut serde_json::Value, group: u64, from: u64) {
         match v {
             serde_json::Value::Object(m) => {
                 if m.get("id").and_then(|i| i.as_u64()) == Some(group)
-                    && let Some(children) = m.get_mut("group").and_then(|g| g.get_mut("children")).and_then(|c| c.as_array_mut())
+                    && let Some(children) = m.get_mut("composition").and_then(|g| g.get_mut("children")).and_then(|c| c.as_array_mut())
                 {
                     for c in children {
                         if c.get("def").and_then(|d| d.as_u64()) == Some(from) {
@@ -552,8 +552,8 @@ fn a_union_s_bodies_share_their_copied_definitions() {
     let target = EntityPath::root(target);
     h.apply(Operation::boolean(target.clone(), tool_path, Boolean::Union, Scope::All)).unwrap();
     let (_, p, _) = h.document().resolve_part(&target).unwrap();
-    // In the tool's group.
-    let group = p.positives().find(|b| p.def_of(b).is_group()).unwrap();
+    // In the tool's composition.
+    let group = p.positives().find(|b| p.def_of(b).is_composition()).unwrap();
     let holes: Vec<&Body> = p.def_of(group).children().iter().filter(|c| c.sign == Sign::Negative).collect();
     assert_eq!(holes.len(), 2);
     assert_eq!(holes[0].def, holes[1].def, "still copies of one definition");

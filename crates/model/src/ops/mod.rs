@@ -64,13 +64,13 @@ pub struct Outcome {
     pub relocated: Vec<(Vec<Id>, Vec<Id>)>,
     /// The sheet added (docs/ui/drawing.md).
     pub sheet: Option<Id>,
-    /// The element added to a sheet or a composition, or the occurrence a group became.
+    /// The element added to a sheet or a composition, or the occurrence a composition became.
     pub element: Option<Id>,
     /// The presentation added.
     pub presentation: Option<Id>,
     /// The composition an occurrence was given.
     pub composition: Option<Id>,
-    /// The elements an occurrence exploded into.
+    /// The elements an occurrence was ungrouped into.
     pub elements: Vec<Id>,
     /// What the linked bodies did after it (docs/decisions/0055-linked-bodies-through-imprints.md).
     pub links: crate::Followed,
@@ -84,7 +84,7 @@ pub enum Warning {
     /// Properties pasted or imported renamed, old → new: here, their key was defined otherwise
     /// (docs/model/properties.md).
     PropsRenamed(Vec<(String, String)>),
-    /// Bodies moved in the tree (decision 0044): the shared groups made unique on the way, the
+    /// Bodies moved in the tree (decision 0044): the shared compositions made unique on the way, the
     /// nodes left in error (their edges on a body gone), by name.
     Moved { made_unique: Vec<String>, in_error: Vec<String> },
     /// Sources not put back: their links ask for places `gap` apart

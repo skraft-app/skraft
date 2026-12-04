@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use skraft_i18n::t;
 
 use super::{
-    Border, Composition, Container, Drawing, Element, ElementKind, Look, Occurrence, Paper, Place, Presentation, Projection, Sheet,
+    Border, Container, Drawing, Element, ElementComposition, ElementKind, Look, Occurrence, Paper, Place, Presentation, Projection, Sheet,
     Subject, View, ViewKind,
 };
 use crate::document::{name_base, numbered_name};
@@ -401,7 +401,7 @@ impl Document {
     /// The elements `ids` — one container's — gathered into a new composition placed where they
     /// are, with the views and dimensions tied to them. « Composition#n » unless named. Gives
     /// the occurrence.
-    pub(crate) fn make_composition(&mut self, ids: &[Id], name: Option<&str>) -> Result<Id> {
+    pub(crate) fn group_elements(&mut self, ids: &[Id], name: Option<&str>) -> Result<Id> {
         let first = *ids.first().ok_or(Error::Invalid(Refusal::BadElement))?;
         let container = self.drawing.container_of(first).ok_or(Error::NotFound(first))?;
         let members = self.families(container, ids)?;
@@ -436,7 +436,7 @@ impl Document {
         }
         d.compositions.insert(
             composition,
-            Composition { id: composition, name: composition_name, named: name.is_some(), elements: taken, source: None },
+            ElementComposition { id: composition, name: composition_name, named: name.is_some(), elements: taken, source: None },
         );
         Ok(occurrence)
     }
@@ -449,7 +449,7 @@ impl Document {
     }
 
     /// Occurrence `id` and its composition, with its container.
-    fn occurrence(&self, id: Id) -> Result<(Container, &Element, &Occurrence, &Composition)> {
+    fn occurrence(&self, id: Id) -> Result<(Container, &Element, &Occurrence, &ElementComposition)> {
         let container = self.drawing.container_of(id).ok_or(Error::NotFound(id))?;
         let e = self.drawing.element(id).ok_or(Error::NotFound(id))?;
         let i = e.kind.occurrence().ok_or(Error::Invalid(Refusal::BadElement))?;
@@ -459,7 +459,7 @@ impl Document {
 
     /// An occurrence replaced by copies of what its composition holds, where it shows them. Refused
     /// when turned over what has no rotation of its own. Gives the copies.
-    pub(crate) fn explode_occurrence(&mut self, id: Id) -> Result<Vec<Id>> {
+    pub(crate) fn ungroup_occurrence(&mut self, id: Id) -> Result<Vec<Id>> {
         let (container, e, i, b) = self.occurrence(id)?;
         let (hidden, locked, rotation) = (e.hidden, e.locked, i.place.rotation);
         if rotation != 0.0 && b.elements.iter().any(|x| !x.kind.turns()) {
@@ -495,7 +495,7 @@ impl Document {
         let new = self.fresh_id();
         let name = self.free_composition_name(&name, None);
         let d = self.drawing_mut();
-        d.compositions.insert(new, Composition { id: new, name, named, elements: copies, source: None });
+        d.compositions.insert(new, ElementComposition { id: new, name, named, elements: copies, source: None });
         if let Some(ElementKind::Occurrence(i)) = d.element_mut(id).map(|e| &mut e.kind) {
             i.composition = new;
         }

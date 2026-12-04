@@ -679,12 +679,12 @@ pub struct Cx<'a> {
     pub context_transform: DAffine3,
     /// The part open in the context, by its occurrence there (docs/model/opening-a-part.md).
     pub open_part: Option<Id>,
-    /// The group of bodies open in the open part (docs/model/bodies.md#body-groups): the bodies leading
+    /// The composition open in the open part (docs/model/bodies.md#compositions): the bodies leading
     /// to it; empty, the part itself.
-    pub open_group: &'a [Id],
+    pub open_composition: &'a [Id],
     /// The open part's axes in the context's (identity without one): its guides' frame.
     pub part_in_context: DAffine3,
-    /// The axes of what is open in the context's — the open part's, or its group's (identity
+    /// The axes of what is open in the context's — the open part's, or its composition's (identity
     /// without one): tools draw and infer in these axes (docs/model/data-model.md), see [`Cx::axes`].
     pub axes_in_context: DAffine3,
     /// The open part's recipe, while its machinings are shown: the selection is machinings
@@ -770,7 +770,7 @@ impl Cx<'_> {
 
     /// The open part's occurrence path.
     pub fn open_part_path(&self) -> Option<EntityPath> {
-        self.open_part.map(|id| EntityPath::new(self.context.to_vec(), id).in_group(self.open_group.to_vec()))
+        self.open_part.map(|id| EntityPath::new(self.context.to_vec(), id).in_composition(self.open_composition.to_vec()))
     }
 
     /// Are the open part's blanks and machinings shown (the selection being its bodies)?
@@ -814,12 +814,12 @@ impl Cx<'_> {
         part.body(id).filter(|b| part.profile_of(b).is_some()).map(|b| b.id)
     }
 
-    /// The group of bodies of the open part (or group) under `px`, while they are shown: what a
-    /// double-click opens (docs/model/bodies.md#body-groups).
-    pub fn group_body_at(&self, px: DVec2) -> Option<Id> {
+    /// The composition of the open part (or composition) under `px`, while they are shown: what a
+    /// double-click opens (docs/model/bodies.md#compositions).
+    pub fn composition_body_at(&self, px: DVec2) -> Option<Id> {
         let id = self.pick_body(px)?;
         let (_, part, _) = self.doc.resolve_container(&self.open_part_path()?).ok()?;
-        part.body(id).filter(|b| part.def_of(b).is_group()).map(|b| b.id)
+        part.body(id).filter(|b| part.def_of(b).is_composition()).map(|b| b.id)
     }
 
     /// The occurrences from the root to the component guides are drawn in now: the open
@@ -1076,7 +1076,7 @@ impl Cx<'_> {
     /// context — and its axes to world.
     pub fn guide_owner(&self) -> (Id, DAffine3) {
         let part = self.open_part_path().and_then(|p| self.doc.resolve(&p).ok()).map(|o| o.component);
-        // Its guides stay the part's, in its axes, a group open or not.
+        // Its guides stay the part's, in its axes, a composition open or not.
         match part {
             Some(part) => (part, self.context_transform * self.part_in_context),
             None => (self.context_def, self.axes()),
@@ -1452,7 +1452,7 @@ pub trait Tool {
     }
     /// Is an operation under way (Esc cancels it rather than clearing the selection)?
     fn busy(&self) -> bool;
-    /// The body of the part (or group) open whose profile the tool edits, if any.
+    /// The body of the part (or composition) open whose profile the tool edits, if any.
     fn profile_body(&self, _cx: &Cx<'_>) -> Option<Id> {
         None
     }

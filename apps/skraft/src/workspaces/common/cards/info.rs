@@ -119,7 +119,7 @@ fn dims(lo: DVec3, hi: DVec3, units: &Units) -> String {
 }
 
 /// What is selected: an occurrence (a part, an assembly), a guide; a part open, a body or a
-/// group of its bodies, in it or in the group open (docs/model/bodies.md) — nothing shown for the part itself,
+/// composition of its bodies, in it or in the composition open (docs/model/bodies.md) — nothing shown for the part itself,
 /// the selection empty.
 pub fn info(ui: &mut egui::Ui, editor: &Editor, name: &str, actions: &mut Vec<Action>) {
     let doc = editor.document();
@@ -471,7 +471,7 @@ fn guide_info(ui: &mut egui::Ui, doc: &Document, component: Id, g: &skraft_model
     props::section(ui, doc, &PropTarget::Guide { component, guide: g.id }, t!("panel.properties.title"), actions);
 }
 
-/// The profile of the body `k` of `p` (the open part, or the group open in it), being edited:
+/// The profile of the body `k` of `p` (the open part, or the composition open in it), being edited:
 /// its body, how it is swept, its corners.
 fn profile_info(ui: &mut egui::Ui, p: &skraft_model::Part, k: usize) {
     let b = &p.bodies[k];
@@ -489,7 +489,7 @@ fn profile_info(ui: &mut egui::Ui, p: &skraft_model::Part, k: usize) {
     });
 }
 
-/// The body `k` of `p` (the open part, or the group open in it, docs/model/bodies.md): a body or a group, its
+/// The body `k` of `p` (the open part, or the composition open in it, docs/model/bodies.md): a body or a composition, its
 /// name as the navigator gives it — its definition's, edited here —, blank or machining (its
 /// sign toggled in the navigator), failed or not, its solid's size, how many bodies share its
 /// definition.
@@ -503,7 +503,7 @@ fn body_info(ui: &mut egui::Ui, editor: &Editor, part: Id, p: &skraft_model::Par
         ui.label(match def.nature() {
             Nature::Round => t!("default_name.round"),
             Nature::Chamfer => t!("default_name.chamfer"),
-            _ if def.is_group() => t!("panel.entity_info.type_group"),
+            _ if def.is_composition() => t!("panel.entity_info.type_composition"),
             _ => t!("panel.entity_info.type_body"),
         });
         ui.end_row();

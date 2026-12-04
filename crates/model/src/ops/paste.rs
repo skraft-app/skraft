@@ -153,7 +153,7 @@ impl Document {
         Ok(Outcome { bodies: created, ..Outcome::default() })
     }
 
-    /// Copies of `bodies` moved by `t`, and of the definitions `defs` they use through groups,
+    /// Copies of `bodies` moved by `t`, and of the definitions `defs` they use through compositions,
     /// all with fresh ids — bodies sharing a definition still share its copy: what another part
     /// receives.
     pub(super) fn copies_of_bodies(&mut self, defs: &[BodyDef], bodies: &[Body], t: &DAffine3) -> (Vec<BodyDef>, Vec<Body>) {
@@ -165,7 +165,7 @@ impl Document {
             // In another part it is a shape of its own: its link stays with the body it was, and
             // an imprint is no longer made of a body there.
             let mut copy = BodyDef { id: renamed[&d.id], source: crate::BodySource::Local, imprint: None, ..d.clone() };
-            if let Some(g) = &mut copy.group {
+            if let Some(g) = &mut copy.composition {
                 g.children.retain(|c| renamed.contains_key(&c.def));
                 g.children.iter_mut().for_each(|c| c.def = renamed[&c.def]);
             }

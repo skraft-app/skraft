@@ -108,8 +108,8 @@ impl Tool for SelectTool {
                 Some(body) => vec![Command::EditProfile(body)],
                 // On a linked body: its source, where it is changed (docs/model/bodies.md#links).
                 None if let Some(source) = cx.linked_source_at(*px) => vec![Command::SelectPath(source)],
-                // On a group of bodies: opened (docs/model/bodies.md#body-groups).
-                None if let Some(group) = cx.group_body_at(*px) => vec![Command::Enter(group)],
+                // On a composition: opened (docs/model/bodies.md#compositions).
+                None if let Some(group) = cx.composition_body_at(*px) => vec![Command::Enter(group)],
                 None => match cx.pick(*px).and_then(|h| cx.selectable(&h.path)) {
                     Some(id) => vec![Command::Enter(id)],
                     None => vec![],
@@ -400,9 +400,9 @@ mod tests {
                 made.push(out.created[0]);
             }
         }
-        let (d, inner) = doc.apply(&Operation::MakeAssembly { context: root, entities: vec![made[0], made[55]], name: None }).unwrap();
+        let (d, inner) = doc.apply(&Operation::Group { context: root, entities: vec![made[0], made[55]], name: None }).unwrap();
         let (d, outer) =
-            d.apply(&Operation::MakeAssembly { context: root, entities: vec![inner.created[0], made[9], made[90]], name: None }).unwrap();
+            d.apply(&Operation::Group { context: root, entities: vec![inner.created[0], made[9], made[90]], name: None }).unwrap();
         let outer = outer.created[0];
         doc = d
             .apply(&Operation::Duplicate { context: root, entities: vec![outer], transform: DAffine3::from_translation(DVec3::Z * 150.0) })

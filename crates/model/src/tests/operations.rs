@@ -88,13 +88,13 @@ fn samples() -> Vec<Sample> {
         },
         |h| {
             let (a, b) = board_and_pin(h);
-            Operation::MakeAssembly { context: h.document().root(), entities: vec![a, b], name: Some("Tiroir".into()) }
+            Operation::Group { context: h.document().root(), entities: vec![a, b], name: Some("Tiroir".into()) }
         },
         |h| {
             let root = h.document().root();
             let (a, b) = board_and_pin(h);
-            let drawer = h.apply(Operation::MakeAssembly { context: root, entities: vec![a, b], name: None }).unwrap().created[0];
-            Operation::Explode { context: root, occurrence: drawer }
+            let drawer = h.apply(Operation::Group { context: root, entities: vec![a, b], name: None }).unwrap().created[0];
+            Operation::Ungroup { context: root, occurrence: drawer }
         },
         |h| {
             let root = h.document().root();
@@ -150,7 +150,7 @@ fn samples() -> Vec<Sample> {
         |h| {
             let root = h.document().root();
             let (a, b) = board_and_pin(h);
-            let group = h.apply(Operation::MakeAssembly { context: root, entities: vec![b], name: None }).unwrap().created[0];
+            let group = h.apply(Operation::Group { context: root, entities: vec![b], name: None }).unwrap().created[0];
             Operation::MoveOccurrences { from: vec![], occurrences: vec![a], to: vec![group], copy: false }
         },
         |h| {
@@ -451,7 +451,7 @@ fn samples() -> Vec<Sample> {
         |h| {
             let root = h.document().root();
             let (a, b) = board_and_pin(h);
-            let g = h.apply(Operation::MakeAssembly { context: root, entities: vec![a, b], name: None }).unwrap().created[0];
+            let g = h.apply(Operation::Group { context: root, entities: vec![a, b], name: None }).unwrap().created[0];
             let op = Operation::Transform { context: Id(0), entities: vec![a], transform: moved(0.0, 0.0, 50.0) };
             Operation::At { parent: vec![g], unique: false, op: Box::new(op) }
         },
@@ -515,8 +515,8 @@ fn samples() -> Vec<Sample> {
             Operation::MoveElements { elements: vec![element], to, offset: DVec2::ZERO, copy: false }
         },
         // Compositions and their occurrences (decision 0049).
-        |h| Operation::MakeComposition { elements: vec![rect_on_sheet(h).1], name: Some("Cartouche".into()) },
-        |h| Operation::ExplodeOccurrence { occurrence: cartouche(h).2 },
+        |h| Operation::GroupElements { elements: vec![rect_on_sheet(h).1], name: Some("Cartouche".into()) },
+        |h| Operation::UngroupOccurrence { occurrence: cartouche(h).2 },
         |h| {
             let (sheet, composition, _) = cartouche(h);
             let copy = d::add(h, sheet, d::occurrence(composition, Place::free(DVec2::new(50.0, 50.0)))).unwrap();
@@ -596,7 +596,7 @@ fn drilled(h: &mut History) -> (EntityPath, Id, Id, Id) {
     (target, part, blank, drill)
 }
 
-/// [`drilled`]'s blank and drill grouped: the part's path and the group.
+/// [`drilled`]'s blank and drill grouped: the part's path and the composition.
 fn grouped(h: &mut History) -> (EntityPath, Id) {
     let (target, _, blank, drill) = drilled(h);
     let group = Operation::GroupBodies { target: target.clone(), bodies: vec![blank, drill], scope: Scope::All };

@@ -396,8 +396,7 @@ mod tests {
             .apply(Operation::Duplicate { context: root, entities: vec![a], transform: DAffine3::from_translation(DVec3::X * 200.0) })
             .unwrap()
             .created[0];
-        let shelf =
-            h.apply(Operation::MakeAssembly { context: root, entities: vec![a, b], name: Some("Étagère".into()) }).unwrap().created[0];
+        let shelf = h.apply(Operation::Group { context: root, entities: vec![a, b], name: Some("Étagère".into()) }).unwrap().created[0];
         h.apply(Operation::Transform { context: root, entities: vec![shelf], transform: DAffine3::from_translation(DVec3::X * 1000.0) })
             .unwrap();
         let doc = h.document();

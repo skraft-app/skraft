@@ -357,7 +357,7 @@ mod tests {
         let rail = add(&mut h, DVec3::new(100.0, 0.0, 0.0), DVec3::new(10.0, 400.0, 40.0));
         let runner = add(&mut h, DVec3::new(110.0, 0.0, 0.0), DVec3::new(5.0, 350.0, 30.0));
         let wall = add(&mut h, DVec3::new(-100.0, 0.0, 0.0), DVec3::new(50.0, 2000.0, 2500.0));
-        let slide = h.apply(Operation::MakeAssembly { context: root, entities: vec![rail, runner], name: None }).unwrap().created[0];
+        let slide = h.apply(Operation::Group { context: root, entities: vec![rail, runner], name: None }).unwrap().created[0];
         h.apply(Operation::Duplicate {
             context: root,
             entities: vec![slide],
