@@ -240,7 +240,7 @@ impl SkraftApp {
         if self.shortcut_search != searched {
             list = list.vertical_scroll_offset(0.0);
         }
-        list.show(ui, |ui| {
+        list.scroll_source(crate::kit::touch::scroll(ui.ctx())).show(ui, |ui| {
             for (k, c) in found.iter().enumerate() {
                 if k == 0 || found[k - 1].menu != c.menu {
                     if k > 0 {

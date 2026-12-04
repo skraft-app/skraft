@@ -488,7 +488,7 @@ impl SkraftApp {
                 if !std::mem::replace(&mut p.at_top, true) {
                     list = list.vertical_scroll_offset(0.0);
                 }
-                list.show(ui, |ui| {
+                list.scroll_source(crate::kit::touch::scroll(ui.ctx())).show(ui, |ui| {
                     // In menu order, each menu's commands under its name.
                     let mut header = None;
                     for (k, v) in found.iter().enumerate() {

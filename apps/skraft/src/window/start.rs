@@ -173,7 +173,7 @@ fn look(known: Vec<(String, Option<Option<SystemTime>>)>) -> Vec<Looked> {
 pub(crate) fn show(ui: &mut egui::Ui, theme: &Theme, recent: &[String], looked: &Recent, actions: &mut Vec<Action>) {
     grid(ui, ui.max_rect());
     let recent = &recent[..recent.len().min(commands::RECENT_FILES)];
-    egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
+    egui::ScrollArea::vertical().auto_shrink(false).scroll_source(crate::kit::touch::scroll(ui.ctx())).show(ui, |ui| {
         ui.vertical_centered(|ui| {
             ui.add_space((ui.available_height() * 0.18).max(24.0));
             let (rect, _) = ui.allocate_exact_size(egui::Vec2::splat(MARK), egui::Sense::hover());

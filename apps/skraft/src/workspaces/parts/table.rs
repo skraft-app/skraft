@@ -493,7 +493,7 @@ pub fn list(
     // ways, the drag of a finger the area's; else each block too wide scrolls on its own.
     let widest = groups.iter().map(&least).fold(0.0, f32::max);
     let area = if sideways { egui::ScrollArea::both() } else { egui::ScrollArea::vertical() };
-    let area = area.id_salt("parts_list").auto_shrink(false).scroll_source(egui::scroll_area::ScrollSource::ALL);
+    let area = area.id_salt("parts_list").auto_shrink(false).scroll_source(crate::kit::touch::scroll(ui.ctx()));
     let inner = crate::kit::style::card_scroll_bar(ui);
     area.show(ui, |ui| {
         // The blocks scrolled sideways keep their bar within them.

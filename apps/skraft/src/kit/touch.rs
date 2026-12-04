@@ -73,9 +73,10 @@ pub fn finger(ctx: &egui::Context) -> bool {
     ctx.data(|d| d.get_temp(egui::Id::unique(FINGER))).unwrap_or(false)
 }
 
-/// How a list in a card scrolls: under a finger, dragged from the first touch on (egui's
-/// default waits to have seen a touch screen); under a mouse, as egui's.
-pub fn list_scroll(ctx: &egui::Context) -> egui::scroll_area::ScrollSource {
+/// How a panel's scroll area scrolls (a card's list, the parts list, a modal box's body):
+/// under a finger, dragged from the first touch on (egui's default waits to have seen a touch
+/// screen); under a mouse, by the wheel and the bar only, as egui's.
+pub fn scroll(ctx: &egui::Context) -> egui::scroll_area::ScrollSource {
     if finger(ctx) { egui::scroll_area::ScrollSource::ALL } else { egui::scroll_area::ScrollSource::default() }
 }
 

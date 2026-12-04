@@ -31,6 +31,7 @@ pub fn navigation_settings(ui: &mut egui::Ui, nav: &mut Navigation) {
         .max_height(max_height)
         .min_scrolled_height(max_height)
         .auto_shrink([false, true])
+        .scroll_source(crate::kit::touch::scroll(ui.ctx()))
         .show(ui, |ui| settings(ui, nav));
 }
 

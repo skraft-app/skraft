@@ -253,6 +253,7 @@ impl ModalParts<'_> {
             .max_height(height)
             // The area's own room, from where the box stood, would keep it from growing.
             .min_scrolled_height(height)
+            .scroll_source(crate::kit::touch::scroll(self.ui.ctx()))
             .show(self.ui, |ui| {
                 egui::Frame::new()
                     .inner_margin(egui::Margin::same(BODY))
