@@ -46,8 +46,8 @@ has its own page ([Control protocol](../control-protocol.md)).
   `SKRAFT_CONTROL=1` starts it for one launch without changing the preference. Stopping it frees
   the port (the listener's thread ends; requests on their way get a 503); a script may stop it
   with `app.run` on `app.remote_control` (its answer still comes).
-- The **title bar** always shows its mark on the desktop (left of the preferences; hidden in the
-  guide's images): faint while off, green while on, flashing at each request; in red when it
+- The **title bar** always shows its mark on the desktop (left of the preferences; off in the
+  guide's images, as a reader first sees it): faint while off, green while on, flashing at each request; in red when it
   could not start (port taken), still counted as on. A click opens its menu, never switches it:
   - off: what it is for, start it, copy the MCP configuration (this executable with `--mcp`, as
     Claude Desktop's file takes it; an AppImage's own path: an assistant starts its own app, the
