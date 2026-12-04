@@ -8,7 +8,7 @@ code: [crates/tools/src/editor/quick.rs, apps/skraft/src/workspaces/modelling/qu
 What follows a creation by Cuboid, Cylinder, Prism or Turn: a floating card of tools to start on what
 was just made, after OpenCutList's floating tools of its Smart Draw tool, and the naming of the
 new part, after OCL's `ask_name`. Both come with each creation, each on its own. The naming's
-toast follows « Créer un assemblage », « Grouper les corps » and « Rendre unique » as well.
+toast follows « Grouper » and « Rendre unique » as well.
 
 ## Quick tools after a creation
 
@@ -103,7 +103,7 @@ After OpenCutList's Smart Draw tool (`tool/smart_draw_tool.rb`, `fn_ask_name`, t
 `smart_build_tool.rb`): once it has made a part, either it asks its name at once
 (`UI.inputbox`, option `ask_name`), or a success notification « Nouvelle pièce créée : {{ name }} »
 offers a « Renommer » button that asks it. Skraft offers the same toast after the commands that
-make a new definition (an assembly, a group of bodies, one made unique), which OCL does not. The
+make a new definition (an assembly, a composition of bodies, one made unique), which OCL does not. The
 editor says when, checks the name and names it (`editor/naming.rs`: `Naming` on a `NameTarget`,
 a component or a body definition); the dialog is the app's (`apps/skraft/src/workspaces/common/dialogs/naming.rs`).
 
@@ -126,20 +126,20 @@ a component or a body definition); the dialog is the app's (`apps/skraft/src/wor
   undo takes the part away, its label the creation's), as OCL's inputbox inside the operation;
   from the toast's button, a step of its own (« Renommer »).
 
-### After « Créer un assemblage », « Grouper les corps », « Rendre unique »
+### After « Grouper », « Rendre unique »
 
 The toast only: these are commands, with no option bar to hold an `ask_name`.
 
-- **An assembly made** (`MakeAssembly`, the command « Créer un assemblage »): « Nouvel
+- **An assembly made** (`Group`, the command « Grouper »): « Nouvel
   assemblage créé : Assemblage#2 » [Renommer], the dialog « Nom de l'assemblage » naming its
   component (`RenameComponent`, a name no other component has).
-- **A group of bodies made** (`GroupBodies`, the same command in an open part, or « Grouper les
-  corps »): « Nouveau groupe créé : Groupe#1 » [Renommer], the dialog « Nom du groupe » naming
+- **A composition of bodies made** (`GroupBodies`, the same command in an open part): « Nouvelle
+  composition créée : Composition#1 » [Renommer], the dialog « Nom de la composition » naming
   its body definition (`RenameBodyDef`: every body of it shows the name; names need not be
   unique, so only an empty one is refused, [Body names](../model/bodies.md#body-names)).
 - **Made unique** (`MakeUnique`, `MakeBodiesUnique`): what was given a definition of its own
   — none when it was unique already, no toast then. One: « Pièce rendue unique : Pièce#4 »
-  (« Assemblage », « Groupe », « Corps rendu unique ») [Renommer], the dialog titled after what
+  (« Assemblage », « Composition », « Corps rendu unique ») [Renommer], the dialog titled after what
   it names (« Nom du corps » for a leaf body). Several at once: one toast « 3 éléments rendus
   uniques », no button.
 - As built: the command's operations end with `After::SelectNamed` (the selection as

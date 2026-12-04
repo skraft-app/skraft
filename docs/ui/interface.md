@@ -62,7 +62,7 @@ On a phone's screen the window takes the compact arrangement instead: [Touch scr
   (`kit::touch::drag_source`, [Touch screens](touch.md#lists)).
 - **A right-click on a navigator row opens its menu**: « Zoom sélection »
   ([Navigation styles](navigation-styles.md#zoom-selection)); « Renommer » (the field a double-click
-  opens; on a row with an occurrence name, « Renommer l'exemplaire » and « Renommer la définition »); on a body, « Sortir du groupe » (« Sortir de la pièce » at the part's root), « Rompre le lien » on a linked one; on a part off its linked machining, « Replacer », « Amener l'usinage ici », « Séparer » ([Links](../model/bodies.md#links)); then « Aplatir » on a group or a part with a tree, « Éclater » on an assembly or a group, « Effacer ». Separators set these groups apart.
+  opens; on a row with an occurrence name, « Renommer l'exemplaire » and « Renommer la définition »); on a body, « Sortir de la composition » (« Sortir de la pièce » at the part's root), « Rompre le lien » on a linked one; on a part off its linked machining, « Replacer », « Amener l'usinage ici », « Séparer » ([Links](../model/bodies.md#links)); then « Aplatir » on a composition or a part with a tree, « Dégrouper » on an assembly or a composition, « Effacer ». Separators set these groups apart.
   Opening it changes nothing; its row stays highlighted while it is open. Its commands act on the whole selection when the row is in it,
   else on the row alone, chosen as a click would.
 - **The navigator** (« Navigateur », `PanelId::Navigator`; `outliner` read in layouts saved
@@ -78,20 +78,19 @@ On a phone's screen the window takes the compact arrangement instead: [Touch scr
   all named in its tooltip). Left of an occurrence's eye, its marks: the chain of a part
   shaping others, then a component's source when not « Fabriqué » (`icons::BOUGHT`, a tag;
   `icons::EXISTING`, a wall; its tooltip naming it, [Parts list](parts-list.md#rows)). The tree follows
-  the path being edited down to its end: a part's bodies under it (a single one too), a group's
+  the path being edited down to its end: a part's bodies under it (a single one too), a composition's
   under it, and under a body with a profile (an extrusion, a revolution) its « Profil »
   (`icons::PROFILE`, a square with a handle at each corner), a click editing it (`Action::EditProfile`, `Editor::edit_body_profile`:
-  its part and group opened, the tool « Profil » on it). Only the deepest step of the path is
+  its part and composition opened, the tool « Profil » on it). Only the deepest step of the path is
   marked selected: a body selected, not its part; its profile edited (`Editor::profile_body`,
   from `Tool::profile_body`), its « Profil » row, not the body nor the part — its body
   unfolded; the entity info then shows the profile (its body, its corners). A body row shows
   its nature's icon, not its tool's: an extrusion `icons::EXTRUSION` (an ISO square, a vertical
   arrow from its centre), a revolution `icons::REVOLUTION` (a profile standing on its dashed
   axis, an ISO circular arrow around it) — the tools « Prisme » and « Tournage » keep theirs; a
-  free solid `icons::SOLID` (an ISO cube in wireframe, as the tool « Cuboïde »'s), a group
-  `icons::GROUP` (three of these cubes in an L, two down and one up on the left, also
-  « Grouper »'s). A part shows `icons::PART` (the ISO cube, its three faces shaded), an assembly
-  `icons::COMPONENT` (the group's L of the part's cubes, also « Créer un assemblage »'s): what
+  free solid `icons::SOLID` (an ISO cube in wireframe, as the tool « Cuboïde »'s), a composition
+  `icons::BODY_COMPOSITION` (three of these cubes in an L, two down and one up on the left). A part shows `icons::PART` (the ISO cube, its three faces shaded), an assembly
+  `icons::COMPONENT` (the composition's L of the part's cubes): what
   is cut is shaded, the geometry in wireframe (see [Icons](#icons)).
 
 ### Sorting
@@ -157,8 +156,8 @@ beyond it, so the first row's is not clipped.
 ### Following the active path
 
 The navigator follows the active path (`ActivePath`: the assemblies edited, the part open, its
-groups open, the body whose profile is edited). Above the path's end each level lists only the
-path's step — the open part's siblings too, a group's, the profiled body's —, the end's level
+compositions open, the body whose profile is edited). Above the path's end each level lists only the
+path's step — the open part's siblings too, a composition's, the profiled body's —, the end's level
 all of its items. The path gone up (or elsewhere), what was unfolded along it beyond what both
 share is folded (`ActivePath::fold_left`, the last path kept per document). The fold arrows
 stay, to look into an assembly or a part without entering it.
@@ -618,7 +617,7 @@ unseen, the eye on the cursor.
   started again; too many, the shortest-lived goes first.
 - A toast may carry a button at its right end (as OpenCutList's « Ouvrir » after an export),
   whose click runs it and closes the toast: « Renommer » on « Nouvelle pièce créée », « Nouvel
-  assemblage créé », « Nouveau groupe créé », « … rendu unique »
+  assemblage créé », « Nouvelle composition créée », « … rendu unique »
   ([Naming what was just made](../tools/quick-tools.md#naming-what-was-just-made)), the toast
   dropped once what it names is gone. `Act::Reveal`
   (show a file in the Finder or the Explorer) exists but no toast offers it. It may carry a
@@ -674,7 +673,7 @@ Original SVG icons (drawn for the project), white and tinted by the theme, loade
 
 The model's entities form one family of ISO cubes, told apart by their fill: a part and an
 assembly, what is cut, have their faces shaded (top 60 %, left 35 %, right 15 % white); a body
-and a group of bodies, the geometry, are in wireframe. One cube is one entity, an L of three
+and a composition of bodies, the geometry, are in wireframe. One cube is one entity, an L of three
 cubes a gathering of them; only the faces seen are drawn, so the translucent fills never
 overlap. The other body natures (extrusion, revolution, round, chamfer) draw their operation,
 not a cube.
@@ -682,6 +681,11 @@ not a cube.
 *Why:* at 14 px in the navigator, a part and a free solid drawn both as wireframe polyhedra
 could not be told apart; a fill reads where a shape does not. Three shaded faces, not one,
 because the extrusion and round icons already fill a face.
+
+The actions « Grouper » and « Dégrouper » (`icons::MAKE_GROUP`, `icons::UNGROUP`), the model's
+and the drawing's alike, are flat: three squares in an L, touching, then the same squares
+apart. *Why:* the pair reads as one the converse of the other; drawn with the cubes, the
+cubes apart were too small to read at the ribbon's size.
 
 ## Tips
 
@@ -698,7 +702,7 @@ in its tip) keep egui's place; the view's tip by the pointer keeps off the curso
 
 ## Shortcuts
 
-SketchUp's: Space = Select, E = Eraser, M = Move, Q = Rotate, G = Make assembly, T = Tape
+SketchUp's: Space = Select, E = Eraser, M = Move, Q = Rotate, G = Group, T = Tape
 measure, Cmd/Ctrl+Z / Shift+Cmd+Z = Undo / Redo, Shift+Z = Zoom extents; ours: R = Cuboid,
 C = Cylinder, P = Prism, L = Turn, B = Paint, S = Stretch, W = Hide the rest of the model,
 Cmd/Ctrl+K = command palette, Cmd/Ctrl+1…6 = standard views, Cmd/Ctrl+, = Preferences. They all

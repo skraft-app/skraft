@@ -55,7 +55,7 @@ Not on faces: their indices change at every boolean.
 They go **with the data**, as names do: an occurrence copied (Move's copy, arrays, pastes)
 keeps its occurrence's properties, a part made unique its part's, a body copied or stretched its
 own and its definition's. What changes kind loses them: a part pasted into a part becomes a
-group of bodies, its own properties left behind (its bodies' kept).
+composition of bodies, its own properties left behind (its bodies' kept).
 
 ## Definitions
 

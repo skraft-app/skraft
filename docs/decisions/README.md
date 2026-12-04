@@ -79,3 +79,4 @@ state and link the records behind it.
 | 0070 | [The MCP server ships in the app's binary, as `skraft --mcp`](0070-mcp-server-in-the-app-binary.md) | accepted (2026-12-03) |
 | 0071 | [The web computes the cutting diagrams in a web worker of their own](0071-cutting-diagrams-in-a-web-worker-of-their-own.md) | accepted (2026-12-03; built) |
 | 0072 | [A cutting diagram shows its bins as thumbnails beside the one chosen](0072-cutting-diagram-thumbnails-and-one-bin-shown.md) | accepted (2026-12-03; built; amended 2026-12-03: the parts not placed shown) |
+| 0073 | [One action « Grouper », what it makes named by what it holds](0073-group-and-compositions.md) | accepted (2026-12-04; built) |

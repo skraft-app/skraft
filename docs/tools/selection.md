@@ -122,7 +122,7 @@ Decision records: [Tools pick first](../decisions/0031-tools-select-first.md),
   several groups make several operations, in one undo step — and a world transform is brought
   into each parent's axes.
 - Model: `Operation::At { parent, unique, op }` — `op` (Transform, Duplicate, Array, Copies,
-  Delete, SetHidden, MakeAssembly) on the assembly `parent` leads into, its `context` set
+  Delete, SetHidden, Group) on the assembly `parent` leads into, its `context` set
   when applied; `unique` makes the assemblies along it unique first, outermost first
   (`MakeUnique`, ids kept) — and `Operation::Batch(ops)`, applied in order, outcomes put
   together, one history step; `Document::shared_along(occurrences)`. An operation `At` / `Batch`
@@ -146,8 +146,8 @@ Decision records: [Tools pick first](../decisions/0031-tools-select-first.md),
 - **The Stretch**: parts at any depth **of one assembly** are its target (`Operation::Stretch`
   takes a context path); of several, the status says so (`tool.stretch.hint.one_assembly`) and
   a click picks again ([Stretch](stretch.md)).
-- **« Créer un assemblage »**: the parts (and guides) selected **in one assembly** put in a
-  new assembly there (`MakeAssembly` taken by `At`), selected by its path, offered its name
+- **« Grouper »**: the parts (and guides) selected **in one assembly** put in a
+  new assembly there (`Group` taken by `At`), selected by its path, offered its name
   ([Naming what was just made](quick-tools.md#naming-what-was-just-made)); in several, refused,
   the status saying so (`status.group_one_assembly`). The command is enabled by a selection
   at any depth (`Editor::anything_selected`), as « Effacer ».
@@ -155,8 +155,8 @@ Decision records: [Tools pick first](../decisions/0031-tools-select-first.md),
   « Portée »: the assemblies along its path are made unique first, so that only this occurrence
   changes (`MakeUnique` taken by `At { unique: true }`, one step). The toast names the element
   selected, not the assemblies made unique on the way.
-- **« Éclater »**: the assemblies selected (the tree drop-up) put in their parent, the deepest
-  first, in one step (`Explode` taken by `At`), what they held then selected by its paths. In
+- **« Dégrouper »**: the assemblies selected (the tree drop-up) put in their parent, the deepest
+  first, in one step (`Ungroup` taken by `At`), what they held then selected by its paths. In
   an assembly placed several times, the « Portée » says whether all its copies change.
 - **Paint**: under « Parts », the part under the cursor — the parts selected when it is one of
   them — painted by its path (`PaintParts`, paths from the root); painting parts (either

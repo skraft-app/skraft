@@ -33,7 +33,7 @@ Decision [0038](../decisions/0038-components-library-card.md).
   below it; the cut list's count, `Document::counts_in_model`).
 - **Two sections**: « Dans le modèle », then « Inutilisés » — the components not in the model
   (absent from `counts_in_model`: placed nowhere, or only in assemblies themselves unused),
-  named or not: a definition losing its last occurrence (erased, exploded, replaced, a
+  named or not: a definition losing its last occurrence (erased, ungrouped, replaced, a
   boolean's tool) stays until purged, but an empty assembly, which holds nothing
   (`Document::drop_unused_empty_assemblies`, after every operation). The second is hidden
   when empty.
