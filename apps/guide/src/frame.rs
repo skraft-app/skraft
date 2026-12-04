@@ -68,8 +68,11 @@ pub fn frame(png: &[u8], ppp: f32, ui: &UiShot, find: impl Fn(&str) -> Option<Re
     for name in &ui.number {
         let r = handle(name)?;
         let centre = if r.max[1] - r.min[1] < SMALL && r.max[0] - r.min[0] < 4.0 * SMALL {
-            let c = [(r.min[0] + r.max[0]) / 2.0, r.min[1] - keep];
+            // Above it; below when the window's top leaves no room (the title bar's buttons).
+            let above = r.min[1] - keep;
+            let c = [(r.min[0] + r.max[0]) / 2.0, if above >= keep { above } else { r.max[1] + keep }];
             region.min[1] = region.min[1].min(c[1] - keep - 4.0);
+            region.max[1] = region.max[1].max(c[1] + keep + 4.0);
             region.min[0] = region.min[0].min(c[0] - keep - 4.0);
             region.max[0] = region.max[0].max(c[0] + keep + 4.0);
             c
