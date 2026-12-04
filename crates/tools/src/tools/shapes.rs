@@ -344,6 +344,12 @@ impl First {
     fn hover(&mut self, cx: &Cx<'_>, px: DVec2) {
         self.at = start_at(cx, px);
         self.measure = self.at.as_ref().filter(|_| self.from_corner).and_then(|s| Measure::at(cx, s));
+        self.pick(cx, px);
+    }
+
+    /// The part under `px` picked, and the assembly « Dessiner dans » would draw in: at each
+    /// hover before the first click (Turn's: before its axis's first point).
+    fn pick(&mut self, cx: &Cx<'_>, px: DVec2) {
         self.picked = cx.creation_pick(px);
         // Its box measured at the move, not at each frame (it grows with what is drawn in it).
         let parent = cx.draw_in(self.picked.as_ref());
