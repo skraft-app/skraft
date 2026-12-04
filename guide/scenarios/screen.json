@@ -10,6 +10,6 @@
     { "call": "app.wait", "params": { "idle": true } },
     { "call": "view.camera", "params": { "view": "iso", "fit": true } },
     { "shot": "screen-01-window", "around": "window",
-      "number": ["ribbon", "tool_card", "card:view.entity_info", "card:view.materials", "card:view.navigator", "view_bar:grip", "status_bar"] }
+      "number": ["ribbon", "tool_card", "card:view.entity_info", "card:view.materials", "card:view.navigator", "view_bar:grip", "status_bar", "titlebar:app.command_palette", "titlebar:remote", "titlebar:app.preferences"] }
   ]
 }
