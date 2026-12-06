@@ -110,6 +110,7 @@ page is in a part and every heading's French is its keys'.
 
 ### Premiers pas · `guide_site.part.start`
 
+- [Installer Skraft](fr/install.md) · [Installing Skraft](en/install.md)
 - [L'écran de Skraft](fr/screen.md) · [The Skraft window](en/screen.md)
 - [La palette de commandes](fr/palette.md) · [The command palette](en/palette.md)
 - [Taper des valeurs](fr/values.md) · [Typing values](en/values.md)
@@ -180,3 +181,4 @@ page is in a part and every heading's French is its keys'.
 - [La vue](fr/view.md) · [The view](en/view.md)
 - [Éditer](fr/editing.md) · [Editing](en/editing.md)
 - [Pour aller plus loin](fr/advanced.md) · [Going further](en/advanced.md)
+- [Connecter un assistant d'IA](fr/ai-assistant.md) · [Connecting an AI assistant](en/ai-assistant.md)

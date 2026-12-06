@@ -29,10 +29,11 @@ icon!(UNDO, "undo");
 icon!(REDO, "redo");
 icon!(COMPONENT, "component");
 icon!(MODEL, "model");
-icon!(GROUP, "group");
+icon!(BODY_COMPOSITION, "body_composition");
 icon!(COMPOSITION, "composition");
 icon!(MOVE_OUT, "move_out");
-icon!(EXPLODE, "explode");
+icon!(MAKE_GROUP, "make_group");
+icon!(UNGROUP, "ungroup");
 icon!(UNIQUE, "unique");
 icon!(EXTENTS, "extents");
 icon!(EXTENTS_SELECTION, "extents_selection");
@@ -68,6 +69,12 @@ icon!(REMOTE, "remote");
 icon!(MATERIALS, "materials");
 icon!(EYE, "eye");
 icon!(EYE_OFF, "eye_off");
+icon!(EDIT, "edit");
+// A part's material's type, before its swatch in a list (OpenCutList's type icons).
+icon!(KIND_GENERIC, "kind_generic");
+icon!(KIND_SOLID, "kind_solid");
+icon!(KIND_SHEET, "kind_sheet");
+icon!(KIND_PROFILE, "kind_profile");
 icon!(LOCK, "lock");
 icon!(UNLOCK, "unlock");
 icon!(ARROW_UP, "arrow_up");
@@ -100,11 +107,14 @@ icon!(ADD, "add");
 icon!(MINUS, "minus");
 icon!(CUTTING_BARS, "cutting_bars");
 icon!(CUTTING_GUILLOTINE, "cutting_guillotine");
+icon!(CUTTING_RECTANGLE, "cutting_rectangle");
 icon!(TEXTURE, "texture");
 icon!(IMAGE, "image");
 icon!(EXPORT, "export");
 icon!(IMPORT, "import");
 icon!(OPEN, "open");
+// A link opened in the browser: a box, an arrow leaving it.
+icon!(LINK_OUT, "link_out");
 icon!(MORE, "more");
 icon!(MENU, "menu");
 icon!(WARNING, "warning");
@@ -115,6 +125,8 @@ icon!(SORT_NAME, "sort_name");
 icon!(HIDE_REST, "hide_rest");
 icon!(BOUGHT, "bought");
 icon!(EXISTING, "existing");
+icon!(HELP, "help");
+icon!(PRESETS, "presets");
 
 /// The chevron (pointing down, turned by `angle` clockwise) `side` wide centered on `at`: the
 /// one fold and drop-down mark of the app (panels' title bars, navigator rows, menus, combo boxes).
@@ -151,10 +163,9 @@ pub fn command(id: &str) -> Option<ImageSource<'static>> {
         "tool.difference" => SUBTRACT,
         "tool.intersection" => INTERSECT,
         "edit.erase" => ERASE,
-        "edit.make_assembly" => COMPONENT,
-        "edit.explode" => EXPLODE,
+        "edit.group" => MAKE_GROUP,
+        "edit.ungroup" => UNGROUP,
         "edit.make_unique" => UNIQUE,
-        "edit.group_bodies" => GROUP,
         "edit.imprint" => IMPRINT,
         "edit.move_out" => MOVE_OUT,
         "edit.delete_guides" => GUIDES_DELETE,
@@ -173,8 +184,8 @@ pub fn command(id: &str) -> Option<ImageSource<'static>> {
         "view.zoom_selection" => EXTENTS_SELECTION,
         "drawing.new_presentation" => PRESENTATION_ADD,
         "drawing.new_sheet" => SHEET_ADD,
-        "drawing.make_composition" => COMPOSITION,
-        "drawing.explode" => EXPLODE,
+        "drawing.group" => MAKE_GROUP,
+        "drawing.ungroup" => UNGROUP,
         "drawing.make_unique" => UNIQUE,
         "drawing.add_view" => VIEW_ADD,
         "drawing.project_view" => VIEW_PROJECT,

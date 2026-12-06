@@ -47,8 +47,9 @@ gardent d'une fois sur l'autre.
 1. **« Décalage »** : agrandit le rayon de cette longueur, ou le réduit si elle est négative.
    Le cercle tracé reste en pointillés, le cylindre fait apparaît en trait plein.
 2. **« Mesure » : « Rayon »** : la longueur de la base se mesure du centre au bord.
-3. **« Mesure » : « Diamètre »** : elle se mesure d'un bord à l'autre, en passant par le
-   centre ; on clique alors le bord opposé, et ce qu'on tape est le diamètre.
+3. **« Mesure » : « Diamètre »** : on clique toujours le centre puis le bord, mais la longueur
+   affichée va d'un bord à l'autre, en passant par le centre, et ce qu'on tape est le
+   diamètre.
 4. **« Hauteur centrée »** : le cylindre s'étend autant de part et d'autre de la base ; la
    hauteur tapée est la hauteur entière.
 5. **« Depuis un coin »** : le centre se mesure depuis le coin le plus proche du pointeur : on

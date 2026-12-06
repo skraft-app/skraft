@@ -15,57 +15,114 @@ In the “Materials” panel, click the `+` button.
 <!-- src: a162660a1519 -->
 ![The “Materials” panel: `+` makes a material](../images/en/paint-01-panel.png)
 
-<!-- src: 6265f2fb07d1 -->
-The new material shows in the list. A click chooses it: it is the one “Paint” will lay. It is
-renamed with a double-click, and its settings show in “Entity Info”.
+<!-- src: c968e9a3753a -->
+The “New Material” box opens, its name already proposed and selected: just type to replace it.
+The material is set there before it exists, its color or texture included, then “Create” adds it
+to the list; “Cancel” makes nothing.
+
+<!-- src: 2dea66dc83c3 -->
+A click on the new material chooses it: it is the one “Paint” will lay. “Entity Info” shows its
+essentials (name, category, look) and the “Edit…” button.
 
 <!-- src: 12e5a18a1147 -->
 ![The new material, chosen](../images/en/paint-02-material.png)
 
-<!-- src: 3b4f5dfc6174 -->
-## Category and standard dimensions
+<!-- src: 6eda16420f3b -->
+## Editing a material
 
-<!-- src: a3cfbbc7b670 -->
+<!-- src: 5787f5ff2d9e -->
+A material's box opens with a double-click on it in the panel, with “Edit” in its menu (right
+click), with “Edit…” in “Entity Info”, or with the pencil of a group in the [parts
+list](parts.md). It is also renamed with “Rename” in the same menu, or with F2.
+
+<!-- src: da66e1e697d5 -->
+Nothing changes while the box is open: “OK” applies everything done in it, and a single undo
+takes it back; “Cancel” or Esc apply nothing. A value that cannot be read is circled in red, its
+tab bears a sign, and “OK” stays greyed until it is corrected.
+
+<!-- src: 49b263d8eec7 -->
+The box has two pages: “General” and “Appearance”.
+
+<!-- src: 68ea70e41e51 -->
+## General
+
+<!-- src: d9afa80f56bd -->
+At the top, the **Name**, a **Description** of a few lines (a reference, a wood species) and a
+**URL** (the supplier's page, which the button at the right of the field opens in the browser):
+both optional. Then the **Category**.
+
+<!-- src: ad276f6b787f -->
 A material's “Category” says what form it is bought in: “Generic” for what is counted by the
 piece (glass, a printed part), “Sheet” for a plate (plywood, sheet metal, acrylic), “Profile”
 for a bar (a batten, a tube, an aluminium extrusion), “Solid Wood” for a rough board. A covering
-is “Generic”, “Veneer” or “Edge Banding”.
+is “Generic”, “Veneer” or “Edge Banding”; a finish, “Coat” or “Sequence” (several coats one on
+another, under “Coats”).
 
-<!-- src: 449e8ac2890d -->
-Once chosen, the category shows its standard dimensions, the ones found in shops:
+<!-- src: 89df23777b9a -->
+Under the category, its settings are arranged in tabs; the `?` at the end of a row tells what it
+is for.
 
-<!-- src: 1d2eea4740e4 -->
+<!-- src: b246837b5cb2 -->
+### Formats
+
+<!-- src: 420f247cfa76 -->
+The standard dimensions, the ones found in shops:
+
+<!-- src: f525466ce142 -->
 - **Thicknesses** of a sheet, **Rough thicknesses** of solid wood, **Formats** of a sheet or a
   veneer (length x width), **Sections** of a profile (width x thickness), **Lengths**,
-  **Widths** of an edge banding. Several values are separated by `;`: `18;22`,
-  `2440 x 1220; 2500 x 1250`.
+  **Widths** of an edge banding. One value per row: `+` adds one, `−` removes it, `×` clears
+  it. In a row, `x` goes from the length to the width.
 - **Thickness** of a veneer or an edge banding: only one, two thicknesses make two materials.
-- **Allowance**: what is added to the part to cut it, for each of its dimensions.
 - **Direction**: the parts have a direction along their length, the wood's grain or a pattern.
 
 <!-- src: efe827ea721b -->
 ![A sheet and its standard dimensions](../images/en/materials-01-standards.png)
 
-<!-- src: 580deded75de -->
-A new category starts from that category's **defaults**: at first, OpenCutList's. On the
-“Defaults” row, the “Presets” menu saves the material's values to its category's “My defaults”,
+<!-- src: b1f85113b423 -->
+A new category starts from that category's **defaults**: at first, OpenCutList's. At the end of
+the tabs' row, the “Presets” menu saves the material's values to its category's “My defaults”,
 or to a named preset (“Supplier A plywood”), and gives them back in one click; “Original values”
 takes OpenCutList's back.
 
-<!-- src: ceb224fdfa31 -->
-## Prices and density
+<!-- src: a995fc00c69e -->
+### Attributes
 
-<!-- src: 55526e08550b -->
-Under its standard dimensions, a material or a covering has its “Prices” and its “Density”. Each
-has a “Default” row, which holds for all its dimensions. The “Add” button opens a row for a
-dimension that has its own value: choose the dimension in the list (a thickness, a section, or a
-thickness with a format), then type the value; the “×” at the end of the row removes it. Each
-value is given in the unit chosen beside it: per m², per m³, per metre, per piece (when the
-dimension tells which sheet or bar), or their imperial equivalents; a density in kg or in pounds.
+<!-- src: d6b62b079497 -->
+The **Density** and the **Price** of a material or a covering. Each first has its default value,
+which holds for all its dimensions. The `+` adds a row for a dimension that has its own value:
+choose it in the list (a thickness, a section, or a thickness with a format), then type the
+value. The unit is chosen in the badge at the start of the field: per m², per m³, per metre, per
+piece (when the dimension tells which sheet or bar), or their imperial equivalents; a density in
+kg or in pounds. The rows are reordered by dragging them by their handle.
+
+<!-- src: 16c6bececd5e -->
+![A default price, and another for a thickness](../images/en/materials-02-prices.png)
 
 <!-- src: ec22233ceb7c -->
 The “Parts list” works out from them each group's mass and cost. The currency is the model's,
 chosen in its settings.
+
+<!-- src: 5f52e69e3c74 -->
+### Cutting options
+
+<!-- src: d2d324ff7c12 -->
+The **Allowances**: what is added to the part to cut it, for each of its dimensions.
+
+<!-- src: b0abb0b21385 -->
+## Appearance
+
+<!-- src: c912b8001fe0 -->
+The material's **Color**, and its **Texture**: an image (PNG, JPEG) chosen with a click in the
+“Add” frame, or dragged from the Finder or the Explorer and dropped on the window: the frame
+lights up, “Drop the image”, and the image goes to the material of the open box, otherwise to
+the one “Entity Info” shows. With a texture, the color becomes the image's mean color, locked
+while the image stays. On the image, one button turns it a quarter turn (the grain the other
+way), another removes it. Its **Real size**, width x height, tells the area the image covers on
+the parts.
+
+<!-- src: e63fd43d5bb6 -->
+A coat also has its **Mode** (“Covering” or “Tinting”) and its **Intensity**.
 
 <!-- src: 12a6663a1b1e -->
 ## Painting

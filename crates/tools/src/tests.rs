@@ -830,18 +830,18 @@ fn move_with_axis_lock_and_typed_distance_then_copy() {
 }
 
 #[test]
-fn explode_is_one_action_by_what_is_selected() {
+fn ungroup_is_one_action_by_what_is_selected() {
     let mut e = top_editor(Document::new());
     let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(100.0, 100.0, 0.0), "50");
-    // A part alone: nothing to explode.
+    // A part alone: nothing to ungroup.
     e.select(vec![a]);
-    assert!(!e.can_explode());
+    assert!(!e.can_ungroup());
     // An assembly: its content put back in the context.
-    e.make_assembly();
-    assert!(e.can_explode());
-    e.explode();
+    e.group();
+    assert!(e.can_ungroup());
+    e.ungroup();
     assert!(e.document().assembly(e.document().root()).unwrap().occurrences().iter().all(|o| e.document().part(o.component).is_ok()));
-    assert!(!e.can_explode());
+    assert!(!e.can_ungroup());
 }
 
 #[test]
@@ -850,7 +850,7 @@ fn hide_rest_of_model() {
     let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(100.0, 100.0, 0.0), "50");
     draw_box(&mut e, DVec3::new(300.0, 0.0, 0.0), DVec3::new(400.0, 100.0, 0.0), "50");
     e.select(vec![a]);
-    e.make_assembly();
+    e.group();
     let g = e.selection()[0];
     let mut s = e.document().settings().clone();
     s.display.hide_rest_of_model = true;
@@ -859,7 +859,7 @@ fn hide_rest_of_model() {
     let ray = |e: &Editor| e.camera.ray(px(e, DVec3::new(350.0, 50.0, 50.0)), e.viewport_size());
     // At the model's level, nothing is hidden.
     assert_eq!(drawn(&e), 2);
-    // Editing the group: the other box is neither drawn, picked, inferred on nor framed.
+    // Editing the assembly: the other box is neither drawn, picked, inferred on nor framed.
     e.enter(g);
     assert_eq!(drawn(&e), 1);
     assert!(e.view().batches.iter().flat_map(|(_, p)| p).all(|p| !p.faded));
@@ -886,7 +886,7 @@ fn select_model_leaves_every_context() {
     draw_box(&mut e, DVec3::new(300.0, 0.0, 0.0), DVec3::new(400.0, 100.0, 0.0), "50");
     e.select(vec![a]);
     assert!(!e.model_chosen());
-    e.make_assembly();
+    e.group();
     let g = e.selection()[0];
     // At the model's level, something selected: only deselected.
     assert!(!e.model_chosen());
@@ -922,7 +922,7 @@ fn navigator_hover_marks_in_view() {
     let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(100.0, 100.0, 0.0), "50");
     let b = draw_box(&mut e, DVec3::new(300.0, 0.0, 0.0), DVec3::new(400.0, 100.0, 0.0), "50");
     e.select(vec![a]);
-    e.make_assembly();
+    e.group();
     let g = e.selection()[0];
     e.select(vec![]);
     // The cursor over the void: nothing hovered in the view.
@@ -959,7 +959,7 @@ fn hidden_occurrences() {
     let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(100.0, 100.0, 0.0), "50");
     let b = draw_box(&mut e, DVec3::new(300.0, 0.0, 0.0), DVec3::new(400.0, 100.0, 0.0), "50");
     e.select(vec![b]);
-    e.make_assembly();
+    e.group();
     let g = e.selection()[0];
     let drawn = |e: &Editor| e.view().batches.iter().map(|(_, p)| p.len()).sum::<usize>();
     let faded = |e: &Editor| e.view().batches.iter().flat_map(|(_, p)| p).filter(|p| p.faded).count();
@@ -1029,7 +1029,7 @@ fn hidden_leave_the_deep_selection() {
     let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(100.0, 100.0, 0.0), "50");
     let b = draw_box(&mut e, DVec3::new(300.0, 0.0, 0.0), DVec3::new(400.0, 100.0, 0.0), "50");
     e.select(vec![a, b]);
-    e.make_assembly();
+    e.group();
     let g = e.selection()[0];
     let selected = |e: &Editor| e.view().highlights.into_iter().filter(|h| h.mark == Mark::Selected).count();
 
@@ -1047,12 +1047,12 @@ fn hidden_leave_the_deep_selection() {
 }
 
 #[test]
-fn groups_enter_fade_exit() {
+fn assemblies_enter_fade_exit() {
     let mut e = top_editor(Document::new());
     let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(100.0, 100.0, 0.0), "50");
     let _b = draw_box(&mut e, DVec3::new(300.0, 0.0, 0.0), DVec3::new(400.0, 100.0, 0.0), "50");
     e.select(vec![a]);
-    e.make_assembly();
+    e.group();
     let g = e.selection()[0];
 
     // Double-click enters; the rest of the model fades.
@@ -1064,7 +1064,7 @@ fn groups_enter_fade_exit() {
     // Inside, a click selects the solid itself.
     click(&mut e, DVec3::new(50.0, 50.0, 50.0));
     assert_eq!(e.selection(), &[a]);
-    // A box drawn now goes into the group.
+    // A box drawn now goes into the assembly.
     draw_box(&mut e, DVec3::new(0.0, 200.0, 0.0), DVec3::new(50.0, 250.0, 0.0), "5");
     let gdef = e.context_definition();
     assert_eq!(e.document().assembly(gdef).unwrap().occurrences().len(), 2);
@@ -1072,7 +1072,7 @@ fn groups_enter_fade_exit() {
     click(&mut e, DVec3::new(80.0, 225.0, 0.0));
     assert_eq!(e.context(), &[g]);
     assert!(e.selection().is_empty());
-    // A click off its box leaves, the group selected; a double-click there does nothing more.
+    // A click off its box leaves, the assembly selected; a double-click there does nothing more.
     click(&mut e, DVec3::new(-800.0, -800.0, 0.0));
     assert!(e.context().is_empty());
     assert_eq!(e.selection(), &[g]);
@@ -1080,7 +1080,7 @@ fn groups_enter_fade_exit() {
     assert!(e.context().is_empty());
     // Nested, a click off the inner box leaves one level only, even inside the outer one.
     e.select(vec![g, _b]);
-    e.make_assembly();
+    e.group();
     let outer = e.selection()[0];
     e.enter(outer);
     e.enter(g);
@@ -1091,7 +1091,7 @@ fn groups_enter_fade_exit() {
     click(&mut e, DVec3::new(-800.0, -800.0, 0.0));
     assert_eq!((e.context(), e.selection()), (&[][..], &[outer][..]));
     e.undo();
-    // Undo back past the group: the context and selection stay valid.
+    // Undo back past the assembly: the context and selection stay valid.
     e.enter(g);
     e.undo();
     e.undo();
@@ -1109,7 +1109,7 @@ fn a_selection_shows_its_content_box() {
     let (lo, hi) = segs.iter().flat_map(|b| b.corners()).fold((DVec3::MAX, DVec3::MIN), |(l, h), p| (l.min(p), h.max(p)));
     assert!(close(lo, DVec3::ZERO) && close(hi, DVec3::new(100.0, 100.0, 50.0)), "{lo} {hi}");
     e.select(vec![a, b]);
-    e.make_assembly();
+    e.group();
     let segs = boxes_in(&e.view(), ThemeColor::Selected);
     assert!(!segs.is_empty());
     // Dashed, the box spans the content's bounds exactly.
@@ -1152,7 +1152,7 @@ fn component_occurrences_and_scene_caches() {
             material: None,
         })
         .unwrap();
-    let (d, out) = d.apply(&Operation::MakeAssembly { context: root, entities: out.created, name: None }).unwrap();
+    let (d, out) = d.apply(&Operation::Group { context: root, entities: out.created, name: None }).unwrap();
     let i1 = out.created[0];
     let asm = d.resolve(&EntityPath::root(i1)).unwrap().component;
     // Meshes are per part: the assembly's one part.
@@ -1200,7 +1200,7 @@ fn boolean_tool_across_contexts() {
     let mut e = top_editor(Document::new());
     let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(200.0, 200.0, 0.0), "100");
     e.select(vec![a]);
-    e.make_assembly();
+    e.group();
     let g = e.selection()[0];
     // A cylinder at the root, standing through the box (z -20..130).
     let root = e.document().root();
@@ -1702,7 +1702,7 @@ fn operations_without_kernel_are_immediate() {
     let s = add_cube(&mut e, &k);
     let root = e.document().root();
     e.select(vec![s]);
-    e.make_assembly();
+    e.group();
     assert!(!e.busy());
     let g = e.selection()[0];
     let t = glam::DAffine3::from_translation(DVec3::new(10.0, 0.0, 0.0));
@@ -1980,7 +1980,7 @@ fn paint_tool_previews_its_colour_and_picks_with_its_pipette() {
         scope: Scope::All,
     })
     .unwrap();
-    let asm = e.apply(Operation::MakeAssembly { context: root, entities: vec![a, b], name: None }).unwrap().unwrap().created[0];
+    let asm = e.apply(Operation::Group { context: root, entities: vec![a, b], name: None }).unwrap().unwrap().created[0];
     e.select(vec![]);
     e.set_paint_material(Some(oak));
     hover(&mut e, top_a);
@@ -3518,7 +3518,7 @@ fn stretch_tool_stretches_an_assembly() {
     let (d, leg) = add(d, Primitive::Box { origin: DVec3::new(0.0, 0.0, -400.0), size: DVec3::new(50.0, 50.0, 400.0) });
     let (d, rail2) = copy(d, rail, DVec3::Y * 300.0);
     let (d, leg2) = copy(d, leg, DVec3::X * 550.0);
-    let (d, out) = d.apply(&Operation::MakeAssembly { context: root, entities: vec![rail, rail2, leg, leg2], name: None }).unwrap();
+    let (d, out) = d.apply(&Operation::Group { context: root, entities: vec![rail, rail2, leg, leg2], name: None }).unwrap();
     let a = out.created[0];
     let mut e = top_editor(d);
     e.set_tool(ToolKind::Stretch);
@@ -3733,7 +3733,7 @@ fn the_scene_index_picks_as_a_scan_does() {
     }
     let stacked: Vec<Id> = made.iter().copied().step_by(5).collect();
     doc = doc.apply(&Operation::Duplicate { context: root, entities: stacked, transform: glam::DAffine3::IDENTITY }).unwrap().0;
-    let (d, out) = doc.apply(&Operation::MakeAssembly { context: root, entities: made[..20].to_vec(), name: None }).unwrap();
+    let (d, out) = doc.apply(&Operation::Group { context: root, entities: made[..20].to_vec(), name: None }).unwrap();
     doc = d
         .apply(&Operation::Duplicate {
             context: root,
@@ -3793,7 +3793,7 @@ fn a_window_takes_an_assembly_only_whole() {
     let a = add(&mut doc, DVec3::ZERO);
     let far = add(&mut doc, DVec3::new(600.0, 0.0, 0.0));
     let b = add(&mut doc, DVec3::new(200.0, 0.0, 0.0));
-    let (d, out) = doc.apply(&Operation::MakeAssembly { context: root, entities: vec![b, far], name: None }).unwrap();
+    let (d, out) = doc.apply(&Operation::Group { context: root, entities: vec![b, far], name: None }).unwrap();
     doc = d;
     let asm = out.created[0];
     let mut e = top_editor(doc);
@@ -3895,7 +3895,7 @@ fn the_selection_drawn_follows_what_it_hangs_on() {
     e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
     // Inside an assembly: its occurrences are the entities, marked where they are.
     e.set_tool(ToolKind::Select);
-    let asm = e.apply(Operation::MakeAssembly { context: root, entities: vec![a, b], name: None }).unwrap().unwrap().created[0];
+    let asm = e.apply(Operation::Group { context: root, entities: vec![a, b], name: None }).unwrap().unwrap().created[0];
     e.enter(asm);
     e.select_all();
     assert_eq!((selected(&e).len(), box_lo(&e).len()), (2, 2));
@@ -3923,7 +3923,7 @@ fn meshes_taken_in_leave_the_scene_a_sync_would() {
     }
     let copy = glam::DAffine3::from_translation(DVec3::Y * 300.0);
     doc = doc.apply(&Operation::Duplicate { context: root, entities: made[..3].to_vec(), transform: copy }).unwrap().0;
-    doc = doc.apply(&Operation::MakeAssembly { context: root, entities: vec![made[4], made[5]], name: None }).unwrap().0;
+    doc = doc.apply(&Operation::Group { context: root, entities: vec![made[4], made[5]], name: None }).unwrap().0;
     let (mut e, k) = deferred_editor(doc);
     let state = |e: &Editor| {
         let s = e.scene();
@@ -5134,7 +5134,7 @@ fn copy_and_paste_in_place_within_and_across_documents() {
 fn copied_in_an_assembly_pasted_in_place_at_the_root() {
     let mut e = top_editor(Document::new());
     let a = draw_box(&mut e, DVec3::new(200.0, 0.0, 0.0), DVec3::new(300.0, 50.0, 0.0), "20");
-    e.make_assembly();
+    e.group();
     let g = e.selection()[0];
     e.enter(g);
     e.select(vec![a]);
@@ -5220,7 +5220,7 @@ fn bodies_pasted_in_place_into_a_part_placed_elsewhere_keep_their_world_place() 
 }
 
 #[test]
-fn a_part_pasted_into_an_open_part_becomes_a_group_of_its_bodies() {
+fn a_part_pasted_into_an_open_part_becomes_a_composition_of_its_bodies() {
     let mut e = top_editor(Document::new());
     let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(200.0, 50.0, 0.0), "18");
     let b = draw_box(&mut e, DVec3::new(0.0, 100.0, 0.0), DVec3::new(200.0, 150.0, 0.0), "18");
@@ -5233,7 +5233,7 @@ fn a_part_pasted_into_an_open_part_becomes_a_group_of_its_bodies() {
     e.apply(Operation::boolean(EntityPath::root(a), EntityPath::root(tool.created[0]), Boolean::Difference, Default::default())).unwrap();
     e.take_notices();
 
-    // The drilled board copied, pasted into the other one: one positive body, a group of its
+    // The drilled board copied, pasted into the other one: one positive body, a composition of its
     // blank and its hole, at its world place, selected and shown; nothing
     // lost, nothing to say.
     e.select(vec![a]);
@@ -5248,17 +5248,17 @@ fn a_part_pasted_into_an_open_part_becomes_a_group_of_its_bodies() {
     assert_eq!(part.def_of(body).children().len(), 2);
     assert!(close((t * body.placement).translation, DVec3::ZERO), "{:?}", t * body.placement);
     assert!(e.take_notices().is_empty());
-    // Grouped and ungrouped by the commands, the group selected.
-    assert!(e.can_explode());
-    e.explode();
+    // Grouped and ungrouped by the commands, the composition selected.
+    assert!(e.can_ungroup());
+    e.ungroup();
     let (_, part, _) = e.document().resolve_part(&EntityPath::root(b)).unwrap();
     assert_eq!((part.positives().count(), part.negatives().count()), (2, 1));
     assert_eq!(e.selection().len(), 2);
-    assert!(!e.can_explode() && e.can_group_bodies());
-    e.make_assembly();
+    assert!(!e.can_ungroup() && e.can_group_bodies());
+    e.group();
     let (_, part, _) = e.document().resolve_part(&EntityPath::root(b)).unwrap();
     assert_eq!((part.positives().count(), part.negatives().count()), (2, 0));
-    assert!(e.can_explode());
+    assert!(e.can_ungroup());
 
     // At the cursor.
     e.paste(&clip, true);
@@ -6272,7 +6272,7 @@ fn with_ask_name_the_dialog_opens_and_the_name_joins_the_creation() {
 }
 
 #[test]
-fn an_assembly_or_a_group_made_is_offered_its_name_by_a_toast() {
+fn an_assembly_or_a_composition_made_is_offered_its_name_by_a_toast() {
     use skraft_model::{Scope, Sign};
     let mut e = top_editor(Document::new());
     let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(100.0, 100.0, 0.0), "18");
@@ -6280,7 +6280,7 @@ fn an_assembly_or_a_group_made_is_offered_its_name_by_a_toast() {
     e.set_tool(ToolKind::Select);
     e.take_notices();
     e.select(vec![a, b]);
-    e.make_assembly();
+    e.group();
     let assembly = part_of(&e, e.selection()[0]);
     let notices = e.take_notices();
     assert_eq!(notices.len(), 1, "{notices:?}");
@@ -6297,7 +6297,7 @@ fn an_assembly_or_a_group_made_is_offered_its_name_by_a_toast() {
     e.undo();
     assert!(e.naming_of(target).is_none(), "gone with its assembly");
 
-    // In an open part: its bodies grouped, the group's definition offered its name.
+    // In an open part: its bodies grouped, the composition's definition offered its name.
     let target = EntityPath::root(a);
     let drill = |x: f64| Operation::AddBody {
         target: target.clone(),
@@ -6310,17 +6310,17 @@ fn an_assembly_or_a_group_made_is_offered_its_name_by_a_toast() {
     e.enter(a);
     e.select(holes.to_vec());
     e.take_notices();
-    e.make_assembly();
+    e.group();
     let group = e.selection()[0];
     let part = part_of(&e, a);
     let def = e.document().part(part).unwrap().body(group).unwrap().def;
     let notices = e.take_notices();
     assert_eq!(notices.len(), 1, "{notices:?}");
-    assert_eq!(notices[0].title, "Nouveau groupe créé : Groupe#1");
+    assert_eq!(notices[0].title, "Nouvelle composition créée : Composition#1");
     let target = NameTarget::BodyDef { part, def };
     assert_eq!(notices[0].action, Some(NoticeAction::Rename(target)));
     let naming = e.naming_of(target).unwrap();
-    assert_eq!(naming.title, "Nom du groupe");
+    assert_eq!(naming.title, "Nom de la composition");
     // A body definition's name need not be unique: only an empty one refused.
     assert_eq!(e.name_refusal(&naming, "Pièce#1"), None);
     assert!(e.name_refusal(&naming, " ").is_some());
@@ -6337,7 +6337,7 @@ fn two_in_an_assembly() -> (Editor, Id, [Id; 2], Id) {
     let c = draw_box(&mut e, DVec3::new(400.0, 0.0, 0.0), DVec3::new(500.0, 100.0, 0.0), "18");
     e.set_tool(ToolKind::Select);
     e.select(vec![a, b]);
-    e.make_assembly();
+    e.group();
     let asm = e.selection()[0];
     let inner = e.document().assembly(part_of(&e, asm)).unwrap().occurrences().iter().map(|o| o.id).collect::<Vec<_>>();
     e.take_notices();
@@ -6350,13 +6350,13 @@ fn under_parts_an_assembly_is_made_in_the_parts_assembly() {
     let steps = e.history().journal().count();
     // Not in one assembly: refused, told.
     e.select_paths(vec![EntityPath::new(vec![asm], a), EntityPath::root(c)]);
-    e.make_assembly();
+    e.group();
     assert_eq!(e.history().journal().count(), steps);
-    assert_eq!(e.last_notice(), "Les éléments à regrouper doivent être dans un même assemblage");
+    assert_eq!(e.last_notice(), "Les éléments à grouper doivent être dans un même assemblage");
     e.take_notices();
     // Both in the same one: a new assembly there, selected by its path, offered its name.
     e.select_paths(vec![EntityPath::new(vec![asm], a), EntityPath::new(vec![asm], b)]);
-    e.make_assembly();
+    e.group();
     assert_eq!(e.history().journal().count(), steps + 1);
     let outer = e.document().assembly(part_of(&e, asm)).unwrap();
     assert_eq!(outer.occurrences().len(), 1);
@@ -6395,7 +6395,7 @@ fn an_assembly_emptied_goes() {
 
     // Nested: an assembly holding only the emptied one goes as well, once left in turn.
     e.select(vec![asm]);
-    e.make_assembly();
+    e.group();
     let top = e.selection()[0];
     e.enter(top);
     e.enter(asm);
@@ -6470,7 +6470,7 @@ fn what_is_made_unique_is_offered_its_name_by_a_toast() {
 }
 
 #[test]
-fn a_group_of_bodies_opens_like_a_part_and_closes_onto_its_parent() {
+fn a_composition_opens_like_a_part_and_closes_onto_its_parent() {
     use skraft_model::{Scope, Sign};
     let mut e = top_editor(Document::new());
     let board = draw_box(&mut e, DVec3::ZERO, DVec3::new(200.0, 50.0, 0.0), "18");
@@ -6494,35 +6494,35 @@ fn a_group_of_bodies_opens_like_a_part_and_closes_onto_its_parent() {
     let group = e.selection()[0];
     // Opened: its two holes, the bodies the tools act on.
     e.enter(group);
-    assert_eq!(e.open_group(), [group]);
+    assert_eq!(e.open_composition(), [group]);
     let path = e.open_part_path().unwrap();
-    assert_eq!(path.group, vec![group]);
+    assert_eq!(path.composition, vec![group]);
     let (_, g, _) = e.document().resolve_container(&path).unwrap();
     assert_eq!(g.bodies.iter().map(|b| b.id).collect::<Vec<_>>(), holes);
     assert_eq!(e.scene().recipe().unwrap().bodies().count(), 2);
-    // One erased inside it: the group keeps the other.
+    // One erased inside it: the composition keeps the other.
     e.select(vec![holes[0]]);
     e.delete_selection();
     let (_, g, _) = e.document().resolve_container(&path).unwrap();
     assert_eq!(g.bodies.len(), 1);
     assert_eq!(e.document().resolve_part(&target).unwrap().1.bodies.len(), 2);
-    // Out of it: in the part, the group selected; then out of the part.
+    // Out of it: in the part, the composition selected; then out of the part.
     e.exit();
-    assert!(e.open_group().is_empty() && e.open_part() == Some(board));
+    assert!(e.open_composition().is_empty() && e.open_part() == Some(board));
     assert_eq!(e.selection(), [group]);
     e.exit();
     assert_eq!(e.open_part(), None);
-    // Undone back to before the group: the group open is closed.
+    // Undone back to before the composition: the composition open is closed.
     e.enter(board);
     e.enter(group);
     e.undo();
     e.undo();
-    assert!(e.open_group().is_empty());
+    assert!(e.open_composition().is_empty());
     assert_eq!(e.open_part(), Some(board));
 }
 
 #[test]
-fn machinings_inside_groups_show_with_their_group() {
+fn machinings_inside_compositions_show_with_their_composition() {
     use skraft_model::{Scope, Sign};
     let mut e = top_editor(Document::new());
     let board = draw_box(&mut e, DVec3::ZERO, DVec3::new(200.0, 50.0, 0.0), "18");
@@ -6536,14 +6536,14 @@ fn machinings_inside_groups_show_with_their_group() {
     let a = add(&mut e, Primitive::Cylinder { origin: DVec3::new(150.0, 25.0, -5.0), radius: 4.0, height: 30.0 }, Sign::Negative);
     let b = add(&mut e, Primitive::Cylinder { origin: DVec3::new(150.0, 25.0, 12.0), radius: 8.0, height: 10.0 }, Sign::Negative);
     e.enter(board);
-    // The block and its drill: a positive group; the counterbore: a negative one.
+    // The block and its drill: a positive composition; the counterbore: a negative one.
     e.select(vec![block, drill]);
     e.group_bodies();
     let group = e.selection()[0];
     e.select(vec![a, b]);
     e.group_bodies();
     let r = e.scene().recipe().unwrap();
-    // The drill shows, with its group (not picked); nothing of the counterbore's inside.
+    // The drill shows, with its composition (not picked); nothing of the counterbore's inside.
     assert_eq!(r.nested.len(), 1);
     assert_eq!(r.nested[0].body, group);
     assert!((r.nested[0].placement.translation - DVec3::new(65.0, 25.0, 20.0)).length() < 1e-9);
@@ -6776,7 +6776,7 @@ fn drawers_editor() -> (Editor, [Id; 5]) {
     let a = add(&mut e, DVec3::ZERO);
     let b = add(&mut e, DVec3::new(200.0, 0.0, 0.0));
     let c = add(&mut e, DVec3::new(600.0, 0.0, 0.0));
-    let g = e.apply(Operation::MakeAssembly { context: root, entities: vec![a, b], name: None }).unwrap().unwrap().created[0];
+    let g = e.apply(Operation::Group { context: root, entities: vec![a, b], name: None }).unwrap().unwrap().created[0];
     let t = glam::DAffine3::from_translation(DVec3::Y * 300.0);
     let g2 = e.apply(Operation::Duplicate { context: root, entities: vec![g], transform: t }).unwrap().unwrap().created[0];
     e.select(vec![]);
@@ -7129,7 +7129,7 @@ fn a_part_selected_at_any_depth_is_made_unique_alone() {
 }
 
 #[test]
-fn an_assembly_selected_at_any_depth_explodes() {
+fn an_assembly_selected_at_any_depth_ungroups() {
     let (mut e, [a, _, _, g, g2]) = drawers_editor();
     let root = e.document().root();
     parts_scope(&mut e);
@@ -7139,8 +7139,8 @@ fn an_assembly_selected_at_any_depth_explodes() {
     e.pick_tree_row(0);
     e.set_copy(false);
     assert_eq!(e.deep_selection(), [EntityPath::root(g)]);
-    assert!(e.can_explode());
-    e.explode();
+    assert!(e.can_ungroup());
+    e.ungroup();
     let model = e.document().assembly(root).unwrap();
     assert!(model.occurrence(g).is_none() && model.occurrence(g2).is_some());
     assert_eq!(e.deep_selection().len(), 2, "what it held selected");
@@ -7148,22 +7148,22 @@ fn an_assembly_selected_at_any_depth_explodes() {
     e.undo();
     assert!(e.document().assembly(root).unwrap().occurrence(g).is_some());
 
-    // A part selected is no assembly to explode.
+    // A part selected is no assembly to ungroup.
     e.select_paths(vec![EntityPath::new(vec![g], a)]);
-    assert!(!e.can_explode());
+    assert!(!e.can_ungroup());
 
     // An assembly inside one placed twice, selected through both copies, with its parent too.
-    let outer = e.apply(Operation::MakeAssembly { context: root, entities: vec![g], name: None }).unwrap().unwrap().created[0];
+    let outer = e.apply(Operation::Group { context: root, entities: vec![g], name: None }).unwrap().unwrap().created[0];
     let t = glam::DAffine3::from_translation(DVec3::X * 2000.0);
     let twin = e.apply(Operation::Duplicate { context: root, entities: vec![outer], transform: t }).unwrap().unwrap().created[0];
     e.select_paths(vec![EntityPath::new(vec![outer], g), EntityPath::new(vec![twin], g)]);
-    e.explode();
+    e.ungroup();
     let inside = e.document().context_of(&[twin]).unwrap();
     assert!(e.document().assembly(inside).unwrap().occurrence(g).is_none(), "both copies changed, once");
     assert_eq!(e.deep_selection().len(), 2);
     e.undo();
     e.select_paths(vec![EntityPath::root(outer), EntityPath::new(vec![outer], g)]);
-    e.explode();
+    e.ungroup();
     assert!(e.document().assembly(root).unwrap().occurrence(outer).is_none());
     assert!(e.deep_selection().iter().all(|p| p.occurrences.is_empty()));
 }
@@ -7370,6 +7370,26 @@ fn draw_in_makes_the_part_in_the_assembly_of_the_part_picked_with_its_material()
     e.set_tool(ToolKind::Cuboid);
     e.undo();
     assert_eq!(e.document().assembly(asm).unwrap().occurrences().len(), 2);
+}
+
+#[test]
+fn turn_draws_in_the_assembly_of_the_part_under_its_axis_first_point_with_its_material() {
+    let (mut e, [a, b, _, g, _], oak) = draw_in_editor();
+    e.set_tool(ToolKind::Turn);
+    e.set_tool_option(crate::tools::DRAW_IN, OptionValue::Toggle(true));
+    e.set_tool_option(crate::tools::PICK_MATERIAL, OptionValue::Toggle(true));
+    // The axis from the top of `a`, along green; a rectangle beside it, closed: turned at once.
+    click(&mut e, DVec3::new(20.0, 20.0, 50.0));
+    assert_eq!(e.tool_options().into_iter().find(|o| o.key == crate::tools::PICK_MATERIAL).unwrap().swatch, Some([180, 140, 90]));
+    click(&mut e, DVec3::new(20.0, 80.0, 50.0));
+    for (x, y) in [(20.0, 20.0), (40.0, 20.0), (40.0, 80.0), (20.0, 80.0), (20.0, 20.0)] {
+        click(&mut e, DVec3::new(x, y, 50.0));
+    }
+    let asm = e.document().resolve(&EntityPath::root(g)).unwrap().component;
+    let occs = e.document().assembly(asm).unwrap().occurrences().to_vec();
+    assert_eq!(occs.len(), 3, "made in the assembly");
+    let made = occs.iter().find(|o| o.id != a && o.id != b).unwrap();
+    assert_eq!(part_material(&e, &EntityPath::new(vec![g], made.id)), Some(oak));
 }
 
 #[test]
@@ -7826,7 +7846,7 @@ fn round_tool_picks_a_node_s_edges_again_in_it() {
     e.enter(a);
     let node = e.document().resolve_part(&path).unwrap().1.bodies[0].id;
     e.edit_blend(node);
-    assert_eq!(e.open_group(), &[node]);
+    assert_eq!(e.open_composition(), &[node]);
     assert_eq!(e.tool_kind(), ToolKind::Round);
     // Its edges as they are: nothing to validate yet.
     e.input(ToolInput::Hover { px: px(&e, DVec3::new(100.0, 50.0, 20.0)) });
@@ -7838,7 +7858,7 @@ fn round_tool_picks_a_node_s_edges_again_in_it() {
     key(&mut e, Key::Enter);
     e.poll();
     // Validated: the node closed and selected, the selection tool back, nothing waiting.
-    assert!(e.open_group().is_empty());
+    assert!(e.open_composition().is_empty());
     assert_eq!(e.tool_kind(), ToolKind::Select);
     assert_eq!(e.selection(), &[node]);
     assert!(!e.tool_awaits_validation());
@@ -7874,7 +7894,7 @@ fn letting_go_of_a_node_s_last_edge_undoes_it() {
     assert!(e.tool_awaits_validation());
     key(&mut e, Key::Enter);
     e.poll();
-    assert!(e.open_group().is_empty());
+    assert!(e.open_composition().is_empty());
     assert_eq!(e.tool_kind(), ToolKind::Select);
     let (_, part, _) = e.document().resolve_part(&path).unwrap();
     assert!(part.bodies.iter().all(|b| part.def_of(b).op().is_none()), "the node gone");
@@ -7919,7 +7939,7 @@ fn a_node_opened_shows_its_children_raw_and_the_bodies_around_it_faded() {
     // The node opened: the part's shape (its result) not drawn; the drill, around it, faded.
     e.set_tool(ToolKind::Select);
     e.enter(node);
-    assert_eq!(e.open_group(), &[node]);
+    assert_eq!(e.open_composition(), &[node]);
     let v = e.view();
     assert!(!v.batches.iter().any(|(def, ps)| *def == part && !ps.is_empty()), "the part's shape hidden");
     let around = v.batches.iter().find(|(def, _)| *def == crate::scene::recipe_key(hole_def)).expect("the drill drawn");
@@ -8005,7 +8025,7 @@ fn choosing_the_edges_of_a_node_already_open_starts_its_tool() {
     assert_eq!(e.tool_kind(), ToolKind::Select);
     e.edit_blend(node);
     assert_eq!(e.tool_kind(), ToolKind::Round);
-    assert_eq!(e.open_group(), &[node], "it stays open");
+    assert_eq!(e.open_composition(), &[node], "it stays open");
     // Its two edges picked: one more makes three.
     click(&mut e, DVec3::new(100.0, 0.0, 20.0));
     let preview = e.preview().blend.expect("the node changed, previewed");
@@ -8061,7 +8081,7 @@ fn the_round_tool_on_a_node_shows_and_keeps_the_node_s_size() {
 }
 
 #[test]
-fn a_node_keeps_its_edges_on_a_group_of_flush_cutters_when_a_child_is_stretched() {
+fn a_node_keeps_its_edges_on_a_composition_of_flush_cutters_when_a_child_is_stretched() {
     use skraft_model::kernel::names::Blend;
     use skraft_model::{Scope, Sign};
     let mut e = top_editor(Document::new());
@@ -8104,7 +8124,7 @@ fn a_node_keeps_its_edges_on_a_group_of_flush_cutters_when_a_child_is_stretched(
     }
     // The board made longer: they are still there.
     let stretch = Operation::StretchBodies {
-        target: path.clone().in_group(vec![node]),
+        target: path.clone().in_composition(vec![node]),
         bodies: vec![board],
         frame: glam::DAffine3::IDENTITY,
         axis: DVec3::X,
@@ -8115,7 +8135,7 @@ fn a_node_keeps_its_edges_on_a_group_of_flush_cutters_when_a_child_is_stretched(
     e.apply(stretch).unwrap();
     e.poll();
     let (_, p, _) = e.document().resolve_part(&path).unwrap();
-    assert_eq!(p.def_of(p.body(node).unwrap()).group.as_ref().unwrap().refused, None);
+    assert_eq!(p.def_of(p.body(node).unwrap()).composition.as_ref().unwrap().refused, None);
 }
 
 #[test]
@@ -8170,7 +8190,7 @@ fn a_node_shows_no_machining_of_its_children_over_its_result() {
     e.enter(a);
     // The node at the part's first level: its drill not drawn over its result.
     assert!(e.scene().recipe().unwrap().nested.is_empty());
-    // In a plain group, beside another drill: that one shows, the node's still does not.
+    // In a plain composition, beside another drill: that one shows, the node's still does not.
     e.select(vec![node, beside]);
     e.group_bodies();
     let group = e.selection()[0];
@@ -8210,12 +8230,12 @@ fn move_out_takes_a_body_one_level_up_and_out_of_the_part() {
     // The node open, its drill selected: « Sortir du groupe ».
     e.enter(a);
     e.enter(node);
-    assert_eq!(e.open_group(), &[node]);
+    assert_eq!(e.open_composition(), &[node]);
     e.select(vec![drill]);
     assert!(e.can_move_out());
     e.move_out();
     e.poll();
-    assert!(e.open_group().is_empty(), "the node left");
+    assert!(e.open_composition().is_empty(), "the node left");
     assert_eq!(e.selection(), &[drill], "the drill selected where it went");
     let (_, p, _) = e.document().resolve_part(&path).unwrap();
     assert!(p.bodies.iter().any(|b| b.id == drill));
@@ -8467,7 +8487,7 @@ fn reorient_shift_holds_the_face_and_adapts_red_to_a_guide_line() {
 fn reorient_on_an_assembly_leaves_its_parts_axes() {
     let (mut e, occ, part) = reorient_board("swap_length_width");
     let root = e.document().root();
-    let made = e.apply(Operation::MakeAssembly { context: root, entities: vec![occ], name: None }).unwrap().unwrap().created[0];
+    let made = e.apply(Operation::Group { context: root, entities: vec![occ], name: None }).unwrap().unwrap().created[0];
     let assembly = e.document().resolve(&EntityPath::root(made)).unwrap().component;
     let before = e.document().resolve(&EntityPath::root(made)).unwrap().transform;
     let world = world_points(&e);

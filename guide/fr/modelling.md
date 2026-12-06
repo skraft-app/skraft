@@ -90,7 +90,8 @@ Ces solides restent là, chacun avec sa forme et sa place. Un usinage se déplac
 se supprime après coup ; le supprimer rebouche la découpe. Peu importe l'ordre dans lequel ils
 ont été dessinés : chaque usinage enlève de la matière à tous les bruts de la pièce.
 
-Pour refermer la pièce, cliquer à côté d'elle, ou taper Échap avec « Sélectionner ».
+Pour refermer la pièce, cliquer à côté d'elle, ou taper Échap avec « Sélectionner » : un
+premier Échap lâche la sélection s'il y en a une, le suivant referme la pièce.
 
 ## 5. Les copies suivent
 
@@ -110,11 +111,11 @@ sélectionné à tout moment.
 
 ## Assembler les pièces
 
-Pour garder l'étagère d'un seul tenant, sélectionner ses cinq pièces et choisir « Créer un
-assemblage » (onglet « Assembler », groupe « Composants »). Un **assemblage** regroupe des
+Pour garder l'étagère d'un seul tenant, sélectionner ses cinq pièces et choisir « Grouper » (onglet
+« Assembler », groupe « Composants », raccourci G). Un **assemblage** regroupe des
 exemplaires de pièces, ou d'autres assemblages ; il se déplace et se copie comme une pièce, et
 ses copies restent liées de la même façon. Double-cliquer un assemblage permet d'y entrer pour
-travailler sur ses pièces ; « Éclater » le défait.
+travailler sur ses pièces ; « Dégrouper » le défait.
 
 ## Pas d'historique, mais rien n'est figé
 

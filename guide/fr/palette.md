@@ -7,8 +7,7 @@ où se trouve une commande, on la tape.
 ## L'ouvrir
 
 - ⌘K sur Mac, Ctrl+K ailleurs ;
-- ou cliquer le champ « Commande » de la barre de titre, en haut à droite ;
-- ou le menu « Édition », « Palette de commandes ».
+- ou cliquer le champ « Commande » de la barre de titre, en haut à droite.
 
 ![La palette ouverte : les commandes rangées par menu, leurs raccourcis à droite](../images/fr/palette-01-open.png)
 

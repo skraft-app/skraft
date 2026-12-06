@@ -22,16 +22,31 @@ La hauteur du texte des cotes se choisit pour toute la mise en plan : « Texte d
 les infos sur l'entité du document (le nom du document, cliqué dans le navigateur). Une cote
 peut avoir la sienne : « Taille », dans ses infos ; ses flèches suivent.
 
-Une cote sélectionnée a une poignée, au milieu de sa ligne : la tirer éloigne la ligne de ce
-qu'elle mesure ou l'en rapproche. Quand on la pose comme quand on la tire, la ligne s'aimante sur
+Une cote sélectionnée a une poignée : au milieu de sa ligne, la tirer éloigne la ligne de ce
+qu'elle mesure ou l'en rapproche ; sur le texte d'une cote de rayon ou de diamètre, au milieu de
+l'arc d'une cote d'angle, elle les déplace. Quand on la pose comme quand on la tire, la ligne s'aimante sur
 celle d'une cote voisine parallèle, pour les aligner, sinon sur la grille de la feuille.
 
 ## Formes et textes
 
 Le groupe « Dessiner » trace sur le papier : « Rectangle » (deux coins), « Cercle » (le centre,
-puis un point du cercle), « Trait » (deux bouts). « Texte » pose un texte d'un clic ; ses mots, sa
-taille et les champs qu'il montre (le nom du document, la date, l'échelle…) s'écrivent dans les
-infos sur l'entité.
+puis un point du cercle), « Trait » (deux bouts), d'un clic à l'autre ou d'un seul glisser ; leurs
+dimensions se tapent aussi dans les « Mesures ». « Texte » pose un texte d'un clic ; ses mots et
+sa taille s'écrivent dans les infos sur l'entité.
+
+Le pointeur s'aimante sur les coins, centres et bouts des éléments et sur les sommets des vues ;
+sinon il s'aligne sur eux, un pointillé rouge ou vert le montrant ; sinon il suit la grille de la
+feuille.
+
+Sélectionné seul, un élément a des poignées, des petits carrés blancs : les coins et les milieux
+des côtés d'un rectangle (avec Maj, un coin garde ses proportions), les bouts d'un trait, quatre
+points d'un cercle pour son rayon, le haut d'un texte pour sa hauteur.
+
+Un texte peut montrer des champs, remplis au dessin : « Insérer un champ », dans ses infos,
+ajoute le nom du document, la date, le nom ou le numéro de la feuille, le nombre de feuilles,
+l'échelle, ou un « Nouveau champ » à soi, un client par exemple. Sa valeur se tape sous
+« Valeurs », dans les infos du document, d'une présentation, d'une feuille ou d'un exemplaire de
+composition : la plus proche du texte l'emporte.
 
 ![Un texte dans les infos sur l'entité](../images/fr/annotate-02-text.png)
 
@@ -39,25 +54,36 @@ infos sur l'entité.
 
 ## Les compositions
 
-Une composition groupe des éléments pour les reposer ailleurs, comme un cartouche sur chaque
+Une composition réunit des éléments pour les reposer ailleurs, comme un cartouche sur chaque
 feuille. Sélectionner les éléments, par exemple d'un rectangle tiré de gauche à droite, puis
-« Créer une composition » : elle apparaît dans la « Bibliothèque », d'où on la glisse sur une
-autre feuille.
+« Grouper » (groupe « Organiser », raccourci G) : elle apparaît dans la
+« Bibliothèque », d'où on la glisse sur une autre feuille. « Placer sur la feuille », dans son
+menu, la pose à la place de son premier exemplaire : un cartouche à son coin. Dans le
+« Navigateur », « Placer une copie », au menu d'un exemplaire, en pose un autre à côté.
+
+Dans ses infos, l'« Ancrage » d'un exemplaire l'attache à un coin du papier (« Bas droite »…) :
+il suit ce coin quand le format change, et un même cartouche sert en A3 comme en A4. Sa
+« Rotation » le tourne.
 
 ![La composition dans la bibliothèque](../images/fr/annotate-04-composition.png)
 
-« Modifier la composition », ou un double clic dessus, l'ouvre : le reste de la feuille pâlit, et
-ce qui y change change partout où elle est posée. Un clic à côté ou Échap en sort.
+« Modifier la composition » (dans la [« Palette de commandes »](palette.md) ou le menu de
+l'exemplaire, dans le « Navigateur »), ou un double clic dessus, l'ouvre : le reste de la feuille
+pâlit, et ce qui y change change partout où elle est posée. Un clic à côté en sort, ou Échap :
+un premier lâche la sélection s'il y en a une.
 
 ![Une composition ouverte](../images/fr/annotate-05-edit.png)
 
 « Rendre unique » donne à un exemplaire sa propre copie de la composition, à modifier seule ;
-« Éclater » remet ses éléments sur la feuille.
+« Dégrouper » remet ses éléments sur la feuille.
 
 ## Les modèles de feuilles
 
-« Enregistrer comme modèle » garde la présentation affichée, ses feuilles et leurs compositions
+« Enregistrer comme modèle » (menu « Fichier », ou menu de la présentation dans le
+« Navigateur ») garde la présentation affichée, ses feuilles et leurs compositions
 sans les vues, pour en repartir. Le « + » d'une présentation, dans le navigateur, propose une
-« Feuille vierge » ou une feuille d'un modèle ; Skraft en fournit un, « A4 avec cartouche ».
+« Feuille vierge » ou une feuille d'un modèle, ses feuilles proposées une à une quand il en a
+plusieurs ; Skraft en fournit un, « A4 avec cartouche ». « Nouvelle présentation », la dernière
+ligne du « Navigateur », repart aussi d'un modèle tout entier.
 
 ![Une feuille vierge ou d'un modèle](../images/fr/annotate-06-templates.png)

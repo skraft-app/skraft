@@ -230,7 +230,7 @@ pub enum PropTarget {
         part: Id,
         def: Id,
     },
-    /// A body of the part `part` (its own, or a group's).
+    /// A body of the part `part` (its own, or a composition's).
     Body {
         part: Id,
         body: Id,
@@ -276,7 +276,7 @@ impl Component {
             ComponentKind::Part(p) => {
                 for d in &mut p.defs {
                     r(&mut d.props);
-                    if let Some(g) = &mut d.group {
+                    if let Some(g) = &mut d.composition {
                         g.children.iter_mut().for_each(|b| r(&mut b.props));
                     }
                 }

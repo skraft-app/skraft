@@ -32,7 +32,7 @@ or the way an operation reaches it.
   destroying its geometry; **union**: the tool becomes a positive body of the target, its
   bodies kept and editable; **intersection**: a new part of one positive body, the common
   volume. A tool that is its single positive body comes as that body (its profile with it),
-  any other as a group of copies of its bodies ([Body groups](bodies.md#body-groups)).
+  any other as a composition of copies of its bodies ([Compositions](bodies.md#compositions)).
   `Operation::Boolean { targets, tools, op, scope, … }`: several targets and tools, each target
   with the tools reaching it ([Solid tools](../tools/solid-tools.md)).
 - The change affects all occurrences of the target part or only this one ([Copies and propagation](data-model.md#copies-and-propagation)).
@@ -66,7 +66,7 @@ Decision record: [The kernel runs off the UI thread, as stateless jobs](../decis
   wakes the UI (`request_repaint`).
 - **During a computation**: one operation at a time; navigation and hovering stay active, tool
   clicks, editing shortcuts, undo / redo are ignored; the status bar says it is computing and
-  the cursor waits. Esc abandons: the result will be dropped. Compound actions (exploding
+  the cursor waits. Esc abandons: the result will be dropped. Compound actions (ungrouping
   several occurrences) go through an internal queue, one operation at a time. Replacing a copy by
   an array (`Command::Replace`) restores the copy if the array fails or is abandoned.
 - **Meshes**: the scene keeps the mesh of every solid still held by the history (undo / redo do
@@ -74,7 +74,8 @@ Decision record: [The kernel runs off the UI thread, as stateless jobs](../decis
   without a mesh (an opened file) is asked from the service (one task per solid), drawn in the
   meantime by the edges of its bounding box (computed on the record, without the kernel); the
   document stays usable.
-- **Web**: two wasm. `apps/kernel-worker` (the kernel alone) runs in a module Web Worker
+- **Web**: two wasm for the model (a third, the cutting solvers' own, in its worker:
+  [Cutting solvers](packing.md#in-skraft)). `apps/kernel-worker` (the kernel alone) runs in a module Web Worker
   (`web/kernel-worker.js`); the UI's wasm does not hold SolidCore: `kernel` has an `engine`
   feature (execution: `solidcore`, `-convert`, `-tess`); without it, it only exposes the types
   (`Solid`, `Mesh`, `Snaps`, `Job`…) and `solidcore-record`. Messages in **MessagePack**

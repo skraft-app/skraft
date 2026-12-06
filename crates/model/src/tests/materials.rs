@@ -40,7 +40,7 @@ fn materials_paint_parts_assemblies_and_faces() {
     assert_eq!(h.document().part(part_a).unwrap().finish, Some(oak));
 
     // An assembly painted paints every part below it, one painted too; it has none itself.
-    let asm = h.apply(Operation::MakeAssembly { context: root, entities: vec![a, b], name: None }).unwrap().created[0];
+    let asm = h.apply(Operation::Group { context: root, entities: vec![a, b], name: None }).unwrap().created[0];
     h.apply(paint(vec![EntityPath::root(asm)], Some(walnut), Scope::All)).unwrap();
     assert_eq!((placed(&h, a), placed(&h, b)), (Some(walnut), Some(walnut)));
 
@@ -235,7 +235,7 @@ fn painting_only_these_copies_makes_their_parts_unique() {
     let root = h.document().root();
     let a = add(&mut h, cube(DVec3::ZERO, 10.0));
     let b = add(&mut h, cube(DVec3::new(20.0, 0.0, 0.0), 10.0));
-    let asm = h.apply(Operation::MakeAssembly { context: root, entities: vec![a, b], name: None }).unwrap().created[0];
+    let asm = h.apply(Operation::Group { context: root, entities: vec![a, b], name: None }).unwrap().created[0];
     let t = DAffine3::from_translation(DVec3::Y * 50.0);
     let copy = h.apply(Operation::Duplicate { context: root, entities: vec![asm], transform: t }).unwrap().created[0];
     let oak = h
@@ -454,7 +454,7 @@ fn materials_are_counted_per_placed_part_and_purged_when_nothing_refers_to_them(
     let part =
         h.apply(Operation::AddPrimitive { context: root, primitive, placement: DAffine3::IDENTITY, material: Some(oak) }).unwrap().created
             [0];
-    let assembly = h.apply(Operation::MakeAssembly { context: root, entities: vec![part], name: Some("A".into()) }).unwrap().created[0];
+    let assembly = h.apply(Operation::Group { context: root, entities: vec![part], name: Some("A".into()) }).unwrap().created[0];
     let definition = h.document().root_assembly().occurrence(assembly).unwrap().component;
     h.apply(Operation::PlaceOccurrence { context: root, component: definition, transform: DAffine3::IDENTITY }).unwrap();
     let counts = h.document().material_counts();
@@ -652,4 +652,54 @@ fn a_part_fits_its_materials_standards() {
     let added = TypeSpec::Material(added).normalized().unwrap();
     let TypeSpec::Material(added) = added else { unreachable!() };
     assert_eq!(added.standard([600.0, 400.0, 17.0], 0.5).1, Fit::Standard);
+}
+
+#[test]
+fn a_materials_description_and_url_are_optional_and_kept_in_the_file() {
+    let mut h = History::new(Document::new());
+    let oak = h
+        .apply(Operation::AddMaterial { name: "Chêne".into(), color: [180, 140, 90], kind: Some(MaterialKind::Solid), spec: None })
+        .unwrap()
+        .material
+        .unwrap();
+    // None given: nothing in the file.
+    assert!(!h.document().to_json().unwrap().contains("\"description\""));
+    let notes =
+        |description: &str, url: &str| Operation::SetMaterialNotes { material: oak, description: description.into(), url: url.into() };
+    h.apply(notes("  Chêne blanc, quartier\nséché à 12 %  ", " https://example.com/chene ")).unwrap();
+    let m = h.document().material(oak).unwrap();
+    assert_eq!((m.description.as_str(), m.url.as_str()), ("Chêne blanc, quartier\nséché à 12 %", "https://example.com/chene"));
+    assert_eq!(&Document::from_json(&h.document().to_json().unwrap()).unwrap(), h.document());
+    // Typed in a row: one step.
+    h.apply(notes("Chêne blanc", "")).unwrap();
+    h.undo();
+    assert_eq!(h.document().material(oak).unwrap().description, "");
+}
+
+#[test]
+fn a_components_description_and_url_are_optional_kept_in_the_file_and_by_its_copies() {
+    let mut h = History::new(Document::new());
+    let root = h.document().root();
+    let a = h
+        .apply(Operation::AddPrimitive { context: root, primitive: cube(DVec3::ZERO, 10.0), placement: DAffine3::IDENTITY, material: None })
+        .unwrap()
+        .created[0];
+    h.apply(Operation::Duplicate { context: root, entities: vec![a], transform: DAffine3::from_translation(DVec3::X * 20.0) }).unwrap();
+    let occurrences = h.document().assembly(root).unwrap().occurrences().iter().map(|o| (o.id, o.component)).collect::<Vec<_>>();
+    let part = occurrences[0].1;
+    assert!(!h.document().to_json().unwrap().contains("\"description\""), "none given: nothing in the file");
+    let notes =
+        |description: &str, url: &str| Operation::SetComponentNotes { component: part, description: description.into(), url: url.into() };
+    h.apply(notes(" Tablette du haut ", " https://example.com/plans ")).unwrap();
+    let c = h.document().component(part).unwrap();
+    assert_eq!((c.description.as_str(), c.url.as_str()), ("Tablette du haut", "https://example.com/plans"));
+    let doc = Document::from_file(&h.document().to_file().unwrap()).unwrap();
+    assert_eq!(doc.component(part).unwrap().description, "Tablette du haut", "saved");
+    h.apply(Operation::MakeUnique { context: root, occurrence: occurrences[1].0 }).unwrap();
+    let copy = h.document().assembly(root).unwrap().occurrence(occurrences[1].0).unwrap().component;
+    assert_eq!(h.document().component(copy).unwrap().url, "https://example.com/plans", "copied");
+    // Typed in a row: one step.
+    h.apply(notes("Tablette", "")).unwrap();
+    h.undo();
+    assert_eq!(h.document().component(part).unwrap().description, "Tablette du haut");
 }

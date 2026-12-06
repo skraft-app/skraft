@@ -93,11 +93,11 @@ pub const COMMANDS: &[Command] = &[
     c("edit.paste_in_place", || t!("menu.edit.paste_in_place"), M::Edit, Some("Cmd+Shift+V")),
     g("edit.select_all", || t!("menu.edit.select_all"), M::Edit, Some("Cmd+A")),
     c("edit.erase", || t!("menu.edit.erase"), M::Edit, None),
-    g("edit.make_assembly", || t!("menu.edit.make_assembly"), M::Edit, Some("G")),
-    c("edit.explode", || t!("menu.edit.explode"), M::Edit, None),
+    // « Grouper »: an assembly of parts, or in an open part a composition of its bodies
+    // (docs/model/bodies.md#compositions); « Dégrouper » undoes either.
+    g("edit.group", || t!("menu.edit.group"), M::Edit, Some("G")),
+    c("edit.ungroup", || t!("menu.edit.ungroup"), M::Edit, None),
     c("edit.make_unique", || t!("menu.edit.make_unique"), M::Edit, None),
-    // In an open part: its bodies selected grouped (docs/model/bodies.md#body-groups).
-    c("edit.group_bodies", || t!("menu.edit.group_bodies"), M::Edit, None),
     // The bodies selected one level up, out of the part at its root (decision 0044).
     c("edit.move_out", || t!("menu.edit.move_out"), M::Edit, None),
     // The parts selected cut what they enter, linked (decision 0055).
@@ -113,10 +113,10 @@ pub const COMMANDS: &[Command] = &[
     c("drawing.project_view", || t!("menu.drawing.project_view"), M::Edit, None),
     // The view picked turned from the sheet (docs/ui/drawing.md#framing-a-view).
     c("drawing.frame_view", || t!("menu.drawing.frame_view"), M::Edit, None),
-    // The elements picked gathered into a composition, an occurrence exploded, given a composition of its own,
+    // The elements picked gathered into a composition, an occurrence ungrouped, given a composition of its own,
     // its composition edited in place (docs/ui/drawing.md#compositions).
-    g("drawing.make_composition", || t!("menu.drawing.make_composition"), M::Edit, Some("G")),
-    c("drawing.explode", || t!("menu.drawing.explode"), M::Edit, None),
+    g("drawing.group", || t!("menu.drawing.group"), M::Edit, Some("G")),
+    c("drawing.ungroup", || t!("menu.drawing.ungroup"), M::Edit, None),
     c("drawing.make_unique", || t!("menu.drawing.make_unique"), M::Edit, None),
     c("drawing.edit_composition", || t!("menu.drawing.edit_composition"), M::Edit, None),
     // Free elements drawn on the sheet.
@@ -351,6 +351,11 @@ pub enum Action {
     Command(&'static str),
     /// The control channel failed to start: try again (the title bar's mark).
     RemoteRetry,
+    /// `text` put on the system clipboard, and `note` said in a toast (what was copied).
+    Copy {
+        text: String,
+        note: String,
+    },
     /// The recent file `k` taken off the list (a missing file's card, docs/ui/file-tabs.md#start-page).
     ForgetRecent(usize),
     /// A navigator's click (docs/ui/interface.md#selecting-in-a-list): selects alone, or with
@@ -403,8 +408,15 @@ pub enum Action {
     SetMaterialKind(Id, skraft_model::MaterialKind),
     /// The presets' menu of this material's type decided this, on its values (decision 0067).
     MaterialPreset(Id, crate::presets::PresetEvent),
-    /// The cutting plan's box of the group of this material at this standard dimension
-    /// (decisions 0066, 0067): « Calepinage » on its block, « Relancer » on its plan.
+    /// The box of this material, to edit it (docs/decisions/0069-resource-editors-in-modal-boxes.md).
+    EditMaterial(Id),
+    /// The box of this part or assembly, to edit it
+    /// (docs/decisions/0069-resource-editors-in-modal-boxes.md).
+    EditComponent(Id),
+    /// The box of a new item of this family, empty: it is made once validated.
+    NewMaterial(skraft_model::Family),
+    /// The cutting diagram's box of the group of this material at this standard dimension
+    /// (decisions 0066, 0067): « Calepinage » on its block and in its diagram's title bar.
     OpenCutting(Id, skraft_model::StdDim),
     /// Export the document's materials (`.skraftmat`): one, or all (`None`); import some
     /// (docs/io/file-format.md).
@@ -417,29 +429,29 @@ pub enum Action {
     /// The body of the open part hovered in the navigator, if any (its part open on it, the
     /// bodies shown).
     HoverMachining(Option<Id>),
-    /// A body of a part chosen in the navigator (docs/model/bodies.md#body-groups): the part, and the group
+    /// A body of a part chosen in the navigator (docs/model/bodies.md#compositions): the part, and the composition
     /// the path names, opened; the body selected alone, or with Cmd (`true`, Ctrl elsewhere)
     /// added or taken off.
     SelectBody(EntityPath, Id, bool),
-    /// A navigator's range of bodies of the part or group the path names: selected, or added
+    /// A navigator's range of bodies of the part or composition the path names: selected, or added
     /// (`true`).
     SelectBodyRange(EntityPath, Vec<Id>, bool),
-    /// The body node `Id` of the part (or group) open: opened, its tool started on its edges
+    /// The body node `Id` of the part (or composition) open: opened, its tool started on its edges
     /// (docs/tools/rounds.md).
     EditBlend(Id),
-    /// A body's « Profil » row chosen in the navigator: its part (and group) opened, its profile
+    /// A body's « Profil » row chosen in the navigator: its part (and composition) opened, its profile
     /// edited.
     EditProfile(EntityPath, Id),
     /// The occurrence hovered in the navigator, if any.
     HoverNavigator(Option<EntityPath>),
+    /// The occurrences of the parts list's row hovered, if any (docs/ui/parts-list.md).
+    HoverParts(Vec<EntityPath>),
     /// Hide the occurrence (true) or show it again: the navigator's eye.
     SetHidden(EntityPath, bool),
     /// The ribbon's own state: tab, pins, labels (docs/ui/ribbon.md).
     Ribbon(crate::window::ribbon::Change),
     /// The shown document into workspace `id` (decision 0047).
     Workspace(&'static str),
-    /// The parts `paths` (from the root) selected: a row of the parts list (docs/ui/parts-list.md).
-    SelectParts(Vec<EntityPath>),
     /// A tool started from the quick tools' card, on what was just made (docs/tools/quick-tools.md).
     QuickTool(&'static str),
     /// A command of the quick tools' card pinned, or unpinned.

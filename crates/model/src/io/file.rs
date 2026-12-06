@@ -31,7 +31,7 @@ const DOCUMENT: &str = "document.json";
 /// The B-reps the document is made of, `<name>.json`…
 const BREPS: &str = "breps/";
 /// …and those computed from them, kept to open without computing them again: the parts'
-/// shapes, the profiled bodies' and the groups' solids.
+/// shapes, the profiled bodies' and the compositions' solids.
 const CACHE: &str = "cache/";
 /// The images of the materials' textures, `<name>.<png|jpg>` (docs/render/look.md#textures).
 const TEXTURES: &str = "textures/";
@@ -412,12 +412,12 @@ impl Document {
     }
 
     /// The solids the document is made of, by address: its leaf bodies' that no profile builds.
-    /// The others are computed from them (parts' shapes, profiled bodies', groups'): caches.
+    /// The others are computed from them (parts' shapes, profiled bodies', compositions'): caches.
     fn source_solids(&self) -> FastSet<*const Solid> {
         let mut out = FastSet::default();
         for c in self.components.values() {
             if let ComponentKind::Part(p) = &c.kind {
-                for d in p.defs.iter().filter(|d| d.profile.is_none() && d.group.is_none()) {
+                for d in p.defs.iter().filter(|d| d.profile.is_none() && d.composition.is_none()) {
                     out.insert(Arc::as_ptr(&d.solid));
                 }
             }
@@ -529,11 +529,11 @@ impl Document {
                             return Err(Error::File(FileError::BadBodyId(b.id)));
                         }
                     }
-                    // A group: its failures among its children, no group holding itself, at any
+                    // A composition: its failures among its children, no composition holding itself, at any
                     // depth. Without a positive child it is empty, as a part may be (docs/model/bodies.md
                     // « Empty parts »).
                     for d in &p.defs {
-                        let Some(g) = &d.group else { continue };
+                        let Some(g) = &d.composition else { continue };
                         if g.failed.iter().any(|id| !g.children.iter().any(|b| b.id == *id))
                             || crate::document::used_defs(&p.defs, &g.children).contains(&d.id)
                         {

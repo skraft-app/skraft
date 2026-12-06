@@ -87,9 +87,17 @@ pub struct Material {
     /// Its typed properties (docs/model/properties.md).
     pub props: Props,
     pub spec: Spec,
+    /// What it is, in the user's words (a reference, a finish), and where it comes from (a
+    /// supplier's page): optional, empty when not given (OpenCutList's description and URL).
+    pub description: String,
+    pub url: String,
 }
 
 impl Material {
+    /// The colour a new item starts with, a wood's: in its box, changed there
+    /// (docs/decisions/0069-resource-editors-in-modal-boxes.md), and through the control protocol.
+    pub const NEW_COLOR: [u8; 3] = [196, 152, 98];
+
     /// A coat of `color`, named `name`, covering, without properties.
     pub fn new(name: String, color: [u8; 3]) -> Self {
         Material::of_kind(name, color, None)
@@ -102,7 +110,7 @@ impl Material {
 
     /// An item of `spec` and `color`, named `name`, without texture.
     pub fn with_spec(name: String, color: [u8; 3], spec: TypeSpec) -> Self {
-        Material { name, color, props: Props::default(), spec: Spec::new(spec) }
+        Material { name, color, props: Props::default(), spec: Spec::new(spec), description: String::new(), url: String::new() }
     }
 
     pub fn kind(&self) -> MaterialKind {
@@ -173,6 +181,10 @@ struct CatalogFile {
 struct Item<K> {
     name: String,
     color: [u8; 3],
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    description: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    url: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     texture: Option<Texture>,
     #[serde(default, skip_serializing_if = "Props::is_empty")]
@@ -188,6 +200,10 @@ struct Item<K> {
 struct FinishItem {
     name: String,
     color: [u8; 3],
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    description: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    url: String,
     #[serde(default, skip_serializing_if = "Props::is_empty")]
     props: Props,
     #[serde(flatten)]
@@ -205,6 +221,8 @@ impl From<CatalogFile> for Catalog {
                     color: i.color,
                     props: i.props,
                     spec: Spec::Material { texture: i.texture, kind: i.kind, rates: i.rates },
+                    description: i.description,
+                    url: i.url,
                 },
             );
         }
@@ -216,11 +234,14 @@ impl From<CatalogFile> for Catalog {
                     color: i.color,
                     props: i.props,
                     spec: Spec::Covering { texture: i.texture, kind: i.kind, rates: i.rates },
+                    description: i.description,
+                    url: i.url,
                 },
             );
         }
         for (id, i) in f.finishes {
-            c.insert(id, Material { name: i.name, color: i.color, props: i.props, spec: Spec::Finish(i.kind) });
+            let (description, url) = (i.description, i.url);
+            c.insert(id, Material { name: i.name, color: i.color, props: i.props, spec: Spec::Finish(i.kind), description, url });
         }
         c
     }
@@ -230,16 +251,16 @@ impl From<Catalog> for CatalogFile {
     fn from(c: Catalog) -> Self {
         let mut f = CatalogFile::default();
         for (id, m) in c.materials.into_iter().chain(c.coverings).chain(c.finishes) {
-            let Material { name, color, props, spec } = m;
+            let Material { name, color, props, spec, description, url } = m;
             match spec {
                 Spec::Material { texture, kind, rates } => {
-                    f.materials.insert(id, Item { name, color, texture, props, rates, kind });
+                    f.materials.insert(id, Item { name, color, description, url, texture, props, rates, kind });
                 }
                 Spec::Covering { texture, kind, rates } => {
-                    f.coverings.insert(id, Item { name, color, texture, props, rates, kind });
+                    f.coverings.insert(id, Item { name, color, description, url, texture, props, rates, kind });
                 }
                 Spec::Finish(kind) => {
-                    f.finishes.insert(id, FinishItem { name, color, props, kind });
+                    f.finishes.insert(id, FinishItem { name, color, description, url, props, kind });
                 }
             }
         }

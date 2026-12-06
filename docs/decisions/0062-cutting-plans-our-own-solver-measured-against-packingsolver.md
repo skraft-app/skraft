@@ -1,6 +1,7 @@
 # Cutting plans: our own solver in Rust, measured against PackingSolver
 
-- Status: proposed (2026-11-30; step 1 started: solvers, checker, bench — it decides whether the rest is)
+- Status: accepted (2026-12-02, in the solvers' repository: step 2's thresholds met on the real
+  cut lists); proposed 2026-11-30
 - Design: [Cutting plans](../model/packing.md)
 - Moved 2026-12-01 to the solvers' repository as their
   [0001](https://github.com/skraft-app/skraft-packing/blob/main/docs/decisions/0001-our-own-solver-measured-against-packingsolver.md):

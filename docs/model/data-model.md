@@ -22,10 +22,11 @@ Document
 ├─ materials  : Catalog — materials, coverings, finishes: Id → Material { name, color, props, spec } (spec: by family then type)
 └─ prop_defs  : key → PropDef — the properties' definitions (Properties)
 
-Component { id, name, named, kind, guides, behavior, props, source }
+Component { id, name, named, kind, guides, behavior, props, source, description, url }
   guides   : construction lines and circles in the component's axes (Tape measure and guides)
   behavior : how it is stretched — its cutters and locked axes (Stretch)
   source   = Made | Bought | Existing — what the parts list counts of it (Parts list)
+  description, url : what it is and where it comes from, optional (A part's box)
   kind     = Part     { defs, bodies, shape, failed, material, finish, coverings, faces }
                                                                     — a part (Bodies)
            | Assembly { occurrences: Vec<Occurrence>, links: Vec<Link> } — an assembly
@@ -58,7 +59,7 @@ Not yet: the cut list itself; the cut-list dimensions show in the entity info.
   (« Pièce#1 », « Pièce#2 »); one given, taken as it is, a copy of it « Caisson#2 », a copy of
   « Caisson#2 » the first number free ([Automatic names](bodies.md#automatic-names)).
 - **Unused definitions stay**: a part or an assembly left without occurrence (erased,
-  exploded, replaced, a boolean's tool) stays in the document, named or not, shown in the
+  ungrouped, replaced, a boolean's tool) stays in the document, named or not, shown in the
   library's « Inutilisés » components ([Components library](../ui/components-library.md)) and
   placed again from there, until « Purger les inutilisés » (`Operation::PurgeUnused`) drops
   every component not in the model (the solid tools' broom deletes a consumed tool part at
@@ -90,6 +91,11 @@ Not yet: the cut list itself; the cut-list dimensions show in the entity info.
   the entity info (`Operation::SetSource`; never the model's), kept by the copies of the
   component. The paint tool and the materials are not concerned: what is inside an article or
   an existing component is painted and seen as anywhere else.
+- Its **description and URL**, OpenCutList's — what it is in the user's words, where it comes
+  from — are optional (empty: none, nothing in the file), set together
+  (`Operation::SetComponentNotes`, trimmed; changes in a row to one component one step), kept by
+  its copies (made unique, stretched). Edited in its box ([A part's
+  box](../ui/parts-list.md#a-parts-box)).
 
 ## Occurrences and transformation
 
@@ -214,6 +220,6 @@ A machining is a negative body of its part ([Bodies](bodies.md)):
   applies at once.
 - **Occurrence path** (`EntityPath`): an entity of the scene is designated by the path of
   occurrences from the root; its world transformation is the product of the T along the path.
-  In a part, `EntityPath::group` names the group of bodies open, if any
-  ([Body groups](bodies.md#body-groups)).
+  In a part, `EntityPath::composition` names the composition of bodies open, if any
+  ([Compositions](bodies.md#compositions)).
 - **Active context**: the assembly being edited, and the path leading to it.

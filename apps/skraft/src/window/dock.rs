@@ -245,11 +245,20 @@ impl Layout {
 /// The cards of `column` shown (but `skip`), stacked from `top` within `room` in height.
 #[cfg(test)]
 pub fn place(column: &Column, top: f32, room: f32, m: Metrics, skip: Option<PanelId>) -> Vec<Placed> {
-    place_with(column, top, room, m, skip, PanelId::fills)
+    place_with(column, top, room, m, skip, PanelId::fills, &|_| m.min_height)
 }
 
-/// [`place`], `fills` saying which cards may fill.
-pub fn place_with(column: &Column, top: f32, room: f32, m: Metrics, skip: Option<PanelId>, fills: fn(PanelId) -> bool) -> Vec<Placed> {
+/// [`place`], `fills` saying which cards may fill, `min` each card's least height unfolded
+/// (more than [`Metrics::min_height`] for a card whose tabs and search come before its list).
+pub fn place_with(
+    column: &Column,
+    top: f32,
+    room: f32,
+    m: Metrics,
+    skip: Option<PanelId>,
+    fills: fn(PanelId) -> bool,
+    min: &dyn Fn(PanelId) -> f32,
+) -> Vec<Placed> {
     let cards: Vec<&Card> = column.cards.iter().filter(|c| c.shown && Some(c.id) != skip).collect();
     if cards.is_empty() {
         return Vec::new();
@@ -262,9 +271,9 @@ pub fn place_with(column: &Column, top: f32, room: f32, m: Metrics, skip: Option
             if c.folded {
                 m.header
             } else if Some(k) == filler {
-                m.min_height
+                min(c.id)
             } else {
-                c.height.max(m.min_height)
+                c.height.max(min(c.id))
             }
         })
         .collect();
@@ -282,7 +291,7 @@ pub fn place_with(column: &Column, top: f32, room: f32, m: Metrics, skip: Option
         givers.sort_by_key(|&k| (k as isize - from as isize).abs());
         let mut excess = used - room;
         for k in givers {
-            let give = (heights[k] - m.min_height).max(0.0).min(excess);
+            let give = (heights[k] - min(cards[k].id)).max(0.0).min(excess);
             heights[k] -= give;
             excess -= give;
         }
@@ -308,6 +317,16 @@ mod tests {
 
     fn card(id: PanelId, height: f32) -> Card {
         Card { id, height, shown: true, folded: false }
+    }
+
+    #[test]
+    fn a_card_keeps_its_own_least_height() {
+        // The navigator tall, the library filling under it with room for its tabs and search.
+        let column = Column { cards: vec![card(PanelId::Navigator, 600.0), card(PanelId::Library, 100.0)], ..Default::default() };
+        let min = |id: PanelId| if id == PanelId::Library { 140.0 } else { M.min_height };
+        let placed = place_with(&column, 0.0, 500.0, M, None, PanelId::fills, &min);
+        assert_eq!(placed[1].height, 140.0, "the library fills at its own least height");
+        assert_eq!(placed[0].height + M.gap + placed[1].height, 500.0, "the navigator gave room back");
     }
 
     #[test]

@@ -1,5 +1,5 @@
 {
-  "summary": "A small shelf with a top counted in the « Liste des pièces » workspace: sorted, a row selected (guide/fr/parts.md).",
+  "summary": "A small shelf with a top counted in the « Liste des pièces » workspace: sorted, filtered by the selection, a part's box (guide/fr/parts.md).",
   "steps": [
     { "note": "Two uprights, 18 thick, 300 deep, 800 high: one and its copy.",
       "call": "tool.input", "params": { "inputs": [{ "tool": "cuboid" }, { "click": { "at": [0, 0, 0] } }, { "vcb": "18;300" }, { "vcb": "800" }, { "tool": "select" }] } },
@@ -23,6 +23,8 @@
     { "note": "A material, « Panneau »: its standard thicknesses the defaults (8 to 22).",
       "call": "ui.click", "params": { "where": { "handle": "materials:list" } }, "window": true },
     { "call": "ui.click", "params": { "where": { "handle": "materials:new" } }, "window": true },
+    { "note": "Its box: « Créer », as it is.",
+      "call": "ui.click", "params": { "where": { "handle": "material_box.ok" } }, "window": true },
     { "call": "app.wait", "params": { "idle": true }, "window": true },
     { "call": "ui.click", "params": { "where": { "handle": "materials:17" } }, "window": true },
     { "call": "ui.click", "params": { "where": { "handle": "info:material_kind" } }, "window": true },
@@ -48,23 +50,34 @@
     { "call": "app.wait", "params": { "idle": true }, "window": true },
     { "shot": "parts-03-sorted", "around": "parts_list", "mark": ["parts_list_header:quantity"] },
 
-    { "note": "A row clicked: its three shelves selected in the view.",
-      "call": "ui.click", "params": { "where": { "handle": "parts_list_row:9" } }, "window": true },
+    { "note": "The three shelves selected in the view: the list counts them alone.",
+      "call": "components.select", "params": { "component": 9 }, "window": true },
     { "call": "app.wait", "params": { "idle": true }, "window": true },
     { "call": "app.state", "expect": { "/selection": [10, 11, 12] }, "window": true },
-    { "shot": "parts-04-selected", "around": "window" },
+    { "shot": "parts-04-selection", "around": "window" },
+    { "call": "context.select", "params": { "ids": [] }, "window": true },
+    { "call": "app.wait", "params": { "idle": true }, "window": true },
+    { "note": "A row clicked: the shelf's box, its 3D view on top.",
+      "call": "ui.click", "params": { "where": { "handle": "parts_list_row:9" } }, "window": true },
+    { "call": "app.wait", "params": { "idle": true }, "window": true },
+    { "shot": "parts-08-box", "around": "modal" },
+    { "call": "ui.click", "params": { "where": { "handle": "component_box.cancel" } }, "window": true },
+    { "call": "app.wait", "params": { "idle": true }, "window": true },
 
     { "note": "The groups: the 18 thick parts together, the top off standard, « Ajouter » beside it.",
       "call": "app.wait", "params": { "idle": true }, "window": true },
     { "shot": "parts-05-groups", "around": "parts_list", "mark": ["parts_list_add:1"] },
 
     { "note": "The 18 thick parts' cutting plan: its settings first.",
-      "call": "ui.click", "params": { "where": { "handle": "parts_list_plan:0" } }, "window": true },
+      "call": "ui.click", "params": { "where": { "handle": "parts_list_diagram:0" } }, "window": true },
     { "shot": "parts-06-settings", "around": "modal", "mark": ["cutting.ok"] },
     { "note": "Computed, its plan slides over the list.",
       "call": "ui.click", "params": { "where": { "handle": "cutting.ok" } }, "window": true },
     { "call": "app.wait", "params": { "idle": true }, "window": true },
-    { "shot": "parts-07-plan", "around": "parts_list", "mark": ["parts_list_plan:again"] },
-    { "call": "ui.click", "params": { "where": { "handle": "parts_list_plan:back" } }, "window": true }
+    { "note": "Its first sheet chosen among the thumbnails: drawn large, its parts under it.",
+      "call": "ui.click", "params": { "where": { "handle": "parts_list_diagram_bin:0" } }, "window": true },
+    { "call": "app.wait", "params": { "idle": true }, "window": true },
+    { "shot": "parts-07-diagram", "around": "parts_list", "mark": ["parts_list_diagram_bin:0"] },
+    { "call": "ui.click", "params": { "where": { "handle": "parts_list_diagram:close" } }, "window": true }
   ]
 }

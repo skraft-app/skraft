@@ -1,23 +1,30 @@
-# Grouper les corps
+# Grouper et dégrouper
 
 Une pièce ouverte montre ses corps : ses bruts et ses usinages. Le « Navigateur » les liste
 sous la pièce. Ici, une traverse percée de deux trous : un brut et deux usinages.
 
 ![Les corps de la traverse dans le « Navigateur »](../images/fr/bodies-01-navigator.png)
 
-Des corps peuvent être réunis en un groupe : ils se déplacent ensemble, se copient ensemble, et
-un usinage dans un groupe n'enlève de matière qu'aux bruts de son groupe.
+Des corps peuvent être réunis en une **composition** : ils se déplacent ensemble, se copient
+ensemble, et un usinage dans une composition n'enlève de matière qu'aux bruts de sa composition.
 
 1. Dans la pièce ouverte, sélectionner les corps à grouper : ici les deux trous.
-2. Dans l'onglet « Assembler », groupe « Composants », choisir « Grouper les corps ».
+2. Dans l'onglet « Assembler », groupe « Composants », choisir « Grouper » (raccourci G).
 
-   ![« Grouper les corps » dans le groupe « Composants » du ruban](../images/fr/bodies-02-tool.png)
+   ![« Grouper » dans le groupe « Composants » du ruban](../images/fr/bodies-02-tool.png)
 
-Les deux trous forment maintenant un groupe.
+Les deux trous forment maintenant une composition.
 
-![Le groupe dans le « Navigateur »](../images/fr/bodies-03-grouped.png)
+![La composition dans le « Navigateur »](../images/fr/bodies-03-grouped.png)
 
-Pour en sortir un corps, ouvrir le groupe d'un double-clic, sélectionner le corps, et choisir
-« Sortir du groupe ». Le corps revient au niveau de la pièce.
+« Grouper » est la même commande partout : hors d'une pièce, elle réunit les pièces
+sélectionnées en un [assemblage](modelling.md#assembler-les-pièces) ; sur une feuille, les
+éléments en une [composition](annotate.md#les-compositions). « Dégrouper », à côté, défait ce
+que « Grouper » a fait : une composition sélectionnée rend ses corps à la pièce, un assemblage
+ses pièces.
 
-![Un trou sorti du groupe](../images/fr/bodies-04-moved-out.png)
+Pour sortir un seul corps d'une composition, l'ouvrir d'un double-clic, puis faire un clic droit
+sur le corps dans le « Navigateur » et choisir « Sortir de la composition ». Le corps revient au
+niveau de la pièce.
+
+![Un trou sorti de la composition](../images/fr/bodies-04-moved-out.png)

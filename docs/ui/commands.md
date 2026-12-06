@@ -40,14 +40,24 @@ has its own page ([Control protocol](../control-protocol.md)).
   preference `remote_port`, default 7858; `SKRAFT_CONTROL_PORT` for one launch), **off by
   default**. A new port (typed, or dragged and released, in the preferences) restarts it only if
   it is on and the port changed.
-- Switched on and off while the app runs — command `app.remote_control` (checked while on), the
-  *Débogage* (debug) tab of the preferences — and remembered (preference `remote_control`);
+- Switched on and off while the app runs — the title bar's mark, command `app.remote_control`
+  (checked while on), the *General* tab of the preferences (its last rows, the switch and
+  the port) — and remembered (preference `remote_control`);
   `SKRAFT_CONTROL=1` starts it for one launch without changing the preference. Stopping it frees
   the port (the listener's thread ends; requests on their way get a 503); a script may stop it
   with `app.run` on `app.remote_control` (its answer still comes).
-- While on, the **title bar** shows its mark (left of the preferences): green, flashing at each
-  request; in red when it could not start (port taken), still counted as on. Its menu: the
-  address and requests served, copy a `curl` calling `app.ping` (reading the token file), stop
-  (or try again).
+- The **title bar** always shows its mark on the desktop (left of the preferences; off in the
+  guide's images, as a reader first sees it): faint while off, green while on, flashing at each request; in red when it
+  could not start (port taken), still counted as on. A click opens its menu, never switches it:
+  - off: what it is for, start it, copy the MCP configuration (this executable with `--mcp`, as
+    Claude Desktop's file takes it; an AppImage's own path: an assistant starts its own app, the
+    channel need not run), the guide's page « Connecter un assistant d'IA »;
+  - on: the address and requests served, copy a `curl` calling `app.ping` (reading the token
+    file), copy the MCP configuration, the journal, stop (or try again).
+
+  A copy says so in a toast. **Why** always there: connecting an AI assistant is a feature of
+  the product, and a mark only shown once on left the way to start it to those who knew it;
+  a menu rather than a switch, as a server started by a stray click would say nothing of what
+  it opens.
 - Its requests, token and methods: [Control protocol](../control-protocol.md) (one route,
   `POST /call`). Each request is handed to the UI thread, which answers at its next frame.

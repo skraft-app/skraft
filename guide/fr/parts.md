@@ -26,13 +26,14 @@ une seule ligne, avec 2 dans la colonne « Qté ». Les colonnes :
 - « Long. débit », « Larg. débit » : ses dimensions de débit, en gras, quand sa matière a des
   surcotes : la pièce et sa surcote.
 
-Ce qu'on indique dans la « Provenance » d'une pièce ou d'un assemblage, dans les « Infos sur
-l'entité », change ce qui est compté :
+Ce qu'on indique dans la « Provenance » d'une pièce ou d'un assemblage, dans [sa
+boîte](#modifier-une-pièce) ou dans les « Infos sur l'entité », change ce qui est compté :
 
 - « Fabriqué » : la pièce est une ligne ; un assemblage fabriqué n'en est pas une, ses pièces le
   sont ;
-- « Acheté » : une seule ligne, sans détailler ce qu'il contient (une coulisse de tiroir est un
-  article) ;
+- « Acheté » : une seule ligne, dans « Articles achetés », sans détailler ce qu'il contient (une
+  coulisse de tiroir est un article) ; une pièce achetée y va aussi, hors du groupe de sa
+  matière et de ses calepinages ;
 - « Existant » : aucune ligne (un mur, un appareil déjà là).
 
 ## Les groupes
@@ -48,14 +49,18 @@ En tête de liste, le « Récapitulatif » reprend chaque groupe sur une ligne :
 et ce qu'il faut acheter, la surface d'un panneau, le volume d'un bois massif, la longueur d'un
 profilé, surcotes comprises. Quand ses matières ont un [prix ou une masse
 volumique](materials.md), il donne aussi la masse et le coût de chaque groupe, et leur total.
-Un clic sur la ligne, ou sur sa flèche, amène à son tableau. L'œil, à côté de la flèche ou au
-début du titre du tableau, masque le groupe ; il n'en reste que le titre, grisé, et un second
-clic le montre de nouveau.
+Chaque ligne commence par l'icône du type de sa matière et sa couleur. Un clic sur la ligne, ou
+sur sa flèche, amène à son tableau. Le crayon, sur la ligne ou dans la barre du calepinage,
+ouvre la [boîte de la matière](materials.md) pour en changer les formats, les surcotes ou les
+prix sans quitter la liste. L'œil, à côté du crayon ou au début du titre du tableau, masque le
+groupe ; il n'en reste que le titre, grisé, et un second clic le montre de nouveau.
 
 La dimension standard vient de la [catégorie de la matière](materials.md) : l'épaisseur d'un
 panneau, la section d'un profilé, l'épaisseur brute d'un bois massif (la plus petite qui couvre la
 pièce et sa surcote). Une pièce dont la dimension n'est pas dans la liste forme son propre groupe,
-marqué d'un triangle : le bouton « Ajouter » ajoute cette dimension aux standards de la matière.
+marqué d'un triangle dans le « Récapitulatif ». Son titre écrit la dimension en couleur
+d'alerte, suivie d'« Épaisseur non standard » ou de « Section non standard » : le bouton
+« Ajouter » ajoute cette dimension aux standards de la matière.
 
 ![Le dessus, de 25, hors standard : « Ajouter » l'ajoute aux épaisseurs du panneau](../images/fr/parts-05-groups.png)
 
@@ -64,20 +69,32 @@ sont sans doute à reprendre avec [Réorienter](reorient.md).
 
 ## Le calepinage
 
-Le titre du tableau d'un panneau ou d'un profilé porte le bouton « Calepinage ». Il ouvre
-d'abord les réglages du plan de ce groupe :
+Le titre du tableau d'un panneau ou d'un profilé porte le bouton « Calepinage », précédé de
+l'icône du type de calepinage du groupe. Il ouvre d'abord les réglages du calepinage de ce groupe :
 
 - le type : « Guillotine », des pièces débitées dans un panneau par des coupes qui le traversent,
-  ou « Barre », des longueurs dans des barres (un profilé, ou un panneau débité en bandes) ;
+  « Rectangle », des pièces posées librement sur le panneau, découpées sans le traverser (une
+  CNC, un laser), ou « Barre », des longueurs dans des barres (un profilé, ou un panneau débité
+  en bandes) ;
 - l'onglet « Matériau » : les « Panneaux standards » ou les « Barres standards » à utiliser, une
   ligne par taille, et combien il y en a (vide : autant qu'il faut). Cliquer une ligne pour
   changer de taille ; « + » et « − » ajoutent et retirent une ligne. Puis les « Chutes de
   panneau » ou les « Chutes de barre » : gratuites, elles sont utilisées en premier. Leurs
   tailles se tapent d'un trait, comme `1850x900x2` : la longueur, la largeur, la quantité ; la
   touche `+` passe à une nouvelle ligne, `-` retire celle-ci ;
-- l'onglet « Configuration » : le « Trait de scie », le « Rognage » des bords, pour la guillotine
-  le nombre d'« Étages » de coupes et le sens des « Premières coupes », puis les « Chutes
-  gardées » : « Toutes », « Au moins » une taille, ou « Aucune ».
+- l'onglet « Configuration » : l'« Espacement » entre les pièces (le trait de scie), la
+  « Marge » aux bords (le rognage), pour la guillotine le nombre de « Niveaux » de coupes, le
+  sens des « Premières coupes » et le « Tri des niveaux », puis, pour la guillotine et la barre,
+  les « Chutes gardées » : « Toutes », « Au moins » une taille (une « Longueur minimale » pour
+  la barre), ou « Aucune ». Sous « Affichage », l'« Origine » : le coin du panneau d'où le calepinage est
+  mesuré et dessiné (le bout d'une barre), et pour la guillotine la « Mise en évidence » des
+  « Premières coupes », qui les garde éclairées.
+
+Le « Tri des niveaux » range, à chaque niveau de coupe, les bandes et les pièces côte à côte :
+« Par taille décroissante », les plus grandes d'abord, ou « Par densité décroissante », les plus
+remplies d'abord. Une bande se mesure par ses pièces, pas par la chute qu'elle contient ; les
+chutes passent à la fin, et une bande dont la chute longe le bord du panneau y reste, pour que
+cette chute reste entière. Le tri ne change ni les coupes ni les chutes, seulement leur ordre.
 
 Le groupe garde ses réglages. Le menu « Préréglages » les enregistre dans « Mes valeurs par
 défaut », que reprend un groupe qui n'a pas les siens, ou dans un préréglage nommé (« Scie sur
@@ -86,19 +103,48 @@ groupe.
 
 ![Les réglages du calepinage des pièces de 18](../images/fr/parts-06-settings.png)
 
-« Calculer » lance le plan, qui glisse par-dessus la liste. En tête, ce qu'il faut acheter :
-combien de panneaux ou de barres de chaque format, le rendement, les chutes gardées, les coupes
-et, si la matière a un prix, le coût. Puis chaque panneau ou barre, dessiné à l'échelle : ses
-pièces avec leur lettre (celle de la colonne « N° ») et leurs cotes de débit, ses chutes gardées
-hachurées. Les panneaux identiques ne sont dessinés qu'une fois, avec leur nombre. Un clic sur
-une pièce la sélectionne dans la vue. « Relancer » rouvre les réglages pour un autre plan ;
-« ‹ Liste » ramène à la liste.
+« Calepinage », au pied des réglages, lance le calepinage, qui glisse par-dessus la liste. À
+gauche, une colonne de vignettes ; à droite, en grand, celle qui est choisie. Les flèches du
+clavier passent de l'une à l'autre quand la souris est sur le calepinage. Quand la liste est
+étroite, les vignettes passent en bandeau au-dessus.
 
-Le plan part des formats de la matière et de ses prix ([Les matières](materials.md)). Il est
+La première vignette, choisie à l'ouverture, est le « Récapitulatif » : le rendement et le nombre
+de panneaux ou de barres. En grand, il montre le « Stock » (pour chaque format et chaque chute :
+combien sont disponibles, utilisés et restants, « — » quand on en prend autant qu'il faut), puis
+le « Résultat » : le rendement, les chutes gardées, les coupes et, si la matière a un prix, le
+coût. Si le stock ne suffit pas pour toutes les pièces, le calepinage place ce qu'il peut et le
+récapitulatif liste les « Pièces non placées », avec leur « Raison » : « Plus grande que tous les
+formats » ou « Stock épuisé ». Ajouter des formats ou des quantités dans ses réglages.
+
+Viennent ensuite les panneaux ou les barres : d'abord les chutes de panneau ou de barre, puis
+les formats dans l'ordre de l'onglet « Matériau », chacun du plus rempli au moins rempli. Les
+panneaux identiques n'ont qu'une vignette, avec leur nombre (« ×2 ») dans le coin ; sous chaque
+vignette, son numéro et son rendement. Tous sont à la même échelle, vignettes comme grand dessin :
+on voit d'un coup d'œil qu'une chute est plus petite qu'un panneau.
+
+En grand, le panneau a sa taille écrite à l'extérieur, le long des côtés de l'origine ; dessous,
+son format et son rendement, puis le tableau de ses « Pièces », avec leur quantité sur ce
+panneau. Une petite croix marque l'origine, un cadre en pointillé ce que laisse la marge. Chaque
+pièce a la couleur de sa lettre, la même qu'à côté de la lettre dans la colonne « N° » ; ses
+cotes de débit longent les bords du côté de l'origine, à leur bout opposé, en rouge quand une
+surcote les change. Les chutes gardées sont hachurées, avec leurs cotes. Survolée, une ligne du
+tableau éclaire ses pièces sur le panneau et dans la vue 3D.
+
+Les traits de scie sont dessinés à l'épaisseur de la lame : les deux coupes de rive du côté de
+l'origine quand il y a une « Marge », puis les coupes du calepinage. Survolé, un trait s'éclaire et dit ce qu'il est (« Coupe de
+rive », « Première coupe », « Coupe · niveau 2 »…), sa position depuis l'origine, sa longueur et
+le trait de scie. Survolée, une pièce s'éclaire dans la vue 3D : celle-là seulement, pas les
+autres exemplaires (une par panneau, quand la vignette en compte plusieurs identiques). Un clic sur une pièce ouvre [sa boîte](#modifier-une-pièce). Dans la barre de titre du calepinage,
+le crayon ouvre la boîte de la matière, « Calepinage » rouvre les réglages pour un autre calepinage et
+« Fermer » ramène à la liste. En
+« Rectangle », le calepinage ne dit que où poser les pièces : ni coupes ni chutes, le chemin de l'outil
+est l'affaire de la FAO.
+
+Le calepinage part des formats de la matière et de ses prix ([Les matières](materials.md)). Il est
 calculé une fois : rouvert sans que ses pièces ni ses réglages aient changé, il s'affiche
 aussitôt.
 
-![Le calepinage des pièces de 18 : un panneau, ses pièces repérées, ses chutes](../images/fr/parts-07-plan.png)
+![Le calepinage des pièces de 18 : les vignettes à gauche, le panneau choisi en grand, ses pièces dessous](../images/fr/parts-07-diagram.png)
 
 ## Trier
 
@@ -108,9 +154,37 @@ nombres du plus grand au plus petit.
 
 ![Trié par quantité : les tablettes en tête](../images/fr/parts-03-sorted.png)
 
-## Retrouver une pièce dans le modèle
+## La liste d'une sélection
 
-Un clic sur une ligne sélectionne toutes les copies de cette pièce dans la vue. Dans l'autre sens,
-une pièce sélectionnée dans la vue allume sa ligne.
+Ce qui est sélectionné dans la vue limite la liste à ses pièces : leurs lignes, leurs quantités,
+leurs groupes et leurs calepinages ne comptent que les exemplaires sélectionnés. Une ligne le
+rappelle en tête de liste. Rien de sélectionné, la liste compte tout le modèle.
 
-![La ligne des tablettes cliquée : les trois tablettes sélectionnées](../images/fr/parts-04-selected.png)
+![Les trois tablettes sélectionnées dans la vue : la liste ne compte qu'elles](../images/fr/parts-04-selection.png)
+
+Dans l'autre sens, passer le pointeur sur une ligne marque dans la vue tous les exemplaires de
+cette pièce.
+
+## Modifier une pièce
+
+Un clic sur une ligne, ou sur le crayon au bout de son nom, ouvre la boîte de la pièce. Elle
+s'ouvre aussi par « Modifier… » dans les « Infos sur l'entité », et dans la
+[bibliothèque](library.md) d'un double-clic ou par « Modifier » dans son menu.
+
+En haut, la pièce en 3D. On la tourne en glissant, on la déplace avec Maj, et les autres gestes
+sont ceux de la vue 3D, réglés dans les préférences. Les boutons à gauche la montrent en vue
+isométrique, de dessus, de face ou de droite ; « Tout voir », ou un double-clic, la recadre.
+
+Dessous :
+
+- « Nom » ;
+- « Matériau », choisi dans la liste des matières, chacune avec l'icône de son type et sa
+  couleur, et « Finition » ;
+- « Provenance » : « Fabriqué », « Acheté » ou « Existant » ;
+- « Description » et « URL », facultatives : ce qu'est la pièce, d'où elle vient.
+
+Une page « Propriétés » s'ajoute quand la pièce en a. Rien ne change tant que la boîte est
+ouverte : « Valider » applique tout d'un coup, une seule annulation ; « Annuler » ou Échap
+n'appliquent rien. Un assemblage a la même boîte, sans matière ni finition.
+
+![La boîte d'une tablette : sa vue 3D, son nom, sa matière](../images/fr/parts-08-box.png)

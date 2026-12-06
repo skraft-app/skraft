@@ -73,8 +73,11 @@ pub struct SkraftApp {
     naming: Option<crate::workspaces::common::dialogs::naming::Dialog>,
     /// The export box open (docs/io/export.md).
     export: Option<crate::workspaces::common::dialogs::export::Dialog>,
-    /// The cutting plan's box open (decisions 0066, 0067).
+    /// The cutting diagram's box open (decisions 0066, 0067).
     cutting: Option<crate::workspaces::parts::dialogs::cutting::Dialog>,
+    /// A material's box open (docs/decisions/0069-resource-editors-in-modal-boxes.md).
+    material_box: Option<crate::workspaces::common::dialogs::material::Dialog>,
+    component_box: Option<crate::workspaces::common::dialogs::component::Dialog>,
     /// The confirmation of « Empreindre » (decision 0055).
     imprint: Option<crate::workspaces::modelling::dialogs::imprint::Dialog>,
     /// A coat to delete that sequences lay, waiting for its confirmation: its document, its id,
@@ -348,6 +351,8 @@ impl SkraftApp {
             naming: None,
             export: None,
             cutting: None,
+            material_box: None,
+            component_box: None,
             imprint: None,
             deleting_coat: None,
             quit_ok: false,
@@ -494,7 +499,7 @@ impl eframe::App for SkraftApp {
         // its keyboard navigation — and from then on keep every key from the tool. In a text
         // field, they go from field to field; a shortcut being captured, or a modal dialog,
         // takes them as they are.
-        if self.keys_to_tools() && !ctx.text_edit_focused() && self.capturing.is_none() {
+        if self.keys_to_tools(ctx) && !ctx.text_edit_focused() && self.capturing.is_none() {
             let tabs = &mut self.tabs;
             raw_input.events.retain(|e| {
                 let tab =
@@ -546,7 +551,7 @@ impl eframe::App for SkraftApp {
         }
         self.take_dropped_files(&ctx);
         self.take_file_outcomes();
-        if self.keys_to_tools() {
+        if self.keys_to_tools(&ctx) {
             self.keyboard(&ctx);
         }
         self.serve_control(&ctx, frame);
@@ -608,12 +613,17 @@ impl eframe::App for SkraftApp {
             status_top = status_top.min(top);
         }
         self.secondary_windows(&ctx, &views, &mut actions);
-        drop_hint(&ctx);
+        // Images over the window for a texture: its box says it.
+        if !(crate::system::file::texture_drop_shown(&ctx) && crate::system::file::hovered_images(&ctx)) {
+            drop_hint(&ctx);
+        }
         self.show_toasts(&ctx, status_top);
         self.zoom_label.show(&ctx, self.prefs.zoom);
         self.naming_dialog(&ctx);
         self.export_dialog(&ctx);
         self.cutting_dialog(&ctx);
+        self.material_dialog(&ctx);
+        self.component_dialog(&ctx);
         self.imprint_dialog(&ctx);
         self.view_picker_dialog(&ctx);
         for a in actions {
@@ -675,34 +685,6 @@ impl SkraftApp {
         #[cfg(target_arch = "wasm32")]
         self.unsaved.set(self.docs.any_modified());
     }
-}
-
-/// A section's name in the command palette: its menu's, small and dimmed. Its rect.
-/// An image's size in pixels, read from its header.
-fn image_size(bytes: &[u8]) -> Option<(u32, u32)> {
-    image::ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format().ok()?.into_dimensions().ok()
-}
-
-/// The mean colour of an image (sRGB), averaged in linear light on a small copy of it.
-fn mean_color(bytes: &[u8]) -> Option<[u8; 3]> {
-    let small = image::load_from_memory(bytes).ok()?.thumbnail(64, 64).to_rgb8();
-    let linear = |c: u8| {
-        let c = c as f64 / 255.0;
-        if c <= 0.04045 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) }
-    };
-    let table: Vec<f64> = (0..=255u8).map(linear).collect();
-    let mut sum = [0.0; 3];
-    for p in small.pixels() {
-        for k in 0..3 {
-            sum[k] += table[p.0[k] as usize];
-        }
-    }
-    let n = (small.width() * small.height()).max(1) as f64;
-    let srgb = |l: f64| {
-        let c = if l <= 0.0031308 { l * 12.92 } else { 1.055 * l.powf(1.0 / 2.4) - 0.055 };
-        (c.clamp(0.0, 1.0) * 255.0).round() as u8
-    };
-    Some(sum.map(|s| srgb(s / n)))
 }
 
 /// Was `key` pressed this frame?
@@ -767,16 +749,6 @@ pub(crate) fn open_url(ctx: &egui::Context, url: String) {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn an_image_mean_colour_is_averaged_in_linear_light() {
-        // Half black, half white: a mid grey of light, 188, not 128.
-        let img = image::RgbImage::from_fn(64, 64, |x, _| if x < 32 { image::Rgb([0, 0, 0]) } else { image::Rgb([255, 255, 255]) });
-        let mut png = Vec::new();
-        image::DynamicImage::ImageRgb8(img).write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).unwrap();
-        assert_eq!(mean_color(&png), Some([188, 188, 188]));
-        assert_eq!(mean_color(b"not an image"), None);
-    }
 
     #[test]
     fn modifier_keys_do_not_interrupt_a_tap() {

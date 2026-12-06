@@ -40,6 +40,7 @@ wgpu.workspace = true
 log.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+rmp-serde.workspace = true
 # The control protocol (docs/control-protocol.md): its methods, the editor's answers.
 skraft-control.workspace = true
 # A clock on the web too (the render statistics overlay); already eframe's.
@@ -57,6 +58,8 @@ sys-locale = "0.3"
 skraft-kernel = { workspace = true, features = ["engine"] }
 # The control protocol and its server (docs/control-protocol.md); volumes by the kernel.
 skraft-control = { workspace = true, features = ["engine"] }
+# The MCP server, `skraft --mcp` (src/main.rs, docs/control-protocol.md).
+skraft-mcp.workspace = true
 rfd.workspace = true
 # Runs the asynchronous file dialogs on a thread (src/system/file.rs).
 pollster.workspace = true
@@ -105,3 +108,4 @@ sys-locale = { version = "0.3", features = ["js"] }
 # The user guide's pages, read by the test that every command is in them (src/guide_coverage.rs).
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 skraft-guide.workspace = true
+skraft-packing-worker = { path = "../packing-worker" }

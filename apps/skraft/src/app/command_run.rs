@@ -73,10 +73,9 @@ impl SkraftApp {
             // On a sheet, the view picked (docs/ui/drawing.md).
             "edit.erase" if d.workspace.stage == Stage::Sheet => !crate::workspaces::drawing::sheet::selection(e, &d.sheet).is_empty(),
             id if crate::workspaces::drawing::sheet::SheetTool::of(id).is_some() => d.sheet.shown(e.document().drawing()).is_some(),
-            "edit.erase" | "edit.make_assembly" => e.anything_selected(),
-            "edit.explode" => e.can_explode(),
+            "edit.erase" | "edit.group" => e.anything_selected(),
+            "edit.ungroup" => e.can_ungroup(),
             "edit.make_unique" => e.can_make_unique(),
-            "edit.group_bodies" => e.can_group_bodies(),
             "edit.move_out" => e.can_move_out(),
             "edit.imprint" => e.can_imprint(),
             "file.export" => !e.is_exporting(),
@@ -101,8 +100,8 @@ impl SkraftApp {
             "components.purge" => !e.library_disabled() && !e.unused_components().is_empty(),
             "drawing.add_view" | "drawing.export_pdf" => d.sheet.shown(e.document().drawing()).is_some(),
             "drawing.project_view" => crate::workspaces::drawing::sheet::can_project(e, &d.sheet),
-            "drawing.make_composition" => !crate::workspaces::drawing::sheet::selection(e, &d.sheet).is_empty(),
-            "drawing.explode" | "drawing.make_unique" | "drawing.edit_composition" => {
+            "drawing.group" => !crate::workspaces::drawing::sheet::selection(e, &d.sheet).is_empty(),
+            "drawing.ungroup" | "drawing.make_unique" | "drawing.edit_composition" => {
                 !crate::workspaces::drawing::sheet::selected_occurrences(e, &d.sheet).is_empty()
             }
             id if crate::workspaces::drawing::sheet::style_of(id).is_some() => {
@@ -415,11 +414,11 @@ impl SkraftApp {
                 return crate::workspaces::drawing::sheet::project_view(&doc.editor, &mut doc.sheet).map_err(Note::info);
             }
             "drawing.frame_view" => return crate::workspaces::drawing::sheet::frame_view(&doc.editor, &mut doc.sheet).map_err(Note::info),
-            "drawing.make_composition" => {
+            "drawing.group" => {
                 return crate::workspaces::drawing::sheet::compose_selected(&mut doc.editor, &mut doc.sheet).map_err(Note::info);
             }
-            "drawing.explode" => {
-                return crate::workspaces::drawing::sheet::explode_selected(&mut doc.editor, &mut doc.sheet).map_err(Note::info);
+            "drawing.ungroup" => {
+                return crate::workspaces::drawing::sheet::ungroup_selected(&mut doc.editor, &mut doc.sheet).map_err(Note::info);
             }
             "drawing.make_unique" => {
                 return crate::workspaces::drawing::sheet::unique_selected(&mut doc.editor, &doc.sheet).map_err(Note::info);
@@ -458,10 +457,9 @@ impl SkraftApp {
             "edit.redo" => e.redo(),
             "edit.select_all" => e.select_all(),
             "edit.erase" => e.delete_selection(),
-            "edit.make_assembly" => e.make_assembly(),
-            "edit.explode" => e.explode(),
+            "edit.group" => e.group(),
+            "edit.ungroup" => e.ungroup(),
             "edit.make_unique" => e.make_unique(),
-            "edit.group_bodies" => e.group_bodies(),
             "edit.move_out" => e.move_out(),
             "edit.delete_guides" => e.delete_guides(),
             "components.purge" => e.purge_unused(),
@@ -565,6 +563,10 @@ impl SkraftApp {
             Action::RemoteRetry => return self.set_remote(true),
             #[cfg(target_arch = "wasm32")]
             Action::RemoteRetry => return,
+            Action::Copy { text, note } => {
+                self.ctx.copy_text(text);
+                return self.toasts.push(Note::success(note));
+            }
             Action::Ribbon(change) => {
                 let w = self.workspace();
                 return self.prefs.ribbon.apply(change, w);
@@ -605,6 +607,9 @@ impl SkraftApp {
                 return;
             }
             Action::OpenCutting(material, dim) => return self.open_cutting(material, dim),
+            Action::EditMaterial(m) => return self.open_material(m),
+            Action::EditComponent(c) => return self.open_component(c),
+            Action::NewMaterial(family) => return self.new_material(family),
             _ => {}
         }
         let Some(doc) = self.docs.active_mut() else { return };
@@ -621,10 +626,14 @@ impl SkraftApp {
             | Action::CardList(..)
             | Action::NavigatorByName(_)
             | Action::OpenCutting(..)
+            | Action::EditMaterial(_)
+            | Action::EditComponent(_)
+            | Action::NewMaterial(_)
             | Action::ForgetRecent(_)
             | Action::QuickMove(..)
             | Action::QuickTool(_)
-            | Action::RemoteRetry => {}
+            | Action::RemoteRetry
+            | Action::Copy { .. } => {}
             // A body chosen in the navigator: its part opened.
             Action::SelectBody(path, body, toggle) => e.toggle_body(&path, body, toggle),
             Action::SelectBodyRange(path, bodies, add) => e.select_body_range(&path, &bodies, add),
@@ -632,7 +641,6 @@ impl SkraftApp {
             Action::SelectPath(p, false) => e.select_path(&p),
             Action::SelectPath(p, true) => e.toggle_path(&p),
             Action::SelectPathRange(paths, add) => e.select_path_range(&paths, add),
-            Action::SelectParts(paths) => e.select_occurrences(paths),
             Action::SelectModel => e.select_model(),
             Action::ChooseComponent(c) => e.choose_component(c),
             Action::ChooseMaterial(m) => e.choose_material(m),
@@ -672,26 +680,18 @@ impl SkraftApp {
                     self.ctx.request_repaint();
                 }
             }
+            Action::HoverParts(paths) => {
+                if e.set_parts_hover(paths) {
+                    self.ctx.request_repaint();
+                }
+            }
             Action::PickTexture(m) => file::pick_texture(doc.id, m, &self.inbox, &self.ctx),
             Action::SetMaterialKind(m, kind) => {
-                // A finish's types hold nothing to default.
-                let defaults = (kind.family() != skraft_model::Family::Finish)
-                    .then(|| self.prefs.material_defaults(kind, &e.document().settings().units));
-                let _ = e.apply(skraft_model::Operation::SetMaterialKind { material: m, kind, defaults });
+                let _ = e.apply(material_kind_op(&self.prefs, e.document(), m, kind));
             }
             Action::MaterialPreset(m, event) => {
-                use crate::presets::Handled;
-                let Ok(spec) = e.document().material(m).map(|x| x.spec.type_spec().clone()) else { return };
-                let units = e.document().settings().units.clone();
-                let dict = crate::prefs::material_dictionary(spec.kind());
-                let origin =
-                    crate::presets::Dict { name: &dict, origin: Preferences::material_origin(spec.kind(), &units), project_keys: &[] };
-                match self.prefs.presets.handle_in(origin, event, &spec) {
-                    Handled::Fill(spec) => {
-                        let _ = e.apply(skraft_model::Operation::SetMaterialSpec { material: m, spec });
-                    }
-                    Handled::Changed(said) => self.toasts.push(Note::success(said)),
-                    Handled::Refused(why) => self.toasts.push(Note::info(why)),
+                if let Some(op) = material_preset_op(&mut self.prefs, &mut self.toasts, e.document(), m, event) {
+                    let _ = e.apply(op);
                 }
             }
             Action::ImportMaterials => file::import_materials(&self.inbox, &self.ctx),
@@ -721,6 +721,41 @@ impl SkraftApp {
             }
         }
     }
+}
+
+/// The operation giving the item `m` of `doc` the type `kind`, from the user's defaults for it
+/// (docs/decisions/0064-material-standards-and-parts-list-groups.md).
+pub(super) fn material_kind_op(
+    prefs: &Preferences,
+    doc: &skraft_model::Document,
+    m: skraft_model::Id,
+    kind: skraft_model::MaterialKind,
+) -> skraft_model::Operation {
+    // A finish's types hold nothing to default.
+    let defaults = (kind.family() != skraft_model::Family::Finish).then(|| prefs.material_defaults(kind, &doc.settings().units));
+    skraft_model::Operation::SetMaterialKind { material: m, kind, defaults }
+}
+
+/// What the presets' menu of the item `m` of `doc` decided (decision 0067): the operation filling
+/// its values, if any; what was kept or refused said in a toast.
+pub(super) fn material_preset_op(
+    prefs: &mut Preferences,
+    toasts: &mut crate::window::toasts::Toasts,
+    doc: &skraft_model::Document,
+    m: skraft_model::Id,
+    event: crate::presets::PresetEvent,
+) -> Option<skraft_model::Operation> {
+    use crate::presets::Handled;
+    let spec = doc.material(m).ok()?.spec.type_spec().clone();
+    let units = doc.settings().units.clone();
+    let dict = crate::prefs::material_dictionary(spec.kind());
+    let origin = crate::presets::Dict { name: &dict, origin: Preferences::material_origin(spec.kind(), &units), project_keys: &[] };
+    match prefs.presets.handle_in(origin, event, &spec) {
+        Handled::Fill(spec) => return Some(skraft_model::Operation::SetMaterialSpec { material: m, spec }),
+        Handled::Changed(said) => toasts.push(Note::success(said)),
+        Handled::Refused(why) => toasts.push(Note::info(why)),
+    }
+    None
 }
 
 /// The user guide on the web (docs/guide.md#on-the-web), in the interface's language if the

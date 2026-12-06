@@ -1,4 +1,4 @@
-//! Editing inside groups, and the names of bodies (docs/model/bodies.md#body-groups).
+//! Editing inside compositions, and the names of bodies (docs/model/bodies.md#compositions).
 
 use std::sync::Arc;
 
@@ -12,21 +12,21 @@ use super::support::*;
 use super::weld::{add_body, faces_of, weld_board};
 
 #[test]
-fn bodies_are_edited_inside_a_group_for_every_copy() {
+fn bodies_are_edited_inside_a_composition_for_every_copy() {
     let (mut h, part, target) = board_and_drilled_block();
     let hole = |length: f64| std::f64::consts::PI * 16.0 * length;
     let whole = 200.0 * 50.0 * 18.0 + 30.0 * 30.0 * 20.0;
     let p = h.document().part(part).unwrap();
-    let group = p.positives().find(|b| p.def_of(b).is_group()).unwrap().clone();
-    let inside = target.clone().in_group(vec![group.id]);
-    // Seen as a part: its children, in the group's axes, placed in the world.
+    let group = p.positives().find(|b| p.def_of(b).is_composition()).unwrap().clone();
+    let inside = target.clone().in_composition(vec![group.id]);
+    // Seen as a part: its children, in the composition's axes, placed in the world.
     let (_, g, t) = h.document().resolve_container(&inside).unwrap();
     assert_eq!(g.bodies.len(), 2);
     assert!(close(t.translation, group.placement.translation));
     let drill = g.negatives().next().unwrap().id;
 
-    // The drill moved down 13 inside the group (5..45 → -8..32): still the group's, it cuts the
-    // block over 14 only and never the board, the group's shape and the part computed again.
+    // The drill moved down 13 inside the composition (5..45 → -8..32): still the composition's, it cuts the
+    // block over 14 only and never the board, the composition's shape and the part computed again.
     let down = DAffine3::from_translation(DVec3::Z * -13.0);
     h.apply(Operation::TransformBodies { target: inside.clone(), bodies: vec![drill], transform: down, scope: Scope::All }).unwrap();
     let p = h.document().part(part).unwrap();
@@ -39,7 +39,7 @@ fn bodies_are_edited_inside_a_group_for_every_copy() {
     );
     assert!((volume(h.document(), part) - (whole - hole(14.0))).abs() < 1e-3, "{}", volume(h.document(), part));
 
-    // A body drawn in the group: a second hole, through the block only.
+    // A body drawn in the composition: a second hole, through the block only.
     let second = Primitive::Cylinder { origin: DVec3::new(5.0, 5.0, -10.0), radius: 2.0, height: 40.0 };
     let out = h
         .apply(Operation::AddBody {
@@ -54,13 +54,13 @@ fn bodies_are_edited_inside_a_group_for_every_copy() {
     assert!(g.body(out.bodies[0]).is_some());
     assert!((volume(h.document(), part) - (whole - hole(14.0) - std::f64::consts::PI * 4.0 * 20.0)).abs() < 1e-3);
 
-    // Copied along the board: the copies show what is done inside the group.
+    // Copied along the board: the copies show what is done inside the composition.
     let dx = DAffine3::from_translation(DVec3::X * 100.0);
     h.apply(Operation::DuplicateBodies { target: target.clone(), bodies: vec![group.id], transform: dx, scope: Scope::All }).unwrap();
     h.apply(Operation::DeleteBodies { target: inside.clone(), bodies: vec![out.bodies[0]], scope: Scope::All }).unwrap();
     let both = 200.0 * 50.0 * 18.0 + 2.0 * (30.0 * 30.0 * 20.0 - hole(14.0));
     assert!((volume(h.document(), part) - both).abs() < 1e-3, "{}", volume(h.document(), part));
-    // Its last positive deleted: the group is empty, and failed in the part — every copy of it
+    // Its last positive deleted: the composition is empty, and failed in the part — every copy of it
     // —, the board alone left (docs/model/bodies.md#empty-parts).
     let (_, g, _) = h.document().resolve_container(&inside).unwrap();
     let block = g.positives().next().unwrap().id;
@@ -71,6 +71,14 @@ fn bodies_are_edited_inside_a_group_for_every_copy() {
     assert!((volume(h.document(), part) - 200.0 * 50.0 * 18.0).abs() < 1e-3, "{}", volume(h.document(), part));
     let back = Document::from_json(&h.document().to_json().unwrap()).unwrap();
     assert_eq!(back.part(part).unwrap(), h.document().part(part).unwrap());
+    // A file of revision 2 named a composition `group` (docs/io/file-format.md#revisions).
+    let mut file: serde_json::Value = serde_json::from_str(&h.document().to_json().unwrap()).unwrap();
+    let older = file.to_string().replace(r#""composition":{"#, r#""group":{"#);
+    assert_ne!(older, file.to_string(), "the file holds a composition");
+    file = serde_json::from_str(&older).unwrap();
+    file["revision"] = 2.into();
+    let back = Document::from_json(&file.to_string()).unwrap();
+    assert_eq!(back.part(part).unwrap(), h.document().part(part).unwrap());
     // Undone in one step each.
     assert!(h.undo());
     assert!((volume(h.document(), part) - both).abs() < 1e-3);
@@ -79,16 +87,16 @@ fn bodies_are_edited_inside_a_group_for_every_copy() {
 }
 
 #[test]
-fn groups_nest_and_never_hold_themselves() {
+fn compositions_nest_and_never_hold_themselves() {
     let (mut h, part, target) = board_and_drilled_block();
     let p = h.document().part(part).unwrap();
-    let group = p.positives().find(|b| p.def_of(b).is_group()).unwrap().id;
-    let inside = target.clone().in_group(vec![group]);
+    let group = p.positives().find(|b| p.def_of(b).is_composition()).unwrap().id;
+    let inside = target.clone().in_composition(vec![group]);
     let (_, g, _) = h.document().resolve_container(&inside).unwrap();
     let drill = g.negatives().next().unwrap().id;
-    // The drill grouped inside the group: a compound machining two levels down.
+    // The drill grouped inside the composition: a compound machining two levels down.
     let out = h.apply(Operation::GroupBodies { target: inside.clone(), bodies: vec![drill], scope: Scope::All }).unwrap();
-    let deeper = target.clone().in_group(vec![group, out.bodies[0]]);
+    let deeper = target.clone().in_composition(vec![group, out.bodies[0]]);
     let (_, g2, _) = h.document().resolve_container(&deeper).unwrap();
     assert_eq!(g2.bodies.len(), 1);
     let hole = |length: f64| std::f64::consts::PI * 16.0 * length;
@@ -102,18 +110,18 @@ fn groups_nest_and_never_hold_themselves() {
     h.apply(Operation::SetProfile { target: deeper.clone(), body: inner, profile: disc, scope: Scope::All }).unwrap();
     assert!((volume(h.document(), part) - (whole - std::f64::consts::PI * 36.0 * 20.0)).abs() < 1e-3, "{}", volume(h.document(), part));
 
-    // The group copied, then pasted into itself: refused.
+    // The composition copied, then pasted into itself: refused.
     let fragment = Arc::new(h.document().bodies_fragment(&target, &[group]).unwrap());
     let op = Operation::PasteBodies { target: inside.clone(), fragment, transform: DAffine3::IDENTITY, scope: Scope::All };
     assert!(matches!(h.apply(op), Err(Error::Cycle)));
     // A path through a leaf, or to nothing: refused.
     let blank = h.document().part(part).unwrap().bodies[0].id;
-    let op = Operation::DeleteBodies { target: target.clone().in_group(vec![blank]), bodies: vec![drill], scope: Scope::All };
+    let op = Operation::DeleteBodies { target: target.clone().in_composition(vec![blank]), bodies: vec![drill], scope: Scope::All };
     assert!(h.apply(op).is_err());
 }
 
 #[test]
-fn only_this_one_separates_the_part_before_editing_inside_its_group() {
+fn only_this_one_separates_the_part_before_editing_inside_its_composition() {
     let (mut h, part, target) = board_and_drilled_block();
     let root = h.document().root();
     let twin = h
@@ -125,8 +133,8 @@ fn only_this_one_separates_the_part_before_editing_inside_its_group() {
         .unwrap()
         .created[0];
     let p = h.document().part(part).unwrap();
-    let group = p.positives().find(|b| p.def_of(b).is_group()).unwrap().id;
-    let inside = target.clone().in_group(vec![group]);
+    let group = p.positives().find(|b| p.def_of(b).is_composition()).unwrap().id;
+    let inside = target.clone().in_composition(vec![group]);
     let (_, g, _) = h.document().resolve_container(&inside).unwrap();
     let drill = g.negatives().next().unwrap().id;
     h.apply(Operation::DeleteBodies { target: inside.clone(), bodies: vec![drill], scope: Scope::This }).unwrap();
@@ -139,26 +147,26 @@ fn only_this_one_separates_the_part_before_editing_inside_its_group() {
 }
 
 #[test]
-fn guides_move_with_bodies_inside_a_placed_group_in_its_axes() {
+fn guides_move_with_bodies_inside_a_placed_composition_in_its_axes() {
     let (mut h, part, target) = board_and_drilled_block();
     let p = h.document().part(part).unwrap();
-    // The block's group, placed at the block's corner (50, 10, 18) in the part.
-    let group = p.positives().find(|b| p.def_of(b).is_group()).unwrap().clone();
+    // The block's composition, placed at the block's corner (50, 10, 18) in the part.
+    let group = p.positives().find(|b| p.def_of(b).is_composition()).unwrap().clone();
     assert!(close(group.placement.translation, DVec3::new(50.0, 10.0, 18.0)));
     let line = |origin: DVec3| GuideShape::Line { origin, dir: DVec3::X };
     let mut ids = Vec::new();
     for at in [DVec3::new(60.0, 20.0, 38.0), DVec3::new(0.0, 0.0, 18.0)] {
         ids.push(h.apply(Operation::AddGuide { component: part, shape: line(at) }).unwrap().guide.unwrap());
     }
-    let inside = target.clone().in_group(vec![group.id]);
+    let inside = target.clone().in_composition(vec![group.id]);
     let (_, g, _) = h.document().resolve_container(&inside).unwrap();
     let drill = g.negatives().next().unwrap().id;
-    // A quarter turn about the group's Z, through its origin, the drill and the first guide.
+    // A quarter turn about the composition's Z, through its origin, the drill and the first guide.
     let turn = DAffine3::from_rotation_z(std::f64::consts::FRAC_PI_2);
     let op = Operation::TransformBodies { target: inside.clone(), bodies: vec![drill, ids[0]], transform: turn, scope: Scope::All };
     h.apply(op).unwrap();
     let c = h.document().component(part).unwrap();
-    // In the group's axes (10, 10, 20) → (-10, 10, 20): (40, 20, 38) in the part's, along Y.
+    // In the composition's axes (10, 10, 20) → (-10, 10, 20): (40, 20, 38) in the part's, along Y.
     let expected = GuideShape::Line { origin: DVec3::new(40.0, 20.0, 38.0), dir: DVec3::Y };
     match (c.guide(ids[0]).unwrap().shape, expected) {
         (GuideShape::Line { origin, dir }, GuideShape::Line { origin: o, dir: d }) => {
@@ -169,8 +177,8 @@ fn guides_move_with_bodies_inside_a_placed_group_in_its_axes() {
     // The other one left exactly as it was.
     assert_eq!(c.guide(ids[1]).unwrap().shape, line(DVec3::new(0.0, 0.0, 18.0)));
 
-    // Copied from inside the group: in its axes; pasted at the part's level, back where the
-    // group puts it (the fragment's world, the group's).
+    // Copied from inside the composition: in its axes; pasted at the part's level, back where the
+    // composition puts it (the fragment's world, the composition's).
     let fragment = h.document().bodies_fragment(&inside, &[ids[0]]).unwrap();
     match fragment.guides.iter().map(|g| g.shape).collect::<Vec<_>>()[..] {
         [GuideShape::Line { origin, .. }] => assert!(close(origin, DVec3::new(-10.0, 10.0, 20.0)), "{origin}"),
@@ -179,7 +187,7 @@ fn guides_move_with_bodies_inside_a_placed_group_in_its_axes() {
 }
 
 #[test]
-fn bodies_inside_groups_weld_onto_bodies_anywhere_in_the_part() {
+fn bodies_inside_compositions_weld_onto_bodies_anywhere_in_the_part() {
     let mut h = History::new(Document::new());
     let board = weld_board(&mut h);
     let target = EntityPath::root(board);
@@ -190,8 +198,8 @@ fn bodies_inside_groups_weld_onto_bodies_anywhere_in_the_part() {
         holes.push(add_body(&mut h, board, hole, Sign::Negative).bodies[0]);
     }
     let group = h.apply(Operation::GroupBodies { target: target.clone(), bodies: holes, scope: Scope::All }).unwrap().bodies[0];
-    let inside = target.clone().in_group(vec![group]);
-    // A third one drawn in the group, 1.4e-5 above the board's bottom (a body outside the group):
+    let inside = target.clone().in_composition(vec![group]);
+    // A third one drawn in the composition, 1.4e-5 above the board's bottom (a body outside the composition):
     // welded onto it, through.
     let hole = Primitive::Cylinder { origin: DVec3::new(300.0, 100.0, 1.4e-5), radius: 5.0, height: 18.0 - 1.4e-5 };
     let op = Operation::AddBody {
@@ -212,7 +220,7 @@ fn bodies_inside_groups_weld_onto_bodies_anywhere_in_the_part() {
     // Through: the board's six faces and three holes' sides, no skin.
     assert_eq!(faces_of(&h, board), 9);
 
-    // The group copied: a hair-short body drawn in it is never moved (it would be elsewhere in
+    // The composition copied: a hair-short body drawn in it is never moved (it would be elsewhere in
     // each copy).
     let dy = DAffine3::from_translation(DVec3::Y * 100.0);
     h.apply(Operation::DuplicateBodies { target: target.clone(), bodies: vec![group], transform: dy, scope: Scope::All }).unwrap();

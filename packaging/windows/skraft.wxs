@@ -8,6 +8,10 @@
   the GPL asks none to install, and LICENSE.txt is installed beside the app. WixUI_InstallDir
   with its Next and Back rerouted past the license and folder pages, as WiX documents; repair
   and removal keep its pages.
+  Windows 10 or later only: Rust's standard library calls ProcessPrng (bcryptprimitives.dll),
+  missing before it, so the app would not even start. Older systems are refused at launch on
+  CurrentMajorVersionNumber, a registry value Windows 10 introduced (VersionNT reports 603 on
+  both 8.1 and 10, so it cannot tell them apart).
   Variables: Version (x.y.z), ExeFile, IconFile, LicenseFile, NoticesFile, DialogBmp, BannerBmp.
   The UpgradeCode identifies the product across versions: never change it.
 -->
@@ -15,6 +19,11 @@
   <Package Name="Skraft" Manufacturer="L'Air du Bois" Version="$(Version)" UpgradeCode="056EB52C-EBAB-4A03-BC5D-A5CD57A747C7" Scope="perMachine">
     <MajorUpgrade DowngradeErrorMessage="A newer version of Skraft is already installed." />
     <MediaTemplate EmbedCab="yes" />
+
+    <Property Id="WINDOWSMAJOR">
+      <RegistrySearch Root="HKLM" Key="SOFTWARE\Microsoft\Windows NT\CurrentVersion" Name="CurrentMajorVersionNumber" Type="raw" Bitness="always64" />
+    </Property>
+    <Launch Condition="Installed OR WINDOWSMAJOR" Message="Skraft needs Windows 10 or later." />
 
     <Icon Id="AppIcon" SourceFile="$(IconFile)" />
     <Property Id="ARPPRODUCTICON" Value="AppIcon" />

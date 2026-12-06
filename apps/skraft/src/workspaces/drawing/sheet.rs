@@ -973,7 +973,7 @@ mod tests {
         let mut add = |element| e.apply(Operation::AddElement { to, element }).unwrap().unwrap().element.unwrap();
         let rect = add(ElementKind::Rect { min: DVec2::new(-40.0, 0.0), max: DVec2::new(0.0, 20.0) });
         let line = add(ElementKind::Line { from: DVec2::new(-40.0, 10.0), to: DVec2::new(0.0, 10.0) });
-        let group = Operation::MakeComposition { elements: vec![rect, line], name: Some("Cartouche".into()) };
+        let group = Operation::GroupElements { elements: vec![rect, line], name: Some("Cartouche".into()) };
         let i = e.apply(group).unwrap().unwrap().element.unwrap();
         let composition = e.document().drawing().element(i).unwrap().kind.occurrence().unwrap().composition;
         let place = Place::anchored(Corner::BottomRight, DVec2::new(-10.0, 10.0));

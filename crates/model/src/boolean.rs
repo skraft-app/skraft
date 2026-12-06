@@ -250,30 +250,30 @@ impl Document {
         Ok(())
     }
 
-    /// Before a union, `part`'s own bodies put in one positive group at the identity when a
-    /// machining is among them: every negative cuts every positive of its group, the tools
-    /// joined to the part included (docs/model/bodies.md#booleans-between-parts). The group's
+    /// Before a union, `part`'s own bodies put in one positive composition at the identity when a
+    /// machining is among them: every negative cuts every positive of its composition, the tools
+    /// joined to the part included (docs/model/bodies.md#booleans-between-parts). The composition's
     /// result is the part as it is, `shape` (no kernel); it takes the part's name, when the user
     /// gave it. A part without machining at its top level is left as it is.
-    fn group_machined(&mut self, part: Id, shape: std::sync::Arc<skraft_kernel::Solid>) -> Result<()> {
+    fn machined_into_composition(&mut self, part: Id, shape: std::sync::Arc<skraft_kernel::Solid>) -> Result<()> {
         if !self.part(part)?.bodies.iter().any(|b| b.sign == Sign::Negative) {
             return Ok(());
         }
         let named = self.component(part).ok().filter(|c| c.named).map(|c| c.name.clone());
         let (group, body) = (self.fresh_id(), self.fresh_id());
         let p = self.part_mut(part)?;
-        // The part's faces' names are its group's: its children keep their ids.
+        // The part's faces' names are its composition's: its children keep their ids.
         let faces = p.face_names();
         let children = std::mem::take(&mut p.bodies);
         let failed = std::mem::take(&mut p.failed);
-        let mut def = BodyDef::group(group, shape.clone(), children, failed);
-        def.group = def.group.take().map(|g| g.with_faces(&shape, faces));
+        let mut def = BodyDef::composition(group, shape.clone(), children, failed);
+        def.composition = def.composition.take().map(|g| g.with_faces(&shape, faces));
         if named.is_some() {
             def.set_name(named);
         }
         p.defs.push(def);
         p.bodies.push(Body::new(body, group, Sign::Positive, DAffine3::IDENTITY));
-        // Its group alone at the identity, the part is plain: its shape is the group's.
+        // Its composition alone at the identity, the part is plain: its shape is the composition's.
         p.shape = None;
         Ok(())
     }
@@ -286,12 +286,12 @@ impl Document {
         match op {
             // Each tool a body of the target: negative (a machining), or positive. A tool that
             // is its single positive body (a shape drawn) is taken whole, its profile with it:
-            // still editable; any other comes as a group of copies of its bodies, its shape the
-            // group's (docs/model/bodies.md#body-groups). Added as they are: the part as it is
+            // still editable; any other comes as a composition of copies of its bodies, its shape the
+            // composition's (docs/model/bodies.md#compositions). Added as they are: the part as it is
             // cut by the negatives, or joined to it — its machinings first kept off the tools.
             Boolean::Difference | Boolean::Union => {
                 if op == Boolean::Union {
-                    self.group_machined(part, shape)?;
+                    self.machined_into_composition(part, shape)?;
                 }
                 let mut ids = Vec::with_capacity(tools.len());
                 for mut body in self.tools_as_bodies(part, tools, &to_target)? {
@@ -304,7 +304,7 @@ impl Document {
                 self.recompute(part, Some(&ids), solver)?;
             }
             // The target limited by the tools' union, the tools kept (docs/decisions/0045-intersection-a-third-sign.md):
-            // one tool an intersection itself; several, the children of an intersection group (their
+            // one tool an intersection itself; several, the children of an intersection composition (their
             // union limits, as the tool's `(∪A) ∩ (∪B)`), each as a union's or a difference's are.
             Boolean::Intersection => {
                 let mut bodies = self.tools_as_bodies(part, tools, &to_target)?;
@@ -312,9 +312,9 @@ impl Document {
                     1 => Body { sign: Sign::Intersect, ..bodies.remove(0) },
                     _ => {
                         let p = self.part(part)?;
-                        let (solid, failed, faces) = Self::group_result(&p.defs, &bodies, solver)?;
-                        let mut def = BodyDef::group(self.fresh_id(), solid, bodies, failed);
-                        def.group = def.group.take().map(|g| g.with_faces(&def.solid, faces));
+                        let (solid, failed, faces) = Self::composition_result(&p.defs, &bodies, solver)?;
+                        let mut def = BodyDef::composition(self.fresh_id(), solid, bodies, failed);
+                        def.composition = def.composition.take().map(|g| g.with_faces(&def.solid, faces));
                         let body = Body::new(self.fresh_id(), def.id, Sign::Intersect, DAffine3::IDENTITY);
                         self.part_mut(part)?.defs.push(def);
                         body
@@ -344,7 +344,7 @@ impl Document {
                 Some((first, inner)) => Body { id: self.fresh_id(), placement: relative * *inner, ..first.clone() },
                 None => {
                     let (defs, body) = self.tool_as_body(&t.q, &relative, t.named.clone());
-                    // A plain tool's body keeps its own placement; a group stands at the tool's
+                    // A plain tool's body keeps its own placement; a composition stands at the tool's
                     // origin.
                     let inner = if t.q.is_one_body() { t.q.bodies[0].placement } else { DAffine3::IDENTITY };
                     brought.insert(t.part, (body.clone(), inner));

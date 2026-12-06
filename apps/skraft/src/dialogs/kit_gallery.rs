@@ -14,15 +14,15 @@ use crate::commands::CommandView;
 use crate::kit::style::{self, BAR_BUTTON, BAR_ICON, Tip};
 use crate::kit::widgets::color::{Rgb, color_box, paint_swatch};
 use crate::kit::widgets::{
-    ActionBox, BlockLook, BoxAnswer, ChoiceList, Field, FieldLook, Fold, FormField, FormValue, IconButton, Keycaps, LabelButton, Look,
-    MenuEntry, MenuFace, ModalBox, PinEvent, PinItem, PinMenu, PinTexts, PresetMenu, RENAMING, Segment, SizeEvent, SizeRow, SizeTexts,
-    TextButton, Tick, TreeLine, badge, badge_button, band_block, bar_menu, choice_bar, choice_field, choice_item, command_item,
-    confirm_buttons, cut_label, form, framed_field, key_toggle, keycaps, keypad, linked_badge, linked_mark, live_field, option_button,
-    picture_badge, pin_list, pin_menu, rename_field, segmented, segmented_sized, size_input, size_list, start_rename, tick, tree_line,
-    tree_row, unpin_menu, warning, warning_box,
+    ActionBox, AttrEvent, AttrRow, AttrTexts, BlockLook, BoxAnswer, ChoiceList, Corners, Face, Field, FieldLook, Fold, FormField,
+    FormValue, IconButton, Keycaps, LabelButton, Look, MenuEntry, MenuFace, ModalBox, PinEvent, PinItem, PinMenu, PinTexts, PresetMenu,
+    RENAMING, Segment, SizeEvent, SizeRow, SizeTexts, StdKey, TabStrip, TabsAlign, TabsGround, TextButton, Tick, TreeLine, badge,
+    badge_button, band_block, bar_menu, card_slide, card_title, choice_bar, choice_field, choice_item, command_item, confirm_buttons,
+    count_badge, cut_label, form, form_columns, framed_field, key_toggle, keycaps, keypad, linked_badge, linked_mark, live_area,
+    live_field, live_link, option_button, picture_badge, pin_list, pin_menu, rename_field, segmented, segmented_sized, size_input,
+    size_list, start_rename, std_attributes, tick, tile_outline, tree_line, tree_row, unpin_menu, warning, warning_box,
 };
 use crate::kit::{icons, overlay, search};
-use crate::window::ribbon::{Corners, tab_strip};
 
 /// The gallery's families, a tab each.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -84,10 +84,15 @@ pub struct KitGallery {
     picked: Option<String>,
     framed: String,
     live: String,
+    /// The lines and the link of `live_area` and `live_link`.
+    area: String,
+    link: String,
     form: [String; 2],
     form_choice: usize,
     form_list: usize,
     form_rows: Vec<[String; 2]>,
+    /// The values at standards: each row's standard (none: the default), amount, unit.
+    attributes: Vec<(Option<usize>, String, usize)>,
     search: String,
     keypad: String,
     color: Rgb,
@@ -136,10 +141,13 @@ impl Default for KitGallery {
             picked: None,
             framed: "120".to_owned(),
             live: t!("gallery.sample.name"),
+            area: "Chêne blanc, quartier\nséché à 12 %".to_owned(),
+            link: "https://skraft.app".to_owned(),
             form: ["600".to_owned(), "18".to_owned()],
             form_choice: 0,
             form_list: 0,
             form_rows: vec![["2500".to_owned(), "4".to_owned()], ["1200".to_owned(), String::new()]],
+            attributes: vec![(None, "12".to_owned(), 0), (Some(1), "15,5".to_owned(), 1)],
             search: String::new(),
             keypad: String::new(),
             color: [196, 152, 98],
@@ -185,7 +193,7 @@ pub fn show(ctx: &egui::Context, state: &mut Option<KitGallery>, views: &[Comman
             // Up to the title bar's line, as the journal's.
             let m = ui.style().spacing.window_margin;
             let inset = egui::Margin { top: m.top + ui.spacing().item_spacing.y as i8, ..m };
-            if let Some(k) = tab_strip(ui, &labels, &ids, shown, ui.available_width(), inset, Corners::Square, &handles) {
+            if let Some(k) = TabStrip::new(&labels, &ids, shown).inset(inset).corners(Corners::Square).handles(&handles).show(ui) {
                 g.tab = Tab::ALL[k];
             }
             egui::ScrollArea::both().auto_shrink(false).show(ui, |ui| {
@@ -542,6 +550,25 @@ fn fields(ui: &mut egui::Ui, g: &mut KitGallery) {
             specimen(ui, 2, "bad: true (FieldLook::bad)", |ui| live_field(ui, window_id().with("bad"), &mut bad, look(true)));
         });
     });
+    entry(ui, "live_area · live_link", |ui| {
+        row(ui, |ui| {
+            let look = |align| FieldLook {
+                hint: None,
+                tip: None,
+                width: width(2),
+                align,
+                lit: false,
+                bad: false,
+                addon: None,
+                unit: "",
+                handle: None,
+            };
+            specimen(ui, 2, "live_area(…, 3)", |ui| {
+                live_area(ui, window_id().with("area"), &mut g.area, look(egui::Align2::LEFT_TOP), 3)
+            });
+            specimen(ui, 2, "live_link", |ui| live_link(ui, window_id().with("link"), &mut g.link, look(egui::Align2::LEFT_CENTER)));
+        });
+    });
     entry(ui, "cut_label", |ui| {
         row(ui, |ui| {
             specimen(ui, 2, "cut_label(ui, text, 140.0)", |ui| cut_label(ui, t!("gallery.sample.long"), width(2)));
@@ -555,7 +582,15 @@ fn fields(ui: &mut egui::Ui, g: &mut KitGallery) {
             let (length, across, add, remove) =
                 (t!("gallery.sample.length"), t!("gallery.sample.width"), t!("gallery.sample.item"), t!("gallery.sample.unpin"));
             let none = t!("gallery.sample.hidden");
-            let texts = SizeTexts { unit: "mm", quantity: "×", hints: [&length, &across, "∞"], none: &none, add: &add, remove: &remove };
+            let texts = SizeTexts {
+                unit: "mm",
+                quantity: "×",
+                hints: [&length, &across, "∞"],
+                none: &none,
+                add: &add,
+                remove: &remove,
+                help: &none,
+            };
             let mut rows: Vec<SizeRow> = g
                 .form_rows
                 .iter_mut()
@@ -564,12 +599,48 @@ fn fields(ui: &mut egui::Ui, g: &mut KitGallery) {
                     SizeRow { dims: vec![l], quantity: Some(q), bad }
                 })
                 .collect();
-            match size_list(ui, "gallery:sizes", &texts, None, &mut rows) {
+            match size_list(ui, "gallery:sizes", &texts, None, true, &mut rows) {
                 Some(SizeEvent::Add) => g.form_rows.push(Default::default()),
                 Some(SizeEvent::Remove(k)) => {
                     g.form_rows.remove(k);
                 }
+                Some(SizeEvent::Move(from, to)) => crate::kit::widgets::move_row(&mut g.form_rows, from, to),
                 _ => {}
+            }
+        });
+    });
+    entry(ui, "std_attributes · AttrRow · AttrTexts · AttrEvent", |ui| {
+        block(ui, 4, |ui| {
+            let key = |first: &str, then: Option<&str>| StdKey { first: first.to_owned(), then: then.map(str::to_owned) };
+            let keys = [key("18 mm", None), key("18 mm", Some("2800 mm x 2070 mm")), key("22 mm", None)];
+            let units = ["€/m²".to_owned(), "€/m³".to_owned(), "€/ft²".to_owned()];
+            let (label, add, remove) = (t!("gallery.sample.one"), t!("gallery.sample.item"), t!("gallery.sample.unpin"));
+            let texts = AttrTexts { label: &label, add: &add, remove: &remove, help: &add };
+            let mut rows: Vec<AttrRow> = g
+                .attributes
+                .iter_mut()
+                .map(|(key, amount, unit)| {
+                    let bad = !amount.is_empty() && amount.replace(',', ".").parse::<f64>().is_err();
+                    AttrRow { key: *key, amount, unit: *unit, units: &units, imperial_from: 2, bad }
+                })
+                .collect();
+            // In a form of 6 columns of labels (`form_columns`), as values at standards are.
+            let event =
+                form_columns(ui, 6.0, |f| f.wide(|ui, labels| std_attributes(ui, "gallery:attributes", &texts, labels, &keys, &mut rows)));
+            match event {
+                Some(AttrEvent::Add) => {
+                    let used: Vec<usize> = g.attributes.iter().filter_map(|a| a.0).collect();
+                    if let Some(free) = (0..keys.len()).find(|k| !used.contains(k)) {
+                        g.attributes.push((Some(free), String::new(), 0));
+                    }
+                }
+                Some(AttrEvent::Remove(k)) => {
+                    g.attributes.remove(k);
+                }
+                Some(AttrEvent::Key(k, i)) => g.attributes[k].0 = Some(i),
+                Some(AttrEvent::Unit(k, i)) => g.attributes[k].2 = i,
+                Some(AttrEvent::Move(from, to)) => crate::kit::widgets::move_row(&mut g.attributes, from, to),
+                None => {}
             }
         });
     });
@@ -627,7 +698,7 @@ fn form_specimen(ui: &mut egui::Ui, g: &mut KitGallery) {
     form(ui, |f| {
         f.section(&t!("gallery.sample.section"));
         let (l, w) = (t!("gallery.sample.length"), t!("gallery.sample.width"));
-        let field = |label, lit, bad, handle| FormField { label, unit: "mm", lit, bad, handle };
+        let field = |label, lit, bad, handle| FormField { label, unit: "mm", lit, bad, handle, help: "" };
         f.number(window_id().with("form_length"), length, field(&l, false, wrong(length), "gallery:form2:length"));
         let values = names.clone().map(|label| FormValue { label, help: t!("gallery.sample.tip"), enabled: true });
         if let Some(i) = f.list(&t!("gallery.sample.name"), &values, *list, "gallery:form2:list") {
@@ -832,7 +903,7 @@ fn rows(ui: &mut egui::Ui, g: &mut KitGallery) {
     entry(ui, "tree_line · start_rename · rename_field · linked_mark", |ui| {
         block(ui, 4, |ui| {
             // An assembly, its part, the part's two bodies (the band), the second hidden.
-            let lines = [(0, true, icons::GROUP), (1, true, icons::PART), (2, false, icons::SOLID), (2, false, icons::SOLID)];
+            let lines = [(0, true, icons::BODY_COMPOSITION), (1, true, icons::PART), (2, false, icons::SOLID), (2, false, icons::SOLID)];
             let salt = window_id().with("tree");
             let KitGallery { folds, selected, names, .. } = g;
             let mut shown = true;
@@ -933,14 +1004,28 @@ fn rows(ui: &mut egui::Ui, g: &mut KitGallery) {
             }
         });
     });
-    entry(ui, "ribbon::tab_strip", |ui| {
+    entry(ui, "TabStrip · Corners · TabsAlign · TabsGround", |ui| {
         block(ui, 4, |ui| {
             let labels = [t!("gallery.sample.one"), t!("gallery.sample.two"), t!("gallery.sample.three")];
             let ids: Vec<egui::Id> = (0..3).map(|k| window_id().with(("strip", k))).collect();
-            if let Some(k) = tab_strip(ui, &labels, &ids, Some(g.strip), width(4), egui::Margin::ZERO, Corners::Round, &[]) {
+            if let Some(k) = TabStrip::new(&labels, &ids, Some(g.strip)).width(width(4)).corners(Corners::Round).show(ui) {
                 g.strip = k;
             }
             ui.label(egui::RichText::new("Corners::Round").monospace().small().weak());
+            ui.add_space(8.0);
+            let ids: Vec<egui::Id> = (0..3).map(|k| window_id().with(("strip_left", k))).collect();
+            let strip = TabStrip::new(&labels, &ids, Some(g.strip))
+                .width(width(4))
+                .align(TabsAlign::Left)
+                .ground(TabsGround::Clear)
+                .height(28.0)
+                .tools(8.0, |ui| {
+                    TextButton::new(t!("gallery.sample.item")).small().show(ui);
+                });
+            if let Some(k) = strip.show(ui) {
+                g.strip = k;
+            }
+            ui.label(egui::RichText::new("TabsAlign::Left · TabsGround::Clear · height(28) · tools(…)").monospace().small().weak());
         });
     });
     entry(ui, "keycaps", |ui| {
@@ -998,6 +1083,28 @@ fn marks(ui: &mut egui::Ui, doc: Option<&Document>) {
                 let rect = picture(ui);
                 badge_button(ui, rect, egui::Align2::RIGHT_TOP, icons::CLOSE, 8.0, window_id().with("close"));
                 badge_button(ui, rect, egui::Align2::RIGHT_BOTTOM, icons::ROTATE, 10.0, window_id().with("turn"));
+            });
+        });
+    });
+    entry(ui, "tile_outline · count_badge", |ui| {
+        row(ui, |ui| {
+            let tile = |ui: &mut egui::Ui| {
+                let (rect, response) = ui.allocate_exact_size(egui::vec2(72.0, 48.0), egui::Sense::click());
+                paint_swatch(ui, rect.shrink(6.0), Some([92, 128, 160]), egui::Stroke::NONE);
+                (rect, response)
+            };
+            specimen(ui, 1, "tile_outline", |ui| {
+                let (rect, response) = tile(ui);
+                tile_outline(ui, rect, false, response.hovered());
+            });
+            specimen(ui, 1, "tile_outline · chosen", |ui| {
+                let (rect, _) = tile(ui);
+                tile_outline(ui, rect, true, false);
+            });
+            specimen(ui, 1, "count_badge", |ui| {
+                let (rect, response) = tile(ui);
+                tile_outline(ui, rect, false, response.hovered());
+                count_badge(ui, rect, 3, ui.visuals().weak_text_color());
             });
         });
     });
@@ -1070,6 +1177,35 @@ fn frames(ui: &mut egui::Ui) {
                 style::hover_card(ui, frame, window_id().with("hover_card"), |ui| ui.label(&card))
             });
         });
+    });
+    entry(ui, "card_title · card_slide · Face", |ui| {
+        let open_id = window_id().with("card_slide");
+        let mut open = ui.data(|d| d.get_temp::<bool>(open_id)).unwrap_or(false);
+        let frame = style::card_frame(ui.style());
+        let m = frame.total_margin();
+        let inner = egui::vec2(width(3), 96.0) - m.sum();
+        let header = ui.spacing().interact_size.y;
+        frame.show(ui, |ui| {
+            ui.set_min_size(inner);
+            ui.set_max_size(inner);
+            let content = ui.max_rect();
+            let rect = egui::Rect::from_min_max(content.min - egui::vec2(m.left, m.top), content.max + egui::vec2(m.right, m.bottom));
+            card_slide(ui, window_id().with("card_slide_t"), rect, open, |ui, card, face| {
+                let (head, _) = ui.allocate_exact_size(egui::vec2(inner.x, header), egui::Sense::hover());
+                let (title, tool, opens) = match face {
+                    Face::Under => (t!("gallery.sample.card"), t!("gallery.sample.slide_open"), true),
+                    Face::Over => (t!("gallery.sample.slide"), t!("gallery.sample.slide_back"), false),
+                };
+                card_title(ui, card, head, &title, false, true, |ui| {
+                    let r = TextButton::new(tool).small().show(ui);
+                    crate::kit::handles::publish(|| format!("gallery:card_slide:{}", if opens { "open" } else { "back" }), r.rect);
+                    if r.clicked() {
+                        open = opens;
+                    }
+                });
+            });
+        });
+        ui.data_mut(|d| d.insert_temp(open_id, open));
     });
     entry(ui, "style::settings_section · settings_grid", |ui| {
         style::settings_section(ui, &t!("gallery.sample.section"));

@@ -33,13 +33,14 @@ with 2 in the “Qty” column. The columns:
 - “Cut length”, “Cut width”: its cutting dimensions, in bold, when its material has allowances:
   the part and its allowance.
 
-<!-- src: 7d224b5786d9 -->
-What you set in the “Source” of a part or an assembly, in the “Entity Info”, changes what is
-counted:
+<!-- src: 7f4ce5c35c18 -->
+What you set in the “Source” of a part or an assembly, in [its box](#editing-a-part) or in the
+“Entity Info”, changes what is counted:
 
-<!-- src: e0e504277264 -->
+<!-- src: d89c85a7804f -->
 - “Made”: the part is a row; a made assembly is not one, its parts are;
-- “Bought”: a single row, without detailing what it holds (a drawer slide is one article);
+- “Bought”: a single row, in “Bought items”, without detailing what it holds (a drawer slide is
+  one article); a bought part goes there too, out of its material's group and its cutting diagrams;
 - “Existing”: no row (a wall, an appliance already there).
 
 <!-- src: 5c273eaac9a3 -->
@@ -53,19 +54,23 @@ columns are its category's: a sheet's thickness and a profile's section are in t
 profile has its length only, a bought item its quantity only. The bought items, then the parts
 without material, come last.
 
-<!-- src: cf229f85915b -->
+<!-- src: 238f0a71315b -->
 At the top of the list, the “Summary” gives each group on a line: its number of parts and what is
 to be bought, a sheet's area, solid wood's volume, a profile's length, allowances included. When
 its materials have a [price or a density](materials.md), it also gives each group's mass and
-cost, and their total. A click on the line, or on its arrow, brings you to its table. The eye,
-beside the arrow or at the start of the table's title, hides the group; only its title is left,
-greyed, and a second click shows it again.
+cost, and their total. Each line starts with its material type's icon and its color. A click on
+the line, or on its arrow, brings you to its table. The pencil, on the line or in the cutting
+diagram's bar, opens the [material's box](materials.md) to change its formats, allowances or
+prices without leaving the list. The eye, beside the pencil or at the start of the table's title,
+hides the group; only its title is left, greyed, and a second click shows it again.
 
-<!-- src: e58d33fe862a -->
+<!-- src: b37b6f2d23f7 -->
 The standard dimension comes from the [material's category](materials.md): a sheet's thickness,
 a profile's section, solid wood's rough thickness (the smallest that covers the part and its
 allowance). A part whose dimension is not in the list makes its own group, marked with a
-triangle: the “Add” button adds that dimension to the material's standards.
+triangle in the “Summary”. Its title writes the dimension in the warning colour, followed by
+“Non-standard thickness” or “Non-standard section”: the “Add” button adds that dimension to the
+material's standards.
 
 <!-- src: 6195c0128210 -->
 ![The top, 25 thick, off standard: “Add” adds it to the sheet's thicknesses](../images/en/parts-05-groups.png)
@@ -75,23 +80,35 @@ A triangle before a part's name points out a thickness larger than its width: it
 need setting again with [Reorient](reorient.md).
 
 <!-- src: 642864f7628f -->
-## The cutting plan
+## The cutting diagram
 
-<!-- src: 10529e104c19 -->
-The title of a sheet's or a profile's table has the “Cutting plan” button. It first opens the
-settings of that group's plan:
+<!-- src: 659c1a5f5581 -->
+The title of a sheet's or a profile's table has the “Cutting diagram” button, preceded by the
+icon of the group's cutting diagram type. It first opens the settings of that group's cutting
+diagram:
 
-<!-- src: f6d2ddb76de6 -->
-- the type: “Guillotine”, parts cut from a sheet by cuts running right through it, or “Bar”,
-  lengths cut from bars (a profile, or a sheet cut in strips);
+<!-- src: 1e19631e40bd -->
+- the type: “Guillotine”, parts cut from a sheet by cuts running right through it, “Rectangle”,
+  parts laid freely on the sheet, cut out without running through it (a CNC, a laser), or
+  “Bar”, lengths cut from bars (a profile, or a sheet cut in strips);
 - the “Material” tab: the “Standard sheets” or the “Standard bars” to use, one row per size, and
   how many there are (empty: as many as needed). Click a row to change its size; “+” and “−” add
   and remove a row. Then the “Sheet offcuts” or the “Bar offcuts”: free, they are used first.
   Their sizes are typed in one go, as `1850x900x2`: the length, the width, the quantity; the `+`
   key goes to a new row, `-` removes this one;
-- the “Settings” tab: the “Saw kerf”, the “Trim” of the edges, for the guillotine the number of
-  “Stages” of cuts and the way of the “First cuts”, then the “Offcuts kept”: “All”, “At least” a
-  size, or “None”.
+- the “Settings” tab: the “Spacing” between the parts (the saw kerf), the “Margin” at the edges
+  (the trim), for the guillotine the number of “Stages” of cuts, the way of the “First cuts” and
+  the “Stage sorting”, then, for the guillotine and the bar, the “Offcuts kept”: “All”, “At
+  least” a size (a “Shortest length” for the bar), or “None”. Under “Display”, the “Origin”: the
+  sheet's corner the cutting diagram is measured and drawn from (a bar's end), and for the
+  guillotine the “Highlight” of the “First cuts”, which keeps them lit.
+
+<!-- src: 30d18a140565 -->
+The “Stage sorting” orders, at each stage of cuts, the strips and the parts side by side: “By
+decreasing size”, the largest first, or “By decreasing density”, the fullest first. A strip is
+measured by its parts, not by the offcut it holds; the offcuts go last, and a strip whose offcut
+runs along the sheet's edge stays there, so that this offcut stays whole. The sorting changes
+neither the cuts nor the offcuts, only their order.
 
 <!-- src: 2c827d8e8c53 -->
 The group keeps its settings. The “Presets” menu saves them to “My defaults”, which a group
@@ -99,23 +116,57 @@ without its own takes, or to a named preset (“Table saw”, “CNC”), taken 
 formats and offcuts stay the group's.
 
 <!-- src: 03caeb6abca2 -->
-![The cutting plan settings of the 18 thick parts](../images/en/parts-06-settings.png)
+![The cutting diagram settings of the 18 thick parts](../images/en/parts-06-settings.png)
 
-<!-- src: fa8405ad7380 -->
-“Compute” runs the plan, which slides over the list. First, what is to be bought: how many
-sheets or bars of each format, the efficiency, the offcuts kept, the cuts and, when the material
-has a price, the cost. Then each sheet or bar, drawn to scale: its parts with their letter (the
-one in the “No.” column) and their cutting sizes, its kept offcuts hatched. Identical sheets are
-drawn once, with their count. A click on a part selects it in the view. “Run again” opens the
-settings again for another plan; “‹ List” brings the list back.
+<!-- src: a27e9fcbe57e -->
+“Cutting diagram”, at the foot of the settings, runs the cutting diagram, which slides over the
+list. On the left, a column of thumbnails; on the right, large, the one chosen. The keyboard's
+arrows go from one to the next while the mouse is over the cutting diagram. When the list is
+narrow, the thumbnails go to a strip above.
 
-<!-- src: bbc5ae8caec6 -->
-The plan starts from the material's formats and prices ([Materials](materials.md)). It is
-computed once: opened again while neither its parts nor its settings have changed, it shows at
-once.
+<!-- src: 0e48ec6c58c2 -->
+The first thumbnail, chosen when it opens, is the “Summary”: the efficiency and the number of
+sheets or bars. Large, it shows the “Stock” (for each format and each offcut: how many are
+available, used and left, “—” when as many as needed are taken), then the “Result”: the
+efficiency, the offcuts kept, the cuts and, when the material has a price, the cost. When the
+stock does not hold every part, the cutting diagram places what it can and the summary lists the
+“Parts not placed”, with their “Reason”: “Larger than every format” or “Stock used up”. Add
+formats or quantities in its settings.
 
-<!-- src: 5f30b7b91c7f -->
-![The cutting plan of the 18 thick parts: one sheet, its parts lettered, its offcuts](../images/en/parts-07-plan.png)
+<!-- src: be73519f0e74 -->
+Then come the sheets or the bars: first the sheet or bar offcuts, then the formats in the order
+of the “Material” tab, each from the fullest to the emptiest. Identical sheets have a single
+thumbnail, with their count (“×2”) in its corner; under each thumbnail, its number and its
+efficiency. All are at the same scale, thumbnails and large drawing alike: an offcut is seen at
+a glance to be smaller than a sheet.
+
+<!-- src: 016f1c382a76 -->
+Large, the sheet has its size written outside it, along the origin's sides; under it, its
+format and its efficiency, then the table of its “Parts”, with their quantity on this sheet. A
+small cross marks the origin, a dotted frame what the margin leaves. Each part has its letter's
+color, the same as beside the letter in the “No.” column; its cutting sizes run along the edges
+on the origin's side, at their far end, in red when an allowance changes them. The kept offcuts
+are hatched, with their sizes. Hovered, a row of the table lights up its parts on the sheet and
+in the 3D view.
+
+<!-- src: 182d7e110646 -->
+The saw kerfs are drawn at the blade's thickness: the two trim cuts on the origin's side when
+there is a “Margin”, then the cutting diagram's cuts. Hovered, a kerf lights up and tells what it
+is (“Trim cut”, “First cut”, “Cut · stage 2”…), its position from the origin, its length and the
+saw kerf. Hovered, a part lights up in the 3D view: that one only, not its other copies (one per
+sheet, when the thumbnail counts several identical ones). A click on a part opens [its
+box](#editing-a-part). In the cutting diagram's title bar, the pencil opens the material's box,
+“Cutting diagram” opens the settings again for another cutting diagram and “Close” brings the
+list back. In “Rectangle”, the cutting diagram only tells where to lay the parts: neither cuts
+nor offcuts, the tool's path is the CAM's business.
+
+<!-- src: 2e83af6f12a9 -->
+The cutting diagram starts from the material's formats and prices ([Materials](materials.md)).
+It is computed once: opened again while neither its parts nor its settings have changed, it
+shows at once.
+
+<!-- src: 080b25a68203 -->
+![The cutting diagram of the 18 thick parts: the thumbnails on the left, the sheet chosen large, its parts under it](../images/en/parts-07-diagram.png)
 
 <!-- src: 1abdbc9323f3 -->
 ## Sorting
@@ -128,12 +179,47 @@ to the smallest.
 <!-- src: 2c2f4e6934db -->
 ![Sorted by quantity: the shelves first](../images/en/parts-03-sorted.png)
 
-<!-- src: f9a13a20d8c3 -->
-## Finding a part in the model
+<!-- src: b35549cdb125 -->
+## The list of a selection
 
-<!-- src: b95ddfcae982 -->
-A click on a row selects every copy of that part in the view. The other way, a part selected
-in the view lights its row.
+<!-- src: 9debbdbd8e1a -->
+What is selected in the view limits the list to its parts: their rows, their quantities, their
+groups and their cutting diagrams count only the selected copies. A line says so at the top of the
+list. With nothing selected, the list counts the whole model.
 
-<!-- src: a1b1f83d382d -->
-![The shelves' row clicked: the three shelves selected](../images/en/parts-04-selected.png)
+<!-- src: 745061e5e92c -->
+![The three shelves selected in the view: the list counts only them](../images/en/parts-04-selection.png)
+
+<!-- src: d77b22e23132 -->
+The other way, hovering a row with the pointer marks every copy of that part in the view.
+
+<!-- src: fa64e792be21 -->
+## Editing a part
+
+<!-- src: e5172b2fae7c -->
+A click on a row, or on the pencil at the end of its name, opens the part's box. It also opens
+with “Edit…” in the “Entity Info”, and in the [library](library.md) with a double-click or with
+“Edit” in its menu.
+
+<!-- src: 1d39ff4f2da2 -->
+At the top, the part in 3D. Drag to turn it, with Shift to pan it; the other gestures are the 3D
+view's, set in the preferences. The buttons on the left show it in isometric, top, front or right
+view; “Zoom Extents”, or a double-click, frames it again.
+
+<!-- src: a1a947244b15 -->
+Below:
+
+<!-- src: ff51c9b600c1 -->
+- “Name”;
+- “Material”, chosen in the list of materials, each with its type's icon and its color, and
+  “Finish”;
+- “Source”: “Made”, “Bought” or “Existing”;
+- “Description” and “URL”, optional: what the part is, where it comes from.
+
+<!-- src: c9824e849f88 -->
+A “Properties” page is added when the part has some. Nothing changes while the box is open: “OK”
+applies everything at once, a single undo; “Cancel” or Esc apply nothing. An assembly has the
+same box, without material or finish.
+
+<!-- src: 1c5734002111 -->
+![A shelf's box: its 3D view, its name, its material](../images/en/parts-08-box.png)

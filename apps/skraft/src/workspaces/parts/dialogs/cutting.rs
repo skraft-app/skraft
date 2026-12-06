@@ -1,19 +1,22 @@
-//! The cutting plan's box (docs/ui/parts-list.md#a-groups-cutting-plan, decisions 0066, 0067):
-//! a group's settings asked before its plan is computed — its problem type, then « Coupe » (the
-//! saw's kerf, the trim, the type's own) and « Stock » (the material's formats offered and how
-//! many, a sheet's strips' bars, the offcuts on the shelf) —, its presets in its header.
-//! « Calculer » keeps them as the group's and shows its plan; the plan's « Relancer » opens it
-//! again.
+//! The cutting diagram's box (docs/ui/parts-list.md#a-groups-cutting-diagram, decisions 0066,
+//! 0067): a group's settings asked before its diagram is computed — its problem type, then
+//! « Coupe » (the spacing and the margin, the type's own) and « Stock » (the material's formats
+//! offered and how many, a sheet's strips' bars, the offcuts on the shelf) —, its presets in its
+//! header.
+//! « Calepinage » keeps them as the group's and shows its diagram; « Calepinage » in the diagram's
+//! title bar opens it again.
 
 use skraft_i18n::t;
-use skraft_model::cutting::{Bars, CuttingSettings, FirstCuts, FormatUse, Guillotine, Problem, ShelfOffcut, problem_of, problems};
+use skraft_model::cutting::{
+    Bars, CuttingSettings, FirstCuts, FormatUse, Guillotine, Origin, Problem, ShelfOffcut, StageOrder, problem_of, problems,
+};
 use skraft_model::{Document, Id, MaterialSpec, Spec, StdDim, Units, measure};
 
 use crate::docs::DocId;
 use crate::kit::icons;
 use crate::kit::widgets::{
     ActionBox, BoxAnswer, BoxPart, Form, FormField, FormValue, Offered, PresetMenu, Segment, SizeEvent, SizeRow, SizeTexts, choice_bar,
-    form, size_input, size_list,
+    form, move_row, size_input, size_list,
 };
 use crate::presets::{Preset, PresetEvent};
 
@@ -22,10 +25,10 @@ impl Preset for CuttingSettings {
     /// A group's stock is the project's: its material's formats, its strips' bars, its shelf.
     const PROJECT_KEYS: &'static [&'static str] = &["formats", "lengths", "offcuts"];
 
-    /// A panel saw's (decision 0063): a 3.2 mm kerf and a 10 mm trim, or ⅛″ and ½″.
+    /// A panel saw's (decision 0063): a 3.2 mm spacing (its kerf) and a 10 mm margin, or ⅛″ and ½″.
     fn origin(units: &Units) -> Self {
         if crate::presets::imperial(units) {
-            CuttingSettings { kerf: 3.175, trim: 12.7, ..CuttingSettings::default() }
+            CuttingSettings { spacing: 3.175, margin: 12.7, ..CuttingSettings::default() }
         } else {
             CuttingSettings::default()
         }
@@ -44,8 +47,8 @@ enum Stock {
 /// The texts of the box's fields, as typed: numbers in the document's unit.
 #[derive(Default)]
 struct Texts {
-    kerf: String,
-    trim: String,
+    spacing: String,
+    margin: String,
     guillotine_keep: [String; 2],
     bars_keep: String,
     /// How the offcuts are kept, as chosen: « Au moins » stays chosen at 0.
@@ -79,9 +82,9 @@ pub struct Dialog {
 pub enum Answer {
     Open,
     Cancel,
-    /// Compute the plan on these settings.
+    /// Compute the diagram on these settings.
     Run(CuttingSettings),
-    /// « Modifier la matière »: the box closes, the material chosen.
+    /// « Ajouter une taille » in a format's menu: the box closes, the material chosen.
     EditMaterial,
     /// The presets' menu decided this, on the box's settings now.
     Preset(PresetEvent, CuttingSettings),
@@ -89,7 +92,7 @@ pub enum Answer {
 
 impl Dialog {
     /// The box on the group of `material` at `dim`, on `settings` (the group's, else the user's
-    /// defaults); `subject`, the group's name. None for a material no plan cuts.
+    /// defaults); `subject`, the group's name. None for a material no solver cuts.
     pub fn new(doc: DocId, document: &Document, material: Id, dim: StdDim, subject: String, settings: CuttingSettings) -> Option<Dialog> {
         let m = document.material(material).ok()?;
         let Spec::Material { kind, .. } = &m.spec else { return None };
@@ -135,8 +138,8 @@ impl Dialog {
         let use_of = |f: &[f64; 2]| settings.formats.iter().find(|u| same(u.size, *f)).copied();
         let g = settings.guillotine.keep.unwrap_or([0.0, 0.0]);
         self.texts = Texts {
-            kerf: n(settings.kerf),
-            trim: n(settings.trim),
+            spacing: n(settings.spacing),
+            margin: n(settings.margin),
             guillotine_keep: g.map(some),
             bars_keep: some(settings.bars.keep.unwrap_or(0.0)),
             keep_modes: [keep_mode(settings.guillotine.keep.map(|[a, b]| a.max(b))), keep_mode(settings.bars.keep)],
@@ -169,10 +172,11 @@ impl Dialog {
     /// The settings the box says, when every field shown reads: what is not shown (the other
     /// type's, an unused format's quantity) never stops it, as it could not be seen.
     fn read(&self, units: &Units) -> Option<CuttingSettings> {
-        let (kerf, trim, guillotine, bars) = self.read_config(units)?;
+        let (spacing, margin, guillotine, bars) = self.read_config(units)?;
         let (formats, lengths, offcuts) = self.read_material(units)?;
         let problem = self.settings.problem;
-        let read = CuttingSettings { problem, kerf, trim, guillotine, bars, formats, lengths, offcuts };
+        let origin = self.settings.origin;
+        let read = CuttingSettings { problem, spacing, margin, guillotine, bars, origin, formats, lengths, offcuts };
         read.is_valid().then_some(read)
     }
 
@@ -192,7 +196,7 @@ impl Dialog {
             Keep::AtLeast => length(&t.bars_keep, units).map(Some),
         };
         let keep = if s.problem == Problem::Bars { keep? } else { keep.unwrap_or(s.bars.keep) };
-        Some((length(&t.kerf, units)?, length(&t.trim, units)?, guillotine, Bars { keep }))
+        Some((length(&t.spacing, units)?, length(&t.margin, units)?, guillotine, Bars { keep }))
     }
 
     /// « Matériau » as read: the formats, the strips' bars, the shelf.
@@ -236,16 +240,15 @@ impl Dialog {
         self.read(units).unwrap_or_else(|| self.settings.clone())
     }
 
-    /// Draws the box; `names`, the named presets of a cutting plan.
+    /// Draws the box; `names`, the named presets of a cutting diagram.
     pub fn show(&mut self, ctx: &egui::Context, units: &Units, names: &[String]) -> Answer {
         let read = self.read(units);
         let unit = units.length.symbol().to_owned();
         let tabs = vec![t!("cutting.tab.material"), t!("cutting.tab.config")];
         let mut edit = false;
         let mut menu = std::mem::take(&mut self.menu);
-        let (answer, event) = ActionBox::new(ID, t!("cutting.title"), t!("cutting.run"))
+        let (answer, event) = ActionBox::new(ID, t!("cutting.title"), t!("parts_list.diagram.open"))
             .subject(self.subject.clone())
-            .side(t!("cutting.edit_material"))
             .guide("parts")
             .tabs(tabs)
             .command()
@@ -270,9 +273,8 @@ impl Dialog {
             return Answer::Preset(event, self.current(units));
         }
         match answer {
-            BoxAnswer::Open => Answer::Open,
+            BoxAnswer::Open | BoxAnswer::Side => Answer::Open,
             BoxAnswer::Cancel => Answer::Cancel,
-            BoxAnswer::Side => Answer::EditMaterial,
             BoxAnswer::Run => match read {
                 Some(s) => Answer::Run(s),
                 None => Answer::Open,
@@ -282,10 +284,10 @@ impl Dialog {
 
     /// The problem type, the types the group cannot take greyed.
     fn problem_row(&mut self, ui: &mut egui::Ui) {
-        const ALL: [Problem; 2] = [Problem::Bars, Problem::Guillotine];
-        let labels = [t!("cutting.problem.bars"), t!("cutting.problem.guillotine")];
-        let icons = [icons::CUTTING_BARS, icons::CUTTING_GUILLOTINE];
-        let tips = [t!("cutting.problem.bars_tip"), t!("cutting.problem.guillotine_tip")];
+        const ALL: [Problem; 3] = [Problem::Bars, Problem::Guillotine, Problem::Rectangle];
+        let labels = [t!("cutting.problem.bars"), t!("cutting.problem.guillotine"), t!("cutting.problem.rectangle")];
+        let icons = [icons::CUTTING_BARS, icons::CUTTING_GUILLOTINE, icons::CUTTING_RECTANGLE];
+        let tips = [t!("cutting.problem.bars_tip"), t!("cutting.problem.guillotine_tip"), t!("cutting.problem.rectangle_tip")];
         let segments: Vec<Segment> = ALL
             .iter()
             .zip(icons)
@@ -303,22 +305,23 @@ impl Dialog {
         }
     }
 
-    /// « Configuration »: the saw's kerf and trim, then the plan's settings, the type's own.
+    /// « Configuration »: the spacing and the margin, then the solver's settings, the type's own
+    /// (« Rectangle » has none yet), then how the diagram is drawn: its origin, the first cuts lit.
     fn config_tab(&mut self, ui: &mut egui::Ui, units: &Units, unit: &str) {
         let number = |f: &mut Form, salt: &str, label: String, text: &mut String| {
             let id = egui::Id::unique("cutting.field").with(salt);
             let handle = format!("{ID}:{salt}");
             let bad = length(text, units).is_none();
-            f.number(id, text, FormField { label: &label, unit, lit: false, bad, handle: &handle });
+            f.number(id, text, FormField { label: &label, unit, lit: false, bad, handle: &handle, help: "" });
         };
         let Dialog { settings, texts, .. } = self;
         form(ui, |f| {
             f.section(&t!("cutting.section.saw"));
-            number(f, "kerf", t!("cutting.kerf"), &mut texts.kerf);
-            number(f, "trim", t!("cutting.trim"), &mut texts.trim);
-            f.section(&t!("cutting.section.plan"));
+            number(f, "spacing", t!("cutting.spacing"), &mut texts.spacing);
+            number(f, "margin", t!("cutting.margin"), &mut texts.margin);
             match settings.problem {
                 Problem::Guillotine => {
+                    f.divider();
                     let g = &mut settings.guillotine;
                     const STAGES: [Option<u32>; 3] = [Some(2), Some(3), None];
                     let stages = [t!("cutting.stages_2"), t!("cutting.stages_3"), t!("cutting.stages_any")].map(|label| FormValue {
@@ -330,16 +333,29 @@ impl Dialog {
                     if let Some(k) = f.list(&t!("cutting.stages"), &stages, at, "cutting:stages") {
                         g.stages = STAGES[k];
                     }
-                    const FIRST: [FirstCuts; 3] = [FirstCuts::Any, FirstCuts::AcrossLength, FirstCuts::AcrossWidth];
+                    // Named as the diagram draws them, the sheet's length across (OpenCutList's
+                    // « Horizontale » / « Verticale »).
+                    const FIRST: [FirstCuts; 3] = [FirstCuts::Any, FirstCuts::AcrossWidth, FirstCuts::AcrossLength];
                     let first = [
                         (t!("cutting.first_any"), t!("cutting.first_any_tip")),
-                        (t!("cutting.first_across_length"), t!("cutting.first_across_length_tip")),
-                        (t!("cutting.first_across_width"), t!("cutting.first_across_width_tip")),
+                        (t!("cutting.first_horizontal"), t!("cutting.first_horizontal_tip")),
+                        (t!("cutting.first_vertical"), t!("cutting.first_vertical_tip")),
                     ]
                     .map(|(label, help)| FormValue { label, help, enabled: true });
                     let at = FIRST.iter().position(|f| *f == g.first_cuts).unwrap_or(0);
                     if let Some(k) = f.list(&t!("cutting.first_cuts"), &first, at, "cutting:first_cuts") {
                         g.first_cuts = FIRST[k];
+                    }
+                    // OpenCutList's « Tri des niveaux ».
+                    const ORDER: [StageOrder; 2] = [StageOrder::Size, StageOrder::Density];
+                    let order = [
+                        (t!("cutting.stage_order_size"), t!("cutting.stage_order_size_tip")),
+                        (t!("cutting.stage_order_density"), t!("cutting.stage_order_density_tip")),
+                    ]
+                    .map(|(label, help)| FormValue { label, help, enabled: true });
+                    let at = ORDER.iter().position(|o| *o == g.stage_order).unwrap_or(0);
+                    if let Some(k) = f.list(&t!("cutting.stage_order"), &order, at, "cutting:stage_order") {
+                        g.stage_order = ORDER[k];
                     }
                     keep_choice(f, &mut texts.keep_modes[0]);
                     if texts.keep_modes[0] == Keep::AtLeast {
@@ -350,11 +366,45 @@ impl Dialog {
                         f.under(|f| f.row(&t!("cutting.keep_size"), false, input));
                     }
                 }
+                Problem::Rectangle => {}
                 Problem::Bars => {
+                    f.divider();
                     keep_choice(f, &mut texts.keep_modes[1]);
                     if texts.keep_modes[1] == Keep::AtLeast {
                         f.under(|f| number(f, "keep_length", t!("cutting.keep_length"), &mut texts.bars_keep));
                     }
+                }
+            }
+            f.section(&t!("cutting.section.display"));
+            let value = |label: String| FormValue { label, help: String::new(), enabled: true };
+            if settings.problem == Problem::Bars {
+                // A bar's: its side.
+                let sides = [t!("cutting.origin_left"), t!("cutting.origin_right")].map(value);
+                let at = usize::from(settings.origin.right());
+                if let Some(k) = f.list(&t!("cutting.origin"), &sides, at, "cutting:origin") {
+                    settings.origin = settings.origin.with_right(k == 1);
+                }
+            } else {
+                let corners = [
+                    t!("cutting.origin_top_left"),
+                    t!("cutting.origin_bottom_left"),
+                    t!("cutting.origin_top_right"),
+                    t!("cutting.origin_bottom_right"),
+                ]
+                .map(value);
+                let at = Origin::ALL.iter().position(|o| *o == settings.origin).unwrap_or(0);
+                if let Some(k) = f.list(&t!("cutting.origin"), &corners, at, "cutting:origin") {
+                    settings.origin = Origin::ALL[k];
+                }
+            }
+            if settings.problem == Problem::Guillotine {
+                let lit = [
+                    FormValue { label: t!("cutting.highlight_none"), help: t!("cutting.highlight_none_tip"), enabled: true },
+                    FormValue { label: t!("cutting.highlight_first"), help: t!("cutting.highlight_first_tip"), enabled: true },
+                ];
+                let g = &mut settings.guillotine;
+                if let Some(k) = f.list(&t!("cutting.highlight"), &lit, usize::from(g.highlight_first_cuts), "cutting:highlight") {
+                    g.highlight_first_cuts = k == 1;
                 }
             }
         });
@@ -379,6 +429,7 @@ impl Dialog {
             none: &none,
             add: &add,
             remove: &remove,
+            help: "",
         };
         let bad_length = |text: &str| positive(text, units).is_none();
         let mut edit = false;
@@ -393,12 +444,13 @@ impl Dialog {
                     })
                     .collect();
                 let event =
-                    f.rows(&t!("cutting.stock.bars"), |ui| size_list(ui, "cutting:lengths", &size_texts(&endless), None, &mut rows));
+                    f.rows(&t!("cutting.stock.bars"), |ui| size_list(ui, "cutting:lengths", &size_texts(&endless), None, true, &mut rows));
                 match event {
                     Some(SizeEvent::Add) => texts.lengths.push(Default::default()),
                     Some(SizeEvent::Remove(k)) => {
                         texts.lengths.remove(k);
                     }
+                    Some(SizeEvent::Move(from, to)) => move_row(&mut texts.lengths, from, to),
                     _ => {}
                 }
             } else {
@@ -424,7 +476,7 @@ impl Dialog {
                     .collect();
                 let label = if all_sheets { t!("cutting.stock.sheets") } else { t!("cutting.stock.bars") };
                 let offered = Some(Offered { sizes: &sizes, action: &action });
-                let event = f.rows(&label, |ui| size_list(ui, "cutting:formats", &size_texts(&endless), offered, &mut rows));
+                let event = f.rows(&label, |ui| size_list(ui, "cutting:formats", &size_texts(&endless), offered, true, &mut rows));
                 match event {
                     Some(SizeEvent::Add) => texts.used.extend(left.first()),
                     Some(SizeEvent::Remove(k)) => {
@@ -432,6 +484,7 @@ impl Dialog {
                     }
                     Some(SizeEvent::Pick(k, i)) => texts.used[k] = left[i],
                     Some(SizeEvent::Action) => edit = true,
+                    Some(SizeEvent::Move(from, to)) => move_row(&mut texts.used, from, to),
                     None => {}
                 }
             }
@@ -445,12 +498,13 @@ impl Dialog {
                 })
                 .collect();
             let label = if sheets { t!("cutting.shelf.sheets") } else { t!("cutting.shelf.bars") };
-            let event = f.rows(&label, |ui| size_list(ui, "cutting:offcuts", &size_texts("1"), None, &mut rows));
+            let event = f.rows(&label, |ui| size_list(ui, "cutting:offcuts", &size_texts("1"), None, true, &mut rows));
             match event {
                 Some(SizeEvent::Add) => texts.offcuts.push(Default::default()),
                 Some(SizeEvent::Remove(k)) => {
                     texts.offcuts.remove(k);
                 }
+                Some(SizeEvent::Move(from, to)) => move_row(&mut texts.offcuts, from, to),
                 _ => {}
             }
             f.note(t!("cutting.shelf.note"));
@@ -526,19 +580,20 @@ mod tests {
         let mut p = Presets::default();
         let mine = CuttingSettings {
             problem: Problem::Bars,
-            kerf: 4.0,
+            spacing: 4.0,
             offcuts: vec![ShelfOffcut { size: [900.0, 400.0], copies: 1 }],
             ..CuttingSettings::default()
         };
+        let mine = CuttingSettings { origin: Origin::BottomRight, ..mine };
         p.handle(PresetEvent::New("Scie".into()), &mine, &units);
         let group =
             CuttingSettings { lengths: vec![FormatUse { size: [2000.0, 0.0], off: false, copies: None }], ..CuttingSettings::default() };
         let Handled::Fill(s) = p.handle(PresetEvent::Restore(Source::Named("Scie".into())), &group, &units) else { panic!() };
-        assert_eq!((s.problem, s.kerf), (Problem::Bars, 4.0));
+        assert_eq!((s.problem, s.spacing, s.origin), (Problem::Bars, 4.0, Origin::BottomRight));
         assert!(s.offcuts.is_empty(), "the group's shelf, not the preset's");
         assert_eq!(s.lengths, group.lengths);
         let inches = Units { length: skraft_model::LengthUnit::Inch, ..units };
-        assert_eq!(p.mine::<CuttingSettings>(&inches).trim, 12.7);
+        assert_eq!(p.mine::<CuttingSettings>(&inches).margin, 12.7);
     }
 
     /// The box on a sheet of two formats.
@@ -550,7 +605,7 @@ mod tests {
             dim: StdDim::Thickness(18.0),
             subject: String::new(),
             stock: Stock::Sheets(vec![[2500.0, 1250.0], [2440.0, 1220.0]]),
-            problems: &[Problem::Guillotine, Problem::Bars],
+            problems: &[Problem::Guillotine, Problem::Rectangle, Problem::Bars],
             settings: CuttingSettings::default(),
             texts: Texts::default(),
             menu: PresetMenu::default(),

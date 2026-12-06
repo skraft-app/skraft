@@ -25,7 +25,7 @@ pub struct Drawing {
     pub presentations: Vec<Presentation>,
     /// The definitions, by id (docs/ui/drawing.md#compositions).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub compositions: BTreeMap<Id, Composition>,
+    pub compositions: BTreeMap<Id, ElementComposition>,
     /// Its dimensions' text height (paper millimetres), where one has none of its own; none:
     /// [`crate::DIM_TEXT_MM`] (docs/ui/drawing.md#dimensions).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -142,7 +142,7 @@ impl Paper {
 /// A composition: elements in axes of its own, placed by occurrences; made from a selection with an
 /// automatic name (decision 0049).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Composition {
+pub struct ElementComposition {
     pub id: Id,
     pub name: String,
     /// Named by the user: it stays while placed nowhere.
@@ -394,7 +394,7 @@ impl Drawing {
         Some((p.sheets.iter().position(|s| s.id == sheet)? + 1, p.sheets.len()))
     }
 
-    pub fn composition(&self, id: Id) -> Option<&Composition> {
+    pub fn composition(&self, id: Id) -> Option<&ElementComposition> {
         self.compositions.get(&id)
     }
 

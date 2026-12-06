@@ -611,6 +611,7 @@ impl Document {
         let copy = self.insert_component(&src.name, src.named, src.kind);
         let c = self.component_mut(copy)?;
         (c.guides, c.behavior, c.props, c.source) = (src.guides, src.behavior, src.props, src.source);
+        (c.description, c.url) = (src.description, src.url);
         Ok(copy)
     }
 
@@ -724,7 +725,7 @@ impl crate::Part {
 }
 
 /// [`Part::body_stretch`](crate::Part::body_stretch) for `bodies` of the definitions `defs`:
-/// a part's, or a group's children (in the group's axes).
+/// a part's, or a composition's children (in the composition's axes).
 pub(crate) fn bodies_stretch(defs: &[crate::BodyDef], bodies: &[crate::Body], ids: Option<&[Id]>, stretch: &Stretch) -> BodyStretch {
     let solid_of = |b: &crate::Body| defs.iter().find(|d| d.id == b.def).map(|d| d.solid.clone());
     let key = |s: &Stretch| {

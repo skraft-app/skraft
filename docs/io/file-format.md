@@ -32,8 +32,8 @@ model.skraft
   the parts' bodies and body definitions with their profiles and `source`, the components' guides
   ([Tape measure and guides](../tools/tape-measure.md)), the drawing's presentations, sheets and compositions
   ([Drawing](../ui/drawing.md)), the catalog (`catalog`: its three tables, `materials`,
-  `coverings`, `finishes`), the settings
-  (`settings`: display, units, the prices' `currency`; missing: default values), the cutting plans' settings per group (`cutting`: material, standard dimension, settings; [Parts list](../ui/parts-list.md)). Its solids are the **names** of their entries. Indented,
+  `coverings`, `finishes`; an item's optional `description` and `url` written only when given), the settings
+  (`settings`: display, units, the prices' `currency`; missing: default values), the cutting diagrams' settings per group (`cutting`: material, standard dimension, settings; [Parts list](../ui/parts-list.md)). Its solids are the **names** of their entries. Indented,
   arrays of plain values on one line (`"transform": [1.0, 0.0, …]`): read with `unzip -p
   model.skraft document.json`.
 - **`view.json`** (`FileView`): how the file was last seen, not part of the document — the
@@ -187,6 +187,8 @@ The steps so far:
 | Revision | Date | What it brings older files through |
 |---|---|---|
 | 1 | 2026-11-30 | The catalog's items typed by family then by type ([decision 0064](../decisions/0064-material-standards-and-parts-list-groups.md)): `kind` → `type`, what the type does not hold dropped |
+| 2 | 2026-12-02 | A group's cutting settings name their common lengths alike for every type: `kerf` → `spacing`, `trim` → `margin` |
+| 3 | 2026-12-04 | A part's groups of bodies are compositions ([decision 0073](../decisions/0073-group-and-compositions.md)): a body definition's `group` → `composition` |
  **Why:** a counter tells apart what the content cannot (a field keeping its name and
 changing its meaning); steps on the JSON keep the older shapes out of the model.
 

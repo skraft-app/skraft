@@ -61,7 +61,7 @@ fn a_drill_taken_out_of_a_round_keeps_itself_and_the_round_its_edge() {
     let sharp = 200.0 * 50.0 * 18.0 - 2.0 * HOLE - round_off(3.0, 200.0);
     assert!((volume(h.document(), part) - sharp).abs() < 1e-2);
     // The second drill out of the node, to the part's root: the same body, where it was.
-    let out = h.apply(move_to(target.clone().in_group(vec![node]), vec![drills[1]], Vec::new())).unwrap();
+    let out = h.apply(move_to(target.clone().in_composition(vec![node]), vec![drills[1]], Vec::new())).unwrap();
     assert_eq!(out.bodies, vec![drills[1]], "its id kept");
     assert_eq!(out.warning, None);
     let p = h.document().part(part).unwrap();
@@ -83,7 +83,7 @@ fn a_node_whose_edges_were_on_a_body_taken_out_is_in_error_and_says_so() {
     // The drill's rim on the board's top rounded (picked half way round).
     let node = round(&mut h, &target, vec![board, drills[0]], 1.0, DVec3::new(100.0, 29.0, 18.0));
     let before = h.document().clone();
-    let out = h.apply(move_to(target.clone().in_group(vec![node]), drills.clone(), Vec::new())).unwrap();
+    let out = h.apply(move_to(target.clone().in_composition(vec![node]), drills.clone(), Vec::new())).unwrap();
     assert!(matches!(&out.warning, Some(Warning::Moved { in_error, .. }) if in_error.len() == 1), "{:?}", out.warning);
     let p = h.document().part(part).unwrap();
     assert!(matches!(p.refusal_of(node), Some(NodeRefusal::Lost(_))), "{:?}", p.refusal_of(node));
@@ -93,14 +93,14 @@ fn a_node_whose_edges_were_on_a_body_taken_out_is_in_error_and_says_so() {
 }
 
 #[test]
-fn a_node_over_both_levels_follows_a_body_moved_between_its_groups() {
+fn a_node_over_both_levels_follows_a_body_moved_between_its_compositions() {
     let mut h = History::new(Document::new());
     let (target, part, board, drills) = drilled(&mut h, &[20.0]);
     let group = |h: &mut History, bodies: Vec<Id>| {
         h.apply(Operation::GroupBodies { target: target.clone(), bodies, scope: Scope::All }).unwrap().bodies[0]
     };
     let g1 = group(&mut h, vec![board, drills[0]]);
-    // A second group: a block beside the board.
+    // A second composition: a block beside the board.
     let root = target.clone();
     let block = h
         .apply(Operation::AddBody {
@@ -122,7 +122,7 @@ fn a_node_over_both_levels_follows_a_body_moved_between_its_groups() {
     };
     assert_eq!(name_path(&h), vec![g1.0, board.0]);
     // The board moved from g1 to g2: the round finds its edge through g2.
-    h.apply(move_to(target.clone().in_group(vec![node, g1]), vec![board], vec![node, g2])).unwrap();
+    h.apply(move_to(target.clone().in_composition(vec![node, g1]), vec![board], vec![node, g2])).unwrap();
     assert_eq!(name_path(&h), vec![g2.0, board.0]);
     let p = h.document().part(part).unwrap();
     assert_eq!(p.refusal_of(node), None);
@@ -131,7 +131,7 @@ fn a_node_over_both_levels_follows_a_body_moved_between_its_groups() {
 }
 
 #[test]
-fn a_shared_group_left_is_made_unique_the_other_copies_keep_the_body() {
+fn a_shared_composition_left_is_made_unique_the_other_copies_keep_the_body() {
     let mut h = History::new(Document::new());
     let (target, part, board, drills) = drilled(&mut h, &[20.0]);
     let g =
@@ -146,7 +146,7 @@ fn a_shared_group_left_is_made_unique_the_other_copies_keep_the_body() {
     let g2 = h.apply(copy).unwrap().bodies[0];
     let v = volume(h.document(), part);
     // The drill out of the first copy: that copy its own, the second keeps its drill.
-    let out = h.apply(move_to(target.clone().in_group(vec![g]), drills.clone(), Vec::new())).unwrap();
+    let out = h.apply(move_to(target.clone().in_composition(vec![g]), drills.clone(), Vec::new())).unwrap();
     assert!(matches!(&out.warning, Some(Warning::Moved { made_unique, .. }) if made_unique.len() == 1), "{:?}", out.warning);
     let p = h.document().part(part).unwrap();
     let (d1, d2) = (p.def_of(p.body(g).unwrap()), p.def_of(p.body(g2).unwrap()));
@@ -158,15 +158,15 @@ fn a_shared_group_left_is_made_unique_the_other_copies_keep_the_body() {
 }
 
 #[test]
-fn a_body_out_of_a_machining_group_keeps_taking_away() {
+fn a_body_out_of_a_machining_composition_keeps_taking_away() {
     let mut h = History::new(Document::new());
     let (target, part, _, drills) = drilled(&mut h, &[20.0, 60.0]);
-    // Two drills grouped: a negative group of positive children.
+    // Two drills grouped: a negative composition of positive children.
     let g = h.apply(Operation::GroupBodies { target: target.clone(), bodies: drills.clone(), scope: Scope::All }).unwrap().bodies[0];
     let p = h.document().part(part).unwrap();
     assert_eq!(p.body(g).unwrap().sign, Sign::Negative);
     let v = volume(h.document(), part);
-    h.apply(move_to(target.clone().in_group(vec![g]), vec![drills[0]], Vec::new())).unwrap();
+    h.apply(move_to(target.clone().in_composition(vec![g]), vec![drills[0]], Vec::new())).unwrap();
     let p = h.document().part(part).unwrap();
     assert_eq!(p.body(drills[0]).unwrap().sign, Sign::Negative, "still a drill");
     assert!((volume(h.document(), part) - v).abs() < 1e-2);
@@ -200,7 +200,7 @@ fn a_copy_leaves_the_body_where_it_was_and_into_itself_is_refused() {
     let (target, part, board, drills) = drilled(&mut h, &[20.0]);
     let node = round(&mut h, &target, vec![board, drills[0]], 3.0, DVec3::new(100.0, 0.0, 18.0));
     let copy = Operation::MoveBodies {
-        from: target.clone().in_group(vec![node]),
+        from: target.clone().in_composition(vec![node]),
         bodies: drills.clone(),
         to: BodiesTo::Level(Vec::new()),
         copy: true,
@@ -256,7 +256,7 @@ fn a_body_moved_into_an_assembly_becomes_a_part_there() {
     let (target, _, _, drills) = drilled(&mut h, &[20.0]);
     let other = block(&mut h, 100.0);
     let root = h.document().root();
-    let assembly = h.apply(Operation::MakeAssembly { context: root, entities: vec![other], name: None }).unwrap().created[0];
+    let assembly = h.apply(Operation::Group { context: root, entities: vec![other], name: None }).unwrap().created[0];
     let op = Operation::MoveBodies {
         from: target.clone(),
         bodies: drills.clone(),
@@ -298,7 +298,7 @@ fn an_occurrence_moved_into_another_assembly_keeps_its_world_place() {
     let a = block(&mut h, 0.0);
     let b = block(&mut h, 100.0);
     let root = h.document().root();
-    let s = h.apply(Operation::MakeAssembly { context: root, entities: vec![b], name: None }).unwrap().created[0];
+    let s = h.apply(Operation::Group { context: root, entities: vec![b], name: None }).unwrap().created[0];
     // The assembly moved off: its axes are not the model's.
     h.apply(Operation::Transform { context: root, entities: vec![s], transform: DAffine3::from_translation(DVec3::new(30.0, 40.0, 0.0)) })
         .unwrap();

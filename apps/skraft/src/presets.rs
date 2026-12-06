@@ -16,7 +16,7 @@ pub trait Preset: Serialize + DeserializeOwned + Clone {
     /// Its kind of action: the presets' key (`cutting`, `export`).
     const DICTIONARY: &'static str;
 
-    /// The keys that are the project's (a cutting plan's stock): never kept in a preset, left as
+    /// The keys that are the project's (a cutting diagram's stock): never kept in a preset, left as
     /// they are when one is restored. Top level only.
     const PROJECT_KEYS: &'static [&'static str] = &[];
 
@@ -64,7 +64,7 @@ pub struct Dictionary {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub named: BTreeMap<String, Value>,
     /// The settings the action last ran with, for an action whose settings are not the project's
-    /// (an export; a cutting plan's are in the document).
+    /// (an export; a cutting diagram's are in the document).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last: Option<Value>,
 }

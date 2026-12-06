@@ -17,6 +17,118 @@ pub struct ComponentParams {
     pub component: u64,
 }
 
+/// `materials.*` on one item of the catalog (docs/ui/catalog.md).
+#[derive(Clone, Debug, Default, PartialEq, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MaterialParams {
+    /// The item's id (`model.materials` lists them).
+    pub material: u64,
+}
+
+/// An item's type, which says its family: a material (`generic`, `solid`, `sheet`, `profile`),
+/// a covering (`generic_covering`, `veneer`, `edge`), a finish (`coat`, `sequence`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum KindName {
+    Generic,
+    Solid,
+    Sheet,
+    Profile,
+    GenericCovering,
+    Veneer,
+    Edge,
+    Coat,
+    Sequence,
+}
+
+impl From<KindName> for skraft_model::MaterialKind {
+    fn from(k: KindName) -> Self {
+        use skraft_model::MaterialKind as K;
+        match k {
+            KindName::Generic => K::Generic,
+            KindName::Solid => K::Solid,
+            KindName::Sheet => K::Sheet,
+            KindName::Profile => K::Profile,
+            KindName::GenericCovering => K::GenericCovering,
+            KindName::Veneer => K::Veneer,
+            KindName::Edge => K::Edge,
+            KindName::Coat => K::Coat,
+            KindName::Sequence => K::Sequence,
+        }
+    }
+}
+
+/// `materials.add`.
+#[derive(Clone, Debug, Default, PartialEq, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MaterialAddParams {
+    pub name: String,
+    /// Its type, which says its family (default `generic`: a material); its type's values empty.
+    #[serde(default)]
+    pub kind: Option<KindName>,
+    /// sRGB, 0 to 255 (default: a wood's, as a new item in its box).
+    #[serde(default)]
+    pub color: Option<[u8; 3]>,
+}
+
+/// `materials.edit`: what is given changes, in one undo.
+#[derive(Clone, Debug, Default, PartialEq, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MaterialEditParams {
+    /// The item's id (`model.materials` lists them).
+    pub material: u64,
+    #[serde(default)]
+    pub name: Option<String>,
+    /// sRGB, 0 to 255; refused while it has a texture (its colour is then the image's mean).
+    #[serde(default)]
+    pub color: Option<[u8; 3]>,
+    /// Another type, of the same family; its values kept where they mean the same.
+    #[serde(default)]
+    pub kind: Option<KindName>,
+    #[serde(default)]
+    pub description: Option<String>,
+    #[serde(default)]
+    pub url: Option<String>,
+    /// Its texture (docs/render/look.md#textures): a new image, or its size or rotation
+    /// changed; `null` takes it off.
+    #[serde(default, deserialize_with = "present")]
+    pub texture: Option<Option<TextureInput>>,
+}
+
+/// A texture given through `materials.edit`.
+#[derive(Clone, Debug, Default, PartialEq, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TextureInput {
+    /// A PNG or JPEG file, an absolute path (desktop).
+    #[serde(default)]
+    pub path: Option<String>,
+    /// A PNG or JPEG, in base64 (`path` or `data`, or neither to keep the image).
+    #[serde(default)]
+    pub data: Option<String>,
+    /// The real size it covers, mm: its width (along a part's length, the grain) then its
+    /// height. Default: kept, else 600 mm wide, its height as the image's.
+    #[serde(default)]
+    pub size: Option<[f64; 2]>,
+    /// Turned in the faces' plane, degrees (default: kept).
+    #[serde(default)]
+    pub rotation_deg: Option<f64>,
+}
+
+/// A field given — `null` included — as `Some`: absent stays `None` (`#[serde(default)]`).
+fn present<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(d: D) -> Result<Option<T>, D::Error> {
+    T::deserialize(d).map(Some)
+}
+
+/// `materials.choose`.
+#[derive(Clone, Debug, Default, PartialEq, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MaterialChooseParams {
+    /// The item « Peindre » lays (`model.materials` lists them); none: « Aucune », which
+    /// takes the material off what is painted.
+    #[serde(default)]
+    pub material: Option<u64>,
+}
+
 /// `app.run`.
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -273,7 +385,7 @@ pub enum OptionSetting {
 #[serde(deny_unknown_fields)]
 pub struct OpenParams {
     /// Opened in turn, each from the level the one before opened: an occurrence of an
-    /// assembly (edited), of a part (opened), a group or a body node of the part or group open
+    /// assembly (edited), of a part (opened), a composition or a body node of the part or composition open
     /// (opened). The first that cannot be stops the rest.
     pub ids: Vec<u64>,
 }
@@ -294,7 +406,7 @@ pub struct CloseParams {
 #[serde(deny_unknown_fields)]
 pub struct SelectParams {
     /// The entities of the level open: occurrences of its assembly, bodies of the part or
-    /// group open, its guides. Empty: nothing selected.
+    /// composition open, its guides. Empty: nothing selected.
     pub ids: Vec<u64>,
     /// Added to the selection rather than replacing it.
     #[serde(default)]
@@ -540,6 +652,20 @@ pub struct UiKeyParams {
 #[serde(deny_unknown_fields)]
 pub struct UiTextParams {
     pub text: String,
+}
+
+/// `ui.drop`: files carried over the window from outside, as the system's drag and drop.
+#[derive(Clone, Debug, Default, PartialEq, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct UiDropParams {
+    /// The files, absolute paths (desktop); none: the files hovering are taken away.
+    pub paths: Vec<String>,
+    /// Frames they hover the window before the drop (default 4, at most 100).
+    #[serde(default)]
+    pub hover: Option<u32>,
+    /// Let go on the window (default); `false`: left hovering, until another `ui.drop`.
+    #[serde(default)]
+    pub drop: Option<bool>,
 }
 
 /// `ui.scroll`: the wheel, at a place.

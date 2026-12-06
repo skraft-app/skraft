@@ -98,7 +98,7 @@ pub const WORKSPACES: &[Workspace] = &[
         under_way: false,
         stage: Stage::View,
         // The library's.
-        commands: &["components.purge"],
+        commands: &["components.purge", "edit.move_out"],
         panels: None,
         fixed: group("selection", || t!("ribbon.group.selection"), &["tool.select", "tool.erase"], &["tool.select", "tool.erase"]),
         tabs: &[
@@ -149,8 +149,8 @@ pub const WORKSPACES: &[Workspace] = &[
                 groups: &[group(
                     "components",
                     || t!("ribbon.group.components"),
-                    &["edit.make_assembly", "edit.explode", "edit.make_unique", "edit.group_bodies", "edit.move_out", "edit.imprint"],
-                    &["edit.make_assembly", "edit.explode", "edit.make_unique", "edit.group_bodies", "edit.move_out", "edit.imprint"],
+                    &["edit.group", "edit.ungroup", "edit.make_unique", "edit.imprint"],
+                    &["edit.group", "edit.ungroup", "edit.make_unique", "edit.imprint"],
                 )],
             },
             Tab {
@@ -222,8 +222,8 @@ pub const WORKSPACES: &[Workspace] = &[
                 group(
                     "arrange",
                     || t!("ribbon.group.arrange"),
-                    &["drawing.make_composition", "drawing.explode", "drawing.make_unique"],
-                    &["drawing.make_composition", "drawing.explode", "drawing.make_unique"],
+                    &["drawing.group", "drawing.ungroup", "drawing.make_unique"],
+                    &["drawing.group", "drawing.ungroup", "drawing.make_unique"],
                 ),
                 group(
                     "dimension",

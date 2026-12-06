@@ -48,7 +48,7 @@ decision replaced. What is not built yet is not described here.
 
 **Model** — [Data model](model/data-model.md) · [Bodies](model/bodies.md) ·
 [Opening a part](model/opening-a-part.md) · [Properties](model/properties.md) · [The kernel](model/kernel.md) ·
-[Undo / redo](model/undo.md) · [Cutting plans](model/packing.md)
+[Undo / redo](model/undo.md) · [Cutting solvers](model/packing.md)
 
 **Tools** — [Interaction](tools/interaction.md) · [Inferences](tools/inferences.md) ·
 [Selection](tools/selection.md) · [Tape measure and guides](tools/tape-measure.md) ·
@@ -106,21 +106,31 @@ decision replaced. What is not built yet is not described here.
 | `crates/control` — `skraft-control` | The control protocol ([Control protocol](control-protocol.md)): methods and their parameters (with their JSON Schemas), the handlers that need only an `Editor` (`model.*`, `tool.*`), the loopback HTTP server with its per-start token and discovery files (desktop). No UI toolkit. | `model`, `tools`, `kernel`, `serde_json`, `schemars` |
 | `apps/skraft` | eframe: title bar, ribbon, navigator, entity info, status bar + VCB, viewport (`render`'s off-screen target shown as an egui texture), kernel service (native threads or a Web Worker), translation of egui events into tool events, opening/saving. Native and wasm. | all of the above, `eframe`, `egui-wgpu` |
 | `apps/kernel-worker` | The kernel in a web worker: runs the jobs the web UI posts. | `kernel` |
+| `apps/packing-worker` | The cutting solvers in a web worker: solves the diagrams the web UI posts. | `skraft-packing` |
 | `apps/import` — `skraft-import` | Converts a SketchUp (`.skp`) or STEP file to a `.skraft` file, as the app imports it, with counts and timings. | `model`, `kernel` |
-| `apps/skraft-mcp` | An MCP server (stdio) over the control protocol: the running app, or an editor of its own without a window. | `control`, `tools`, `model`, `kernel` |
+| `apps/skraft-mcp` | An MCP server (stdio) over the control protocol: the running app, or an editor of its own without a window. A library the app serves as `skraft --mcp`, and a binary for a checkout. | `control`, `tools`, `model`, `kernel` |
 | `apps/guide` — `skraft-guide` | The user guide's scenarios (`guide/scenarios`) played over the control protocol: headless as tests ([User guide](guide.md)). | `control`, `tools`, `model`, `kernel` |
 
-The cutting-plan solvers, `skraft-packing`, are a repository of their own
-([Cutting plans](model/packing.md)), which `model` and the app take as a pinned dependency.
+The cutting solvers, `skraft-packing`, are a repository of their own
+([Cutting solvers](model/packing.md)), which `model` and the app take as a pinned dependency.
 
 ## Toolchain and dependencies
 
 - Rust **1.97.1** pinned by `rust-toolchain.toml` (the SolidCore crates ask for ≥ 1.88), with
   the `wasm32-unknown-unknown` target.
-- `solidcore` is on crates.io, but `solidcore-record`, `-convert` and `-tess` are not: all four
-  come from the git mirror `tangency-labs/solidcore`, **pinned to one commit**. Its known bugs
-  are reproduced on SolidCore alone in `crates/kernel/tests/kernel/solidcore_quirks.rs`, each test
-  asserting the bug is still there: run first on an upgrade.
+- `solidcore` is on crates.io, but `solidcore-record`, `-convert`, `-tess`, `-ops` and `-step`
+  are not: all of them come from the git mirror `tangency-labs/solidcore`, **pinned to one
+  commit**. Its known bugs are reproduced on SolidCore alone in
+  `crates/kernel/tests/kernel/solidcore_quirks.rs`, each test asserting the bug is still there:
+  run first on an upgrade.
+- Upstream moves by about a hundred pull requests a day. The branch `feature/solidcore-next`
+  follows it ahead of main, with the adaptations its API asks for, and
+  `scripts/solidcore-next.sh` tries a new revision there against main: build, quirk tests,
+  suite, STEP imports timed with the bodies they leave out. Run weekly, it keeps each
+  adaptation small and dates a regression to a few days of upstream commits. Main takes a
+  revision only once its measures are worth it.
+  *Why:* the API breaks are few and additive (four in a thousand commits); what costs, left to
+  pile up, is a change of behaviour found weeks late among hundreds of commits.
 - wasm: an 8 MiB stack (`.cargo/config.toml`) — SolidCore recurses legitimately and wasm has no
   guard page. Kernel panics cannot be caught in wasm (`panic = abort`): they are confined to the
   kernel's Web Worker ([The kernel](model/kernel.md)).

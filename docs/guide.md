@@ -65,7 +65,7 @@ makes again, in French, the images of the scenarios it touches or whose look it 
 version's tag ([Translations](#translations)).
 
 The app runs as a user sees it (`SKRAFT_GUIDE_SHOTS=1`, `system::control::guide_shots`): no
-dev build's badge, no control channel's mark, no toasts, the option cards opaque as under the
+dev build's badge, the control channel's mark off, no toasts, the option cards opaque as under the
 pointer. Its window opens at its first size, 1280 × 800 points: eframe's storage is beside the
 launch's preferences, never the user's.
 
@@ -79,7 +79,8 @@ A page shows **where to click**, not only what it gives: a shot with `around` is
 window (`ui.screenshot`), not the 3D view. `around` names the handles of the app it is framed
 on — their union, with 10 points of margin; `window`: the whole window —; `mark` the handles
 ringed in the accent's colour, what to click; `number` the handles numbered 1, 2… on their
-top left corner, the regions a page names (`frame::frame`). The image is made at 2 pixels per
+top left corner, the regions a page names, a small one's disc above it (below at the window's
+top) (`frame::frame`). The image is made at 2 pixels per
 point whatever the screen's density (resampled otherwise).
 
 ```json
@@ -212,6 +213,8 @@ the version the web runs. `apps/guide-site` (`skraft-guide-site <out>`, run by
   page scrolls: the logo and the guide's name leading to its
   contents, the same page in the other languages, the way to the app (`../../`); the site's few
   words from the catalogs (`guide_site.*`);
+- under each page, a footer, the sheet's bottom row: the way out of the guide, to skraft.app
+  (which sends the reader to their language), the source code and its licence on GitHub;
 - the look of skraft.app, the home page: its paper, ink and accent (dark mode too), its fonts
   (IBM Plex Sans and Mono, OFL, kept in `web/fonts/` and served beside the pages), the page as
   a sheet in its double frame, a section's number in a box, the images framed by a rule;

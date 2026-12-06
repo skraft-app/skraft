@@ -36,6 +36,13 @@ pub struct Component {
     /// Where it comes from: made, bought or there already (docs/ui/parts-list.md#rows).
     #[serde(default, skip_serializing_if = "Source::is_made")]
     pub source: Source,
+    /// What it is, in the user's words, and where it comes from (a supplier's page): optional,
+    /// empty when not given (OpenCutList's part description and URL,
+    /// docs/decisions/0069-resource-editors-in-modal-boxes.md).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub description: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub url: String,
 }
 
 /// Where a component comes from
@@ -352,6 +359,8 @@ impl Document {
                 behavior: Behavior::default(),
                 props: Props::default(),
                 source: Source::Made,
+                description: String::new(),
+                url: String::new(),
             }),
         );
         id
@@ -364,6 +373,7 @@ impl Document {
         let copy = self.insert_component(&src.name, src.named, src.kind);
         let c = self.component_mut(copy)?;
         (c.guides, c.behavior, c.props, c.source) = (src.guides, src.behavior, src.props, src.source);
+        (c.description, c.url) = (src.description, src.url);
         Ok(copy)
     }
 
@@ -515,7 +525,7 @@ impl Document {
                     let defs: HashMap<Id, Id> = p.defs.iter().map(|d| (d.id, self.fresh_id())).collect();
                     for d in &mut p.defs {
                         d.id = defs[&d.id];
-                        if let Some(g) = &mut d.group {
+                        if let Some(g) = &mut d.composition {
                             g.children.iter_mut().for_each(|b| b.def = defs.get(&b.def).copied().unwrap_or(b.def));
                         }
                     }
@@ -527,7 +537,7 @@ impl Document {
                         b.def = defs.get(&b.def).copied().unwrap_or(b.def);
                     }
                     p.failed = p.failed.iter().filter_map(|id| bodies.get(id).copied()).collect();
-                    for g in p.defs.iter_mut().filter_map(|d| d.group.as_mut()) {
+                    for g in p.defs.iter_mut().filter_map(|d| d.composition.as_mut()) {
                         let mut own: HashMap<Id, Id> = HashMap::new();
                         for b in &mut g.children {
                             let id = self.fresh_id();
@@ -556,6 +566,8 @@ impl Document {
                     behavior: c.behavior.clone(),
                     props: c.props.clone(),
                     source: c.source,
+                    description: c.description.clone(),
+                    url: c.url.clone(),
                 }),
             );
         }

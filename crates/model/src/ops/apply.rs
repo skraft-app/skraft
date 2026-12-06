@@ -30,11 +30,11 @@ impl Document {
     pub(crate) fn apply_in_place(&mut self, op: &Operation, solver: &mut dyn Solver) -> Result<Outcome> {
         let mut inner = op.clone();
         if let Some((target, scope)) = inner.body_target_mut()
-            && !target.group.is_empty()
+            && !target.composition.is_empty()
         {
-            let group = std::mem::take(&mut target.group);
+            let group = std::mem::take(&mut target.composition);
             let path = target.clone();
-            return self.apply_in_group(&path, &group, scope, &inner, solver);
+            return self.apply_in_composition(&path, &group, scope, &inner, solver);
         }
         match op {
             Operation::SetSettings(settings) => {
@@ -87,8 +87,8 @@ impl Document {
                 let id = self.add_sheet_from(template, *sheet, *presentation, name.as_deref())?;
                 Ok(Outcome { sheet: Some(id), ..Outcome::default() })
             }
-            Operation::MakeComposition { elements, name } => {
-                let id = self.make_composition(elements, name.as_deref())?;
+            Operation::GroupElements { elements, name } => {
+                let id = self.group_elements(elements, name.as_deref())?;
                 Ok(Outcome { element: Some(id), ..Outcome::default() })
             }
             Operation::PasteElements { fragment, to, offset, linked } => {
@@ -99,8 +99,8 @@ impl Document {
                 let elements = self.move_elements(elements, *to, *offset, *copy)?;
                 Ok(Outcome { elements, ..Outcome::default() })
             }
-            Operation::ExplodeOccurrence { occurrence } => {
-                let elements = self.explode_occurrence(*occurrence)?;
+            Operation::UngroupOccurrence { occurrence } => {
+                let elements = self.ungroup_occurrence(*occurrence)?;
                 Ok(Outcome { elements, ..Outcome::default() })
             }
             Operation::MakeOccurrenceUnique { occurrence } => {
@@ -169,6 +169,12 @@ impl Document {
                 if m.texture().is_none() {
                     m.color = *color;
                 }
+                Ok(Outcome::default())
+            }
+            Operation::SetMaterialNotes { material, description, url } => {
+                let m = self.materials.get_mut(material).ok_or(Error::NotFound(*material))?;
+                m.description = description.trim().to_owned();
+                m.url = url.trim().to_owned();
                 Ok(Outcome::default())
             }
             Operation::SetProps { target, props } => {
@@ -519,10 +525,10 @@ impl Document {
                 b.name = name.trim().to_owned();
                 Ok(Outcome::default())
             }
-            Operation::MakeAssembly { context, entities, name } => self.make_assembly(*context, entities, name),
-            Operation::Explode { context, occurrence } => {
+            Operation::Group { context, entities, name } => self.group(*context, entities, name),
+            Operation::Ungroup { context, occurrence } => {
                 let o = self.occurrences_of(*context, &[*occurrence])?.remove(0);
-                let contents = self.assembly(o.component).map_err(|_| Error::Invalid(Refusal::NotExploded))?.occurrences().to_vec();
+                let contents = self.assembly(o.component).map_err(|_| Error::Invalid(Refusal::NotUngrouped))?.occurrences().to_vec();
                 let mut copies = Vec::with_capacity(contents.len());
                 let mut copied = Vec::with_capacity(contents.len());
                 for c in contents {
@@ -539,7 +545,7 @@ impl Document {
                 let ctx = self.assembly_mut(*context)?;
                 let at = ctx.position(*occurrence).ok_or(Error::NotFound(*occurrence))?;
                 ctx.occurrences_mut().splice(at..=at, copies);
-                self.links_exploded(*context, *occurrence, o.component, &copied)?;
+                self.links_ungrouped(*context, *occurrence, o.component, &copied)?;
                 Ok(Outcome { created, ..Outcome::default() })
             }
             Operation::At { parent, unique, op } => {
@@ -719,12 +725,15 @@ impl Document {
             Operation::DissolveNode { target, body, scope } => {
                 self.check_dissolve_node(target, *body)?;
                 let def = self.resolve_container(target)?.1.body(*body).ok_or(Error::NotFound(*body))?.def;
-                let whole = EntityPath { group: Vec::new(), ..target.clone() };
+                let whole = EntityPath { composition: Vec::new(), ..target.clone() };
                 if *scope == Scope::This {
                     self.separate(&whole)?;
                 }
                 let part = self.resolve_part(&whole)?.0;
-                let level = target.group.last().map(|_| self.resolve_part(&whole).and_then(|(_, p, _)| p.group_chain(&target.group)));
+                let level = target
+                    .composition
+                    .last()
+                    .map(|_| self.resolve_part(&whole).and_then(|(_, p, _)| p.composition_chain(&target.composition)));
                 let level = level.transpose()?.and_then(|(chain, _)| chain.last().copied());
                 let moves = self.dissolve_node(part, def, solver)?;
                 let created = moves.get(&level).into_iter().flatten().filter(|(old, _)| old[0] == *body).map(|(_, new)| new[0]).collect();
@@ -928,6 +937,12 @@ impl Document {
                 }
                 self.component(*component)?;
                 self.component_mut(*component)?.source = *source;
+                Ok(Outcome::default())
+            }
+            Operation::SetComponentNotes { component, description, url } => {
+                let c = self.component_mut(*component)?;
+                c.description = description.trim().to_owned();
+                c.url = url.trim().to_owned();
                 Ok(Outcome::default())
             }
             Operation::SetBehavior { component, behavior } => {

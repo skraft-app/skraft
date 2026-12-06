@@ -21,7 +21,7 @@ occurrences, with no kernel.
   occurrences and moves with them; changing a part's guides ignores the scope
   ([Data model](../model/data-model.md)): it changes no geometry, so no part is made separate
   for it. A guide drawn with no part open belongs to the assembly and does not follow a part
-  moved later. Copying a component (separate part) copies its guides; exploding an assembly
+  moved later. Copying a component (separate part) copies its guides; ungrouping an assembly
   hands its guides to the context, placed as it was.
 - **Ids**: from the document's counter, unique within their component, never equal to an
   occurrence's (assembly) or a machining's (part) of the same component: the selection holds
@@ -169,7 +169,7 @@ the first click. `EdgeRef::Arc` carries the arc's centre and radius for this.
   assembly's, a part's — beside the parts (`Cx::guide_at`, `GuidePath`;
   [Selection](selection.md#selection-scope)).
 - **Operations**: no guide-specific ones beyond `AddGuide`. `Delete`, `Transform`,
-  `Duplicate`, `Array` and `MakeAssembly` take guide ids of their context among their entities
+  `Duplicate`, `Array` and `Group` take guide ids of their context among their entities
   (the guides go into the new assembly; guides alone make none; the paint tool leaves them
   out). The new assembly's axes have their origin at the low corner of its content's bounds
   (in the context's axes): the content and its guides are brought into them, the new

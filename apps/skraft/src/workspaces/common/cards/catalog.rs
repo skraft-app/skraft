@@ -124,14 +124,14 @@ impl Renaming {
         ui.data_mut(|d| d.insert_temp(egui::Id::unique(crate::kit::widgets::RENAMING), key));
     }
 
-    /// Its gestures: ended by its field, started by a double-click or by F2 when `f2` (the item
-    /// alone chosen). The name to apply, when one was typed (never empty).
-    pub fn gesture(self, ui: &egui::Ui, response: &egui::Response, f2: bool) -> Option<String> {
+    /// Its gestures: ended by its field, started by a double-click when `double` or by F2 when
+    /// `f2` (the item alone chosen). The name to apply, when one was typed (never empty).
+    pub fn gesture(self, ui: &egui::Ui, response: &egui::Response, double: bool, f2: bool) -> Option<String> {
         let key = egui::Id::unique(crate::kit::widgets::RENAMING);
         let f2 = || f2 && ui.memory(|m| m.focused().is_none()) && ui.input(|i| i.key_pressed(egui::Key::F2));
         if self.renamed.is_some() {
             ui.data_mut(|d| d.remove::<egui::Id>(key));
-        } else if !self.active && (response.double_clicked() || f2()) {
+        } else if !self.active && ((double && response.double_clicked()) || f2()) {
             Renaming::start(ui, self.key);
         }
         self.renamed.flatten().filter(|name| !name.is_empty())
@@ -337,17 +337,9 @@ fn tile_at(
     let tile = rect.width();
     let square = egui::Rect::from_min_size(rect.min, egui::Vec2::splat(tile));
     picture(ui, square);
-    let v = ui.visuals();
-    let stroke = if ink.selected {
-        egui::Stroke::new(2.0, v.selection.stroke.color)
-    } else if response.hovered() {
-        v.widgets.hovered.bg_stroke
-    } else {
-        egui::Stroke::new(1.0, v.widgets.noninteractive.bg_stroke.color)
-    };
-    ui.painter().rect_stroke(square, 4.0, stroke, egui::StrokeKind::Inside);
+    crate::kit::widgets::tile_outline(ui, square, ink.selected, response.hovered());
     if let Some(n) = count {
-        count_badge(ui, square, n, ink.weak);
+        crate::kit::widgets::count_badge(ui, square, n, ink.weak);
     }
     let label = egui::Rect::from_min_max(egui::pos2(rect.min.x, square.max.y + 2.0), rect.max);
     let layout = egui::Layout::top_down(egui::Align::Center);
@@ -375,17 +367,6 @@ pub(crate) fn name_job(ui: &egui::Ui, name: &str, auto: bool, ink: egui::Color32
         ..Default::default()
     };
     egui::text::LayoutJob::single_section(name.to_owned(), format)
-}
-
-/// « ×n » over a tile's top right corner, on a pill of the card's colour.
-fn count_badge(ui: &egui::Ui, square: egui::Rect, n: u64, weak: egui::Color32) {
-    let font = egui::TextStyle::Small.resolve(ui.style());
-    let galley = ui.painter().layout_no_wrap(format!("×{n}"), font, weak);
-    let pad = egui::vec2(4.0, 1.0);
-    let min = egui::pos2(square.max.x - galley.size().x - 2.0 * pad.x - 3.0, square.min.y + 3.0);
-    let r = egui::Rect::from_min_size(min, galley.size() + 2.0 * pad);
-    ui.painter().rect_filled(r, r.height() / 2.0, ui.visuals().window_fill.gamma_multiply(0.85));
-    ui.painter().galley(r.min + pad, galley, weak);
 }
 
 /// The grid / list toggle, at the right end of the search row: the option bar's segmented

@@ -1,4 +1,4 @@
-//! Compositions on a sheet: made, entered, carried, exploded (docs/ui/drawing.md#compositions).
+//! Compositions on a sheet: made, entered, carried, ungrouped (docs/ui/drawing.md#compositions).
 
 use super::*;
 
@@ -85,15 +85,15 @@ pub fn compose_selected(e: &mut Editor, st: &mut SheetState) -> Result<(), Strin
     if elements.is_empty() {
         return Err(t!("drawing.no_view_selected"));
     }
-    if let Some(o) = e.apply(Operation::MakeComposition { elements, name: None })? {
+    if let Some(o) = e.apply(Operation::GroupElements { elements, name: None })? {
         st.selected = o.element.into_iter().collect();
     }
     Ok(())
 }
 
 /// The occurrences picked replaced by what their compositions hold, picked.
-pub fn explode_selected(e: &mut Editor, st: &mut SheetState) -> Result<(), String> {
-    let ops: Vec<Operation> = selected_occurrences(e, st).iter().map(|(id, _)| Operation::ExplodeOccurrence { occurrence: *id }).collect();
+pub fn ungroup_selected(e: &mut Editor, st: &mut SheetState) -> Result<(), String> {
+    let ops: Vec<Operation> = selected_occurrences(e, st).iter().map(|(id, _)| Operation::UngroupOccurrence { occurrence: *id }).collect();
     let op = match ops.len() {
         0 => return Err(t!("drawing.no_view_selected")),
         1 => ops.into_iter().next().expect("one"),

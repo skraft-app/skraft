@@ -5,8 +5,8 @@
 use glam::{DAffine3, DVec3};
 use skraft_i18n::{t, tp};
 use skraft_model::{
-    BlendMode, BodiesTo, ComponentKind, Document, EntityPath, Family, FastMap, FastSet, GuideShape, Id, MaterialKind, Nature, Occurrence,
-    Operation, PropTarget, Scope, Sign, Source, Units, measure,
+    BodiesTo, ComponentKind, Document, EntityPath, Family, FastMap, FastSet, GuideShape, Id, MaterialKind, Nature, Occurrence, Operation,
+    PropTarget, Scope, Sign, Source, Units, measure,
 };
 use skraft_tools::Editor;
 
@@ -17,7 +17,7 @@ use crate::kit::widgets::{
     paint_drag_ghost, rename_field, set_drag_ghost, start_rename, tree_line, tree_row, warning,
 };
 
-mod props;
+pub(crate) mod props;
 
 use crate::commands::Action;
 
@@ -28,14 +28,18 @@ mod tests {
     #[test]
     fn bodies_dragged_go_to_another_level_of_their_part_not_into_themselves() {
         let part = EntityPath::new(Vec::new(), Id(5));
-        // Bodies 6 and 7 of the group 9 dragged.
-        let drag = BodiesDrag { from: part.clone().in_group(vec![Id(9)]), bodies: vec![Id(6), Id(7)] };
+        // Bodies 6 and 7 of the composition 9 dragged.
+        let drag = BodiesDrag { from: part.clone().in_composition(vec![Id(9)]), bodies: vec![Id(6), Id(7)] };
         assert_eq!(drag.to(true, &part, Vec::new()), Some(BodiesTo::Level(Vec::new())), "to the part's root");
         assert_eq!(drag.to(true, &part, vec![Id(9), Id(8)]), Some(BodiesTo::Level(vec![Id(9), Id(8)])), "into a group beside them");
         assert_eq!(drag.to(true, &part, vec![Id(9)]), None, "where they lie");
         assert_eq!(drag.to(true, &part, vec![Id(9), Id(7)]), None, "into one of them");
         let other = EntityPath::new(Vec::new(), Id(4));
-        assert_eq!(drag.to(false, &other, vec![Id(3)]), Some(BodiesTo::Part(other.clone().in_group(vec![Id(3)]))), "into another part");
+        assert_eq!(
+            drag.to(false, &other, vec![Id(3)]),
+            Some(BodiesTo::Part(other.clone().in_composition(vec![Id(3)]))),
+            "into another part"
+        );
     }
 
     /// The top of the text drawn in a navigator row: its name, or the field renaming it.
@@ -86,7 +90,7 @@ mod tests {
                 .created[0]
         };
         let (c, a, b) = (add(&mut e, 0.0), add(&mut e, 100.0), add(&mut e, 200.0));
-        let g = e.apply(Operation::MakeAssembly { context: root, entities: vec![a, b], name: None }).unwrap().unwrap().created[0];
+        let g = e.apply(Operation::Group { context: root, entities: vec![a, b], name: None }).unwrap().unwrap().created[0];
         let d = add(&mut e, 300.0);
         let pd = e.document().resolve(&EntityPath::root(d)).unwrap().component;
         e.apply(Operation::RenameComponent { component: pd, name: "Aa".into() }).unwrap();
@@ -113,7 +117,7 @@ mod tests {
                 .created[0]
         };
         let (a, b, c) = (add(&mut e, 0.0), add(&mut e, 100.0), add(&mut e, 200.0));
-        let g = e.apply(Operation::MakeAssembly { context: root, entities: vec![a, b], name: None }).unwrap().unwrap().created[0];
+        let g = e.apply(Operation::Group { context: root, entities: vec![a, b], name: None }).unwrap().unwrap().created[0];
         let pa = e.document().resolve(&EntityPath::new(vec![g], a)).unwrap().component;
         e.apply(Operation::RenameComponent { component: pa, name: "Étagère".into() }).unwrap();
 

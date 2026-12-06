@@ -12,9 +12,9 @@
 //! apart at least, between bodies the operation left alone and those it changed.
 //!
 //! Only extruded bodies (their profile, docs/tools/prism.md) move: their caps along their axis, their
-//! straight sides across it. Any body with planar faces is a reference. Through groups of
-//! bodies (docs/model/bodies.md#body-groups), the leaves are welded, placed in the part's axes, onto
-//! leaves anywhere in the part; a leaf in a group shown by copies never moves (its faces lie
+//! straight sides across it. Any body with planar faces is a reference. Through compositions of
+//! bodies (docs/model/bodies.md#compositions), the leaves are welded, placed in the part's axes, onto
+//! leaves anywhere in the part; a leaf in a composition shown by copies never moves (its faces lie
 //! elsewhere in each), a reference still.
 
 use std::sync::Arc;
@@ -90,8 +90,8 @@ impl Document {
         Ok(welds)
     }
 
-    /// [`Document::weld`] for the part `id`, `old` as it was: through its groups of bodies
-    /// (docs/model/bodies.md#body-groups), on its leaves placed in its axes.
+    /// [`Document::weld`] for the part `id`, `old` as it was: through its compositions
+    /// (docs/model/bodies.md#compositions), on its leaves placed in its axes.
     fn weld_part(&mut self, id: Id, old: &Part, solver: &mut dyn Solver) -> Result<Vec<Weld>> {
         let p = self.part(id)?.clone();
         let now = leaves(&p);
@@ -117,11 +117,11 @@ impl Document {
 
         let mut welds = Vec::new();
         let mut next = p.clone();
-        // The groups whose children changed, by depth: computed again, the deepest first.
-        let mut groups: Vec<(usize, Id)> = Vec::new();
+        // The compositions whose children changed, by depth: computed again, the deepest first.
+        let mut compositions: Vec<(usize, Id)> = Vec::new();
         for l in moved {
-            // In a group shown by copies, a face lies elsewhere in each: never moved.
-            if l.in_shared_group {
+            // In a composition shown by copies, a face lies elsewhere in each: never moved.
+            if l.in_shared_composition {
                 continue;
             }
             let Some(def) = p.def(l.body.def) else { continue };
@@ -157,10 +157,10 @@ impl Document {
             } else if let Some(d) = next.defs.iter_mut().find(|d| d.id == l.body.def) {
                 (d.solid, d.profile) = (solid, Some(profile));
             }
-            if let Ok((chain, _)) = p.group_chain(&l.path[..l.path.len() - 1]) {
+            if let Ok((chain, _)) = p.composition_chain(&l.path[..l.path.len() - 1]) {
                 for (depth, g) in chain.into_iter().enumerate() {
-                    if !groups.contains(&(depth, g)) {
-                        groups.push((depth, g));
+                    if !compositions.contains(&(depth, g)) {
+                        compositions.push((depth, g));
                     }
                 }
             }
@@ -169,14 +169,14 @@ impl Document {
         if welds.is_empty() {
             return Ok(Vec::new());
         }
-        groups.sort_by_key(|(depth, _)| std::cmp::Reverse(*depth));
-        for (_, g) in groups {
-            let Some(group) = next.def(g).and_then(|d| d.group.clone()) else { continue };
-            let (solid, group, inner) = Self::computed_group(&next.defs, group, &[], solver)?;
+        compositions.sort_by_key(|(depth, _)| std::cmp::Reverse(*depth));
+        for (_, g) in compositions {
+            let Some(group) = next.def(g).and_then(|d| d.composition.clone()) else { continue };
+            let (solid, group, inner) = Self::computed_composition(&next.defs, group, &[], solver)?;
             crate::ops::note_refused(&mut next.defs, inner);
             if let Some(d) = next.defs.iter_mut().find(|d| d.id == g) {
                 d.solid = solid;
-                d.group = Some(group);
+                d.composition = Some(group);
             }
         }
         next.drop_unused_defs();
@@ -185,17 +185,17 @@ impl Document {
     }
 }
 
-/// A body of a part that is no group, reached through its groups (docs/model/bodies.md#body-groups).
+/// A body of a part that is no composition, reached through its compositions (docs/model/bodies.md#compositions).
 struct Leaf {
     /// The bodies leading to it, its own last.
     path: Vec<Id>,
     /// The body, placed in the part's axes.
     body: Body,
-    /// Does a group on its way show in several copies?
-    in_shared_group: bool,
+    /// Does a composition on its way show in several copies?
+    in_shared_composition: bool,
 }
 
-/// The leaves of `p`, each group's once per copy of it.
+/// The leaves of `p`, each composition's once per copy of it.
 fn leaves(p: &Part) -> Vec<Leaf> {
     fn walk(p: &Part, bodies: &[Body], at: DAffine3, path: &mut Vec<Id>, shared: bool, out: &mut Vec<Leaf>) {
         if path.len() > crate::MAX_DEPTH {
@@ -205,11 +205,11 @@ fn leaves(p: &Part) -> Vec<Leaf> {
             let placement = at * b.placement;
             path.push(b.id);
             match p.def(b.def) {
-                Some(d) if d.is_group() => {
+                Some(d) if d.is_composition() => {
                     let shared = shared || p.copies_of(b.def) > 1;
                     walk(p, d.children(), placement, path, shared, out);
                 }
-                _ => out.push(Leaf { path: path.clone(), body: Body { placement, ..b.clone() }, in_shared_group: shared }),
+                _ => out.push(Leaf { path: path.clone(), body: Body { placement, ..b.clone() }, in_shared_composition: shared }),
             }
             path.pop();
         }
@@ -219,15 +219,15 @@ fn leaves(p: &Part) -> Vec<Leaf> {
     out
 }
 
-/// The body `path` leads to in `p` (the part's own first, through its groups).
+/// The body `path` leads to in `p` (the part's own first, through its compositions).
 fn body_at_mut<'p>(p: &'p mut Part, path: &[Id]) -> Option<&'p mut Body> {
     let (last, above) = path.split_last()?;
     if above.is_empty() {
         return p.bodies.iter_mut().find(|b| b.id == *last);
     }
-    let (chain, _) = p.group_chain(above).ok()?;
+    let (chain, _) = p.composition_chain(above).ok()?;
     let g = *chain.last()?;
-    p.defs.iter_mut().find(|d| d.id == g)?.group.as_mut()?.children.iter_mut().find(|b| b.id == *last)
+    p.defs.iter_mut().find(|d| d.id == g)?.composition.as_mut()?.children.iter_mut().find(|b| b.id == *last)
 }
 
 /// The planar faces of an extruded profile that can be welded: its caps, its straight sides.

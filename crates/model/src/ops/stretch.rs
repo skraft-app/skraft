@@ -60,7 +60,7 @@ impl Document {
 
     /// The definition `def` (of the definitions `defs`) stretched by `local`, in its axes, under
     /// its id; and the definitions it now needs that `defs` lacks. A leaf has its solid
-    /// stretched (its profile kept when it stays one, docs/tools/prism.md); a group has its children
+    /// stretched (its profile kept when it stays one, docs/tools/prism.md); a composition has its children
     /// stretched in turn — each in one section moved, each across a cutter given a definition
     /// of its own, stretched in its axes — then is computed again.
     fn stretched_def(
@@ -70,7 +70,7 @@ impl Document {
         local: &Stretch,
         solver: &mut dyn Solver,
     ) -> Result<(BodyDef, Vec<BodyDef>)> {
-        let Some(g) = &def.group else {
+        let Some(g) = &def.composition else {
             let profile = def.profile.as_ref().and_then(|f| f.stretched(local));
             // A turned body: along its axis only, rebuilt from its half profile (docs/tools/turned-bodies.md).
             let solid = match (&def.profile, &profile) {
@@ -100,10 +100,10 @@ impl Document {
             }
         }
         let all: Vec<BodyDef> = defs.iter().chain(&extra).cloned().collect();
-        let group = crate::BodyGroup { children, ..def.group.clone().unwrap_or_default() };
+        let group = crate::BodyComposition { children, ..def.composition.clone().unwrap_or_default() };
         // Its children stretched first (`stretched_def`), each computed on its own: no node
         // inside is computed with it.
-        let (solid, group, _) = Self::computed_group(&all, group, &[], solver)?;
-        Ok((BodyDef { solid, group: Some(group), ..def.clone() }, extra))
+        let (solid, group, _) = Self::computed_composition(&all, group, &[], solver)?;
+        Ok((BodyDef { solid, composition: Some(group), ..def.clone() }, extra))
     }
 }

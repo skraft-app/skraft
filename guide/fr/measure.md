@@ -58,7 +58,7 @@ Sur Mac, la touche de copie est Option et l'autre touche Cmd ; ailleurs, Ctrl et
 |---|---|---|
 | Toutes | Tab | Passer au « Guide » suivant, même entre les deux clics |
 | Toutes | Option, appui bref | Passer à « Aucun », ou en revenir au dernier choisi |
-| Premier clic | Cmd, appui bref | Là où plusieurs arêtes ou guides se croisent, passer au guide suivant |
+| Second clic | Cmd, appui bref | Là où plusieurs arêtes ou guides se croisent, passer au guide suivant |
 | Second clic | Échap | Revenir au premier clic |
 | Second clic | Entrée | Appliquer la valeur tapée |
 

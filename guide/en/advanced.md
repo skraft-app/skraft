@@ -39,7 +39,14 @@ lists the computations the kernel failed; “Copy Job” copies one, enough to r
 choose the tools, click, read the model. It is off by default, and accepts only the computer's
 own programs. The web version does not have it.
 
-<!-- src: c2af614682b8 -->
-While it is on, a mark in the title bar says so; its menu offers to “Copy a Test Command”, to
-open the “Journal” or to “Stop Remote Control”. In the journal, what the pilot did is marked as
-such.
+<!-- src: 3bf7e93ed143 -->
+Its mark, in the title bar left of the “Preferences”, is grey while it is off; a click opens its
+menu: “Turn On Remote Control”, “Copy the MCP Configuration” or the page “Connect an AI
+Assistant”. On, the mark is green and flashes at each request; its menu then offers to “Copy a
+Test Command” or the MCP configuration, to open the “Journal” or to “Stop Remote Control”. It is
+also set in the “Preferences”, “General” tab: “Remote control” and “Remote control port”. In the
+journal, what the pilot did is marked as such.
+
+<!-- src: 76447214808d -->
+An AI assistant connects to it once and for all, then models in Skraft:
+[Connecting an AI assistant](ai-assistant.md).

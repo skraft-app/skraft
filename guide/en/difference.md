@@ -40,9 +40,9 @@ Here, a cylinder going through a board.
 <!-- src: 692f40cfc27b -->
 The cylinder is no longer a part of the model: it has become a “Machining” of the board.
 
-<!-- src: 465dbf7c8fda -->
+<!-- src: e52e50ba9eb2 -->
 For several parts A, or several parts B, click them with Shift, then Enter. The steps bar, at the
-bottom of the view, says where you are: “Choose the part A to change”, then “Choose the tool
+bottom of the view, says where you are: “Choose the parts A to change”, then “Choose the tool
 parts B”.
 
 <!-- src: 8638e33fd08a -->
@@ -60,11 +60,12 @@ They show in the tool's card, under the ribbon, and are kept from one time to th
 <!-- src: 84dc011ea872 -->
 ![The options of “Subtract”, numbered as below](../images/en/difference-05-options.png)
 
-<!-- src: 48ad8c0c311a -->
+<!-- src: 386a0aada3c5 -->
 1. **“Scope”: “All Instances”**: the part A itself changes: all its instances are drilled.
 2. **“Scope”: “This One”**: only the instance clicked changes; it becomes a part of its own.
 3. **“Keep A”**: keeps the part A as it is, and puts the result in a new part.
-4. **“Keep B”**: keeps the parts B after the operation, instead of making machinings of them.
+4. **“Keep B”**: keeps the parts B in the model after the operation; A is hollowed out all the
+   same.
 5. **“Delete Unused”**: deletes the parts B left with no instance after the operation, even
    named ones.
 

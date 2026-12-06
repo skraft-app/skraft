@@ -89,7 +89,7 @@ impl SkraftApp {
         }
     }
 
-    /// Opens the cutting plan's box of a group (decision 0067): on its settings, else the user's
+    /// Opens the cutting diagram's box of a group (decision 0067): on its settings, else the user's
     /// defaults.
     pub(super) fn open_cutting(&mut self, material: skraft_model::Id, dim: skraft_model::StdDim) {
         use skraft_model::cutting::CuttingSettings;
@@ -105,8 +105,8 @@ impl SkraftApp {
         self.cutting = crate::workspaces::parts::dialogs::cutting::Dialog::new(d.id, doc, material, dim, subject, settings);
     }
 
-    /// The cutting plan's box: « Calculer » keeps its settings as the group's and shows its plan;
-    /// its presets kept in the preferences.
+    /// The cutting diagram's box: « Calepinage » keeps its settings as the group's and shows its
+    /// diagram; its presets kept in the preferences.
     pub(super) fn cutting_dialog(&mut self, ctx: &egui::Context) {
         use crate::presets::Handled;
         use crate::workspaces::parts::dialogs::cutting::Answer;
@@ -124,6 +124,7 @@ impl SkraftApp {
             Answer::EditMaterial => {
                 d.editor.choose_material(Some(material));
                 self.cutting = None;
+                self.open_material(material);
             }
             Answer::Run(settings) => {
                 if d.editor.document().cutting(material, dim) != Some(&settings) {
@@ -132,7 +133,7 @@ impl SkraftApp {
                         self.toasts.push(Note::error(t!("notice.op_failed", op = t!("operation.set_cutting")), e));
                     }
                 }
-                d.parts_list.show_plan(material, dim);
+                d.parts_list.show_diagram(material, dim);
                 self.cutting = None;
             }
             Answer::Preset(event, current) => match self.prefs.presets.handle(event, &current, &units) {
@@ -140,6 +141,106 @@ impl SkraftApp {
                 Handled::Changed(said) => self.toasts.push(Note::success(said)),
                 Handled::Refused(why) => self.toasts.push(Note::info(why)),
             },
+        }
+    }
+
+    /// Opens the box of the item `material` of the shown document
+    /// (docs/decisions/0069-resource-editors-in-modal-boxes.md).
+    pub(super) fn open_material(&mut self, material: skraft_model::Id) {
+        let Some(d) = self.docs.active() else { return };
+        self.material_box = crate::workspaces::common::dialogs::material::Dialog::edit(d.id, d.editor.document(), material);
+    }
+
+    /// Opens the box of a new item of `family`, made once validated.
+    pub(super) fn new_material(&mut self, family: skraft_model::Family) {
+        let Some(d) = self.docs.active() else { return };
+        self.material_box = crate::workspaces::common::dialogs::material::Dialog::new_item(d.id, d.editor.document(), family);
+    }
+
+    /// A material's box: what its rows ask applied to its draft; « Valider » applies the draft's
+    /// operations to the document in one step, the item chosen.
+    pub(super) fn material_dialog(&mut self, ctx: &egui::Context) {
+        use crate::commands::Action;
+        use crate::workspaces::common::dialogs::material::Answer;
+        let Some(dialog) = &mut self.material_box else { return };
+        let Some(d) = self.docs.by_id_mut(dialog.doc) else {
+            self.material_box = None;
+            return;
+        };
+        let (answer, actions) = dialog.show(ctx, &self.prefs.presets);
+        // Its rows first: a field typed then Enter is kept before the box closes.
+        for action in actions {
+            let op = match action {
+                Action::Apply(op) => Some(op),
+                Action::SetMaterialKind(m, kind) => Some(super::command_run::material_kind_op(&self.prefs, dialog.draft(), m, kind)),
+                Action::MaterialPreset(m, event) => {
+                    super::command_run::material_preset_op(&mut self.prefs, &mut self.toasts, dialog.draft(), m, event)
+                }
+                Action::PickTexture(m) => {
+                    crate::system::file::pick_texture(dialog.doc, m, &self.inbox, ctx);
+                    None
+                }
+                _ => None,
+            };
+            if let Some(op) = op {
+                dialog.apply(op);
+            }
+        }
+        match answer {
+            Answer::Open => {}
+            Answer::Cancel => self.material_box = None,
+            Answer::Validate => {
+                let material = dialog.material;
+                if let Some(op) = dialog.operation() {
+                    let label = op.label();
+                    if let Err(e) = d.editor.apply(op) {
+                        self.toasts.push(Note::error(t!("notice.op_failed", op = label), e));
+                    }
+                }
+                if d.editor.document().material(material).is_ok() {
+                    d.editor.choose_material(Some(material));
+                }
+                self.material_box = None;
+            }
+        }
+    }
+
+    /// Opens the box of the part or assembly `component` of the shown document
+    /// (docs/decisions/0069-resource-editors-in-modal-boxes.md).
+    pub(super) fn open_component(&mut self, component: skraft_model::Id) {
+        let Some(d) = self.docs.active() else { return };
+        self.component_box = crate::workspaces::common::dialogs::component::Dialog::edit(d.id, d.editor.document(), component);
+    }
+
+    /// A component's box: what its rows ask applied to its draft; « Valider » applies the
+    /// draft's operations to the document in one step.
+    pub(super) fn component_dialog(&mut self, ctx: &egui::Context) {
+        use crate::commands::Action;
+        use crate::workspaces::common::dialogs::component::Answer;
+        let Some(dialog) = &mut self.component_box else { return };
+        let Some(d) = self.docs.by_id_mut(dialog.doc) else {
+            self.component_box = None;
+            return;
+        };
+        let (answer, actions) = dialog.show(ctx, &mut self.viewport.thumbnails, &d.editor, &self.prefs.navigation);
+        // Its rows first: a field typed then Enter is kept before the box closes.
+        for action in actions {
+            if let Action::Apply(op) = action {
+                dialog.apply(op);
+            }
+        }
+        match answer {
+            Answer::Open => {}
+            Answer::Cancel => self.component_box = None,
+            Answer::Validate => {
+                if let Some(op) = dialog.operation() {
+                    let label = op.label();
+                    if let Err(e) = d.editor.apply(op) {
+                        self.toasts.push(Note::error(t!("notice.op_failed", op = label), e));
+                    }
+                }
+                self.component_box = None;
+            }
         }
     }
 
@@ -387,7 +488,7 @@ impl SkraftApp {
                 if !std::mem::replace(&mut p.at_top, true) {
                     list = list.vertical_scroll_offset(0.0);
                 }
-                list.show(ui, |ui| {
+                list.scroll_source(crate::kit::touch::scroll(ui.ctx())).show(ui, |ui| {
                     // In menu order, each menu's commands under its name.
                     let mut header = None;
                     for (k, v) in found.iter().enumerate() {

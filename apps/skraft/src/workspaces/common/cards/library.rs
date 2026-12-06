@@ -14,8 +14,8 @@ use skraft_tools::search::Matcher;
 use crate::commands::Action;
 use crate::kit::icons;
 use crate::kit::style::Tip;
+use crate::kit::widgets::{Corners, TabStrip};
 use crate::system::thumbnails::Thumbnails;
-use crate::window::ribbon::Corners;
 use crate::workspaces::common::cards::catalog::{self, Card, Ink, Renaming, Rows, Shelf};
 
 /// What the card keeps of a document between frames, in the document itself (never on disk):
@@ -160,7 +160,7 @@ pub fn components(
         Tab::Assemblies => 1,
     };
     let handles = ["library:parts", "library:assemblies"];
-    match crate::window::ribbon::tab_strip(ui, &labels, &ids, Some(shown), ui.available_width(), inset, Corners::Square, &handles) {
+    match TabStrip::new(&labels, &ids, Some(shown)).inset(inset).corners(Corners::Square).handles(&handles).show(ui) {
         Some(0) => state.tab = Tab::Parts,
         Some(_) => state.tab = Tab::Assemblies,
         None => {}
@@ -308,11 +308,14 @@ fn item(
     if cx.disabled {
         return;
     }
-    // Renamed in place: from the menu, by a double-click on its row or tile (the first click
-    // only chooses it), or F2 while it is the one chosen. A component's name is never
-    // empty, and unique (one taken refused, the failure told).
+    // A double-click opens its box (docs/decisions/0069-resource-editors-in-modal-boxes.md);
+    // renamed in place from the menu, or F2 while it is the one chosen. A component's name is
+    // never empty, and unique (one taken refused, the failure told).
     let key = rename.key;
-    if let Some(name) = rename.gesture(ui, &response, cx.chosen == Some(id)) {
+    if response.double_clicked() {
+        actions.push(Action::EditComponent(id));
+    }
+    if let Some(name) = rename.gesture(ui, &response, false, cx.chosen == Some(id)) {
         actions.push(Action::Apply(skraft_model::Operation::RenameComponent { component: id, name }));
     }
     // A click chooses it; a drag out of the card carries one more occurrence of it at the
@@ -343,6 +346,9 @@ fn menu(editor: &Editor, response: &egui::Response, id: Id, rename: egui::Id, ac
         row(ui, t!("panel.components.select"), here, Action::SelectOccurrences(id));
         row(ui, t!("panel.components.replace"), editor.can_replace_selection(id), Action::ReplaceSelection(id));
         ui.separator();
+        if crate::kit::widgets::MenuEntry::new(t!("panel.components.edit")).show(ui) {
+            actions.push(Action::EditComponent(id));
+        }
         if crate::kit::widgets::MenuEntry::new(t!("panel.components.rename")).show(ui) {
             Renaming::start(ui, rename);
         }
@@ -373,7 +379,7 @@ mod tests {
                     .created[0],
             );
         }
-        e.apply(Operation::MakeAssembly { context: root, entities: vec![ids[0]], name: Some("Caisson".into()) }).unwrap();
+        e.apply(Operation::Group { context: root, entities: vec![ids[0]], name: Some("Caisson".into()) }).unwrap();
         let all = Shelves::of(e.document(), &Matcher::default());
         assert_eq!((all.parts.used.len(), all.assemblies.used.len()), (2, 1), "a tab each");
         assert!(all.parts.used.iter().all(|(id, _)| e.document().part(*id).is_ok()));

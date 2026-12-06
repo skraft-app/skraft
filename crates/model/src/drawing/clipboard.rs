@@ -6,7 +6,9 @@ use std::sync::Arc;
 
 use glam::{DAffine2, DVec2};
 
-use super::{Composition, Container, Drawing, Element, ElementKind, Paper, Presentation, Projection, Sheet, Subject, View, ViewKind};
+use super::{
+    Container, Drawing, Element, ElementComposition, ElementKind, Paper, Presentation, Projection, Sheet, Subject, View, ViewKind,
+};
 use crate::{Document, Error, Id, Refusal, Result};
 
 impl Document {
@@ -42,7 +44,7 @@ impl Document {
         }
         let list = self.drawing.elements_in(container).ok_or(Error::Invalid(Refusal::BadElement))?;
         let elements: Vec<Element> = list.iter().filter(|e| members.contains(&e.id)).cloned().collect();
-        let mut compositions: BTreeMap<Id, Composition> = BTreeMap::new();
+        let mut compositions: BTreeMap<Id, ElementComposition> = BTreeMap::new();
         let mut todo: Vec<Id> = elements.iter().filter_map(|e| e.kind.occurrence().map(|i| i.composition)).collect();
         while let Some(id) = todo.pop() {
             if compositions.contains_key(&id) {
@@ -97,7 +99,7 @@ impl Document {
         let free = c.elements.iter().all(|e| self.drawing.element(e.id).is_none());
         let elements = if free { c.elements.clone() } else { self.fresh_copies(&c.elements) };
         let name = self.free_composition_name(&c.name, None);
-        self.drawing_mut().compositions.insert(id, Composition { elements, name, ..c.clone() });
+        self.drawing_mut().compositions.insert(id, ElementComposition { elements, name, ..c.clone() });
         Ok(())
     }
 

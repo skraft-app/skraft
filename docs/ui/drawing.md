@@ -21,7 +21,7 @@ whole in the history's snapshots behind an `Arc`. A tree, as the 3D document's:
 
 ```
 drawing
-├─ compositions        : Id → Composition { name, named, elements, source }
+├─ compositions        : Id → ElementComposition { name, named, elements, source }
 └─ presentations : { name, projection, props }
    └─ sheets     : { name, paper, grid, border, props }
       └─ elements: { hidden, locked, kind }
@@ -43,8 +43,8 @@ Operations: `AddPresentation` (with a first sheet if a paper is given), `AddPres
 the first, made if there is none), `AddSheetFrom`, `SetSheet`, `DeleteSheet`, `CopySheet`, `MoveSheet` (within
 its presentation or to another); `AddElement` (on top of a sheet or a composition), `SetElement` (same
 kind; consecutive changes of one element merge in the history), `DeleteElements` (and what hangs
-on them), `SetElementState` (hidden, locked), `MoveElement` (its order); `MakeComposition`,
-`ExplodeOccurrence`, `MakeOccurrenceUnique`, `RenameComposition`, `DeleteComposition`, `PurgeCompositions`; `SetField`. Refused: a
+on them), `SetElementState` (hidden, locked), `MoveElement` (its order); `GroupElements`,
+`UngroupOccurrence`, `MakeOccurrenceUnique`, `RenameComposition`, `DeleteComposition`, `PurgeCompositions`; `SetField`. Refused: a
 paper outside 1 mm – 10 m, a border leaving no paper inside, an element not finite or of scale
 not positive, a view of a component gone, a view projected from itself or from one of its
 projections, or from a perspective view, a view's projection or dimension in another container
@@ -339,7 +339,7 @@ chevron, the active sheet and its presentation unfolding when another becomes ac
   padlock** (under the pointer, or while locked), and under the pointer **up** and **down**, over or
   under the next element (`SetElementState`, `MoveElement`).
 - **An occurrence** unfolds on what its composition holds, one level after another. Its menu: « Modifier
-  la composition », « Éclater », « Rendre unique », « Placer une copie ». Only the rows right in the
+  la composition », « Dégrouper », « Rendre unique », « Placer une copie ». Only the rows right in the
   level open have their buttons and names to edit, those of the occurrence entered lit; a click on
   another row leaves the levels that do not lead to it and picks what stands for it in the last
   one left open (the occurrence, on the sheet).
@@ -371,7 +371,7 @@ components' counts and the purge). A composition may hold occurrences of others,
 depth. `Drawing::placed` walks a sheet through them: each element with its path of occurrences,
 what takes it to the sheet, whether it or an occurrence above it is hidden or locked.
 
-- **Making one** (« Créer une composition », `drawing.make_composition`, G; `MakeComposition`): the
+- **Making one** (« Grouper », `drawing.group`, G; `GroupElements`): the
   elements picked become a composition placed there, at the identity, where the topmost of them
   was; « Composition#n » unless named. A view comes with its
   whole family (its base, its projections, their dimensions). What was anchored to the paper
@@ -380,7 +380,7 @@ what takes it to the sheet, whether it or an occurrence above it is hidden or lo
   an occurrence, a little aside; « Placer sur la feuille » on a composition, where its first
   occurrence on a sheet is: a title block at its corner). « Rendre unique » (`drawing.make_unique`,
   `MakeOccurrenceUnique`) gives one a copy of its own.
-- **Exploding** (« Éclater », `drawing.explode`, `ExplodeOccurrence`) puts copies of what the composition holds where the occurrence shows
+- **Ungrouping** (« Dégrouper », `drawing.ungroup`, `UngroupOccurrence`) puts copies of what the composition holds where the occurrence shows
   them. Refused when the occurrence is turned over a text, a rectangle, an image or a view, which
   have no rotation of their own.
 - A composition **neither named nor placed** goes away; a named one stays until `DeleteComposition`, which
@@ -622,7 +622,7 @@ extension lines' gap and overrun stay.
 **Anchors** (`Anchor`): a vertex or an edge of a part placed in the view's subject — its chain
 of occurrences from the subject, its part —, with **the names of the faces around it** when the
 part's shape has names (`Part::face_names`: a single positive body, a leaf named by its
-recipe — a profile's sides and caps — or a group or node by its map; a part of several
+recipe — a profile's sides and caps — or a composition or node by its map; a part of several
 bodies, the map the kernel gave with its shape,
 [Names beside the caches](../model/bodies.md#body-nodes); decision 0042) and the point
 picked, in the part's axes. Found again (`Document::find`) as the model is now: among the
@@ -709,7 +709,7 @@ The fixed group: Select and Erase (`edit.erase`). One tab, « Feuille ». Its gr
 made last, shown) and « Exporter en PDF ». Its group « Vue »: « Nouvelle vue » (`drawing.add_view`: [the dialog](#choosing-what-a-view-shows), then
 a click places its front view, at the largest standard scale (10:1 to 1:5000) fitting half the
 paper), « Vue projetée » (`drawing.project_view`, checked while its tool runs); the groups « Dessiner »,
-« Organiser » (« Créer une composition », « Éclater », « Rendre unique »), « Coter » and
+« Organiser » (« Grouper », « Dégrouper », « Rendre unique »), « Coter » and
 « Style »: « Traits », « Rendu », « Hybride » (`drawing.style_lines`,
 `_rendered`, `_hybrid`: the views picked, checked when they all have it; `SetElement`, a
 `Batch` for several). Zoom extents is not in the ribbon: its shortcut (Shift+Z), the View menu and

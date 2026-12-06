@@ -79,7 +79,7 @@ fn intersections_do_not_group_or_ungroup_together_but_one_does() {
     // Two intersections grouped: their union would limit, not each.
     let both = Operation::GroupBodies { target: target.clone(), bodies: vec![a, b], scope: Scope::All };
     assert!(matches!(h.apply(both), Err(Error::Invalid(Refusal::IntersectsRegrouped))));
-    // One grouped: an intersection group of a positive child, the same shape; ungrouped back.
+    // One grouped: an intersection composition of a positive child, the same shape; ungrouped back.
     let g = h.apply(Operation::GroupBodies { target: target.clone(), bodies: vec![a], scope: Scope::All }).unwrap().bodies[0];
     let p = h.document().part(part).unwrap();
     assert_eq!(p.body(g).unwrap().sign, Sign::Intersect);
@@ -92,11 +92,11 @@ fn intersections_do_not_group_or_ungroup_together_but_one_does() {
 }
 
 #[test]
-fn an_intersection_in_a_group_limits_that_group_only() {
+fn an_intersection_in_a_composition_limits_that_composition_only() {
     let mut h = History::new(Document::new());
     let (target, part, board) = board(&mut h);
     // An intersection over the board's left half, a second board beside; then the board and the
-    // intersection grouped: the intersection limits that group only, the second board whole again.
+    // intersection grouped: the intersection limits that composition only, the second board whole again.
     let intersect = add(&mut h, &target, DVec3::new(-10.0, -10.0, -10.0), DVec3::new(110.0, 70.0, 40.0), Sign::Intersect);
     let other = add(&mut h, &target, DVec3::new(0.0, 100.0, 0.0), DVec3::new(200.0, 50.0, 18.0), Sign::Positive);
     // At the root, it limits both: the second board, outside it, gone.
@@ -124,7 +124,7 @@ fn the_intersect_tool_keeps_its_tools_as_an_intersection_of_the_target() {
     assert!(p.body(blank).is_some(), "the board kept, editable");
     assert_eq!(p.intersects().count(), 1);
     assert!((volume(h.document(), part) - 100.0 * 50.0 * 18.0).abs() < 1e-2, "{}", volume(h.document(), part));
-    // Two tools, at both ends: their union limits (an intersection group), not each.
+    // Two tools, at both ends: their union limits (an intersection composition), not each.
     let mut h = History::new(Document::new());
     let (target, part, _) = board(&mut h);
     let left = part_box(&mut h, DVec3::new(-10.0, -10.0, -10.0), DVec3::new(60.0, 70.0, 40.0));

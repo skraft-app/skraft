@@ -9,8 +9,8 @@ use skraft_tools::navigation::{Binding, BindingError, Button, Mods, NavAction, N
 
 use crate::kit::style::Tip;
 use crate::kit::style::{settings_grid as grid, settings_section as section};
+use crate::kit::widgets::{Corners, TabStrip};
 use crate::prefs::Navigation;
-use crate::window::ribbon::Corners;
 
 /// The mouse drawn: its size, and its buttons' line (points from its top).
 const MOUSE: Vec2 = vec2(84.0, 136.0);
@@ -31,6 +31,7 @@ pub fn navigation_settings(ui: &mut egui::Ui, nav: &mut Navigation) {
         .max_height(max_height)
         .min_scrolled_height(max_height)
         .auto_shrink([false, true])
+        .scroll_source(crate::kit::touch::scroll(ui.ctx()))
         .show(ui, |ui| settings(ui, nav));
 }
 
@@ -345,10 +346,10 @@ fn button_gestures(ui: &mut egui::Ui, style: &mut NavStyle, picked: &mut Button,
         let tabs = [Button::Middle, Button::Right, Button::Back, Button::Forward];
         // The buttons' names, as in the drawing; the frame (and the window) as wide as the tabs.
         let labels: Vec<String> = tabs.iter().map(|b| button_name(*b)).collect();
-        ui.set_min_width(crate::window::ribbon::tab_strip_width(ui.painter(), &labels));
+        ui.set_min_width(TabStrip::needed(ui.painter(), &labels));
         let ids: Vec<egui::Id> = tabs.iter().map(|b| egui::Id::unique(("nav_button_tab", *b))).collect();
         let shown = tabs.iter().position(|b| b == picked);
-        if let Some(k) = crate::window::ribbon::tab_strip(ui, &labels, &ids, shown, ui.available_width(), margin, Corners::Round, &[]) {
+        if let Some(k) = TabStrip::new(&labels, &ids, shown).inset(margin).corners(Corners::Round).show(ui) {
             *picked = tabs[k];
         }
         ui.add_space(6.0);

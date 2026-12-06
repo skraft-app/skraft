@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/render/src/lib.rs, crates/render/src/shader.wgsl, crates/model/src/io/assets.rs, crates/theme/src/lib.rs, apps/skraft/src/kit/style.rs, apps/skraft/src/workspaces/common/viewport.rs, crates/tools/src/section_cut.rs, crates/tools/src/tools/paint.rs, crates/tools/src/tools/sample.rs, crates/tools/src/editor/view.rs, crates/tools/src/tools/section.rs, crates/model/src/settings.rs]
+code: [crates/render/src/lib.rs, crates/render/src/shader.wgsl, crates/model/src/io/assets.rs, crates/theme/src/lib.rs, apps/skraft/src/kit/style.rs, apps/skraft/src/workspaces/common/viewport.rs, crates/tools/src/section_cut.rs, crates/tools/src/tools/paint.rs, crates/tools/src/texture.rs, crates/tools/src/tools/sample.rs, crates/tools/src/editor/view.rs, crates/tools/src/tools/section.rs, crates/model/src/settings.rs]
 ---
 
 # Rendering and look
@@ -88,6 +88,16 @@ where they are drawn covers them all.
   switches with its theme, nothing is restyled per frame. *Preferences › Interface* shows each
   palette as a card drawn in its colours (the variant shown now); a click applies it at once.
 
+### Part colours
+
+A part on the cutting diagrams, and its letter in the parts list's « N° » column, takes a colour of
+its letter (`skraft_theme::part_colors`, [Parts list](../ui/parts-list.md#a-groups-cutting-diagram)):
+the same letter the same colour in every group, as OpenCutList derives it from the number. Its
+hue turns by the golden angle from one letter to the next (A a pale rose), so that neighbours
+differ; its lightness and chroma are fixed per mode in OKLCH — a fill pale on the light ground
+(L 0.89, C 0.05), muted on the dark one (L 0.40, C 0.05), an outline deeper or lighter —, for
+an even softness, the letter in the text's ink read on any of them (a test holds it).
+
 ### Fonts
 
 IBM Plex Sans (variable) and IBM Plex Mono (regular), SIL OFL (`apps/skraft/assets/fonts/`),
@@ -155,7 +165,7 @@ symbols the code writes, and of Greek.
   refused (`Refusal::MaterialLayer`).
 - **Operations**: `AddMaterial` (its type: its family; its type's values when given, the
   user's defaults, else empty), `EditMaterial` (name, colour; dragging a colour merges into one
-  step), `SetMaterialKind`, `SetMaterialSpec` (a type's values; typing in a row merges into one
+  step), `SetMaterialNotes` (its optional description and URL), `SetMaterialKind`, `SetMaterialSpec` (a type's values; typing in a row merges into one
   step), `DeleteMaterial` (unpaints what used it), `PaintParts`, `PaintFaces` (each
   on a family's layer),
   `SetTexture`, `ImportMaterials`. None calls the kernel. A file painting with an unknown
@@ -228,9 +238,9 @@ A finish never does (`Refusal::FinishTexture`; a file's is dropped when it is re
   images no material uses are dropped (`Document::prune_assets`). Pastes and imports bring the
   images of their materials. **A colour or a texture, not both**: an image picked gives the
   material its mean colour (averaged in linear light on a 64 × 64 copy, `SetTexture`'s
-  `color`), which shows until the image is loaded and wherever no image is drawn; it is not
-  edited while the texture is there (`EditMaterial` keeps it, the entity info hides the colour
-  row). The texture removed, that colour stays and is edited again. Colour and image together
+  `color`; `skraft_tools::texture`, for the box and the control protocol's `materials.edit`), which shows until the image is loaded and wherever no image is drawn; it is not
+  edited while the texture is there (`EditMaterial` keeps it; the entity info and the material
+  box show it locked, « Couleur moyenne »). The texture removed, that colour stays and is edited again. Colour and image together
   are made with a finish over the material
   ([decision 0057](../decisions/0057-materials-on-the-definition-typed-sources.md)). A size
   or a rotation changed keeps the colour.
@@ -262,7 +272,12 @@ A finish never does (`Refusal::FinishTexture`; a file's is dropped when it is re
   offered: a texture is turned to lay its grain, not to an angle; the « Matières » tiles show it
   turned too); the colour box shows that mean, locked
   (« Couleur moyenne », a padlock): the texture wins, and nothing is lost by a misplaced click —
-  only the ✕ removes the image. Then the texture's width and height, typed as lengths (the
+  only the ✕ removes the image. An image can also be dropped on the window from the system:
+  it goes to the texture box shown, the material box's when it is open, else the entity
+  info's (`file::drop_texture`); while images hover, that box is lit in the accent, « Déposer
+  l'image », and the box opens its « Apparence » page. **Why** anywhere on the window: winit
+  0.30 gives no pointer position while files are dragged over, and only one texture box is
+  ever the target. Then the texture's width and height, typed as lengths (the
   image's own, which a turn does not swap). A finish has its « Couleur » box alone, the field's width. Thumbnails: 256 texels, decoded once per image and turned by moving their pixels, a texture per quarter turn shown (`materials::thumbnail`: then drawn as any image, its corners rounded), decoded
   off the interface's thread, two at a time (one per frame in the browser, without threads).
 

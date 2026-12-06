@@ -1,7 +1,7 @@
 //! Naming what was just made (docs/tools/quick-tools.md#naming-what-was-just-made), after
 //! OpenCutList's Smart Draw `fn_ask_name`: once a creation tool has made a part, the app's
 //! naming dialog opens at once (the tool's option « Nommage des pièces ») or a success toast
-//! offers a « Renommer » button that opens it; an assembly or a group of bodies made, a part,
+//! offers a « Renommer » button that opens it; an assembly or a composition made, a part,
 //! an assembly or a body made unique, the toast only. The dialog is the app's; the editor says
 //! when, checks the name and names the component or the body definition — within the creation's
 //! step when the dialog opened by itself.
@@ -40,7 +40,7 @@ pub struct Naming {
 enum Nature {
     Part,
     Assembly,
-    Group,
+    Composition,
     Body,
 }
 
@@ -49,7 +49,7 @@ impl Nature {
         match self {
             Nature::Part => t!("naming.title_part"),
             Nature::Assembly => t!("naming.title_assembly"),
-            Nature::Group => t!("naming.title_group"),
+            Nature::Composition => t!("naming.title_composition"),
             Nature::Body => t!("naming.title_body"),
         }
     }
@@ -59,7 +59,7 @@ impl Nature {
         match self {
             Nature::Part => t!("notice.part_made_unique", name = name),
             Nature::Assembly => t!("notice.assembly_made_unique", name = name),
-            Nature::Group => t!("notice.group_made_unique", name = name),
+            Nature::Composition => t!("notice.composition_made_unique", name = name),
             Nature::Body => t!("notice.body_made_unique", name = name),
         }
     }
@@ -75,13 +75,13 @@ fn named(doc: &Document, target: NameTarget) -> Option<(String, Nature)> {
         }
         NameTarget::BodyDef { part, def } => {
             let d = doc.part(part).ok()?.def(def)?;
-            Some((d.name.clone(), if d.is_group() { Nature::Group } else { Nature::Body }))
+            Some((d.name.clone(), if d.is_composition() { Nature::Composition } else { Nature::Body }))
         }
     }
 }
 
 /// What `op` (`before` → `after`, its `outcome`) made that the user may name: the assembly
-/// `MakeAssembly` made, the group `GroupBodies` made, the components `MakeUnique` and the body
+/// `Group` made, the composition `GroupBodies` made, the components `MakeUnique` and the body
 /// definitions `MakeBodiesUnique` gave their own (none when already unique).
 pub(super) fn made_to_name(before: &Document, after: &Document, op: &Operation, outcome: &Outcome) -> Vec<NameTarget> {
     let component_of = |doc: &Document, context: Id, occurrence: Id| {
@@ -89,8 +89,8 @@ pub(super) fn made_to_name(before: &Document, after: &Document, op: &Operation, 
     };
     let def_of = |doc: &Document, part: Id, body: Id| doc.part(part).ok().and_then(|p| p.any_body(body)).map(|b| b.def);
     match op {
-        // « Créer un assemblage » under « Pièces »: in the parts' parent assembly.
-        Operation::At { parent, op, .. } if matches!(**op, Operation::MakeAssembly { .. }) => {
+        // « Grouper » under « Pièces »: in the parts' parent assembly.
+        Operation::At { parent, op, .. } if matches!(**op, Operation::Group { .. }) => {
             let context = after.context_of(parent).ok();
             outcome
                 .created
@@ -109,7 +109,7 @@ pub(super) fn made_to_name(before: &Document, after: &Document, op: &Operation, 
             now.filter(|_| now != before.resolve(&path).ok().map(|o| o.component)).map(NameTarget::Component).into_iter().collect()
         }
         Operation::Batch(ops) => ops.iter().flat_map(|op| made_to_name(before, after, op, outcome)).collect(),
-        Operation::MakeAssembly { context, .. } => {
+        Operation::Group { context, .. } => {
             outcome.created.first().and_then(|o| component_of(after, *context, *o)).map(NameTarget::Component).into_iter().collect()
         }
         Operation::GroupBodies { target, .. } => {
@@ -164,14 +164,14 @@ impl Editor {
         }
     }
 
-    /// After « Créer un assemblage » or « Grouper les corps »: the assembly or the group made
+    /// After « Grouper »: the assembly or the composition made
     /// offered to be named by a toast.
     pub(super) fn offer_renaming(&mut self, made: &[NameTarget]) {
         let Some(&target) = made.first() else { return };
         let Some((name, nature)) = named(self.document(), target) else { return };
         let title = match nature {
             Nature::Assembly => t!("notice.assembly_created", name = name),
-            _ => t!("notice.group_created", name = name),
+            _ => t!("notice.composition_created", name = name),
         };
         self.push_notice(Notice { kind: NoticeKind::Success, title, detail: None, action: Some(NoticeAction::Rename(target)), also: None });
     }

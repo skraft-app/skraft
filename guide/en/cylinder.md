@@ -59,12 +59,12 @@ one time to the next.
 <!-- src: 34a27bc6f1c0 -->
 ![The options of the “Cylinder”, numbered as below](../images/en/cylinder-03-options.png)
 
-<!-- src: 5b124d492d59 -->
+<!-- src: 58383c817b62 -->
 1. **“Offset”**: makes the radius larger by that length, or smaller when it is negative. The
    circle drawn stays dashed, the cylinder made shows in a solid line.
 2. **“Measure”: “Radius”**: the base's length is measured from the centre to the rim.
-3. **“Measure”: “Diameter”**: it is measured from rim to rim through the centre; you then click
-   the opposite rim, and what you type is the diameter.
+3. **“Measure”: “Diameter”**: you still click the centre then the rim, but the length shown
+   runs from rim to rim through the centre, and what you type is the diameter.
 4. **“Centered Height”**: the cylinder spreads as far on either side of the base; the height
    typed is the whole height.
 5. **“From a Corner”**: the centre is measured from the corner nearest the pointer: you type its

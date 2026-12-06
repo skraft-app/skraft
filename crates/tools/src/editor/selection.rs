@@ -1,5 +1,5 @@
 //! Selection and the context being edited: select, enter and leave assemblies, open and close
-//! a part (docs/model/opening-a-part.md), erase, make an assembly, explode, make a part on its own.
+//! a part (docs/model/opening-a-part.md), erase, group, ungroup, make a part on its own.
 
 use skraft_i18n::t;
 use skraft_model::{EntityPath, GuidePath, Id, Operation, Scope};
@@ -113,7 +113,7 @@ impl Editor {
             self.tool.reset();
             self.context = path.occurrences.clone();
             self.open_part = None;
-            self.open_group.clear();
+            self.open_composition.clear();
             self.drop_empty_assemblies(false);
             self.sync_scene();
         }
@@ -133,7 +133,7 @@ impl Editor {
             }
             self.context.clear();
             self.open_part = None;
-            self.open_group.clear();
+            self.open_composition.clear();
             self.listed_hover = None;
             self.drop_empty_assemblies(false);
             self.sync_scene();
@@ -188,8 +188,8 @@ impl Editor {
         }
     }
 
-    /// The navigator's click on the body `body` of the part — or group of bodies — `path`
-    /// leads to (docs/model/bodies.md#body-groups): the part, then the group, opened first when
+    /// The navigator's click on the body `body` of the part — or composition — `path`
+    /// leads to (docs/model/bodies.md#compositions): the part, then the composition, opened first when
     /// they are not; the body then selected alone, or with `toggle` (Cmd, Ctrl elsewhere) taken
     /// out of the selection when selected, else added to it.
     pub fn toggle_body(&mut self, path: &EntityPath, body: Id, toggle: bool) {
@@ -205,7 +205,7 @@ impl Editor {
         }
     }
 
-    /// The navigator's range of bodies `bodies` of the part or group `path` leads into: opened as
+    /// The navigator's range of bodies `bodies` of the part or composition `path` leads into: opened as
     /// for a click, they are selected in place of the selection, or `add`ed to it.
     pub fn select_body_range(&mut self, path: &EntityPath, bodies: &[Id], add: bool) {
         let Some(first) = bodies.first() else { return };
@@ -225,7 +225,7 @@ impl Editor {
         }
     }
 
-    /// Edits the profile of the body `body` of the part or group `path` leads into (the
+    /// Edits the profile of the body `body` of the part or composition `path` leads into (the
     /// navigator's « Profil » row): opened as for a click on the body's row, the tool « Profil »
     /// started on it.
     pub fn edit_body_profile(&mut self, path: &EntityPath, body: Id) {
@@ -234,7 +234,7 @@ impl Editor {
         }
     }
 
-    /// Opens the part and the group `path` leads into, if it holds `body`: is it there?
+    /// Opens the part and the composition `path` leads into, if it holds `body`: is it there?
     fn open_container(&mut self, path: &EntityPath, body: Id) -> bool {
         let Ok((_, p, _)) = self.document().resolve_container(path) else { return false };
         if p.body(body).is_none() {
@@ -245,8 +245,8 @@ impl Editor {
             self.select_path(&part);
             self.enter(part.entity);
         }
-        if self.open_group != path.group {
-            self.open_group = path.group.clone();
+        if self.open_composition != path.composition {
+            self.open_composition = path.composition.clone();
             self.tool.reset();
             self.clear_selection();
             self.listed_hover = None;
@@ -255,14 +255,15 @@ impl Editor {
         true
     }
 
-    /// Starts the tool of the body node `node`, of the part (or group) open or open itself
+    /// Starts the tool of the body node `node`, of the part (or composition) open or open itself
     /// (opened first if it is not), its edges picked as they are: picked again there, they
     /// replace them (docs/tools/rounds.md).
     pub fn edit_blend(&mut self, node: Id) {
         let Some(path) = self.open_part_path() else { return };
-        let open = self.open_group.last() == Some(&node);
+        let open = self.open_composition.last() == Some(&node);
         // What holds it: the level open, or the one above when it is open.
-        let holder = if open { path.part_path().in_group(self.open_group[..self.open_group.len() - 1].to_vec()) } else { path };
+        let holder =
+            if open { path.part_path().in_composition(self.open_composition[..self.open_composition.len() - 1].to_vec()) } else { path };
         let Ok((_, p, _)) = self.document().resolve_container(&holder) else { return };
         let Some(op) = p.body(node).and_then(|b| p.def_of(b).op()).and_then(|o| o.blend()) else { return };
         let kind = match op.kind {
@@ -272,7 +273,7 @@ impl Editor {
         if !open {
             self.enter(node);
         }
-        if self.open_group.last() == Some(&node) {
+        if self.open_composition.last() == Some(&node) {
             self.set_tool(kind);
         }
     }
@@ -280,14 +281,14 @@ impl Editor {
     /// Edits the assembly the occurrence `id` of the active context places, or opens the part
     /// it places.
     pub fn enter(&mut self, id: Id) {
-        // In an open part: a group of its bodies opened (docs/model/bodies.md#body-groups).
+        // In an open part: a composition of its bodies opened (docs/model/bodies.md#compositions).
         if self.open_part.is_some() {
             let Some(path) = self.open_part_path() else { return };
             let Ok((_, p, _)) = self.document().resolve_container(&path) else { return };
-            if !p.body(id).is_some_and(|b| p.def_of(b).is_group()) {
+            if !p.body(id).is_some_and(|b| p.def_of(b).is_composition()) {
                 return;
             }
-            self.open_group.push(id);
+            self.open_composition.push(id);
             self.tool.reset();
             self.clear_selection();
             self.listed_hover = None;
@@ -312,15 +313,15 @@ impl Editor {
         self.sync_scene();
     }
 
-    /// Leaves the body open, else closes the group or part open, else goes back to the parent
+    /// Leaves the body open, else closes the composition or part open, else goes back to the parent
     /// context; what is left is selected.
     pub fn exit(&mut self) {
         // A body open first (docs/model/bodies.md#edit-levels).
         if self.leave_body() {
             return;
         }
-        let left = match self.open_group.pop() {
-            // Out of the group: back in its parent, the group selected.
+        let left = match self.open_composition.pop() {
+            // Out of the composition: back in its parent, the composition selected.
             Some(id) => Some(id),
             None => self.open_part.take().or_else(|| self.context.pop()),
         };
@@ -420,7 +421,7 @@ impl Editor {
     }
 
     /// Puts the selection in a new assembly; in an open part, groups its bodies selected.
-    pub fn make_assembly(&mut self) {
+    pub fn group(&mut self) {
         if self.busy() {
             return;
         }
@@ -428,26 +429,26 @@ impl Editor {
             return self.group_bodies();
         }
         if self.selection.is_empty() && (!self.deep.is_empty() || !self.deep_guides.is_empty()) {
-            return self.make_assembly_deep();
+            return self.group_deep();
         }
         if self.selection.is_empty() {
             self.notify(super::NoticeKind::Error, t!("status.nothing_to_group"), None);
             return;
         }
-        let op = Operation::MakeAssembly { context: self.context_definition(), entities: self.selection.clone(), name: None };
+        let op = Operation::Group { context: self.context_definition(), entities: self.selection.clone(), name: None };
         let _ = self.start(op, After::SelectNamed, false);
     }
 
-    /// « Créer un assemblage » under « Pièces » (docs/tools/selection.md): the parts (and guides)
+    /// « Grouper » under « Pièces » (docs/tools/selection.md): the parts (and guides)
     /// selected at any depth, all in one assembly, put in a new one there; else refused, told.
-    fn make_assembly_deep(&mut self) {
+    fn group_deep(&mut self) {
         let crate::tools::Moved::Deep { mut groups, unique } = self.cx().moved_deep(&self.deep, &self.deep_guides) else { return };
         let one = groups.len() == 1 && groups[0].part.is_none();
         let Some(g) = groups.pop().filter(|_| one) else {
             self.notify(super::NoticeKind::Error, t!("status.group_one_assembly"), None);
             return;
         };
-        let make = Operation::MakeAssembly { context: Id(0), entities: g.entities, name: None };
+        let make = Operation::Group { context: Id(0), entities: g.entities, name: None };
         let _ = self.start(Operation::At { parent: g.parent, unique, op: Box::new(make) }, After::SelectNamed, false);
     }
 
@@ -463,20 +464,20 @@ impl Editor {
         self.deep.iter().filter(|p| doc.resolve(p).is_ok_and(|o| doc.assembly(o.component).is_ok())).cloned().collect()
     }
 
-    /// Can the selection be exploded: an assembly among it, here or at any depth, or, in an
-    /// open part, a group of bodies?
-    pub fn can_explode(&self) -> bool {
+    /// Can the selection be ungrouped: an assembly among it, here or at any depth, or, in an
+    /// open part, a composition?
+    pub fn can_ungroup(&self) -> bool {
         if self.open_part.is_none() {
             return !self.selected_assemblies().is_empty() || !self.deep_assemblies().is_empty();
         }
         let Some((target, bodies)) = self.selected_bodies() else { return false };
         let Ok((_, p, _)) = self.document().resolve_container(&target) else { return false };
-        bodies.iter().any(|id| p.body(*id).is_some_and(|b| p.def_of(b).is_group()))
+        bodies.iter().any(|id| p.body(*id).is_some_and(|b| p.def_of(b).is_composition()))
     }
 
-    /// « Éclater », by what is selected: the assemblies put in their context; in an open part,
-    /// its groups undone, what they held then selected.
-    pub fn explode(&mut self) {
+    /// « Dégrouper », by what is selected: the assemblies put in their context; in an open part,
+    /// its compositions undone, what they held then selected.
+    pub fn ungroup(&mut self) {
         if self.busy() {
             return;
         }
@@ -486,23 +487,23 @@ impl Editor {
             return;
         }
         if !self.deep.is_empty() {
-            return self.explode_deep();
+            return self.ungroup_deep();
         }
         let context = self.context_definition();
         self.collected.clear();
         for occurrence in self.selected_assemblies() {
-            self.queue.push_back((Operation::Explode { context, occurrence }, After::Collect));
+            self.queue.push_back((Operation::Ungroup { context, occurrence }, After::Collect));
         }
         self.pump();
     }
 
-    /// « Éclater » under « Pièces » (docs/tools/selection.md): the assemblies selected, each at
+    /// « Dégrouper » under « Pièces » (docs/tools/selection.md): the assemblies selected, each at
     /// its parent, in one step; what they held then selected by its paths.
-    fn explode_deep(&mut self) {
+    fn ungroup_deep(&mut self) {
         let mut paths = self.deep_assemblies();
         let doc = self.document();
         let unique = self.part_scope == Scope::This && paths.iter().any(|p| doc.shared_along(&p.occurrences));
-        // The deepest first: an assembly exploded takes those inside it out of their paths.
+        // The deepest first: an assembly ungrouped takes those inside it out of their paths.
         paths.sort_by_key(|p| std::cmp::Reverse(p.occurrences.len()));
         // Reached through two copies of a parent changed for all: once.
         let mut seen = Vec::new();
@@ -515,7 +516,7 @@ impl Editor {
                 first
             })
             .map(|p| {
-                let op = Operation::Explode { context: Id(0), occurrence: p.entity };
+                let op = Operation::Ungroup { context: Id(0), occurrence: p.entity };
                 Operation::At { parent: p.occurrences, unique, op: Box::new(op) }
             })
             .collect();
@@ -533,12 +534,12 @@ impl Editor {
         Some((target, bodies))
     }
 
-    /// Can the selection be grouped: bodies of the open part (docs/model/bodies.md#body-groups)?
+    /// Can the selection be grouped: bodies of the open part (docs/model/bodies.md#compositions)?
     pub fn can_group_bodies(&self) -> bool {
         self.selected_bodies().is_some_and(|(_, b)| !b.is_empty())
     }
 
-    /// Groups the bodies selected in the open part; the group then selected.
+    /// Groups the bodies selected in the open part; the composition then selected.
     pub fn group_bodies(&mut self) {
         if self.busy() {
             return;
@@ -550,13 +551,13 @@ impl Editor {
         let _ = self.start(Operation::GroupBodies { target, bodies, scope: self.part_scope }, After::SelectNamed, false);
     }
 
-    /// Can the bodies selected go one level up: bodies selected in the open part or group
+    /// Can the bodies selected go one level up: bodies selected in the open part or composition
     /// (decision 0044)?
     pub fn can_move_out(&self) -> bool {
         self.selected_bodies().is_some_and(|(_, b)| !b.is_empty())
     }
 
-    /// « Sortir du groupe »: the bodies selected one level up — out of the group or node open,
+    /// « Sortir de la composition »: the bodies selected one level up — out of the composition or node open,
     /// into its parent; at the part's root, out of the part, a new part beside it (decision
     /// 0044, docs/model/bodies.md#moving-bodies) —; that level then open, what moved selected.
     pub fn move_out(&mut self) {
@@ -564,7 +565,7 @@ impl Editor {
             return;
         }
         let Some((from, bodies)) = self.selected_bodies().filter(|(_, b)| !b.is_empty()) else { return };
-        let to = match self.open_group.split_last() {
+        let to = match self.open_composition.split_last() {
             Some((_, up)) => skraft_model::BodiesTo::Level(up.to_vec()),
             None => skraft_model::BodiesTo::NewPart(from.occurrences.clone()),
         };

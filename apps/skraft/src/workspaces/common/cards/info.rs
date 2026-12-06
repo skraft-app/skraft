@@ -29,7 +29,7 @@ fn name_field(ui: &mut egui::Ui, key: (Id, u8), current: &str, width: f32, empty
 }
 
 /// The entity info's grid spacing.
-const INFO_SPACING: egui::Vec2 = egui::vec2(8.0, 6.0);
+pub(crate) const INFO_SPACING: egui::Vec2 = egui::vec2(8.0, 6.0);
 
 /// The width of the entity info's label column: its widest label in the language shown, whatever
 /// the entity. Its grids share one id and an egui `Grid` lays a frame out with the column widths
@@ -119,9 +119,9 @@ fn dims(lo: DVec3, hi: DVec3, units: &Units) -> String {
 }
 
 /// What is selected: an occurrence (a part, an assembly), a guide; a part open, a body or a
-/// group of its bodies, in it or in the group open (docs/model/bodies.md) — nothing shown for the part itself,
+/// composition of its bodies, in it or in the composition open (docs/model/bodies.md) — nothing shown for the part itself,
 /// the selection empty.
-pub fn info(ui: &mut egui::Ui, editor: &Editor, presets: &crate::presets::Presets, name: &str, actions: &mut Vec<Action>) {
+pub fn info(ui: &mut egui::Ui, editor: &Editor, name: &str, actions: &mut Vec<Action>) {
     let doc = editor.document();
     let units = &doc.settings().units;
     // A component chosen in the library, its occurrence carried at the cursor too
@@ -131,7 +131,7 @@ pub fn info(ui: &mut egui::Ui, editor: &Editor, presets: &crate::presets::Preset
     }
     // A material chosen in its card, over the selection it keeps (docs/ui/catalog.md).
     if let Some(m) = editor.chosen_material() {
-        return material_info(ui, editor, presets, m, actions);
+        return material_info(ui, doc, m, actions);
     }
     // A part or a guide of an assembly selected at any depth (« Parts », docs/tools/selection.md):
     // shown as in its own assembly; several, or a part's guide, counted.
@@ -238,6 +238,7 @@ pub fn info(ui: &mut egui::Ui, editor: &Editor, presets: &crate::presets::Preset
                     }
                 }
             });
+            edit_button(ui, c.id, actions);
             // The definition's rows above, the occurrence's own below.
             ui.separator();
             info_grid_salted(ui, "info_occurrence").show(ui, |ui| {
@@ -378,6 +379,17 @@ fn component_info(ui: &mut egui::Ui, editor: &Editor, id: Id, actions: &mut Vec<
             ui.end_row();
         }
     });
+    edit_button(ui, c.id, actions);
+}
+
+/// « Modifier… » under a part's or an assembly's first rows: its box, the rest of it
+/// (docs/decisions/0069-resource-editors-in-modal-boxes.md).
+fn edit_button(ui: &mut egui::Ui, component: Id, actions: &mut Vec<Action>) {
+    let edit = crate::kit::widgets::TextButton::new(format!("{}…", t!("panel.entity_info.edit"))).show(ui);
+    crate::kit::handles::publish(|| "info:component_edit".to_owned(), edit.rect);
+    if edit.clicked() {
+        actions.push(Action::EditComponent(component));
+    }
 }
 
 /// The model, chosen (the navigator's first row clicked): its name (`name`, its file's), its
@@ -459,7 +471,7 @@ fn guide_info(ui: &mut egui::Ui, doc: &Document, component: Id, g: &skraft_model
     props::section(ui, doc, &PropTarget::Guide { component, guide: g.id }, t!("panel.properties.title"), actions);
 }
 
-/// The profile of the body `k` of `p` (the open part, or the group open in it), being edited:
+/// The profile of the body `k` of `p` (the open part, or the composition open in it), being edited:
 /// its body, how it is swept, its corners.
 fn profile_info(ui: &mut egui::Ui, p: &skraft_model::Part, k: usize) {
     let b = &p.bodies[k];
@@ -477,7 +489,7 @@ fn profile_info(ui: &mut egui::Ui, p: &skraft_model::Part, k: usize) {
     });
 }
 
-/// The body `k` of `p` (the open part, or the group open in it, docs/model/bodies.md): a body or a group, its
+/// The body `k` of `p` (the open part, or the composition open in it, docs/model/bodies.md): a body or a composition, its
 /// name as the navigator gives it — its definition's, edited here —, blank or machining (its
 /// sign toggled in the navigator), failed or not, its solid's size, how many bodies share its
 /// definition.
@@ -491,7 +503,7 @@ fn body_info(ui: &mut egui::Ui, editor: &Editor, part: Id, p: &skraft_model::Par
         ui.label(match def.nature() {
             Nature::Round => t!("default_name.round"),
             Nature::Chamfer => t!("default_name.chamfer"),
-            _ if def.is_group() => t!("panel.entity_info.type_group"),
+            _ if def.is_composition() => t!("panel.entity_info.type_composition"),
             _ => t!("panel.entity_info.type_body"),
         });
         ui.end_row();

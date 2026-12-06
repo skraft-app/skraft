@@ -31,14 +31,15 @@ mod tests;
 pub use clipboard::BodyFragment;
 pub use dimensions::{Anchor, DIM_TEXT_MM, DIM_TEXT_RANGE, DimKind, Dimension, Entity, Found, Orient, part_names};
 pub use document::{
-    Allowance2, Allowance3, Assembly, AtStd, Behavior, BlendMode, Body, BodyDef, BodyGroup, BodySource, Catalog, Component, ComponentKind,
-    CoveringSpec, Density, Document, EntityPath, Family, FinishSpec, Fit, Guide, GuidePath, GuideShape, Id, Listed, MAX_DEPTH, MassUnit,
-    Material, MaterialKind, MaterialSpec, Nature, Occurrence, Part, Per, PlacedGuide, PlacedPart, Price, Rated, Rates, RawCache, RawCell,
-    Seen, Sign, Source, Spec, Std, StdDim, StretchMask, Texture, TypeSpec, name_base,
+    Allowance2, Allowance3, Assembly, AtStd, Behavior, BlendMode, Body, BodyComposition, BodyDef, BodySource, Catalog, Component,
+    ComponentKind, CoveringSpec, Density, Document, EntityPath, Family, FinishSpec, Fit, Guide, GuidePath, GuideShape, Id, Listed,
+    MAX_DEPTH, MassUnit, Material, MaterialKind, MaterialSpec, Nature, Occurrence, Part, Per, PlacedGuide, PlacedPart, Price, Rated, Rates,
+    RawCache, RawCell, Seen, Sign, Source, Spec, Std, StdDim, StretchMask, Texture, TypeSpec, name_base,
 };
 pub use drawing::{
-    Border, Composition, Container, Corner, Crop, Direction, Drawing, Element, ElementKind, FieldOn, Frame, Look, Paper, Perspective,
-    Place, Placed, Presentation, Projection, Resolved, Sheet, Side, Subject, View, ViewKind, ViewStyle, field_key, text_fields,
+    Border, Container, Corner, Crop, Direction, Drawing, Element, ElementComposition, ElementKind, FieldOn, Frame, Look, Paper,
+    Perspective, Place, Placed, Presentation, Projection, Resolved, Sheet, Side, Subject, View, ViewKind, ViewStyle, field_key,
+    text_fields,
 };
 pub use fast_hash::{FastBuild, FastHasher, FastMap, FastSet};
 pub use history::History;
@@ -104,8 +105,8 @@ pub enum Refusal {
     NameTaken,
     /// Nothing to put in the assembly.
     EmptyAssembly,
-    /// Only an assembly is exploded.
-    NotExploded,
+    /// Only an assembly or a composition is ungrouped.
+    NotUngrouped,
     RootPlaced,
     RootDeleted,
     /// A part is not combined with itself.
@@ -139,10 +140,10 @@ pub enum Refusal {
     BadProfile,
     /// A paste with nothing in it.
     NothingPasted,
-    /// A negative group holding a negative body exploded: it would add material.
+    /// A negative composition holding a negative body ungrouped: it would add material.
     UngroupNegative,
-    /// Several ∩ bodies grouped (their union would limit, not each), or a ∩ group of several
-    /// bodies exploded (each would limit, not their union): the shape would change
+    /// Several ∩ bodies grouped (their union would limit, not each), or a ∩ composition of several
+    /// bodies ungrouped (each would limit, not their union): the shape would change
     /// (docs/decisions/0045-intersection-a-third-sign.md).
     IntersectsRegrouped,
     /// A body or part flattened while it failed, or empty: its result is not what it should be.
@@ -178,7 +179,7 @@ pub enum Refusal {
     NothingToPaste,
     /// A view, its projections and its dimensions parted: they stay in one container.
     SplitView,
-    /// An occurrence turned, exploded over what has no rotation of its own.
+    /// An occurrence turned, ungrouped over what has no rotation of its own.
     TurnedOccurrence,
     /// A link needs a path to each of its parts
     /// (docs/decisions/0055-linked-bodies-through-imprints.md).
@@ -293,7 +294,7 @@ impl std::fmt::Display for Refusal {
             Refusal::RootSource => t!("error.model.root_source"),
             Refusal::NameTaken => t!("error.model.name_taken"),
             Refusal::EmptyAssembly => t!("error.model.empty_assembly"),
-            Refusal::NotExploded => t!("error.model.not_exploded"),
+            Refusal::NotUngrouped => t!("error.model.not_ungrouped"),
             Refusal::RootPlaced => t!("error.model.root_placed"),
             Refusal::RootDeleted => t!("error.model.root_deleted"),
             Refusal::SelfBoolean => t!("error.model.self_boolean"),

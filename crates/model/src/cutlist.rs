@@ -2,7 +2,7 @@
 //! docs/decisions/0066-cutting-plans-in-the-parts-list.md): the parts made and the components
 //! bought placed in the model, one row per component, grouped by material and standard
 //! dimension, each group its stock's measure at the cutting dimensions, its mass and its cost.
-//! The parts list shows it, the cutting plans are built from it.
+//! The parts list shows it, the cutting diagrams are built from it.
 
 use std::sync::Arc;
 
@@ -10,7 +10,7 @@ use glam::DVec3;
 use skraft_kernel::Solid;
 
 use crate::document::{ComponentKind, Document, EntityPath, Fit, Id, MaterialSpec, Spec, Std, StdDim};
-use crate::{FastMap, Units};
+use crate::{FastMap, Source, Units};
 
 /// A row: a part made, or a component bought, and where it is placed.
 #[derive(Clone, Debug, PartialEq)]
@@ -20,7 +20,7 @@ pub struct Row {
     pub name: String,
     /// The material's name; none: no material.
     pub material_name: Option<String>,
-    /// An assembly bought: no material of its own (« — »).
+    /// A part or an assembly bought: no material of its own (« — »), in the bought items' group.
     pub article: bool,
     /// Length, width, thickness (along its axes); none while its shape is not known yet.
     pub dims: Option<[f64; 3]>,
@@ -28,7 +28,7 @@ pub struct Row {
     pub paths: Vec<EntityPath>,
     /// Its thickness larger than its width: its axes to check (« Réorienter »).
     pub suspect: bool,
-    /// Its place in its group (0 first), in the order the rows come: its letter on the plans,
+    /// Its place in its group (0 first), in the order the rows come: its letter on the diagrams,
     /// whatever the list's sort (docs/decisions/0066-cutting-plans-in-the-parts-list.md).
     pub number: usize,
 }
@@ -38,7 +38,7 @@ impl Row {
         self.paths.len()
     }
 
-    /// Its letter on the plans: A, B… Z, AA, AB…
+    /// Its letter on the diagrams: A, B… Z, AA, AB…
     pub fn letter(&self) -> String {
         letter(self.number)
     }
@@ -67,7 +67,9 @@ pub fn rows(doc: &Document, bounds: impl Fn(&Arc<Solid>) -> Option<(DVec3, DVec3
     for listed in doc.listed() {
         let Ok(c) = doc.component(listed.component) else { continue };
         let i = *index.entry(c.id).or_insert_with(|| {
+            // Bought, a part as an assembly: an article, counted apart from the materials.
             let (material, article, dims) = match &c.kind {
+                ComponentKind::Part(p) if c.source == Source::Bought => (None, true, bounds(p.shape())),
                 ComponentKind::Part(p) => (p.material, false, bounds(p.shape())),
                 ComponentKind::Assembly(_) => (None, true, assembly_bounds(doc, c.id, &bounds)),
             };
@@ -311,7 +313,7 @@ fn assembly_bounds(doc: &Document, assembly: Id, bounds: impl Fn(&Arc<Solid>) ->
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Allowance2, History, MaterialKind, Operation, Primitive, Scope, Source, TypeSpec};
+    use crate::{Allowance2, History, MaterialKind, Operation, Primitive, Scope, TypeSpec};
 
     fn part_row<'a>(rows: &'a [Row], name: &str) -> &'a Row {
         rows.iter().find(|r| r.name == name).unwrap_or_else(|| panic!("no row {name}: {rows:?}"))
@@ -355,7 +357,7 @@ mod tests {
         let rail = add(&mut h, DVec3::new(100.0, 0.0, 0.0), DVec3::new(10.0, 400.0, 40.0));
         let runner = add(&mut h, DVec3::new(110.0, 0.0, 0.0), DVec3::new(5.0, 350.0, 30.0));
         let wall = add(&mut h, DVec3::new(-100.0, 0.0, 0.0), DVec3::new(50.0, 2000.0, 2500.0));
-        let slide = h.apply(Operation::MakeAssembly { context: root, entities: vec![rail, runner], name: None }).unwrap().created[0];
+        let slide = h.apply(Operation::Group { context: root, entities: vec![rail, runner], name: None }).unwrap().created[0];
         h.apply(Operation::Duplicate {
             context: root,
             entities: vec![slide],
@@ -373,6 +375,12 @@ mod tests {
         assert!(slide_row.article && slide_row.material.is_none());
         assert_eq!(slide_row.quantity(), 2);
         assert_eq!(slide_row.dims, Some([15.0, 400.0, 40.0]), "its parts' box");
+        // A part bought too: an article, out of its material's group.
+        h.apply(Operation::SetSource { component: shelf_c, source: Source::Bought }).unwrap();
+        let rows = super::rows(h.document(), |s| s.vertex_bounds());
+        assert!(rows[0].article && rows[0].material.is_none(), "{rows:?}");
+        let groups = groups(h.document(), rows, 0.1);
+        assert!(groups.iter().all(|g| g.kind == GroupKind::Bought), "{groups:?}");
         let refused = h.apply(Operation::SetSource { component: root, source: Source::Bought });
         assert!(matches!(refused, Err(crate::Error::Invalid(crate::Refusal::RootSource))));
     }

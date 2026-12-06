@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/control/src/lib.rs, crates/control/src/params.rs, crates/control/src/editor.rs, crates/control/src/json.rs, crates/control/src/server.rs, crates/control/src/instances.rs, crates/control/src/record.rs, crates/tools/src/editor/journal.rs, apps/skraft/src/system/control.rs, apps/skraft/src/system/driving.rs, apps/skraft/src/kit/handles.rs, apps/skraft/src/system/web.rs, apps/skraft/src/system/identity.rs, apps/skraft/src/dialogs/journal_window.rs, apps/skraft/build.rs, apps/skraft-mcp/src/main.rs, apps/skraft-mcp/src/mcp.rs, apps/skraft-mcp/src/backend.rs, scripts/control.sh]
+code: [crates/control/src/lib.rs, crates/control/src/params.rs, crates/control/src/editor.rs, crates/control/src/json.rs, crates/control/src/server.rs, crates/control/src/instances.rs, crates/control/src/record.rs, crates/tools/src/editor/journal.rs, apps/skraft/src/system/control.rs, apps/skraft/src/system/driving.rs, apps/skraft/src/kit/handles.rs, apps/skraft/src/system/web.rs, apps/skraft/src/system/identity.rs, apps/skraft/src/dialogs/journal_window.rs, apps/skraft/build.rs, apps/skraft-mcp/src/lib.rs, apps/skraft-mcp/src/main.rs, apps/skraft-mcp/src/mcp.rs, apps/skraft/src/main.rs, apps/skraft-mcp/src/backend.rs, scripts/control.sh]
 ---
 
 # Control protocol
@@ -8,8 +8,9 @@ code: [crates/control/src/lib.rs, crates/control/src/params.rs, crates/control/s
 The protocol an agent, a script or a test drives the app with: the active tool, its preview and
 inferences, the geometry, the journal, real input into the window. One method set reached over
 loopback HTTP (desktop), from JavaScript in the page (web), and through an MCP server. It grows
-the control channel of [Command registry and external driving](ui/commands.md). A developer's
-tool, not a feature of the product: it stays off by default, in the *Débogage* tab.
+the control channel of [Command registry and external driving](ui/commands.md), which stays off
+by default: the title bar's mark starts it, an AI assistant's way in (the guide's
+`ai-assistant.md`).
 
 After SolidCraft's control channel and MCP server (`crates/control`, `crates/mcp`,
 `crates/mcp-server`, `docs/control-protocol.md`, `docs/mcp.md`, `docs/browser-api.md` there).
@@ -42,26 +43,36 @@ Decision record: [One control protocol, several transports](decisions/0020-contr
 
 | Namespace | Methods | Headless |
 |---|---|---|
-| `app.*` | `ping`, `methods` (names, descriptions, schemas), `state` (the active document — name, path, modified, revision, busy, idle, workspace —, tool, status, selection, the level open — `context`, `open_part`, `open_group` —, `body_sign`, `links` (the sources `off`, the linked bodies `broken`, the seated parts in `overlaps`), toasts, `instance`; its editor's part, `editor::state`, shared with a headless session), `instances`, `wait` (`revision` other than n, and / or `idle`, with a timeout: 10 s by default, 2 min at most), `save` (below), `commands` (the registry: id, label, enabled, checked, shortcut), `run` (a command id, available in the document's workspace), `docs` (`action`: list, new, switch, close — `index`, `force`), `workspace` (the workspaces listed — id, label, under way, stage — and the active document's; `id`: shows it in that one, [Workspaces](ui/workspaces.md)), `screenshot` (the viewport, PNG: as drawn, at the screen's density; with `size` — `[width, height]` pixels, desktop — rendered again off screen as « Capturer » renders it, [Capture](ui/capture.md), framed by the largest frame of its ratio centred in the view's free part, with no margin: where zoom extents puts the model) | `ping`, `methods`, `state`, `instances`, `wait`, `save` |
-| `model.*` | `document` (the recipe: the document's JSON, B-reps inline — `Document::to_json` —, not saved; `brep` for the records in full, else their counts), `components` (the library: every part and assembly, its count in the model, unused or not, the one chosen), `geometry` (per placed part: path, part, name, occurrence name, hidden, material, finish, world transform, pieces, topology counts, bounds local and world, volume, bodies — each its `nature` (`extrusion`, `revolution`, `solid`, `group`, `round`, `chamfer`) and name, a group's `children`, a body node's `node`: blend, size, edges, `refused` —; `ids` / `selection` filters, `offset` / `limit` paging — 100 by default, 2 000 at most —, `stale` while the kernel computes; `brep`: the SolidCore record; `mesh`: the display mesh, an approximation) | yes |
+| `app.*` | `ping`, `methods` (names, descriptions, schemas), `state` (the active document — name, path, modified, revision, busy, idle, workspace —, tool, status, selection, the level open — `context`, `open_part`, `open_composition` —, `body_sign`, `links` (the sources `off`, the linked bodies `broken`, the seated parts in `overlaps`), toasts, `instance`; its editor's part, `editor::state`, shared with a headless session), `instances`, `wait` (`revision` other than n, and / or `idle`, with a timeout: 10 s by default, 2 min at most), `save` (below), `commands` (the registry: id, label, enabled, checked, shortcut), `run` (a command id, available in the document's workspace), `docs` (`action`: list, new, switch, close — `index`, `force`), `workspace` (the workspaces listed — id, label, under way, stage — and the active document's; `id`: shows it in that one, [Workspaces](ui/workspaces.md)), `screenshot` (the viewport, PNG: as drawn, at the screen's density; with `size` — `[width, height]` pixels, desktop — rendered again off screen as « Capturer » renders it, [Capture](ui/capture.md), framed by the largest frame of its ratio centred in the view's free part, with no margin: where zoom extents puts the model) | `ping`, `methods`, `state`, `instances`, `wait`, `save` |
+| `model.*` | `document` (the recipe: the document's JSON, B-reps inline — `Document::to_json` —, not saved; `brep` for the records in full, else their counts), `components` (the library: every part and assembly, its count in the model, unused or not, the one chosen), `materials` (the catalog: every material, covering and finish — id, name, family, kind, colour, texture with its image, real size and rotation, description, URL, how many placed parts show it —, the one « Peindre » lays), `geometry` (per placed part: path, part, name, occurrence name, hidden, material, finish, world transform, pieces, topology counts, bounds local and world, volume, bodies — each its `nature` (`extrusion`, `revolution`, `solid`, `composition`, `round`, `chamfer`) and name, a composition's `children`, a body node's `node`: blend, size, edges, `refused` —; `ids` / `selection` filters, `offset` / `limit` paging — 100 by default, 2 000 at most —, `stale` while the kernel computes; `brep`: the SolidCore record; `mesh`: the display mesh, an approximation) | yes |
 | `components.*` | the document's components library ([Components library](ui/components-library.md)): `place` (`component`: carried at the cursor by the origin of its axes, put down by a `tool.input` click), `select` (its occurrences under the active context), `replace` (the selection by it), `delete` (with all its occurrences), `purge` (the unused); `model.components` lists them (id, name, kind, named, source — `made`, `bought`, `existing` —, count in the model, unused) | yes |
-| `context.*` | the level open and what is selected in it, by id, as the user's double-clicks, Esc and clicks reach them: `open` (`ids` opened in turn: an occurrence of the assembly edited, of a part, a group or a body node of the part open; refused at the first that cannot be), `close` (one level, `levels`, or `all`; what was left selected), `select` (`ids` of the level open — occurrences, bodies, guides —, `add`; refused, nothing changed, naming one not there), `sign` (the sign of the bodies drawn in an open part, « Solide »: `positive` / `negative`); each answers `app.state`'s editor part | yes |
+| `materials.*` | the document's catalog ([Catalog](ui/catalog.md)), as the « Matières » card and an item's box change it, each call one undo: `add` (`name`, `kind` — its family's type, default `generic` —, `color` — default a wood's —; answers its id), `edit` (any of `name`, `color` — refused while textured —, `kind` within its family, `description`, `url`, `texture`: an image from `path` or base64 `data`, its real `size` in mm and `rotation_deg`, or `null` to take it off), `choose` (what « Peindre » lays; none: « Aucune »), `delete`, `purge` (what nothing refers to) | yes |
+| `context.*` | the level open and what is selected in it, by id, as the user's double-clicks, Esc and clicks reach them: `open` (`ids` opened in turn: an occurrence of the assembly edited, of a part, a composition or a body node of the part open; refused at the first that cannot be), `close` (one level, `levels`, or `all`; what was left selected), `select` (`ids` of the level open — occurrences, bodies, guides —, `add`; refused, nothing changed, naming one not there), `sign` (the sign of the bodies drawn in an open part, « Solide »: `positive` / `negative`); each answers `app.state`'s editor part | yes |
 | `tool.*` | `state` (tool, status, busy, revision, copying, the [cursor](ui/cursors.md), the VCB's label and value shown, takes typing, axis and face locks, options with their choices, selection, the last inference, the preview's `drawing`), `input` (a list of inputs, below) | yes |
 | `view.*` | `camera` (read; set: `perspective`, `view` — a standard view —, `eye` + `target`, `fov_deg` or `height`, `fit`), `project` (world points → pixels, and whether each is in view), `pick` (pixels or world points → path, part, name, B-rep face, point, normal, distance) | yes (a virtual viewport) |
 | `journal.*` | `log`, `failures`, `record` (below) | yes |
-| `ui.*` | real egui events (`click`, `move`, `drag`, `touch`, `key`, `text`, `scroll`), `handles`, `screenshot` (the whole window, PNG), `messages` (the status bar's) | no: the window |
+| `ui.*` | real egui events (`click`, `move`, `drag`, `touch`, `key`, `text`, `scroll`; `drop`: files by path carried over the window, dropped or left hovering, as the system's drag and drop), `handles`, `screenshot` (the whole window, PNG), `messages` (the status bar's) | no: the window |
 
 ### Saving
 
 `app.save` writes the active document to its file, or to `path`, which then becomes its file,
 as « Enregistrer sous »: `path` absolute (the control channel has no folder of the client's;
-`skraft-mcp` makes a relative one its own folder's), `.skraft` added when missing; another file
+the MCP server makes a relative one absolute, [below](#mcp-skraft---mcp)), `.skraft` added when missing; another file
 already there is refused unless `force`, its own file rewritten. It answers once written,
 `path` and the `revision` saved; the document is no longer modified. The window saves it as
 « Enregistrer » does (its picture drawn, the view kept, the toast); a headless session keeps
 the camera as it is, the rest of the view and the picture as its `--in` file had them. The
 browser refuses it: a save is a download there, the user's. **Why:** an agent modelling
 headless lost its work when the session ended (issue #7, 2026-11-27).
+
+### Textures
+
+`materials.edit` gives an item the image of `texture.path` (absolute, as `app.save`'s path;
+the MCP server makes a relative one absolute; desktop only) or of `texture.data` (base64,
+the web's way too), a PNG or a JPEG; as an image chosen in the box, the item's colour becomes
+its mean, its real size kept if it had one, else 600 mm wide and as high as the image's
+proportions say (`skraft_tools::texture`). **Why:** the box takes an image only through the
+system's file dialog, which a pilot cannot drive (2026-12-02).
 
 ### Tool input and the view
 
@@ -128,7 +139,7 @@ and tasks, serialisable): an operation's job that failed, a recipe that skipped 
   ones in red; the pilot's marked with the channel's green mark, the client on hover; copied as
   JSON lines, as `journal.log` gives them), its kernel failures (each copied in full with its
   job, as `journal.failures` `seq` gives it: `skraft_control::json` is public for this), and a
-  recording under way. Its two tabs are drawn as the ribbon's (`ribbon::tab_strip`), their band
+  recording under way. Its two tabs are drawn as the ribbon's (`TabStrip`, the kit's), their band
   joining the window's title bar.
 
 ### Real input and named handles
@@ -150,8 +161,8 @@ of egui events into `ToolInput`s. Being egui points (`f32`), a box clicked this 
 **Named handles** (`apps/skraft/src/kit/handles.rs`, after SolidCraft's `ui-registry`): widgets
 publish their rect per frame under a stable name, with whether they are enabled,
 double-buffered, kept only while the channel is on (nothing made otherwise), so a script clicks
-a name, not a pixel: `ribbon:<command>`, `ribbon_tab:<tab>` (`ribbon_tab:assemble`), `ribbon_group:<group>`, `ribbon_label:<group>`, `ribbon_workspace` (the workspace cell), `ribbon_workspace:<id>` (a row of its menu, open), `parts_list`, `parts_list_header:<column>`, `parts_list_row:<component>`, `parts_list_summary` and its rows' titles `parts_list_summary:<k>`, `parts_list_go:<k>`, `parts_list_eye:<k>` (the summary's mini-tools), `parts_list_block:<k>`, `parts_list_group:<k>`, `parts_list_add:<k>`, `parts_list_hide:<k>` (a group's block, its title, its « Ajouter », its eye, in their order), `parts_list_plan:<k>`, `parts_list_plan:back`, `parts_list_plan:again` (a group's cutting plan), its box's `cutting:*`, `parts_list_header:<k>:<column>` (the first block shown's also `parts_list_header:<column>`), `stage_split` ([Parts list](ui/parts-list.md)), `sheet`, `sheet_paper:<id>`, `sheet_view:<id>`, `sheet_element:<id>`, `library:<id>`, `navigator:add_sheet:<id>`, `navigator:menu:blank_sheet`, `navigator:menu:sheet_template:<n>`, `drawing_insert_field`, `drawing_field:<field>` ([Drawing](ui/drawing.md)),
-`titlebar:<command>`, `titlebar:file`, `titlebar:views`, `menu:<command>` (menu items),
+a name, not a pixel: `ribbon:<command>`, `ribbon_tab:<tab>` (`ribbon_tab:assemble`), `ribbon_group:<group>`, `ribbon_label:<group>`, `ribbon_workspace` (the workspace cell), `ribbon_workspace:<id>` (a row of its menu, open), `parts_list`, `parts_list_header:<column>`, `parts_list_row:<component>`, `parts_list_summary` and its rows' titles `parts_list_summary:<k>`, `parts_list_go:<k>`, `parts_list_eye:<k>` (the summary's mini-tools), `parts_list_block:<k>`, `parts_list_group:<k>`, `parts_list_add:<k>`, `parts_list_hide:<k>` (a group's block, its title, its « Ajouter », its eye, in their order), `parts_list_diagram:<k>`, `parts_list_diagram:close`, `parts_list_diagram:again` (a group's cutting diagram), its box's `cutting:*`, `parts_list_header:<k>:<column>` (the first block shown's also `parts_list_header:<column>`), `stage_split` ([Parts list](ui/parts-list.md)), `sheet`, `sheet_paper:<id>`, `sheet_view:<id>`, `sheet_element:<id>`, `library:<id>`, `navigator:add_sheet:<id>`, `navigator:menu:blank_sheet`, `navigator:menu:sheet_template:<n>`, `drawing_insert_field`, `drawing_field:<field>` ([Drawing](ui/drawing.md)),
+`titlebar:<command>`, `titlebar:file`, `titlebar:views`, `titlebar:remote` (the control channel's mark), `menu:<command>` (menu items),
 `option:<key>` (a toggle or a length field), `option:<key>:<value>` (a choice's segment;
 `part_scope`, `body_sign`, `machinings`, `profile`), `tab:<i>`, `tab_close:<i>`, `tab_new`,
 `quick:<command>`, `quick:more`, `view_bar:<handle>`, `drop_up:<k>` (the tree drop-up's rows),
@@ -202,10 +213,13 @@ power; it reaches nothing outside the tab.
 - What drives it: an agent able to run JavaScript in the tab (Claude in Chrome), a Playwright
   test, the console.
 
-### MCP: `skraft-mcp`
+### MCP: `skraft --mcp`
 
-`apps/skraft-mcp`, an MCP server over stdio (JSON-RPC 2.0, one message per line; revisions
-2025-06-18, 2025-03-26, 2024-11-05: `initialize`, `ping`, `tools/list`, `tools/call`).
+An MCP server over stdio (JSON-RPC 2.0, one message per line; revisions 2025-06-18,
+2025-03-26, 2024-11-05: `initialize`, `ping`, `tools/list`, `tools/call`): the app's binary
+started with `--mcp`, the installers' way
+([0070](decisions/0070-mcp-server-in-the-app-binary.md)), or `skraft-mcp` in a checkout. Both
+call `apps/skraft-mcp`'s library (`run`), the app before anything of its own.
 
 - **Hand-written** (`src/mcp.rs`, ~200 lines, `serde_json` only), not `rmcp`. **Why:** the subset
   is small, and the SDK would bring tokio and its own `schemars`.
@@ -214,8 +228,14 @@ power; it reaches nothing outside the tab.
   the method's parameters' (schemars), `readOnlyHint` for the methods that only read; a JSON
   result is a text block, a PNG an image block (base64), a method's refusal a result with
   `isError` and its message (for the model to correct), an unknown tool a JSON-RPC error.
-  `initialize` gives instructions: units, `tool_input` at world points, `app_wait` after a
-  change, the reading tools, several apps.
+  `initialize` gives instructions: units, `tool_input` at world points (a cuboid as an
+  example), `app_wait` after a change, the reading tools, « Pilotage distant » to work in the
+  user's window, several apps; then which backend serves and the folder of relative paths.
+- **Paths** (`app.save`'s, a texture's, `ui.drop`'s) made absolute before the call: `~/…` in
+  the home folder, a relative one in the folder the client started the server in when it is
+  under the home folder (Claude Code's project), else in the user's Documents. **Why:** a
+  desktop client (Claude Desktop) starts its servers in `/` or a system folder, where a
+  « save as table.skraft » failed or wrote nowhere the user looks.
 - **Backends** (`src/backend.rs`, a `Backend` trait): `Remote` — the running app, its port and
   token read again at every call (`skraft_control::server::discover` and `call`, a client of the
   loopback server), so an app started or started again later is found; `Headless` — an `Editor`
@@ -224,7 +244,11 @@ power; it reaches nothing outside the tab.
   inline), the window's refused, said why; `app.save` writes its document. Without option the server takes the app if its
   channel answers, else headless; `--remote`, `--connect PORT`, `--headless`, `--in FILE`
   choose. The log goes to stderr.
-- In Claude Code: `claude mcp add skraft -- <repository>/target/debug/skraft-mcp`.
+- **Where it is**: the app's executable — `/Applications/Skraft.app/Contents/MacOS/skraft`,
+  `C:\Program Files\Skraft\skraft.exe` (or the zip's), the AppImage itself — with `--mcp`. In
+  Claude Code: `claude mcp add skraft -- <that executable> --mcp`; from a checkout,
+  `claude mcp add skraft -- <repository>/target/debug/skraft-mcp`. Connecting an agent, for the
+  user: the guide's [Connecter un assistant d'IA](../guide/fr/ai-assistant.md).
 
 ## Several apps, and who did what
 
@@ -277,4 +301,5 @@ doing from the pilot's.
 - `apps/skraft/src/system/control.rs`, `driving.rs`, `web.rs` and `apps/skraft/src/kit/handles.rs`:
   what the window adds — documents, registry commands, `ui.*`, screenshots, the title bar's
   mark — and the web's `window.skraft`.
-- `apps/skraft-mcp`: the MCP server and its two backends.
+- `apps/skraft-mcp`: the MCP server and its two backends, a library (`run`) the app's `--mcp`
+  calls, and the `skraft-mcp` binary of a checkout.

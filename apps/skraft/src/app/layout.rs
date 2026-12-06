@@ -1,6 +1,7 @@
 //! The window's layout: the columns, the panels' cards, the stage, the status bar.
 
 use super::*;
+use crate::kit::widgets::{Face, HEAD_PAD, card_slide, card_title};
 
 /// A side panel dragged by its header to another place.
 #[derive(Clone, Copy)]
@@ -22,6 +23,10 @@ pub(super) struct Split {
 
 /// The least and most of the room a split stage's table takes.
 const TABLE_SHARE: (f32, f32) = (0.2, 0.8);
+/// What a card opening on tabs and a search (the materials', the library's) keeps more than the
+/// others' least height, its list's room kept under them: its row of tabs, its search and the
+/// room around it (points).
+const TABBED_MIN: f32 = crate::kit::widgets::TAB_ROW_HEIGHT + crate::kit::widgets::OPTION_HEIGHT + 2.0 * crate::kit::search::GAP;
 
 impl SkraftApp {
     /// The paint tool or « Prélever » just started (whatever started it: the ribbon, its key,
@@ -101,16 +106,42 @@ impl SkraftApp {
                 ui.set_max_size(inner);
                 crate::kit::handles::publish(|| "parts_list".into(), rect);
                 // A title bar as the side panels' (neither folded nor moved: no chevron, but risen
-                // from the bottom).
+                // from the bottom), the card's whatever face it shows: a group's diagram slides
+                // over the list, its title bar over the card's (decision 0068).
                 let header = ui.spacing().interact_size.y;
+                let head_rect = egui::Rect::from_min_size(ui.cursor().min, egui::vec2(inner.x, header));
                 let sense = if sheet.is_some() { egui::Sense::click_and_drag() } else { egui::Sense::hover() };
-                let (head_rect, head) = ui.allocate_exact_size(egui::vec2(inner.x, header), sense);
-                title_bar(ui, rect, head_rect, &t!("parts_list.title"), false, true);
+                let head = ui.interact(head_rect, egui::Id::unique("parts_list_head"), sense);
+                let list = &mut d.parts_list;
+                let open = list.diagram_open(&d.editor);
+                let shown = card_slide(ui, egui::Id::unique("parts_list_slide"), rect, open, |ui, card, face| {
+                    let (head_rect, _) = ui.allocate_exact_size(egui::vec2(inner.x, header), egui::Sense::hover());
+                    match face {
+                        Face::Under => {
+                            card_title(ui, card, head_rect, &t!("parts_list.title"), false, true, |_| {});
+                            ui.add_space(2.0 * HEAD_PAD);
+                            crate::workspaces::parts::table::list(ui, &d.editor, list, sheet.is_some(), &cutting, actions);
+                        }
+                        Face::Over => {
+                            let title = list.diagram_title(&d.editor);
+                            card_title(ui, card, head_rect, &title, false, true, |ui| {
+                                // The risen card's chevron at the right end, before them.
+                                if sheet.is_some() {
+                                    ui.add_space(SHEET_CHEVRON);
+                                }
+                                list.diagram_tools(ui, &d.editor, actions);
+                            });
+                            ui.add_space(2.0 * HEAD_PAD);
+                            list.diagram(ui, &d.editor, &cutting, actions);
+                        }
+                    }
+                });
+                if !shown {
+                    list.diagram_closed();
+                }
                 if let Some(full) = sheet {
                     event = sheet_header(ui, &head, head_rect, full);
                 }
-                ui.add_space(2.0 * HEAD_PAD);
-                crate::workspaces::parts::table::ui(ui, &d.editor, &mut d.parts_list, sheet.is_some(), &cutting, actions);
             });
         });
         if sheet.is_some() {
@@ -161,11 +192,16 @@ impl SkraftApp {
         let mut navigator_shown = false;
         let mut columns = Vec::new();
         for (side, (x, width)) in [Dock::Left, Dock::Right].into_iter().zip(xs) {
-            let placed = dock::place_with(self.prefs.layout(self.workspace().id).column(side), top, room, metrics, dragged, PanelId::fills);
+            // A card opening on tabs and a search keeps room for them above its list.
+            let sheet = self.workspace().stage == Stage::Sheet;
+            let tabbed = |id: PanelId| id == PanelId::Materials || id == PanelId::Library && !sheet;
+            let min = |id: PanelId| metrics.min_height + if tabbed(id) { TABBED_MIN } else { 0.0 };
+            let placed =
+                dock::place_with(self.prefs.layout(self.workspace().id).column(side), top, room, metrics, dragged, PanelId::fills, &min);
             for p in &placed {
                 let rect = egui::Rect::from_min_size(egui::pos2(x, p.top), egui::vec2(width, p.height));
                 // Every card but the one filling the column has a bottom edge to drag.
-                let edges = Edges { side: Some(side), bottom: !p.fills, sheet: None, max_width, min_height: metrics.min_height };
+                let edges = Edges { side: Some(side), bottom: !p.fills, sheet: None, max_width, min_height: min(p.id) };
                 if let Some(e) = self.panel_card(ctx, p.id, rect, header, edges, &mut navigator_shown, actions) {
                     event = Some(e);
                 }
@@ -244,8 +280,9 @@ impl SkraftApp {
         actions: &mut Vec<Action>,
     ) -> Option<CardEvent> {
         let workspace = self.workspace().id;
-        // The library shows the components' tabs, but on a sheet.
-        let tabbed = id == PanelId::Library && self.workspace().stage != Stage::Sheet;
+        // The cards that open on a row of tabs: the materials' families, the library's components
+        // but on a sheet.
+        let tabbed = id == PanelId::Materials || id == PanelId::Library && self.workspace().stage != Stage::Sheet;
         let folded = edges.sheet.is_none() && self.prefs.layout(workspace).card(id).is_some_and(|c| c.folded);
         let floating = edges.side.is_none();
         let mut event = None;
@@ -265,9 +302,9 @@ impl SkraftApp {
                     ui.set_max_size(inner);
                     let (head_rect, _) = ui.allocate_exact_size(egui::vec2(inner.x, header), egui::Sense::hover());
                     let head = ui.interact(head_rect, egui::Id::unique(("panel_head", id)), egui::Sense::click_and_drag());
-                    // No line above the components' tabs, whose band of the same colour goes on
-                    // from the title's.
-                    let band = title_bar(ui, rect, head_rect, &panel_title(id), folded, !tabbed);
+                    // No line above a card's tabs, whose band of the same colour goes on from the
+                    // title's.
+                    let band = card_title(ui, rect, head_rect, &panel_title(id), folded, !tabbed, |_| {});
                     let stroke = ui.visuals().window_stroke;
                     let color = ui.visuals().strong_text_color();
                     if let Some(full) = edges.sheet {
@@ -302,6 +339,17 @@ impl SkraftApp {
                     if folded {
                         return;
                     }
+                    // The body within the card's height, cut at its bottom: what does not fit in a
+                    // short card is hidden, the card never growing over what is under it (the
+                    // status bar). Cut across the whole card: a band of tabs reaches its edges.
+                    let body_rect = egui::Rect::from_min_max(ui.cursor().min, ui.max_rect().max);
+                    let clip =
+                        egui::Rect::from_x_y_ranges(rect.x_range(), head_rect.bottom()..=body_rect.bottom()).intersect(ui.clip_rect());
+                    let builder = egui::UiBuilder::new().id_salt("card_body").max_rect(body_rect).layout(*ui.layout());
+                    let mut body_ui = ui.new_child(builder);
+                    body_ui.set_clip_rect(clip);
+                    ui.advance_cursor_after_rect(body_rect);
+                    let ui = &mut body_ui;
                     let Some(doc) = docs.iter_mut().nth(i) else { return };
                     // The navigator's rows close under the title bar (their backgrounds have
                     // their own room, `cards::navigator`); the other cards' content further down.
@@ -310,18 +358,13 @@ impl SkraftApp {
                     let body = (inner.y - header - pad - 2.0 * ui.spacing().item_spacing.y).max(0.0);
                     // The bottom of the line under the title bar.
                     let title_line = band.bottom() + stroke.width / 2.0;
-                    // The floating scroll bar out in the card's right margin, a pixel short of its
-                    // border, and no wider than that margin once hovered: over the content it hid
-                    // the rows' right end (the navigator's eyes, signs).
-                    let scroll = &mut ui.spacing_mut().scroll;
-                    scroll.bar_outer_margin = -(CARD_MARGIN - 1.0);
-                    scroll.bar_width = CARD_MARGIN;
+                    crate::kit::style::card_scroll_bar(ui);
                     // Under a finger, dragged from the first touch on (docs/ui/touch.md#lists).
                     let area = egui::ScrollArea::vertical()
                         .auto_shrink(false)
                         .max_height(body)
                         .min_scrolled_height(body)
-                        .scroll_source(crate::kit::touch::list_scroll(ui.ctx()));
+                        .scroll_source(crate::kit::touch::scroll(ui.ctx()));
                     match id {
                         PanelId::EntityInfo => {
                             // Salted by the document: a field focused in one is not another's.
@@ -340,7 +383,7 @@ impl SkraftApp {
                                             actions,
                                         )
                                     } else {
-                                        cards::info(ui, &doc.editor, &self.prefs.presets, &name, actions)
+                                        cards::info(ui, &doc.editor, &name, actions)
                                     }
                                 })
                             });
@@ -930,29 +973,9 @@ pub(super) struct Edges {
     pub(super) min_height: f32,
 }
 
-/// Room under a side panel's title before its bar's bottom line, and as much again under the
-/// line before the content.
-const HEAD_PAD: f32 = 4.0;
-
-/// A card's title bar (docs/ui/interface.md#layout): a band of its own colour across the top of
-/// the card `rect`, around `head` (the title's row), `line` under it parting it from the content
-/// (the whole card once `folded`), the title semibold at its left. Gives the band.
-pub(super) fn title_bar(ui: &egui::Ui, rect: egui::Rect, head: egui::Rect, title: &str, folded: bool, line: bool) -> egui::Rect {
-    let painter = ui.painter();
-    let stroke = ui.visuals().window_stroke;
-    let card = rect.shrink(stroke.width);
-    let bottom = if folded { card.bottom() } else { head.bottom() + HEAD_PAD };
-    let band = egui::Rect::from_x_y_ranges(card.x_range(), card.top()..=bottom);
-    let r = ui.visuals().window_corner_radius;
-    let corners = if folded { r } else { egui::CornerRadius { sw: 0, se: 0, ..r } };
-    painter.rect_filled(band, corners, ui.visuals().faint_bg_color);
-    if !folded && line {
-        painter.hline(band.x_range(), band.bottom(), stroke);
-    }
-    let font = crate::kit::style::semibold(egui::TextStyle::Body.resolve(ui.style()).size + 1.0);
-    painter.text(egui::pos2(head.left() + 4.0, head.center().y), egui::Align2::LEFT_CENTER, title, font, ui.visuals().strong_text_color());
-    band
-}
+/// The room of a risen card's chevron at its header's right end ([`sheet_header`]), kept by the
+/// tools of its title bar (points).
+const SHEET_CHEVRON: f32 = 18.0;
 
 /// What a side panel's header did.
 pub(super) enum CardEvent {

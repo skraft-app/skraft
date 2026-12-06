@@ -1,16 +1,19 @@
-//! The cutting plans' settings and the solver's instance of a group
+//! The cutting diagrams' settings and the solver's instance of a group
 //! (docs/decisions/0066-cutting-plans-in-the-parts-list.md): per group — its material and
 //! standard dimension —, kept in the document; the instance built from the cut list's group, the
 //! material's formats or lengths and prices, and the settings. The solver (`skraft-packing`)
 //! never reads the document.
 
 use serde::{Deserialize, Serialize};
-use skraft_packing::linear::{LinearInstance, LinearItem, LinearStock};
-use skraft_packing::sheet::{FirstCuts as SolverFirstCuts, SheetInstance, SheetItem, SheetStock};
+use skraft_packing::linear::{Linear, LinearItem, LinearStock};
+use skraft_packing::sheet::guillotine::{self, FirstCuts as SolverFirstCuts, StageOrder as SolverStageOrder};
+use skraft_packing::sheet::rectangle::Rectangle;
+use skraft_packing::sheet::{RectItem, SheetStock};
 use skraft_packing::{Cost, Length};
 
 use crate::cutlist::{Group, GroupKind};
 use crate::document::{Document, Id, MaterialSpec, Spec, Std, StdDim};
+use crate::drawing::is_default;
 
 /// The solver's unit: a tenth of a millimetre (docs/model/packing.md).
 const TENTHS: f64 = 10.0;
@@ -19,17 +22,32 @@ fn tenths(mm: f64) -> Length {
     (mm * TENTHS).round() as Length
 }
 
-/// Which way the first cuts of a sheet run.
+/// Which way the first cuts of a sheet run. « Across » is `skraft-packing`'s word: the cuts
+/// follow one another across that side, each running the other way.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum FirstCuts {
     #[default]
     Any,
+    /// Cuts along the sheet's width, side by side along its length: vertical on the diagram.
     AcrossLength,
+    /// Cuts along the sheet's length, one above the other along its width: horizontal on the
+    /// diagram.
     AcrossWidth,
 }
 
-/// A format of the material, as the plan takes it: offered or not, how many when limited.
+/// The order of the parts side by side at each stage of a sheet's cuts (OpenCutList's « levels
+/// sorting », PackingSolver's criteria), the offcuts last: the largest first, OpenCutList's
+/// default, or the densest.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StageOrder {
+    #[default]
+    Size,
+    Density,
+}
+
+/// A format of the material, as the solver takes it: offered or not, how many when limited.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct FormatUse {
     /// The format: a sheet's length × width, a bar's length (`[length, 0]`), mm.
@@ -48,15 +66,53 @@ pub struct ShelfOffcut {
 }
 
 /// How a group is cut: its problem type (decision 0067, OpenCutList's `problem_type`).
-/// « Rectangle » and « Imbriqué » come with their solvers.
+/// « Imbriqué » comes with its solver.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Problem {
     /// Rectangles on sheets, every cut through the piece, in stages.
     #[default]
     Guillotine,
+    /// Rectangles laid freely on sheets, not cut through: a CNC router's, a laser's
+    /// (`skraft-packing`'s decision 0003: guillotine solutions in any number of stages for now).
+    Rectangle,
     /// Lengths on bars: a profile's, or a sheet's strips.
     Bars,
+}
+
+/// The corner of a sheet its diagram is measured from, and drawn from (OpenCutList's
+/// `origin_corner`): the solver lays from its own corner, the diagram drawn mirrored to put it
+/// there; a bar's, its side (left or right). Only the drawing: no solution is computed again.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Origin {
+    #[default]
+    TopLeft,
+    BottomLeft,
+    TopRight,
+    BottomRight,
+}
+
+impl Origin {
+    pub const ALL: [Origin; 4] = [Origin::TopLeft, Origin::BottomLeft, Origin::TopRight, Origin::BottomRight];
+
+    pub fn right(self) -> bool {
+        matches!(self, Origin::TopRight | Origin::BottomRight)
+    }
+
+    pub fn bottom(self) -> bool {
+        matches!(self, Origin::BottomLeft | Origin::BottomRight)
+    }
+
+    /// The same corner's row, on the side `right`: a bar's origin chosen.
+    pub fn with_right(self, right: bool) -> Origin {
+        match (self.bottom(), right) {
+            (false, false) => Origin::TopLeft,
+            (true, false) => Origin::BottomLeft,
+            (false, true) => Origin::TopRight,
+            (true, true) => Origin::BottomRight,
+        }
+    }
 }
 
 /// The settings of « Guillotine ».
@@ -66,14 +122,27 @@ pub struct Guillotine {
     /// The stages of cuts; none: no limit.
     pub stages: Option<u32>,
     pub first_cuts: FirstCuts,
+    /// The order of each stage's parts.
+    #[serde(skip_serializing_if = "is_default")]
+    pub stage_order: StageOrder,
     /// The smallest offcut worth keeping, length × width; none: the stock alone counts.
     pub keep: Option<[f64; 2]>,
+    /// The first stage's cuts drawn lit, not only when hovered (OpenCutList's
+    /// `highlight_primary_cuts`).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub highlight_first_cuts: bool,
 }
 
 impl Default for Guillotine {
     /// Three stages, every offcut kept (decision 0063).
     fn default() -> Self {
-        Guillotine { stages: Some(3), first_cuts: FirstCuts::Any, keep: Some([0.0, 0.0]) }
+        Guillotine {
+            stages: Some(3),
+            first_cuts: FirstCuts::Any,
+            stage_order: StageOrder::Size,
+            keep: Some([0.0, 0.0]),
+            highlight_first_cuts: false,
+        }
     }
 }
 
@@ -92,7 +161,7 @@ impl Default for Bars {
     }
 }
 
-/// A group's plan settings (decision 0063's criteria, decision 0067's problem type): mm. The
+/// A group's diagram settings (decision 0063's criteria, decision 0067's problem type): mm. The
 /// problem type, the common settings, each type's own — all kept, so that switching back finds
 /// them —, then the project's stock.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -100,13 +169,17 @@ impl Default for Bars {
 pub struct CuttingSettings {
     /// The type asked; a group that cannot take it is cut by its first ([`problems`]).
     pub problem: Problem,
-    /// The saw's kerf.
-    pub kerf: f64,
-    /// What is cut off every edge of a sheet, each end of a bar.
-    pub trim: f64,
+    /// The least length between two parts, the same for every type: a saw's kerf, a tool's
+    /// diameter.
+    pub spacing: f64,
+    /// The least length between an edge of a sheet, or an end of a bar, and its parts: what a
+    /// saw trims off.
+    pub margin: f64,
     pub guillotine: Guillotine,
     pub bars: Bars,
-    /// The material's formats (or lengths) as the plan takes them; one not listed is offered, as
+    /// The corner the diagram is drawn from.
+    pub origin: Origin,
+    /// The material's formats (or lengths) as the solver takes them; one not listed is offered, as
     /// many as needed.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub formats: Vec<FormatUse>,
@@ -119,15 +192,16 @@ pub struct CuttingSettings {
 }
 
 impl Default for CuttingSettings {
-    /// A panel saw's: a kerf of 3.2, a trim of 10 (decision 0063); the user's presets give a new
-    /// group's own (decision 0067).
+    /// A panel saw's: a spacing (its kerf) of 3.2, a margin of 10 (decision 0063); the user's
+    /// presets give a new group's own (decision 0067).
     fn default() -> Self {
         CuttingSettings {
             problem: Problem::Guillotine,
-            kerf: 3.2,
-            trim: 10.0,
+            spacing: 3.2,
+            margin: 10.0,
             guillotine: Guillotine::default(),
             bars: Bars::default(),
+            origin: Origin::default(),
             formats: Vec::new(),
             lengths: Vec::new(),
             offcuts: Vec::new(),
@@ -140,8 +214,8 @@ impl CuttingSettings {
     pub fn is_valid(&self) -> bool {
         let ok = |x: f64| x.is_finite() && x >= 0.0;
         let g = &self.guillotine;
-        ok(self.kerf)
-            && ok(self.trim)
+        ok(self.spacing)
+            && ok(self.margin)
             && g.stages.is_none_or(|s| s >= 1)
             && g.keep.is_none_or(|[a, b]| ok(a) && ok(b))
             && self.bars.keep.is_none_or(ok)
@@ -174,7 +248,7 @@ fn same(a: StdDim, b: StdDim) -> bool {
 }
 
 impl Document {
-    /// The plan settings of the group of `material` at `dim`, when set.
+    /// The diagram settings of the group of `material` at `dim`, when set.
     pub fn cutting(&self, material: Id, dim: StdDim) -> Option<&CuttingSettings> {
         self.cutting.iter().find(|c| c.material == material && same(c.dim, dim)).map(|c| &c.settings)
     }
@@ -189,10 +263,11 @@ impl Document {
 }
 
 /// The problem types a material's group can take, its first the one it falls to: a sheet's
-/// « Guillotine » and « Barre » (strips), a profile's « Barre »; none for the others.
+/// « Guillotine », « Rectangle » and « Barre » (strips), a profile's « Barre »; none for the
+/// others.
 pub fn problems(kind: &MaterialSpec) -> &'static [Problem] {
     match kind {
-        MaterialSpec::Sheet { .. } => &[Problem::Guillotine, Problem::Bars],
+        MaterialSpec::Sheet { .. } => &[Problem::Guillotine, Problem::Rectangle, Problem::Bars],
         MaterialSpec::Profile { .. } => &[Problem::Bars],
         _ => &[],
     }
@@ -207,13 +282,14 @@ pub fn problem_of(kind: &MaterialSpec, asked: Problem) -> Option<Problem> {
 /// What the solver is given for a group, and which of the group's rows each of its items is.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Instance {
-    Sheets { instance: SheetInstance, rows: Vec<usize> },
-    Bars { instance: LinearInstance, rows: Vec<usize> },
+    Sheets { instance: skraft_packing::Instance<guillotine::Guillotine>, rows: Vec<usize> },
+    Rectangle { instance: skraft_packing::Instance<Rectangle>, rows: Vec<usize> },
+    Bars { instance: skraft_packing::Instance<Linear>, rows: Vec<usize> },
 }
 
-/// Why a group has no plan.
+/// Why a group has no diagram.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum NoPlan {
+pub enum NoDiagram {
     /// Not a sheet's nor a profile's group.
     NotCut,
     /// No format nor offcut to cut from.
@@ -227,10 +303,10 @@ pub enum NoPlan {
 /// material's formats or lengths offered (as `settings` say), each costing its price per piece
 /// in hundredths of the currency, then the offcuts on the shelf, free; lengths in tenths of a
 /// millimetre. `tolerance`: the document's precision, the prices' lookup.
-pub fn instance(doc: &Document, group: &Group, settings: &CuttingSettings, tolerance: f64) -> Result<Instance, NoPlan> {
-    let GroupKind::Material { material, dim, .. } = &group.kind else { return Err(NoPlan::NotCut) };
-    let Ok(m) = doc.material(*material) else { return Err(NoPlan::NotCut) };
-    let Spec::Material { kind, rates, .. } = &m.spec else { return Err(NoPlan::NotCut) };
+pub fn instance(doc: &Document, group: &Group, settings: &CuttingSettings, tolerance: f64) -> Result<Instance, NoDiagram> {
+    let GroupKind::Material { material, dim, .. } = &group.kind else { return Err(NoDiagram::NotCut) };
+    let Ok(m) = doc.material(*material) else { return Err(NoDiagram::NotCut) };
+    let Spec::Material { kind, rates, .. } = &m.spec else { return Err(NoDiagram::NotCut) };
     let cut = group.cut.unwrap_or([0.0, 0.0]);
     // A format's price per piece, in hundredths: its price per mm³ at the key times its volume.
     let cents = |key: Std, then: Std, stock: [f64; 3]| -> Option<Cost> {
@@ -238,14 +314,14 @@ pub fn instance(doc: &Document, group: &Group, settings: &CuttingSettings, toler
         Some((per * stock[0] * stock[1] * stock[2] * 100.0).round() as Cost)
     };
     let mut rows = Vec::new();
-    let problem = problem_of(kind, settings.problem).ok_or(NoPlan::NotCut)?;
+    let problem = problem_of(kind, settings.problem).ok_or(NoDiagram::NotCut)?;
     match (kind, *dim, problem) {
-        (MaterialSpec::Sheet { formats, directed, .. }, StdDim::Thickness(t), Problem::Guillotine) => {
+        (MaterialSpec::Sheet { formats, directed, .. }, StdDim::Thickness(t), Problem::Guillotine | Problem::Rectangle) => {
             let mut items = Vec::new();
             for (k, r) in group.rows.iter().enumerate() {
-                let [l, w, _] = r.dims.ok_or(NoPlan::Pending)?;
+                let [l, w, _] = r.dims.ok_or(NoDiagram::Pending)?;
                 let copies = r.quantity() as u32;
-                items.push(SheetItem { length: tenths(l + cut[0]), width: tenths(w + cut[1]), copies, rotate: !directed });
+                items.push(RectItem { length: tenths(l + cut[0]), width: tenths(w + cut[1]), copies, rotate: !directed });
                 rows.push(k);
             }
             let mut stock: Vec<SheetStock> = formats
@@ -269,27 +345,48 @@ pub fn instance(doc: &Document, group: &Group, settings: &CuttingSettings, toler
                 offcut: true,
             }));
             if stock.is_empty() {
-                return Err(NoPlan::NoStock);
+                return Err(NoDiagram::NoStock);
             }
-            let instance = SheetInstance {
+            if problem == Problem::Rectangle {
+                // No setting of its own yet: the solution leaving the largest offcut, as the
+                // guillotine's default (its offcuts are `skraft-packing`'s decision 0003, step 2).
+                let instance = skraft_packing::Instance {
+                    stock,
+                    spacing: tenths(settings.spacing),
+                    margin: tenths(settings.margin),
+                    keep: Some((0, 0)),
+                    items,
+                    rules: Rectangle,
+                };
+                return Ok(Instance::Rectangle { instance, rows });
+            }
+            let instance = skraft_packing::Instance {
                 stock,
-                kerf: tenths(settings.kerf),
-                trim: tenths(settings.trim),
-                stages: settings.guillotine.stages,
-                first_cuts: match settings.guillotine.first_cuts {
-                    FirstCuts::Any => SolverFirstCuts::Any,
-                    FirstCuts::AcrossLength => SolverFirstCuts::AcrossLength,
-                    FirstCuts::AcrossWidth => SolverFirstCuts::AcrossWidth,
-                },
+                spacing: tenths(settings.spacing),
+                margin: tenths(settings.margin),
                 keep: settings.guillotine.keep.map(|[a, b]| (tenths(a), tenths(b))),
                 items,
+                rules: guillotine::Guillotine {
+                    stages: settings.guillotine.stages,
+                    first_cuts: match settings.guillotine.first_cuts {
+                        FirstCuts::Any => SolverFirstCuts::Any,
+                        FirstCuts::AcrossLength => SolverFirstCuts::AcrossLength,
+                        FirstCuts::AcrossWidth => SolverFirstCuts::AcrossWidth,
+                    },
+                    // The first cuts the way asked, not skipped (issue #25).
+                    skip_first_stage: false,
+                    order: match settings.guillotine.stage_order {
+                        StageOrder::Size => SolverStageOrder::Size,
+                        StageOrder::Density => SolverStageOrder::Density,
+                    },
+                },
             };
             Ok(Instance::Sheets { instance, rows })
         }
         (MaterialSpec::Profile { .. } | MaterialSpec::Sheet { .. }, _, Problem::Bars) => {
             let mut items = Vec::new();
             for (k, r) in group.rows.iter().enumerate() {
-                let [l, _, _] = r.dims.ok_or(NoPlan::Pending)?;
+                let [l, _, _] = r.dims.ok_or(NoDiagram::Pending)?;
                 items.push(LinearItem { length: tenths(l + cut[0]), copies: r.quantity() as u32 });
                 rows.push(k);
             }
@@ -314,7 +411,7 @@ pub fn instance(doc: &Document, group: &Group, settings: &CuttingSettings, toler
                     .filter(|f| !f.off)
                     .map(|f| LinearStock { length: tenths(f.size[0]), copies: f.copies, cost: None, offcut: false })
                     .collect(),
-                _ => return Err(NoPlan::NotCut),
+                _ => return Err(NoDiagram::NotCut),
             };
             stock.extend(settings.offcuts.iter().map(|o| LinearStock {
                 length: tenths(o.size[0]),
@@ -323,18 +420,19 @@ pub fn instance(doc: &Document, group: &Group, settings: &CuttingSettings, toler
                 offcut: true,
             }));
             if stock.is_empty() {
-                return Err(NoPlan::NoStock);
+                return Err(NoDiagram::NoStock);
             }
-            let instance = LinearInstance {
+            let instance = skraft_packing::Instance {
                 stock,
-                kerf: tenths(settings.kerf),
-                trim: tenths(settings.trim),
+                spacing: tenths(settings.spacing),
+                margin: tenths(settings.margin),
                 keep: settings.bars.keep.map(tenths),
                 items,
+                rules: Linear,
             };
             Ok(Instance::Bars { instance, rows })
         }
-        _ => Err(NoPlan::NotCut),
+        _ => Err(NoDiagram::NotCut),
     }
 }
 
@@ -392,7 +490,14 @@ mod tests {
         // Each format at its price per piece: 20 €/m² × its area, in cents.
         let stock: Vec<_> = instance.stock.iter().map(|s| (s.length, s.width, s.copies, s.cost, s.offcut)).collect();
         assert_eq!(stock, [(24400, 12200, None, Some(5954), false), (25000, 12500, None, Some(6250), false)], "the formats sorted");
-        assert_eq!((instance.kerf, instance.trim, instance.stages, instance.keep), (32, 100, Some(3), Some((0, 0))));
+        assert_eq!((instance.spacing, instance.margin, instance.rules.stages, instance.keep), (32, 100, Some(3), Some((0, 0))));
+        // The levels by size, OpenCutList's default, not written; by density when asked.
+        assert_eq!(instance.rules.order, SolverStageOrder::Size);
+        assert!(!serde_json::to_string(&settings).unwrap().contains("stage_order"));
+        let dense =
+            CuttingSettings { guillotine: Guillotine { stage_order: StageOrder::Density, ..Guillotine::default() }, ..settings.clone() };
+        let Ok(Instance::Sheets { instance: sorted, .. }) = super::instance(h.document(), &group, &dense, 0.5) else { panic!("sheets") };
+        assert_eq!(sorted.rules.order, SolverStageOrder::Density);
         // Cut as « Barre », the same parts by their lengths on the bars given.
         let strips = CuttingSettings {
             problem: Problem::Bars,
@@ -405,11 +510,18 @@ mod tests {
         let stock: Vec<_> = bars.stock.iter().map(|s| (s.length, s.copies, s.cost)).collect();
         assert_eq!(stock, [(24400, Some(3), None)]);
         assert_eq!(bars.keep, Some(0));
+        // Laid freely, the same parts and formats, the spacing and the margin.
+        let free = CuttingSettings { problem: Problem::Rectangle, ..CuttingSettings::default() };
+        let Ok(Instance::Rectangle { instance: rect, .. }) = super::instance(h.document(), &group, &free, 0.5) else { panic!("rectangle") };
+        assert_eq!((&rect.items, &rect.stock, rect.spacing, rect.margin), (&instance.items, &instance.stock, 32, 100));
+        let solution = skraft_packing::solve(&rect).unwrap();
+        skraft_packing::check(&rect, &solution).unwrap();
+        assert_eq!(solution.bins.len(), 1);
         let none = CuttingSettings { problem: Problem::Bars, ..CuttingSettings::default() };
-        assert_eq!(instance_err(h.document(), &group, &none), Some(NoPlan::NoStock), "no length given");
-        // The solver plans it: one sheet takes the three parts.
-        let plan = skraft_packing::sheet::solve(&instance).unwrap();
-        assert_eq!(plan.sheets.len(), 1);
+        assert_eq!(instance_err(h.document(), &group, &none), Some(NoDiagram::NoStock), "no length given");
+        // The solver's solution: one sheet takes the three parts.
+        let solution = skraft_packing::solve(&instance).unwrap();
+        assert_eq!(solution.bins.len(), 1);
     }
 
     #[test]
@@ -427,7 +539,7 @@ mod tests {
         let stock: Vec<_> = instance.stock.iter().map(|s| (s.length, s.width, s.copies, s.cost, s.offcut)).collect();
         assert_eq!(stock, [(24400, 12200, Some(2), None, false), (9000, 4000, Some(1), None, true)], "no price: the solver's default");
         assert!(instance.items.iter().all(|i| i.rotate), "no direction: turned at will");
-        // Every format off, no offcut: no plan.
+        // Every format off, no offcut: no diagram.
         let none = CuttingSettings {
             formats: vec![
                 FormatUse { size: [2500.0, 1250.0], off: true, copies: None },
@@ -435,7 +547,7 @@ mod tests {
             ],
             ..Default::default()
         };
-        assert_eq!(instance_err(h.document(), &group, &none), Some(NoPlan::NoStock));
+        assert_eq!(instance_err(h.document(), &group, &none), Some(NoDiagram::NoStock));
         // Kept by the document, per group, and by its file.
         let op = Operation::SetCutting { material: birch, dim: StdDim::Thickness(18.0), settings: Some(settings.clone()) };
         h.apply(op).unwrap();
@@ -443,7 +555,17 @@ mod tests {
         assert_eq!(h.document().cutting(birch, StdDim::Thickness(15.0)), None);
         let read = Document::from_json(&h.document().to_json().unwrap()).unwrap();
         assert_eq!(read.cutting(birch, StdDim::Thickness(18.0)), Some(&settings));
-        let bad = CuttingSettings { kerf: -1.0, ..Default::default() };
+        // A file of revision 1 named them `kerf` and `trim` (docs/io/file-format.md#revisions).
+        let mut file: serde_json::Value = serde_json::from_str(&h.document().to_json().unwrap()).unwrap();
+        file["revision"] = 1.into();
+        let old = file["document"]["cutting"][0]["settings"].as_object_mut().unwrap();
+        for (new, old_name) in [("spacing", "kerf"), ("margin", "trim")] {
+            let v = old.remove(new).unwrap();
+            old.insert(old_name.to_owned(), v);
+        }
+        let read = Document::from_json(&file.to_string()).unwrap();
+        assert_eq!(read.cutting(birch, StdDim::Thickness(18.0)), Some(&settings));
+        let bad = CuttingSettings { spacing: -1.0, ..Default::default() };
         assert!(h.apply(Operation::SetCutting { material: birch, dim: StdDim::Thickness(18.0), settings: Some(bad) }).is_err());
         h.apply(Operation::DeleteMaterial { material: birch }).unwrap();
         assert!(h.document().cutting.is_empty(), "with its material");
@@ -456,12 +578,14 @@ mod tests {
         assert_eq!(problem_of(&sheet, Problem::Bars), Some(Problem::Bars));
         let profile = MaterialSpec::Profile { sections: Vec::new(), lengths: Vec::new(), allowance: 0.0 };
         assert_eq!(problem_of(&profile, Problem::Guillotine), Some(Problem::Bars));
+        assert_eq!(problem_of(&profile, Problem::Rectangle), Some(Problem::Bars));
+        assert_eq!(problem_of(&sheet, Problem::Rectangle), Some(Problem::Rectangle));
         // Older settings without a type nor a type's struct read with their defaults.
-        let read: CuttingSettings = serde_json::from_str(r#"{"kerf": 4.0}"#).unwrap();
-        assert_eq!((read.problem, read.kerf, read.guillotine.stages), (Problem::Guillotine, 4.0, Some(3)));
+        let read: CuttingSettings = serde_json::from_str(r#"{"spacing": 4.0}"#).unwrap();
+        assert_eq!((read.problem, read.spacing, read.guillotine.stages), (Problem::Guillotine, 4.0, Some(3)));
     }
 
-    fn instance_err(doc: &Document, group: &Group, settings: &CuttingSettings) -> Option<NoPlan> {
+    fn instance_err(doc: &Document, group: &Group, settings: &CuttingSettings) -> Option<NoDiagram> {
         instance(doc, group, settings, 0.5).err()
     }
 }

@@ -18,6 +18,10 @@ locale:
 # and would be another key as a dialog's Cancel. A text taken in is used as is: no change of
 # case, so a term inside a sentence is written in the sentence.
 common:
+  # A field's link opened in the browser (its « ↗ »).
+  open_link: "Ouvrir le lien"
+  # A field emptied by its « × ».
+  clear: "Effacer"
   undo: "Annuler"
   redo: "Rétablir"
   erase: "Effacer"
@@ -26,8 +30,10 @@ common:
   move: "Déplacer"
   rotate: "Faire pivoter"
   paint: "Peindre"
-  make_assembly: "Créer un assemblage"
-  explode: "Éclater"
+  # « Grouper » gathers the selection into a new component (an assembly of parts, a composition
+  # of bodies in an open part, a composition on a sheet); « Dégrouper » undoes it.
+  group: "Grouper"
+  ungroup: "Dégrouper"
   # Keeps only the final solid, without its tree of bodies (docs/model/bodies.md#flattening).
   flatten: "Aplatir"
   make_unique: "Faire une pièce à part"
@@ -112,13 +118,11 @@ menu:
     paste: "Coller"
     paste_in_place: "Coller sur place"
     erase: "$t(common.erase)"
-    make_assembly: "$t(common.make_assembly)"
-    explode: "$t(common.explode)"
+    group: "$t(common.group)"
+    ungroup: "$t(common.ungroup)"
     make_unique: "$t(common.make_unique)"
-    # In an open part (docs/model/bodies.md#body-groups).
-    group_bodies: "Grouper les corps"
     imprint: "Empreindre"
-    move_out: "Sortir du groupe"
+    move_out: "Sortir de la composition"
     move_out_of_part: "Sortir de la pièce"
     delete_guides: "Supprimer les guides"
     # The components not in the model, the named ones too (docs/ui/components-library.md).
@@ -133,8 +137,8 @@ menu:
   drawing:
     new_sheet: "Nouvelle feuille"
     new_presentation: "Nouvelle présentation"
-    make_composition: "Créer une composition"
-    explode: "Éclater"
+    group: "$t(common.group)"
+    ungroup: "$t(common.ungroup)"
     make_unique: "Rendre unique"
     edit_composition: "Modifier la composition"
     add_view: "Nouvelle vue"
@@ -271,11 +275,21 @@ view_bar:
 titlebar:
   modified: "Modifié depuis le dernier enregistrement"
   search: "Commande"
-  # The control channel's mark, shown while it is on.
+  # The control channel's mark, always shown on the desktop: faint while off.
   remote:
+    off: "Pilotage distant arrêté"
+    # The off mark's menu: what it is for, start it, the guide's page about it.
+    about: "Le pilotage distant laisse un programme de cet ordinateur — un assistant d'IA, un script — piloter Skraft."
+    start: "Activer le pilotage distant"
+    guide: "Connecter un assistant d'IA"
     on: "Pilotage distant actif sur %{address} — %{n} requête(s)"
     failed: "Pilotage distant impossible : %{error}"
     copy_ping: "Copier une commande de test"
+    # The JSON an MCP client (Claude Desktop…) takes to start this app as its server.
+    copy_mcp: "Copier la configuration MCP"
+    # Their toasts, once copied.
+    copied_ping: "Commande de test copiée dans le presse-papiers"
+    copied_mcp: "Configuration MCP copiée dans le presse-papiers"
     journal: "$t(menu.edit.journal)"
     retry: "Réessayer"
     stop: "Arrêter le pilotage distant"
@@ -358,6 +372,59 @@ export:
   parts_plural: "%{count} pièces"
   nothing: "Aucun solide visible à exporter"
   export: "Exporter"
+
+material_box:
+  # A material's box (docs/decisions/0069-resource-editors-in-modal-boxes.md): its family, its name.
+  title: "%{family} · %{name}"
+  create: "Créer"
+  ok: "Valider"
+  cancel: "Annuler"
+  description: "Description"
+  url: "URL"
+  texture_size: "Taille réelle"
+  directed_no: "Sans sens"
+  directed_yes: "Le sens suit la longueur"
+  value_add: "Ajouter une valeur à une dimension standard"
+  size_add: "Ajouter une dimension"
+  size_remove: "Retirer cette dimension"
+  none: "Aucune"
+  bad_value: "Une valeur ne peut être lue"
+  page:
+    general: "Générales"
+    look: "Apparence"
+  tab:
+    formats: "Formats"
+    attributes: "Attributs"
+    cutting: "Options de débit"
+    properties: "Propriétés"
+  help:
+    densities: "Masse volumique par défaut, puis à une dimension standard : la masse des pièces en est estimée"
+    prices: "Prix par défaut, puis à une dimension standard : le coût des pièces en est estimé"
+    thicknesses: "Épaisseurs du commerce : la liste des pièces groupe les pièces par épaisseur standard"
+    thicknesses_rough: "Épaisseurs brutes du commerce : une pièce est débitée dans la plus petite qui contient son épaisseur et sa surcote"
+    formats: "Formats du commerce, longueur x largeur : les calepinages y débitent les pièces"
+    sections: "Sections du commerce, largeur x épaisseur : la liste des pièces groupe les pièces par section"
+    lengths: "Longueurs du commerce : les calepinages y débitent les pièces"
+    widths: "Largeurs du commerce : la liste des pièces groupe les pièces par largeur"
+  hint:
+    length: "Longueur"
+    width: "Largeur"
+    thickness: "Épaisseur"
+
+component_box:
+  # A part's or an assembly's box (docs/decisions/0069-resource-editors-in-modal-boxes.md):
+  # what it is, its name.
+  title: "%{kind} · %{name}"
+  bad_name: "Le nom est vide ou déjà pris par un autre composant"
+  view:
+    iso: "Vue isométrique"
+    top: "Vue de dessus"
+    front: "Vue de face"
+    right: "Vue de droite"
+    fit: "Tout voir (ou double-clic) ; glisser pour tourner, Maj pour déplacer, les autres gestes comme dans la vue 3D"
+  page:
+    general: "Générales"
+    properties: "Propriétés"
 
 delete_coat:
   title: "Supprimer la couche ?"
@@ -611,7 +678,6 @@ prefs:
     navigation: "Navigation"
     interface: "Interface"
     shortcuts: "Raccourcis"
-    debug: "$t(menu.debug.title)"
   general:
     check_updates: "Vérifier les mises à jour"
     check_updates_tip: "Au lancement, au plus une fois par jour, Skraft demande à GitHub le numéro de la dernière version. Aucune donnée personnelle ni document n'est envoyé."
@@ -625,11 +691,12 @@ prefs:
     history_memory: "Mémoire de l'historique"
     history_memory_unit: "Mo"
     history_memory_tip: "Ce que les étapes à annuler et à rétablir de tous les documents ouverts peuvent occuper ensemble. Au-delà, les plus anciennes sont oubliées, d'abord dans les documents affichés il y a le plus longtemps ; la dernière étape à annuler de chaque document reste."
-  # Desktop: the control channel, an HTTP server on 127.0.0.1 driving the app from a script.
-  debug:
-    remote_control: "Pilotage distant"
-    remote_port: "Port du pilotage distant"
-    remote_control_tip: "Un serveur local (127.0.0.1) permet à un script de piloter l'application : commandes, état, captures. Indiqué dans la barre de titre tant qu'il est actif."
+  # Desktop, the General tab's last rows: the control channel, an HTTP server on 127.0.0.1
+  # driving the app from a script or an AI assistant.
+  remote:
+    on: "Pilotage distant"
+    port: "Port du pilotage distant"
+    on_tip: "Un serveur local (127.0.0.1) permet à un programme de cet ordinateur — un assistant d'IA, un script — de piloter l'application : commandes, état, captures. Sa marque, dans la barre de titre, est verte tant qu'il est actif."
   model:
     intro: "Réglages de ce modèle, enregistrés avec lui."
     # The Model tab with no document open (the start page).
@@ -891,20 +958,22 @@ parts_list:
     quantity: "Qté"
     with_unit: "%{name} (%{unit})"
   empty: "Aucune pièce dans le modèle"
+  # The 3D selection filters the list, as OpenCutList's (decision 0069).
+  selection_only: "Pièces de la sélection seulement : rien de sélectionné, tout le modèle"
+  row_edit_tip: "Modifier la pièce « %{part} »"
   summary: "Récapitulatif"
-  plan:
-    again: "Relancer"
-    again_tip: "Calculer le plan de nouveau, ses réglages d'abord"
+  diagram:
+    again_tip: "Calculer le calepinage de nouveau, ses réglages d'abord"
     open: "Calepinage"
-    open_tip: "Le plan de débit de ce groupe"
-    back: "‹ Liste"
-    back_tip: "Revenir à la liste des pièces"
+    open_tip: "Le calepinage de ce groupe"
+    close: "Fermer"
+    close_tip: "Revenir à la liste des pièces"
     title: "Calepinage · %{group}"
-    computing: "Calcul du plan"
+    computing: "Calcul du calepinage"
     no_stock: "Aucun format ni chute à débiter : donner des formats au matériau"
     pending: "Les dimensions des pièces sont en cours de calcul"
     not_cut: "Ce groupe ne se débite pas d'un stock"
-    failed: "Pas de plan : %{error}"
+    failed: "Pas de calepinage : %{error}"
     sheet: "Panneau"
     bar: "Barre"
     offcut: "Chute"
@@ -912,6 +981,29 @@ parts_list:
     kept: "Chutes gardées"
     cuts: "Coupes"
     cost: "Coût"
+    pieces: "Pièces"
+    stock: "Stock"
+    format: "Format"
+    available: "Disponibles"
+    used: "Utilisés"
+    left: "Restants"
+    result: "Résultat"
+    unplaced: "Pièces non placées"
+    reason: "Raison"
+    too_large: "Plus grande que tous les formats"
+    out_of_stock: "Stock épuisé"
+    sheets: "%{count} panneau"
+    sheets_plural: "%{count} panneaux"
+    bars: "%{count} barre"
+    bars_plural: "%{count} barres"
+    # A saw cut hovered on a diagram: what it is, where from the origin, how long.
+    cut_trim: "Coupe de rive"
+    cut_first: "Première coupe"
+    cut_stage: "Coupe · niveau %{stage}"
+    cut: "Coupe"
+    cut_at: "Position"
+    cut_length: "Longueur"
+    cut_kerf: "Trait de scie"
   summary_total: "Total"
   summary_column:
     group: "Matériau / Dimensions"
@@ -925,6 +1017,7 @@ parts_list:
     title: "%{material} / %{dim}"
     hide_tip: "Masquer le groupe"
     go_tip: "Aller au groupe"
+    edit_tip: "Modifier la matière « %{material} »"
     show_tip: "Afficher le groupe"
     off_tip: "Dimension non standard"
     bought: "Articles achetés"
@@ -942,6 +1035,8 @@ search:
 
 panel:
   entity_info:
+    # A part's or an assembly's box (docs/decisions/0069-resource-editors-in-modal-boxes.md).
+    edit: "Modifier"
     # A round's or a chamfer's edges, picked again (docs/tools/rounds.md).
     blend_edges: "Choisir les arêtes"
     blend_edges_tip: "Ouvrir le nœud et choisir à nouveau ses arêtes sur ses enfants"
@@ -989,9 +1084,9 @@ panel:
     sheets: "Feuilles"
     values: "Valeurs"
     type_image: "Image"
-    # A body of the open part (docs/model/bodies.md), or a group of its bodies.
+    # A body of the open part (docs/model/bodies.md), or a composition of its bodies.
     type_body: "Corps"
-    type_group: "Groupe de corps"
+    type_composition: "Composition de corps"
     # A body's profile, edited (the tool « Profil »): its body, its corners.
     type_profile: "Profil"
     body: "Corps"
@@ -1052,6 +1147,7 @@ panel:
     count_tip_plural: "%{count} exemplaires dans le modèle"
     select: "Sélectionner les exemplaires"
     replace: "Remplacer la sélection"
+    edit: "Modifier"
     rename: "Renommer"
     delete: "Supprimer"
     delete_tip: "Supprimer ce composant et tous ses exemplaires"
@@ -1113,6 +1209,7 @@ panel:
     color_locked_tip: "Couleur moyenne de l'image, celle des vues sans texture : retirer l'image pour la modifier"
     texture: "Texture"
     texture_add: "Ajouter"
+    texture_drop: "Déposer l'image"
     texture_width: "Largeur"
     texture_height: "Hauteur"
     paint: "Peindre"
@@ -1135,8 +1232,6 @@ panel:
     delete_tip: "Supprimer (ce qui en est peint ne l'est plus)"
     texture_tip: "Choisir une image de texture (PNG, JPEG), à la place de la couleur"
     texture_change_tip: "Changer l'image de la texture"
-    texture_width_tip: "Largeur réelle de l'image, le long du fil"
-    texture_height_tip: "Hauteur réelle de l'image"
     texture_rotate_tip: "Tourner d'un quart de tour : le fil dans l'autre sens"
     # A coat's blend (docs/decisions/0057): laid over what is under, or tinting it.
     blend: "Mode"
@@ -1151,6 +1246,7 @@ panel:
     coat_up_tip: "Monter d'un cran"
     coat_down_tip: "Descendre d'un cran"
     # An item's family (docs/decisions/0057-materials-on-the-definition-typed-sources.md).
+    edit: "Modifier"
     family:
       material: "Matériau"
       covering: "Revêtement"
@@ -1162,12 +1258,9 @@ panel:
     thickness: "Épaisseur"
     thickness_tip: "Son épaisseur unique : deux épaisseurs font deux matières"
     formats: "Formats"
-    formats_tip: "Longueur x largeur, séparés par ; (2440 x 1220; 2500 x 1250)"
     sections: "Sections"
-    sections_tip: "Largeur x épaisseur, séparées par ; (45 x 70; 45 x 90)"
     lengths: "Longueurs"
     widths: "Largeurs"
-    lengths_tip: "Dimensions standard, séparées par ; (18; 22)"
     allowance_length: "Surcote longueur"
     allowance_width: "Surcote largeur"
     allowance_thickness: "Surcote épaisseur"
@@ -1177,13 +1270,10 @@ panel:
     directed_tip: "Ses pièces ont un sens le long de leur longueur : le fil du bois, un décor"
     prices: "Prix"
     densities: "Masse volumique"
-    rate_default: "Par défaut"
-    rate_add: "Ajouter"
     rate_remove_tip: "Retirer cette valeur"
     per:
       board_foot: "pmp"
       piece: "pièce"
-    defaults: "Valeurs par défaut"
     kind:
       coat: "Couche"
       sequence: "Séquence"
@@ -1217,12 +1307,12 @@ panel:
     # A part in several pieces (docs/model/bodies.md).
     pieces: "Pièce en %{count} morceaux : à corriger"
     empty_part: "Pièce vide : à corriger"
-    # A group of bodies failed in its part (docs/model/bodies.md#empty-parts).
-    empty_group: "Groupe vide : à corriger"
-    failed_group: "Groupe en échec : à corriger"
-    # A part or group holding a body failed, at any depth.
+    # A composition of bodies failed in its part (docs/model/bodies.md#empty-parts).
+    empty_composition: "Composition vide : à corriger"
+    failed_composition: "Composition en échec : à corriger"
+    # A part or composition holding a body failed, at any depth.
     failed_inside_part: "Un corps de cette pièce est en échec : à corriger"
-    failed_inside_group: "Un corps de ce groupe est en échec : à corriger"
+    failed_inside_composition: "Un corps de cette composition est en échec : à corriger"
     error_inside_assembly: "Une pièce de cet assemblage est en erreur : à corriger"
     # Linked bodies (decision 0055): a source off its seat, a machining that lost its link.
     link_off: "Cette pièce n'est plus dans son usinage lié. Clic droit pour la replacer"
@@ -1303,14 +1393,14 @@ notice:
   export_failed: "Export de %{file} impossible"
   # What the SketchUp release chosen could not hold, left out of the file (the writer's notes under it).
   export_notes: "%{file} : certains éléments ne tiennent pas dans cette version de SketchUp"
-  # A creation tool made a part, « Créer un assemblage » an assembly or a group of bodies,
+  # A creation tool made a part, « Grouper » an assembly or a composition of bodies,
   # « Rendre unique » a definition of its own (docs/tools/quick-tools.md); the toast's button names it.
   part_created: "Nouvelle pièce créée : %{name}"
   assembly_created: "Nouvel assemblage créé : %{name}"
-  group_created: "Nouveau groupe créé : %{name}"
+  composition_created: "Nouvelle composition créée : %{name}"
   part_made_unique: "Pièce rendue unique : %{name}"
   assembly_made_unique: "Assemblage rendu unique : %{name}"
-  group_made_unique: "Groupe rendu unique : %{name}"
+  composition_made_unique: "Composition rendue unique : %{name}"
   body_made_unique: "Corps rendu unique : %{name}"
   # Several made unique at once: no button.
   many_made_unique: "%{count} éléments rendus uniques"
@@ -1350,7 +1440,7 @@ imprint:
 naming:
   title_part: "Nom de la pièce"
   title_assembly: "Nom de l'assemblage"
-  title_group: "Nom du groupe"
+  title_composition: "Nom de la composition"
   title_body: "Nom du corps"
   ok: "OK"
   cancel: "Annuler"
@@ -1379,11 +1469,11 @@ status:
   busy: "Un calcul est déjà en cours"
   op_failed: "%{op} : %{error}"
   unexpected_reply: "réponse inattendue du noyau"
-  nothing_to_group: "Sélectionner d'abord ce qu'il faut regrouper"
+  nothing_to_group: "Sélectionner d'abord ce qu'il faut grouper"
   # « Sélectionner les exemplaires » of a component placed nowhere under the context (docs/ui/components-library.md).
   no_occurrence_here: "Aucun exemplaire de ce composant ici"
-  # « Créer un assemblage » under « Pièces » (docs/tools/selection.md).
-  group_one_assembly: "Les éléments à regrouper doivent être dans un même assemblage"
+  # « Grouper » under « Pièces » (docs/tools/selection.md).
+  group_one_assembly: "Les éléments à grouper doivent être dans un même assemblage"
   no_guides: "Aucun guide ici"
   # Typing a count after a copy, when the copy was undone or replaced since.
   copy_not_last: "Le dernier pas n'est plus cette copie"
@@ -1936,7 +2026,7 @@ infer:
 operation:
   # A component given new axes (decision 0054).
   change_axes: "Changer les axes"
-  # A body or group moved (copied) to another level of the tree (decision 0044).
+  # A body or composition moved (copied) to another level of the tree (decision 0044).
   move_bodies_to: "Changer de niveau"
   copy_bodies_to: "Copier à un autre niveau"
   # Parts put into a part, as its bodies (decision 0044).
@@ -1965,9 +2055,9 @@ operation:
   unlink: "Rompre le lien"
   remove_linked: "Retirer les usinages"
   set_clearance: "Régler l'empreinte"
-  # Bodies grouped, a group flattened (docs/model/bodies.md#body-groups).
-  group: "Grouper"
-  ungroup: "$t(common.explode)"
+  # Bodies grouped into a composition, a composition ungrouped (docs/model/bodies.md#body-groups).
+  group: "$t(common.group)"
+  ungroup: "$t(common.ungroup)"
   add_guide: "Guide"
   transform: "$t(common.move)"
   duplicate: "$t(common.copy)"
@@ -1977,8 +2067,6 @@ operation:
   distribute: "Répartir"
   delete: "$t(common.erase)"
   rename: "Renommer"
-  make_assembly: "$t(common.make_assembly)"
-  explode: "$t(common.explode)"
   make_unique: "$t(common.make_unique)"
   place: "Placer"
   replace: "Remplacer"
@@ -2002,8 +2090,6 @@ operation:
   set_presentation: "Modifier la présentation"
   set_dim_text: "Modifier le texte des cotes"
   delete_presentation: "Supprimer la présentation"
-  make_composition: "Créer une composition"
-  explode_occurrence: "Éclater"
   make_occurrence_unique: "Rendre unique"
   rename_composition: "Renommer la composition"
   delete_composition: "Supprimer la composition"
@@ -2024,6 +2110,7 @@ operation:
   stretch: "Étirer"
   stretch_behavior: "Plans de coupe"
   set_source: "Provenance"
+  set_component_notes: "Description"
   set_profile: "Modifier le profil"
   round: "Arrondir"
   chamfer: "Chanfreiner"
@@ -2053,11 +2140,11 @@ default_name:
   # Every part a drawing tool makes, whatever its shape.
   part: "$t(common.part)"
   # A part's body definitions, by their nature: a profile extruded, a profile turned, a free
-  # shape, a group of bodies.
+  # shape, a composition of bodies.
   extrusion: "Extrusion"
   revolution: "Révolution"
   solid: "Solide"
-  group: "Groupe"
+  composition: "Composition"
   # A body node rounding or chamfering edges of its children (docs/decisions/0042).
   round: "Arrondi"
   chamfer: "Chanfrein"
@@ -2114,7 +2201,7 @@ property:
 warning:
   # Pasted or imported properties whose key is defined otherwise here (%{keys}: « old → new », …).
   props_renamed: "propriétés renommées, définies autrement ici : %{keys}"
-  # Bodies moved in the tree (decision 0044): the shared groups made their own on the way.
+  # Bodies moved in the tree (decision 0044): the shared compositions made their own on the way.
   made_unique: "rendu unique : %{names}"
   # … and the body nodes whose edges were on a body that left them (now in error).
   nodes_lost_edges: "arêtes perdues : %{names}"
@@ -2156,7 +2243,7 @@ error:
     root_source: "le modèle n'a pas de provenance : ses pièces en ont une"
     name_taken: "une autre pièce ou un autre assemblage porte ce nom"
     empty_assembly: "rien à mettre dans l'assemblage"
-    not_exploded: "seul un assemblage ou un groupe s'éclate"
+    not_ungrouped: "seul un assemblage ou une composition se dégroupe"
     root_placed: "le modèle ne se place pas"
     root_deleted: "le modèle ne se supprime pas"
     self_boolean: "une pièce ne se combine pas avec elle-même"
@@ -2168,10 +2255,10 @@ error:
     bad_material_spec: "une dimension standard doit être positive, une surcote ne peut pas être négative"
     finish_texture: "une finition n'a pas de texture, seulement une couleur"
     no_bodies: "aucun corps désigné"
-    ungroup_negative: "un usinage composé qui épargne de la matière ne s'éclate pas"
+    ungroup_negative: "un usinage composé qui épargne de la matière ne se dégroupe pas"
     flatten_failed: "une forme en échec ou vide ne s'aplatit pas : à corriger d'abord"
-    # Grouping several intersections, or ungrouping an intersection group of several bodies: the shape would change.
-    intersects_regrouped: "des intersections ne se groupent ni ne s'éclatent ensemble : chacune limite la pièce, la forme changerait"
+    # Grouping several intersections, or ungrouping an intersection composition of several bodies: the shape would change.
+    intersects_regrouped: "des intersections ne se groupent ni ne se dégroupent ensemble : chacune limite la pièce, la forme changerait"
     # Linked bodies (decision 0055).
     bad_link: "lien impossible : il relie deux pièces placées"
     linked_body: "usinage lié : il suit sa pièce source. Modifiez cette pièce ou rompez le lien"
@@ -2198,7 +2285,7 @@ error:
     composition_loop: "une composition ne peut pas se contenir elle-même"
     nothing_to_paste: "rien à coller : les vues et les cotes restent dans leur document"
     split_view: "une vue, ses projections et ses cotes restent ensemble"
-    turned_occurrence: "un exemplaire tourné ne s'éclate pas : ses textes, rectangles, images ou vues ne tournent pas"
+    turned_occurrence: "un exemplaire tourné ne se dégroupe pas : ses textes, rectangles, images ou vues ne tournent pas"
     blend_lost: "%{count} arête n'existe plus"
     blend_lost_plural: "%{count} arêtes n'existent plus"
     blend_no_edge: "aucune arête à cet endroit"
@@ -2294,7 +2381,7 @@ gallery:
     tab_cut: "Coupe"
     tab_stock: "Stock"
     kerf: "Trait de scie"
-    stages: "Étages"
+    stages: "Niveaux"
     action_open: "Ouvrir la boîte"
     label: "Libellé"
     long: "Un libellé bien trop long pour sa place"
@@ -2323,6 +2410,9 @@ gallery:
     turned: "Texte tourné"
     card: "Une carte"
     section: "Une section"
+    slide: "Une face par-dessus"
+    slide_open: "Ouvrir"
+    slide_back: "Retour"
 
 # The user guide as a web site, around its pages (apps/guide-site, docs/guide.md#on-the-web).
 guide_site:
@@ -2331,6 +2421,9 @@ guide_site:
   home: "Accueil"
   open_app: "Ouvrir Skraft"
   description: "Le guide de Skraft, le modeleur 3D sur de vrais solides"
+  # The footer's links (skraft.app beside them, as it is).
+  source: "Code source"
+  license: "Licence GPL v3"
   # The contents' parts beside the workspaces (guide/README.md).
   part:
     start: "Premiers pas"
@@ -2367,15 +2460,13 @@ action_box:
   cancel: "Annuler"
 cutting:
   title: "Calepinage"
-  run: "Calculer"
-  edit_material: "Modifier la matière"
   bad_value: "Une valeur ne peut pas être lue"
   tab:
     material: "Matériau"
     config: "Configuration"
   section:
     saw: "Scie"
-    plan: "Plan"
+    display: "Affichage"
   # The sizes the group is cut from: the material's, then the shelf's.
   stock:
     sheets: "Panneaux standards"
@@ -2395,26 +2486,46 @@ cutting:
   problem:
     label: "Type"
     guillotine: "Guillotine"
-    guillotine_tip: "Des rectangles sur des panneaux, chaque coupe traversant la pièce, par étages"
+    guillotine_tip: "Des rectangles sur des panneaux, chaque coupe traversant la pièce, par niveaux"
+    rectangle: "Rectangle"
+    rectangle_tip: "Des rectangles posés librement sur des panneaux, sans coupe traversante : une CNC, un laser"
     bars: "Barre"
     bars_tip: "Des longueurs sur des barres : un profilé, ou un panneau débité en bandes"
     cannot: "Cette matière ne se coupe pas ainsi"
-  kerf: "Trait de scie"
-  trim: "Rognage"
-  stages: "Étages"
+  spacing: "Espacement"
+  margin: "Marge"
+  stages: "Niveaux"
   stages_tip: "Combien de fois une pièce passe sous la scie, en tournant à chaque fois"
-  stages_2: "2 étages"
-  stages_3: "3 étages"
+  stages_2: "2 niveaux"
+  stages_3: "3 niveaux"
   stages_any: "Illimité"
   first_cuts: "Premières coupes"
   first_any: "Indifférent"
-  first_any_tip: "Dans le sens qui donne le meilleur plan"
-  first_across_length: "En travers de la longueur"
-  first_across_length_tip: "Les premières coupes traversent la longueur du panneau"
-  first_across_width: "En travers de la largeur"
-  first_across_width_tip: "Les premières coupes traversent la largeur du panneau"
+  first_any_tip: "Dans le sens qui donne le meilleur calepinage"
+  first_horizontal: "Horizontales"
+  first_horizontal_tip: "Les premières coupes suivent la longueur du panneau : des bandes aussi longues que lui"
+  first_vertical: "Verticales"
+  first_vertical_tip: "Les premières coupes suivent la largeur du panneau : des bandes aussi larges que lui"
+  stage_order: "Tri des niveaux"
+  stage_order_size: "Par taille décroissante"
+  stage_order_size_tip: "À chaque niveau, les bandes et les pièces les plus grandes d'abord, mesurées par leurs pièces, les chutes à la fin"
+  stage_order_density: "Par densité décroissante"
+  stage_order_density_tip: "À chaque niveau, les bandes les plus remplies d'abord, les chutes à la fin"
+  # The corner the diagram is measured and drawn from (a bar's: its end).
+  origin: "Origine"
+  origin_top_left: "En haut à gauche"
+  origin_bottom_left: "En bas à gauche"
+  origin_top_right: "En haut à droite"
+  origin_bottom_right: "En bas à droite"
+  origin_left: "À gauche"
+  origin_right: "À droite"
+  highlight: "Mise en évidence"
+  highlight_none: "Aucune"
+  highlight_none_tip: "Les coupes s'éclairent au survol"
+  highlight_first: "Premières coupes"
+  highlight_first_tip: "Les coupes du premier niveau restent éclairées"
   keep: "Chutes gardées"
-  keep_tip: "À coût égal, le plan qui laisse les plus grandes chutes"
+  keep_tip: "À coût égal, le calepinage qui laisse les plus grandes chutes"
   keep_all: "Toutes"
   keep_at_least: "Au moins"
   keep_none: "Aucune"

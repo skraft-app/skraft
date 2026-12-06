@@ -3310,7 +3310,7 @@ dependencies = [
 
 [[package]]
 name = "skraft"
-version = "0.0.9"
+version = "0.0.12"
 dependencies = [
  "console_error_panic_hook",
  "dirs",
@@ -3334,6 +3334,7 @@ dependencies = [
  "raw-window-handle",
  "resvg",
  "rfd",
+ "rmp-serde",
  "rustls",
  "rustls-native-certs",
  "serde",
@@ -3342,8 +3343,10 @@ dependencies = [
  "skraft-guide",
  "skraft-i18n",
  "skraft-kernel",
+ "skraft-mcp",
  "skraft-model",
  "skraft-packing",
+ "skraft-packing-worker",
  "skraft-render",
  "skraft-theme",
  "skraft-tools",
@@ -3360,11 +3363,13 @@ dependencies = [
 
 [[package]]
 name = "skraft-control"
-version = "0.0.9"
+version = "0.0.12"
 dependencies = [
+ "base64 0.22.1",
  "dirs",
  "getrandom 0.4.3",
  "glam",
+ "image",
  "schemars",
  "serde",
  "serde_json",
@@ -3375,7 +3380,7 @@ dependencies = [
 
 [[package]]
 name = "skraft-guide"
-version = "0.0.9"
+version = "0.0.12"
 dependencies = [
  "blake3",
  "glam",
@@ -3392,7 +3397,7 @@ dependencies = [
 
 [[package]]
 name = "skraft-guide-site"
-version = "0.0.9"
+version = "0.0.12"
 dependencies = [
  "pulldown-cmark",
  "skraft-i18n",
@@ -3400,14 +3405,14 @@ dependencies = [
 
 [[package]]
 name = "skraft-i18n"
-version = "0.0.9"
+version = "0.0.12"
 dependencies = [
  "rust-i18n",
 ]
 
 [[package]]
 name = "skraft-import"
-version = "0.0.9"
+version = "0.0.12"
 dependencies = [
  "glam",
  "skraft-kernel",
@@ -3416,7 +3421,7 @@ dependencies = [
 
 [[package]]
 name = "skraft-kernel"
-version = "0.0.9"
+version = "0.0.12"
 dependencies = [
  "flate2",
  "glam",
@@ -3436,7 +3441,7 @@ dependencies = [
 
 [[package]]
 name = "skraft-kernel-worker"
-version = "0.0.9"
+version = "0.0.12"
 dependencies = [
  "js-sys",
  "skraft-kernel",
@@ -3446,8 +3451,9 @@ dependencies = [
 
 [[package]]
 name = "skraft-mcp"
-version = "0.0.9"
+version = "0.0.12"
 dependencies = [
+ "dirs",
  "glam",
  "serde_json",
  "skraft-control",
@@ -3458,7 +3464,7 @@ dependencies = [
 
 [[package]]
 name = "skraft-model"
-version = "0.0.9"
+version = "0.0.12"
 dependencies = [
  "base64 0.22.1",
  "blake3",
@@ -3476,12 +3482,26 @@ dependencies = [
 
 [[package]]
 name = "skraft-packing"
-version = "0.1.0"
-source = "git+https://github.com/skraft-app/skraft-packing?rev=af0f0a093a5e740c99779d4064ee1615c093990f#af0f0a093a5e740c99779d4064ee1615c093990f"
+version = "0.0.5"
+source = "git+https://github.com/skraft-app/skraft-packing?rev=0ef59726b56ce9a6685d25095665df769a1d4ea8#0ef59726b56ce9a6685d25095665df769a1d4ea8"
+dependencies = [
+ "serde",
+]
+
+[[package]]
+name = "skraft-packing-worker"
+version = "0.0.12"
+dependencies = [
+ "rmp-serde",
+ "serde",
+ "skraft-packing",
+ "wasm-bindgen",
+ "web-sys",
+]
 
 [[package]]
 name = "skraft-render"
-version = "0.0.9"
+version = "0.0.12"
 dependencies = [
  "bytemuck",
  "glam",
@@ -3493,16 +3513,17 @@ dependencies = [
 
 [[package]]
 name = "skraft-theme"
-version = "0.0.9"
+version = "0.0.12"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "skraft-tools"
-version = "0.0.9"
+version = "0.0.12"
 dependencies = [
  "glam",
+ "image",
  "pollster",
  "serde",
  "serde_json",

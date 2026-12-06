@@ -119,7 +119,7 @@ pub(crate) fn dim_text(dim: StdDim, units: &Units) -> Option<String> {
 /// The columns a block may have, in their order.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Column {
-    /// The row's letter on the plans (decision 0066).
+    /// The row's letter on the diagrams (decision 0066).
     Number,
     #[default]
     Name,
@@ -229,22 +229,25 @@ pub struct PartsListState {
     pub sort: Sort,
     hidden: FastSet<egui::Id>,
     scroll_to: Option<egui::Id>,
-    groups: Option<(u64, Sort, Vec<Group>)>,
-    /// The group whose cutting plan slides over the list, and the plans computed
+    /// The groups at a revision, a sort and a selection ([`selection_key`]), and whether they
+    /// are the selection's only.
+    groups: Option<(u64, Sort, u64, Vec<Group>)>,
+    filtered: bool,
+    /// The group whose cutting diagram slides over the list, and the solutions computed
     /// (docs/decisions/0066-cutting-plans-in-the-parts-list.md).
     slide: Option<egui::Id>,
-    /// The group whose plan is drawn while it slides out, back to the list.
+    /// The group whose diagram is drawn while it slides out, back to the list.
     shown: Option<egui::Id>,
-    /// The plan to show once the list is drawn again: the group of this material at this
+    /// The diagram to show once the list is drawn again: the group of this material at this
     /// dimension, its box just run.
     asked: Option<(skraft_model::Id, skraft_model::StdDim)>,
-    plans: super::plan::Plans,
+    solutions: super::diagram::Solutions,
 }
 
 impl PartsListState {
-    /// Shows the plan of the group of `material` at `dim` (its box run): it slides in, or is
+    /// Shows the diagram of the group of `material` at `dim` (its box run): it slides in, or is
     /// computed again in place.
-    pub fn show_plan(&mut self, material: skraft_model::Id, dim: skraft_model::StdDim) {
+    pub fn show_diagram(&mut self, material: skraft_model::Id, dim: skraft_model::StdDim) {
         self.asked = Some((material, dim));
     }
 
@@ -256,35 +259,67 @@ impl PartsListState {
 
     fn groups(&mut self, editor: &Editor) -> &[Group] {
         let revision = editor.history().revision();
-        let fresh = self.groups.as_ref().is_some_and(|(r, s, groups)| {
-            *r == revision && *s == self.sort && groups.iter().flat_map(|g| &g.rows).all(|r| r.dims.is_some())
+        let selected = selection_key(editor);
+        let fresh = self.groups.as_ref().is_some_and(|(r, s, k, groups)| {
+            *r == revision && *s == self.sort && *k == selected && groups.iter().flat_map(|g| &g.rows).all(|r| r.dims.is_some())
         });
         if !fresh {
             let scene = editor.scene();
             let doc = editor.document();
-            let rows = rows(doc, |shape| scene.bounds_of(shape).or_else(|| shape.vertex_bounds()));
+            let mut rows = rows(doc, |shape| scene.bounds_of(shape).or_else(|| shape.vertex_bounds()));
+            // The selection's parts only, as OpenCutList's list of a selection: each row its
+            // occurrences selected; a selection holding none, the whole model.
+            let chosen: Vec<Row> = rows
+                .iter()
+                .filter_map(|r| {
+                    let paths: Vec<EntityPath> = r.paths.iter().filter(|p| selected_path(editor, p)).cloned().collect();
+                    (!paths.is_empty()).then(|| Row { paths, ..r.clone() })
+                })
+                .collect();
+            self.filtered = !chosen.is_empty();
+            if self.filtered {
+                rows = chosen;
+            }
             let mut groups = groups(doc, rows, tolerance(&doc.settings().units));
             sort_groups(&mut groups);
             for g in &mut groups {
                 sort(&mut g.rows, self.sort);
             }
-            self.groups = Some((revision, self.sort, groups));
+            self.groups = Some((revision, self.sort, selected, groups));
         }
-        self.groups.as_ref().map_or(&[], |(_, _, groups)| groups)
+        self.groups.as_ref().map_or(&[], |(_, _, _, groups)| groups)
     }
 }
 
-/// Is any of `row`'s occurrences selected: picked at any depth, or under an occurrence
-/// selected in the context edited?
-fn lit(editor: &Editor, row: &Row) -> bool {
+/// Is the occurrence `p` (from the root) selected: picked at any depth, itself or an assembly
+/// above it, or under an occurrence selected in the context edited?
+fn selected_path(editor: &Editor, p: &EntityPath) -> bool {
     let context = editor.context();
     let (selection, deep) = (editor.selection(), editor.deep_selection());
     // The occurrence of the context's assembly a part is placed under: the next one of its
     // chain after the context's.
-    let under = |p: &EntityPath| p.occurrences.starts_with(context).then(|| p.occurrences.get(context.len()).copied().unwrap_or(p.entity));
-    row.paths.iter().any(|p| {
-        deep.iter().any(|d| d.occurrences == p.occurrences && d.entity == p.entity) || under(p).is_some_and(|id| selection.contains(&id))
-    })
+    let under = p.occurrences.starts_with(context).then(|| p.occurrences.get(context.len()).copied().unwrap_or(p.entity));
+    deep.iter().any(|d| leads_to(d, p)) || under.is_some_and(|id| selection.contains(&id))
+}
+
+/// Does the path `d` lead to `p`: `p` itself, or an assembly above it (a level of its path
+/// picked in the tree drop-up)?
+fn leads_to(d: &EntityPath, p: &EntityPath) -> bool {
+    let chain = |e: &EntityPath| e.occurrences.iter().copied().chain([e.entity]).collect::<Vec<_>>();
+    chain(p).starts_with(&chain(d))
+}
+
+/// What the list's filter depends on: the context, the selection in it and at any depth.
+fn selection_key(editor: &Editor) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::hash::DefaultHasher::new();
+    editor.context().hash(&mut h);
+    editor.selection().hash(&mut h);
+    for d in editor.deep_selection() {
+        d.occurrences.hash(&mut h);
+        d.entity.hash(&mut h);
+    }
+    h.finish()
 }
 
 const ROW_HEIGHT: f32 = 22.0;
@@ -296,6 +331,8 @@ const QUANTITY_WIDTH: f32 = 56.0;
 /// The « N° » column: a letter or two.
 const NUMBER_WIDTH: f32 = 40.0;
 const NAME_WIDTH: f32 = 120.0;
+/// The room of a summary row's mini-tools: to its block, its material's box, its eye.
+const MINI_TOOLS: f32 = 3.0 * MINI_SIDE + 2.0 * MINI_GAP + 8.0;
 /// The room between a number and its column's right border (points).
 const CELL_PAD: f32 = 4.0;
 
@@ -308,15 +345,30 @@ fn title(g: &Group, units: &Units) -> (String, Option<String>) {
     }
 }
 
-/// The eye that hides a group or shows it again, published as `handle`.
-fn eye(ui: &mut egui::Ui, key: egui::Id, hidden: &mut FastSet<egui::Id>, handle: String) {
+/// A row's mini-tools' side and the room between them (points): close together, as
+/// OpenCutList's.
+const MINI_SIDE: f32 = 16.0;
+const MINI_GAP: f32 = 2.0;
+
+/// A mini-tool's look: a summary row's (`Some`, lit while its row is hovered), else plain.
+fn mini_look(row: Option<bool>) -> crate::kit::widgets::Look {
+    match row {
+        Some(hot) => crate::kit::widgets::Look::Mini { hot },
+        None => crate::kit::widgets::Look::Plain,
+    }
+}
+
+/// The eye that hides a group or shows it again, published as `handle`; a row's mini-tool
+/// when `row` is given ([`mini_look`]).
+fn eye(ui: &mut egui::Ui, key: egui::Id, hidden: &mut FastSet<egui::Id>, handle: String, row: Option<bool>) {
     let shown = !hidden.contains(&key);
     let (icon, tip) = if shown {
         (crate::kit::icons::EYE, t!("parts_list.group.hide_tip"))
     } else {
         (crate::kit::icons::EYE_OFF, t!("parts_list.group.show_tip"))
     };
-    let r = crate::kit::widgets::IconButton::new(icon, 18.0, 14.0).show(ui).tip(tip);
+    let side = if row.is_some() { MINI_SIDE } else { 18.0 };
+    let r = crate::kit::widgets::IconButton::new(icon, side, 14.0).look(mini_look(row)).show(ui).tip(tip);
     crate::kit::handles::publish(|| handle, r.rect);
     if r.clicked() {
         if shown {
@@ -327,10 +379,92 @@ fn eye(ui: &mut egui::Ui, key: egui::Id, hidden: &mut FastSet<egui::Id>, handle:
     }
 }
 
+/// The pencil that opens the box of a group's material, published as `handle`; none for a
+/// group without one (docs/decisions/0069-resource-editors-in-modal-boxes.md). A row's
+/// mini-tool when `row` is given ([`mini_look`]).
+pub(crate) fn edit(ui: &mut egui::Ui, g: &Group, handle: String, row: Option<bool>, actions: &mut Vec<Action>) {
+    let GroupKind::Material { material, name, .. } = &g.kind else { return };
+    let side = if row.is_some() { MINI_SIDE } else { 18.0 };
+    let r = crate::kit::widgets::IconButton::new(crate::kit::icons::EDIT, side, 14.0)
+        .look(mini_look(row))
+        .show(ui)
+        .tip(format!("{}…", t!("parts_list.group.edit_tip", material = name)));
+    crate::kit::handles::publish(|| handle, r.rect);
+    if r.clicked() {
+        actions.push(Action::EditMaterial(*material));
+    }
+}
+
+impl PartsListState {
+    /// Whether a group's diagram is open over the list (decision 0068): the one whose box was just
+    /// run, else the one open. Its group is drawn until it has slid out ([`Self::diagram_closed`]).
+    pub fn diagram_open(&mut self, editor: &Editor) -> bool {
+        if let Some((material, dim)) = self.asked.take()
+            && let Some(key) = self.group_of(editor, material, dim)
+        {
+            self.slide = Some(key);
+        }
+        if self.slide.is_some() {
+            self.shown = self.slide;
+        }
+        self.slide.is_some()
+    }
+
+    /// The diagram has slid out: the list is drawn alone.
+    pub fn diagram_closed(&mut self) {
+        self.shown = None;
+    }
+
+    /// The group whose diagram is drawn; None when it is gone (its parts changed): back to the
+    /// list.
+    fn shown_group(&mut self, editor: &Editor) -> Option<Group> {
+        let key = self.shown?;
+        let group = self.groups(editor).iter().find(|g| group_key(g) == key).cloned();
+        if group.is_none() {
+            (self.slide, self.shown) = (None, None);
+        }
+        group
+    }
+
+    /// The title of the diagram's face (« Calepinage · CP Bouleau / 18 »).
+    pub fn diagram_title(&mut self, editor: &Editor) -> String {
+        let units = &editor.document().settings().units;
+        self.shown_group(editor).map_or_else(String::new, |g| super::diagram::title(&g, units))
+    }
+
+    /// The tools of the diagram's title bar, from its right end; « Fermer » closes it (it then
+    /// slides out).
+    pub fn diagram_tools(&mut self, ui: &mut egui::Ui, editor: &Editor, actions: &mut Vec<Action>) {
+        if let Some(g) = self.shown_group(editor)
+            && super::diagram::tools(ui, &g, actions)
+        {
+            self.slide = None;
+        }
+    }
+
+    /// The diagram of the group shown, under its title bar.
+    pub fn diagram(
+        &mut self,
+        ui: &mut egui::Ui,
+        editor: &Editor,
+        defaults: &skraft_model::cutting::CuttingSettings,
+        actions: &mut Vec<Action>,
+    ) {
+        let units = editor.document().settings().units.clone();
+        // A part hovered in the diagram: its occurrences marked in the view, as a row's.
+        let mut hovered = None;
+        if let Some(g) = self.shown_group(editor) {
+            super::diagram::show(ui, editor, &g, &mut self.solutions, &units, defaults, &mut self.sort, &mut hovered, actions);
+        }
+        actions.push(Action::HoverParts(hovered.unwrap_or_default()));
+    }
+}
+
 /// The parts list of the shown document, filling `ui`: the summary of its groups, then a block
 /// per group, one narrower than its columns scrolled sideways on its own. With `sideways` (a
-/// phone's, docs/ui/touch.md), the whole list as wide as its widest block, scrolled both ways.
-pub fn ui(
+/// phone's) or under a finger (docs/ui/touch.md#lists), the whole list as wide as its widest
+/// block, scrolled both ways.
+pub fn list(
     ui: &mut egui::Ui,
     editor: &Editor,
     state: &mut PartsListState,
@@ -338,105 +472,50 @@ pub fn ui(
     defaults: &skraft_model::cutting::CuttingSettings,
     actions: &mut Vec<Action>,
 ) {
-    // A group's plan slides over the list from the right, as OpenCutList's slides, and slides
-    // out back to it, the list where it was.
-    if let Some((material, dim)) = state.asked.take()
-        && let Some(key) = state.group_of(editor, material, dim)
-    {
-        state.slide = Some(key);
-    }
-    let open = state.slide.is_some();
-    if open {
-        state.shown = state.slide;
-    }
-    let t = ui.ctx().animate_bool_with_time(egui::Id::unique("parts_list_slide"), open, SLIDE_TIME);
-    if t <= 0.0 || state.shown.is_none() {
-        state.shown = None;
-        list(ui, editor, state, sideways, actions);
-        return;
-    }
-    if t >= 1.0 {
-        plan(ui, editor, state, defaults, actions);
-        return;
-    }
-    // Sliding: the list, and the plan over it, `1 - t` of the width to the right.
-    let rect = ui.available_rect_before_wrap();
-    let mut under = ui.new_child(egui::UiBuilder::new().max_rect(rect));
-    list(&mut under, editor, state, sideways, actions);
-    let over = rect.translate(vec2((1.0 - t) * rect.width(), 0.0));
-    let mut top = ui.new_child(egui::UiBuilder::new().max_rect(over));
-    top.set_clip_rect(rect.intersect(ui.clip_rect()));
-    top.painter().rect_filled(over.intersect(rect), 0.0, top.visuals().window_fill);
-    plan(&mut top, editor, state, defaults, actions);
-    ui.allocate_rect(rect, Sense::hover());
-}
-
-/// How long the plan takes to slide in or out (seconds).
-const SLIDE_TIME: f32 = 0.2;
-
-/// The plan of the group shown, in `ui`; « ‹ Liste » closes it (it then slides out).
-fn plan(
-    ui: &mut egui::Ui,
-    editor: &Editor,
-    state: &mut PartsListState,
-    defaults: &skraft_model::cutting::CuttingSettings,
-    actions: &mut Vec<Action>,
-) {
-    let units = editor.document().settings().units.clone();
-    let groups = state.groups(editor).to_vec();
-    match state.shown.and_then(|key| groups.iter().find(|g| group_key(g) == key)) {
-        Some(g) => {
-            if super::plan::show(ui, editor, g, &mut state.plans, &units, defaults, actions) {
-                state.slide = None;
-            }
-        }
-        // Its group gone (its parts changed): back to the list.
-        None => {
-            state.slide = None;
-            state.shown = None;
-        }
-    }
-}
-
-/// The list: its summary and its blocks.
-fn list(ui: &mut egui::Ui, editor: &Editor, state: &mut PartsListState, sideways: bool, actions: &mut Vec<Action>) {
     let units = editor.document().settings().units.clone();
     let mut sort = state.sort;
     let mut hidden = std::mem::take(&mut state.hidden);
     let mut scroll_to = state.scroll_to.take();
     let groups = state.groups(editor).to_vec();
+    let filtered = state.filtered;
     let mut opened = None;
+    let mut hovered: Option<Vec<EntityPath>> = None;
     let groups = groups.as_slice();
     if groups.is_empty() {
         ui.centered_and_justified(|ui| ui.weak(t!("parts_list.empty")));
         state.hidden = hidden;
         return;
     }
-    let font = egui::TextStyle::Body.resolve(ui.style());
-    let painter = ui.painter().clone();
-    let width = |text: String| painter.layout_no_wrap(text, font.clone(), egui::Color32::WHITE).size().x;
-    // The widest number at these decimals, rounded; not measured on the rows, at every frame.
-    let numbers = width(format!("{}00000,{}", skraft_model::APPROX, "0".repeat(units.decimals.max(1) as usize)));
-    // A header's room: its text and the sort's chevron.
-    let dim_width_of = |header: String| numbers.max(width(header) + 14.0).max(56.0) + 4.0 + CELL_PAD;
+    let dim_width_of = header_width(ui, &units);
     let dim_width = |c: Column| dim_width_of(c.header(&units));
     let spacing = ui.spacing().item_spacing.x;
-    // A block's least width: its columns', the band and the margins.
-    let least = |g: &Group| {
-        let columns = columns(g);
-        let dims: f32 = columns.iter().filter(|c| c.dim().is_some()).map(|c| dim_width(*c)).sum();
-        NUMBER_WIDTH + NAME_WIDTH + QUANTITY_WIDTH + dims + (columns.len() as f32 + 1.0) * spacing + 16.0
+    let least = |g: &Group| least_width(spacing, g, &dim_width);
+    // A phone's, or under a finger (docs/ui/touch.md#lists): the whole list as wide as its
+    // widest block, scrolled both ways, the drag of a finger the area's; else each block too
+    // wide scrolls on its own.
+    let sideways = sideways || crate::kit::touch::finger(ui.ctx());
+    let widest = if sideways {
+        let (kinds, extra) = summary_columns(editor, groups, &units);
+        let summary = summary_least(spacing, &kinds, &extra, &dim_width_of);
+        groups.iter().map(&least).fold(summary, f32::max)
+    } else {
+        0.0
     };
-    // A phone's (docs/ui/touch.md): the whole list as wide as its widest block, scrolled both
-    // ways, the drag of a finger the area's; else each block too wide scrolls on its own.
-    let widest = groups.iter().map(&least).fold(0.0, f32::max);
     let area = if sideways { egui::ScrollArea::both() } else { egui::ScrollArea::vertical() };
-    let area = area.id_salt("parts_list").auto_shrink(false).scroll_source(egui::scroll_area::ScrollSource::ALL);
+    let area = area.id_salt("parts_list").auto_shrink(false).scroll_source(crate::kit::touch::scroll(ui.ctx()));
+    let inner = crate::kit::style::card_scroll_bar(ui);
     area.show(ui, |ui| {
+        // The blocks scrolled sideways keep their bar within them.
+        ui.spacing_mut().scroll = inner;
         if sideways {
             ui.set_width(widest.max(ui.available_width()));
         }
-        summary(ui, editor, groups, &units, &dim_width_of, &mut hidden, &mut scroll_to);
+        // The selection's parts only: said first, as OpenCutList's list of a selection.
+        if filtered {
+            ui.label(crate::kit::style::caption(t!("parts_list.selection_only")));
+            ui.add_space(GAP / 2.0);
+        }
+        summary(ui, editor, groups, &units, &dim_width_of, &mut hidden, &mut scroll_to, actions);
         let first = groups.iter().position(|g| !hidden.contains(&group_key(g)));
         for (k, g) in groups.iter().enumerate() {
             ui.add_space(GAP);
@@ -448,16 +527,41 @@ fn list(ui: &mut egui::Ui, editor: &Editor, state: &mut PartsListState, sideways
                 ui,
                 Some(band(g.category)),
                 if dimmed { crate::kit::widgets::BlockLook::Dimmed } else { crate::kit::widgets::BlockLook::Plain },
-                |ui| block_title(ui, editor, g, k, &units, &mut hidden, &mut opened, &mut added),
+                |ui| block_title(ui, editor, g, k, &units, defaults, &mut hidden, &mut opened, &mut added),
                 |ui| {
                     let least = least(g);
                     if ui.available_width() < least {
-                        egui::ScrollArea::horizontal().id_salt(("parts_list_block_scroll", k)).show(ui, |ui| {
-                            ui.set_width(least);
-                            block_table(ui, editor, g, k, first == Some(k), &units, &dim_width, &mut sort, actions)
-                        });
+                        egui::ScrollArea::horizontal()
+                            .id_salt(("parts_list_block_scroll", k))
+                            .scroll_source(crate::kit::touch::nested_scroll(ui.ctx()))
+                            .show(ui, |ui| {
+                                ui.set_width(least);
+                                block_table(
+                                    ui,
+                                    g,
+                                    "parts_list",
+                                    Some((k, first == Some(k))),
+                                    &units,
+                                    &dim_width,
+                                    &mut sort,
+                                    &|r| r.paths.clone(),
+                                    &mut hovered,
+                                    actions,
+                                );
+                            });
                     } else {
-                        block_table(ui, editor, g, k, first == Some(k), &units, &dim_width, &mut sort, actions)
+                        block_table(
+                            ui,
+                            g,
+                            "parts_list",
+                            Some((k, first == Some(k))),
+                            &units,
+                            &dim_width,
+                            &mut sort,
+                            &|r| r.paths.clone(),
+                            &mut hovered,
+                            actions,
+                        );
                     }
                 },
             );
@@ -473,7 +577,8 @@ fn list(ui: &mut egui::Ui, editor: &Editor, state: &mut PartsListState, sideways
     state.sort = sort;
     state.hidden = hidden;
     state.scroll_to = scroll_to;
-    // « Calepinage »: its box first (decision 0067), the plan once it is run.
+    actions.push(Action::HoverParts(hovered.unwrap_or_default()));
+    // « Calepinage »: its box first (decision 0067), the diagram once it is run.
     if let Some(key) = opened
         && let Some(GroupKind::Material { material, dim, .. }) = groups.iter().find(|g| group_key(g) == key).map(|g| &g.kind)
     {
@@ -481,21 +586,20 @@ fn list(ui: &mut egui::Ui, editor: &Editor, state: &mut PartsListState, sideways
     }
 }
 
-/// The summary: a row per group, its title and at its right its mini-tools (to its block, its
-/// eye), its count, its total in its column (area, volume, length: those the groups have); a
-/// click on the row goes to its block, as its first mini-tool.
-fn summary(
-    ui: &mut egui::Ui,
-    editor: &Editor,
-    groups: &[Group],
-    units: &Units,
-    width_of: &dyn Fn(String) -> f32,
-    hidden: &mut FastSet<egui::Id>,
-    scroll_to: &mut Option<egui::Id>,
-) {
-    let heading = |ui: &mut egui::Ui| {
-        ui.label(bold(ui, &t!("parts_list.summary")));
-    };
+/// A column's width for its `header`: the widest number at the document's decimals, else the
+/// header's text and the sort's chevron.
+fn header_width(ui: &egui::Ui, units: &Units) -> impl Fn(String) -> f32 + use<> {
+    let font = egui::TextStyle::Body.resolve(ui.style());
+    let painter = ui.painter().clone();
+    let width = move |text: String| painter.layout_no_wrap(text, font.clone(), egui::Color32::WHITE).size().x;
+    // The widest number at these decimals, rounded; not measured on the rows, at every frame.
+    let numbers = width(format!("{}00000,{}", skraft_model::APPROX, "0".repeat(units.decimals.max(1) as usize)));
+    move |header: String| numbers.max(width(header) + 14.0).max(56.0) + 4.0 + CELL_PAD
+}
+
+/// The summary's columns after the group's and the quantity: the totals the groups need, each
+/// its header with its unit, then the mass and the cost when a group has them.
+fn summary_columns(editor: &Editor, groups: &[Group], units: &Units) -> (Vec<(usize, String)>, Vec<String>) {
     // The totals' columns the groups need, each its header with its unit.
     let mut kinds: Vec<(usize, String)> = Vec::new();
     for g in groups {
@@ -523,18 +627,168 @@ fn summary(
     if has_cost {
         extra.push(t!("parts_list.summary_column.cost", currency = currency));
     }
+    (kinds, extra)
+}
+
+/// The summary's least width: its columns', the margins.
+fn summary_least(spacing: f32, kinds: &[(usize, String)], extra: &[String], width_of: &dyn Fn(String) -> f32) -> f32 {
+    NAME_WIDTH
+        + MINI_TOOLS
+        + QUANTITY_WIDTH
+        + kinds.iter().map(|(_, h)| h).chain(extra).map(|h| width_of(h.clone())).sum::<f32>()
+        + (kinds.len() + extra.len() + 2) as f32 * spacing
+        + 16.0
+}
+
+/// A block's least width: its columns', the band and the margins.
+fn least_width(spacing: f32, g: &Group, dim_width: &dyn Fn(Column) -> f32) -> f32 {
+    let columns = columns(g);
+    let dims: f32 = columns.iter().filter(|c| c.dim().is_some()).map(|c| dim_width(*c)).sum();
+    NUMBER_WIDTH + NAME_WIDTH + QUANTITY_WIDTH + dims + (columns.len() as f32 + 1.0) * spacing + 16.0
+}
+
+/// A cutting diagram's sheet or bar's parts (docs/ui/parts-list.md#a-groups-cutting-diagram):
+/// a block as a group's, under `title`, `g`'s rows (their quantities on it), sorted as the
+/// list's, a row hovered marking `marks` of it in the view; the component of the row hovered.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn pieces_block(
+    ui: &mut egui::Ui,
+    g: &Group,
+    title: &str,
+    units: &Units,
+    sort: &mut Sort,
+    marks: &dyn Fn(&Row) -> Vec<EntityPath>,
+    hovered: &mut Option<Vec<EntityPath>>,
+    actions: &mut Vec<Action>,
+) -> Option<skraft_model::Id> {
+    let dim_width_of = header_width(ui, units);
+    let dim_width = |c: Column| dim_width_of(c.header(units));
+    let least = least_width(ui.spacing().item_spacing.x, g, &dim_width);
+    let mut lit = None;
+    let heading = |ui: &mut egui::Ui| {
+        ui.label(bold(ui, title));
+    };
+    // Under a finger the diagram's area scrolls both ways (docs/ui/touch.md#lists): the block as
+    // wide as its columns, scrolled with it.
+    let finger = crate::kit::touch::finger(ui.ctx());
+    if finger && ui.available_width() < least {
+        ui.set_min_width(least);
+    }
+    let body = |ui: &mut egui::Ui| {
+        let handles = "parts_list_diagram";
+        if ui.available_width() < least {
+            egui::ScrollArea::horizontal()
+                .id_salt("parts_list_diagram_pieces_scroll")
+                .scroll_source(crate::kit::touch::nested_scroll(ui.ctx()))
+                .show(ui, |ui| {
+                    ui.set_width(least);
+                    lit = block_table(ui, g, handles, None, units, &dim_width, sort, marks, hovered, actions);
+                });
+        } else {
+            lit = block_table(ui, g, handles, None, units, &dim_width, sort, marks, hovered, actions);
+        }
+    };
+    // No category's band: the diagram's group says it.
+    let r = crate::kit::widgets::band_block(ui, None, crate::kit::widgets::BlockLook::Plain, heading, body);
+    crate::kit::handles::publish(|| "parts_list_diagram_pieces".to_owned(), r.rect);
+    lit
+}
+
+/// A cell of a [`text_table`]: its text, faint or not.
+pub(super) struct Cell {
+    pub text: String,
+    pub weak: bool,
+}
+
+/// A table of texts drawn as a block's (its borders, its headers; none when they are all
+/// empty), its first column the remainder, the others as wide as their header, a number or
+/// their widest text, right-aligned.
+pub(super) fn text_table(ui: &mut egui::Ui, salt: &str, units: &Units, headers: &[String], rows: &[Vec<Cell>]) {
+    let width_of = header_width(ui, units);
+    let font = egui::TextStyle::Body.resolve(ui.style());
+    let painter = ui.painter().clone();
+    let measure = |t: &str| painter.layout_no_wrap(t.to_owned(), font.clone(), egui::Color32::WHITE).size().x;
+    let clip = ui.clip_rect();
+    let last = headers.len().saturating_sub(1);
+    let mut table = TableBuilder::new(ui)
+        .id_salt(salt)
+        .vscroll(false)
+        .striped(false)
+        .resizable(false)
+        .cell_layout(Layout::left_to_right(Align::Center))
+        .column(TableColumn::remainder().at_least(NAME_WIDTH).clip(true));
+    for (i, h) in headers.iter().enumerate().skip(1) {
+        let widest = rows.iter().filter_map(|r| r.get(i)).map(|c| measure(&c.text)).fold(0.0, f32::max);
+        table = table.column(TableColumn::exact((width_of(h.clone()) - 14.0).max(widest + 2.0 * CELL_PAD + 4.0)));
+    }
+    let titled = headers.iter().any(|h| !h.is_empty());
+    let body = |body: egui_extras::TableBody| {
+        body.rows(ROW_HEIGHT, rows.len(), |mut row| {
+            let bottom = row.index() + 1 == rows.len();
+            for (i, cell) in rows[row.index()].iter().enumerate() {
+                row.col(|ui| {
+                    grid(ui, clip, i == last, bottom);
+                    let text = egui::RichText::new(&cell.text);
+                    let text = if cell.weak { text.weak() } else { text };
+                    let layout = if i == 0 { Layout::left_to_right(Align::Center) } else { Layout::right_to_left(Align::Center) };
+                    ui.with_layout(layout, |ui| {
+                        // A number off the right border; the first column's text under its header.
+                        if i > 0 {
+                            ui.add_space(CELL_PAD);
+                        }
+                        ui.add(egui::Label::new(text).selectable(false).truncate());
+                    });
+                });
+            }
+        });
+    };
+    if !titled {
+        table.body(body);
+        return;
+    }
+    table
+        .header(HEADER_HEIGHT, |mut header| {
+            for (i, h) in headers.iter().enumerate() {
+                header.col(|ui| {
+                    grid(ui, clip, i == last, false);
+                    ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                        if i > 0 {
+                            centre(ui, h, 0.0);
+                        }
+                        ui.add(egui::Label::new(egui::RichText::new(h).strong()).selectable(false));
+                    });
+                });
+            }
+        })
+        .body(body);
+}
+
+/// The summary: a row per group, its title and at its right its mini-tools (to its block, its
+/// material's box, its eye: OpenCutList's), its count, its total in its column (area, volume, length: those the groups have); a
+/// click on the row goes to its block, as its first mini-tool.
+#[allow(clippy::too_many_arguments)]
+fn summary(
+    ui: &mut egui::Ui,
+    editor: &Editor,
+    groups: &[Group],
+    units: &Units,
+    width_of: &dyn Fn(String) -> f32,
+    hidden: &mut FastSet<egui::Id>,
+    scroll_to: &mut Option<egui::Id>,
+    actions: &mut Vec<Action>,
+) {
+    let heading = |ui: &mut egui::Ui| {
+        ui.label(bold(ui, &t!("parts_list.summary")));
+    };
+    let (kinds, extra) = summary_columns(editor, groups, units);
+    let has_mass = groups.iter().any(|g| g.mass.is_some());
+    let has_cost = groups.iter().any(|g| g.cost.is_some());
     let totals_row = has_mass || has_cost;
     let rows = groups.len() + usize::from(totals_row);
     let money = |x: f64| skraft_i18n::number(&format!("{x:.2}"));
     let last_col = kinds.len() + extra.len() + 1;
     // Its least width: its columns'; narrower, it scrolls sideways on its own, as a block.
-    let spacing = ui.spacing().item_spacing.x;
-    let least = NAME_WIDTH
-        + 48.0
-        + QUANTITY_WIDTH
-        + kinds.iter().map(|(_, h)| h).chain(&extra).map(|h| width_of(h.clone())).sum::<f32>()
-        + (kinds.len() + extra.len() + 2) as f32 * spacing
-        + 16.0;
+    let least = summary_least(ui.spacing().item_spacing.x, &kinds, &extra, width_of);
     let mut table =
         |ui: &mut egui::Ui| {
             let clip = ui.clip_rect();
@@ -545,7 +799,7 @@ fn summary(
                 .resizable(false)
                 .sense(Sense::click())
                 .cell_layout(Layout::left_to_right(Align::Center))
-                .column(TableColumn::remainder().at_least(NAME_WIDTH + 48.0).clip(true))
+                .column(TableColumn::remainder().at_least(NAME_WIDTH + MINI_TOOLS).clip(true))
                 .column(TableColumn::exact(QUANTITY_WIDTH));
             for header in kinds.iter().map(|(_, h)| h).chain(&extra) {
                 table = table.column(TableColumn::exact(width_of(header.clone())));
@@ -603,17 +857,27 @@ fn summary(
                         let ink = |text: String| if shown { egui::RichText::new(text) } else { egui::RichText::new(text).weak() };
                         row.col(|ui| {
                             grid(ui, clip, false, bottom);
-                            // Its mini-tools at the cell's right end: to its block, its eye.
+                            // Its mini-tools at the cell's right end: to its block — lit
+                            // while the row is hovered, a click on it going there too —,
+                            // its material's box, its eye.
+                            let hot = row_hovered(ui, clip);
                             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                eye(ui, key, hidden, format!("parts_list_eye:{k}"));
-                                let go = crate::kit::widgets::IconButton::new(crate::kit::icons::ARROW_DOWN, 18.0, 14.0)
+                                let spacing = ui.spacing().item_spacing.x;
+                                ui.spacing_mut().item_spacing.x = MINI_GAP;
+                                eye(ui, key, hidden, format!("parts_list_eye:{k}"), Some(false));
+                                edit(ui, g, format!("parts_list_edit:{k}"), Some(false), actions);
+                                let go = crate::kit::widgets::IconButton::new(crate::kit::icons::ARROW_DOWN, MINI_SIDE, 14.0)
+                                    .look(crate::kit::widgets::Look::Mini { hot })
                                     .show(ui)
                                     .tip(t!("parts_list.group.go_tip"));
                                 crate::kit::handles::publish(|| format!("parts_list_go:{k}"), go.rect);
                                 if go.clicked() {
                                     *scroll_to = Some(key);
                                 }
+                                ui.add_space(spacing - MINI_GAP);
                                 ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                                    ui.spacing_mut().item_spacing.x = spacing;
+                                    kind_mark(ui, editor, g);
                                     swatch(ui, editor, g);
                                     // Before the title, which may be cut: never over the tools.
                                     if matches!(g.kind, GroupKind::Material { fit: Fit::Off, .. }) {
@@ -656,10 +920,13 @@ fn summary(
         };
     let body = |ui: &mut egui::Ui| {
         if ui.available_width() < least {
-            egui::ScrollArea::horizontal().id_salt("parts_list_summary_scroll").show(ui, |ui| {
-                ui.set_width(least);
-                table(ui)
-            });
+            egui::ScrollArea::horizontal()
+                .id_salt("parts_list_summary_scroll")
+                .scroll_source(crate::kit::touch::nested_scroll(ui.ctx()))
+                .show(ui, |ui| {
+                    ui.set_width(least);
+                    table(ui)
+                });
         } else {
             table(ui)
         }
@@ -714,6 +981,24 @@ fn swatch(ui: &mut egui::Ui, editor: &Editor, g: &Group) {
     }
 }
 
+/// Is the row of the cell `ui` hovered, the pointer anywhere across `clip` (the table's) on its
+/// height, over this layer (not a box above it)?
+fn row_hovered(ui: &egui::Ui, clip: egui::Rect) -> bool {
+    let row = egui::Rect::from_x_y_ranges(clip.x_range(), ui.max_rect().y_range());
+    ui.ctx().pointer_hover_pos().is_some_and(|p| row.contains(p) && ui.ctx().layer_id_at(p) == Some(ui.layer_id()))
+}
+
+/// A summary row's mark before its swatch: its material's type's icon (OpenCutList's); its room
+/// kept for the others, the titles lined up.
+fn kind_mark(ui: &mut egui::Ui, editor: &Editor, g: &Group) {
+    let (rect, _) = ui.allocate_exact_size(vec2(14.0, 14.0), Sense::hover());
+    let GroupKind::Material { material, .. } = &g.kind else { return };
+    let Ok(m) = editor.document().material(*material) else { return };
+    if let Some(icon) = crate::workspaces::common::cards::kind_icon(m.kind()) {
+        egui::Image::new(icon).tint(ui.visuals().text_color()).paint_at(ui, rect);
+    }
+}
+
 /// The warning mark, `tip` under the pointer.
 fn warning(ui: &mut egui::Ui, tip: String) {
     let (rect, mark) = ui.allocate_exact_size(vec2(14.0, 14.0), Sense::hover());
@@ -731,11 +1016,12 @@ fn block_title(
     g: &Group,
     k: usize,
     units: &Units,
+    defaults: &skraft_model::cutting::CuttingSettings,
     hidden: &mut FastSet<egui::Id>,
     opened: &mut Option<egui::Id>,
     actions: &mut Vec<Action>,
 ) {
-    eye(ui, group_key(g), hidden, format!("parts_list_hide:{k}"));
+    eye(ui, group_key(g), hidden, format!("parts_list_hide:{k}"), None);
     swatch(ui, editor, g);
     let (name, dim) = title(g, units);
     let r = ui.add(egui::Label::new(bold(ui, &name)).selectable(false));
@@ -770,11 +1056,16 @@ fn block_title(
             }
         }
     }
-    // A sheet's or a profile's group: its cutting plan, at the title's right end.
+    // A sheet's or a profile's group: its cutting diagram, at the title's right end, the icon of
+    // the type it is cut by.
     if matches!(g.category, Category::Sheet | Category::Profile) {
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            let r = crate::kit::widgets::TextButton::new(t!("parts_list.plan.open")).small().show(ui).tip(t!("parts_list.plan.open_tip"));
-            crate::kit::handles::publish(|| format!("parts_list_plan:{k}"), r.rect);
+            let mut button = crate::kit::widgets::TextButton::new(format!("{}…", t!("parts_list.diagram.open"))).small();
+            if let Some(icon) = super::diagram::problem_icon(editor.document(), g, defaults) {
+                button = button.icon(icon);
+            }
+            let r = button.show(ui).tip(t!("parts_list.diagram.open_tip"));
+            crate::kit::handles::publish(|| format!("parts_list_diagram:{k}"), r.rect);
             if r.clicked() {
                 *opened = Some(group_key(g));
             }
@@ -783,24 +1074,29 @@ fn block_title(
 }
 
 /// A block's table: its columns (its category's), the sort shared by every block (a header
-/// clicked sorts them all), its rows, a cutting dimension in bold.
+/// clicked sorts them all), its rows, a cutting dimension in bold; a row hovered marking
+/// `marks` of it in the view. Its handles `<handles>_header:…`, `<handles>_row:…`; `block`, the
+/// list's block it is, its headers' handles numbered, the first's (`Some((k, true))`) also
+/// published without. The component of the row hovered.
 #[allow(clippy::too_many_arguments)]
 fn block_table(
     ui: &mut egui::Ui,
-    editor: &Editor,
     g: &Group,
-    k: usize,
-    first: bool,
+    handles: &str,
+    block: Option<(usize, bool)>,
     units: &Units,
     dim_width: &dyn Fn(Column) -> f32,
     sort: &mut Sort,
+    marks: &dyn Fn(&Row) -> Vec<EntityPath>,
+    hovered: &mut Option<Vec<EntityPath>>,
     actions: &mut Vec<Action>,
-) {
+) -> Option<skraft_model::Id> {
+    let mut lit = None;
     let columns = columns(g);
     let clip = ui.clip_rect();
     let last = columns.len() - 1;
     let mut table = TableBuilder::new(ui)
-        .id_salt(("parts_list_block", k))
+        .id_salt((handles, "block", block.map(|(k, _)| k)))
         .vscroll(false)
         .striped(false)
         .resizable(false)
@@ -832,9 +1128,14 @@ fn block_table(
                             .selectable(false);
                         let response = ui.add(label);
                         let name = format!("{c:?}").to_lowercase();
-                        crate::kit::handles::publish(|| format!("parts_list_header:{k}:{name}"), response.rect);
-                        if first {
-                            crate::kit::handles::publish(|| format!("parts_list_header:{name}"), response.rect);
+                        match block {
+                            Some((k, first)) => {
+                                crate::kit::handles::publish(|| format!("{handles}_header:{k}:{name}"), response.rect);
+                                if first {
+                                    crate::kit::handles::publish(|| format!("{handles}_header:{name}"), response.rect);
+                                }
+                            }
+                            None => crate::kit::handles::publish(|| format!("{handles}_header:{name}"), response.rect),
                         }
                         if shown {
                             let (rect, _) = ui.allocate_exact_size(vec2(12.0, 12.0), Sense::hover());
@@ -857,16 +1158,46 @@ fn block_table(
             body.rows(ROW_HEIGHT, g.rows.len(), |mut row| {
                 let bottom = row.index() + 1 == g.rows.len();
                 let r = &g.rows[row.index()];
-                row.set_selected(lit(editor, r));
                 for (i, c) in columns.iter().enumerate() {
                     let c = *c;
                     row.col(|ui| {
                         grid(ui, clip, i == last, bottom);
+                        if c == Column::Number {
+                            // Its letter on its colour on the diagrams, as a chip.
+                            let (fill, outline) = super::diagram::part_colors(ui, r.number);
+                            let text = c.cell(r, g.cut, units);
+                            let galley = ui.painter().layout_no_wrap(
+                                text,
+                                egui::TextStyle::Body.resolve(ui.style()),
+                                ui.visuals().strong_text_color(),
+                            );
+                            let size = egui::vec2((galley.size().x + 10.0).max(20.0), ROW_HEIGHT - 6.0);
+                            let chip = egui::Rect::from_center_size(ui.max_rect().center(), size);
+                            let p = ui.painter();
+                            p.rect(chip, 3.0, fill, egui::Stroke::new(1.0, outline), egui::StrokeKind::Inside);
+                            p.galley(chip.center() - galley.size() / 2.0, galley, ui.visuals().strong_text_color());
+                            return;
+                        }
                         if c == Column::Name {
-                            if r.suspect {
-                                warning(ui, t!("parts_list.suspect_tip"));
-                            }
-                            ui.add(egui::Label::new(&r.name).selectable(false).truncate());
+                            // Its pencil at the cell's right end, as a group's (its box): lit
+                            // while the row is hovered, a click on it opening the box too.
+                            let hot = row_hovered(ui, clip);
+                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                let r_edit = crate::kit::widgets::IconButton::new(crate::kit::icons::EDIT, MINI_SIDE, 14.0)
+                                    .look(crate::kit::widgets::Look::Mini { hot })
+                                    .show(ui)
+                                    .tip(format!("{}…", t!("parts_list.row_edit_tip", part = r.name)));
+                                crate::kit::handles::publish(|| format!("{handles}_row_edit:{}", r.component.0), r_edit.rect);
+                                if r_edit.clicked() {
+                                    actions.push(Action::EditComponent(r.component));
+                                }
+                                ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                                    if r.suspect {
+                                        warning(ui, t!("parts_list.suspect_tip"));
+                                    }
+                                    ui.add(egui::Label::new(&r.name).selectable(false).truncate());
+                                });
+                            });
                             return;
                         }
                         let text = egui::RichText::new(c.cell(r, g.cut, units));
@@ -877,19 +1208,37 @@ fn block_table(
                         });
                     });
                 }
-                let response = row.response();
-                crate::kit::handles::publish(|| format!("parts_list_row:{}", r.component.0), response.rect);
+                // A click opens its box, as OpenCutList's (decision 0069): the 3D selection
+                // filters the list, the list selects nothing.
+                let response = row.response().on_hover_cursor(egui::CursorIcon::PointingHand);
+                crate::kit::handles::publish(|| format!("{handles}_row:{}", r.component.0), response.rect);
                 if response.clicked() {
-                    actions.push(Action::SelectParts(r.paths.clone()));
+                    actions.push(Action::EditComponent(r.component));
+                }
+                // Hovered: its parts marked in the view, as the navigator's rows.
+                if response.hovered() {
+                    *hovered = Some(marks(r));
+                    lit = Some(r.component);
                 }
             });
         });
+    lit
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use skraft_model::{EntityPath, Id};
+
+    #[test]
+    fn a_part_is_selected_by_its_path_or_an_assembly_above_it() {
+        let part = EntityPath::new(vec![Id(1), Id(2)], Id(3));
+        assert!(leads_to(&part, &part));
+        assert!(leads_to(&EntityPath::new(vec![Id(1)], Id(2)), &part), "its assembly, from the drop-up");
+        assert!(leads_to(&EntityPath::root(Id(1)), &part), "the assembly at the top");
+        assert!(!leads_to(&EntityPath::new(vec![Id(1)], Id(4)), &part), "another branch");
+        assert!(!leads_to(&EntityPath::new(vec![Id(1), Id(2), Id(3)], Id(5)), &part), "below it");
+    }
 
     #[test]
     fn a_total_is_its_number_and_its_unit() {

@@ -12,14 +12,16 @@ Où : onglet « Construire », groupe « Manipuler ». Pas de raccourci par déf
 
    ![« Copier en grille » dans le groupe « Manipuler » du ruban](../images/fr/copy-grid-01-tool.png)
 
-2. Cliquer la pièce à copier. Si des pièces sont déjà sélectionnées, l'outil les prend.
-3. Amener la souris dans la diagonale où ira la grille : la copie en diagonale suit, et les
+2. Dans les options, choisir la « Mesure » : ce que mesurent les pas tapés. Ici « Centre à
+   centre », le pas entre deux copies.
+3. Cliquer la pièce à copier. Si des pièces sont déjà sélectionnées, l'outil les prend.
+4. Amener la souris dans la diagonale où ira la grille : la copie en diagonale suit, et les
    flèches montrent les deux directions.
 
    ![La copie en diagonale suit la souris](../images/fr/copy-grid-02-preview.png)
 
    Taper les deux pas, séparés par un point-virgule : `120;120`, puis Entrée.
-4. Taper le nombre de copies par côté : `3x;2x`, puis Entrée. Trois de plus le long du premier
+5. Taper le nombre de copies par côté : `3x;2x`, puis Entrée. Trois de plus le long du premier
    côté, deux le long du second.
 
    ![Douze carreaux : quatre sur trois, 120 de pas](../images/fr/copy-grid-03-tiles.png)

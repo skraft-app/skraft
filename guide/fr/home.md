@@ -8,12 +8,15 @@ commande, pas à pas, avec des images tirées de l'application.
 
 ## Par où commencer
 
+- [Installer Skraft](install.md) : dans le navigateur, ou sur macOS, Windows et Linux.
 - [L'écran de Skraft](screen.md) : les zones de la fenêtre, auxquelles renvoient toutes les
   pages.
 - [Le principe de modélisation](modelling.md) : une petite étagère dessinée de bout en bout,
   qui présente les pièces, leurs copies et leurs usinages.
 - [La palette de commandes](palette.md) et [Taper des valeurs](values.md) : deux habitudes qui
   servent dans tous les outils.
+- [Connecter un assistant d'IA](ai-assistant.md) : laisser Claude, ou un autre assistant,
+  modéliser dans Skraft.
 
 ## Les espaces de travail
 

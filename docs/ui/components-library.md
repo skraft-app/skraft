@@ -33,11 +33,11 @@ Decision [0038](../decisions/0038-components-library-card.md).
   below it; the cut list's count, `Document::counts_in_model`).
 - **Two sections**: « Dans le modèle », then « Inutilisés » — the components not in the model
   (absent from `counts_in_model`: placed nowhere, or only in assemblies themselves unused),
-  named or not: a definition losing its last occurrence (erased, exploded, replaced, a
+  named or not: a definition losing its last occurrence (erased, ungrouped, replaced, a
   boolean's tool) stays until purged, but an empty assembly, which holds nothing
   (`Document::drop_unused_empty_assemblies`, after every operation). The second is hidden
   when empty.
-- **Two tabs**, « Pièces (n) » and « Assemblages (n) », the ribbon's (`ribbon::tab_strip`),
+- **Two tabs**, « Pièces (n) » and « Assemblages (n) », the ribbon's (`TabStrip`, the kit's),
   their band going on from the card's title bar, of the same colour, without the line that
   parts a title bar from the other cards' content, then the search row; each tab's
   count is what it shows (under a search, what the search lets through, so a match in the
@@ -109,7 +109,8 @@ Decision [0038](../decisions/0038-components-library-card.md).
   it). Put down, the new occurrence is selected and the tool before comes back; another drag
   from the card places another one. **Why:** a click placing too made every click on the card
   start a carry — choosing a component to read it in the entity info, or the first click of a
-  double-click to rename it (asked on 2026-11-19).
+  double-click (asked on 2026-11-19). **A double-click opens its box**, as a material's
+  ([Parts list](parts-list.md#a-parts-box), decision 0069).
 - **Shown only over the view**: from the drag's start on the card until the pointer reaches the view,
   and whenever it leaves it (over a card, out of the window), the carried occurrence is drawn
   neither where it was put in place nor at the cursor (`Preview::away`, set by the Move tool
@@ -158,7 +159,8 @@ Decision [0038](../decisions/0038-components-library-card.md).
     not only of it (`Editor::can_replace_selection`). At any depth, the paths grouped per
     parent (`Cx::moved_deep`), made unique first as the part scope says. The components left
     unused stay, in « Inutilisés ».
-  - « Renommer » (also F2 on the chosen component, and a double-click on its row or tile):
+  - « Modifier »: its box ([A part's box](parts-list.md#a-parts-box)).
+  - « Renommer » (also F2 on the chosen component; a double-click opens its box instead):
     the name edited in place, as the navigator's (`Operation::RenameComponent`,
     `widgets::rename_field`; in the grid, under the tile).
   - « Supprimer »: the component and **all its occurrences**, at any depth

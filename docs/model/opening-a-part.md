@@ -8,8 +8,8 @@ code: [crates/tools/src/editor/mod.rs, crates/tools/src/editor/view.rs, crates/t
 A part is edited directly; it is **opened** to edit what it is made of — its bodies, blanks
 and machinings ([Bodies](bodies.md)). This page says how a part is opened and closed, what is
 shown and picked while it is open, and how the tools work in its axes. Opening a body (its
-profile) and a group of bodies, one level further down, is in [Edit levels](bodies.md#edit-levels)
-and [Body groups](bodies.md#body-groups).
+profile) and a composition of bodies, one level further down, is in [Edit levels](bodies.md#edit-levels)
+and [Compositions](bodies.md#compositions).
 
 ## Opening and closing
 
@@ -19,8 +19,8 @@ and [Body groups](bodies.md#body-groups).
   the navigator close it, the occurrence left selected; an undo that removes it closes it.
   While it is open nothing else is selectable.
 - **The navigator marks the level open**: the part's row while it is the level open (nothing
-  selected in it); a group (or a body node) open in it, that group's row, the part and the
-  groups above it on the way marked only by their name in the accent's colour.
+  selected in it); a composition (or a body node) open in it, that composition's row, the part and the
+  compositions above it on the way marked only by their name in the accent's colour.
 - **What surrounds it is faded**, as outside any context; the part's **other occurrences** are
   marked `Related`: whatever is changed reaches them, under the scope ([Copies and propagation](data-model.md#copies-and-propagation)). A **grey dashed
   box**, a few pixels off its blank, says the part is open, as for an assembly entered.
@@ -78,7 +78,7 @@ and [Body groups](bodies.md#body-groups).
   for a part placed more than once (`Editor::open_part_copies`, hidden occurrences and copies
   of assemblies counted): for one alone both choices are the same (`Document::separate` copies
   nothing), the scope stays « all ».
-- **The navigator lists every part's bodies** under its row ([Body groups](bodies.md#body-groups)):
+- **The navigator lists every part's bodies** under its row ([Compositions](bodies.md#compositions)):
   hovering a row draws its body hovered, hovering a body in the view lights its row; a click
   opens the part and selects the body (Cmd, Ctrl elsewhere, adds or removes; Shift takes a range:
   [Selecting in a list](../ui/interface.md#selecting-in-a-list)). The entity info shows what is

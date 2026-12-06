@@ -32,14 +32,21 @@ pub(crate) enum Confirm {
 }
 
 /// The buttons closing a modal box, from the right edge of the row they end: `ok`, filled with
-/// the selection's colour and clickable while `enabled`, then `cancel`. Published as
-/// `<handle>.ok` and `<handle>.cancel`. Enter and Esc stay the box's to answer.
+/// the selection's colour and clickable while `enabled`, then `cancel`. Tab reaches `cancel`
+/// first, as it reads left to right. Published as `<handle>.ok` and `<handle>.cancel`. Enter
+/// and Esc stay the box's to answer.
 pub(crate) fn confirm_buttons(ui: &mut egui::Ui, handle: &str, ok: String, enabled: bool, cancel: String) -> Option<Confirm> {
     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
         let fill = ui.visuals().selection.bg_fill;
-        let ok = ui.add_enabled(enabled, egui::Button::new(ok).fill(fill));
-        crate::kit::handles::publish_enabled(|| format!("{handle}.ok"), ok.rect, enabled);
+        let ok_button = || egui::Button::new(ok.as_str()).fill(fill);
+        // Tab follows the order widgets are added in: `ok`'s place is kept, measured in an
+        // invisible (so unfocusable) child, and `ok` put there after `cancel`.
+        let size = ui.new_child(egui::UiBuilder::new().invisible()).add(ok_button()).rect.size();
+        let (place, _) = ui.allocate_exact_size(size, egui::Sense::hover());
         let cancel = ui.button(cancel);
+        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(place));
+        let ok = child.add_enabled_ui(enabled, |ui| ui.put(place, ok_button())).inner;
+        crate::kit::handles::publish_enabled(|| format!("{handle}.ok"), ok.rect, enabled);
         crate::kit::handles::publish(|| format!("{handle}.cancel"), cancel.rect);
         if ok.clicked() {
             Some(Confirm::Ok)
@@ -141,6 +148,10 @@ const SMALL_ICON: f32 = 12.0;
 const SMALL_TEXT: f32 = 11.0;
 const SMALL_HEIGHT: f32 = 20.0;
 const SMALL_PAD: f32 = 6.0;
+/// How far above its box's middle a button's label is painted (points), a text button's or a
+/// `choice_bar`'s segment's: its letters sit low in that box (room for the descenders), egui's
+/// centring then sets them under the button's middle and its icon's.
+pub(crate) const TEXT_RISE: f32 = 1.0;
 
 /// The one text button: egui's framed button, its label, an icon before it when it has one
 /// (the « + » of a list's « add »). Enabled or not, lit (a toggle on), small, at least or
@@ -148,6 +159,7 @@ const SMALL_PAD: f32 = 6.0;
 pub(crate) struct TextButton {
     label: String,
     icon: Option<egui::ImageSource<'static>>,
+    menu: bool,
     enabled: bool,
     lit: bool,
     small: bool,
@@ -157,7 +169,16 @@ pub(crate) struct TextButton {
 
 impl TextButton {
     pub(crate) fn new(label: impl Into<String>) -> Self {
-        TextButton { label: label.into(), icon: None, enabled: true, lit: false, small: false, min_size: egui::Vec2::ZERO, size: None }
+        TextButton {
+            label: label.into(),
+            icon: None,
+            menu: false,
+            enabled: true,
+            lit: false,
+            small: false,
+            min_size: egui::Vec2::ZERO,
+            size: None,
+        }
     }
 
     /// An icon before its label, as wide as the text is high.
@@ -168,6 +189,12 @@ impl TextButton {
 
     pub(crate) fn enabled(mut self, enabled: bool) -> Self {
         self.enabled = enabled;
+        self
+    }
+
+    /// It opens a menu: the chevron after its label (« Préréglages »).
+    pub(crate) fn menu(mut self) -> Self {
+        self.menu = true;
         self
     }
 
@@ -199,17 +226,36 @@ impl TextButton {
 
     /// Laid out in `ui`.
     pub(crate) fn show(self, ui: &mut egui::Ui) -> egui::Response {
+        let label = self.label.clone();
         let (mut text, mut icon_size) = (egui::RichText::new(self.label), TEXT_ICON);
         if self.small {
             (text, icon_size) = (text.size(SMALL_TEXT), SMALL_ICON);
         }
-        let mut button = match self.icon {
-            Some(icon) => {
-                let image = egui::Image::new(icon).fit_to_exact_size(egui::Vec2::splat(icon_size)).tint(ui.visuals().text_color());
+        // The label's colour, its state's (a button on a band has its own:
+        // `style::buttons_on_band`); egui's would be the text's whatever the button's ground.
+        let ink = ui.visuals().widgets.inactive.text_color();
+        text = text.color(ink);
+        // The icon's room and the label's in the button, painted there after, the label raised
+        // to the button's middle; cut to a size, egui's label (it cuts it).
+        let (icon_id, text_id) = (egui::IdSalt::new("text_button_icon"), egui::IdSalt::new("text_button_text"));
+        let galley = self.size.is_none().then(|| {
+            egui::WidgetText::from(text.clone()).into_galley(ui, Some(egui::TextWrapMode::Extend), f32::INFINITY, egui::TextStyle::Button)
+        });
+        let mut button = match (&self.icon, &galley) {
+            (Some(icon), None) => {
+                let image = egui::Image::new(icon.clone()).fit_to_exact_size(egui::Vec2::splat(icon_size)).tint(ink);
                 egui::Button::image_and_text(image, text)
             }
-            None => egui::Button::new(text),
+            (None, None) => egui::Button::new(text),
+            (Some(_), Some(g)) => {
+                egui::Button::new((egui::Atom::custom(icon_id, egui::Vec2::splat(icon_size)), egui::Atom::custom(text_id, g.size())))
+            }
+            (None, Some(g)) => egui::Button::new(egui::Atom::custom(text_id, g.size())),
         };
+        if self.menu {
+            button = button
+                .right_text(egui::Image::new(crate::kit::icons::CHEVRON_DOWN).fit_to_exact_size(egui::Vec2::splat(icon_size)).tint(ink));
+        }
         button = button.selected(self.lit);
         let padding = ui.spacing().button_padding;
         let mut min_size = self.min_size;
@@ -222,7 +268,22 @@ impl TextButton {
         button = button.min_size(min_size);
         let r = match self.size {
             Some(size) => ui.add_enabled_ui(self.enabled, |ui| ui.add_sized(size, button.truncate())).inner,
-            None => ui.add_enabled(self.enabled, button),
+            None => {
+                ui.add_enabled_ui(self.enabled, |ui| {
+                    let shown = button.atom_ui(ui);
+                    if let (Some(icon), Some(rect)) = (self.icon, shown.rect(icon_id)) {
+                        egui::Image::new(icon).tint(ink).paint_at(ui, rect);
+                    }
+                    if let (Some(galley), Some(rect)) = (galley, shown.rect(text_id)) {
+                        ui.painter().galley(rect.min - egui::vec2(0.0, TEXT_RISE), galley, ink);
+                    }
+                    // Its name, the label painted being no text of egui's.
+                    let enabled = ui.is_enabled();
+                    shown.response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, &label));
+                    shown.response
+                })
+                .inner
+            }
         };
         ui.spacing_mut().button_padding = padding;
         r
@@ -262,11 +323,17 @@ pub(crate) fn menu_open(r: &egui::Response) -> bool {
     egui::Popup::is_id_open(&r.ctx, egui::Popup::default_response_id(r))
 }
 
+/// How much fainter than the faint text a [`Look::Mini`]'s icon is at rest.
+const MINI_FAINT: f32 = 0.55;
+
 /// How an [`IconButton`] shows itself.
 #[derive(Clone, Copy)]
 pub(crate) enum Look {
     /// No frame at all (a navigator row's).
     Plain,
+    /// A table row's mini-tool: no frame, its icon fainter than the text, darker hovered — or
+    /// while its row is (`hot`: the tool a click on the row runs), as OpenCutList's.
+    Mini { hot: bool },
     /// egui's button frame (the entity info's).
     Framed,
     /// A [`veil`] when hovered or pressed, the selection's fill when lit (the title bar, the tabs).
@@ -287,11 +354,30 @@ pub(crate) struct IconButton {
     lit: bool,
     enabled: bool,
     inert: bool,
+    /// Tab stops on it.
+    tab: bool,
 }
 
 impl IconButton {
     pub(crate) fn new(icon: egui::ImageSource<'static>, side: f32, glyph: f32) -> Self {
-        IconButton { icon, side, glyph, look: Look::Plain, ink: None, natural: false, lit: false, enabled: true, inert: false }
+        let (ink, natural, lit, enabled, inert, tab) = (None, false, false, true, false, true);
+        IconButton { icon, side, glyph, look: Look::Plain, ink, natural, lit, enabled, inert, tab }
+    }
+
+    /// Tab passes it by, going from a field to the next (a form's list's « − » and « + »,
+    /// docs/ui/interface.md#forms; a picture's badges). Not a [`Look::Plain`] nor a [`Look::Bar`].
+    pub(crate) fn untabbed(mut self) -> Self {
+        self.tab = false;
+        self
+    }
+
+    /// What it senses: clicks while enabled, focusable unless [`untabbed`](Self::untabbed).
+    fn sense(&self) -> egui::Sense {
+        match (self.enabled, self.tab) {
+            (false, _) => egui::Sense::hover(),
+            (true, true) => egui::Sense::click(),
+            (true, false) => egui::Sense::CLICK,
+        }
     }
 
     /// Not clickable but not dimmed either: a mark that only tells (a linked body's sign); its
@@ -338,6 +424,7 @@ impl IconButton {
                 let button = self.button(ui).frame(false);
                 if inert { ui.add(button.sense(egui::Sense::hover())) } else { ui.add_enabled(enabled, button) }
             }
+            Look::Mini { hot } => self.mini(ui, hot),
             Look::Framed => self.framed(ui),
             Look::Veil => self.veiled(ui),
             Look::Bar => self.bar(ui),
@@ -347,7 +434,8 @@ impl IconButton {
     /// At `rect`, under the key `id`, with a [`veil`] of its ink: a button of a strip laid out by
     /// hand (the tabs'), which keeps its key as the others move.
     pub(crate) fn show_at(self, ui: &mut egui::Ui, rect: egui::Rect, id: egui::Id) -> egui::Response {
-        let response = ui.interact(rect, id, egui::Sense::click());
+        let sense = if self.tab { egui::Sense::click() } else { egui::Sense::CLICK };
+        let response = ui.interact(rect, id, sense);
         let ink = self.ink.unwrap_or_else(|| ui.visuals().text_color());
         if let Some(fill) = veil_of(ink, &response) {
             ui.painter().rect_filled(rect, VEIL_RADIUS, fill);
@@ -363,11 +451,25 @@ impl IconButton {
         egui::Button::image(image).min_size(egui::Vec2::splat(self.side))
     }
 
+    /// A [`Look::Mini`]: its icon alone, in the faint text's colour, the strong text's when it
+    /// or its row (`hot`) is hovered.
+    fn mini(self, ui: &mut egui::Ui, hot: bool) -> egui::Response {
+        let (rect, response) = ui.allocate_exact_size(egui::Vec2::splat(self.side), self.sense());
+        let response = if self.enabled { response.on_hover_cursor(egui::CursorIcon::PointingHand) } else { response };
+        let visuals = ui.visuals();
+        let rest = visuals.weak_text_color().gamma_multiply(MINI_FAINT);
+        let mut ink = if self.enabled && (hot || response.hovered()) { visuals.strong_text_color() } else { rest };
+        if !self.enabled {
+            ink = ink.gamma_multiply(0.35);
+        }
+        egui::Image::new(self.icon).tint(ink).paint_at(ui, egui::Rect::from_center_size(rect.center(), egui::Vec2::splat(self.glyph)));
+        response
+    }
+
     /// Drawn here, not as egui's button, which puts its image at the top left of a button larger
     /// than it and its margins (the compact title bar's): the icon always in the middle.
     fn veiled(self, ui: &mut egui::Ui) -> egui::Response {
-        let sense = if self.enabled { egui::Sense::click() } else { egui::Sense::hover() };
-        let (rect, response) = ui.allocate_exact_size(egui::Vec2::splat(self.side), sense);
+        let (rect, response) = ui.allocate_exact_size(egui::Vec2::splat(self.side), self.sense());
         let fill = if self.lit { Some(ui.visuals().selection.bg_fill) } else { veil(ui, &response).filter(|_| self.enabled) };
         if let Some(fill) = fill {
             ui.painter().rect_filled(rect, VEIL_RADIUS, fill);
@@ -386,8 +488,7 @@ impl IconButton {
     /// segmented control's segment chosen (a toggle on: the grid / list one's): the selection's
     /// frame, its icon in the accent.
     fn framed(self, ui: &mut egui::Ui) -> egui::Response {
-        let sense = if self.enabled { egui::Sense::click() } else { egui::Sense::hover() };
-        let (rect, response) = ui.allocate_exact_size(egui::Vec2::splat(self.side), sense);
+        let (rect, response) = ui.allocate_exact_size(egui::Vec2::splat(self.side), self.sense());
         let visuals = match (self.enabled, self.lit) {
             (false, _) => ui.visuals().widgets.inactive,
             (true, false) => *ui.style().interact(&response),
@@ -520,4 +621,46 @@ fn ink_on(fill: egui::Color32) -> egui::Color32 {
     let l = egui::Rgba::from(fill);
     let luminance = 0.2126 * l.r() + 0.7152 * l.g() + 0.0722 * l.b();
     if luminance > 0.18 { egui::Color32::BLACK } else { egui::Color32::WHITE }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tab_reaches_cancel_before_ok() {
+        let ctx = egui::Context::default();
+        let field = egui::Id::unique("field");
+        let mut text = String::new();
+        let mut frame = || {
+            let tab = egui::Event::Key {
+                key: egui::Key::Tab,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            };
+            for events in [vec![tab], Vec::new()] {
+                let input = egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 200.0))),
+                    events,
+                    ..Default::default()
+                };
+                ctx.run_ui(input, |ui| {
+                    ui.add(egui::TextEdit::singleline(&mut text).id(field));
+                    ui.horizontal(|ui| confirm_buttons(ui, "box", "Créer".into(), true, "Annuler".into()));
+                })
+                .textures_delta
+                .clear();
+            }
+            let focused = ctx.memory(|m| m.focused()).expect("a widget has the focus");
+            ctx.read_response(focused).expect("the focused widget is drawn").rect
+        };
+        frame();
+        ctx.memory_mut(|m| m.request_focus(field));
+        let first = frame();
+        let second = frame();
+        assert!(first.right() < second.left(), "Tab goes left to right: {first:?} then {second:?}");
+        assert!(second.right() > 350.0, "ok stays against the right edge: {second:?}");
+    }
 }

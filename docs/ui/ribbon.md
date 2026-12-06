@@ -58,8 +58,7 @@ Each tab a list of groups, each group a list of commands of the registry
 - **Build** « Construire »: Draw « Dessiner » (Cuboid, Cylinder, Prism, Turn), Manipulate
   « Manipuler » (Move, Rotate, the copy tools: in line, in a grid, distribute), Reshape
   « Remodeler » (Stretch, Union, Difference, Intersection), Appearance (Paint, « Prélever »);
-- **Assemble** « Assembler »: Components (Make assembly, Explode, Make unique, Group bodies,
-  Ungroup bodies) — the manipulating tools stay in Build only;
+- **Assemble** « Assembler »: Components (Group, Ungroup, Make unique, Imprint) — the manipulating tools stay in Build only;
 - **Inspect** « Inspecter »: Measure (Tape measure, Delete guides; Tape measure pinned), Section
   (Section plane, Clear section; Section plane pinned), View (Zoom extents, the standard views,
   Capture — [Capture](capture.md); Zoom extents and Capture pinned).
@@ -118,9 +117,10 @@ the Matière picker, the drop-down lists (`widgets::ChoiceList`).
 
 ## Code and texts
 
-- `apps/skraft/src/window/ribbon.rs` (description, `Prefs`, `arrange`, drawing, tests); `ribbon::tab_strip`
-  also draws the Preferences', the journal window's and the library's components' tabs, its
-  band's top corners following the card's or not (`Corners`); `App::ribbon_ui` places the
+- `apps/skraft/src/window/ribbon.rs` (description, `Prefs`, `arrange`, drawing, tests); its tabs
+  are the kit's `TabStrip` (`kit/widgets/tabs.rs`), which also draws the Preferences', the
+  journal window's, the cards' and the modal boxes' tabs, its band's top corners following the
+  card's or not (`Corners`); `App::ribbon_ui` places the
   card (`App::columns` gives the columns' span).
 - Texts: `ribbon.*` keys of the catalog (workspaces, tabs, groups, menus' notes), without
   ellipsis ([Texts and languages](texts.md)).

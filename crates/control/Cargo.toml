@@ -21,6 +21,8 @@ skraft-tools.workspace = true
 glam.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+# A texture's image given as `data` (`materials.edit`).
+base64.workspace = true
 # The JSON Schemas of the methods' parameters (`app.methods`, later the MCP tools').
 schemars = "1"
 
@@ -31,5 +33,7 @@ dirs = "7"
 getrandom = "0.4"
 
 [dev-dependencies]
+# The tests' texture images.
+image.workspace = true
 skraft-kernel = { workspace = true, features = ["engine"] }
 skraft-model = { workspace = true, features = ["engine"] }

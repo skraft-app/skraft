@@ -15,6 +15,7 @@ pub mod scene;
 pub mod search;
 pub mod section_cut;
 pub mod segment;
+pub mod texture;
 pub mod tools;
 pub mod vcb;
 

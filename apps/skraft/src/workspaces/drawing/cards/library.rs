@@ -185,7 +185,7 @@ fn item(
     let here = occurrences_here(d, st, id);
     let alone = !here.is_empty() && st.selected == here;
     let key = rename.key;
-    if let Some(name) = rename.gesture(ui, &response, alone) {
+    if let Some(name) = rename.gesture(ui, &response, true, alone) {
         actions.push(Action::Apply(Operation::RenameComposition { composition: id, name }));
     }
     let can_place = placeable(d, st, id);
@@ -230,8 +230,8 @@ mod tests {
             h.apply(Operation::AddElement { to, element: ElementKind::Line { from: DVec2::ZERO, to: DVec2::X } }).unwrap().element.unwrap()
         };
         let (a, b) = (line(&mut h), line(&mut h));
-        let cartouche = h.apply(Operation::MakeComposition { elements: vec![a], name: Some("Cartouche".into()) }).unwrap().element.unwrap();
-        let other = h.apply(Operation::MakeComposition { elements: vec![b], name: Some("Légende".into()) }).unwrap().element.unwrap();
+        let cartouche = h.apply(Operation::GroupElements { elements: vec![a], name: Some("Cartouche".into()) }).unwrap().element.unwrap();
+        let other = h.apply(Operation::GroupElements { elements: vec![b], name: Some("Légende".into()) }).unwrap().element.unwrap();
         let of = |h: &History, i: Id| h.document().drawing().element(i).unwrap().kind.occurrence().unwrap().composition;
         let (c, l) = (of(&h, cartouche), of(&h, other));
         let place = Place::free(DVec2::ONE);

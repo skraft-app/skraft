@@ -44,10 +44,24 @@ pub const FLOAT_GAP: f32 = 8.0;
 /// its content up to 80 % of the screen, whatever height the window had: egui's window keeps
 /// its last size (420 pt at first) and a body scrolling within it would never make it grow.
 pub fn window_body<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    window_body_overflow(ui, add).0
+}
+
+/// [`window_body`], with how much wider than its window its content is (0 when it fits): what a
+/// window as wide as its content widens by at the next pass, the body never widening it.
+pub fn window_body_overflow<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> (R, f32) {
     let height = ui.ctx().content_rect().height() * 0.8;
     // Its scroll bar within the window's width: the body no wider than the title bar.
     let width = window_width(ui.ctx(), f32::INFINITY) - ui.spacing().scroll.allocated_width();
-    egui::ScrollArea::both().id_salt("window_body").max_width(width).max_height(height).min_scrolled_height(height).show(ui, add).inner
+    let out = egui::ScrollArea::both()
+        .id_salt("window_body")
+        .max_width(width)
+        .max_height(height)
+        .min_scrolled_height(height)
+        .scroll_source(crate::kit::touch::scroll(ui.ctx()))
+        .show(ui, add);
+    let overflow = (out.content_size.x - out.inner_rect.width()).max(0.0);
+    (out.inner, overflow)
 }
 
 /// A window's content width: `width`, or less in a narrow window (a phone's,
@@ -191,6 +205,19 @@ pub fn card_frame(style: &egui::Style) -> egui::Frame {
     egui::Frame::window(style).inner_margin(CARD_MARGIN)
 }
 
+/// A card's body scrolled vertically: the floating scroll bar out in the card's right margin, a
+/// pixel short of its border, and no wider than that margin once hovered (over the content it
+/// hid the rows' right end: the navigator's eyes, a table's last column). Set on `ui` before its
+/// area; the scroll style it replaces is returned, for the areas within the body (a block
+/// scrolled sideways keeps its bar inside it).
+pub fn card_scroll_bar(ui: &mut egui::Ui) -> egui::style::ScrollStyle {
+    let scroll = &mut ui.spacing_mut().scroll;
+    let before = *scroll;
+    scroll.bar_outer_margin = -(CARD_MARGIN - 1.0);
+    scroll.bar_width = CARD_MARGIN;
+    before
+}
+
 /// The frame of the option bar's cards (docs/ui/interface.md#context-card): as tight above and
 /// below its buttons as the view bar around its own, a little more room on the sides for the
 /// groups' names.
@@ -267,11 +294,21 @@ pub fn window_title_frame(ctx: &egui::Context) -> egui::Frame {
     egui::Frame::window(&style).fill(style.visuals.widgets.open.weak_bg_fill)
 }
 
-/// `ui`'s framed buttons on a band (a modal box's, a block's title): the band's ground is a
-/// button's at rest, only its label would show; the cards' ground instead.
+/// `ui`'s framed buttons on a band (a modal box's, a block's title, a card's): the band's ground is a
+/// button's at rest, only its label would show; [`on_band`]'s grounds instead.
 pub fn buttons_on_band(ui: &mut egui::Ui) {
-    let v = ui.visuals_mut();
-    v.widgets.inactive.weak_bg_fill = v.window_fill;
+    let (rest, hovered) = on_band(ui.visuals());
+    let w = &mut ui.visuals_mut().widgets;
+    w.inactive.weak_bg_fill = rest;
+    w.hovered.weak_bg_fill = hovered;
+}
+
+/// The ground of what is clicked on a band (a button, a `choice_bar`'s segments not chosen), at
+/// rest and hovered: the outlines' colour, a tone deeper than the band in the theme's hue, a
+/// little more hovered.
+pub fn on_band(v: &egui::Visuals) -> (egui::Color32, egui::Color32) {
+    let outline = v.widgets.noninteractive.bg_stroke.color;
+    (outline, outline.lerp_to_gamma(v.text_color(), 0.08))
 }
 
 /// The width of a settings window's labels' column (points), the same in every section.

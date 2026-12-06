@@ -8,7 +8,7 @@ Every page of the guide refers to the regions of this window. They are shown her
 <!-- src: 334881b2ac47 -->
 ![The Skraft window and its numbered regions](../images/en/screen-01-window.png)
 
-<!-- src: 3610273cc67e -->
+<!-- src: 5d72b64eb477 -->
 1. **The ribbon.** On the left, the workspace: “Modeling” to draw, “Parts list” to count the
    parts, “Drawing” for sheets to print. On the right, the “Build”, “Assemble” and “Inspect”
    tabs, each with its tools in groups: “Draw”, “Manipulate”, “Reshape”… A lit tool is the
@@ -25,13 +25,17 @@ Every page of the guide refers to the regions of this window. They are shown her
 7. **The status bar.** On the left, what the current tool waits for: what to click, which keys
    help. On the right, the “Measurements”: a value typed on the keyboard goes there, without
    clicking in it first.
+8. **The [“Command Palette”](palette.md).** Finds any command by its name.
+9. **The remote control mark.** Pale while it is off; a click opens its menu, which turns it on
+   for a script or an [AI assistant](ai-assistant.md) ([Remote control](advanced.md#remote-control)).
+10. **The “Preferences”.** The app's settings, in tabs: “General”, “Model”, “Navigation”,
+    “Interface” and “Shortcuts”.
 
 <!-- src: 9023fd36bcdc -->
 In the middle, the **view** shows the model in 3D, with its three axes: red, green and blue
 (the vertical). The panels of regions 3 to 5 fold with a click on their title and move by
 dragging it.
 
-<!-- src: 994c0569a03c -->
-At the top, the title bar holds the “File” menu, undo and redo, a tab per open document, the
-[“Command Palette”](palette.md), which finds any command by its name, and the “Preferences”. The “File”
-menu also opens this guide: “User Guide”.
+<!-- src: f04b7286f58a -->
+At the top, the title bar also holds the “File” menu, undo and redo, and a tab per open
+document. The “File” menu also opens this guide: “User Guide”.

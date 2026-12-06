@@ -7,6 +7,58 @@ What changes in Skraft from one release to the next, for its users. The format f
 An entry is written when a version is tagged (`/changelog` in Claude Code, from
 `scripts/changelog.sh`); the release workflow publishes it as the GitHub Release's text.
 
+## [0.0.12] - 2026-12-04
+
+### Added
+- **Cutting diagram**: when the stock does not hold every part, the diagram places what it can and its summary lists the **Parts not placed**, each with its **Reason**: **Larger than every format** or **Stock used up**.
+- **Cutting diagram**: **Stage sorting**, as in OpenCutList, lays each stage's strips **By decreasing size** (the default) or **By decreasing density**.
+- User Guide: a **Connect an AI Assistant** page, linked from the home page.
+
+### Changed
+- The **Cutting diagram** shows its sheets and bars as thumbnails beside the one chosen, drawn large at a scale shared by all of them, its parts listed under it; the **Summary** comes first, with the stock used and left and the figures. The sheets and bars come in the solver's order: offcuts first, then each format as the settings list it, the fullest first.
+- The remote control's mark is always in the title bar, grey while it is off: a click opens its menu, to turn it on, copy the MCP configuration or read how to connect an AI assistant. Its settings move to the **General** tab of the **Preferences**, and the **Debug** tab goes.
+- In the web version, a large cutting diagram no longer freezes the page while it is computed.
+
+### Fixed
+- In forms and boxes, Tab goes from one field to the next in reading order, **Cancel** before the main button, and outlines the list or colour it reaches; it no longer stops unseen on a field's frame or buttons, nor gets taken by the current tool.
+- On a tablet, the **Parts list** scrolls up and down under a finger again, and sideways as a whole; every panel, box and list now follows the finger from the first touch, while a mouse scrolls them only with the wheel or the bar.
+- An AI assistant connected to Skraft is told to turn the remote control on from its mark in the title bar, no longer from a menu that is gone.
+
+## [0.0.11] - 2026-12-03
+
+### Added
+- Connect an AI assistant such as Claude Desktop to Skraft: the app itself serves it, and **Copy the MCP Configuration** in the remote control's menu of the title bar copies what the assistant needs. The assistant can now also manage materials and their textures, and saves files in your project folder or your Documents.
+- Drop a PNG or JPEG image on the window to make it a material's texture, in the material box when it is open, else in the entity info.
+- User Guide: an **Install Skraft** page, and a footer on every page leading back to skraft.app and to the source code.
+
+### Changed
+- The cutting plan is now called the **Cutting diagram** and is drawn as in OpenCutList: each part in its letter's own colour, dimensions along the origin's edges, saw cuts at their kerf width, lit when hovered; a part hovered marks its occurrence in the view. The origin and the first cuts can be highlighted.
+- The **Cutting diagram** button of the **Parts list** shows the problem type's icon.
+
+### Fixed
+- **First cuts** now read **Horizontal** or **Vertical**, as the diagram draws them, instead of the ambiguous "across the width"; with a direction set, a sheet's first cuts always run that way.
+
+## [0.0.10] - 2026-12-02
+
+### Added
+- **Cutting plan**: each sheet or profile group of the **Parts list** opens its cutting plan, as in OpenCutList: a settings box (problem type, cut, stock, kerf spacing, trim margin), then the plan sliding over the list, with the stock used, efficiency, cuts, kept offcuts and cost, each sheet or bar drawn once with its count. Sheets can also be laid out freely as **Rectangle**, without guillotine cuts.
+- The **Parts list** groups parts by material and standard size (sheet thickness, profile section, solid wood thickness), with each group's mass and cost and a total.
+- Materials carry their standards (thicknesses, sheet sizes, sections, lengths), allowances, prices and densities, read from OpenCutList's SketchUp files too; a material type's values can be kept as **Presets**.
+- A material, part or assembly is edited in a box of its own, on a draft that **OK** applies in one step: a material with its standards and prices, a part with a turnable 3D view, its material, finish, source, description and link. It opens from the entity info, the library, its card, or a pencil in the **Parts list**.
+- **Zoom Selection** (View menu and the navigator's right-click menu) frames the selection, while **Zoom Extents** still frames everything.
+- A new orbit pivot, **The center of the selection, else the point aimed at**.
+- Drawings: a view can have a **Transparent background**, showing what lies under it on the sheet and in the PDF.
+- Drawings: the dimensions' text height, a default for the drawing and one per dimension, at ISO sizes.
+- Boxes that ask settings before an action, such as **Export**, remember the last choices and keep named **Presets**.
+
+### Changed
+- Files saved by 0.0.9 open as they are; from now on, a file format change during the test builds converts older files rather than breaking them.
+- With the 3D selection, the **Parts list** shows only the selected parts, as in OpenCutList; clicking a row opens its part's box, hovering it marks its parts in the view. A part marked bought now counts among the bought items.
+- Every tool shows the arrow pointer with its icon as a badge, so the point aimed at is no longer hidden; the crosshair is gone.
+- With nothing selected, orbiting turns about the body, part or assembly open for editing, not the whole model.
+- Drawings: a linear dimension's line snaps on its neighbours and the grid; the first point stays shown while picking the second; an arc's radius is drawn as a leader from its text; an angle's arrows lie along their chord.
+- Settings boxes have one look, their forms laid out in columns.
+
 ## [0.0.9] - 2026-11-30
 
 ### Added

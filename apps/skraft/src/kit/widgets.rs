@@ -3,34 +3,48 @@
 
 use crate::kit::icons;
 
+mod attributes;
 mod block;
 mod button;
+mod card;
 mod choice;
 pub(crate) mod color;
 mod field;
 mod form;
+mod input;
 mod keypad;
 mod menu;
 mod modal;
 mod preset;
 mod segmented;
 mod size;
+mod tabs;
+mod tile;
 mod tree;
 
+pub(crate) use attributes::{AttrEvent, AttrRow, AttrTexts, StdKey, std_attributes};
 pub(crate) use block::{BlockLook, band_block};
 pub(crate) use button::{
     Confirm, IconButton, LabelButton, Look, MenuFace, OPTION_HEIGHT, TextButton, VEIL_RADIUS, bar_menu, confirm_buttons, menu_open,
     option_button, veil,
 };
-pub(crate) use choice::{ChoiceList, choice_field, choice_field_handled, choice_item};
-pub(crate) use field::{Field, FieldLook, cut_label, field_stroke, framed_field, live_field, rename_field};
-pub(crate) use form::{Form, FormField, FormValue, form, warning_box};
+pub(crate) use card::{Face, HEAD_PAD, card_slide, card_title};
+pub(crate) use choice::{ChoiceList, Choices, choice_field, choice_field_handled, choice_item};
+pub(crate) use field::{
+    Field, FieldLook, cut_label, field_stroke, focus_ring, framed_field, live_area, live_field, live_link, rename_field,
+};
+pub(crate) use form::{Form, FormField, FormValue, form, form_columns, warning_box};
 pub(crate) use keypad::{KeypadAct, keypad};
 pub(crate) use menu::{MenuEntry, PinEvent, PinItem, PinMenu, PinTexts, command_item, is_toggle, pin_list, pin_menu, unpin_menu};
-pub(crate) use modal::{FORM_WIDTH, ModalBox, ModalParts};
+pub(crate) use modal::{FORM_WIDTH, ModalBox};
+// Only the update dialog names it, on the desktop.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use modal::ModalParts;
 pub(crate) use preset::{ActionBox, BoxAnswer, BoxPart, PresetMenu};
 pub(crate) use segmented::{Segment, choice_bar, segmented, segmented_sized};
-pub(crate) use size::{Offered, SizeEvent, SizeRow, SizeTexts, size_input, size_list};
+pub(crate) use size::{Offered, SizeEvent, SizeRow, SizeTexts, move_row, size_input, size_list};
+pub(crate) use tabs::{Corners, TAB_ROW_HEIGHT, TabStrip, TabsAlign, TabsGround, open_tab};
+pub(crate) use tile::{count_badge, tile_outline};
 pub(crate) use tree::{
     Fold, RENAMING, Tick, TreeLine, band_color, hidden_color, paint_drag_ghost, set_drag_ghost, start_rename, tick, tree_line, tree_row,
 };
@@ -184,5 +198,5 @@ pub fn badge_button(
 ) -> egui::Response {
     let rect = badge_rect(on, corner);
     ui.painter().circle_filled(rect.center(), BADGE / 2.0, picture_ground(ui));
-    IconButton::new(icon, BADGE, glyph).show_at(ui, rect, id)
+    IconButton::new(icon, BADGE, glyph).untabbed().show_at(ui, rect, id)
 }

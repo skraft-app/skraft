@@ -70,7 +70,7 @@ pub struct Document {
     /// (docs/decisions/0057-materials-on-the-definition-typed-sources.md).
     #[serde(default, rename = "catalog", skip_serializing_if = "Catalog::is_empty")]
     pub(crate) materials: Catalog,
-    /// The cutting plans' settings, per group of the cut list: its material and standard
+    /// The cutting diagrams' settings, per group of the cut list: its material and standard
     /// dimension (docs/decisions/0066-cutting-plans-in-the-parts-list.md).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) cutting: Vec<crate::cutting::GroupCutting>,
@@ -85,9 +85,9 @@ pub struct Document {
     /// The sheets of its drawing (docs/ui/drawing.md): shared by the history's snapshots.
     #[serde(default, skip_serializing_if = "crate::drawing::Drawing::is_empty")]
     pub(crate) drawing: Arc<crate::drawing::Drawing>,
-    /// While an operation runs in a group of bodies a node computes (the group itself or one
-    /// under it), the part standing for that group: its shape is not computed, the node computes
-    /// the group from its children afterwards (docs/model/bodies.md#body-nodes).
+    /// While an operation runs in a composition a node computes (the composition itself or one
+    /// under it), the part standing for that composition: its shape is not computed, the node computes
+    /// the composition from its children afterwards (docs/model/bodies.md#body-nodes).
     #[serde(skip)]
     pub(crate) deferred: Option<Id>,
 }
@@ -117,6 +117,8 @@ impl Document {
             behavior: Behavior::default(),
             props: Props::default(),
             source: Source::Made,
+            description: String::new(),
+            url: String::new(),
         };
         Document {
             components: BTreeMap::from([(root, Arc::new(c))]),

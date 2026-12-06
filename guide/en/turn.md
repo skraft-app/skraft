@@ -61,14 +61,16 @@ They show in the tool's card, under the ribbon.
 <!-- src: b08ba1880e29 -->
 ![The options of the “Lathe”, numbered as below](../images/en/turn-03-options.png)
 
-<!-- src: 05078f22d9d2 -->
+<!-- src: f6bf66709b6c -->
 1. **“Fillet”**: rounds by a radius the profile's corners between two straight sides.
 2. **“Segment”: “Line”**: the next side is straight.
 3. **“Segment”: “Tangent Arc”**: the next side goes on from the one before without a break.
 4. **“Segment”: “2-Point Arc”**: a free arc: its end, then its bulge.
 5. **“Reversed”**: new points are added before the first one instead of after the last.
-6. **“Draw In”**: the part goes into the assembly of the part aimed at.
-7. **“Eyedropper”**: the part takes the material of the part aimed at.
+6. **“Draw In”**: the part goes into the assembly of the part aimed at with the axis's first
+   point.
+7. **“Eyedropper”**: the part takes the material of the part aimed at with the axis's first
+   point.
 8. **“Name Parts”**: asks for the part's name as soon as it is made.
 
 <!-- src: 27e357cf658d -->

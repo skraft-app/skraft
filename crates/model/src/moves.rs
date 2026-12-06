@@ -1,10 +1,10 @@
 //! Bodies moved in a part's tree (docs/model/bodies.md#moving-bodies, decision 0044): from a
-//! level of the part — its root, a group or a body node — to another, or out of the part as a
+//! level of the part — its root, a composition or a body node — to another, or out of the part as a
 //! new one. The world place is kept. Inside the part a body keeps its id and its definition,
 //! and the names of the body nodes above both levels follow it (`[g1, b]` becomes `[g2, b]`);
-//! a node it leaves loses the edges it took on it (in error, said). A group shared by several
+//! a node it leaves loses the edges it took on it (in error, said). A composition shared by several
 //! copies, left or entered, is made unique first. A body keeps what it does: its sign is
-//! changed when the signs on its way differ (out of a machining group, into one).
+//! changed when the signs on its way differ (out of a machining composition, into one).
 
 use std::cmp::Reverse;
 use std::collections::BTreeSet;
@@ -16,13 +16,13 @@ use crate::document::{Body, BodyDef, Document, EntityPath, Id, Occurrence, Part,
 use crate::ops::{BodiesTo, Operation, Outcome, Scope, Solver, Warning, note_refused, relocate};
 use crate::{Error, Refusal, Result};
 
-/// The bodies of the level `path` of `p` (the bodies leading to a group from the part's root;
+/// The bodies of the level `path` of `p` (the bodies leading to a composition from the part's root;
 /// empty: its root).
 fn level<'a>(p: &'a Part, path: &[Id]) -> Result<&'a [Body]> {
     match path.last() {
         None => Ok(&p.bodies),
         Some(_) => {
-            let (chain, _) = p.group_chain(path)?;
+            let (chain, _) = p.composition_chain(path)?;
             let def = *chain.last().expect("a group path is not empty");
             Ok(p.def(def).map_or(&[][..], |d| d.children()))
         }
@@ -34,16 +34,16 @@ fn level_mut<'a>(p: &'a mut Part, path: &[Id]) -> Result<(&'a mut Vec<Body>, &'a
     match path.last() {
         None => Ok((&mut p.bodies, &mut p.failed)),
         Some(_) => {
-            let (chain, _) = p.group_chain(path)?;
+            let (chain, _) = p.composition_chain(path)?;
             let def = *chain.last().expect("a group path is not empty");
-            let g = p.defs.iter_mut().find(|d| d.id == def).and_then(|d| d.group.as_mut()).ok_or(Error::NotFound(def))?;
+            let g = p.defs.iter_mut().find(|d| d.id == def).and_then(|d| d.composition.as_mut()).ok_or(Error::NotFound(def))?;
             Ok((&mut g.children, &mut g.failed))
         }
     }
 }
 
 /// What the level `path` does to the part: adds (positive) or takes away (negative), the signs
-/// of the groups on its way multiplied.
+/// of the compositions on its way multiplied.
 fn effective(p: &Part, path: &[Id]) -> Result<Sign> {
     let mut sign = Sign::Positive;
     let mut bodies: &[Body] = &p.bodies;
@@ -67,14 +67,14 @@ fn flip(s: Sign) -> Sign {
     }
 }
 
-/// The groups `path` goes through, from the part's root (each a path, the shortest first).
+/// The compositions `path` goes through, from the part's root (each a path, the shortest first).
 fn prefixes(path: &[Id]) -> impl Iterator<Item = Vec<Id>> + '_ {
     (1..=path.len()).map(|n| path[..n].to_vec())
 }
 
 /// The body nodes of `p` in error, by definition.
 fn refused(p: &Part) -> BTreeSet<Id> {
-    p.defs.iter().filter(|d| d.group.as_ref().is_some_and(|g| g.refused.is_some())).map(|d| d.id).collect()
+    p.defs.iter().filter(|d| d.composition.as_ref().is_some_and(|g| g.refused.is_some())).map(|d| d.id).collect()
 }
 
 impl Document {
@@ -96,7 +96,7 @@ impl Document {
             self.separate(from)?;
         }
         let (part, p, _) = self.resolve_part(from)?;
-        let here = level(p, &from.group)?;
+        let here = level(p, &from.composition)?;
         if let Some(b) = bodies.iter().find(|b| !here.iter().any(|h| h.id == **b)) {
             return Err(Error::NotFound(*b));
         }
@@ -105,7 +105,9 @@ impl Document {
             BodiesTo::Level(to) => self.move_in_part(part, from, bodies, to, copy, solver)?,
             BodiesTo::NewPart(occurrences) => self.move_to_new_part(from, bodies, occurrences, copy, scope, solver)?,
             // Another occurrence of the same part: its level.
-            BodiesTo::Part(to) if self.resolve_part(to)?.0 == part => self.move_in_part(part, from, bodies, &to.group, copy, solver)?,
+            BodiesTo::Part(to) if self.resolve_part(to)?.0 == part => {
+                self.move_in_part(part, from, bodies, &to.composition, copy, solver)?
+            }
             BodiesTo::Part(to) => self.move_to_part(from, bodies, to, copy, scope, solver)?,
         };
         // The nodes it left in error, said.
@@ -123,10 +125,10 @@ impl Document {
         Ok(outcome)
     }
 
-    /// The group the bodies `path` leads to, made its own when its definition is shared by
+    /// The composition the bodies `path` leads to, made its own when its definition is shared by
     /// several bodies of `part`: its children's ids, old → new; none when it is not shared (or
     /// `path` is the root).
-    fn own_group(&mut self, part: Id, path: &[Id]) -> Result<Option<Vec<(Id, Id)>>> {
+    fn own_composition(&mut self, part: Id, path: &[Id]) -> Result<Option<Vec<(Id, Id)>>> {
         let Some(&g) = path.last() else { return Ok(None) };
         let p = self.part(part)?;
         let def = p.any_body(g).ok_or(Error::NotFound(g))?.def;
@@ -154,7 +156,7 @@ impl Document {
         copy: bool,
         solver: &mut dyn Solver,
     ) -> Result<Outcome> {
-        let (mut src, mut dst, mut bodies) = (from.group.clone(), to.to_vec(), bodies.to_vec());
+        let (mut src, mut dst, mut bodies) = (from.composition.clone(), to.to_vec(), bodies.to_vec());
         if src == dst {
             return Ok(Outcome::default());
         }
@@ -162,13 +164,13 @@ impl Document {
         if dst.iter().any(|g| bodies.contains(g)) {
             return Err(Error::Cycle);
         }
-        self.part(part)?.group_chain(&dst)?;
+        self.part(part)?.composition_chain(&dst)?;
         // Paths from the part's root, old → new: what the names of the nodes on the way follow.
         let mut relocated: Vec<(Vec<Id>, Vec<Id>)> = Vec::new();
         let mut made_unique = Vec::new();
         for leaving in [true, false] {
             let path = if leaving { src.clone() } else { dst.clone() };
-            let Some(renamed) = self.own_group(part, &path)? else { continue };
+            let Some(renamed) = self.own_composition(part, &path)? else { continue };
             made_unique.push(*path.last().expect("a shared group"));
             let n = path.len();
             let follow = |q: &mut Vec<Id>| {
@@ -196,7 +198,7 @@ impl Document {
         }
         // Placed in the axes of where they go, each keeping what it does.
         let p = self.part(part)?;
-        let ((_, src_t), (_, dst_t)) = (p.group_chain(&src)?, p.group_chain(&dst)?);
+        let ((_, src_t), (_, dst_t)) = (p.composition_chain(&src)?, p.composition_chain(&dst)?);
         let into: DAffine3 = dst_t.inverse() * src_t;
         let turn = effective(p, &src)? != effective(p, &dst)?;
         let moving: Vec<Body> = level(p, &src)?.iter().filter(|b| bodies.contains(&b.id)).cloned().collect();
@@ -214,7 +216,7 @@ impl Document {
             relocated.extend(bodies.iter().map(|&b| (src.iter().copied().chain([b]).collect(), dst.iter().copied().chain([b]).collect())));
         }
         level_mut(p, &dst)?.0.extend(placed.iter().cloned());
-        // The names of every group on the way of either level follow the bodies that stay under
+        // The names of every composition on the way of either level follow the bodies that stay under
         // it; a node a body left keeps its names, lost (in error).
         let mut levels: Vec<Vec<Id>> = prefixes(&src).chain(prefixes(&dst)).collect();
         levels.sort();
@@ -228,26 +230,26 @@ impl Document {
             if moves.is_empty() {
                 continue;
             }
-            let (chain, _) = p.group_chain(at)?;
+            let (chain, _) = p.composition_chain(at)?;
             let def = *chain.last().expect("a group path is not empty");
-            if let Some(g) = p.defs.iter_mut().find(|d| d.id == def).and_then(|d| d.group.as_mut()) {
+            if let Some(g) = p.defs.iter_mut().find(|d| d.id == def).and_then(|d| d.composition.as_mut()) {
                 relocate(g, &[], &moves);
             }
         }
-        // The groups on the way computed again, the deepest first, then the part.
+        // The compositions on the way computed again, the deepest first, then the part.
         levels.sort_by_key(|l| Reverse(l.len()));
         for at in &levels {
             let p = self.part(part)?;
-            let (chain, _) = p.group_chain(at)?;
+            let (chain, _) = p.composition_chain(at)?;
             let def = *chain.last().expect("a group path is not empty");
-            let Some(group) = p.def(def).and_then(|d| d.group.clone()) else { continue };
+            let Some(group) = p.def(def).and_then(|d| d.composition.clone()) else { continue };
             let defs = p.defs.clone();
-            let (solid, group, inner) = Self::computed_group(&defs, group, &[], solver)?;
+            let (solid, group, inner) = Self::computed_composition(&defs, group, &[], solver)?;
             let p = self.part_mut(part)?;
             note_refused(&mut p.defs, inner);
             if let Some(d) = p.defs.iter_mut().find(|d| d.id == def) {
                 d.solid = solid;
-                d.group = Some(group);
+                d.composition = Some(group);
             }
         }
         let p = self.part_mut(part)?;
@@ -275,7 +277,7 @@ impl Document {
         solver: &mut dyn Solver,
     ) -> Result<Outcome> {
         let (_, p, _) = self.resolve_part(from)?;
-        let turn = effective(p, &from.group)? == Sign::Negative;
+        let turn = effective(p, &from.composition)? == Sign::Negative;
         let mut fragment = self.bodies_fragment(from, bodies)?;
         if turn {
             fragment.bodies.iter_mut().for_each(|b| b.sign = flip(b.sign));
@@ -301,9 +303,9 @@ impl Document {
         solver: &mut dyn Solver,
     ) -> Result<Outcome> {
         let (_, p, _) = self.resolve_part(from)?;
-        let src = effective(p, &from.group)?;
+        let src = effective(p, &from.composition)?;
         let (_, q, _) = self.resolve_part(to)?;
-        let dst = effective(q, &to.group)?;
+        let dst = effective(q, &to.composition)?;
         let mut fragment = self.bodies_fragment(from, bodies)?;
         if src != dst {
             fragment.bodies.iter_mut().for_each(|b| b.sign = flip(b.sign));
@@ -343,7 +345,7 @@ impl Document {
         if moved.contains(&part) || occurrences.iter().any(inside) || (to.occurrences == from && occurrences.contains(&to.entity)) {
             return Err(Error::Cycle);
         }
-        let negative = effective(q, &to.group)? == Sign::Negative;
+        let negative = effective(q, &to.composition)? == Sign::Negative;
         let fragment = self.entities_fragment(from, occurrences)?;
         let (_, _, world) = self.resolve_container(to)?;
         let outcome = self.apply_in_place(

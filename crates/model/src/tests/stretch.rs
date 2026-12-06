@@ -208,7 +208,7 @@ fn frame(rail_shift: f64) -> (History, Id, [Id; 2], [Id; 2]) {
     };
     let rail2 = copy(&mut h, rail, DVec3::new(rail_shift, 300.0, 0.0));
     let leg2 = copy(&mut h, leg, DVec3::X * 550.0);
-    let a = h.apply(Operation::MakeAssembly { context: root, entities: vec![rail, rail2, leg, leg2], name: None }).unwrap().created[0];
+    let a = h.apply(Operation::Group { context: root, entities: vec![rail, rail2, leg, leg2], name: None }).unwrap().created[0];
     (h, a, [rail, rail2], [leg, leg2])
 }
 
@@ -359,7 +359,7 @@ fn a_copy_turned_half_round_stretched_alike_keeps_its_part() {
         // X running the other way.
         let t = DAffine3::from_translation(DVec3::new(600.0, if mirror { 300.0 } else { 320.0 }, 0.0)) * turn;
         let rail2 = h.apply(Operation::Duplicate { context: root, entities: vec![rail], transform: t }).unwrap().created[0];
-        let a = h.apply(Operation::MakeAssembly { context: root, entities: vec![rail, rail2], name: None }).unwrap().created[0];
+        let a = h.apply(Operation::Group { context: root, entities: vec![rail, rail2], name: None }).unwrap().created[0];
         let part = x_of(h.document(), a, rail).1;
         assert_eq!(x_of(h.document(), a, rail2).0, (0.0, 600.0));
         // Cut off-centre, its far end pulled 100: both stretched alike, one part still, the
@@ -479,7 +479,7 @@ fn a_stretch_in_the_model_axes_reaches_into_a_turned_context() {
     let mut h = History::new(Document::new());
     let root = h.document().root();
     let board = add(&mut h, Primitive::Box { origin: DVec3::ZERO, size: DVec3::new(200.0, 50.0, 18.0) });
-    let a = h.apply(Operation::MakeAssembly { context: root, entities: vec![board], name: None }).unwrap().created[0];
+    let a = h.apply(Operation::Group { context: root, entities: vec![board], name: None }).unwrap().created[0];
     let turn = DAffine3::from_translation(DVec3::new(1000.0, 0.0, 0.0)) * DAffine3::from_rotation_z(std::f64::consts::FRAC_PI_2);
     h.apply(Operation::Transform { context: root, entities: vec![a], transform: turn }).unwrap();
     let path = EntityPath::new(vec![a], board);
@@ -585,7 +585,7 @@ fn a_locked_part_is_a_block_moved_with_its_origin() {
     let root = h.document().root();
     let board = add(&mut h, Primitive::Box { origin: DVec3::ZERO, size: DVec3::new(200.0, 50.0, 18.0) });
     let hinge = add(&mut h, cube(DVec3::new(90.0, 0.0, 18.0), 20.0));
-    let a = h.apply(Operation::MakeAssembly { context: root, entities: vec![board, hinge], name: None }).unwrap().created[0];
+    let a = h.apply(Operation::Group { context: root, entities: vec![board, hinge], name: None }).unwrap().created[0];
     let path = EntityPath::new(vec![a], hinge);
     let hinge_part = occ(h.document(), &path).component;
     let origin = occ(h.document(), &path).transform.translation.x;

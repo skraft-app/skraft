@@ -73,12 +73,12 @@ The option shows in the tool's card, under the ribbon, and is kept from one time
 <!-- src: ee1f0a7847f6 -->
 On Mac, the copy key is Option and the other key Cmd; elsewhere, Ctrl and Alt.
 
-<!-- src: 8118c083ff29 -->
+<!-- src: 08d5b134d929 -->
 | Step | Key | Effect |
 |---|---|---|
 | Any | Tab | Go to the next “Guide”, even between the two clicks |
 | Any | Option, short press | Go to “None”, or back to the last one chosen |
-| First click | Cmd, short press | Where several edges or guides cross, go to the next guide |
+| Second click | Cmd, short press | Where several edges or guides cross, go to the next guide |
 | Second click | Escape | Back to the first click |
 | Second click | Enter | Apply the value typed |
 

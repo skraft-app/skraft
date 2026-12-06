@@ -1,9 +1,9 @@
 [workspace]
 resolver = "3"
-members = ["crates/i18n", "crates/theme", "crates/kernel", "crates/model", "crates/render", "crates/tools", "crates/control", "apps/skraft", "apps/kernel-worker", "apps/import", "apps/skraft-mcp", "apps/guide", "apps/guide-site"]
+members = ["crates/i18n", "crates/theme", "crates/kernel", "crates/model", "crates/render", "crates/tools", "crates/control", "apps/skraft", "apps/kernel-worker", "apps/packing-worker", "apps/import", "apps/skraft-mcp", "apps/guide", "apps/guide-site"]
 
 [workspace.package]
-version = "0.0.9"
+version = "0.0.12"
 edition = "2024"
 rust-version = "1.95"
 license = "GPL-3.0-or-later"
@@ -19,13 +19,14 @@ skraft-model = { path = "crates/model" }
 skraft-render = { path = "crates/render" }
 skraft-tools = { path = "crates/tools" }
 skraft-control = { path = "crates/control" }
+skraft-mcp = { path = "apps/skraft-mcp" }
 skraft-guide = { path = "apps/guide" }
 skraft-theme = { path = "crates/theme" }
 
-# The cutting-plan solvers (skraft-app/skraft-packing, GPL-3.0-or-later): a repository of their
+# The cutting solvers (skraft-app/skraft-packing, GPL-3.0-or-later): a repository of their
 # own, with their bench and experiments (docs/model/packing.md). Pinned to a commit; to work on
 # both at once, a `[patch."https://github.com/skraft-app/skraft-packing"]` to a local checkout.
-skraft-packing = { git = "https://github.com/skraft-app/skraft-packing", rev = "af0f0a093a5e740c99779d4064ee1615c093990f" }
+skraft-packing = { git = "https://github.com/skraft-app/skraft-packing", rev = "0ef59726b56ce9a6685d25095665df769a1d4ea8", features = ["serde"] }
 
 # SolidCore (tangency-labs/solidcore, Apache-2.0): the B-rep kernel, its record (geometry as
 # data) and its mesher. Only `solidcore` is on crates.io; the others come from the mirror,
@@ -48,7 +49,8 @@ skpwright = "0.6.1"
 glam = { version = "0.34", features = ["serde"] }
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = "1"
-# Messages to and from the kernel's web worker (docs/model/kernel.md).
+# Messages to and from the kernel's and the cutting solvers' web workers (docs/model/kernel.md,
+# docs/model/packing.md).
 rmp-serde = "1"
 # The `.skraft` container (docs/io/file-format.md): a ZIP, Deflate in Rust (miniz_oxide, wasm too).
 zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
@@ -92,7 +94,7 @@ debug = "line-tables-only"
 opt-level = 1
 
 [profile.dev.package.skraft-packing]
-# The cutting-plan solvers search: unoptimised, a plan takes many times longer.
+# The cutting solvers search: unoptimised, a solution takes many times longer.
 opt-level = 3
 
 [profile.dev.package."*"]

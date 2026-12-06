@@ -47,6 +47,8 @@ Installers for each release are on the
 | Windows | `Skraft-<version>-windows-x86_64.msi` (or `.zip`, without installing) |
 | Linux | `Skraft-<version>-linux-x86_64.AppImage` |
 
+It needs macOS 11 (Big Sur), Windows 10 or a Linux distribution from 2022 or later.
+
 The installers are not signed by a known publisher yet, so your system will warn you the first
 time:
 
@@ -69,30 +71,57 @@ Skraft exposes a control protocol: an AI agent or a script can read the model, d
 at exact points, move the camera and follow the journal of what happened, through the same
 calls as the user's actions (all undoable).
 
-`skraft-mcp` serves this protocol as an [MCP](https://modelcontextprotocol.io) server over
-stdio. It talks to the running app, or, if none is running, to an editor of its own without a
-window. It is not part of the installers yet: build it from source.
+The app serves this protocol as an [MCP](https://modelcontextprotocol.io) server over stdio
+when started with `--mcp`: it talks to the running app, or, if none is running, to an editor of
+its own without a window. The installers carry it, in the app's executable:
+
+| System | Command |
+|---|---|
+| macOS | `/Applications/Skraft.app/Contents/MacOS/skraft --mcp` |
+| Windows | `"C:\Program Files\Skraft\skraft.exe" --mcp` |
+| Linux | `/path/to/Skraft-<version>-linux-x86_64.AppImage --mcp` |
 
 ```sh
-cargo build --release -p skraft-mcp
-claude mcp add skraft -- "$PWD/target/release/skraft-mcp"
+claude mcp add skraft -- /Applications/Skraft.app/Contents/MacOS/skraft --mcp
 ```
 
-The app's side is off by default: turn it on in the preferences' debug tab, or launch the app
-with `SKRAFT_CONTROL=1`. Options of `skraft-mcp`: `--remote` (the running app), `--connect PORT`,
-`--headless`, `--in FILE.skraft`. For a quick call from the shell, `scripts/control.sh <method>
-[json]`. The protocol is described in
+The app's side is off by default: turn it on from its mark in the title bar (“Turn On Remote
+Control”) or in the Preferences' General tab, or launch the app with `SKRAFT_CONTROL=1`.
+Options after `--mcp`: `--remote` (the running app), `--connect PORT`, `--headless`,
+`--in FILE.skraft`. From a checkout, `target/debug/skraft-mcp` is the same server; for a quick
+call from the shell, `scripts/control.sh <method> [json]`. The protocol is described in
 [docs/control-protocol.md](docs/control-protocol.md).
 
 ## Building from source
 
-The Rust toolchain is pinned by `rust-toolchain.toml` (rustup installs it on the first build).
-On Linux, install `libwayland-dev` and `libxkbcommon-dev` first.
+What you need:
+
+- **Rust**, through [rustup](https://rustup.rs): the toolchain is pinned by
+  `rust-toolchain.toml`, and rustup installs it on the first build. The dependencies (the
+  SolidCore kernel, the cutting solvers) are fetched by cargo from their public
+  repositories.
+- **macOS**: the Xcode command line tools (`xcode-select --install`).
+- **Windows**: the Visual Studio Build Tools, with the "Desktop development with C++" workload
+  (the MSVC linker).
+- **Linux**: a C compiler and the Wayland and xkbcommon headers (Debian, Ubuntu:
+  `sudo apt install build-essential libwayland-dev libxkbcommon-dev`).
+- **The browser version** also needs [wasm-pack](https://rustwasm.github.io/wasm-pack/)
+  (`cargo install wasm-pack`).
 
 ```sh
-cargo run --bin skraft           # the desktop app
-scripts/build-web.sh             # the browser version, into dist/web
+git clone https://github.com/skraft-app/skraft.git
+cd skraft
+cargo run --bin skraft                 # the desktop app, debug build (target/debug/skraft)
+cargo build --release --bin skraft     # an optimised build, target/release/skraft
+scripts/build-web.sh                   # the browser version, into dist/web
+scripts/serve-web.sh                   # serves it on http://localhost:8080
 ```
+
+The first build compiles the kernel and takes a while; the next ones are incremental. The
+debug build is already optimised where it matters (the kernel), and is what development uses;
+the release build is the one the installers ship. The installers themselves are made by
+`scripts/package-macos.sh`, `package-windows.sh` and `package-linux.sh`, run by the release
+workflow (`.github/workflows/build-and-publish-releases.yml`).
 
 How Skraft is designed (data model, tools, rendering, kernel) is in [docs/](docs/README.md),
 one page per topic, with the decision records behind it; what changes from one release to the next is in

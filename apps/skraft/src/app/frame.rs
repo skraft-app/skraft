@@ -50,10 +50,21 @@ impl SkraftApp {
                 self.toasts.push(Note::error(t!("toast.open_failed", file = file_name(&path)), e));
             }
         }
+        // An image dropped is a texture's (docs/render/look.md#textures): the material box's
+        // when it is open on an item with one, else the one the entity info showed.
+        let to_box = self.material_box.as_ref().filter(|b| b.takes_texture()).map(|b| (b.doc, b.material));
+        let info = file::drop_targets(ctx, to_box.is_some());
+        let target = to_box.or_else(|| Some((self.docs.active()?.id, info?)));
         // The files dropped on the window: read in the background, they come back below.
         for file in ctx.input_mut(|i| std::mem::take(&mut i.raw.dropped_files)) {
             #[cfg(not(target_arch = "wasm32"))]
             self.user_acted();
+            if let Some((doc, material)) = target
+                && file::is_image(file.path())
+            {
+                file::drop_texture(file, doc, material, &self.inbox, ctx);
+                continue;
+            }
             if let Err(name) = file::drop_file(file, &self.inbox, ctx) {
                 self.toasts.push(Note::error(t!("toast.drop_unknown", file = name), t!("toast.drop_supported")));
             }
@@ -167,28 +178,23 @@ impl SkraftApp {
         }
     }
 
-    /// An image picked for a material's texture.
+    /// An image picked for a material's texture: into the material's box when it is open on it
+    /// (docs/decisions/0069-resource-editors-in-modal-boxes.md).
     fn texture_read(&mut self, doc: DocId, material: skraft_model::Id, bytes: Vec<u8>) {
-        let Some(d) = self.docs.by_id_mut(doc) else { return };
         let Some(image) = skraft_model::Asset::new(bytes) else {
             self.toasts.push(Note::error(t!("toast.texture_failed"), t!("toast.texture_not_image")));
             return;
         };
-        // Its size kept when it had one; else 600 mm wide, its height as the image's.
-        let current = d.editor.document().material(material).ok().and_then(|m| m.texture().cloned());
-        let size = match current {
-            Some(t) => t.size,
-            None => {
-                let (w, h) = image_size(&image.bytes).unwrap_or((1, 1));
-                [600.0, 600.0 * h as f64 / w.max(1) as f64]
-            }
-        };
-        let rotation = d.editor.document().material(material).ok().and_then(|m| m.texture()).map_or(0.0, |t| t.rotation);
-        let texture = skraft_model::Texture { image: image.id(), size, rotation };
-        // Its colour the image's mean: a material has a colour or a texture
-        // (docs/render/look.md#textures).
-        let color = mean_color(&image.bytes);
-        let op = skraft_model::Operation::SetTexture { material, texture: Some(texture), image: Some(image), color };
+        if let Some(b) = &mut self.material_box
+            && b.doc == doc
+            && b.material == material
+        {
+            let op = skraft_tools::texture::texture_op(b.draft(), material, image, None);
+            b.apply(op);
+            return;
+        }
+        let Some(d) = self.docs.by_id_mut(doc) else { return };
+        let op = skraft_tools::texture::texture_op(d.editor.document(), material, image, None);
         let _ = d.editor.apply(op);
     }
 
@@ -236,7 +242,14 @@ impl SkraftApp {
                     (viewport::color(self.theme.ui.view), viewport::color(self.theme.ui.view_text))
                 }
             }),
-            remote: self.remote_mark(ctx).filter(|_| !guide_shots()),
+            // The guide's images show the mark as a reader first sees it: off.
+            remote: self.remote_mark(ctx).map(|m| {
+                if guide_shots() {
+                    titlebar::RemoteMark { on: false, served: 0, flash: 0.0, error: None, token_file: None, ..m }
+                } else {
+                    m
+                }
+            }),
             #[cfg(not(target_arch = "wasm32"))]
             update: self.prefs.updates.announce().map(str::to_owned),
             #[cfg(target_arch = "wasm32")]
