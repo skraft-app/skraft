@@ -30,6 +30,7 @@ use glam::{DAffine3, DVec2, DVec3};
 use serde::{Deserialize, Serialize};
 use skraft_i18n::t;
 use solidcore_record::brep::blend::{BlendDefinition, BlendDefinitionRecord, NurbsCurveRecord, NurbsSurfaceRecord, SupportRecord};
+use solidcore_record::brep::sweep::SweepMotion;
 use solidcore_record::brep::{Brep as Record, Curve, Curve2, Edge, Face, Frame, Loop, Surface, check_interval, knot_domain};
 
 use crate::Solid;
@@ -1132,7 +1133,20 @@ fn translate_surface(s: &mut Surface, d: DVec3) {
                 }
                 translate(&mut r.inputs.centre, d);
             }
+            BlendDefinition::Offset(o) => translate_nurbs_surface(&mut o.base, d),
+            BlendDefinition::BlendOffset(o) => {
+                translate_blend(&mut o.blend.definition, d);
+                translate_nurbs_surface(&mut o.blend.net, d);
+            }
         },
+        // A thread's or coil's wall: its profile and its axis move; the turns, the radial law's
+        // direction and the map to the net's (u, v) do not.
+        Surface::Sweep { definition } => {
+            translate_curve(&mut definition.profile, d);
+            match &mut definition.motion {
+                SweepMotion::Screw { origin, .. } => translate(origin, d),
+            }
+        }
     }
 }
 

@@ -247,7 +247,9 @@ pub(crate) mod read {
             let mut k = crate::engine::kernel();
             let (mut b, sent) =
                 solidcore_convert::brep::to_kernel_with_bare_uses(&mut k, &sheet, true, &bare).map_err(|e| e.to_string())?;
-            let (back, came) = solidcore_convert::brep::to_record(&mut k, &mut b).map_err(|e| e.to_string())?;
+            // The kernel's sampled raise of the edge tolerances, as upstream's own import: the
+            // proved one is too slow here until upstream #3368 lands (and this method goes).
+            let (back, came) = k.with_sampled_trim_raise(|k| solidcore_convert::brep::to_record(k, &mut b)).map_err(|e| e.to_string())?;
             let [back_face] = back.faces.as_slice() else { return Err("the kernel made several faces of one".into()) };
             // Each use found again by its edge (through the kernel's) and its direction.
             let mut out = Vec::with_capacity(face.loops.len());

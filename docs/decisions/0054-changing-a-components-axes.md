@@ -122,8 +122,9 @@ return to the default and a message says so. Undo restores them.
   still follow a stretch. It relies on a rigid transform keeping the record's order of faces,
   edges and vertices, which the face materials (`Part::faces`) need too; tested on every kind of
   surface (`a_rigid_transform_keeps_the_record_s_order`).
-- **Oblique axes rely on `square_frames`** (SolidCore's plane axes off square after a slanted
-  rotation, upstream #3265): the same test reads the result back through a boolean.
+- **Oblique axes relied on `square_frames`** (SolidCore's plane axes off square after a slanted
+  rotation, upstream #3265), dropped when SolidCore `fdb6fe1` fixed it: the same test reads the
+  result back through a boolean.
 - **Existing files are not migrated** (format v1, [0010](0010-file-format-v1-until-release.md)):
   their parts read in the order of their axes until reoriented. The changelog entry of the build
   says so.

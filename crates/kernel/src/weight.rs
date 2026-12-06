@@ -46,6 +46,10 @@ fn surface(s: &Surface) -> u64 {
         Surface::PlacedRevolution { profile, .. } => size_of::<Curve>() as u64 + curve(profile),
         // Its supports, leader and seeds are NURBS of their own: a flat guess.
         Surface::Blend { .. } => size_of::<BlendDefinition>() as u64 + 4096,
+        Surface::Sweep { definition } => {
+            let s = definition.as_ref();
+            size_of_val(s) as u64 + curve(&s.profile) + items(&s.stations) + items(&s.half_angles)
+        }
         Surface::Plane { .. }
         | Surface::PlaneThrough { .. }
         | Surface::Cylinder { .. }

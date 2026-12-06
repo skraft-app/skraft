@@ -182,33 +182,16 @@ fn how_bad_machinings_fail() {
     assert!(mesh_volume(&ok) > 0.0);
 }
 
-/// Largest |u·v| / (|u||v|) over the plane faces: 0 when every plane's axes are square.
-fn worst_skew(s: &Solid) -> f64 {
-    use solidcore_record::brep::Surface;
-    s.record()
-        .faces
-        .iter()
-        .filter_map(|f| match &f.surface {
-            Surface::Plane { u_axis, v_axis, .. } => {
-                let (u, v) = (DVec3::from_array(*u_axis), DVec3::from_array(*v_axis));
-                Some((u.dot(v) / (u.length() * v.length())).abs())
-            }
-            _ => None,
-        })
-        .fold(0.0, f64::max)
-}
-
 #[test]
 fn slanted_rotations_leave_solids_usable() {
     // A rotation about a slanted axis left plane axes ~1e-15 off square, which SolidCore then
-    // refused to read back: the next boolean failed. `square_frames` (engine.rs) fixes it.
+    // refused to read back: the next boolean failed (fixed upstream at `fdb6fe1`).
     let rot = DAffine3::from_quat(DQuat::from_axis_angle(DVec3::new(1.0, 2.0, 3.0).normalize(), 0.7));
     let tr = DAffine3::from_translation(DVec3::new(300.0, -40.0, 12.0));
     let probe = Solid::new_sphere(DVec3::ZERO, 1.0).unwrap();
     for (name, s) in samples() {
         for (how, t) in [("rotation", tr * rot), ("rotated mirror", skew_mirror()), ("twice", tr * rot * rot)] {
             let m = s.transformed(&t).unwrap();
-            assert!(worst_skew(&m) < 2e-16, "{name}, {how}: skew {:e}", worst_skew(&m));
             m.boolean(&probe, BooleanOp::Union).unwrap_or_else(|e| panic!("{name}, {how}: {e}"));
         }
     }
