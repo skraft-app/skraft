@@ -172,10 +172,6 @@ fn placement(rng: &mut Rng) -> DAffine3 {
 /// (docs/REVIEW.md).
 const HULL_PIVOTS: &str = "scale pivots from the net's hull";
 
-/// Known, SolidCore's: a sphere through a symmetric reflection comes out inside out
-/// (`tests/solidcore_quirks.rs`).
-const SPHERE_INSIDE_OUT: &str = "reflected sphere inside out";
-
 /// What one case did.
 enum Outcome {
     Stretched,
@@ -257,9 +253,6 @@ fn case(seed: u64) -> (String, Outcome) {
         Err(e) => return (what, fail(format!("read back: {e}"))),
     };
     let v0 = target.volume().unwrap();
-    if v0 < 0.0 {
-        return (what, Outcome::Known(SPHERE_INSIDE_OUT));
-    }
     let v = match out.volume() {
         Ok(v) => v,
         Err(e) => return (what, fail(format!("volume: {e}"))),

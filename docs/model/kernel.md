@@ -15,9 +15,6 @@ or the way an operation reaches it.
 - A solid is a **`solidcore_record::brep::Brep`**: plain data, `Clone` + `serde`, shared by
   `Arc`. The kernel (`solidcore::Kernel` + `solidcore::Brep`) is instantiated only for the
   duration of an operation: record → kernel → operation → record.
-- After each operation, the record is **squared up** (`square_frames`, `engine.rs`). **Why:** a
-  rotation about an oblique axis leaves plane axes ~1e-15 off a right angle, which SolidCore
-  then refuses to read back (tolerance ~3e-16): the next operation would fail.
 - Benefits: nearly free undo snapshots, direct saving, no kernel state to maintain. Cost: one
   conversion per operation (a part's recipe: one per input and one at the end,
   [Machinings and the recipe](data-model.md#machinings-and-the-recipe)).

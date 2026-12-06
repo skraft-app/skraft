@@ -116,8 +116,7 @@ impl Solid {
             let kernel_error = |e: solidcore_ops::Error| Error::Kernel { call: CALL.into(), message: e.to_string() };
             let body = solidcore_ops::sweep::revolve(&curves, origin.to_array(), [0.0, 0.0, 1.0], std::f64::consts::TAU, true)
                 .map_err(kernel_error)?;
-            let (mut record, _) = body.to_record().map_err(kernel_error)?;
-            square_frames(&mut record);
+            let (record, _) = body.to_record().map_err(kernel_error)?;
             Ok(Solid::from_record(record))
         })
     }
@@ -976,59 +975,8 @@ pub(crate) fn to_record(k: &mut Kernel, b: &mut solidcore::Brep, call: &str) -> 
 /// [`to_record`], with which kernel entity each record one is.
 pub(crate) fn to_record_ordered(k: &mut Kernel, b: &mut solidcore::Brep, call: &str) -> Result<(Solid, solidcore_convert::brep::Order)> {
     solidcore_convert::brep::to_record(k, b)
-        .map(|(mut record, order)| {
-            square_frames(&mut record);
-            (Solid::from_record(record), order)
-        })
+        .map(|(record, order)| (Solid::from_record(record), order))
         .map_err(|e| Error::Convert { call: call.into(), message: e.to_string() })
-}
-
-/// Makes every frame of `r` square again. A rotation about a slanted axis leaves a plane's or
-/// a frame's axes off square by ~1e-15 (`tests/solidcore_quirks.rs`), while SolidCore reads a
-/// record back only within ~3e-16
-/// (`surface::from_parameters`): the next operation on the solid would be refused ("the
-/// plane's axes are not square"). Moves nothing measurable: the corrections are at rounding.
-fn square_frames(r: &mut Record) {
-    use solidcore_record::brep::{Curve, Frame, Surface};
-    fn v(a: [f64; 3]) -> DVec3 {
-        DVec3::from_array(a)
-    }
-    /// `b` made square to `a`, its length kept.
-    fn square_to(a: DVec3, b: DVec3) -> DVec3 {
-        let n = a.normalize_or_zero();
-        let s = b - n * n.dot(b);
-        if s == DVec3::ZERO { b } else { s.normalize() * b.length() }
-    }
-    fn frame(f: &mut Frame) {
-        let x = v(f.x_axis).normalize_or_zero();
-        if x == DVec3::ZERO {
-            return;
-        }
-        f.x_axis = x.to_array();
-        f.y_axis = square_to(x, v(f.y_axis)).normalize_or_zero().to_array();
-    }
-    fn curve(c: &mut Curve) {
-        if let Curve::Circle { frame: f, .. } | Curve::Ellipse { frame: f, .. } = c {
-            frame(f);
-        }
-    }
-    for face in &mut r.faces {
-        match &mut face.surface {
-            Surface::Plane { u_axis, v_axis, .. } => *v_axis = square_to(v(*u_axis), v(*v_axis)).to_array(),
-            Surface::Cylinder { frame: f, .. }
-            | Surface::Cone { frame: f, .. }
-            | Surface::Sphere { frame: f, .. }
-            | Surface::Torus { frame: f, .. } => frame(f),
-            Surface::PlacedRevolution { profile, axis, .. } => {
-                *axis = v(*axis).normalize_or_zero().to_array();
-                curve(profile);
-            }
-            _ => {}
-        }
-    }
-    for edge in &mut r.edges {
-        curve(&mut edge.curve);
-    }
 }
 
 fn create(call: &'static str, f: impl FnOnce(&mut Kernel) -> solidcore::Result<solidcore::Brep>) -> Result<Solid> {
