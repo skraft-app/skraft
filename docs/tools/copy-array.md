@@ -20,12 +20,12 @@ the tools are `tools/copy_line.rs`, `tools/copy_grid.rs`, `tools/distribute.rs`,
 `tools/copying.rs` (`Copying`: what is picked and aimed at, the last copies and the value typed
 that makes them again, the mirror's key); each keeps where its copies go and how it shows them.
 OCL has them as
-actions of one tool; here a command is a tool. In the ribbon's **Handle** group of Build and
-Assemble, after Rotate; **no default shortcut**. Each tool keeps its own options (OCL shares
+actions of one tool; here a command is a tool. In the ribbon's **Handle** group of Build,
+after Rotate; **no default shortcut**. Each tool keeps its own options (OCL shares
 them between its copy actions); Distribute's measure defaults to « between the parts », as OCL's
 preset.
 
-**Targets**: the active context's occurrences (parts and assemblies, with the context's guides
+**Targets**: the active context's occurrences (parts and modules, with the context's guides
 selected), or under « Parts » the parts at any depth (the guides picked with them copied along,
 out of the box), and in an open part its bodies — as Move and Rotate copy.
 

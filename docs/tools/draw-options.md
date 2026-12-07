@@ -3,10 +3,10 @@ status: built
 code: [crates/tools/src/tools/shapes.rs, crates/tools/src/tools/mod.rs, crates/tools/src/editor/mod.rs, crates/model/src/ops/]
 ---
 
-# Drawing in a part's assembly, with its material
+# Drawing in a part's module, with its material
 
 Two options of the part creation tools (Cuboid, Cylinder, Prism, Turn), after OpenCutList's Smart
-Draw tool: draw the new part into the assembly of a part aimed at, and give it that part's
+Draw tool: draw the new part into the module of a part aimed at, and give it that part's
 material. Also the settings these tools share. After OCL's `tool/smart_draw_tool.rb`: options
 `draw_in` and `pick_material`, `onPickerChanged` at `STATE_SHAPE_START`, `onActivePartChanged`,
 `_create_entity`, `_get_picked_material`, `_refresh_pick_material_btn`, the container drawn by
@@ -28,13 +28,13 @@ under the cursor.
 
 ## Draw in
 
-« Dessiner dans »: the part made goes into the assembly holding the picked part, when it is not
-the active context. That assembly is shown, as OCL, by its box: dark grey corners and a dotted box
+« Dessiner dans »: the part made goes into the module holding the picked part, when it is not
+the active context. That module is shown, as OCL, by its box: dark grey corners and a dotted box
 (`Kuix::BoxCornersMotif3d`, `BoxMotif3d`): the edges of its faces turned to the eye drawn over the
 scene (OCL's `shell_on_top`), the back ones in it, hidden behind faces. The new part is placed
-there in that assembly's axes (`Operation::At`). When the assembly is placed more than once, the
+there in that module's axes (`Operation::At`). When the module is placed more than once, the
 « Portée » decides, as for parts moved at any depth ([Select first, and a selection
-scope](selection.md)): every copy shows the new part, or (« seulement celle-ci ») the assemblies
+scope](selection.md)): every copy shows the new part, or (« seulement celle-ci ») the modules
 along the path are first made unique.
 
 ## Pick material

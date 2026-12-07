@@ -5,7 +5,7 @@ code: [crates/model/src/clipboard.rs, crates/model/src/ops/paste.rs, crates/tool
 
 # Copy, cut and paste
 
-Copy, cut and paste whatever can be selected — occurrences and guides of an assembly, bodies and
+Copy, cut and paste whatever can be selected — occurrences and guides of a module, bodies and
 guides of an open part — within a document or from one document (tab) to another, in place or
 at the cursor. What is copied is a fragment held in memory by the app; the system clipboard only
 receives a token naming it.
@@ -13,10 +13,10 @@ On a drawing's sheet the same commands act on its elements ([Drawing](../ui/draw
 
 ## What is copied
 
-Whatever can be selected. Out of an open part: the context's occurrences (parts and assemblies,
+Whatever can be selected. Out of an open part: the context's occurrences (parts and modules,
 their materials, their components' guides) and the context's guides; parts picked at any depth
 (the « Parts » scope, [Select first, and a selection scope](selection.md)) each from its own
-assembly, and the guides picked at any depth with them, each in world axes
+module, and the guides picked at any depth with them, each in world axes
 (`Document::paths_fragment`). In an open part: its bodies (« machinings ») and its
 guides. **Cut** = copy, then the existing erase (one undo step for the erase).
 
@@ -60,12 +60,12 @@ instance of the app to another, nor between browser tabs.
 ## Same document or not
 
 - **Pasting in the same document gives the same parts**: new occurrences of the same parts
-  and assemblies ("Leg ×5"), as a copy made by Move ([Data model](../model/data-model.md)). The source document is known by
+  and modules ("Leg ×5"), as a copy made by Move ([Data model](../model/data-model.md)). The source document is known by
   its `DocId`; a component of the fragment that is no longer in the document (erased, purged
   after a cut) is grafted from the fragment, as one from another document. **In another
   document**, everything is grafted (`Document::graft`: fresh ids, names made unique,
   identical materials reused). Unlike `Insert`, several top occurrences stay loose (not
-  gathered in an assembly).
+  gathered in a module).
 - **`reuse`** is true only when the copy's document is the target tab and the revision copied is
   still in its history (`Clipboard::reuse`, `History::holds`: undo stack, current state or redo
   stack): ids only grow from that state, so they still name the same things. Undone past the copy
@@ -101,7 +101,7 @@ Everything pastes anywhere (`Editor::can_paste`: nothing computing, the tool idl
 
 - **Parts into an open part** (`Operation::PasteParts { target, fragment, transform, scope }`,
   the entities' fragment, in world axes, brought into the part's; `Document::parts_as_bodies`):
-  **one body per part**, at any depth of the assemblies copied (hidden occurrences left out),
+  **one body per part**, at any depth of the modules copied (hidden occurrences left out),
   placed by its world transformation, **positive** whatever the « Solide » choice (the ＋/－
   badge changes it after). As the difference's tool ([Bodies](../model/bodies.md)): a part that
   is its single positive body (a shape drawn) gives that body whole, its profile with it — still
@@ -133,7 +133,7 @@ world transformation (`transform`, rigid):
   takes a `reuse` flag: with it, the components and materials whose ids are still in the
   document are used as they are, the others grafted with fresh ids (which ids are kept is
   decided before any is drawn: a fresh id may be one of the fragment's). Refused: a cycle
-  (an assembly pasted into itself), a transformation not rigid, an empty fragment
+  (a module pasted into itself), a transformation not rigid, an empty fragment
   (`Refusal::NothingPasted`);
 - `Operation::PasteBodies { target, fragment, transform, scope }`: the copies added to the part
   as it is (one recipe task), the guides added to the part; refused when not rigid or empty;

@@ -5,7 +5,7 @@ code: [crates/tools/src/tools/stretch.rs, crates/model/src/stretch.rs, crates/mo
 
 # Stretch
 
-The Stretch tool lengthens or shortens parts, assemblies and bodies along one of their axes without
+The Stretch tool lengthens or shortens parts, modules and bodies along one of their axes without
 deforming what should keep its size: the tenon at each end of a rail, the holes at each end of a
 bracket keep their length while the part grows. It is OpenCutList's Smart Reshape stretch
 (`tool/smart_reshape_tool.rb`, `SmartReshapeStretchActionHandler`; the analysis in
@@ -33,9 +33,9 @@ wholly (two cutters across one arc, scaled by its ends) is refused: it would mov
 
 ## Target
 
-- **Occurrences of one context, of parts or of assemblies**, stretched in the chosen axes
+- **Occurrences of one context, of parts or of modules**, stretched in the chosen axes
   ([Data model](../model/data-model.md): a part's box is the exact bounds of its shape in its
-  frame; an assembly's, its parts' boxes brought into its axes).
+  frame; a module's, its parts' boxes brought into its axes).
 - **Taking them**, after OCL's `SmartSelectActionHandler` (`active_selection_path` +
   `active_selection_instances`): the open part, else the selection when the tool starts
   (several ids of the active context); else the tool picks ([Select first](selection.md#select-first),
@@ -46,15 +46,15 @@ wholly (two cutters across one arc, scaled by its ends) is refused: it would mov
   through the selection (`Command::Select`), drawn as such, as OCL fills the model's selection.
   A click on nothing, or Esc, lets it go.
 - **Parts at any depth** (selection scope « Parts », [Selection scope](selection.md#selection-scope)):
-  parts **of one assembly** are the target (`Operation::Stretch` takes a context path); of
-  several, the status says so (`tool.stretch.hint.one_assembly`) and a click picks again.
+  parts **of one module** are the target (`Operation::Stretch` takes a context path); of
+  several, the status says so (`tool.stretch.hint.one_module`) and a click picks again.
 - **Bodies**: in an open part showing its bodies, the bodies selected are stretched alone
   (`Operation::StretchBodies`), their cutters kept for the session; with none selected, the
   open part whole ([Bodies](../model/bodies.md)).
 - **The axes option** (OCL's three, saved; default **entity**, as OCL's stretch preset):
   *active* — the model's axes, those of the root; *context* — the active context's axes;
   *entity* — the occurrence's own when there is one, the context's when there are several. In
-  an open part: active the root's, context its assembly's, entity the part's. Only at the root
+  an open part: active the root's, context its module's, entity the part's. Only at the root
   do the three meet. Changing it goes back to the grips (OCL's `onToolActionOptionStored`).
 - **The box** is common: the bounds, in the chosen axes, of every part placed under the
   occurrences — its exact box when it lies square to the axes (a part occurrence read from the
@@ -76,7 +76,7 @@ the stretch (« Behavior » below). One undo step, one kernel job for every part
 names itself (`Error::InPart`). `Command::Replace` boxes its two operations (the operation is
 large). `Outcome::stretched` lists the parts changed (the part after, the part before, its
 stretch). `Document::stretch_spans` gives the tool its limits (the matter wholly in each
-section, whole occurrences and parts' edges), `Document::stretch_bounds` an assembly's box from
+section, whole occurrences and parts' edges), `Document::stretch_bounds` a module's box from
 the extents.
 
 When prepared, each solid across a cutter is stretched on the spot (a refusal refuses the
@@ -97,7 +97,7 @@ place — as any edit in an open context. Each occurrence below is:
 - **moved** when its content lies in sections that move alike (its extent along the axis,
   `Stretch::extent`, conservative for curved faces): only its placement changes, its component
   is not touched — a leg at the end of a frame;
-- **stretched** otherwise: a part has its bodies stretched (below), an assembly has its
+- **stretched** otherwise: a part has its bodies stretched (below), a module has its
   occurrences walked in turn (its guides follow their sections).
 
 ### Anchors
@@ -127,7 +127,7 @@ placement); different changes make separate components ([Data model](../model/da
   (shown wherever the component is), the others go to copies — unless the tree also reaches the
   component unchanged (an occurrence only moved, or anything below one): then every change goes
   to a copy and the component keeps its shape (OCL counts moved instances among the stretched
-  ones, `make_unique_c`: two occurrences of one part in one assembly, the cutter across one
+  ones, `make_unique_c`: two occurrences of one part in one module, the cutter across one
   only, would both change).
 - **Scope « only these »** (OCL's `make_unique`): the context's path is made its own once
   (`separate`); then the occurrences that take one change share one copy (OCL's
@@ -154,7 +154,7 @@ its measures. It is then built again from its source ([Links](../model/bodies.md
 After SketchUp's `Sketchup::Behavior` and OCL's `stretch_cutters` attribute. The cutters are
 not the tool's state but how a component is cut when stretched: they follow its definition, as
 OCL keeps them on it. With them, the axes it never stretches along. A typed `Behavior` on the
-`Component` (a part or an assembly) holds both:
+`Component` (a part or a module) holds both:
 
 ```rust
 pub struct Behavior {
@@ -409,7 +409,7 @@ No kernel while dragging.
   the map bends, so that it is affine on each piece: none turns over, however hard the
   compression (moving each vertex by its own section turns long triangles over, as does the
   continuous map on uncut ones — test `a_compressed_preview_turns_no_triangle_over`).
-- For an assembly, the editor sketches the document the stretch would make without its geometry
+- For a module, the editor sketches the document the stretch would make without its geometry
   (`Document::stretch_sketch`: the same walk, parts left as they are): each part it stretches
   gets a preview mesh (`scene::preview_key(i)`, the first `PREVIEW_KEY`), and each occurrence it
   changes — stretched, moved, copied — is drawn from its mesh or at its new place

@@ -54,7 +54,7 @@ Read from the exchange beside the product structure, which carries neither
 
 - **Bought**: a definition whose formation is a
   `PRODUCT_DEFINITION_FORMATION_WITH_SPECIFIED_SOURCE` with `.BOUGHT.` gives a component
-  « Acheté » — its part, or its assembly when it has several bodies or products: one row of the
+  « Acheté » — its part, or its module when it has several bodies or products: one row of the
   parts list, a vendor's slide whole. `.MADE.`, `.NOT_KNOWN.` or no source: « Fabriqué ».
 - **Material**: a `MATERIAL_DESIGNATION` (its name; what it characterises — one definition in
   AP203, a set in AP214 and AP242 — a product definition, its `PRODUCT_DEFINITION_SHAPE`, its
@@ -65,16 +65,16 @@ Read from the exchange beside the product structure, which carries neither
 ## Model
 
 `Document::from_step` (`crates/model/src/io/step.rs`): a product with one body is a part; with several
-bodies, or bodies and products, an assembly holding one part per body (a component made of several
-solids — a cabinet of boards, a frame of tubes — is several parts); a product of products an
-assembly. Names come from the products (then the bodies), all `named`.
+bodies, or bodies and products, a module holding one part per body (a component made of several
+solids — a cabinet of boards, a frame of tubes — is several parts); a product of products a
+module. Names come from the products (then the bodies), all `named`.
 
 ## Insertion
 
 `Operation::Insert { context, fragment, transform }`: a whole document as the operation's data;
 its components and materials copied with fresh ids (a material equal to one already there is
 reused), names made unique. The fragment's single top occurrence is placed itself; several are
-gathered in an assembly named after the file. The import inserts it at the context's origin
+gathered in a module named after the file. The import inserts it at the context's origin
 (`transform` the identity), selected, then zooms to the model's extents.
 
 ## In the app

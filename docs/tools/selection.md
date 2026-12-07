@@ -80,7 +80,7 @@ Decision records: [Tools pick first](../decisions/0031-tools-select-first.md),
 - **Parts only**: the leaf part. Going up is OCL's tree drop-up (below).
 - **And the guides at any depth**: under « Parts », a guide near the cursor is taken before
   the solid under it, as under « Context », but at any depth under the active context — the
-  context's own, an assembly's, a part's (`Cx::guide_at`) — by Select, every tool's picking
+  context's own, a module's, a part's (`Cx::guide_at`) — by Select, every tool's picking
   phase (not the Stretch's: `Picker::keeping` takes no guides) and Erase; a rectangle takes the
   guides it encloses or touches with the parts (`marquee_guides`). Shift adds or removes a
   guide while keeping the parts, and a part while keeping the guides. Those within reach are
@@ -94,13 +94,13 @@ Decision records: [Tools pick first](../decisions/0031-tools-select-first.md),
 
 - The context's selection stays ids of the active context (read in many places); « Parts »
   keeps its own lists of paths from the root — the parts' (`EntityPath`, `Editor::deep`) and
-  the guides' (`GuidePath`: the occurrences to the guide's component, assembly or part, then
+  the guides' (`GuidePath`: the occurrences to the guide's component, module or part, then
   its id; `Editor::deep_guides`) —, the ids list then empty. « Context » is the case where
   they all start with the active context.
 - `Editor::deep` and `deep_guides` are written only through `set_selection` /
   `clear_selection` / `select_paths` / `select_parts_and_guides` (the ids' selection and the
   paths exclusive), pruned after each change (still there, under the context, no part open,
-  guides shown); `Command::SelectPaths(paths, guides)`. The paths may name assemblies (chosen in
+  guides shown); `Command::SelectPaths(paths, guides)`. The paths may name modules (chosen in
   the tree drop-up), pruned by `resolve`. Two selected paths leading to the same occurrence of
   the same definition are one.
 - **Picking**: `Cx::part_at` (the solid under the cursor, under the context), `marquee_parts`
@@ -113,51 +113,51 @@ Decision records: [Tools pick first](../decisions/0031-tools-select-first.md),
   leave — what it takes, or with Shift (kept from the gesture's start, as the release reads
   it) the selection with it toggled: its parts marked selected, what it drops unmarked and
   unboxed (`SelectionDrawing::owners`), the guides it adds hovered; the navigator lights the rows
-  of the paths; the entity info shows one part, or one guide of an assembly, as in its
-  assembly.
+  of the paths; the entity info shows one part, or one guide of a module, as in its
+  module.
 
 ### Operations at each parent
 
-- The operations, which take one `context` and ids in it, are grouped per parent assembly —
+- The operations, which take one `context` and ids in it, are grouped per parent module —
   several groups make several operations, in one undo step — and a world transform is brought
   into each parent's axes.
 - Model: `Operation::At { parent, unique, op }` — `op` (Transform, Duplicate, Array, Copies,
-  Delete, SetHidden, Group) on the assembly `parent` leads into, its `context` set
-  when applied; `unique` makes the assemblies along it unique first, outermost first
+  Delete, SetHidden, Group) on the module `parent` leads into, its `context` set
+  when applied; `unique` makes the modules along it unique first, outermost first
   (`MakeUnique`, ids kept) — and `Operation::Batch(ops)`, applied in order, outcomes put
   together, one history step; `Document::shared_along(occurrences)`. An operation `At` / `Batch`
   selects nothing it makes (its ids are not the context's).
 - `Moved::Deep { groups, unique }` (`Cx::moved_deep(paths, guides)`): Move / Rotate (copies
   and `5x` arrays too), Delete (`Cx::erase_deep`), Erase (click, sweep, Shift hides) at each
   parent; `unique` = the editor's part scope « only this one » and a path shared.
-- **Guides at each component**: an assembly's guides join its group, whose operation splits
+- **Guides at each component**: a module's guides join its group, whose operation splits
   them from the occurrences as at the context; a part's make a group of their own
   (`DeepGroup::part`), whose operation is the one on its bodies at the part (`TransformBodies`,
   `DuplicateBodies`, `ArrayBodies`, `CopyBodies`, `DeleteBodies`), the scope ignored (a part's
   guides change no geometry, [Tape measure and guides](tape-measure.md)); hiding and painting
   leave guides. A guide reached through two occurrences of its component is one: taken once
-  (unless made unique, an assembly's), else it would move twice.
+  (unless made unique, a module's), else it would move twice.
 - **The copy tools and Distribute**: `Target::of_deep` — the box of the parts in the axes
   chosen (entity: the one part's; active: the model's; context: the active context's), each
-  group's bounds taken in its own assembly (the guides selected with them copied along, not
+  group's bounds taken in its own module (the guides selected with them copied along, not
   in the box; guides alone have no box, as under « Context »); their operation
   `Moved::Deep::copies` (`Operation::Copies` at each parent);
   Distribute's inferences leave them out.
-- **The Stretch**: parts at any depth **of one assembly** are its target (`Operation::Stretch`
-  takes a context path); of several, the status says so (`tool.stretch.hint.one_assembly`) and
+- **The Stretch**: parts at any depth **of one module** are its target (`Operation::Stretch`
+  takes a context path); of several, the status says so (`tool.stretch.hint.one_module`) and
   a click picks again ([Stretch](stretch.md)).
-- **« Grouper »**: the parts (and guides) selected **in one assembly** put in a
-  new assembly there (`Group` taken by `At`), selected by its path, offered its name
+- **« Grouper »**: the parts (and guides) selected **in one module** put in a
+  new module there (`Group` taken by `At`), selected by its path, offered its name
   ([Naming what was just made](quick-tools.md#naming-what-was-just-made)); in several, refused,
-  the status saying so (`status.group_one_assembly`). The command is enabled by a selection
+  the status saying so (`status.group_one_module`). The command is enabled by a selection
   at any depth (`Editor::anything_selected`), as « Effacer ».
 - **« Rendre unique »**: each element selected gets a definition of its own, whatever the
-  « Portée »: the assemblies along its path are made unique first, so that only this occurrence
+  « Portée »: the modules along its path are made unique first, so that only this occurrence
   changes (`MakeUnique` taken by `At { unique: true }`, one step). The toast names the element
-  selected, not the assemblies made unique on the way.
-- **« Dégrouper »**: the assemblies selected (the tree drop-up) put in their parent, the deepest
+  selected, not the modules made unique on the way.
+- **« Dégrouper »**: the modules selected (the tree drop-up) put in their parent, the deepest
   first, in one step (`Ungroup` taken by `At`), what they held then selected by its paths. In
-  an assembly placed several times, the « Portée » says whether all its copies change.
+  a module placed several times, the « Portée » says whether all its copies change.
 - **Paint**: under « Parts », the part under the cursor — the parts selected when it is one of
   them — painted by its path (`PaintParts`, paths from the root); painting parts (either
   scope), a drag draws a rectangle whose take is painted when released, one step (the context's
@@ -167,13 +167,13 @@ Decision records: [Tools pick first](../decisions/0031-tools-select-first.md),
   met twice drawn afresh), the hull from each path and guide; cut erases them as Delete does
   ([Copy, cut and paste](copy-paste.md)).
 
-### Making assemblies unique
+### Making modules unique
 
-A part reached through an assembly placed several times: changing it changes every copy of that
-assembly. **Making unique is the « Portée » option** (« all » / « only this one »), shown only
-when a selected path goes through an assembly placed more than once (`viewport::options::deep_scope`, for
+A part reached through a module placed several times: changing it changes every copy of that
+module. **Making unique is the « Portée » option** (« all » / « only this one »), shown only
+when a selected path goes through a module placed more than once (`viewport::options::deep_scope`, for
 Select, Move, Rotate, Erase, Paint, the copy tools and Distribute — « Tous » without a count);
-« only this one » makes the assemblies along it unique when the tool acts, in the same undo
+« only this one » makes the modules along it unique when the tool acts, in the same undo
 step (OCL's `_make_unique_groups_in_path`; `Operation::At::unique`, `MakeUnique` alone goes one
 level).
 
@@ -181,10 +181,10 @@ level).
 
 OCL's (`editor/tree.rs`, `apps/skraft/src/workspaces/common/viewport/drop_up.rs`): under « Parts », while the tool picks
 (Select, Erase, Paint always; the others with nothing taken), the copy modifier (Option on
-macOS) pressed over a part of an assembly lists its path — the list's bottom right corner on
+macOS) pressed over a part of a module lists its path — the list's bottom right corner on
 the cursor —, the model's level first, the levels above the active context disabled; a row
-hovered is drawn hovered in the view, a row clicked selected (`select_paths`: the part, or an
-assembly); the key released closes it, and the tap it makes is swallowed (no copy, no mirror
+hovered is drawn hovered in the view, a row clicked selected (`select_paths`: the part, or a
+module); the key released closes it, and the tap it makes is swallowed (no copy, no mirror
 toggled). Over a part of the active context itself, no list: the key keeps its meaning. Once
 picking is over the key keeps its other meanings (copy in Move / Rotate, mirror in the copy
 tools), as in OCL where the state decides. The status says it (« Option maintenu : élément

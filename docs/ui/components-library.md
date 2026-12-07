@@ -5,12 +5,12 @@ code: [apps/skraft/src/workspaces/common/cards/library.rs, apps/skraft/src/kit/s
 
 # Components library
 
-The document's parts and assemblies, as definitions: a docked card « Composants » shows them
+The document's parts and modules, as definitions: a docked card « Composants » shows them
 (thumbnails or a list), places one more occurrence of one at the cursor, and manages them
-(purge, select their occurrences, rename, delete, replace), the parts and the assemblies in a
+(purge, select their occurrences, rename, delete, replace), the parts and the modules in a
 tab each. A search field, shared with the navigator, filters both. After SketchUp's Components window, « In Model ».
 **Why:** a component is a definition shared by its occurrences
-([Data model](../model/data-model.md#components-parts-and-assemblies)); the navigator shows the
+([Data model](../model/data-model.md#components-parts-and-modules)); the navigator shows the
 occurrences, nothing showed the definitions. A definition left without occurrence stays, named
 or not, shown apart until purged, as SketchUp's: a part erased is placed again from here.
 Decision [0038](../decisions/0038-components-library-card.md).
@@ -26,24 +26,24 @@ Decision [0038](../decisions/0038-components-library-card.md).
   each workspace's definitions, as one navigator for each workspace's tree; the components have
   no use on a sheet (decided with the user, 2026-11-24).
 - **What it lists**: the document's components but the model's root — its **parts** and its
-  **assemblies**, not the body definitions (the navigator shows those of the open part). Each
-  one with its nature's icon (a part's, `icons::COMPONENT` for an assembly), its name (the
+  **modules**, not the body definitions (the navigator shows those of the open part). Each
+  one with its nature's icon (a part's, `icons::COMPONENT` for a module), its name (the
   automatic ones italic and attenuated, as everywhere) and **how many times it is in the
-  model** (« ×12 »: its occurrences at any depth, an assembly's occurrences multiplying those
+  model** (« ×12 »: its occurrences at any depth, a module's occurrences multiplying those
   below it; the cut list's count, `Document::counts_in_model`).
 - **Two sections**: « Dans le modèle », then « Inutilisés » — the components not in the model
-  (absent from `counts_in_model`: placed nowhere, or only in assemblies themselves unused),
+  (absent from `counts_in_model`: placed nowhere, or only in modules themselves unused),
   named or not: a definition losing its last occurrence (erased, ungrouped, replaced, a
-  boolean's tool) stays until purged, but an empty assembly, which holds nothing
-  (`Document::drop_unused_empty_assemblies`, after every operation). The second is hidden
+  boolean's tool) stays until purged, but an empty module, which holds nothing
+  (`Document::drop_unused_empty_modules`, after every operation). The second is hidden
   when empty.
-- **Two tabs**, « Pièces (n) » and « Assemblages (n) », the ribbon's (`TabStrip`, the kit's),
+- **Two tabs**, « Pièces (n) » and « Modules (n) », the ribbon's (`TabStrip`, the kit's),
   their band going on from the card's title bar, of the same colour, without the line that
   parts a title bar from the other cards' content, then the search row; each tab's
   count is what it shows (under a search, what the search lets through, so a match in the
   other tab is seen). The tab shown is the document's (`LibraryState.tab`, never on disk), the
-  parts' at first. Handles `library:parts`, `library:assemblies`. « Aucune pièce »,
-  « Aucun assemblage » in a tab with nothing. **Why:** a part and an assembly are not looked
+  parts' at first. Handles `library:parts`, `library:modules`. « Aucune pièce »,
+  « Aucun module » in a tab with nothing. **Why:** a part and a module are not looked
   for the same way, and toggles filtering by nature did the same with more clicks (asked on
   2026-11-19).
 - **Order**: by name, in natural order (« Pièce#2 » before « Pièce#10 », case ignored:
@@ -70,8 +70,8 @@ Decision [0038](../decisions/0038-components-library-card.md).
   from the front, right and above, framed tight on the component's box (its corners' extent
   across the view, a margin of 12 %, `viewport::thumbnail_camera`), lit as the view, on the
   view's background, its edges and silhouettes drawn half as wide as the view's
-  (`THUMBNAIL_EDGE_SCALE`); a part's mesh once in its own axes, an
-  assembly's parts as placed in it (`thumbnails::Content`: its hidden occurrences left out,
+  (`THUMBNAIL_EDGE_SCALE`); a part's mesh once in its own axes, a
+  module's parts as placed in it (`thumbnails::Content`: its hidden occurrences left out,
   5 000 placements at most). Square, `TILE` points at the screen's pixel density.
 - **Colours**: the view's palette; its faces' paints (in the meshes); each part's material,
   else the theme's default ([Palette and materials](../render/look.md#palette-and-materials)).
@@ -126,13 +126,13 @@ Decision [0038](../decisions/0038-components-library-card.md).
 - **Held by the origin of its axes**, not by its box's low corner as a paste: the part's axes
   are its own ([A part's axes](../model/data-model.md#a-parts-axes)), as SketchUp's
   insertion point; oriented as the active context.
-- **In the active context**: the model, or the assembly edited.
+- **In the active context**: the model, or the module edited.
 - **Disabled while a part is open**: the card is greyed but its search (a line under the
   search row says why); placing, replacing, deleting and purging wait for the part to be
   closed. A part's bodies come from bodies, not from occurrences
   ([Bodies](../model/bodies.md)); a part placed into one would need the paste's flattening
   ([0027](../decisions/0027-paste-across-the-part-boundary.md)).
-- **No component into itself**: the assembly edited and every assembly above it, along the
+- **No component into itself**: the module edited and every module above it, along the
   active path (`Editor::on_active_path`), are greyed (placing one of them would make a
   cycle): they are not dragged out (`Editor::can_place_component`).
 
@@ -155,7 +155,7 @@ Decision [0038](../decisions/0038-components-library-card.md).
   - « Remplacer la sélection »: the occurrences selected become occurrences of it, each one
     keeping its placement, its occurrence name and its visibility
     (`Operation::ReplaceOccurrences`, grouped per parent with `Operation::At`). Enabled for a
-    selection of occurrences that holds none of the assemblies it contains (a cycle) and is
+    selection of occurrences that holds none of the modules it contains (a cycle) and is
     not only of it (`Editor::can_replace_selection`). At any depth, the paths grouped per
     parent (`Cx::moved_deep`), made unique first as the part scope says. The components left
     unused stay, in « Inutilisés ».
@@ -165,9 +165,9 @@ Decision [0038](../decisions/0038-components-library-card.md).
     `widgets::rename_field`; in the grid, under the tile).
   - « Supprimer »: the component and **all its occurrences**, at any depth
     (`Operation::DeleteComponent`, one step; the root refused, `Refusal::RootDeleted`); what
-    it held stays, unused when placed nowhere else; the assemblies left empty go
-    ([Empty assemblies](../model/data-model.md#components-parts-and-assemblies)). Disabled for
-    the assembly edited and those above it.
+    it held stays, unused when placed nowhere else; the modules left empty go
+    ([Empty modules](../model/data-model.md#components-parts-and-modules)). Disabled for
+    the module edited and those above it.
 - **« Purger les inutilisés »** (the card's menu, and `components.purge`): drops every
   component of « Inutilisés », with what they hold that the model does not place elsewhere — `Operation::PurgeUnused`, one step, undone as any.
 

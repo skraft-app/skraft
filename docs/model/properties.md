@@ -42,8 +42,8 @@ On the entities themselves, each a field `props` (absent from the file when empt
 
 | Entity | `EntityKind` | `PropTarget` |
 |---|---|---|
-| The model: the root assembly | `model` | `Component(root)` |
-| A part, an assembly | `part`, `assembly` | `Component(id)` |
+| The model: the root module | `model` | `Component(root)` |
+| A part, a module | `part`, `module` | `Component(id)` |
 | An occurrence | `occurrence` | `Occurrence { context, occurrence }` |
 | A body definition (every body of it) | `body_def` | `BodyDef { part, def }` |
 | A body | `body` | `Body { part, body }` |

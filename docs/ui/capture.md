@@ -58,7 +58,7 @@ options leave out (`Preview::left_out`, carried by `View::left_out`):
 
 | Option | Key | Off (the default) |
 |---|---|---|
-| « Sélection » | `keep_selection` | The selection's marks and boxes, the box of the part open or the assembly edited, the other occurrences a change would reach. |
+| « Sélection » | `keep_selection` | The selection's marks and boxes, the box of the part open or the module edited, the other occurrences a change would reach. |
 | « Guides » | `keep_guides` | Every guide. |
 | « Axes » | `keep_axes` | The axes and the grid. |
 

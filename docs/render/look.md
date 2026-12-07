@@ -152,8 +152,8 @@ symbols the code writes, and of Greek.
   ft², m, ft, piece; a mass in kg or lb —, brought to a value per mm³ of stock by
   `Per::per_mm3`; `SetMaterialRates`), kept when its type changes; the document's currency
   is its settings' (`Settings::currency`, ISO 4217, « EUR » by default).
-- **Where they go** (`Family`), on the part's definition, so every occurrence shows them; an
-  assembly has none:
+- **Where they go** (`Family`), on the part's definition, so every occurrence shows them; a
+  module has none:
 
   | | Counted | Seen |
   |---|---|---|
@@ -186,12 +186,12 @@ symbols the code writes, and of Greek.
   colour forced over the face's own paint (the instance's palette entry flagged `FORCED`).
 - **Paint tool** (`tool.paint`, B, as SketchUp's paint bucket and OpenCutList's Smart Paint): a
   click lays the current item (none: it is taken off) where its family goes: a material on
-  « la pièce » — the part clicked, every part below an assembly clicked, or the whole
+  « la pièce » — the part clicked, every part below a module clicked, or the whole
   selection when it is in it —, a covering on « la face » clicked, on every occurrence of its
   part; a finish on either, as its option « Peindre » says (Tab turns it over), shown only
   then. « Aucune » takes off the family of the card's tab it was chosen in
   (`Editor::set_paint_family`). Under the « Parts » scope ([Selection](../tools/selection.md)), the part under
-  the cursor at any depth, in its assembly (the parts selected when it is one of them), and
+  the cursor at any depth, in its module (the parts selected when it is one of them), and
   the level chosen in the tree drop-up. Painting parts, a drag draws a rectangle: what it
   encloses (left to right) or touches (right to left) is painted when it is released (one
   step); Esc drops it. `Operation::PaintParts { targets, layer, material, scope }`, the targets
@@ -200,7 +200,7 @@ symbols the code writes, and of Greek.
     « Tous les exemplaires ×n » paints the parts' definitions, so every copy; « Celui-ci »
     paints only the placements aimed at: a part some of whose placements are not painted gets
     a copy for those that are (`Document::paint_parts`) — an occurrence all of whose placements
-    are painted is pointed at it where it stands, the assemblies on the way made their own only
+    are painted is pointed at it where it stands, the modules on the way made their own only
     when their copies differ.
   - **Preview** (OCL's `_preview_instances`): what a click (or the rectangle) would paint is
     drawn in the colour it would take (`Preview::paint`, `Mark::Painted`: no tint, hovered

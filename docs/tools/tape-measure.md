@@ -17,14 +17,14 @@ occurrences, with no kernel.
   everything else (snapshots, [Undo / redo](../model/undo.md)). `GuideShape` is an infinite
   `Line { origin, dir }` or a whole `Circle { center, normal, radius }`.
 - **They belong to the active context**: the open part when one is ([Opening a part](../model/opening-a-part.md)),
-  else the assembly being edited (the model at the top). A part's guide shows in each of its
+  else the module being edited (the model at the top). A part's guide shows in each of its
   occurrences and moves with them; changing a part's guides ignores the scope
   ([Data model](../model/data-model.md)): it changes no geometry, so no part is made separate
-  for it. A guide drawn with no part open belongs to the assembly and does not follow a part
-  moved later. Copying a component (separate part) copies its guides; ungrouping an assembly
+  for it. A guide drawn with no part open belongs to the module and does not follow a part
+  moved later. Copying a component (separate part) copies its guides; ungrouping a module
   hands its guides to the context, placed as it was.
 - **Ids**: from the document's counter, unique within their component, never equal to an
-  occurrence's (assembly) or a machining's (part) of the same component: the selection holds
+  occurrence's (module) or a machining's (part) of the same component: the selection holds
   them with those, and `Delete`, `Transform`, `Duplicate` take them.
 - **Operation**: `AddGuide { component, shape }`, the shape in the component's axes; no kernel.
 
@@ -165,13 +165,13 @@ the first click. `EdgeRef::Arc` carries the arc's centre and radius for this.
   takes a guide like a solid: a window one lying wholly inside it (a circle), a crossing one
   any of it touches. Select all takes them. In an open part, its guides are selectable, its
   machinings shown or not; from outside it, the part's guides are only under the « Parts »
-  selection scope, which takes the guides at any depth under the active context — an
-  assembly's, a part's — beside the parts (`Cx::guide_at`, `GuidePath`;
+  selection scope, which takes the guides at any depth under the active context — a
+  module's, a part's — beside the parts (`Cx::guide_at`, `GuidePath`;
   [Selection](selection.md#selection-scope)).
 - **Operations**: no guide-specific ones beyond `AddGuide`. `Delete`, `Transform`,
   `Duplicate`, `Array` and `Group` take guide ids of their context among their entities
-  (the guides go into the new assembly; guides alone make none; the paint tool leaves them
-  out). The new assembly's axes have their origin at the low corner of its content's bounds
+  (the guides go into the new module; guides alone make none; the paint tool leaves them
+  out). The new module's axes have their origin at the low corner of its content's bounds
   (in the context's axes): the content and its guides are brought into them, the new
   occurrence placed there, so nothing moves in the context. The operations on machinings take
   the part's guides — with guides alone, no kernel and no separate part, whatever the scope

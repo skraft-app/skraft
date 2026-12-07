@@ -14,7 +14,7 @@ previews) are drawn wide and dashed. The colours, section and x-ray are in
 ## The definition as the rendering unit
 
 A component is an instanced mesh: the display follows the model. With the model of
-[Data model](../model/data-model.md), only a part has geometry (its final B-rep), an assembly
+[Data model](../model/data-model.md), only a part has geometry (its final B-rep), a module
 has none. The rendering unit is therefore **a part's final B-rep** — one buffer per part, drawn
 by instancing with the matrices of all its occurrences. Changing a part sends only its own
 triangles to the GPU. Below, "a definition" thus reads "a part". **Mirror**: a mirrored
@@ -39,12 +39,12 @@ Decision record: [Render a part's final B-rep as one instanced mesh](../decision
 ## Highlight and boxes
 
 A selected solid is selected along a path (a single occurrence); it is drawn again on top with
-its index range and that occurrence's matrix. A selected occurrence (**part or assembly**) also
+its index range and that occurrence's matrix. A selected occurrence (**part or module**) also
 shows the bounding box of its content, in its own axes, dashed in the selection's colour
 (`ThemeColor::Selected`) and depth-tested, drawn by the editor through the drawer
 (`Drawer::oriented_boxes` into `View.drawing`, [Drawing helpers](drawer.md)); it follows the
 move tool's ghost, and is not drawn with the stretch, copy along a line, copy as a grid and
-distribute tools (which draw their own boxes). The part open, else the assembly being edited,
+distribute tools (which draw their own boxes). The part open, else the module being edited,
 shows the same box in grey (`ThemeColor::ContextBox`), a little larger.
 
 ## Scale
@@ -53,7 +53,7 @@ What is drawn or listed per occurrence costs one GPU instance, never draw calls 
 geometry. Runs of highlights of the same part are drawn in one instanced call; a box outline is
 one instance of the unit cube (`Frame::boxes`), its edges dashed by the shader from every corner
 (each half edge anchored, its dashes laid on it); the navigator only lays out the rows in view.
-Lookups over a selection or an assembly go through sets or an index (`ContextIndex`), never a
+Lookups over a selection or a module go through sets or an index (`ContextIndex`), never a
 search per occurrence. The renderer keeps every buffer within the device's limit (what does not
 fit is dropped, the device is not lost).
 
@@ -83,13 +83,13 @@ occurrence path (an occurrence's parts, at any depth, form a run).
   `the_meshes_near_the_ray_are_those_a_scan_finds`).
 - The stretch's preview compares the document it sketches with the current one by
   `Document::placed_changes`, which skips what both share; it counts placements over the
-  distinct assemblies (`count_placed`), not per path; the stretch tool keeps its target while
+  distinct modules (`count_placed`), not per path; the stretch tool keeps its target while
   the scene's generation, the occurrences and the axes stay.
-- The maps and sets keyed by ids or addresses on these paths (an assembly's index, the
+- The maps and sets keyed by ids or addresses on these paths (a module's index, the
   selection, the scene's) hash with `FastMap` / `FastSet` (model, `fast_hash.rs`): a
   multiplicative hash, several times cheaper than SipHash, whose resistance to chosen keys a
   desktop modeller does not need.
-- An operation on a few occurrences among many finds them by the assembly's index
+- An operation on a few occurrences among many finds them by the module's index
   (`positions_of`), and a move changes them in place, keeping it.
 
 ### Meshes coming in
@@ -107,12 +107,12 @@ without guides.
 Its marks, its occurrences' boxes (in their own axes, one per component) and the set of its ids
 are worked out once (`SelectionDrawing`) and kept while the scene's generation, the context, the
 selection and the recipe shown stay; a move's ghost is the same moved (test
-`the_selection_drawn_follows_what_it_hangs_on`). `ContextIndex` searches the assembly's own
+`the_selection_drawn_follows_what_it_hangs_on`). `ContextIndex` searches the module's own
 index instead of building one.
 
 ### Occurrences by id
 
-`Assembly::occurrences` is private; a search by id (`occurrence`, `position`) goes through an
+`Module::occurrences` is private; a search by id (`occurrence`, `position`) goes through an
 index (id → position) built after a few searches since the last change to the list
 (`occurrences_mut` drops it; a clone keeps it), so that a search per occurrence stays linear in
 all. Below 16 occurrences, a scan.

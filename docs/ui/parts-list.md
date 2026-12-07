@@ -13,8 +13,8 @@ placed, in which material, of which size, how many.
 
 - **The tree walked by the components' source** (`Document::listed`,
   [decision 0057](../decisions/0057-materials-on-the-definition-typed-sources.md)): a part
-  « Fabriqué » is a row, an assembly « Fabriqué » is gone through; a component « Acheté », part
-  or assembly, is **one row, not gone through** (a drawer slide: one article, whatever its
+  « Fabriqué » is a row, a module « Fabriqué » is gone through; a component « Acheté », part
+  or module, is **one row, not gone through** (a drawer slide: one article, whatever its
   parts), an article without material, in the bought items' group — a part bought too, out of its
   material's group and its diagrams; a component « Existant » is **no row, not gone through** (a
   wall, a fridge). The source is chosen in the part's box or the entity info (« Provenance »).
@@ -25,7 +25,7 @@ placed, in which material, of which size, how many.
   not placed are not listed.
 - **Columns**: name (the part's), material (« Matériau »; « Aucune » when none), length, width, thickness —
   the box of the part's final B-rep along its red, green and blue axes (the scene's
-  exact bounds, else the shape's vertices; « — » while the kernel computes it), an assembly's
+  exact bounds, else the shape's vertices; « — » while the kernel computes it), a module's
   the box of its parts' boxes in its axes —, quantity (its
   occurrences). Lengths in the document's units; their
   symbol, when the document shows it, is in the column's header (« Longueur (mm) »), not in each
@@ -268,7 +268,7 @@ One way, OpenCutList's (decision 0069): **the 3D view's selection filters the li
 selects nothing.
 
 - **Selected, the selection's parts only**: each row its occurrences selected — picked at any
-  depth, itself or an assembly above it (a level of the tree drop-up), or under an occurrence
+  depth, itself or a module above it (a level of the tree drop-up), or under an occurrence
   selected in the context edited (`selected_path`, `leads_to`) —, its quantity theirs, the groups,
   totals and diagrams theirs; a line says so above the summary (« Pièces de la sélection
   seulement »). A selection holding no part (a guide): the whole model. Built again when the
@@ -279,9 +279,9 @@ selects nothing.
 
 ## A part's box
 
-A part's or an assembly's box ([decision 0069](../decisions/0069-resource-editors-in-modal-boxes.md),
+A part's or a module's box ([decision 0069](../decisions/0069-resource-editors-in-modal-boxes.md),
 `workspaces/common/dialogs/component.rs`), OpenCutList's « Propriétés de la pièce »: « Pièce ·
-Étagère » or « Assemblage · Caisson ». Opened from the parts list's rows and diagrams, the entity
+Étagère » or « Module · Caisson ». Opened from the parts list's rows and diagrams, the entity
 info's « Modifier… » (`info:component_edit`) and the library (a double click, its menu's
 « Modifier »), on a component of the document but the model.
 
