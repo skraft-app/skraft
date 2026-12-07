@@ -26,6 +26,17 @@ placed, in which material, of which size, how many.
   nothing here. **Why:** OpenCutList's rule, where hiding sets a variant or a jig aside; a
   SketchUp file's hidden instances come in hidden ([SketchUp import](../io/skp-import.md)).
   Components not placed are not listed.
+- **A row per hand** (OpenCutList's flipped parts): the occurrences placed mirrored — an odd
+  number of mirrors along their path, the sign of their world placement's determinant
+  (`Listed::mirrored`) — are a row of their own (`Row::mirrored`, its key `RowKey`: component
+  and hand), with its own letter on the diagrams; the same name, and the copy tools' mirror
+  icon at the name's right end, in the info ink (a blue), a short line between it and the
+  pencil (OpenCutList's info icons before its mini-tools; « Cette pièce est en miroir par
+  rapport à sa définition »). Components bought alike. **Unless symmetric**
+  (`Component::symmetric`, the box's « Symétrique », OpenCutList's `symmetrical`): its
+  occurrences then make one row whatever their hand. **Why** never guessed, not even for a
+  part that fills its box: an edge banded on one side only makes a plain board's mirror
+  another part.
 - **Columns**: name (the part's), material (« Matériau »; « Aucune » when none), length, width, thickness —
   the box of the part's final B-rep along its red, green and blue axes (the scene's
   exact bounds, else the shape's vertices; « — » while the kernel computes it), a module's
@@ -300,8 +311,9 @@ info's « Modifier… » (`info:component_edit`) and the library (a double click
   looks, its move and zoom undone.
 - **« Générales »**: its name (none empty, none another component's), a part's material
   (`material_choice`: « Aucune », a line, each material its type's icon and its swatch, as
-  OpenCutList's list; no « Créer… ») and finish, its source, its description and URL (optional,
-  `Operation::SetComponentNotes`). A page « Propriétés » when it has some.
+  OpenCutList's list; no « Créer… ») and finish, its source, « Symétrique » (a check box,
+  `Operation::SetSymmetric`: its mirrored occurrences counted with the others, [Rows](#rows)),
+  its description and URL (optional, `Operation::SetComponentNotes`). A page « Propriétés » when it has some.
 - **Edited on a draft** as the material's box: « Valider » applies what was done in one step
   (`Operation::Batch`), « Annuler », Esc, nothing.
 
@@ -331,4 +343,4 @@ views in its menu).
 
 Handles ([Control protocol](../control-protocol.md)): `parts_list` (the card),
 `parts_list_header:<column>` (`name`, `material`, `length`, `width`, `thickness`, `quantity`),
-`parts_list_row:<component>`, `stage_split`.
+`parts_list_row:<component>` (`:mirrored` after it: its mirrored occurrences' row), `stage_split`.
