@@ -128,8 +128,8 @@ height.
     end as a line's, then the bulge's height (sagitta). Esc drops the arc under way.
 - **Fillet**: the « Congé » length option (saved for the tool, `5r` at any step, as
   the offset's `5x`) rounds every corner between two straight sides at creation, after the
-  offset — the radius is the made part's. A corner whose sides are too short for it (the
-  fillets at both ends of a side counted) stays sharp. Previewed with the offset's outline.
+  offset — the radius is the made part's. A corner whose sides are too short for it is
+  rounded less ([Fillets are radii](#fillets-are-radii)). Previewed with the offset's outline.
   Recorded as radii on the sharp corners (`profile::with_fillets`, [Fillets are
   radii](#fillets-are-radii)).
 - **Whole face**: Shift with the copy modifier held takes a face's outer outline with its arcs
@@ -211,9 +211,14 @@ another edge when a corner is inserted.
 and stays tangent. The Prism's « Congé » option records radii instead of arcs. An arc tangent to
 two straight sides that are not parallel, however it was drawn (an arc tangent closed tangent, a
 face taken whole), is a fillet: recognised when the profile is recorded (`profile::recognized`),
-it becomes its radius on the sharp corner. A radius that no longer fits (the sides too short, the
-fillets at both ends counted) leaves its corner sharp, as at creation, and comes back when there
-is room again.
+it becomes its radius on the sharp corner. A radius that does not fit is reduced, not dropped:
+where the fillets at both ends of a side need more than its length, both are scaled down to fit,
+each corner taking the smaller factor of its two sides (`profile::fillet_cuts`, whatever the
+outline's order); a side used up entirely leaves the two fillets meeting, tangent — an ogee is
+two fillets of opposite turns on a zigzag. The radius stored stays the one asked for and comes
+back when there is room again (`profile::fillet_effective`, the radius made).
+
+Decision record: [A profile is drawn and edited as corners with radii](../decisions/0076-profiles-as-corners-with-radii.md)
 
 ### Sides keep their direction
 

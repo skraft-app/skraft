@@ -839,10 +839,54 @@ pub fn with_fillets(p: &[Corner], r: f64) -> Vec<Corner> {
         .collect()
 }
 
+/// Per corner of `p`, the fillet it gets: how far along each side it starts and its signed
+/// turn; none for a sharp corner, one without a radius or one next to an arc. Where the
+/// fillets at both ends of a side need more than its length, both are scaled down to fit
+/// (docs/decisions/0076-profiles-as-corners-with-radii.md): each corner takes the smaller
+/// factor of its two sides, whatever the outline's order, so that no side is overrun; a side
+/// used up entirely leaves the two fillets meeting, tangent.
+fn fillet_cuts(p: &[Corner]) -> Vec<Option<(f64, f64)>> {
+    let n = p.len();
+    let mut want: Vec<Option<(f64, f64)>> = vec![None; n];
+    if n < 3 {
+        return want;
+    }
+    for i in 0..n {
+        let before = (i + n - 1) % n;
+        let r = p[i].fillet;
+        if r <= SAME || !p[before].straight() || !p[i].straight() {
+            continue;
+        }
+        let (Some(u_in), Some(u_out)) = ((p[i].p - p[before].p).try_normalize(), (p[(i + 1) % n].p - p[i].p).try_normalize()) else {
+            continue;
+        };
+        let turn = angle_to(u_in, u_out);
+        if turn.abs() < 1e-9 || turn.abs() > PI - 1e-9 {
+            continue;
+        }
+        want[i] = Some((r * (turn.abs() / 2.0).tan(), turn));
+    }
+    // Per side (from corner `i` to the next): the share its two fillets may take.
+    let share: Vec<f64> = (0..n)
+        .map(|i| {
+            let need = want[i].map_or(0.0, |w| w.0) + want[(i + 1) % n].map_or(0.0, |w| w.0);
+            let len = p[i].p.distance(p[(i + 1) % n].p);
+            if need > len && need > 0.0 { len / need } else { 1.0 }
+        })
+        .collect();
+    (0..n).map(|i| want[i].map(|(t, turn)| (t * share[(i + n - 1) % n].min(share[i]), turn))).collect()
+}
+
+/// The radius the fillet of corner `i` is made with: its own, or less where its sides are too
+/// short ([`fillet_cuts`]); none for a corner left sharp.
+pub fn fillet_effective(p: &[Corner], i: usize) -> Option<f64> {
+    let (t, turn) = (*fillet_cuts(p).get(i)?)?;
+    Some(t / (turn.abs() / 2.0).tan())
+}
+
 /// The outline `p` with its fillets made arcs: each corner between two straight sides that
-/// carries a radius is rounded by an arc of it, tangent to both; a corner whose sides are too
-/// short for it (the fillets at both ends of a side counted, in the outline's order) stays
-/// sharp. The result carries no radius.
+/// carries a radius is rounded by an arc tangent to both, of that radius or less where its
+/// sides are too short for it ([`fillet_cuts`]). The result carries no radius.
 pub fn rounded(p: &[Corner]) -> Vec<Corner> {
     let p = cleaned(p);
     let n = p.len();
@@ -850,28 +894,7 @@ pub fn rounded(p: &[Corner]) -> Vec<Corner> {
     if n < 3 || p.iter().all(|c| c.fillet <= SAME) {
         return p.iter().map(sharp).collect();
     }
-    let len = |i: usize| p[i].p.distance(p[(i + 1) % n].p);
-    // Per corner: how far along each side the fillet starts, and its signed turn.
-    let mut cut: Vec<Option<(f64, f64)>> = vec![None; n];
-    for i in 0..n {
-        let before = (i + n - 1) % n;
-        let r = p[i].fillet;
-        if r <= SAME || !p[before].straight() || !p[i].straight() {
-            continue;
-        }
-        let u_in = (p[i].p - p[before].p).normalize();
-        let u_out = (p[(i + 1) % n].p - p[i].p).normalize();
-        let turn = u_in.perp_dot(u_out).atan2(u_in.dot(u_out));
-        if turn.abs() < 1e-9 || turn.abs() > PI - 1e-9 {
-            continue;
-        }
-        let t = r * (turn.abs() / 2.0).tan();
-        let used_in = cut[before].map_or(0.0, |c| c.0);
-        let used_out = if i == n - 1 { cut[0].map_or(0.0, |c| c.0) } else { 0.0 };
-        if t <= len(before) - used_in + SAME && t <= len(i) - used_out + SAME {
-            cut[i] = Some((t, turn));
-        }
-    }
+    let cut = fillet_cuts(&p);
     let mut out = Vec::with_capacity(2 * n);
     for i in 0..n {
         match cut[i] {
@@ -1110,10 +1133,10 @@ mod tests {
         let d = fillet(&square, 5.0);
         assert_eq!(d.len(), 4, "{d:?}");
         assert!((signed_area2(&d) / 2.0 - PI * 25.0).abs() < 1e-9);
-        // Too big: the corners stay (the first takes what it can, the others not).
+        // Too big: every corner reduced to what its sides hold, the disc again.
         let f = fillet(&square, 6.0);
-        assert!(f.iter().filter(|c| !c.straight()).count() <= 2, "{f:?}");
-        assert!(is_simple(&f));
+        assert_eq!(f.len(), 4, "{f:?}");
+        assert!((signed_area2(&f) / 2.0 - PI * 25.0).abs() < 1e-9);
         // Clockwise: the fillets turn right.
         let f = fillet(&reversed(&square), 2.0);
         assert!(f.iter().all(|c| c.bulge <= 0.0) && is_simple(&f));
@@ -1122,6 +1145,62 @@ mod tests {
         let f = fillet(&l, 1.0);
         assert_eq!(f.len(), 12);
         assert!(f.iter().any(|c| c.bulge < 0.0), "the inner corner turns right");
+    }
+
+    /// A moulding with an ogee on top: two fillets of opposite turns on a zigzag, a little too
+    /// big for the side between them, every other side long enough.
+    fn ogee() -> Vec<Corner> {
+        let mut p = poly(&[(0.0, 0.0), (96.0, 0.0), (96.0, 14.0), (64.0, 14.0), (44.0, 38.0), (0.0, 38.0)]);
+        for (i, c) in p.iter_mut().enumerate() {
+            c.id = i as u32 + 1;
+        }
+        p[2].fillet = 3.0;
+        p[3].fillet = 34.0;
+        p[4].fillet = 34.0;
+        p
+    }
+
+    #[test]
+    fn fillets_too_big_are_reduced_and_meet_tangent() {
+        let p = ogee();
+        let r3 = fillet_effective(&p, 3).unwrap();
+        let r4 = fillet_effective(&p, 4).unwrap();
+        assert!(r3 < 34.0 && (r3 - r4).abs() < 1e-9, "both reduced alike: {r3} {r4}");
+        assert!((fillet_effective(&p, 2).unwrap() - 3.0).abs() < 1e-9, "a fillet with room keeps its radius");
+        let r = rounded(&p);
+        assert!(is_simple(&r));
+        // The side between them used up: the two arcs follow each other, tangent.
+        let names: Vec<SideName> = r.iter().map(SideName::of).collect();
+        assert!(!names.contains(&SideName::Side(4)), "{names:?}");
+        let k = names.iter().position(|n| *n == SideName::Fillet(4)).unwrap();
+        assert_eq!(names[(k + 1) % r.len()], SideName::Fillet(5));
+        let s = sides(&r);
+        let (t_end, t_start) = (s[k].tangents().1, s[(k + 1) % r.len()].tangents().0);
+        assert!(t_end.dot(t_start) > 1.0 - 1e-12, "{t_end} {t_start}");
+        // Turning opposite ways: an S.
+        assert!(r[k].bulge * r[(k + 1) % r.len()].bulge < 0.0);
+        // The radius asked comes back when the side grows.
+        let mut long = p.clone();
+        long[4].p = v(24.0, 62.0);
+        long[5].p = v(0.0, 62.0);
+        assert!((fillet_effective(&long, 3).unwrap() - 34.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_reduction_does_not_depend_on_where_the_outline_starts() {
+        let mut p = poly(&[(0.0, 0.0), (30.0, 0.0), (30.0, 4.0), (0.0, 4.0)]);
+        p[1].fillet = 5.0;
+        p[2].fillet = 1.0;
+        let area = signed_area2(&rounded(&p));
+        for k in 1..p.len() {
+            let mut q = p.clone();
+            q.rotate_left(k);
+            assert!((signed_area2(&rounded(&q)) - area).abs() < 1e-9, "start {k}");
+            assert!((fillet_effective(&q, (1 + p.len() - k) % p.len()).unwrap() - fillet_effective(&p, 1).unwrap()).abs() < 1e-9);
+        }
+        // The short side (4) shared: 5 and 1 asked, both scaled by 4/6.
+        assert!((fillet_effective(&p, 1).unwrap() - 5.0 * 4.0 / 6.0).abs() < 1e-9);
+        assert!((fillet_effective(&p, 2).unwrap() - 4.0 / 6.0).abs() < 1e-9);
     }
 
     #[test]
@@ -1140,12 +1219,16 @@ mod tests {
         wider[2].p.x = 20.0;
         let r = rounded(&wider);
         assert!(r.iter().any(|c| c.p.distance(v(20.0, 7.0)) < 1e-9 && !c.straight()));
-        // Too short a side: sharp, and the radius kept for when there is room again.
+        // Too short a side: the radius reduced to what it holds (2), the one asked kept for
+        // when there is room again.
         let mut narrow = one.clone();
         narrow[2].p.y = 2.0;
         narrow[3].p.y = 2.0;
-        assert_eq!(rounded(&narrow).len(), 4);
+        assert_eq!(rounded(&narrow).len(), 4, "the short side used up");
+        assert!((fillet_effective(&narrow, 2).unwrap() - 2.0).abs() < 1e-9);
         assert_eq!(narrow[2].fillet, 3.0);
+        assert!((fillet_effective(&one, 2).unwrap() - 3.0).abs() < 1e-9);
+        assert_eq!(fillet_effective(&one, 0), None);
         // A radius next to an arc is not applied.
         let tomb = [
             Corner::new(v(0.0, 0.0)),
