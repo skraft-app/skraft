@@ -982,6 +982,10 @@ impl Editor {
         }
         self.tool.set_option(key, &value);
         self.rehover();
+        // The cursor off the view (on the bar where the option changed): no hover computes
+        // the preview again, which follows the option at once.
+        self.update_preview_mesh();
+        self.update_blend_preview();
     }
 
     /// Reads `text` for the active tool's length option `key` (typed in its field of the bar,
