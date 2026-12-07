@@ -19,7 +19,7 @@ use skraft_tools::Editor;
 use crate::commands::Action;
 use crate::kit::style::Tip;
 
-use skraft_model::cutlist::{Category, Group, GroupKind, Row, Total, dim_key, groups, rows, tolerance};
+use skraft_model::cutlist::{Category, Group, GroupKind, Row, RowKey, Total, dim_key, groups, rows, tolerance};
 
 /// A group's key among its document's groups: what it gathers.
 fn group_key(g: &Group) -> egui::Id {
@@ -660,7 +660,7 @@ pub(super) fn pieces_block(
     marks: &dyn Fn(&Row) -> Vec<EntityPath>,
     hovered: &mut Option<Vec<EntityPath>>,
     actions: &mut Vec<Action>,
-) -> Option<skraft_model::Id> {
+) -> Option<RowKey> {
     let dim_width_of = header_width(ui, units);
     let dim_width = |c: Column| dim_width_of(c.header(units));
     let least = least_width(ui.spacing().item_spacing.x, g, &dim_width);
@@ -1000,6 +1000,32 @@ fn kind_mark(ui: &mut egui::Ui, editor: &Editor, g: &Group) {
 }
 
 /// The warning mark, `tip` under the pointer.
+/// A row's handle: its component, `:mirrored` after it for its mirrored occurrences' row.
+fn row_handle(r: &Row) -> String {
+    if r.mirrored { format!("{}:mirrored", r.component.0) } else { r.component.0.to_string() }
+}
+
+/// A short vertical line between a row's info marks and its mini-tools (OpenCutList's).
+fn info_separator(ui: &mut egui::Ui) {
+    let (rect, _) = ui.allocate_exact_size(vec2(1.0, 12.0), Sense::hover());
+    ui.painter().vline(rect.center().x, rect.y_range(), ui.visuals().widgets.noninteractive.bg_stroke);
+}
+
+/// The ink of what a row tells about its part (OpenCutList's blue info icons).
+fn info_ink(ui: &egui::Ui) -> egui::Color32 {
+    if ui.visuals().dark_mode { egui::Color32::from_rgb(110, 160, 220) } else { egui::Color32::from_rgb(51, 110, 180) }
+}
+
+/// The mark of a row of mirrored occurrences (OpenCutList's flipped part): the copy tools'
+/// mirror icon, in the info ink, at the name's right end before its pencil.
+fn mirrored(ui: &mut egui::Ui) {
+    let (rect, mark) = ui.allocate_exact_size(vec2(14.0, 14.0), Sense::hover());
+    if let Some(icon) = crate::kit::icons::option("mirror") {
+        egui::Image::new(icon).tint(info_ink(ui)).paint_at(ui, rect);
+    }
+    mark.on_hover_text(t!("parts_list.mirrored_tip"));
+}
+
 fn warning(ui: &mut egui::Ui, tip: String) {
     let (rect, mark) = ui.allocate_exact_size(vec2(14.0, 14.0), Sense::hover());
     egui::Image::new(crate::kit::icons::WARNING).tint(ui.visuals().warn_fg_color).paint_at(ui, rect);
@@ -1090,7 +1116,7 @@ fn block_table(
     marks: &dyn Fn(&Row) -> Vec<EntityPath>,
     hovered: &mut Option<Vec<EntityPath>>,
     actions: &mut Vec<Action>,
-) -> Option<skraft_model::Id> {
+) -> Option<RowKey> {
     let mut lit = None;
     let columns = columns(g);
     let clip = ui.clip_rect();
@@ -1187,9 +1213,15 @@ fn block_table(
                                     .look(crate::kit::widgets::Look::Mini { hot })
                                     .show(ui)
                                     .tip(format!("{}…", t!("parts_list.row_edit_tip", part = r.name)));
-                                crate::kit::handles::publish(|| format!("{handles}_row_edit:{}", r.component.0), r_edit.rect);
+                                crate::kit::handles::publish(|| format!("{handles}_row_edit:{}", row_handle(r)), r_edit.rect);
                                 if r_edit.clicked() {
                                     actions.push(Action::EditComponent(r.component));
+                                }
+                                // What it is, at the right end before the actions, a small
+                                // separator between (OpenCutList's).
+                                if r.mirrored {
+                                    info_separator(ui);
+                                    mirrored(ui);
                                 }
                                 ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                                     if r.suspect {
@@ -1211,14 +1243,14 @@ fn block_table(
                 // A click opens its box, as OpenCutList's (decision 0069): the 3D selection
                 // filters the list, the list selects nothing.
                 let response = row.response().on_hover_cursor(egui::CursorIcon::PointingHand);
-                crate::kit::handles::publish(|| format!("{handles}_row:{}", r.component.0), response.rect);
+                crate::kit::handles::publish(|| format!("{handles}_row:{}", row_handle(r)), response.rect);
                 if response.clicked() {
                     actions.push(Action::EditComponent(r.component));
                 }
                 // Hovered: its parts marked in the view, as the navigator's rows.
                 if response.hovered() {
                     *hovered = Some(marks(r));
-                    lit = Some(r.component);
+                    lit = Some(r.key());
                 }
             });
         });
@@ -1266,6 +1298,7 @@ mod tests {
             dims: Some(dims),
             paths: vec![EntityPath::new(Vec::new(), Id(1)); n],
             suspect: false,
+            mirrored: false,
             number: 0,
         };
         let mut rows = vec![

@@ -36,6 +36,15 @@ boîte](#modifier-une-pièce) ou dans les « Infos sur l'entité », change ce q
   matière et de ses calepinages ;
 - « Existant » : aucune ligne (un mur, un appareil déjà là).
 
+Une pièce posée en miroir, par la « Symétrie » de [Copier en ligne](copy-line.md) ou par
+[Retourner](flip.md), est une autre pièce : le côté gauche d'un caisson n'est pas son côté
+droit dès qu'il est rainuré ou plaqué d'un seul chant. Ses exemplaires en miroir forment leur
+propre ligne, avec leur propre lettre, sous le même nom ; une icône bleue au bout du nom le
+signale. Une pièce dont l'image en miroir est la même, cochée « Symétrique » dans [sa
+boîte](#modifier-une-pièce), garde une seule ligne. Il en va de même d'un article acheté.
+
+![Un côté de caisson et sa copie en miroir : deux lignes, la seconde marquée](../images/fr/parts-09-mirrored.png)
+
 ## Les groupes
 
 Les pièces se rangent par matière et par dimension standard, comme on les achète : celles de 18
@@ -181,6 +190,8 @@ Dessous :
 - « Matériau », choisi dans la liste des matières, chacune avec l'icône de son type et sa
   couleur, et « Finition » ;
 - « Provenance » : « Fabriqué », « Acheté » ou « Existant » ;
+- « Symétrique » : la pièce est sa propre image en miroir, ses exemplaires en miroir comptent
+  avec les autres ;
 - « Description » et « URL », facultatives : ce qu'est la pièce, d'où elle vient.
 
 Une page « Propriétés » s'ajoute quand la pièce en a. Rien ne change tant que la boîte est

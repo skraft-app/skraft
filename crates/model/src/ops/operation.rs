@@ -416,6 +416,9 @@ pub enum Operation {
     SetBehavior { component: Id, behavior: Behavior },
     /// Where a part or a module comes from (docs/ui/parts-list.md#rows); never the model.
     SetSource { component: Id, source: Source },
+    /// Whether a part or a module is its own mirror image: the parts list then counts its
+    /// mirrored occurrences with the others (docs/ui/parts-list.md#rows).
+    SetSymmetric { component: Id, symmetric: bool },
     /// Sets a part's or a module's description and URL, each optional (empty: none); changes
     /// in a row to one component undo in one go
     /// (docs/decisions/0069-resource-editors-in-modal-boxes.md).
@@ -760,6 +763,7 @@ impl Operation {
             Operation::Stretch { .. } | Operation::StretchBodies { .. } => t!("operation.stretch"),
             Operation::SetBehavior { .. } => t!("operation.stretch_behavior"),
             Operation::SetSource { .. } => t!("operation.set_source"),
+            Operation::SetSymmetric { .. } => t!("operation.set_symmetric"),
             Operation::SetComponentNotes { .. } => t!("operation.set_component_notes"),
             Operation::SetProfile { .. } => t!("operation.set_profile"),
             Operation::Blend { blend: Blend::Round, .. } => t!("operation.round"),

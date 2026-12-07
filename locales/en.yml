@@ -937,6 +937,8 @@ parts_list:
     mass: "Mass (kg)"
     cost: "Cost (%{currency})"
   suspect_tip: "Its thickness is larger than its width: check the part's axes (Reorient)"
+  # A row of occurrences placed mirrored (OpenCutList's flipped part).
+  mirrored_tip: "This part is mirrored compared to its definition"
   group:
     title: "%{material} / %{dim}"
     hide_tip: "Hide the group"
@@ -1034,6 +1036,9 @@ panel:
     position: "Position"
     material: "Material"
     finish: "Finish"
+    # A part or a module that is its own mirror image (docs/ui/parts-list.md#rows).
+    symmetric: "Symmetric"
+    symmetric_tip: "Its mirror image is the same part: the parts list counts its mirrored instances with the others"
     source: "Source"
     source_made: "Made"
     source_bought: "Bought"
@@ -1971,6 +1976,8 @@ operation:
   stretch: "Stretch"
   stretch_behavior: "Cutting Planes"
   set_source: "Source"
+  # A part or a module declared its own mirror image (docs/ui/parts-list.md#rows).
+  set_symmetric: "Symmetry"
   set_component_notes: "Description"
   set_profile: "Edit Profile"
   round: "Round"

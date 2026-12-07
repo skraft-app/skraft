@@ -146,7 +146,8 @@ impl Dialog {
         let same = |a: &Operation, b: &Operation| match (a, b) {
             (Operation::RenameComponent { .. }, Operation::RenameComponent { .. })
             | (Operation::SetComponentNotes { .. }, Operation::SetComponentNotes { .. })
-            | (Operation::SetSource { .. }, Operation::SetSource { .. }) => true,
+            | (Operation::SetSource { .. }, Operation::SetSource { .. })
+            | (Operation::SetSymmetric { .. }, Operation::SetSymmetric { .. }) => true,
             (Operation::PaintPart { layer: x, .. }, Operation::PaintPart { layer: y, .. }) => x == y,
             _ => false,
         };
@@ -406,6 +407,7 @@ impl Dialog {
                 });
             }
             source_row(f, c, actions);
+            symmetric_row(f, c, actions);
             // Optional both: what it is, in the user's words; where it comes from.
             f.block(&t!("material_box.description"), |ui| {
                 let look = field_look(ui.available_width() - TOOLS_ROOM, false, "description", egui::Align2::LEFT_TOP, None);
@@ -441,6 +443,19 @@ impl Dialog {
 /// A field's look in the box, published as `component_box:<handle>`.
 fn field_look(width: f32, bad: bool, handle: &str, align: egui::Align2, hint: Option<&'static str>) -> FieldLook<'static> {
     FieldLook { hint, tip: None, width, align, lit: false, bad, addon: None, unit: "", handle: Some(format!("{ID}:{handle}")), reset: None }
+}
+
+/// Whether it is its own mirror image: the parts list then counts its mirrored occurrences
+/// with the others (OpenCutList's « symmetrical », docs/ui/parts-list.md#rows).
+fn symmetric_row(f: &mut crate::kit::widgets::Form, c: &Component, actions: &mut Vec<Action>) {
+    let (clicked, rect) = f.row(&t!("panel.entity_info.symmetric"), false, |ui| {
+        let tick = if c.symmetric { crate::kit::widgets::Tick::Yes } else { crate::kit::widgets::Tick::No };
+        crate::kit::widgets::tick(ui, tick).tip(t!("panel.entity_info.symmetric_tip")).clicked()
+    });
+    crate::kit::handles::publish(|| format!("{ID}:symmetric"), rect);
+    if clicked {
+        actions.push(Action::Apply(Operation::SetSymmetric { component: c.id, symmetric: !c.symmetric }));
+    }
 }
 
 /// Where it comes from: made, bought or there already (docs/ui/parts-list.md#rows).

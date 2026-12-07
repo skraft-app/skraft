@@ -12,7 +12,7 @@ mod draw;
 
 use egui::{Sense, vec2};
 use skraft_i18n::t;
-use skraft_model::cutlist::{Group, GroupKind, Row};
+use skraft_model::cutlist::{Group, GroupKind, Row, RowKey};
 use skraft_model::cutting::{CuttingSettings, Instance, NoDiagram, Problem, instance};
 use skraft_model::{FastMap, Spec, Units};
 use skraft_packing::linear::{self, Linear};
@@ -306,7 +306,7 @@ struct Ctx<'a> {
     settings: &'a CuttingSettings,
     currency: &'a str,
     /// The component of the row hovered under the sheet shown (the frame before): its pieces lit.
-    lit: Option<skraft_model::Id>,
+    lit: Option<RowKey>,
 }
 
 /// A solution's bins, sheets or bars, as the diagram shows them.
@@ -410,7 +410,7 @@ fn browse(
     if chosen > sets.len() {
         chosen = 0;
     }
-    ctx.lit = ui.data(|d| d.get_temp::<Option<skraft_model::Id>>(lit_id)).flatten();
+    ctx.lit = ui.data(|d| d.get_temp::<Option<RowKey>>(lit_id)).flatten();
     let whole = ui.available_rect_before_wrap();
     // The arrows go from one to the next while the pointer is over the diagram, nothing typed.
     let mut moved = false;
@@ -731,7 +731,7 @@ fn detail(
     sort: &mut Sort,
     hovered: &mut Option<Vec<skraft_model::EntityPath>>,
     actions: &mut Vec<Action>,
-) -> Option<skraft_model::Id> {
+) -> Option<RowKey> {
     let k = set[0];
     let stock = bins.stock(k);
     let (length, width, _) = stock;
@@ -803,18 +803,18 @@ fn pieces(
     sort: &mut Sort,
     hovered: &mut Option<Vec<skraft_model::EntityPath>>,
     actions: &mut Vec<Action>,
-) -> Option<skraft_model::Id> {
+) -> Option<RowKey> {
     let k = set[0];
     let mut group = ctx.group.clone();
     group.rows.clear();
-    let mut marks: Vec<(skraft_model::Id, Vec<skraft_model::EntityPath>)> = Vec::new();
+    let mut marks: Vec<(RowKey, Vec<skraft_model::EntityPath>)> = Vec::new();
     for (j, item) in bins.items(k).into_iter().enumerate() {
         let row = &ctx.group.rows[bins.row(item)];
-        let i = match group.rows.iter().position(|r| r.component == row.component) {
+        let i = match group.rows.iter().position(|r| r.key() == row.key()) {
             Some(i) => i,
             None => {
                 group.rows.push(Row { paths: Vec::new(), ..row.clone() });
-                marks.push((row.component, Vec::new()));
+                marks.push((row.key(), Vec::new()));
                 group.rows.len() - 1
             }
         };
@@ -824,7 +824,7 @@ fn pieces(
         marks[i].1.extend(set.iter().filter_map(|s| row.paths.get(copy[*s][j]).cloned()));
     }
     super::table::sort(&mut group.rows, *sort);
-    let marks = |r: &Row| marks.iter().find(|(c, _)| *c == r.component).map(|(_, m)| m.clone()).unwrap_or_default();
+    let marks = |r: &Row| marks.iter().find(|(k, _)| *k == r.key()).map(|(_, m)| m.clone()).unwrap_or_default();
     super::table::pieces_block(ui, &group, &t!("parts_list.diagram.pieces"), ctx.units, sort, &marks, hovered, actions)
 }
 
@@ -1027,7 +1027,7 @@ impl Bins for Sheets<'_> {
             let row = &ctx.group.rows[self.rows[p.item]];
             let hover = ui.interact(r, ui.scope_id().with(("diagram_part", k, p.x, p.y)), Sense::click());
             let (fill, outline) = look.part(row.number);
-            let fill = if hover.hovered() || ctx.lit == Some(row.component) { look.hover } else { fill };
+            let fill = if hover.hovered() || ctx.lit == Some(row.key()) { look.hover } else { fill };
             painter.rect(r, 0.0, fill, egui::Stroke::new(1.0, outline), egui::StrokeKind::Inside);
             let letter = row.letter();
             let at = draw::label(painter, look, r, &letter);
@@ -1228,7 +1228,7 @@ impl Bins for Bars<'_> {
             let row = &ctx.group.rows[self.rows[p.item]];
             let hover = ui.interact(r, ui.scope_id().with(("diagram_piece", k, p.offset)), Sense::click());
             let (fill, outline) = look.part(row.number);
-            let fill = if hover.hovered() || ctx.lit == Some(row.component) { look.hover } else { fill };
+            let fill = if hover.hovered() || ctx.lit == Some(row.key()) { look.hover } else { fill };
             painter.rect(r, 0.0, fill, egui::Stroke::new(1.0, outline), egui::StrokeKind::Inside);
             let letter = row.letter();
             draw::label(painter, look, r, &letter);

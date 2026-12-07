@@ -108,7 +108,8 @@ Not yet: the cut list itself; the cut-list dimensions show in the entity info.
   geometry change. **Non-uniform scaling is forbidden** everywhere: it breaks circles,
   inferences and dimensions.
 - The **mirror stays in T**: a part and its mirror image remain the same part (the cut list
-  tells them apart, unless the part is declared symmetric). **Why:** SolidCore applies a
+  tells them apart, a row per hand, unless the part is declared symmetric:
+  [Parts list](../ui/parts-list.md#rows)). **Why:** SolidCore applies a
   mirror, alone or with a rotation, to every geometry (planes, cylinders, spheres, cones, tori,
   intersection curves), flips the faces correctly, and the mirrored solid then serves as
   target and as tool alike; cutting then mirroring = mirroring then cutting
