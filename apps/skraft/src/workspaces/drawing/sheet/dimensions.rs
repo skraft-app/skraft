@@ -167,13 +167,12 @@ pub(super) fn dimension_of(
             let ends = dims::linear_ends(&r.frame, Some(found(a)?), Some(found(b)?), a.at, b.at);
             let (sa, sb) = (on_sheet(&r, centre, ends.a), on_sheet(&r, centre, ends.b));
             // To an edge: across it, aligned; else by the pointer.
-            let (orient, offset) = if a.entity == Entity::Edge || b.entity == Entity::Edge {
-                let (_, n) = dims::linear_axes(&r.frame, Orient::Aligned, sa, sb);
-                (Orient::Aligned, (p - (sa + sb) / 2.0).dot(n))
+            let (orient, offset, across) = if a.entity == Entity::Edge || b.entity == Entity::Edge {
+                dims::linear_offset(&r.frame, Orient::Aligned, sa, sb, ends.b - ends.a, p)
             } else {
                 dims::linear_place(&r.frame, sa, sb, ends.b - ends.a, p)
             };
-            DimKind::Linear { a: a.clone(), b: b.clone(), orient, offset }
+            DimKind::Linear { a: a.clone(), b: b.clone(), orient, offset, across }
         }
         (SheetTool::Radius | SheetTool::Diameter, [(_, edge)]) => {
             let c = on_sheet(&r, centre, found(edge)?.point());

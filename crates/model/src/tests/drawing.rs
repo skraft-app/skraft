@@ -916,7 +916,7 @@ fn dimensions_take_the_drawings_text_height_unless_they_have_their_own() {
     let view = add(&mut h, s, front()).unwrap();
     let at = DVec3::ZERO;
     let anchor = Anchor { path: Vec::new(), part: Id(999), entity: Entity::Vertex, names: Vec::new(), at };
-    let kind = DimKind::Linear { a: anchor.clone(), b: anchor, orient: Orient::Horizontal, offset: 5.0 };
+    let kind = DimKind::Linear { a: anchor.clone(), b: anchor, orient: Orient::Horizontal, offset: 5.0, across: None };
     let dim = Dimension { view, kind, text: None };
     assert_eq!(h.document().drawing().dim_text_of(&dim), DIM_TEXT_MM);
     h.apply(Operation::SetDimText { size: 5.0 }).unwrap();

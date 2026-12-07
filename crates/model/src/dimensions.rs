@@ -33,8 +33,18 @@ pub enum DimKind {
     /// The distance between two points, along the sheet's x (horizontal), y (vertical), an
     /// axis of the view's subject (x, y, z: in an oblique view) or between them (aligned: as
     /// the view shows them, their true distance in an oblique view); its line `offset`
-    /// millimetres of paper off the points (on the side of its line's normal turned left).
-    Linear { a: Anchor, b: Anchor, orient: Orient, offset: f64 },
+    /// millimetres of paper off the points (on the side of its line's normal turned left) —
+    /// in an oblique view along `across`, when it has one: the direction its extension lines
+    /// take in the subject's axes, square to what it measures (one of the subject's axes, or
+    /// its part square to it), as a drawing in axonometry has them.
+    Linear {
+        a: Anchor,
+        b: Anchor,
+        orient: Orient,
+        offset: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        across: Option<DVec3>,
+    },
     /// A circular edge's radius (or diameter), its text at `at` millimetres of paper from the
     /// circle's centre on the sheet.
     Radius { edge: Anchor, diameter: bool, at: DVec2 },

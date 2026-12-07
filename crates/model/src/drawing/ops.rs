@@ -269,7 +269,9 @@ impl Document {
                 let anchor_ok = |a: &crate::Anchor| a.at.is_finite();
                 dim.text.is_none_or(|t| crate::DIM_TEXT_RANGE.contains(&t))
                     && match &dim.kind {
-                        crate::DimKind::Linear { a, b, offset, .. } => anchor_ok(a) && anchor_ok(b) && offset.is_finite(),
+                        crate::DimKind::Linear { a, b, offset, across, .. } => {
+                            anchor_ok(a) && anchor_ok(b) && offset.is_finite() && across.is_none_or(|v| v.is_finite() && v.length() > 1e-9)
+                        }
                         crate::DimKind::Radius { edge, at, .. } => anchor_ok(edge) && finite(*at),
                         crate::DimKind::Angle { a, b, at } => anchor_ok(a) && anchor_ok(b) && finite(*at),
                     }

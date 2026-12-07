@@ -195,7 +195,7 @@ fn a_dimension_follows_its_vertex_through_new_axes_and_a_stretch() {
         transparent: false,
     });
     let view = h.apply(Operation::AddElement { to: Container::Sheet(sheet), element: base }).unwrap().element.unwrap();
-    let kind = DimKind::Linear { a: anchor.clone(), b: anchor.clone(), orient: Orient::Horizontal, offset: 5.0 };
+    let kind = DimKind::Linear { a: anchor.clone(), b: anchor.clone(), orient: Orient::Horizontal, offset: 5.0, across: None };
     let element = ElementKind::Dimension(Dimension { view, kind, text: None });
     let dim = h.apply(Operation::AddElement { to: Container::Sheet(sheet), element }).unwrap().element.unwrap();
     h.apply(Operation::ChangeAxes { component: part, axes: quarter() }).unwrap();
