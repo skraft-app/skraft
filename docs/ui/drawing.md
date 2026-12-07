@@ -753,7 +753,7 @@ In « Mise en plan », the entity info panel shows (`drawing::cards::info`):
   **X** and **Y** — of its box's corner that the anchor names (its low one when free), from that
   corner of the paper, else from the sheet's or composition's origin: what is seen, not its
   origin, which nothing shows (the box drawn last, the origin kept: a field grown longer does not
-  move it) —, its **rotation**,
+  move it) —, its **rotation** (about its box's middle, which stays),
   its values ([Fields](#fields));
 - several picked, how many;
 - **else the sheet**: its name (edited), its size (A4 to A0) and orientation (landscape,

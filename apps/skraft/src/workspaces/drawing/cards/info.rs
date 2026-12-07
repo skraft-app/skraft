@@ -330,7 +330,12 @@ fn occurrence_rows(
     }
     let turn = Value::Angle(i.place.rotation);
     if let Some(Value::Angle(r)) = typed_row(ui, t!("panel.entity_info.rotation"), (id, 15), &turn, units, field) {
-        actions.push(set_place(Place { rotation: r, ..i.place }));
+        // About its box's middle, which stays where it is.
+        let place = match bx {
+            Some((lo, hi)) => turned_about(i.place, sheet.paper, (lo + hi) / 2.0, r),
+            None => Place { rotation: r, ..i.place },
+        };
+        actions.push(set_place(place));
     }
     if let Some(b) = composition {
         let names = field_rows(d.field_names(&b.elements), Some(&i.props));
@@ -348,6 +353,14 @@ fn box_corner(corner: Option<Corner>, lo: DVec2, hi: DVec2) -> DVec2 {
         Some(Corner::TopLeft) => DVec2::new(lo.x, hi.y),
         Some(Corner::TopRight) => hi,
     }
+}
+
+/// Place `place` turned to `rotation` about point `c` of its container (on `paper`), its anchor
+/// kept.
+fn turned_about(place: Place, paper: skraft_model::Paper, c: DVec2, rotation: f64) -> Place {
+    let origin = c + DVec2::from_angle(rotation - place.rotation).rotate(place.origin(Some(paper)) - c);
+    let at = origin - place.corner.map_or(DVec2::ZERO, |k| k.on(paper));
+    Place { at, rotation, ..place }
 }
 
 /// The rows of a view picked.
@@ -851,5 +864,19 @@ mod tests {
         // Free, the same box: its low corner on the sheet.
         assert_eq!(shown(place.with_corner(None, paper)), lo);
         assert_eq!(shown(place.with_corner(Some(Corner::TopLeft), paper)), DVec2::new(247.0, 30.0 - 210.0));
+    }
+
+    #[test]
+    fn an_occurrence_turns_about_its_box_s_middle() {
+        let paper = Paper::A4;
+        // Its origin 20 left of the middle (267, 20), anchored at the bottom right.
+        let place = Place::anchored(Corner::BottomRight, DVec2::new(-50.0, 20.0));
+        let turned = turned_about(place, paper, DVec2::new(267.0, 20.0), std::f64::consts::FRAC_PI_2);
+        // A quarter turn takes the origin 20 below the middle; the anchor stays.
+        assert!(turned.origin(Some(paper)).distance(DVec2::new(267.0, 0.0)) < 1e-9);
+        assert_eq!((turned.corner, turned.rotation), (Some(Corner::BottomRight), std::f64::consts::FRAC_PI_2));
+        // Turned back: where it was.
+        let back = turned_about(turned, paper, DVec2::new(267.0, 20.0), 0.0);
+        assert!(back.at.distance(place.at) < 1e-9);
     }
 }
