@@ -1743,6 +1743,184 @@
   {
    "shot": "annotate-08-blends",
    "around": "sheet_paper:9"
+  },
+  {
+   "call": "app.run",
+   "params": {
+    "id": "drawing.dim_linear"
+   },
+   "window": true,
+   "note": "A short « Cote »: the chamfer's 10 in the top view, too short for its arrows: they go outside, the text after them."
+  },
+  {
+   "call": "ui.move",
+   "params": {
+    "where": {
+     "paper": [
+      125,
+      95
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "paper": [
+      125,
+      95
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "ui.move",
+   "params": {
+    "where": {
+     "paper": [
+      130,
+      90
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "paper": [
+      130,
+      90
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "ui.move",
+   "params": {
+    "where": {
+     "paper": [
+      127.5,
+      115
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "paper": [
+      127.5,
+      115
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "ui.key",
+   "params": {
+    "key": "Space"
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "model.document",
+   "expect": {
+    "/file/document/drawing/presentations/0/sheets/0/elements/11/kind/dimension/kind/linear/orient": "horizontal"
+   },
+   "window": true
+  },
+  {
+   "shot": "annotate-10-short",
+   "around": [
+    "sheet_view:11",
+    "sheet_element:35",
+    "sheet_element:36"
+   ]
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "handle": "drawing_dim_place"
+    }
+   },
+   "window": true,
+   "note": "Its « Texte » before it, clear of the chamfer's."
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "handle": "drawing_dim_place:1"
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "model.document",
+   "expect": {
+    "/file/document/drawing/presentations/0/sheets/0/elements/11/kind/dimension/place": "before"
+   },
+   "window": true
+  },
+  {
+   "shot": "annotate-11-place",
+   "around": [
+    "sheet_view:11",
+    "sheet_element:35",
+    "sheet_element:36"
+   ]
   }
  ]
 }

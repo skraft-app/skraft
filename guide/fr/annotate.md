@@ -46,6 +46,17 @@ La hauteur du texte des cotes se choisit pour toute la mise en plan : « Texte d
 les infos sur l'entité du document (le nom du document, cliqué dans le navigateur). Une cote
 peut avoir la sienne : « Taille », dans ses infos ; ses flèches suivent.
 
+Une cote trop courte pour ses flèches les met dehors, pointées vers l'intérieur ; un texte qui ne
+tient pas entre les flèches s'écrit après elles, sur la ligne prolongée.
+
+![Une cote de 10 sur le chanfrein, flèches dehors et texte après](../images/fr/annotate-10-short.png)
+
+Dans les infos d'une cote linéaire, « Texte » choisit où va son texte : « Avant », « Au milieu »
+ou « Après » sa ligne, dans le sens où il se lit (à gauche ou à droite, en bas ou en haut), et
+« Flèches », « Intérieures » ou « Extérieures ». « Automatique » revient au choix de Skraft.
+
+![La même cote, son texte passé avant elle](../images/fr/annotate-11-place.png)
+
 Une cote sélectionnée a une poignée : au milieu de sa ligne, la tirer éloigne la ligne de ce
 qu'elle mesure ou l'en rapproche ; sur le texte d'une cote de rayon ou de diamètre, au milieu de
 l'arc d'une cote d'angle, elle les déplace. Quand on la pose comme quand on la tire, la ligne s'aimante sur
