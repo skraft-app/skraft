@@ -92,10 +92,10 @@ pub(crate) fn focus_ring(ui: &egui::Ui, r: &egui::Response, rect: egui::Rect, ra
 }
 
 /// The one text field of the interface, as it is drawn: a [`TextInput`] — its outline telling
-/// its state, an add-on on its left, a « × » on its right while it is not empty (OpenCutList's
-/// reset button: a number's puts back its default, a text's empties it) —, `text` in the egui
-/// field `field_id` between them. Its response, and whether its « × » was clicked (what it does,
-/// the caller's).
+/// its state, an add-on on its left, a « × » on its right, always shown (OpenCutList's reset
+/// button: a number's puts back its default, a text's empties it) —, `text` in the egui field
+/// `field_id` between them. Its response, and whether its « × » was clicked (what it does, the
+/// caller's).
 fn draw_field(ui: &mut egui::Ui, field_id: egui::Id, text: &mut String, f: FieldLook) -> (egui::Response, bool) {
     draw_field_as(ui, field_id, text, f, Kind::Line)
 }
@@ -120,7 +120,7 @@ fn draw_field_as(ui: &mut egui::Ui, field_id: egui::Id, text: &mut String, f: Fi
     if let Some((letter, color)) = f.addon {
         input = input.left(Tool::Addon(letter, color));
     }
-    let mut input = input.right(Tool::Clear { filled: !text.is_empty(), tip: &clear });
+    let mut input = input.right(Tool::Clear { tip: &clear });
     let (open, url) = (skraft_i18n::t!("common.open_link"), text.trim().to_owned());
     if kind == Kind::Link {
         input = input.right(Tool::Link { url: &url, tip: &open });
@@ -437,6 +437,7 @@ mod clear_tests {
         // At its default already: shown still, applying nothing.
         let at = |events| frame_reset(&ctx, events, "2", Some("2"));
         at(vec![]);
+        assert!(handles::find("option:t:clear").is_some(), "always shown");
         at(vec![press(true)]);
         assert_eq!(at(vec![press(false)]).0, None);
     }
