@@ -416,6 +416,31 @@ fn angle_value(oblique: bool, sweep: f64, e1: DVec3, e2: DVec3) -> f64 {
     if oblique { e1.dot(e2).clamp(-1.0, 1.0).acos() } else { sweep.abs() }.to_degrees()
 }
 
+/// A circle's plane is square to the view: it shows as a circle (in perspective too).
+pub fn face_on(f: &Frame, circle: &EdgeShape) -> bool {
+    matches!(circle, EdgeShape::Circle { normal, .. } if normal.normalize_or_zero().dot(f.forward).abs() > 0.999)
+}
+
+/// A circle's plane is along the view: it shows as a line.
+pub fn edge_on(f: &Frame, circle: &EdgeShape) -> bool {
+    matches!(circle, EdgeShape::Circle { normal, .. } if normal.normalize_or_zero().dot(f.forward).abs() < 0.05)
+}
+
+/// A circle or an arc sampled, from its start to its end about its normal (a whole turn when
+/// closed).
+pub fn circle_points(circle: &EdgeShape) -> Vec<DVec3> {
+    let &EdgeShape::Circle { centre, normal, radius, a, b } = circle else { return Vec::new() };
+    let x = (a - centre).normalize_or_zero();
+    let y = normal.normalize_or_zero().cross(x);
+    let end = (b - centre).normalize_or_zero();
+    let mut sweep = end.dot(y).atan2(end.dot(x));
+    if sweep <= 1e-9 {
+        sweep += std::f64::consts::TAU;
+    }
+    let n = 48;
+    (0..=n).map(|j| centre + (x * (sweep * j as f64 / n as f64).cos() + y * (sweep * j as f64 / n as f64).sin()) * radius).collect()
+}
+
 /// A linear dimension's line through `p` (on the sheet; its points `d3` apart, its direction
 /// `along` there), homogeneous: towards where the lines along its direction meet.
 fn linear_line_through(s: &Sight, orient: Orient, d3: DVec3, along: DVec2, p: DVec2) -> DVec3 {
@@ -546,8 +571,12 @@ pub fn shape(doc: &Document, r: &Resolved<'_>, centre: DVec2, dim: &Dimension) -
             orphan |= found.is_none();
         }
         DimKind::Radius { edge, diameter, at } => {
-            let circle = find(edge).and_then(|found| match found {
-                Found::Edge(EdgeShape::Circle { centre, radius, a, b, .. }) => Some((centre, radius, a.distance(b) <= radius * 1e-9)),
+            let found = find(edge).and_then(|found| match found {
+                Found::Edge(circle @ EdgeShape::Circle { .. }) => Some(circle),
+                _ => None,
+            });
+            let circle = found.and_then(|found| match found {
+                EdgeShape::Circle { centre, radius, a, b, .. } => Some((centre, radius, a.distance(b) <= radius * 1e-9)),
                 _ => None,
             });
             let (c3, radius, whole) = circle.unwrap_or((edge.at, 0.0, true));
@@ -561,7 +590,21 @@ pub fn shape(doc: &Document, r: &Resolved<'_>, centre: DVec2, dim: &Dimension) -
             s.grip = text_at;
             let rim = c + dir * rs;
             let outside = at.length() > rs;
-            if !whole {
+            // Not seen face on (an ellipse on the sheet): a leader from the text to the point of
+            // the circle seen the nearest its way from the centre.
+            let slanted = found.filter(|f| !face_on(&sight.frame, f)).map(|f| {
+                let pts = circle_points(&f);
+                let rim = pts
+                    .iter()
+                    .map(|q| see(*q))
+                    .max_by(|x, y| dir.dot((*x - c).normalize_or_zero()).total_cmp(&dir.dot((*y - c).normalize_or_zero())));
+                rim.unwrap_or(c)
+            });
+            if let Some(rim) = slanted {
+                s.lines.push([text_at, rim]);
+                let way = (text_at - rim).normalize_or(dir);
+                s.arrows.push(arrow(rim, -way, k));
+            } else if !whole {
                 // An arc: a leader from the text, its arrow on the arc along its radius; its
                 // centre, far off for a flat arc, left out.
                 s.lines.push([text_at, rim]);
@@ -581,6 +624,8 @@ pub fn shape(doc: &Document, r: &Resolved<'_>, centre: DVec2, dim: &Dimension) -
             s.value = circle.map(|_| value);
             let mark = if *diameter { "Ø" } else { "R" };
             s.text = format!("{mark} {}", units.format(value));
+            // Along its leader when slanted.
+            let dir = slanted.map_or(dir, |rim| (text_at - rim).normalize_or(dir));
             s.text_at = text_at + dir.perp() * (text_mm * 0.8);
             s.text_angle = readable(dir.y.atan2(dir.x));
         }

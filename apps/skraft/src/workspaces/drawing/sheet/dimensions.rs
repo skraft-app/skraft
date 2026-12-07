@@ -116,10 +116,16 @@ pub(super) fn pick_at(
                 // The part's shape, read only for the edges near (its cylinders, its chamfers).
                 let part = || e.document().part(data.placed[*k].part).ok().map(|p| p.shape());
                 let fits = match shape {
-                    // Its normal in the subject's axes, as the view's.
-                    EdgeShape::Circle { normal, .. } => {
-                        matches!(tool, SheetTool::Radius | SheetTool::Diameter)
-                            && place.transform_vector3(*normal).normalize_or_zero().dot(r.frame.forward).abs() > 0.999
+                    // Its normal in the subject's axes: not seen edge on.
+                    EdgeShape::Circle { centre, normal, radius, a, b } => {
+                        let placed = EdgeShape::Circle {
+                            centre: place.transform_point3(*centre),
+                            normal: place.transform_vector3(*normal),
+                            radius: *radius,
+                            a: place.transform_point3(*a),
+                            b: place.transform_point3(*b),
+                        };
+                        matches!(tool, SheetTool::Radius | SheetTool::Diameter) && !dims::edge_on(&r.frame, &placed)
                     }
                     EdgeShape::Line { a, b } => match tool {
                         SheetTool::Angle => true,
