@@ -1,5 +1,6 @@
 //! The entity info of the drawing (docs/ui/drawing.md).
 
+use glam::DVec2;
 use skraft_i18n::{t, tp};
 use skraft_model::{
     Border, Corner, Direction, Drawing, Element, ElementKind, Look, Paper, Place, Sheet, Side, Subject, Value, View, ViewKind, ViewStyle,
@@ -64,7 +65,7 @@ pub fn drawing_info(
     // A free element picked: its kind; a text its words and size; an occurrence its place.
     if let Some(el) = crate::workspaces::drawing::sheet::selected_element(editor, st).filter(|el| !matches!(el.kind, ElementKind::View(_)))
     {
-        info_grid(ui).show(ui, |ui| element_rows(ui, cx, el, sheet, &st.open, actions));
+        info_grid(ui).show(ui, |ui| element_rows(ui, cx, el, sheet, st, actions));
         return;
     }
     if let Some((id, view)) = crate::workspaces::drawing::sheet::selected_view(editor, st) {
@@ -98,8 +99,15 @@ fn element_type(kind: &ElementKind) -> String {
     }
 }
 
-/// The rows of a free element picked (`open`: the occurrences entered).
-fn element_rows(ui: &mut egui::Ui, cx: DrawingCx<'_>, el: &Element, sheet: &Sheet, open: &[Id], actions: &mut Vec<Action>) {
+/// The rows of a free element picked.
+fn element_rows(
+    ui: &mut egui::Ui,
+    cx: DrawingCx<'_>,
+    el: &Element,
+    sheet: &Sheet,
+    st: &crate::workspaces::drawing::sheet::SheetState,
+    actions: &mut Vec<Action>,
+) {
     let DrawingCx { editor, d, .. } = cx;
     let id = el.id;
     ui.label(t!("panel.entity_info.type"));
@@ -130,7 +138,7 @@ fn element_rows(ui: &mut egui::Ui, cx: DrawingCx<'_>, el: &Element, sheet: &Shee
     }
     // An occurrence: its definition, its place, its values.
     if let ElementKind::Occurrence(i) = &el.kind {
-        occurrence_rows(ui, cx, id, i, sheet, open, actions);
+        occurrence_rows(ui, cx, id, i, sheet, (&st.open, st.box_of(id)), actions);
     }
 }
 
@@ -268,8 +276,17 @@ fn field_menu(ui: &mut egui::Ui, d: &Drawing, id: Id, append: &dyn Fn(&str) -> A
     });
 }
 
-/// An occurrence's definition, place and values.
-fn occurrence_rows(ui: &mut egui::Ui, cx: DrawingCx<'_>, id: Id, i: &Occurrence, sheet: &Sheet, open: &[Id], actions: &mut Vec<Action>) {
+/// An occurrence's definition, place and values; `open` the occurrences entered, `bx` its box
+/// in their axes (last frame).
+fn occurrence_rows(
+    ui: &mut egui::Ui,
+    cx: DrawingCx<'_>,
+    id: Id,
+    i: &Occurrence,
+    sheet: &Sheet,
+    (open, bx): (&[Id], Option<(DVec2, DVec2)>),
+    actions: &mut Vec<Action>,
+) {
     let DrawingCx { doc, d, units, field, .. } = cx;
     let set_place = |place: Place| {
         Action::Apply(Operation::SetElement { element: id, kind: ElementKind::Occurrence(Occurrence { place, ..i.clone() }) })
@@ -301,22 +318,49 @@ fn occurrence_rows(ui: &mut egui::Ui, cx: DrawingCx<'_>, id: Id, i: &Occurrence,
         });
         ui.end_row();
     }
+    // Its box's corner the anchor names, not its origin, which nothing shows.
+    let k = bx.map_or(DVec2::ZERO, |(lo, hi)| box_corner(i.place.corner, lo, hi) - i.place.origin(Some(sheet.paper)));
     let at = i.place.at;
-    if let Some(Value::Length(x)) = typed_row(ui, "X".to_owned(), (id, 13), &Value::Length(at.x), units, field) {
-        actions.push(set_place(Place { at: glam::DVec2::new(x, at.y), ..i.place }));
+    let shown = at + k;
+    if let Some(Value::Length(x)) = typed_row(ui, "X".to_owned(), (id, 13), &Value::Length(shown.x), units, field) {
+        actions.push(set_place(Place { at: DVec2::new(x - k.x, at.y), ..i.place }));
     }
-    if let Some(Value::Length(y)) = typed_row(ui, "Y".to_owned(), (id, 14), &Value::Length(at.y), units, field) {
-        actions.push(set_place(Place { at: glam::DVec2::new(at.x, y), ..i.place }));
+    if let Some(Value::Length(y)) = typed_row(ui, "Y".to_owned(), (id, 14), &Value::Length(shown.y), units, field) {
+        actions.push(set_place(Place { at: DVec2::new(at.x, y - k.y), ..i.place }));
     }
     let turn = Value::Angle(i.place.rotation);
     if let Some(Value::Angle(r)) = typed_row(ui, t!("panel.entity_info.rotation"), (id, 15), &turn, units, field) {
-        actions.push(set_place(Place { rotation: r, ..i.place }));
+        // About its box's middle, which stays where it is.
+        let place = match bx {
+            Some((lo, hi)) => turned_about(i.place, sheet.paper, (lo + hi) / 2.0, r),
+            None => Place { rotation: r, ..i.place },
+        };
+        actions.push(set_place(place));
     }
     if let Some(b) = composition {
         let names = field_rows(d.field_names(&b.elements), Some(&i.props));
         let on = ValuesOn::Occurrence { id, occurrence: i, sheet: sheet.id, above: open };
         value_rows(ui, doc, &on, names, field, actions);
     }
+}
+
+/// The corner of box `lo`–`hi` an occurrence's X and Y give: the one of its anchor's corner of
+/// the paper, its low one when free (docs/ui/drawing.md#entity-info).
+fn box_corner(corner: Option<Corner>, lo: DVec2, hi: DVec2) -> DVec2 {
+    match corner {
+        None | Some(Corner::BottomLeft) => lo,
+        Some(Corner::BottomRight) => DVec2::new(hi.x, lo.y),
+        Some(Corner::TopLeft) => DVec2::new(lo.x, hi.y),
+        Some(Corner::TopRight) => hi,
+    }
+}
+
+/// Place `place` turned to `rotation` about point `c` of its container (on `paper`), its anchor
+/// kept.
+fn turned_about(place: Place, paper: skraft_model::Paper, c: DVec2, rotation: f64) -> Place {
+    let origin = c + DVec2::from_angle(rotation - place.rotation).rotate(place.origin(Some(paper)) - c);
+    let at = origin - place.corner.map_or(DVec2::ZERO, |k| k.on(paper));
+    Place { at, rotation, ..place }
 }
 
 /// The rows of a view picked.
@@ -799,5 +843,40 @@ pub(crate) fn direction_label(d: skraft_model::Direction) -> String {
         Direction::Top => t!("drawing.direction.top"),
         Direction::Bottom => t!("drawing.direction.bottom"),
         Direction::Iso => t!("drawing.direction.iso"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use skraft_model::{Corner, Paper, Place};
+
+    use super::*;
+
+    #[test]
+    fn an_occurrence_is_placed_by_its_box_s_corner_of_its_anchor() {
+        // A title block 40 × 20 at the bottom right of an A4, 10 mm in, its origin at its middle.
+        let paper = Paper::A4;
+        let (lo, hi) = (DVec2::new(247.0, 10.0), DVec2::new(287.0, 30.0));
+        let place = Place::anchored(Corner::BottomRight, DVec2::new(-30.0, 20.0));
+        assert_eq!(place.origin(Some(paper)), DVec2::new(267.0, 20.0));
+        let shown = |p: Place| p.at + box_corner(p.corner, lo, hi) - p.origin(Some(paper));
+        assert_eq!(shown(place), DVec2::new(-10.0, 10.0));
+        // Free, the same box: its low corner on the sheet.
+        assert_eq!(shown(place.with_corner(None, paper)), lo);
+        assert_eq!(shown(place.with_corner(Some(Corner::TopLeft), paper)), DVec2::new(247.0, 30.0 - 210.0));
+    }
+
+    #[test]
+    fn an_occurrence_turns_about_its_box_s_middle() {
+        let paper = Paper::A4;
+        // Its origin 20 left of the middle (267, 20), anchored at the bottom right.
+        let place = Place::anchored(Corner::BottomRight, DVec2::new(-50.0, 20.0));
+        let turned = turned_about(place, paper, DVec2::new(267.0, 20.0), std::f64::consts::FRAC_PI_2);
+        // A quarter turn takes the origin 20 below the middle; the anchor stays.
+        assert!(turned.origin(Some(paper)).distance(DVec2::new(267.0, 0.0)) < 1e-9);
+        assert_eq!((turned.corner, turned.rotation), (Some(Corner::BottomRight), std::f64::consts::FRAC_PI_2));
+        // Turned back: where it was.
+        let back = turned_about(turned, paper, DVec2::new(267.0, 20.0), 0.0);
+        assert!(back.at.distance(place.at) < 1e-9);
     }
 }

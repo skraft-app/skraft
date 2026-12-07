@@ -501,13 +501,16 @@ Free points (polylines, polygons) will come with a tool of their own.
 Where the pointer aims while a rectangle, a circle, a line or a text is put, or a box's, a
 circle's or a line's handle dragged (`Aim`, `aim_for`), as the 3D view's inferences:
 
-- **on a point** within 8 points: the rectangles' and images' corners, the circles' centres and
-  their right, top, left and bottom points, the lines' ends, the views' frame corners and their parts' vertices (`ViewData::snaps`), those in occurrences where
-  they show them; the element dragged left out; marked as the 3D view's inferences
-  ([Inferences](../tools/inferences.md#visual-feedback), `snap_marker`): an end (a corner, a
-  line's end, a vertex) a green disc, a centre (a circle's, the paper's) the pink disc with its
-  cross, a circle's quadrant a cyan disc — their colours are the same in both themes, and the
-  paper is white;
+- **on a point** within 8 points: the rectangles' and images' corners and sides' middles, the
+  circles' centres and their right, top, left and bottom points, the lines' ends and middles,
+  the views' frame corners and their parts' vertices (`ViewData::snaps`), those in occurrences
+  where they show them; the element dragged left out; the paper's corners, sides' middles and
+  centre, and its border's corners and sides' middles (`paper_points`), so that a title block
+  is drawn in the frame and a title centred on an empty sheet; marked as the 3D view's
+  inferences ([Inferences](../tools/inferences.md#visual-feedback), `snap_marker`): an end (a
+  corner, a line's end, a vertex) a green disc, a centre (a circle's, the paper's) the pink disc
+  with its cross, a middle or a circle's quadrant a cyan disc — their colours are the same in
+  both themes, and the paper is white;
 - else **aligned**, each axis apart, with the nearest such point within 8 points across it (the
   views' vertices left out: so many would align everywhere), or with where the shape started
   (a line's other end for its handle): a dotted line to that point, red along the sheet's x,
@@ -522,7 +525,9 @@ circle's or a line's handle dragged (`Aim`, `aim_for`), as the 3D view's inferen
 **Moving the selection** snaps the same way, with its box (`Moving`, `aim_box`, its targets taken
 once when the drag starts, what moves with it left out): one of its 4 corners or its centre on a
 point, its centre on the paper's; else, each axis apart, one of its sides or its middle aligned,
-its middle alone with the paper's centre; else its low side on the grid. A projected view or a linear dimension, which go along one axis, snap along that one only
+its middle alone with the paper's centre; else its low side on the grid. Of the paper, it takes
+only the corners, its own and its border's: with the sides' middles, a corner would align with
+the centre's lines, which only its middle does. A projected view or a linear dimension, which go along one axis, snap along that one only
 (not at all in a turned composition). Carried over another sheet, it follows the pointer.
 
 The dimension tools have their own snapping, on the views' vertices and edges.
@@ -745,7 +750,10 @@ In « Mise en plan », the entity info panel shows (`drawing::cards::info`):
   left; « Insérer un champ ») and size (millimetres);
 - **a composition picked** (an occurrence): its name (edited), its **anchor** (« Libre » or a corner of
   the paper, only right on a sheet; changing it leaves it where it is, `Place::with_corner`), its
-  **X** and **Y** (from that corner, else from the sheet's or composition's origin), its **rotation**,
+  **X** and **Y** — of its box's corner that the anchor names (its low one when free), from that
+  corner of the paper, else from the sheet's or composition's origin: what is seen, not its
+  origin, which nothing shows (the box drawn last, the origin kept: a field grown longer does not
+  move it) —, its **rotation** (about its box's middle, which stays),
   its values ([Fields](#fields));
 - several picked, how many;
 - **else the sheet**: its name (edited), its size (A4 to A0) and orientation (landscape,

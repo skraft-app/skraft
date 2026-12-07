@@ -69,9 +69,10 @@ puis un point du cercle), « Trait » (deux bouts), d'un clic à l'autre ou d'un
 dimensions se tapent aussi dans les « Mesures ». « Texte » pose un texte d'un clic ; ses mots et
 sa taille s'écrivent dans les infos sur l'entité.
 
-Le pointeur s'aimante sur les coins, centres et bouts des éléments et sur les sommets des vues ;
-sinon il s'aligne sur eux, un pointillé rouge ou vert le montrant ; sinon il suit la grille de la
-feuille.
+Le pointeur s'aimante sur les coins, centres, bouts et milieux des éléments, sur les sommets des
+vues, et sur la feuille elle-même : ses coins, les milieux de ses côtés, son centre, et de même
+pour son cadre. Sinon il s'aligne sur eux, un pointillé rouge ou vert le montrant, par exemple
+sur le centre de la feuille pour y centrer un titre ; sinon il suit la grille de la feuille.
 
 Sélectionné seul, un élément a des poignées, des petits carrés blancs : les coins et les milieux
 des côtés d'un rectangle (avec Maj, un coin garde ses proportions), les bouts d'un trait, quatre
@@ -97,8 +98,11 @@ menu, la pose à la place de son premier exemplaire : un cartouche à son coin. 
 « Navigateur », « Placer une copie », au menu d'un exemplaire, en pose un autre à côté.
 
 Dans ses infos, l'« Ancrage » d'un exemplaire l'attache à un coin du papier (« Bas droite »…) :
-il suit ce coin quand le format change, et un même cartouche sert en A3 comme en A4. Sa
-« Rotation » le tourne.
+il suit ce coin quand le format change, et un même cartouche sert en A3 comme en A4. « Libre »
+le détache. Ses « X » et « Y » placent le coin de sa boîte qui correspond, depuis ce coin du
+papier : un cartouche ancré en bas à droite à 10 mm du bord a pour X -10 et pour Y 10. Libre,
+c'est son coin bas gauche, depuis le coin bas gauche de la feuille. Sa « Rotation » le tourne
+autour du centre de sa boîte.
 
 ![La composition dans la bibliothèque](../images/fr/annotate-04-composition.png)
 

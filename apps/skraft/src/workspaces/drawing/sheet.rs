@@ -504,6 +504,11 @@ pub const SCALES: &[f64] = &[
 use skraft_tools::vcb::{Vcb, VcbKind, VcbValue};
 
 impl SheetState {
+    /// Element `id`'s box in the axes of the level open, as drawn last frame.
+    pub fn box_of(&self, id: Id) -> Option<(DVec2, DVec2)> {
+        self.boxes.get(&id).copied()
+    }
+
     /// The presentation shown: the sheet's, else the one last shown, else the first.
     pub fn presentation<'a>(&self, d: &'a Drawing) -> Option<&'a skraft_model::Presentation> {
         self.current
@@ -958,7 +963,7 @@ pub fn scale_label(scale: f64) -> String {
 #[cfg(test)]
 mod tests {
     use skraft_model::kernel::{Job, JobId, JobResult, KernelService};
-    use skraft_model::{Corner, Document, Place, drawing::Occurrence};
+    use skraft_model::{Border, Corner, Document, Place, drawing::Occurrence};
 
     use super::*;
 
@@ -1179,8 +1184,41 @@ mod tests {
         for q in [DVec2::new(247.0, 10.0), DVec2::new(287.0, 30.0), DVec2::new(247.0, 20.0)] {
             assert!(on.iter().any(|p| p.0.distance(q) < 1e-9) && align.iter().any(|p| p.distance(q) < 1e-9), "{q}");
         }
+        // The line's middle and the rectangle's sides', snapped on and aligned with.
+        for q in [DVec2::new(267.0, 20.0), DVec2::new(267.0, 10.0), DVec2::new(287.0, 20.0)] {
+            assert!(on.iter().any(|p| p.0.distance(q) < 1e-9 && p.1 == SnapKind::Midpoint), "{q}");
+            assert!(align.iter().any(|p| p.distance(q) < 1e-9), "{q}");
+        }
         // Not on the occurrence being dragged.
         assert!(snap_points(&e, d, &mut ViewsCache::default(), sheet, &[], &[i]).0.is_empty());
+    }
+
+    #[test]
+    fn a_point_snaps_on_the_paper_and_its_border() {
+        let mut e = Editor::new(Document::new(), Box::new(NoKernel));
+        let sheet = e.apply(Operation::AddSheet { presentation: None, name: None, paper: Paper::A4 }).unwrap().unwrap().sheet.unwrap();
+        let s = e.document().drawing().sheet(sheet).unwrap().clone();
+        let border = Some(Border { margin: 10.0, width: 0.5 });
+        e.apply(Operation::SetSheet { sheet, name: s.name, paper: s.paper, grid: 0.0, border }).unwrap();
+        let s = e.document().drawing().sheet(sheet).unwrap();
+        let on = paper_points(s, true);
+        let align: Vec<DVec2> = on.iter().map(|q| q.0).collect();
+        let aim = |p: DVec2| aim_at(&on, &align, p, 2.0, None, 0.0);
+        // The paper's centre, a side's middle, a corner; the border's corner and middle.
+        let a = aim(DVec2::new(149.0, 104.0));
+        assert_eq!((a.at, a.point), (DVec2::new(148.5, 105.0), Some(SnapKind::Center)));
+        assert_eq!(aim(DVec2::new(147.0, 209.0)).point, Some(SnapKind::Midpoint));
+        assert_eq!(aim(DVec2::new(296.0, 1.0)).at, DVec2::new(297.0, 0.0));
+        let a = aim(DVec2::new(11.0, 199.0));
+        assert_eq!((a.at, a.point), (DVec2::new(10.0, 200.0), Some(SnapKind::End)));
+        assert_eq!(aim(DVec2::new(286.5, 104.0)).at, DVec2::new(287.0, 105.0));
+        // Far from them, aligned with the centre: a title centred on the sheet.
+        let a = aim(DVec2::new(149.2, 170.0));
+        assert_eq!((a.at, a.point), (DVec2::new(148.5, 170.0), None));
+        // A box moved takes the corners alone, the centre by its middle (`Moving::centre`).
+        let corners = paper_points(s, false);
+        assert_eq!(corners.len(), 8);
+        assert!(corners.iter().all(|q| q.1 == SnapKind::End));
     }
 
     #[test]
