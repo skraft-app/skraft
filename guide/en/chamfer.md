@@ -1,9 +1,9 @@
 <!-- src: c91f2aa41cbd -->
 # Chamfer
 
-<!-- src: 449883408a2c -->
-“Chamfer” cuts a part's edges on a slant: the ends of a tabletop, the edge of a shelf. It works
-as “Round” does.
+<!-- src: 367359a753f4 -->
+“Chamfer” cuts a part's edges on a slant, the same distance on each face, as a chamfer bit does:
+the ends of a tabletop, the edge of a shelf. It works as “Round” does.
 
 <!-- src: d79a81e510f3 -->
 Where: the “Build” tab, “Reshape” group. No shortcut by default.
@@ -41,11 +41,15 @@ the edges” takes their choice up again.
 <!-- src: a6b0c2d92780 -->
 ## The options
 
-<!-- src: 60b1791dcdd2 -->
-![The option of “Chamfer”](../images/en/chamfer-03-options.png)
+<!-- src: 60948aeedbe1 -->
+They show in the tool's card, under the ribbon, and are kept from one time to the next.
 
-<!-- src: b44c2fb1f3cf -->
-1. **“Distance”**: the chamfers' distance, kept for the next ones.
+<!-- src: a676ea3ad6be -->
+![“Chamfer”'s options, numbered as below](../images/en/chamfer-03-options.png)
+
+<!-- src: 0abf90bd5330 -->
+1. **“Distance”**: the chamfers' distance, the same on both faces: a chamfer at 45° between two
+   square faces. Its `×` puts back 2 mm.
 
 <!-- src: 033ee144f2c9 -->
 ## The keys
@@ -69,6 +73,7 @@ the edges” takes their choice up again.
 <!-- src: 77c43a270dc4 -->
 ## See also
 
-<!-- src: 76154bca1035 -->
+<!-- src: 3d9c802ae14c -->
 - [Round](round.md): round the edge rather than cut it.
+- [Dimensioning and annotating a sheet](annotate.md): dimension a chamfer.
 - [How Skraft models](modelling.md): a part's solids.
