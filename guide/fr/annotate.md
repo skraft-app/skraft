@@ -70,8 +70,9 @@ dimensions se tapent aussi dans les « Mesures ». « Texte » pose un texte d'u
 sa taille s'écrivent dans les infos sur l'entité.
 
 Le pointeur s'aimante sur les coins, centres, bouts et milieux des éléments, sur les sommets des
-vues ; sinon il s'aligne sur eux, un pointillé rouge ou vert le montrant ; sinon il suit la
-grille de la feuille.
+vues, et sur la feuille elle-même : ses coins, les milieux de ses côtés, son centre, et de même
+pour son cadre. Sinon il s'aligne sur eux, un pointillé rouge ou vert le montrant, par exemple
+sur le centre de la feuille pour y centrer un titre ; sinon il suit la grille de la feuille.
 
 Sélectionné seul, un élément a des poignées, des petits carrés blancs : les coins et les milieux
 des côtés d'un rectangle (avec Maj, un coin garde ses proportions), les bouts d'un trait, quatre
