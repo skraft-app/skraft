@@ -51,7 +51,7 @@ Elles s'affichent dans la carte de l'outil, sous le ruban.
 3. **« Tracé » : « Arc tangent »** : le côté suivant prolonge le précédent sans cassure.
 4. **« Tracé » : « Arc 2 points »** : un arc libre : son extrémité, puis son bombé.
 5. **« Inversé »** : les nouveaux points s'ajoutent avant le premier au lieu d'après le dernier.
-6. **« Dessiner dans »** : la pièce va dans l'assemblage de la pièce visée au premier point de
+6. **« Dessiner dans »** : la pièce va dans le module de la pièce visée au premier point de
    l'axe.
 7. **« Pipette »** : la pièce prend la matière de la pièce visée au premier point de l'axe.
 8. **« Nommage des pièces »** : demande le nom de la pièce dès qu'elle est faite.

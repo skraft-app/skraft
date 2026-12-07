@@ -1,6 +1,6 @@
 # Effacer
 
-« Effacer » efface d'un clic la pièce, l'assemblage ou le guide sous le pointeur, ou tout ce
+« Effacer » efface d'un clic la pièce, le module ou le guide sous le pointeur, ou tout ce
 que la souris survole en glissant. Maj maintenue, il masque au lieu d'effacer.
 
 Où : groupe « Sélection », à gauche du ruban, dans tous les onglets. Raccourci : E.
@@ -30,7 +30,7 @@ sélection, c'est la touche Suppr, ou « Effacer » dans le menu « Édition »
 
 ![L'option « Sélection » d'« Effacer », numérotée comme ci-dessous](../images/fr/erase-02-options.png)
 
-1. **« Sélection » : « Contexte »** : un clic efface la pièce ou l'assemblage sous le pointeur,
+1. **« Sélection » : « Contexte »** : un clic efface la pièce ou le module sous le pointeur,
    au niveau du contexte ouvert.
 2. **« Sélection » : « Pièces »** : un clic efface la pièce sous le pointeur, à toute
    profondeur.

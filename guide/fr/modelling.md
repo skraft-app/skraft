@@ -106,15 +106,15 @@ pendant que la pièce est ouverte : « Tous les exemplaires » (par défaut à c
 
 ![« Portée » : « Celui-ci » pour ne changer que cet exemplaire](../images/fr/shelf-07-scope.png)
 
-« Faire une pièce à part » (onglet « Assembler », groupe « Composants ») sépare l'exemplaire
+« Faire une pièce à part » (onglet « Composer », groupe « Composants ») sépare l'exemplaire
 sélectionné à tout moment.
 
-## Assembler les pièces
+## Grouper les pièces en modules
 
 Pour garder l'étagère d'un seul tenant, sélectionner ses cinq pièces et choisir « Grouper » (onglet
-« Assembler », groupe « Composants », raccourci G). Un **assemblage** regroupe des
-exemplaires de pièces, ou d'autres assemblages ; il se déplace et se copie comme une pièce, et
-ses copies restent liées de la même façon. Double-cliquer un assemblage permet d'y entrer pour
+« Composer », groupe « Composants », raccourci G). Un **module** regroupe des
+exemplaires de pièces, ou d'autres modules ; il se déplace et se copie comme une pièce, et
+ses copies restent liées de la même façon. Double-cliquer un module permet d'y entrer pour
 travailler sur ses pièces ; « Dégrouper » le défait.
 
 ## Pas d'historique, mais rien n'est figé
@@ -129,4 +129,4 @@ solides, leur forme et leur place. « Annuler » revient en arrière pas à pas.
 - Les copies d'une pièce sont des **exemplaires** : ils changent ensemble.
 - Une pièce est faite de **solides** : des bruts qui ajoutent, des usinages qui enlèvent ; on
   l'ouvre d'un double-clic pour les modifier.
-- Les **assemblages** regroupent des pièces, et se copient comme elles.
+- Les **modules** regroupent des pièces, et se copient comme elles.

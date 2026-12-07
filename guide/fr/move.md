@@ -1,6 +1,6 @@
 # Déplacer
 
-« Déplacer » déplace une pièce ou un assemblage d'un point à un autre, ou en pose une copie.
+« Déplacer » déplace une pièce ou un module d'un point à un autre, ou en pose une copie.
 Copié, il peut aussi en aligner une rangée d'un coup.
 
 Où : onglet « Construire », groupe « Manipuler ». Raccourci : M.
@@ -45,10 +45,10 @@ Elles s'affichent dans les cartes de l'outil, sous le ruban.
 
 ![Les options de « Déplacer », numérotées comme ci-dessous](../images/fr/move-02-options.png)
 
-1. **« Sélection » : « Contexte »** : un clic prend la pièce ou l'assemblage sous le pointeur,
+1. **« Sélection » : « Contexte »** : un clic prend la pièce ou le module sous le pointeur,
    au niveau du contexte ouvert.
 2. **« Sélection » : « Pièces »** : un clic prend la pièce sous le pointeur, à toute
-   profondeur, sans entrer dans ses assemblages.
+   profondeur, sans entrer dans ses modules.
 3. **« Copier »** : copier au lieu de déplacer. La touche de copie la bascule.
 
 ## Les touches

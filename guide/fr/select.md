@@ -1,6 +1,6 @@
 # Sélectionner
 
-« Sélectionner » prend des pièces et des assemblages dans la vue, pour agir dessus ensuite :
+« Sélectionner » prend des pièces et des modules dans la vue, pour agir dessus ensuite :
 les déplacer, les copier, les effacer, régler leur matière dans « Infos sur l'entité ». C'est
 l'outil où l'on revient après chaque autre.
 
@@ -24,7 +24,7 @@ Où : groupe « Sélection », à gauche du ruban, dans tous les onglets. Raccou
 Maj + clic ajoute une pièce à la sélection, ou l'en retire. Un clic dans le vide vide la
 sélection.
 
-Un double-clic sur un assemblage y entre : ses pièces se prennent alors une à une. Un double-clic
+Un double-clic sur un module y entre : ses pièces se prennent alors une à une. Un double-clic
 sur une pièce l'ouvre, pour travailler sur ses solides. Un clic hors de l'élément ouvert, ou un
 double-clic dans le vide, en ressort d'un niveau ([Le principe de modélisation](modelling.md)).
 
@@ -39,11 +39,11 @@ Elle vaut pour tous les outils qui prennent des pièces.
 
 ![L'option « Sélection », numérotée comme ci-dessous](../images/fr/select-02-options.png)
 
-1. **« Sélection » : « Contexte »** : un clic prend la pièce ou l'assemblage sous le pointeur,
-   au niveau du contexte ouvert : dans le modèle, un assemblage se prend en entier.
+1. **« Sélection » : « Contexte »** : un clic prend la pièce ou le module sous le pointeur,
+   au niveau du contexte ouvert : dans le modèle, un module se prend en entier.
 2. **« Sélection » : « Pièces »** : un clic prend la pièce sous le pointeur, à toute
-   profondeur, sans entrer dans ses assemblages. Une liste, sous le pointeur, permet alors de
-   remonter à l'un des assemblages qui la contiennent.
+   profondeur, sans entrer dans ses modules. Une liste, sous le pointeur, permet alors de
+   remonter à l'un des modules qui la contiennent.
 
 ## Les touches
 
@@ -52,7 +52,7 @@ Elle vaut pour tous les outils qui prennent des pièces.
 | Toutes | Maj + clic | Ajouter ou retirer une pièce |
 | Toutes | glisser vers la droite | Fenêtre : prendre ce que le rectangle contient entièrement |
 | Toutes | glisser vers la gauche | Capture : prendre ce que le rectangle touche |
-| Toutes | double-clic | Entrer dans un assemblage, ouvrir une pièce, ou en sortir |
+| Toutes | double-clic | Entrer dans un module, ouvrir une pièce, ou en sortir |
 | Toutes | Tab | Passer de « Contexte » à « Pièces », et retour |
 
 ## Bon à savoir
@@ -65,4 +65,4 @@ Elle vaut pour tous les outils qui prennent des pièces.
 
 - [Effacer](erase.md) : effacer d'un clic.
 - [Éditer](editing.md) : couper, copier, coller, effacer la sélection.
-- [Le principe de modélisation](modelling.md) : assemblages, pièces ouvertes.
+- [Le principe de modélisation](modelling.md) : modules, pièces ouvertes.

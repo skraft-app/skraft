@@ -21,7 +21,7 @@ commande, pas à pas, avec des images tirées de l'application.
 ## Les espaces de travail
 
 - « Modélisation » : dessiner, remodeler et assembler les pièces. Ses outils suivent le ruban :
-  [Construire](cuboid.md), [Assembler](bodies.md), [Inspecter](measure.md).
+  [Construire](cuboid.md), [Composer](bodies.md), [Inspecter](measure.md).
 - « Liste des pièces » : [compter les pièces](parts.md), leur matière et leurs dimensions.
 - « Mise en plan » : [des feuilles à imprimer](drawing.md), avec des vues du modèle, un
   cartouche et des cotes.

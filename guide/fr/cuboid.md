@@ -62,7 +62,7 @@ coin », se gardent d'une fois sur l'autre.
    tapée est la hauteur entière.
 5. **« Depuis un coin »** : le premier point se mesure depuis le coin le plus proche du pointeur :
    on tape ses distances à ce coin.
-6. **« Dessiner dans »** : le cuboïde va dans l'assemblage de la pièce visée au premier clic.
+6. **« Dessiner dans »** : le cuboïde va dans le module de la pièce visée au premier clic.
 7. **« Pipette »** : le cuboïde prend la matière de la pièce visée au premier clic ; le bouton
    prend la couleur de cette matière.
 8. **« Nommage des pièces »** : demande le nom du cuboïde dès qu'il est fait. Sinon, la

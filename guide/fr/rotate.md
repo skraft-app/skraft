@@ -1,6 +1,6 @@
 # Faire pivoter
 
-« Faire pivoter » tourne une pièce ou un assemblage autour d'un axe, d'un angle cliqué ou tapé,
+« Faire pivoter » tourne une pièce ou un module autour d'un axe, d'un angle cliqué ou tapé,
 ou en pose une copie tournée. Copié, il peut aussi en disposer plusieurs en cercle.
 
 Où : onglet « Construire », groupe « Manipuler ». Raccourci : Q.
@@ -52,10 +52,10 @@ Elles s'affichent dans les cartes de l'outil, sous le ruban.
 
 ![Les options de « Faire pivoter », numérotées comme ci-dessous](../images/fr/rotate-04-options.png)
 
-1. **« Sélection » : « Contexte »** : un clic prend la pièce ou l'assemblage sous le pointeur,
+1. **« Sélection » : « Contexte »** : un clic prend la pièce ou le module sous le pointeur,
    au niveau du contexte ouvert.
 2. **« Sélection » : « Pièces »** : un clic prend la pièce sous le pointeur, à toute
-   profondeur, sans entrer dans ses assemblages.
+   profondeur, sans entrer dans ses modules.
 3. **« Copier »** : tourner une copie au lieu de la pièce. La touche de copie la bascule.
 
 ## Les touches

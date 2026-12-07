@@ -9,7 +9,7 @@ Des corps peuvent être réunis en une **composition** : ils se déplacent ensem
 ensemble, et un usinage dans une composition n'enlève de matière qu'aux bruts de sa composition.
 
 1. Dans la pièce ouverte, sélectionner les corps à grouper : ici les deux trous.
-2. Dans l'onglet « Assembler », groupe « Composants », choisir « Grouper » (raccourci G).
+2. Dans l'onglet « Composer », groupe « Composants », choisir « Grouper » (raccourci G).
 
    ![« Grouper » dans le groupe « Composants » du ruban](../images/fr/bodies-02-tool.png)
 
@@ -18,9 +18,9 @@ Les deux trous forment maintenant une composition.
 ![La composition dans le « Navigateur »](../images/fr/bodies-03-grouped.png)
 
 « Grouper » est la même commande partout : hors d'une pièce, elle réunit les pièces
-sélectionnées en un [assemblage](modelling.md#assembler-les-pièces) ; sur une feuille, les
+sélectionnées en un [module](modelling.md#grouper-les-pièces-en-modules) ; sur une feuille, les
 éléments en une [composition](annotate.md#les-compositions). « Dégrouper », à côté, défait ce
-que « Grouper » a fait : une composition sélectionnée rend ses corps à la pièce, un assemblage
+que « Grouper » a fait : une composition sélectionnée rend ses corps à la pièce, un module
 ses pièces.
 
 Pour sortir un seul corps d'une composition, l'ouvrir d'un double-clic, puis faire un clic droit

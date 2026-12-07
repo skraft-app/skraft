@@ -43,7 +43,7 @@ l'autre.
 
 ![Les options de « Répartir », numérotées comme ci-dessous](../images/fr/distribute-04-options.png)
 
-1. **« Sélection » : « Contexte »** : un clic prend la pièce ou l'assemblage sous le pointeur,
+1. **« Sélection » : « Contexte »** : un clic prend la pièce ou le module sous le pointeur,
    au niveau du contexte ouvert.
 2. **« Sélection » : « Pièces »** : un clic prend la pièce sous le pointeur, à toute
    profondeur.
@@ -52,7 +52,7 @@ l'autre.
 4. **« Mesure » : « Centre à centre »** : les points de mesure sont les centres de la première
    et de la dernière pièce.
 5. **« Axes » : « Modèle »** : répartir le long des axes du modèle.
-6. **« Axes » : « Contexte »** : le long des axes de l'assemblage qui contient la pièce.
+6. **« Axes » : « Contexte »** : le long des axes du module qui contient la pièce.
 7. **« Axes » : « Exemplaire »** : le long des axes de la pièce elle-même, même tournée.
 
 ## Les touches
