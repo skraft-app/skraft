@@ -121,6 +121,9 @@ fn element_rows(ui: &mut egui::Ui, cx: DrawingCx<'_>, el: &Element, sheet: &Shee
     }
     if let ElementKind::Dimension(dim) = &el.kind {
         dim_text_row(ui, cx, id, dim, actions);
+        if matches!(dim.kind, skraft_model::DimKind::Linear { .. }) {
+            dim_layout_rows(ui, cx, id, dim, actions);
+        }
     }
     if let ElementKind::Text { at, text, size } = &el.kind {
         text_rows(ui, cx, id, (at, text, size), actions);
@@ -155,6 +158,44 @@ fn dim_text_row(ui: &mut egui::Ui, cx: DrawingCx<'_>, id: Id, dim: &skraft_model
         for v in DIM_TEXTS {
             if list.item(dim.text == Some(v), mm(v)) && dim.text != Some(v) {
                 actions.push(set(Some(v)));
+            }
+        }
+    });
+    ui.end_row();
+}
+
+/// A linear dimension's text place along its line and its arrows' way: automatic, or its own.
+fn dim_layout_rows(ui: &mut egui::Ui, cx: DrawingCx<'_>, id: Id, dim: &skraft_model::Dimension, actions: &mut Vec<Action>) {
+    use skraft_model::{DimArrows, DimPlace};
+    let field = cx.field;
+    let set = |d: skraft_model::Dimension| Action::Apply(Operation::SetElement { element: id, kind: ElementKind::Dimension(d) });
+    let places = [
+        (DimPlace::Auto, t!("drawing.dim.place_auto")),
+        (DimPlace::Before, t!("drawing.dim.place_before")),
+        (DimPlace::Middle, t!("drawing.dim.place_middle")),
+        (DimPlace::After, t!("drawing.dim.place_after")),
+    ];
+    field_label(ui, t!("panel.entity_info.text"));
+    let shown = places.iter().find(|(p, _)| *p == dim.place).map(|(_, s)| s.clone()).unwrap_or_default();
+    crate::kit::widgets::ChoiceList::new(("drawing_dim_place", id.0), shown).width(field).handle("drawing_dim_place").show(ui, |list| {
+        for (place, label) in &places {
+            if list.item(dim.place == *place, label.clone()) && dim.place != *place {
+                actions.push(set(skraft_model::Dimension { place: *place, ..dim.clone() }));
+            }
+        }
+    });
+    ui.end_row();
+    let arrows = [
+        (DimArrows::Auto, t!("drawing.dim.arrows_auto")),
+        (DimArrows::Inside, t!("drawing.dim.arrows_inside")),
+        (DimArrows::Outside, t!("drawing.dim.arrows_outside")),
+    ];
+    field_label(ui, t!("panel.entity_info.arrows"));
+    let shown = arrows.iter().find(|(a, _)| *a == dim.arrows).map(|(_, s)| s.clone()).unwrap_or_default();
+    crate::kit::widgets::ChoiceList::new(("drawing_dim_arrows", id.0), shown).width(field).handle("drawing_dim_arrows").show(ui, |list| {
+        for (way, label) in &arrows {
+            if list.item(dim.arrows == *way, label.clone()) && dim.arrows != *way {
+                actions.push(set(skraft_model::Dimension { arrows: *way, ..dim.clone() }));
             }
         }
     });
