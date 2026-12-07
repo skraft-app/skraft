@@ -241,12 +241,6 @@ pub fn tool_options(ui: &mut egui::Ui, editor: &Editor, actions: &mut Vec<Action
                     format!("{}{}", units.exact_number(d), units.suffix()),
                     v,
                 ),
-                OptionValue::Angle(v) => (
-                    skraft_tools::vcb::format_angle(v.to_radians()),
-                    skraft_i18n::number(&format!("{v}°")),
-                    skraft_i18n::number(&format!("{d}°")),
-                    v,
-                ),
                 OptionValue::Choice(_) => {
                     choice_option(ui, &mut first, o, listed, actions);
                     continue;

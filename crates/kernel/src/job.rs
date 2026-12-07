@@ -73,15 +73,12 @@ pub enum Task {
     Contact { source: u32, receiver: u32, placed: DAffine3 },
     /// A body node (docs/decisions/0042-body-nodes-operators.md): its `children` computed from
     /// their leaves in one session, then `op` applied to the edges its names match — or, with
-    /// `picks` (points in the node's axes, the tool's), to the edges nearest them, named; with
-    /// `sides` (one per pick, or none), the side of each (`crate::names::Side`).
+    /// `picks` (points in the node's axes, the tool's), to the edges nearest them, named.
     Node {
         children: Vec<crate::names::TreeBody>,
         op: crate::names::NodeOp,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         picks: Vec<[f64; 3]>,
-        #[serde(default, skip_serializing_if = "Vec::is_empty")]
-        sides: Vec<crate::names::Side>,
     },
     /// The display mesh and snap features of `inputs[solid]`, at `quality`.
     Display {

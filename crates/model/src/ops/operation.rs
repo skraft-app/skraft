@@ -5,7 +5,7 @@ use std::sync::Arc;
 use glam::{DAffine3, DVec3};
 use serde::{Deserialize, Serialize};
 use skraft_i18n::t;
-use skraft_kernel::names::{Blend, Section, Side};
+use skraft_kernel::names::Blend;
 use skraft_kernel::{BooleanOp, Primitive};
 
 use std::collections::BTreeMap;
@@ -386,8 +386,7 @@ pub enum Operation {
     /// Rounds or chamfers edges of the bodies `bodies` of the part `target` places
     /// (docs/decisions/0042-body-nodes-operators.md): a body node takes their place, where the
     /// first of them stood, they its children; its edges those nearest `picks` (points in the
-    /// part's axes, on its children's result), named in its children, `sides` their sides
-    /// (one per pick, or none: docs/tools/rounds.md#the-section). Negatives alone make a
+    /// part's axes, on its children's result), named in its children. Negatives alone make a
     /// negative node of positive children (a machining rounded). Refused when the kernel does
     /// not build it (a size too large: [`Error::Blend`] says the largest).
     Blend {
@@ -395,28 +394,19 @@ pub enum Operation {
         bodies: Vec<Id>,
         blend: Blend,
         size: f64,
-        #[serde(default, skip_serializing_if = "Section::is_plain")]
-        section: Section,
         picks: Vec<DVec3>,
-        #[serde(default, skip_serializing_if = "Vec::is_empty")]
-        sides: Vec<Side>,
         #[serde(default)]
         scope: Scope,
     },
-    /// Changes the body node `body` of the part `target` places: its kind, size and section,
-    /// and with `picks` (not empty) its edges, taken again nearest them, `sides` their sides.
-    /// Every copy of the node shows it.
+    /// Changes the body node `body` of the part `target` places: its kind and size, and with
+    /// `picks` (not empty) its edges, taken again nearest them. Every copy of the node shows it.
     SetBlend {
         target: EntityPath,
         body: Id,
         blend: Blend,
         size: f64,
-        #[serde(default, skip_serializing_if = "Section::is_plain")]
-        section: Section,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         picks: Vec<DVec3>,
-        #[serde(default, skip_serializing_if = "Vec::is_empty")]
-        sides: Vec<Side>,
         #[serde(default)]
         scope: Scope,
     },

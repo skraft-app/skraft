@@ -741,7 +741,6 @@ fn set_option(e: &mut Editor, o: &OptionInput) -> Result<(), Error> {
         }
         (OptionSetting::Toggle(b), OptionValue::Toggle(_)) => OptionValue::Toggle(*b),
         (OptionSetting::Length(l), OptionValue::Length(_)) if l.is_finite() => OptionValue::Length(*l),
-        (OptionSetting::Angle(a), OptionValue::Angle(_)) if a.is_finite() => OptionValue::Angle(*a),
         _ => return Err(Error::BadParams(format!("{:?} takes a value like {}", o.key, json!(option.value)))),
     };
     e.set_tool_option(&o.key, value);

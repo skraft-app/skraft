@@ -72,10 +72,8 @@ fn blended(l: f64, w: f64, t: f64, blend: Blend, size: f64, picks: Vec<[f64; 3]>
         placement: DAffine3::IDENTITY,
         node: TreeNode::Leaf { solid: 0, recipe: Some(b) },
     };
-    let job = Job {
-        inputs: vec![solid],
-        tasks: vec![Task::Node { children: vec![leaf], op: NodeOp::blend_of(blend, size, Vec::new()), picks, sides: Vec::new() }],
-    };
+    let job =
+        Job { inputs: vec![solid], tasks: vec![Task::Node { children: vec![leaf], op: NodeOp::blend_of(blend, size, Vec::new()), picks }] };
     match run(&job).ok()?.pop() {
         Some(Output::Node { solid, refusal: None, failed, .. }) if failed.is_empty() => Some(solid),
         _ => None,
