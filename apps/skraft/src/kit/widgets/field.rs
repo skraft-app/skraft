@@ -177,6 +177,16 @@ pub(super) fn select_all(ui: &egui::Ui, r: &egui::Response, text: &str) {
 /// the value back. The text typed, when applied.
 pub(crate) fn framed_field(ui: &mut egui::Ui, id: egui::Id, shown: &str, exact: &str, f: Field) -> Option<String> {
     let field_id = id.with("field");
+    // Its « × » clicked the frame before: focused now, when no click takes the focus away again
+    // (in the click's frame, a widget the card closes on gave it up: the value came back).
+    let emptied = id.with("emptied");
+    if ui.data_mut(|d| d.remove_temp::<bool>(id.with("focus_next"))).unwrap_or(false) {
+        match ui.memory(|m| m.has_focus(field_id)) {
+            // Kept, emptied already.
+            true => ui.data_mut(|d| d.remove::<bool>(emptied)),
+            false => ui.memory_mut(|m| m.request_focus(field_id)),
+        }
+    }
     let focused = ui.memory(|m| m.has_focus(field_id));
     // While focused, the text typed (kept across frames); else the value.
     let mut text: String = focused.then(|| ui.data(|d| d.get_temp(id))).flatten().unwrap_or_else(|| shown.to_owned());
@@ -192,12 +202,13 @@ pub(crate) fn framed_field(ui: &mut egui::Ui, id: egui::Id, shown: &str, exact: 
         handle: f.handle,
     };
     let (r, cleared) = draw_field(ui, field_id, &mut text, look);
-    // Its « × »: emptied and typed in, the value kept until something is applied.
-    let emptied = id.with("emptied");
+    // Its « × »: emptied and typed in, the value kept until something is applied. Focused at the
+    // next frame (above); focused already, emptied at once.
     if cleared {
         text.clear();
         ui.data_mut(|d| d.insert_temp(emptied, true));
-        ui.memory_mut(|m| m.request_focus(field_id));
+        ui.data_mut(|d| d.insert_temp(id.with("focus_next"), true));
+        ui.ctx().request_repaint();
     }
     // Just focused (clicked, tabbed into): the real value, all of it selected, to be typed over
     // — empty when its « × » focused it.
@@ -302,4 +313,81 @@ pub(crate) fn rename_field(ui: &mut egui::Ui, id: egui::Id, current: &str) -> Op
     }
     ui.data_mut(|d| d.insert_temp(text_id, text));
     None
+}
+
+#[cfg(test)]
+mod clear_tests {
+    use super::*;
+    use crate::kit::handles;
+
+    /// One frame of a length field showing `shown`, the events given; what it applied.
+    fn frame(ctx: &egui::Context, events: Vec<egui::Event>, shown: &str) -> (Option<String>, String, bool) {
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 100.0))),
+            events,
+            ..Default::default()
+        };
+        handles::frame_start();
+        let mut out = None;
+        let id = egui::Id::unique("t");
+        ctx.run_ui(input, |ui| {
+            let f = Field {
+                hint: None,
+                tip: None,
+                width: 80.0,
+                align: egui::Align2::RIGHT_CENTER,
+                lit: true,
+                addon: None,
+                blur_applies: false,
+                empty_applies: false,
+                handle: Some("option:t".into()),
+            };
+            out = framed_field(ui, id, shown, shown, f);
+        })
+        .textures_delta
+        .clear();
+        let text = ctx.data(|d| d.get_temp::<String>(id)).unwrap_or_default();
+        let focused = ctx.memory(|m| m.has_focus(id.with("field")));
+        (out, text, focused)
+    }
+
+    fn click(ctx: &egui::Context, at: egui::Pos2, shown: &str) -> Vec<(Option<String>, String, bool)> {
+        let press =
+            |pressed| egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
+        vec![
+            frame(ctx, vec![egui::Event::PointerMoved(at)], shown),
+            frame(ctx, vec![press(true)], shown),
+            frame(ctx, vec![press(false)], shown),
+            frame(ctx, vec![], shown),
+            frame(ctx, vec![], shown),
+        ]
+    }
+
+    #[test]
+    fn its_cross_empties_the_field_to_type_in() {
+        handles::set_enabled(true);
+        let ctx = egui::Context::default();
+        frame(&ctx, vec![], "20");
+        frame(&ctx, vec![], "20");
+        let cross = handles::find("option:t:clear").expect("the cross drawn").rect.center();
+        let field = handles::find("option:t").expect("the field").rect.center();
+        // Not focused: the cross empties it, focused.
+        let steps = click(&ctx, cross, "20");
+        assert_eq!(steps.last().unwrap(), &(None, String::new(), true), "{steps:?}");
+        // Focused first, then the cross.
+        frame(
+            &ctx,
+            vec![egui::Event::Key {
+                key: egui::Key::Escape,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: Default::default(),
+            }],
+            "20",
+        );
+        click(&ctx, field, "20");
+        let steps = click(&ctx, cross, "20");
+        assert_eq!(steps.last().unwrap(), &(None, String::new(), true), "{steps:?}");
+    }
 }

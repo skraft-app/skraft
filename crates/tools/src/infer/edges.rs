@@ -167,6 +167,74 @@ fn chain_in(snaps: &Snaps, of: &EdgeHit) -> Vec<EdgeHit> {
     chain.into_iter().filter_map(|i| hit(&of.path, of.piece, &of.transform, snaps, i)).collect()
 }
 
+/// One of the two faces an edge lies between, at its middle (world): its outward normal and
+/// the way from the edge into it, square to the edge.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct EdgeFace {
+    pub normal: DVec3,
+    pub into: DVec3,
+}
+
+/// The two faces the edge `of` lies between at its middle, read on `mesh` (its solid's, in its
+/// axes): of the triangles with a side on the edge, the nearest its middle of each face; none
+/// for an edge with fewer than two faces meshed beside it (a seam). What the chamfer's arrows
+/// run along (docs/tools/rounds.md#the-section).
+pub fn edge_faces(mesh: &skraft_model::kernel::Mesh, of: &EdgeHit) -> Option<[EdgeFace; 2]> {
+    let to_local = of.transform.inverse();
+    let local = |p: DVec3| to_local.transform_point3(p) - mesh.origin;
+    let m = local(of.middle);
+    let line: Vec<DVec3> = of.drawn.iter().map(|&p| local(p)).collect();
+    let seg_dist = |p: DVec3, a: DVec3, b: DVec3| {
+        let ab = b - a;
+        let t = if ab.length_squared() > 0.0 { ((p - a).dot(ab) / ab.length_squared()).clamp(0.0, 1.0) } else { 0.0 };
+        p.distance(a + ab * t)
+    };
+    let to_line = |p: DVec3| line.windows(2).map(|w| seg_dist(p, w[0], w[1])).fold(f64::INFINITY, f64::min);
+    // The edge's tangent at its middle: the side of its polyline nearest it.
+    let tangent = line
+        .windows(2)
+        .min_by(|x, y| seg_dist(m, x[0], x[1]).total_cmp(&seg_dist(m, y[0], y[1])))
+        .and_then(|w| (w[1] - w[0]).try_normalize())?;
+    let tol = 1e-3 + 1e-6 * m.length();
+    let pos = |i: u32| DVec3::from_array(mesh.positions[i as usize].map(f64::from));
+    let normal = |i: u32| DVec3::from_array(mesh.normals[i as usize].map(f64::from));
+    // Per face: its best triangle, by how far its side on the edge is from the middle.
+    let mut best: Vec<(u32, f64, [u32; 3])> = Vec::new();
+    for (k, t) in mesh.indices.chunks_exact(3).enumerate() {
+        let on: Vec<bool> = t.iter().map(|&i| to_line(pos(i)) < tol).collect();
+        if on.iter().filter(|&&o| o).count() != 2 {
+            continue;
+        }
+        let (a, b) = match (on[0], on[1], on[2]) {
+            (true, true, _) => (t[0], t[1]),
+            (true, _, true) => (t[0], t[2]),
+            _ => (t[1], t[2]),
+        };
+        let d = seg_dist(m, pos(a), pos(b));
+        let face = mesh.tri_face[k];
+        match best.iter_mut().find(|(f, ..)| *f == face) {
+            Some(e) if e.1 <= d => {}
+            Some(e) => *e = (face, d, [t[0], t[1], t[2]]),
+            None => best.push((face, d, [t[0], t[1], t[2]])),
+        }
+    }
+    best.sort_by(|x, y| x.1.total_cmp(&y.1));
+    let face = |(_, _, t): &(u32, f64, [u32; 3])| -> Option<EdgeFace> {
+        let off = t.iter().copied().max_by(|&i, &j| to_line(pos(i)).total_cmp(&to_line(pos(j))))?;
+        let c = pos(off) - m;
+        let into = (c - tangent * c.dot(tangent)).try_normalize()?;
+        let n = (normal(t[0]) + normal(t[1]) + normal(t[2])).try_normalize()?;
+        Some(EdgeFace {
+            normal: of.transform.transform_vector3(n).try_normalize()?,
+            into: of.transform.transform_vector3(into).try_normalize()?,
+        })
+    };
+    match best.as_slice() {
+        [a, b, ..] => Some([face(a)?, face(b)?]),
+        _ => None,
+    }
+}
+
 /// The edges of a solid no piece of the scene draws: an open body node's children's result,
 /// its children being shown apart (docs/tools/rounds.md). Its hits are `path`'s shape.
 pub struct EdgesOn<'a> {

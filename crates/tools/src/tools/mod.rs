@@ -229,6 +229,9 @@ pub struct PreviewLabel {
     pub hidden: bool,
     /// Its value is being typed (the editor sets it): framed bolder, with a caret.
     pub active: bool,
+    /// Written smaller, in a tighter frame: a value beside what it measures, not a length being
+    /// drawn (a chamfer's sides, docs/tools/rounds.md#the-section).
+    pub small: bool,
 }
 
 /// What a tool shows while it works.
@@ -406,6 +409,8 @@ pub enum OptionValue {
     /// A length (mm), shown in the document's units and typed in place (or `<length>x` in the
     /// measurements box, docs/ui/interface.md).
     Length(f64),
+    /// An angle (degrees), typed in place as a length is.
+    Angle(f64),
 }
 
 /// One of a choice's values, as the bar shows it.
@@ -1257,6 +1262,14 @@ impl Cx<'_> {
     pub fn length(&self, key: &str) -> f64 {
         match self.options.get(key) {
             Some(OptionValue::Length(v)) => *v,
+            _ => 0.0,
+        }
+    }
+
+    /// The saved value of the angle `key` (degrees; zero when never set).
+    pub fn angle(&self, key: &str) -> f64 {
+        match self.options.get(key) {
+            Some(OptionValue::Angle(v)) => *v,
             _ => 0.0,
         }
     }

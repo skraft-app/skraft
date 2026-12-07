@@ -1,5 +1,5 @@
 {
-  "summary": "A tabletop's two short top edges chamfered, 10 (guide/fr/rounds.md).",
+  "summary": "A tabletop's two short top edges chamfered, 10; then a long one by two distances, its sides shown (guide/fr/chamfer.md).",
   "steps": [
     { "call": "view.camera", "params": { "perspective": true, "eye": [900, -700, 650], "target": [250, 200, 0] } },
     { "note": "A tabletop, 600 × 400, 20 thick.",
@@ -9,12 +9,21 @@
     { "call": "tool.input", "params": { "inputs": [{ "tool": "chamfer" }] } },
     { "shot": "chamfer-01-tool", "around": ["ribbon_label:modelling/build/reshape", "ribbon:tool.chamfer"], "mark": ["ribbon:tool.chamfer"] },
     { "shot": "chamfer-03-options", "around": "tool_card",
-      "number": ["option:size"] },
+      "number": ["option:section:equal", "option:section:distances", "option:section:angle", "option:size"] },
     { "note": "Its two short top edges clicked, the distance typed, Enter.",
       "call": "tool.input", "params": { "inputs": [{ "click": { "at": [0, 200, 20] } }, { "click": { "at": [600, 200, 20] } }, { "vcb": "10" }, { "key": { "name": "enter" } }, { "tool": "select" }] } },
     { "call": "app.wait", "params": { "idle": true } },
     { "call": "model.geometry", "expect": { "/parts/0/volume": 4760000, "/parts/0/bodies/0/nature": "chamfer" } },
     { "call": "context.select", "params": { "ids": [] } },
-    { "shot": "chamfer-02-chamfered" }
+    { "shot": "chamfer-02-chamfered" },
+    { "note": "Close to the front long edge: its lines read.",
+      "call": "view.camera", "params": { "perspective": true, "eye": [470, -230, 190], "target": [300, 20, 10] } },
+    { "note": "By two distances: its front long edge clicked on the top, by the edge (the top takes distance 1), 10 typed, 4 the second: a line along each face, with its value.",
+      "call": "tool.input", "params": { "inputs": [{ "tool": "chamfer" }, { "option": { "key": "section", "value": { "choice": "distances" } } }, { "option": { "key": "second", "value": { "length": 4 } } }, { "click": { "at": [300, 2, 20] } }, { "vcb": "10" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "call": "tool.state", "expect": { "/options/1/value/length": 10, "/options/2/value/length": 4 } },
+    { "shot": "chamfer-04-sides", "around": "view" },
+    { "note": "Not applied; the profile back to equal for the next runs.",
+      "call": "tool.input", "params": { "inputs": [{ "key": { "name": "escape" } }, { "option": { "key": "section", "value": { "choice": "equal" } } }, { "tool": "select" }] } }
   ]
 }

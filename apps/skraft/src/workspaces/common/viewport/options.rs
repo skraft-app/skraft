@@ -1,7 +1,7 @@
 //! The tool option bar and the context card (docs/ui/interface.md#tool-option-bar).
 
 use skraft_i18n::t;
-use skraft_model::{Scope, Sign, Units};
+use skraft_model::{Scope, Sign};
 use skraft_tools::{Editor, Key, OptionValue, ToolKind, ToolOption};
 
 use crate::commands::Action;
@@ -197,9 +197,9 @@ pub fn touch_keys(ui: &mut egui::Ui, editor: &Editor, latched: &super::Latched, 
     }
 }
 
-/// The active tool's card (docs/ui/interface.md): its choices, each a segmented control after
-/// its name, then its lone toggles together in an "Options" group, all drawn like the ribbon's
-/// buttons. An open part puts its « Solide » first (docs/model/bodies.md).
+/// The active tool's card (docs/ui/interface.md): its fields and choices in its order, each
+/// after its name (a choice a segmented control), then its lone toggles together in an
+/// "Options" group, all drawn like the ribbon's buttons. An open part puts its « Solide » first (docs/model/bodies.md).
 pub fn tool_options(ui: &mut egui::Ui, editor: &Editor, actions: &mut Vec<Action>) {
     let options: Vec<_> = editor.tool_options().into_iter().filter(|o| !is_context_option(o)).collect();
     ui.horizontal(|ui| {
@@ -227,16 +227,24 @@ pub fn tool_options(ui: &mut egui::Ui, editor: &Editor, actions: &mut Vec<Action
                 actions.push(Action::BodySign(values[i]));
             }
         }
+        // The fields and the choices in the tool's order (a choice that decides which fields
+        // follow comes first: « Arrondir »'s profile), its toggles together after them.
+        let listed = editor.tool_lists_choices();
+        let units = &editor.document().settings().units;
         for o in &options {
-            let OptionValue::Length(v) = o.value else { continue };
+            let (shown, exact, v) = match o.value {
+                OptionValue::Length(v) => (units.format(v), format!("{}{}", units.exact_number(v), units.suffix()), v),
+                OptionValue::Angle(v) => (skraft_tools::vcb::format_angle(v.to_radians()), skraft_i18n::number(&format!("{v}°")), v),
+                OptionValue::Choice(_) => {
+                    choice_option(ui, &mut first, o, listed, actions);
+                    continue;
+                }
+                OptionValue::Toggle(_) => continue,
+            };
             option_group(ui, &mut first, &o.label, &o.tip);
-            if let Some(text) = length_option(ui, o.key, &o.tip, v, &editor.document().settings().units) {
+            if let Some(text) = length_option(ui, o.key, &o.tip, &shown, &exact, v != 0.0) {
                 actions.push(Action::ToolLength(o.key, text));
             }
-        }
-        let listed = editor.tool_lists_choices();
-        for o in &options {
-            choice_option(ui, &mut first, o, listed, actions);
         }
         let toggles: Vec<_> =
             options.iter().filter_map(|o| if let OptionValue::Toggle(on) = o.value { Some((o, on)) } else { None }).collect();
@@ -285,21 +293,20 @@ fn choice_option(ui: &mut egui::Ui, first: &mut bool, o: &ToolOption, listed: bo
     }
 }
 
-/// A length option's value, after its group's name: a [`framed_field`], lit when the value is
-/// not zero. Esc or a click away puts the value back. The text typed, when applied.
-fn length_option(ui: &mut egui::Ui, key: &str, tip: &str, value: f64, units: &Units) -> Option<String> {
-    let shown = units.format(value);
-    let exact = format!("{}{}", units.exact_number(value), units.suffix());
+/// A length or angle option's value (`shown`, `exact` when typed into), after its group's name:
+/// a [`framed_field`], lit when the value is not zero. Enter or a click away applies it, as the
+/// entity info's; Esc puts the value back. The text typed, when applied.
+fn length_option(ui: &mut egui::Ui, key: &str, tip: &str, shown: &str, exact: &str, lit: bool) -> Option<String> {
     let field = Field {
         hint: None,
         tip: Some(tip),
         width: 80.0,
         align: egui::Align2::RIGHT_CENTER,
-        lit: value != 0.0,
+        lit,
         addon: None,
-        blur_applies: false,
+        blur_applies: true,
         empty_applies: false,
         handle: Some(format!("option:{key}")),
     };
-    framed_field(ui, egui::Id::unique(("length_option", key)), &shown, &exact, field)
+    framed_field(ui, egui::Id::unique(("length_option", key)), shown, exact, field)
 }

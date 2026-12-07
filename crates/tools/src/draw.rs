@@ -843,6 +843,13 @@ impl<'a> Drawer<'a> {
         self.out.lengths.push(PreviewLabel { a, b, text, color, slot, hidden, ..Default::default() });
         self
     }
+
+    /// `text` written small along `a`–`b` ([`PreviewLabel::small`]).
+    pub fn small_label(&mut self, a: DVec3, b: DVec3, text: String, color: [f32; 4]) -> &mut Self {
+        let (a, b) = (self.world(a), self.world(b));
+        self.out.lengths.push(PreviewLabel { a, b, text, color, small: true, ..Default::default() });
+        self
+    }
 }
 
 // ---- shapes -----------------------------------------------------------------------------------

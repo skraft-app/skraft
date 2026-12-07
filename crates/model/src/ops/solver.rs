@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use glam::DAffine3;
-use skraft_kernel::names::{FaceMap, NodeOp, RecipeNames, TreeBody};
+use skraft_kernel::names::{FaceMap, NodeOp, RecipeNames, Side, TreeBody};
 use skraft_kernel::{Display, EARLIER, Job, Output, Primitive, Solid, Stretch, Task};
 
 use crate::{Error, Refusal, Result};
@@ -50,7 +50,14 @@ pub(crate) trait Solver {
         clearance: &skraft_kernel::Clearance,
     ) -> Result<Arc<Solid>>;
     /// A body node: `children` (their leaves `leaves[i]`) computed, then `op` ([`Task::Node`]).
-    fn node(&mut self, leaves: &[Arc<Solid>], children: &[TreeBody], op: &NodeOp, picks: &[[f64; 3]]) -> Result<NodeOutcome>;
+    fn node(
+        &mut self,
+        leaves: &[Arc<Solid>],
+        children: &[TreeBody],
+        op: &NodeOp,
+        picks: &[[f64; 3]],
+        sides: &[Side],
+    ) -> Result<NodeOutcome>;
 }
 
 /// Records the calls into a job and answers with stand-ins (the operation only stores them,
@@ -156,11 +163,18 @@ impl Solver for Recorder {
         self.task(Task::Imprint { source, receiver, placed: *placed, previous, clearance: *clearance })
     }
 
-    fn node(&mut self, leaves: &[Arc<Solid>], children: &[TreeBody], op: &NodeOp, picks: &[[f64; 3]]) -> Result<NodeOutcome> {
+    fn node(
+        &mut self,
+        leaves: &[Arc<Solid>],
+        children: &[TreeBody],
+        op: &NodeOp,
+        picks: &[[f64; 3]],
+        sides: &[Side],
+    ) -> Result<NodeOutcome> {
         let inputs: Vec<u32> = leaves.iter().map(|s| self.input(s)).collect();
         let mut children = children.to_vec();
         skraft_kernel::names::map_leaves(&mut children, &mut |i| inputs[i as usize]);
-        let solid = self.task(Task::Node { children, op: op.clone(), picks: picks.to_vec() })?;
+        let solid = self.task(Task::Node { children, op: op.clone(), picks: picks.to_vec(), sides: sides.to_vec() })?;
         Ok(NodeOutcome {
             solid,
             faces: Vec::new(),
@@ -251,7 +265,7 @@ impl Solver for Replayer {
         self.next()
     }
 
-    fn node(&mut self, _: &[Arc<Solid>], _: &[TreeBody], _: &NodeOp, _: &[[f64; 3]]) -> Result<NodeOutcome> {
+    fn node(&mut self, _: &[Arc<Solid>], _: &[TreeBody], _: &NodeOp, _: &[[f64; 3]], _: &[Side]) -> Result<NodeOutcome> {
         match self.outputs.next() {
             Some(Output::Node { solid, display, faces, edges, failed, refusal, inner, raw }) => {
                 let solid = Arc::new(solid);

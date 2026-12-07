@@ -189,7 +189,7 @@ pub struct Editor {
     pub(super) body_swaps: HashMap<Id, (Id, DAffine3)>,
     /// The round or chamfer previewed (docs/tools/rounds.md): what the kernel was asked, its
     /// job while it runs, why it refused it, and whether its result is in the scene's preview.
-    blend_asked: Option<tools::BlendPreview>,
+    pub(crate) blend_asked: Option<tools::BlendPreview>,
     blend_job: Option<JobId>,
     blend_note: Option<String>,
     blend_shown: bool,
@@ -982,16 +982,24 @@ impl Editor {
         }
         self.tool.set_option(key, &value);
         self.rehover();
+        // The cursor off the view (on the bar where the option changed): no hover computes
+        // the preview again, which follows the option at once.
+        self.update_preview_mesh();
+        self.update_blend_preview();
     }
 
-    /// Reads `text` for the active tool's length option `key` (typed in its field of the bar,
-    /// or `<length>x` in the measurements box), `@` its current value: the option is set, or
-    /// the status bar says why not.
+    /// Reads `text` for the active tool's length or angle option `key` (typed in its field of
+    /// the bar, or `<length>x` in the measurements box), `@` its current value: the option is
+    /// set, or the status bar says why not.
     pub fn type_tool_length(&mut self, key: &str, text: &str) {
         let Some(option) = self.tool_options().into_iter().find(|o| o.key == key) else { return };
-        let OptionValue::Length(current) = option.value else { return };
-        match measure::coordinate(text, &self.document().settings().units, current) {
-            Ok(v) => self.set_tool_option(option.key, OptionValue::Length(v)),
+        let read = match option.value {
+            OptionValue::Length(current) => measure::coordinate(text, &self.document().settings().units, current).map(OptionValue::Length),
+            OptionValue::Angle(current) => measure::angle(text, current).map(OptionValue::Angle),
+            _ => return,
+        };
+        match read {
+            Ok(v) => self.set_tool_option(option.key, v),
             Err(e) => self.notify(NoticeKind::Error, t!("tool.vcb.refused", label = option.label, text = text.trim(), error = e), None),
         }
     }

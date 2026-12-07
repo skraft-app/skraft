@@ -1930,6 +1930,8 @@ const CARET_ROOM: f32 = 4.0;
 const RESULT_INK: egui::Color32 = egui::Color32::from_gray(140);
 /// The gap (points) between a length moved off its side and the side.
 const LABEL_GAP: f32 = 4.0;
+/// The text of a small label (points): a value beside what it measures.
+const SMALL_LABEL_PT: f32 = 10.0;
 
 /// The lengths a tool writes by what it draws, framed in their axis's colour, on white with
 /// square corners: at the middle of their side, else slid along it or off it to keep clear of
@@ -1945,7 +1947,7 @@ fn paint_labels(painter: &egui::Painter, rect: egui::Rect, editor: &Editor, type
         // A side half behind the eye: its middle only.
         let Some((a, b)) = screen(l.a).zip(screen(l.b)).or_else(|| screen((l.a + l.b) / 2.0).map(|m| (m, m))) else { continue };
         let ink = color(l.color);
-        let font = egui::FontId::proportional(12.0);
+        let font = egui::FontId::proportional(if l.small { SMALL_LABEL_PT } else { 12.0 });
         let typed = painter.layout_no_wrap(l.text, font.clone(), ink);
         // What the text typed reads as, greyed after it (and after the caret).
         let result = l.result.map(|r| {
@@ -1955,7 +1957,7 @@ fn paint_labels(painter: &egui::Painter, rect: egui::Rect, editor: &Editor, type
         let caret = if l.active { CARET_ROOM } else { 0.0 };
         let height = typed.size().y;
         let size = vec2(typed.size().x + caret + result.as_ref().map_or(0.0, |r| r.size().x), height);
-        let bg = place(size + vec2(10.0, 4.0), a, b, &clear);
+        let bg = place(size + if l.small { vec2(6.0, 2.0) } else { vec2(10.0, 4.0) }, a, b, &clear);
         let width = if l.active { 2.0 } else { 1.0 };
         painter.rect(bg, 0.0, egui::Color32::WHITE, Stroke::new(width, ink), egui::StrokeKind::Inside);
         let at = bg.center() - size / 2.0;
