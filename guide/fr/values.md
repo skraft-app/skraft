@@ -50,6 +50,14 @@ Les unités se vérifient : `2m*3` se lit, `2m*3m` est refusé.
 - Un point : `[100;0;50]` donne ses coordonnées dans les axes du contexte ouvert ;
   `<100;0;50>` le décalage depuis le point de départ, pour un déplacement.
 
+## Dans les champs
+
+Les champs de la carte de l'outil, des « Infos sur l'entité » et des fenêtres prennent les
+mêmes saisies. Dans la carte de l'outil et les « Infos sur l'entité », Entrée ou un clic
+ailleurs applique la valeur ; Échap remet celle d'avant. Le `×` au bout d'un champ y revient
+d'un clic : un nombre reprend sa valeur de départ (2 mm pour le rayon d'« Arrondir », 0 quand
+il n'en a pas), un nom s'efface pour en taper un autre.
+
 ## Quand la saisie est refusée
 
 Rien n'est appliqué, et un message dit ce qui ne va pas, par exemple :
