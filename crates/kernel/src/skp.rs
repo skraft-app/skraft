@@ -12,7 +12,8 @@
 //! Materials come with their textures (image and real size), on instances and on faces: a face
 //! takes the material of its side facing out, found again in the built solid by its vertices.
 //! Instances hidden, or on a hidden tag, come hidden; faces hidden, or on a hidden tag, are
-//! left out, as are edges alone, images, texts and dimensions.
+//! kept where they join shown ones (they close solids in SketchUp), else left out, as are
+//! edges alone, images, texts and dimensions.
 
 use std::time::Duration;
 
@@ -313,15 +314,44 @@ pub(crate) mod read {
         Source { root, entities }
     }
 
-    /// The visible faces of run `r`, in mm, with their materials (`material`: a slot into
-    /// `SkpImport::materials`).
+    /// The faces of run `r`, in mm, with their materials (`material`: a slot into
+    /// `SkpImport::materials`). Hidden faces, or on a hidden tag, are geometry too: they close
+    /// a solid in SketchUp (quirk sheet `hidden-faces-close-solids` of the SketchUp API quirks
+    /// base); only the sets of joined faces hidden throughout are left out.
     fn faces_of(model: &Model, r: usize, material: &mut dyn FnMut(u16) -> Option<usize>) -> Entities {
         let visible_layer = |slot: u16| model.layer_of(slot).is_none_or(|l| l.visible);
         let mesh = &model.geometry[r].mesh;
+        // The faces joined by their edges (a union-find), and the sets with a face shown.
+        fn find(parent: &mut [usize], mut i: usize) -> usize {
+            while parent[i] != i {
+                parent[i] = parent[parent[i]];
+                i = parent[i];
+            }
+            i
+        }
+        let mut parent: Vec<usize> = (0..mesh.faces.len()).collect();
+        let mut by_edge: HashMap<(u32, u32), usize> = HashMap::new();
+        for (i, f) in mesh.faces.iter().enumerate() {
+            for l in std::iter::once(&f.outer).chain(&f.holes) {
+                for (k, &a) in l.iter().enumerate() {
+                    let b = l[(k + 1) % l.len()];
+                    let other = *by_edge.entry((a.min(b), a.max(b))).or_insert(i);
+                    let (x, y) = (find(&mut parent, other), find(&mut parent, i));
+                    parent[x] = y;
+                }
+            }
+        }
+        let mut shown = vec![false; mesh.faces.len()];
+        for (i, f) in mesh.faces.iter().enumerate() {
+            if !f.hidden && visible_layer(f.layer) {
+                let root = find(&mut parent, i);
+                shown[root] = true;
+            }
+        }
         let mut e = Entities::default();
         let mut at: HashMap<u32, u32> = HashMap::new();
-        for f in &mesh.faces {
-            if f.hidden || !visible_layer(f.layer) {
+        for (i, f) in mesh.faces.iter().enumerate() {
+            if !shown[find(&mut parent, i)] {
                 continue;
             }
             let mut ix = |v: u32| {
