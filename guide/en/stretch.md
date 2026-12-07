@@ -67,15 +67,15 @@ They show in the tool's cards, under the ribbon, and are kept from one time to t
 <!-- src: 8b1c8542a878 -->
 ![The options of “Stretch”, numbered as below](../images/en/stretch-05-options.png)
 
-<!-- src: cf6995d0fe5f -->
-1. **“Selection”: “Context”**: a click takes the part or the assembly under the pointer, at the
+<!-- src: aeed4c295567 -->
+1. **“Selection”: “Context”**: a click takes the part or the module under the pointer, at the
    level of the context open.
 2. **“Selection”: “Parts”**: a click takes the part under the pointer, at any depth; several
-   parts must be in one assembly.
+   parts must be in one module.
 3. **“Measure”: “Overall”**: the value is the part's whole length along the axis.
 4. **“Measure”: “Offset”**: the value is how far the face pulled moves.
 5. **“Axes”: “Model”**: stretch along the model's axes.
-6. **“Axes”: “Context”**: along the axes of the assembly holding the part.
+6. **“Axes”: “Context”**: along the axes of the module holding the part.
 7. **“Axes”: “Instance”**: along the part's own axes, even turned; it is the default.
 8. **“Centered”**: both ends move apart by as much.
 

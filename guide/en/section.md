@@ -1,8 +1,8 @@
 <!-- src: 2b6179b7abd7 -->
 # Section Plane
 
-<!-- src: e7c918c75d91 -->
-The “Section Plane” cuts the view with a plane, to see inside the parts: a hole, a joint, the
+<!-- src: ff7906e3d1d4 -->
+The “Section Plane” cuts the view with a plane, to see inside the parts: a hole, a module, the
 thickness of a panel. The parts do not change: only the view is cut, and the faces cut are
 hatched.
 

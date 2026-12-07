@@ -26,22 +26,34 @@ which size, in how many copies. It is the first step towards a cut list.
 One row per part, however many copies it has: the two uprights of a shelf are a single row,
 with 2 in the “Qty” column. The columns:
 
-<!-- src: 345b78556060 -->
+<!-- src: 7d6134f2326c -->
 - “Name”: the part's name;
-- “Qty”: how many times it is placed in the model, hidden parts included;
+- “Qty”: how many times it is placed in the model, hidden parts not counted;
 - “Length”, “Width”, “Thickness”: its dimensions, along its red, green and blue axes;
 - “Cut length”, “Cut width”: its cutting dimensions, in bold, when its material has allowances:
   the part and its allowance.
 
-<!-- src: 7f4ce5c35c18 -->
-What you set in the “Source” of a part or an assembly, in [its box](#editing-a-part) or in the
+<!-- src: 463b856f4cc1 -->
+What you set in the “Source” of a part or a module, in [its box](#editing-a-part) or in the
 “Entity Info”, changes what is counted:
 
-<!-- src: d89c85a7804f -->
-- “Made”: the part is a row; a made assembly is not one, its parts are;
+<!-- src: 125b534e25c3 -->
+- “Made”: the part is a row; a made module is not one, its parts are;
 - “Bought”: a single row, in “Bought items”, without detailing what it holds (a drawer slide is
-  one article); a bought part goes there too, out of its material's group and its cutting diagrams;
+  one article); a bought part goes there too, out of its material's group and its cutting
+  diagrams;
 - “Existing”: no row (a wall, an appliance already there).
+
+<!-- src: ccb897e7bc1d -->
+A part placed mirrored, by the “Mirror” of [Copy Along Line](copy-line.md) or by
+[Flip](flip.md), is another part: a cabinet's left side is not its right side as soon as it is
+grooved or edge-banded on one side only. Its mirrored instances make their own row, with their
+own letter, under the same name; a blue icon at the end of the name shows it. A part whose
+mirror image is the same, ticked “Symmetric” in [its box](#editing-a-part), keeps a single row.
+The same goes for a bought item.
+
+<!-- src: 0444e8316f46 -->
+![A cabinet side and its mirrored copy: two rows, the second marked](../images/en/parts-09-mirrored.png)
 
 <!-- src: 5c273eaac9a3 -->
 ## Groups
@@ -209,17 +221,18 @@ view; “Zoom Extents”, or a double-click, frames it again.
 <!-- src: a1a947244b15 -->
 Below:
 
-<!-- src: ff51c9b600c1 -->
+<!-- src: c17f42ad20be -->
 - “Name”;
 - “Material”, chosen in the list of materials, each with its type's icon and its color, and
   “Finish”;
 - “Source”: “Made”, “Bought” or “Existing”;
+- “Symmetric”: the part is its own mirror image, its mirrored instances count with the others;
 - “Description” and “URL”, optional: what the part is, where it comes from.
 
-<!-- src: c9824e849f88 -->
+<!-- src: 479ab77383ed -->
 A “Properties” page is added when the part has some. Nothing changes while the box is open: “OK”
-applies everything at once, a single undo; “Cancel” or Esc apply nothing. An assembly has the
-same box, without material or finish.
+applies everything at once, a single undo; “Cancel” or Esc apply nothing. A module has the same
+box, without material or finish.
 
 <!-- src: 1c5734002111 -->
 ![A shelf's box: its 3D view, its name, its material](../images/en/parts-08-box.png)

@@ -54,8 +54,8 @@ They show in the tool's cards, under the ribbon, and are kept from one time to t
 <!-- src: ac201e3b0ab8 -->
 ![The options of “Distribute”, numbered as below](../images/en/distribute-04-options.png)
 
-<!-- src: 219db601b06f -->
-1. **“Selection”: “Context”**: a click takes the part or the assembly under the pointer, at the
+<!-- src: 7e660de3e99a -->
+1. **“Selection”: “Context”**: a click takes the part or the module under the pointer, at the
    level of the context open.
 2. **“Selection”: “Parts”**: a click takes the part under the pointer, at any depth.
 3. **“Measure”: “Between Parts”**: the intervals are equal between the parts and the two points.
@@ -63,7 +63,7 @@ They show in the tool's cards, under the ribbon, and are kept from one time to t
 4. **“Measure”: “Center to Center”**: the measuring points are the centres of the first and the
    last part.
 5. **“Axes”: “Model”**: distribute along the model's axes.
-6. **“Axes”: “Context”**: along the axes of the assembly holding the part.
+6. **“Axes”: “Context”**: along the axes of the module holding the part.
 7. **“Axes”: “Instance”**: along the part's own axes, even turned.
 
 <!-- src: 033ee144f2c9 -->

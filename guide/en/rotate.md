@@ -1,8 +1,8 @@
 <!-- src: c3e047dc1c8f -->
 # Rotate
 
-<!-- src: cc6d5dc0982c -->
-“Rotate” turns a part or an assembly about an axis, by an angle clicked or typed, or puts down a
+<!-- src: ee9d9060b4d9 -->
+“Rotate” turns a part or a module about an axis, by an angle clicked or typed, or puts down a
 turned copy of it. Copied, it can also set several of them in a circle.
 
 <!-- src: 2acfee25de5f -->
@@ -71,11 +71,11 @@ They show in the tool's cards, under the ribbon.
 <!-- src: 574ece9be905 -->
 ![The options of “Rotate”, numbered as below](../images/en/rotate-04-options.png)
 
-<!-- src: c3ce0a6c8352 -->
-1. **“Selection”: “Context”**: a click takes the part or the assembly under the pointer, at the
+<!-- src: d3d6672b3fef -->
+1. **“Selection”: “Context”**: a click takes the part or the module under the pointer, at the
    level of the context open.
 2. **“Selection”: “Parts”**: a click takes the part under the pointer, at any depth, without
-   going into its assemblies.
+   going into its modules.
 3. **“Copy”**: turn a copy instead of the part. The copy key toggles it.
 
 <!-- src: 033ee144f2c9 -->
@@ -107,7 +107,8 @@ On Mac, the copy key is Option; elsewhere, Ctrl.
 <!-- src: 77c43a270dc4 -->
 ## See also
 
-<!-- src: bc803946e780 -->
+<!-- src: fb10ec3bdd8a -->
 - [Move](move.md): move instead of turning.
+- [Flip](flip.md): flip as in a mirror instead of turning.
 - [Reorienting](reorient.md): change a part's axes without moving it.
 - [Typing values](values.md): units, calculations, lists.

@@ -1,10 +1,10 @@
 <!-- src: 68bd9a13669e -->
 # Select
 
-<!-- src: d44c1c3971c2 -->
-“Select” takes parts and assemblies in the view, to act on them next: move them, copy them,
-erase them, set their material in the “Entity Info”. It is the tool you come back to after each
-other one.
+<!-- src: 80cf1845acb2 -->
+“Select” takes parts and modules in the view, to act on them next: move them, copy them, erase
+them, set their material in the “Entity Info”. It is the tool you come back to after each other
+one.
 
 <!-- src: 8bac88fe64cc -->
 Where: the “Selection” group, on the left of the ribbon, in every tab. Shortcut: Space.
@@ -35,10 +35,10 @@ Where: the “Selection” group, on the left of the ribbon, in every tab. Short
 Shift + click adds a part to the selection, or takes it out. A click in the void empties the
 selection.
 
-<!-- src: d444e75f2e83 -->
-A double click on an assembly goes into it: its parts are then taken one by one. A double click
-on a part opens it, to work on its solids. A click outside the item open, or a double click in
-the void, goes back out one level ([How Skraft models](modelling.md)).
+<!-- src: 39866074da0e -->
+A double click on a module goes into it: its parts are then taken one by one. A double click on
+a part opens it, to work on its solids. A click outside the item open, or a double click in the
+void, goes back out one level ([How Skraft models](modelling.md)).
 
 <!-- src: 8638e33fd08a -->
 ## Typing dimensions
@@ -56,23 +56,23 @@ It holds for every tool that takes parts.
 <!-- src: 3c73c4e319a8 -->
 ![The “Selection” option, numbered as below](../images/en/select-02-options.png)
 
-<!-- src: 874a03f4ae75 -->
-1. **“Selection”: “Context”**: a click takes the part or the assembly under the pointer, at the
-   level of the context open: in the model, an assembly is taken whole.
+<!-- src: 2650b3a8dd88 -->
+1. **“Selection”: “Context”**: a click takes the part or the module under the pointer, at the
+   level of the context open: in the model, a module is taken whole.
 2. **“Selection”: “Parts”**: a click takes the part under the pointer, at any depth, without
-   going into its assemblies. A list, under the pointer, then lets you go up to one of the
-   assemblies holding it.
+   going into its modules. A list, under the pointer, then lets you go up to one of the modules
+   holding it.
 
 <!-- src: 033ee144f2c9 -->
 ## The keys
 
-<!-- src: ee91291ccbed -->
+<!-- src: 56caf0124743 -->
 | Step | Key | Effect |
 |---|---|---|
 | Any | Shift + click | Add or remove a part |
 | Any | drag to the right | Window: take what the rectangle holds wholly |
 | Any | drag to the left | Crossing: take what the rectangle touches |
-| Any | double click | Go into an assembly, open a part, or go out of it |
+| Any | double click | Go into a module, open a part, or go out of it |
 | Any | Tab | Switch from “Context” to “Parts”, and back |
 
 <!-- src: af1b7967e28a -->
@@ -86,7 +86,7 @@ It holds for every tool that takes parts.
 <!-- src: 77c43a270dc4 -->
 ## See also
 
-<!-- src: 8e817bceb950 -->
+<!-- src: fdd6076072a8 -->
 - [Erase](erase.md): erase with a click.
 - [Editing](editing.md): cut, copy, paste, erase the selection.
-- [How Skraft models](modelling.md): assemblies, open parts.
+- [How Skraft models](modelling.md): modules, open parts.

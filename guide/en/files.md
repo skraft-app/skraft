@@ -18,11 +18,13 @@ top left of the title bar, or with “Start Page”, in the [“Command Palette�
 <!-- src: ec068d16be2e -->
 ![The “File” menu](../images/en/files-02-menu.png)
 
-<!-- src: 98d86c7346b9 -->
+<!-- src: 0b80b4b83e8e -->
 - “New” opens an empty document in a new tab.
 - “Open” opens a Skraft file (`.skraft`).
 - “Import” opens a STEP file, which CAD software reads, or a SketchUp one (`.skp`), with its
-  assemblies.
+  modules. What is hidden in SketchUp, directly or by its tag, comes hidden: it is shown from the
+  “Navigator” ([The view](view.md)), and it does not count in the “Parts list” while it stays
+  hidden.
 - “Save” and “Save As” write the document to a `.skraft` file.
 - “Close Tab” closes the document; if it has unsaved changes, Skraft offers to save them.
 - “About Skraft” gives the version and the license, and “User Guide” opens this guide.

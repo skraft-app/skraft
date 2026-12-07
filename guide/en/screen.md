@@ -8,9 +8,9 @@ Every page of the guide refers to the regions of this window. They are shown her
 <!-- src: 334881b2ac47 -->
 ![The Skraft window and its numbered regions](../images/en/screen-01-window.png)
 
-<!-- src: 5d72b64eb477 -->
+<!-- src: 269112f1f3ac -->
 1. **The ribbon.** On the left, the workspace: “Modeling” to draw, “Parts list” to count the
-   parts, “Drawing” for sheets to print. On the right, the “Build”, “Assemble” and “Inspect”
+   parts, “Drawing” for sheets to print. On the right, the “Build”, “Compose” and “Inspect”
    tabs, each with its tools in groups: “Draw”, “Manipulate”, “Reshape”… A lit tool is the
    current one.
 2. **The tool's options.** What the current tool lets you set: for the “Cuboid”, its “Offset”, its
@@ -18,8 +18,8 @@ Every page of the guide refers to the regions of this window. They are shown her
 3. **“Entity Info”.** What is selected: its name, its dimensions, its material, and what to
    change them with.
 4. **“Materials”.** The “Materials”, the “Coverings” and the “Finishes” to apply to the parts.
-5. **“Navigator”.** What the model holds: its parts and its assemblies, as a tree. Clicking a
-   row selects what it names in the view.
+5. **“Navigator”.** What the model holds: its parts and its modules, as a tree. Clicking a row
+   selects what it names in the view.
 6. **The view bar.** The standard views, “Zoom Extents” which shows the whole model, “Parallel
    Projection”, “X-Ray” which lets you see inside the parts, and “Hide Rest of Model”.
 7. **The status bar.** On the left, what the current tool waits for: what to click, which keys

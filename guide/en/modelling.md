@@ -139,17 +139,48 @@ it a part of its own.
 <!-- src: 420dbf0cb7bf -->
 ![“Scope”: “This One” to change this instance only](../images/en/shelf-07-scope.png)
 
-<!-- src: 02dbae6ef729 -->
-“Make Unique” (“Assemble” tab, “Components” group) separates the selected instance at any time.
+<!-- src: e56cfcf31945 -->
+“Make Unique” (“Compose” tab, “Components” group) separates the selected instance at any time.
 
-<!-- src: cb9de0d7b4d6 -->
-## Assembling the parts
+<!-- src: 686663b592ca -->
+## Grouping the parts into modules
 
-<!-- src: f9e34146b2c3 -->
-To keep the shelf in one piece, select its five parts and choose “Make Assembly” (“Assemble”
-tab, “Components” group). An **assembly** gathers instances of parts, or other assemblies; it
-moves and copies like a part, and its copies stay linked the same way. Double-clicking an
-assembly enters it, to work on its parts; “Explode” takes it apart.
+<!-- src: f9a34377e574 -->
+To keep the shelf in one piece, select its five parts and choose “Group” (“Compose” tab,
+“Components” group, shortcut G). A **module** gathers instances of parts, or other modules; it
+moves and copies like a part, and its copies stay linked the same way. Double-clicking a module
+enters it, to work on its parts; “Ungroup” takes it apart.
+
+<!-- src: 39e1e4623754 -->
+## Points and alignments
+
+<!-- src: 540cdce20268 -->
+When a tool waits for a point, the pointer catches what it hovers, and a tooltip says what:
+“Endpoint” on a vertex, “Midpoint” or “Third” on an edge, “Center” of a circle, “On edge”, “On
+face”. A point comes before an edge, an edge before a face.
+
+<!-- src: 908d4b9b2f92 -->
+From a tool's start point, the pointer also follows the red, green and blue axes: a dotted line
+in the axis's colour shows it, with “On red axis”.
+
+<!-- src: 9ce4732d5ad2 -->
+**Tracked points.** Leave the pointer half a second on a vertex, a midpoint or a centre, without
+clicking: the point is **tracked**, circled with a purple ring. Moving away, the pointer lines
+up with it along the axes, “From point, on green axis”: handy to put a corner straight above
+another without touching it. Two points stay tracked at once, the latest; between them, a small
+purple dot marks the “Middle of tracked points”. They go with Esc, on a change of tool and at
+each operation done.
+
+<!-- src: ef853fb303bc -->
+**The edge hovered comes before the axes.** Sliding along an edge that leaves the start point
+or a tracked point, the pointer stays “On edge”: it does not jump onto an axis passing close by.
+Where a tracked point's axis crosses another edge, the pointer stops on the crossing: on the
+edge, and lined up with the point.
+
+<!-- src: 63aff46f9c56 -->
+**Locking a direction.** While a line is offered, holding Shift keeps it: the pointer no longer
+leaves it, even over something else. The arrows lock an axis: → the red one, ← the green one, ↑
+the blue one; ↓ frees it.
 
 <!-- src: 8a209589b5be -->
 ## No history, yet nothing is set in stone
@@ -162,9 +193,11 @@ software. What stays editable is the part itself: its solids, their shape and th
 <!-- src: c8b532a9de54 -->
 ## In short
 
-<!-- src: 1241258fff39 -->
+<!-- src: 402c994eed48 -->
 - Everything you draw is a **part**, with its dimensions.
 - The copies of a part are **instances**: they change together.
 - A part is made of **solids**: blanks that add, machinings that take away; double-click it to
   open it and change them.
-- **Assemblies** gather parts, and copy like them.
+- **Modules** gather parts, and copy like them.
+- The pointer catches points and edges, and lines up with **tracked points**: those hovered for
+  half a second.

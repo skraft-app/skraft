@@ -79,6 +79,11 @@ chmod +x Skraft-*.AppImage
 <!-- src: 9736dbbda712 -->
 It runs on distributions from 2022 and later (Ubuntu 22.04, Debian 12, Fedora…).
 
+<!-- src: cac21b9e33d8 -->
+It needs the graphics card's Vulkan driver, or else OpenGL 4.3 at least. If the 3D view shows a
+message about the graphics card instead, install that driver (on Ubuntu, Debian or Linux Mint,
+with an Intel or AMD card: `sudo apt install mesa-vulkan-drivers`), then start Skraft again.
+
 <!-- src: 6e32f4512faa -->
 ## Updating
 

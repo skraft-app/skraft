@@ -59,8 +59,8 @@ They show in the tool's cards, under the ribbon, and are kept from one time to t
 <!-- src: 4e4adf09d426 -->
 ![The options of “Copy Along Line”, numbered as below](../images/en/copy-line-02-options.png)
 
-<!-- src: b8f2c3cda200 -->
-1. **“Selection”: “Context”**: a click takes the part or the assembly under the pointer, at the
+<!-- src: 7bfd49203434 -->
+1. **“Selection”: “Context”**: a click takes the part or the module under the pointer, at the
    level of the context open.
 2. **“Selection”: “Parts”**: a click takes the part under the pointer, at any depth.
 3. **“Measure”: “Edge to Edge”**: the distance runs from the back of the original to the front
@@ -70,7 +70,7 @@ They show in the tool's cards, under the ribbon, and are kept from one time to t
 5. **“Measure”: “Between Parts”**: it measures the gap between the original and the first copy,
    up to the last.
 6. **“Axes”: “Model”**: copy along the model's axes.
-7. **“Axes”: “Context”**: along the axes of the assembly holding the part.
+7. **“Axes”: “Context”**: along the axes of the module holding the part.
 8. **“Axes”: “Instance”**: along the part's own axes, even turned.
 9. **“Mirror”**: a single copy, mirroring the original.
 
@@ -110,7 +110,8 @@ of the part's box the mouse crosses.
 <!-- src: 77c43a270dc4 -->
 ## See also
 
-<!-- src: 327f869d3fd9 -->
+<!-- src: b61d5bb36351 -->
+- [Flip](flip.md): flip a part as in a mirror, in place.
 - [Copy on Grid](copy-grid.md): copies in rows and columns.
 - [Distribute](distribute.md): copies spaced between two points.
 - [Move](move.md): one copy, or a row, from a point chosen.
