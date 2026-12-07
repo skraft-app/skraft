@@ -84,6 +84,9 @@ fn element_type(kind: &ElementKind) -> String {
         ElementKind::Dimension(dim) => match dim.kind {
             skraft_model::DimKind::Linear { orient: skraft_model::Orient::Horizontal, .. } => t!("drawing.dim.horizontal"),
             skraft_model::DimKind::Linear { orient: skraft_model::Orient::Vertical, .. } => t!("drawing.dim.vertical"),
+            skraft_model::DimKind::Linear {
+                orient: skraft_model::Orient::X | skraft_model::Orient::Y | skraft_model::Orient::Z, ..
+            } => t!("drawing.dim.along_axis"),
             skraft_model::DimKind::Linear { .. } => t!("drawing.dim.aligned"),
             skraft_model::DimKind::Radius { diameter: false, .. } => t!("drawing.dim.radius"),
             skraft_model::DimKind::Radius { .. } => t!("drawing.dim.diameter"),
@@ -379,7 +382,7 @@ fn base_view_rows(
         Look::Standard(d) => direction_label(*d),
         Look::Camera { .. } => t!("drawing.direction.camera"),
     };
-    crate::kit::widgets::ChoiceList::new(("drawing_direction", id.0), shown).width(field).show(ui, |list| {
+    crate::kit::widgets::ChoiceList::new(("drawing_direction", id.0), shown).width(field).handle("drawing_direction").show(ui, |list| {
         for d in [Direction::Front, Direction::Back, Direction::Left, Direction::Right, Direction::Top, Direction::Bottom, Direction::Iso] {
             if list.item(*look == Look::Standard(d), direction_label(d)) {
                 actions.push(set(base(Look::Standard(d), *scale)));
@@ -415,6 +418,7 @@ fn base_view_rows(
         field_label(ui, t!("panel.entity_info.scale"));
         crate::kit::widgets::ChoiceList::new(("drawing_scale", id.0), crate::workspaces::drawing::sheet::scale_label(*scale))
             .width(field)
+            .handle("drawing_scale")
             .show(ui, |list| {
                 for s in crate::workspaces::drawing::sheet::SCALES {
                     if list.item((s - scale).abs() < 1e-12, crate::workspaces::drawing::sheet::scale_label(*s)) {

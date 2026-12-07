@@ -207,6 +207,12 @@ impl Frame {
         Frame::looking(forward, up)
     }
 
+    /// It looks along none of its subject's axes (an iso view): a length on the sheet is not
+    /// the model's, its linear dimensions go along the subject's axes.
+    pub fn oblique(&self) -> bool {
+        self.forward.abs().max_element() < 1.0 - 1e-9
+    }
+
     /// A point seen in this frame: sheet x, y (model units) and depth.
     pub fn project(&self, p: DVec3) -> DVec3 {
         DVec3::new(p.dot(self.right), p.dot(self.up), p.dot(self.forward))

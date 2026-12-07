@@ -321,19 +321,23 @@ pub(super) fn dim_line(e: &Editor, st: &mut SheetState, sheet: Id, g: &Grip) -> 
     Some(DimLine { normal, offset: *offset, others: dim_lines(e, st, sheet, Some(g.element)) })
 }
 
-/// The way linear dimension `dim`'s offset goes, in its container's axes.
+/// The way linear dimension `dim`'s offset goes, in its container's axes: square to its line,
+/// its offset changing by a move's dot product with it (`dims::offset_per`).
 pub(super) fn dim_normal(e: &Editor, st: &mut SheetState, dim: &Dimension) -> Option<DVec2> {
-    let DimKind::Linear { a, b, orient, .. } = &dim.kind else { return None };
+    let DimKind::Linear { a, b, orient, across, .. } = &dim.kind else { return None };
     Some(match orient {
         Orient::Horizontal => DVec2::Y,
         Orient::Vertical => DVec2::X,
-        // Across the points, as the dimension's shape takes them (where picked, an orphan's).
-        Orient::Aligned => {
+        // Across its line, as the dimension's shape takes it (an orphan's points where picked).
+        _ => {
             let d = e.document().drawing();
             let projection = st.projection(d);
             let (r, c) = view_map(e, d, &mut st.views, dim.view, projection)?;
-            let at = |x: &skraft_model::Anchor| on_sheet(&r, c, e.document().find(r.subject, x).map_or(x.at, |f| f.point()));
-            (at(b) - at(a)).normalize_or(DVec2::X).perp()
+            let find = |x: &skraft_model::Anchor| e.document().find(r.subject, x);
+            let ends = crate::workspaces::drawing::dims::linear_ends(&r.frame, find(a), find(b), a.at, b.at);
+            let (t, n) =
+                crate::workspaces::drawing::dims::linear_axes(&r.frame, *orient, on_sheet(&r, c, ends.a), on_sheet(&r, c, ends.b), *across);
+            crate::workspaces::drawing::dims::offset_per(t, n)
         }
     })
 }

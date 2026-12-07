@@ -859,16 +859,21 @@ fn dimension_tool(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState, s: &OnShee
         let mark = egui::Stroke::new(2.0, viewport::color(Inks::LIGHT.pick));
         if st.picks.len() < picks_needed(tool) {
             // A vertex or an edge to pick, of the first pick's view once there is one.
-            let only = st.picks.first().map(|x| x.0);
+            let first = st.picks.first().cloned();
             let list = drawing.elements_in(to).unwrap_or(&[]);
-            let hit = pick_at(e, drawing, &mut st.views, list, projection, tool, at, 8.0 / pv.zoom, only);
+            let hit = pick_at(e, drawing, &mut st.views, list, projection, tool, at, 8.0 / pv.zoom, first.as_ref());
             st.dim_lines = None;
             // The first pick kept marked; from its vertex, a dashed line to the second.
             if let Some(first) = st.picks.first().and_then(|f| pick_mark(e, drawing, &mut st.views, projection, f)) {
                 match first.as_slice() {
                     [q] => {
+                        // To the vertex under the pointer, the foot on the edge's line.
                         let to = match hit.as_ref().map(|h| h.2.as_slice()) {
                             Some([v]) => *v,
+                            Some([s0, s1]) => {
+                                let d = (*s1 - *s0).normalize_or_zero();
+                                *s0 + d * (*q - *s0).dot(d)
+                            }
                             _ => at,
                         };
                         let ghost = egui::Stroke::new(1.0, GHOST_INK);
