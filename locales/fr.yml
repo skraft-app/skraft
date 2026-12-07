@@ -233,7 +233,7 @@ ribbon:
       drawing: "Des feuilles à imprimer : vues du modèle, cartouche, cotes"
   tab:
     build: "Construire"
-    assemble: "Assembler"
+    compose: "Composer"
     inspect: "Inspecter"
     list: "Liste"
     sheet: "Feuille"

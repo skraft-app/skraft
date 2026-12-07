@@ -198,7 +198,7 @@ ribbon:
       drawing: "Sheets to print: views of the model, title block, dimensions"
   tab:
     build: "Build"
-    assemble: "Assemble"
+    compose: "Compose"
     inspect: "Inspect"
     list: "List"
     sheet: "Sheet"

@@ -144,8 +144,8 @@ pub const WORKSPACES: &[Workspace] = &[
                 ],
             },
             Tab {
-                id: "assemble",
-                label: || t!("ribbon.tab.assemble"),
+                id: "compose",
+                label: || t!("ribbon.tab.compose"),
                 groups: &[group(
                     "components",
                     || t!("ribbon.group.components"),
