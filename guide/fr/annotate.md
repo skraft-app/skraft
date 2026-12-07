@@ -5,7 +5,7 @@ s'ajoutent au papier. Tous se sélectionnent, se déplacent et s'effacent comme 
 
 ## Les cotes
 
-Le groupe « Coter » a quatre outils. Chacun se termine par Espace, Échap revient d'un pas.
+Le groupe « Coter » a cinq outils. Chacun se termine par Espace, Échap revient d'un pas.
 
 - « Cote » : cliquer deux sommets d'une vue — un trait pointillé relie le premier au pointeur —,
   puis où poser la cote : horizontale, verticale ou alignée, selon le pointeur. Loin de tout
@@ -16,7 +16,14 @@ Le groupe « Coter » a quatre outils. Chacun se termine par Espace, Échap revi
   ![Une cote entre deux coins de la vue de face](../images/fr/annotate-01-linear.png)
 
 - « Rayon » et « Diamètre » : cliquer une arête circulaire vue de face, puis où poser la cote.
+  Ils prennent aussi un arrondi vu de côté, dans n'importe quelle vue : cliquer l'une de ses
+  arêtes droites, puis où poser la cote, au bout d'une ligne de repère.
 - « Angle » : cliquer deux arêtes droites, puis où poser l'arc.
+- « Chanfrein » : cliquer une arête d'un chanfrein, dans n'importe quelle vue, puis où poser la
+  cote, au bout d'une ligne de repère. Elle donne sa distance et son angle, « 10 × 45° » ; un
+  chanfrein à deux distances qui ne font pas un angle rond donne les deux, « 7 × 4 ».
+
+  ![Un arrondi et un chanfrein cotés, dans les vues de face et de dessus](../images/fr/annotate-08-blends.png)
 
 Une cote donne la vraie mesure, quelle que soit l'échelle de la vue, et suit le modèle quand il
 change. Dans une vue isométrique (ou d'une autre direction en biais), où le papier raccourcit

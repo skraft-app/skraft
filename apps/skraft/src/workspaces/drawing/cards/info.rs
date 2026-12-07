@@ -91,6 +91,7 @@ fn element_type(kind: &ElementKind) -> String {
             skraft_model::DimKind::Radius { diameter: false, .. } => t!("drawing.dim.radius"),
             skraft_model::DimKind::Radius { .. } => t!("drawing.dim.diameter"),
             skraft_model::DimKind::Angle { .. } => t!("drawing.dim.angle"),
+            skraft_model::DimKind::Chamfer { .. } => t!("drawing.dim.chamfer"),
         },
         ElementKind::Occurrence(_) => t!("panel.entity_info.type_occurrence"),
         _ => t!("panel.entity_info.type_image"),

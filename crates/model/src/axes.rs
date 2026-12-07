@@ -97,7 +97,7 @@ impl Document {
                                 anchor(a);
                                 anchor(b);
                             }
-                            DimKind::Radius { edge, .. } => anchor(edge),
+                            DimKind::Radius { edge, .. } | DimKind::Chamfer { edge, .. } => anchor(edge),
                         }
                     }
                     _ => {}

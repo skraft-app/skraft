@@ -31,7 +31,7 @@ pub struct DimShape {
     /// The value measured (model millimetres, or degrees), none for an orphan.
     pub value: Option<f64>,
     /// Where its handle is (docs/ui/drawing.md#handles): a linear one's line middle, a
-    /// radius's text point, an angle's arc middle.
+    /// radius's or a chamfer's text point, an angle's arc middle.
     pub grip: DVec2,
 }
 
@@ -258,6 +258,30 @@ fn angle_value(f: &Frame, sweep: f64, e1: DVec3, e2: DVec3) -> f64 {
     if f.oblique() { e1.dot(e2).clamp(-1.0, 1.0).acos() } else { sweep.abs() }.to_degrees()
 }
 
+/// A leader from text `at` millimetres of paper off point `q` (on the sheet) to it, its arrow on
+/// the point, the text along it, above (`s`'s text height); its handle the text's point.
+fn leader(s: &mut DimShape, q: DVec2, at: DVec2, k: f64) {
+    let dir = at.normalize_or(DVec2::X);
+    let text_at = q + at;
+    s.lines.push([text_at, q]);
+    s.arrows.push(arrow(q, -dir, k));
+    s.grip = text_at;
+    s.text_at = text_at + dir.perp() * (s.text_mm * 0.8);
+    s.text_angle = readable(dir.y.atan2(dir.x));
+}
+
+/// A chamfer's size as written (`len` a length's text): « 5 × 45° » — its longer leg and its
+/// angle to that face — when that angle is a whole number of degrees (equal legs on a square
+/// corner, a chamfer made by a distance and an angle), else its two legs, « 8 × 5 ».
+pub fn chamfer_text(c: &skraft_model::ChamferSize, len: impl Fn(f64) -> String) -> String {
+    let angle = c.angle().to_degrees();
+    if (angle - angle.round()).abs() < 1e-3 {
+        format!("{} × {}°", len(c.legs[1]), skraft_i18n::number(&format!("{}", angle.round())))
+    } else {
+        format!("{} × {}", len(c.legs[1]), len(c.legs[0]))
+    }
+}
+
 /// Dimension `dim` through view `r` (its subject's box centred at `centre`, in its frame), as
 /// the model is now.
 pub fn shape(doc: &Document, r: &Resolved<'_>, centre: DVec2, dim: &Dimension) -> DimShape {
@@ -315,6 +339,24 @@ pub fn shape(doc: &Document, r: &Resolved<'_>, centre: DVec2, dim: &Dimension) -
             s.text_angle = angle;
             s.value = Some(value);
             s.text = units.format(value);
+        }
+        DimKind::Radius { edge, diameter, at } if matches!(doc.find(r.subject, edge), Some(Found::Edge(EdgeShape::Line { .. }))) => {
+            // A cylinder's straight edge (a round seen across its axis): a leader to it.
+            let found = doc.find_cylinder(r.subject, edge);
+            let radius = found.map_or(0.0, |(radius, _)| radius);
+            let value = if *diameter { 2.0 * radius } else { radius };
+            let mark = if *diameter { "Ø" } else { "R" };
+            leader(&mut s, on_sheet(found.map_or(edge.at, |(_, q)| q)), *at, k);
+            s.value = found.map(|_| value);
+            s.text = format!("{mark} {}", units.format(value));
+            orphan |= found.is_none();
+        }
+        DimKind::Chamfer { edge, at } => {
+            let found = doc.find_chamfer(r.subject, edge);
+            leader(&mut s, on_sheet(found.map_or(edge.at, |(_, q)| q)), *at, k);
+            s.value = found.map(|(c, _)| c.legs[1]);
+            s.text = found.map_or_else(|| "?".into(), |(c, _)| chamfer_text(&c, |v| units.format(v)));
+            orphan |= found.is_none();
         }
         DimKind::Radius { edge, diameter, at } => {
             let circle = find(edge).and_then(|found| match found {
@@ -567,6 +609,20 @@ mod tests {
         let [tip, a, b] = arrow(DVec2::ZERO, DVec2::X, 1.0);
         assert_eq!(tip, DVec2::ZERO);
         assert!(a.x < 0.0 && b.x < 0.0 && (a.y + b.y).abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_chamfer_reads_by_its_angle_when_it_is_whole_else_by_its_legs() {
+        let len = |v: f64| format!("{}", (v * 100.0).round() / 100.0);
+        let square = std::f64::consts::FRAC_PI_2;
+        let text = |legs, corner| chamfer_text(&skraft_model::ChamferSize { legs, corner }, len);
+        assert_eq!(text([4.0, 4.0], square), "4 × 45°");
+        // A distance and an angle: 4 along the face, 30° to it.
+        assert_eq!(text([4.0 * 30f64.to_radians().tan(), 4.0], square), "4 × 30°");
+        // Two distances: 7 and 4.
+        assert_eq!(text([4.0, 7.0], square), "7 × 4");
+        // Equal on a corner of 100°: 40° to each face.
+        assert_eq!(text([5.0, 5.0], 100f64.to_radians()), "5 × 40°");
     }
 
     #[test]

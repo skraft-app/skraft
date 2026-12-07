@@ -292,7 +292,7 @@ pub(super) fn measure_of(g: &Grip) -> Option<Measure> {
         (ElementKind::Text { size, .. }, Handle::Size) => lengths(t!("drawing.vcb.height"), vec![*size]),
         (ElementKind::Dimension(dim), Handle::Dim) => match &dim.kind {
             DimKind::Linear { offset, .. } => lengths(t!("drawing.vcb.distance"), vec![*offset]),
-            DimKind::Radius { at, .. } => lengths(t!("drawing.vcb.distance"), vec![at.length()]),
+            DimKind::Radius { at, .. } | DimKind::Chamfer { at, .. } => lengths(t!("drawing.vcb.distance"), vec![at.length()]),
             DimKind::Angle { at, .. } => lengths(t!("drawing.vcb.radius"), vec![at.length()]),
         },
         _ => None,
@@ -388,6 +388,7 @@ pub(super) fn typed_kind(g: &Grip, text: &str, units: &skraft_model::Units) -> R
                     DimKind::Radius { edge: edge.clone(), diameter: *diameter, at: at.normalize_or(DVec2::X) * d.abs() }
                 }
                 DimKind::Angle { a, b, at } => DimKind::Angle { a: a.clone(), b: b.clone(), at: at.normalize_or(DVec2::X) * d.abs() },
+                DimKind::Chamfer { edge, at } => DimKind::Chamfer { edge: edge.clone(), at: at.normalize_or(DVec2::X) * d.abs() },
             };
             Ok(ElementKind::Dimension(skraft_model::Dimension { view: dim.view, kind, text: dim.text }))
         }

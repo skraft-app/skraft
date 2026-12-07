@@ -235,6 +235,7 @@ fn icon_of(el: &Element) -> ImageSource<'static> {
             DimKind::Radius { diameter: false, .. } => icons::DIM_RADIUS,
             DimKind::Radius { .. } => icons::DIM_DIAMETER,
             DimKind::Angle { .. } => icons::DIM_ANGLE,
+            DimKind::Chamfer { .. } => icons::DIM_CHAMFER,
         },
         ElementKind::Occurrence(_) => icons::COMPOSITION,
     }
@@ -258,6 +259,7 @@ fn name_of(d: &Drawing, el: &Element) -> String {
             DimKind::Radius { diameter: false, .. } => t!("drawing.dim.radius"),
             DimKind::Radius { .. } => t!("drawing.dim.diameter"),
             DimKind::Angle { .. } => t!("drawing.dim.angle"),
+            DimKind::Chamfer { .. } => t!("drawing.dim.chamfer"),
         },
         ElementKind::Occurrence(i) => d.composition(i.composition).map_or_else(String::new, |b| b.name.clone()),
     }
