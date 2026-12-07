@@ -88,6 +88,7 @@ const INFO_LABELS: &[&str] = &[
     "panel.entity_info.sheets",
     "panel.entity_info.text",
     "panel.entity_info.text_size",
+    "panel.entity_info.arrows",
     "panel.entity_info.value",
     "panel.entity_info.source",
     "panel.entity_info.view_frame",
