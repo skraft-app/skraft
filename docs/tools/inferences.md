@@ -64,17 +64,25 @@ record and left out (the mesher does not fill `seams`).
    (`OnGuideAndLine`, `OnGuideAndEdge`, `OnTwoGuides`, [Tape measure and guides](tape-measure.md)),
    edges of two solids (`OnTwoEdges`), an edge × a face (`OnEdgeAndFace`), a line × a face
    (`OnFaceAndLine`);
-4. on a line (`OnLine`: axes from `from` or from a tracked point, parallel / perpendicular to
-   an edge, tangent / radial to an arc, a guide line, an axis as drawn) or on a guide circle
-   (`OnGuide`);
+4. on a line of the scene (`OnLine` of a guide line, an axis as drawn, the tool's own line:
+   `LineKind::is_fixed`) or on a guide circle (`OnGuide`);
 5. on edge (`OnEdge`);
-6. on face (`OnFace`; projected exactly if the face is planar);
-7. fallback plane (`OnPlane`).
+6. on a line a point gives (`OnLine`: axes from `from` or from a tracked point, parallel /
+   perpendicular to an edge, tangent / radial to an arc);
+7. on face (`OnFace`; projected exactly if the face is planar);
+8. fallback plane (`OnPlane`).
 
 A lock comes before everything: the point stays on its line. Points of ranks 1–2, thirds and
 the crossings of fixed things can be tracked (`InferKind::is_trackable`), but for the middle of
-the tracked points; ranks 1–5 are features a tool takes as they are, even off its
+the tracked points; ranks 1–6 are features a tool takes as they are, even off its
 working plane (`is_feature`).
+
+**Why the edge before a point's lines:** an edge that runs through the start point or a
+tracked point is what the cursor follows; near that point, its axes pass within the aperture
+of the edge (along its whole length when they look alike on screen) and took the cursor off
+it. Aligned with the point *on* an edge stays offered: a line × an edge is a crossing (rank 3).
+The lines of the scene are drawn things, like the guide circles: they keep their rank above the
+edges.
 
 ## Occlusion
 

@@ -525,9 +525,10 @@ fn a_line_crossing_an_edge() {
     assert_eq!(i.point, DVec3::new(300.0, 50.0, 50.0));
     assert_eq!(i.line, Some((from, DVec3::X)));
     assert!(i.path.is_some());
-    // From lower down, the axis only passes under the edge (seen from above they overlap).
+    // From lower down, the axis only passes under the edge (seen from above they overlap):
+    // the edge hovered comes first.
     let i = at_from(&e, DVec3::new(302.0, 55.0, 50.0), DVec3::new(50.0, 50.0, 10.0), None, None);
-    assert_eq!(i.kind, InferKind::OnLine(LineKind::Axis(0)), "{i:?}");
+    assert_eq!(i.kind, InferKind::OnEdge, "{i:?}");
     // Locked on the green axis: the crossing with the wall's other top edge… none (parallel);
     // with the box's near edge, at y = -200.
     let i = at_from(&e, DVec3::new(303.0, -197.0, 50.0), DVec3::new(303.0, 50.0, 50.0), None, Some((DVec3::Y, LineKind::Axis(1))));
@@ -575,6 +576,38 @@ fn tracking(e: &Editor, p: DVec3, from: Option<DVec3>, tracked: &[DVec3]) -> Inf
         tool_points: &[],
     };
     infer(e.scene(), &e.camera, e.viewport_size(), px(e, p), &q).unwrap()
+}
+
+/// The edges through `t` (seen from above): one along the green axis, one 7° off the red axis.
+fn edges_through(t: DVec3) -> Editor {
+    use skraft_kernel::profile;
+    let mut e = top_editor(DVec3::ZERO);
+    let triangle = profile::polygon(&[DVec2::ZERO, DVec2::new(800.0, 100.0), DVec2::new(0.0, 300.0)]);
+    add(&mut e, Primitive::Prism { origin: t.with_z(0.0), profile: triangle, height: t.z });
+    e
+}
+
+#[test]
+fn an_edge_hovered_beats_a_point_s_axes() {
+    let t = DVec3::new(0.0, 0.0, 50.0);
+    let e = edges_through(t);
+    // Along the oblique edge, near the corner, where its red axis is still within the aperture.
+    let oblique = DVec3::new(120.0, 15.0, 50.0);
+    // Along the edge that runs on its green axis: the edge, not the axis.
+    let along = DVec3::new(0.0, 60.0, 50.0);
+    for p in [oblique, along] {
+        // The corner tracked.
+        let i = tracking(&e, p, None, &[t]);
+        assert_eq!(i.kind, InferKind::OnEdge, "{p}: {i:?}");
+        assert!(near(i.point, p), "{}", i.point);
+        // The corner as the start point.
+        let i = at_from(&e, p, t, None, None);
+        assert_eq!(i.kind, InferKind::OnEdge, "{p}: {i:?}");
+        assert!(near(i.point, p), "{}", i.point);
+    }
+    // Off the edge, the axis again.
+    let i = tracking(&e, DVec3::new(300.0, -4.0, 50.0), None, &[t]);
+    assert_eq!(i.kind, InferKind::OnLine(LineKind::TrackedAxis(0)), "{i:?}");
 }
 
 #[test]

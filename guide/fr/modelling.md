@@ -117,6 +117,32 @@ exemplaires de pièces, ou d'autres modules ; il se déplace et se copie comme u
 ses copies restent liées de la même façon. Double-cliquer un module permet d'y entrer pour
 travailler sur ses pièces ; « Dégrouper » le défait.
 
+## Points et alignements
+
+Quand un outil attend un point, le pointeur s'accroche à ce qu'il survole, et une bulle dit à
+quoi : « Extrémité » sur un sommet, « Milieu » ou « Tiers » sur une arête, « Centre » d'un
+cercle, « Sur l'arête », « Sur la face ». Un point passe avant une arête, une arête avant une
+face.
+
+Depuis le point de départ d'un outil, le pointeur suit aussi les axes rouge, vert et bleu : un
+pointillé de la couleur de l'axe le montre, avec « Sur l'axe rouge ».
+
+**Points suivis.** Laisser le pointeur une demi-seconde sur un sommet, un milieu ou un centre,
+sans cliquer : le point est **suivi**, entouré d'un anneau violet. En s'éloignant, le pointeur
+s'aligne sur lui le long des axes, « Depuis le point, sur l'axe vert » : pratique pour poser un
+coin à l'aplomb d'un autre sans le toucher. Deux points restent suivis à la fois, les plus
+récents ; entre eux, un petit point violet marque le « Milieu des points suivis ». Ils
+disparaissent avec Échap, au changement d'outil et à chaque opération faite.
+
+**L'arête survolée passe avant les axes.** En glissant le long d'une arête qui part du point de
+départ ou d'un point suivi, le pointeur reste « Sur l'arête » : il ne saute pas sur un axe qui
+passe tout près. Là où l'axe d'un point suivi croise une autre arête, le pointeur s'arrête sur
+le croisement : sur l'arête, et aligné sur le point.
+
+**Bloquer une direction.** Pendant qu'une ligne est proposée, maintenir Maj la garde : le
+pointeur ne la quitte plus, même en survolant autre chose. Les flèches bloquent un axe : → le
+rouge, ← le vert, ↑ le bleu ; ↓ libère.
+
 ## Pas d'historique, mais rien n'est figé
 
 Chaque opération s'applique tout de suite : il n'y a pas d'arbre de construction à rejouer,
@@ -130,3 +156,5 @@ solides, leur forme et leur place. « Annuler » revient en arrière pas à pas.
 - Une pièce est faite de **solides** : des bruts qui ajoutent, des usinages qui enlèvent ; on
   l'ouvre d'un double-clic pour les modifier.
 - Les **modules** regroupent des pièces, et se copient comme elles.
+- Le pointeur s'accroche aux points et aux arêtes, et s'aligne sur les **points suivis** :
+  ceux qu'on a survolés une demi-seconde.
