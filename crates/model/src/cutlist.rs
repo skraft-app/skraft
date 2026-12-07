@@ -59,8 +59,8 @@ pub fn letter(mut n: usize) -> String {
 }
 
 /// The rows of `doc`: one per part made and component bought it counts
-/// ([`Document::listed`]), in the order they are first placed. Hidden occurrences count: they
-/// are in the model. `bounds`: a shape's box in its part's axes.
+/// ([`Document::listed`]), in the order they are first placed; hidden occurrences left out.
+/// `bounds`: a shape's box in its part's axes.
 pub fn rows(doc: &Document, bounds: impl Fn(&Arc<Solid>) -> Option<(DVec3, DVec3)>) -> Vec<Row> {
     let mut out: Vec<Row> = Vec::new();
     let mut index: FastMap<Id, usize> = FastMap::default();
@@ -342,6 +342,39 @@ mod tests {
         assert_eq!(rows[1].quantity(), 1);
         assert_eq!(rows[1].dims, Some([50.0, 50.0, 700.0]));
         let _ = part_row(&rows, &shelf.name);
+    }
+
+    #[test]
+    fn hidden_occurrences_are_left_out_with_what_they_hold() {
+        let mut h = History::new(Document::new());
+        let root = h.document().root();
+        let add = |h: &mut History, at: DVec3| {
+            let primitive = Primitive::Box { origin: at, size: DVec3::new(18.0, 600.0, 400.0) };
+            let op = Operation::AddPrimitive { context: root, primitive, placement: glam::DAffine3::IDENTITY, material: None };
+            h.apply(op).unwrap().created[0]
+        };
+        let a = add(&mut h, DVec3::ZERO);
+        let b = add(&mut h, DVec3::X * 100.0);
+        let shelf = h.document().module(root).unwrap().occurrence(a).unwrap().component;
+        let copy = h
+            .apply(Operation::Duplicate {
+                context: root,
+                entities: vec![a],
+                transform: glam::DAffine3::from_translation(DVec3::Y * 1000.0),
+            })
+            .unwrap()
+            .created[0];
+        let count = |h: &History| rows(h.document(), |s| s.vertex_bounds()).iter().map(|r| r.quantity()).sum::<usize>();
+        assert_eq!(count(&h), 3);
+        h.apply(Operation::SetHidden { context: root, entities: vec![copy], hidden: true }).unwrap();
+        let rows_now = rows(h.document(), |s| s.vertex_bounds());
+        assert_eq!(rows_now.iter().find(|r| r.component == shelf).unwrap().quantity(), 1, "the hidden copy left out");
+        // A module hidden: its parts with it.
+        let group = h.apply(Operation::Group { context: root, entities: vec![a, b], name: None }).unwrap().created[0];
+        h.apply(Operation::SetHidden { context: root, entities: vec![group], hidden: true }).unwrap();
+        assert_eq!(count(&h), 0, "{:?}", rows(h.document(), |s| s.vertex_bounds()));
+        h.apply(Operation::ShowAll).unwrap();
+        assert_eq!(count(&h), 3);
     }
 
     #[test]

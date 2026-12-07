@@ -21,8 +21,10 @@ placed, in which material, of which size, how many.
 - **One row per component** so reached: its occurrences, at any depth. Its material is the
   part's (`Part::material`, what it is made of, not its finish: two copies in two materials
   are two parts); a component bought has none (« — »): what identifies it (a reference, a
-  supplier, a price) comes later. Hidden occurrences count: they are in the model. Components
-  not placed are not listed.
+  supplier, a price) comes later. **Hidden occurrences are left out**, with all they hold
+  (`Document::listed`), the cutting diagrams with them; « Voir les éléments masqués » changes
+  nothing here. **Why:** OpenCutList's rule, where hiding sets a variant or a jig aside.
+  Components not placed are not listed.
 - **Columns**: name (the part's), material (« Matériau »; « Aucune » when none), length, width, thickness —
   the box of the part's final B-rep along its red, green and blue axes (the scene's
   exact bounds, else the shape's vertices; « — » while the kernel computes it), a module's

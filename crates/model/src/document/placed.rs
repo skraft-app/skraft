@@ -120,14 +120,15 @@ impl Document {
 
     /// What the parts list counts (docs/ui/parts-list.md#rows), in the model's order: each
     /// occurrence of a part made, and of a component bought, part or module, not gone through;
-    /// nothing of an existing one. Hidden occurrences count: they are in the model.
+    /// nothing of an existing one. A hidden occurrence is left out, with all it holds, as
+    /// OpenCutList leaves out what is hidden.
     pub fn listed(&self) -> Vec<Listed> {
         fn walk(doc: &Document, module: Id, path: &mut Vec<Id>, out: &mut Vec<Listed>) {
             let Ok(a) = doc.module(module) else { return };
             if path.len() > MAX_DEPTH {
                 return;
             }
-            for o in &a.occurrences {
+            for o in a.occurrences.iter().filter(|o| !o.hidden) {
                 let Ok(c) = doc.component(o.component) else { continue };
                 match (c.source, &c.kind) {
                     (Source::Existing, _) => {}

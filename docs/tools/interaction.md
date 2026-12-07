@@ -95,8 +95,8 @@ component: a leg of four is hidden alone; an occurrence inside a module is hidde
 occurrence of the module (its definition is shared).
 
 - A hidden occurrence, and everything under it, is neither drawn, picked (click or
-  rectangle), inferred on, framed by zoom extents nor taken by select all; its guides go with
-  it; the navigator greys its row and those below, and hovering them there marks nothing.
+  rectangle), inferred on, framed by zoom extents nor taken by select all, nor counted in the
+  [parts list](../ui/parts-list.md); its guides go with it; the navigator greys its row and those below, and hovering them there marks nothing.
   Hiding it takes it out of the selection, with what is selected under it at any depth
   (« Parts »); the navigator still selects it (its selection mark then shows where it is).
 - **What is being edited shows**: the occurrences hidden along the active path (the
