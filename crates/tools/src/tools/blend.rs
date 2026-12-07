@@ -70,11 +70,9 @@ pub const SIZE_OPTION: &str = "size";
 /// The size a round or a chamfer starts with (mm).
 const SIZE: f64 = 2.0;
 
-/// The section option (saved per tool): a round's circular or continuous, a chamfer's equal,
-/// by two distances or by a distance and an angle (docs/tools/rounds.md#the-section).
+/// The section option of a chamfer (saved per tool): equal, by two distances or by a distance
+/// and an angle (docs/tools/rounds.md#the-section). A round has none: circular.
 pub const SECTION_OPTION: &str = "section";
-pub const CIRCULAR: &str = "circular";
-pub const CONTINUOUS: &str = "continuous";
 pub const EQUAL: &str = "equal";
 pub const DISTANCES: &str = "distances";
 pub const ANGLE: &str = "angle";
@@ -95,14 +93,12 @@ pub const ANGLE_OPTION: &str = "angle";
 const SECOND: f64 = 4.0;
 const ANGLE_DEGREES: f64 = 30.0;
 
-/// The choice's value of `section`.
-fn section_value(section: Section, blend: Blend) -> &'static str {
-    match (section, blend) {
-        (Section::Continuous, _) => CONTINUOUS,
-        (Section::Distances(_), _) => DISTANCES,
-        (Section::Angle(_), _) => ANGLE,
-        (Section::Plain, Blend::Round) => CIRCULAR,
-        (Section::Plain, Blend::Chamfer) => EQUAL,
+/// The choice's value of a chamfer's `section`.
+fn section_value(section: Section) -> &'static str {
+    match section {
+        Section::Distances(_) => DISTANCES,
+        Section::Angle(_) => ANGLE,
+        Section::Plain => EQUAL,
     }
 }
 
@@ -187,7 +183,6 @@ impl BlendTool {
         let second = Some(cx.length(SECOND_OPTION)).filter(|v| *v > 0.0).unwrap_or(SECOND);
         let angle = Some(cx.angle(ANGLE_OPTION)).filter(|v| *v > 0.0 && *v < 180.0).unwrap_or(ANGLE_DEGREES);
         match (self.blend, cx.choice(SECTION_OPTION)) {
-            (Blend::Round, Some(CONTINUOUS)) => Section::Continuous,
             (Blend::Chamfer, Some(DISTANCES)) => Section::Distances(second),
             (Blend::Chamfer, Some(ANGLE)) => Section::Angle(angle.to_radians()),
             _ => Section::Plain,
@@ -308,7 +303,6 @@ impl BlendTool {
     /// The section `value` (a choice's) makes with the second distance and angle shown.
     fn section_of(&self, value: &str) -> Section {
         match (self.blend, value) {
-            (Blend::Round, CONTINUOUS) => Section::Continuous,
             (Blend::Chamfer, DISTANCES) => Section::Distances(self.second),
             (Blend::Chamfer, ANGLE) => Section::Angle(self.angle.to_radians()),
             _ => Section::Plain,
@@ -691,22 +685,16 @@ impl Tool for BlendTool {
             (Blend::Chamfer, _) => (t!("tool.chamfer.vcb"), t!("tool.chamfer.option.size_tip")),
         };
         let choice = |value: &'static str, label: String, tip: String| OptionChoice { value, label, tip, icon: None };
-        let choices = match self.blend {
-            Blend::Round => vec![
-                choice(CIRCULAR, t!("tool.blend.section.circular"), t!("tool.blend.section.circular_tip")),
-                choice(CONTINUOUS, t!("tool.blend.section.continuous"), t!("tool.blend.section.continuous_tip")),
-            ],
-            Blend::Chamfer => vec![
-                choice(EQUAL, t!("tool.blend.section.equal"), t!("tool.blend.section.equal_tip")),
-                choice(DISTANCES, t!("tool.blend.section.distances"), t!("tool.blend.section.distances_tip")),
-                choice(ANGLE, t!("tool.blend.section.angle"), t!("tool.blend.section.angle_tip")),
-            ],
-        };
+        let choices = vec![
+            choice(EQUAL, t!("tool.blend.section.equal"), t!("tool.blend.section.equal_tip")),
+            choice(DISTANCES, t!("tool.blend.section.distances"), t!("tool.blend.section.distances_tip")),
+            choice(ANGLE, t!("tool.blend.section.angle"), t!("tool.blend.section.angle_tip")),
+        ];
         let section_option = ToolOption {
             key: SECTION_OPTION,
             label: t!("tool.blend.section.label"),
             tip: t!("tool.blend.section.tip"),
-            value: OptionValue::Choice(section_value(section, self.blend).to_owned()),
+            value: OptionValue::Choice(section_value(section).to_owned()),
             choices,
             saved,
             icon: None,
@@ -714,7 +702,11 @@ impl Tool for BlendTool {
         };
         let option = |key, label, tip, value| ToolOption { key, label, tip, value, choices: Vec::new(), saved, icon: None, swatch: None };
         // The profile first: it decides the fields after it.
-        let mut out = vec![section_option, option(SIZE_OPTION, label, tip, OptionValue::Length(size))];
+        let size = option(SIZE_OPTION, label, tip, OptionValue::Length(size));
+        let mut out = match self.blend {
+            Blend::Round => vec![size],
+            Blend::Chamfer => vec![section_option, size],
+        };
         match section {
             Section::Distances(d) => out.push(option(
                 SECOND_OPTION,

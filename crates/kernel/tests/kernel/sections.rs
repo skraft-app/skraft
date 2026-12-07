@@ -1,5 +1,5 @@
-//! A blend's section beyond its kind and size (docs/tools/rounds.md#the-section): the round
-//! curvature-continuous (on the circular one's rails, taking off its area), the chamfer by two distances or by a distance and an angle, its first
+//! A blend's section beyond its kind and size (docs/tools/rounds.md#the-section): the chamfer by
+//! two distances or by a distance and an angle, its first
 //! distance along the side the tool gives — a face pointed at, its name's side kept, or the one
 //! of an edge picked next to it.
 
@@ -125,21 +125,6 @@ fn edges_picked_again_keep_their_side() {
     let op = NodeOp::blend_with(Blend::Chamfer, 2.0, Section::Distances(5.0), edges);
     let (s, _) = node(op, vec![FRONT], vec![Side::default()]).unwrap();
     assert!(vertex_at(&s, [0.0, 0.0, T - 2.0]), "front first kept");
-}
-
-#[test]
-fn a_continuous_round_takes_off_the_circular_one_s_area() {
-    let round = |section| node(NodeOp::blend_with(Blend::Round, 5.0, section, Vec::new()), vec![FRONT], Vec::new()).unwrap().0;
-    let (circular, continuous) = (round(Section::Plain), round(Section::Continuous));
-    let (a, b) = (volume(&circular), volume(&continuous));
-    // The same area taken off.
-    assert!((a - b).abs() < 1e-6 * (L * W * T - a), "circular {a}, continuous {b}");
-    // On the same rails (its curvature nought there, it runs nearer the faces, then nearer the
-    // edge): no cylinder, the kernel's blend surface.
-    let kinds = |s: &Solid| -> Vec<String> { s.record().faces.iter().map(|f| format!("{:?}", f.surface)).collect() };
-    assert!(vertex_at(&continuous, [0.0, 5.0, T]) && vertex_at(&continuous, [0.0, 0.0, T - 5.0]), "the circle's rails");
-    assert!(kinds(&circular).iter().any(|k| k.starts_with("Cylinder")), "{:?}", kinds(&circular));
-    assert!(!kinds(&continuous).iter().any(|k| k.starts_with("Cylinder")), "{:?}", kinds(&continuous));
 }
 
 #[test]

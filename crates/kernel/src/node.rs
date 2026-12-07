@@ -418,15 +418,14 @@ fn apply_blend(
     if edges.is_empty() {
         return Ok((std::mem::take(&mut *body.kernel()), taken, Some(NodeRefusal::NoEdge)));
     }
-    let kind = match (op.kind, op.section) {
-        (Blend::Round, Section::Continuous) => solidcore_ops::blend::Blend::Curvature,
-        (Blend::Round, _) => solidcore_ops::blend::Blend::Round,
-        (Blend::Chamfer, _) => solidcore_ops::blend::Blend::Chamfer,
+    let kind = match op.kind {
+        Blend::Round => solidcore_ops::blend::Blend::Round,
+        Blend::Chamfer => solidcore_ops::blend::Blend::Chamfer,
     };
     let second = match op.section {
         Section::Distances(d) => Some(ChamferSecond::Distance(d)),
         Section::Angle(a) => Some(ChamferSecond::Angle(a)),
-        Section::Plain | Section::Continuous => None,
+        Section::Plain => None,
     };
     let made = match second {
         // Measured from a side: each edge's first face, by the side of its name.

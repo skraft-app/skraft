@@ -590,47 +590,44 @@ fn body_info(ui: &mut egui::Ui, editor: &Editor, part: Id, p: &skraft_model::Par
                 let id = ui.make_persistent_id((key.to_owned(), b.id));
                 ui.vertical(|ui| framed_field(ui, id, shown, exact, f)).inner
             };
-            // Its section first, which decides the fields after it: a round's circular or
-            // continuous, a chamfer's equal, by two distances, or by a distance and an angle.
-            field_label(ui, t!("tool.blend.section.label"));
-            let second = match op.section {
-                Section::Distances(d) => d,
-                _ => op.size,
-            };
-            let angle = match op.section {
-                Section::Angle(a) => a,
-                _ => std::f64::consts::FRAC_PI_4,
-            };
-            let sections = match op.kind {
-                Blend::Round => vec![
-                    (Section::Plain, t!("tool.blend.section.circular"), t!("tool.blend.section.circular_tip")),
-                    (Section::Continuous, t!("tool.blend.section.continuous"), t!("tool.blend.section.continuous_tip")),
-                ],
-                Blend::Chamfer => vec![
+            // A chamfer's section first, which decides the fields after it: equal, by two
+            // distances, or by a distance and an angle (a round's is circular).
+            if op.kind == Blend::Chamfer {
+                field_label(ui, t!("tool.blend.section.label"));
+                let second = match op.section {
+                    Section::Distances(d) => d,
+                    _ => op.size,
+                };
+                let angle = match op.section {
+                    Section::Angle(a) => a,
+                    _ => std::f64::consts::FRAC_PI_4,
+                };
+                let sections = [
                     (Section::Plain, t!("tool.blend.section.equal"), t!("tool.blend.section.equal_tip")),
                     (Section::Distances(second), t!("tool.blend.section.distances"), t!("tool.blend.section.distances_tip")),
                     (Section::Angle(angle), t!("tool.blend.section.angle"), t!("tool.blend.section.angle_tip")),
-                ],
-            };
-            let same = |a: Section, b: Section| std::mem::discriminant(&a) == std::mem::discriminant(&b);
-            let shown = sections.iter().find(|(x, ..)| same(*x, op.section)).map_or(String::new(), |(_, l, _)| l.clone());
-            let mut picked = None;
-            ui.vertical(|ui| {
-                let response = crate::kit::widgets::ChoiceList::new(("info_blend_section", b.id), shown).width(field).show(ui, |list| {
-                    for (x, label, tip) in &sections {
-                        if list.option(same(*x, op.section), true, label, tip) && !same(*x, op.section) {
-                            picked = Some(*x);
-                        }
-                    }
+                ];
+                let same = |a: Section, b: Section| std::mem::discriminant(&a) == std::mem::discriminant(&b);
+                let shown = sections.iter().find(|(x, ..)| same(*x, op.section)).map_or(String::new(), |(_, l, _)| l.clone());
+                let mut picked = None;
+                ui.vertical(|ui| {
+                    let response =
+                        crate::kit::widgets::ChoiceList::new(("info_blend_section", b.id), shown).width(field).show(ui, |list| {
+                            for (x, label, tip) in &sections {
+                                if list.option(same(*x, op.section), true, label, tip) && !same(*x, op.section) {
+                                    picked = Some(*x);
+                                }
+                            }
+                        });
+                    crate::kit::handles::publish(|| "info:blend_section".to_owned(), response.rect);
                 });
-                crate::kit::handles::publish(|| "info:blend_section".to_owned(), response.rect);
-            });
-            if let Some(section) = picked
-                && let Some(a) = set(op.size, section)
-            {
-                actions.push(a);
+                if let Some(section) = picked
+                    && let Some(a) = set(op.size, section)
+                {
+                    actions.push(a);
+                }
+                ui.end_row();
             }
-            ui.end_row();
             field_label(ui, label);
             let shown = units.format(op.size);
             let exact = format!("{}{}", units.exact_number(op.size), units.suffix());
