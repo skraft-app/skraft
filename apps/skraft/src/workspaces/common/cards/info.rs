@@ -36,55 +36,67 @@ pub(crate) const INFO_SPACING: egui::Vec2 = egui::vec2(8.0, 6.0);
 /// of the frame before: sized by its own labels, the column took another entity's width for one
 /// frame when the selection changed kind (or a row came or went), the values sliding sideways.
 pub(crate) fn info_label_width(ui: &egui::Ui) -> f32 {
-    const LABELS: &[&str] = &[
-        "panel.entity_info.type",
-        "panel.entity_info.name",
-        "panel.entity_info.occurrence",
-        "panel.entity_info.material",
-        "panel.entity_info.finish",
-        "panel.entity_info.materials",
-        "panel.entity_info.dimensions",
-        "panel.entity_info.position",
-        "panel.entity_info.parts",
-        "panel.entity_info.modules",
-        "panel.entity_info.shape",
-        "panel.entity_info.body",
-        "panel.entity_info.corners",
-        "panel.entity_info.role",
-        "panel.entity_info.linked_to",
-        "panel.entity_info.imprint_around",
-        "panel.entity_info.imprint_deep",
-        "panel.entity_info.state",
-        "panel.entity_info.copies",
-        "tool.round.vcb",
-        "tool.chamfer.vcb",
-        "panel.entity_info.subject",
-        "panel.entity_info.direction",
-        "panel.entity_info.scale",
-        "panel.entity_info.style",
-        "panel.entity_info.projected_from",
-        "panel.entity_info.paper",
-        "panel.entity_info.orientation",
-        "panel.entity_info.projection",
-        "panel.entity_info.grid",
-        "panel.entity_info.anchor",
-        "panel.entity_info.rotation",
-        "panel.entity_info.border",
-        "panel.entity_info.margin",
-        "panel.entity_info.border_width",
-        "panel.entity_info.sheets",
-        "panel.entity_info.text",
-        "panel.entity_info.text_size",
-        "panel.entity_info.value",
-    ];
     let font = egui::TextStyle::Body.resolve(ui.style());
     let painter = ui.painter();
-    LABELS
+    INFO_LABELS
         .iter()
         .map(|key| painter.layout_no_wrap(skraft_i18n::translate(key, &[]), font.clone(), egui::Color32::PLACEHOLDER).size().x)
         .fold(0.0, f32::max)
         .ceil()
 }
+
+/// Every label of an entity info's label column, whatever the card. One missing, and longer
+/// than these in a language, widens its column past [`info_label_width`]: the fields, sized by
+/// [`info_field_width`], then overflow the card whatever its width (a test reads the cards).
+const INFO_LABELS: &[&str] = &[
+    "panel.entity_info.type",
+    "panel.entity_info.name",
+    "panel.entity_info.occurrence",
+    "panel.entity_info.material",
+    "panel.entity_info.finish",
+    "panel.entity_info.materials",
+    "panel.entity_info.dimensions",
+    "panel.entity_info.position",
+    "panel.entity_info.parts",
+    "panel.entity_info.modules",
+    "panel.entity_info.shape",
+    "panel.entity_info.body",
+    "panel.entity_info.corners",
+    "panel.entity_info.role",
+    "panel.entity_info.linked_to",
+    "panel.entity_info.imprint_around",
+    "panel.entity_info.imprint_deep",
+    "panel.entity_info.state",
+    "panel.entity_info.copies",
+    "tool.round.vcb",
+    "tool.chamfer.vcb",
+    "panel.entity_info.subject",
+    "panel.entity_info.direction",
+    "panel.entity_info.scale",
+    "panel.entity_info.style",
+    "panel.entity_info.projected_from",
+    "panel.entity_info.paper",
+    "panel.entity_info.orientation",
+    "panel.entity_info.projection",
+    "panel.entity_info.grid",
+    "panel.entity_info.anchor",
+    "panel.entity_info.rotation",
+    "panel.entity_info.border",
+    "panel.entity_info.margin",
+    "panel.entity_info.border_width",
+    "panel.entity_info.sheets",
+    "panel.entity_info.text",
+    "panel.entity_info.text_size",
+    "panel.entity_info.value",
+    "panel.entity_info.source",
+    "panel.entity_info.view_frame",
+    "panel.entity_info.view_dimensions",
+    "panel.entity_info.view_transparent",
+    "panel.entity_info.dim_text",
+    "panel.materials.kind_label",
+    "panel.materials.color",
+    "panel.materials.look",
+];
 
 /// An entity info's grid: label and value columns, the labels' as wide whatever the entity
 /// ([`info_label_width`]; the value column is always wider).
@@ -637,4 +649,59 @@ fn body_info(ui: &mut egui::Ui, editor: &Editor, part: Id, p: &skraft_model::Par
     let doc = editor.document();
     props::section(ui, doc, &PropTarget::BodyDef { part, def: def.id }, t!("panel.properties.title"), actions);
     props::section(ui, doc, &PropTarget::Body { part, body: b.id }, t!("panel.properties.occurrence_title"), actions);
+}
+
+#[cfg(test)]
+mod tests {
+    /// The cards drawing an entity info's grid.
+    const CARDS: &[&str] = &["workspaces/common/cards/info.rs", "workspaces/common/cards/material.rs", "workspaces/drawing/cards/info.rs"];
+
+    /// The keys a card's code gives its label column: `field_label` and `typed_row` rows, and
+    /// the entity info's plain `ui.label` ones but its `type_*` (the values of the « Type » row).
+    /// A label passed through a variable is not seen, nor a text with arguments (a message).
+    fn labels(src: &str) -> Vec<String> {
+        let mut keys = Vec::new();
+        // Split at the macro's `!`: whole, the i18n test would take them for calls.
+        let starts =
+            [concat!("field_label(ui, t", "!(\""), concat!("typed_row(ui, t", "!(\""), concat!("ui.label(t", "!(\"panel.entity_info.")];
+        for start in starts {
+            for (i, _) in src.match_indices(start) {
+                let rest = &src[i + start.len()..];
+                let end = rest.find('"').unwrap();
+                // A text with arguments (« Editing {name} ») is a message, not a label.
+                if !rest[end..].starts_with("\")") {
+                    continue;
+                }
+                let key = &rest[..end];
+                let key = if start.starts_with("ui.label") { format!("panel.entity_info.{key}") } else { key.to_owned() };
+                if !key.starts_with("panel.entity_info.type_") {
+                    keys.push(key);
+                }
+            }
+        }
+        keys
+    }
+
+    #[test]
+    fn every_info_label_sizes_the_label_column() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut missing = Vec::new();
+        let mut seen = 0;
+        for card in CARDS {
+            let src = std::fs::read_to_string(root.join(card)).unwrap();
+            for key in labels(&src) {
+                seen += 1;
+                if !super::INFO_LABELS.contains(&key.as_str()) {
+                    missing.push(format!("{card}: {key}"));
+                }
+            }
+        }
+        assert!(seen > 30, "the cards' labels were not read ({seen})");
+        assert!(
+            missing.is_empty(),
+            "An entity info's label not in INFO_LABELS widens its column, the fields overflowing the card: \
+             add it there.\n{}",
+            missing.join("\n")
+        );
+    }
 }
