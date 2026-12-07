@@ -1244,6 +1244,335 @@
   {
    "shot": "annotate-07-iso",
    "around": "sheet_paper:24"
+  },
+  {
+   "call": "app.workspace",
+   "params": {
+    "id": "modelling"
+   },
+   "window": true,
+   "note": "Back to the model: the block's top front edge rounded 10, its back right edge chamfered 10; the dimensions already made follow."
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "context.select",
+   "params": {
+    "ids": []
+   }
+  },
+  {
+   "call": "tool.input",
+   "params": {
+    "inputs": [
+     {
+      "tool": "round"
+     },
+     {
+      "click": {
+       "at": [
+        80,
+        0,
+        60
+       ]
+      }
+     },
+     {
+      "vcb": "10"
+     },
+     {
+      "key": {
+       "name": "enter"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   }
+  },
+  {
+   "call": "tool.input",
+   "params": {
+    "inputs": [
+     {
+      "tool": "chamfer"
+     },
+     {
+      "click": {
+       "at": [
+        160,
+        100,
+        30
+       ]
+      }
+     },
+     {
+      "vcb": "10"
+     },
+     {
+      "key": {
+       "name": "enter"
+      }
+     },
+     {
+      "tool": "select"
+     }
+    ]
+   }
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   }
+  },
+  {
+   "call": "model.geometry",
+   "params": {
+    "volume": false
+   },
+   "expect": {
+    "/parts/0/bodies/0/nature": "chamfer",
+    "/parts/0/bodies/0/node/refused": null
+   }
+  },
+  {
+   "call": "app.workspace",
+   "params": {
+    "id": "drawing"
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "handle": "navigator:sheet:9"
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "app.run",
+   "params": {
+    "id": "drawing.dim_radius"
+   },
+   "window": true,
+   "note": "« Rayon » on the round's line in the front view, « Chanfrein » on the chamfer in the top view."
+  },
+  {
+   "call": "ui.move",
+   "params": {
+    "where": {
+     "paper": [
+      90,
+      150
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "paper": [
+      90,
+      150
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "ui.move",
+   "params": {
+    "where": {
+     "paper": [
+      100,
+      162
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "paper": [
+      100,
+      162
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "ui.key",
+   "params": {
+    "key": "Space"
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "app.run",
+   "params": {
+    "id": "drawing.dim_chamfer"
+   },
+   "window": true
+  },
+  {
+   "call": "ui.move",
+   "params": {
+    "where": {
+     "paper": [
+      127.5,
+      92.5
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "paper": [
+      127.5,
+      92.5
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "ui.move",
+   "params": {
+    "where": {
+     "paper": [
+      140,
+      102
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "paper": [
+      140,
+      102
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "ui.key",
+   "params": {
+    "key": "Space"
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "paper": [
+      280,
+      100
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "model.document",
+   "expect": {
+    "/file/document/drawing/presentations/0/sheets/0/elements/9/kind/dimension/kind/radius/diameter": false,
+    "/file/document/drawing/presentations/0/sheets/0/elements/10/kind/dimension/kind/chamfer/edge/entity": "edge",
+    "/file/document/drawing/presentations/0/sheets/0/elements/3/kind/dimension/kind/linear/orient": "horizontal"
+   },
+   "window": true
+  },
+  {
+   "shot": "annotate-08-blends",
+   "around": "sheet_paper:9"
   }
  ]
 }

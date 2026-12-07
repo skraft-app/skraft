@@ -90,4 +90,5 @@ tapée, Échap la remet.
 ## Voir aussi
 
 - [Arrondir](round.md) : arrondir l'arête plutôt que la couper.
+- [Coter et annoter une feuille](annotate.md) : coter un chanfrein.
 - [Le principe de modélisation](modelling.md) : les solides d'une pièce.

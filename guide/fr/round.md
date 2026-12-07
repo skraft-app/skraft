@@ -65,4 +65,5 @@ Tab passe d'un profil à l'autre.
 ## Voir aussi
 
 - [Chanfreiner](chamfer.md) : couper l'arête en biais plutôt que l'arrondir.
+- [Coter et annoter une feuille](annotate.md) : coter le rayon d'un arrondi.
 - [Le principe de modélisation](modelling.md) : les solides d'une pièce.
