@@ -911,51 +911,58 @@ pub fn rounded(p: &[Corner]) -> Vec<Corner> {
     cleaned(&out)
 }
 
-/// `p` with each arc tangent to two straight sides that are not parallel — a fillet, however it
-/// was drawn — made the radius of the sharp corner where those sides meet (docs/tools/prism.md: a fillet
-/// is a radius). [`rounded`] gives the same outline back.
+/// `p` with each arc tangent at both ends — a fillet, however it was drawn — made the radius
+/// of the sharp corner where its end tangents meet (docs/tools/prism.md: a fillet is a radius;
+/// docs/decisions/0076-profiles-as-corners-with-radii.md). Its neighbours may be straight
+/// sides or other such arcs: a chain of tangent arcs (an S, an ogee) becomes a zigzag of
+/// corners with radii, the control side between two of them their common tangent. Left as
+/// they are: an arc tangent to nothing or to a free arc (a fillet's sides are straight), a half
+/// circle or more (a slot's end, a disc). [`rounded`] gives the same outline back.
 pub fn recognized(p: &[Corner]) -> Vec<Corner> {
-    let mut out = cleaned(p);
-    'search: loop {
-        let n = out.len();
-        if n < 4 {
-            return out;
-        }
-        for i in 0..n {
-            let (before, next) = ((i + n - 1) % n, (i + 1) % n);
-            if out[i].straight() || !out[before].straight() || !out[next].straight() {
-                continue;
-            }
-            let Side::Arc { a, b, r, sweep, .. } = Side::new(out[i].p, out[next].p, out[i].bulge) else { continue };
-            if sweep.abs() >= PI - 1e-9 {
-                continue;
-            }
-            let (Some(u_in), Some(u_out)) = ((a - out[before].p).try_normalize(), (out[(i + 2) % n].p - b).try_normalize()) else {
-                continue;
-            };
-            let (t_a, t_b) = Side::new(a, b, out[i].bulge).tangents();
-            // Tangent at both ends: the sides run on along the arc's tangents.
-            if t_a.dot(u_in) < 1.0 - 1e-9 || t_b.dot(u_out) < 1.0 - 1e-9 {
-                continue;
-            }
-            let det = u_in.perp_dot(u_out);
-            if det.abs() < 1e-9 {
-                continue;
-            }
-            // Where the two sides meet: along the side in, beyond the arc's start.
-            let q = a + u_in * ((b - a).perp_dot(u_out) / det);
-            // The fillet of that corner gives the arc back.
-            let t = r * (sweep.abs() / 2.0).tan();
-            if (q - u_in * t).distance(a) > SAME * (1.0 + r) || (q + u_out * t).distance(b) > SAME * (1.0 + r) {
-                continue;
-            }
-            // The corner's side is the straight one after the arc.
-            out[i] = Corner { id: out[next].id, ..Corner::filleted(q, r) };
-            out.remove(next);
-            continue 'search;
-        }
-        return out;
+    let p = cleaned(p);
+    let n = p.len();
+    if n < 3 {
+        return p;
     }
+    let s = sides(&p);
+    // Tangent where side `k` runs into the next one.
+    let smooth = |k: usize| s[k].tangents().1.dot(s[(k + 1) % n].tangents().0) > 1.0 - 1e-9;
+    // Found all at once, before any is rebuilt: an arc's neighbours change as the others
+    // become corners.
+    let mut fillet: Vec<Option<(DVec2, f64)>> = (0..n)
+        .map(|j| {
+            let Side::Arc { a, r, sweep, .. } = s[j] else { return None };
+            if sweep.abs() >= PI - 1e-9 || !smooth((j + n - 1) % n) || !smooth(j) {
+                return None;
+            }
+            Some((a + s[j].tangents().0 * r * (sweep.abs() / 2.0).tan(), r))
+        })
+        .collect();
+    // Next to an arc left as it is, an arc is no fillet either.
+    while let Some(j) =
+        (0..n).find(|&j| fillet[j].is_some() && [(j + n - 1) % n, (j + 1) % n].iter().any(|&k| !p[k].straight() && fillet[k].is_none()))
+    {
+        fillet[j] = None;
+    }
+    if fillet.iter().all(Option::is_none) {
+        return p;
+    }
+    let mut out = Vec::with_capacity(n);
+    for j in 0..n {
+        match fillet[j] {
+            // The corner's side: the straight one after the arc, or the common tangent to the
+            // next fillet, named by the arc.
+            Some((q, r)) => {
+                let next = (j + 1) % n;
+                let id = if p[next].straight() { p[next].id } else { p[j].id };
+                out.push(Corner { id: id & !FILLET, ..Corner::filleted(q, r) });
+            }
+            // A straight side after a fillet starts at its corner, pushed already.
+            None if fillet[(j + n - 1) % n].is_some() => {}
+            None => out.push(p[j]),
+        }
+    }
+    out
 }
 
 #[cfg(test)]
@@ -1184,6 +1191,53 @@ mod tests {
         long[4].p = v(24.0, 62.0);
         long[5].p = v(0.0, 62.0);
         assert!((fillet_effective(&long, 3).unwrap() - 34.0).abs() < 1e-9);
+    }
+
+    /// `p` rounded, recognised and rounded again: the same outline, its arcs all fillets.
+    fn round_trip(p: &[Corner]) -> Vec<Corner> {
+        let r = rounded(p);
+        let back = recognized(&r);
+        assert!(same(&rounded(&back), &r), "{back:?}");
+        back
+    }
+
+    #[test]
+    fn chains_of_tangent_arcs_are_recognized_as_corners() {
+        // The ogee: two arcs meeting tangent, turning opposite ways, back to the zigzag.
+        let p = ogee();
+        let back = round_trip(&p);
+        assert_eq!(back.len(), 6, "{back:?}");
+        assert!(back.iter().all(|c| c.straight()));
+        for i in [2, 3, 4] {
+            let k = back.iter().position(|c| c.p.distance(p[i].p) < 1e-9).unwrap_or_else(|| panic!("corner {i}: {back:?}"));
+            assert!((back[k].fillet - fillet_effective(&p, i).unwrap()).abs() < 1e-9);
+        }
+        // Three fillets meeting in a row.
+        let mut zig = poly(&[(0.0, 0.0), (60.0, 0.0), (60.0, 10.0), (40.0, 10.0), (30.0, 25.0), (15.0, 18.0), (0.0, 30.0)]);
+        for i in [3, 4, 5] {
+            zig[i].fillet = 40.0;
+        }
+        let r = rounded(&zig);
+        let back = round_trip(&zig);
+        assert_eq!(back.iter().filter(|c| c.fillet > 0.0).count(), r.iter().filter(|c| !c.straight()).count());
+        assert!(back.iter().all(|c| c.straight()));
+        // An arc tangent to a free arc stays an arc, the free one too.
+        let r = rounded(&ogee());
+        let k = r.iter().position(|c| SideName::of(c) == SideName::Fillet(5)).unwrap();
+        let Side::Arc { c, sweep, .. } = sides(&r)[k] else { panic!() };
+        let mut freed = r.clone();
+        let next = (k + 1) % r.len();
+        freed[next].p = c + DVec2::from_angle(sweep * 0.5).rotate(r[k].p - c);
+        freed[k].bulge = bulge_of(sweep * 0.5);
+        let back = recognized(&freed);
+        assert_eq!(back.iter().filter(|c| !c.straight()).count(), 2, "{back:?}");
+        assert!(back.iter().any(|c| c.fillet > 0.0), "the fillet between two lines still is one");
+        // A whole round-cornered square: a square with four radii.
+        let disc = rounded(&with_fillets(&poly(&[(0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0)]), 5.0));
+        assert_eq!(disc.len(), 4);
+        let back = recognized(&disc);
+        assert_eq!(back.len(), 4);
+        assert!(back.iter().all(|c| (c.fillet - 5.0).abs() < 1e-9), "{back:?}");
     }
 
     #[test]

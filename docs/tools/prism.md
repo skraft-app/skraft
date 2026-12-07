@@ -189,7 +189,8 @@ A profile edited grip by grip keeps the designer's shape: a cuboid's profile sta
 cylinder's disc stays round, a fillet next to a moved corner stays tangent. This is done by
 editing by sides with no stored constraint (SpaceClaim's, Shapr3D's direct editing) and by
 keeping the designer's intent in the recipe (fillets as radii) — no parametric sketch, no
-solver. Not yet: chains of arcs tangent to each other (an S) may lose their tangency.
+solver. A chain of arcs tangent to each other (an S) is recorded as corners with radii
+([Fillets are radii](#fillets-are-radii)) and stays tangent the same way.
 
 Decision record: [Profile edits keep the shape without a solver](../decisions/0019-profile-edits-keep-shape-without-solver.md)
 
@@ -208,10 +209,13 @@ another edge when a corner is inserted.
 `Corner { p, bulge, fillet }` — `fillet`, a radius on a sharp corner between two straight sides
 (0: sharp); the outline stores the sharp corner, the arc is computed wherever the outline is used
 (the body built, its box, the display; `profile::rounded`), so it follows every edit
-and stays tangent. The Prism's « Congé » option records radii instead of arcs. An arc tangent to
-two straight sides that are not parallel, however it was drawn (an arc tangent closed tangent, a
-face taken whole), is a fillet: recognised when the profile is recorded (`profile::recognized`),
-it becomes its radius on the sharp corner. A radius that does not fit is reduced, not dropped:
+and stays tangent. The Prism's « Congé » option records radii instead of arcs. An arc tangent at
+both ends, under a half turn, however it was drawn (an arc tangent closed tangent, a face taken
+whole), is a fillet: recognised when the profile is recorded (`profile::recognized`), it becomes
+its radius on the sharp corner where its end tangents meet. Its neighbours may be straight sides
+or other such arcs: a chain of tangent arcs (an S, an ogee) becomes a zigzag of corners with
+radii, the control side between two of them their common tangent. An arc tangent to nothing or
+next to a free arc, a half circle or more, stay as they are. A radius that does not fit is reduced, not dropped:
 where the fillets at both ends of a side need more than its length, both are scaled down to fit,
 each corner taking the smaller factor of its two sides (`profile::fillet_cuts`, whatever the
 outline's order); a side used up entirely leaves the two fillets meeting, tangent — an ogee is
