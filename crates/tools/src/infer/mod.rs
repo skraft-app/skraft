@@ -86,7 +86,7 @@ impl LineKind {
     /// A line of the scene itself — a guide, an axis as drawn —, not one a tool's point
     /// gives: it is drawn depth-tested (not inferred where hidden), and it is an edge to refer
     /// to (the tape offsets a guide from it).
-    pub fn is_fixed(self) -> bool {
+    pub const fn is_fixed(self) -> bool {
         matches!(self, LineKind::Guide | LineKind::ModelAxis(_) | LineKind::Tool)
     }
 
@@ -191,10 +191,14 @@ impl InferKind {
             | InferKind::OnTwoEdges
             | InferKind::OnEdgeAndFace
             | InferKind::OnFaceAndLine(_) => 2,
-            InferKind::OnLine(_) | InferKind::OnGuide => 3,
+            InferKind::OnLine(l) if l.is_fixed() => 3,
+            InferKind::OnGuide => 3,
             InferKind::OnEdge => 4,
-            InferKind::OnFace => 5,
-            InferKind::OnPlane => 6,
+            // A line a point gives (the start point's, a tracked point's) comes after the
+            // edge hovered: an edge through that point is followed, not its axis.
+            InferKind::OnLine(_) => 5,
+            InferKind::OnFace => 6,
+            InferKind::OnPlane => 7,
         }
     }
 
@@ -226,7 +230,7 @@ impl InferKind {
     /// A point the geometry or a line gives, not just somewhere on a face or a plane: what a
     /// tool should take as is, even off its working plane.
     pub fn is_feature(self) -> bool {
-        self.rank() <= InferKind::OnEdge.rank()
+        self.rank() <= InferKind::OnLine(LineKind::Axis(0)).rank()
     }
 
     /// The (first) line the point is on, if any.
@@ -477,8 +481,13 @@ pub fn infer(scene: &DisplayScene, camera: &Camera, size: DVec2, px: DVec2, q: &
         return Some(i);
     }
 
+    // An edge hovered beats the lines a point gives, not those drawn in the scene.
+    let on_edge = base.as_ref().is_some_and(|b| b.kind == InferKind::OnEdge);
     let mut best: Option<(f64, DVec3, usize)> = None;
     for (k, l) in lines.iter().enumerate() {
+        if on_edge && !l.kind.is_fixed() {
+            continue;
+        }
         let p = on_line(&ray, &screen, px, l, hit.as_ref());
         let Some(s) = screen.project(p) else { continue };
         if l.kind.is_fixed() {
