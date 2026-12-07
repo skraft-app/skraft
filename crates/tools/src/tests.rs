@@ -3843,13 +3843,20 @@ fn a_skp_file_is_imported_into_the_context_in_one_step() {
     assert_eq!(doc.root_module().occurrences().len(), 1);
     let top = doc.component(doc.root_module().occurrences()[0].component).unwrap();
     assert_eq!(top.name, "cabinet.skp");
-    assert_eq!(doc.placed_parts().len(), 8);
+    assert_eq!(doc.placed_parts().len(), 10, "two of them hidden");
     assert_eq!(e.selection(), &[doc.root_module().occurrences()[0].id][..]);
-    // The success, then what was left out as a warning of its own.
-    let said: Vec<_> = e.take_notices().into_iter().map(|n| (n.kind, n.title)).collect();
+    // The success, what comes hidden under it, then what was left out as a warning of its own.
+    let said: Vec<_> = e.take_notices().into_iter().map(|n| (n.kind, n.title, n.detail)).collect();
     assert_eq!(
         said,
-        [(NoticeKind::Success, "cabinet.skp importé : 6 pièces".to_owned()), (NoticeKind::Warning, "1 corps non solide ignoré".to_owned())]
+        [
+            (
+                NoticeKind::Success,
+                "cabinet.skp importé : 6 pièces".to_owned(),
+                Some("2 éléments masqués, comme dans le fichier".to_owned())
+            ),
+            (NoticeKind::Warning, "1 corps non solide ignoré".to_owned(), Some("Seuls les solides fermés sont importés.".to_owned()))
+        ]
     );
     e.undo();
     assert!(e.document().root_module().occurrences().is_empty());

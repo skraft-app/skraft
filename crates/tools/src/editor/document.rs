@@ -558,16 +558,16 @@ impl Editor {
             Ok(mut outputs) => match outputs.pop() {
                 Some(Output::Step(step)) => {
                     let (fragment, report) = Document::from_step(&step, name);
-                    Ok((fragment, report.parts, report.excluded))
+                    Ok((fragment, report.parts, report.excluded, 0))
                 }
                 Some(Output::Skp(skp)) => {
-                    Document::from_skp(&skp, name).map(|(f, r)| (f, r.parts, r.excluded.len())).map_err(|e| e.to_string())
+                    Document::from_skp(&skp, name).map(|(f, r)| (f, r.parts, r.excluded.len(), r.hidden)).map_err(|e| e.to_string())
                 }
                 _ => Err(t!("status.unexpected_reply")),
             },
             Err(e) => Err(e.to_string()),
         };
-        let (fragment, parts, excluded) = match read {
+        let (fragment, parts, excluded, hidden) = match read {
             Ok(r) => r,
             Err(why) => {
                 self.notify(NoticeKind::Error, t!("notice.import_failed", file = name), Some(why));
@@ -593,7 +593,9 @@ impl Editor {
         if !self.busy() {
             self.zoom_extents();
         }
-        self.notify(NoticeKind::Success, skraft_i18n::tp!("notice.imported", parts, file = name), None);
+        // What comes hidden, under the success: it is in the model, not in sight.
+        let detail = (hidden > 0).then(|| skraft_i18n::tp!("notice.imported_hidden", hidden));
+        self.notify(NoticeKind::Success, skraft_i18n::tp!("notice.imported", parts, file = name), detail);
         // What was left out, a warning of its own: under the success it went unseen.
         if excluded > 0 {
             self.notify(

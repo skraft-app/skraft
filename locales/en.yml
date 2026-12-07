@@ -1257,6 +1257,9 @@ notice:
   display_failed: "Cannot display"
   imported: "%{file} imported: %{count} part"
   imported_plural: "%{file} imported: %{count} parts"
+  # Under it: the occurrences that come hidden, as the file hides them.
+  imported_hidden: "%{count} item hidden, as in the file"
+  imported_hidden_plural: "%{count} items hidden, as in the file"
   import_excluded: "%{count} non-solid body left out"
   import_excluded_plural: "%{count} non-solid bodies left out"
   import_excluded_detail: "Only closed solids are imported."

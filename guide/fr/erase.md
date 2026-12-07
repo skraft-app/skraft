@@ -46,8 +46,8 @@ sélection, c'est la touche Suppr, ou « Effacer » dans le menu « Édition »
 
 ## Bon à savoir
 
-- Une pièce masquée reste dans le modèle et dans la « Liste des pièces » ; on la fait
-  réapparaître depuis le « Navigateur » ([La vue](view.md)).
+- Une pièce masquée reste dans le modèle, mais sort de la « Liste des pièces » tant qu'elle
+  est masquée ; on la fait réapparaître depuis le « Navigateur » ([La vue](view.md)).
 - Effacer se défait comme le reste : « Annuler » (⌘Z).
 
 ## Voir aussi

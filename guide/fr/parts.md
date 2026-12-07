@@ -20,7 +20,7 @@ Une ligne par pièce, quel que soit le nombre de ses copies : les deux montants 
 une seule ligne, avec 2 dans la colonne « Qté ». Les colonnes :
 
 - « Nom » : le nom de la pièce ;
-- « Qté » : combien de fois elle est posée dans le modèle, les pièces masquées comprises ;
+- « Qté » : combien de fois elle est posée dans le modèle, les pièces masquées non comptées ;
 - « Longueur », « Largeur », « Épaisseur » : ses dimensions, le long de ses axes rouge, vert et
   bleu ;
 - « Long. débit », « Larg. débit » : ses dimensions de débit, en gras, quand sa matière a des

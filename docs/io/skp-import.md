@@ -25,9 +25,13 @@ stream container of releases 3 to 2020, the ZIP container of 2021 and later). Fr
   instances outside every run;
 - the visible faces (not hidden, their tag visible) with their loops, in mm from the file's own
   inches (`Mesh::vertices_in`: metres lose the last bits), and their normal;
-- the visible instances: their definition, their 13-value transform (a 3×3 by rows, the
+- the instances: their definition, their 13-value transform (a 3×3 by rows, the
   translation in inches, a homogeneous weight dividing it all), their material, their name (a
-  definition's instances found by persistent id in `Model::instances`);
+  definition's instances found by persistent id in `Model::instances`), and whether they are
+  hidden — hidden, or on a hidden tag (`SkpChild::hidden`): the occurrence comes hidden
+  (`Occurrence::hidden`, [Hiding](../tools/interaction.md#hiding)), out of the [parts
+  list](../ui/parts-list.md) as OpenCutList leaves it out, there to be shown again. **Why:**
+  issue #31, hidden components lost; Skraft has no tags, so a hidden tag hides its instances;
 - a definition's `Behaviour::extra` is SketchUp's `no_scale_mask` (checked against SketchUp on
   every bit), which becomes the component's `no_stretch` ([Stretch](../tools/stretch.md));
   groups' definitions are not `named`; image definitions are left out.
@@ -115,10 +119,11 @@ its vertices (`painted` in `crates/kernel/src/skp.rs`).
 ## In the app
 
 As a STEP import: the loading window while the kernel reads (« Lecture du fichier », then the
-solids built, « Lecture des corps »), cancellable; a toast with the parts imported, then a
-warning toast with the count of definitions excluded. `skraft-import model.skp [out.skraft]`
-(`apps/import`) does the same from the command line, into an empty model, and prints counts,
-timings (reading, building, the slowest builds) and what was left out.
+solids built, « Lecture des corps »), cancellable; a toast with the parts imported (under it,
+the occurrences that come hidden), then a warning toast with the count of definitions
+excluded. `skraft-import model.skp [out.skraft]` (`apps/import`) does the same from the command
+line, into an empty model, and prints counts, timings (reading, building, the slowest builds),
+the occurrences hidden and what was left out.
 
 Measured on the apartment above (24 MB, SketchUp 2026): read 0.5 s, solids 2.6 s on all
 cores, 1527 placed parts.
@@ -127,5 +132,5 @@ cores, 1527 placed parts.
 
 - **Curves stay facets**: a hole of 24 segments is 24 planar faces, as SketchUp draws it,
   though the file gives the arcs (`Curve::arc`).
-- **Not carried**: tags, hidden geometry, attributes (OCL's included), edges alone, images,
+- **Not carried**: tags, hidden faces (left out: a solid missing one is open, so excluded), attributes (OCL's included), edges alone, images,
   texts, dimensions, a texture's placement on each face (Skraft projects it on the part's box).
