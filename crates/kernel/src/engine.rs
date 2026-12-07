@@ -373,7 +373,7 @@ fn run_tasks(job: &Job, cx: &Context) -> JobResult {
                 solid(input(*receiver)?.imprint_tool(input(*source)?, placed, clearance, previous)?)
             }
             Task::Contact { source, receiver, placed } => Output::Contact(input(*receiver)?.has_contact(input(*source)?, placed)?),
-            Task::Node { children, op, picks } => {
+            Task::Node { children, op, picks, sides } => {
                 // The leaves' solids (inputs, or earlier tasks' outputs), indexed afresh.
                 let mut children = children.clone();
                 let mut at = Vec::new();
@@ -382,7 +382,7 @@ fn run_tasks(job: &Job, cx: &Context) -> JobResult {
                     (at.len() - 1) as u32
                 });
                 let inputs = at.iter().map(|&i| input(i)).collect::<Result<Vec<_>>>()?;
-                let r = crate::node::node(&inputs, &children, op, picks)?;
+                let r = crate::node::node(&inputs, &children, op, picks, sides)?;
                 let display = r.solid.display().map_err(|e| e.to_string());
                 Output::Node {
                     solid: r.solid,

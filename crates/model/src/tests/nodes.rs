@@ -40,7 +40,9 @@ fn a_round_wraps_its_bodies_and_follows_them() {
         bodies: vec![board, drill],
         blend: Blend::Round,
         size: 3.0,
+        section: Default::default(),
         picks: vec![DVec3::new(100.0, 0.0, 18.0)],
+        sides: Vec::new(),
         scope: Scope::All,
     };
     let node = h.apply(op).unwrap().bodies[0];
@@ -71,7 +73,9 @@ fn a_round_wraps_its_bodies_and_follows_them() {
         body: node,
         blend: Blend::Round,
         size,
+        section: Default::default(),
         picks: Vec::new(),
+        sides: Vec::new(),
         scope: Scope::All,
     };
     h.apply(set(5.0)).unwrap();
@@ -83,7 +87,9 @@ fn a_round_wraps_its_bodies_and_follows_them() {
         body: node,
         blend: Blend::Round,
         size: 30.0,
+        section: Default::default(),
         picks: vec![DVec3::new(100.0, 0.0, 18.0), DVec3::new(100.0, 50.0, 18.0)],
+        sides: Vec::new(),
         scope: Scope::All,
     };
     let refused = h.apply(both);
@@ -109,7 +115,9 @@ fn a_rounded_machining_is_a_negative_node() {
         bodies: vec![drill],
         blend: Blend::Chamfer,
         size: 1.0,
+        section: Default::default(),
         picks: vec![DVec3::new(20.0, 29.0, 25.0)],
+        sides: Vec::new(),
         scope: Scope::All,
     };
     let node = h.apply(op).unwrap().bodies[0];
@@ -130,7 +138,9 @@ fn a_pick_near_no_edge_is_refused() {
         bodies: vec![board],
         blend: Blend::Round,
         size: 1.0,
+        section: Default::default(),
         picks: vec![DVec3::new(100.0, 25.0, 18.0)],
+        sides: Vec::new(),
         scope: Scope::All,
     };
     assert!(matches!(h.apply(op), Err(Error::Blend(NodeRefusal::NoEdge))));
@@ -151,7 +161,9 @@ fn a_node_over_a_composition_takes_its_cache_and_face_map() {
         bodies: vec![group],
         blend: Blend::Round,
         size: 3.0,
+        section: Default::default(),
         picks: vec![DVec3::new(100.0, 0.0, 18.0)],
+        sides: Vec::new(),
         scope: Scope::All,
     };
     // Made: the node's task takes the composition as it is, not from its leaves.
@@ -160,8 +172,16 @@ fn a_node_over_a_composition_takes_its_cache_and_face_map() {
     assert!(matches!(children.as_slice(), [kernel::names::TreeBody { node: kernel::names::TreeNode::Mapped { .. }, .. }]), "{children:?}");
     let node = h.apply(node).unwrap().bodies[0];
     // Changed, its children as they were: from their result the node keeps (`Base`).
-    let set =
-        Operation::SetBlend { target: target.clone(), body: node, blend: Blend::Round, size: 4.0, picks: Vec::new(), scope: Scope::All };
+    let set = Operation::SetBlend {
+        target: target.clone(),
+        body: node,
+        blend: Blend::Round,
+        size: 4.0,
+        section: Default::default(),
+        picks: Vec::new(),
+        sides: Vec::new(),
+        scope: Scope::All,
+    };
     let Prepared::Kernel(job) = h.document().prepare(&set).unwrap() else { panic!("a kernel job") };
     let [kernel::Task::Node { children, .. }, ..] = job.tasks.as_slice() else { panic!("{:?}", job.tasks) };
     assert!(matches!(children.as_slice(), [kernel::names::TreeBody { node: kernel::names::TreeNode::Base { .. }, .. }]), "{children:?}");
@@ -180,7 +200,9 @@ fn a_node_made_unique_keeps_its_names() {
         bodies: vec![board, drill],
         blend: Blend::Round,
         size: 3.0,
+        section: Default::default(),
         picks: vec![DVec3::new(100.0, 0.0, 18.0)],
+        sides: Vec::new(),
         scope: Scope::All,
     };
     let node = h.apply(op).unwrap().bodies[0];
@@ -201,8 +223,16 @@ fn a_node_made_unique_keeps_its_names() {
     assert!(p.def_of(b).op().unwrap().edges()[0].name.faces.iter().all(|f| f.path[0] != p.def_of(a).children()[0].id.0), "renamed");
     assert!(p.def_of(b).op().unwrap().edges()[0].name.faces.iter().any(|f| f.path[0] == child.0));
     // Changed, it finds its edge again by its renamed names.
-    let set =
-        Operation::SetBlend { target: target.clone(), body: copy, blend: Blend::Round, size: 4.0, picks: Vec::new(), scope: Scope::All };
+    let set = Operation::SetBlend {
+        target: target.clone(),
+        body: copy,
+        blend: Blend::Round,
+        size: 4.0,
+        section: Default::default(),
+        picks: Vec::new(),
+        sides: Vec::new(),
+        scope: Scope::All,
+    };
     h.apply(set).unwrap();
     assert_eq!(h.document().part(part).unwrap().refusal_of(copy), None);
 }
@@ -214,7 +244,9 @@ fn round_front(h: &mut History, target: &EntityPath, bodies: Vec<Id>, size: f64)
         bodies,
         blend: Blend::Round,
         size,
+        section: Default::default(),
         picks: vec![DVec3::new(100.0, 0.0, 18.0)],
+        sides: Vec::new(),
         scope: Scope::All,
     };
     h.apply(op).unwrap().bodies[0]
@@ -290,7 +322,9 @@ fn grouping_inside_an_inner_node_keeps_the_outer_nodes_edges() {
         bodies: vec![r1],
         blend: Blend::Round,
         size: 1.0,
+        section: Default::default(),
         picks: vec![DVec3::new(200.0, 3.0 - 3.0 * 0.5f64.sqrt(), 15.0 + 3.0 * 0.5f64.sqrt())],
+        sides: Vec::new(),
         scope: Scope::All,
     };
     let r2 = h.apply(r2).unwrap().bodies[0];
@@ -341,7 +375,9 @@ fn a_node_inside_computed_with_its_parent_shows_its_refusal() {
         bodies: vec![board, drill],
         blend: Blend::Round,
         size: 3.0,
+        section: Default::default(),
         picks: vec![DVec3::new(100.0, 0.0, 18.0), DVec3::new(100.0, 50.0, 18.0)],
+        sides: Vec::new(),
         scope: Scope::All,
     };
     let r1 = h.apply(r1).unwrap().bodies[0];
@@ -350,7 +386,9 @@ fn a_node_inside_computed_with_its_parent_shows_its_refusal() {
         bodies: vec![r1],
         blend: Blend::Round,
         size: 1.0,
+        section: Default::default(),
         picks: vec![DVec3::new(200.0, 25.0, 18.0)],
+        sides: Vec::new(),
         scope: Scope::All,
     };
     let r2 = h.apply(r2).unwrap().bodies[0];
@@ -363,8 +401,16 @@ fn a_node_inside_computed_with_its_parent_shows_its_refusal() {
     g.faces.clear();
     g.op.as_mut().unwrap().blend_mut().unwrap().size = 30.0;
     let mut h = History::new(doc);
-    let set =
-        Operation::SetBlend { target: target.clone(), body: r2, blend: Blend::Round, size: 2.0, picks: Vec::new(), scope: Scope::All };
+    let set = Operation::SetBlend {
+        target: target.clone(),
+        body: r2,
+        blend: Blend::Round,
+        size: 2.0,
+        section: Default::default(),
+        picks: Vec::new(),
+        sides: Vec::new(),
+        scope: Scope::All,
+    };
     h.apply(set).unwrap();
     let p = h.document().part(part).unwrap();
     assert_eq!(p.refusal_of(r2), None);
@@ -394,7 +440,9 @@ fn a_node_made_unique_renames_its_made_faces_names() {
         bodies: vec![copy],
         blend: Blend::Round,
         size: 1.0,
+        section: Default::default(),
         picks: vec![DVec3::new(200.0, 80.0 + 3.0 - s, 15.0 + s)],
+        sides: Vec::new(),
         scope: Scope::All,
     };
     let r2 = h.apply(r2).unwrap().bodies[0];
@@ -405,7 +453,9 @@ fn a_node_made_unique_renames_its_made_faces_names() {
         body: copy,
         blend: Blend::Round,
         size: 4.0,
+        section: Default::default(),
         picks: Vec::new(),
+        sides: Vec::new(),
         scope: Scope::All,
     };
     h.apply(set).unwrap();
@@ -434,8 +484,16 @@ fn a_node_starts_from_its_childrens_result_while_it_holds() {
     let hole = std::f64::consts::PI * 16.0 * 18.0;
     let node = round_front(&mut h, &target, vec![board, drill], 3.0);
     // Its size changed: its children's result as it keeps it, the round alone done again.
-    let set =
-        Operation::SetBlend { target: target.clone(), body: node, blend: Blend::Round, size: 4.0, picks: Vec::new(), scope: Scope::All };
+    let set = Operation::SetBlend {
+        target: target.clone(),
+        body: node,
+        blend: Blend::Round,
+        size: 4.0,
+        section: Default::default(),
+        picks: Vec::new(),
+        sides: Vec::new(),
+        scope: Scope::All,
+    };
     assert!(matches!(node_task(&h, &set).as_slice(), [TreeBody { node: TreeNode::Base { .. }, .. }]));
     h.apply(set).unwrap();
     assert!((volume(h.document(), part) - (sharp - round_off(4.0, 200.0))).abs() < 1e-2);
@@ -510,7 +568,9 @@ fn bench_a_node_from_its_childrens_result_or_its_leaves() {
         bodies,
         blend: Blend::Round,
         size: 3.0,
+        section: Default::default(),
         picks: vec![DVec3::new(300.0, 0.0, 18.0)],
+        sides: Vec::new(),
         scope: Scope::All,
     };
     let t = std::time::Instant::now();
@@ -525,8 +585,16 @@ fn bench_a_node_from_its_childrens_result_or_its_leaves() {
         doc
     };
     for (label, size) in [("its size", 4.0), ("its size again", 5.0)] {
-        let set =
-            Operation::SetBlend { target: target.clone(), body: node, blend: Blend::Round, size, picks: Vec::new(), scope: Scope::All };
+        let set = Operation::SetBlend {
+            target: target.clone(),
+            body: node,
+            blend: Blend::Round,
+            size,
+            section: Default::default(),
+            picks: Vec::new(),
+            sides: Vec::new(),
+            scope: Scope::All,
+        };
         let mut cold = History::new(forget(h.document()));
         let t = std::time::Instant::now();
         cold.apply(set.clone()).unwrap();
@@ -587,8 +655,16 @@ fn a_composition_flattened_under_a_node_keeps_its_edges() {
     assert_eq!(p.refusal_of(node), None);
     assert!(p.any_body(board).is_none(), "its children gone");
     // The round computed again finds its edge on the free shape, saved and read back too.
-    let set =
-        Operation::SetBlend { target: target.clone(), body: node, blend: Blend::Round, size: 5.0, picks: Vec::new(), scope: Scope::All };
+    let set = Operation::SetBlend {
+        target: target.clone(),
+        body: node,
+        blend: Blend::Round,
+        size: 5.0,
+        section: Default::default(),
+        picks: Vec::new(),
+        sides: Vec::new(),
+        scope: Scope::All,
+    };
     h.apply(set).unwrap();
     assert!((volume(h.document(), part) - (sharp - round_off(5.0, 200.0))).abs() < 1e-2);
     let back = Document::from_json(&h.document().to_json().unwrap()).unwrap();
@@ -677,7 +753,9 @@ fn the_body_under_a_stack_of_nodes_deleted_leaves_them_empty() {
             bodies: vec![top],
             blend: Blend::Chamfer,
             size: 2.0,
+            section: Default::default(),
             picks: vec![at],
+            sides: Vec::new(),
             scope: Scope::All,
         };
         top = h.apply(op).unwrap().bodies[0];

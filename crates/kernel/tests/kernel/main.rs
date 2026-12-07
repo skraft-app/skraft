@@ -9,6 +9,7 @@ mod polyhedron;
 mod prism;
 mod revolution;
 mod rounds;
+mod sections;
 mod solidcore_quirks;
 mod step;
 mod stretch;

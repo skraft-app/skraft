@@ -645,6 +645,17 @@ impl DisplayScene {
         self.node_raw = raw;
     }
 
+    /// The mesh of the open body node's children's result, once it is meshed.
+    pub fn node_raw_mesh(&self) -> Option<&Mesh> {
+        self.node_raw.as_ref()?;
+        Some(&self.definitions.get(&NODE_RAW_KEY)?.parts.first()?.mesh)
+    }
+
+    /// The mesh of the shape or the body `piece` of the occurrence `path`, as inferences see it.
+    pub fn inferable_mesh(&self, path: &EntityPath, piece: Piece) -> Option<&Mesh> {
+        self.inferable_where(|_| true).into_iter().find(|(p, _, k)| p.entity_path() == *path && *k == piece).map(|(_, m, _)| &*m.mesh)
+    }
+
     /// The open body node's children's result and its edges, once it is meshed.
     pub fn node_raw(&self) -> Option<(&skraft_model::RawCache, &Snaps)> {
         let raw = self.node_raw.as_deref()?;

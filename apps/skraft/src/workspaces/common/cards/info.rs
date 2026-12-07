@@ -70,6 +70,10 @@ const INFO_LABELS: &[&str] = &[
     "panel.entity_info.copies",
     "tool.round.vcb",
     "tool.chamfer.vcb",
+    "tool.chamfer.option.first",
+    "tool.chamfer.option.second",
+    "tool.chamfer.option.angle",
+    "tool.blend.section.label",
     "panel.entity_info.subject",
     "panel.entity_info.direction",
     "panel.entity_info.scale",
@@ -549,36 +553,125 @@ fn body_info(ui: &mut egui::Ui, editor: &Editor, part: Id, p: &skraft_model::Par
             Sign::Intersect => t!("panel.entity_info.role_intersect"),
         });
         ui.end_row();
-        // A body node's size, edited here (docs/tools/rounds.md).
+        // A body node's size and section, edited here (docs/tools/rounds.md#the-section).
         if let Some(op) = def.op().and_then(|o| o.blend()) {
-            let label = match op.kind {
-                skraft_model::kernel::names::Blend::Round => t!("tool.round.vcb"),
-                skraft_model::kernel::names::Blend::Chamfer => t!("tool.chamfer.vcb"),
+            use skraft_model::kernel::names::{Blend, Section};
+            let set = |size: f64, section: Section| {
+                let target = editor.open_part_path()?;
+                let scope = editor.part_scope();
+                Some(Action::Apply(Operation::SetBlend {
+                    target,
+                    body: b.id,
+                    blend: op.kind,
+                    size,
+                    section,
+                    picks: Vec::new(),
+                    sides: Vec::new(),
+                    scope,
+                }))
             };
+            let label = match (op.kind, op.section) {
+                (Blend::Round, _) => t!("tool.round.vcb"),
+                (Blend::Chamfer, Section::Distances(_)) => t!("tool.chamfer.option.first"),
+                (Blend::Chamfer, _) => t!("tool.chamfer.vcb"),
+            };
+            let number_field = |ui: &mut egui::Ui, key: &str, shown: &str, exact: &str| {
+                let f = Field {
+                    hint: None,
+                    tip: None,
+                    width: field,
+                    align: egui::Align2::RIGHT_CENTER,
+                    lit: false,
+                    addon: None,
+                    blur_applies: true,
+                    empty_applies: false,
+                    handle: Some(format!("info:{key}")),
+                };
+                let id = ui.make_persistent_id((key.to_owned(), b.id));
+                ui.vertical(|ui| framed_field(ui, id, shown, exact, f)).inner
+            };
+            // Its section first, which decides the fields after it: a round's circular or
+            // continuous, a chamfer's equal, by two distances, or by a distance and an angle.
+            field_label(ui, t!("tool.blend.section.label"));
+            let second = match op.section {
+                Section::Distances(d) => d,
+                _ => op.size,
+            };
+            let angle = match op.section {
+                Section::Angle(a) => a,
+                _ => std::f64::consts::FRAC_PI_4,
+            };
+            let sections = match op.kind {
+                Blend::Round => vec![
+                    (Section::Plain, t!("tool.blend.section.circular"), t!("tool.blend.section.circular_tip")),
+                    (Section::Continuous, t!("tool.blend.section.continuous"), t!("tool.blend.section.continuous_tip")),
+                ],
+                Blend::Chamfer => vec![
+                    (Section::Plain, t!("tool.blend.section.equal"), t!("tool.blend.section.equal_tip")),
+                    (Section::Distances(second), t!("tool.blend.section.distances"), t!("tool.blend.section.distances_tip")),
+                    (Section::Angle(angle), t!("tool.blend.section.angle"), t!("tool.blend.section.angle_tip")),
+                ],
+            };
+            let same = |a: Section, b: Section| std::mem::discriminant(&a) == std::mem::discriminant(&b);
+            let shown = sections.iter().find(|(x, ..)| same(*x, op.section)).map_or(String::new(), |(_, l, _)| l.clone());
+            let mut picked = None;
+            ui.vertical(|ui| {
+                let response = crate::kit::widgets::ChoiceList::new(("info_blend_section", b.id), shown).width(field).show(ui, |list| {
+                    for (x, label, tip) in &sections {
+                        if list.option(same(*x, op.section), true, label, tip) && !same(*x, op.section) {
+                            picked = Some(*x);
+                        }
+                    }
+                });
+                crate::kit::handles::publish(|| "info:blend_section".to_owned(), response.rect);
+            });
+            if let Some(section) = picked
+                && let Some(a) = set(op.size, section)
+            {
+                actions.push(a);
+            }
+            ui.end_row();
             field_label(ui, label);
             let shown = units.format(op.size);
             let exact = format!("{}{}", units.exact_number(op.size), units.suffix());
-            let f = Field {
-                hint: None,
-                tip: None,
-                width: field,
-                align: egui::Align2::RIGHT_CENTER,
-                lit: false,
-                addon: None,
-                blur_applies: true,
-                empty_applies: false,
-                handle: Some("info:blend_size".into()),
-            };
-            let id = ui.make_persistent_id(("info_blend_size", b.id));
-            if let Some(text) = ui.vertical(|ui| framed_field(ui, id, &shown, &exact, f)).inner
+            if let Some(text) = number_field(ui, "blend_size", &shown, &exact)
                 && let Ok(size) = measure::length(&text, units, op.size)
                 && size > 0.0
-                && let Some(target) = editor.open_part_path()
+                && let Some(a) = set(size, op.section)
             {
-                let scope = editor.part_scope();
-                actions.push(Action::Apply(Operation::SetBlend { target, body: b.id, blend: op.kind, size, picks: Vec::new(), scope }));
+                actions.push(a);
             }
             ui.end_row();
+            match op.section {
+                Section::Distances(d) => {
+                    field_label(ui, t!("tool.chamfer.option.second"));
+                    let shown = units.format(d);
+                    let exact = format!("{}{}", units.exact_number(d), units.suffix());
+                    if let Some(text) = number_field(ui, "blend_second", &shown, &exact)
+                        && let Ok(d) = measure::length(&text, units, d)
+                        && d > 0.0
+                        && let Some(a) = set(op.size, Section::Distances(d))
+                    {
+                        actions.push(a);
+                    }
+                    ui.end_row();
+                }
+                Section::Angle(a) => {
+                    field_label(ui, t!("tool.chamfer.option.angle"));
+                    let shown = skraft_tools::vcb::format_angle(a);
+                    let exact = skraft_i18n::number(&format!("{}°", a.to_degrees()));
+                    if let Some(text) = number_field(ui, "blend_angle", &shown, &exact)
+                        && let Ok(d) = measure::angle(&text, a.to_degrees())
+                        && d > 0.0
+                        && d < 180.0
+                        && let Some(a) = set(op.size, Section::Angle(d.to_radians()))
+                    {
+                        actions.push(a);
+                    }
+                    ui.end_row();
+                }
+                _ => {}
+            }
             // Its edges, picked again on its children (the node opened).
             ui.label("");
             if crate::kit::widgets::TextButton::new(t!("panel.entity_info.blend_edges"))

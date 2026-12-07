@@ -853,8 +853,9 @@ look.
 
 ### Length options
 
-For the shapes' offset: `OptionValue::Length` (mm), a group of the bar (its name as the
-caption), before the choices, its value in the document's units in a text field always framed,
+For the shapes' offset: `OptionValue::Length` (mm; `OptionValue::Angle` in degrees for an
+angle, a chamfer's), a group of the bar (its name as the caption), in the tool's order among the
+choices (a choice deciding which fields follow comes first: « Chanfreiner »'s profile), its value in the document's units in a text field always framed,
 its text right-aligned (the field's ground and an outline): the outline alone tells the state —
 the border's colour at rest, the hovered ink's, the selection's when not zero, twice as thick
 when focused. Focused, all of it selected; Enter or a click away applies it, Esc puts the value

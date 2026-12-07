@@ -290,7 +290,7 @@ fn a_chamfer_across_a_cutter_is_scaled() {
     let picks = vec![[l / 2.0, 0.0, t], [l, w / 2.0, t], [l / 2.0, w, t], [0.0, w / 2.0, t]];
     let job = Job {
         inputs: vec![prism.build().unwrap().into()],
-        tasks: vec![Task::Node { children: vec![leaf], op: NodeOp::blend_of(Blend::Chamfer, c, Vec::new()), picks }],
+        tasks: vec![Task::Node { children: vec![leaf], op: NodeOp::blend_of(Blend::Chamfer, c, Vec::new()), picks, sides: Vec::new() }],
     };
     let Some(Output::Node { solid: chamfered, .. }) = run(&job).unwrap().pop() else { panic!("the chamfered board") };
     let d = 300.0;

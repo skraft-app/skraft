@@ -100,12 +100,14 @@ impl Document {
 
     /// `group` computed again (`defs` the part's): a plain composition's result, or a body node's —
     /// its children computed from their leaves, then its operation, its edges by their names
-    /// or (`picks` given) nearest those points, named (docs/decisions/0042-body-nodes-operators.md).
+    /// or (`picks` given) nearest those points, named, `sides` their sides
+    /// (docs/decisions/0042-body-nodes-operators.md).
     /// The composition returned with its failures, its node's edges and why the node was refused.
     pub(crate) fn computed_composition(
         defs: &[BodyDef],
         composition: crate::BodyComposition,
         picks: &[[f64; 3]],
+        sides: &[skraft_kernel::names::Side],
         solver: &mut dyn Solver,
     ) -> Result<(Arc<Solid>, crate::BodyComposition, InnerRefusals)> {
         let Some(op) = composition.op.clone() else {
@@ -117,7 +119,7 @@ impl Document {
         let children = tree(defs, &composition.children, &mut leaves)?;
         // From its children's result when it holds: their booleans not done again.
         let (task, task_leaves, cached) = node_input(&composition, &children, &leaves);
-        let out = solver.node(&task_leaves, &task, &op, picks)?;
+        let out = solver.node(&task_leaves, &task, &op, picks, sides)?;
         let mut failed: BTreeSet<Id> = out.failed.iter().filter_map(|p| p.first()).map(|&i| Id(i)).collect();
         if cached {
             // Those before the cutters added failed as they did.
@@ -204,7 +206,7 @@ impl Document {
                 Some(map) => (def.solid.clone(), map.clone(), group.faces_of),
                 // No map yet (its solid came from elsewhere): computed, for the names.
                 None => {
-                    let (solid, group, _) = Self::computed_composition(&p.defs, group, &[], solver)?;
+                    let (solid, group, _) = Self::computed_composition(&p.defs, group, &[], &[], solver)?;
                     (solid, group.faces, group.faces_of)
                 }
             };
@@ -314,7 +316,7 @@ impl Document {
                 continue;
             }
             let Some(group) = p.def(id).and_then(|d| d.composition.clone()) else { continue };
-            let (solid, group, inner) = Self::computed_composition(&p.defs, group, &[], solver)?;
+            let (solid, group, inner) = Self::computed_composition(&p.defs, group, &[], &[], solver)?;
             note_refused(&mut p.defs, inner);
             if let Some(d) = p.defs.iter_mut().find(|d| d.id == id) {
                 d.solid = solid;
@@ -517,8 +519,8 @@ impl Document {
         // compute it from its leaves (docs/decisions/0042-body-nodes-operators.md).
         let under_node = chain.iter().any(|id| defs.iter().any(|d| d.id == *id && d.op().is_some()));
         let (shape, edited_composition, inner) = match edited_composition.op {
-            Some(_) => Self::computed_composition(&defs, edited_composition, &[], solver)?,
-            None if under_node => Self::computed_composition(&defs, edited_composition, &[], solver)?,
+            Some(_) => Self::computed_composition(&defs, edited_composition, &[], &[], solver)?,
+            None if under_node => Self::computed_composition(&defs, edited_composition, &[], &[], solver)?,
             None => {
                 let composition = edited_composition.with_faces(&edited_shape, edited_faces);
                 (edited_shape, composition, Vec::new())
@@ -537,7 +539,7 @@ impl Document {
         // The compositions above, innermost first.
         for id in chain.iter().rev().skip(1) {
             let Some(composition) = defs.iter().find(|d| d.id == *id).and_then(|d| d.composition.clone()) else { continue };
-            let (solid, composition, inner) = Self::computed_composition(&defs, composition, &[], solver)?;
+            let (solid, composition, inner) = Self::computed_composition(&defs, composition, &[], &[], solver)?;
             note_refused(&mut defs, inner);
             if let Some(d) = defs.iter_mut().find(|d| d.id == *id) {
                 d.solid = solid;

@@ -7824,6 +7824,83 @@ fn round_tool_picks_edges_previews_and_applies() {
 }
 
 #[test]
+fn chamfer_tool_measures_two_distances_from_the_face_clicked() {
+    use skraft_model::kernel::names::Section;
+    let mut e = top_editor(Document::new());
+    let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(200.0, 100.0, 0.0), "20");
+    let path = EntityPath::root(a);
+    let shape = |e: &Editor| e.document().resolve_part(&path).unwrap().1.shape().clone();
+    let has = |e: &Editor, p: [f64; 3]| {
+        shape(e).record().vertices.iter().any(|v| DVec3::from_array(v.point).distance(DVec3::from_array(p)) < 1e-6)
+    };
+    let sharp = shape(&e).volume().unwrap();
+    e.select(Vec::new());
+    e.set_tool(ToolKind::Chamfer);
+    e.set_tool_option("section", crate::tools::OptionValue::Choice("distances".into()));
+    e.set_tool_option("second", crate::tools::OptionValue::Length(5.0));
+    // Seen from above, the front top edge: the top clicked, it takes the first distance.
+    click(&mut e, DVec3::new(100.0, 0.0, 20.0));
+    e.input(ToolInput::Vcb("2".into()));
+    assert!(e.status().contains("flèches"), "{}", e.status());
+    let preview = e.preview().blend.expect("a chamfer previewed");
+    let Operation::Blend { section, sides, size, .. } = &preview.op else { panic!("{:?}", preview.op) };
+    assert_eq!((*section, *size), (Section::Distances(5.0), 2.0));
+    assert!(sides[0].facing.is_some_and(|n| n[2] > 0.99), "{sides:?}");
+    // An arrow along each face, written with its value: 2 back along the top, 5 down the front.
+    let arrows: Vec<(DVec3, String)> = e.preview().drawing.lengths.iter().map(|l| ((l.b - l.a).normalize(), l.text.clone())).collect();
+    let along = |dir: DVec3| arrows.iter().find(|(d, _)| d.dot(dir) > 0.99).map(|(_, t)| t.clone());
+    let units = e.document().settings().units.clone();
+    assert_eq!(along(DVec3::Y), Some(crate::vcb::format(2.0, &units)), "{arrows:?}");
+    assert_eq!(along(-DVec3::Z), Some(crate::vcb::format(5.0, &units)), "{arrows:?}");
+    key(&mut e, Key::Enter);
+    e.poll();
+    assert!((shape(&e).volume().unwrap() - (sharp - 5.0 * 200.0)).abs() < 1e-3, "{}", e.status());
+    assert!(has(&e, [0.0, 2.0, 20.0]) && has(&e, [0.0, 0.0, 15.0]), "2 along the top, 5 down the front");
+    // An option changed with the cursor off the view (on the bar): the preview follows.
+    e.set_tool(ToolKind::Chamfer);
+    click(&mut e, DVec3::new(100.0, 100.0, 20.0));
+    e.leave();
+    e.set_tool_option("second", crate::tools::OptionValue::Length(6.0));
+    assert!(
+        matches!(&e.blend_asked, Some(p) if matches!(p.op, Operation::Blend { section: Section::Distances(d), .. } if d == 6.0)),
+        "{:?}",
+        e.blend_asked
+    );
+    e.set_tool_option("second", crate::tools::OptionValue::Length(5.0));
+    key(&mut e, Key::Escape);
+    // The back top edge, its side turned over: 5 along the top.
+    e.set_tool(ToolKind::Chamfer);
+    click(&mut e, DVec3::new(100.0, 100.0, 20.0));
+    key(&mut e, Key::Alt);
+    // The arrows turned over with it: 2 down the back.
+    let arrows: Vec<(DVec3, String)> = e.preview().drawing.lengths.iter().map(|l| ((l.b - l.a).normalize(), l.text.clone())).collect();
+    assert!(arrows.iter().any(|(d, t)| d.dot(-DVec3::Z) > 0.99 && *t == crate::vcb::format(2.0, &units)), "{arrows:?}");
+    let preview = e.preview().blend.expect("a chamfer previewed");
+    assert!(matches!(&preview.op, Operation::Blend { sides, .. } if sides[0].flip), "{:?}", preview.op);
+    key(&mut e, Key::Enter);
+    e.poll();
+    assert!(has(&e, [200.0, 95.0, 20.0]) && has(&e, [200.0, 100.0, 18.0]), "flipped: 5 along the top, 2 down the back");
+}
+
+#[test]
+fn round_tool_s_continuous_section_is_kept_by_its_node() {
+    use skraft_model::kernel::names::Section;
+    let mut e = top_editor(Document::new());
+    let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(200.0, 100.0, 0.0), "20");
+    let path = EntityPath::root(a);
+    e.select(Vec::new());
+    e.set_tool(ToolKind::Round);
+    e.set_tool_option("section", crate::tools::OptionValue::Choice("continuous".into()));
+    click(&mut e, DVec3::new(100.0, 0.0, 20.0));
+    e.input(ToolInput::Vcb("5".into()));
+    key(&mut e, Key::Enter);
+    e.poll();
+    let (_, part, _) = e.document().resolve_part(&path).unwrap();
+    let op = part.def_of(&part.bodies[0]).op().and_then(|o| o.blend()).cloned().expect("a round node");
+    assert_eq!(op.section, Section::Continuous);
+}
+
+#[test]
 fn round_tool_picks_a_node_s_edges_again_in_it() {
     let mut e = top_editor(Document::new());
     let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(200.0, 100.0, 0.0), "20");
@@ -7967,7 +8044,9 @@ fn notched_round(e: &mut Editor) -> (Id, Id) {
         bodies: vec![board, notch],
         blend: skraft_model::kernel::names::Blend::Round,
         size: 3.0,
+        section: Default::default(),
         picks: vec![DVec3::new(150.0, 75.0, 20.0), DVec3::new(175.0, 50.0, 20.0)],
+        sides: Vec::new(),
         scope: Scope::All,
     };
     let node = e.apply(round).unwrap().unwrap().bodies[0];
@@ -8048,7 +8127,9 @@ fn the_round_tool_on_a_node_shows_and_keeps_the_node_s_size() {
         body: node,
         blend: Blend::Round,
         size,
+        section: Default::default(),
         picks: Vec::new(),
+        sides: Vec::new(),
         scope: skraft_model::Scope::All,
     };
     e.set_tool(ToolKind::Round);
@@ -8107,7 +8188,9 @@ fn a_node_keeps_its_edges_on_a_composition_of_flush_cutters_when_a_child_is_stre
         bodies: vec![board, group],
         blend: Blend::Round,
         size: 3.0,
+        section: Default::default(),
         picks: vec![DVec3::new(150.0, 70.0, 20.0), DVec3::new(150.0, 30.0, 20.0)],
+        sides: Vec::new(),
         scope: Scope::All,
     };
     let node = e.apply(round).unwrap().unwrap().bodies[0];
@@ -8180,7 +8263,9 @@ fn a_node_shows_no_machining_of_its_children_over_its_result() {
         bodies: vec![board, inside],
         blend: skraft_model::kernel::names::Blend::Round,
         size: 3.0,
+        section: Default::default(),
         picks: vec![DVec3::new(100.0, 0.0, 20.0)],
+        sides: Vec::new(),
         scope: Scope::All,
     };
     let node = e.apply(round).unwrap().unwrap().bodies[0];
@@ -8220,7 +8305,9 @@ fn move_out_takes_a_body_one_level_up_and_out_of_the_part() {
         bodies: vec![board, drill],
         blend: skraft_model::kernel::names::Blend::Round,
         size: 3.0,
+        section: Default::default(),
         picks: vec![DVec3::new(100.0, 0.0, 20.0)],
+        sides: Vec::new(),
         scope: skraft_model::Scope::All,
     };
     let node = e.apply(round).unwrap().unwrap().bodies[0];

@@ -1837,8 +1837,17 @@ tool:
     vcb: "Distance"
     option:
       size_tip: "La distance des chanfreins, gardée pour les suivants"
+      # By two distances: the first along the face clicked, the second along the other.
+      first: "Distance 1"
+      first_tip: "La distance le long de la face cliquée près de l'arête"
+      second: "Distance 2"
+      second_tip: "La distance le long de l'autre face"
+      angle: "Angle"
+      angle_tip: "L'angle du chanfrein avec la face cliquée près de l'arête"
     hint:
       pick: "Cliquer les arêtes à chanfreiner, d'un corps de la pièce ouverte ou d'une pièce · double-clic : toute la chaîne tangente · taper la distance"
+      # Added to the hints while the chamfer is measured from a side: an arrow along each face, with its value.
+      side: "les flèches montrent les deux distances, la première sur la face cliquée près de l'arête · %{alt_key} : les inverser"
   # Both, Arrondir and Chanfreiner.
   blend:
     # Over a linked body's edge (docs/model/bodies.md#links).
@@ -1847,6 +1856,20 @@ tool:
       edges: "Choisir les arêtes"
     hint:
       validate: "Cliquer d'autres arêtes du même corps ou de la même pièce, ou une choisie pour la retirer · taper la taille · Entrée : valider · Échap : tout retirer"
+    # The section (docs/tools/rounds.md#the-section): a round's, a chamfer's.
+    section:
+      label: "Profil"
+      tip: "La forme de l'arrondi ou du chanfrein, gardée pour les suivants"
+      circular: "Circulaire"
+      circular_tip: "Un arc de cercle tangent aux deux faces"
+      continuous: "Continu"
+      continuous_tip: "Une courbe sans cassure de courbure avec les faces, plus douce à l'œil et au toucher, de la même aire qu'un arrondi circulaire du rayon donné"
+      equal: "Égal"
+      equal_tip: "La même distance sur les deux faces"
+      distances: "Deux distances"
+      distances_tip: "Une distance sur chaque face : la première sur la face cliquée près de l'arête"
+      angle: "Distance et angle"
+      angle_tip: "Une distance sur la face cliquée près de l'arête, et l'angle avec elle"
   profile:
     name: "Profil"
     hint:

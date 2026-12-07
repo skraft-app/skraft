@@ -11,6 +11,7 @@ use crate::document::{
 use crate::props::Props;
 use crate::{Error, Refusal, Result};
 
+use super::nodes::BlendAsked;
 use super::occurrences::{check_copies, id_set};
 use super::{MAX_ARRAY, Operation, Outcome, Scope, Solver, Warning, is_rigid};
 
@@ -925,11 +926,11 @@ impl Document {
                 self.recompute(part, None, solver)?;
                 Ok(Outcome::default())
             }
-            Operation::Blend { target, bodies, blend, size, picks, scope } => {
-                self.blend(target, bodies, *blend, *size, picks, *scope, solver)
+            Operation::Blend { target, bodies, blend, size, section, picks, sides, scope } => {
+                self.blend(target, bodies, BlendAsked { blend: *blend, size: *size, section: *section, picks, sides }, *scope, solver)
             }
-            Operation::SetBlend { target, body, blend, size, picks, scope } => {
-                self.set_blend(target, *body, *blend, *size, picks, *scope, solver)
+            Operation::SetBlend { target, body, blend, size, section, picks, sides, scope } => {
+                self.set_blend(target, *body, BlendAsked { blend: *blend, size: *size, section: *section, picks, sides }, *scope, solver)
             }
             Operation::SetSource { component, source } => {
                 if *component == self.root {
