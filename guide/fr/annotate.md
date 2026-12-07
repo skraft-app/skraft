@@ -8,7 +8,10 @@ s'ajoutent au papier. Tous se sélectionnent, se déplacent et s'effacent comme 
 Le groupe « Coter » a quatre outils. Chacun se termine par Espace, Échap revient d'un pas.
 
 - « Cote » : cliquer deux sommets d'une vue — un trait pointillé relie le premier au pointeur —,
-  puis où poser la cote : horizontale, verticale ou alignée, selon le pointeur.
+  puis où poser la cote : horizontale, verticale ou alignée, selon le pointeur. Loin de tout
+  sommet, elle prend une arête droite : d'un sommet à une arête, ou entre deux arêtes
+  parallèles, elle mesure la distance perpendiculaire, l'arête prolongée d'un trait quand il le
+  faut.
 
   ![Une cote entre deux coins de la vue de face](../images/fr/annotate-01-linear.png)
 
@@ -16,7 +19,12 @@ Le groupe « Coter » a quatre outils. Chacun se termine par Espace, Échap revi
 - « Angle » : cliquer deux arêtes droites, puis où poser l'arc.
 
 Une cote donne la vraie mesure, quelle que soit l'échelle de la vue, et suit le modèle quand il
-change.
+change. Dans une vue isométrique (ou d'une autre direction en biais), où le papier raccourcit
+les longueurs, la cote se pose le long d'un axe du modèle (« Cote selon un axe »), ses lignes
+d'attache le long d'un autre, selon le pointeur, ou alignée ; elle donne la longueur vraie, et
+une cote d'angle l'angle vrai : 90° au coin d'un cube.
+
+![Des cotes le long des axes, sur une vue isométrique](../images/fr/annotate-07-iso.png)
 
 La hauteur du texte des cotes se choisit pour toute la mise en plan : « Texte des cotes », dans
 les infos sur l'entité du document (le nom du document, cliqué dans le navigateur). Une cote

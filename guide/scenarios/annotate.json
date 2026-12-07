@@ -882,11 +882,368 @@
    ]
   },
   {
-   "call": "ui.key",
+   "call": "ui.click",
    "params": {
-    "key": "Escape"
+    "where": {
+     "handle": "navigator:menu:blank_sheet"
+    }
+   },
+   "window": true,
+   "note": "An iso view on a blank sheet, dimensioned along the model's axes."
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
    },
    "window": true
+  },
+  {
+   "call": "app.run",
+   "params": {
+    "id": "drawing.add_view"
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "handle": "view_picker.ok"
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "ui.move",
+   "params": {
+    "where": {
+     "paper": [
+      150,
+      105
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "paper": [
+      150,
+      105
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "handle": "drawing_direction"
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "handle": "drawing_direction:6"
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "handle": "drawing_scale"
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "handle": "drawing_scale:4"
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "app.run",
+   "params": {
+    "id": "drawing.dim_linear"
+   },
+   "window": true,
+   "note": "Along x, y (pulled down) and z (pulled along -x): 160, 100, 60."
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "paper": [
+      104.04,
+      98.88
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "paper": [
+      160.61,
+      66.22
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "ui.move",
+   "params": {
+    "where": {
+     "paper": [
+      132.3,
+      70.5
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "paper": [
+      132.3,
+      70.5
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "paper": [
+      160.61,
+      66.22
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "paper": [
+      195.96,
+      86.63
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "ui.move",
+   "params": {
+    "where": {
+     "paper": [
+      178.3,
+      64.4
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "paper": [
+      178.3,
+      64.4
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "paper": [
+      104.04,
+      98.88
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "paper": [
+      104.04,
+      123.37
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "ui.move",
+   "params": {
+    "where": {
+     "paper": [
+      93.75,
+      117.3
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "paper": [
+      93.75,
+      117.3
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "ui.key",
+   "params": {
+    "key": "Space"
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "paper": [
+      280,
+      190
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "model.document",
+   "expect": {
+    "/file/document/drawing/presentations/0/sheets/1/elements/1/kind/dimension/kind/linear/orient": "x",
+    "/file/document/drawing/presentations/0/sheets/1/elements/3/kind/dimension/kind/linear/across": [
+     1,
+     0,
+     0
+    ]
+   },
+   "window": true
+  },
+  {
+   "shot": "annotate-07-iso",
+   "around": "sheet_paper:24"
   }
  ]
 }
