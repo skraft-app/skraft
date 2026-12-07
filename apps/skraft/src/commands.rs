@@ -129,6 +129,7 @@ pub const COMMANDS: &[Command] = &[
     c("drawing.dim_radius", || t!("menu.drawing.dim_radius"), M::Tools, None),
     c("drawing.dim_diameter", || t!("menu.drawing.dim_diameter"), M::Tools, None),
     c("drawing.dim_angle", || t!("menu.drawing.dim_angle"), M::Tools, None),
+    c("drawing.dim_chamfer", || t!("menu.drawing.dim_chamfer"), M::Tools, None),
     // The presentation shown as a template in the library (docs/ui/drawing.md#templates).
     c("drawing.save_template", || t!("menu.drawing.save_template"), M::File, None),
     // The presentation shown written as a PDF, a page per sheet (docs/ui/drawing.md#pdf).

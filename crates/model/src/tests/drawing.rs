@@ -4,6 +4,7 @@
 use std::sync::Arc;
 
 use glam::{DAffine3, DVec2, DVec3};
+use skraft_kernel::topo::EdgeShape;
 
 use crate::*;
 
@@ -928,4 +929,84 @@ fn dimensions_take_the_drawings_text_height_unless_they_have_their_own() {
     assert_eq!(h.document().drawing().dim_text, Some(5.0));
     h.undo();
     assert_eq!(h.document().drawing().dim_text_of(&dim), DIM_TEXT_MM);
+}
+
+/// A board 200 × 50 × 18 drilled ø8, its top front edge rounded 3 and top back edge chamfered 4
+/// with `section` (`sides` its side), then turned a quarter about z: its id and part.
+fn rounded_and_chamfered(h: &mut History, section: skraft_kernel::names::Section, sides: Vec<skraft_kernel::names::Side>) -> (Id, Id) {
+    use skraft_kernel::names::Blend;
+    let root = h.document().root();
+    let b = h
+        .apply(Operation::AddPrimitive {
+            context: root,
+            primitive: Primitive::Box { origin: DVec3::ZERO, size: DVec3::new(200.0, 50.0, 18.0) },
+            placement: DAffine3::IDENTITY,
+            material: None,
+        })
+        .unwrap()
+        .created[0];
+    let target = EntityPath::root(b);
+    // Drilled through: the round and the chamfer made on a boolean's result.
+    let primitive = Primitive::Cylinder { origin: DVec3::new(100.0, 25.0, -5.0), radius: 4.0, height: 30.0 };
+    let drill =
+        h.apply(Operation::AddPrimitive { context: root, primitive, placement: DAffine3::IDENTITY, material: None }).unwrap().created[0];
+    h.apply(Operation::boolean(target.clone(), EntityPath::root(drill), Boolean::Difference, Scope::All)).unwrap();
+    for (blend, size, section, pick, sides) in [
+        (Blend::Round, 3.0, Default::default(), DVec3::new(100.0, 0.0, 18.0), Vec::new()),
+        (Blend::Chamfer, 4.0, section, DVec3::new(100.0, 50.0, 18.0), sides),
+    ] {
+        let (_, p, _) = h.document().resolve_part(&target).unwrap();
+        let bodies = p.bodies.iter().map(|b| b.id).collect();
+        let op = Operation::Blend { target: target.clone(), bodies, blend, size, section, picks: vec![pick], sides, scope: Scope::All };
+        h.apply(op).unwrap();
+    }
+    h.apply(Operation::Transform { context: root, entities: vec![b], transform: DAffine3::from_rotation_z(std::f64::consts::FRAC_PI_2) })
+        .unwrap();
+    let (part, _, _) = h.document().resolve_part(&target).unwrap();
+    (b, part)
+}
+
+/// Issue #34: a round's straight edges read its cylinder's radius, a chamfer's edges its size
+/// (each profile), through the part's placement.
+#[test]
+fn a_rounds_and_a_chamfers_edges_read_their_size() {
+    use skraft_kernel::names::{Section, Side};
+    let up = vec![Side { facing: Some([0.0, 0.0, 1.0]), flip: false }];
+    let tan30 = 30f64.to_radians().tan();
+    for (section, sides, legs, angle) in [
+        (Section::Plain, Vec::new(), [4.0, 4.0], 45.0),
+        (Section::Distances(7.0), up.clone(), [4.0, 7.0], 4f64.atan2(7.0).to_degrees()),
+        (Section::Angle(30f64.to_radians()), up, [4.0 * tan30, 4.0], 30.0),
+    ] {
+        let mut h = History::new(Document::new());
+        let (b, part) = rounded_and_chamfered(&mut h, section, sides);
+        let doc = h.document();
+        let shape = doc.part(part).unwrap().shape().clone();
+        let edges = 0..shape.edge_count() as u32;
+        // The round's two tangent lines (its arcs are circles), radius 3.
+        let rounds: Vec<f64> = edges.clone().filter_map(|e| shape.edge_cylinder(e)).collect();
+        assert_eq!(rounds, vec![3.0, 3.0], "{section:?}");
+        // The chamfer's four edges (its two long ones, its two ends), nothing else.
+        let chamfers: Vec<(u32, ChamferSize)> = edges.filter_map(|e| shape.edge_chamfer(e).map(|c| (e, c))).collect();
+        assert_eq!(chamfers.len(), 4, "{section:?}: {chamfers:?}");
+        for (_, c) in &chamfers {
+            assert!((c.legs[0] - legs[0]).abs() < 1e-6 && (c.legs[1] - legs[1]).abs() < 1e-6, "{section:?}: {c:?}");
+            assert!((c.corner.to_degrees() - 90.0).abs() < 1e-6 && (c.angle().to_degrees() - angle).abs() < 1e-6, "{section:?}: {c:?}");
+        }
+        // Found through its anchor, on the board turned: the edge's point picked, turned.
+        let placed = doc.subject_parts(&Subject::Model).into_iter().find(|p| p.path.entity == b).unwrap();
+        let (e, _) = chamfers
+            .iter()
+            .find(|(e, _)| matches!(shape.edge_shape(*e), Some(EdgeShape::Line { a, b }) if (b - a).x.abs() > 100.0))
+            .unwrap();
+        let at = match shape.edge_shape(*e).unwrap() {
+            EdgeShape::Line { a, b } => (a + b) / 2.0,
+            _ => unreachable!(),
+        };
+        let anchor = doc.anchor(&placed, Entity::Edge, *e, at).unwrap();
+        let (size, q) = doc.find_chamfer(&Subject::Model, &anchor).unwrap();
+        assert!((size.legs[1] - legs[1]).abs() < 1e-6);
+        assert!(close(q, placed.transform.transform_point3(at)), "{q}");
+        assert_eq!(doc.find_cylinder(&Subject::Model, &anchor), None, "a chamfer's edge has no cylinder");
+    }
 }

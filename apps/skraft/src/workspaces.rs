@@ -228,8 +228,8 @@ pub const WORKSPACES: &[Workspace] = &[
                 group(
                     "dimension",
                     || t!("ribbon.group.dimension"),
-                    &["drawing.dim_linear", "drawing.dim_radius", "drawing.dim_diameter", "drawing.dim_angle"],
-                    &["drawing.dim_linear", "drawing.dim_radius", "drawing.dim_diameter", "drawing.dim_angle"],
+                    &["drawing.dim_linear", "drawing.dim_radius", "drawing.dim_diameter", "drawing.dim_angle", "drawing.dim_chamfer"],
+                    &["drawing.dim_linear", "drawing.dim_radius", "drawing.dim_diameter", "drawing.dim_angle", "drawing.dim_chamfer"],
                 ),
                 group(
                     "style",

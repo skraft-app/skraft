@@ -59,6 +59,7 @@ pub use settings::{APPROX, Currency, Display, LengthUnit, Section, Settings, Uni
 use skraft_i18n::t;
 pub use skraft_kernel as kernel;
 pub use skraft_kernel::Primitive;
+pub use skraft_kernel::topo::ChamferSize;
 pub use stretch::StretchedPart;
 pub use stretch::{BodyStretch, DefChange};
 pub use weld::{WELD, Weld};

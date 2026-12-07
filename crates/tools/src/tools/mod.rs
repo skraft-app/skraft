@@ -1382,6 +1382,7 @@ pub enum Cursor {
     DimRadius,
     DimDiameter,
     DimAngle,
+    DimChamfer,
     PlaceView,
     ProjectView,
     Text,
@@ -1398,7 +1399,7 @@ pub enum Cursor {
 
 impl Cursor {
     /// Every cursor.
-    pub const ALL: [Cursor; 42] = [
+    pub const ALL: [Cursor; 43] = [
         Cursor::Select,
         Cursor::SelectPlusMinus,
         Cursor::SelectRect,
@@ -1431,6 +1432,7 @@ impl Cursor {
         Cursor::DimRadius,
         Cursor::DimDiameter,
         Cursor::DimAngle,
+        Cursor::DimChamfer,
         Cursor::PlaceView,
         Cursor::ProjectView,
         Cursor::Text,

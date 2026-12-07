@@ -452,12 +452,13 @@ pub enum SheetTool {
     Circle,
     Line,
     /// Dimensions (docs/ui/drawing.md#dimensions): linear (two vertices, then its line),
-    /// radius and diameter (a circular edge, then its text), angle (two straight edges, then
-    /// its arc).
+    /// radius and diameter (a circular edge or a round's straight edge, then its text), angle
+    /// (two straight edges, then its arc), chamfer (an edge of a chamfer, then its text).
     Linear,
     Radius,
     Diameter,
     Angle,
+    Chamfer,
 }
 
 impl SheetTool {
@@ -472,6 +473,7 @@ impl SheetTool {
             "drawing.dim_radius" => Some(SheetTool::Radius),
             "drawing.dim_diameter" => Some(SheetTool::Diameter),
             "drawing.dim_angle" => Some(SheetTool::Angle),
+            "drawing.dim_chamfer" => Some(SheetTool::Chamfer),
             _ => None,
         }
     }
@@ -671,6 +673,10 @@ impl SheetState {
             },
             SheetTool::Radius | SheetTool::Diameter => match self.picks.len() {
                 0 => t!("drawing.hint.circle_pick"),
+                _ => format!("{} · {}", t!("drawing.hint.dim_place"), back()),
+            },
+            SheetTool::Chamfer => match self.picks.len() {
+                0 => t!("drawing.hint.chamfer_pick"),
                 _ => format!("{} · {}", t!("drawing.hint.dim_place"), back()),
             },
             SheetTool::Angle => match self.picks.len() {
@@ -873,6 +879,7 @@ fn moved_element(kind: &ElementKind, offset: DVec2) -> ElementKind {
                 }
                 DimKind::Radius { edge, diameter, at } => DimKind::Radius { edge: edge.clone(), diameter: *diameter, at: *at + offset },
                 DimKind::Angle { a, b, at } => DimKind::Angle { a: a.clone(), b: b.clone(), at: *at + offset },
+                DimKind::Chamfer { edge, at } => DimKind::Chamfer { edge: edge.clone(), at: *at + offset },
             };
             ElementKind::Dimension(Dimension { view: dim.view, kind, text: dim.text })
         }
@@ -1487,6 +1494,109 @@ mod tests {
         assert!(b.place.origin(Some(Paper::A4)).distance(DVec2::new(120.0, 90.0)) < 1e-9, "its box centred on the pointer");
         select_all(&e, &mut st);
         assert_eq!(st.selected.len(), 2);
+    }
+
+    /// Issue #34: a board 200 × 50 × 18, its top front edge rounded 3, its top back edge
+    /// chamfered 4, turned a quarter about z; on an A3 sheet, its views looking along `forwards`.
+    fn rounded_board_views(forwards: &[(DVec3, DVec3)]) -> (Editor, Vec<Id>) {
+        use skraft_model::kernel::names::Blend;
+        let mut h = skraft_model::History::new(Document::new());
+        let root = h.document().root();
+        let primitive = skraft_model::Primitive::Box { origin: DVec3::ZERO, size: DVec3::new(200.0, 50.0, 18.0) };
+        let b =
+            h.apply(Operation::AddPrimitive { context: root, primitive, placement: DAffine3::IDENTITY, material: None }).unwrap().created
+                [0];
+        let target = skraft_model::EntityPath::root(b);
+        for (blend, size, pick) in [(Blend::Round, 3.0, DVec3::new(100.0, 0.0, 18.0)), (Blend::Chamfer, 4.0, DVec3::new(100.0, 50.0, 18.0))]
+        {
+            let bodies = h.document().resolve_part(&target).unwrap().1.bodies.iter().map(|b| b.id).collect();
+            let op = Operation::Blend {
+                target: target.clone(),
+                bodies,
+                blend,
+                size,
+                section: Default::default(),
+                picks: vec![pick],
+                sides: Vec::new(),
+                scope: Default::default(),
+            };
+            h.apply(op).unwrap();
+        }
+        let turn = DAffine3::from_rotation_z(std::f64::consts::FRAC_PI_2);
+        h.apply(Operation::Transform { context: root, entities: vec![b], transform: turn }).unwrap();
+        let hold = Hold::default();
+        let mut e = Editor::new(h.document().clone(), Box::new(hold.clone()));
+        settle(&mut e, &hold);
+        let sheet = e.apply(Operation::AddPresentation { name: None, paper: Some(Paper::A3) }).unwrap().unwrap().sheet.unwrap();
+        let mut views = Vec::new();
+        for (k, (forward, up)) in forwards.iter().enumerate() {
+            let look = skraft_model::Look::Camera { forward: *forward, up: *up, perspective: None };
+            let at = DVec2::new(100.0 + 150.0 * k as f64, 150.0);
+            let kind = ViewKind::Base { subject: skraft_model::Subject::Model, look, scale: 1.0, at };
+            let element = ElementKind::View(View { name: format!("V{k}"), kind, style: ViewStyle::Lines, crop: None, transparent: false });
+            views.push(e.apply(Operation::AddElement { to: Container::Sheet(sheet), element }).unwrap().unwrap().element.unwrap());
+        }
+        (e, views)
+    }
+
+    /// Where view `id` shows the edges of its part that `wanted` takes (the part's shape, an edge,
+    /// its shape in the part's axes), on the sheet: each one's middle.
+    fn edges_shown(
+        e: &Editor,
+        id: Id,
+        wanted: impl Fn(&skraft_model::kernel::Solid, u32, &skraft_model::kernel::topo::EdgeShape) -> bool,
+    ) -> Vec<DVec2> {
+        let d = e.document().drawing();
+        let r = d.resolve(id).unwrap();
+        let data = ViewsCache::default().get(e, id, &r);
+        let snaps = data.snaps(e, &r);
+        let shape = e.document().part(data.placed[0].part).unwrap().shape();
+        snaps.edges.iter().filter(|(_, i, s, _, _)| wanted(shape, *i, s)).map(|(_, _, _, _, line)| line[line.len() / 2]).collect()
+    }
+
+    /// The dimension tool `tool` makes on the sheet of view `id`, picked at `p` and placed 10 mm
+    /// up and right of it, drawn.
+    fn dimension_made(e: &Editor, id: Id, tool: SheetTool, p: DVec2) -> Option<(Dimension, crate::workspaces::drawing::dims::DimShape)> {
+        let d = e.document().drawing();
+        let list: Vec<_> = d.sheets().next()?.elements.iter().filter(|el| el.id == id).cloned().collect();
+        let mut views = ViewsCache::default();
+        let (view, anchor, _) = pick_at(e, d, &mut views, &list, Projection::default(), tool, p, 1.0, None)?;
+        let dim = dimension_of(e, d, &mut views, tool, &[(view, anchor)], p + DVec2::splat(10.0), Projection::default())?;
+        let shape = dim_shape(e, &dim, Projection::default())?;
+        Some((dim, shape))
+    }
+
+    #[test]
+    fn a_rounds_radius_and_a_chamfers_size_are_dimensioned_on_a_turned_part() {
+        use skraft_model::kernel::topo::EdgeShape;
+        // Looking along the board's length (world y, the board turned): its round's arcs face on.
+        let front = (DVec3::Y, DVec3::Z);
+        let top = (-DVec3::Z, DVec3::Y);
+        let (e, views) = rounded_board_views(&[front, top]);
+        // An arc, its normal along x in the part's axes, along y once turned.
+        let arcs = edges_shown(&e, views[0], |_, _, s| matches!(s, EdgeShape::Circle { .. }));
+        assert!(!arcs.is_empty());
+        let (dim, s) = dimension_made(&e, views[0], SheetTool::Radius, arcs[0]).expect("the arc seen face on, through the part's turn");
+        assert!(matches!(dim.kind, DimKind::Radius { .. }) && s.value == Some(3.0) && !s.orphan, "{s:?}");
+
+        // Seen from the top: the round's tangent line, its cylinder's radius.
+        let lines = edges_shown(&e, views[1], |sh, i, s| matches!(s, EdgeShape::Line { .. }) && sh.edge_cylinder(i).is_some());
+        assert!(!lines.is_empty());
+        let (_, s) = dimension_made(&e, views[1], SheetTool::Radius, lines[0]).expect("a round's tangent line");
+        assert_eq!((s.value, s.text.as_str(), s.orphan), (Some(3.0), "R 3", false));
+        let (_, s) = dimension_made(&e, views[1], SheetTool::Diameter, lines[0]).unwrap();
+        assert_eq!(s.value, Some(6.0));
+        // Its leader: from the text's point down to the edge, its arrow there.
+        assert!(s.lines[0][1].distance(lines[0]) < 1e-6 && s.arrows[0][0].distance(lines[0]) < 1e-6, "{s:?}");
+
+        // A chamfer's edge: « 4 × 45° »; the tool takes no other edge.
+        let chamfers = edges_shown(&e, views[1], |sh, i, _| sh.edge_chamfer(i).is_some());
+        assert!(!chamfers.is_empty());
+        let (dim, s) = dimension_made(&e, views[1], SheetTool::Chamfer, chamfers[0]).expect("a chamfer's edge");
+        assert!(matches!(dim.kind, DimKind::Chamfer { .. }));
+        assert_eq!((s.value, s.text.as_str(), s.orphan), (Some(4.0), "4 × 45°", false));
+        assert!(dimension_made(&e, views[1], SheetTool::Chamfer, lines[0]).is_none(), "a round's edge is no chamfer's");
+        assert!(dimension_made(&e, views[1], SheetTool::Radius, chamfers[0]).is_none(), "nor a chamfer's a round's");
     }
 
     #[test]

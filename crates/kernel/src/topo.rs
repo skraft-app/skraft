@@ -3,7 +3,7 @@
 //! an edge's curve. No kernel: the record alone.
 
 use glam::DVec3;
-use solidcore_record::brep::Curve;
+use solidcore_record::brep::{Curve, Surface};
 
 use crate::Solid;
 
@@ -31,6 +31,43 @@ fn v3(p: [f64; 3]) -> DVec3 {
     DVec3::from_array(p)
 }
 
+/// A chamfer's size, read from its face (docs/ui/drawing.md#dimensions): how far it runs along
+/// each face it cuts from their corner (the narrower first), and the angle between them.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ChamferSize {
+    pub legs: [f64; 2],
+    /// The angle between the faces it cuts (radians): a square corner's π/2.
+    pub corner: f64,
+}
+
+impl ChamferSize {
+    /// The angle it makes with the face along which it runs the longer leg (radians): 45° for
+    /// equal legs on a square corner.
+    pub fn angle(&self) -> f64 {
+        let [a, b] = self.legs;
+        // The triangle (corner, the leg ends): the angle at the longer leg's end.
+        let c = (a * a + b * b - 2.0 * a * b * self.corner.cos()).sqrt();
+        if c < 1e-12 { 0.0 } else { (a * self.corner.sin() / c).clamp(-1.0, 1.0).asin() }
+    }
+}
+
+/// A unit normal of a planar surface, its side whichever.
+fn plane_normal(s: &Surface) -> Option<DVec3> {
+    let n = match s {
+        Surface::Plane { u_axis, v_axis, .. } => v3(*u_axis).cross(v3(*v_axis)),
+        Surface::PlaneThrough { origin, u_point, v_point } => (v3(*u_point) - v3(*origin)).cross(v3(*v_point) - v3(*origin)),
+        _ => return None,
+    };
+    let n = n.normalize_or_zero();
+    (n != DVec3::ZERO).then_some(n)
+}
+
+/// How far two unit directions may be off parallel (the sine of the angle between them).
+const PARALLEL: f64 = 1e-6;
+
+/// A cone's half angle under which it is a cylinder (radians).
+const CONE_FLAT: f64 = 1e-9;
+
 impl Solid {
     /// Its vertices' places.
     pub fn vertex_points(&self) -> Vec<DVec3> {
@@ -57,6 +94,83 @@ impl Solid {
         out.sort_unstable();
         out.dedup();
         out
+    }
+
+    /// The radius of a cylinder beside straight edge `e` whose axis runs along it: a round's
+    /// tangent line, a bore's side where it meets another face (not its seam).
+    pub fn edge_cylinder(&self, e: u32) -> Option<f64> {
+        let EdgeShape::Line { a, b } = self.edge_shape(e)? else { return None };
+        let d = (b - a).normalize_or_zero();
+        // Between two faces: not a cylinder's seam.
+        let faces = self.edge_faces(e);
+        if faces.len() < 2 {
+            return None;
+        }
+        faces.into_iter().find_map(|f| match &self.record.faces.get(f as usize)?.surface {
+            Surface::Cylinder { frame, radius } => {
+                let axis = v3(frame.x_axis).cross(v3(frame.y_axis)).normalize_or_zero();
+                (axis.cross(d).length() < PARALLEL).then_some(*radius)
+            }
+            // A cylinder the kernel gave as a cone of no angle (a round blended again).
+            Surface::Cone { frame, radius_at_origin, half_angle } if half_angle.abs() < CONE_FLAT => {
+                let axis = v3(frame.x_axis).cross(v3(frame.y_axis)).normalize_or_zero();
+                (axis.cross(d).length() < PARALLEL).then_some(radius_at_origin.abs())
+            }
+            _ => None,
+        })
+    }
+
+    /// The size of a chamfer edge `e` bounds (its face's edge with either face it cuts, or with
+    /// an end): of its faces, a plane strip between two planes, along two parallel straight
+    /// edges, slanting to both — the narrowest such strip when both faces are one.
+    pub fn edge_chamfer(&self, e: u32) -> Option<ChamferSize> {
+        self.edge_faces(e).into_iter().filter_map(|f| self.face_chamfer(f)).min_by(|x, y| x.0.total_cmp(&y.0)).map(|(_, c)| c)
+    }
+
+    /// Face `f` as a chamfer: its width and size.
+    fn face_chamfer(&self, f: u32) -> Option<(f64, ChamferSize)> {
+        let nf = plane_normal(&self.record.faces.get(f as usize)?.surface)?;
+        // Its straight edges, each with the plane on its other side.
+        let sides: Vec<(DVec3, DVec3, DVec3)> = (0..self.edge_count() as u32)
+            .filter(|&e| self.edge_faces(e).contains(&f))
+            .filter_map(|e| {
+                let EdgeShape::Line { a, b } = self.edge_shape(e)? else { return None };
+                let other = self.edge_faces(e).into_iter().find(|&g| g != f)?;
+                let n = plane_normal(&self.record.faces.get(other as usize)?.surface)?;
+                Some((a, (b - a).normalize_or_zero(), n))
+            })
+            // Slanting to the face: neither square to it nor in its plane.
+            .filter(|&(_, _, n)| (0.02..0.9998).contains(&n.dot(nf).abs()))
+            .collect();
+        let mut best: Option<(f64, ChamferSize)> = None;
+        for (i, &(p1, d, na)) in sides.iter().enumerate() {
+            for &(q, d2, nb) in &sides[i + 1..] {
+                if d.cross(d2).length() > PARALLEL || na.cross(nb).length() < 1e-3 {
+                    continue;
+                }
+                // Across the strip: the second edge's point level with the first's, each
+                // face's trace there, square to the edges, and where they meet (the corner).
+                let p2 = q + d * (p1 - q).dot(d);
+                let width = p1.distance(p2);
+                if width < 1e-9 {
+                    continue;
+                }
+                let (ta, tb) = (d.cross(na), d.cross(nb));
+                let den = ta.cross(tb).length_squared();
+                let s = (p2 - p1).cross(tb).dot(ta.cross(tb)) / den;
+                let c = p1 + ta * s;
+                let (la, lb) = (p1.distance(c), p2.distance(c));
+                if la < 1e-9 || lb < 1e-9 {
+                    continue;
+                }
+                let corner = ((p1 - c) / la).dot((p2 - c) / lb).clamp(-1.0, 1.0).acos();
+                let legs = if la <= lb { [la, lb] } else { [lb, la] };
+                if best.is_none_or(|(w, _)| width < w) {
+                    best = Some((width, ChamferSize { legs, corner }));
+                }
+            }
+        }
+        best
     }
 
     /// Edge `e`'s shape.

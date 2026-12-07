@@ -755,7 +755,7 @@ fn tool_frame(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState, s: &OnSheet<'_
         SheetTool::Rect => tool_cursor(ui, s, Cursor::PencilRectangle),
         SheetTool::Circle => tool_cursor(ui, s, Cursor::PencilCircle),
         SheetTool::Line => tool_cursor(ui, s, Cursor::PencilLine),
-        tool @ (SheetTool::Linear | SheetTool::Radius | SheetTool::Diameter | SheetTool::Angle) => {
+        tool @ (SheetTool::Linear | SheetTool::Radius | SheetTool::Diameter | SheetTool::Angle | SheetTool::Chamfer) => {
             dimension_tool(ui, e, st, s, preview, tool)
         }
         SheetTool::Place => place_tool(ui, e, st, s, preview),
@@ -851,6 +851,7 @@ fn dimension_tool(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState, s: &OnShee
         SheetTool::Radius => Cursor::DimRadius,
         SheetTool::Diameter => Cursor::DimDiameter,
         SheetTool::Angle => Cursor::DimAngle,
+        SheetTool::Chamfer => Cursor::DimChamfer,
         _ => Cursor::DimLinear,
     };
     tool_cursor(ui, s, cursor);

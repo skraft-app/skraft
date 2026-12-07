@@ -95,6 +95,7 @@ icon!(DIM_LINEAR, "dim_linear");
 icon!(DIM_RADIUS, "dim_radius");
 icon!(DIM_DIAMETER, "dim_diameter");
 icon!(DIM_ANGLE, "dim_angle");
+icon!(DIM_CHAMFER, "dim_chamfer");
 icon!(STYLE_LINES, "style_lines");
 icon!(STYLE_RENDERED, "style_rendered");
 icon!(STYLE_HYBRID, "style_hybrid");
@@ -199,6 +200,7 @@ pub fn command(id: &str) -> Option<ImageSource<'static>> {
         "drawing.dim_radius" => DIM_RADIUS,
         "drawing.dim_diameter" => DIM_DIAMETER,
         "drawing.dim_angle" => DIM_ANGLE,
+        "drawing.dim_chamfer" => DIM_CHAMFER,
         "drawing.style_lines" => STYLE_LINES,
         "drawing.style_rendered" => STYLE_RENDERED,
         "drawing.style_hybrid" => STYLE_HYBRID,

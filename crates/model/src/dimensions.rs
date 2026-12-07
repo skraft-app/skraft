@@ -7,7 +7,7 @@
 use glam::{DVec2, DVec3};
 use serde::{Deserialize, Serialize};
 use skraft_kernel::names::{FaceMap, FaceTag};
-use skraft_kernel::topo::EdgeShape;
+use skraft_kernel::topo::{ChamferSize, EdgeShape};
 
 use crate::{Document, Id, Part, PlacedPart, Subject};
 
@@ -46,8 +46,12 @@ pub enum DimKind {
         across: Option<DVec3>,
     },
     /// A circular edge's radius (or diameter), its text at `at` millimetres of paper from the
-    /// circle's centre on the sheet.
+    /// circle's centre on the sheet; or, on a straight edge along a cylinder (a round seen
+    /// across its axis), that cylinder's, its text `at` from the edge's point picked.
     Radius { edge: Anchor, diameter: bool, at: DVec2 },
+    /// The size of the chamfer an edge bounds (« 5 × 45° »), its text at `at` millimetres of
+    /// paper from the edge's point picked, at the end of a leader.
+    Chamfer { edge: Anchor, at: DVec2 },
     /// The angle between two straight edges as the view shows them, its arc through the point
     /// `at` millimetres of paper from where they meet (which sector, how far).
     Angle { a: Anchor, b: Anchor, at: DVec2 },
@@ -155,6 +159,34 @@ impl Document {
     /// or edge of its names nearest its point, else (no names) the nearest of its kind within
     /// a hundredth of the part's size; none: an orphan.
     pub fn find(&self, subject: &Subject, a: &Anchor) -> Option<Found> {
+        let (t, part, index) = self.locate(subject, a)?;
+        let shape = part.shape();
+        Some(match a.entity {
+            Entity::Vertex => Found::Point(t.transform_point3(*shape.vertex_points().get(index as usize)?)),
+            Entity::Edge => Found::Edge(placed_shape(shape.edge_shape(index)?, &t)),
+        })
+    }
+
+    /// The radius of the cylinder beside edge anchor `a`'s straight edge, its axis along it (a
+    /// round's tangent line), and the edge's point nearest the one picked (the subject's axes).
+    pub fn find_cylinder(&self, subject: &Subject, a: &Anchor) -> Option<(f64, DVec3)> {
+        let (t, part, index) = self.locate(subject, a).filter(|_| a.entity == Entity::Edge)?;
+        let shape = part.shape();
+        let radius = shape.edge_cylinder(index)?;
+        Some((radius, t.transform_point3(foot(&shape.edge_shape(index)?, a.at))))
+    }
+
+    /// The size of the chamfer edge anchor `a` bounds, and the edge's point nearest the one
+    /// picked (the subject's axes).
+    pub fn find_chamfer(&self, subject: &Subject, a: &Anchor) -> Option<(ChamferSize, DVec3)> {
+        let (t, part, index) = self.locate(subject, a).filter(|_| a.entity == Entity::Edge)?;
+        let shape = part.shape();
+        let size = shape.edge_chamfer(index)?;
+        Some((size, t.transform_point3(foot(&shape.edge_shape(index)?, a.at))))
+    }
+
+    /// Where anchor `a` is in `subject`: its part's placement, its part, its vertex or edge.
+    fn locate(&self, subject: &Subject, a: &Anchor) -> Option<(glam::DAffine3, &Part, u32)> {
         let placed = self.subject_parts(subject).into_iter().find(|p| p.part == a.part && chain(p) == a.path)?;
         let part = self.part(a.part).ok()?;
         let shape = part.shape();
@@ -173,7 +205,7 @@ impl Document {
                     })
                     .map(|v| (v, points[v as usize].distance(a.at)))
                     .min_by(|x, y| x.1.total_cmp(&y.1))?;
-                (map.is_some() || best.1 <= tolerance).then(|| Found::Point(t.transform_point3(points[best.0 as usize])))
+                (map.is_some() || best.1 <= tolerance).then_some((t, part, best.0))
             }
             Entity::Edge => {
                 let near = |s: &EdgeShape| match *s {
@@ -193,11 +225,22 @@ impl Document {
                         Some(cand) => carries(&a.names, &cand),
                         None => true,
                     })
-                    .filter_map(|e| shape.edge_shape(e).map(|s| (near(&s), s)))
+                    .filter_map(|e| shape.edge_shape(e).map(|s| (near(&s), e)))
                     .min_by(|x, y| x.0.total_cmp(&y.0))?;
-                (map.is_some() || best.0 <= tolerance).then(|| Found::Edge(placed_shape(best.1, &t)))
+                (map.is_some() || best.0 <= tolerance).then_some((t, part, best.1))
             }
         }
+    }
+}
+
+/// The point of a straight edge nearest `p` (another edge's: its start).
+fn foot(s: &EdgeShape, p: DVec3) -> DVec3 {
+    match *s {
+        EdgeShape::Line { a, b } => {
+            let ab = b - a;
+            a + ab * ((p - a).dot(ab) / ab.length_squared().max(1e-300)).clamp(0.0, 1.0)
+        }
+        other => other.ends().0,
     }
 }
 

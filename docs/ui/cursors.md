@@ -64,7 +64,7 @@ crosshair said nothing of the tool; one form, the system's pointer with a mark, 
 | Paint | `paint-part` (occurrences), `paint-face-1` (faces), `picker` (« Prélever ») |
 | Erase, Measure, Section, Profile, Round, Chamfer, Reorient, Imprint, Capture | the tool's badge (Imprint « ± » while gathering, Round and Chamfer refused over a linked body) |
 | Sheet: Rectangle, Circle, Line | `pencil-rectangle`, `pencil-circle`, `pencil-line` |
-| Sheet: dimensions, new view, projected view, text | the tool's badge (`dim-linear`, `dim-radius`, `dim-diameter`, `dim-angle`, `place-view`, `project-view`, `text`) |
+| Sheet: dimensions, new view, projected view, text | the tool's badge (`dim-linear`, `dim-radius`, `dim-diameter`, `dim-angle`, `dim-chamfer`, `place-view`, `project-view`, `text`) |
 
 **What is written by the pointer keeps off the cursor's drawing**: each cursor's footprint
 (`cursors::footprint`, the bounds of its visible pixels about its hotspot, worked out once from

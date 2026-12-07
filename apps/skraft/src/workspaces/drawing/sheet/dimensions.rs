@@ -44,8 +44,9 @@ fn near_polyline(line: &[DVec2], p: DVec2) -> (f64, usize, f64) {
 
 /// What a dimension's tool picks at `p` (sheet millimetres) within `reach`: a vertex or, none
 /// near, a straight edge (linear; after an edge, one parallel to it, as the view shows them —
-/// as the model has them in an oblique view) or an edge (a circle's: radius, diameter; a
-/// straight one: angle) of a view right in `list`, what is edited (after a `first` pick: its
+/// as the model has them in an oblique view) or an edge (a circle's seen face on, or a straight
+/// one along a cylinder: radius, diameter; a straight one: angle; one of a chamfer: chamfer)
+/// of a view right in `list`, what is edited (after a `first` pick: its
 /// view's; a dimension stays beside its view, so one in an occurrence is dimensioned once in
 /// its composition), `p` in its axes; its view, its anchor, and where it is.
 #[allow(clippy::too_many_arguments)]
@@ -104,25 +105,34 @@ pub(super) fn pick_at(
         if tool != SheetTool::Linear || best.is_none() {
             for (k, i, shape, local, line) in &snaps.edges {
                 let place = data.placed[*k].transform;
+                let (dist, seg, t) = near_polyline(line, p);
+                let at = local[seg].lerp(local[(seg + 1).min(local.len() - 1)], t);
+                let depth = r.frame.project(place.transform_point3(at)).z;
+                if dist > reach || !better(&best, dist, depth) {
+                    continue;
+                }
+                // The part's shape, read only for the edges near (its cylinders, its chamfers).
+                let part = || e.document().part(data.placed[*k].part).ok().map(|p| p.shape());
                 let fits = match shape {
                     // Its normal in the subject's axes, as the view's.
                     EdgeShape::Circle { normal, .. } => {
                         matches!(tool, SheetTool::Radius | SheetTool::Diameter)
                             && place.transform_vector3(*normal).normalize_or_zero().dot(r.frame.forward).abs() > 0.999
                     }
-                    EdgeShape::Line { a, b } => {
-                        tool == SheetTool::Angle
-                            || (tool == SheetTool::Linear && beside((place.transform_point3(*a), place.transform_point3(*b))))
-                    }
+                    EdgeShape::Line { a, b } => match tool {
+                        SheetTool::Angle => true,
+                        SheetTool::Linear => beside((place.transform_point3(*a), place.transform_point3(*b))),
+                        // Not end on.
+                        SheetTool::Radius | SheetTool::Diameter => {
+                            line.first().zip(line.last()).is_some_and(|(s, t)| s.distance(*t) > SAME_MM)
+                                && part().is_some_and(|s| s.edge_cylinder(*i).is_some())
+                        }
+                        SheetTool::Chamfer => part().is_some_and(|s| s.edge_chamfer(*i).is_some()),
+                        _ => false,
+                    },
                     EdgeShape::Other { .. } => false,
                 };
-                if !fits {
-                    continue;
-                }
-                let (dist, seg, t) = near_polyline(line, p);
-                let at = local[seg].lerp(local[(seg + 1).min(local.len() - 1)], t);
-                let depth = r.frame.project(place.transform_point3(at)).z;
-                if dist <= reach && better(&best, dist, depth) {
+                if fits {
                     let Some(anchor) = e.document().anchor(&data.placed[*k], Entity::Edge, *i, at) else { continue };
                     best = Some((dist, depth, id, anchor, line.clone()));
                 }
@@ -177,8 +187,16 @@ pub(super) fn dimension_of(
             DimKind::Linear { a: a.clone(), b: b.clone(), orient, offset, across }
         }
         (SheetTool::Radius | SheetTool::Diameter, [(_, edge)]) => {
-            let c = on_sheet(&r, centre, found(edge)?.point());
-            DimKind::Radius { edge: edge.clone(), diameter: tool == SheetTool::Diameter, at: p - c }
+            // A circle's centre, or a cylinder's edge where it was picked.
+            let c = match found(edge)? {
+                Found::Edge(skraft_model::kernel::topo::EdgeShape::Line { .. }) => e.document().find_cylinder(r.subject, edge)?.1,
+                found => found.point(),
+            };
+            DimKind::Radius { edge: edge.clone(), diameter: tool == SheetTool::Diameter, at: p - on_sheet(&r, centre, c) }
+        }
+        (SheetTool::Chamfer, [(_, edge)]) => {
+            let (_, q) = e.document().find_chamfer(r.subject, edge)?;
+            DimKind::Chamfer { edge: edge.clone(), at: p - on_sheet(&r, centre, q) }
         }
         (SheetTool::Angle, [(_, a), (_, b)]) => {
             let line = |x: &skraft_model::Anchor| match found(x)? {
@@ -201,7 +219,7 @@ pub(super) fn dimension_of(
 /// How many picks a dimension's tool takes before its last click places it.
 pub(super) fn picks_needed(tool: SheetTool) -> usize {
     match tool {
-        SheetTool::Radius | SheetTool::Diameter => 1,
+        SheetTool::Radius | SheetTool::Diameter | SheetTool::Chamfer => 1,
         _ => 2,
     }
 }

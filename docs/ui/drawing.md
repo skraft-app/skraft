@@ -485,7 +485,7 @@ reshapes the element, previewed, changed once let go (one `SetElement`); Esc dro
   pointer, the nearest standard scale —, its centre kept (a projected view takes its base's).
 - **Text**: its box's top right gives its height, its top on the sheet's grid if it has one (its baseline kept; 0.1 mm steps, 0.5 to
   200 mm).
-- **Dimension**: a linear one's line middle, a radius's or diameter's text point, an angle's arc
+- **Dimension**: a linear one's line middle, a radius's, diameter's or chamfer's text point, an angle's arc
   middle (`DimShape::grip`): moved as its drag does. A linear one's line goes across itself
   only (`DimLine`), onto the line of another linear dimension of the sheet parallel to it
   within 8 points (to line them up; those taken once when the handle is), a dotted line to its
@@ -540,7 +540,7 @@ whatever a view's scale. It measures (`measure_of`, `typed_kind`):
 - **the handle being dragged**: a box's corner `width;height`, a side its one length, from what
   stays fixed; a line's end its length, its direction kept; a circle's point its radius; a view's corner its scale (`1:20`,
   `2:1`, `1/4`, a ratio: any, not only the standard ones); a text's height; a dimension's
-  distance (a linear one's offset, a radius's text, an angle's arc);
+  distance (a linear one's offset, a radius's or a chamfer's text, an angle's arc);
 - **else the shape last made or the handle last let go**, as SketchUp: typed right after the
   gesture, the value corrects it (one more operation), while it is picked alone and has not
   changed since (`SheetState::amend`).
@@ -617,7 +617,20 @@ view shows what it measures. Its kinds (`DimKind`):
 - **Radius** or **diameter** of a circular edge seen face on: the text at `at` from the
   centre; « R 20 », « Ø 40 ». A whole circle: a line from the centre (across for a diameter) to
   the text, its arrow on the circle. An arc: a leader from the text along its radius, its arrow
-  on the arc — no line to the centre, which a flat arc's puts far off the sheet.
+  on the arc — no line to the centre, which a flat arc's puts far off the sheet. Or of a
+  **straight edge along a cylinder** — a round seen across its axis, in any view (`topo`'s
+  `edge_cylinder`: a cylinder face beside it, its axis along it, or a cone of no angle, as the
+  kernel gives a round blended again; not a seam) —: that cylinder's, the text at `at` from the
+  edge's point picked, a leader to it, its arrow there.
+- **Chamfer**: the size of the chamfer an edge bounds, in any view, « 10 × 45° », a leader from
+  the text at `at` to the edge's point picked. Read from the record (`edge_chamfer`): of the
+  edge's faces, a plane strip between two planes along two parallel straight edges, slanting to
+  both (neither square to it nor in its plane) — the narrowest when both faces are —; across
+  it, the corner where the two planes meet, each leg from it to the strip (`ChamferSize`: its
+  legs, the corner's angle). Written as its longer leg and its angle to that face when that
+  angle is a whole number of degrees (equal legs on a square corner: 45°; a distance and an
+  angle), else as its two legs, « 7 × 4 » (`dims::chamfer_text`). A plane strip slanting
+  between two planes is taken for a chamfer however it was made (a hexagonal prism's side).
 - **Angle** between two straight edges as the view shows them (in an oblique view, as the
   model has them: the corner of a cube, 90°): an arc about where they meet
   through `at`, its arrows on the edges' lines (extended to it), each along its chord one arrow
@@ -645,9 +658,11 @@ reattaching yet). The topology is read from the record (`skraft_kernel::topo`: v
 the faces around a vertex or an edge, an edge's line or circle), no kernel.
 
 **Tools** (the ribbon's « Coter » group, `SheetTool::Linear` / `Radius` / `Diameter` /
-`Angle`): the pointer snaps, within 8 points, on the vertices (linear; none near, its straight
+`Angle` / `Chamfer`): the pointer snaps, within 8 points, on the vertices (linear; none near, its straight
 edges — after an edge, one parallel to it as the view shows them, as the model has them in an
-oblique view, not on its line) or edges (a circle face on; a straight edge) of a view right in
+oblique view, not on its line) or edges (radius, diameter: a circle face on, its normal placed
+in the subject's axes, or a straight edge along a cylinder not seen end on; angle: a straight
+edge; chamfer: an edge of a chamfer — the record read for the edges within reach only) of a view right in
 the level open — of those seen at one place (an iso view's corner in front of the one behind
 it, a face view's front and back edges), the nearest the eye —, a vertex marked as an end ([Snapping](#snapping)), an edge drawn over in orange (each view's vertices and edges on the sheet made
 once, `ViewData::snaps`); a click picks it — the second pick in the first's view, the first
