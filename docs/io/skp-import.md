@@ -63,7 +63,7 @@ definition of 2668 faces, with SolidCore's former `step-brep`; the count rejects
 ## Model
 
 `Document::from_skp` (`crates/model/src/io/skp.rs`): a node's faces make a part, its
-instances an assembly; both: an assembly whose first occurrence is the part of its faces
+instances a module; both: a module whose first occurrence is the part of its faces
 (« Name (faces) »). The fragment's root, named after the file, holds the model's own faces (a
 part) and its top instances; [`Operation::Insert`](step-import.md#insertion) places it.
 
@@ -105,7 +105,7 @@ An instance's item goes on its **part** (on the definition), where its family go
 takes the one of the nearest instance above it that has one
 (`Document::settle_occurrence_paints`); a definition reached in several stays one part for the
 one most of its placements take, and gets a copy for each other, made from the part as it was
-— the instance pointed at its copy where it stands, the assemblies on the way made their own
+— the instance pointed at its copy where it stands, the modules on the way made their own
 only when their copies differ. A **face's** goes on its part, its covering or its finish
 (`Part::coverings`, `Part::faces`, by the face's index in the solid's record): the material of
 its side facing out — a face SketchUp holds reversed shows its back —, none when only its inner

@@ -2,7 +2,7 @@
 //! (`SmartReshapeStretchActionHandler`) as faithfully as the app allows.
 //!
 //! - **Pick** (OCL's `SmartSelectActionHandler`): what to stretch — the open part, the
-//!   occurrences (of parts or assemblies) selected in the active context, else the one clicked,
+//!   occurrences (of parts or modules) selected in the active context, else the one clicked,
 //!   as the selection takes it. Several are taken with Shift held — each click adds or removes
 //!   one, the set stretched once Shift is released — or by a rectangle (left to right: what it
 //!   encloses, right to left: what it touches).
@@ -169,7 +169,7 @@ enum Keep {
     Session(Option<Id>),
 }
 
-/// What is stretched — occurrences of parts or assemblies of one context: the context's path,
+/// What is stretched — occurrences of parts or modules of one context: the context's path,
 /// the occurrences, the axes stretched along and the bounds, in them, of what they hold (exact
 /// for what lies square to them, else from the display meshes).
 #[derive(Clone, Debug)]
@@ -252,7 +252,7 @@ fn turned_bodies(cx: &Cx<'_>, part: &skraft_model::Part, t: DAffine3, only: Opti
 
 impl Target {
     fn of(cx: &Cx<'_>, context: Vec<Id>, occurrences: Vec<Id>, axes: Axes) -> Option<Target> {
-        let a = cx.doc.assembly(cx.doc.context_of(&context).ok()?).ok()?;
+        let a = cx.doc.module(cx.doc.context_of(&context).ok()?).ok()?;
         let occs = occurrences.iter().map(|id| a.occurrence(*id)).collect::<Option<Vec<_>>>()?;
         let to_world = cx.doc.transform_of(&context).ok()?;
         let in_context = match (axes, &occs[..]) {
@@ -651,7 +651,7 @@ pub struct StretchTool {
     adding: Option<f64>,
     /// A part was there to stretch at the last input (for the hints).
     aimed: bool,
-    /// Parts selected at any depth in several assemblies, at the last input: one only is
+    /// Parts selected at any depth in several modules, at the last input: one only is
     /// stretched (for the hints).
     split: bool,
     snap: Option<Inference>,
@@ -717,8 +717,8 @@ impl StretchTool {
         let (context, occurrences, bodies) = if let Some(id) = cx.open_part {
             (cx.context.to_vec(), vec![id], self.selected_bodies(cx))
         } else if !cx.deep.is_empty() {
-            // Parts at any depth (« Parts », docs/tools/selection.md): those of one assembly.
-            let (parent, ids) = Self::one_assembly(cx)?;
+            // Parts at any depth (« Parts », docs/tools/selection.md): those of one module.
+            let (parent, ids) = Self::one_module(cx)?;
             (parent, ids, None)
         } else {
             let selected = self.selected(cx);
@@ -746,15 +746,15 @@ impl StretchTool {
         target
     }
 
-    /// The occurrences (of parts or assemblies) selected in the context — none while the
+    /// The occurrences (of parts or modules) selected in the context — none while the
     /// selection is being made.
     fn selected(&self, cx: &Cx<'_>) -> Vec<Id> {
         self.picker.selection(cx)
     }
 
-    /// The parts selected at any depth, when they are all in one assembly: its path, and
+    /// The parts selected at any depth, when they are all in one module: its path, and
     /// their occurrences in it.
-    fn one_assembly(cx: &Cx<'_>) -> Option<(Vec<Id>, Vec<Id>)> {
+    fn one_module(cx: &Cx<'_>) -> Option<(Vec<Id>, Vec<Id>)> {
         let parent = &cx.deep.first()?.occurrences;
         cx.deep.iter().all(|p| p.occurrences == *parent).then(|| (parent.clone(), cx.deep.iter().map(|p| p.entity).collect()))
     }
@@ -768,7 +768,7 @@ impl StretchTool {
 
     /// The occurrences of the context `ids` names (not its guides).
     fn occurrences(cx: &Cx<'_>, ids: Vec<Id>) -> Vec<Id> {
-        let Ok(a) = cx.doc.context_of(cx.context).and_then(|c| cx.doc.assembly(c)) else { return Vec::new() };
+        let Ok(a) = cx.doc.context_of(cx.context).and_then(|c| cx.doc.module(c)) else { return Vec::new() };
         ids.into_iter().filter(|id| a.occurrence(*id).is_some()).collect()
     }
 
@@ -1135,7 +1135,7 @@ impl StretchTool {
         self.snap = None;
         let near_start = cx.camera.project(o, cx.size).is_some_and(|at| at.distance(px) <= START_PX);
         // Not on what the preview draws elsewhere — the parts stretched, or what of the
-        // assemblies is stretched or moved (and, under the scope « all », their other
+        // modules is stretched or moved (and, under the scope « all », their other
         // occurrences): they are not where they were.
         let paths = target.paths();
         let keep = |w: &crate::scene::Owner<'_>| match (&target.bodies, w.piece) {
@@ -1328,7 +1328,7 @@ impl StretchTool {
     }
 
     /// Nothing taken yet (OCL's `SmartSelectActionHandler`, [`Picker`]): the occurrence of
-    /// the active context under the cursor — a part, or the assembly holding it, as the
+    /// the active context under the cursor — a part, or the module holding it, as the
     /// selection takes it — picked by a click; Shift held, clicks add or remove occurrences to
     /// the selection, taken once Shift is released; a drag draws a rectangle, its occurrences
     /// selected.
@@ -1433,7 +1433,7 @@ impl Tool for StretchTool {
         let commands = self.input_state(input, cx);
         let target = self.target(cx);
         self.aimed = target.is_some();
-        self.split = !cx.deep.is_empty() && Self::one_assembly(cx).is_none();
+        self.split = !cx.deep.is_empty() && Self::one_module(cx).is_none();
         // A target just taken (a click) shows its cutters and locks at once.
         if let (State::Grips, Some(target)) = (&self.state, &target) {
             self.sync_cutters(cx, target);
@@ -1515,7 +1515,7 @@ impl Tool for StretchTool {
 
     fn status(&self) -> String {
         match (&self.state, self.aimed, self.mode) {
-            (State::Grips, false, _) if self.split => t!("tool.stretch.hint.one_assembly"),
+            (State::Grips, false, _) if self.split => t!("tool.stretch.hint.one_module"),
             (State::Grips, false, _) => self.picker.status(t!("tool.stretch.hint.pick"), t!("tool.stretch.hint.gather")),
             (State::Grips, true, Mode::Add) => t!("tool.stretch.hint.add"),
             (State::Grips, true, Mode::Remove) => t!("tool.stretch.hint.remove"),

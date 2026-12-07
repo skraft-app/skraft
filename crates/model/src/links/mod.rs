@@ -1,6 +1,6 @@
 //! Linked bodies (docs/decisions/0055-linked-bodies-through-imprints.md): a part imprints its final
-//! solid in another, as a linked body of that part. The link between them is held by an assembly
-//! holding both occurrences, by paths relative to it: a copy of that assembly keeps its links.
+//! solid in another, as a linked body of that part. The link between them is held by a module
+//! holding both occurrences, by paths relative to it: a copy of that module keeps its links.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -24,9 +24,9 @@ const SEATED: f64 = 1e-6;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Link {
     pub id: Id,
-    /// The occurrences leading from the assembly holding the link to the source part.
+    /// The occurrences leading from the module holding the link to the source part.
     pub source: Vec<Id>,
-    /// The occurrences leading from that assembly to the receiving part.
+    /// The occurrences leading from that module to the receiving part.
     pub receiver: Vec<Id>,
     /// The linked body: a body at the root of the receiving part.
     pub body: Id,
@@ -46,7 +46,7 @@ pub enum LinkState {
     Broken,
 }
 
-/// Rewrites a link's path: given the assembly it stands in and the rest of the path, how many
+/// Rewrites a link's path: given the module it stands in and the rest of the path, how many
 /// occurrences to replace and by which; `None` to go on as it is.
 type RouteStep<'a> = &'a dyn Fn(Id, &[Id]) -> Option<(usize, Vec<Id>)>;
 
@@ -61,11 +61,11 @@ pub struct Followed {
     pub sources: Vec<LinkSource>,
 }
 
-/// A link's source: the occurrence imprinting, in the assembly it lies in. Links held
+/// A link's source: the occurrence imprinting, in the module it lies in. Links held
 /// at different levels name the same source.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct LinkSource {
-    pub assembly: Id,
+    pub module: Id,
     pub occurrence: Id,
 }
 
@@ -81,9 +81,9 @@ pub struct LinkStatus {
 }
 
 impl LinkStatus {
-    /// Is the occurrence `occurrence` of `assembly` a source off?
-    pub fn is_off(&self, assembly: Id, occurrence: Id) -> bool {
-        self.off.contains(&LinkSource { assembly, occurrence })
+    /// Is the occurrence `occurrence` of `module` a source off?
+    pub fn is_off(&self, module: Id, occurrence: Id) -> bool {
+        self.off.contains(&LinkSource { module, occurrence })
     }
 
     /// Does `component` hold a source off or a linked body broken, at any depth?
@@ -115,14 +115,14 @@ impl LinkMap {
 }
 
 impl Document {
-    /// The part `path` leads to from the assembly `assembly`, and its axes in that assembly's.
-    pub(crate) fn through(&self, assembly: Id, path: &[Id]) -> Result<(Id, DAffine3)> {
+    /// The part `path` leads to from the module `module`, and its axes in that module's.
+    pub(crate) fn through(&self, module: Id, path: &[Id]) -> Result<(Id, DAffine3)> {
         if path.is_empty() {
             return Err(Error::Invalid(Refusal::BadLink));
         }
-        let (mut at, mut t) = (assembly, DAffine3::IDENTITY);
+        let (mut at, mut t) = (module, DAffine3::IDENTITY);
         for &i in path {
-            let o = self.assembly(at)?.occurrence(i).ok_or(Error::NotFound(i))?;
+            let o = self.module(at)?.occurrence(i).ok_or(Error::NotFound(i))?;
             t *= o.transform;
             at = o.component;
         }
@@ -131,15 +131,15 @@ impl Document {
     }
 
     /// The source part, the receiving part and the source's axes in the receiver's.
-    pub(crate) fn link_pose(&self, assembly: Id, link: &Link) -> Result<(Id, Id, DAffine3)> {
-        let (from, from_t) = self.through(assembly, &link.source)?;
-        let (to, to_t) = self.through(assembly, &link.receiver)?;
+    pub(crate) fn link_pose(&self, module: Id, link: &Link) -> Result<(Id, Id, DAffine3)> {
+        let (from, from_t) = self.through(module, &link.source)?;
+        let (to, to_t) = self.through(module, &link.receiver)?;
         Ok((from, to, to_t.inverse() * from_t))
     }
 
-    /// Where `link`, held by the assembly `assembly`, stands.
-    pub fn link_state(&self, assembly: Id, link: &Link) -> LinkState {
-        let Ok((from, to, pose)) = self.link_pose(assembly, link) else { return LinkState::Broken };
+    /// Where `link`, held by the module `module`, stands.
+    pub fn link_state(&self, module: Id, link: &Link) -> LinkState {
+        let Ok((from, to, pose)) = self.link_pose(module, link) else { return LinkState::Broken };
         let (Ok(p), Ok(q)) = (self.part(from), self.part(to)) else { return LinkState::Broken };
         let Some(b) = q.body(link.body).filter(|b| q.def_of(b).source == BodySource::Linked) else { return LinkState::Broken };
         // On its seat, the body there: made at this pose, or shared from another showing the
@@ -148,15 +148,15 @@ impl Document {
         if pose.abs_diff_eq(link.seat, SEATED) && there { LinkState::Seated } else { LinkState::Off }
     }
 
-    /// The source of `link` in the axes of the assembly holding it.
-    fn source_place(&self, assembly: Id, link: &Link) -> Option<DAffine3> {
-        self.through(assembly, &link.source).ok().map(|(_, t)| t)
+    /// The source of `link` in the axes of the module holding it.
+    fn source_place(&self, module: Id, link: &Link) -> Option<DAffine3> {
+        self.through(module, &link.source).ok().map(|(_, t)| t)
     }
 
     /// Does the source of `link`, at `pose` in the receiver's axes, still reach into the
     /// receiver's box? Read from the record, no kernel: conservative on curved faces.
-    pub(crate) fn source_enters(&self, assembly: Id, link: &Link, pose: &DAffine3) -> bool {
-        let Ok((from, to, _)) = self.link_pose(assembly, link) else { return false };
+    pub(crate) fn source_enters(&self, module: Id, link: &Link, pose: &DAffine3) -> bool {
+        let Ok((from, to, _)) = self.link_pose(module, link) else { return false };
         let Some((lo, hi)) = self.component_bounds(to) else { return false };
         self.part(from).is_ok_and(|p| imprints::reaches(p.shape(), pose, lo, hi))
     }
@@ -170,11 +170,11 @@ impl Document {
         let mut asks: BTreeMap<(Id, Id), Vec<DAffine3>> = BTreeMap::new();
         let mut sources = BTreeSet::new();
         for (id, c) in &self.components {
-            let ComponentKind::Assembly(a) = &c.kind else { continue };
+            let ComponentKind::Module(a) = &c.kind else { continue };
             if a.links().is_empty() {
                 continue;
             }
-            let Ok(old) = before.assembly(*id) else { continue };
+            let Ok(old) = before.module(*id) else { continue };
             let old: FastMap<Id, &Link> = old.links().iter().map(|l| (l.id, l)).collect();
             for l in a.links() {
                 let Some(was) = old.get(&l.id) else { continue };
@@ -213,23 +213,23 @@ impl Document {
     /// The source of `link`, held by `holder`: the last occurrence of its path, where it lies.
     pub(crate) fn link_source(&self, holder: Id, link: &Link) -> Option<LinkSource> {
         let (last, above) = link.source.split_last()?;
-        let (assembly, _) = self.assembly_through(holder, above)?;
-        self.assembly(assembly).ok()?.occurrence(*last)?;
-        Some(LinkSource { assembly, occurrence: *last })
+        let (module, _) = self.module_through(holder, above)?;
+        self.module(module).ok()?.occurrence(*last)?;
+        Some(LinkSource { module, occurrence: *last })
     }
 
     /// The source occurrence of the linked body `body` of the part `receiver` leads to (occurrences
     /// from the model), by its path from the model: the link held lowest above the receiver.
     /// `None` without one (the body not linked, its link gone or broken).
     pub fn link_source_path(&self, receiver: &[Id], body: Id) -> Option<EntityPath> {
-        // The assembly each prefix of `receiver` leads to, the model first.
+        // The module each prefix of `receiver` leads to, the model first.
         let mut holders = vec![self.root()];
         for &i in &receiver[..receiver.len().saturating_sub(1)] {
-            let next = self.assembly(*holders.last()?).ok()?.occurrence(i)?.component;
+            let next = self.module(*holders.last()?).ok()?.occurrence(i)?.component;
             holders.push(next);
         }
         holders.iter().enumerate().rev().find_map(|(k, &holder)| {
-            let a = self.assembly(holder).ok()?;
+            let a = self.module(holder).ok()?;
             let l = a.links().iter().find(|l| l.body == body && l.receiver == receiver[k..])?;
             self.link_source(holder, l)?;
             let (last, above) = l.source.split_last()?;
@@ -237,15 +237,15 @@ impl Document {
         })
     }
 
-    /// The assembly `path` leads to from `holder`, and its axes in `holder`'s.
-    fn assembly_through(&self, holder: Id, path: &[Id]) -> Option<(Id, DAffine3)> {
+    /// The module `path` leads to from `holder`, and its axes in `holder`'s.
+    fn module_through(&self, holder: Id, path: &[Id]) -> Option<(Id, DAffine3)> {
         let (mut at, mut t) = (holder, DAffine3::IDENTITY);
         for &i in path {
-            let o = self.assembly(at).ok()?.occurrence(i)?;
+            let o = self.module(at).ok()?.occurrence(i)?;
             t *= o.transform;
             at = o.component;
         }
-        self.assembly(at).ok()?;
+        self.module(at).ok()?;
         Some((at, t))
     }
 
@@ -254,7 +254,7 @@ impl Document {
         let mut status = LinkStatus::default();
         let (mut alive, mut lost) = (FastSet::default(), Vec::new());
         for holder in self.link_holders() {
-            let Ok(a) = self.assembly(holder) else { continue };
+            let Ok(a) = self.module(holder) else { continue };
             for l in a.links() {
                 let Ok((to, _)) = self.through(holder, &l.receiver) else { continue };
                 match self.link_state(holder, l) {
@@ -269,13 +269,13 @@ impl Document {
             }
         }
         status.broken = lost.into_iter().filter(|k| !alive.contains(k) && self.part(k.0).is_ok_and(|q| q.body(k.1).is_some())).collect();
-        status.holding = status.off.iter().map(|s| s.assembly).chain(status.broken.iter().map(|b| b.0)).collect();
+        status.holding = status.off.iter().map(|s| s.module).chain(status.broken.iter().map(|b| b.0)).collect();
         self.spread_holding(&mut status.holding);
         status
     }
 
-    /// `holding` with the assemblies above its components, up to the model: each pass reaches one
-    /// assembly higher.
+    /// `holding` with the modules above its components, up to the model: each pass reaches one
+    /// module higher.
     pub(crate) fn spread_holding(&self, holding: &mut FastSet<Id>) {
         for _ in 0..crate::MAX_DEPTH {
             let above: Vec<Id> = self
@@ -283,7 +283,7 @@ impl Document {
                 .iter()
                 .filter(|(id, c)| {
                     !holding.contains(*id)
-                        && matches!(&c.kind, ComponentKind::Assembly(a) if a.occurrences().iter().any(|o| holding.contains(&o.component)))
+                        && matches!(&c.kind, ComponentKind::Module(a) if a.occurrences().iter().any(|o| holding.contains(&o.component)))
                 })
                 .map(|(id, _)| *id)
                 .collect();
@@ -298,7 +298,7 @@ impl Document {
     pub fn link_map(&self) -> LinkMap {
         let mut map = LinkMap::default();
         for holder in self.link_holders() {
-            let Ok(a) = self.assembly(holder) else { continue };
+            let Ok(a) = self.module(holder) else { continue };
             for l in a.links() {
                 let Ok((from, to, _)) = self.link_pose(holder, l) else { continue };
                 if self.part(to).is_ok_and(|q| q.body(l.body).is_some_and(|b| q.def_of(b).source == BodySource::Linked)) {
@@ -328,7 +328,7 @@ impl Document {
     pub(crate) fn settle_link_names(&mut self) {
         let mut names: BTreeMap<(Id, Id), String> = BTreeMap::new();
         for holder in self.link_holders() {
-            let Ok(a) = self.assembly(holder) else { continue };
+            let Ok(a) = self.module(holder) else { continue };
             for l in a.links() {
                 let Ok((from, to, _)) = self.link_pose(holder, l) else { continue };
                 let (Ok(c), Ok(q)) = (self.component(from), self.part(to)) else { continue };
@@ -350,25 +350,25 @@ impl Document {
     /// One whose source is gone stays: its body is told frozen.
     pub(crate) fn drop_dead_links(&mut self) {
         for id in self.link_holders() {
-            let Ok(a) = self.assembly(id) else { continue };
+            let Ok(a) = self.module(id) else { continue };
             let live = |l: &Link| self.through(id, &l.receiver).is_ok_and(|(to, _)| self.part(to).is_ok_and(|q| q.body(l.body).is_some()));
             let kept: Vec<Link> = a.links().iter().filter(|l| live(l)).cloned().collect();
             if kept.len() != a.links().len()
-                && let Ok(a) = self.assembly_mut(id)
+                && let Ok(a) = self.module_mut(id)
             {
                 *a.links_mut() = kept;
             }
         }
     }
 
-    /// Where each link of the source `source` wants it, in the axes of the assembly it lies
+    /// Where each link of the source `source` wants it, in the axes of the module it lies
     /// in, from the seat in its receiver.
     fn seat_targets(&self, source: LinkSource) -> Vec<DAffine3> {
         let mut out = Vec::new();
         for holder in self.link_holders() {
-            let Ok(a) = self.assembly(holder) else { continue };
+            let Ok(a) = self.module(holder) else { continue };
             for l in a.links().iter().filter(|l| self.link_source(holder, l) == Some(source)) {
-                let Some((_, above)) = l.source.split_last().and_then(|(_, up)| self.assembly_through(holder, up)) else { continue };
+                let Some((_, above)) = l.source.split_last().and_then(|(_, up)| self.module_through(holder, up)) else { continue };
                 let Ok((_, to_t)) = self.through(holder, &l.receiver) else { continue };
                 out.push(above.inverse() * to_t * l.seat);
             }
@@ -380,11 +380,11 @@ impl Document {
     fn seat_receivers(&self, source: LinkSource) -> Vec<LinkSource> {
         let mut out = Vec::new();
         for holder in self.link_holders() {
-            let Ok(a) = self.assembly(holder) else { continue };
+            let Ok(a) = self.module(holder) else { continue };
             for l in a.links().iter().filter(|l| self.link_source(holder, l) == Some(source)) {
                 let Some((last, above)) = l.receiver.split_last() else { continue };
-                if let Some((assembly, _)) = self.assembly_through(holder, above) {
-                    out.push(LinkSource { assembly, occurrence: *last });
+                if let Some((module, _)) = self.module_through(holder, above) {
+                    out.push(LinkSource { module, occurrence: *last });
                 }
             }
         }
@@ -412,7 +412,7 @@ impl Document {
                 if !targets.iter().all(|t| t.abs_diff_eq(first, SEATED)) {
                     return None;
                 }
-                doc.assembly_mut(s.assembly).ok()?.occurrence_mut(s.occurrence)?.transform = first;
+                doc.module_mut(s.module).ok()?.occurrence_mut(s.occurrence)?.transform = first;
                 pending.retain(|p| *p != s);
             }
         }
@@ -437,7 +437,7 @@ impl Document {
                 moves.push((*s, *first));
             } else {
                 gap = targets.iter().fold(gap, |g, t| g.max(t.translation.distance(first.translation)));
-                let o = self.assembly(s.assembly)?.occurrence(s.occurrence).ok_or(Error::NotFound(s.occurrence))?;
+                let o = self.module(s.module)?.occurrence(s.occurrence).ok_or(Error::NotFound(s.occurrence))?;
                 names.push(self.component(o.component)?.name.clone());
             }
         }
@@ -445,7 +445,7 @@ impl Document {
         // where it is not seated after all (a closed cycle of copies) goes back and is told.
         let mut was = Vec::with_capacity(moves.len());
         for (s, t) in &moves {
-            let o = self.assembly_mut(s.assembly)?.occurrence_mut(s.occurrence).ok_or(Error::NotFound(s.occurrence))?;
+            let o = self.module_mut(s.module)?.occurrence_mut(s.occurrence).ok_or(Error::NotFound(s.occurrence))?;
             was.push(std::mem::replace(&mut o.transform, *t));
         }
         let mut kept = vec![true; moves.len()];
@@ -466,10 +466,10 @@ impl Document {
                 kept[k] = false;
                 gap = gap.max(far);
                 let s = moves[k].0;
-                if let Some(o) = self.assembly_mut(s.assembly)?.occurrence_mut(s.occurrence) {
+                if let Some(o) = self.module_mut(s.module)?.occurrence_mut(s.occurrence) {
                     o.transform = was[k];
                 }
-                let o = self.assembly(s.assembly)?.occurrence(s.occurrence).ok_or(Error::NotFound(s.occurrence))?;
+                let o = self.module(s.module)?.occurrence(s.occurrence).ok_or(Error::NotFound(s.occurrence))?;
                 names.push(self.component(o.component)?.name.clone());
             }
         }
@@ -483,7 +483,7 @@ impl Document {
     pub(crate) fn separate_receivers(&mut self, sources: &[LinkSource], solver: &mut dyn Solver) -> Result<Outcome> {
         let mut routes = BTreeSet::new();
         for holder in self.link_holders() {
-            let a = self.assembly(holder)?;
+            let a = self.module(holder)?;
             for l in a.links() {
                 if self.link_source(holder, l).is_some_and(|s| sources.contains(&s)) && self.link_state(holder, l) != LinkState::Broken {
                     routes.insert((holder, l.receiver.clone()));
@@ -496,13 +496,13 @@ impl Document {
             let mut at = holder;
             for &occurrence in &path {
                 self.apply_in_place(&crate::Operation::MakeUnique { context: at, occurrence }, solver)?;
-                at = self.assembly(at)?.occurrence(occurrence).ok_or(Error::NotFound(occurrence))?.component;
+                at = self.module(at)?.occurrence(occurrence).ok_or(Error::NotFound(occurrence))?.component;
             }
             touched.extend([old, at]);
         }
         let mut asks: BTreeMap<(Id, Id), (bool, Vec<DAffine3>)> = BTreeMap::new();
         for holder in self.link_holders() {
-            let a = self.assembly(holder)?;
+            let a = self.module(holder)?;
             for l in a.links() {
                 let Ok((_, to, pose)) = self.link_pose(holder, l) else { continue };
                 if !touched.contains(&to) {
@@ -533,7 +533,7 @@ impl Document {
     pub(crate) fn bring_linked_body(&mut self, source: LinkSource, solver: &mut dyn Solver) -> Result<Outcome> {
         let mut asks: BTreeMap<(Id, Id), Vec<DAffine3>> = BTreeMap::new();
         for holder in self.link_holders() {
-            let a = self.assembly(holder)?;
+            let a = self.module(holder)?;
             for l in a.links().iter().filter(|l| self.link_source(holder, l) == Some(source)) {
                 if self.link_state(holder, l) != LinkState::Off {
                     continue;
@@ -597,11 +597,11 @@ impl Document {
             d.source = BodySource::Local;
         }
         for holder in self.link_holders() {
-            let a = self.assembly(holder)?;
+            let a = self.module(holder)?;
             let goes = |l: &Link| bodies.contains(&l.body) && self.through(holder, &l.receiver).is_ok_and(|(to, _)| to == part);
             let kept: Vec<Link> = a.links().iter().filter(|l| !goes(l)).cloned().collect();
             if kept.len() != a.links().len() {
-                *self.assembly_mut(holder)?.links_mut() = kept;
+                *self.module_mut(holder)?.links_mut() = kept;
             }
         }
         Ok(Outcome::default())
@@ -611,7 +611,7 @@ impl Document {
     /// changed by `map`, in that part's axes.
     pub(crate) fn map_seats(&mut self, part: Id, body: Option<Id>, map: &DAffine3) {
         for id in self.link_holders() {
-            let Ok(a) = self.assembly(id) else { continue };
+            let Ok(a) = self.module(id) else { continue };
             let reached: Vec<usize> = (0..a.links().len())
                 .filter(|&k| {
                     let l = &a.links()[k];
@@ -621,7 +621,7 @@ impl Document {
             if reached.is_empty() {
                 continue;
             }
-            if let Ok(a) = self.assembly_mut(id) {
+            if let Ok(a) = self.module_mut(id) {
                 for k in reached {
                     a.links_mut()[k].seat = *map * a.links()[k].seat;
                 }
@@ -634,7 +634,7 @@ impl Document {
     pub(crate) fn map_source_axes(&mut self, part: Id, axes: &DAffine3, solver: &mut dyn Solver) -> Result<()> {
         let mut bodies = BTreeSet::new();
         for id in self.link_holders() {
-            let a = self.assembly(id)?;
+            let a = self.module(id)?;
             let reached: Vec<usize> =
                 (0..a.links().len()).filter(|&k| self.through(id, &a.links()[k].source).is_ok_and(|(from, _)| from == part)).collect();
             for &k in &reached {
@@ -642,7 +642,7 @@ impl Document {
                     bodies.insert((to, a.links()[k].body));
                 }
             }
-            let a = self.assembly_mut(id)?;
+            let a = self.module_mut(id)?;
             for k in reached {
                 a.links_mut()[k].seat *= *axes;
             }
@@ -664,11 +664,11 @@ impl Document {
         Ok(())
     }
 
-    /// The assemblies holding links.
+    /// The modules holding links.
     pub(crate) fn link_holders(&self) -> Vec<Id> {
         self.components
             .iter()
-            .filter(|(_, c)| matches!(&c.kind, ComponentKind::Assembly(a) if !a.links().is_empty()))
+            .filter(|(_, c)| matches!(&c.kind, ComponentKind::Module(a) if !a.links().is_empty()))
             .map(|(id, _)| *id)
             .collect()
     }
@@ -680,7 +680,7 @@ impl Document {
         while i < path.len() {
             let (n, ids) = step(at, &path[i..]).unwrap_or_else(|| (1, vec![path[i]]));
             for id in ids {
-                at = self.assembly(at).ok()?.occurrence(id)?.component;
+                at = self.module(at).ok()?.occurrence(id)?.component;
                 out.push(id);
             }
             i += n;
@@ -688,11 +688,11 @@ impl Document {
         Some(out)
     }
 
-    /// Every link's paths through `step`, then each link in the lowest assembly holding both
+    /// Every link's paths through `step`, then each link in the lowest module holding both
     /// its ends. A path that leads nowhere is left: the link is broken.
     fn reroute_links(&mut self, step: RouteStep) {
         for id in self.link_holders() {
-            let Ok(a) = self.assembly(id) else { continue };
+            let Ok(a) = self.module(id) else { continue };
             let links: Vec<Link> = a
                 .links()
                 .iter()
@@ -703,7 +703,7 @@ impl Document {
                 })
                 .collect();
             if links != a.links()
-                && let Ok(a) = self.assembly_mut(id)
+                && let Ok(a) = self.module_mut(id)
             {
                 *a.links_mut() = links;
             }
@@ -711,15 +711,15 @@ impl Document {
         self.settle_link_holders();
     }
 
-    /// Each link in the lowest assembly holding both its ends: a copy of that assembly keeps it.
+    /// Each link in the lowest module holding both its ends: a copy of that module keeps it.
     pub(crate) fn settle_link_holders(&mut self) {
         for id in self.link_holders() {
-            let Ok(a) = self.assembly(id) else { continue };
+            let Ok(a) = self.module(id) else { continue };
             let (mut kept, mut lowered) = (Vec::with_capacity(a.links().len()), Vec::new());
             for l in a.links() {
                 let (mut at, mut depth) = (id, 0);
                 while l.source.len() > depth + 1 && l.receiver.len() > depth + 1 && l.source[depth] == l.receiver[depth] {
-                    let Some(next) = self.assembly(at).ok().and_then(|a| a.occurrence(l.source[depth])).map(|o| o.component) else { break };
+                    let Some(next) = self.module(at).ok().and_then(|a| a.occurrence(l.source[depth])).map(|o| o.component) else { break };
                     (at, depth) = (next, depth + 1);
                 }
                 if depth == 0 {
@@ -731,46 +731,46 @@ impl Document {
             if lowered.is_empty() {
                 continue;
             }
-            if let Ok(a) = self.assembly_mut(id) {
+            if let Ok(a) = self.module_mut(id) {
                 *a.links_mut() = kept;
             }
             for (at, l) in lowered {
-                if let Ok(a) = self.assembly_mut(at) {
+                if let Ok(a) = self.module_mut(at) {
                     a.links_mut().push(l);
                 }
             }
         }
     }
 
-    /// The occurrences `entities` of `context` gathered in the assembly its occurrence `made`
+    /// The occurrences `entities` of `context` gathered in the module its occurrence `made`
     /// places: their links go through it.
     pub(crate) fn links_gathered(&mut self, context: Id, entities: &[Id], made: Id) {
         self.reroute_links(&|at, rest| (at == context && entities.contains(&rest[0])).then(|| (1, vec![made, rest[0]])));
     }
 
-    /// The occurrence `ungrouped` of `context`, an occurrence of `assembly`, replaced by copies
-    /// of its content (`copies`: each occurrence of `assembly`, and its copy in `context`). The
+    /// The occurrence `ungrouped` of `context`, an occurrence of `module`, replaced by copies
+    /// of its content (`copies`: each occurrence of `module`, and its copy in `context`). The
     /// links through it go through its copies; those it held are held by `context` too.
-    pub(crate) fn links_ungrouped(&mut self, context: Id, ungrouped: Id, assembly: Id, copies: &[(Id, Id)]) -> Result<()> {
+    pub(crate) fn links_ungrouped(&mut self, context: Id, ungrouped: Id, module: Id, copies: &[(Id, Id)]) -> Result<()> {
         let copy = |id: Id| copies.iter().find(|(old, _)| *old == id).map(|(_, new)| *new);
         self.reroute_links(&|at, rest| {
             (at == context && rest[0] == ungrouped).then(|| rest.get(1).and_then(|c| copy(*c)).map(|c| (2, vec![c]))).flatten()
         });
-        let inner: Vec<Link> = self.assembly(assembly)?.links().to_vec();
+        let inner: Vec<Link> = self.module(module)?.links().to_vec();
         for l in inner {
             let (Some(s), Some(r)) = (l.source.first().and_then(|c| copy(*c)), l.receiver.first().and_then(|c| copy(*c))) else { continue };
             let source = std::iter::once(s).chain(l.source[1..].iter().copied()).collect();
             let receiver = std::iter::once(r).chain(l.receiver[1..].iter().copied()).collect();
             let link = Link { id: self.fresh_id(), source, receiver, ..l };
-            self.assembly_mut(context)?.links_mut().push(link);
+            self.module_mut(context)?.links_mut().push(link);
         }
         self.settle_link_holders();
         Ok(())
     }
 
-    /// The occurrences `occurrences` of the assembly `from` leads to, moved to the one
+    /// The occurrences `occurrences` of the module `from` leads to, moved to the one
     /// `to` leads to: the links ending in them, held on the way to the first, go by the second,
-    /// held by an assembly above both when they were held below it.
+    /// held by a module above both when they were held below it.
     pub(crate) fn links_moved(&mut self, from: &[Id], occurrences: &[Id], to: &[Id]) -> Result<()> {
         let common = from.iter().zip(to).take_while(|(a, b)| a == b).count();
         for k in (0..=from.len()).rev() {
@@ -779,7 +779,7 @@ impl Document {
             let base = k.min(common);
             let carried = |p: &[Id]| p.len() > tail.len() && p.starts_with(tail) && occurrences.contains(&p[tail.len()]);
             let (moved, kept): (Vec<Link>, Vec<Link>) =
-                self.assembly(holder)?.links().iter().cloned().partition(|l| carried(&l.source) || carried(&l.receiver));
+                self.module(holder)?.links().iter().cloned().partition(|l| carried(&l.source) || carried(&l.receiver));
             if moved.is_empty() {
                 continue;
             }
@@ -792,9 +792,9 @@ impl Document {
             };
             let routed: Vec<Link> =
                 moved.iter().map(|l| Link { source: route(&l.source), receiver: route(&l.receiver), ..l.clone() }).collect();
-            *self.assembly_mut(holder)?.links_mut() = kept;
+            *self.module_mut(holder)?.links_mut() = kept;
             let above = self.context_of(&from[..base])?;
-            self.assembly_mut(above)?.links_mut().extend(routed);
+            self.module_mut(above)?.links_mut().extend(routed);
         }
         self.settle_link_holders();
         Ok(())

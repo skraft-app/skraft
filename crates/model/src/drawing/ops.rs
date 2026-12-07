@@ -43,7 +43,7 @@ impl Document {
                     finish: p.finish,
                     hidden_at: None,
                 }],
-                Ok(ComponentKind::Assembly(_)) => {
+                Ok(ComponentKind::Module(_)) => {
                     let mut out = Vec::new();
                     self.walk(*c, &mut Vec::new(), DAffine3::IDENTITY, None, &mut out, 0);
                     out

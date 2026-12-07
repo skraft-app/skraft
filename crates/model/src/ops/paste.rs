@@ -1,4 +1,4 @@
-//! What is pasted or inserted (docs/tools/copy-paste.md): a document grafted into an assembly,
+//! What is pasted or inserted (docs/tools/copy-paste.md): a document grafted into a module,
 //! bodies as a new part or into a part.
 
 use std::sync::Arc;
@@ -7,7 +7,7 @@ use glam::DAffine3;
 use skraft_i18n::t;
 
 use crate::clipboard::BodyFragment;
-use crate::document::{Assembly, Body, BodyDef, ComponentKind, Document, EntityPath, Guide, Id, Occurrence, Part, Sign};
+use crate::document::{Body, BodyDef, ComponentKind, Document, EntityPath, Guide, Id, Module, Occurrence, Part, Sign};
 use crate::props::Props;
 use crate::{Error, FastMap, Refusal, Result};
 
@@ -16,13 +16,13 @@ use super::{Outcome, Scope, Solver, Warning, is_rigid};
 impl Document {
     /// Grafts the document `fragment` into `context`, moved by `transform` ([`Operation::Insert`]).
     pub(super) fn insert_fragment(&mut self, context: Id, fragment: &Arc<Document>, transform: DAffine3) -> Result<Outcome> {
-        self.assembly(context)?;
+        self.module(context)?;
         if !is_rigid(&transform) {
             return Err(Error::Invalid(Refusal::PlacementNotRigid));
         }
         let (mut top, renamed) = self.graft(fragment, false)?;
         let placed = match top.len() {
-            0 => return Err(Error::Invalid(Refusal::EmptyAssembly)),
+            0 => return Err(Error::Invalid(Refusal::EmptyModule)),
             1 => {
                 let mut o = top.remove(0);
                 o.transform = transform * o.transform;
@@ -30,11 +30,11 @@ impl Document {
             }
             _ => {
                 let name = fragment.component(fragment.root)?.name.clone();
-                let assembly = self.insert_component(&name, true, ComponentKind::Assembly(Assembly::new(top)));
+                let module = self.insert_component(&name, true, ComponentKind::Module(Module::new(top)));
                 Occurrence {
                     id: self.fresh_id(),
                     name: String::new(),
-                    component: assembly,
+                    component: module,
                     transform,
                     hidden: false,
                     props: Props::default(),
@@ -42,7 +42,7 @@ impl Document {
             }
         };
         let id = placed.id;
-        self.assembly_mut(context)?.occurrences_mut().push(placed);
+        self.module_mut(context)?.occurrences_mut().push(placed);
         Ok(Outcome { created: vec![id], warning: Warning::renamed(renamed), ..Outcome::default() })
     }
 
@@ -54,7 +54,7 @@ impl Document {
         transform: DAffine3,
         solver: &mut dyn Solver,
     ) -> Result<Outcome> {
-        self.assembly(context)?;
+        self.module(context)?;
         if !is_rigid(&transform) {
             return Err(Error::Invalid(Refusal::NotRigid));
         }
@@ -94,7 +94,7 @@ impl Document {
         self.component_mut(part)?.guides = fragment.guides.iter().map(|g| Guide { id: self.fresh_id(), ..g.clone() }).collect();
         self.recompute(part, None, solver)?;
         let id = self.fresh_id();
-        self.assembly_mut(context)?.occurrences_mut().push(Occurrence {
+        self.module_mut(context)?.occurrences_mut().push(Occurrence {
             id,
             name: occurrence_name,
             component: part,

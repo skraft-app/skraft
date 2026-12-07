@@ -335,7 +335,7 @@ struct First {
     /// The part under the cursor, kept by the first click: where « Dessiner dans » draws, the
     /// material « Pipette » takes (docs/tools/draw-options.md).
     picked: Option<EntityPath>,
-    /// The assembly « Dessiner dans » draws in, for `picked`: its occurrences from the root
+    /// The module « Dessiner dans » draws in, for `picked`: its occurrences from the root
     /// and its box in its axes (docs/tools/draw-options.md).
     container: Option<(Vec<Id>, DVec3, DVec3)>,
 }
@@ -347,7 +347,7 @@ impl First {
         self.pick(cx, px);
     }
 
-    /// The part under `px` picked, and the assembly « Dessiner dans » would draw in: at each
+    /// The part under `px` picked, and the module « Dessiner dans » would draw in: at each
     /// hover before the first click (Turn's: before its axis's first point).
     fn pick(&mut self, cx: &Cx<'_>, px: DVec2) {
         self.picked = cx.creation_pick(px);
@@ -363,13 +363,13 @@ impl First {
         self.container = None;
     }
 
-    /// The operation making the part: in the picked part's assembly, with its material, as the
+    /// The operation making the part: in the picked part's module, with its material, as the
     /// options say.
     fn add_part(&self, cx: &Cx<'_>, primitive: Primitive, placement: DAffine3) -> Command {
         Command::Apply(cx.add_part(primitive, placement, self.picked.as_ref()))
     }
 
-    /// The box of the assembly « Dessiner dans » draws in, as OCL's: dark grey corners and a
+    /// The box of the module « Dessiner dans » draws in, as OCL's: dark grey corners and a
     /// dotted box, at every step.
     fn container_preview(&self, cx: &Cx<'_>, d: &mut Drawer<'_>) {
         let Some((parent, lo, hi)) = &self.container else { return };
@@ -688,14 +688,14 @@ fn part_options(cx: &Cx<'_>, first: &First) -> Vec<ToolOption> {
     [draw_in, pick].into_iter().chain(ask_name_option(cx)).collect()
 }
 
-/// The box of the assembly `parent` (its occurrences from the root), in its axes.
+/// The box of the module `parent` (its occurrences from the root), in its axes.
 fn container_bounds(cx: &Cx<'_>, parent: &[Id]) -> Option<(DVec3, DVec3)> {
-    let assembly = cx.doc.assembly(cx.doc.context_of(parent).ok()?).ok()?;
-    let occs: Vec<_> = assembly.occurrences().iter().collect();
+    let module = cx.doc.module(cx.doc.context_of(parent).ok()?).ok()?;
+    let occs: Vec<_> = module.occurrences().iter().collect();
     super::handle::occurrences_bounds(cx, parent, &occs, DAffine3::IDENTITY)
 }
 
-/// The colour of the assembly « Dessiner dans » draws in (OCL's `COLOR_DARK_GREY`).
+/// The colour of the module « Dessiner dans » draws in (OCL's `COLOR_DARK_GREY`).
 const CONTAINER: [f32; 4] = [0.25, 0.25, 0.25, 1.0];
 /// How long its corners are drawn (pixels), and how much larger than its box (mm: OCL's inch).
 const CONTAINER_CORNER_PX: f32 = 20.0;
@@ -986,7 +986,7 @@ impl Tool for CuboidTool {
     fn preview(&self, cx: &Cx<'_>) -> Preview {
         let mut drawing = Drawing::default();
         let d = &mut cx.axes_drawer(&mut drawing);
-        // The assembly « Dessiner dans » draws in, at every step (docs/tools/draw-options.md).
+        // The module « Dessiner dans » draws in, at every step (docs/tools/draw-options.md).
         self.first.container_preview(cx, d);
         // The corners of the base from `f.o` to the local `(x, y)`, at height `z`.
         let corners = |f: &Frame, x: f64, y: f64, z: f64| [(0.0, 0.0), (x, 0.0), (x, y), (0.0, y)].map(|(x, y)| f.at(DVec3::new(x, y, z)));
@@ -1358,7 +1358,7 @@ impl Tool for CylinderTool {
         let off = cx.length(OFFSET);
         let mut drawing = Drawing::default();
         let d = &mut cx.axes_drawer(&mut drawing);
-        // The assembly « Dessiner dans » draws in, at every step (docs/tools/draw-options.md).
+        // The module « Dessiner dans » draws in, at every step (docs/tools/draw-options.md).
         self.first.container_preview(cx, d);
         let mut inference = self.snap.clone();
         match self.state {

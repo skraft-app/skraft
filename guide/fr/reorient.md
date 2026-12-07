@@ -34,7 +34,7 @@ l'autre.
 
 ![Les options de « Réorienter », numérotées comme ci-dessous](../images/fr/reorient-02-options.png)
 
-1. **« Sélection » : « Contexte »** : un clic prend la pièce ou l'assemblage sous le pointeur,
+1. **« Sélection » : « Contexte »** : un clic prend la pièce ou le module sous le pointeur,
    au niveau du contexte ouvert.
 2. **« Sélection » : « Pièces »** : un clic prend la pièce sous le pointeur, à toute
    profondeur.
@@ -57,7 +57,7 @@ Sur Mac, l'autre touche est Cmd ; ailleurs, Alt.
 
 ## Bon à savoir
 
-- Un assemblage se réoriente comme une pièce.
+- Un module se réoriente comme une pièce.
 - « La pièce a déjà ces axes » : le clic ne changerait rien.
 - « Viser une face plane » : en mode « Adapter », la face visée est courbe.
 - « 3 exemplaires partageant la même définition seront modifiés » : la pièce a d'autres

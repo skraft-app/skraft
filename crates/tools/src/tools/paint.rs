@@ -1,10 +1,10 @@
 //! Paint (SketchUp's paint bucket, OpenCutList's Smart Paint, docs/render/look.md): a click paints
-//! the part under the cursor — every part of an assembly, the whole selection when it is in
+//! the part under the cursor — every part of a module, the whole selection when it is in
 //! it — or a single face of its part, with the current material (none: the paint is removed).
 //! The option says which. A part's material is on its definition: the scope says whether its
 //! other copies take it too, or the ones painted become a part of their own
 //! (docs/decisions/0057-materials-on-the-definition-typed-sources.md). Under
-//! « Parts » (docs/tools/selection.md), the part under the cursor at any depth, in its assembly —
+//! « Parts » (docs/tools/selection.md), the part under the cursor at any depth, in its module —
 //! the parts selected when it is one of them —, and the level chosen in the tree drop-up.
 //! Painting parts, a drag draws a rectangle: what it encloses (left to right) or touches
 //! (right to left) is painted, at once when it is released (one step); Esc drops it. What a click
@@ -82,7 +82,7 @@ impl PaintTool {
         ids.iter().filter(|id| cx.is_occurrence(**id)).map(|id| EntityPath::new(cx.context.to_vec(), *id)).collect()
     }
 
-    /// The parts (or assemblies) `paths` painted.
+    /// The parts (or modules) `paths` painted.
     fn parts(paths: Vec<EntityPath>, cx: &Cx<'_>) -> PaintTarget {
         PaintTarget::Parts { paths, layer: layers(cx).0.unwrap_or(Family::Material), scope: scope(cx) }
     }

@@ -30,7 +30,7 @@ common:
   move: "Déplacer"
   rotate: "Faire pivoter"
   paint: "Peindre"
-  # « Grouper » gathers the selection into a new component (an assembly of parts, a composition
+  # « Grouper » gathers the selection into a new component (a module of parts, a composition
   # of bodies in an open part, a composition on a sheet); « Dégrouper » undoes it.
   group: "Grouper"
   ungroup: "Dégrouper"
@@ -51,7 +51,7 @@ common:
   height: "Hauteur"
   model: "Modèle"
   part: "Pièce"
-  assembly: "Assemblage"
+  module: "Module"
   materials: "Matières"
 
 # Key names, in hints and shortcuts.
@@ -233,7 +233,7 @@ ribbon:
       drawing: "Des feuilles à imprimer : vues du modèle, cartouche, cotes"
   tab:
     build: "Construire"
-    assemble: "Assembler"
+    compose: "Composer"
     inspect: "Inspecter"
     list: "Liste"
     sheet: "Feuille"
@@ -412,7 +412,7 @@ material_box:
     thickness: "Épaisseur"
 
 component_box:
-  # A part's or an assembly's box (docs/decisions/0069-resource-editors-in-modal-boxes.md):
+  # A part's or a module's box (docs/decisions/0069-resource-editors-in-modal-boxes.md):
   # what it is, its name.
   title: "%{kind} · %{name}"
   bad_name: "Le nom est vide ou déjà pris par un autre composant"
@@ -631,9 +631,9 @@ selection_scope:
   label: "Sélection"
   tip: "Ce qu'un clic prend : un élément du contexte actif, ou une pièce à toute profondeur (Tab : basculer)"
   context: "Contexte"
-  context_tip: "Un clic prend l'élément du contexte actif sous le curseur (pièce ou assemblage)"
+  context_tip: "Un clic prend l'élément du contexte actif sous le curseur (pièce ou module)"
   parts: "Pièces"
-  parts_tip: "Un clic prend la pièce sous le curseur, à toute profondeur, sans entrer dans ses assemblages"
+  parts_tip: "Un clic prend la pièce sous le curseur, à toute profondeur, sans entrer dans ses modules"
 option_bar:
   # The keyboard in the tool's card under a finger (docs/ui/touch.md#modifiers).
   touch:
@@ -708,7 +708,7 @@ prefs:
     silhouettes: "$t(common.silhouettes)"
     silhouettes_tip: "Le contour apparent des faces courbes"
     hide_rest_of_model: "$t(common.hide_rest_of_model)"
-    hide_rest_of_model_tip: "En éditant une pièce ou un assemblage, le reste du modèle est masqué plutôt qu'estompé"
+    hide_rest_of_model_tip: "En éditant une pièce ou un module, le reste du modèle est masqué plutôt qu'estompé"
     units: "Unités"
     lengths: "Longueurs"
     decimals: "Décimales"
@@ -1035,7 +1035,7 @@ search:
 
 panel:
   entity_info:
-    # A part's or an assembly's box (docs/decisions/0069-resource-editors-in-modal-boxes.md).
+    # A part's or a module's box (docs/decisions/0069-resource-editors-in-modal-boxes.md).
     edit: "Modifier"
     # A round's or a chamfer's edges, picked again (docs/tools/rounds.md).
     blend_edges: "Choisir les arêtes"
@@ -1046,7 +1046,7 @@ panel:
     editing_exit: "Clic hors de la boîte pour sortir"
     type: "Type"
     type_part: "$t(common.part)"
-    type_assembly: "$t(common.assembly)"
+    type_module: "$t(common.module)"
     # The model itself: nothing selected at its level (the navigator's first row).
     type_model: "$t(common.model)"
     type_guide: "Guide"
@@ -1118,16 +1118,16 @@ panel:
     material: "Matériau"
     # What colours a part, over its material.
     finish: "Finition"
-    # Where a part or an assembly comes from: what the parts list counts of it
+    # Where a part or a module comes from: what the parts list counts of it
     # (docs/ui/parts-list.md#rows).
     source: "Provenance"
     source_made: "Fabriqué"
     source_bought: "Acheté"
     source_existing: "Existant"
-    # The model's: parts and assemblies as placed (one per occurrence, at any depth), its
+    # The model's: parts and modules as placed (one per occurrence, at any depth), its
     # materials.
     parts: "Pièces"
-    assemblies: "Assemblages"
+    modules: "Modules"
     materials: "$t(common.materials)"
     selected: "%{count} sélectionné"
     selected_plural: "%{count} sélectionnés"
@@ -1135,7 +1135,7 @@ panel:
   # compositions (docs/ui/components-library.md).
   library:
     title: "Bibliothèque"
-  # The document's parts and assemblies in the library (docs/ui/components-library.md).
+  # The document's parts and modules in the library (docs/ui/components-library.md).
   components:
     in_model: "Dans le modèle"
     # Placed nowhere: kept until purged (docs/ui/components-library.md).
@@ -1151,16 +1151,16 @@ panel:
     rename: "Renommer"
     delete: "Supprimer"
     delete_tip: "Supprimer ce composant et tous ses exemplaires"
-    # The assembly edited, or one above it: not placed into itself, not deleted.
+    # The module edited, or one above it: not placed into itself, not deleted.
     on_path: "En cours d'édition"
     # A part open: the library waits for it to be closed.
     disabled: "Fermer la pièce pour placer ou gérer les composants"
     # The card's tabs, with how many components each shows (under a search, those it lets
     # through).
     parts_tab: "Pièces (%{count})"
-    assemblies_tab: "Assemblages (%{count})"
+    modules_tab: "Modules (%{count})"
     no_parts: "Aucune pièce"
-    no_assemblies: "Aucun assemblage"
+    no_modules: "Aucun module"
     # The card view: a grid of thumbnails, or a list.
     as_grid: "Vignettes"
     as_list: "Liste"
@@ -1293,11 +1293,11 @@ panel:
     round_size: "r %{size}"
     chamfer_size: "%{size}"
     title: "Navigateur"
-    # The first row, the model itself (named as its file): a click leaves every assembly and
+    # The first row, the model itself (named as its file): a click leaves every module and
     # part edited and chooses the model (the entity info shows it).
     model_tip: "Cliquer pour revenir au niveau du modèle"
     # The button right of the search (docs/ui/interface.md#sorting): each kind's rows
-    # (assemblies then parts, groups then bodies) by name; lit, a click goes back to their
+    # (modules then parts, groups then bodies) by name; lit, a click goes back to their
     # order of creation.
     sort_tip: "Trier par nom"
     unsort_tip: "Revenir à l'ordre de création"
@@ -1313,12 +1313,12 @@ panel:
     # A part or composition holding a body failed, at any depth.
     failed_inside_part: "Un corps de cette pièce est en échec : à corriger"
     failed_inside_composition: "Un corps de cette composition est en échec : à corriger"
-    error_inside_assembly: "Une pièce de cet assemblage est en erreur : à corriger"
+    error_inside_module: "Une pièce de ce module est en erreur : à corriger"
     # Linked bodies (decision 0055): a source off its seat, a machining that lost its link.
     link_off: "Cette pièce n'est plus dans son usinage lié. Clic droit pour la replacer"
     link_lost: "Cet usinage a perdu son lien : il reste tel quel. Clic droit pour rompre le lien"
     link_lost_in_part: "Un usinage de cette pièce a perdu son lien"
-    link_inside_assembly: "Une pièce de cet assemblage a un lien à revoir"
+    link_inside_module: "Une pièce de ce module a un lien à revoir"
     link_overlap: "Chevauche %{parts} dans %{receivers}"
     linked: "Usinage lié à %{source} : il suit sa forme et sa place. Pour le changer, modifiez %{source} ou rompez le lien (clic droit)"
     imprints_in: "Empreint sa forme dans : %{parts}"
@@ -1393,13 +1393,13 @@ notice:
   export_failed: "Export de %{file} impossible"
   # What the SketchUp release chosen could not hold, left out of the file (the writer's notes under it).
   export_notes: "%{file} : certains éléments ne tiennent pas dans cette version de SketchUp"
-  # A creation tool made a part, « Grouper » an assembly or a composition of bodies,
+  # A creation tool made a part, « Grouper » a module or a composition of bodies,
   # « Rendre unique » a definition of its own (docs/tools/quick-tools.md); the toast's button names it.
   part_created: "Nouvelle pièce créée : %{name}"
-  assembly_created: "Nouvel assemblage créé : %{name}"
+  module_created: "Nouveau module créé : %{name}"
   composition_created: "Nouvelle composition créée : %{name}"
   part_made_unique: "Pièce rendue unique : %{name}"
-  assembly_made_unique: "Assemblage rendu unique : %{name}"
+  module_made_unique: "Module rendu unique : %{name}"
   composition_made_unique: "Composition rendue unique : %{name}"
   body_made_unique: "Corps rendu unique : %{name}"
   # Several made unique at once: no button.
@@ -1439,7 +1439,7 @@ imprint:
 # The dialog naming what was just made (docs/tools/quick-tools.md; apps/skraft/src/naming.rs).
 naming:
   title_part: "Nom de la pièce"
-  title_assembly: "Nom de l'assemblage"
+  title_module: "Nom du module"
   title_composition: "Nom de la composition"
   title_body: "Nom du corps"
   ok: "OK"
@@ -1473,7 +1473,7 @@ status:
   # « Sélectionner les exemplaires » of a component placed nowhere under the context (docs/ui/components-library.md).
   no_occurrence_here: "Aucun exemplaire de ce composant ici"
   # « Grouper » under « Pièces » (docs/tools/selection.md).
-  group_one_assembly: "Les éléments à grouper doivent être dans un même assemblage"
+  group_one_module: "Les éléments à grouper doivent être dans un même module"
   no_guides: "Aucun guide ici"
   # Typing a count after a copy, when the copy was undone or replaced since.
   copy_not_last: "Le dernier pas n'est plus cette copie"
@@ -1512,8 +1512,8 @@ tool:
     more_occurrences: "%{count} exemplaires partageant la même définition seront modifiés"
     settings_reset: "Axes obliques : les plans de coupe et blocages d'étirement sont réinitialisés"
     hint:
-      swap_length_width: "Cliquer une pièce ou un assemblage pour permuter sa longueur et sa largeur · %{alt_key} maintenu : inverser le sens"
-      swap_front_back: "Cliquer une pièce ou un assemblage pour permuter sa face et son dos"
+      swap_length_width: "Cliquer une pièce ou un module pour permuter sa longueur et sa largeur · %{alt_key} maintenu : inverser le sens"
+      swap_front_back: "Cliquer une pièce ou un module pour permuter sa face et son dos"
       adapt: "Viser une face et cliquer une arête pour y adapter les axes · %{alt_key} maintenu : inverser le sens · Maj maintenu : garder la face visée et prendre une arête n'importe où"
       origin: "Cliquer un point pour y placer l'origine · Maj maintenu : garder la pièce visée et placer l'origine n'importe où"
     option:
@@ -1535,7 +1535,7 @@ tool:
   select:
     name: "Sélectionner"
     hint:
-      idle: "Cliquer pour sélectionner · Glisser : rectangle (→ contenu, ← touché) · Maj : ajouter/retirer · Double-clic : entrer dans un assemblage ou ouvrir une pièce, ou en sortir"
+      idle: "Cliquer pour sélectionner · Glisser : rectangle (→ contenu, ← touché) · Maj : ajouter/retirer · Double-clic : entrer dans un module ou ouvrir une pièce, ou en sortir"
       crossing: "Capture : sélectionne ce que le rectangle touche · Maj : ajouter/retirer"
       window: "Fenêtre : sélectionne ce que le rectangle contient entièrement · Maj : ajouter/retirer"
   erase:
@@ -1561,7 +1561,7 @@ tool:
       fillet: "Congé"
       fillet_tip: "Arrondit d'un rayon les coins entre deux côtés droits de la pièce faite, après le décalage · cliquer pour le taper, ou taper rayon suivi de r (5r)"
       draw_in: "Dessiner dans"
-      draw_in_tip: "Dessiner dans l'assemblage de la pièce ciblée par le premier point"
+      draw_in_tip: "Dessiner dans le module de la pièce ciblée par le premier point"
       pick_material: "Pipette"
       pick_material_named: "Pipette : %{material}"
       pick_material_tip: "Appliquer la matière de la pièce ciblée par le premier point à la pièce créée"
@@ -1649,7 +1649,7 @@ tool:
     name: "$t(common.move)"
     hint:
       array: "Taper 5x pour un réseau de 5 copies, ou /5 pour 5 copies sur la distance"
-      pick: "Cliquer la pièce ou l'assemblage à déplacer · Maj : sélection multiple · Glisser : rectangle (→ contenu, ← touché)"
+      pick: "Cliquer la pièce ou le module à déplacer · Maj : sélection multiple · Glisser : rectangle (→ contenu, ← touché)"
       # Shift held after a Shift click (OpenCutList's multiple selection).
       gather: "Sélection multiple : cliquer un exemplaire pour l'ajouter ou le retirer · relâcher Maj pour déplacer la sélection"
       start: "Cliquer le point de départ · flèches : bloquer un axe · %{copy_key} : copier"
@@ -1668,7 +1668,7 @@ tool:
     name: "$t(common.rotate)"
     hint:
       array: "Taper 6x pour un réseau de 6 copies, ou /6 pour 6 copies sur l'angle"
-      pick: "Cliquer la pièce ou l'assemblage à faire pivoter · Maj : sélection multiple · Glisser : rectangle (→ contenu, ← touché)"
+      pick: "Cliquer la pièce ou le module à faire pivoter · Maj : sélection multiple · Glisser : rectangle (→ contenu, ← touché)"
       # Shift held after a Shift click (OpenCutList's multiple selection).
       gather: "Sélection multiple : cliquer un exemplaire pour l'ajouter ou le retirer · relâcher Maj pour faire pivoter la sélection"
       center: "Cliquer le centre de rotation · flèches : axe rouge, vert, bleu · %{copy_key} : copier"
@@ -1722,7 +1722,7 @@ tool:
       all_count: "Tous les exemplaires ×%{count}"
       all_tip: "La pièce elle-même : tous ses exemplaires changent"
       this: "Celui-ci"
-      this_tip: "Seulement l'exemplaire cliqué : il devient une pièce à part (et son assemblage, s'il est copié)"
+      this_tip: "Seulement l'exemplaire cliqué : il devient une pièce à part (et son module, s'il est copié)"
   paint:
     name: "$t(common.paint)"
     hint: "Cliquer pour peindre avec la matière choisie (panneau Matières ; aucune : dépeindre) · %{alt_key} maintenu : prélever"
@@ -1733,7 +1733,7 @@ tool:
       target: "$t(common.paint)"
       target_tip: "Ce qu'un clic peint (Tab pour changer)"
       part: "La pièce"
-      part_tip: "La pièce cliquée, toutes les pièces d'un assemblage, ou toute la sélection si elle en fait partie"
+      part_tip: "La pièce cliquée, toutes les pièces d'un module, ou toute la sélection si elle en fait partie"
       face: "La face"
       face_tip: "La face cliquée, sur tous les exemplaires de sa pièce"
       scope: "Portée"
@@ -1742,7 +1742,7 @@ tool:
       all_count: "Tous les exemplaires ×%{count}"
       all_tip: "La pièce elle-même : tous ses exemplaires prennent la matière"
       this: "Celui-ci"
-      this_tip: "Seulement les exemplaires peints : ils deviennent une pièce à part (et leur assemblage, s'il est copié)"
+      this_tip: "Seulement les exemplaires peints : ils deviennent une pièce à part (et leur module, s'il est copié)"
   # Takes the material shown under the cursor as the one the paint tool paints with (a
   # pipette).
   sample:
@@ -1873,11 +1873,11 @@ tool:
   stretch:
     name: "Étirer"
     hint:
-      pick: "Cliquer la pièce ou l'assemblage à étirer · Maj : sélection multiple · Glisser : rectangle (→ contenu, ← touché)"
+      pick: "Cliquer la pièce ou le module à étirer · Maj : sélection multiple · Glisser : rectangle (→ contenu, ← touché)"
       # Shift held after a Shift click (OpenCutList's multiple selection).
       gather: "Sélection multiple : cliquer un exemplaire pour l'ajouter ou le retirer · relâcher Maj pour étirer la sélection"
-      # Parts picked at any depth (« Pièces ») in more than one assembly.
-      one_assembly: "Les pièces à étirer doivent être dans un même assemblage : en choisir d'autres (Échap pour relâcher)"
+      # Parts picked at any depth (« Pièces ») in more than one module.
+      one_module: "Les pièces à étirer doivent être dans un même module : en choisir d'autres (Échap pour relâcher)"
       grip: "Cliquer une poignée pour étirer · glisser un plan de coupe pour le déplacer · flèches : bloquer un axe · %{copy_key} maintenu : ajouter un plan de coupe · %{alt_key} maintenu : supprimer un plan de coupe · %{alt_key} : rendre unique"
       add: "Cliquer pour ajouter le plan de coupe"
       remove: "Cliquer un plan de coupe pour le supprimer (le dernier : bloquer l'axe)"
@@ -1911,11 +1911,11 @@ tool:
       active: "Modèle"
       active_tip: "Étirer le long des axes du modèle"
       context: "Contexte"
-      context_tip: "Étirer le long des axes de l'assemblage contenant la sélection"
+      context_tip: "Étirer le long des axes du module contenant la sélection"
       entity: "Exemplaire"
-      entity_tip: "Étirer le long des axes de la pièce ou de l'assemblage (ceux du contexte pour plusieurs exemplaires)"
+      entity_tip: "Étirer le long des axes de la pièce ou du module (ceux du contexte pour plusieurs exemplaires)"
       scope_tip: "Ce que l'étirement modifie (%{alt_key} : basculer)"
-      this_tip: "Seulement les exemplaires étirés : ils deviennent une pièce à part (et leur assemblage, s'il est copié)"
+      this_tip: "Seulement les exemplaires étirés : ils deviennent une pièce à part (et leur module, s'il est copié)"
   # What the copy tools share (OpenCutList's Smart Handle, docs/tools/copy-array.md).
   handle:
     hint:
@@ -1938,37 +1938,37 @@ tool:
       active: "Modèle"
       active_tip: "Copier le long des axes du modèle"
       context: "Contexte"
-      context_tip: "Copier le long des axes de l'assemblage contenant la sélection (ceux de la pièce ouverte pour ses corps)"
+      context_tip: "Copier le long des axes du module contenant la sélection (ceux de la pièce ouverte pour ses corps)"
       entity: "Exemplaire"
-      entity_tip: "Copier le long des axes de la pièce ou de l'assemblage (ceux du contexte pour plusieurs exemplaires)"
+      entity_tip: "Copier le long des axes de la pièce ou du module (ceux du contexte pour plusieurs exemplaires)"
       mirror: "Symétrie"
       mirror_tip: "Une seule copie, symétrique de l'original (%{copy_key} : basculer)"
   copy_line:
     name: "Copier en ligne"
     hint:
-      pick: "Cliquer la pièce ou l'assemblage à copier · Maj : sélection multiple · Glisser : rectangle (→ contenu, ← touché)"
+      pick: "Cliquer la pièce ou le module à copier · Maj : sélection multiple · Glisser : rectangle (→ contenu, ← touché)"
       place: "Cliquer pour placer les copies, ou taper une distance · 5x : 5 copies au même pas, /5 : 5 copies sur la distance · Maj + / − : une copie de plus ou de moins · flèches : bloquer un axe · %{copy_key} : copie symétrique"
       # The copies made: a value typed redoes them.
-      again: "Taper une distance, 5x ou /5 pour refaire les copies · ou cliquer une autre pièce ou un autre assemblage à copier"
+      again: "Taper une distance, 5x ou /5 pour refaire les copies · ou cliquer une autre pièce ou un autre module à copier"
     vcb:
       distance: "Distance"
   copy_grid:
     name: "Copier en grille"
     hint:
-      pick: "Cliquer la pièce ou l'assemblage à copier · Maj : sélection multiple · Glisser : rectangle (→ contenu, ← touché)"
+      pick: "Cliquer la pièce ou le module à copier · Maj : sélection multiple · Glisser : rectangle (→ contenu, ← touché)"
       place: "Cliquer pour placer les copies, ou taper deux distances (x;y) · 3x;/4 : nombre de copies par côté · Maj + / − : une copie de plus ou de moins par côté · flèches : bloquer la normale du plan · %{copy_key} : copie symétrique"
       # The copies made: values typed redo them.
-      again: "Taper deux distances (x;y) ou deux nombres (3x;/4) pour refaire les copies · ou cliquer une autre pièce ou un autre assemblage à copier"
+      again: "Taper deux distances (x;y) ou deux nombres (3x;/4) pour refaire les copies · ou cliquer une autre pièce ou un autre module à copier"
     vcb:
       size: "Dimensions"
   distribute:
     name: "Répartir"
     hint:
-      pick: "Cliquer la pièce ou l'assemblage à répartir · Maj : sélection multiple · Glisser : rectangle (→ contenu, ← touché)"
+      pick: "Cliquer la pièce ou le module à répartir · Maj : sélection multiple · Glisser : rectangle (→ contenu, ← touché)"
       start: "Cliquer le premier point de mesure · double-clic : répéter la dernière répartition"
       end: "Cliquer le second point de mesure, ou taper une distance · 5x : 5 pièces, /5 : 5 intervalles · Maj + / − : une pièce de plus ou de moins · 30;50 : espacements · flèches : bloquer un axe · %{copy_key} maintenu : jusqu'à l'obstacle suivant"
       # The pieces placed: a value typed places them again.
-      again: "Taper un nombre (5x, /5), des espacements (30;50) ou une distance pour refaire la répartition · ou cliquer une autre pièce ou un autre assemblage à répartir"
+      again: "Taper un nombre (5x, /5), des espacements (30;50) ou une distance pour refaire la répartition · ou cliquer une autre pièce ou un autre module à répartir"
     vcb:
       distance: "Distance"
     say:
@@ -2032,9 +2032,9 @@ operation:
   # Parts put into a part, as its bodies (decision 0044).
   move_parts_into: "Mettre dans la pièce"
   copy_parts_into: "Copier dans la pièce"
-  # Occurrences moved (copied) into another assembly (decision 0044).
-  move_occurrences_into: "Mettre dans l'assemblage"
-  copy_occurrences_into: "Copier dans l'assemblage"
+  # Occurrences moved (copied) into another module (decision 0044).
+  move_occurrences_into: "Mettre dans le module"
+  copy_occurrences_into: "Copier dans le module"
   # Drawing a part, whatever its shape.
   add_part: "$t(common.part)"
   # A shape drawn in an open part: cut from it.
@@ -2070,7 +2070,7 @@ operation:
   make_unique: "$t(common.make_unique)"
   place: "Placer"
   replace: "Remplacer"
-  # A part or an assembly deleted with all its occurrences (docs/ui/components-library.md).
+  # A part or a module deleted with all its occurrences (docs/ui/components-library.md).
   delete_component: "Supprimer"
   purge_unused: "Purger les inutilisés"
   union: "Union"
@@ -2136,7 +2136,7 @@ unit:
 # numbers them, « Pièce#1 » (docs/model/data-model.md, docs/model/bodies.md#body-names).
 default_name:
   model: "$t(common.model)"
-  assembly: "$t(common.assembly)"
+  module: "$t(common.module)"
   # Every part a drawing tool makes, whatever its shape.
   part: "$t(common.part)"
   # A part's body definitions, by their nature: a profile extruded, a profile turned, a free
@@ -2154,7 +2154,7 @@ default_name:
   # A file name proposed when saving, without its extension.
   file: "modele"
   # An imported SketchUp definition holding both faces and components: its faces make
-  # this part, placed in the assembly that takes the definition's name.
+  # this part, placed in the module that takes the definition's name.
   loose_faces: "%{name} (faces)"
   # The material made for a colour of an imported STEP file (hex like #CC9966).
   step_color: "Couleur %{hex}"
@@ -2189,7 +2189,7 @@ property:
   entity:
     model: "Modèle"
     part: "Pièce"
-    assembly: "Assemblage"
+    module: "Module"
     occurrence: "Exemplaire"
     body_def: "Corps"
     body: "Exemplaire de corps"
@@ -2229,9 +2229,9 @@ error:
   model:
     not_found: "%{id} introuvable"
     not_a_part: "%{id} n'est pas une pièce"
-    not_an_assembly: "%{id} n'est pas un assemblage"
-    cycle: "un assemblage se contiendrait lui-même"
-    # A part of an assembly being changed refuses it: its name, then why.
+    not_a_module: "%{id} n'est pas un module"
+    cycle: "un module se contiendrait lui-même"
+    # A part of a module being changed refuses it: its name, then why.
     in_part: "« %{part} » : %{error}"
     out_of_step: "les résultats du noyau ne correspondent pas à l'opération"
     placement_not_rigid: "un placement est un déplacement et une rotation"
@@ -2241,9 +2241,9 @@ error:
     array_count: "nombre de copies hors limites"
     root_renamed: "le modèle ne se renomme pas"
     root_source: "le modèle n'a pas de provenance : ses pièces en ont une"
-    name_taken: "une autre pièce ou un autre assemblage porte ce nom"
-    empty_assembly: "rien à mettre dans l'assemblage"
-    not_ungrouped: "seul un assemblage ou une composition se dégroupe"
+    name_taken: "une autre pièce ou un autre module porte ce nom"
+    empty_module: "rien à mettre dans le module"
+    not_ungrouped: "seul un module ou une composition se dégroupe"
     root_placed: "le modèle ne se place pas"
     root_deleted: "le modèle ne se supprime pas"
     self_boolean: "une pièce ne se combine pas avec elle-même"
@@ -2302,7 +2302,7 @@ error:
     too_large: "fichier trop volumineux une fois décompressé"
     too_new: "fichier en version %{version}, plus récente que celle de cette application (%{supported})"
     too_new_revision: "fichier en révision %{revision} du format, plus récente que celle de cette application (%{supported}) : mettez Skraft à jour"
-    root_not_assembly: "la racine n'est pas un assemblage"
+    root_not_module: "la racine n'est pas un module"
     bad_component_id: "identifiant de composant %{id} invalide"
     bad_body_id: "identifiant de corps %{id} invalide"
     bad_occurrence_id: "identifiant d'exemplaire %{id} invalide"
@@ -2311,7 +2311,7 @@ error:
     bad_link: "lien %{id} invalide"
     misfiled: "composant %{id} rangé sous %{key}"
     shape_out_of_step: "pièce %{id} : forme sans rapport avec ses corps"
-    duplicate_occurrence: "exemplaire %{occurrence} en double dans %{assembly}"
+    duplicate_occurrence: "exemplaire %{occurrence} en double dans %{module}"
     bad_material_id: "identifiant de matière %{id} invalide"
     unknown_material: "matière %{id} inconnue"
     bad_prop: "propriété %{key} invalide"
@@ -2402,7 +2402,7 @@ gallery:
     note: "Une note sous les lignes du menu."
     pin: "Épingler"
     unpin: "Retirer de la galerie"
-    assembly: "$t(common.assembly)"
+    module: "$t(common.module)"
     part: "$t(common.part)"
     body: "Corps"
     hidden: "Corps masqué"

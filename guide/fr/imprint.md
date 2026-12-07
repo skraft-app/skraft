@@ -7,7 +7,7 @@ une rainure ou une mortaise qui reste juste. La pièce **A** est celle qu'on cre
 
 Ici, une tablette qui entre de 10 dans un montant.
 
-1. Dans l'onglet « Assembler », groupe « Composants », choisir « Empreindre ».
+1. Dans l'onglet « Composer », groupe « Composants », choisir « Empreindre ».
 
    ![« Empreindre » dans le groupe « Composants » du ruban](../images/fr/imprint-01-tool.png)
 

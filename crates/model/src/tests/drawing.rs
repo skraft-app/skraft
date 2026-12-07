@@ -677,7 +677,7 @@ fn a_drawing_goes_through_the_file() {
         })
         .unwrap()
         .created[0];
-    let component = h.document().root_assembly().occurrence(part).unwrap().component;
+    let component = h.document().root_module().occurrence(part).unwrap().component;
     let s = sheet(&mut h);
     let front = add(
         &mut h,

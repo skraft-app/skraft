@@ -80,7 +80,7 @@ drag.
   triangles of the display meshes.
 - **Outside the active context**, the model is faded — or hidden, with the document setting
   `display.hide_rest_of_model` (command `view.hide_rest_of_model`, « Masquer le reste du
-  modèle », off by default): while an assembly is entered or a part open, what lies outside it
+  modèle », off by default): while a module is entered or a part open, what lies outside it
   (its parts, its guides, the open part's other occurrences and their `Related` marks) is
   neither drawn, picked nor inferred on, and zoom extents frames the context alone.
 - The selection scope « Parts » (parts at any depth) and the tools' picking phase:
@@ -91,8 +91,8 @@ drag.
 After SketchUp's `hidden`: an occurrence carries `hidden` (saved,
 `Operation::SetHidden { context, entities, hidden }`, undoable; « Masquer » / « Afficher »),
 toggled by the eye at the right end of each navigator row. One flag per occurrence, not per
-component: a leg of four is hidden alone; an occurrence inside an assembly is hidden in every
-occurrence of the assembly (its definition is shared).
+component: a leg of four is hidden alone; an occurrence inside a module is hidden in every
+occurrence of the module (its definition is shared).
 
 - A hidden occurrence, and everything under it, is neither drawn, picked (click or
   rectangle), inferred on, framed by zoom extents nor taken by select all; its guides go with
@@ -100,14 +100,14 @@ occurrence of the assembly (its definition is shared).
   Hiding it takes it out of the selection, with what is selected under it at any depth
   (« Parts »); the navigator still selects it (its selection mark then shows where it is).
 - **What is being edited shows**: the occurrences hidden along the active path (the
-  assemblies entered, the part open) count as shown, what is hidden below them stays hidden
+  modules entered, the part open) count as shown, what is hidden below them stays hidden
   (`PlacedPart::hidden_at`, the deepest hidden occurrence of the path, compared with the
   active path at each `DisplayScene::sync`).
 - The document setting `display.show_hidden` (command `view.show_hidden`, « Voir les éléments
   masqués », off) draws them faded and lets them be picked, inferred on and framed;
   `view.show_all` (`Operation::ShowAll`, « Tout afficher », enabled while something is hidden)
   shows every occurrence again.
-- Exploding a hidden assembly leaves its content hidden; copies keep the flag; imports (STEP,
+- Exploding a hidden module leaves its content hidden; copies keep the flag; imports (STEP,
   SketchUp) come in shown.
 
 ## Eraser

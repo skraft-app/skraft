@@ -11,9 +11,9 @@ use serde::{Deserialize, Serialize};
 use crate::props::Props;
 use crate::{Error, FastMap, FastSet, Operation, Result};
 
-use super::{Assembly, Document, Id, MAX_DEPTH, Occurrence, Part, name_base, numbered_name};
+use super::{Document, Id, MAX_DEPTH, Module, Occurrence, Part, name_base, numbered_name};
 
-/// A shared, named definition: a part or an assembly (docs/model/data-model.md).
+/// A shared, named definition: a part or a module (docs/model/data-model.md).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Component {
     pub id: Id,
@@ -51,10 +51,10 @@ pub struct Component {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Source {
-    /// Made in the workshop: a part is a row of the parts list, an assembly is gone through.
+    /// Made in the workshop: a part is a row of the parts list, a module is gone through.
     #[default]
     Made,
-    /// Bought (hardware, an appliance): one row, part or assembly, not gone through.
+    /// Bought (hardware, an appliance): one row, part or module, not gone through.
     Bought,
     /// There already (a wall, a fridge), drawn to work around it: no row, not gone through.
     Existing,
@@ -142,20 +142,20 @@ impl StretchMask {
 #[serde(rename_all = "snake_case")]
 pub enum ComponentKind {
     Part(Part),
-    Assembly(Assembly),
+    Module(Module),
 }
 
 impl Component {
     pub fn as_part(&self) -> Option<&Part> {
         match &self.kind {
             ComponentKind::Part(p) => Some(p),
-            ComponentKind::Assembly(_) => None,
+            ComponentKind::Module(_) => None,
         }
     }
 
-    pub fn as_assembly(&self) -> Option<&Assembly> {
+    pub fn as_module(&self) -> Option<&Module> {
         match &self.kind {
-            ComponentKind::Assembly(a) => Some(a),
+            ComponentKind::Module(a) => Some(a),
             ComponentKind::Part(_) => None,
         }
     }
@@ -220,19 +220,18 @@ impl GuideShape {
 }
 
 impl Document {
-    /// The operation taking away the occurrences of the empty assemblies (docs/model/data-model.md#components-parts-and-assemblies):
-    /// an assembly is empty with neither occurrences nor guides, or when it holds only empty
-    /// ones — an assembly emptied empties its parent in turn. The root and `keep` (the active
-    /// context, kept while it is edited) are never. One `Delete` per assembly holding some,
+    /// The operation taking away the occurrences of the empty modules (docs/model/data-model.md#components-parts-and-modules):
+    /// a module is empty with neither occurrences nor guides, or when it holds only empty
+    /// ones — a module emptied empties its parent in turn. The root and `keep` (the active
+    /// context, kept while it is edited) are never. One `Delete` per module holding some,
     /// in one batch; none when there are none placed.
-    pub fn dropping_empty_assemblies(&self, keep: Id) -> Option<Operation> {
-        let assemblies: Vec<(&Component, &Assembly)> =
-            self.components.values().filter_map(|c| c.as_assembly().map(|a| (&**c, a))).collect();
-        let empty = self.empty_assemblies(keep);
+    pub fn dropping_empty_modules(&self, keep: Id) -> Option<Operation> {
+        let modules: Vec<(&Component, &Module)> = self.components.values().filter_map(|c| c.as_module().map(|a| (&**c, a))).collect();
+        let empty = self.empty_modules(keep);
         if empty.is_empty() {
             return None;
         }
-        let deletes: Vec<Operation> = assemblies
+        let deletes: Vec<Operation> = modules
             .iter()
             .filter(|(c, _)| !empty.contains(&c.id))
             .filter_map(|(c, a)| {
@@ -243,16 +242,15 @@ impl Document {
         (!deletes.is_empty()).then_some(Operation::Batch(deletes))
     }
 
-    /// The empty assemblies (docs/model/data-model.md#components-parts-and-assemblies): with neither
+    /// The empty modules (docs/model/data-model.md#components-parts-and-modules): with neither
     /// occurrences nor guides, or holding only empty ones; never the root nor `keep`.
-    fn empty_assemblies(&self, keep: Id) -> BTreeSet<Id> {
-        let assemblies: Vec<(&Component, &Assembly)> =
-            self.components.values().filter_map(|c| c.as_assembly().map(|a| (&**c, a))).collect();
+    fn empty_modules(&self, keep: Id) -> BTreeSet<Id> {
+        let modules: Vec<(&Component, &Module)> = self.components.values().filter_map(|c| c.as_module().map(|a| (&**c, a))).collect();
         let mut empty: BTreeSet<Id> = BTreeSet::new();
-        // Up the tree, until no assembly more is found empty.
+        // Up the tree, until no module more is found empty.
         loop {
             let before = empty.len();
-            for (c, a) in &assemblies {
+            for (c, a) in &modules {
                 if c.id != self.root
                     && c.id != keep
                     && !empty.contains(&c.id)
@@ -269,15 +267,15 @@ impl Document {
         empty
     }
 
-    /// Drops the empty assemblies placed nowhere (an empty assembly holds nothing to keep:
-    /// docs/model/data-model.md#components-parts-and-assemblies), and so on up: one dropped may leave its
+    /// Drops the empty modules placed nowhere (an empty module holds nothing to keep:
+    /// docs/model/data-model.md#components-parts-and-modules), and so on up: one dropped may leave its
     /// parent unused. Any other component stays when unused, until purged
     /// ([`Operation::PurgeUnused`], docs/ui/components-library.md).
-    pub(crate) fn drop_unused_empty_assemblies(&mut self) {
+    pub(crate) fn drop_unused_empty_modules(&mut self) {
         loop {
             let used: FastSet<Id> =
-                self.components.values().filter_map(|c| c.as_assembly()).flat_map(|a| a.occurrences.iter().map(|o| o.component)).collect();
-            let gone: Vec<Id> = self.empty_assemblies(self.root).into_iter().filter(|id| !used.contains(id)).collect();
+                self.components.values().filter_map(|c| c.as_module()).flat_map(|a| a.occurrences.iter().map(|o| o.component)).collect();
+            let gone: Vec<Id> = self.empty_modules(self.root).into_iter().filter(|id| !used.contains(id)).collect();
             if gone.is_empty() {
                 return;
             }
@@ -287,24 +285,24 @@ impl Document {
         }
     }
 
-    /// How many occurrences of `component` there are, in all assemblies (not multiplied by
-    /// the occurrences of those assemblies).
+    /// How many occurrences of `component` there are, in all modules (not multiplied by
+    /// the occurrences of those modules).
     pub fn occurrence_count(&self, component: Id) -> usize {
-        self.components.values().filter_map(|c| c.as_assembly()).flat_map(|a| &a.occurrences).filter(|o| o.component == component).count()
+        self.components.values().filter_map(|c| c.as_module()).flat_map(|a| &a.occurrences).filter(|o| o.component == component).count()
     }
 
     /// How many times each component is in the model: its occurrences at any depth under the
-    /// root, an assembly's multiplying those below it (the cut list's count,
+    /// root, a module's multiplying those below it (the cut list's count,
     /// docs/ui/components-library.md#the-card); the root counts 1. A component placed nowhere
-    /// under the root is absent (in no assembly, or only in assemblies themselves absent).
+    /// under the root is absent (in no module, or only in modules themselves absent).
     pub fn counts_in_model(&self) -> FastMap<Id, u64> {
-        // The components reached from the root, each after every assembly holding it (reverse
+        // The components reached from the root, each after every module holding it (reverse
         // post-order of a depth-first walk: the graph has no cycle).
         fn walk(doc: &Document, c: Id, seen: &mut FastSet<Id>, order: &mut Vec<Id>) {
             if !seen.insert(c) {
                 return;
             }
-            if let Ok(a) = doc.assembly(c) {
+            if let Ok(a) = doc.module(c) {
                 for o in a.occurrences() {
                     walk(doc, o.component, seen, order);
                 }
@@ -318,7 +316,7 @@ impl Document {
         counts.insert(self.root, 1);
         for &c in order.iter().rev() {
             let n = counts.get(&c).copied().unwrap_or(0);
-            if let Ok(a) = self.assembly(c) {
+            if let Ok(a) = self.module(c) {
                 for o in a.occurrences() {
                     let k = counts.entry(o.component).or_insert(0);
                     *k = k.saturating_add(n);
@@ -337,7 +335,7 @@ impl Document {
             if depth > MAX_DEPTH {
                 return true; // treat a runaway as a cycle
             }
-            doc.assembly(c).is_ok_and(|a| a.occurrences.iter().any(|o| go(doc, o.component, target, depth + 1)))
+            doc.module(c).is_ok_and(|a| a.occurrences.iter().any(|o| go(doc, o.component, target, depth + 1)))
         }
         go(self, component, target, 0)
     }
@@ -410,12 +408,12 @@ impl Document {
     }
 
     /// Drops the components no occurrence uses that the user did not name (docs/model/data-model.md), and so on
-    /// down: an unnamed assembly dropped may leave its parts unused.
+    /// down: an unnamed module dropped may leave its parts unused.
     pub(crate) fn purge(&mut self) {
         loop {
             let mut used = crate::FastSet::default();
             for c in self.components.values() {
-                if let ComponentKind::Assembly(a) = &c.kind {
+                if let ComponentKind::Module(a) = &c.kind {
                     used.extend(a.occurrences.iter().map(|o| o.component));
                 }
             }
@@ -517,7 +515,7 @@ impl Document {
         for (old, c) in fragment.components.iter().filter(|(id, _)| **id != fragment.root && !kept.contains(*id)) {
             let new = &components[old];
             let kind = match &c.kind {
-                ComponentKind::Assembly(a) => ComponentKind::Assembly(Assembly::new(occurrences(self, &a.occurrences)?)),
+                ComponentKind::Module(a) => ComponentKind::Module(Module::new(occurrences(self, &a.occurrences)?)),
                 ComponentKind::Part(p) => {
                     let mut p = p.clone();
                     // Its body definitions' ids drawn afresh too: the fragment's may be past
@@ -571,19 +569,19 @@ impl Document {
                 }),
             );
         }
-        // The links of the assemblies copied, through the ids drawn afresh: their occurrences
+        // The links of the modules copied, through the ids drawn afresh: their occurrences
         // and bodies stand at the same positions (docs/decisions/0055-linked-bodies-through-imprints.md).
         for (old, c) in fragment.components.iter().filter(|(id, _)| **id != fragment.root && !kept.contains(*id)) {
-            let ComponentKind::Assembly(a) = &c.kind else { continue };
+            let ComponentKind::Module(a) = &c.kind else { continue };
             if a.links.is_empty() {
                 continue;
             }
             let walk = |doc: &Document, path: &[Id]| -> Option<(Vec<Id>, Id)> {
                 let (mut at, mut out) = (*old, Vec::with_capacity(path.len()));
                 for &i in path {
-                    let from = fragment.assembly(at).ok()?;
+                    let from = fragment.module(at).ok()?;
                     let k = from.position(i)?;
-                    out.push(if kept.contains(&at) { i } else { doc.assembly(components[&at]).ok()?.occurrences[k].id });
+                    out.push(if kept.contains(&at) { i } else { doc.module(components[&at]).ok()?.occurrences[k].id });
                     at = from.occurrences[k].component;
                 }
                 Some((out, at))
@@ -607,8 +605,8 @@ impl Document {
                     links.push(crate::Link { id: self.fresh_id(), source, receiver, body: linked, seat: l.seat });
                 }
             }
-            self.assembly_mut(components[old])?.links = links;
+            self.module_mut(components[old])?.links = links;
         }
-        Ok((occurrences(self, &fragment.root_assembly().occurrences)?, renamed))
+        Ok((occurrences(self, &fragment.root_module().occurrences)?, renamed))
     }
 }

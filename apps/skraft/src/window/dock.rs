@@ -21,7 +21,7 @@ pub enum PanelId {
     /// panel, in layouts already saved.
     #[serde(alias = "outliner", alias = "layers")]
     Navigator,
-    /// The library: the workspace's definitions, the document's parts and assemblies
+    /// The library: the workspace's definitions, the document's parts and modules
     /// (docs/ui/components-library.md) or, on a sheet, the drawing's compositions
     /// (docs/ui/drawing.md#the-compositions-card). `components`, `compositions`: its two former
     /// cards, in layouts already saved.

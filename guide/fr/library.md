@@ -1,11 +1,11 @@
 # La bibliothèque
 
-Le panneau « Bibliothèque » montre les pièces et les assemblages du document, chacun avec le
+Le panneau « Bibliothèque » montre les pièces et les modules du document, chacun avec le
 nombre de ses exemplaires dans le modèle. Il est masqué au départ : on l'affiche par la
 [« Palette de commandes »](palette.md) : « Panneau Bibliothèque ». Sur une feuille de la
 [mise en plan](annotate.md#les-compositions), le même panneau montre les compositions.
 
-Deux onglets, « Pièces » et « Assemblages », chacun avec le nombre de ce qu'il montre. Dans
+Deux onglets, « Pièces » et « Modules », chacun avec le nombre de ce qu'il montre. Dans
 chacun, « Dans le modèle » liste ce qui est placé ; « Inutilisés », ce qui ne l'est plus : une
 pièce effacée ou remplacée reste là, prête à être reposée.
 
@@ -17,9 +17,9 @@ chaque pièce en image, « Liste » une ligne par pièce.
 
 ## Placer une pièce
 
-Glisser une pièce ou un assemblage de la bibliothèque dans la vue en pose un exemplaire de plus :
+Glisser une pièce ou un module de la bibliothèque dans la vue en pose un exemplaire de plus :
 il suit le pointeur, tenu par l'origine de ses axes, avec les inférences de
-[« Déplacer »](move.md) ; un clic le pose, Échap y renonce. Il est posé dans l'assemblage ouvert,
+[« Déplacer »](move.md) ; un clic le pose, Échap y renonce. Il est posé dans le module ouvert,
 s'il y en a un, sinon dans le modèle.
 
 ![Un exemplaire de plus du grand bloc, tiré de la bibliothèque](../images/fr/library-02-placed.png)
@@ -46,5 +46,5 @@ commandes », retire du document tout ce qui n'est plus utilisé.
 ![Après la purge](../images/fr/library-04-purged.png)
 
 Tant qu'une pièce est ouverte, la bibliothèque est grisée : la fermer pour placer ou gérer les
-pièces. L'assemblage ouvert, et ceux qui le contiennent, sont grisés aussi : on ne les pose pas
+pièces. Le module ouvert, et ceux qui le contiennent, sont grisés aussi : on ne les pose pas
 en eux-mêmes.

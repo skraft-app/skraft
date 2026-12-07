@@ -109,7 +109,7 @@ that follows it ([0055](../decisions/0055-linked-bodies-through-imprints.md)). T
 nothing for it.
 
 ```
-Assembly { occurrences, links: Vec<Link> }
+Module { occurrences, links: Vec<Link> }
 Link     { id, source: path, receiver: path, body, seat: T }
 ```
 
@@ -146,7 +146,7 @@ Link     { id, source: path, receiver: path, body, seat: T }
   tip names the parts it shapes — per occurrence, not per part: of two copies of a source, the one
   whose link was broken or removed shows none. The entity info gives « Lié à » in place of its
   name.
-- **Held by the assembly** `context`, by occurrence paths relative to it: placing that assembly
+- **Held by the module** `context`, by occurrence paths relative to it: placing that module
   again keeps its links, and a copy into another document follows the ids drawn afresh.
 - **`seat`** is the source's axes in the receiver's, per link: several links share a body
   through mirrored or turned receivers, and each knows its own pose.
@@ -168,12 +168,12 @@ Link     { id, source: path, receiver: path, body, seat: T }
   leave it where it is, and a source no longer reaching into the receiver's box leaves it too.
   Decided on transforms and on the solids before the operation, so the job records and replays
   alike; an occurrence moved needs the kernel only when it carries a linked body.
-- **Changes of structure** keep the links: gathering occurrences in an assembly, ungrouping one,
-  moving them between assemblies rewrite the paths, each link going to the lowest assembly
+- **Changes of structure** keep the links: gathering occurrences in a module, ungrouping one,
+  moving them between modules rewrite the paths, each link going to the lowest module
   holding both its ends. Changing a source's or a receiver's axes brings the seats along.
 - **What is told** (`Document::link_status`, kept by the editor for the current document): the
   sources off, and the linked bodies with a link broken and none left alive. In the navigator, ⚠
-  on the source's row, the frozen body's, and the parts and assemblies above them.
+  on the source's row, the frozen body's, and the parts and modules above them.
 - **After an operation** a toast says how many other sources it left off, with « Replacer » and,
   when a linked body moved or could not, « Séparer »; its buttons hold while nothing has changed
   since. Bodies losing their last source are told by a toast that stays, with **« Retirer »**
@@ -208,7 +208,7 @@ Link     { id, source: path, receiver: path, body, seat: T }
   through a mirrored receiver, one stretch of the source is another change in that receiver's
   axes; one whose source is not where the body lies reads off. Decided without the solids the
   operation makes, stand-ins while its job is recorded.
-- **« Empreindre »** (`edit.imprint`, Assembler › Composants; `ToolKind::Imprint`,
+- **« Empreindre »** (`edit.imprint`, Composer › Composants; `ToolKind::Imprint`,
   `crates/tools/src/tools/imprint.rs`): a tool picking, as « Soustraire » does, **A the parts
   gone through, then B the sources** that go into them: a click takes one part and goes on,
   Shift gathers several, Enter goes on. The selection is ignored: the tool always starts at A. A
@@ -305,7 +305,7 @@ Decision record: [A part may be empty](../decisions/0025-empty-parts.md).
   « Dégrouper » is what gives its children back.
 - The ⚠ goes up to the compositions and the part holding a failed body, at any depth, their names as
   they are (« Un corps de cette composition / pièce est en échec : à corriger »), and to the
-  assemblies holding a part in error or holding one (« Une pièce de cet assemblage est en
+  modules holding a part in error or holding one (« Une pièce de ce module est en
   erreur : à corriger »; each definition looked at once per frame), so a folded tree still
   shows it.
 - The file accepts a part or a composition without a positive body.
@@ -336,7 +336,7 @@ Decision record: [A part may be empty](../decisions/0025-empty-parts.md).
 
 ## Stretching bodies
 
-[Stretch](../tools/stretch.md) goes through the bodies as it goes through an assembly's
+[Stretch](../tools/stretch.md) goes through the bodies as it goes through a module's
 components.
 
 - In an open part, the Stretch tool takes the bodies selected
@@ -468,10 +468,10 @@ Decision record: [Body definitions may be groups: a CSG tree without history](..
 
 ### The interface
 
-- **« Grouper » (`edit.group`, G) and « Dégrouper » (`edit.ungroup`), in Assembler ›
-  Composants, are one action each whatever is selected**: « Grouper » makes an assembly of
+- **« Grouper » (`edit.group`, G) and « Dégrouper » (`edit.ungroup`), in Composer ›
+  Composants, are one action each whatever is selected**: « Grouper » makes a module of
   the parts selected and, in an open part, a composition of its bodies selected;
-  « Dégrouper » puts an assembly's content in its context and, in an open part, brings up
+  « Dégrouper » puts a module's content in its context and, in an open part, brings up
   the children of a composition or a node. « Sortir de la composition » is the body's, in
   the navigator's menu and the command palette (`edit.move_out`), not in the ribbon
   ([Moving bodies](#moving-bodies)). **Why** one verb for both: the gesture is the same,
@@ -634,8 +634,8 @@ tree under it; « Dégrouper » does the converse, keeping the children and drop
   the same names through `face_map`, so the round stays on its edges. Once its solid changes
   (a stretch), the names no longer hold, as for any free shape.
 - **Refused when failed or empty** (`Refusal::FlattenFailed`), at any depth: the result would
-  freeze an error. **Not offered** on a plain body (a profile would only be lost) nor an
-  assembly (it would merge separate parts).
+  freeze an error. **Not offered** on a plain body (a profile would only be lost) nor a
+  module (it would merge separate parts).
 
 ## Moving bodies
 
@@ -644,7 +644,7 @@ history changed: a drill taken out of a round drills after it —, or out of the
 ([0044](../decisions/0044-moving-bodies-in-the-tree.md)). `Operation::MoveBodies { from,
 bodies, to, copy, scope }` (`crates/model/src/moves.rs`), `to` a level of the part
 (`BodiesTo::Level`: the bodies leading to a composition from the root, empty for the root),
-`BodiesTo::NewPart(occurrences)` (a new part in that assembly) or `BodiesTo::Part(path)` (another
+`BodiesTo::NewPart(occurrences)` (a new part in that module) or `BodiesTo::Part(path)` (another
 part, at its level `path.composition`).
 
 - **Its world place kept**: its placement computed again in the axes of where it goes.
@@ -665,32 +665,32 @@ part, at its level `path.composition`).
 - **Parts into a part** (`Operation::MoveParts { from, occurrences, to, copy }`): as parts
   pasted into a part (`PasteParts`: one positive body each, a composition of its bodies unless it is
   one; negative where the level takes away), the occurrences then taken away; a part into
-  itself, or into a part an assembly moved holds, refused (`Error::Cycle`).
-- **Out of the part** (`BodiesTo::NewPart`): a new part in the assembly given (its own context
-  for « Sortir de la pièce », the model or an assembly dropped on), as bodies pasted out of a
+  itself, or into a part a module moved holds, refused (`Error::Cycle`).
+- **Out of the part** (`BodiesTo::NewPart`): a new part in the module given (its own context
+  for « Sortir de la pièce », the model or a module dropped on), as bodies pasted out of a
   part ([Copy, cut and paste](../tools/copy-paste.md#across-the-parts-boundary):
   signs kept, all positive with no positive among them — a drill becomes a pin), then the
   bodies taken from the part.
 - `copy`: a new body of the same definition, the first one left where it was.
-- **« Sortir de la composition »** (`edit.move_out`, Assembler › Composants, after « Grouper »): the
+- **« Sortir de la composition »** (`edit.move_out`, Composer › Composants, after « Grouper »): the
   bodies selected one level up — out of the composition or node open into its parent; at the part's
   root, out of the part —; that level then open, what moved selected (`Editor::move_out`).
 - **The navigator's drag and drop** (`cards::BodiesDrag`, its part open or not): a body's
   row dragged — the selected siblings with it when it is selected —, dropped on a composition's or
   node's row (its middle half) goes into it; on its edges, or on a leaf's row, beside it, in
   its level (a line above or under the row); on its part's row, to its root (the row framed).
-  Dropped on another part's row (its body's or composition's), into that part at that level; on an
-  assembly's row or the model's, a new part there. A part's or assembly's row dragged (its
+  Dropped on another part's row (its body's or composition's), into that part at that level; on a
+  module's row or the model's, a new part there. A part's or module's row dragged (its
   selected siblings with it) and dropped on a part's row (or one of its bodies' or compositions'),
   into that part as bodies. Where it may not go (where it lies, into itself, its own part),
   the cursor says so. Option
   (Ctrl elsewhere) held at the drop copies. The part's scope when it is open, else every
   occurrence. A body row's menu (right click): « Sortir de la composition » (« Sortir de la pièce » at
   its root), the row's body with its selected siblings.
-- **Occurrences between assemblies** (`Operation::MoveOccurrences { from, occurrences, to,
-  copy }`): a part's or assembly's row dropped on an assembly's row, or the model's, goes into
-  it, its world place kept, its id too; that assembly's definition changes, every copy of it.
-  Into itself, or into an assembly it holds, refused (`Error::Cycle`).
+- **Occurrences between modules** (`Operation::MoveOccurrences { from, occurrences, to,
+  copy }`): a part's or module's row dropped on a module's row, or the model's, goes into
+  it, its world place kept, its id too; that module's definition changes, every copy of it.
+  Into itself, or into a module it holds, refused (`Error::Cycle`).
 
 ## Body names
 
@@ -723,7 +723,7 @@ A body definition takes a name given by the user, as a part's.
 - **Interface**: the navigator shows the name; a double-click on a body row, or F2 while it is
   the one body selected, edits it in place (Enter or a click away names it, emptied it clears,
   Esc keeps it). The entity info's « Nom » of a body or composition is a field (emptied: cleared).
-  A part's or an assembly's row the same: its component's name edited in place
+  A part's or a module's row the same: its component's name edited in place
   (`RenameComponent`; emptied, it is kept; one taken, refused and told) — or, where the
   occurrence has a name of its own (« Occurrence <Composant> », the entity info's
   « Occurrence »), that name when the double-click is on it, or on F2 (`RenameOccurrence`;
@@ -741,7 +741,7 @@ Decision record: [Automatic names are stored, numbered from #1](../decisions/003
 - **Stored, numbered from #1** (SketchUp's format): a definition not named by the user is
   named by its base and a number, stable, shared by its copies — a part « Pièce#2 », a body
   definition « Extrusion#2 ». Components unique in the document
-  ([Components](data-model.md#components-parts-and-assemblies)), body definitions in their part.
+  ([Components](data-model.md#components-parts-and-modules)), body definitions in their part.
 - **Per nature** (`BodyDef::nature`, `Nature::base`: `default_name.extrusion`, `revolution`,
   `solid`, `composition`): « Extrusion#1 », « Révolution#1 », « Solide#1 », « Composition#1 » in one part.
 - **Settled after each operation** (`Document::settle_names`, the parts it changed; every part
@@ -751,13 +751,13 @@ Decision record: [Automatic names are stored, numbered from #1](../decisions/003
   unique, bodies pasted from another part). A name given is never touched.
 - **Shown apart**: in the navigator an automatic name is in italics, attenuated — as far
   towards the background as the weak text, from the row's colour (a hidden row's paler still,
-  the italics telling it there too); a name given as any text. Parts and assemblies the same
+  the italics telling it there too); a name given as any text. Parts and modules the same
   (their component's name only: « Gauche <Pièce#1> »).
 
 ## Edit levels
 
-There is no « show the bodies » switch: a double-click goes one level down, as it enters an
-assembly, Esc (or a click off the level's grey box) one up:
+There is no « show the bodies » switch: a double-click goes one level down, as it enters a
+module, Esc (or a click off the level's grey box) one up:
 - **the part open shows its bodies**, always: blanks as ghosts, machinings as red ghosts, all
   picked and selected ([The interface of bodies](#the-interface-of-bodies)). The shape alone is
   seen once the part is closed;

@@ -1,8 +1,8 @@
 //! Naming what was just made (docs/tools/quick-tools.md#naming-what-was-just-made), after
 //! OpenCutList's Smart Draw `fn_ask_name`: once a creation tool has made a part, the app's
 //! naming dialog opens at once (the tool's option « Nommage des pièces ») or a success toast
-//! offers a « Renommer » button that opens it; an assembly or a composition made, a part,
-//! an assembly or a body made unique, the toast only. The dialog is the app's; the editor says
+//! offers a « Renommer » button that opens it; a module or a composition made, a part,
+//! a module or a body made unique, the toast only. The dialog is the app's; the editor says
 //! when, checks the name and names the component or the body definition — within the creation's
 //! step when the dialog opened by itself.
 
@@ -15,7 +15,7 @@ use super::{Editor, Notice, NoticeAction, NoticeKind};
 /// What a naming names.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NameTarget {
-    /// A part or an assembly (`RenameComponent`); its name unique in the document.
+    /// A part or a module (`RenameComponent`); its name unique in the document.
     Component(Id),
     /// A body definition of the part `part` (`RenameBodyDef`), every body of it showing the
     /// name; names need not be unique (docs/model/bodies.md#body-names).
@@ -28,7 +28,7 @@ pub struct Naming {
     pub target: NameTarget,
     /// Its name now, the field's text to start with.
     pub name: String,
-    /// The dialog's title: « Nom de la pièce », « Nom de l'assemblage », « Nom du groupe »…
+    /// The dialog's title: « Nom de la pièce », « Nom du module », « Nom du groupe »…
     pub title: String,
     /// The history's revision right after its creation, when the dialog opened by itself: named
     /// while it is still the last state, the name joins the creation's step.
@@ -39,7 +39,7 @@ pub struct Naming {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Nature {
     Part,
-    Assembly,
+    Module,
     Composition,
     Body,
 }
@@ -48,7 +48,7 @@ impl Nature {
     fn title(self) -> String {
         match self {
             Nature::Part => t!("naming.title_part"),
-            Nature::Assembly => t!("naming.title_assembly"),
+            Nature::Module => t!("naming.title_module"),
             Nature::Composition => t!("naming.title_composition"),
             Nature::Body => t!("naming.title_body"),
         }
@@ -58,7 +58,7 @@ impl Nature {
     fn made_unique(self, name: &str) -> String {
         match self {
             Nature::Part => t!("notice.part_made_unique", name = name),
-            Nature::Assembly => t!("notice.assembly_made_unique", name = name),
+            Nature::Module => t!("notice.module_made_unique", name = name),
             Nature::Composition => t!("notice.composition_made_unique", name = name),
             Nature::Body => t!("notice.body_made_unique", name = name),
         }
@@ -70,7 +70,7 @@ fn named(doc: &Document, target: NameTarget) -> Option<(String, Nature)> {
     match target {
         NameTarget::Component(id) => {
             let c = doc.component(id).ok()?;
-            let nature = if doc.assembly(id).is_ok() { Nature::Assembly } else { Nature::Part };
+            let nature = if doc.module(id).is_ok() { Nature::Module } else { Nature::Part };
             Some((c.name.clone(), nature))
         }
         NameTarget::BodyDef { part, def } => {
@@ -80,16 +80,15 @@ fn named(doc: &Document, target: NameTarget) -> Option<(String, Nature)> {
     }
 }
 
-/// What `op` (`before` → `after`, its `outcome`) made that the user may name: the assembly
+/// What `op` (`before` → `after`, its `outcome`) made that the user may name: the module
 /// `Group` made, the composition `GroupBodies` made, the components `MakeUnique` and the body
 /// definitions `MakeBodiesUnique` gave their own (none when already unique).
 pub(super) fn made_to_name(before: &Document, after: &Document, op: &Operation, outcome: &Outcome) -> Vec<NameTarget> {
-    let component_of = |doc: &Document, context: Id, occurrence: Id| {
-        doc.assembly(context).ok().and_then(|a| a.occurrence(occurrence)).map(|o| o.component)
-    };
+    let component_of =
+        |doc: &Document, context: Id, occurrence: Id| doc.module(context).ok().and_then(|a| a.occurrence(occurrence)).map(|o| o.component);
     let def_of = |doc: &Document, part: Id, body: Id| doc.part(part).ok().and_then(|p| p.any_body(body)).map(|b| b.def);
     match op {
-        // « Grouper » under « Pièces »: in the parts' parent assembly.
+        // « Grouper » under « Pièces »: in the parts' parent module.
         Operation::At { parent, op, .. } if matches!(**op, Operation::Group { .. }) => {
             let context = after.context_of(parent).ok();
             outcome
@@ -101,7 +100,7 @@ pub(super) fn made_to_name(before: &Document, after: &Document, op: &Operation, 
                 .into_iter()
                 .collect()
         }
-        // « Rendre unique » under « Pièces »: the part selected, not the assemblies made unique
+        // « Rendre unique » under « Pièces »: the part selected, not the modules made unique
         // on the way to it (docs/tools/selection.md).
         Operation::At { parent, op, .. } if let Operation::MakeUnique { occurrence, .. } = **op => {
             let path = EntityPath::new(parent.clone(), occurrence);
@@ -136,12 +135,12 @@ pub(super) fn made_to_name(before: &Document, after: &Document, op: &Operation, 
 
 impl Editor {
     /// After a creation tool's operation: the part it made (`AddPrimitive`, one occurrence of
-    /// a new part in the context, or in the assembly `made_in` leads to, docs/tools/draw-options.md) asked
+    /// a new part in the context, or in the module `made_in` leads to, docs/tools/draw-options.md) asked
     /// its name, or offered to be named by a toast.
     pub(super) fn offer_naming(&mut self, outcome: &Outcome, made_in: Option<&[Id]>, ask: bool) {
         let doc = self.document();
         let Some(component) = doc
-            .assembly(doc.context_of(made_in.unwrap_or(&self.context)).unwrap_or(doc.root()))
+            .module(doc.context_of(made_in.unwrap_or(&self.context)).unwrap_or(doc.root()))
             .ok()
             .and_then(|a| outcome.created.first().and_then(|id| a.occurrence(*id)))
             .map(|o| o.component)
@@ -164,13 +163,13 @@ impl Editor {
         }
     }
 
-    /// After « Grouper »: the assembly or the composition made
+    /// After « Grouper »: the module or the composition made
     /// offered to be named by a toast.
     pub(super) fn offer_renaming(&mut self, made: &[NameTarget]) {
         let Some(&target) = made.first() else { return };
         let Some((name, nature)) = named(self.document(), target) else { return };
         let title = match nature {
-            Nature::Assembly => t!("notice.assembly_created", name = name),
+            Nature::Module => t!("notice.module_created", name = name),
             _ => t!("notice.composition_created", name = name),
         };
         self.push_notice(Notice { kind: NoticeKind::Success, title, detail: None, action: Some(NoticeAction::Rename(target)), also: None });

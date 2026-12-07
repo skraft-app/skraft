@@ -42,7 +42,7 @@ rust-i18n's starts in English.
 - **English** (`en.yml`): American spelling; title case for menu items, commands, tool names,
   buttons and option labels (« Paste in Place », « Copy Along Line »), sentence case for hints,
   tips and messages. The words of OpenCutList's English for the tools and notions they share
-  (Part, Assembly, Blank, Machining, Stretch, Distribute, Edge to Edge…), SketchUp's for the
+  (Part, Module, Blank, Machining, Stretch, Distribute, Edge to Edge…), SketchUp's for the
   rest (Instance for « exemplaire », Make Unique, Entity Info, Outliner, Section Plane, Zoom
   Extents). The tool names keep the French rule: an imperative verb for an action (« Erase »,
   « Unite », « Subtract »), what it makes for a drawing tool (« Cuboid », « Prism », « Lathe »).

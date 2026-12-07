@@ -1,41 +1,41 @@
-//! An assembly's occurrences and guides: where they stand, copied, moved, gathered in a new
-//! assembly.
+//! A module's occurrences and guides: where they stand, copied, moved, gathered in a new
+//! module.
 
 use glam::{DAffine3, DVec3};
 use skraft_i18n::t;
 
-use crate::document::{Assembly, ComponentKind, Document, Guide, Id, Occurrence, is_identity};
+use crate::document::{ComponentKind, Document, Guide, Id, Module, Occurrence, is_identity};
 use crate::props::Props;
 use crate::{Error, FastSet, Refusal, Result};
 
 use super::{MAX_ARRAY, Outcome};
 
 impl Document {
-    /// Gathers the occurrences `entities` of `context` in a new assembly ([`Operation::Group`]).
+    /// Gathers the occurrences `entities` of `context` in a new module ([`Operation::Group`]).
     pub(super) fn group(&mut self, context: Id, entities: &[Id], name: &Option<String>) -> Result<Outcome> {
         // The guides go along, where they stand.
         let (guides, entities) = &self.split_guides(context, entities)?;
         if entities.is_empty() {
-            return Err(Error::Invalid(Refusal::EmptyAssembly));
+            return Err(Error::Invalid(Refusal::EmptyModule));
         }
         let moved = self.occurrences_of(context, entities)?;
-        let base = name.clone().unwrap_or_else(|| t!("default_name.assembly"));
-        let assembly = self.insert_component(&base, name.is_some(), ComponentKind::Assembly(Assembly::new(moved)));
+        let base = name.clone().unwrap_or_else(|| t!("default_name.module"));
+        let module = self.insert_component(&base, name.is_some(), ComponentKind::Module(Module::new(moved)));
         // Its axes have their origin at the low corner of its content's bounds: the
         // content is moved by the opposite of that corner, the new occurrence by it, so
         // nothing moves in the context.
-        let corner = self.component_bounds(assembly).map_or(DVec3::ZERO, |(lo, _)| lo);
+        let corner = self.component_bounds(module).map_or(DVec3::ZERO, |(lo, _)| lo);
         let to_axes = DAffine3::from_translation(-corner);
-        for o in self.assembly_mut(assembly)?.occurrences_mut() {
+        for o in self.module_mut(module)?.occurrences_mut() {
             o.transform = to_axes * o.transform;
         }
         let taken: Vec<Guide> =
             self.component(context)?.guides.iter().filter(|g| guides.contains(&g.id)).map(|g| g.moved(g.id, &to_axes)).collect();
         self.component_mut(context)?.guides.retain(|g| !guides.contains(&g.id));
-        self.component_mut(assembly)?.guides = taken;
+        self.component_mut(module)?.guides = taken;
         let id = self.fresh_id();
         let entities = id_set(entities);
-        let ctx = self.assembly_mut(context)?;
+        let ctx = self.module_mut(context)?;
         // The new occurrence stands where the first moved one stood, in the tree.
         let at = ctx.occurrences().iter().position(|o| entities.contains(&o.id)).unwrap_or(ctx.occurrences().len());
         ctx.occurrences_mut().retain(|o| !entities.contains(&o.id));
@@ -45,7 +45,7 @@ impl Document {
             Occurrence {
                 id,
                 name: String::new(),
-                component: assembly,
+                component: module,
                 transform: DAffine3::from_translation(corner),
                 hidden: false,
                 props: Props::default(),
@@ -96,9 +96,9 @@ impl Document {
     /// Where the occurrences `ids` stand in `context`, in the context's order, each once;
     /// every id must be there.
     pub(super) fn positions_of(&self, context: Id, ids: &[Id]) -> Result<Vec<usize>> {
-        let a = self.assembly(context)?;
+        let a = self.module(context)?;
         let mut at = if ids.len() * 8 <= a.occurrences().len() {
-            // A few among many: looked up one by one, by the assembly's index.
+            // A few among many: looked up one by one, by the module's index.
             ids.iter().map(|id| a.position(*id).ok_or(Error::NotFound(*id))).collect::<Result<Vec<usize>>>()?
         } else {
             // Sets both ways: a selection can hold tens of thousands of occurrences.
@@ -121,7 +121,7 @@ impl Document {
     /// there.
     pub(crate) fn occurrences_of(&self, context: Id, ids: &[Id]) -> Result<Vec<Occurrence>> {
         let at = self.positions_of(context, ids)?;
-        let occurrences = self.assembly(context)?.occurrences();
+        let occurrences = self.module(context)?.occurrences();
         Ok(at.into_iter().map(|i| occurrences[i].clone()).collect())
     }
 
@@ -133,12 +133,12 @@ impl Document {
             copies.push(Occurrence { id, transform: *t * s.transform, ..s.clone() });
         }
         let created = copies.iter().map(|c| c.id).collect();
-        self.assembly_mut(context)?.occurrences_mut().extend(copies);
+        self.module_mut(context)?.occurrences_mut().extend(copies);
         Ok(created)
     }
 }
 
-/// `ids` as a set, for lookups over a whole assembly.
+/// `ids` as a set, for lookups over a whole module.
 pub(super) fn id_set(ids: &[Id]) -> FastSet<Id> {
     ids.iter().copied().collect()
 }

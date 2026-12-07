@@ -86,11 +86,11 @@ pub fn state(e: &Editor) -> Value {
 fn links(e: &Editor) -> Value {
     let status = e.link_status();
     json!({
-        "off": status.off.iter().map(|s| json!({ "assembly": s.assembly.0, "occurrence": s.occurrence.0 })).collect::<Vec<_>>(),
+        "off": status.off.iter().map(|s| json!({ "module": s.module.0, "occurrence": s.occurrence.0 })).collect::<Vec<_>>(),
         "broken": status.broken.iter().map(|(part, body)| json!({ "part": part.0, "body": body.0 })).collect::<Vec<_>>(),
         "overlaps": e.link_overlaps().pairs().iter().map(|o| json!({
-            "first": { "assembly": o.first.assembly.0, "occurrence": o.first.occurrence.0 },
-            "second": { "assembly": o.second.assembly.0, "occurrence": o.second.occurrence.0 },
+            "first": { "module": o.first.module.0, "occurrence": o.first.occurrence.0 },
+            "second": { "module": o.second.module.0, "occurrence": o.second.occurrence.0 },
             "receiver": o.receiver.0,
         })).collect::<Vec<_>>(),
     })
@@ -111,15 +111,15 @@ fn open(e: &mut Editor, p: &OpenParams) -> Outcome {
         e.enter(Id(id));
         if level(e) == before {
             return Err(Error::Failed(format!(
-                "ids {i}: {id} cannot be opened here (an occurrence of the assembly edited, a group or a body node of the part open)"
+                "ids {i}: {id} cannot be opened here (an occurrence of the module edited, a group or a body node of the part open)"
             )));
         }
     }
     Ok(Answer::Json(state(e)))
 }
 
-/// `context.close`: levels left as Esc leaves them (a body open, a composition, the part, an
-/// assembly), what was left selected.
+/// `context.close`: levels left as Esc leaves them (a body open, a composition, the part, a
+/// module), what was left selected.
 fn close(e: &mut Editor, p: &CloseParams) -> Answer {
     let n = if p.all { u32::MAX } else { p.levels.unwrap_or(1) };
     for _ in 0..n {
@@ -133,7 +133,7 @@ fn close(e: &mut Editor, p: &CloseParams) -> Answer {
 }
 
 /// What can be selected at the level open: the bodies of the part or composition open, else the
-/// occurrences of the assembly edited; its guides shown.
+/// occurrences of the module edited; its guides shown.
 fn selectable(e: &Editor) -> Vec<Id> {
     let doc = e.document();
     let mut ids = e.shown_guides();
@@ -144,7 +144,7 @@ fn selectable(e: &Editor) -> Vec<Id> {
             }
         }
         None => {
-            if let Ok(a) = doc.assembly(e.context_definition()) {
+            if let Ok(a) = doc.module(e.context_definition()) {
                 ids.extend(a.occurrences().iter().map(|o| o.id));
             }
         }
@@ -195,7 +195,7 @@ fn components(e: &Editor) -> Answer {
             json!({
                 "id": c.id.0,
                 "name": c.name,
-                "kind": if c.is_part() { "part" } else { "assembly" },
+                "kind": if c.is_part() { "part" } else { "module" },
                 "named": c.named,
                 "source": c.source,
                 "count": count.unwrap_or(0),
@@ -238,7 +238,7 @@ fn place(e: &mut Editor, p: &ComponentParams) -> Outcome {
     let c = Id(p.component);
     if !e.place_component(c) {
         return Err(Error::Failed(format!(
-            "component {} cannot be placed now (a part open, the assembly edited or one above it, busy, or unknown)",
+            "component {} cannot be placed now (a part open, the module edited or one above it, busy, or unknown)",
             p.component
         )));
     }
@@ -266,7 +266,7 @@ fn library(e: &mut Editor, p: &ComponentParams, what: Library) -> Outcome {
         Library::Delete => {
             if !e.can_delete_component(c) {
                 return Err(Error::Failed(format!(
-                    "component {} cannot be deleted now (the assembly edited or one above it, or a part open)",
+                    "component {} cannot be deleted now (the module edited or one above it, or a part open)",
                     p.component
                 )));
             }

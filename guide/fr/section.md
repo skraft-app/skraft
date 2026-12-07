@@ -1,7 +1,7 @@
 # Plan de coupe
 
 Le « Plan de coupe » coupe la vue d'un plan, pour voir l'intérieur des pièces : un perçage, un
-assemblage, l'épaisseur d'un panneau. Les pièces ne changent pas : seule la vue est coupée, et
+module, l'épaisseur d'un panneau. Les pièces ne changent pas : seule la vue est coupée, et
 les faces coupées sont hachurées.
 
 Où : onglet « Inspecter », groupe « Section ». Pas de raccourci par défaut.

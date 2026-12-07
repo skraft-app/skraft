@@ -70,7 +70,7 @@ pub enum ThemeColor {
     Hover,
     /// What is selected.
     Selected,
-    /// The box of the part open or the assembly being edited.
+    /// The box of the part open or the module being edited.
     ContextBox,
 }
 

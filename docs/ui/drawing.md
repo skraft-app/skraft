@@ -399,7 +399,7 @@ the box of all it shows, outlined when picked; it has no handles, and moving it 
 picked. Its content is snapped on as the sheet's ([Snapping](#snapping)), but a dimension tool
 picks only in the views right in the level open: a dimension stays beside its view.
 
-**Editing a composition in place**, as an assembly in the 3D view
+**Editing a composition in place**, as a module in the 3D view
 ([Selection](../tools/interaction.md#selection)): a double click on an occurrence (or « Modifier la
 composition », `drawing.edit_composition`) enters it (`SheetState::open`, the occurrences entered from the
 sheet down; not saved). What lies outside is drawn first, under a veil of the paper's white, then
@@ -409,7 +409,7 @@ view; what is snapped on stays the sheet's, its points and grid. Every occurrenc
 shows the change as it is made. **To leave it**, one level at a time: a click off its box (inside,
 a click in the void only clears the selection), or Esc once nothing is picked; the occurrence left
 is then the one picked. Showing another sheet leaves it too. A composition left empty goes with its
-occurrences, as an empty assembly, as a step of its own.
+occurrences, as an empty module, as a step of its own.
 
 ### The compositions card
 

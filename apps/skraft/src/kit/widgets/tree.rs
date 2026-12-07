@@ -43,7 +43,7 @@ pub(crate) fn band_color(v: &egui::Visuals) -> egui::Color32 {
     if v.dark_mode { v.window_fill.lerp_to_gamma(v.text_color(), 0.07) } else { egui::Color32::WHITE }
 }
 
-/// The text and icons of a hidden row (itself or by an assembly above): the weak text halfway
+/// The text and icons of a hidden row (itself or by a module above): the weak text halfway
 /// to the row's background (`band`: a part's bodies'), well behind the rows shown.
 pub(crate) fn hidden_color(v: &egui::Visuals, band: bool) -> egui::Color32 {
     let back = if band { band_color(v) } else { v.window_fill };

@@ -17,11 +17,11 @@ file, as triangles. Decision record:
 of occurrence paths, the same for every format (`ExportProduct`, `crates/kernel/src/export.rs`):
 
 - **The whole model**: the root, the top product, named after the document, in the model's axes.
-- **The selection** (`Editor::export_selection`): the parts and assemblies selected at any depth
+- **The selection** (`Editor::export_selection`): the parts and modules selected at any depth
   (« Pièces »), else the occurrences selected in the context; bodies selected in a part open
   export that part, whole. An occurrence under another selected one goes with it (`outermost`).
   **One component goes out from its own origin**, itself the top product, named after it;
-  **several from their common parent's** (the deepest assembly holding them all), each placed
+  **several from their common parent's** (the deepest module holding them all), each placed
   as it is in it, under a top product named after that parent (the document's when it is the
   model).
 - **One product per component**, written once and placed by each of its occurrences, with the
@@ -50,7 +50,7 @@ job's inputs (a shape shared by several parts crosses once).
   structure back.
 - **Mirrors**: STEP places rigidly. An occurrence whose placement mirrors places its
   component's **mirrored twin** (`MIRROR`, x → −x in the component's axes), the mirror moved
-  out of the placement; an assembly's twin places its children through the mirror, so a child
+  out of the placement; a module's twin places its children through the mirror, so a child
   mirrored twice is the plain product again. A twin keeps its component's name; the kernel
   mirrors its records, each once.
 - **Exact**: each body's record goes through `write::topology`: faces on their exact surfaces
@@ -124,7 +124,7 @@ back.
   its own, in its place. **Colours**: a base material per paint (`basematerials`, its
   `displaycolor` the colour as seen): the part's on its object, a face painted on its own on
   its triangles (`p1`); a part without colour but with painted faces takes a neutral grey on
-  its object, as 3MF wants one there. No textures, no hierarchy: assemblies are flattened into
+  its object, as 3MF wants one there. No textures, no hierarchy: modules are flattened into
   items.
 
 *Why* both: STL is what every printer tool reads, 3MF what current slicers prefer (units,

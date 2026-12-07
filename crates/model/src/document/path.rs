@@ -9,7 +9,7 @@ use crate::{Error, Result};
 use super::{Document, Guide, Id, Occurrence, Part};
 
 /// A guide in the scene (docs/tools/tape-measure.md): the occurrences from the root to the
-/// component it belongs to — an assembly, or a part placed by the last one —, then its id. Two
+/// component it belongs to — a module, or a part placed by the last one —, then its id. Two
 /// occurrences of one component make two paths to the same guide.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct GuidePath {
@@ -28,8 +28,8 @@ impl GuidePath {
     }
 }
 
-/// An occurrence in the scene: the occurrences of assemblies leading to it from the root,
-/// then the occurrence itself. Two occurrences of one assembly make two paths to the same part.
+/// An occurrence in the scene: the occurrences of modules leading to it from the root,
+/// then the occurrence itself. Two occurrences of one module make two paths to the same part.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct EntityPath {
     /// Occurrence ids from the root, outermost first; empty for an occurrence of the root.
@@ -70,35 +70,35 @@ impl EntityPath {
 }
 
 impl Document {
-    /// Does the occurrence path `occurrences` go through an assembly placed more than once — a
-    /// change in the assembly it leads into then reaches other copies (outermost first: a copy
-    /// of an assembly above makes those below it shared too)?
+    /// Does the occurrence path `occurrences` go through a module placed more than once — a
+    /// change in the module it leads into then reaches other copies (outermost first: a copy
+    /// of a module above makes those below it shared too)?
     pub fn shared_along(&self, occurrences: &[Id]) -> bool {
         (0..occurrences.len()).any(|k| {
             self.context_of(&occurrences[..k])
                 .ok()
-                .and_then(|c| self.assembly(c).ok())
+                .and_then(|c| self.module(c).ok())
                 .and_then(|a| a.occurrence(occurrences[k]))
                 .is_some_and(|o| self.occurrence_count(o.component) > 1)
         })
     }
 
-    /// The assembly an occurrence path leads into (the root for an empty path).
+    /// The module an occurrence path leads into (the root for an empty path).
     pub fn context_of(&self, occurrences: &[Id]) -> Result<Id> {
         let mut at = self.root;
         for &i in occurrences {
-            let o = self.assembly(at)?.occurrence(i).ok_or(Error::NotFound(i))?;
-            self.assembly(o.component)?;
+            let o = self.module(at)?.occurrence(i).ok_or(Error::NotFound(i))?;
+            self.module(o.component)?;
             at = o.component;
         }
         Ok(at)
     }
 
-    /// The component `occurrences` leads into — an assembly, or the part its last occurrence
+    /// The component `occurrences` leads into — a module, or the part its last occurrence
     /// places — and its axes to the root's.
     pub fn component_at(&self, occurrences: &[Id]) -> Result<(Id, DAffine3)> {
         let Some((&last, parents)) = occurrences.split_last() else { return Ok((self.root, DAffine3::IDENTITY)) };
-        let o = self.assembly(self.context_of(parents)?)?.occurrence(last).ok_or(Error::NotFound(last))?;
+        let o = self.module(self.context_of(parents)?)?.occurrence(last).ok_or(Error::NotFound(last))?;
         Ok((o.component, self.transform_of(parents)? * o.transform))
     }
 
@@ -108,12 +108,12 @@ impl Document {
         self.component(c)?.guide(path.guide).ok_or(Error::NotFound(path.guide))
     }
 
-    /// From the axes of the assembly `occurrences` leads into to the root's.
+    /// From the axes of the module `occurrences` leads into to the root's.
     pub fn transform_of(&self, occurrences: &[Id]) -> Result<DAffine3> {
         let mut at = self.root;
         let mut t = DAffine3::IDENTITY;
         for &i in occurrences {
-            let o = self.assembly(at)?.occurrence(i).ok_or(Error::NotFound(i))?;
+            let o = self.module(at)?.occurrence(i).ok_or(Error::NotFound(i))?;
             t *= o.transform;
             at = o.component;
         }
@@ -123,7 +123,7 @@ impl Document {
     /// The occurrence a path names.
     pub fn resolve(&self, path: &EntityPath) -> Result<&Occurrence> {
         let ctx = self.context_of(&path.occurrences)?;
-        self.assembly(ctx)?.occurrence(path.entity).ok_or(Error::NotFound(path.entity))
+        self.module(ctx)?.occurrence(path.entity).ok_or(Error::NotFound(path.entity))
     }
 
     /// The part a path names, and its part-to-world transform.
@@ -146,8 +146,8 @@ impl Document {
         Ok((id, std::borrow::Cow::Owned(p.composition_as_part(def)), t * placed))
     }
 
-    /// Is the occurrence `id` of the assembly `context` an assembly's (can it be entered)?
-    pub fn is_assembly_occurrence(&self, context: Id, id: Id) -> bool {
-        self.assembly(context).ok().and_then(|a| a.occurrence(id)).is_some_and(|o| self.assembly(o.component).is_ok())
+    /// Is the occurrence `id` of the module `context` a module's (can it be entered)?
+    pub fn is_module_occurrence(&self, context: Id, id: Id) -> bool {
+        self.module(context).ok().and_then(|a| a.occurrence(id)).is_some_and(|o| self.module(o.component).is_ok())
     }
 }

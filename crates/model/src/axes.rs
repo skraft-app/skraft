@@ -31,11 +31,11 @@ impl Document {
         let users: Vec<Id> = self
             .components
             .iter()
-            .filter(|(_, c)| c.as_assembly().is_some_and(|a| a.occurrences().iter().any(|o| o.component == component)))
+            .filter(|(_, c)| c.as_module().is_some_and(|a| a.occurrences().iter().any(|o| o.component == component)))
             .map(|(id, _)| *id)
             .collect();
         for id in users {
-            let a = self.assembly_mut(id)?;
+            let a = self.module_mut(id)?;
             for i in 0..a.occurrences().len() {
                 if a.occurrences()[i].component == component {
                     let o = a.occurrence_at_mut(i);
@@ -64,7 +64,7 @@ impl Document {
                     p.set_face_names(faces);
                 }
             }
-            ComponentKind::Assembly(a) => {
+            ComponentKind::Module(a) => {
                 for i in 0..a.occurrences().len() {
                     let o = a.occurrence_at_mut(i);
                     o.transform = settled(into * o.transform);

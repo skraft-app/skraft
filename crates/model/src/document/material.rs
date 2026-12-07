@@ -452,7 +452,7 @@ impl Document {
             if !seen.insert(c) {
                 return;
             }
-            if let Ok(a) = doc.assembly(c) {
+            if let Ok(a) = doc.module(c) {
                 for o in a.occurrences() {
                     walk(doc, o.component, seen, order);
                 }
@@ -469,7 +469,7 @@ impl Document {
             let Some(n) = reached.remove(&c) else { continue };
             let Ok(component) = self.component(c) else { continue };
             match &component.kind {
-                ComponentKind::Assembly(a) => {
+                ComponentKind::Module(a) => {
                     for o in a.occurrences() {
                         let k = reached.entry(o.component).or_insert(0);
                         *k = k.saturating_add(n);

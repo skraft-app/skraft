@@ -103,7 +103,7 @@ After OpenCutList's Smart Draw tool (`tool/smart_draw_tool.rb`, `fn_ask_name`, t
 `smart_build_tool.rb`): once it has made a part, either it asks its name at once
 (`UI.inputbox`, option `ask_name`), or a success notification « Nouvelle pièce créée : {{ name }} »
 offers a « Renommer » button that asks it. Skraft offers the same toast after the commands that
-make a new definition (an assembly, a composition of bodies, one made unique), which OCL does not. The
+make a new definition (a module, a composition of bodies, one made unique), which OCL does not. The
 editor says when, checks the name and names it (`editor/naming.rs`: `Naming` on a `NameTarget`,
 a component or a body definition); the dialog is the app's (`apps/skraft/src/workspaces/common/dialogs/naming.rs`).
 
@@ -130,8 +130,8 @@ a component or a body definition); the dialog is the app's (`apps/skraft/src/wor
 
 The toast only: these are commands, with no option bar to hold an `ask_name`.
 
-- **An assembly made** (`Group`, the command « Grouper »): « Nouvel
-  assemblage créé : Assemblage#2 » [Renommer], the dialog « Nom de l'assemblage » naming its
+- **A module made** (`Group`, the command « Grouper »): « Nouvel
+  module créé : Module#2 » [Renommer], the dialog « Nom du module » naming its
   component (`RenameComponent`, a name no other component has).
 - **A composition of bodies made** (`GroupBodies`, the same command in an open part): « Nouvelle
   composition créée : Composition#1 » [Renommer], the dialog « Nom de la composition » naming
@@ -139,7 +139,7 @@ The toast only: these are commands, with no option bar to hold an `ask_name`.
   unique, so only an empty one is refused, [Body names](../model/bodies.md#body-names)).
 - **Made unique** (`MakeUnique`, `MakeBodiesUnique`): what was given a definition of its own
   — none when it was unique already, no toast then. One: « Pièce rendue unique : Pièce#4 »
-  (« Assemblage », « Composition », « Corps rendu unique ») [Renommer], the dialog titled after what
+  (« Module », « Composition », « Corps rendu unique ») [Renommer], the dialog titled after what
   it names (« Nom du corps » for a leaf body). Several at once: one toast « 3 éléments rendus
   uniques », no button.
 - As built: the command's operations end with `After::SelectNamed` (the selection as

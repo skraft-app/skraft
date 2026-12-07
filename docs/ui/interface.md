@@ -62,7 +62,7 @@ On a phone's screen the window takes the compact arrangement instead: [Touch scr
   (`kit::touch::drag_source`, [Touch screens](touch.md#lists)).
 - **A right-click on a navigator row opens its menu**: « Zoom sélection »
   ([Navigation styles](navigation-styles.md#zoom-selection)); « Renommer » (the field a double-click
-  opens; on a row with an occurrence name, « Renommer l'exemplaire » and « Renommer la définition »); on a body, « Sortir de la composition » (« Sortir de la pièce » at the part's root), « Rompre le lien » on a linked one; on a part off its linked machining, « Replacer », « Amener l'usinage ici », « Séparer » ([Links](../model/bodies.md#links)); then « Aplatir » on a composition or a part with a tree, « Dégrouper » on an assembly or a composition, « Effacer ». Separators set these groups apart.
+  opens; on a row with an occurrence name, « Renommer l'exemplaire » and « Renommer la définition »); on a body, « Sortir de la composition » (« Sortir de la pièce » at the part's root), « Rompre le lien » on a linked one; on a part off its linked machining, « Replacer », « Amener l'usinage ici », « Séparer » ([Links](../model/bodies.md#links)); then « Aplatir » on a composition or a part with a tree, « Dégrouper » on a module or a composition, « Effacer ». Separators set these groups apart.
   Opening it changes nothing; its row stays highlighted while it is open. Its commands act on the whole selection when the row is in it,
   else on the row alone, chosen as a click would.
 - **The navigator** (« Navigateur », `PanelId::Navigator`; `outliner` read in layouts saved
@@ -70,7 +70,7 @@ On a phone's screen the window takes the compact arrangement instead: [Touch scr
   (`tree_row`): the hover and the selection fill the line edge to edge, indent and buttons
   included, a click anywhere on it but on its buttons (fold, eye, sign) choosing it; a part's
   bodies lie on a band of their own (`band_color`: the card's colour a shade towards the text;
-  white in the light theme), the tree of assemblies and parts on the card's, the band and the
+  white in the light theme), the tree of modules and parts on the card's, the band and the
   hover reaching the card's border across its margin (`style::CARD_MARGIN`). Before a
   part's name, its material then its finish, a swatch each (`materials::paint_material`,
   as the « Matières » card and the material fields draw it), then, when faces carry a covering
@@ -89,13 +89,13 @@ On a phone's screen the window takes the compact arrangement instead: [Touch scr
   arrow from its centre), a revolution `icons::REVOLUTION` (a profile standing on its dashed
   axis, an ISO circular arrow around it) — the tools « Prisme » and « Tournage » keep theirs; a
   free solid `icons::SOLID` (an ISO cube in wireframe, as the tool « Cuboïde »'s), a composition
-  `icons::BODY_COMPOSITION` (three of these cubes in an L, two down and one up on the left). A part shows `icons::PART` (the ISO cube, its three faces shaded), an assembly
+  `icons::BODY_COMPOSITION` (three of these cubes in an L, two down and one up on the left). A part shows `icons::PART` (the ISO cube, its three faces shaded), a module
   `icons::COMPONENT` (the composition's L of the part's cubes): what
   is cut is shaded, the geometry in wireframe (see [Icons](#icons)).
 
 ### Sorting
 
-The rows of a level are listed by kind (`navigator.rs`, `ordered`): the assemblies before the
+The rows of a level are listed by kind (`navigator.rs`, `ordered`): the modules before the
 parts, the groups (and the nodes) before the bodies; each kind in its order of creation. The
 button right of the search field (`icons::SORT_NAME`, handle `navigator:sort`, lit while on)
 lists each kind by name instead: the name the row shows first (an occurrence's own, else its
@@ -104,7 +104,7 @@ numbers (« Pièce#2 » before « Pièce#10 »: `skraft_tools::search::NameKey`)
 their order of creation. The search's rows follow the same order, and so do Shift ranges and
 the arrows. By name is an app preference (`Prefs::navigator_by_name`,
 `Action::NavigatorByName`), off by default; the model is left as it is.
-**Why:** the kinds apart, an assembly is found without reading every part. By name is a choice,
+**Why:** the kinds apart, a module is found without reading every part. By name is a choice,
 not the default: a rename or a paint then moves the row away from under the pointer. The order
 of a level means nothing in the model (a part's bodies are a set,
 [Data model](../model/data-model.md)), so a sort only changes what is shown.
@@ -120,7 +120,7 @@ The navigators (the model's, the drawing's) select as the system's lists and tre
   anchor.
 - **Shift-click** selects the rows from the anchor to it in place of the selection
   (`SelectPathRange`, `SelectBodyRange`), the anchor staying; **Cmd+Shift-click** adds them.
-  A range keeps only the rows of the anchor's level: the occurrences of one assembly, the
+  A range keeps only the rows of the anchor's level: the occurrences of one module, the
   bodies of one part or group, the elements of one container on one sheet — the selection
   lives in one context. The anchor no longer selected (the selection made in the view), the
   range starts at the first row selected; none, the click is a plain one.
@@ -144,9 +144,9 @@ The navigators (the model's, the drawing's) select as the system's lists and tre
 The model is on the navigator's first row: named as its file (« Sans titre »), `icons::MODEL`
 (a page holding a cube), semibold, at the list's left edge (no indent, no fold nor eye),
 scrolling with the tree (row 0 of `show_rows`); alone in an empty model (no hint there). A click
-(`Action::SelectModel`, `Editor::select_model`) leaves every assembly and part edited, the
+(`Action::SelectModel`, `Editor::select_model`) leaves every module and part edited, the
 profile's editing with it, and chooses the model: highlighted, the entity info showing it — its
-name, its parts and assemblies as placed (one per occurrence at any depth, each definition
+name, its parts and modules as placed (one per occurrence at any depth, each definition
 walked once), its materials. It is chosen only so (`Editor::model_chosen`), until anything else
 is: a click or Esc in the view, a selection, an entry (`model_selected` dropped then, checked
 again in `poll`); nothing selected otherwise, « Aucune sélection ». The tree's scroll area keeps
@@ -155,12 +155,12 @@ beyond it, so the first row's is not clipped.
 
 ### Following the active path
 
-The navigator follows the active path (`ActivePath`: the assemblies edited, the part open, its
+The navigator follows the active path (`ActivePath`: the modules edited, the part open, its
 compositions open, the body whose profile is edited). Above the path's end each level lists only the
 path's step — the open part's siblings too, a composition's, the profiled body's —, the end's level
 all of its items. The path gone up (or elsewhere), what was unfolded along it beyond what both
 share is folded (`ActivePath::fold_left`, the last path kept per document). The fold arrows
-stay, to look into an assembly or a part without entering it.
+stay, to look into a module or a part without entering it.
 
 ### Folds
 
@@ -183,7 +183,7 @@ stay, to look into an assembly or a part without entering it.
 
 ## Entity info
 
-The entity info shows the selection, whatever it is: an assembly or a part — first its
+The entity info shows the selection, whatever it is: a module or a part — first its
 definition's rows (name, source — « Provenance »: « Fabriqué », « Acheté », « Existant »,
 [Parts list](parts-list.md#rows) —, material, finish, dimensions, then « Modifier… », its box:
 [A part's box](parts-list.md#a-parts-box)), then under a separator
@@ -197,7 +197,7 @@ gives the topology.
 ### Properties
 
 Under those rows, the entity's **properties** ([Properties](../model/properties.md),
-`cards/props.rs`): « Propriétés » for a part or an assembly, a body's definition, a guide, the
+`cards/props.rs`): « Propriétés » for a part or a module, a body's definition, a guide, the
 model; « Propriétés de l'exemplaire » for the occurrence, or the body, selected. A row per
 definition applying to the entity, in its keys' order — its value, else its default greyed —,
 then the values without a definition, their key greyed (the tooltip says so); a value set has a
@@ -617,7 +617,7 @@ unseen, the eye on the cursor.
   started again; too many, the shortest-lived goes first.
 - A toast may carry a button at its right end (as OpenCutList's « Ouvrir » after an export),
   whose click runs it and closes the toast: « Renommer » on « Nouvelle pièce créée », « Nouvel
-  assemblage créé », « Nouvelle composition créée », « … rendu unique »
+  module créé », « Nouvelle composition créée », « … rendu unique »
   ([Naming what was just made](../tools/quick-tools.md#naming-what-was-just-made)), the toast
   dropped once what it names is gone. `Act::Reveal`
   (show a file in the Finder or the Explorer) exists but no toast offers it. It may carry a
@@ -671,8 +671,8 @@ tool's options:
 Original SVG icons (drawn for the project), white and tinted by the theme, loaded by
 `egui_extras` (`svg`): no build step, no binary asset.
 
-The model's entities form one family of ISO cubes, told apart by their fill: a part and an
-assembly, what is cut, have their faces shaded (top 60 %, left 35 %, right 15 % white); a body
+The model's entities form one family of ISO cubes, told apart by their fill: a part and a
+module, what is cut, have their faces shaded (top 60 %, left 35 %, right 15 % white); a body
 and a composition of bodies, the geometry, are in wireframe. One cube is one entity, an L of three
 cubes a gathering of them; only the faces seen are drawn, so the translucent fills never
 overlap. The other body natures (extrusion, revolution, round, chamfer) draw their operation,
@@ -794,7 +794,7 @@ own, left of the tool's**: **« Sélection »**, what a pick takes ([Selection
 scope](../tools/selection.md#selection-scope), the tools that pick parts, no part open), then
 **« Portée »**, which copies a change reaches (the open part's scope, [Opening a
 part](../model/opening-a-part.md), or the parts selected at any depth through a shared
-assembly). The two cards are centered together under the ribbon, between the dock's columns
+module). The two cards are centered together under the ribbon, between the dock's columns
 (`App` lays them out, `viewport::options::context_options` and `tool_options` fill them, in `style::option_card`: 3 pt
 above and below the buttons, as the view bar, 6 on the sides), each translucent at rest and
 nearly opaque under the pointer or while a field of it is typed in, as the view bar

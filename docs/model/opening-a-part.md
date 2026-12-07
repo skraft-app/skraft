@@ -13,8 +13,8 @@ and [Compositions](bodies.md#compositions).
 
 ## Opening and closing
 
-- **Double-clicking a part's occurrence opens the part**, as double-clicking an assembly's
-  enters it: the editor keeps the assembly context and adds the occurrence open in it
+- **Double-clicking a part's occurrence opens the part**, as double-clicking a module's
+  enters it: the editor keeps the module context and adds the occurrence open in it
   (`Editor::open_part`). Esc (Select, nothing selected), a click off its grey box or a click in
   the navigator close it, the occurrence left selected; an undo that removes it closes it.
   While it is open nothing else is selectable.
@@ -23,11 +23,11 @@ and [Compositions](bodies.md#compositions).
   compositions above it on the way marked only by their name in the accent's colour.
 - **What surrounds it is faded**, as outside any context; the part's **other occurrences** are
   marked `Related`: whatever is changed reaches them, under the scope ([Copies and propagation](data-model.md#copies-and-propagation)). A **grey dashed
-  box**, a few pixels off its blank, says the part is open, as for an assembly entered.
+  box**, a few pixels off its blank, says the part is open, as for a module entered.
 
 ## The part's axes
 
-- **The part's axes** replace the drawn axes, as an assembly's do when it is entered, and show
+- **The part's axes** replace the drawn axes, as a module's do when it is entered, and show
   even when the axes are hidden: its origin, through the occurrence's T (a mirrored occurrence
   shows its left-handed frame). In an open part, **tools draw and infer in these axes**
   ([A part's axes](data-model.md#a-parts-axes)):
@@ -76,7 +76,7 @@ and [Compositions](bodies.md#compositions).
   « Celui-ci », **back to « all » at each opening**. **Why:** a change to one occurrence only
   makes it a separate part: better chosen each time. The `Related` marks follow it. Shown only
   for a part placed more than once (`Editor::open_part_copies`, hidden occurrences and copies
-  of assemblies counted): for one alone both choices are the same (`Document::separate` copies
+  of modules counted): for one alone both choices are the same (`Document::separate` copies
   nothing), the scope stays « all ».
 - **The navigator lists every part's bodies** under its row ([Compositions](bodies.md#compositions)):
   hovering a row draws its body hovered, hovering a body in the view lights its row; a click

@@ -1,4 +1,4 @@
-//! A part's or an assembly's box (docs/decisions/0069-resource-editors-in-modal-boxes.md),
+//! A part's or a module's box (docs/decisions/0069-resource-editors-in-modal-boxes.md),
 //! OpenCutList's « Propriétés de la pièce »: its name, a part's material and finish picked in
 //! their lists, where it comes from, its description and URL; its properties on a page of
 //! their own. Edited on a draft of the document: « Valider » applies what was done there in one
@@ -183,7 +183,7 @@ impl Dialog {
         let mut answer = Answer::Open;
         let mut actions = Vec::new();
         let Ok(c) = self.draft.component(self.component) else { return (Answer::Cancel, actions) };
-        let kind = if c.is_part() { t!("panel.entity_info.type_part") } else { t!("panel.entity_info.type_assembly") };
+        let kind = if c.is_part() { t!("panel.entity_info.type_part") } else { t!("panel.entity_info.type_module") };
         let title = t!("component_box.title", kind = kind, name = c.name);
         let target = PropTarget::Component(self.component);
         let pages: Vec<Page> = if props::any(&self.draft, &target) { vec![Page::General, Page::Properties] } else { vec![Page::General] };

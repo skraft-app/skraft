@@ -50,15 +50,15 @@ l'autre.
 
 ![Les options d'« Étirer », numérotées comme ci-dessous](../images/fr/stretch-05-options.png)
 
-1. **« Sélection » : « Contexte »** : un clic prend la pièce ou l'assemblage sous le pointeur,
+1. **« Sélection » : « Contexte »** : un clic prend la pièce ou le module sous le pointeur,
    au niveau du contexte ouvert.
 2. **« Sélection » : « Pièces »** : un clic prend la pièce sous le pointeur, à toute
-   profondeur ; plusieurs pièces doivent être dans un même assemblage.
+   profondeur ; plusieurs pièces doivent être dans un même module.
 3. **« Mesure » : « Hors-tout »** : la valeur est la longueur totale de la pièce le long de
    l'axe.
 4. **« Mesure » : « Décalage »** : la valeur est ce dont la face tirée se déplace.
 5. **« Axes » : « Modèle »** : étirer le long des axes du modèle.
-6. **« Axes » : « Contexte »** : le long des axes de l'assemblage qui contient la pièce.
+6. **« Axes » : « Contexte »** : le long des axes du module qui contient la pièce.
 7. **« Axes » : « Exemplaire »** : le long des axes de la pièce elle-même, même tournée ;
    c'est le réglage par défaut.
 8. **« Centré »** : les deux bouts s'écartent d'autant.

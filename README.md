@@ -16,8 +16,8 @@ It is written entirely in Rust and runs natively on macOS, Windows and Linux.
 
 ## Features
 
-- **Parts and assemblies.** Everything you draw is a part with its own material. Parts gather
-  into assemblies, and all copies of a part change together until you make one unique.
+- **Parts and modules.** Everything you draw is a part with its own material. Parts gather
+  into modules, and all copies of a part change together until you make one unique.
 - **Parts built from solids.** A part is made of solids it adds and solids it removes, which
   you can still edit after the fact. X-ray shows what is hidden inside.
 - **Drawing tools.** Boxes (with offset and fillets), cylinders, prisms from a drawn profile and

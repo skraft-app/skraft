@@ -32,7 +32,7 @@ impl Clip {
 /// What was copied.
 #[derive(Clone, Debug)]
 pub enum Content {
-    /// Occurrences and guides of an assembly, in world axes.
+    /// Occurrences and guides of a module, in world axes.
     Entities(Arc<Document>),
     /// Machinings and guides of an open part, in its axes.
     Machinings(Arc<BodyFragment>),
@@ -59,7 +59,7 @@ impl Editor {
             return None;
         }
         let doc = self.document();
-        // Parts at any depth (« Parts », docs/tools/selection.md): each from its own assembly.
+        // Parts at any depth (« Parts », docs/tools/selection.md): each from its own module.
         if !self.deep.is_empty() || !self.deep_guides.is_empty() {
             let f = doc.paths_fragment(&self.deep, &self.deep_guides).ok()?;
             let root = f.component(f.root()).ok()?;
@@ -88,7 +88,7 @@ impl Editor {
                 let root = f.component(f.root()).ok()?;
                 let mut hull = guide_points(&root.guides.iter().map(|g| g.shape).collect::<Vec<_>>(), &DAffine3::IDENTITY);
                 if let Some(ctx) = ContextIndex::new(doc, &self.context) {
-                    for o in f.root_assembly().occurrences() {
+                    for o in f.root_module().occurrences() {
                         let b = self.content_bounds(&ctx, o.id, DAffine3::IDENTITY, 0.0);
                         hull.extend(b.map(|b| b.corners()).into_iter().flatten());
                     }

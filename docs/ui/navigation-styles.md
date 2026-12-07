@@ -104,7 +104,7 @@ pub enum NavAction { Orbit, Pan, ZoomDrag, ZoomWindow, Recentre, ZoomExtents, Pr
   - `SelectionOrAimed`: the centre of the selection's bounds, else the point under the
     cursor (else the camera's target);
   - `SelectionOrModel`: the centre of the selection's bounds, else of what is open (the body
-    whose profile is edited, the part open, the assembly edited: the grey context box), else
+    whose profile is edited, the part open, the module edited: the grey context box), else
     the scene's bounds. The model's centre alone would turn a part open far off it;
   - `ScreenCentre`: the camera's target (`eye + forward * focus`).
   `Recentre` always takes the point under the cursor.

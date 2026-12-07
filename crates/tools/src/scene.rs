@@ -8,7 +8,7 @@
 //!   outline of its bounding box.
 //! - Level 2: per part (docs/model/data-model.md), its shape's mesh and a revision that changes
 //!   when the shape (or its mesh) does: the renderer re-uploads the part's mesh only then.
-//!   Assemblies have no geometry of their own.
+//!   Modules have no geometry of their own.
 //! - Placements: every occurrence of every part in the scene, with its occurrence path and
 //!   world transform; a part is drawn once, instanced at all of them.
 //! - The recipe of one open part (docs/model/opening-a-part.md, docs/model/bodies.md), when its machinings are shown:
@@ -25,7 +25,7 @@ use std::sync::Arc;
 use glam::{DAffine3, DVec3};
 use skraft_kernel::{Display, Mesh, Quality, Snaps, Solid};
 use skraft_model::{
-    Assembly, ComponentKind, Document, EntityPath, FastMap, FastSet, GuideShape, Id, MAX_DEPTH, Occurrence, Section, Seen, Sign,
+    ComponentKind, Document, EntityPath, FastMap, FastSet, GuideShape, Id, MAX_DEPTH, Module, Occurrence, Section, Seen, Sign,
 };
 
 use crate::bvh::{Aabb, Bvh, ray_box_entry};
@@ -246,7 +246,7 @@ pub struct DisplayScene {
     bounds: Option<(DVec3, DVec3)>,
     /// The active section: picking ignores what it cuts away.
     section: Option<Section>,
-    /// The chain (root first) of the part open or the assembly being edited: the occurrences
+    /// The chain (root first) of the part open or the module being edited: the occurrences
     /// hidden along it show.
     active: Vec<Id>,
     /// While the rest of the model is hidden, `active`: only what lies under it is picked,
@@ -307,7 +307,7 @@ pub(crate) fn is_chain_hidden(doc: &Document, chain: &[Id], active: &[Id]) -> bo
     let mut at = doc.root();
     let mut hidden_at = None;
     for (k, &id) in chain.iter().enumerate() {
-        let Some(o) = doc.assembly(at).ok().and_then(|a| a.occurrence(id)) else { return false };
+        let Some(o) = doc.module(at).ok().and_then(|a| a.occurrence(id)) else { return false };
         if o.hidden {
             hidden_at = Some(k as u32);
         }
@@ -652,7 +652,7 @@ impl DisplayScene {
         (!snaps.edges.is_empty()).then_some((raw, snaps))
     }
 
-    /// The part open or the assembly being edited (`chain`, root first; empty: the model),
+    /// The part open or the module being edited (`chain`, root first; empty: the model),
     /// from the next [`DisplayScene::sync`]: the occurrences hidden along it show, and with
     /// `hide_rest_of_model`, the rest of the model is hidden from picking, inferences and the
     /// bounds.
@@ -828,8 +828,8 @@ impl DisplayScene {
         self.entries_under(&chain).iter().map(|i| self.entry(*i)).find(|(p, _)| p.path == chain).map(|(p, part)| (p.transform, part))
     }
 
-    /// World bounds of the parts drawn at the occurrence `path` names or below it (an
-    /// assembly's: all its parts).
+    /// World bounds of the parts drawn at the occurrence `path` names or below it (a
+    /// module's: all its parts).
     pub fn bounds_under(&self, path: &EntityPath) -> Option<(DVec3, DVec3)> {
         let chain: Vec<Id> = path.occurrences.iter().copied().chain([path.entity]).collect();
         self.entries_under(&chain).iter().map(|i| self.entry(*i)).fold(None, |out, (p, part)| match part.bounds {
@@ -1011,14 +1011,14 @@ pub struct Under {
     pub material: Seen,
 }
 
-/// The occurrences of the assembly a context path leads into, indexed by id: built once, it answers many occurrences (a selection of tens of
-/// thousands) without searching the assembly for each.
+/// The occurrences of the module a context path leads into, indexed by id: built once, it answers many occurrences (a selection of tens of
+/// thousands) without searching the module for each.
 pub struct ContextIndex<'d> {
     doc: &'d Document,
     /// Context to world.
     transform: DAffine3,
-    /// Searched by id through its own index (`Assembly::occurrence`).
-    assembly: &'d Assembly,
+    /// Searched by id through its own index (`Module::occurrence`).
+    module: &'d Module,
     /// The occurrences hidden by the user are shown.
     show_hidden: bool,
 }
@@ -1027,8 +1027,8 @@ impl<'d> ContextIndex<'d> {
     pub fn new(doc: &'d Document, context_path: &[Id]) -> Option<Self> {
         let ctx = doc.context_of(context_path).ok()?;
         let transform = doc.transform_of(context_path).ok()?;
-        let assembly = doc.assembly(ctx).ok()?;
-        Some(ContextIndex { doc, transform, assembly, show_hidden: doc.settings().display.show_hidden })
+        let module = doc.module(ctx).ok()?;
+        Some(ContextIndex { doc, transform, module, show_hidden: doc.settings().display.show_hidden })
     }
 
     /// Context to world.
@@ -1037,10 +1037,10 @@ impl<'d> ContextIndex<'d> {
     }
 
     pub fn occurrence(&self, id: Id) -> Option<&'d Occurrence> {
-        self.assembly.occurrence(id)
+        self.module.occurrence(id)
     }
 
-    /// Where the parts under the occurrence `entity` are drawn. For an assembly's
+    /// Where the parts under the occurrence `entity` are drawn. For a module's
     /// occurrence, every part below it, at any depth — but those the user hid below it
     /// (unless the hidden are shown): `entity` itself is there, hidden or not.
     pub fn solids_under(&self, entity: Id) -> Vec<Under> {
@@ -1078,7 +1078,7 @@ impl<'d> ContextIndex<'d> {
                     };
                     out.push(Under { part: component, transform: t, material })
                 }
-                Ok(ComponentKind::Assembly(a)) => {
+                Ok(ComponentKind::Module(a)) => {
                     for o in a.occurrences().iter().filter(|o| show_hidden || !o.hidden) {
                         walk(doc, show_hidden, o.component, t * o.transform, painted, out, depth + 1);
                     }

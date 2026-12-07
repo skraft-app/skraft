@@ -155,7 +155,7 @@ page is in a part and every heading's French is its keys'.
 - [Peindre](fr/paint.md) · [Paint](en/paint.md)
 - [Prélever](fr/sample.md) · [Sample Paint](en/sample.md)
 
-#### Assembler · `ribbon.tab.assemble`
+#### Composer · `ribbon.tab.compose`
 
 - [Grouper les corps](fr/bodies.md) · [Grouping bodies](en/bodies.md)
 - [La bibliothèque](fr/library.md) · [The library](en/library.md)

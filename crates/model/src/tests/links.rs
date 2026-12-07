@@ -74,7 +74,7 @@ pub(super) fn link(h: &mut History, source: Id, receiver: Id) -> Id {
 }
 
 fn root_links(h: &History) -> Vec<Link> {
-    h.document().root_assembly().links().to_vec()
+    h.document().root_module().links().to_vec()
 }
 
 fn states(h: &History) -> Vec<LinkState> {
@@ -196,8 +196,8 @@ fn links_are_saved() {
     let (rail, leg) = rail_and_leg(&mut h);
     let body = link(&mut h, rail, leg);
     let read = Document::from_file(&h.document().to_file().unwrap()).unwrap();
-    assert_eq!(read.root_assembly().links(), h.document().root_assembly().links());
-    assert_eq!(read.link_state(read.root(), &read.root_assembly().links()[0]), LinkState::Seated);
+    assert_eq!(read.root_module().links(), h.document().root_module().links());
+    assert_eq!(read.link_state(read.root(), &read.root_module().links()[0]), LinkState::Seated);
     let q = read.part(part_of(&h, leg)).unwrap();
     assert_eq!(q.def_of(q.body(body).unwrap()).source, BodySource::Linked);
     assert!(close(q.shape().volume().unwrap(), LEG_VOLUME - IMPRINT_VOLUME));
@@ -217,19 +217,19 @@ fn a_file_with_a_malformed_link_is_refused() {
     assert!(matches!(Document::from_file(&doc.to_file().unwrap()), Err(Error::File(FileError::BadBodyId(i))) if i == body));
 
     let mut doc = h.document().clone();
-    doc.assembly_mut(root).unwrap().links_mut()[0].seat = DAffine3::from_scale(DVec3::splat(2.0));
-    let id = doc.root_assembly().links()[0].id;
+    doc.module_mut(root).unwrap().links_mut()[0].seat = DAffine3::from_scale(DVec3::splat(2.0));
+    let id = doc.root_module().links()[0].id;
     assert!(matches!(Document::from_file(&doc.to_file().unwrap()), Err(Error::File(FileError::BadLink(i))) if i == id));
 
     let mut doc = h.document().clone();
-    doc.assembly_mut(root).unwrap().links_mut()[0].source.clear();
+    doc.module_mut(root).unwrap().links_mut()[0].source.clear();
     assert!(matches!(Document::from_file(&doc.to_file().unwrap()), Err(Error::File(FileError::BadLink(_)))));
 
     // A path leading nowhere is a broken link, not a bad file.
     let mut doc = h.document().clone();
-    doc.assembly_mut(root).unwrap().links_mut()[0].source = vec![Id(0)];
+    doc.module_mut(root).unwrap().links_mut()[0].source = vec![Id(0)];
     let read = Document::from_file(&doc.to_file().unwrap()).unwrap();
-    assert_eq!(read.link_state(root, &read.root_assembly().links()[0]), LinkState::Broken);
+    assert_eq!(read.link_state(root, &read.root_module().links()[0]), LinkState::Broken);
 }
 
 #[test]
@@ -241,37 +241,37 @@ fn a_linked_body_leads_to_its_source() {
     assert_eq!(doc.link_source_path(&[leg], body), Some(EntityPath::root(rail)));
     assert_eq!(doc.link_source_path(&[rail], body), None);
 
-    // Held by an assembly below the model: the path from the model, through it.
+    // Held by a module below the model: the path from the model, through it.
     let mut h = History::new(Document::new());
     let (rail, leg) = rail_and_leg(&mut h);
     let root = h.document().root();
     let cabinet = h.apply(Operation::Group { context: root, entities: vec![rail, leg], name: None }).unwrap().created[0];
-    let assembly = h.document().root_assembly().occurrence(cabinet).unwrap().component;
-    h.apply(Operation::Imprint { context: assembly, pairs: vec![pair(rail, leg)], around: 0.0, deep: 0.0 }).unwrap();
-    let body = h.document().assembly(assembly).unwrap().links()[0].body;
+    let module = h.document().root_module().occurrence(cabinet).unwrap().component;
+    h.apply(Operation::Imprint { context: module, pairs: vec![pair(rail, leg)], around: 0.0, deep: 0.0 }).unwrap();
+    let body = h.document().module(module).unwrap().links()[0].body;
     assert_eq!(h.document().link_source_path(&[cabinet, leg], body), Some(EntityPath::new(vec![cabinet], rail)));
 }
 
 #[test]
-fn a_copied_assembly_keeps_its_links() {
+fn a_copied_module_keeps_its_links() {
     let mut h = History::new(Document::new());
     let (rail, leg) = rail_and_leg(&mut h);
     let root = h.document().root();
     let cabinet = h.apply(Operation::Group { context: root, entities: vec![rail, leg], name: None }).unwrap().created[0];
-    let assembly = h.document().root_assembly().occurrence(cabinet).unwrap().component;
-    h.apply(Operation::Imprint { context: assembly, pairs: vec![pair(rail, leg)], around: 0.0, deep: 0.0 }).unwrap();
+    let module = h.document().root_module().occurrence(cabinet).unwrap().component;
+    h.apply(Operation::Imprint { context: module, pairs: vec![pair(rail, leg)], around: 0.0, deep: 0.0 }).unwrap();
 
     // Placed again: the same definition, its links with it.
     h.apply(Operation::Duplicate { context: root, entities: vec![cabinet], transform: moved(at(500.0, 0.0, 0.0)) }).unwrap();
-    let a = h.document().assembly(assembly).unwrap();
-    assert_eq!(h.document().link_state(assembly, &a.links()[0]), LinkState::Seated);
+    let a = h.document().module(module).unwrap();
+    assert_eq!(h.document().link_state(module, &a.links()[0]), LinkState::Seated);
 
     // Copied into another document: every id drawn afresh, the link following them.
     let mut other = Document::new();
     other.fresh_id();
     other.graft(h.document(), false).unwrap();
-    let copy = other.components().find(|c| c.as_assembly().is_some_and(|a| !a.links().is_empty())).unwrap();
-    let links = copy.as_assembly().unwrap().links();
+    let copy = other.components().find(|c| c.as_module().is_some_and(|a| !a.links().is_empty())).unwrap();
+    let links = copy.as_module().unwrap().links();
     assert_eq!(links.len(), 1);
     assert_ne!(links[0].source, vec![rail]);
     assert_eq!(other.link_state(copy.id, &links[0]), LinkState::Seated);
@@ -387,7 +387,7 @@ impl Table {
     /// The rails with a link off.
     fn off(&self) -> Vec<usize> {
         let doc = self.h.document();
-        let links = doc.root_assembly().links();
+        let links = doc.root_module().links();
         (0..self.rails.len())
             .filter(|k| links.iter().any(|l| l.source == [self.rails[*k]] && doc.link_state(doc.root(), l) != LinkState::Seated))
             .collect()
@@ -406,7 +406,7 @@ impl Table {
 fn a_table_of_shared_legs_is_seated() {
     for t in [turned_table(), mirrored_table()] {
         assert!(t.off().is_empty());
-        assert_eq!(t.h.document().root_assembly().links().len(), 8);
+        assert_eq!(t.h.document().root_module().links().len(), 8);
         assert_eq!(t.mortises().len(), 2, "one body per mortise, in the one definition");
         assert!(close(t.leg_volume(), full_leg()), "{}", t.leg_volume());
     }
@@ -615,7 +615,7 @@ fn the_link_map_says_who_shapes_whom() {
     let (rail_part, leg_part) = (part_of(&h, rail), part_of(&h, leg));
     let map = h.document().link_map();
     let root = h.document().root();
-    let occurrence = |o| LinkSource { assembly: root, occurrence: o };
+    let occurrence = |o| LinkSource { module: root, occurrence: o };
     assert_eq!(map.source_of(leg_part, body), Some(rail_part));
     assert_eq!(map.receivers_of(occurrence(rail)).unwrap().iter().copied().collect::<Vec<_>>(), vec![leg_part]);
     assert!(map.receivers_of(occurrence(leg)).is_none());
@@ -633,18 +633,18 @@ fn gathering_the_two_ends_lowers_the_link_and_a_copy_follows() {
     link(&mut h, rail, leg);
     let root = h.document().root();
     let cabinet = h.apply(Operation::Group { context: root, entities: vec![rail, leg], name: None }).unwrap().created[0];
-    let assembly = h.document().root_assembly().occurrence(cabinet).unwrap().component;
-    assert!(h.document().root_assembly().links().is_empty());
-    let a = h.document().assembly(assembly).unwrap();
+    let module = h.document().root_module().occurrence(cabinet).unwrap().component;
+    assert!(h.document().root_module().links().is_empty());
+    let a = h.document().module(module).unwrap();
     assert_eq!((a.links().len(), a.links()[0].source.clone(), a.links()[0].receiver.clone()), (1, vec![rail], vec![leg]));
-    assert_eq!(h.document().link_state(assembly, &a.links()[0]), LinkState::Seated);
+    assert_eq!(h.document().link_state(module, &a.links()[0]), LinkState::Seated);
 
-    // Moved inside it, the body follows, in both copies of the assembly.
+    // Moved inside it, the body follows, in both copies of the module.
     h.apply(Operation::Duplicate { context: root, entities: vec![cabinet], transform: moved(at(500.0, 0.0, 0.0)) }).unwrap();
-    let o = h.apply(Operation::Transform { context: assembly, entities: vec![rail], transform: moved(DVec3::Z * 3.0) }).unwrap();
+    let o = h.apply(Operation::Transform { context: module, entities: vec![rail], transform: moved(DVec3::Z * 3.0) }).unwrap();
     assert_eq!(o.links.moved.len(), 1);
-    let a = h.document().assembly(assembly).unwrap();
-    assert_eq!(h.document().link_state(assembly, &a.links()[0]), LinkState::Seated);
+    let a = h.document().module(module).unwrap();
+    assert_eq!(h.document().link_state(module, &a.links()[0]), LinkState::Seated);
 }
 
 #[test]
@@ -658,14 +658,14 @@ fn gathering_one_end_keeps_the_link_where_it_is() {
     assert_eq!((links[0].source.clone(), links[0].receiver.clone()), (vec![made, rail], vec![leg]));
     assert_eq!(states(&h), vec![LinkState::Seated]);
 
-    // The assembly moved carries the rail, and so the mortise.
+    // The module moved carries the rail, and so the mortise.
     let o = h.apply(Operation::Transform { context: root, entities: vec![made], transform: moved(DVec3::Z * 2.0) }).unwrap();
     assert_eq!(o.links.moved.len(), 1);
     assert_eq!(states(&h), vec![LinkState::Seated]);
 }
 
 #[test]
-fn ungrouping_an_assembly_brings_its_links_up() {
+fn ungrouping_a_module_brings_its_links_up() {
     let mut h = History::new(Document::new());
     let (rail, leg) = rail_and_leg(&mut h);
     link(&mut h, rail, leg);
@@ -677,7 +677,7 @@ fn ungrouping_an_assembly_brings_its_links_up() {
     assert!(made.contains(&links[0].source[0]) && made.contains(&links[0].receiver[0]));
     assert_eq!(states(&h), vec![LinkState::Seated]);
 
-    // Ungrouping the assembly holding one end only.
+    // Ungrouping the module holding one end only.
     let mut h = History::new(Document::new());
     let (rail, leg) = rail_and_leg(&mut h);
     link(&mut h, rail, leg);
@@ -690,7 +690,7 @@ fn ungrouping_an_assembly_brings_its_links_up() {
 }
 
 #[test]
-fn an_occurrence_moved_between_assemblies_keeps_its_links() {
+fn an_occurrence_moved_between_modules_keeps_its_links() {
     let mut h = History::new(Document::new());
     let (rail, leg) = rail_and_leg(&mut h);
     let spare = add_part(&mut h, DVec3::splat(10.0), moved(at(500.0, 0.0, 0.0)));
@@ -698,7 +698,7 @@ fn an_occurrence_moved_between_assemblies_keeps_its_links() {
     let root = h.document().root();
     let group = h.apply(Operation::Group { context: root, entities: vec![spare], name: None }).unwrap().created[0];
 
-    // Into the assembly: the path goes through it.
+    // Into the module: the path goes through it.
     h.apply(Operation::MoveOccurrences { from: vec![], occurrences: vec![rail], to: vec![group], copy: false }).unwrap();
     assert_eq!(root_links(&h)[0].source, vec![group, rail]);
     assert_eq!(states(&h), vec![LinkState::Seated]);
@@ -706,14 +706,14 @@ fn an_occurrence_moved_between_assemblies_keeps_its_links() {
     // The other end too: the link goes down with them.
     h.apply(Operation::MoveOccurrences { from: vec![], occurrences: vec![leg], to: vec![group], copy: false }).unwrap();
     assert!(root_links(&h).is_empty());
-    let assembly = h.document().root_assembly().occurrence(group).unwrap().component;
-    let a = h.document().assembly(assembly).unwrap();
+    let module = h.document().root_module().occurrence(group).unwrap().component;
+    let a = h.document().module(module).unwrap();
     assert_eq!((a.links()[0].source.clone(), a.links()[0].receiver.clone()), (vec![rail], vec![leg]));
-    assert_eq!(h.document().link_state(assembly, &a.links()[0]), LinkState::Seated);
+    assert_eq!(h.document().link_state(module, &a.links()[0]), LinkState::Seated);
 
-    // One back out: the link comes up to the assembly above both.
+    // One back out: the link comes up to the module above both.
     h.apply(Operation::MoveOccurrences { from: vec![group], occurrences: vec![rail], to: vec![], copy: false }).unwrap();
-    assert!(h.document().assembly(assembly).unwrap().links().is_empty());
+    assert!(h.document().module(module).unwrap().links().is_empty());
     let links = root_links(&h);
     assert_eq!((links[0].source.clone(), links[0].receiver.clone()), (vec![rail], vec![group, leg]));
     assert_eq!(states(&h), vec![LinkState::Seated]);
@@ -725,7 +725,7 @@ fn the_linked_table_is_saved_after_following() {
     t.shift(&[0], DVec3::Z * 10.0);
     let read = Document::from_file(&t.h.document().to_file().unwrap()).unwrap();
     let root = read.root();
-    let states: Vec<LinkState> = read.root_assembly().links().iter().map(|l| read.link_state(root, l)).collect();
+    let states: Vec<LinkState> = read.root_module().links().iter().map(|l| read.link_state(root, l)).collect();
     assert_eq!(states.iter().filter(|s| **s == LinkState::Seated).count(), 2);
     assert_eq!(states.iter().filter(|s| **s == LinkState::Off).count(), 6);
 }
@@ -734,7 +734,7 @@ fn the_linked_table_is_saved_after_following() {
 
 impl Table {
     pub(super) fn source(&self, rail: usize) -> LinkSource {
-        LinkSource { assembly: self.h.document().root(), occurrence: self.rails[rail] }
+        LinkSource { module: self.h.document().root(), occurrence: self.rails[rail] }
     }
 
     pub(super) fn sources(&self, rails: &[usize]) -> Vec<LinkSource> {
@@ -772,15 +772,15 @@ fn the_status_tells_the_sources_off_up_the_tree() {
     let group = h.apply(Operation::Group { context: root, entities: vec![leg], name: None }).unwrap().created[0];
     let outer = h.apply(Operation::Group { context: root, entities: vec![group], name: None }).unwrap().created[0];
     let outer_part = part_of(&h, outer);
-    let inner = h.document().assembly(outer_part).unwrap().occurrence(group).unwrap().component;
+    let inner = h.document().module(outer_part).unwrap().occurrence(group).unwrap().component;
 
-    // The leg moved in its assembly: the rail, at the root, is off.
+    // The leg moved in its module: the rail, at the root, is off.
     h.apply(Operation::Transform { context: inner, entities: vec![leg], transform: moved(DVec3::Z) }).unwrap();
     let status = h.document().link_status();
     assert!(status.is_off(root, rail));
     assert!(!status.is_off(inner, leg));
     assert!(status.holds(root));
-    assert!(!status.holds(inner), "nothing off in the leg's assembly");
+    assert!(!status.holds(inner), "nothing off in the leg's module");
 }
 
 #[test]
@@ -979,7 +979,7 @@ fn two_parts_overlapping_in_one_part_are_told() {
     let pair = *found.pairs().iter().next().unwrap();
     assert_eq!(found.pairs().len(), 1);
     assert_eq!(pair.receiver, part_of(&h, leg));
-    let (a, b) = (LinkSource { assembly: root, occurrence: first }, LinkSource { assembly: root, occurrence: second });
+    let (a, b) = (LinkSource { module: root, occurrence: first }, LinkSource { module: root, occurrence: second });
     assert_eq!(found.of(a).collect::<Vec<_>>(), [(b, pair.receiver)]);
     assert_eq!(found.of(b).collect::<Vec<_>>(), [(a, pair.receiver)]);
     assert!(found.holds(root));
@@ -1343,7 +1343,7 @@ fn an_imprint_is_saved_with_how_it_is_made() {
     let read = Document::from_file(&h.document().to_file().unwrap()).unwrap();
     let p = read.part(part_of(&h, legs[0])).unwrap();
     assert_eq!(p.defs.iter().filter(|d| d.imprint.is_some()).count(), 2);
-    assert!(read.root_assembly().links().iter().all(|l| read.link_state(root, l) == LinkState::Seated));
+    assert!(read.root_module().links().iter().all(|l| read.link_state(root, l) == LinkState::Seated));
     assert!(close(read.part(part_of(&h, legs[0])).unwrap().shape().volume().unwrap(), LEG * LEG * 700.0 - 2.0 * mortise_volume(0.1, 2.0)));
 }
 

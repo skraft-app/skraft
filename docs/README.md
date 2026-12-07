@@ -5,7 +5,7 @@ Linux) and WebAssembly. Its geometry is exact B-rep, computed by
 [SolidCore](https://github.com/tangency-labs/solidcore) (a Rust port of SMLib, the kernel behind
 [SolidCraft](https://github.com/tangency-labs/solidcraft)). It models close to SketchUp, and
 many tools follow [OpenCutList](https://github.com/lairdubois/lairdubois-opencutlist-sketchup-extension)'s
-interactions: **parts** (solids, made of bodies) and **assemblies**, both **components**, in a
+interactions: **parts** (solids, made of bodies) and **modules**, both **components**, in a
 tree — the ground for a cut list later.
 
 These pages describe **how Skraft is built today**, one topic per page. Each page says its
@@ -18,7 +18,7 @@ decision replaced. What is not built yet is not described here.
 - **Direct modelling.** Move, stretch, booleans are applied at once; the B-rep record *is* the
   state, there is no rebuild history.
 - **Every change is a typed `Operation`** (`AddPrimitive`, `Transform`, `Boolean`, `AddBody`,
-  `MakeAssembly`, …), serialisable, never a direct mutation: operations feed undo and the
+  `MakeModule`, …), serialisable, never a direct mutation: operations feed undo and the
   journal, and keep the door open to parametric modelling (whose blocker is persistent face
   naming — [procedural parts](decisions/0007-procedural-parts.md), proposed).
 - **Exact geometry, far from the origin.** Inferences work on the record's exact geometry, not
@@ -33,7 +33,7 @@ decision replaced. What is not built yet is not described here.
 
 | Word | Meaning |
 |---|---|
-| **Component** | A definition: a **part** (solids) or an **assembly** (occurrences). |
+| **Component** | A definition: a **part** (solids) or a **module** (occurrences). |
 | **Occurrence** | A component placed; copies of a component change together until made unique. |
 | **Body** | A solid of a part, **positive** (added) or **negative** (removed, a *machining*); a part is ∪ positives − ∪ negatives. |
 | **Body definition / group** | A body's shape, shared by its copies; a group nests bodies (a CSG tree without history). |

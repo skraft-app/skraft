@@ -7,7 +7,7 @@ Toutes les pages du guide renvoient aux zones de cette fenêtre. On les voit ici
 
 1. **Le ruban.** À gauche, l'espace de travail : « Modélisation » pour dessiner, « Liste des
    pièces » pour les compter, « Mise en plan » pour les feuilles à imprimer. À droite, les
-   onglets « Construire », « Assembler » et « Inspecter », et dans chacun les outils par
+   onglets « Construire », « Composer » et « Inspecter », et dans chacun les outils par
    groupes : « Dessiner », « Manipuler », « Remodeler »… Un outil allumé est l'outil en cours.
 2. **Les options de l'outil.** Ce que l'outil en cours permet de régler : pour le « Cuboïde », son
    « Décalage », son « Congé » et ses autres options. Elles changent avec l'outil.
@@ -15,7 +15,7 @@ Toutes les pages du guide renvoient aux zones de cette fenêtre. On les voit ici
    de quoi les modifier.
 4. **« Matières ».** Les « Matériaux », les « Revêtements » et les « Finitions » à appliquer aux
    pièces.
-5. **« Navigateur ».** Le contenu du modèle : ses pièces et ses assemblages, en arbre. Cliquer
+5. **« Navigateur ».** Le contenu du modèle : ses pièces et ses modules, en arbre. Cliquer
    une ligne sélectionne ce qu'elle désigne dans la vue.
 6. **La barre de vue.** Les vues standard, le « Zoom étendu » qui montre tout le modèle, la
    « Projection parallèle », le « Rayon X » qui laisse voir l'intérieur des pièces et « Masquer le

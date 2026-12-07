@@ -30,7 +30,7 @@ pub struct LinkOverlap {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct LinkOverlaps {
     pairs: BTreeSet<LinkOverlap>,
-    /// The assemblies holding one of these sources, at any depth.
+    /// The modules holding one of these sources, at any depth.
     holding: FastSet<Id>,
 }
 
@@ -106,13 +106,13 @@ struct Entering {
 }
 
 impl Document {
-    /// The sources seated under the assembly `at`, by receiving part and its path from the model:
-    /// each copy of an assembly holding links counts.
+    /// The sources seated under the module `at`, by receiving part and its path from the model:
+    /// each copy of a module holding links counts.
     fn entering(&self, at: Id, prefix: &mut Vec<Id>, t: DAffine3, out: &mut BTreeMap<(Id, Vec<Id>), Vec<Entering>>) {
         if prefix.len() > MAX_DEPTH {
             return;
         }
-        let Ok(a) = self.assembly(at) else { return };
+        let Ok(a) = self.module(at) else { return };
         for l in a.links() {
             if self.link_state(at, l) != LinkState::Seated {
                 continue;
@@ -129,7 +129,7 @@ impl Document {
             }
         }
         for o in a.occurrences() {
-            if self.assembly(o.component).is_ok() {
+            if self.module(o.component).is_ok() {
                 prefix.push(o.id);
                 self.entering(o.component, prefix, t * o.transform, out);
                 prefix.pop();
@@ -186,7 +186,7 @@ impl Document {
             })
             .collect();
         let pairs: BTreeSet<LinkOverlap> = probe.pairs.iter().filter(|(_, at)| shared[*at]).map(|(o, _)| *o).collect();
-        let mut holding: FastSet<Id> = pairs.iter().flat_map(|o| [o.first.assembly, o.second.assembly]).collect();
+        let mut holding: FastSet<Id> = pairs.iter().flat_map(|o| [o.first.module, o.second.module]).collect();
         self.spread_holding(&mut holding);
         let memo = probe.asked.iter().zip(shared).map(|((question, _), s)| (question.clone(), s)).collect();
         (LinkOverlaps { pairs, holding }, OverlapMemo(memo))
@@ -194,7 +194,7 @@ impl Document {
 
     /// The name of a link's source as its row shows it: the copy's own, else its component's.
     pub fn link_source_name(&self, source: LinkSource) -> String {
-        let Some(o) = self.assembly(source.assembly).ok().and_then(|a| a.occurrence(source.occurrence)) else { return String::new() };
+        let Some(o) = self.module(source.module).ok().and_then(|a| a.occurrence(source.occurrence)) else { return String::new() };
         if o.name.is_empty() { self.component(o.component).map_or_else(|_| String::new(), |c| c.name.clone()) } else { o.name.clone() }
     }
 }

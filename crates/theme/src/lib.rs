@@ -346,7 +346,7 @@ pub struct Theme {
     pub ghost: MarkColors,
     /// The other occurrences a change reaches.
     pub related: MarkColors,
-    /// The dashed box around the assembly being edited.
+    /// The dashed box around the module being edited.
     pub context_box: Rgba,
     /// Construction guides (docs/tools/tape-measure.md); those outside the active context are faded like
     /// the parts.

@@ -45,7 +45,7 @@ l'autre.
 
 ![Les options de « Copier en ligne », numérotées comme ci-dessous](../images/fr/copy-line-02-options.png)
 
-1. **« Sélection » : « Contexte »** : un clic prend la pièce ou l'assemblage sous le pointeur,
+1. **« Sélection » : « Contexte »** : un clic prend la pièce ou le module sous le pointeur,
    au niveau du contexte ouvert.
 2. **« Sélection » : « Pièces »** : un clic prend la pièce sous le pointeur, à toute
    profondeur.
@@ -56,7 +56,7 @@ l'autre.
 5. **« Mesure » : « Entre les pièces »** : elle mesure l'écart entre l'original et la première
    copie, jusqu'à la dernière.
 6. **« Axes » : « Modèle »** : copier le long des axes du modèle.
-7. **« Axes » : « Contexte »** : le long des axes de l'assemblage qui contient la pièce.
+7. **« Axes » : « Contexte »** : le long des axes du module qui contient la pièce.
 8. **« Axes » : « Exemplaire »** : le long des axes de la pièce elle-même, même tournée.
 9. **« Symétrie »** : une seule copie, symétrique de l'original.
 

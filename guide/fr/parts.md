@@ -26,10 +26,10 @@ une seule ligne, avec 2 dans la colonne « Qté ». Les colonnes :
 - « Long. débit », « Larg. débit » : ses dimensions de débit, en gras, quand sa matière a des
   surcotes : la pièce et sa surcote.
 
-Ce qu'on indique dans la « Provenance » d'une pièce ou d'un assemblage, dans [sa
+Ce qu'on indique dans la « Provenance » d'une pièce ou d'un module, dans [sa
 boîte](#modifier-une-pièce) ou dans les « Infos sur l'entité », change ce qui est compté :
 
-- « Fabriqué » : la pièce est une ligne ; un assemblage fabriqué n'en est pas une, ses pièces le
+- « Fabriqué » : la pièce est une ligne ; un module fabriqué n'en est pas une, ses pièces le
   sont ;
 - « Acheté » : une seule ligne, dans « Articles achetés », sans détailler ce qu'il contient (une
   coulisse de tiroir est un article) ; une pièce achetée y va aussi, hors du groupe de sa
@@ -185,6 +185,6 @@ Dessous :
 
 Une page « Propriétés » s'ajoute quand la pièce en a. Rien ne change tant que la boîte est
 ouverte : « Valider » applique tout d'un coup, une seule annulation ; « Annuler » ou Échap
-n'appliquent rien. Un assemblage a la même boîte, sans matière ni finition.
+n'appliquent rien. Un module a la même boîte, sans matière ni finition.
 
 ![La boîte d'une tablette : sa vue 3D, son nom, sa matière](../images/fr/parts-08-box.png)

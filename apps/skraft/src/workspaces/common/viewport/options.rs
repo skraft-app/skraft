@@ -38,8 +38,8 @@ fn shows_part_scope(editor: &Editor) -> bool {
     (editor.open_part().is_some() && editor.open_part_copies() > 1) || deep_scope(editor)
 }
 
-/// Parts selected at any depth through an assembly placed more than once, by a tool that
-/// changes them (« Parts », docs/tools/selection.md): « only this one » makes the assemblies along unique.
+/// Parts selected at any depth through a module placed more than once, by a tool that
+/// changes them (« Parts », docs/tools/selection.md): « only this one » makes the modules along unique.
 fn deep_scope(editor: &Editor) -> bool {
     editor.open_part().is_none()
         && matches!(

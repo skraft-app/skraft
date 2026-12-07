@@ -141,7 +141,7 @@ pub enum Command {
     /// Replaces the selection by parts and guides at any depth under the active context
     /// (« Parts », docs/tools/selection.md).
     SelectPaths(Vec<EntityPath>, Vec<GuidePath>),
-    /// Enters the assembly the occurrence `Id` of the active context places, or opens its
+    /// Enters the module the occurrence `Id` of the active context places, or opens its
     /// part.
     Enter(Id),
     /// Selects the entity a path from the model names, editing the context it is in, as a click
@@ -153,7 +153,7 @@ pub enum Command {
     /// Closes the open part, else leaves the active context for its parent.
     Exit,
     /// A click on nothing of the active context, at this pixel: off the grey box of the part
-    /// open or the assembly being edited, it leaves it ([`Command::Exit`]); inside, it clears
+    /// open or the module being edited, it leaves it ([`Command::Exit`]); inside, it clears
     /// the selection.
     ClickOff(DVec2),
     /// A message for the app's toasts (docs/ui/interface.md#toasts), after OpenCutList's
@@ -318,7 +318,7 @@ pub struct PaintPreview {
 /// What a click of the paint tool paints.
 #[derive(Clone, Debug, PartialEq)]
 pub enum PaintTarget {
-    /// Parts or assemblies (every part below them), by their paths from the root, their
+    /// Parts or modules (every part below them), by their paths from the root, their
     /// material or their finish (`layer`), and whether the parts' other copies take it too.
     Parts { paths: Vec<EntityPath>, layer: skraft_model::Family, scope: skraft_model::Scope },
     /// One face of a part, by the path of the occurrence it is seen on, its covering or its
@@ -473,7 +473,7 @@ pub struct ToolOption {
 pub const ASK_NAME: &str = "ask_name";
 
 /// The part creation tools' toggles « Dessiner dans » and « Pipette » (OCL's `draw_in` and
-/// `pick_material`, docs/tools/draw-options.md): the part made goes into the assembly of
+/// `pick_material`, docs/tools/draw-options.md): the part made goes into the module of
 /// the part picked before the first click, takes its material.
 pub const DRAW_IN: &str = "draw_in";
 pub const PICK_MATERIAL: &str = "pick_material";
@@ -553,7 +553,7 @@ pub enum ToolKind {
     Round,
     /// Chamfers edges (docs/tools/rounds.md).
     Chamfer,
-    /// Gives a part or an assembly new axes (docs/tools/reorient.md).
+    /// Gives a part or a module new axes (docs/tools/reorient.md).
     Reorient,
     /// Imprints a part in the parts it goes into (docs/decisions/0055-linked-bodies-through-imprints.md).
     Imprint,
@@ -908,7 +908,7 @@ impl Cx<'_> {
 
     /// Is `id` an occurrence of the context (not a guide, nor a machining)?
     pub fn is_occurrence(&self, id: Id) -> bool {
-        self.open_part.is_none() && self.doc.assembly(self.context_def).is_ok_and(|a| a.occurrence(id).is_some())
+        self.open_part.is_none() && self.doc.module(self.context_def).is_ok_and(|a| a.occurrence(id).is_some())
     }
 
     /// The operation erasing entities of the active context: in an open part, its machinings
@@ -930,9 +930,9 @@ impl Cx<'_> {
     }
 
     /// What moving the parts `paths` and the guides `guides` at any depth changes (« Parts »,
-    /// docs/tools/selection.md): grouped per parent assembly — a guide of an assembly with its
+    /// docs/tools/selection.md): grouped per parent module — a guide of a module with its
     /// occurrences, a part's guides per part —, each in its axes; under « only this one », the
-    /// assemblies along made unique when they are placed more than once (not for a part's
+    /// modules along made unique when they are placed more than once (not for a part's
     /// guides, which ignore the scope: docs/tools/tape-measure.md). A guide reached twice (two
     /// occurrences of its component) moves once, unless made unique.
     pub fn moved_deep(&self, paths: &[EntityPath], guides: &[GuidePath]) -> Moved {
@@ -966,19 +966,19 @@ impl Cx<'_> {
         Moved::Deep { groups, unique }
     }
 
-    /// Does the guide `g` belong to a part (else to an assembly)?
+    /// Does the guide `g` belong to a part (else to a module)?
     fn is_part_guide(&self, g: &GuidePath) -> bool {
         self.doc.component_at(&g.occurrences).is_ok_and(|(c, _)| self.doc.part(c).is_ok())
     }
 
     /// The operation erasing the parts `paths` and the guides `guides` at any depth (« Parts »,
-    /// docs/tools/selection.md): one at each parent assembly (and part), in one step.
+    /// docs/tools/selection.md): one at each parent module (and part), in one step.
     pub fn erase_deep(&self, paths: &[EntityPath], guides: &[GuidePath]) -> Operation {
         let Moved::Deep { groups, unique } = self.moved_deep(paths, guides) else { unreachable!() };
         Moved::at_each(&groups, unique, |_, entities| Operation::Delete { context: Id(0), entities })
     }
 
-    /// `op` of the occurrences selected in each parent assembly of the parts `paths`, applied
+    /// `op` of the occurrences selected in each parent module of the parts `paths`, applied
     /// at it (« Parts », docs/tools/selection.md), in one step.
     pub fn deep_op(&self, paths: &[EntityPath], op: impl Fn(Vec<Id>) -> Operation) -> Operation {
         let Moved::Deep { groups, unique } = self.moved_deep(paths, &[]) else { unreachable!() };
@@ -1019,7 +1019,7 @@ impl Cx<'_> {
         (self.toggle(DRAW_IN) || self.toggle(PICK_MATERIAL)).then(|| self.part_at(px).map(|p| p.part_path())).flatten()
     }
 
-    /// The assembly « Dessiner dans » makes a part in, for the part `picked`: the one holding
+    /// The module « Dessiner dans » makes a part in, for the part `picked`: the one holding
     /// it, by its occurrences from the root, unless it is the context (or the option is off).
     pub fn draw_in<'p>(&self, picked: Option<&'p EntityPath>) -> Option<&'p [Id]> {
         let parent = picked.filter(|_| self.open_part.is_none() && self.toggle(DRAW_IN))?.occurrences.as_slice();
@@ -1051,7 +1051,7 @@ impl Cx<'_> {
 
     /// The operation a part creation tool applies (as [`Cx::add_primitive`]), « Dessiner dans »
     /// and « Pipette » taken from the part `picked` before the first click (docs/tools/draw-options.md):
-    /// in another assembly than the context, placed in its axes, its copies made unique first
+    /// in another module than the context, placed in its axes, its copies made unique first
     /// under « only this one » when it is placed more than once (as parts moved at any depth).
     pub fn add_part(&self, primitive: Primitive, placement: DAffine3, picked: Option<&EntityPath>) -> Operation {
         if self.open_part.is_some() {
@@ -1262,7 +1262,7 @@ impl Cx<'_> {
     }
 
     /// How many occurrences of the part `path` names the scene shows (through copies of
-    /// assemblies too).
+    /// modules too).
     pub fn copies_shown(&self, path: &EntityPath) -> usize {
         let Ok((part, _, _)) = self.doc.resolve_part(path) else { return 0 };
         self.scene.placements().find(|(p, _)| *p == part).map_or(0, |(_, places)| places.len())
@@ -1578,8 +1578,8 @@ pub enum Moved {
         scope: Scope,
         frame: DAffine3,
     },
-    /// Parts at any depth (« Parts », docs/tools/selection.md), per parent assembly; with
-    /// `unique`, the assemblies along each parent's path made unique first (« only this
+    /// Parts at any depth (« Parts », docs/tools/selection.md), per parent module; with
+    /// `unique`, the modules along each parent's path made unique first (« only this
     /// one »). The entities given to the methods are left out: the groups hold them. One
     /// operation at each parent, in one step.
     Deep {
@@ -1588,12 +1588,12 @@ pub enum Moved {
     },
 }
 
-/// The parts selected at any depth in one assembly (docs/tools/selection.md).
+/// The parts selected at any depth in one module (docs/tools/selection.md).
 #[derive(Clone, Debug)]
 pub struct DeepGroup {
-    /// The occurrences from the root to the assembly.
+    /// The occurrences from the root to the module.
     pub parent: Vec<Id>,
-    /// The assembly's axes to world.
+    /// The module's axes to world.
     pub frame: DAffine3,
     /// Its occurrences (and guides) selected.
     pub entities: Vec<Id>,

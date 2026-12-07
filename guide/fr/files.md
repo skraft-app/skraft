@@ -15,7 +15,7 @@ d'« Importer un fichier STEP ou SKP », et liste les « Fichiers récents ». O
 - « Nouveau » ouvre un document vide dans un nouvel onglet.
 - « Ouvrir » ouvre un fichier Skraft (`.skraft`).
 - « Importer » ouvre un fichier STEP, que lisent les logiciels de CAO, ou SketchUp (`.skp`), avec
-  ses assemblages.
+  ses modules.
 - « Enregistrer » et « Enregistrer sous » écrivent le document dans un fichier `.skraft`.
 - « Fermer l'onglet » ferme le document ; s'il a des changements non enregistrés, Skraft
   propose de les enregistrer.

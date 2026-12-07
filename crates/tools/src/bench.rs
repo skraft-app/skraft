@@ -87,7 +87,7 @@ fn bench_array() {
         e.set_tool(ToolKind::Select);
         time("select_all", || e.select_all());
     }
-    let count = e.document().root_assembly().occurrences().len();
+    let count = e.document().root_module().occurrences().len();
     eprintln!("occurrences: {count}, selected: {}", e.selection().len());
     for _ in 0..2 {
         time("view (all selected)", || e.view());
@@ -162,7 +162,7 @@ fn bench_stretch_one_among_many() {
         e.apply(Operation::Array { context: root, entities: row, step: DAffine3::from_translation(DVec3::Y * 200.0), count: n - 1 })
             .unwrap()
     });
-    eprintln!("occurrences: {}", e.document().root_assembly().occurrences().len());
+    eprintln!("occurrences: {}", e.document().root_module().occurrences().len());
     // Looking at the first cube from the front, close.
     e.camera.set_standard_view(
         StandardView::Front,
@@ -252,7 +252,7 @@ fn bench_mixed_sizes() {
         let plate = Primitive::Box { origin: DVec3::new(-50.0, -50.0, 40.0 + k as f64 * 30.0), size: DVec3::new(10_000.0, 10_000.0, 5.0) };
         e.apply(Operation::AddPrimitive { context: root, primitive: plate, placement: DAffine3::IDENTITY, material: None }).unwrap();
     }
-    eprintln!("occurrences: {}", e.document().root_assembly().occurrences().len());
+    eprintln!("occurrences: {}", e.document().root_module().occurrences().len());
     e.set_tool(ToolKind::Move);
     for (view, parallel) in [(StandardView::Iso, false), (StandardView::Top, true)] {
         e.set_parallel(parallel);
@@ -363,7 +363,7 @@ fn bench_small_edit() {
     e.set_viewport_size(DVec2::new(1000.0, 1000.0));
     e.poll();
     let root = e.document().root();
-    let id = e.document().root_assembly().occurrences()[123].id;
+    let id = e.document().root_module().occurrences()[123].id;
     eprintln!("placements: {}", e.document().placed_parts().len());
     let op = |k: usize| Operation::Transform {
         context: root,
@@ -432,13 +432,7 @@ fn bench_step_model() {
     });
     let (doc, report) = time("model: Document::from_step", || Document::from_step(&step, "model"));
     drop(step);
-    eprintln!(
-        "parts {}, assemblies {}, excluded {}, placements {}",
-        report.parts,
-        report.assemblies,
-        report.excluded,
-        doc.placed_parts().len()
-    );
+    eprintln!("parts {}, modules {}, excluded {}, placements {}", report.parts, report.modules, report.excluded, doc.placed_parts().len());
     let kernel = Hold::default();
     let mut e = time("open (stand-ins)", || Editor::new(doc, Box::new(kernel.clone())));
     e.set_viewport_size(DVec2::new(1000.0, 1000.0));
@@ -505,7 +499,7 @@ fn bench_step_model() {
     time("view (all selected)", || std::hint::black_box(e.view()));
     e.select(vec![]);
     let root = e.document().root();
-    let id = e.document().root_assembly().occurrences()[0].id;
+    let id = e.document().root_module().occurrences()[0].id;
     let op = Operation::Transform { context: root, entities: vec![id], transform: DAffine3::from_translation(DVec3::Z * 10.0) };
     time("move one occurrence", || e.apply(op).unwrap());
     time("undo", || e.undo());
@@ -582,7 +576,7 @@ fn bench_step_loading() {
         cancelled.as_secs_f64(),
         previewed.as_secs_f64(),
         t.elapsed().as_secs_f64() * 1e3,
-        e.document().root_assembly().occurrences().len() == 1
+        e.document().root_module().occurrences().len() == 1
     );
 }
 

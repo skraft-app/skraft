@@ -368,7 +368,7 @@ fn active_sheet(ui: &mut egui::Ui, e: &mut Editor, st: &mut SheetState, stage: S
 /// The level open, as far as it still leads somewhere, and what is picked in it.
 fn open_level(e: &mut Editor, st: &mut SheetState, id: Id) -> (Container, DAffine2, Projection) {
     // The level open, as far as it still leads somewhere; what is picked: in it, neither
-    // hidden nor locked. A composition left empty goes (as an empty assembly, data-model.md).
+    // hidden nor locked. A composition left empty goes (as an empty module, data-model.md).
     let (to, place, projection) = {
         let d = e.document().drawing();
         st.presentation = d.presentation_of(id).map(|p| p.id);

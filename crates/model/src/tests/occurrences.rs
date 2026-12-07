@@ -1,4 +1,4 @@
-//! Occurrences and assemblies (docs/model/data-model.md): placed, moved, copied, made unique,
+//! Occurrences and modules (docs/model/data-model.md): placed, moved, copied, made unique,
 //! hidden, walked; operations prepared then committed.
 
 use std::sync::Arc;
@@ -24,10 +24,10 @@ fn a_primitive_is_a_part_in_its_own_axes() {
     assert!(!doc.component(o.component).unwrap().named);
 
     assert!(h.undo());
-    assert!(h.document().root_assembly().occurrences().is_empty());
+    assert!(h.document().root_module().occurrences().is_empty());
     assert_eq!(h.document().components().count(), 0, "the part went with its occurrence");
     assert!(h.redo());
-    assert_eq!(h.document().root_assembly().occurrences()[0].id, a);
+    assert_eq!(h.document().root_module().occurrences()[0].id, a);
 }
 
 #[test]
@@ -102,20 +102,27 @@ fn unused_parts_stay_until_purged() {
 }
 
 #[test]
-fn assemblies_group_ungroup_and_share() {
+fn modules_group_ungroup_and_share() {
     let mut h = History::new(Document::new());
     let root = h.document().root();
     let a = add(&mut h, cube(DVec3::ZERO, 10.0));
     let b = add(&mut h, cube(DVec3::new(20.0, 0.0, 0.0), 10.0));
     let g = h.apply(Operation::Group { context: root, entities: vec![a, b], name: None }).unwrap().created[0];
     let doc = h.document();
-    assert_eq!(doc.root_assembly().occurrences().len(), 1);
+    assert_eq!(doc.root_module().occurrences().len(), 1);
     let asm = occ(doc, &EntityPath::root(g)).component;
-    assert_eq!(doc.component(asm).unwrap().name, "Assemblage#1");
+    assert_eq!(doc.component(asm).unwrap().name, "Module#1");
     assert_eq!(doc.context_of(&[g]).unwrap(), asm);
-    assert!(doc.is_assembly_occurrence(root, g));
+    assert!(doc.is_module_occurrence(root, g));
+    // A file of revision 3 named a module `assembly` (docs/io/file-format.md#revisions).
+    let json = doc.to_json().unwrap();
+    let older = json.replace(r#""module":"#, r#""assembly":"#);
+    assert_ne!(older, json, "the file holds modules");
+    let mut file: serde_json::Value = serde_json::from_str(&older).unwrap();
+    file["revision"] = 3.into();
+    assert_eq!(Document::from_json(&file.to_string()).unwrap().to_json().unwrap(), json);
 
-    // Moving the assembly moves its occurrence only.
+    // Moving the module moves its occurrence only.
     let t = DAffine3::from_translation(DVec3::new(100.0, 0.0, 0.0));
     h.apply(Operation::Transform { context: root, entities: vec![g], transform: t }).unwrap();
     let placed = h.document().placed_parts();
@@ -123,20 +130,20 @@ fn assemblies_group_ungroup_and_share() {
     assert!(placed.iter().all(|p| p.path.occurrences == vec![g]));
     assert!(close(world_bounds(h.document(), &EntityPath::new(vec![g], a)).0, DVec3::new(100.0, 0.0, 0.0)));
 
-    // A copy of the assembly shares it: two paths to each part.
+    // A copy of the module shares it: two paths to each part.
     h.apply(Operation::Duplicate { context: root, entities: vec![g], transform: t }).unwrap();
     assert_eq!(h.document().placed_parts().len(), 4);
     assert_eq!(h.document().occurrence_count(asm), 2);
 
-    // Making one copy unique gives it an assembly of its own, the parts still shared.
+    // Making one copy unique gives it a module of its own, the parts still shared.
     h.apply(Operation::MakeUnique { context: root, occurrence: g }).unwrap();
     let own = occ(h.document(), &EntityPath::root(g)).component;
     assert_ne!(own, asm);
-    assert_eq!(h.document().component(own).unwrap().name, "Assemblage#2");
+    assert_eq!(h.document().component(own).unwrap().name, "Module#2");
     assert_eq!(h.document().components().filter(|c| c.is_part()).count(), 2);
 
-    // Ungrouping puts its occurrences in place, the assembly's transform composed; the
-    // assembly stays, unused.
+    // Ungrouping puts its occurrences in place, the module's transform composed; the
+    // module stays, unused.
     let out = h.apply(Operation::Ungroup { context: root, occurrence: g }).unwrap();
     assert_eq!(out.created.len(), 2);
     assert!(h.document().component(own).is_ok() && !h.document().counts_in_model().contains_key(&own));
@@ -144,7 +151,7 @@ fn assemblies_group_ungroup_and_share() {
     assert!(xs.iter().zip([100.0, 120.0]).all(|(x, e)| (x - e).abs() < 1e-9), "{xs:?}");
     // A part's occurrence is not ungrouped.
     assert!(h.apply(Operation::Ungroup { context: root, occurrence: out.created[0] }).is_err());
-    // No assembly inside itself.
+    // No module inside itself.
     assert!(matches!(
         h.apply(Operation::PlaceOccurrence { context: asm, component: asm, transform: DAffine3::IDENTITY }),
         Err(Error::Cycle)
@@ -201,7 +208,7 @@ fn prepare_gathers_kernel_calls_and_commit_replays_them() {
 
 #[test]
 fn only_this_one_makes_the_way_to_it_unique() {
-    // A shelf part, in a cabinet assembly copied twice; plus a loose copy of the shelf.
+    // A shelf part, in a cabinet module copied twice; plus a loose copy of the shelf.
     let mut h = History::new(Document::new());
     let root = h.document().root();
     let shelf = add(&mut h, Primitive::Box { origin: DVec3::ZERO, size: DVec3::new(500.0, 300.0, 18.0) });
@@ -234,7 +241,7 @@ fn only_this_one_makes_the_way_to_it_unique() {
     assert_eq!(doc.resolve_part(&EntityPath::new(vec![cab], shelf)).unwrap().0, part);
     assert_eq!(doc.resolve_part(&EntityPath::root(loose)).unwrap().0, part);
     assert!(doc.part(part).unwrap().machinings().is_empty());
-    // Occurrence ids are unique within an assembly only: the file says so, and opens.
+    // Occurrence ids are unique within a module only: the file says so, and opens.
     let back = Document::from_json(&doc.to_json().unwrap()).unwrap();
     assert_eq!(back, *doc);
 
@@ -263,7 +270,7 @@ fn occurrences_hide_and_show() {
     let hidden_at = |h: &History, o: Id| h.document().placed_parts().into_iter().find(|p| p.path.entity == o).unwrap().hidden_at;
     assert_eq!(hidden_at(&h, a), None);
 
-    // A part hidden: its own level; an assembly hidden: its level, for every part under it.
+    // A part hidden: its own level; a module hidden: its level, for every part under it.
     h.apply(Operation::SetHidden { context: asm_def(&h, asm), entities: vec![b], hidden: true }).unwrap();
     assert_eq!(h.undo_op().map(|o| o.label()), Some("Masquer".to_owned()));
     assert_eq!((hidden_at(&h, a), hidden_at(&h, b), hidden_at(&h, c)), (None, Some(1), None));
@@ -275,10 +282,10 @@ fn occurrences_hide_and_show() {
     assert_eq!(&Document::from_json(&json).unwrap(), h.document());
     assert_eq!(json.matches("\"hidden\":true").count(), 2);
 
-    // Ungrouped, a hidden assembly leaves its content hidden.
+    // Ungrouped, a hidden module leaves its content hidden.
     let mut x = h.clone();
     let out = x.apply(Operation::Ungroup { context: root, occurrence: asm }).unwrap();
-    assert!(out.created.iter().all(|id| x.document().root_assembly().occurrence(*id).unwrap().hidden));
+    assert!(out.created.iter().all(|id| x.document().root_module().occurrence(*id).unwrap().hidden));
 
     // Shown again one by one, or all at once; undone in one step.
     h.apply(Operation::SetHidden { context: root, entities: vec![asm], hidden: false }).unwrap();
@@ -290,13 +297,13 @@ fn occurrences_hide_and_show() {
     assert!(h.undo());
     assert_eq!((hidden_at(&h, b), hidden_at(&h, c)), (Some(1), Some(0)));
 
-    // An occurrence of another assembly is refused.
+    // An occurrence of another module is refused.
     assert!(h.apply(Operation::SetHidden { context: root, entities: vec![a], hidden: true }).is_err());
 }
 
-/// The assembly the occurrence `o` of the root places.
+/// The module the occurrence `o` of the root places.
 pub(super) fn asm_def(h: &History, o: Id) -> Id {
-    h.document().root_assembly().occurrence(o).unwrap().component
+    h.document().root_module().occurrence(o).unwrap().component
 }
 
 /// What `placed_changes` should find, the long way: every placement compared by path.
@@ -335,7 +342,7 @@ fn placed_changes_skip_only_what_is_shared() {
     h.apply(Operation::Duplicate { context: root, entities: vec![asm], transform: DAffine3::from_translation(DVec3::Y * 300.0) }).unwrap();
     let before = h.document().clone();
     let component = before.resolve(&EntityPath::root(asm)).unwrap().component;
-    let inner = before.assembly(component).unwrap().occurrences()[0].id;
+    let inner = before.module(component).unwrap().occurrences()[0].id;
     let part_b = before.resolve(&EntityPath::root(b)).unwrap().component;
 
     // Nothing changed: nothing found; a part named touched: each of its placements.
@@ -343,8 +350,8 @@ fn placed_changes_skip_only_what_is_shared() {
     assert_eq!(placed_changes_found(&before, &before, &[part_b]), placed_changes_by_path(&before, &before, &[part_b]));
     assert_eq!(placed_changes_found(&before, &before, &[part_b]).len(), 1);
 
-    // The part inside the assembly stretched for all: both copies of the assembly — the
-    // assembly itself the same, holding a changed part.
+    // The part inside the module stretched for all: both copies of the module — the
+    // module itself the same, holding a changed part.
     let stretch = |scope| Operation::Stretch {
         context: vec![asm],
         occurrences: vec![inner],
@@ -371,15 +378,15 @@ fn placed_changes_skip_only_what_is_shared() {
     assert_eq!(found.len(), 1);
 }
 
-/// An occurrence of `component`, for the assembly's own tests.
+/// An occurrence of `component`, for the module's own tests.
 fn bare_occurrence(id: u64, component: Id) -> Occurrence {
     Occurrence { id: Id(id), name: String::new(), component, transform: DAffine3::IDENTITY, hidden: false, props: Props::default() }
 }
 
 #[test]
-fn an_assembly_finds_its_occurrences_as_a_scan_does() {
-    let scan = |a: &Assembly, id: Id| a.occurrences().iter().position(|o| o.id == id);
-    let check = |a: &Assembly, what: &str| {
+fn a_module_finds_its_occurrences_as_a_scan_does() {
+    let scan = |a: &Module, id: Id| a.occurrences().iter().position(|o| o.id == id);
+    let check = |a: &Module, what: &str| {
         // Every id there, some that are not; each asked often enough to build the index.
         for _ in 0..2 {
             for id in (0..400).map(Id) {
@@ -389,7 +396,7 @@ fn an_assembly_finds_its_occurrences_as_a_scan_does() {
         }
     };
     let part = Id(10_000);
-    let mut a = Assembly::new((0..200).map(|i| bare_occurrence(i * 2, part)).collect());
+    let mut a = Module::new((0..200).map(|i| bare_occurrence(i * 2, part)).collect());
     check(&a, "built");
     a.occurrences_mut().retain(|o| o.id.0 % 3 != 0);
     check(&a, "some removed");
@@ -404,21 +411,21 @@ fn an_assembly_finds_its_occurrences_as_a_scan_does() {
     check(&b, "clone cut");
     check(&a, "original");
     // A few: scanned, never indexed.
-    let small = Assembly::new((0..5).map(|i| bare_occurrence(i, part)).collect());
+    let small = Module::new((0..5).map(|i| bare_occurrence(i, part)).collect());
     check(&small, "small");
 }
 
 #[test]
-fn placements_are_counted_over_the_distinct_assemblies() {
+fn placements_are_counted_over_the_distinct_modules() {
     // The counts every path gives, one by one.
     fn by_path(doc: &Document, component: Id, placed: &mut std::collections::HashMap<Id, usize>) {
-        let Ok(a) = doc.assembly(component) else { return };
+        let Ok(a) = doc.module(component) else { return };
         for o in a.occurrences() {
             *placed.entry(o.component).or_default() += 1;
             by_path(doc, o.component, placed);
         }
     }
-    // Parts in runs and apart, an assembly copied three times holding another twice.
+    // Parts in runs and apart, a module copied three times holding another twice.
     let mut h = History::new(Document::new());
     let root = h.document().root();
     let a = add(&mut h, cube(DVec3::ZERO, 10.0));
@@ -447,13 +454,13 @@ fn operations_at_a_path_reach_one_copy_when_made_unique_and_batch_in_one_step() 
     let a = add(&mut h, cube(DVec3::ZERO, 10.0));
     let b = add(&mut h, cube(DVec3::new(20.0, 0.0, 0.0), 10.0));
     let g = h.apply(Operation::Group { context: root, entities: vec![a, b], name: None }).unwrap().created[0];
-    // A second copy of the assembly, 100 further.
+    // A second copy of the module, 100 further.
     let t = DAffine3::from_translation(DVec3::new(100.0, 0.0, 0.0));
     let g2 = h.apply(Operation::Duplicate { context: root, entities: vec![g], transform: t }).unwrap().created[0];
     let x = |h: &History, path: EntityPath| world_bounds(h.document(), &path).0.x;
     let up = DAffine3::from_translation(DVec3::new(0.0, 0.0, 50.0));
 
-    // At the path, without making unique: the assembly's definition changes, both copies.
+    // At the path, without making unique: the module's definition changes, both copies.
     let moved = |entities| Box::new(Operation::Transform { context: Id(0), entities, transform: up });
     h.apply(Operation::At { parent: vec![g], unique: false, op: moved(vec![a]) }).unwrap();
     let z = |h: &History, path: EntityPath| world_bounds(h.document(), &path).0.z;

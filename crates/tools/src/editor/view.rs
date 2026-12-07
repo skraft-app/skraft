@@ -92,8 +92,8 @@ pub struct View {
     /// - the open part's profiled bodies' bottom caps, the cap the profile is drawn on, bold in
     ///   the edges' colour, so that a see-through body shows which way it stands (docs/model/bodies.md); its
     ///   turned bodies' axes along their half profiles, dashed (docs/tools/turned-bodies.md);
-    /// - the bounding boxes of the selected occurrences (parts and assemblies), in their own
-    ///   axes, dashed in the selection's colour; the same box for the part open or the assembly
+    /// - the bounding boxes of the selected occurrences (parts and modules), in their own
+    ///   axes, dashed in the selection's colour; the same box for the part open or the module
     ///   being edited, grown by a few pixels, in the context box's (none at the model's level);
     /// - the guides (docs/tools/tape-measure.md): the active context's, selected (where they are or where a
     ///   move puts them), hovered (or taken by the selection rectangle) or not; those of the
@@ -160,7 +160,7 @@ fn under_any(chains: &skraft_model::FastSet<Vec<Id>>, path: &[Id], depth: usize)
     !chains.is_empty() && (depth + 1..=path.len()).any(|k| chains.contains(&path[..k]))
 }
 
-/// How far the box of the assembly being edited stands off its content, in pixels.
+/// How far the box of the module being edited stands off its content, in pixels.
 const CONTEXT_BOX_OFFSET_PX: f64 = 8.0;
 
 /// A box in its own axes: `frame` (rigid) maps them to the world.
@@ -260,7 +260,7 @@ impl Editor {
     }
 
     /// The grey box drawn around the body open (its profile edited), else the part open, else
-    /// the assembly being edited (`None` at the model's level).
+    /// the module being edited (`None` at the model's level).
     pub(super) fn context_bounds(&self) -> Option<OrientedBox> {
         if let Some(b) = self.profile_body().and_then(|id| self.body_bounds(id, CONTEXT_BOX_OFFSET_PX)) {
             return Some(b);
@@ -355,7 +355,7 @@ impl Editor {
                 owners.push(SelectionOwner { chain, marks: from_mark..marks.len(), boxes: from_box..boxes.len() });
             }
         }
-        // The parts selected at any depth (« Parts », docs/tools/selection.md): each from its own assembly.
+        // The parts selected at any depth (« Parts », docs/tools/selection.md): each from its own module.
         for p in &self.deep {
             let Some(index) = ContextIndex::new(doc, &p.occurrences) else { continue };
             let Some(o) = index.occurrence(p.entity) else { continue };
@@ -697,7 +697,7 @@ impl Editor {
                 v.highlights.extend(drawing.marks.iter().zip(keep).filter(|(_, k)| *k).map(|(h, _)| *h));
             }
         }
-        // The selected occurrences' boxes (parts and assemblies), where the selection is drawn (moved with the ghost
+        // The selected occurrences' boxes (parts and modules), where the selection is drawn (moved with the ghost
         // when the original is hidden). None with the stretch and copy tools: they take the selection as
         // what it stretches and draws its own box (grips, cutters), which this one would only
         // clutter — and leave behind, unstretched, while it previews.
@@ -728,7 +728,7 @@ impl Editor {
                 d.oriented_boxes(boxes.into_iter(), g, in_scene);
             }
         }
-        // The part open, else the assembly being edited: its content's box, a little larger.
+        // The part open, else the module being edited: its content's box, a little larger.
         if let Some(b) = self.context_bounds().filter(|_| !left_out.selection) {
             d.pen(Pen::new(Color::Theme(ThemeColor::ContextBox)).dashed()).oriented_box(&b, in_scene);
         }
@@ -797,12 +797,12 @@ impl Editor {
         if let Some(p) = &self.navigator_hover
             && open.as_ref() != Some(p)
             && let hovered = p.occurrences.iter().copied().chain([p.entity]).collect::<Vec<Id>>()
-            // Hidden (it or an assembly above it, out of the active path): not marked, unless
+            // Hidden (it or a module above it, out of the active path): not marked, unless
             // the hidden are shown. What is hidden below it, `solids_under` leaves out.
             && (show_hidden || !crate::scene::is_chain_hidden(doc, &hovered, &active))
             && let Some(index) = ContextIndex::new(doc, &p.occurrences)
         {
-            // An assembly holding the active path: only the solids under it are not faded.
+            // A module holding the active path: only the solids under it are not faded.
             let inside = match active.split_last() {
                 Some((last, above)) if !hovered.starts_with(&active) && active.starts_with(&hovered) => {
                     ContextIndex::new(doc, above).map(|i| i.solids_under(*last))

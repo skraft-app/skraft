@@ -84,7 +84,7 @@ fn a_profile_is_kept_set_and_stretched() {
     // A copy of it, then the profile set for all: an L, thicker.
     h.apply(Operation::Duplicate { context: root, entities: vec![board], transform: DAffine3::from_translation(DVec3::Y * 500.0) })
         .unwrap();
-    let copy = h.document().assembly(root).unwrap().occurrences().last().unwrap().id;
+    let copy = h.document().module(root).unwrap().occurrences().last().unwrap().id;
     let l = polygon(
         &[(0.0, 0.0), (600.0, 0.0), (600.0, 100.0), (100.0, 100.0), (100.0, 300.0), (0.0, 300.0)].map(|(x, y)| glam::DVec2::new(x, y)),
     );

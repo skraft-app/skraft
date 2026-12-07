@@ -77,7 +77,7 @@ mod tests {
     }
 
     #[test]
-    fn the_assemblies_come_first_each_kind_in_its_order_of_creation_or_by_name() {
+    fn the_modules_come_first_each_kind_in_its_order_of_creation_or_by_name() {
         use glam::DVec3;
         use skraft_model::Primitive;
         let mut e = Editor::new(Document::new(), Box::new(skraft_kernel::Inline::default()));
@@ -96,9 +96,9 @@ mod tests {
         e.apply(Operation::RenameComponent { component: pd, name: "Aa".into() }).unwrap();
         let top =
             |by_name| -> Vec<Id> { filtered_by(&e, "", by_name).into_iter().filter(|r| r.0 == 0 && r.2.is_none()).map(|r| r.1).collect() };
-        assert_eq!(top(false), vec![g, c, d], "the assembly first, made after the part c");
+        assert_eq!(top(false), vec![g, c, d], "the module first, made after the part c");
         assert_eq!(top(true), vec![g, d, c], "the parts by name: « Aa » first");
-        // Inside the assembly, its parts in their order still (same automatic name stem).
+        // Inside the module, its parts in their order still (same automatic name stem).
         let inner: Vec<Id> = filtered_by(&e, "", true).into_iter().filter(|r| r.0 == 1 && r.2.is_none()).map(|r| r.1).collect();
         assert_eq!(inner, vec![a, b]);
     }
@@ -121,7 +121,7 @@ mod tests {
         let pa = e.document().resolve(&EntityPath::new(vec![g], a)).unwrap().component;
         e.apply(Operation::RenameComponent { component: pa, name: "Étagère".into() }).unwrap();
 
-        // A part deep in the assembly: the assembly above it, attenuated, then it.
+        // A part deep in the module: the module above it, attenuated, then it.
         let rows = filtered(&e, "etag");
         assert_eq!(rows, vec![(0, g, None, true), (1, a, None, false)]);
         assert!(rows.iter().all(|r| r.1 != b && r.1 != c));
@@ -131,7 +131,7 @@ mod tests {
         let body = part.def_of(&part.bodies[0]).name.clone();
         let rows = filtered(&e, &body);
         assert!(rows.iter().any(|r| r.2.is_some() && !r.3), "{rows:?}");
-        assert!(rows.iter().filter(|r| r.2.is_none()).all(|r| r.3), "the parts and assembly above, attenuated");
+        assert!(rows.iter().filter(|r| r.2.is_none()).all(|r| r.3), "the parts and module above, attenuated");
     }
 
     #[test]

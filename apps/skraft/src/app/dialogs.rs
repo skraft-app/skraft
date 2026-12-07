@@ -205,7 +205,7 @@ impl SkraftApp {
         }
     }
 
-    /// Opens the box of the part or assembly `component` of the shown document
+    /// Opens the box of the part or module `component` of the shown document
     /// (docs/decisions/0069-resource-editors-in-modal-boxes.md).
     pub(super) fn open_component(&mut self, component: skraft_model::Id) {
         let Some(d) = self.docs.active() else { return };

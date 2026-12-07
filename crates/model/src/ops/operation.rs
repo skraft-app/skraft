@@ -26,7 +26,7 @@ pub enum Scope {
     /// The part itself: every occurrence of it shows the change.
     #[default]
     All,
-    /// Only the occurrence picked: the assemblies on its way shown elsewhere, then the part,
+    /// Only the occurrence picked: the modules on its way shown elsewhere, then the part,
     /// are made unique first.
     This,
 }
@@ -57,7 +57,7 @@ fn identity() -> DAffine3 {
     DAffine3::IDENTITY
 }
 
-/// Every change to a document. `context` is always the id of the assembly being edited, and
+/// Every change to a document. `context` is always the id of the module being edited, and
 /// `entities` occurrences of it — or its guides (docs/tools/tape-measure.md), which removing, moving,
 /// copying and grouping take too, as the operations on bodies take the part's.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -129,7 +129,7 @@ pub enum Operation {
     Delete { context: Id, entities: Vec<Id> },
     /// Names one occurrence of `context` ("Gauche"); empty to clear.
     RenameOccurrence { context: Id, occurrence: Id, name: String },
-    /// Names a part or an assembly (no more automatic: docs/model/bodies.md#automatic-names).
+    /// Names a part or a module (no more automatic: docs/model/bodies.md#automatic-names).
     RenameComponent { component: Id, name: String },
     /// Names the body definition `def` of the part `part` (docs/model/bodies.md#body-names): every body
     /// of it, copies included, shows the name; empty to clear (named automatically again,
@@ -138,9 +138,9 @@ pub enum Operation {
     /// Names the body `body` of the part `part` (its own, or a composition's) by itself, as an
     /// occurrence (« Haut <Trou#1> », docs/model/bodies.md#body-names); trimmed, empty to clear.
     RenameBody { part: Id, body: Id, name: String },
-    /// Moves occurrences of `context` into a new assembly, placed by one new occurrence.
+    /// Moves occurrences of `context` into a new module, placed by one new occurrence.
     Group { context: Id, entities: Vec<Id>, name: Option<String> },
-    /// Replaces an occurrence of an assembly by the assembly's occurrences, placed by it.
+    /// Replaces an occurrence of a module by the module's occurrences, placed by it.
     Ungroup { context: Id, occurrence: Id },
     /// Gives one occurrence a component of its own, a copy of the one it shared ("faire une
     /// pièce à part").
@@ -151,7 +151,7 @@ pub enum Operation {
     /// keeping its placement, its name and its visibility (« Remplacer la
     /// sélection », docs/ui/components-library.md#managing). The guides among them are left.
     ReplaceOccurrences { context: Id, entities: Vec<Id>, component: Id },
-    /// Removes a part or an assembly and every occurrence of it, at any depth
+    /// Removes a part or a module and every occurrence of it, at any depth
     /// (docs/ui/components-library.md#managing).
     DeleteComponent { component: Id },
     /// Drops every component not in the model (placed nowhere under the root), the named ones
@@ -212,7 +212,7 @@ pub enum Operation {
         #[serde(default)]
         scope: Scope,
     },
-    /// Moves (or copies, `copy`) the occurrences `occurrences` of the assembly `from` leads
+    /// Moves (or copies, `copy`) the occurrences `occurrences` of the module `from` leads
     /// to into the part `to` (at the level its path names), as bodies — parts pasted into a part
     /// (docs/tools/copy-paste.md, decision 0044) —, their world place kept.
     MoveParts {
@@ -222,10 +222,10 @@ pub enum Operation {
         #[serde(default, skip_serializing_if = "is_false")]
         copy: bool,
     },
-    /// Moves (or copies, `copy`) the occurrences `occurrences` of the assembly `from` leads
-    /// to into the assembly `to` leads to (empty: the model), their world place kept (decision
-    /// 0044): that assembly's definition changes, every copy of it. Into itself, or into an
-    /// assembly one of them holds, refused.
+    /// Moves (or copies, `copy`) the occurrences `occurrences` of the module `from` leads
+    /// to into the module `to` leads to (empty: the model), their world place kept (decision
+    /// 0044): that module's definition changes, every copy of it. Into itself, or into a
+    /// module one of them holds, refused.
     MoveOccurrences {
         from: Vec<Id>,
         occurrences: Vec<Id>,
@@ -333,14 +333,14 @@ pub enum Operation {
         #[serde(default)]
         scope: Scope,
     },
-    /// Stretches what the occurrences `occurrences` of the assembly `context` leads into place
-    /// — parts or assemblies — along `axis`, in the axes `frame` places in the context's (its
+    /// Stretches what the occurrences `occurrences` of the module `context` leads into place
+    /// — parts or modules — along `axis`, in the axes `frame` places in the context's (its
     /// own, the context's or the model's, docs/tools/stretch.md): the cutters at `cuts`
     /// (increasing positions along the axis, as `axis · p`) split them into sections, section
     /// `i` moved by `moves[i]` along the axis. What lies in one section is moved; a part across
     /// a cutter has each body in one section moved with it, each one across a cutter stretched
-    /// in its own axes, its guides following their section, then is computed again; an
-    /// assembly across a cutter is walked, each component stretched in its
+    /// in its own axes, its guides following their section, then is computed again; a
+    /// module across a cutter is walked, each component stretched in its
     /// own axes (`stretch.rs`).
     ///
     /// `cutters`, with one occurrence: the cutters its component (as it is after the stretch)
@@ -414,9 +414,9 @@ pub enum Operation {
     /// ). Every occurrence shows it; no scope. Changes in a row to one component undo
     /// in one go.
     SetBehavior { component: Id, behavior: Behavior },
-    /// Where a part or an assembly comes from (docs/ui/parts-list.md#rows); never the model.
+    /// Where a part or a module comes from (docs/ui/parts-list.md#rows); never the model.
     SetSource { component: Id, source: Source },
-    /// Sets a part's or an assembly's description and URL, each optional (empty: none); changes
+    /// Sets a part's or a module's description and URL, each optional (empty: none); changes
     /// in a row to one component undo in one go
     /// (docs/decisions/0069-resource-editors-in-modal-boxes.md).
     SetComponentNotes { component: Id, description: String, url: String },
@@ -490,7 +490,7 @@ pub enum Operation {
     /// Defines the property `key` — the kind of its values, its label, choices, default and
     /// where it applies —, or removes its definition (`None`: its values are kept).
     SetPropDef { key: String, def: Option<PropDef> },
-    /// Paints the parts `targets` lead to from the root — an assembly's every part below it —
+    /// Paints the parts `targets` lead to from the root — a module's every part below it —
     /// with `material` (`None`: removed). A material is a part's, on its definition: under
     /// « only this one » (`scope`), the parts some of whose placements are not among the
     /// targets are made unique first (docs/decisions/0057-materials-on-the-definition-typed-sources.md).
@@ -499,10 +499,10 @@ pub enum Operation {
     /// definition, every occurrence of it showing it — placed or not (the entity info of a
     /// part chosen in the library, docs/ui/components-library.md#managing).
     PaintPart { part: Id, layer: Family, material: Option<Id> },
-    /// Hides occurrences of `context`, or shows them again (docs/tools/interaction.md). An assembly's occurrence
-    /// is hidden in every occurrence of the assembly.
+    /// Hides occurrences of `context`, or shows them again (docs/tools/interaction.md). A module's occurrence
+    /// is hidden in every occurrence of the module.
     SetHidden { context: Id, entities: Vec<Id>, hidden: bool },
-    /// Shows every occurrence hidden, in every assembly.
+    /// Shows every occurrence hidden, in every module.
     ShowAll,
     /// Paints faces of a part's shape, by their index in its record, on `layer` — their veneer
     /// or edge, or their finish — (every occurrence of the part shows it; `None`: they show
@@ -514,13 +514,13 @@ pub enum Operation {
         layer: Family,
         material: Option<Id>,
     },
-    /// A construction guide added to `component` (a part or an assembly), in its axes
+    /// A construction guide added to `component` (a part or a module), in its axes
     /// (docs/tools/tape-measure.md). Every occurrence shows it; no scope.
     AddGuide { component: Id, shape: GuideShape },
     /// Places the content of another document in `context` (an imported file,
     /// docs/io/step-import.md): its components and materials copied, ids drawn afresh. What
     /// its root holds comes as one occurrence placed by the rigid `transform`: the root's
-    /// single occurrence itself, else a new assembly named as the root.
+    /// single occurrence itself, else a new module named as the root.
     Insert { context: Id, fragment: Arc<Document>, transform: DAffine3 },
     /// Places what was copied ([`Document::entities_fragment`], docs/tools/copy-paste.md) in `context`, moved
     /// by the rigid `transform` from the fragment's world axes into the context's: its
@@ -556,9 +556,9 @@ pub enum Operation {
     /// moved by the rigid `transform` from world axes into the context's. Signs kept, unless
     /// no body is positive: then they all are.
     PasteAsPart { context: Id, fragment: Arc<BodyFragment>, transform: DAffine3 },
-    /// `op` on the assembly the occurrences `parent` lead to from the root: its `context` is
-    /// that assembly's definition as it is when applied (docs/tools/selection.md, parts
-    /// picked at any depth). With `unique`, each assembly along `parent` placed more than once
+    /// `op` on the module the occurrences `parent` lead to from the root: its `context` is
+    /// that module's definition as it is when applied (docs/tools/selection.md, parts
+    /// picked at any depth). With `unique`, each module along `parent` placed more than once
     /// first gets a definition of its own (outermost first), as « make unique » does: only the
     /// copy reached by `parent` changes. Takes the operations on occurrences of a context
     /// ([`Operation::Transform`], [`Operation::Duplicate`], [`Operation::Array`],
@@ -838,7 +838,7 @@ pub enum BodiesTo {
     /// A level of the same part: a composition or body node, by the bodies leading to it from the
     /// part's root (empty: its root).
     Level(Vec<Id>),
-    /// Out of the part: a new part in the assembly the occurrences `occurrences` lead to (empty:
+    /// Out of the part: a new part in the module the occurrences `occurrences` lead to (empty:
     /// the model; the part's own context: « Sortir de la pièce »), as bodies pasted out of a
     /// part (docs/tools/copy-paste.md).
     NewPart(Vec<Id>),

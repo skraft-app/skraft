@@ -22,7 +22,7 @@ Où : onglet « Construire », groupe « Apparence ». Raccourci : B.
 
 Ce qu'un clic peint dépend de l'onglet de la matière :
 
-- un « Matériau » va sur la pièce entière : la pièce cliquée, toutes les pièces d'un assemblage
+- un « Matériau » va sur la pièce entière : la pièce cliquée, toutes les pièces d'un module
   cliqué, ou toute la sélection si la pièce cliquée en fait partie ;
 - un « Revêtement » va sur la face cliquée, sur tous les exemplaires de sa pièce ;
 - une « Finition » va sur l'une ou l'autre : l'option « Peindre » choisit « La pièce » ou « La
@@ -41,7 +41,7 @@ l'autre.
 
 ![Les options de « Peindre », numérotées comme ci-dessous](../images/fr/paint-05-options.png)
 
-1. **« Sélection » : « Contexte »** : un clic peint la pièce ou l'assemblage sous le pointeur,
+1. **« Sélection » : « Contexte »** : un clic peint la pièce ou le module sous le pointeur,
    au niveau du contexte ouvert.
 2. **« Sélection » : « Pièces »** : un clic peint la pièce sous le pointeur, à toute
    profondeur.

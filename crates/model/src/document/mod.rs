@@ -1,4 +1,4 @@
-//! The document: components — parts and assemblies — placed by occurrences
+//! The document: components — parts and modules — placed by occurrences
 //! (docs/model/data-model.md).
 //!
 //! The document is immutable piece by piece: components and solids sit behind `Arc`, so a
@@ -18,20 +18,20 @@ use skraft_kernel::Solid;
 
 use crate::{Error, Result};
 
-mod assembly;
 mod body;
 mod component;
 mod material;
+mod module;
 mod part;
 mod path;
 mod placed;
 mod price;
 mod spec;
 
-pub use assembly::*;
 pub use body::*;
 pub use component::*;
 pub use material::*;
+pub use module::*;
 pub use part::*;
 pub use path::*;
 pub use placed::*;
@@ -39,7 +39,7 @@ pub use price::*;
 pub use spec::*;
 
 /// A stable identifier, from one counter: unique across a document for components, within
-/// their assembly for occurrences and within their part for bodies (a copy of a component
+/// their module for occurrences and within their part for bodies (a copy of a component
 /// keeps them, docs/model/data-model.md).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
@@ -60,7 +60,7 @@ pub(crate) fn is_identity(t: &DAffine3) -> bool {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Document {
     pub(crate) components: BTreeMap<Id, Arc<Component>>,
-    /// The root assembly: the model itself, never placed nor counted.
+    /// The root module: the model itself, never placed nor counted.
     pub(crate) root: Id,
     pub(crate) next_id: u64,
     /// Display style and units, saved with the model.
@@ -107,7 +107,7 @@ impl Document {
     /// An empty model with these settings (the app's defaults for new models).
     pub fn with_settings(settings: Settings) -> Self {
         let root = Id(1);
-        let kind = ComponentKind::Assembly(Assembly::default());
+        let kind = ComponentKind::Module(Module::default());
         let c = Component {
             id: root,
             name: t!("default_name.model"),
@@ -148,18 +148,18 @@ impl Document {
         self.next_id
     }
 
-    pub fn root_assembly(&self) -> &Assembly {
-        // The root is always an assembly: `new` makes it, files are checked, no operation
+    pub fn root_module(&self) -> &Module {
+        // The root is always a module: `new` makes it, files are checked, no operation
         // changes it.
-        self.assembly(self.root).expect("the root is an assembly")
+        self.module(self.root).expect("the root is a module")
     }
 
     pub fn component(&self, id: Id) -> Result<&Component> {
         self.components.get(&id).map(|c| &**c).ok_or(Error::NotFound(id))
     }
 
-    pub fn assembly(&self, id: Id) -> Result<&Assembly> {
-        self.component(id)?.as_assembly().ok_or(Error::NotAnAssembly(id))
+    pub fn module(&self, id: Id) -> Result<&Module> {
+        self.component(id)?.as_module().ok_or(Error::NotAModule(id))
     }
 
     pub fn part(&self, id: Id) -> Result<&Part> {
@@ -188,17 +188,17 @@ impl Document {
         self.components.get_mut(&id).map(Arc::make_mut).ok_or(Error::NotFound(id))
     }
 
-    pub(crate) fn assembly_mut(&mut self, id: Id) -> Result<&mut Assembly> {
+    pub(crate) fn module_mut(&mut self, id: Id) -> Result<&mut Module> {
         match &mut self.component_mut(id)?.kind {
-            ComponentKind::Assembly(a) => Ok(a),
-            ComponentKind::Part(_) => Err(Error::NotAnAssembly(id)),
+            ComponentKind::Module(a) => Ok(a),
+            ComponentKind::Part(_) => Err(Error::NotAModule(id)),
         }
     }
 
     pub(crate) fn part_mut(&mut self, id: Id) -> Result<&mut Part> {
         match &mut self.component_mut(id)?.kind {
             ComponentKind::Part(p) => Ok(p),
-            ComponentKind::Assembly(_) => Err(Error::NotAPart(id)),
+            ComponentKind::Module(_) => Err(Error::NotAPart(id)),
         }
     }
 }

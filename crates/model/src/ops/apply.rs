@@ -285,9 +285,9 @@ impl Document {
                 let (_, entities) = &self.split_guides(*context, entities)?;
                 self.occurrences_of(*context, entities)?;
                 let entities = id_set(entities);
-                // The assembly copied only when something changes.
-                if self.assembly(*context)?.occurrences().iter().any(|o| entities.contains(&o.id) && o.hidden != *hidden) {
-                    for o in self.assembly_mut(*context)?.occurrences_mut() {
+                // The module copied only when something changes.
+                if self.module(*context)?.occurrences().iter().any(|o| entities.contains(&o.id) && o.hidden != *hidden) {
+                    for o in self.module_mut(*context)?.occurrences_mut() {
                         if entities.contains(&o.id) {
                             o.hidden = *hidden;
                         }
@@ -299,11 +299,11 @@ impl Document {
                 let holding: Vec<Id> = self
                     .components
                     .values()
-                    .filter(|c| c.as_assembly().is_some_and(|a| a.occurrences().iter().any(|o| o.hidden)))
+                    .filter(|c| c.as_module().is_some_and(|a| a.occurrences().iter().any(|o| o.hidden)))
                     .map(|c| c.id)
                     .collect();
                 for id in holding {
-                    for o in self.assembly_mut(id)?.occurrences_mut() {
+                    for o in self.module_mut(id)?.occurrences_mut() {
                         o.hidden = false;
                     }
                 }
@@ -326,7 +326,7 @@ impl Document {
             }
             Operation::Insert { context, fragment, transform } => self.insert_fragment(*context, fragment, *transform),
             Operation::Paste { context, fragment, transform, reuse } => {
-                self.assembly(*context)?;
+                self.module(*context)?;
                 if !is_rigid(transform) {
                     return Err(Error::Invalid(Refusal::NotRigid));
                 }
@@ -335,13 +335,13 @@ impl Document {
                 if top.is_empty() && sources.is_empty() {
                     return Err(Error::Invalid(Refusal::NothingPasted));
                 }
-                // Reused, an assembly may be the context or hold it.
+                // Reused, a module may be the context or hold it.
                 if top.iter().any(|o| self.contains_component(o.component, *context)) {
                     return Err(Error::Cycle);
                 }
                 let mut created: Vec<Id> = top.iter().map(|o| o.id).collect();
                 let placed = top.into_iter().map(|o| Occurrence { transform: *transform * o.transform, ..o });
-                self.assembly_mut(*context)?.occurrences_mut().extend(placed);
+                self.module_mut(*context)?.occurrences_mut().extend(placed);
                 let guides: Vec<Guide> = sources.iter().map(|g| g.moved(self.fresh_id(), transform)).collect();
                 created.extend(guides.iter().map(|g| g.id));
                 self.component_mut(*context)?.guides.extend(guides);
@@ -369,7 +369,7 @@ impl Document {
                 Ok(Outcome { guide: Some(id), ..Outcome::default() })
             }
             Operation::AddPrimitive { context, primitive, placement, material } => {
-                self.assembly(*context)?;
+                self.module(*context)?;
                 if !is_rigid(placement) {
                     return Err(Error::Invalid(Refusal::PlacementNotRigid));
                 }
@@ -390,7 +390,7 @@ impl Document {
                 let part = self.insert_component(&t!("default_name.part"), false, ComponentKind::Part(part));
                 let id = self.fresh_id();
                 let transform = *placement * DAffine3::from_translation(at);
-                self.assembly_mut(*context)?.occurrences_mut().push(Occurrence {
+                self.module_mut(*context)?.occurrences_mut().push(Occurrence {
                     id,
                     name: String::new(),
                     component: part,
@@ -410,7 +410,7 @@ impl Document {
                 };
                 let outcome = self.apply_in_place(&add, solver)?;
                 if let Some(axes) = born.axes {
-                    let made = self.assembly(*context)?.occurrence(outcome.created[0]).map(|o| o.component);
+                    let made = self.module(*context)?.occurrence(outcome.created[0]).map(|o| o.component);
                     self.change_axes(made.ok_or(Error::NotFound(outcome.created[0]))?, &axes, solver)?;
                 }
                 Ok(outcome)
@@ -421,9 +421,9 @@ impl Document {
                     return Err(Error::Invalid(Refusal::NotRigid));
                 }
                 let (guides, entities) = &self.split_guides(*context, entities)?;
-                // Changed in place, by position: the assembly's index stays.
+                // Changed in place, by position: the module's index stays.
                 let at = self.positions_of(*context, entities)?;
-                let a = self.assembly_mut(*context)?;
+                let a = self.module_mut(*context)?;
                 for i in at {
                     let o = a.occurrence_at_mut(i);
                     o.transform = *transform * o.transform;
@@ -472,7 +472,7 @@ impl Document {
                 created.extend(self.copy_guides(*context, guides, placements)?);
                 if !is_identity(moved) {
                     let at = self.positions_of(*context, entities)?;
-                    let a = self.assembly_mut(*context)?;
+                    let a = self.module_mut(*context)?;
                     for i in at {
                         let o = a.occurrence_at_mut(i);
                         o.transform = *moved * o.transform;
@@ -485,13 +485,13 @@ impl Document {
                 let (guides, entities) = &self.split_guides(*context, entities)?;
                 self.occurrences_of(*context, entities)?;
                 let entities = id_set(entities);
-                self.assembly_mut(*context)?.occurrences_mut().retain(|o| !entities.contains(&o.id));
+                self.module_mut(*context)?.occurrences_mut().retain(|o| !entities.contains(&o.id));
                 self.component_mut(*context)?.guides.retain(|g| !guides.contains(&g.id));
                 Ok(Outcome::default())
             }
             Operation::RenameOccurrence { context, occurrence, name } => {
                 self.occurrences_of(*context, &[*occurrence])?;
-                if let Some(o) = self.assembly_mut(*context)?.occurrence_mut(*occurrence) {
+                if let Some(o) = self.module_mut(*context)?.occurrence_mut(*occurrence) {
                     o.name = name.clone();
                 }
                 Ok(Outcome::default())
@@ -528,13 +528,13 @@ impl Document {
             Operation::Group { context, entities, name } => self.group(*context, entities, name),
             Operation::Ungroup { context, occurrence } => {
                 let o = self.occurrences_of(*context, &[*occurrence])?.remove(0);
-                let contents = self.assembly(o.component).map_err(|_| Error::Invalid(Refusal::NotUngrouped))?.occurrences().to_vec();
+                let contents = self.module(o.component).map_err(|_| Error::Invalid(Refusal::NotUngrouped))?.occurrences().to_vec();
                 let mut copies = Vec::with_capacity(contents.len());
                 let mut copied = Vec::with_capacity(contents.len());
                 for c in contents {
                     let id = self.fresh_id();
                     copied.push((c.id, id));
-                    // An assembly hidden leaves its content hidden.
+                    // A module hidden leaves its content hidden.
                     copies.push(Occurrence { id, transform: o.transform * c.transform, hidden: c.hidden || o.hidden, ..c });
                 }
                 let created = copies.iter().map(|c| c.id).collect();
@@ -542,7 +542,7 @@ impl Document {
                 let guides = self.component(o.component)?.guides.clone();
                 let guides: Vec<Guide> = guides.iter().map(|g| g.moved(self.fresh_id(), &o.transform)).collect();
                 self.component_mut(*context)?.guides.extend(guides);
-                let ctx = self.assembly_mut(*context)?;
+                let ctx = self.module_mut(*context)?;
                 let at = ctx.position(*occurrence).ok_or(Error::NotFound(*occurrence))?;
                 ctx.occurrences_mut().splice(at..=at, copies);
                 self.links_ungrouped(*context, *occurrence, o.component, &copied)?;
@@ -585,7 +585,7 @@ impl Document {
                     return Ok(Outcome::default());
                 }
                 let copy = self.copy_component(o.component)?;
-                if let Some(o) = self.assembly_mut(*context)?.occurrence_mut(*occurrence) {
+                if let Some(o) = self.module_mut(*context)?.occurrence_mut(*occurrence) {
                     o.component = copy;
                 }
                 Ok(Outcome::default())
@@ -598,12 +598,12 @@ impl Document {
                     return Err(Error::Invalid(Refusal::NotRigid));
                 }
                 self.component(*component)?;
-                self.assembly(*context)?;
+                self.module(*context)?;
                 if self.contains_component(*component, *context) {
                     return Err(Error::Cycle);
                 }
                 let id = self.fresh_id();
-                self.assembly_mut(*context)?.occurrences_mut().push(Occurrence {
+                self.module_mut(*context)?.occurrences_mut().push(Occurrence {
                     id,
                     name: String::new(),
                     component: *component,
@@ -624,9 +624,9 @@ impl Document {
                     return Err(Error::Cycle);
                 }
                 let entities = id_set(entities);
-                // The assembly copied only when something changes.
-                if self.assembly(*context)?.occurrences().iter().any(|o| entities.contains(&o.id) && o.component != *component) {
-                    for o in self.assembly_mut(*context)?.occurrences_mut() {
+                // The module copied only when something changes.
+                if self.module(*context)?.occurrences().iter().any(|o| entities.contains(&o.id) && o.component != *component) {
+                    for o in self.module_mut(*context)?.occurrences_mut() {
                         if entities.contains(&o.id) {
                             o.component = *component;
                         }
@@ -642,11 +642,11 @@ impl Document {
                 let holding: Vec<Id> = self
                     .components
                     .values()
-                    .filter(|c| c.as_assembly().is_some_and(|a| a.occurrences().iter().any(|o| o.component == *component)))
+                    .filter(|c| c.as_module().is_some_and(|a| a.occurrences().iter().any(|o| o.component == *component)))
                     .map(|c| c.id)
                     .collect();
                 for id in holding {
-                    self.assembly_mut(id)?.occurrences_mut().retain(|o| o.component != *component);
+                    self.module_mut(id)?.occurrences_mut().retain(|o| o.component != *component);
                 }
                 self.components.remove(component);
                 Ok(Outcome::default())
@@ -877,7 +877,7 @@ impl Document {
                 let stretched = self
                     .stretch_tree(context, occurrences, frame, &stretch, *scope, &mut |doc, part, s| doc.stretch_part(part, s, solver))?;
                 if let (Some(cutters), [o]) = (cutters, &occurrences[..]) {
-                    let component = self.assembly(self.context_of(context)?)?.occurrence(*o).ok_or(Error::NotFound(*o))?.component;
+                    let component = self.module(self.context_of(context)?)?.occurrence(*o).ok_or(Error::NotFound(*o))?.component;
                     let mut behavior = self.component(component)?.behavior.clone();
                     behavior.cutters = Some((**cutters).clone());
                     let behavior = behavior.normalized();

@@ -1,4 +1,4 @@
-//! Stretching parts and assemblies (docs/tools/stretch.md).
+//! Stretching parts and modules (docs/tools/stretch.md).
 
 use glam::{DAffine3, DVec3};
 
@@ -195,9 +195,9 @@ fn a_stretch_that_cannot_apply_is_refused_when_prepared() {
     assert!((p.blank().bounds().unwrap().1.z - 50.0).abs() < 1e-9);
 }
 
-/// A frame along X at the root, made an assembly: two rails 0–600 (one part, the second a copy
+/// A frame along X at the root, made a module: two rails 0–600 (one part, the second a copy
 /// of the first 300 further along Y) and two legs 0–50 and 550–600 (one part). Returns the
-/// history, the assembly's occurrence, then the rails' and the legs' occurrences in it.
+/// history, the module's occurrence, then the rails' and the legs' occurrences in it.
 fn frame(rail_shift: f64) -> (History, Id, [Id; 2], [Id; 2]) {
     let mut h = History::new(Document::new());
     let root = h.document().root();
@@ -212,7 +212,7 @@ fn frame(rail_shift: f64) -> (History, Id, [Id; 2], [Id; 2]) {
     (h, a, [rail, rail2], [leg, leg2])
 }
 
-/// The X extent of an occurrence of the assembly `a` (at the root), and its part.
+/// The X extent of an occurrence of the module `a` (at the root), and its part.
 fn x_of(doc: &Document, a: Id, o: Id) -> ((f64, f64), Id) {
     let path = EntityPath::new(vec![a], o);
     let (lo, hi) = world_bounds(doc, &path);
@@ -231,7 +231,7 @@ fn parts_cut_at_different_places_between_the_same_pieces_keep_one_part() {
 }
 
 #[test]
-fn an_assembly_stretched_moves_what_is_in_one_section_and_stretches_what_crosses() {
+fn a_module_stretched_moves_what_is_in_one_section_and_stretches_what_crosses() {
     let (mut h, a, rails, legs) = frame(0.0);
     let (rail_part, leg_part) = (x_of(h.document(), a, rails[0]).1, x_of(h.document(), a, legs[0]).1);
     let target = EntityPath::root(a);
@@ -303,7 +303,7 @@ fn a_part_only_moved_in_the_stretched_tree_keeps_its_shape() {
 }
 
 #[test]
-fn an_assembly_shown_twice_is_stretched_everywhere_or_only_there() {
+fn a_module_shown_twice_is_stretched_everywhere_or_only_there() {
     for scope in [Scope::All, Scope::This] {
         let (mut h, a, rails, legs) = frame(0.0);
         let root = h.document().root();
@@ -311,7 +311,7 @@ fn an_assembly_shown_twice_is_stretched_everywhere_or_only_there() {
             .apply(Operation::Duplicate { context: root, entities: vec![a], transform: DAffine3::from_translation(DVec3::Y * 1000.0) })
             .unwrap()
             .created[0];
-        // The rail's part shown outside the assembly too.
+        // The rail's part shown outside the module too.
         let rail_part = x_of(h.document(), a, rails[0]).1;
         let alone =
             h.apply(Operation::PlaceOccurrence { context: root, component: rail_part, transform: DAffine3::IDENTITY }).unwrap().created[0];
@@ -322,9 +322,9 @@ fn an_assembly_shown_twice_is_stretched_everywhere_or_only_there() {
         assert_eq!(x_of(doc, a, rails[1]).0, (0.0, 700.0), "{scope:?}");
         assert_eq!(x_of(doc, a, legs[1]).0, (650.0, 700.0), "{scope:?}");
         match scope {
-            // Everywhere: the other assembly, the rail alone.
+            // Everywhere: the other module, the rail alone.
             Scope::All => assert_eq!((b_rail, b_leg, alone_x), ((0.0, 700.0), (650.0, 700.0), 700.0)),
-            // Only there: the assembly and its rail are its own; the rest as it was.
+            // Only there: the module and its rail are its own; the rest as it was.
             Scope::This => {
                 assert_eq!((b_rail, b_leg, alone_x), ((0.0, 600.0), (550.0, 600.0), 600.0));
                 assert_ne!(doc.resolve(&EntityPath::root(a)).unwrap().component, doc.resolve(&EntityPath::root(b)).unwrap().component);
@@ -336,9 +336,9 @@ fn an_assembly_shown_twice_is_stretched_everywhere_or_only_there() {
 }
 
 #[test]
-fn a_part_of_an_assembly_that_cannot_stretch_is_named() {
+fn a_part_of_a_module_that_cannot_stretch_is_named() {
     let (mut h, a, _, _) = frame(0.0);
-    // A rod in the assembly across the cutter, square to the axis, compressed past its width: it
+    // A rod in the module across the cutter, square to the axis, compressed past its width: it
     // cannot be (scaled, it would turn inside out).
     let asm = h.document().resolve(&EntityPath::root(a)).unwrap().component;
     let cyl = Primitive::Cylinder { origin: DVec3::new(300.0, 150.0, 0.0), radius: 10.0, height: 40.0 };
@@ -474,8 +474,8 @@ fn several_occurrences_in_the_context_axes_turned_ones_take_their_own_change() {
 
 #[test]
 fn a_stretch_in_the_model_axes_reaches_into_a_turned_context() {
-    // A board in an assembly turned square and moved: stretched along the model's X, from
-    // inside the assembly, it grows across its width.
+    // A board in a module turned square and moved: stretched along the model's X, from
+    // inside the module, it grows across its width.
     let mut h = History::new(Document::new());
     let root = h.document().root();
     let board = add(&mut h, Primitive::Box { origin: DVec3::ZERO, size: DVec3::new(200.0, 50.0, 18.0) });
@@ -580,7 +580,7 @@ fn a_stretch_sets_its_targets_cutters() {
 
 #[test]
 fn a_locked_part_is_a_block_moved_with_its_origin() {
-    // A board 0–200 along X and a hinge across the cutter at 100, in an assembly.
+    // A board 0–200 along X and a hinge across the cutter at 100, in a module.
     let mut h = History::new(Document::new());
     let root = h.document().root();
     let board = add(&mut h, Primitive::Box { origin: DVec3::ZERO, size: DVec3::new(200.0, 50.0, 18.0) });

@@ -1,4 +1,4 @@
-//! « Réorienter » (OpenCutList's SmartAxes, docs/tools/reorient.md): gives the part or assembly
+//! « Réorienter » (OpenCutList's SmartAxes, docs/tools/reorient.md): gives the part or module
 //! clicked new axes, nothing moving in the world. Four modes, Tab going to the next: swap length
 //! and width, swap front and back, adapt the axes to a face and an edge, move the origin. As
 //! SmartAxes, it shows the target **as it is**: its axes, arrows and box; what a click would give

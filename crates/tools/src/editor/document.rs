@@ -19,7 +19,7 @@ pub(super) enum After {
     Select,
     /// Gather what it created; the whole gathered is selected once the queue is empty.
     Collect,
-    /// A batch at parent assemblies (« Dégrouper » under « Pièces », docs/tools/selection.md):
+    /// A batch at parent modules (« Dégrouper » under « Pièces », docs/tools/selection.md):
     /// what it created and is still there selected by its paths.
     SelectDeep,
     /// A paste done in place: select what it made, then carry it from this point (world) at
@@ -34,7 +34,7 @@ pub(super) enum After {
     Card {
         ask_name: Option<bool>,
     },
-    /// Select what it created, and offer to name it by a toast: the assembly or the composition of
+    /// Select what it created, and offer to name it by a toast: the module or the composition of
     /// bodies just made (docs/tools/quick-tools.md#naming-what-was-just-made).
     SelectNamed,
     /// One operation of « Rendre unique »: what it gave its own definition gathered, offered to
@@ -116,7 +116,7 @@ impl Editor {
     pub(super) fn finish(&mut self, op: Operation, applied: Applied, after: After) -> Outcome {
         let Applied { document, outcome, displays } = applied;
         let carried = matches!(after, After::Carry(_)).then(|| op.clone());
-        // A part made in another assembly (« Dessiner dans », docs/tools/draw-options.md): its path there.
+        // A part made in another module (« Dessiner dans », docs/tools/draw-options.md): its path there.
         let made_in = match &op {
             Operation::At { parent, op, .. } if matches!(**op, Operation::AddPrimitive { .. } | Operation::DrawPrimitive { .. }) => {
                 Some(parent.clone())
@@ -176,7 +176,7 @@ impl Editor {
             After::SelectDeep => {
                 let doc = self.document();
                 let holds = |parent: &[skraft_model::Id], id| {
-                    doc.context_of(parent).and_then(|c| doc.assembly(c)).is_ok_and(|a| a.occurrence(id).is_some())
+                    doc.context_of(parent).and_then(|c| doc.module(c)).is_ok_and(|a| a.occurrence(id).is_some())
                 };
                 let paths: Vec<EntityPath> = outcome
                     .created
@@ -190,8 +190,8 @@ impl Editor {
         }
         self.overlap_tell = true;
         self.after_change();
-        // An assembly it emptied goes with it (docs/model/data-model.md#components-parts-and-assemblies).
-        self.drop_empty_assemblies(true);
+        // A module it emptied goes with it (docs/model/data-model.md#components-parts-and-modules).
+        self.drop_empty_modules(true);
         self.offer_links(&links_before, &outcome);
         match after {
             After::SelectNamed => self.offer_renaming(&named),
@@ -211,17 +211,17 @@ impl Editor {
         outcome
     }
 
-    /// Takes away the empty assemblies, all but the active context (docs/model/data-model.md#components-parts-and-assemblies):
+    /// Takes away the empty modules, all but the active context (docs/model/data-model.md#components-parts-and-modules):
     /// within the last step when it is the one that emptied them (`within_last`: the step just
     /// made; else when the document before it had none such), otherwise as a step of its own —
-    /// an assembly emptied from inside goes once left.
-    pub(super) fn drop_empty_assemblies(&mut self, within_last: bool) {
+    /// a module emptied from inside goes once left.
+    pub(super) fn drop_empty_modules(&mut self, within_last: bool) {
         if self.pending.is_some() {
             return;
         }
         let keep = self.context_definition();
-        let Some(op) = self.document().dropping_empty_assemblies(keep) else { return };
-        let amend = within_last || self.history.previous().is_some_and(|d| d.dropping_empty_assemblies(keep).is_none());
+        let Some(op) = self.document().dropping_empty_modules(keep) else { return };
+        let amend = within_last || self.history.previous().is_some_and(|d| d.dropping_empty_modules(keep).is_none());
         if amend && let Ok(Prepared::Done(applied)) = self.document().prepare(&op) {
             let before = self.history.revision();
             if self.history.amend(applied.document) {
@@ -472,7 +472,7 @@ impl Editor {
     }
 
     /// What an export of the selection writes (docs/io/export.md): the parts and
-    /// assemblies selected at any depth (« Pièces »), else the occurrences selected in the
+    /// modules selected at any depth (« Pièces »), else the occurrences selected in the
     /// context, else — bodies selected in a part open — that part, whole.
     pub fn export_selection(&self) -> Vec<EntityPath> {
         if !self.deep.is_empty() {
@@ -482,7 +482,7 @@ impl Editor {
             return if self.selection.is_empty() { Vec::new() } else { vec![EntityPath::new(self.context.clone(), part)] };
         }
         let doc = self.document();
-        let Ok(context) = doc.assembly(self.context_definition()) else { return Vec::new() };
+        let Ok(context) = doc.module(self.context_definition()) else { return Vec::new() };
         self.selection.iter().filter(|id| context.occurrence(**id).is_some()).map(|id| EntityPath::new(self.context.clone(), *id)).collect()
     }
 
@@ -574,7 +574,7 @@ impl Editor {
                 return;
             }
         };
-        if fragment.root_assembly().occurrences().is_empty() {
+        if fragment.root_module().occurrences().is_empty() {
             let detail = (excluded > 0).then(|| skraft_i18n::tp!("notice.import_excluded", excluded));
             self.notify(NoticeKind::Error, t!("notice.import_empty", file = name), detail);
             return;
@@ -763,16 +763,16 @@ impl Editor {
                 self.selection.retain(|id| p.body(*id).is_some() || guide(id));
             }
             None => {
-                if let Ok(a) = doc.assembly(ctx)
+                if let Ok(a) = doc.module(ctx)
                     && !self.selection.is_empty()
                 {
-                    // By the assembly's index: the selection and the assembly can hold tens
+                    // By the module's index: the selection and the module can hold tens
                     // of thousands.
                     self.selection.retain(|id| a.occurrence(*id).is_some() || guide(id));
                 }
             }
         }
-        // What is selected at any depth (docs/tools/selection.md: parts, or an assembly chosen in the tree
+        // What is selected at any depth (docs/tools/selection.md: parts, or a module chosen in the tree
         // drop-up) that is still there, under the context and no part open.
         let context = &self.context;
         let closed = self.open_part.is_none();

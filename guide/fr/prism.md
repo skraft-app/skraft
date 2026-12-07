@@ -64,7 +64,7 @@ Elles s'affichent dans la carte de l'outil, sous le ruban.
 7. **« Hauteur centrée »** : l'épaisseur s'étend autant de part et d'autre du contour.
 8. **« Depuis un coin »** : le premier point se mesure depuis le coin le plus proche du
    pointeur.
-9. **« Dessiner dans »** : le prisme va dans l'assemblage de la pièce visée au premier clic.
+9. **« Dessiner dans »** : le prisme va dans le module de la pièce visée au premier clic.
 10. **« Pipette »** : le prisme prend la matière de la pièce visée au premier clic.
 11. **« Nommage des pièces »** : demande le nom du prisme dès qu'il est fait.
 

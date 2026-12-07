@@ -16,7 +16,7 @@ use crate::vcb;
 pub(super) struct Card {
     /// The occurrences made in the context, or the bodies in the open part.
     made: Vec<Id>,
-    /// The assembly they were made in instead of the context (« Dessiner dans »,
+    /// The module they were made in instead of the context (« Dessiner dans »,
     /// docs/tools/draw-options.md), by its occurrences from the root: selected there, at any depth.
     made_in: Option<Vec<Id>>,
     /// The centre of their box (world): where the card is drawn.
@@ -77,7 +77,7 @@ impl Editor {
         });
     }
 
-    /// The centre (world) of the box of `made`: occurrences of the context (or of the assembly
+    /// The centre (world) of the box of `made`: occurrences of the context (or of the module
     /// `made_in` leads to), or bodies of the open part.
     fn made_centre(&self, made: &[Id], made_in: Option<&[Id]>) -> Option<DVec3> {
         let cx = self.cx();
@@ -91,8 +91,8 @@ impl Editor {
             }
             None => {
                 let context = made_in.unwrap_or(&self.context);
-                let assembly = doc.assembly(doc.context_of(context).ok()?).ok()?;
-                let occs: Vec<_> = assembly.occurrences().iter().filter(|o| made.contains(&o.id)).collect();
+                let module = doc.module(doc.context_of(context).ok()?).ok()?;
+                let occs: Vec<_> = module.occurrences().iter().filter(|o| made.contains(&o.id)).collect();
                 let (lo, hi) = handle::occurrences_bounds(&cx, context, &occs, DAffine3::IDENTITY)?;
                 (lo, hi, doc.transform_of(context).ok()?)
             }

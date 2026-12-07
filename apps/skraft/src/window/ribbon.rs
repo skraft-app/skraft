@@ -447,7 +447,7 @@ fn tab_row(ui: &mut egui::Ui, w: &Workspace, tab: &Tab, width: f32, seen: f32, i
     let labels: Vec<String> = w.tabs.iter().map(|t| (t.label)()).collect();
     let shown = w.tabs.iter().position(|t| t.id == tab.id);
     let ids: Vec<_> = w.tabs.iter().map(|t| egui::Id::unique(("ribbon_tab", t.id))).collect();
-    // `ribbon_tab:build`, `ribbon_tab:assemble`…: a script shows a tab by its name.
+    // `ribbon_tab:build`, `ribbon_tab:compose`…: a script shows a tab by its name.
     let names: Vec<String> = w.tabs.iter().map(|t| format!("ribbon_tab:{}", t.id)).collect();
     let handles: Vec<&str> = names.iter().map(String::as_str).collect();
     let strip = TabStrip::new(&labels, &ids, shown).width(width).seen(seen).inset(inset).corners(Corners::RoundRight).handles(&handles);

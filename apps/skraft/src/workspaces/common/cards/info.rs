@@ -46,7 +46,7 @@ pub(crate) fn info_label_width(ui: &egui::Ui) -> f32 {
         "panel.entity_info.dimensions",
         "panel.entity_info.position",
         "panel.entity_info.parts",
-        "panel.entity_info.assemblies",
+        "panel.entity_info.modules",
         "panel.entity_info.shape",
         "panel.entity_info.body",
         "panel.entity_info.corners",
@@ -118,7 +118,7 @@ fn dims(lo: DVec3, hi: DVec3, units: &Units) -> String {
     format!("{} × {} × {}{}", units.number(d.x), units.number(d.y), units.number(d.z), units.suffix())
 }
 
-/// What is selected: an occurrence (a part, an assembly), a guide; a part open, a body or a
+/// What is selected: an occurrence (a part, a module), a guide; a part open, a body or a
 /// composition of its bodies, in it or in the composition open (docs/model/bodies.md) — nothing shown for the part itself,
 /// the selection empty.
 pub fn info(ui: &mut egui::Ui, editor: &Editor, name: &str, actions: &mut Vec<Action>) {
@@ -133,8 +133,8 @@ pub fn info(ui: &mut egui::Ui, editor: &Editor, name: &str, actions: &mut Vec<Ac
     if let Some(m) = editor.chosen_material() {
         return material_info(ui, doc, m, actions);
     }
-    // A part or a guide of an assembly selected at any depth (« Parts », docs/tools/selection.md):
-    // shown as in its own assembly; several, or a part's guide, counted.
+    // A part or a guide of a module selected at any depth (« Parts », docs/tools/selection.md):
+    // shown as in its own module; several, or a part's guide, counted.
     let (context, sel) = match (editor.deep_selection(), editor.deep_guides()) {
         ([], []) => (editor.context_definition(), editor.selection().to_vec()),
         ([p], []) => match doc.context_of(&p.occurrences) {
@@ -148,7 +148,7 @@ pub fn info(ui: &mut egui::Ui, editor: &Editor, name: &str, actions: &mut Vec<Ac
         }
     };
     let sel = sel.as_slice();
-    let Ok(asm) = doc.assembly(context) else { return };
+    let Ok(asm) = doc.module(context) else { return };
     if let Some(open) = editor.open_part().and_then(|id| asm.occurrence(id)) {
         let Some((part, p, _)) = editor.open_part_path().and_then(|path| doc.resolve_container(&path).ok()) else { return };
         // A body's profile edited: it is what is chosen (the navigator's « Profil » row).
@@ -195,7 +195,7 @@ pub fn info(ui: &mut egui::Ui, editor: &Editor, name: &str, actions: &mut Vec<Ac
             let field = info_field_width(ui);
             info_grid(ui).show(ui, |ui| {
                 ui.label(t!("panel.entity_info.type"));
-                ui.label(if c.is_part() { t!("panel.entity_info.type_part") } else { t!("panel.entity_info.type_assembly") });
+                ui.label(if c.is_part() { t!("panel.entity_info.type_part") } else { t!("panel.entity_info.type_module") });
                 ui.end_row();
                 field_label(ui, t!("panel.entity_info.name"));
                 if let Some(name) = text_field(ui, (c.id, 1), &c.name, field) {
@@ -290,7 +290,7 @@ pub fn info(ui: &mut egui::Ui, editor: &Editor, name: &str, actions: &mut Vec<Ac
                 }
                 ui.end_row();
             });
-            // The part's (or assembly's), then the occurrence's own (docs/model/properties.md).
+            // The part's (or module's), then the occurrence's own (docs/model/properties.md).
             props::section(ui, doc, &PropTarget::Component(c.id), t!("panel.properties.title"), actions);
             let occurrence = PropTarget::Occurrence { context, occurrence: o.id };
             props::section(ui, doc, &occurrence, t!("panel.properties.occurrence_title"), actions);
@@ -301,7 +301,7 @@ pub fn info(ui: &mut egui::Ui, editor: &Editor, name: &str, actions: &mut Vec<Ac
     }
 }
 
-/// Where a part or an assembly comes from, chosen: what the parts list counts of it
+/// Where a part or a module comes from, chosen: what the parts list counts of it
 /// (docs/ui/parts-list.md#rows).
 fn source_row(ui: &mut egui::Ui, c: &skraft_model::Component, width: f32, actions: &mut Vec<Action>) {
     field_label(ui, t!("panel.entity_info.source"));
@@ -338,7 +338,7 @@ fn component_info(ui: &mut egui::Ui, editor: &Editor, id: Id, actions: &mut Vec<
     let materials: Vec<&str> = doc.materials().filter(|(m, _)| used.contains(m)).map(|(_, m)| m.name.as_str()).collect();
     info_grid(ui).show(ui, |ui| {
         ui.label(t!("panel.entity_info.type"));
-        ui.label(if c.is_part() { t!("panel.entity_info.type_part") } else { t!("panel.entity_info.type_assembly") });
+        ui.label(if c.is_part() { t!("panel.entity_info.type_part") } else { t!("panel.entity_info.type_module") });
         ui.end_row();
         field_label(ui, t!("panel.entity_info.name"));
         if let Some(name) = text_field(ui, (c.id, 1), &c.name, field) {
@@ -382,7 +382,7 @@ fn component_info(ui: &mut egui::Ui, editor: &Editor, id: Id, actions: &mut Vec<
     edit_button(ui, c.id, actions);
 }
 
-/// « Modifier… » under a part's or an assembly's first rows: its box, the rest of it
+/// « Modifier… » under a part's or a module's first rows: its box, the rest of it
 /// (docs/decisions/0069-resource-editors-in-modal-boxes.md).
 fn edit_button(ui: &mut egui::Ui, component: Id, actions: &mut Vec<Action>) {
     let edit = crate::kit::widgets::TextButton::new(format!("{}…", t!("panel.entity_info.edit"))).show(ui);
@@ -393,10 +393,10 @@ fn edit_button(ui: &mut egui::Ui, component: Id, actions: &mut Vec<Action>) {
 }
 
 /// The model, chosen (the navigator's first row clicked): its name (`name`, its file's), its
-/// parts and assemblies as placed, its materials; its properties and the definitions of all
+/// parts and modules as placed, its materials; its properties and the definitions of all
 /// (docs/model/properties.md).
 fn model_info(ui: &mut egui::Ui, doc: &Document, name: &str, actions: &mut Vec<Action>) {
-    let (parts, assemblies) = placed_counts(doc, doc.root(), &mut FastMap::default(), 0);
+    let (parts, modules) = placed_counts(doc, doc.root(), &mut FastMap::default(), 0);
     let field = info_field_width(ui);
     info_grid(ui).show(ui, |ui| {
         ui.label(t!("panel.entity_info.type"));
@@ -408,8 +408,8 @@ fn model_info(ui: &mut egui::Ui, doc: &Document, name: &str, actions: &mut Vec<A
         ui.label(t!("panel.entity_info.parts"));
         ui.label(parts.to_string());
         ui.end_row();
-        ui.label(t!("panel.entity_info.assemblies"));
-        ui.label(assemblies.to_string());
+        ui.label(t!("panel.entity_info.modules"));
+        ui.label(modules.to_string());
         ui.end_row();
         ui.label(t!("panel.entity_info.materials"));
         ui.label(doc.materials().count().to_string());
@@ -419,14 +419,14 @@ fn model_info(ui: &mut egui::Ui, doc: &Document, name: &str, actions: &mut Vec<A
     props::definitions(ui, doc, actions);
 }
 
-/// How many parts and assemblies `assembly` places, one per occurrence at any depth; each
+/// How many parts and modules `module` places, one per occurrence at any depth; each
 /// definition walked once (`memo`), so a model of many copies costs its definitions, not its
 /// placements.
-fn placed_counts(doc: &Document, assembly: Id, memo: &mut FastMap<Id, (usize, usize)>, depth: usize) -> (usize, usize) {
-    if let Some(&counts) = memo.get(&assembly) {
+fn placed_counts(doc: &Document, module: Id, memo: &mut FastMap<Id, (usize, usize)>, depth: usize) -> (usize, usize) {
+    if let Some(&counts) = memo.get(&module) {
         return counts;
     }
-    let Ok(a) = doc.assembly(assembly) else { return (0, 0) };
+    let Ok(a) = doc.module(module) else { return (0, 0) };
     if depth > skraft_model::MAX_DEPTH {
         return (0, 0);
     }
@@ -434,13 +434,13 @@ fn placed_counts(doc: &Document, assembly: Id, memo: &mut FastMap<Id, (usize, us
     for o in a.occurrences() {
         if doc.part(o.component).is_ok() {
             counts.0 += 1;
-        } else if doc.assembly(o.component).is_ok() {
-            let (parts, assemblies) = placed_counts(doc, o.component, memo, depth + 1);
+        } else if doc.module(o.component).is_ok() {
+            let (parts, modules) = placed_counts(doc, o.component, memo, depth + 1);
             counts.0 += parts;
-            counts.1 += assemblies + 1;
+            counts.1 += modules + 1;
         }
     }
-    memo.insert(assembly, counts);
+    memo.insert(module, counts);
     counts
 }
 

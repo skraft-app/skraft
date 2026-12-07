@@ -155,7 +155,7 @@ impl Document {
         doc.settle_link_names();
         if recorder.job.tasks.is_empty() {
             doc.settle_names(Some(self));
-            doc.drop_unused_empty_assemblies();
+            doc.drop_unused_empty_modules();
             return Ok(Prepared::Done(Box::new(Applied { document: doc, outcome, displays: Vec::new() })));
         }
         Ok(Prepared::Kernel(recorder.job))
@@ -176,7 +176,7 @@ impl Document {
             return Err(Error::Invalid(Refusal::OutOfStep));
         }
         doc.settle_names(Some(self));
-        doc.drop_unused_empty_assemblies();
+        doc.drop_unused_empty_modules();
         Ok(Applied { document: doc, outcome, displays: replayer.displays })
     }
 

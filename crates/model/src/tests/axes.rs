@@ -86,14 +86,14 @@ fn a_part_with_machinings_keeps_its_shape_and_comes_back_plain() {
 }
 
 #[test]
-fn an_assembly_changes_its_own_axes_only() {
+fn a_module_changes_its_own_axes_only() {
     let mut h = History::new(Document::new());
     let (occ, part) = board(&mut h);
     let root = h.document().root();
     let out = h.apply(Operation::Group { context: root, entities: vec![occ], name: None }).unwrap();
-    let assembly = h.document().component(root).unwrap().as_assembly().unwrap().occurrence(out.created[0]).unwrap().component;
+    let module = h.document().component(root).unwrap().as_module().unwrap().occurrence(out.created[0]).unwrap().component;
     let before = world(h.document());
-    h.apply(Operation::ChangeAxes { component: assembly, axes: quarter() }).unwrap();
+    h.apply(Operation::ChangeAxes { component: module, axes: quarter() }).unwrap();
     same_points(&before, &world(h.document()));
     assert!((size(h.document(), part) - DVec3::new(100.0, 50.0, 20.0)).length() < 1e-9, "the part keeps its axes");
 }
