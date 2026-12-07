@@ -27,57 +27,24 @@ SketchUp): the interaction is Skraft's.
   tangent chain.
 - **The size** (the radius, the distance) is typed in the measurements box at any time, or in
   the option bar: a saved option of each tool (`size`), 2 mm at first, the next round taking it
-  again. A chamfer's bar shows its **profile** first (`section`, [The section](#the-section)),
-  the fields it decides after it; a round has none, circular.
+  again.
 - **Enter** or ✓ applies it (the steps bar, as the solid tools'); Esc or ✗ lets every edge go.
 
 Each edge goes to the kernel as **a point inside it** (its middle, half way round a whole
 circle), in the part's axes (the open part's or group's, else the part's): a point at a
 vertex between two edges names neither, and is refused.
 
-## The section
+## One profile
 
-A round's or a chamfer's shape beyond its size (`names::Section`, on `BlendOp::section`):
-
-| Tool | Profile (`section`) | What SolidCore builds |
-|---|---|---|
-| « Arrondir » | « Circulaire » (`Plain`) | the rolling ball's round, `Blend::Round` |
-| « Chanfreiner » | « Égal » (`Plain`) | the chamfer at equal distances, `Blend::Chamfer` |
-| « Chanfreiner » | « Deux distances » (`Distances(d)`) | `chamfer_sides`: the size along the first face, `d` along the other |
-| « Chanfreiner » | « Distance et angle » (`Angle(a)`) | `chamfer_sides`: the size along the first face, at `a` to it |
-
-The chamfer's second distance (`second`, 4 mm at first) and angle (`angle`, an
-`OptionValue::Angle` in degrees, 30° at first) are saved options of the tool, shown after the
-size when the profile takes them. A section of the other kind (a chamfer's on a round) is
-refused by the kernel.
-
-**Why** no curvature-continuous round (decided 2026-12-07): no router bit cuts one, and wood
-asks nothing of it; a round is the bit's arc.
-
-**The side.** A chamfer measured from a side needs, per edge, the face its first distance runs
-along. At a click the tool takes the outward normal of the face under the cursor
-(`Side::facing`), the view's direction when that face is seen edge on (the cursor on the edge
-itself, a face square to the view); the kernel takes, of the edge's two faces, the one whose
-normal at the edge (`face_normal_at_edge`) faces that way most — a point would name neither
-when the cursor is on the edge. A double click gives the whole chain the side of the edge
-clicked. Cmd (macOS) / Alt turns over the side of the edge hovered, else of the last picked
-(`Side::flip`). The node keeps it per name, as which of the name's two faces
-(`NodeEdges::first`): picked again without a side, an edge keeps its name's; a name with
-none takes one from a name next to it (the face they share, else the one beside it),
-else the first.
-
-**The arrows.** While the profile is measured from a side, each edge picked and the one
-hovered show a line along each of its faces from its middle, as long as what it measures (the
-first distance; the second, or the leg the angle makes, written as the angle), ended by a dot
-of a fixed size on screen, its value written small (`PreviewLabel::small`) at its middle when
-it holds it (32 px), else past the dot. The faces' directions are read on the display mesh
-(`infer::edge_faces`: of the triangles with a side on the edge, the nearest its middle of each
-face), once per edge. **Why** a mark of the side: the face clicked is invisible otherwise
-(decided 2026-12-07); at their true size, the lines end on the chamfer's rails in the preview.
+A round is circular (the rolling ball's, `Blend::Round`), a chamfer at equal distances
+(`Blend::Chamfer`), their size the radius or the distance. **Why** no other (decided
+2026-12-07): no router bit cuts a curvature-continuous round, and wood asks nothing of it; a
+chamfer by two distances or by an angle had the user tell which face its first distance runs
+along, a choice that did not convince.
 
 ## What it makes
 
-`Operation::Blend { target, bodies, blend, size, section, picks, sides, scope }`:
+`Operation::Blend { target, bodies, blend, size, picks, scope }`:
 - in an open part, the body the edges are of is wrapped (`bodies` that one);
 - on a closed part, all its bodies (its root's content).
 
@@ -102,9 +69,8 @@ preview is held until the kernel gives the part its new shape (`Editor::held`, a
 
 ## Editing a node
 
-- **Its profile, then its size** in the entity info (« Profil », « Rayon » / « Distance », and
-  « Distance 2 » or « Angle »): `Operation::SetBlend`, every copy of the node changed; a size
-  refused is not applied. The navigator shows it after the node's
+- **Its size** in the entity info (« Rayon » / « Distance »): `Operation::SetBlend`, every copy
+  of the node changed; a size refused is not applied. The navigator shows it after the node's
   name (« Arrondi#1 r 5 »).
 - **Its edges**: the entity info's « Choisir les arêtes » opens the node and starts its tool
   (`Editor::edit_blend`). In a node opened, the tool picks the node's edges again rather than
@@ -138,6 +104,4 @@ preview is held until the kernel gives the part its new shape (`Editor::held`, a
   to: a cutter flush with a face stretched does not follow it, and when that takes the edge
   away the node says so. **Why:** the app makes no guess at what the user meant to change.
 
-Not yet: a round nested inside a node opened (the tool there edits the node); the arrows of a
-node's edges loaded when it is opened (their side is their name's, not a face the tool knows;
-the edges clicked then have theirs).
+Not yet: a round nested inside a node opened (the tool there edits the node).
