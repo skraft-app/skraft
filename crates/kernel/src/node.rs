@@ -337,7 +337,7 @@ fn apply_blend(
         };
         // By name: all its edges, or only those picked (their points kept), and the side of
         // the first pick of it.
-        let mut by_name: Vec<(EdgeName, Vec<usize>, Vec<[f64; 3]>, Side)> = Vec::new();
+        let mut by_name: Vec<Named> = Vec::new();
         for (i, (x, p)) in picked.iter().zip(picks).enumerate() {
             let Some(name) = name_of(*x) else { continue };
             match by_name.iter_mut().find(|(n, ..)| *n == name) {
@@ -642,3 +642,7 @@ fn spread_sides(read: &Read, path: &[u64], names: &[EdgeName], chosen: &mut [(Op
         }
     }
 }
+
+/// The edges picked of one name: their native indices, the points they were picked at, the side
+/// of the first pick of it.
+type Named = (EdgeName, Vec<usize>, Vec<[f64; 3]>, Side);
