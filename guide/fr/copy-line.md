@@ -91,6 +91,7 @@ de la boîte de la pièce que la souris traverse.
 
 ## Voir aussi
 
+- [Retourner](flip.md) : retourner une pièce en miroir, sur place.
 - [Copier en grille](copy-grid.md) : des copies en lignes et en colonnes.
 - [Répartir](distribute.md) : des copies espacées entre deux points.
 - [Déplacer](move.md) : une copie, ou une rangée, depuis un point choisi.
