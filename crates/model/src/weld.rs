@@ -172,7 +172,7 @@ impl Document {
         compositions.sort_by_key(|(depth, _)| std::cmp::Reverse(*depth));
         for (_, g) in compositions {
             let Some(group) = next.def(g).and_then(|d| d.composition.clone()) else { continue };
-            let (solid, group, inner) = Self::computed_composition(&next.defs, group, &[], &[], solver)?;
+            let (solid, group, inner) = Self::computed_composition(&next.defs, group, &[], solver)?;
             crate::ops::note_refused(&mut next.defs, inner);
             if let Some(d) = next.defs.iter_mut().find(|d| d.id == g) {
                 d.solid = solid;

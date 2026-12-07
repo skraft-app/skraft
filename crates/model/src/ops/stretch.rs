@@ -103,7 +103,7 @@ impl Document {
         let group = crate::BodyComposition { children, ..def.composition.clone().unwrap_or_default() };
         // Its children stretched first (`stretched_def`), each computed on its own: no node
         // inside is computed with it.
-        let (solid, group, _) = Self::computed_composition(&all, group, &[], &[], solver)?;
+        let (solid, group, _) = Self::computed_composition(&all, group, &[], solver)?;
         Ok((BodyDef { solid, composition: Some(group), ..def.clone() }, extra))
     }
 }

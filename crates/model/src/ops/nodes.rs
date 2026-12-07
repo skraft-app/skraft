@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use glam::{DAffine3, DVec3};
-use skraft_kernel::names::{Blend, FaceMap, NodeEdges, NodeOp, NodeRefusal, Section, Side, TreeBody, TreeNode};
+use skraft_kernel::names::{Blend, FaceMap, NodeEdges, NodeOp, NodeRefusal, TreeBody, TreeNode};
 use skraft_kernel::{Job, Solid};
 
 use crate::document::{Body, BodyDef, Document, EntityPath, Id};
@@ -14,47 +14,22 @@ use crate::{Error, Refusal, Result};
 use super::bodies::{composition_sign, tree};
 use super::{Operation, Outcome, Recorder, Scope, Solver};
 
-/// What [`Operation::Blend`] and [`Operation::SetBlend`] ask of a node: its kind, size and
-/// section, its edges nearest `picks`, their `sides`.
-pub(super) struct BlendAsked<'a> {
-    pub blend: Blend,
-    pub size: f64,
-    pub section: Section,
-    pub picks: &'a [DVec3],
-    pub sides: &'a [Side],
-}
-
-impl BlendAsked<'_> {
-    /// A size and a section the kind takes, `sides` one per pick or none.
-    fn sound(&self) -> bool {
-        self.size.is_finite()
-            && self.size > 0.0
-            && self.section.fits(self.blend)
-            && (self.sides.is_empty() || self.sides.len() == self.picks.len())
-    }
-
-    fn op(&self, edges: Vec<NodeEdges>) -> NodeOp {
-        NodeOp::blend_with(self.blend, self.size, self.section, edges)
-    }
-
-    fn picks(&self) -> Vec<[f64; 3]> {
-        self.picks.iter().map(|p| p.to_array()).collect()
-    }
-}
-
 impl Document {
     /// Wraps `bodies` of the part `target` places in a new round or chamfer node ([`Operation::Blend`]).
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn blend(
         &mut self,
         target: &EntityPath,
         bodies: &[Id],
-        asked: BlendAsked<'_>,
+        blend: Blend,
+        size: f64,
+        picks: &[DVec3],
         scope: Scope,
         solver: &mut dyn Solver,
     ) -> Result<Outcome> {
         let (part, _, ids) = self.bodies_of(target, bodies, scope)?;
         let ids = self.editable(part, ids)?;
-        if ids.is_empty() || !asked.sound() {
+        if ids.is_empty() || !(size.is_finite() && size > 0.0) {
             return Err(Error::Invalid(Refusal::NoBodies));
         }
         let p = self.part(part)?;
@@ -63,9 +38,10 @@ impl Document {
         // Negatives alone: a machining rounded, its children the shape it takes away
         // (intersections alone, an intersection rounded).
         let sign = composition_sign(&mut children);
-        let composition =
-            crate::BodyComposition { op: Some(asked.op(Vec::new())), ..crate::BodyComposition::plain(children, BTreeSet::new()) };
-        let (solid, composition, inner) = Self::computed_composition(&defs, composition, &asked.picks(), asked.sides, solver)?;
+        let op = NodeOp::blend_of(blend, size, Vec::new());
+        let composition = crate::BodyComposition { op: Some(op), ..crate::BodyComposition::plain(children, BTreeSet::new()) };
+        let picks: Vec<[f64; 3]> = picks.iter().map(|p| p.to_array()).collect();
+        let (solid, composition, inner) = Self::computed_composition(&defs, composition, &picks, solver)?;
         if let Some(r) = &composition.refused {
             return Err(Error::Blend(r.clone()));
         }
@@ -85,15 +61,18 @@ impl Document {
     }
 
     /// Changes the round or chamfer node `body` ([`Operation::SetBlend`]).
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn set_blend(
         &mut self,
         target: &EntityPath,
         body: Id,
-        asked: BlendAsked<'_>,
+        blend: Blend,
+        size: f64,
+        picks: &[DVec3],
         scope: Scope,
         solver: &mut dyn Solver,
     ) -> Result<Outcome> {
-        if !asked.sound() {
+        if !(size.is_finite() && size > 0.0) {
             return Err(Error::Invalid(Refusal::NotANode));
         }
         let (_, p, _) = self.resolve_part(target)?;
@@ -108,13 +87,15 @@ impl Document {
         let (part, p, _) = self.resolve_part(target)?;
         let defs = p.defs.clone();
         let mut composition = defs.iter().find(|d| d.id == def).and_then(|d| d.composition.clone()).ok_or(Error::NotFound(def))?;
-        // Its edges picked again: their names given again by the kernel, which reads the
-        // sides they had from the ones it is given.
-        let kept = composition.op.as_ref().map(|o| o.edges().to_vec()).unwrap_or_default();
-        let picks = asked.picks();
-        let op = asked.op(kept);
-        composition.op = Some(op);
-        let (solid, composition, inner) = Self::computed_composition(&defs, composition, &picks, asked.sides, solver)?;
+        if let Some(op) = composition.op.as_mut().and_then(|o| o.blend_mut()) {
+            op.kind = blend;
+            op.size = size;
+            if !picks.is_empty() {
+                op.edges.clear();
+            }
+        }
+        let picks: Vec<[f64; 3]> = picks.iter().map(|p| p.to_array()).collect();
+        let (solid, composition, inner) = Self::computed_composition(&defs, composition, &picks, solver)?;
         if let Some(r) = &composition.refused {
             return Err(Error::Blend(r.clone()));
         }
@@ -138,23 +119,24 @@ impl Document {
         };
         let (_, p, _) = self.resolve_container(target)?;
         let (children, node, picks, group) = match op {
-            Operation::Blend { bodies, blend, size, section, picks, sides, .. } => {
+            Operation::Blend { bodies, blend, size, picks, .. } => {
                 let mut children: Vec<Body> = p.bodies.iter().filter(|b| bodies.contains(&b.id)).cloned().collect();
                 // As the operation makes it: negatives alone, a machining rounded (intersections alone, an intersection).
                 composition_sign(&mut children);
-                (children, NodeOp::blend_with(*blend, *size, *section, Vec::new()), (picks, sides), None)
+                (children, NodeOp::blend_of(*blend, *size, Vec::new()), picks, None)
             }
             // A node changed: its children as they are, its edges kept unless picked again —
             // from their result cached, when it holds.
-            Operation::SetBlend { body, blend, size, section, picks, sides, .. } => {
+            Operation::SetBlend { body, blend, size, picks, .. } => {
                 let b = p.body(*body).ok_or(Error::NotFound(*body))?;
                 let g = p.def(b.def).and_then(|d| d.composition.as_ref()).ok_or(Error::Invalid(Refusal::NotANode))?;
-                // Its edges kept: by their names, or (picked again) for the sides they had.
-                let edges = match &g.op {
-                    Some(op) if op.blend().is_some() => op.edges().to_vec(),
-                    _ => return Err(Error::Invalid(Refusal::NotANode)),
+                let edges = match (&g.op, picks.is_empty()) {
+                    (Some(op), _) if op.blend().is_none() => return Err(Error::Invalid(Refusal::NotANode)),
+                    (Some(op), true) => op.edges().to_vec(),
+                    (Some(_), false) => Vec::new(),
+                    (None, _) => return Err(Error::Invalid(Refusal::NotANode)),
                 };
-                (g.children.clone(), NodeOp::blend_with(*blend, *size, *section, edges), (picks, sides), Some(g))
+                (g.children.clone(), NodeOp::blend_of(*blend, *size, edges), picks, Some(g))
             }
             _ => return Err(Error::Invalid(Refusal::NotANode)),
         };
@@ -171,9 +153,8 @@ impl Document {
             None => (children, leaves),
         };
         let mut recorder = Recorder::default();
-        let (picks, sides) = picks;
         let picks: Vec<[f64; 3]> = picks.iter().map(|p| p.to_array()).collect();
-        recorder.node(&leaves, &children, &node, &picks, sides)?;
+        recorder.node(&leaves, &children, &node, &picks)?;
         Ok(recorder.job)
     }
 
@@ -193,7 +174,7 @@ impl Document {
         }
         let (task, task_leaves, _) = node_input(g, &tree, &leaves);
         let mut recorder = Recorder::default();
-        recorder.node(&task_leaves, &task, &op.clone().with_edges(Vec::new()), &[], &[])?;
+        recorder.node(&task_leaves, &task, &op.clone().with_edges(Vec::new()), &[])?;
         Ok(NodeRaw::Ask(RawAsk { tree, leaves, job: recorder.job }))
     }
 }

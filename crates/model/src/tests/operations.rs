@@ -225,16 +225,7 @@ fn samples() -> Vec<Sample> {
         |h| {
             let (target, _, blank, drill) = drilled(h);
             let node = h.apply(round(target.clone(), vec![blank, drill], 3.0)).unwrap().bodies[0];
-            Operation::SetBlend {
-                target,
-                body: node,
-                blend: kernel::names::Blend::Round,
-                size: 5.0,
-                section: Default::default(),
-                picks: vec![],
-                sides: Vec::new(),
-                scope: Scope::All,
-            }
+            Operation::SetBlend { target, body: node, blend: kernel::names::Blend::Round, size: 5.0, picks: vec![], scope: Scope::All }
         },
         // A component's behaviour and source, the document's settings.
         |h| {
@@ -577,16 +568,7 @@ fn template(h: &mut History) -> Arc<Document> {
 /// A round of `size` on the front top edge of [`drilled`]'s board.
 fn round(target: EntityPath, bodies: Vec<Id>, size: f64) -> Operation {
     let blend = kernel::names::Blend::Round;
-    Operation::Blend {
-        target,
-        bodies,
-        blend,
-        size,
-        section: Default::default(),
-        picks: vec![DVec3::new(100.0, 0.0, 18.0)],
-        sides: Vec::new(),
-        scope: Scope::All,
-    }
+    Operation::Blend { target, bodies, blend, size, picks: vec![DVec3::new(100.0, 0.0, 18.0)], scope: Scope::All }
 }
 
 /// A new item of the catalog.

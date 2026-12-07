@@ -33,10 +33,7 @@ fn blended(l: f64, w: f64, t: f64, blend: Blend, size: f64, picks: Vec<[f64; 3]>
     let b = board(l, w, t);
     let solid = Arc::new(b.build().unwrap());
     let op = NodeOp::blend_of(blend, size, Vec::new());
-    let job = Job {
-        inputs: vec![solid],
-        tasks: vec![Task::Node { children: vec![leaf(1, DVec3::ZERO, 0, Some(b))], op, picks, sides: Vec::new() }],
-    };
+    let job = Job { inputs: vec![solid], tasks: vec![Task::Node { children: vec![leaf(1, DVec3::ZERO, 0, Some(b))], op, picks }] };
     match run(&job).unwrap().pop() {
         Some(Output::Node { solid, edges, refusal: None, failed, .. }) if failed.is_empty() => (solid, edges),
         o => panic!("the node: {o:?}"),
@@ -272,7 +269,7 @@ fn a_node_over_a_rounded_board_notched() {
     };
     let op = NodeOp::blend_of(Blend::Round, 2.0, Vec::new());
     let picks = vec![[40.0, 0.0, 10.0], [60.0, 0.0, 10.0]];
-    let job = Job { inputs: vec![solid, notch], tasks: vec![Task::Node { children: vec![notched], op, picks, sides: Vec::new() }] };
+    let job = Job { inputs: vec![solid, notch], tasks: vec![Task::Node { children: vec![notched], op, picks }] };
     match run(&job).unwrap().pop() {
         Some(Output::Node { solid, refusal: None, failed, edges, .. }) if failed.is_empty() => {
             assert_eq!(edges.len(), 2, "{edges:?}");
@@ -310,7 +307,7 @@ fn a_round_over_the_edge_where_a_notch_meets_the_round() {
     let s = std::f64::consts::FRAC_1_SQRT_2 * R;
     let picks = vec![[40.0, R - s, 20.0 - R + s]];
     let op = NodeOp::blend_of(Blend::Round, 1.0, Vec::new());
-    let job = Job { inputs: vec![solid, notch], tasks: vec![Task::Node { children: vec![notched], op, picks, sides: Vec::new() }] };
+    let job = Job { inputs: vec![solid, notch], tasks: vec![Task::Node { children: vec![notched], op, picks }] };
     match run(&job).unwrap().pop() {
         Some(Output::Node { solid, refusal: None, failed, edges, .. }) if failed.is_empty() => {
             assert!(!edges.is_empty());
@@ -332,7 +329,7 @@ fn a_rounded_board_whose_board_is_stretched_keeps_its_rounds() {
     let op = NodeOp::blend_of(Blend::Round, R, names.clone());
     let job = Job {
         inputs: vec![solid],
-        tasks: vec![Task::Node { children: vec![leaf(1, DVec3::ZERO, 0, Some(longer))], op, picks: Vec::new(), sides: Vec::new() }],
+        tasks: vec![Task::Node { children: vec![leaf(1, DVec3::ZERO, 0, Some(longer))], op, picks: Vec::new() }],
     };
     match run(&job).unwrap().pop() {
         Some(Output::Node { solid, refusal: None, failed, edges, .. }) if failed.is_empty() => {

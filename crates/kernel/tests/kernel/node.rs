@@ -28,7 +28,7 @@ struct Ran {
 }
 
 fn node(inputs: Vec<Arc<Solid>>, children: Vec<TreeBody>, op: NodeOp, picks: Vec<[f64; 3]>) -> Ran {
-    let job = Job { inputs, tasks: vec![Task::Node { children, op, picks, sides: Vec::new() }] };
+    let job = Job { inputs, tasks: vec![Task::Node { children, op, picks }] };
     match run(&job).unwrap().pop() {
         Some(Output::Node { solid, edges, failed, refusal, .. }) => Ran { solid, edges, failed, refusal },
         o => panic!("{o:?}"),
@@ -458,7 +458,7 @@ fn a_node_inside_refused_says_why() {
     };
     let job = Job {
         inputs: vec![solid],
-        tasks: vec![Task::Node { children: vec![inner], op: round(0.3, Vec::new()), picks: vec![[30.0, 1.0, 10.0]], sides: Vec::new() }],
+        tasks: vec![Task::Node { children: vec![inner], op: round(0.3, Vec::new()), picks: vec![[30.0, 1.0, 10.0]] }],
     };
     match run(&job).unwrap().pop() {
         Some(Output::Node { refusal, inner, .. }) => {
@@ -481,7 +481,7 @@ fn blended_board(
     let children = vec![leaf(1, false, DVec3::ZERO, 0, Some(b))];
     let job = Job {
         inputs: vec![solid.clone()],
-        tasks: vec![Task::Node { children: children.clone(), op: NodeOp::blend_of(blend, size, Vec::new()), picks, sides: Vec::new() }],
+        tasks: vec![Task::Node { children: children.clone(), op: NodeOp::blend_of(blend, size, Vec::new()), picks }],
     };
     match run(&job).unwrap().pop() {
         Some(Output::Node { solid: s, edges, failed, refusal, faces, .. }) => {

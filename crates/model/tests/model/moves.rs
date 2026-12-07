@@ -40,16 +40,7 @@ fn drill(h: &mut History, target: &EntityPath, x: f64) -> Id {
 
 /// A round of `size` on the edge nearest `at`, wrapping `bodies` of `target`.
 fn round(h: &mut History, target: &EntityPath, bodies: Vec<Id>, size: f64, at: DVec3) -> Id {
-    let op = Operation::Blend {
-        target: target.clone(),
-        bodies,
-        blend: Blend::Round,
-        size,
-        section: Default::default(),
-        picks: vec![at],
-        sides: Vec::new(),
-        scope: Scope::All,
-    };
+    let op = Operation::Blend { target: target.clone(), bodies, blend: Blend::Round, size, picks: vec![at], scope: Scope::All };
     h.apply(op).unwrap().bodies[0]
 }
 

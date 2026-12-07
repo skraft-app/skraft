@@ -68,58 +68,6 @@ pub struct NodeEdges {
     pub name: EdgeName,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub near: Vec<[f64; 3]>,
-    /// Which of the name's two faces (`name.faces[first]`) a chamfer's first distance runs
-    /// along: the side the user chose, kept whatever the section (none: the first).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub first: Option<u8>,
-}
-
-/// The side of an edge picked by the tool: the face its first distance runs along
-/// (docs/tools/rounds.md#the-section). `facing`, the outward normal of the face the cursor was
-/// on: of the edge's two faces, the one facing that way most — a point would name neither when
-/// the cursor is on the edge itself; none, the side its name had, or the one of an edge picked
-/// next to it. `flip` then takes the other.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
-pub struct Side {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub facing: Option<[f64; 3]>,
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub flip: bool,
-}
-
-/// A blend's section beyond its kind and size (docs/tools/rounds.md#the-section).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Section {
-    /// A circular round; a chamfer at equal distances.
-    #[default]
-    Plain,
-    /// A chamfer: the size along its first face, this distance along the other.
-    Distances(f64),
-    /// A chamfer: the size along its first face, at this angle to it (radians, 0 to π).
-    Angle(f64),
-}
-
-impl Section {
-    pub fn is_plain(&self) -> bool {
-        *self == Section::Plain
-    }
-
-    /// Is it one `kind` takes (a round's section on a round, a chamfer's on a chamfer), its
-    /// value sound?
-    pub fn fits(&self, kind: Blend) -> bool {
-        match (self, kind) {
-            (Section::Plain, _) => true,
-            (Section::Distances(d), Blend::Chamfer) => d.is_finite() && *d > 0.0,
-            (Section::Angle(a), Blend::Chamfer) => a.is_finite() && *a > 0.0 && *a < std::f64::consts::PI,
-            _ => false,
-        }
-    }
-
-    /// Does it measure its edges from a side (a chamfer not at equal distances)?
-    pub fn sided(&self) -> bool {
-        matches!(self, Section::Distances(_) | Section::Angle(_))
-    }
 }
 
 /// A blend's kind.
@@ -147,20 +95,13 @@ pub enum NodeOp {
 pub struct BlendOp {
     pub kind: Blend,
     pub size: f64,
-    #[serde(default, skip_serializing_if = "Section::is_plain")]
-    pub section: Section,
     pub edges: Vec<NodeEdges>,
 }
 
 impl NodeOp {
     /// A round or a chamfer of `size` taking `edges`.
     pub fn blend_of(kind: Blend, size: f64, edges: Vec<NodeEdges>) -> NodeOp {
-        NodeOp::Blend(BlendOp { kind, size, section: Section::Plain, edges })
-    }
-
-    /// The same, of `section`.
-    pub fn blend_with(kind: Blend, size: f64, section: Section, edges: Vec<NodeEdges>) -> NodeOp {
-        NodeOp::Blend(BlendOp { kind, size, section, edges })
+        NodeOp::Blend(BlendOp { kind, size, edges })
     }
 
     /// Its blend, when it is one.

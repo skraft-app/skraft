@@ -244,7 +244,7 @@ impl Document {
             let def = *chain.last().expect("a group path is not empty");
             let Some(group) = p.def(def).and_then(|d| d.composition.clone()) else { continue };
             let defs = p.defs.clone();
-            let (solid, group, inner) = Self::computed_composition(&defs, group, &[], &[], solver)?;
+            let (solid, group, inner) = Self::computed_composition(&defs, group, &[], solver)?;
             let p = self.part_mut(part)?;
             note_refused(&mut p.defs, inner);
             if let Some(d) = p.defs.iter_mut().find(|d| d.id == def) {
