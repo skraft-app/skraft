@@ -68,7 +68,8 @@ l'autre.
 
 - Retourner ne change que la place de la pièce, jamais sa définition : ses autres exemplaires
   ne bougent pas.
-- Une pièce retournée reste la même pièce : la liste de pièces la compte avec les autres.
+- Une pièce retournée est en miroir : la [liste des pièces](parts.md) la compte sur une ligne à
+  part, sauf si elle est cochée « Symétrique ».
 - Pour une copie en miroir, l'original restant en place, c'est l'option « Symétrie » de
   [Copier en ligne](copy-line.md).
 - En « Exemplaire », avec plusieurs pièces, les lignes de construction sélectionnées ne bougent

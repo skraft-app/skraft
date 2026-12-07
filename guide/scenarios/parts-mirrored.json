@@ -1,0 +1,20 @@
+{
+  "summary": "A cabinet's side and its mirrored copy: two rows in the « Liste des pièces », the second marked (guide/fr/parts.md).",
+  "steps": [
+    { "note": "A side: 18 thick, 400 deep, 600 high.",
+      "call": "tool.input", "params": { "inputs": [{ "tool": "cuboid" }, { "click": { "at": [0, 0, 0] } }, { "vcb": "18;400" }, { "vcb": "600" }, { "tool": "select" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "note": "Its mirrored copy along red, 500 edge to edge: the other side.",
+      "call": "tool.input", "params": { "inputs": [{ "click": { "at": [9, 200, 600] } }, { "tool": "copy_line" }, { "option": { "key": "mirror", "value": { "toggle": true } } },
+        { "option": { "key": "measure", "value": { "choice": "outside" } } }, { "key": { "name": "right" } }, { "hover": { "at": [500, 200, 300] } }, { "vcb": "500" },
+        { "option": { "key": "mirror", "value": { "toggle": false } } }, { "tool": "select" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "call": "model.geometry", "params": { "volume": false },
+      "expect": { "/total": 2, "/parts/1/bounds/world/min": [482, 0, 0], "/parts/1/bounds/world/max": [500, 400, 600] } },
+    { "call": "context.select", "params": { "ids": [] } },
+    { "call": "ui.click", "params": { "where": { "handle": "ribbon_workspace" } }, "window": true },
+    { "call": "ui.click", "params": { "where": { "handle": "ribbon_workspace:parts" } }, "window": true },
+    { "call": "app.wait", "params": { "idle": true }, "window": true },
+    { "shot": "parts-09-mirrored", "around": "parts_list_block:0" }
+  ]
+}
