@@ -655,6 +655,12 @@ impl Operation {
         match self {
             Operation::AddPrimitive { .. } | Operation::DrawPrimitive { .. } => t!("operation.add_part"),
             Operation::ChangeAxes { .. } => t!("operation.change_axes"),
+            // A placement turned over (docs/tools/flip.md).
+            Operation::Transform { transform, .. } | Operation::TransformBodies { transform, .. }
+                if transform.matrix3.determinant() < 0.0 =>
+            {
+                t!("operation.flip")
+            }
             Operation::Transform { .. } => t!("operation.transform"),
             Operation::Duplicate { .. } => t!("operation.duplicate"),
             Operation::Array { .. } => t!("operation.array"),

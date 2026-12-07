@@ -47,6 +47,7 @@ fn deep_scope(editor: &Editor) -> bool {
             ToolKind::Select
                 | ToolKind::Move
                 | ToolKind::Rotate
+                | ToolKind::Flip
                 | ToolKind::Erase
                 | ToolKind::Paint
                 | ToolKind::CopyLine

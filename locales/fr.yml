@@ -1950,6 +1950,31 @@ tool:
       entity_tip: "Copier le long des axes de la pièce ou du module (ceux du contexte pour plusieurs exemplaires)"
       mirror: "Symétrie"
       mirror_tip: "Une seule copie, symétrique de l'original (%{copy_key} : basculer)"
+  # Flip (docs/tools/flip.md): occurrences turned over in place, OpenCutList's SmartAxes « Retourner ».
+  flip:
+    name: "Retourner"
+    hint:
+      pick: "Cliquer une pièce ou un module pour le retourner, ou cliquer pour retourner la sélection · flèches : changer de direction · Maj : sélection multiple · Glisser : rectangle (→ contenu, ← touché)"
+    option:
+      direction: "Direction"
+      direction_tip: "L'axe perpendiculaire au plan de symétrie, qui passe par le centre"
+      x: "Rouge"
+      x_tip: "Retourner le long de l'axe rouge (flèche droite)"
+      y: "Vert"
+      y_tip: "Retourner le long de l'axe vert (flèche gauche)"
+      z: "Bleu"
+      z_tip: "Retourner le long de l'axe bleu (flèche haut)"
+      length: "Lo"
+      length_tip: "Retourner la pièce dans sa longueur (flèche droite)"
+      width: "La"
+      width_tip: "Retourner la pièce dans sa largeur (flèche gauche)"
+      thickness: "Ép"
+      thickness_tip: "Retourner la pièce dans son épaisseur (flèche haut)"
+      axes: "Axes"
+      axes_tip: "Les axes le long desquels retourner"
+      active_tip: "Retourner le long des axes du modèle"
+      context_tip: "Retourner le long des axes du module contenant la sélection (ceux de la pièce ouverte pour ses corps)"
+      entity_tip: "Retourner chaque exemplaire le long de ses propres axes, sur place"
   copy_line:
     name: "Copier en ligne"
     hint:
@@ -2067,6 +2092,8 @@ operation:
   ungroup: "$t(common.ungroup)"
   add_guide: "Guide"
   transform: "$t(common.move)"
+  # A placement turned over (docs/tools/flip.md).
+  flip: "Retourner"
   duplicate: "$t(common.copy)"
   array: "Réseau"
   # Copy along a line or a grid (docs/tools/copy-array.md).

@@ -703,7 +703,11 @@ impl Editor {
         // clutter — and leave behind, unstretched, while it previews.
         let box_at = if matches!(
             self.tool_kind(),
-            tools::ToolKind::Stretch | tools::ToolKind::CopyLine | tools::ToolKind::CopyGrid | tools::ToolKind::Distribute
+            tools::ToolKind::Stretch
+                | tools::ToolKind::CopyLine
+                | tools::ToolKind::CopyGrid
+                | tools::ToolKind::Distribute
+                | tools::ToolKind::Flip
         ) || preview.away
             || left_out.selection
         {

@@ -184,6 +184,7 @@ pub const COMMANDS: &[Command] = &[
     c("tool.turn", || t!("tool.turn.name"), M::Tools, Some("L")),
     c("tool.move", || t!("tool.move.name"), M::Tools, Some("M")),
     c("tool.rotate", || t!("tool.rotate.name"), M::Tools, Some("Q")),
+    c("tool.flip", || t!("tool.flip.name"), M::Tools, None),
     c("tool.copy_line", || t!("tool.copy_line.name"), M::Tools, None),
     c("tool.copy_grid", || t!("tool.copy_grid.name"), M::Tools, None),
     c("tool.distribute", || t!("tool.distribute.name"), M::Tools, None),

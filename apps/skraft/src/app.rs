@@ -239,6 +239,7 @@ pub(crate) fn tool_of(id: &str) -> Option<ToolKind> {
         "tool.turn" => ToolKind::Turn,
         "tool.move" => ToolKind::Move,
         "tool.rotate" => ToolKind::Rotate,
+        "tool.flip" => ToolKind::Flip,
         "tool.paint" => ToolKind::Paint,
         "tool.sample" => ToolKind::Sample,
         "tool.section" => ToolKind::Section,
