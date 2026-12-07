@@ -440,7 +440,7 @@ impl Dialog {
 
 /// A field's look in the box, published as `component_box:<handle>`.
 fn field_look(width: f32, bad: bool, handle: &str, align: egui::Align2, hint: Option<&'static str>) -> FieldLook<'static> {
-    FieldLook { hint, tip: None, width, align, lit: false, bad, addon: None, unit: "", handle: Some(format!("{ID}:{handle}")) }
+    FieldLook { hint, tip: None, width, align, lit: false, bad, addon: None, unit: "", handle: Some(format!("{ID}:{handle}")), reset: None }
 }
 
 /// Where it comes from: made, bought or there already (docs/ui/parts-list.md#rows).

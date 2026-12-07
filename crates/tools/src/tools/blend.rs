@@ -93,6 +93,17 @@ pub const ANGLE_OPTION: &str = "angle";
 const SECOND: f64 = 4.0;
 const ANGLE_DEGREES: f64 = 30.0;
 
+/// What a round's or a chamfer's length or angle option `key` starts with (mm, degrees): the
+/// size, a chamfer's second distance and angle. The entity info's fields put them back too.
+pub fn option_default(key: &str) -> Option<f64> {
+    match key {
+        SIZE_OPTION => Some(SIZE),
+        SECOND_OPTION => Some(SECOND),
+        ANGLE_OPTION => Some(ANGLE_DEGREES),
+        _ => None,
+    }
+}
+
 /// The choice's value of a chamfer's `section`.
 fn section_value(section: Section) -> &'static str {
     match section {
@@ -474,6 +485,10 @@ impl BlendTool {
 }
 
 impl Tool for BlendTool {
+    fn option_default(&self, key: &str) -> Option<f64> {
+        option_default(key)
+    }
+
     fn kind(&self) -> ToolKind {
         match self.blend {
             Blend::Round => ToolKind::Round,

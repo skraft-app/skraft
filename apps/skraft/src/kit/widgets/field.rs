@@ -36,6 +36,9 @@ pub(crate) struct FieldLook<'a> {
     pub(crate) unit: &'a str,
     /// Its name among the named handles (docs/control-protocol.md), if published.
     pub(crate) handle: Option<String>,
+    /// A number's: the text its « × » puts back, its default (else `0`); none, a text's: the
+    /// « × » empties it to type in.
+    pub(crate) reset: Option<&'a str>,
 }
 
 /// How a [`framed_field`] looks and applies.
@@ -59,6 +62,9 @@ pub(crate) struct Field<'a> {
     pub(crate) empty_applies: bool,
     /// Its name among the named handles (docs/control-protocol.md), if published.
     pub(crate) handle: Option<String>,
+    /// A number's: the text its « × » applies at once, its default (else `0`); none, a text's:
+    /// the « × » empties it to type in.
+    pub(crate) reset: Option<&'a str>,
 }
 
 /// The outline of a [`framed_field`] (and of a [`material_choice`]): the border's colour at rest,
@@ -86,9 +92,10 @@ pub(crate) fn focus_ring(ui: &egui::Ui, r: &egui::Response, rect: egui::Rect, ra
 }
 
 /// The one text field of the interface, as it is drawn: a [`TextInput`] — its outline telling
-/// its state, an add-on on its left, a « × » emptying it on its right while it is not empty
-/// (OpenCutList's reset button) —, `text` in the egui field `field_id` between them. Its
-/// response, and whether its « × » was clicked (the text then emptied by the caller).
+/// its state, an add-on on its left, a « × » on its right while it is not empty (OpenCutList's
+/// reset button: a number's puts back its default, a text's empties it) —, `text` in the egui
+/// field `field_id` between them. Its response, and whether its « × » was clicked (what it does,
+/// the caller's).
 fn draw_field(ui: &mut egui::Ui, field_id: egui::Id, text: &mut String, f: FieldLook) -> (egui::Response, bool) {
     draw_field_as(ui, field_id, text, f, Kind::Line)
 }
@@ -200,10 +207,18 @@ pub(crate) fn framed_field(ui: &mut egui::Ui, id: egui::Id, shown: &str, exact: 
         addon: f.addon,
         unit: "",
         handle: f.handle,
+        reset: f.reset,
     };
     let (r, cleared) = draw_field(ui, field_id, &mut text, look);
-    // Its « × »: emptied and typed in, the value kept until something is applied. Focused at the
-    // next frame (above); focused already, emptied at once.
+    // A number's « × »: its default applied at once (nothing when it is the value already).
+    if cleared && let Some(reset) = f.reset {
+        ui.data_mut(|d| d.remove::<String>(id));
+        ui.memory_mut(|m| m.surrender_focus(field_id));
+        let reset = reset.trim();
+        return (reset != exact && reset != shown).then(|| reset.to_owned());
+    }
+    // A text's « × »: emptied and typed in, the value kept until something is applied. Focused
+    // at the next frame (above); focused already, emptied at once.
     if cleared {
         text.clear();
         ui.data_mut(|d| d.insert_temp(emptied, true));
@@ -239,8 +254,12 @@ pub(crate) fn framed_field(ui: &mut egui::Ui, id: egui::Id, shown: &str, exact: 
 /// look, `text` changed at each keystroke, in the egui field `id`. Focused, all of it is selected
 /// to be typed over. Enter and Esc are the box's.
 pub(crate) fn live_field(ui: &mut egui::Ui, id: egui::Id, text: &mut String, look: FieldLook) -> egui::Response {
+    let reset = look.reset;
     let (r, cleared) = draw_field(ui, id, text, look);
-    if cleared {
+    // A number's « × »: its default back; a text's: emptied to type in.
+    if cleared && let Some(reset) = reset {
+        *text = reset.to_owned();
+    } else if cleared {
         text.clear();
         ui.memory_mut(|m| m.request_focus(id));
     } else if r.gained_focus() {
@@ -322,6 +341,11 @@ mod clear_tests {
 
     /// One frame of a length field showing `shown`, the events given; what it applied.
     fn frame(ctx: &egui::Context, events: Vec<egui::Event>, shown: &str) -> (Option<String>, String, bool) {
+        frame_reset(ctx, events, shown, None)
+    }
+
+    /// [`frame`], its « × » putting `reset` back (a number's).
+    fn frame_reset(ctx: &egui::Context, events: Vec<egui::Event>, shown: &str, reset: Option<&str>) -> (Option<String>, String, bool) {
         let input = egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 100.0))),
             events,
@@ -341,6 +365,7 @@ mod clear_tests {
                 blur_applies: false,
                 empty_applies: false,
                 handle: Some("option:t".into()),
+                reset,
             };
             out = framed_field(ui, id, shown, shown, f);
         })
@@ -389,5 +414,30 @@ mod clear_tests {
         click(&ctx, field, "20");
         let steps = click(&ctx, cross, "20");
         assert_eq!(steps.last().unwrap(), &(None, String::new(), true), "{steps:?}");
+    }
+
+    #[test]
+    fn a_number_s_cross_puts_its_default_back() {
+        handles::set_enabled(true);
+        let ctx = egui::Context::default();
+        let run = |events| frame_reset(&ctx, events, "20", Some("2"));
+        run(vec![]);
+        run(vec![]);
+        let cross = handles::find("option:t:clear").expect("the cross drawn").rect.center();
+        let press = |pressed| egui::Event::PointerButton {
+            pos: cross,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: Default::default(),
+        };
+        run(vec![egui::Event::PointerMoved(cross)]);
+        run(vec![press(true)]);
+        // Applied at once, not focused.
+        assert_eq!(run(vec![press(false)]), (Some("2".into()), String::new(), false));
+        // At its default already: shown still, applying nothing.
+        let at = |events| frame_reset(&ctx, events, "2", Some("2"));
+        at(vec![]);
+        at(vec![press(true)]);
+        assert_eq!(at(vec![press(false)]).0, None);
     }
 }

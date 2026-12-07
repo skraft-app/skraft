@@ -21,6 +21,7 @@ fn name_field(ui: &mut egui::Ui, key: (Id, u8), current: &str, width: f32, empty
         blur_applies: true,
         empty_applies: empty,
         handle: None,
+        reset: None,
     };
     // The ui's id: the caller's, salted by its document, keeps fields of documents apart.
     let id = ui.make_persistent_id(("info_field", key));
@@ -271,6 +272,8 @@ pub fn info(ui: &mut egui::Ui, editor: &Editor, name: &str, actions: &mut Vec<Ac
                 // edited to the micron.
                 let mut t = o.transform.translation;
                 let before = t;
+                // Their « × »: back to 0.
+                let zero = format!("{}{}", units.exact_number(0.0), units.suffix());
                 ui.vertical(|ui| {
                     let axes = [skraft_theme::AXIS_X, skraft_theme::AXIS_Y, skraft_theme::AXIS_Z];
                     for (k, (v, axis)) in [&mut t.x, &mut t.y, &mut t.z].into_iter().zip(axes).enumerate() {
@@ -288,6 +291,7 @@ pub fn info(ui: &mut egui::Ui, editor: &Editor, name: &str, actions: &mut Vec<Ac
                             blur_applies: true,
                             empty_applies: false,
                             handle: None,
+                            reset: Some(&zero),
                         };
                         let id = ui.make_persistent_id(("info_position", o.id, k));
                         if let Some(text) = framed_field(ui, id, &shown, &exact, f)
@@ -575,7 +579,12 @@ fn body_info(ui: &mut egui::Ui, editor: &Editor, part: Id, p: &skraft_model::Par
                 (Blend::Chamfer, Section::Distances(_)) => t!("tool.chamfer.option.first"),
                 (Blend::Chamfer, _) => t!("tool.chamfer.vcb"),
             };
-            let number_field = |ui: &mut egui::Ui, key: &str, shown: &str, exact: &str| {
+            // Each field's « × » puts back what the tool starts with.
+            let length_default = |key| {
+                let v = skraft_tools::tools::blend_option_default(key).unwrap_or(0.0);
+                format!("{}{}", units.exact_number(v), units.suffix())
+            };
+            let number_field = |ui: &mut egui::Ui, key: &str, shown: &str, exact: &str, reset: &str| {
                 let f = Field {
                     hint: None,
                     tip: None,
@@ -586,6 +595,7 @@ fn body_info(ui: &mut egui::Ui, editor: &Editor, part: Id, p: &skraft_model::Par
                     blur_applies: true,
                     empty_applies: false,
                     handle: Some(format!("info:{key}")),
+                    reset: Some(reset),
                 };
                 let id = ui.make_persistent_id((key.to_owned(), b.id));
                 ui.vertical(|ui| framed_field(ui, id, shown, exact, f)).inner
@@ -631,7 +641,7 @@ fn body_info(ui: &mut egui::Ui, editor: &Editor, part: Id, p: &skraft_model::Par
             field_label(ui, label);
             let shown = units.format(op.size);
             let exact = format!("{}{}", units.exact_number(op.size), units.suffix());
-            if let Some(text) = number_field(ui, "blend_size", &shown, &exact)
+            if let Some(text) = number_field(ui, "blend_size", &shown, &exact, &length_default(skraft_tools::tools::SIZE_OPTION))
                 && let Ok(size) = measure::length(&text, units, op.size)
                 && size > 0.0
                 && let Some(a) = set(size, op.section)
@@ -644,7 +654,8 @@ fn body_info(ui: &mut egui::Ui, editor: &Editor, part: Id, p: &skraft_model::Par
                     field_label(ui, t!("tool.chamfer.option.second"));
                     let shown = units.format(d);
                     let exact = format!("{}{}", units.exact_number(d), units.suffix());
-                    if let Some(text) = number_field(ui, "blend_second", &shown, &exact)
+                    if let Some(text) =
+                        number_field(ui, "blend_second", &shown, &exact, &length_default(skraft_tools::tools::SECOND_OPTION))
                         && let Ok(d) = measure::length(&text, units, d)
                         && d > 0.0
                         && let Some(a) = set(op.size, Section::Distances(d))
@@ -657,7 +668,8 @@ fn body_info(ui: &mut egui::Ui, editor: &Editor, part: Id, p: &skraft_model::Par
                     field_label(ui, t!("tool.chamfer.option.angle"));
                     let shown = skraft_tools::vcb::format_angle(a);
                     let exact = skraft_i18n::number(&format!("{}°", a.to_degrees()));
-                    if let Some(text) = number_field(ui, "blend_angle", &shown, &exact)
+                    let d = skraft_tools::tools::blend_option_default(skraft_tools::tools::ANGLE_OPTION).unwrap_or(0.0);
+                    if let Some(text) = number_field(ui, "blend_angle", &shown, &exact, &skraft_i18n::number(&format!("{d}°")))
                         && let Ok(d) = measure::angle(&text, a.to_degrees())
                         && d > 0.0
                         && d < 180.0
@@ -685,6 +697,7 @@ fn body_info(ui: &mut egui::Ui, editor: &Editor, part: Id, p: &skraft_model::Par
             let c = r.clearance;
             let rows =
                 [("around", t!("panel.entity_info.imprint_around"), c.around), ("deep", t!("panel.entity_info.imprint_deep"), c.deep)];
+            let zero = format!("{}{}", units.exact_number(0.0), units.suffix());
             for (key, label, value) in rows {
                 field_label(ui, label);
                 let shown = units.format(value);
@@ -699,6 +712,7 @@ fn body_info(ui: &mut egui::Ui, editor: &Editor, part: Id, p: &skraft_model::Par
                     blur_applies: true,
                     empty_applies: false,
                     handle: Some(format!("info:imprint_{key}")),
+                    reset: Some(&zero),
                 };
                 let id = ui.make_persistent_id(("info_imprint", key, b.id));
                 if let Some(text) = ui.vertical(|ui| framed_field(ui, id, &shown, &exact, f)).inner

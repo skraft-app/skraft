@@ -661,6 +661,11 @@ impl Editor {
     }
 
     /// Does the option bar show the active tool's choices as drop-down lists?
+    /// What the tool's option `key` starts with: its field's « × » puts it back (none: 0).
+    pub fn tool_option_default(&self, key: &str) -> f64 {
+        self.tool.option_default(key).unwrap_or(0.0)
+    }
+
     pub fn tool_lists_choices(&self) -> bool {
         self.tool.lists_choices()
     }

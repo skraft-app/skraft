@@ -97,6 +97,7 @@ fn text_input(ui: &mut egui::Ui, id: egui::Id, current: &str, width: f32) -> Opt
         blur_applies: true,
         empty_applies: true,
         handle: None,
+        reset: None,
     };
     ui.vertical(|ui| framed_field(ui, id, current, current, field)).inner
 }
@@ -200,6 +201,8 @@ fn value_editor(
                 blur_applies: true,
                 empty_applies: false,
                 handle: None,
+                // A number's « × »: back to 0.
+                reset: numeric.then_some("0"),
             };
             let text = ui.vertical(|ui| framed_field(ui, id, &shown, &exact, field)).inner?;
             Value::typed(kind, &text, units, value)
@@ -320,6 +323,7 @@ pub fn definitions(ui: &mut egui::Ui, doc: &Document, actions: &mut Vec<Action>)
                         blur_applies: true,
                         empty_applies: false,
                         handle: None,
+                        reset: None,
                     };
                     if let Some(text) = ui.vertical(|ui| framed_field(ui, id, &shown, &shown, f)).inner {
                         let mut choices: Vec<String> = Vec::new();

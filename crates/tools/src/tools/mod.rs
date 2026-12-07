@@ -27,7 +27,7 @@ mod select;
 mod shapes;
 mod stretch;
 
-pub use blend::{BlendPreview, BlendTool};
+pub use blend::{ANGLE_OPTION, BlendPreview, BlendTool, SECOND_OPTION, SIZE_OPTION, option_default as blend_option_default};
 pub use boolean::BooleanTool;
 pub use capture::{CaptureFrame, CaptureRequest, CaptureTool};
 pub use copy_grid::CopyGridTool;
@@ -1535,6 +1535,11 @@ pub trait Tool {
     /// the selection go too, the tool picking again (docs/tools/selection.md).
     fn dropped(&self) -> bool {
         false
+    }
+    /// The value its length or angle option `key` starts with, which the field's « × » puts back
+    /// (none: 0, docs/ui/interface.md#widgets).
+    fn option_default(&self, _key: &str) -> Option<f64> {
+        None
     }
     /// Does the bar show its choices as drop-down lists rather than segmented (« Capturer »'s:
     /// its values are many and long, docs/ui/capture.md)?
