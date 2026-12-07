@@ -25,6 +25,56 @@ pub struct Dimension {
     /// Its text height (paper millimetres); none: the drawing's (`Drawing::dim_text`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text: Option<f64>,
+    /// Where a linear one's text goes along its line; automatic: between its arrows when it
+    /// fits there, else after them.
+    #[serde(default, skip_serializing_if = "DimPlace::is_auto")]
+    pub place: DimPlace,
+    /// Which way a linear one's arrows point; automatic: inside when they fit there.
+    #[serde(default, skip_serializing_if = "DimArrows::is_auto")]
+    pub arrows: DimArrows,
+}
+
+impl Dimension {
+    /// A dimension of its drawing's text, its text and arrows placed automatically.
+    pub fn new(view: Id, kind: DimKind) -> Dimension {
+        Dimension { view, kind, text: None, place: DimPlace::Auto, arrows: DimArrows::Auto }
+    }
+}
+
+/// Where a linear dimension's text goes along its line, in the text's reading direction.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DimPlace {
+    #[default]
+    Auto,
+    /// Before its line, on the line extended.
+    Before,
+    Middle,
+    /// After its line, on the line extended.
+    After,
+}
+
+impl DimPlace {
+    pub fn is_auto(&self) -> bool {
+        *self == DimPlace::Auto
+    }
+}
+
+/// Which way a linear dimension's arrows point: inside its extension lines, or outside them
+/// pointing in, the line extended past them.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DimArrows {
+    #[default]
+    Auto,
+    Inside,
+    Outside,
+}
+
+impl DimArrows {
+    pub fn is_auto(&self) -> bool {
+        *self == DimArrows::Auto
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

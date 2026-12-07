@@ -221,7 +221,7 @@ pub(super) fn dimension_of(
         }
         _ => return None,
     };
-    Some(Dimension { view: *view, kind, text: None })
+    Some(Dimension::new(*view, kind))
 }
 
 /// How many picks a dimension's tool takes before its last click places it.

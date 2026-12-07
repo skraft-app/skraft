@@ -881,7 +881,7 @@ fn moved_element(kind: &ElementKind, offset: DVec2) -> ElementKind {
                 DimKind::Angle { a, b, at } => DimKind::Angle { a: a.clone(), b: b.clone(), at: *at + offset },
                 DimKind::Chamfer { edge, at } => DimKind::Chamfer { edge: edge.clone(), at: *at + offset },
             };
-            ElementKind::Dimension(Dimension { view: dim.view, kind, text: dim.text })
+            ElementKind::Dimension(Dimension { kind, ..dim.clone() })
         }
         ElementKind::Occurrence(i) => {
             let mut i = i.clone();
@@ -1780,11 +1780,10 @@ mod tests {
         assert!(a.at.distance(n * 7.0) < 1e-9);
         // The grip's offset follows it.
         let anchor = || skraft_model::Anchor { path: Vec::new(), part: Id(3), entity: Entity::Vertex, names: Vec::new(), at: DVec3::ZERO };
-        let kind = ElementKind::Dimension(Dimension {
-            view: Id(1),
-            kind: DimKind::Linear { a: anchor(), b: anchor(), orient: Orient::Aligned, offset: 3.0, across: None },
-            text: None,
-        });
+        let kind = ElementKind::Dimension(Dimension::new(
+            Id(1),
+            DimKind::Linear { a: anchor(), b: anchor(), orient: Orient::Aligned, offset: 3.0, across: None },
+        ));
         let g = Grip {
             element: Id(2),
             handle: Handle::Dim,

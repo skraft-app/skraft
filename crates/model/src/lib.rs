@@ -29,7 +29,7 @@ mod weld;
 mod tests;
 
 pub use clipboard::BodyFragment;
-pub use dimensions::{Anchor, DIM_TEXT_MM, DIM_TEXT_RANGE, DimKind, Dimension, Entity, Found, Orient, part_names};
+pub use dimensions::{Anchor, DIM_TEXT_MM, DIM_TEXT_RANGE, DimArrows, DimKind, DimPlace, Dimension, Entity, Found, Orient, part_names};
 pub use document::{
     Allowance2, Allowance3, AtStd, Behavior, BlendMode, Body, BodyComposition, BodyDef, BodySource, Catalog, Component, ComponentKind,
     CoveringSpec, Density, Document, EntityPath, Family, FinishSpec, Fit, Guide, GuidePath, GuideShape, Id, Listed, MAX_DEPTH, MassUnit,
