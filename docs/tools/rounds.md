@@ -27,8 +27,8 @@ SketchUp): the interaction is Skraft's.
   tangent chain.
 - **The size** (the radius, the distance) is typed in the measurements box at any time, or in
   the option bar: a saved option of each tool (`size`), 2 mm at first, the next round taking it
-  again. The bar shows the **profile** first (`section`, [The section](#the-section)), the
-  fields it decides after it.
+  again. A chamfer's bar shows its **profile** first (`section`, [The section](#the-section)),
+  the fields it decides after it; a round has none, circular.
 - **Enter** or ✓ applies it (the steps bar, as the solid tools'); Esc or ✗ lets every edge go.
 
 Each edge goes to the kernel as **a point inside it** (its middle, half way round a whole
@@ -42,7 +42,6 @@ A round's or a chamfer's shape beyond its size (`names::Section`, on `BlendOp::s
 | Tool | Profile (`section`) | What SolidCore builds |
 |---|---|---|
 | « Arrondir » | « Circulaire » (`Plain`) | the rolling ball's round, `Blend::Round` |
-| « Arrondir » | « Continu » (`Continuous`) | the curvature-continuous round, `Blend::Curvature`: on the circular one's rails, taking off its area, flatter by the faces and tighter in the middle |
 | « Chanfreiner » | « Égal » (`Plain`) | the chamfer at equal distances, `Blend::Chamfer` |
 | « Chanfreiner » | « Deux distances » (`Distances(d)`) | `chamfer_sides`: the size along the first face, `d` along the other |
 | « Chanfreiner » | « Distance et angle » (`Angle(a)`) | `chamfer_sides`: the size along the first face, at `a` to it |
@@ -51,6 +50,9 @@ The chamfer's second distance (`second`, 4 mm at first) and angle (`angle`, an
 `OptionValue::Angle` in degrees, 30° at first) are saved options of the tool, shown after the
 size when the profile takes them. A section of the other kind (a chamfer's on a round) is
 refused by the kernel.
+
+**Why** no curvature-continuous round (decided 2026-12-07): no router bit cuts one, and wood
+asks nothing of it; a round is the bit's arc.
 
 **The side.** A chamfer measured from a side needs, per edge, the face its first distance runs
 along. At a click the tool takes the outward normal of the face under the cursor
