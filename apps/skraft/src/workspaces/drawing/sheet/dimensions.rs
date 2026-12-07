@@ -66,7 +66,12 @@ pub(super) fn pick_at(
         .map(|el| el.id)
         .filter(|id| only.is_none_or(|o| o == *id))
         .collect();
-    let mut best: Option<(f64, Id, skraft_model::Anchor, Vec<DVec2>)> = None;
+    // The nearest on the sheet; of those seen at one place (an iso view's corner in front of
+    // the one behind it, a face view's front and back edges), the nearest the eye.
+    let mut best: Option<(f64, f64, Id, skraft_model::Anchor, Vec<DVec2>)> = None;
+    let better = |best: &Option<(f64, f64, Id, skraft_model::Anchor, Vec<DVec2>)>, dist: f64, depth: f64| {
+        best.as_ref().is_none_or(|b| dist < b.0 - SAME_MM || (dist <= b.0 + SAME_MM && depth < b.1))
+    };
     for id in ids {
         let Some(r) = d.resolve_as(id, projection).filter(|r| r.perspective.is_none()) else { continue };
         let data = views.get(e, id, &r);
@@ -74,9 +79,10 @@ pub(super) fn pick_at(
         if tool == SheetTool::Linear {
             for (k, v, q, at) in &snaps.vertices {
                 let dist = at.distance(p);
-                if dist <= reach && best.as_ref().is_none_or(|b| dist < b.0) {
+                let depth = r.frame.project(data.placed[*k].transform.transform_point3(*q)).z;
+                if dist <= reach && better(&best, dist, depth) {
                     let Some(anchor) = e.document().anchor(&data.placed[*k], Entity::Vertex, *v, *q) else { continue };
-                    best = Some((dist, id, anchor, vec![*at]));
+                    best = Some((dist, depth, id, anchor, vec![*at]));
                 }
             }
         } else {
@@ -92,16 +98,20 @@ pub(super) fn pick_at(
                     continue;
                 }
                 let (dist, seg, t) = near_polyline(line, p);
-                if dist <= reach && best.as_ref().is_none_or(|b| dist < b.0) {
-                    let at = local[seg].lerp(local[(seg + 1).min(local.len() - 1)], t);
+                let at = local[seg].lerp(local[(seg + 1).min(local.len() - 1)], t);
+                let depth = r.frame.project(data.placed[*k].transform.transform_point3(at)).z;
+                if dist <= reach && better(&best, dist, depth) {
                     let Some(anchor) = e.document().anchor(&data.placed[*k], Entity::Edge, *i, at) else { continue };
-                    best = Some((dist, id, anchor, line.clone()));
+                    best = Some((dist, depth, id, anchor, line.clone()));
                 }
             }
         }
     }
-    best.map(|(_, id, a, m)| (id, a, m))
+    best.map(|(_, _, id, a, m)| (id, a, m))
 }
+
+/// How near on the sheet two snaps are seen at one place (millimetres of paper).
+const SAME_MM: f64 = 1e-3;
 
 /// Where a pick made is on the sheet, as the model is now: a vertex's point, a straight edge's
 /// ends.
