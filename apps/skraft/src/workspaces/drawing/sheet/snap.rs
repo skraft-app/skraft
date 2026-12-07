@@ -332,8 +332,9 @@ pub(super) fn dim_normal(e: &Editor, st: &mut SheetState, dim: &Dimension) -> Op
             let d = e.document().drawing();
             let projection = st.projection(d);
             let (r, c) = view_map(e, d, &mut st.views, dim.view, projection)?;
-            let at = |x: &skraft_model::Anchor| on_sheet(&r, c, e.document().find(r.subject, x).map_or(x.at, |f| f.point()));
-            crate::workspaces::drawing::dims::linear_axes(&r.frame, *orient, at(a), at(b)).1
+            let find = |x: &skraft_model::Anchor| e.document().find(r.subject, x);
+            let ends = crate::workspaces::drawing::dims::linear_ends(&r.frame, find(a), find(b), a.at, b.at);
+            crate::workspaces::drawing::dims::linear_axes(&r.frame, *orient, on_sheet(&r, c, ends.a), on_sheet(&r, c, ends.b)).1
         }
     })
 }

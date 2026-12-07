@@ -75,6 +75,60 @@ fn readable(a: f64) -> f64 {
     a
 }
 
+/// What a linear dimension measures between, in its view's subject's axes: its two points —
+/// a vertex, or the foot of the other point on a straight edge's line (two parallel edges:
+/// from the middle of where the first runs beside the second) —, and the edges extended past
+/// their ends to a foot (the end, the foot).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct LinearEnds {
+    pub a: DVec3,
+    pub b: DVec3,
+    pub extended: Vec<(DVec3, DVec3)>,
+}
+
+/// The points linear dimension's anchors found as `a` and `b` (none: an orphan, at `a_at`,
+/// `b_at`) give, seen in `f`: perpendicular to an edge as the view shows it — as the model has
+/// it in an oblique view (docs/ui/drawing.md#dimensions).
+pub fn linear_ends(f: &Frame, a: Option<Found>, b: Option<Found>, a_at: DVec3, b_at: DVec3) -> LinearEnds {
+    // Where lengths are measured: the sheet's plane, the model's in an oblique view.
+    let flat = |v: DVec3| if f.oblique() { v } else { v - f.forward * v.dot(f.forward) };
+    let line = |x: Option<Found>| match x {
+        Some(Found::Edge(EdgeShape::Line { a, b })) => Some((a, b)),
+        _ => None,
+    };
+    // A point's place along an edge (0 at its start, 1 at its end), the edge's point there.
+    let param = |p: DVec3, (e0, e1): (DVec3, DVec3)| {
+        let d = flat(e1 - e0);
+        let l = d.length_squared();
+        if l < 1e-18 { 0.0 } else { flat(p - e0).dot(d) / l }
+    };
+    let along = |(e0, e1): (DVec3, DVec3), t: f64| e0 + (e1 - e0) * t;
+    let mut extended = Vec::new();
+    let mut foot = |p: DVec3, l: (DVec3, DVec3)| {
+        let t = param(p, l);
+        let q = along(l, t);
+        if t < -1e-9 {
+            extended.push((l.0, q));
+        } else if t > 1.0 + 1e-9 {
+            extended.push((l.1, q));
+        }
+        q
+    };
+    let (pa, pb) = (a.map_or(a_at, |x| x.point()), b.map_or(b_at, |x| x.point()));
+    let (a, b) = match (line(a), line(b)) {
+        (None, None) => (pa, pb),
+        (None, Some(lb)) => (pa, foot(pa, lb)),
+        (Some(la), None) => (foot(pb, la), pb),
+        (Some(la), Some(lb)) => {
+            let (t0, t1) = (param(lb.0, la), param(lb.1, la));
+            let (lo, hi) = (t0.min(t1).max(0.0), t0.max(t1).min(1.0));
+            let from = along(la, if lo <= hi { (lo + hi) / 2.0 } else { 0.5 });
+            (from, foot(from, lb))
+        }
+    };
+    LinearEnds { a, b, extended }
+}
+
 /// A linear dimension's line on the sheet between the points `sa` and `sb` (seen in `f`): its
 /// direction, and the normal its offset goes along.
 pub fn linear_axes(f: &Frame, orient: Orient, sa: DVec2, sb: DVec2) -> (DVec2, DVec2) {
@@ -174,9 +228,15 @@ pub fn shape(doc: &Document, r: &Resolved<'_>, centre: DVec2, dim: &Dimension) -
     let mut s = DimShape { text_mm, ..DimShape::default() };
     match &dim.kind {
         DimKind::Linear { a, b, orient, offset } => {
-            let (pa, pb) = (find(a).map(|x| x.point()), find(b).map(|x| x.point()));
-            let (pa3, pb3) = (pa.unwrap_or(a.at), pb.unwrap_or(b.at));
+            let ends = linear_ends(f, find(a), find(b), a.at, b.at);
+            let (pa3, pb3) = (ends.a, ends.b);
             let (sa, sb) = (on_sheet(pa3), on_sheet(pb3));
+            // An edge extended to the foot past its end.
+            for (end, q) in &ends.extended {
+                let (e, q) = (on_sheet(*end), on_sheet(*q));
+                let dir = (q - e).normalize_or_zero();
+                s.lines.push([e + dir * GAP_MM, q + dir * PAST_MM]);
+            }
             let d3 = pb3 - pa3;
             let mid = (sa + sb) / 2.0;
             // The line's direction, each point's foot on it, the value.
@@ -372,6 +432,46 @@ mod tests {
         let sweep = 120f64.to_radians();
         assert!((angle_value(&f, sweep, DVec3::X, DVec3::Y) - 90.0).abs() < 1e-9);
         assert!((angle_value(&Frame::of(Direction::Top), sweep, DVec3::X, DVec3::Y) - 120.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_point_to_an_edge_measures_to_its_line() {
+        let edge = |a: DVec3, b: DVec3| Some(Found::Edge(EdgeShape::Line { a, b }));
+        let (iso, front) = (Frame::of(Direction::Iso), Frame::of(Direction::Front));
+        // The foot past the edge's start: the edge extended to it.
+        let p = Some(Found::Point(DVec3::new(0.0, 0.0, 20.0)));
+        let e = edge(DVec3::new(10.0, 0.0, 0.0), DVec3::new(30.0, 0.0, 0.0));
+        let ends = linear_ends(&iso, p, e, DVec3::ZERO, DVec3::ZERO);
+        assert!(ends.b.distance(DVec3::ZERO) < 1e-9);
+        assert_eq!(ends.extended, vec![(DVec3::new(10.0, 0.0, 0.0), ends.b)]);
+        assert!((linear_value(&iso, Orient::Aligned, ends.b - ends.a) - 20.0).abs() < 1e-9);
+        // Either way round.
+        let back = linear_ends(&iso, e, p, DVec3::ZERO, DVec3::ZERO);
+        assert_eq!((back.a, back.b), (ends.b, ends.a));
+        // A point in depth: across the edge as the face view shows it; in the model, oblique.
+        let deep = Some(Found::Point(DVec3::new(15.0, 5.0, 20.0)));
+        let ends = linear_ends(&front, deep, e, DVec3::ZERO, DVec3::ZERO);
+        assert!(ends.extended.is_empty());
+        assert!((linear_value(&front, Orient::Aligned, ends.b - ends.a) - 20.0).abs() < 1e-9);
+        let ends = linear_ends(&iso, deep, e, DVec3::ZERO, DVec3::ZERO);
+        assert!((linear_value(&iso, Orient::Aligned, ends.b - ends.a) - 425f64.sqrt()).abs() < 1e-9);
+    }
+
+    #[test]
+    fn two_parallel_edges_measure_where_they_run_beside_each_other() {
+        let edge = |a: DVec3, b: DVec3| Some(Found::Edge(EdgeShape::Line { a, b }));
+        let f = Frame::of(Direction::Front);
+        let la = edge(DVec3::ZERO, DVec3::new(20.0, 0.0, 0.0));
+        let lb = edge(DVec3::new(40.0, 0.0, 10.0), DVec3::new(10.0, 0.0, 10.0));
+        let ends = linear_ends(&f, la, lb, DVec3::ZERO, DVec3::ZERO);
+        assert!(ends.a.distance(DVec3::new(15.0, 0.0, 0.0)) < 1e-9, "{}", ends.a);
+        assert!(ends.b.distance(DVec3::new(15.0, 0.0, 10.0)) < 1e-9, "{}", ends.b);
+        assert!(ends.extended.is_empty());
+        // Not side by side: from the first's middle, the second extended.
+        let far = edge(DVec3::new(30.0, 0.0, 10.0), DVec3::new(50.0, 0.0, 10.0));
+        let ends = linear_ends(&f, la, far, DVec3::ZERO, DVec3::ZERO);
+        assert!(ends.a.distance(DVec3::new(10.0, 0.0, 0.0)) < 1e-9);
+        assert_eq!(ends.extended.len(), 1);
     }
 
     #[test]

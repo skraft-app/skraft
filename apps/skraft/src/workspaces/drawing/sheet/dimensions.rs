@@ -42,11 +42,12 @@ fn near_polyline(line: &[DVec2], p: DVec2) -> (f64, usize, f64) {
     best
 }
 
-/// What a dimension's tool picks at `p` (sheet millimetres) within `reach`: a vertex
-/// (linear) or an edge (a circle's: radius, diameter; a straight one: angle) of a view right
-/// in `list`, what is edited (`only`: that view's; a dimension stays beside its view, so one in
-/// an occurrence is dimensioned once in its composition), `p` in its axes; its view, its anchor, and
-/// where it is.
+/// What a dimension's tool picks at `p` (sheet millimetres) within `reach`: a vertex or, none
+/// near, a straight edge (linear; after an edge, one parallel to it, as the view shows them —
+/// as the model has them in an oblique view) or an edge (a circle's: radius, diameter; a
+/// straight one: angle) of a view right in `list`, what is edited (after a `first` pick: its
+/// view's; a dimension stays beside its view, so one in an occurrence is dimensioned once in
+/// its composition), `p` in its axes; its view, its anchor, and where it is.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn pick_at(
     e: &Editor,
@@ -57,9 +58,10 @@ pub(super) fn pick_at(
     tool: SheetTool,
     p: DVec2,
     reach: f64,
-    only: Option<Id>,
+    first: Option<&(Id, skraft_model::Anchor)>,
 ) -> Option<(Id, skraft_model::Anchor, Vec<DVec2>)> {
     use skraft_model::kernel::topo::EdgeShape;
+    let only = first.map(|f| f.0);
     let ids: Vec<Id> = list
         .iter()
         .filter(|el| matches!(el.kind, ElementKind::View(_)) && !el.hidden)
@@ -76,6 +78,19 @@ pub(super) fn pick_at(
         let Some(r) = d.resolve_as(id, projection).filter(|r| r.perspective.is_none()) else { continue };
         let data = views.get(e, id, &r);
         let snaps = data.snaps(e, &r);
+        // The first pick's straight edge, in the subject's axes: what a second edge runs along.
+        let along = first.filter(|_| tool == SheetTool::Linear).and_then(|(_, a)| match e.document().find(r.subject, a) {
+            Some(Found::Edge(EdgeShape::Line { a, b })) => Some((a, b)),
+            _ => None,
+        });
+        // Parallel to it, not on its line, as the view shows them (the model, oblique).
+        let flat = |v: DVec3| if r.frame.oblique() { v } else { v - r.frame.forward * v.dot(r.frame.forward) };
+        let beside = |(p0, p1): (DVec3, DVec3)| {
+            along.is_none_or(|(a, b)| {
+                let (u, v) = (flat(b - a).normalize_or_zero(), flat(p1 - p0).normalize_or_zero());
+                u != DVec3::ZERO && u.cross(v).length() < 1e-6 && flat(p0 - a).cross(u).length() > 1e-6
+            })
+        };
         if tool == SheetTool::Linear {
             for (k, v, q, at) in &snaps.vertices {
                 let dist = at.distance(p);
@@ -85,13 +100,18 @@ pub(super) fn pick_at(
                     best = Some((dist, depth, id, anchor, vec![*at]));
                 }
             }
-        } else {
+        }
+        if tool != SheetTool::Linear || best.is_none() {
             for (k, i, shape, local, line) in &snaps.edges {
+                let place = data.placed[*k].transform;
                 let fits = match shape {
                     EdgeShape::Circle { normal, .. } => {
                         matches!(tool, SheetTool::Radius | SheetTool::Diameter) && normal.dot(r.frame.forward).abs() > 0.999
                     }
-                    EdgeShape::Line { .. } => tool == SheetTool::Angle,
+                    EdgeShape::Line { a, b } => {
+                        tool == SheetTool::Angle
+                            || (tool == SheetTool::Linear && beside((place.transform_point3(*a), place.transform_point3(*b))))
+                    }
                     EdgeShape::Other { .. } => false,
                 };
                 if !fits {
@@ -99,7 +119,7 @@ pub(super) fn pick_at(
                 }
                 let (dist, seg, t) = near_polyline(line, p);
                 let at = local[seg].lerp(local[(seg + 1).min(local.len() - 1)], t);
-                let depth = r.frame.project(data.placed[*k].transform.transform_point3(at)).z;
+                let depth = r.frame.project(place.transform_point3(at)).z;
                 if dist <= reach && better(&best, dist, depth) {
                     let Some(anchor) = e.document().anchor(&data.placed[*k], Entity::Edge, *i, at) else { continue };
                     best = Some((dist, depth, id, anchor, line.clone()));
@@ -144,9 +164,15 @@ pub(super) fn dimension_of(
     let found = |a: &skraft_model::Anchor| e.document().find(r.subject, a);
     let kind = match (tool, picks) {
         (SheetTool::Linear, [(_, a), (_, b)]) => {
-            let (pa, pb) = (found(a)?.point(), found(b)?.point());
-            let (sa, sb) = (on_sheet(&r, centre, pa), on_sheet(&r, centre, pb));
-            let (orient, offset) = dims::linear_place(&r.frame, sa, sb, pb - pa, p);
+            let ends = dims::linear_ends(&r.frame, Some(found(a)?), Some(found(b)?), a.at, b.at);
+            let (sa, sb) = (on_sheet(&r, centre, ends.a), on_sheet(&r, centre, ends.b));
+            // To an edge: across it, aligned; else by the pointer.
+            let (orient, offset) = if a.entity == Entity::Edge || b.entity == Entity::Edge {
+                let (_, n) = dims::linear_axes(&r.frame, Orient::Aligned, sa, sb);
+                (Orient::Aligned, (p - (sa + sb) / 2.0).dot(n))
+            } else {
+                dims::linear_place(&r.frame, sa, sb, ends.b - ends.a, p)
+            };
             DimKind::Linear { a: a.clone(), b: b.clone(), orient, offset }
         }
         (SheetTool::Radius | SheetTool::Diameter, [(_, edge)]) => {
