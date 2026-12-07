@@ -43,6 +43,10 @@ pub struct Component {
     pub description: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub url: String,
+    /// Its mirror image is the same part: the parts list does not tell its mirrored occurrences
+    /// apart (OpenCutList's `symmetrical`, docs/ui/parts-list.md#rows).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub symmetric: bool,
 }
 
 /// Where a component comes from
@@ -359,6 +363,7 @@ impl Document {
                 source: Source::Made,
                 description: String::new(),
                 url: String::new(),
+                symmetric: false,
             }),
         );
         id
@@ -566,6 +571,7 @@ impl Document {
                     source: c.source,
                     description: c.description.clone(),
                     url: c.url.clone(),
+                    symmetric: c.symmetric,
                 }),
             );
         }

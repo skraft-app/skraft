@@ -119,6 +119,7 @@ impl Document {
             source: Source::Made,
             description: String::new(),
             url: String::new(),
+            symmetric: false,
         };
         Document {
             components: BTreeMap::from([(root, Arc::new(c))]),

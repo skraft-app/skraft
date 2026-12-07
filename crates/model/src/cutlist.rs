@@ -1,6 +1,7 @@
 //! The cut list (docs/decisions/0064-material-standards-and-parts-list-groups.md,
 //! docs/decisions/0066-cutting-plans-in-the-parts-list.md): the parts made and the components
-//! bought placed in the model, one row per component, grouped by material and standard
+//! bought placed in the model, one row per component and hand (its mirrored occurrences apart,
+//! unless it is symmetric: OpenCutList's flipped parts), grouped by material and standard
 //! dimension, each group its stock's measure at the cutting dimensions, its mass and its cost.
 //! The parts list shows it, the cutting diagrams are built from it.
 
@@ -16,6 +17,9 @@ use crate::{FastMap, Source, Units};
 #[derive(Clone, Debug, PartialEq)]
 pub struct Row {
     pub component: Id,
+    /// Its occurrences placed mirrored (OpenCutList's flipped part): a row of its own, its
+    /// component's other hand.
+    pub mirrored: bool,
     pub material: Option<Id>,
     pub name: String,
     /// The material's name; none: no material.
@@ -34,6 +38,11 @@ pub struct Row {
 }
 
 impl Row {
+    /// What tells it from the other rows: its component and its hand.
+    pub fn key(&self) -> RowKey {
+        RowKey { component: self.component, mirrored: self.mirrored }
+    }
+
     pub fn quantity(&self) -> usize {
         self.paths.len()
     }
@@ -42,6 +51,13 @@ impl Row {
     pub fn letter(&self) -> String {
         letter(self.number)
     }
+}
+
+/// A row's identity: a component, and which hand of it (docs/ui/parts-list.md#rows).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct RowKey {
+    pub component: Id,
+    pub mirrored: bool,
 }
 
 /// The `n`-th letter (0: A): A… Z, AA… AZ, BA…
@@ -59,14 +75,16 @@ pub fn letter(mut n: usize) -> String {
 }
 
 /// The rows of `doc`: one per part made and component bought it counts
-/// ([`Document::listed`]), in the order they are first placed; hidden occurrences left out.
+/// ([`Document::listed`]), and per hand — its occurrences placed mirrored apart, unless it is
+/// symmetric —, in the order they are first placed; hidden occurrences left out.
 /// `bounds`: a shape's box in its part's axes.
 pub fn rows(doc: &Document, bounds: impl Fn(&Arc<Solid>) -> Option<(DVec3, DVec3)>) -> Vec<Row> {
     let mut out: Vec<Row> = Vec::new();
-    let mut index: FastMap<Id, usize> = FastMap::default();
+    let mut index: FastMap<RowKey, usize> = FastMap::default();
     for listed in doc.listed() {
         let Ok(c) = doc.component(listed.component) else { continue };
-        let i = *index.entry(c.id).or_insert_with(|| {
+        let mirrored = listed.mirrored && !c.symmetric;
+        let i = *index.entry(RowKey { component: c.id, mirrored }).or_insert_with(|| {
             // Bought, a part as a module: an article, counted apart from the materials.
             let (material, article, dims) = match &c.kind {
                 ComponentKind::Part(p) if c.source == Source::Bought => (None, true, bounds(p.shape())),
@@ -78,6 +96,7 @@ pub fn rows(doc: &Document, bounds: impl Fn(&Arc<Solid>) -> Option<(DVec3, DVec3
             let suspect = !article && dims.is_some_and(|d| d[2] > d[1] + PRECISION);
             out.push(Row {
                 component: c.id,
+                mirrored,
                 material,
                 name: c.name.clone(),
                 material_name,
@@ -342,6 +361,41 @@ mod tests {
         assert_eq!(rows[1].quantity(), 1);
         assert_eq!(rows[1].dims, Some([50.0, 50.0, 700.0]));
         let _ = part_row(&rows, &shelf.name);
+    }
+
+    #[test]
+    fn mirrored_occurrences_are_a_row_of_their_own_unless_symmetric() {
+        let mut h = History::new(Document::new());
+        let root = h.document().root();
+        let primitive = Primitive::Box { origin: DVec3::ZERO, size: DVec3::new(18.0, 600.0, 400.0) };
+        let op = Operation::AddPrimitive { context: root, primitive, placement: glam::DAffine3::IDENTITY, material: None };
+        let a = h.apply(op).unwrap().created[0];
+        let side = h.document().module(root).unwrap().occurrence(a).unwrap().component;
+        let mirror = glam::DAffine3::from_translation(DVec3::X * 500.0) * glam::DAffine3::from_scale(DVec3::new(-1.0, 1.0, 1.0));
+        let copies = |placements: Vec<glam::DAffine3>| Operation::Copies {
+            context: root,
+            entities: vec![a],
+            moved: glam::DAffine3::IDENTITY,
+            placements,
+        };
+        h.apply(copies(vec![mirror, glam::DAffine3::from_translation(DVec3::Y * 1000.0)])).unwrap();
+        let hands = |h: &History| {
+            rows(h.document(), |s| s.vertex_bounds()).iter().map(|r| (r.component, r.mirrored, r.quantity())).collect::<Vec<_>>()
+        };
+        assert_eq!(hands(&h), [(side, false, 2), (side, true, 1)], "the mirrored copy apart");
+        // A module mirrored mirrors its parts; mirrored twice, they are not.
+        let module = h.apply(Operation::Group { context: root, entities: vec![a], name: None }).unwrap().created[0];
+        let flip = |h: &mut History| {
+            let op = Operation::Transform { context: root, entities: vec![module], transform: mirror };
+            h.apply(op).unwrap();
+        };
+        flip(&mut h);
+        assert_eq!(hands(&h), [(side, true, 2), (side, false, 1)]);
+        flip(&mut h);
+        assert_eq!(hands(&h), [(side, false, 2), (side, true, 1)]);
+        // Symmetric: one row.
+        h.apply(Operation::SetSymmetric { component: side, symmetric: true }).unwrap();
+        assert_eq!(hands(&h), [(side, false, 3)]);
     }
 
     #[test]

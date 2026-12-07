@@ -49,6 +49,9 @@ impl PlacedPart {
 pub struct Listed {
     pub path: EntityPath,
     pub component: Id,
+    /// Placed mirrored in the world: an odd number of mirrors along its path (the sign of its
+    /// placement's determinant).
+    pub mirrored: bool,
 }
 
 /// What a part or a face shows (docs/render/look.md#palette-and-materials): what is under — a
@@ -123,28 +126,29 @@ impl Document {
     /// nothing of an existing one. A hidden occurrence is left out, with all it holds, as
     /// OpenCutList leaves out what is hidden.
     pub fn listed(&self) -> Vec<Listed> {
-        fn walk(doc: &Document, module: Id, path: &mut Vec<Id>, out: &mut Vec<Listed>) {
+        fn walk(doc: &Document, module: Id, path: &mut Vec<Id>, mirrored: bool, out: &mut Vec<Listed>) {
             let Ok(a) = doc.module(module) else { return };
             if path.len() > MAX_DEPTH {
                 return;
             }
             for o in a.occurrences.iter().filter(|o| !o.hidden) {
                 let Ok(c) = doc.component(o.component) else { continue };
+                let mirrored = mirrored ^ (o.transform.matrix3.determinant() < 0.0);
                 match (c.source, &c.kind) {
                     (Source::Existing, _) => {}
                     (Source::Bought, _) | (Source::Made, ComponentKind::Part(_)) => {
-                        out.push(Listed { path: EntityPath::new(path.clone(), o.id), component: c.id });
+                        out.push(Listed { path: EntityPath::new(path.clone(), o.id), component: c.id, mirrored });
                     }
                     (Source::Made, ComponentKind::Module(_)) => {
                         path.push(o.id);
-                        walk(doc, c.id, path, out);
+                        walk(doc, c.id, path, mirrored, out);
                         path.pop();
                     }
                 }
             }
         }
         let mut out = Vec::new();
-        walk(self, self.root, &mut Vec::new(), &mut out);
+        walk(self, self.root, &mut Vec::new(), false, &mut out);
         out
     }
 

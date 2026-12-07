@@ -237,6 +237,10 @@ fn samples() -> Vec<Sample> {
             Operation::SetSource { component: part_of(h, a), source: Source::Bought }
         },
         |h| {
+            let a = board(h);
+            Operation::SetSymmetric { component: part_of(h, a), symmetric: true }
+        },
+        |h| {
             let mut settings = h.document().settings().clone();
             settings.display.grid = !settings.display.grid;
             Operation::SetSettings(settings)

@@ -1025,6 +1025,8 @@ parts_list:
     mass: "Masse (kg)"
     cost: "Coût (%{currency})"
   suspect_tip: "Son épaisseur dépasse sa largeur : vérifier les axes de la pièce (Réorienter)"
+  # A row of occurrences placed mirrored (OpenCutList's flipped part).
+  mirrored_tip: "Cette pièce est en miroir par rapport à sa définition"
   group:
     title: "%{material} / %{dim}"
     hide_tip: "Masquer le groupe"
@@ -1132,6 +1134,9 @@ panel:
     finish: "Finition"
     # Where a part or a module comes from: what the parts list counts of it
     # (docs/ui/parts-list.md#rows).
+    # A part or a module that is its own mirror image (docs/ui/parts-list.md#rows).
+    symmetric: "Symétrique"
+    symmetric_tip: "Son image en miroir est la même pièce : la liste des pièces compte ses exemplaires en miroir avec les autres"
     source: "Provenance"
     source_made: "Fabriqué"
     source_bought: "Acheté"
@@ -2152,6 +2157,8 @@ operation:
   stretch: "Étirer"
   stretch_behavior: "Plans de coupe"
   set_source: "Provenance"
+  # A part or a module declared its own mirror image (docs/ui/parts-list.md#rows).
+  set_symmetric: "Symétrie"
   set_component_notes: "Description"
   set_profile: "Modifier le profil"
   round: "Arrondir"

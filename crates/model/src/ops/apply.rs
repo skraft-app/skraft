@@ -939,6 +939,13 @@ impl Document {
                 self.component_mut(*component)?.source = *source;
                 Ok(Outcome::default())
             }
+            Operation::SetSymmetric { component, symmetric } => {
+                if *component == self.root {
+                    return Err(Error::Invalid(Refusal::RootSource));
+                }
+                self.component_mut(*component)?.symmetric = *symmetric;
+                Ok(Outcome::default())
+            }
             Operation::SetComponentNotes { component, description, url } => {
                 let c = self.component_mut(*component)?;
                 c.description = description.trim().to_owned();
