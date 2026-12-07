@@ -4,7 +4,7 @@
 
 use glam::{DVec2, DVec3};
 use skraft_model::kernel::topo::EdgeShape;
-use skraft_model::{Anchor, DimKind, Dimension, Document, Found, Frame, Orient, Resolved};
+use skraft_model::{Anchor, DimArrows, DimKind, DimPlace, Dimension, Document, Found, Frame, Orient, Resolved};
 
 /// Sizes on paper (millimetres): an arrow's length and half width for a text of the default
 /// height (they follow the text's), the gap between a point and its extension line, how far an
@@ -13,6 +13,16 @@ const ARROW_MM: f64 = 2.5;
 const ARROW_HALF_MM: f64 = 0.6;
 const GAP_MM: f64 = 1.0;
 const PAST_MM: f64 = 1.5;
+/// A text's width per character, in its height (IBM Plex Sans' figures, a little over).
+const CHAR_EM: f64 = 0.55;
+/// The room left between a text and the arrows beside it, on a text of the default height.
+const TEXT_ROOM_MM: f64 = 1.0;
+
+/// A dimension's text's width on paper (millimetres), `text_mm` high: estimated by its
+/// characters, the same for the sheet's placing and the PDF.
+pub fn text_width(text: &str, text_mm: f64) -> f64 {
+    text.chars().count() as f64 * text_mm * CHAR_EM
+}
 
 /// A dimension as drawn, in sheet millimetres.
 #[derive(Clone, Debug, Default)]
@@ -40,7 +50,9 @@ pub struct DimShape {
 impl DimShape {
     /// Its extent on the sheet.
     pub fn bounds(&self) -> (DVec2, DVec2) {
-        let pts = self.lines.iter().flatten().chain(self.arrows.iter().flatten()).chain(std::iter::once(&self.text_at));
+        let half = DVec2::from_angle(self.text_angle) * text_width(&self.text, self.text_mm) / 2.0;
+        let text = [self.text_at - half, self.text_at + half];
+        let pts = self.lines.iter().flatten().chain(self.arrows.iter().flatten()).chain(text.iter());
         pts.fold((DVec2::MAX, DVec2::MIN), |(l, h), p| (l.min(*p), h.max(*p)))
     }
 }
@@ -470,6 +482,67 @@ pub fn linear_feet(s: &Sight, orient: Orient, a: DVec3, b: DVec3, offset: f64, a
 
 /// A leader from text `at` millimetres of paper off point `q` (on the sheet) to it, its arrow on
 /// the point, the text along it, above (`s`'s text height); its handle the text's point.
+/// Where a linear dimension's arrows and text go: the arrows inside when they fit, the text
+/// between them when it fits there, else after them (docs/ui/drawing.md#dimensions); unless
+/// the dimension says where.
+fn linear_layout(len: f64, text_w: f64, k: f64, dim: &Dimension) -> (bool, DimPlace) {
+    let inside = match dim.arrows {
+        DimArrows::Inside => true,
+        DimArrows::Outside => false,
+        DimArrows::Auto => len >= 2.0 * ARROW_MM * k + TEXT_ROOM_MM * k,
+    };
+    let place = match dim.place {
+        DimPlace::Auto if inside && len >= text_w + 2.0 * (ARROW_MM + TEXT_ROOM_MM) * k => DimPlace::Middle,
+        DimPlace::Auto if !inside && len >= text_w + 2.0 * TEXT_ROOM_MM * k => DimPlace::Middle,
+        DimPlace::Auto => DimPlace::After,
+        place => place,
+    };
+    (inside, place)
+}
+
+/// A linear dimension's line from foot `fa` to foot `fb` (`along` when they meet), its arrows
+/// and its text (already written in `s`), as [`linear_layout`] places them: arrows outside
+/// point in, the line passing them; a text before or after goes on the line extended, in its
+/// reading direction.
+fn linear_drawn(s: &mut DimShape, fa: DVec2, fb: DVec2, along: DVec2, dim: &Dimension, k: f64) {
+    let out = (fb - fa).normalize_or(along);
+    let angle = readable(out.y.atan2(out.x));
+    let read = DVec2::from_angle(angle);
+    // The feet in reading order.
+    let (lo, hi) = if (fb - fa).dot(read) >= 0.0 { (fa, fb) } else { (fb, fa) };
+    let len = (hi - lo).length();
+    let text_w = text_width(&s.text, s.text_mm);
+    let (inside, place) = linear_layout(len, text_w, k, dim);
+    let arrow_mm = ARROW_MM * k;
+    if inside {
+        s.arrows.push(arrow(lo, -read, k));
+        s.arrows.push(arrow(hi, read, k));
+    } else {
+        s.arrows.push(arrow(lo, read, k));
+        s.arrows.push(arrow(hi, -read, k));
+    }
+    // How far the line passes each foot: an arrow outside and as much again; a text out there
+    // beyond it, the line under it.
+    let past = if inside { 0.0 } else { 2.0 * arrow_mm };
+    let room = TEXT_ROOM_MM * k + if inside { 0.0 } else { arrow_mm };
+    let (mut start, mut end) = (lo - read * past, hi + read * past);
+    let normal = read.perp();
+    let lift = normal * (s.text_mm * 0.8);
+    s.text_at = match place {
+        DimPlace::Before => {
+            start = lo - read * (room + text_w + TEXT_ROOM_MM * k);
+            lo - read * (room + text_w / 2.0) + lift
+        }
+        DimPlace::After => {
+            end = hi + read * (room + text_w + TEXT_ROOM_MM * k);
+            hi + read * (room + text_w / 2.0) + lift
+        }
+        DimPlace::Middle | DimPlace::Auto => (lo + hi) / 2.0 + lift,
+    };
+    s.text_angle = angle;
+    s.lines.push([start, end]);
+}
+
 fn leader(s: &mut DimShape, q: DVec2, at: DVec2, k: f64) {
     let dir = at.normalize_or(DVec2::X);
     let text_at = q + at;
@@ -540,17 +613,10 @@ pub fn shape(doc: &Document, r: &Resolved<'_>, centre: DVec2, dim: &Dimension) -
                     s.lines.push([p + dir * GAP_MM, foot + dir * PAST_MM]);
                 }
             }
-            s.lines.push([fa, fb]);
             s.grip = (fa + fb) / 2.0;
-            let out = (fb - fa).normalize_or(along);
-            s.arrows.push(arrow(fa, -out, k));
-            s.arrows.push(arrow(fb, out, k));
-            let angle = readable(out.y.atan2(out.x));
-            let normal = DVec2::from_angle(angle).perp();
-            s.text_at = (fa + fb) / 2.0 + normal * (text_mm * 0.8);
-            s.text_angle = angle;
             s.value = Some(value);
             s.text = units.format(value);
+            linear_drawn(&mut s, fa, fb, along, dim, k);
         }
         DimKind::Radius { edge, diameter, at } if matches!(doc.find(r.subject, edge), Some(Found::Edge(EdgeShape::Line { .. }))) => {
             // A cylinder's straight edge (a round seen across its axis): a leader to it.
@@ -903,6 +969,64 @@ mod tests {
         assert!((readable(std::f64::consts::PI) - 0.0).abs() < 1e-9);
         assert!((readable(-std::f64::consts::FRAC_PI_2) - std::f64::consts::FRAC_PI_2).abs() < 1e-9);
         assert!((readable(0.3) - 0.3).abs() < 1e-12);
+    }
+
+    /// A vertical dimension `len` mm long from the origin up, its text `text`, laid out.
+    fn vertical(len: f64, text: &str, place: DimPlace, arrows: DimArrows) -> DimShape {
+        let anchor = Anchor {
+            path: Vec::new(),
+            part: skraft_model::Id(1),
+            entity: skraft_model::Entity::Vertex,
+            names: Vec::new(),
+            at: DVec3::ZERO,
+        };
+        let kind = DimKind::Linear { a: anchor.clone(), b: anchor, orient: Orient::Vertical, offset: 0.0, across: None };
+        let dim = Dimension { place, arrows, ..Dimension::new(skraft_model::Id(2), kind) };
+        let mut s = DimShape { text: text.into(), text_mm: skraft_model::DIM_TEXT_MM, ..DimShape::default() };
+        // Picked top first: the reading order goes up all the same.
+        linear_drawn(&mut s, DVec2::new(0.0, len), DVec2::ZERO, DVec2::Y, &dim, 1.0);
+        s
+    }
+
+    #[test]
+    fn a_long_dimension_has_its_text_between_its_arrows() {
+        let s = vertical(40.0, "~ 185", DimPlace::Auto, DimArrows::Auto);
+        assert!((s.text_at.y - 20.0).abs() < 1e-9 && s.text_at.x < 0.0, "{:?}", s.text_at);
+        // Inside: the bottom arrow points down at its foot, the line between the feet.
+        assert!(s.arrows[0][1].y > 0.0);
+        assert_eq!(s.lines, vec![[DVec2::ZERO, DVec2::new(0.0, 40.0)]]);
+    }
+
+    #[test]
+    fn a_short_dimension_turns_its_arrows_out_and_writes_after_them() {
+        // 185 mm at 1:50: 3.7 mm of paper, less than its two arrows.
+        let s = vertical(3.7, "~ 185", DimPlace::Auto, DimArrows::Auto);
+        // Outside: the bottom arrow below its foot, pointing up.
+        let [tip, a, _] = s.arrows[0];
+        assert_eq!(tip, DVec2::ZERO);
+        assert!(a.y < 0.0);
+        // The text past the top arrow, in reading order (up), the line under it.
+        let w = text_width("~ 185", skraft_model::DIM_TEXT_MM);
+        assert!(s.text_at.y - w / 2.0 > 3.7 + ARROW_MM, "{:?}", s.text_at);
+        let [lo, hi] = s.lines[0];
+        assert!(lo.y < -ARROW_MM && hi.y > s.text_at.y + w / 2.0);
+    }
+
+    #[test]
+    fn arrows_inside_with_no_room_for_the_text_write_it_after() {
+        let s = vertical(8.0, "~ 185", DimPlace::Auto, DimArrows::Auto);
+        assert!(s.arrows[0][1].y > 0.0, "the arrows fit inside");
+        assert!(s.text_at.y > 8.0);
+    }
+
+    #[test]
+    fn a_dimension_says_where_its_text_and_arrows_go() {
+        let s = vertical(40.0, "~ 185", DimPlace::Before, DimArrows::Outside);
+        assert!(s.text_at.y < -ARROW_MM);
+        assert!(s.arrows[0][1].y < 0.0);
+        let s = vertical(3.7, "~ 185", DimPlace::Middle, DimArrows::Inside);
+        assert!((s.text_at.y - 1.85).abs() < 1e-9);
+        assert!(s.arrows[0][1].y > 0.0);
     }
 
     #[test]
