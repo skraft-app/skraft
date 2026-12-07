@@ -205,3 +205,22 @@ fn opencutlist_types_put_materials_where_they_go() {
     let named = |n: &str| doc.materials().filter(|(_, m)| m.name == n).count();
     assert_eq!((named("MDF"), named("Chant chêne"), named("Rainure")), (2, 2, 1));
 }
+
+/// `hidden-faces.skp` (SketchUp 2026, through its Ruby API): 100 mm cubes, components placed in
+/// the model, « Face masquée » with its top hidden, « Face sur tag caché » with its top on the
+/// hidden tag « Caché », « Arêtes adoucies » with its edges hidden, soft and smooth, « Cube et
+/// plan masqué » with a hidden square apart above it, and « Témoin ». SketchUp calls all but the
+/// fourth solids (quirk sheet `hidden-faces-close-solids` of the SketchUp API quirks base).
+#[test]
+fn hidden_faces_close_their_solids_hidden_strays_are_left_out() {
+    let (doc, report) = import(include_bytes!("../../../kernel/tests/fixtures/hidden-faces.skp"));
+    assert!(report.excluded.is_empty(), "{:?}", report.excluded);
+    assert_eq!(report.parts, 5);
+    // Six faces each: the hidden tops kept, the stray square left out.
+    assert_eq!(report.faces, 30);
+    for c in doc.components().filter(|c| c.is_part()) {
+        let (lo, hi) = c.as_part().unwrap().shape().bounds().unwrap();
+        assert!(((hi - lo) - DVec3::splat(100.0)).length() < 1e-6, "{}: {:?}", c.name, hi - lo);
+    }
+    assert_eq!(doc.listed().len(), 5, "nothing hidden on the instances");
+}

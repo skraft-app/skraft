@@ -23,8 +23,13 @@ stream container of releases 3 to 2020, the ZIP container of 2021 and later). Fr
 - a definition's entities are its geometry run (`GeometryRun::def_index`, linked to the
   definition by `Model::definition_links`); the model's own, the run of no definition and the
   instances outside every run;
-- the visible faces (not hidden, their tag visible) with their loops, in mm from the file's own
-  inches (`Mesh::vertices_in`: metres lose the last bits), and their normal;
+- the faces with their loops, in mm from the file's own inches (`Mesh::vertices_in`: metres
+  lose the last bits), and their normal; hidden ones too (hidden, or on a hidden tag) where
+  they join a face shown by an edge, a set of joined faces hidden throughout left out (a
+  reference plane set aside). **Why:** SketchUp's solids count their hidden faces (quirk sheet
+  `hidden-faces-close-solids` of the SketchUp API quirks base): left out, a cube with a hidden
+  face came open, so excluded; a hidden stray, which SketchUp calls non-manifold, stays
+  harmless here;
 - the instances: their definition, their 13-value transform (a 3×3 by rows, the
   translation in inches, a homogeneous weight dividing it all), their material, their name (a
   definition's instances found by persistent id in `Model::instances`), and whether they are
@@ -132,5 +137,6 @@ cores, 1527 placed parts.
 
 - **Curves stay facets**: a hole of 24 segments is 24 planar faces, as SketchUp draws it,
   though the file gives the arcs (`Curve::arc`).
-- **Not carried**: tags, hidden faces (left out: a solid missing one is open, so excluded), attributes (OCL's included), edges alone, images,
-  texts, dimensions, a texture's placement on each face (Skraft projects it on the part's box).
+- **Not carried**: tags, faces hidden throughout their set, attributes (OCL's included), edges
+  alone, images, texts, dimensions, a texture's placement on each face (Skraft projects it on
+  the part's box).
