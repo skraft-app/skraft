@@ -105,8 +105,10 @@ pub(super) fn pick_at(
             for (k, i, shape, local, line) in &snaps.edges {
                 let place = data.placed[*k].transform;
                 let fits = match shape {
+                    // Its normal in the subject's axes, as the view's.
                     EdgeShape::Circle { normal, .. } => {
-                        matches!(tool, SheetTool::Radius | SheetTool::Diameter) && normal.dot(r.frame.forward).abs() > 0.999
+                        matches!(tool, SheetTool::Radius | SheetTool::Diameter)
+                            && place.transform_vector3(*normal).normalize_or_zero().dot(r.frame.forward).abs() > 0.999
                     }
                     EdgeShape::Line { a, b } => {
                         tool == SheetTool::Angle
