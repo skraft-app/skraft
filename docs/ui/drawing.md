@@ -600,16 +600,26 @@ A dimension (`skraft_model::Dimension`, an element) measures the model **through
 (`view`): it goes with it (deleted with it, `Drawing::projections_of`) and is drawn where the
 view shows what it measures. Its kinds (`DimKind`):
 
-- **Linear** between two vertices: along the sheet's x (horizontal), y (vertical) or between
-  them (aligned — their distance on the view's plane), its line `offset` millimetres of paper
-  off them; extension lines 1 mm off the points and 1.5 mm past the line, filled arrows
-  (2.5 × 1.2 mm), the value above the line (the document's units, with their symbol when the
-  document shows it).
+- **Linear** between two vertices, a vertex and a straight edge, or two parallel edges: to an
+  edge, from the point to its foot on the edge's line (`dims::linear_ends`; two edges: from the
+  middle of where the first runs beside the second), the edge extended to the foot when it
+  falls past its end, always aligned. In a view looking along an axis of its subject (face,
+  top, side…), along the sheet's x (horizontal), y (vertical) or between them (aligned — their
+  distance on the view's plane). In an **oblique view** (`Frame::oblique`: iso or any
+  direction, where a length on the sheet is not the model's) along the subject's x, y or z
+  (`Orient::X`…, « Cote selon un axe »: the line along the axis as the sheet shows it) or
+  aligned, their true distance; its extension lines along another of the subject's axes
+  (`across`; for an aligned one, an axis's part square to it), as a drawing in axonometry has
+  them. Its line `offset` millimetres of paper off them (along its extension lines,
+  `dims::offset_per`); extension lines 1 mm off the points and 1.5 mm past the line, filled
+  arrows (2.5 × 1.2 mm), the value above the line (the document's units, with their symbol
+  when the document shows it).
 - **Radius** or **diameter** of a circular edge seen face on: the text at `at` from the
   centre; « R 20 », « Ø 40 ». A whole circle: a line from the centre (across for a diameter) to
   the text, its arrow on the circle. An arc: a leader from the text along its radius, its arrow
   on the arc — no line to the centre, which a flat arc's puts far off the sheet.
-- **Angle** between two straight edges as the view shows them: an arc about where they meet
+- **Angle** between two straight edges as the view shows them (in an oblique view, as the
+  model has them: the corner of a cube, 90°): an arc about where they meet
   through `at`, its arrows on the edges' lines (extended to it), each along its chord one arrow
   long so that its base sits on the arc however large (`arc_arrow`), the value in degrees.
 
@@ -635,15 +645,22 @@ reattaching yet). The topology is read from the record (`skraft_kernel::topo`: v
 the faces around a vertex or an edge, an edge's line or circle), no kernel.
 
 **Tools** (the ribbon's « Coter » group, `SheetTool::Linear` / `Radius` / `Diameter` /
-`Angle`): the pointer snaps, within 8 points, on the vertices (linear) or edges (a circle face
-on; a straight edge) of a view right in the level open, a vertex marked as an end ([Snapping](#snapping)), an edge drawn over in orange (each view's vertices and edges on the sheet made
+`Angle`): the pointer snaps, within 8 points, on the vertices (linear; none near, its straight
+edges — after an edge, one parallel to it as the view shows them, as the model has them in an
+oblique view, not on its line) or edges (a circle face on; a straight edge) of a view right in
+the level open — of those seen at one place (an iso view's corner in front of the one behind
+it, a face view's front and back edges), the nearest the eye —, a vertex marked as an end ([Snapping](#snapping)), an edge drawn over in orange (each view's vertices and edges on the sheet made
 once, `ViewData::snaps`); a click picks it — the second pick in the first's view, the first
 kept marked (`pick_mark`) and a linear one's vertex joined to the pointer, or to the vertex
-under it, by a dashed line —; then the dimension follows the pointer, a linear one's line
+under it or its foot on the edge under it, by a dashed line —; then the dimension follows the pointer, a linear one's line
 snapped as its handle's ([Handles](#handles); the lines taken once the points are picked,
 `SheetState::dim_lines`) and a click places it on the sheet, picked, the tool
 going on. A linear dimension is horizontal when the pointer is past the points' span along y,
-vertical past it along x, aligned within it. Esc drops the picks. A
+vertical past it along x, aligned within it; in an oblique view, along the subject's axis (or
+the line through the points) the most across the way the pointer is from them — an axis
+rather than the line when both run alike, none the points do not move along —, its extension
+lines along the axis the sheet shows the nearest that way, neither end on nor too slanted on
+its line (`dims::linear_place`, `linear_across`). Esc drops the picks. A
 dimension is moved by a drag (a linear one's line across itself, the others' text or arc) and
 deleted as any element. The entity info shows its kind and value, or « Orpheline ». In the
 PDF: its lines 0.18 mm, its arrows filled, its text turned with it (`sheet::dim_shape`, the
