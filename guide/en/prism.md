@@ -66,7 +66,7 @@ They show in the tool's card, under the ribbon.
 <!-- src: 52cbe36b19e8 -->
 ![The options of the “Prism”, numbered as below](../images/en/prism-04-options.png)
 
-<!-- src: 1728a1936d4e -->
+<!-- src: 6d73aef66b46 -->
 1. **“Offset”**: moves the outline made, not the thickness: positive outwards, negative inwards.
    The outline drawn stays dashed, the outline made shows in a solid line.
 2. **“Fillet”**: rounds by a radius the corners between two straight sides, after the offset. A
@@ -80,7 +80,7 @@ They show in the tool's card, under the ribbon.
    outline can grow at both ends.
 7. **“Centered Height”**: the thickness spreads as far on either side of the outline.
 8. **“From a Corner”**: the first point is measured from the corner nearest the pointer.
-9. **“Draw In”**: the prism goes into the assembly of the part aimed at with the first click.
+9. **“Draw In”**: the prism goes into the module of the part aimed at with the first click.
 10. **“Eyedropper”**: the prism takes the material of the part aimed at with the first click.
 11. **“Name Parts”**: asks for the prism's name as soon as it is made.
 

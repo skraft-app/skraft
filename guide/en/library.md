@@ -1,14 +1,14 @@
 <!-- src: b360064f49eb -->
 # The library
 
-<!-- src: e4ab1b77720a -->
-The “Library” panel shows the document's parts and assemblies, each with the number of its
+<!-- src: 4ba5e3a10460 -->
+The “Library” panel shows the document's parts and modules, each with the number of its
 instances in the model. It is hidden at first: it is shown through the
 [“Command Palette”](palette.md): “Library Panel”. On a sheet of the
 [drawing](annotate.md#compositions), the same panel shows the compositions.
 
-<!-- src: 1c54747fd483 -->
-Two tabs, “Parts” and “Assemblies”, each with the number of what it shows. In each, “In Model”
+<!-- src: 07fa740d1c29 -->
+Two tabs, “Parts” and “Modules”, each with the number of what it shows. In each, “In Model”
 lists what is placed; “Unused”, what no longer is: a part erased or replaced stays there, ready
 to be placed again.
 
@@ -23,11 +23,11 @@ per part.
 <!-- src: 7be3e1b69aac -->
 ## Placing a part
 
-<!-- src: 59fd802cf756 -->
-Dragging a part or an assembly from the library into the view places one more instance of it:
-it follows the pointer, held by the origin of its axes, with the inferences of
-[“Move”](move.md); a click puts it down, Esc gives it up. It is placed in the assembly open, if
-there is one, otherwise in the model.
+<!-- src: 37190506cbf6 -->
+Dragging a part or a module from the library into the view places one more instance of it: it
+follows the pointer, held by the origin of its axes, with the inferences of [“Move”](move.md); a
+click puts it down, Esc gives it up. It is placed in the module open, if there is one, otherwise
+in the model.
 
 <!-- src: b9e60afa64b5 -->
 ![One more instance of the large block, taken from the library](../images/en/library-02-placed.png)
@@ -60,6 +60,6 @@ the document everything no longer used.
 <!-- src: 2bbe0e112703 -->
 ![After the purge](../images/en/library-04-purged.png)
 
-<!-- src: 937c565dd81f -->
+<!-- src: 82bad205bd4e -->
 While a part is open, the library is greyed out: close it to place or manage the parts. The
-assembly open, and those holding it, are greyed out too: they are not placed into themselves.
+module open, and those holding it, are greyed out too: they are not placed into themselves.

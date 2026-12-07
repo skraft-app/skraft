@@ -59,7 +59,7 @@ one time to the next.
 <!-- src: 34a27bc6f1c0 -->
 ![The options of the “Cylinder”, numbered as below](../images/en/cylinder-03-options.png)
 
-<!-- src: 58383c817b62 -->
+<!-- src: be38116f0317 -->
 1. **“Offset”**: makes the radius larger by that length, or smaller when it is negative. The
    circle drawn stays dashed, the cylinder made shows in a solid line.
 2. **“Measure”: “Radius”**: the base's length is measured from the centre to the rim.
@@ -69,7 +69,7 @@ one time to the next.
    typed is the whole height.
 5. **“From a Corner”**: the centre is measured from the corner nearest the pointer: you type its
    distances to that corner.
-6. **“Draw In”**: the cylinder goes into the assembly of the part aimed at with the first click.
+6. **“Draw In”**: the cylinder goes into the module of the part aimed at with the first click.
 7. **“Eyedropper”**: the cylinder takes the material of the part aimed at with the first click.
 8. **“Name Parts”**: asks for the cylinder's name as soon as it is made.
 

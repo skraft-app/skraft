@@ -59,8 +59,8 @@ They show in the tool's cards, under the ribbon, and are kept from one time to t
 <!-- src: ffa14ad4915b -->
 ![The options of “Copy on Grid”, numbered as below](../images/en/copy-grid-04-options.png)
 
-<!-- src: 7cce51dd78c3 -->
-1. **“Selection”: “Context”**: a click takes the part or the assembly under the pointer, at the
+<!-- src: e4287a9d473a -->
+1. **“Selection”: “Context”**: a click takes the part or the module under the pointer, at the
    level of the context open.
 2. **“Selection”: “Parts”**: a click takes the part under the pointer, at any depth.
 3. **“Measure”: “Edge to Edge”**: each distance runs from the back of the original to the front
@@ -70,7 +70,7 @@ They show in the tool's cards, under the ribbon, and are kept from one time to t
 5. **“Measure”: “Between Parts”**: the gap between the original and the first copy, up to the
    last.
 6. **“Axes”: “Model”**: copy along the model's axes.
-7. **“Axes”: “Context”**: along the axes of the assembly holding the part.
+7. **“Axes”: “Context”**: along the axes of the module holding the part.
 8. **“Axes”: “Instance”**: along the part's own axes, even turned.
 9. **“Mirror”**: one copy per side, mirroring the original.
 

@@ -1,5 +1,5 @@
-<!-- src: 561742f8a6cd -->
-# Grouping bodies
+<!-- src: bc46ffc68199 -->
+# Grouping and ungrouping
 
 <!-- src: ea387e500d39 -->
 An open part shows its bodies: its blanks and its machinings. The “Navigator” lists them under
@@ -8,26 +8,33 @@ the part. Here, a rail drilled with two holes: a blank and two machinings.
 <!-- src: a9c88d263b9d -->
 ![The rail's bodies in the “Navigator”](../images/en/bodies-01-navigator.png)
 
-<!-- src: dd1eabfd5ec5 -->
-Bodies can be gathered into a group: they move together, copy together, and a machining in a
-group takes material away only from the blanks of its group.
+<!-- src: beeee0a5dc6c -->
+Bodies can be gathered into a **composition**: they move together, copy together, and a
+machining in a composition takes material away only from the blanks of its composition.
 
-<!-- src: 36751fabb3d1 -->
+<!-- src: bbf20ec1b2b1 -->
 1. In the open part, select the bodies to group: here the two holes.
-2. In the “Assemble” tab, “Components” group, choose “Group Bodies”.
+2. In the “Compose” tab, “Components” group, choose “Group” (shortcut G).
 
-<!-- src: 2887bd204af6 -->
-   ![“Group Bodies” in the ribbon's “Components” group](../images/en/bodies-02-tool.png)
+<!-- src: 82523e7b378d -->
+   ![“Group” in the ribbon's “Components” group](../images/en/bodies-02-tool.png)
 
-<!-- src: 9f1cfacea825 -->
-The two holes now make a group.
+<!-- src: 1b449ab036b0 -->
+The two holes now make a composition.
 
-<!-- src: c63c0085357d -->
-![The group in the “Navigator”](../images/en/bodies-03-grouped.png)
+<!-- src: 533fb05c8be1 -->
+![The composition in the “Navigator”](../images/en/bodies-03-grouped.png)
 
-<!-- src: 6db5aa7d93f0 -->
-To take a body out of it, open the group with a double-click, select the body, and choose
-“Move Out of Group”. The body comes back to the part's level.
+<!-- src: b9ab5237cd10 -->
+“Group” is the same command everywhere: outside a part, it gathers the selected parts into a
+[module](modelling.md#grouping-the-parts-into-modules); on a sheet, the elements into a
+[composition](annotate.md#compositions). “Ungroup”, next to it, undoes what “Group” did: a
+selected composition gives its bodies back to the part, a module its parts.
 
-<!-- src: 008441d8501a -->
-![A hole taken out of the group](../images/en/bodies-04-moved-out.png)
+<!-- src: 9a6bd73f3c01 -->
+To take a single body out of a composition, open it with a double-click, then right-click the
+body in the “Navigator” and choose “Move Out of Composition”. The body comes back to the part's
+level.
+
+<!-- src: 29b98740359c -->
+![A hole taken out of the composition](../images/en/bodies-04-moved-out.png)

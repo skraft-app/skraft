@@ -68,7 +68,7 @@ time to the next.
 <!-- src: a554d4af46a3 -->
 ![The options of the “Cuboid”, numbered as below](../images/en/cuboid-02-options.png)
 
-<!-- src: 139ee24849f5 -->
+<!-- src: 714ad3c45f12 -->
 1. **“Offset”**: moves the base's outline, not the height. Positive, the base grows by that
    length on every side; negative, it shrinks. The lengths shown and typed stay those of the
    outline drawn, dashed, and the cuboid made shows in a solid line.
@@ -79,7 +79,7 @@ time to the next.
    is the whole height.
 5. **“From a Corner”**: the first point is measured from the corner nearest the pointer: you
    type its distances to that corner.
-6. **“Draw In”**: the cuboid goes into the assembly of the part aimed at with the first click.
+6. **“Draw In”**: the cuboid goes into the module of the part aimed at with the first click.
 7. **“Eyedropper”**: the cuboid takes the material of the part aimed at with the first click; the
    button takes that material's colour.
 8. **“Name Parts”**: asks for the cuboid's name as soon as it is made. Otherwise, the notification

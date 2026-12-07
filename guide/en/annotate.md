@@ -8,28 +8,70 @@ paper. All are selected, moved and erased as the views are.
 <!-- src: e27a0ba4e310 -->
 ## Dimensions
 
-<!-- src: 75bd616e2b26 -->
-The “Dimension” group has four tools. Each ends with Space, Esc goes back a step.
+<!-- src: 158d99149f77 -->
+The “Dimension” group has five tools. Each ends with Space, Esc goes back a step.
 
-<!-- src: d4c3f35ab3b1 -->
+<!-- src: 40e044d4fce4 -->
 - “Dimension”: click two vertices of a view — a dotted line joins the first to the pointer —,
-  then where to put the dimension: horizontal, vertical or aligned, as the pointer says.
+  then where to put the dimension: horizontal, vertical or aligned, as the pointer says. Away
+  from any vertex, it takes a straight edge: from a vertex to an edge, or between two parallel
+  edges, it measures the perpendicular distance, the edge extended by a line when needed.
 
 <!-- src: 4e2894af2ee0 -->
   ![A dimension between two corners of the front view](../images/en/annotate-01-linear.png)
 
-<!-- src: 95396fb354e4 -->
-- “Radius” and “Diameter”: click a circular edge seen face on, then where to put the dimension.
+<!-- src: 8b30883004a2 -->
+- “Radius” and “Diameter”: click a circular edge, then where to put the dimension. Seen face on,
+  the dimension starts from its centre; seen at a slant, as an ellipse, it is put at the end of a
+  leader to the circle. They also take a round seen from the side, in any view: click one of its
+  straight edges, then where to put the dimension, at the end of a leader.
 - “Angle”: click two straight edges, then where to put the arc.
+- “Chamfer”: click an edge of a chamfer, in any view, then where to put the dimension, at the
+  end of a leader. It gives its distance and its angle, “10 × 45°”; a chamfer with two distances
+  that do not make a round angle gives both, “7 × 4”.
 
-<!-- src: 28ef260d5769 -->
+<!-- src: 2cdff3c2f2a3 -->
+  ![A round and a chamfer dimensioned, in the front and top views](../images/en/annotate-08-blends.png)
+
+<!-- src: 6ded5f6ce88b -->
 A dimension gives the true measure, whatever the view's scale, and follows the model when it
-changes.
+changes. In an isometric view (or one from another slanted direction), where the paper shortens
+the lengths, the dimension lies along an axis of the model (“Axis dimension”), its extension
+lines along another, as the pointer says, or aligned; it gives the true length, and an angle
+dimension the true angle: 90° at a cube's corner.
+
+<!-- src: ba01812c5a47 -->
+![Dimensions along the axes, on an isometric view](../images/en/annotate-07-iso.png)
+
+<!-- src: faaf5754f138 -->
+A perspective view is dimensioned the same way, along the model's axes: its dimensions recede
+with it, their lines towards the same points as the edges, their texts and arrows keeping their
+size on the paper. A view switched from parallel to perspective keeps its dimensions, and the
+other way round. A dimension with a point passing behind the view's eye is no longer drawn: its
+info says “out of sight”.
+
+<!-- src: f33b6adf1a65 -->
+![The same view in perspective, its dimensions and the hole's diameter](../images/en/annotate-09-perspective.png)
 
 <!-- src: 51911dd58e27 -->
 The height of the dimensions' text is chosen for the whole drawing: “Dimension text”, in the
 entity info of the document (the document's name, clicked in the navigator). A dimension can
 have its own: “Size”, in its info; its arrows follow.
+
+<!-- src: 185d61e40e20 -->
+A dimension too short for its arrows puts them outside, pointing inwards; a text that does not
+fit between the arrows is written after them, on the line extended.
+
+<!-- src: 5534d778dd8b -->
+![A dimension of 10 on the chamfer, arrows outside and text after](../images/en/annotate-10-short.png)
+
+<!-- src: afa89af742f5 -->
+In a linear dimension's info, “Text” chooses where its text goes: “Before”, “Middle” or “After”
+its line, in the direction it reads (left or right, bottom or top), and “Arrows”, “Inside” or
+“Outside”. “Automatic” goes back to Skraft's choice.
+
+<!-- src: 8b8f472721c9 -->
+![The same dimension, its text moved before it](../images/en/annotate-11-place.png)
 
 <!-- src: 82402c284335 -->
 A selected dimension has a handle: in the middle of its line, dragging it moves the line away
@@ -47,10 +89,11 @@ point of the circle), “Line” (two ends), from one click to the next or in a 
 dimensions can also be typed in the “Measurements”. “Text” puts a text down with a click; its
 words and its size are written in the entity info.
 
-<!-- src: 3cfca8c8b87e -->
-The pointer snaps onto the elements' corners, centres and ends and onto the views' vertices;
-otherwise it lines up with them, a red or green dotted line showing it; otherwise it follows the
-sheet's grid.
+<!-- src: ad0e7679b0b5 -->
+The pointer snaps onto the elements' corners, centres, ends and middles, onto the views'
+vertices, and onto the sheet itself: its corners, the middles of its sides, its centre, and the
+same for its border. Otherwise it lines up with them, a red or green dotted line showing it, for
+instance on the sheet's centre to centre a title there; otherwise it follows the sheet's grid.
 
 <!-- src: 8bb384068e78 -->
 Selected alone, an element has handles, small white squares: a rectangle's corners and the
@@ -72,18 +115,21 @@ a presentation, a sheet or an instance of a composition: the one nearest the tex
 <!-- src: 680f5828dd1d -->
 ## Compositions
 
-<!-- src: 935a994016e9 -->
+<!-- src: 973af71759c5 -->
 A composition groups elements to place them again elsewhere, as a title block on every sheet.
-Select the elements, for instance with a rectangle dragged left to right, then “Make
-Composition” (“Arrange” group, shortcut G): it shows in the “Library”, from where it is dragged
-onto another sheet. “Place on the Sheet”, in its menu, puts it where its first instance is: a
-title block at its corner. In the “Navigator”, “Place a Copy”, in an instance's menu, puts
-another one beside it.
+Select the elements, for instance with a rectangle dragged left to right, then “Group”
+(“Arrange” group, shortcut G): it shows in the “Library”, from where it is dragged onto another
+sheet. “Place on the Sheet”, in its menu, puts it where its first instance is: a title block at
+its corner. In the “Navigator”, “Place a Copy”, in an instance's menu, puts another one beside
+it.
 
-<!-- src: bd0aa56cc89b -->
+<!-- src: bbaa860ad6d6 -->
 In its info, an instance's “Anchor” ties it to a corner of the paper (“Bottom right”…): it
-follows that corner when the size changes, and one title block serves in A3 as in A4. Its
-“Rotation” turns it.
+follows that corner when the size changes, and one title block serves in A3 as in A4. “Free”
+unties it. Its “X” and “Y” place the matching corner of its box, from that corner of the paper:
+a title block anchored bottom right 10 mm from the edge has X -10 and Y 10. Free, it is its
+bottom left corner, from the sheet's bottom left corner. Its “Rotation” turns it about the
+middle of its box.
 
 <!-- src: fb61ea5e7608 -->
 ![The composition in the library](../images/en/annotate-04-composition.png)
@@ -97,8 +143,8 @@ go if there is one.
 <!-- src: be6794467943 -->
 ![A composition open](../images/en/annotate-05-edit.png)
 
-<!-- src: 041cd92a9f29 -->
-“Make Unique” gives an instance its own copy of the composition, to change alone; “Explode” puts
+<!-- src: 96df055ef974 -->
+“Make Unique” gives an instance its own copy of the composition, to change alone; “Ungroup” puts
 its elements back on the sheet.
 
 <!-- src: 440111251a7e -->

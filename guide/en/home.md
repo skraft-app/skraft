@@ -25,9 +25,9 @@ with images taken from the app.
 <!-- src: 2828f0203595 -->
 ## The workspaces
 
-<!-- src: c601bb71362d -->
+<!-- src: cd16e26b603a -->
 - “Modeling”: draw, reshape and assemble the parts. Its tools follow the ribbon:
-  [Build](cuboid.md), [Assemble](bodies.md), [Inspect](measure.md).
+  [Build](cuboid.md), [Compose](bodies.md), [Inspect](measure.md).
 - “Parts list”: [count the parts](parts.md), their material and their dimensions.
 - “Drawing”: [sheets to print](drawing.md), with views of the model, a title block and
   dimensions.

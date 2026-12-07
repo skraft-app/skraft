@@ -48,8 +48,8 @@ They show in the tool's cards, under the ribbon, and are kept from one time to t
 <!-- src: bb4ec4fe53a2 -->
 ![The options of “Reorient”, numbered as below](../images/en/reorient-02-options.png)
 
-<!-- src: 1bfc0cc916a7 -->
-1. **“Selection”: “Context”**: a click takes the part or the assembly under the pointer, at the
+<!-- src: 86134bb607eb -->
+1. **“Selection”: “Context”**: a click takes the part or the module under the pointer, at the
    level of the context open.
 2. **“Selection”: “Parts”**: a click takes the part under the pointer, at any depth.
 3. **“Mode”: “Length ↔ Width”**: swaps the length and the width.
@@ -75,8 +75,8 @@ On Mac, the other key is Cmd; elsewhere, Alt.
 <!-- src: af1b7967e28a -->
 ## Good to know
 
-<!-- src: 93b763a53eeb -->
-- An assembly is reoriented as a part is.
+<!-- src: 3cef0498e32e -->
+- A module is reoriented as a part is.
 - “The part already has these axes”: the click would change nothing.
 - “Aim at a flat face”: in “Adapt” mode, the face aimed at is curved.
 - “3 instances sharing the same definition will be modified”: the part has other instances,

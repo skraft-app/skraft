@@ -1,9 +1,9 @@
 <!-- src: 8b945b4a6cf7 -->
 # Move
 
-<!-- src: 17bfbdccff92 -->
-“Move” moves a part or an assembly from one point to another, or puts down a copy of it. Copied,
-it can also line up a row of them at once.
+<!-- src: e42ef708eebc -->
+“Move” moves a part or a module from one point to another, or puts down a copy of it. Copied, it
+can also line up a row of them at once.
 
 <!-- src: 030a5f312335 -->
 Where: the “Build” tab, “Manipulate” group. Shortcut: M.
@@ -62,11 +62,11 @@ They show in the tool's cards, under the ribbon.
 <!-- src: 3d34d75ab8f6 -->
 ![The options of “Move”, numbered as below](../images/en/move-02-options.png)
 
-<!-- src: cb9ef6eb3bf5 -->
-1. **“Selection”: “Context”**: a click takes the part or the assembly under the pointer, at the
+<!-- src: c887fc9dbf6c -->
+1. **“Selection”: “Context”**: a click takes the part or the module under the pointer, at the
    level of the context open.
 2. **“Selection”: “Parts”**: a click takes the part under the pointer, at any depth, without
-   going into its assemblies.
+   going into its modules.
 3. **“Copy”**: copy instead of moving. The copy key toggles it.
 
 <!-- src: 033ee144f2c9 -->

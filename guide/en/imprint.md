@@ -10,8 +10,8 @@ shape is imprinted.
 <!-- src: aab31af6e6e6 -->
 Here, a shelf going 10 into an upright.
 
-<!-- src: 6e53a6cbaf16 -->
-1. In the “Assemble” tab, “Components” group, choose “Imprint”.
+<!-- src: f426e863e1d6 -->
+1. In the “Compose” tab, “Components” group, choose “Imprint”.
 
 <!-- src: 15ce62d9399e -->
    ![“Imprint” in the ribbon's “Components” group](../images/en/imprint-01-tool.png)

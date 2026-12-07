@@ -33,11 +33,11 @@ Where: the “Build” tab, “Appearance” group. Shortcut: B.
 <!-- src: 03d19533b520 -->
 What a click paints depends on the material's tab:
 
-<!-- src: 6e8f5b7de7f0 -->
-- a “Materials” one goes on the whole part: the part clicked, all the parts of an assembly
-  clicked, or the whole selection when the part clicked belongs to it;
-- a “Coverings” one goes on the face clicked, on every instance of its part;
-- a “Finishes” one goes on either: the “Paint” option chooses “The Part” or “The Face”.
+<!-- src: 856360db0159 -->
+- a “Material” goes on the whole part: the part clicked, all the parts of a module clicked, or
+  the whole selection when the part clicked belongs to it;
+- a “Covering” goes on the face clicked, on every instance of its part;
+- a “Finish” goes on either: the “Paint” option chooses “The Part” or “The Face”.
 
 <!-- src: a63c99168263 -->
 Choosing “None” in the panel, then clicking a part, takes its material away.
@@ -57,8 +57,8 @@ They show in the tool's cards, under the ribbon, and are kept from one time to t
 <!-- src: 28a7099b3aa4 -->
 ![The options of “Paint”, numbered as below](../images/en/paint-05-options.png)
 
-<!-- src: f7ac2ff4147f -->
-1. **“Selection”: “Context”**: a click paints the part or the assembly under the pointer, at the
+<!-- src: 204ce59a363f -->
+1. **“Selection”: “Context”**: a click paints the part or the module under the pointer, at the
    level of the context open.
 2. **“Selection”: “Parts”**: a click paints the part under the pointer, at any depth.
 3. **“Scope”: “All Instances”**: the part itself takes the material, and all its instances with
