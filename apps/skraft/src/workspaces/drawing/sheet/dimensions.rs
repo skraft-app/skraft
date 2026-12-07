@@ -6,7 +6,7 @@ use crate::workspaces::drawing::dims;
 /// Dimension `dim` as drawn now, its view's box computed afresh (the PDF's).
 pub fn dim_shape(e: &Editor, dim: &Dimension, projection: skraft_model::Projection) -> Option<crate::workspaces::drawing::dims::DimShape> {
     let d = e.document().drawing();
-    let r = d.resolve_as(dim.view, projection).filter(|r| r.perspective.is_none())?;
+    let r = d.resolve_as(dim.view, projection)?;
     let (lo, hi) = subject_box3(e, &r)?;
     Some(crate::workspaces::drawing::dims::shape(e.document(), &r, ((lo + hi) / 2.0).truncate(), dim))
 }
@@ -26,7 +26,7 @@ pub(super) fn view_map<'a>(
 
 /// A point of a view's subject on the sheet.
 pub(super) fn on_sheet(r: &Resolved<'_>, centre: DVec2, p: DVec3) -> DVec2 {
-    r.at + (r.frame.project(p).truncate() - centre) * r.scale
+    dims::Sight::of(r, centre).on_sheet(p)
 }
 
 /// The distance from `p` to the polyline `line`, and the point of it there (index of its
@@ -76,16 +76,18 @@ pub(super) fn pick_at(
         best.as_ref().is_none_or(|b| dist < b.0 - SAME_MM || (dist <= b.0 + SAME_MM && depth < b.1))
     };
     for id in ids {
-        let Some(r) = d.resolve_as(id, projection).filter(|r| r.perspective.is_none()) else { continue };
+        let Some(r) = d.resolve_as(id, projection) else { continue };
         let data = views.get(e, id, &r);
         let snaps = data.snaps(e, &r);
+        let Some(centre) = data.centre() else { continue };
+        let sight = dims::Sight::of(&r, centre);
         // The first pick's straight edge, in the subject's axes: what a second edge runs along.
         let along = first.filter(|_| tool == SheetTool::Linear).and_then(|(_, a)| match e.document().find(r.subject, a) {
             Some(Found::Edge(EdgeShape::Line { a, b })) => Some((a, b)),
             _ => None,
         });
         // Parallel to it, not on its line, as the view shows them (the model, oblique).
-        let flat = |v: DVec3| if r.frame.oblique() { v } else { v - r.frame.forward * v.dot(r.frame.forward) };
+        let flat = |v: DVec3| if sight.oblique() { v } else { v - r.frame.forward * v.dot(r.frame.forward) };
         let beside = |(p0, p1): (DVec3, DVec3)| {
             along.is_none_or(|(a, b)| {
                 let (u, v) = (flat(b - a).normalize_or_zero(), flat(p1 - p0).normalize_or_zero());
@@ -95,7 +97,7 @@ pub(super) fn pick_at(
         if tool == SheetTool::Linear {
             for (k, v, q, at) in &snaps.vertices {
                 let dist = at.distance(p);
-                let depth = r.frame.project(data.placed[*k].transform.transform_point3(*q)).z;
+                let depth = sight.depth(data.placed[*k].transform.transform_point3(*q));
                 if dist <= reach && better(&best, dist, depth) {
                     let Some(anchor) = e.document().anchor(&data.placed[*k], Entity::Vertex, *v, *q) else { continue };
                     best = Some((dist, depth, id, anchor, vec![*at]));
@@ -107,7 +109,7 @@ pub(super) fn pick_at(
                 let place = data.placed[*k].transform;
                 let (dist, seg, t) = near_polyline(line, p);
                 let at = local[seg].lerp(local[(seg + 1).min(local.len() - 1)], t);
-                let depth = r.frame.project(place.transform_point3(at)).z;
+                let depth = sight.depth(place.transform_point3(at));
                 if dist > reach || !better(&best, dist, depth) {
                     continue;
                 }
@@ -176,13 +178,13 @@ pub(super) fn dimension_of(
     let found = |a: &skraft_model::Anchor| e.document().find(r.subject, a);
     let kind = match (tool, picks) {
         (SheetTool::Linear, [(_, a), (_, b)]) => {
-            let ends = dims::linear_ends(&r.frame, Some(found(a)?), Some(found(b)?), a.at, b.at);
-            let (sa, sb) = (on_sheet(&r, centre, ends.a), on_sheet(&r, centre, ends.b));
+            let sight = dims::Sight::of(&r, centre);
+            let ends = dims::linear_ends(&sight, Some(found(a)?), Some(found(b)?), a.at, b.at);
             // To an edge: across it, aligned; else by the pointer.
             let (orient, offset, across) = if a.entity == Entity::Edge || b.entity == Entity::Edge {
-                dims::linear_offset(&r.frame, Orient::Aligned, sa, sb, ends.b - ends.a, p)
+                dims::linear_offset(&sight, Orient::Aligned, ends.a, ends.b, p)
             } else {
-                dims::linear_place(&r.frame, sa, sb, ends.b - ends.a, p)
+                dims::linear_place(&sight, ends.a, ends.b, p)
             };
             DimKind::Linear { a: a.clone(), b: b.clone(), orient, offset, across }
         }

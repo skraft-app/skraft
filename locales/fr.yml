@@ -863,6 +863,8 @@ drawing:
     chamfer: "Cote de chanfrein"
     orphan: "Orpheline"
     orphan_tip: "Ce qu'elle mesurait n'existe plus dans le modèle : supprimez-la et cotez à nouveau"
+    unseen: "hors champ"
+    unseen_tip: "Un point qu'elle mesure est derrière l'œil de la vue en perspective : elle n'est pas dessinée"
     text_default: "Mise en plan (%{size})"
   template:
     default: "A4 avec cartouche"
@@ -885,7 +887,6 @@ drawing:
   no_scale: "Sans échelle"
   frame_auto: "Automatique"
   frame_free: "Libre"
-  dims_hidden: "%{count} masquée(s)"
   framer:
     ok: "Valider"
     empty: "Cette vue ne montre rien"
@@ -1058,7 +1059,6 @@ panel:
     type_projected_view: "Vue projetée"
     type_sheet: "Feuille"
     subject: "Montre"
-    view_dimensions: "Cotes"
     view_frame: "Cadre"
     direction: "Direction"
     scale: "Échelle"
