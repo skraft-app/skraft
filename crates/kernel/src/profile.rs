@@ -633,7 +633,7 @@ fn lines_meet(a: DVec2, u: DVec2, b: DVec2, v: DVec2) -> Option<DVec2> {
 pub fn shift_sides(p: &[Corner], shifts: &[(usize, DVec2)]) -> Option<Vec<Corner>> {
     let n = p.len();
     let along = |s: usize| p[(s + 1) % n].p - p[s].p;
-    let shift = |s: usize| shifts.iter().find(|(i, _)| *i == s && p[s].straight()).map(|(_, v)| *v);
+    let shift = |s: usize| shifts.iter().find(|(i, _)| *i == s).map(|(_, v)| *v);
     let mut out = p.to_vec();
     for (k, corner) in out.iter_mut().enumerate() {
         let (into, from) = ((k + n - 1) % n, k);
@@ -677,9 +677,9 @@ pub fn corner_moved(p: &[Corner], i: usize, q: DVec2) -> Option<Vec<Corner>> {
     Some(out)
 }
 
-/// The outline `p` with its straight side `i` moved by `d` across itself (along its normal,
+/// The outline `p` with its side `i` moved by `d` across itself (along its chord's normal,
 /// `d`'s component along the side ignored), its neighbours extended or shortened
-/// ([`shift_sides`]).
+/// ([`shift_sides`]); a bent side moves whole, its bulge kept.
 pub fn side_moved(p: &[Corner], i: usize, d: DVec2) -> Option<Vec<Corner>> {
     let n = p.len();
     let normal = (p[(i + 1) % n].p - p[i].p).try_normalize()?.perp();

@@ -4230,8 +4230,9 @@ fn a_turned_profile_is_edited_in_its_plane_facing_the_eye() {
     // side on the axis.
     let shape_at = |e: &Editor, p: DVec3| e.overlay_points().into_iter().find(|g| (g.at - p).length() < 1e-3).map(|g| g.shape);
     assert_eq!(shape_at(&e, DVec3::new(100.0, 600.0, 0.0)), Some(PointShape::Square));
-    assert!(matches!(shape_at(&e, DVec3::new(100.0, 300.0, 0.0)), Some(PointShape::Bar { .. })));
-    assert_eq!(shape_at(&e, DVec3::new(0.0, 300.0, 0.0)), None);
+    assert_eq!(shape_at(&e, DVec3::new(100.0, 300.0, 0.0)), None, "a side is taken along itself");
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(0.0, 200.0, 0.0)) });
+    assert_eq!(shape_at(&e, DVec3::new(0.0, 300.0, 0.0)), None, "the side on the axis cannot be taken");
     // The outer side moved out: Ø 300.
     click(&mut e, DVec3::new(100.0, 300.0, 0.0));
     click(&mut e, DVec3::new(150.0, 300.0, 0.0));
@@ -4242,8 +4243,7 @@ fn a_turned_profile_is_edited_in_its_plane_facing_the_eye() {
     click(&mut e, DVec3::new(60.0, 700.0, 0.0));
     let (lo, hi) = exact_bounds_of(&e, &path);
     assert!(close(lo, DVec3::new(-150.0, 0.0, -150.0)) && close(hi, DVec3::new(150.0, 700.0, 150.0)), "{lo} {hi}");
-    // Free, a corner pulled across the axis stops on it.
-    key(&mut e, Key::Copy);
+    // A corner pulled across the axis stops on it.
     click(&mut e, DVec3::new(150.0, 700.0, 0.0));
     click(&mut e, DVec3::new(-200.0, 700.0, 0.0));
     let p = e.document().resolve_part(&path).unwrap().1;
@@ -4829,9 +4829,12 @@ fn profile_fillets_follow_a_moved_corner() {
     e.enter(id);
     e.set_tool(ToolKind::Profile);
     // The rounded corner's grip is the sharp corner, off the outline, its sides dashed to it.
-    // Moved, the board stays a rectangle with its four fillets: 200 × 50.
+    // Moved, its sides kept (the copy modifier held), the board stays a rectangle with its
+    // four fillets: 200 × 50.
+    e.set_copy(true);
     click(&mut e, DVec3::new(100.0, 50.0, 18.0));
     click(&mut e, DVec3::new(200.0, 50.0, 18.0));
+    e.set_copy(false);
     let b = blank_profile(&e, id);
     assert!(b.profile.iter().all(|c| c.fillet == 10.0), "{b:?}");
     assert!(b.profile.iter().any(|c| c.p.distance(glam::DVec2::new(200.0, 50.0)) < 1e-3), "{b:?}");
@@ -4839,10 +4842,9 @@ fn profile_fillets_follow_a_moved_corner() {
     assert_eq!(part.shape().topology_counts(), (10, 24, 16));
     let (_, hi) = mesh_bounds_of(&e, &EntityPath::root(id));
     assert!((hi.x - 200.0).abs() < 1e-3, "{hi}");
-    // The bottom right corner moved alone (free) back to (100, 0): the top right corner turns
-    // acute, its fillet, still tangent and R10, sitting back from it — its centre r / sin(13.3°)
-    // away, the outline reaching x ≈ 167.6.
-    key(&mut e, Key::Copy);
+    // The bottom right corner moved alone back to (100, 0): the top right corner turns acute,
+    // its fillet, still tangent and R10, sitting back from it — its centre r / sin(13.3°) away,
+    // the outline reaching x ≈ 167.6.
     click(&mut e, DVec3::new(200.0, 0.0, 18.0));
     click(&mut e, DVec3::new(100.0, 0.0, 18.0));
     let (_, part, _) = e.document().resolve_part(&EntityPath::root(id)).unwrap();
@@ -4868,35 +4870,33 @@ fn blank_profile(e: &Editor, id: Id) -> skraft_model::BodyProfile {
 }
 
 #[test]
-fn profile_corner_moved_side_split() {
+fn profile_corner_alone_side_along_it_corner_by_double_click() {
     let (mut e, id) = board_profile_editor();
-    // The far corner taken and dropped 100 further along red.
+    let has = |e: &Editor, x: f64, y: f64| blank_profile(e, id).profile.iter().any(|c| c.p.distance(glam::DVec2::new(x, y)) < 1e-3);
+    // The far corner taken and dropped 100 further along red: alone, its neighbours in place.
     click(&mut e, DVec3::new(600.0, 300.0, 18.0));
     assert!(e.vcb().is_some_and(|(l, _)| l == "Distance"), "{:?}", e.vcb());
     click(&mut e, DVec3::new(700.0, 300.0, 18.0));
-    let (lo, hi) = bounds_of(&e, &EntityPath::root(id));
-    assert!(close(lo, DVec3::ZERO) && close(hi, DVec3::new(700.0, 300.0, 18.0)), "{lo} {hi}");
+    assert!(has(&e, 700.0, 300.0) && has(&e, 600.0, 0.0) && has(&e, 0.0, 300.0), "{:?}", blank_profile(&e, id));
     assert_eq!(blank_profile(&e, id).profile.len(), 4);
 
-    // The bottom side's middle (350, 0): the side moved down 100 (typed), still a rectangle.
-    click(&mut e, DVec3::new(350.0, 0.0, 18.0));
-    e.input(ToolInput::Hover { px: px(&e, DVec3::new(350.0, -50.0, 18.0)) });
+    // The bottom side taken away from its middle, at (150, 0): moved down 100 (typed), its
+    // neighbours extended.
+    click(&mut e, DVec3::new(150.0, 0.0, 18.0));
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(150.0, -50.0, 18.0)) });
     e.input(ToolInput::Vcb("100".into()));
     assert_eq!(blank_profile(&e, id).profile.len(), 4);
-    let (lo, hi) = bounds_of(&e, &EntityPath::root(id));
-    assert!(close(lo, DVec3::new(0.0, -100.0, 0.0)) && close(hi, DVec3::new(700.0, 300.0, 18.0)), "{lo} {hi}");
-
-    // Free (the copy modifier tapped): the bottom side's middle (350, -100) inserts a corner,
-    // pulled down 100 more; free drops once done.
-    key(&mut e, Key::Copy);
-    assert!(e.status().contains("(libre)"), "{}", e.status());
-    click(&mut e, DVec3::new(350.0, -100.0, 18.0));
-    e.input(ToolInput::Hover { px: px(&e, DVec3::new(350.0, -150.0, 18.0)) });
-    e.input(ToolInput::Vcb("100".into()));
-    assert_eq!(blank_profile(&e, id).profile.len(), 5);
+    assert!(has(&e, 0.0, -100.0), "{:?}", blank_profile(&e, id));
     let (lo, _) = bounds_of(&e, &EntityPath::root(id));
-    assert!(close(lo, DVec3::new(0.0, -200.0, 0.0)), "{lo}");
-    assert!(!e.status().contains("(libre)"), "{}", e.status());
+    assert!(close(lo, DVec3::new(0.0, -100.0, 0.0)), "{lo}");
+
+    // A double-click on a side: a corner inserted where it was clicked.
+    let at = px(&e, DVec3::new(150.0, -100.0, 18.0));
+    e.input(ToolInput::Hover { px: at });
+    e.input(ToolInput::Click { px: at, mods: Modifiers::default() });
+    e.input(ToolInput::DoubleClick { px: at, mods: Modifiers::default() });
+    assert_eq!(blank_profile(&e, id).profile.len(), 5);
+    assert!(has(&e, 150.0, -100.0), "{:?}", blank_profile(&e, id));
 
     // Esc drops a gesture: nothing changes.
     let before = blank_profile(&e, id);
@@ -4910,23 +4910,32 @@ fn profile_corner_moved_side_split() {
 }
 
 #[test]
-fn profile_corner_keeps_the_sides_directions_unless_free() {
+fn profile_corner_keeps_its_sides_directions_while_the_copy_modifier_is_held() {
     let (mut e, id) = board_profile_editor();
-    // The far corner dragged down and right: its sides translated, still a rectangle.
+    let has = |e: &Editor, x: f64, y: f64| blank_profile(e, id).profile.iter().any(|c| c.p.distance(glam::DVec2::new(x, y)) < 1e-3);
+    // Held: the far corner dragged down and right, its sides translated, still a rectangle.
+    e.set_copy(true);
     click(&mut e, DVec3::new(600.0, 300.0, 0.0));
     click(&mut e, DVec3::new(650.0, 200.0, 0.0));
+    e.set_copy(false);
     let (lo, hi) = bounds_of(&e, &EntityPath::root(id));
     assert!(close(lo, DVec3::ZERO) && close(hi, DVec3::new(650.0, 200.0, 18.0)), "{lo} {hi}");
     let (_, part, _) = e.document().resolve_part(&EntityPath::root(id)).unwrap();
     assert_eq!(part.shape().topology_counts(), (6, 12, 8));
-    // The copy modifier tapped while moving: the corner alone, its neighbours left in place.
+    // Taken alone, the modifier pressed during the gesture: kept, said at the cursor.
     click(&mut e, DVec3::new(650.0, 200.0, 0.0));
-    key(&mut e, Key::Copy);
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(700.0, 250.0, 0.0)) });
+    assert!(e.preview().tip.is_none());
+    e.set_copy(true);
+    assert!(e.preview().tip.is_some_and(|t| t.contains("gardés")));
     click(&mut e, DVec3::new(700.0, 250.0, 0.0));
-    let b = blank_profile(&e, id);
-    assert!(b.profile.iter().any(|c| c.p.distance(glam::DVec2::new(650.0, 0.0)) < 1e-3), "{b:?}");
-    assert!(b.profile.iter().any(|c| c.p.distance(glam::DVec2::new(0.0, 200.0)) < 1e-3), "{b:?}");
-    assert!(b.profile.iter().any(|c| c.p.distance(glam::DVec2::new(700.0, 250.0)) < 1e-3), "{b:?}");
+    e.set_copy(false);
+    let (_, hi) = bounds_of(&e, &EntityPath::root(id));
+    assert!(close(hi, DVec3::new(700.0, 250.0, 18.0)), "{hi}");
+    // Not held: the corner alone, its neighbours left in place.
+    click(&mut e, DVec3::new(700.0, 250.0, 0.0));
+    click(&mut e, DVec3::new(750.0, 300.0, 0.0));
+    assert!(has(&e, 700.0, 0.0) && has(&e, 0.0, 250.0) && has(&e, 750.0, 300.0), "{:?}", blank_profile(&e, id));
 }
 
 #[test]
@@ -4934,16 +4943,13 @@ fn profile_grips_say_how_they_move() {
     use crate::tools::PointShape;
     let (mut e, _) = board_profile_editor();
     let shape_at = |e: &Editor, p: DVec3| e.overlay_points().into_iter().find(|g| (g.at - p).length() < 1e-3).map(|g| g.shape);
-    // Kept: a corner a square, a side's middle a bar along the side.
+    // A corner a square; a side is taken along itself, its middle's diamond (its bulge) shown
+    // only while the side is under the cursor.
     assert_eq!(shape_at(&e, DVec3::new(600.0, 300.0, 0.0)), Some(PointShape::Square));
-    let Some(PointShape::Bar { along }) = shape_at(&e, DVec3::new(300.0, 0.0, 0.0)) else { panic!() };
-    assert!(along.normalize().cross(DVec3::X).length() < 1e-9 && along.length() > 1.0, "{along}");
-    let Some(PointShape::Bar { along }) = shape_at(&e, DVec3::new(600.0, 150.0, 0.0)) else { panic!() };
-    assert!(along.normalize().cross(DVec3::Y).length() < 1e-9, "{along}");
-    // Free: round.
-    key(&mut e, Key::Copy);
-    assert_eq!(shape_at(&e, DVec3::new(600.0, 300.0, 0.0)), Some(PointShape::Round));
-    assert_eq!(shape_at(&e, DVec3::new(300.0, 0.0, 0.0)), Some(PointShape::Round));
+    assert_eq!(shape_at(&e, DVec3::new(300.0, 0.0, 0.0)), None);
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(150.0, 0.0, 0.0)) });
+    assert_eq!(shape_at(&e, DVec3::new(300.0, 0.0, 0.0)), Some(PointShape::Diamond));
+    assert_eq!(shape_at(&e, DVec3::new(600.0, 150.0, 0.0)), None);
 }
 
 #[test]
@@ -5018,13 +5024,21 @@ fn profile_fillet_grip_rounds_a_corner_and_makes_it_sharp_again() {
     assert_eq!(blank_profile(&e, id).profile[2].fillet, 20.0);
     let (_, part, _) = e.document().resolve_part(&EntityPath::root(id)).unwrap();
     assert_eq!(part.shape().topology_counts(), (7, 15, 10));
-    // Too big for the sides: refused, said.
+    // Too big for the sides: kept, made as big as the shorter side lets it (300), its grip in
+    // the pick colour.
     let m = profile::fillet_middle(&blank_profile(&e, id).profile, 2, 20.0).unwrap().extend(18.0);
     assert_eq!(fillet_grips(&e), 1, "a rounded corner's grip always shows");
     click(&mut e, m);
     e.input(ToolInput::Vcb("400".into()));
-    assert!(e.last_notice().contains("trop grand"), "{}", e.last_notice());
+    assert_eq!(blank_profile(&e, id).profile[2].fillet, 400.0);
+    assert!((profile::fillet_effective(&blank_profile(&e, id).profile, 2).unwrap() - 300.0).abs() < 1e-9);
+    let m = profile::fillet_middle(&blank_profile(&e, id).profile, 2, 300.0).unwrap().extend(0.0);
+    assert!(
+        e.overlay_points().into_iter().any(|g| (g.at - m).length() < 1e-3 && g.stroke == Some(crate::tools::PICK)),
+        "reduced: the pick colour"
+    );
     // Brought back onto the corner: sharp again.
+    click(&mut e, m);
     click(&mut e, DVec3::new(600.0, 300.0, 18.0));
     assert_eq!(blank_profile(&e, id).profile[2].fillet, 0.0);
     // Dragged out along the bisector: the radius of the arc through the cursor.
@@ -5038,6 +5052,71 @@ fn profile_fillet_grip_rounds_a_corner_and_makes_it_sharp_again() {
     e.input(ToolInput::Hover { px: px(&e, m) });
     key(&mut e, Key::Delete);
     assert_eq!(blank_profile(&e, id).profile[2].fillet, 0.0);
+}
+
+#[test]
+fn profile_ogee_pulled_by_a_corner_stays_tangent() {
+    use skraft_model::kernel::profile;
+    // A moulding with an ogee on top, drawn as a zigzag, every corner rounded R400: the two of
+    // the ogee made smaller, meeting tangent (docs/decisions/0076-profiles-as-corners-with-radii.md).
+    let mut e = top_editor(Document::new());
+    e.set_tool(ToolKind::Prism);
+    e.input(ToolInput::Vcb("400r".into()));
+    corners(&mut e, &[(0.0, 0.0), (960.0, 0.0), (960.0, 140.0), (640.0, 140.0), (440.0, 380.0), (0.0, 380.0)]);
+    key(&mut e, Key::Enter);
+    e.input(ToolInput::Vcb("200".into()));
+    let id = drawn(&e);
+    e.set_tool(ToolKind::Select);
+    e.enter(id);
+    e.set_tool(ToolKind::Profile);
+    let smooth = |e: &Editor| {
+        let r = profile::rounded(&blank_profile(e, id).profile);
+        let s = profile::sides(&r);
+        (0..s.len()).all(|k| s[k].tangents().1.dot(s[(k + 1) % s.len()].tangents().0) > 1.0 - 1e-9)
+    };
+    assert_eq!(blank_profile(&e, id).profile.len(), 6, "{:?}", blank_profile(&e, id));
+    assert!(smooth(&e));
+    // Each corner of the ogee pulled alone: tangent everywhere still.
+    click(&mut e, DVec3::new(640.0, 140.0, 200.0));
+    click(&mut e, DVec3::new(700.0, 80.0, 200.0));
+    assert!(smooth(&e), "{:?}", blank_profile(&e, id));
+    click(&mut e, DVec3::new(440.0, 380.0, 200.0));
+    click(&mut e, DVec3::new(300.0, 440.0, 200.0));
+    assert!(smooth(&e), "{:?}", blank_profile(&e, id));
+}
+
+#[test]
+fn profile_side_bent_by_its_middle_then_moved_keeps_its_sagitta() {
+    use skraft_model::kernel::profile::Side;
+    let (mut e, id) = board_profile_editor();
+    let sagitta = |e: &Editor| {
+        let b = blank_profile(e, id);
+        let s = Side::new(b.profile[0].p, b.profile[1].p, b.profile[0].bulge);
+        s.at(0.5).distance((s.a() + s.b()) / 2.0)
+    };
+    // The bottom side under the cursor, its middle's diamond taken, 50 typed: bent outwards.
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(150.0, 0.0, 0.0)) });
+    click(&mut e, DVec3::new(300.0, 0.0, 0.0));
+    assert!(e.vcb().is_some_and(|(l, _)| l == "Flèche"), "{:?}", e.vcb());
+    e.input(ToolInput::Vcb("50".into()));
+    assert!((sagitta(&e) - 50.0).abs() < 1e-9);
+    let (lo, _) = mesh_bounds_of(&e, &EntityPath::root(id));
+    assert!((lo.y + 50.0).abs() < 0.5, "outwards: {lo}");
+    // Taken along its arc and moved down 100: its sagitta kept, its neighbours extended.
+    let b = blank_profile(&e, id);
+    let on = Side::new(b.profile[0].p, b.profile[1].p, b.profile[0].bulge).at(0.25).extend(0.0);
+    click(&mut e, on);
+    e.input(ToolInput::Hover { px: px(&e, on - DVec3::Y * 50.0) });
+    e.input(ToolInput::Vcb("100".into()));
+    assert!((sagitta(&e) - 50.0).abs() < 1e-6, "{}", sagitta(&e));
+    let (lo, _) = mesh_bounds_of(&e, &EntityPath::root(id));
+    assert!((lo.y + 150.0).abs() < 0.5, "{lo}");
+    // Its middle brought back near the chord: straight again.
+    let b = blank_profile(&e, id);
+    let mid = Side::new(b.profile[0].p, b.profile[1].p, b.profile[0].bulge).at(0.5).extend(0.0);
+    click(&mut e, mid);
+    click(&mut e, DVec3::new(300.0, -100.0, 0.0));
+    assert_eq!(blank_profile(&e, id).profile[0].bulge, 0.0);
 }
 
 #[test]

@@ -68,8 +68,8 @@ a separate tool for the user, the Prism's code in a turning mode (`PrismTool::tu
 The Profile tool ([Editing the profile](prism.md#editing-the-profile)) works in the frame of
 the profile (`edit_frame`): a turned body's XZ plane, where the half profile lies, not turned to
 face the eye (an extrusion's outline likewise on its bottom cap, whatever the view). Same grips
-(squares, bars, free, arcs, fillets), plus these rules: a corner on the axis slides along it, a
-side lying on the axis stays on it (no grip unless free), a move across the axis stops on it
+(corners, sides, middles, fillets), plus these rules: a corner on the axis slides along it, a
+side lying on the axis stays on it (it cannot be taken), a move across the axis stops on it
 (bisection along the move), never beyond; an arc bulging across the axis is refused at the drop.
 
 ## Display

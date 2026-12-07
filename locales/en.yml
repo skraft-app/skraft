@@ -1713,12 +1713,12 @@ tool:
   profile:
     name: "Profile"
     hint:
-      idle: "Click a grip: a corner to move it, a side's middle to offset it, an arc's to change its bulge, the grip inside a corner for its fillet · %{copy_key}: free (a corner alone, or add a corner) · Delete on a corner: remove it, on a fillet: make it sharp"
-      corner: "Click the new place, or type a distance or a point · arrows: lock an axis · %{copy_key}: free · Esc: cancel"
-      side: "Click the side's new place, or type a distance · the neighboring sides follow · %{copy_key}: add a corner there instead · Esc: cancel"
-      bulge: "Click the arc's bulge, or type its height · near the chord: straight · Esc: cancel"
+      idle: "Click a corner to move it, a side to offset it, the diamond in a side's middle to bend it, the grip inside a corner for its fillet · double-click on a side: add a corner · Delete on a corner: remove it, on a fillet: make it sharp"
+      corner: "Click the new place, or type a distance or a point · %{copy_key} held: keep its sides' direction · arrows: lock an axis · Esc: cancel"
+      side: "Click the side's new place, or type a distance · the neighboring sides follow · Esc: cancel"
+      bulge: "Click the side's bulge, or type its height (negative: the other way) · near the chord: straight · Esc: cancel"
       radius: "Click the disk's radius, or type it · Esc: cancel"
-      fillet: "Click the fillet's radius, or type it · on the corner: sharp · Shift: the last radius · double-click: the last radius · Esc: cancel"
+      fillet: "Click the fillet's radius, or type it · too large for the sides: reduced, kept for later · on the corner: sharp · Shift: the last radius · double-click: the last radius · Esc: cancel"
     vcb:
       distance: "Distance"
       bulge: "Bulge"
@@ -1726,12 +1726,8 @@ tool:
       fillet: "Fillet"
     say:
       crossed: "The outline would cross itself, or have no area: not applied"
-      fillet_too_big: "Fillet too large for the corner's sides: not applied"
-    free: "Free"
-    freely: "(free)"
-    option:
-      free: "Free"
-      free_tip: "Move a corner alone, without keeping its sides' direction, or add a corner in the middle of a side (%{copy_key} tapped)"
+      no_fillet: "This corner cannot be rounded: one of its sides is bent"
+    kept: "Sides kept"
   stretch:
     name: "Stretch"
     hint:

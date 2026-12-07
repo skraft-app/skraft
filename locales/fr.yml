@@ -1870,12 +1870,12 @@ tool:
   profile:
     name: "Profil"
     hint:
-      idle: "Cliquer une poignée : un coin à déplacer, le milieu d'un côté pour le décaler, d'un arc pour son bombé, la poignée à l'intérieur d'un coin pour son congé · %{copy_key} : libre (un coin seul, ou ajouter un coin) · Suppr sur un coin : le retirer, sur un congé : le rendre vif"
-      corner: "Cliquer la nouvelle place, ou taper une distance ou un point · flèches : bloquer un axe · %{copy_key} : libre · Échap : annuler"
-      side: "Cliquer la nouvelle place du côté, ou taper une distance · les côtés voisins suivent · %{copy_key} : ajouter un coin à la place · Échap : annuler"
-      bulge: "Cliquer le bombé de l'arc, ou taper sa flèche · près de la corde : droit · Échap : annuler"
+      idle: "Cliquer un coin pour le déplacer, un côté pour le décaler, le losange au milieu d'un côté pour le cintrer, la poignée à l'intérieur d'un coin pour son congé · double-clic sur un côté : ajouter un coin · Suppr sur un coin : le retirer, sur un congé : le rendre vif"
+      corner: "Cliquer la nouvelle place, ou taper une distance ou un point · %{copy_key} maintenu : garder la direction de ses côtés · flèches : bloquer un axe · Échap : annuler"
+      side: "Cliquer la nouvelle place du côté, ou taper une distance · les côtés voisins suivent · Échap : annuler"
+      bulge: "Cliquer le bombé du côté, ou taper sa flèche (négative : vers l'autre côté) · près de la corde : droit · Échap : annuler"
       radius: "Cliquer le rayon du disque, ou le taper · Échap : annuler"
-      fillet: "Cliquer le rayon du congé, ou le taper · sur le coin : vif · Maj : le dernier rayon · double-clic : le dernier rayon · Échap : annuler"
+      fillet: "Cliquer le rayon du congé, ou le taper · trop grand pour les côtés : réduit, gardé pour plus tard · sur le coin : vif · Maj : le dernier rayon · double-clic : le dernier rayon · Échap : annuler"
     vcb:
       distance: "Distance"
       bulge: "Flèche"
@@ -1883,13 +1883,9 @@ tool:
       fillet: "Congé"
     say:
       crossed: "Le contour se croiserait, ou n'aurait plus d'aire : non appliqué"
-      fillet_too_big: "Congé trop grand pour les côtés du coin : non appliqué"
-    # The copy modifier tapped: a corner moved alone, a corner inserted in a side (docs/tools/prism.md).
-    free: "Libre"
-    freely: "(libre)"
-    option:
-      free: "Libre"
-      free_tip: "Déplacer un coin seul, sans garder la direction de ses côtés, ou ajouter un coin au milieu d'un côté (%{copy_key} tapé)"
+      no_fillet: "Ce coin ne peut pas être arrondi : un de ses côtés est cintré"
+    # The copy modifier held while a corner moves: its sides keep their direction (docs/tools/prism.md).
+    kept: "Côtés gardés"
   stretch:
     name: "Étirer"
     hint:

@@ -164,20 +164,27 @@ height.
 
 The Profile tool (`ToolKind::Profile`, « Profil ») edits a body's profile: the body open, the
 deepest edit level ([Bodies](../model/bodies.md) « Edit levels »). The outline is drawn where the
-profile lies, on the bottom cap (its `z0`), whatever the view, with grips: its corners (squares;
-round when free), its arcs' middles (diamonds), its straight sides' middles (bars along the side;
-round when free, to insert a corner), its fillets ([Fillet grip](#fillet-grip)). The thickness is
+profile lies, on the bottom cap (its `z0`), whatever the view, with grips: its corners (squares),
+its sides' middles (diamonds: an arc's always, a straight side's while the side is under the
+cursor), its fillets ([Fillet grip](#fillet-grip)); a side itself is taken anywhere along it
+(within 6 px, when no grip is nearer), drawn in magenta while under the cursor. The thickness is
 the Stretch tool's, along the body's Z ([Bodies](../model/bodies.md)). A grip is taken by a click
 and dropped by another (SketchUp's Move; a drag works too), Esc dropping the gesture; each
-gesture is one `Operation::SetProfile` (one undo step), under the open part's scope:
+gesture is one `Operation::SetProfile` (one undo step), under the open part's scope. One
+gesture per grip, no free mode ([A profile is drawn and edited as corners with
+radii](../decisions/0076-profiles-as-corners-with-radii.md)):
 
-- a corner follows the cursor, inferred with the lines through where it was and brought onto
-  the cap's plane; its sides follow ([Sides keep their direction](#sides-keep-their-direction)).
-  Typed: a distance along the move, or a point;
-- a side's middle moves that side, or, free, inserts a corner there, which then moves as a
-  corner;
-- an arc's middle sets its bulge (the arc through the cursor), snapping to the half circle
-  and to straight (the chord) within 10 px. Typed: its height (sagitta);
+- a corner follows the cursor alone, its sides pivoting, inferred with the lines through where
+  it was and brought onto the cap's plane; the copy modifier **held** (pressed or released
+  during the gesture: the editor hovers again) keeps its two sides' directions instead
+  ([Sides keep their direction](#sides-keep-their-direction)), the cursor carrying « Côtés
+  gardés ». Typed: a distance along the move, or a point;
+- a side, taken anywhere along it, straight or bent, moves across itself, its neighbours
+  extended; a bent side moves whole, its sagitta kept. A double-click on a straight side
+  inserts a corner where it was clicked;
+- a side's middle sets its bulge (the arc through the cursor), snapping to the half circle
+  and to straight (the chord) within 10 px: a straight side bent, a bent one straightened.
+  Typed: its height (sagitta) — on a straight side outwards, negative the other way;
 - Delete over a corner takes it away (the outline must stay simple, at least three corners
   or an arc).
 
@@ -226,20 +233,15 @@ Decision record: [A profile is drawn and edited as corners with radii](../decisi
 
 ### Sides keep their direction
 
-The grip of a corner moves the two sides meeting there parallel to themselves, through the
+The grip of a corner, the copy modifier held, moves the two sides meeting there parallel to themselves, through the
 cursor's point, and the neighbouring corners slide along the sides beyond (a rectangle stays a
 rectangle, a trapezoid keeps its angles; 2 degrees of freedom: inferred on the cap's plane, typed
 as a distance along the move or a point). When that would move every corner (a triangle: a mere
-scaling), the corner moves alone. The grip in a straight side's middle moves that side parallel
-to itself, its neighbours extended (1 degree: the cursor's point taken along the side's normal,
+scaling), the corner moves alone. A side taken moves parallel to itself (to its chord, a bent
+one), its neighbours extended (1 degree: the cursor's point taken along the side's normal,
 typed as a distance). A neighbour that cannot meet the moved side any more refuses the move.
-
-### Free moves
-
-The copy modifier tapped (as Move's copy: before or during the gesture, the cursor carries the
-word « Libre », dropped once done; also the « Libre » toggle in the option bar): a corner then
-moves alone, its sides following; a side's middle inserts a corner there, which moves alone.
-Built by `kernel::profile::{shift_sides, corner_moved, side_moved}`.
+Without the modifier, a corner moves alone, its sides pivoting. Built by
+`kernel::profile::{shift_sides, corner_moved, side_moved}`.
 
 ### Tangencies kept by rules
 
@@ -261,9 +263,11 @@ Read on the outline as it was when the grip was taken, no solver; free moves too
 Hovering a sharp corner between two straight sides shows a small grip on its bisector, 18 px
 inside; dragging it rounds the corner, the arc through the cursor's point on the bisector (typed:
 the radius). On a fillet, the grip sits at the arc's middle, always shown; brought back onto the
-corner (10 px) it makes it sharp again, as Delete over it does. Dragged, the radius stops where a
-side runs out (its other end's fillet kept); typed too big, it is refused, said
-(`profile::{fillet_middle, fillet_through, fillet_max}`). Shift held takes the last radius set,
-a double-click on the grip sets it — the last of any profile of the document, kept for its
-session, so that a fillet goes from one part to another (`Command::RememberFillet`, as the
-box's last height); one too big for the corner is refused, said.
+corner (10 px) it makes it sharp again, as Delete over it does. Dragged or typed too big for the
+sides, the radius asked is kept and the fillet made smaller ([Fillets are
+radii](#fillets-are-radii)): its grip at the arc made, in the pick colour, its radius drawn there
+in it while taken, the measurements box showing the one asked (`profile::{fillet_middle,
+fillet_through, fillet_effective}`). On a corner next to a bent side it is refused, said.
+Shift held takes the last radius set, a double-click on the grip sets it — the last of any
+profile of the document, kept for its session, so that a fillet goes from one part to another
+(`Command::RememberFillet`, as the box's last height).
