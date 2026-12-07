@@ -504,6 +504,7 @@ fn fields(ui: &mut egui::Ui, g: &mut KitGallery) {
         blur_applies: true,
         empty_applies: false,
         handle: None,
+        reset: None,
     };
     entry(ui, "framed_field", |ui| {
         row(ui, |ui| {
@@ -544,6 +545,7 @@ fn fields(ui: &mut egui::Ui, g: &mut KitGallery) {
                 addon: None,
                 unit: "",
                 handle: None,
+                reset: None,
             };
             specimen(ui, 2, "bad: false", |ui| live_field(ui, window_id().with("live"), &mut g.live, look(false)));
             let mut bad = "12,,5".to_owned();
@@ -562,6 +564,7 @@ fn fields(ui: &mut egui::Ui, g: &mut KitGallery) {
                 addon: None,
                 unit: "",
                 handle: None,
+                reset: None,
             };
             specimen(ui, 2, "live_area(…, 3)", |ui| {
                 live_area(ui, window_id().with("area"), &mut g.area, look(egui::Align2::LEFT_TOP), 3)

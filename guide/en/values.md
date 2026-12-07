@@ -64,6 +64,16 @@ Units are checked: `2m*3` reads, `2m*3m` is refused.
 - A point: `[100;0;50]` gives its coordinates in the axes of the context open; `<100;0;50>` the
   offset from the starting point, for a move.
 
+<!-- src: d6f1f9d3e532 -->
+## In the fields
+
+<!-- src: 17503fe1018d -->
+The fields of the tool's card, of the “Entity Info” and of the windows take the same entries. In
+the tool's card and the “Entity Info”, Enter or a click elsewhere applies the value; Esc puts
+back the one before. The `×` at a field's end goes back to it in one click: a number takes its
+starting value again (2 mm for “Round”'s radius, 0 when it has none), a name is emptied to type
+another.
+
 <!-- src: 4d8b6601bd03 -->
 ## When what you type is refused
 

@@ -172,7 +172,7 @@ fn amount_field(ui: &mut egui::Ui, id: &str, k: usize, width: f32, row: &mut Att
         .bad(row.bad)
         .handle(Some(format!("{id}:{k}")))
         .left(Tool::Pill(unit))
-        .right(Tool::Clear { filled: !row.amount.is_empty(), tip: &clear })
+        .right(Tool::Clear { tip: &clear })
         .show(ui, |ui, at| {
             cell(ui, id, (k, 0), at, row.amount, ("", ""), None, false);
         });

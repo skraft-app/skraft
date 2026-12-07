@@ -232,9 +232,21 @@ pub fn tool_options(ui: &mut egui::Ui, editor: &Editor, actions: &mut Vec<Action
         let listed = editor.tool_lists_choices();
         let units = &editor.document().settings().units;
         for o in &options {
-            let (shown, exact, v) = match o.value {
-                OptionValue::Length(v) => (units.format(v), format!("{}{}", units.exact_number(v), units.suffix()), v),
-                OptionValue::Angle(v) => (skraft_tools::vcb::format_angle(v.to_radians()), skraft_i18n::number(&format!("{v}°")), v),
+            // The « × » puts back what the option starts with (else 0).
+            let d = editor.tool_option_default(o.key);
+            let (shown, exact, reset, v) = match o.value {
+                OptionValue::Length(v) => (
+                    units.format(v),
+                    format!("{}{}", units.exact_number(v), units.suffix()),
+                    format!("{}{}", units.exact_number(d), units.suffix()),
+                    v,
+                ),
+                OptionValue::Angle(v) => (
+                    skraft_tools::vcb::format_angle(v.to_radians()),
+                    skraft_i18n::number(&format!("{v}°")),
+                    skraft_i18n::number(&format!("{d}°")),
+                    v,
+                ),
                 OptionValue::Choice(_) => {
                     choice_option(ui, &mut first, o, listed, actions);
                     continue;
@@ -242,7 +254,7 @@ pub fn tool_options(ui: &mut egui::Ui, editor: &Editor, actions: &mut Vec<Action
                 OptionValue::Toggle(_) => continue,
             };
             option_group(ui, &mut first, &o.label, &o.tip);
-            if let Some(text) = length_option(ui, o.key, &o.tip, &shown, &exact, v != 0.0) {
+            if let Some(text) = length_option(ui, o.key, &o.tip, &shown, &exact, &reset, v != 0.0) {
                 actions.push(Action::ToolLength(o.key, text));
             }
         }
@@ -295,8 +307,9 @@ fn choice_option(ui: &mut egui::Ui, first: &mut bool, o: &ToolOption, listed: bo
 
 /// A length or angle option's value (`shown`, `exact` when typed into), after its group's name:
 /// a [`framed_field`], lit when the value is not zero. Enter or a click away applies it, as the
-/// entity info's; Esc puts the value back. The text typed, when applied.
-fn length_option(ui: &mut egui::Ui, key: &str, tip: &str, shown: &str, exact: &str, lit: bool) -> Option<String> {
+/// entity info's; Esc puts the value back; its « × » applies `reset`, its default. The text
+/// typed, when applied.
+fn length_option(ui: &mut egui::Ui, key: &str, tip: &str, shown: &str, exact: &str, reset: &str, lit: bool) -> Option<String> {
     let field = Field {
         hint: None,
         tip: Some(tip),
@@ -307,6 +320,7 @@ fn length_option(ui: &mut egui::Ui, key: &str, tip: &str, shown: &str, exact: &s
         blur_applies: true,
         empty_applies: false,
         handle: Some(format!("option:{key}")),
+        reset: Some(reset),
     };
     framed_field(ui, egui::Id::unique(("length_option", key)), shown, exact, field)
 }

@@ -1867,10 +1867,6 @@ tool:
     section:
       label: "Profil"
       tip: "La forme de l'arrondi ou du chanfrein, gardée pour les suivants"
-      circular: "Circulaire"
-      circular_tip: "Un arc de cercle tangent aux deux faces"
-      continuous: "Continu"
-      continuous_tip: "Une courbe sans cassure de courbure avec les faces, plus douce à l'œil et au toucher, de la même aire qu'un arrondi circulaire du rayon donné"
       equal: "Égal"
       equal_tip: "La même distance sur les deux faces"
       distances: "Deux distances"

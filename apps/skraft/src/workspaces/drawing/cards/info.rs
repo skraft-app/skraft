@@ -576,6 +576,8 @@ fn typed_row(
         blur_applies: true,
         empty_applies: false,
         handle: Some(format!("drawing_value:{}:{}", key.0.0, key.1)),
+        // Its « × »: back to 0.
+        reset: Some("0"),
     };
     let id = ui.make_persistent_id(("drawing_typed", key));
     // Exact: on paper a line of 0.25 mm is no « ~ 0 », whatever the precision of the model's.
@@ -655,6 +657,7 @@ fn value_rows(ui: &mut egui::Ui, doc: &Document, on: &ValuesOn<'_>, names: Vec<S
             blur_applies: true,
             empty_applies: true,
             handle: Some(format!("drawing_field_value:{name}")),
+            reset: None,
         };
         let id = ui.make_persistent_id(("drawing_field_value", owner, &key));
         let typed = ui.vertical(|ui| framed_field(ui, id, &shown, &exact, f)).inner;

@@ -293,6 +293,7 @@ fn panel(ui: &mut egui::Ui, id: Id, color: Rgb) -> Option<Rgb> {
                 blur_applies: true,
                 empty_applies: false,
                 handle: None,
+                reset: None,
             };
             let shown = hex(now);
             if let Some(c) = framed_field(ui, id.with("hex"), &shown, &shown, field).and_then(|t| parse(&t)) {

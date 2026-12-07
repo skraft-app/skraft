@@ -287,13 +287,17 @@ In `apps/skraft/src/kit/widgets.rs`:
   tip), then the bar's own items if it has some (the ribbon's), after a separator.
 - **The one text field**, drawn in one frame (`input.rs`, `TextInput`, OpenCutList's
   `abstract-textinput`): its outline telling its state, tools on its left (an axis' letter,
-  `FieldLook::addon`; a list row's grip; a unit's pill) and on its right (the « × » emptying it
-  while it is not empty, OpenCutList's reset button; a menu's chevron; a link's « ↗ »), what is
+  `FieldLook::addon`; a list row's grip; a unit's pill) and on its right (the « × », always
+  shown, faint at rest, OpenCutList's reset button; a menu's chevron; a link's « ↗ »), what is
   typed between them; a square tool the same room above, under and beside it. Every field of the
   kit is drawn in it, typed two ways: **`framed_field`** applies a value once typed (Enter or a
-  click away; Esc puts it back: the entity info, the tool options; its « × » empties it and types
-  in it, nothing applied until a value is), **`live_field`** keeps each keystroke for a modal box
-  that checks what is typed as it comes (« Empreindre »'s lengths, a name). **`live_area`**, a
+  click away; Esc puts it back: the entity info, the tool options), **`live_field`** keeps each
+  keystroke for a modal box that checks what is typed as it comes (« Empreindre »'s lengths, a
+  name). **Its « × »**: a number's (`Field::reset`, `FieldLook::reset`) puts back its default,
+  at once — a tool option's `Tool::option_default` (a round's size), else 0; a text's empties it
+  and types in it, nothing applied until a value is. **Why** a default (decided 2026-12-07): an
+  empty number means nothing, and a field's way back to where it started is what the « × » is
+  for. **`live_area`**, a
   text of several lines (a material's description: Enter a new line, not the box's), and
   **`live_link`**, a web address (its « ↗ » opening it). Apart, `rename_field` and
   `start_rename` (a name edited in its row, as the row draws it), `cut_label`. A field whose text

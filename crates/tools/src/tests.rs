@@ -7890,24 +7890,6 @@ fn chamfer_tool_measures_two_distances_from_the_face_clicked() {
 }
 
 #[test]
-fn round_tool_s_continuous_section_is_kept_by_its_node() {
-    use skraft_model::kernel::names::Section;
-    let mut e = top_editor(Document::new());
-    let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(200.0, 100.0, 0.0), "20");
-    let path = EntityPath::root(a);
-    e.select(Vec::new());
-    e.set_tool(ToolKind::Round);
-    e.set_tool_option("section", crate::tools::OptionValue::Choice("continuous".into()));
-    click(&mut e, DVec3::new(100.0, 0.0, 20.0));
-    e.input(ToolInput::Vcb("5".into()));
-    key(&mut e, Key::Enter);
-    e.poll();
-    let (_, part, _) = e.document().resolve_part(&path).unwrap();
-    let op = part.def_of(&part.bodies[0]).op().and_then(|o| o.blend()).cloned().expect("a round node");
-    assert_eq!(op.section, Section::Continuous);
-}
-
-#[test]
 fn round_tool_picks_a_node_s_edges_again_in_it() {
     let mut e = top_editor(Document::new());
     let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(200.0, 100.0, 0.0), "20");

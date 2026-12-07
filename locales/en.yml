@@ -1707,10 +1707,6 @@ tool:
     section:
       label: "Profile"
       tip: "The round's or chamfer's shape, kept for the next ones"
-      circular: "Circular"
-      circular_tip: "An arc of a circle tangent to both faces"
-      continuous: "Continuous"
-      continuous_tip: "A curve with no break of curvature at the faces, softer to the eye and the hand, of the area of a circular round of the radius given"
       equal: "Equal"
       equal_tip: "The same distance on both faces"
       distances: "Two distances"

@@ -164,6 +164,8 @@ impl Form<'_> {
                 addon: None,
                 unit: f.unit,
                 handle: Some(f.handle.to_owned()),
+                // A number: its « × » puts 0 back.
+                reset: Some("0"),
             };
             live_field(ui, id, text, look)
         };
@@ -318,6 +320,7 @@ mod tests {
                                 addon: None,
                                 unit: "",
                                 handle: None,
+                                reset: None,
                             };
                             live_area(ui, ids[2], area, look, 3)
                         });

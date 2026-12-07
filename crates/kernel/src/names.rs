@@ -94,9 +94,6 @@ pub enum Section {
     /// A circular round; a chamfer at equal distances.
     #[default]
     Plain,
-    /// A round curvature-continuous (G2) with its faces, the size the radius of the circular
-    /// round whose area it takes off.
-    Continuous,
     /// A chamfer: the size along its first face, this distance along the other.
     Distances(f64),
     /// A chamfer: the size along its first face, at this angle to it (radians, 0 to π).
@@ -112,7 +109,7 @@ impl Section {
     /// value sound?
     pub fn fits(&self, kind: Blend) -> bool {
         match (self, kind) {
-            (Section::Plain, _) | (Section::Continuous, Blend::Round) => true,
+            (Section::Plain, _) => true,
             (Section::Distances(d), Blend::Chamfer) => d.is_finite() && *d > 0.0,
             (Section::Angle(a), Blend::Chamfer) => a.is_finite() && *a > 0.0 && *a < std::f64::consts::PI,
             _ => false,

@@ -1,6 +1,6 @@
 //! The frame every text field of the kit is drawn in (docs/ui/interface.md#widgets), OpenCutList's
 //! `jquery.ladb.abstract-textinput.js`: its outline telling its state, tools on its left (an
-//! axis' letter, a list row's grip, a unit's pill) and on its right (the « × » emptying it, a
+//! axis' letter, a list row's grip, a unit's pill) and on its right (the « × » resetting it, a
 //! menu's chevron), what is typed between them. [`framed_field`](super::framed_field),
 //! [`live_field`](super::live_field), a [`size_list`](super::size_list)'s rows and a
 //! [`std_attributes`](super::std_attributes)' values are drawn in it.
@@ -32,8 +32,8 @@ pub(super) enum Tool<'a> {
     Grip,
     /// A unit, its pill clicked to list the others (the caller's menu, on its response).
     Pill(&'a str),
-    /// The « × » emptying the field, shown while it is not empty.
-    Clear { filled: bool, tip: &'a str },
+    /// The « × » putting a number's default back or emptying a text, always shown.
+    Clear { tip: &'a str },
     /// A chevron: the field opens a menu.
     Chevron,
     /// « ↗ » opening `url` in the browser, shown while it is not empty.
@@ -249,12 +249,10 @@ impl<'a> TextInput<'a> {
                     }
                     tools.push((ToolKind::Pill, r));
                 }
-                Tool::Clear { filled, tip } => {
-                    if !filled {
-                        continue;
-                    }
+                Tool::Clear { tip } => {
                     let r = ui.interact(at, key, egui::Sense::CLICK).on_hover_cursor(egui::CursorIcon::PointingHand);
-                    let ink = if r.hovered() { v.text_color() } else { v.weak_text_color() };
+                    // Always there, so faint at rest; the text's ink when hovered.
+                    let ink = if r.hovered() { v.text_color() } else { v.weak_text_color().gamma_multiply(0.55) };
                     let (c, d) = (at.center(), CROSS);
                     let stroke = egui::Stroke::new(1.2, ink);
                     ui.painter().line_segment([c + egui::vec2(-d, -d), c + egui::vec2(d, d)], stroke);

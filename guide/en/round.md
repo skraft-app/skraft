@@ -1,9 +1,9 @@
 <!-- src: 7c579ecb3833 -->
 # Round
 
-<!-- src: 1e038fd5519b -->
-“Round” breaks a part's edges into a quarter circle: a tabletop with softened edges, a leg with
-rounded corners.
+<!-- src: b59e4695122a -->
+“Round” breaks a part's edges into a quarter circle, as a round-over bit does: a tabletop with
+softened edges, a leg with rounded corners.
 
 <!-- src: d79a81e510f3 -->
 Where: the “Build” tab, “Reshape” group. No shortcut by default.
@@ -46,11 +46,15 @@ edges” takes their choice up again.
 <!-- src: a6b0c2d92780 -->
 ## The options
 
-<!-- src: 54c3161bc5f2 -->
-![The option of “Round”](../images/en/round-04-options.png)
+<!-- src: 60948aeedbe1 -->
+They show in the tool's card, under the ribbon, and are kept from one time to the next.
 
-<!-- src: 222d53660fba -->
-1. **“Radius”**: the rounds' radius, kept for the next ones.
+<!-- src: fc0e9fc9e96f -->
+![“Round”'s options, numbered as below](../images/en/round-04-options.png)
+
+<!-- src: ff12fe79811c -->
+1. **“Radius”**: the rounds' radius, an arc of a circle tangent to both faces, as a round-over
+   bit's. Its `×` puts back 2 mm.
 
 <!-- src: 033ee144f2c9 -->
 ## The keys
@@ -74,6 +78,7 @@ edges” takes their choice up again.
 <!-- src: 77c43a270dc4 -->
 ## See also
 
-<!-- src: 1cad28a899db -->
+<!-- src: 4ee69028d6dc -->
 - [Chamfer](chamfer.md): cut the edge on a slant rather than round it.
+- [Dimensioning and annotating a sheet](annotate.md): dimension a round's radius.
 - [How Skraft models](modelling.md): a part's solids.

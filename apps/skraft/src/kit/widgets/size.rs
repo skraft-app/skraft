@@ -316,7 +316,6 @@ fn size_field(
     let focused = (0..3).any(|c| ui.memory(|m| m.has_focus(cell_id(id, k, c))));
     let menu_id = egui::Id::unique("size_list_menu").with((id, k));
     let open = egui::Popup::is_id_open(ui.ctx(), menu_id);
-    let filled = row.dims.iter().any(|d| !d.is_empty()) || row.quantity.as_ref().is_some_and(|q| !q.is_empty());
     let clear = skraft_i18n::t!("common.clear");
     let mut input = TextInput::new(egui::Id::unique("size_list_field").with((id, k)), width)
         .state(focused || open, false)
@@ -327,7 +326,7 @@ fn size_field(
     }
     input = match offered {
         Some(_) => input.right(Tool::Chevron),
-        None => input.right(Tool::Clear { filled, tip: &clear }),
+        None => input.right(Tool::Clear { tip: &clear }),
     };
     let alone = row.quantity.is_none();
     let font = egui::TextStyle::Body.resolve(ui.style());

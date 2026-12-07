@@ -411,6 +411,7 @@ impl Dialog {
                     addon: None,
                     unit: "",
                     handle: Some(format!("{ID}:name")),
+                    reset: None,
                 };
                 let r = live_field(ui, name_id, &mut texts.name, look);
                 if !*focused {
@@ -430,6 +431,7 @@ impl Dialog {
                     addon: None,
                     unit: "",
                     handle: Some(format!("{ID}:description")),
+                    reset: None,
                 };
                 live_area(ui, egui::Id::unique("material_box.description"), &mut texts.description, look, DESCRIPTION_ROWS);
             });
@@ -444,6 +446,7 @@ impl Dialog {
                     addon: None,
                     unit: "",
                     handle: Some(format!("{ID}:url")),
+                    reset: None,
                 };
                 live_link(ui, egui::Id::unique("material_box.url"), &mut texts.url, look);
             });

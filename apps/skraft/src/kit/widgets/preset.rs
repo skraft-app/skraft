@@ -120,6 +120,7 @@ impl PresetMenu {
                         addon: None,
                         unit: "",
                         handle: Some(format!("{id}:preset_name")),
+                        reset: None,
                     };
                     let field = live_field(ui, field_id, text, look);
                     if !ui.memory(|m| m.has_focus(field_id)) && ui.memory(|m| m.focused().is_none()) {
