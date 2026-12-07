@@ -58,6 +58,7 @@ fn source(cursor: Cursor) -> (Drawing, &'static str, [u32; 2]) {
         Cursor::MoveCopy => badge!("move-copy", "move", true),
         Cursor::Rotate => badge!("rotate", "rotate"),
         Cursor::RotateCopy => badge!("rotate-copy", "rotate", true),
+        Cursor::Flip => badge!("flip", "options/mirror"),
         Cursor::Erase => badge!("erase", "erase"),
         Cursor::Measure => badge!("measure", "measure"),
         Cursor::Section => badge!("section", "section"),

@@ -20,6 +20,8 @@ icon!(PART, "part");
 icon!(PROFILE, "profile");
 icon!(MOVE, "move");
 icon!(ROTATE, "rotate");
+// The copy tools' mirror option's icon: the same gesture (docs/tools/flip.md).
+icon!(FLIP, "options/mirror");
 icon!(IMPRINT, "imprint");
 icon!(LINKED, "linked");
 icon!(UNION, "union");
@@ -148,6 +150,7 @@ pub fn command(id: &str) -> Option<ImageSource<'static>> {
         "tool.turn" => TURN,
         "tool.move" => MOVE,
         "tool.rotate" => ROTATE,
+        "tool.flip" => FLIP,
         "tool.stretch" => STRETCH,
         "tool.reorient" => REORIENT,
         "tool.round" => ROUND,

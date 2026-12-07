@@ -1786,6 +1786,31 @@ tool:
       entity_tip: "Copy along the axes of the part or module (the context's for several instances)"
       mirror: "Mirror"
       mirror_tip: "A single copy, mirroring the original (%{copy_key}: toggle)"
+  # Flip (docs/tools/flip.md): occurrences turned over in place, OpenCutList's SmartAxes « Flip ».
+  flip:
+    name: "Flip"
+    hint:
+      pick: "Click a part or module to flip it, or click to flip the selection · arrows: change the direction · Shift: multiple selection · Drag: rectangle (→ inside, ← touching)"
+    option:
+      direction: "Direction"
+      direction_tip: "The axis normal to the mirror plane, which goes through the centre"
+      x: "Red"
+      x_tip: "Flip along the red axis (right arrow)"
+      y: "Green"
+      y_tip: "Flip along the green axis (left arrow)"
+      z: "Blue"
+      z_tip: "Flip along the blue axis (up arrow)"
+      length: "L"
+      length_tip: "Flip the part along its length (right arrow)"
+      width: "W"
+      width_tip: "Flip the part along its width (left arrow)"
+      thickness: "T"
+      thickness_tip: "Flip the part along its thickness (up arrow)"
+      axes: "Axes"
+      axes_tip: "The axes to flip along"
+      active_tip: "Flip along the model's axes"
+      context_tip: "Flip along the axes of the module holding the selection (the open part's for its bodies)"
+      entity_tip: "Flip each instance along its own axes, in place"
   copy_line:
     name: "Copy Along Line"
     hint:
@@ -1887,6 +1912,8 @@ operation:
   ungroup: "$t(common.ungroup)"
   add_guide: "Guide"
   transform: "$t(common.move)"
+  # A placement turned over (docs/tools/flip.md).
+  flip: "Flip"
   duplicate: "$t(common.copy)"
   array: "Array"
   copies: "Copies"

@@ -115,8 +115,8 @@ pub const WORKSPACES: &[Workspace] = &[
                     group(
                         "handle",
                         || t!("ribbon.group.handle"),
-                        &["tool.move", "tool.rotate", "tool.copy_line", "tool.copy_grid", "tool.distribute"],
-                        &["tool.move", "tool.rotate", "tool.copy_line", "tool.copy_grid", "tool.distribute"],
+                        &["tool.move", "tool.rotate", "tool.flip", "tool.copy_line", "tool.copy_grid", "tool.distribute"],
+                        &["tool.move", "tool.rotate", "tool.flip", "tool.copy_line", "tool.copy_grid", "tool.distribute"],
                     ),
                     group(
                         "reshape",

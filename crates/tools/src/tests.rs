@@ -9025,3 +9025,51 @@ fn capture_waits_for_its_validation_and_esc_gives_it_up() {
     e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
     assert_eq!(e.tool_kind(), ToolKind::Select);
 }
+
+#[test]
+fn flip_turns_parts_over_in_place() {
+    use crate::tools::OptionValue;
+    let occ = |e: &Editor, id: Id| e.document().root_module().occurrence(id).unwrap().clone();
+    let mut e = top_editor(Document::new());
+    let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(100.0, 50.0, 0.0), "20");
+    let b = draw_box(&mut e, DVec3::new(300.0, 0.0, 0.0), DVec3::new(400.0, 200.0, 0.0), "20");
+    e.select(vec![]);
+
+    // Nothing selected: a click flips the part under the cursor, along red by default, in
+    // place; it stays unselected.
+    e.set_tool(ToolKind::Flip);
+    click(&mut e, DVec3::new(50.0, 25.0, 20.0));
+    assert!(occ(&e, a).transform.matrix3.determinant() < 0.0, "mirrored");
+    let (lo, hi) = bounds_of(&e, &EntityPath::root(a));
+    assert!(close(lo, DVec3::ZERO) && close(hi, DVec3::new(100.0, 50.0, 20.0)), "{lo} {hi}");
+    assert!(e.selection().is_empty());
+    // Again: back as it was.
+    click(&mut e, DVec3::new(50.0, 25.0, 20.0));
+    assert!(occ(&e, a).transform.matrix3.determinant() > 0.0);
+
+    // The selection, along green in the model's axes: one plane for both, through their box's
+    // centre (y = 100); one undo step.
+    // ← chooses green (the option), no axis locked.
+    e.input(ToolInput::Key { key: Key::Left, mods: Modifiers::default() });
+    assert_eq!(e.axis_lock(), None);
+    assert!(e.tool_options().iter().any(|o| o.key == "direction" && o.value == OptionValue::Choice("y".into())));
+    e.set_tool_option("axes", OptionValue::Choice("active".into()));
+    e.select(vec![a, b]);
+    let steps = e.history().journal().count();
+    click(&mut e, DVec3::new(800.0, 800.0, 0.0));
+    assert_eq!(e.history().journal().count(), steps + 1);
+    let (lo, hi) = bounds_of(&e, &EntityPath::root(a));
+    assert!(close(lo, DVec3::new(0.0, 150.0, 0.0)) && close(hi, DVec3::new(100.0, 200.0, 20.0)), "{lo} {hi}");
+    let (lo, _) = bounds_of(&e, &EntityPath::root(b));
+    assert!(close(lo, DVec3::new(300.0, 0.0, 0.0)), "{lo}");
+    assert!(e.selection().is_empty(), "the selection let go");
+    e.undo();
+    e.select(vec![a, b]);
+
+    // Each in its own axes: each about its own centre.
+    e.set_tool_option("axes", OptionValue::Choice("entity".into()));
+    click(&mut e, DVec3::new(800.0, 800.0, 0.0));
+    let (lo, hi) = bounds_of(&e, &EntityPath::root(a));
+    assert!(close(lo, DVec3::ZERO) && close(hi, DVec3::new(100.0, 50.0, 20.0)), "{lo} {hi}");
+    assert!(occ(&e, a).transform.matrix3.determinant() < 0.0 && occ(&e, b).transform.matrix3.determinant() < 0.0);
+}

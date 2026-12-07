@@ -82,5 +82,6 @@ Sur Mac, la touche de copie est Option ; ailleurs, Ctrl.
 ## Voir aussi
 
 - [Déplacer](move.md) : déplacer au lieu de tourner.
+- [Retourner](flip.md) : retourner en miroir au lieu de tourner.
 - [Réorienter](reorient.md) : changer les axes d'une pièce sans la bouger.
 - [Taper des valeurs](values.md) : unités, calculs, listes.

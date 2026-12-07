@@ -1,0 +1,29 @@
+{
+  "summary": "A board and a cleat at one end flipped together: the cleat goes to the other end (guide/fr/flip.md).",
+  "steps": [
+    { "note": "A board on the ground: 600 × 300, 18 thick; a cleat at one end, 100 × 60, 40 high.",
+      "call": "tool.input", "params": { "inputs": [{ "tool": "cuboid" }, { "click": { "at": [0, 0, 0] } }, { "vcb": "600;300" }, { "vcb": "18" }, { "tool": "select" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "call": "tool.input", "params": { "inputs": [{ "tool": "cuboid" }, { "click": { "at": [0, 0, 18] } }, { "vcb": "100;60" }, { "vcb": "40" }, { "tool": "select" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "call": "view.camera", "params": { "view": "iso", "fit": true } },
+    { "note": "Both selected.",
+      "call": "tool.input", "params": { "inputs": [{ "click": { "at": [300, 150, 18] } }, { "click": { "at": [50, 30, 58], "toggle": true } }] } },
+    { "call": "tool.input", "params": { "inputs": [{ "tool": "flip" }, { "option": { "key": "direction", "value": { "choice": "x" } } }, { "option": { "key": "axes", "value": { "choice": "context" } } }] } },
+    { "shot": "flip-01-tool", "around": ["ribbon_label:modelling/build/handle", "ribbon:tool.flip"], "mark": ["ribbon:tool.flip"] },
+    { "shot": "flip-02-options", "around": "tool_card",
+      "number": ["option:pick_scope:context", "option:pick_scope:parts", "option:direction:x", "option:direction:y", "option:direction:z",
+                 "option:axes:active", "option:axes:context", "option:axes:entity"] },
+    { "note": "Over the board: the red plane through the middle of the selection's box.",
+      "call": "tool.input", "params": { "inputs": [{ "hover": { "at": [400, 200, 18] } }] } },
+    { "shot": "flip-03-plane", "pointer": true },
+    { "call": "tool.input", "params": { "inputs": [{ "click": { "at": [400, 200, 18] } }, { "tool": "select" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "note": "The cleat at the other end; the board where it was.",
+      "call": "model.geometry", "params": { "volume": false },
+      "expect": { "/parts/0/bounds/world/min": [0, 0, 0], "/parts/0/bounds/world/max": [600, 300, 18],
+                  "/parts/1/bounds/world/min": [500, 0, 18], "/parts/1/bounds/world/max": [600, 60, 58] } },
+    { "call": "tool.input", "params": { "inputs": [{ "click": { "at": [900, 900, 0] } }] } },
+    { "shot": "flip-04-flipped" }
+  ]
+}

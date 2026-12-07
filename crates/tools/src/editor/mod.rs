@@ -1326,7 +1326,7 @@ impl Editor {
                 self.rehover();
                 return;
             }
-            ToolInput::Key { key: key @ (Key::Right | Key::Left | Key::Up | Key::Down), .. } => {
+            ToolInput::Key { key: key @ (Key::Right | Key::Left | Key::Up | Key::Down), .. } if !self.tool.takes_arrows() => {
                 let k = match key {
                     Key::Right => Some(0),
                     Key::Left => Some(1),

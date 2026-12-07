@@ -11,6 +11,7 @@ tool.prism         prism         say: tool.shape
 tool.turn          turn          say: tool.prism.say.too_few tool.prism.say.crossed tool.prism.say.behind
 tool.move          move
 tool.rotate        rotate
+tool.flip          flip
 tool.copy_line     copy-line      say: tool.handle
 tool.copy_grid     copy-grid      say: tool.handle
 tool.distribute    distribute

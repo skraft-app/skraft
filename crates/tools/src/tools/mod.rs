@@ -11,6 +11,7 @@ mod copying;
 mod distribute;
 mod erase;
 mod face;
+mod flip;
 pub(crate) mod handle;
 pub mod imprint;
 mod measure;
@@ -34,6 +35,7 @@ pub use copy_grid::CopyGridTool;
 pub use copy_line::CopyLineTool;
 pub use distribute::DistributeTool;
 pub use erase::EraseTool;
+pub use flip::FlipTool;
 pub use measure::MeasureTool;
 pub use mover::MoveTool;
 pub use paint::PaintTool;
@@ -541,6 +543,8 @@ pub enum ToolKind {
     Measure,
     /// Stretches a part along one of its axes (docs/tools/stretch.md).
     Stretch,
+    /// Turns occurrences over in place (docs/tools/flip.md).
+    Flip,
     /// Copies along a line (docs/tools/copy-array.md).
     CopyLine,
     /// Copies along a grid (docs/tools/copy-array.md).
@@ -563,7 +567,7 @@ pub enum ToolKind {
 
 impl ToolKind {
     /// Every tool.
-    pub const ALL: [ToolKind; 25] = [
+    pub const ALL: [ToolKind; 26] = [
         ToolKind::Select,
         ToolKind::Cuboid,
         ToolKind::Cylinder,
@@ -571,6 +575,7 @@ impl ToolKind {
         ToolKind::Turn,
         ToolKind::Move,
         ToolKind::Rotate,
+        ToolKind::Flip,
         ToolKind::Boolean(Boolean::Union),
         ToolKind::Boolean(Boolean::Difference),
         ToolKind::Boolean(Boolean::Intersection),
@@ -606,6 +611,7 @@ impl ToolKind {
             ToolKind::Turn => "turn",
             ToolKind::Move => "move",
             ToolKind::Rotate => "rotate",
+            ToolKind::Flip => "flip",
             ToolKind::Boolean(Boolean::Union) => "union",
             ToolKind::Boolean(Boolean::Difference) => "difference",
             ToolKind::Boolean(Boolean::Intersection) => "intersection",
@@ -637,6 +643,7 @@ impl ToolKind {
             ToolKind::Turn => t!("tool.turn.name"),
             ToolKind::Move => t!("tool.move.name"),
             ToolKind::Rotate => t!("tool.rotate.name"),
+            ToolKind::Flip => t!("tool.flip.name"),
             ToolKind::Boolean(Boolean::Union) => t!("tool.boolean.union.name"),
             ToolKind::Boolean(Boolean::Difference) => t!("tool.boolean.difference.name"),
             ToolKind::Boolean(Boolean::Intersection) => t!("tool.boolean.intersection.name"),
@@ -1353,6 +1360,7 @@ pub enum Cursor {
     MoveCopy,
     Rotate,
     RotateCopy,
+    Flip,
     Erase,
     Measure,
     Section,
@@ -1386,7 +1394,7 @@ pub enum Cursor {
 
 impl Cursor {
     /// Every cursor.
-    pub const ALL: [Cursor; 43] = [
+    pub const ALL: [Cursor; 44] = [
         Cursor::Select,
         Cursor::SelectPlusMinus,
         Cursor::SelectRect,
@@ -1405,6 +1413,7 @@ impl Cursor {
         Cursor::MoveCopy,
         Cursor::Rotate,
         Cursor::RotateCopy,
+        Cursor::Flip,
         Cursor::Erase,
         Cursor::Measure,
         Cursor::Section,
@@ -1491,6 +1500,11 @@ pub trait Tool {
     /// Do Shift with `+` / `−` change the count of copies now ([`Key::More`], [`Key::Fewer`])
     /// rather than start a typed value?
     fn takes_counts(&self) -> bool {
+        false
+    }
+    /// Do the arrow keys go to the tool (its own choice of axis, « Retourner »'s direction)
+    /// rather than lock an axis?
+    fn takes_arrows(&self) -> bool {
         false
     }
     /// The length option a value typed with this suffix sets (the prism tool's `r`, its fillet);
@@ -1796,6 +1810,7 @@ pub fn make(kind: ToolKind) -> Box<dyn Tool> {
         ToolKind::Turn => Box::new(PrismTool::turning()),
         ToolKind::Move => Box::new(MoveTool::default()),
         ToolKind::Rotate => Box::new(RotateTool::default()),
+        ToolKind::Flip => Box::new(FlipTool::default()),
         ToolKind::Boolean(op) => Box::new(BooleanTool::new(op)),
         ToolKind::Erase => Box::new(EraseTool::default()),
         ToolKind::Paint => Box::new(PaintTool::default()),
