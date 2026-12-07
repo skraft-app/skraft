@@ -207,7 +207,7 @@ fn in_x_ray_nothing_hides() {
 }
 
 #[test]
-fn exact_in_a_moved_assembly_and_far_away() {
+fn exact_in_a_moved_module_and_far_away() {
     for far in [DVec3::ZERO, DVec3::new(1e8, -3e7, 0.0)] {
         let mut e = top_editor(far);
         let a = add_box(&mut e, far, DVec3::new(100.0, 100.0, 37.5));

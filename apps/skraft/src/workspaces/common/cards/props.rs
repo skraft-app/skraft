@@ -33,7 +33,7 @@ const KINDS: [fn() -> ValueKind; 14] = [
 const ENTITIES: [EntityKind; 8] = [
     EntityKind::Model,
     EntityKind::Part,
-    EntityKind::Assembly,
+    EntityKind::Module,
     EntityKind::Occurrence,
     EntityKind::BodyDef,
     EntityKind::Body,
@@ -65,7 +65,7 @@ fn entity_name(kind: EntityKind) -> String {
     match kind {
         EntityKind::Model => t!("property.entity.model"),
         EntityKind::Part => t!("property.entity.part"),
-        EntityKind::Assembly => t!("property.entity.assembly"),
+        EntityKind::Module => t!("property.entity.module"),
         EntityKind::Occurrence => t!("property.entity.occurrence"),
         EntityKind::BodyDef => t!("property.entity.body_def"),
         EntityKind::Body => t!("property.entity.body"),

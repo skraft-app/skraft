@@ -79,7 +79,7 @@ fn skp(input: &std::path::Path, output: &std::path::Path) -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    if fragment.root_assembly().occurrences().is_empty() {
+    if fragment.root_module().occurrences().is_empty() {
         eprintln!("{}: no solid to import", input.display());
         for (name, why) in &report.excluded {
             eprintln!("  excluded {name}: {why}");
@@ -108,7 +108,7 @@ fn skp(input: &std::path::Path, output: &std::path::Path) -> ExitCode {
     let reopen = t.elapsed();
 
     println!("{} → {}", input.display(), output.display());
-    println!("  parts {:>8}   assemblies {:>6}   occurrences {:>8}", report.parts, report.assemblies, report.occurrences);
+    println!("  parts {:>8}   modules {:>6}   occurrences {:>8}", report.parts, report.modules, report.occurrences);
     println!(
         "  placed parts {:>8}   faces {:>10}   painted {:>8}   materials {:>4}",
         report.placed_parts,
@@ -194,10 +194,10 @@ fn step(input: &std::path::Path, output: &std::path::Path) -> ExitCode {
 
     println!("{} → {}", input.display(), output.display());
     println!(
-        "  products {:>5}   parts {:>5}   assemblies {:>5}   placed parts {:>6}",
+        "  products {:>5}   parts {:>5}   modules {:>5}   placed parts {:>6}",
         step.products.len(),
         report.parts,
-        report.assemblies,
+        report.modules,
         doc.placed_parts().len()
     );
     let faces: usize = step.products.iter().flat_map(|p| &p.bodies).map(|b| b.solid.topology_counts().0).sum();
@@ -233,7 +233,7 @@ fn step(input: &std::path::Path, output: &std::path::Path) -> ExitCode {
     for r in &step.roots {
         tree(&step, r.product, &r.name, 0, &mut budget);
     }
-    // Where the parts land: their world boxes (an assembly not applied piles them at 0).
+    // Where the parts land: their world boxes (a module not applied piles them at 0).
     println!("  placed parts (world box, mm):");
     for p in doc.placed_parts().iter().take(20) {
         let Ok((lo, hi)) = p.shape.bounds() else { continue };

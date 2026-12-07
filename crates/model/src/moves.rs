@@ -264,7 +264,7 @@ impl Document {
         })
     }
 
-    /// The move out of the part: a new part in the assembly `occurrences` leads to (the part's
+    /// The move out of the part: a new part in the module `occurrences` leads to (the part's
     /// own: « Sortir de la pièce »), as bodies pasted out of a part (docs/tools/copy-paste.md),
     /// then those left taken away.
     fn move_to_new_part(
@@ -324,7 +324,7 @@ impl Document {
 
     /// [`Operation::MoveParts`]: the occurrences pasted into the part as bodies (positive, a
     /// part keeps adding; negative where the level takes away), then taken away from their
-    /// assembly. A part into itself, or into a part an assembly moved holds, is refused.
+    /// module. A part into itself, or into a part a module moved holds, is refused.
     pub(crate) fn move_parts(
         &mut self,
         from: &[Id],
@@ -339,7 +339,7 @@ impl Document {
         let context = self.context_of(from)?;
         let moved: Vec<Id> = self.occurrences_of(context, occurrences)?.iter().map(|o| o.component).collect();
         let (part, q, _) = self.resolve_part(to)?;
-        // The target itself moved, or inside an assembly moved.
+        // The target itself moved, or inside a module moved.
         let n = from.len();
         let inside = |o: &Id| to.occurrences.len() > n && to.occurrences[..n] == *from && to.occurrences[n] == *o;
         if moved.contains(&part) || occurrences.iter().any(inside) || (to.occurrences == from && occurrences.contains(&to.entity)) {
@@ -362,9 +362,9 @@ impl Document {
         Ok(outcome)
     }
 
-    /// [`Operation::MoveOccurrences`]: out of their assembly into another, their world place
-    /// kept; that assembly's definition changes (every copy of it). Nothing to do into the
-    /// assembly they lie in.
+    /// [`Operation::MoveOccurrences`]: out of their module into another, their world place
+    /// kept; that module's definition changes (every copy of it). Nothing to do into the
+    /// module they lie in.
     pub(crate) fn move_occurrences(&mut self, from: &[Id], occurrences: &[Id], to: &[Id], copy: bool) -> Result<Outcome> {
         if occurrences.is_empty() {
             return Err(Error::Invalid(Refusal::NoBodies));
@@ -374,7 +374,7 @@ impl Document {
         if source == into {
             return Ok(Outcome::default());
         }
-        // Into one of them, or an assembly one of them holds.
+        // Into one of them, or a module one of them holds.
         if moving.iter().any(|o| self.contains_component(o.component, into)) {
             return Err(Error::Cycle);
         }
@@ -385,10 +385,10 @@ impl Document {
             placed.push(Occurrence { id, transform: carry * o.transform, ..o });
         }
         if !copy {
-            self.assembly_mut(source)?.occurrences_mut().retain(|o| !occurrences.contains(&o.id));
+            self.module_mut(source)?.occurrences_mut().retain(|o| !occurrences.contains(&o.id));
         }
         let created: Vec<Id> = placed.iter().map(|o| o.id).collect();
-        self.assembly_mut(into)?.occurrences_mut().extend(placed);
+        self.module_mut(into)?.occurrences_mut().extend(placed);
         if !copy {
             self.links_moved(from, occurrences, to)?;
         }

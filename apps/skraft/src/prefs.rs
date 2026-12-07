@@ -58,7 +58,7 @@ pub struct Preferences {
     pub compositions_list: bool,
     /// The « Matières » card as a list.
     pub materials_list: bool,
-    /// The model's navigator lists each kind (assemblies, then parts; compositions, then bodies) by
+    /// The model's navigator lists each kind (modules, then parts; compositions, then bodies) by
     /// name, not in its order of creation (docs/ui/interface.md#sorting).
     pub navigator_by_name: bool,
     /// The colours kept in the colour panels' « Favorites » (docs/ui/interface.md#colours).

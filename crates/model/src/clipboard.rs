@@ -12,7 +12,7 @@ use glam::DAffine3;
 use serde::{Deserialize, Serialize};
 
 use crate::document::{
-    Assembly, Body, BodyDef, Component, ComponentKind, Document, EntityPath, Guide, GuidePath, Id, Sign, is_identity, used_defs,
+    Body, BodyDef, Component, ComponentKind, Document, EntityPath, Guide, GuidePath, Id, Module, Sign, is_identity, used_defs,
 };
 use crate::props::{EntityKind, PropDef, Props};
 use crate::{Error, Result};
@@ -73,7 +73,7 @@ fn identity() -> DAffine3 {
 }
 
 impl Document {
-    /// What copying `ids` — occurrences and guides of the assembly `from` leads into —
+    /// What copying `ids` — occurrences and guides of the module `from` leads into —
     /// copies: a document whose root holds those occurrences and guides, in **world** axes,
     /// with the components they use and the materials they are painted with, under their ids
     /// here (pasting into this document again uses them, docs/tools/copy-paste.md).
@@ -91,7 +91,7 @@ impl Document {
     /// What copying the occurrences `paths` names and the guides `guides` names — at any depth
     /// (« Parts », docs/tools/selection.md) — copies, as [`Document::entities_fragment`]: each
     /// in world axes, side by side in the fragment's root; an id met twice (copies of one
-    /// assembly keep their occurrences' ids) drawn afresh.
+    /// module keep their occurrences' ids) drawn afresh.
     pub fn paths_fragment(&self, paths: &[EntityPath], guides: &[GuidePath]) -> Result<Document> {
         let mut next = self.next_id;
         let mut seen = BTreeSet::new();
@@ -132,7 +132,7 @@ impl Document {
                 continue;
             }
             match &self.component(id)?.kind {
-                ComponentKind::Assembly(a) => stack.extend(a.occurrences().iter().map(|o| o.component)),
+                ComponentKind::Module(a) => stack.extend(a.occurrences().iter().map(|o| o.component)),
                 ComponentKind::Part(p) => materials.extend(p.materials_held()),
             }
         }
@@ -145,7 +145,7 @@ impl Document {
             id: self.root,
             name: root.name.clone(),
             named: true,
-            kind: ComponentKind::Assembly(Assembly::new(occurrences)),
+            kind: ComponentKind::Module(Module::new(occurrences)),
             guides,
             behavior: Default::default(),
             props: Default::default(),
@@ -204,8 +204,8 @@ impl Document {
             // (docs/model/bodies.md#body-names).
             let named = c.named.then(|| c.name.clone());
             match &c.kind {
-                ComponentKind::Assembly(a) => {
-                    // Reversed: popped in the assembly's order.
+                ComponentKind::Module(a) => {
+                    // Reversed: popped in the module's order.
                     for o in a.occurrences().iter().rev().filter(|o| !o.hidden) {
                         stack.push((o.component, t * o.transform, &o.name));
                     }

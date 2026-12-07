@@ -9,7 +9,7 @@ use serde::Deserialize;
 #[serde(deny_unknown_fields)]
 pub struct NoParams {}
 
-/// `components.*`: a part or an assembly of the document (docs/ui/components-library.md).
+/// `components.*`: a part or a module of the document (docs/ui/components-library.md).
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ComponentParams {
@@ -384,8 +384,8 @@ pub enum OptionSetting {
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct OpenParams {
-    /// Opened in turn, each from the level the one before opened: an occurrence of an
-    /// assembly (edited), of a part (opened), a composition or a body node of the part or composition open
+    /// Opened in turn, each from the level the one before opened: an occurrence of a
+    /// module (edited), of a part (opened), a composition or a body node of the part or composition open
     /// (opened). The first that cannot be stops the rest.
     pub ids: Vec<u64>,
 }
@@ -405,7 +405,7 @@ pub struct CloseParams {
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SelectParams {
-    /// The entities of the level open: occurrences of its assembly, bodies of the part or
+    /// The entities of the level open: occurrences of its module, bodies of the part or
     /// composition open, its guides. Empty: nothing selected.
     pub ids: Vec<u64>,
     /// Added to the selection rather than replacing it.

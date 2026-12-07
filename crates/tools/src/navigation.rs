@@ -194,7 +194,7 @@ pub enum Pivot {
     Aimed,
     /// The centre of the selection, else the point under the cursor (Onshape's habit).
     SelectionOrAimed,
-    /// The centre of the selection, else of what is open: the body, part or assembly edited,
+    /// The centre of the selection, else of what is open: the body, part or module edited,
     /// else the model (SolidWorks).
     SelectionOrModel,
     /// What the camera looks at, in the middle of the view (Blender, Rhino).

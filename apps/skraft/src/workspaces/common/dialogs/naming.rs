@@ -1,7 +1,7 @@
 //! The dialog naming what was just made (docs/tools/quick-tools.md), OpenCutList's
 //! `UI.inputbox` after a Smart Draw creation: opened by itself (the creation tool's option
 //! « Nommage des pièces », [`skraft_tools::Editor::take_naming`]) or by the « Renommer »
-//! button of a toast « Nouvelle pièce créée », « Nouvel assemblage créé »… One field, the name,
+//! button of a toast « Nouvelle pièce créée », « Nouveau module créé »… One field, the name,
 //! filled with it and selected; Enter or OK names it, Esc or Cancel keeps it. A name the editor
 //! refuses (empty, another component's) greys OK and says why under the field.
 

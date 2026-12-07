@@ -281,7 +281,7 @@ fn component_bytes(c: &Component, other: Option<&Component>, solid: &dyn Fn(&Arc
         }
         // Its occurrences and their index by id, once built; their names (mostly none) left
         // out: the root's tens of thousands would be walked at each move.
-        ComponentKind::Assembly(a) => a.occurrences().len() * (size_of::<Occurrence>() + 16),
+        ComponentKind::Module(a) => a.occurrences().len() * (size_of::<Occurrence>() + 16),
     };
     (size_of::<Component>() + c.name.len() + std::mem::size_of_val(c.guides.as_slice()) + own) as u64 + solids
 }

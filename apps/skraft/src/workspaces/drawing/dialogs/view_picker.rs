@@ -67,7 +67,7 @@ pub(crate) fn first_path(doc: &Document, component: Id, target: Id, prefix: &mut
     if prefix.len() >= MAX_DEPTH {
         return None;
     }
-    let ComponentKind::Assembly(a) = &doc.component(component).ok()?.kind else { return None };
+    let ComponentKind::Module(a) = &doc.component(component).ok()?.kind else { return None };
     for o in a.occurrences() {
         if o.component == target {
             return Some(EntityPath::new(prefix.clone(), o.id));
@@ -88,10 +88,10 @@ fn walk(doc: &Document, component: Id, unfolded: &HashSet<Vec<Id>>, m: &Matcher,
     if prefix.len() >= MAX_DEPTH {
         return;
     }
-    let Ok(ComponentKind::Assembly(a)) = doc.component(component).map(|c| &c.kind) else { return };
+    let Ok(ComponentKind::Module(a)) = doc.component(component).map(|c| &c.kind) else { return };
     for o in a.occurrences().iter().filter(|o| !o.hidden) {
         let Ok(c) = doc.component(o.component) else { continue };
-        let folder = matches!(&c.kind, ComponentKind::Assembly(s) if !s.occurrences().is_empty());
+        let folder = matches!(&c.kind, ComponentKind::Module(s) if !s.occurrences().is_empty());
         let name = if o.name.is_empty() { c.name.clone() } else { format!("{} ({})", o.name, c.name) };
         if m.name([name.as_str()]) {
             let depth = if m.is_active() { 0 } else { prefix.len() };

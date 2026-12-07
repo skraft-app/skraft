@@ -60,7 +60,7 @@ impl Editor {
     }
 
     /// Can `component` be placed from the library now? Not while a part is open, nor the
-    /// assembly edited or one above it (a cycle), nor the model.
+    /// module edited or one above it (a cycle), nor the model.
     pub fn can_place_component(&self, component: Id) -> bool {
         !self.library_disabled()
             && !self.busy()
@@ -111,7 +111,7 @@ impl Editor {
         self.open_part.is_some()
     }
 
-    /// Is `component` the assembly edited or one above it, along the active path (placing it
+    /// Is `component` the module edited or one above it, along the active path (placing it
     /// would make a cycle, deleting it would take the context away)?
     pub fn on_active_path(&self, component: Id) -> bool {
         let doc = self.document();
@@ -121,15 +121,15 @@ impl Editor {
     /// The occurrences of `component` under the active context, at any depth, by their paths
     /// from the root.
     pub fn occurrences_under_context(&self, component: Id) -> Vec<EntityPath> {
-        fn walk(doc: &Document, assembly: Id, target: Id, prefix: &mut Vec<Id>, out: &mut Vec<EntityPath>, depth: usize) {
-            let Ok(a) = doc.assembly(assembly) else { return };
+        fn walk(doc: &Document, module: Id, target: Id, prefix: &mut Vec<Id>, out: &mut Vec<EntityPath>, depth: usize) {
+            let Ok(a) = doc.module(module) else { return };
             if depth > skraft_model::MAX_DEPTH {
                 return;
             }
             for o in a.occurrences() {
                 if o.component == target {
                     out.push(EntityPath::new(prefix.clone(), o.id));
-                } else if doc.assembly(o.component).is_ok() && doc.contains_component(o.component, target) {
+                } else if doc.module(o.component).is_ok() && doc.contains_component(o.component, target) {
                     prefix.push(o.id);
                     walk(doc, o.component, target, prefix, out, depth + 1);
                     prefix.pop();
@@ -177,7 +177,7 @@ impl Editor {
     }
 
     /// Can the selection be replaced by occurrences of `component` (« Remplacer la
-    /// sélection »)? Occurrences selected, not all of it already, none of the assemblies it
+    /// sélection »)? Occurrences selected, not all of it already, none of the modules it
     /// is in (a cycle), no part open.
     pub fn can_replace_selection(&self, component: Id) -> bool {
         if self.library_disabled() || self.on_active_path(component) {
@@ -186,7 +186,7 @@ impl Editor {
         let doc = self.document();
         let ctx = self.context_definition();
         let placed: Vec<(Id, Id)> = if self.deep.is_empty() {
-            let Ok(a) = doc.assembly(ctx) else { return false };
+            let Ok(a) = doc.module(ctx) else { return false };
             self.selection.iter().filter_map(|id| a.occurrence(*id)).map(|o| (ctx, o.component)).collect()
         } else {
             self.deep.iter().filter_map(|p| Some((doc.context_of(&p.occurrences).ok()?, doc.resolve(p).ok()?.component))).collect()
@@ -220,7 +220,7 @@ impl Editor {
         let _ = self.start(op, After::Nothing, false);
     }
 
-    /// Can `component` be deleted, with all its occurrences? Not the assembly edited nor one
+    /// Can `component` be deleted, with all its occurrences? Not the module edited nor one
     /// above it, nor while a part is open.
     pub fn can_delete_component(&self, component: Id) -> bool {
         !self.library_disabled() && component != self.document().root() && !self.on_active_path(component)

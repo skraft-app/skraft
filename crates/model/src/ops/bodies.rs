@@ -590,15 +590,15 @@ impl Document {
 
     /// Makes what `path` names its own (docs/model/data-model.md, scope "only this one"): top down, every
     /// component on the way shown by other occurrences too gets a copy of its own, the
-    /// occurrence repointed to it. The copies keep their occurrences' ids (unique within an
-    /// assembly, docs/model/data-model.md): `path` stays valid, and names the same thing.
+    /// occurrence repointed to it. The copies keep their occurrences' ids (unique within a
+    /// module, docs/model/data-model.md): `path` stays valid, and names the same thing.
     pub(crate) fn separate(&mut self, path: &EntityPath) -> Result<()> {
         let mut at = self.root;
         for &i in path.occurrences.iter().chain(std::iter::once(&path.entity)) {
-            let o = self.assembly(at)?.occurrence(i).ok_or(Error::NotFound(i))?.component;
+            let o = self.module(at)?.occurrence(i).ok_or(Error::NotFound(i))?.component;
             let own = if self.occurrence_count(o) > 1 {
                 let copy = self.copy_component(o)?;
-                if let Some(occ) = self.assembly_mut(at)?.occurrence_mut(i) {
+                if let Some(occ) = self.module_mut(at)?.occurrence_mut(i) {
                     occ.component = copy;
                 }
                 copy

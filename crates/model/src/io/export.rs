@@ -82,7 +82,7 @@ impl Gather<'_> {
                     self.bodies += 1;
                 }
             }
-            ComponentKind::Assembly(a) => {
+            ComponentKind::Module(a) => {
                 let hand = if mirrored { MIRROR } else { DAffine3::IDENTITY };
                 for o in a.occurrences().iter().filter(|o| !o.hidden) {
                     if let Some((child, placement)) = self.place(o.component, hand * o.transform) {
@@ -172,7 +172,7 @@ impl Document {
                 (g.product(c, false)?, self.component(c).ok()?.name.clone())
             }
             many => {
-                // The deepest assembly holding them all: their occurrence chains' common start.
+                // The deepest module holding them all: their occurrence chains' common start.
                 let first = &many[0].occurrences;
                 let common = (0..first.len()).take_while(|&k| many.iter().all(|p| p.occurrences.get(k) == Some(&first[k]))).count();
                 let prefix = &first[..common];
@@ -237,7 +237,7 @@ impl Document {
     }
 }
 
-/// `paths` without those under another of them (an assembly and a part of it: the assembly).
+/// `paths` without those under another of them (a module and a part of it: the module).
 fn outermost(paths: &[EntityPath]) -> Vec<EntityPath> {
     let under = |p: &EntityPath, a: &EntityPath| {
         p.occurrences.len() > a.occurrences.len()
@@ -309,7 +309,7 @@ mod tests {
         let mut h = History::new(Document::new());
         let first = add_box(&mut h);
         let root = h.document().root();
-        let part = h.document().root_assembly().occurrence(first).unwrap().component;
+        let part = h.document().root_module().occurrence(first).unwrap().component;
         let mirrored = DAffine3::from_translation(DVec3::new(-300.0, 0.0, 0.0)) * skraft_kernel::MIRROR;
         for transform in [DAffine3::from_translation(DVec3::new(0.0, 100.0, 0.0)), mirrored] {
             h.apply(Operation::Duplicate { context: root, entities: vec![first], transform }).unwrap();
@@ -385,8 +385,8 @@ mod tests {
         (plan, read(text))
     }
 
-    /// One part selected goes out alone, in its own axes, named after it; two parts of an
-    /// assembly moved away, in the assembly's axes, the top product named after it.
+    /// One part selected goes out alone, in its own axes, named after it; two parts of a
+    /// module moved away, in the module's axes, the top product named after it.
     #[test]
     fn a_selection_goes_out_from_its_origin() {
         let mut h = History::new(Document::new());
@@ -400,8 +400,8 @@ mod tests {
         h.apply(Operation::Transform { context: root, entities: vec![shelf], transform: DAffine3::from_translation(DVec3::X * 1000.0) })
             .unwrap();
         let doc = h.document();
-        let asm = doc.root_assembly().occurrence(shelf).unwrap().component;
-        let inside: Vec<_> = doc.assembly(asm).unwrap().occurrences().iter().map(|o| crate::EntityPath::new(vec![shelf], o.id)).collect();
+        let asm = doc.root_module().occurrence(shelf).unwrap().component;
+        let inside: Vec<_> = doc.module(asm).unwrap().occurrences().iter().map(|o| crate::EntityPath::new(vec![shelf], o.id)).collect();
         assert_eq!(inside.len(), 2);
 
         // The second board alone: at its own origin, not at x = 1200.
@@ -434,7 +434,7 @@ mod tests {
         let mut h = History::new(Document::new());
         let first = add_box(&mut h);
         let root = h.document().root();
-        let part = h.document().root_assembly().occurrence(first).unwrap().component;
+        let part = h.document().root_module().occurrence(first).unwrap().component;
         let mirrored = DAffine3::from_translation(DVec3::new(-300.0, 0.0, 0.0)) * skraft_kernel::MIRROR;
         for transform in [DAffine3::from_translation(DVec3::new(0.0, 100.0, 0.0)), mirrored] {
             h.apply(Operation::Duplicate { context: root, entities: vec![first], transform }).unwrap();

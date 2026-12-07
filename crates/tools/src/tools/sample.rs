@@ -72,7 +72,7 @@ impl Tool for SampleTool {
         DragClicks::Release
     }
 
-    /// The level chosen in the tree drop-up: a part's material taken (an assembly has none).
+    /// The level chosen in the tree drop-up: a part's material taken (a module has none).
     fn tree_pick(&self, path: &EntityPath, cx: &Cx<'_>) -> Option<Vec<Command>> {
         Some(Self::take(cx.part_material(path), cx))
     }

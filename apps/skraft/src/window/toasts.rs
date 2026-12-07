@@ -46,7 +46,7 @@ pub enum Act {
     /// Opens the file with the system's application for its kind (a PDF exported).
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     Open(String),
-    /// Opens the naming dialog on what was just made (a part, an assembly, a body definition),
+    /// Opens the naming dialog on what was just made (a part, a module, a body definition),
     /// of this document.
     Rename { doc: DocId, target: skraft_tools::NameTarget },
     /// Acts on what an operation left of linked bodies, in this document

@@ -1,6 +1,6 @@
 //! Painting parts (docs/render/look.md, docs/decisions/0057-materials-on-the-definition-typed-sources.md):
-//! a material goes on a part's definition, never on an occurrence nor an assembly. Painted
-//! through occurrences, the scope says whether the part's other copies change too; an assembly
+//! a material goes on a part's definition, never on an occurrence nor a module. Painted
+//! through occurrences, the scope says whether the part's other copies change too; a module
 //! painted paints every part below it.
 
 use crate::document::{BlendMode, Document, EntityPath, Family, Id, Seen};
@@ -94,8 +94,8 @@ impl Document {
         }
     }
 
-    /// Paints `layer` (a part's material or its finish) with `material` (`None`: unpaints) of the parts `targets` lead to from the root, an
-    /// assembly's every part below it at any depth, hidden ones included. Under « only this
+    /// Paints `layer` (a part's material or its finish) with `material` (`None`: unpaints) of the parts `targets` lead to from the root, a
+    /// module's every part below it at any depth, hidden ones included. Under « only this
     /// one », a part some of whose placements are not painted gets a copy for those that are
     /// (one per part, as [`Document::separate`] makes it).
     pub(crate) fn paint_parts(&mut self, targets: &[EntityPath], layer: Family, material: Option<Id>, scope: Scope) -> Result<()> {
@@ -144,7 +144,7 @@ impl Document {
 
     /// Gives the parts of a document whose occurrences carried items of the catalog (a SketchUp
     /// file's instances, docs/io/skp-import.md) those items, each where its family goes
-    /// (a material, a finish): `painted` by (assembly, occurrence), a part taking the
+    /// (a material, a finish): `painted` by (module, occurrence), a part taking the
     /// nearest one above it. A part reached in several keeps the
     /// one most of its placements take; the others get a copy of it each.
     pub(crate) fn settle_occurrence_paints(&mut self, painted: &FastMap<(Id, Id), Id>) -> Result<()> {
@@ -154,10 +154,10 @@ impl Document {
         let mut by_part: Vec<(Id, Groups)> = Vec::new();
         let mut at: FastMap<Id, usize> = FastMap::default();
         let mut stack: Vec<(Id, Vec<Id>, Option<Id>)> = vec![(self.root, Vec::new(), None)];
-        while let Some((assembly, path, above)) = stack.pop() {
-            let Ok(a) = self.assembly(assembly) else { continue };
+        while let Some((module, path, above)) = stack.pop() {
+            let Ok(a) = self.module(module) else { continue };
             for o in a.occurrences() {
-                let material = painted.get(&(assembly, o.id)).copied().or(above);
+                let material = painted.get(&(module, o.id)).copied().or(above);
                 if self.part(o.component).is_ok() {
                     let k = *at.entry(o.component).or_insert_with(|| {
                         by_part.push((o.component, Vec::new()));
@@ -188,7 +188,7 @@ impl Document {
     /// the placements `groups` of `part`, each group in its material: the group `kept`
     /// on `part` itself, every other on a copy of its own. An occurrence all of whose
     /// placements are in a group is pointed at its copy where it stands; one placed in several
-    /// groups (its assembly shown elsewhere) has the assemblies on the way made their own first,
+    /// groups (its module shown elsewhere) has the modules on the way made their own first,
     /// as « only this one » does.
     fn paint_groups(
         &mut self,
@@ -204,11 +204,11 @@ impl Document {
                 part
             } else {
                 let copy = self.copy_component(part)?;
-                // How many times each assembly is placed, as the tree now stands.
+                // How many times each module is placed, as the tree now stands.
                 let mut placed = FastMap::default();
                 self.count_placed(self.root, &mut placed);
                 placed.insert(self.root, 1);
-                // The placements by occurrence: its assembly, its id.
+                // The placements by occurrence: its module, its id.
                 let mut slots: Vec<((Id, Id), Vec<&EntityPath>)> = Vec::new();
                 for p in paths {
                     let slot = (self.context_of(&p.occurrences)?, p.entity);
@@ -217,9 +217,9 @@ impl Document {
                         None => slots.push((slot, vec![p])),
                     }
                 }
-                for ((assembly, entity), list) in slots {
-                    if placed.get(&assembly).copied().unwrap_or(0) == list.len() {
-                        if let Some(o) = self.assembly_mut(assembly)?.occurrence_mut(entity) {
+                for ((module, entity), list) in slots {
+                    if placed.get(&module).copied().unwrap_or(0) == list.len() {
+                        if let Some(o) = self.module_mut(module)?.occurrence_mut(entity) {
                             o.component = copy;
                         }
                     } else {

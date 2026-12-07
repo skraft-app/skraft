@@ -93,7 +93,7 @@ pub const COMMANDS: &[Command] = &[
     c("edit.paste_in_place", || t!("menu.edit.paste_in_place"), M::Edit, Some("Cmd+Shift+V")),
     g("edit.select_all", || t!("menu.edit.select_all"), M::Edit, Some("Cmd+A")),
     c("edit.erase", || t!("menu.edit.erase"), M::Edit, None),
-    // « Grouper »: an assembly of parts, or in an open part a composition of its bodies
+    // « Grouper »: a module of parts, or in an open part a composition of its bodies
     // (docs/model/bodies.md#compositions); « Dégrouper » undoes either.
     g("edit.group", || t!("menu.edit.group"), M::Edit, Some("G")),
     c("edit.ungroup", || t!("menu.edit.ungroup"), M::Edit, None),
@@ -361,12 +361,12 @@ pub enum Action {
     /// A navigator's click (docs/ui/interface.md#selecting-in-a-list): selects alone, or with
     /// Cmd (`true`, Ctrl elsewhere) adds or takes off.
     SelectPath(EntityPath, bool),
-    /// A navigator's range of occurrences, of one assembly: selected, or added (`true`).
+    /// A navigator's range of occurrences, of one module: selected, or added (`true`).
     SelectPathRange(Vec<EntityPath>, bool),
     /// A row of the tree drop-up hovered (none: left), or clicked (docs/tools/selection.md).
     TreeHover(Option<usize>),
     TreePick(usize),
-    /// The navigator's first row, the model, clicked: every assembly and part edited left,
+    /// The navigator's first row, the model, clicked: every module and part edited left,
     /// nothing selected.
     SelectModel,
     /// A component chosen in the library (docs/ui/components-library.md).
@@ -410,7 +410,7 @@ pub enum Action {
     MaterialPreset(Id, crate::presets::PresetEvent),
     /// The box of this material, to edit it (docs/decisions/0069-resource-editors-in-modal-boxes.md).
     EditMaterial(Id),
-    /// The box of this part or assembly, to edit it
+    /// The box of this part or module, to edit it
     /// (docs/decisions/0069-resource-editors-in-modal-boxes.md).
     EditComponent(Id),
     /// The box of a new item of this family, empty: it is made once validated.

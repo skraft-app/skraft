@@ -22,7 +22,7 @@ common:
   move: "Move"
   rotate: "Rotate"
   paint: "Paint"
-  # « Group » gathers the selection into a new component (an assembly of parts, a composition
+  # « Group » gathers the selection into a new component (a module of parts, a composition
   # of bodies in an open part, a composition on a sheet); « Ungroup » undoes it.
   group: "Group"
   ungroup: "Ungroup"
@@ -43,7 +43,7 @@ common:
   height: "Height"
   model: "Model"
   part: "Part"
-  assembly: "Assembly"
+  module: "Module"
   materials: "Materials"
 
 key:
@@ -363,7 +363,7 @@ material_box:
     thickness: "Thickness"
 
 component_box:
-  # A part's or an assembly's box (docs/decisions/0069-resource-editors-in-modal-boxes.md):
+  # A part's or a module's box (docs/decisions/0069-resource-editors-in-modal-boxes.md):
   # what it is, its name.
   title: "%{kind} · %{name}"
   bad_name: "The name is empty or already another component's"
@@ -562,9 +562,9 @@ selection_scope:
   label: "Selection"
   tip: "What a click takes: an item of the active context, or a part at any depth (Tab: toggle)"
   context: "Context"
-  context_tip: "A click takes the item of the active context under the cursor (part or assembly)"
+  context_tip: "A click takes the item of the active context under the cursor (part or module)"
   parts: "Parts"
-  parts_tip: "A click takes the part under the cursor, at any depth, without entering its assemblies"
+  parts_tip: "A click takes the part under the cursor, at any depth, without entering its modules"
 option_bar:
   # The keyboard in the tool's card under a finger (docs/ui/touch.md#modifiers).
   touch:
@@ -629,7 +629,7 @@ prefs:
     silhouettes: "$t(common.silhouettes)"
     silhouettes_tip: "The outline of curved faces"
     hide_rest_of_model: "$t(common.hide_rest_of_model)"
-    hide_rest_of_model_tip: "While editing a part or an assembly, the rest of the model is hidden rather than faded"
+    hide_rest_of_model_tip: "While editing a part or a module, the rest of the model is hidden rather than faded"
     units: "Units"
     lengths: "Lengths"
     decimals: "Decimals"
@@ -947,7 +947,7 @@ search:
 
 panel:
   entity_info:
-    # A part's or an assembly's box (docs/decisions/0069-resource-editors-in-modal-boxes.md).
+    # A part's or a module's box (docs/decisions/0069-resource-editors-in-modal-boxes.md).
     edit: "Edit"
     # A round's or a chamfer's edges, picked again (docs/tools/rounds.md).
     blend_edges: "Pick the edges"
@@ -958,7 +958,7 @@ panel:
     editing_exit: "Click outside the box to leave"
     type: "Type"
     type_part: "$t(common.part)"
-    type_assembly: "$t(common.assembly)"
+    type_module: "$t(common.module)"
     type_model: "$t(common.model)"
     type_guide: "Guide"
     type_view: "View"
@@ -1027,7 +1027,7 @@ panel:
     source_bought: "Bought"
     source_existing: "Existing"
     parts: "Parts"
-    assemblies: "Assemblies"
+    modules: "Modules"
     materials: "$t(common.materials)"
     selected: "%{count} selected"
     selected_plural: "%{count} selected"
@@ -1035,7 +1035,7 @@ panel:
   # compositions (docs/ui/components-library.md).
   library:
     title: "Library"
-  # The document's parts and assemblies in the library (docs/ui/components-library.md).
+  # The document's parts and modules in the library (docs/ui/components-library.md).
   components:
     in_model: "In Model"
     # Placed nowhere: kept until purged (docs/ui/components-library.md).
@@ -1051,16 +1051,16 @@ panel:
     rename: "Rename"
     delete: "Delete"
     delete_tip: "Delete this component and all its instances"
-    # The assembly edited, or one above it: not placed into itself, not deleted.
+    # The module edited, or one above it: not placed into itself, not deleted.
     on_path: "Being edited"
     # A part open: the library waits for it to be closed.
     disabled: "Close the part to place or manage components"
     # The card's tabs, with how many components each shows (under a search, those it lets
     # through).
     parts_tab: "Parts (%{count})"
-    assemblies_tab: "Assemblies (%{count})"
+    modules_tab: "Modules (%{count})"
     no_parts: "No parts"
-    no_assemblies: "No assemblies"
+    no_modules: "No modules"
     # The card view: a grid of thumbnails, or a list.
     as_grid: "Thumbnails"
     as_list: "List"
@@ -1198,12 +1198,12 @@ panel:
     failed_composition: "Failed composition: needs fixing"
     failed_inside_part: "A body of this part failed: needs fixing"
     failed_inside_composition: "A body of this composition failed: needs fixing"
-    error_inside_assembly: "A part of this assembly has an error: needs fixing"
+    error_inside_module: "A part of this module has an error: needs fixing"
     # Linked bodies (decision 0055): a source off its seat, a machining that lost its link.
     link_off: "This part is no longer in its linked machining. Right-click to put it back"
     link_lost: "This machining lost its link: it stays as it is. Right-click to break the link"
     link_lost_in_part: "A machining of this part lost its link"
-    link_inside_assembly: "A part of this assembly has a link to review"
+    link_inside_module: "A part of this module has a link to review"
     link_overlap: "Overlaps %{parts} inside %{receivers}"
     linked: "Machining linked to %{source}: it follows its shape and place. To change it, edit %{source} or break the link (right-click)"
     imprints_in: "Imprints its shape in: %{parts}"
@@ -1266,10 +1266,10 @@ notice:
   export_failed: "Could not export %{file}"
   export_notes: "%{file}: some things do not fit this SketchUp release"
   part_created: "New part created: %{name}"
-  assembly_created: "New assembly created: %{name}"
+  module_created: "New module created: %{name}"
   composition_created: "New composition created: %{name}"
   part_made_unique: "Part made unique: %{name}"
-  assembly_made_unique: "Assembly made unique: %{name}"
+  module_made_unique: "Module made unique: %{name}"
   composition_made_unique: "Composition made unique: %{name}"
   body_made_unique: "Body made unique: %{name}"
   many_made_unique: "%{count} items made unique"
@@ -1308,7 +1308,7 @@ imprint:
 # The dialog naming what was just made (docs/tools/quick-tools.md; apps/skraft/src/naming.rs).
 naming:
   title_part: "Part Name"
-  title_assembly: "Assembly Name"
+  title_module: "Module Name"
   title_composition: "Composition Name"
   title_body: "Body Name"
   ok: "OK"
@@ -1333,7 +1333,7 @@ status:
   nothing_to_group: "First select what to group"
   # « Sélectionner les exemplaires » of a component placed nowhere under the context (docs/ui/components-library.md).
   no_occurrence_here: "No instance of this component here"
-  group_one_assembly: "The items to group must be in the same assembly"
+  group_one_module: "The items to group must be in the same module"
   no_guides: "No guides here"
   copy_not_last: "The last step is no longer this copy"
   no_wgpu: "wgpu unavailable"
@@ -1368,8 +1368,8 @@ tool:
     more_occurrences: "%{count} instances sharing the same definition will be modified"
     settings_reset: "Oblique axes: stretch cutters and locks are reset"
     hint:
-      swap_length_width: "Click a part or assembly to swap its length and width · hold %{alt_key}: reverse the direction"
-      swap_front_back: "Click a part or assembly to swap its front and back"
+      swap_length_width: "Click a part or module to swap its length and width · hold %{alt_key}: reverse the direction"
+      swap_front_back: "Click a part or module to swap its front and back"
       adapt: "Aim at a face and click an edge to adapt the axes to it · hold %{alt_key}: reverse the direction · Shift held: keep the face aimed at and take an edge anywhere"
       origin: "Click a point to place the origin there · Shift held: keep the part aimed at and place the origin anywhere"
     option:
@@ -1389,7 +1389,7 @@ tool:
   select:
     name: "Select"
     hint:
-      idle: "Click to select · Drag: rectangle (→ inside, ← touching) · Shift: add/remove · Double-click: enter an assembly or open a part, or leave it"
+      idle: "Click to select · Drag: rectangle (→ inside, ← touching) · Shift: add/remove · Double-click: enter a module or open a part, or leave it"
       crossing: "Crossing: selects what the rectangle touches · Shift: add/remove"
       window: "Window: selects what the rectangle fully contains · Shift: add/remove"
   erase:
@@ -1414,7 +1414,7 @@ tool:
       fillet: "Fillet"
       fillet_tip: "Rounds the corners between two straight sides of the part made with a radius, after the offset · click to type it, or type a radius followed by r (5r)"
       draw_in: "Draw In"
-      draw_in_tip: "Draw in the assembly of the part the first point targets"
+      draw_in_tip: "Draw in the module of the part the first point targets"
       pick_material: "Eyedropper"
       pick_material_named: "Eyedropper: %{material}"
       pick_material_tip: "Apply the material of the part the first point targets to the part created"
@@ -1502,7 +1502,7 @@ tool:
     name: "$t(common.move)"
     hint:
       array: "Type 5x for an array of 5 copies, or /5 for 5 copies over the distance"
-      pick: "Click the part or assembly to move · Shift: multiple selection · Drag: rectangle (→ inside, ← touching)"
+      pick: "Click the part or module to move · Shift: multiple selection · Drag: rectangle (→ inside, ← touching)"
       gather: "Multiple selection: click an instance to add or remove it · release Shift to move the selection"
       start: "Click the start point · arrows: lock an axis · %{copy_key}: copy"
       destination: "Click the destination, or type a distance · Shift: lock the inference"
@@ -1519,7 +1519,7 @@ tool:
     name: "$t(common.rotate)"
     hint:
       array: "Type 6x for an array of 6 copies, or /6 for 6 copies over the angle"
-      pick: "Click the part or assembly to rotate · Shift: multiple selection · Drag: rectangle (→ inside, ← touching)"
+      pick: "Click the part or module to rotate · Shift: multiple selection · Drag: rectangle (→ inside, ← touching)"
       gather: "Multiple selection: click an instance to add or remove it · release Shift to rotate the selection"
       center: "Click the center of rotation · arrows: red, green, blue axis · %{copy_key}: copy"
       reference: "Click the origin of the angle"
@@ -1572,7 +1572,7 @@ tool:
       all_count: "All Instances ×%{count}"
       all_tip: "The part itself: all its instances change"
       this: "This One"
-      this_tip: "Only the instance clicked: it becomes a unique part (and its assembly, if copied)"
+      this_tip: "Only the instance clicked: it becomes a unique part (and its module, if copied)"
   paint:
     name: "$t(common.paint)"
     hint: "Click to paint with the chosen material (Materials panel; none: unpaint) · hold %{alt_key}: sample"
@@ -1582,7 +1582,7 @@ tool:
       target: "$t(common.paint)"
       target_tip: "What a click paints (Tab to change)"
       part: "The Part"
-      part_tip: "The part clicked, every part of an assembly, or the whole selection if it is part of it"
+      part_tip: "The part clicked, every part of a module, or the whole selection if it is part of it"
       face: "The Face"
       face_tip: "The face clicked, on all instances of its part"
       scope: "Scope"
@@ -1591,7 +1591,7 @@ tool:
       all_count: "All Instances ×%{count}"
       all_tip: "The part itself: all its instances take the material"
       this: "This One"
-      this_tip: "Only the instances painted: they become a part of their own (and their assembly, if it is copied)"
+      this_tip: "Only the instances painted: they become a part of their own (and their module, if it is copied)"
   sample:
     name: "Sample Paint"
     hint: "Click to take the material under the cursor, then paint with it"
@@ -1715,9 +1715,9 @@ tool:
   stretch:
     name: "Stretch"
     hint:
-      pick: "Click the part or assembly to stretch · Shift: multiple selection · Drag: rectangle (→ inside, ← touching)"
+      pick: "Click the part or module to stretch · Shift: multiple selection · Drag: rectangle (→ inside, ← touching)"
       gather: "Multiple selection: click an instance to add or remove it · release Shift to stretch the selection"
-      one_assembly: "The parts to stretch must be in the same assembly: choose others (Esc to release)"
+      one_module: "The parts to stretch must be in the same module: choose others (Esc to release)"
       grip: "Click a handle to stretch · drag a cutting plane to move it · arrows: lock an axis · hold %{copy_key}: add a cutting plane · hold %{alt_key}: delete a cutting plane · %{alt_key}: make unique"
       add: "Click to add the cutting plane"
       remove: "Click a cutting plane to delete it (the last one: lock the axis)"
@@ -1749,11 +1749,11 @@ tool:
       active: "Model"
       active_tip: "Stretch along the model's axes"
       context: "Context"
-      context_tip: "Stretch along the axes of the assembly holding the selection"
+      context_tip: "Stretch along the axes of the module holding the selection"
       entity: "Instance"
-      entity_tip: "Stretch along the axes of the part or assembly (the context's for several instances)"
+      entity_tip: "Stretch along the axes of the part or module (the context's for several instances)"
       scope_tip: "What the stretch changes (%{alt_key}: toggle)"
-      this_tip: "Only the instances stretched: they become a unique part (and their assembly, if copied)"
+      this_tip: "Only the instances stretched: they become a unique part (and their module, if copied)"
   handle:
     hint:
       gather: "Multiple selection: click an instance to add or remove it · release Shift to copy the selection"
@@ -1774,34 +1774,34 @@ tool:
       active: "Model"
       active_tip: "Copy along the model's axes"
       context: "Context"
-      context_tip: "Copy along the axes of the assembly holding the selection (the open part's for its bodies)"
+      context_tip: "Copy along the axes of the module holding the selection (the open part's for its bodies)"
       entity: "Instance"
-      entity_tip: "Copy along the axes of the part or assembly (the context's for several instances)"
+      entity_tip: "Copy along the axes of the part or module (the context's for several instances)"
       mirror: "Mirror"
       mirror_tip: "A single copy, mirroring the original (%{copy_key}: toggle)"
   copy_line:
     name: "Copy Along Line"
     hint:
-      pick: "Click the part or assembly to copy · Shift: multiple selection · Drag: rectangle (→ inside, ← touching)"
+      pick: "Click the part or module to copy · Shift: multiple selection · Drag: rectangle (→ inside, ← touching)"
       place: "Click to place the copies, or type a distance · 5x: 5 copies at the same step, /5: 5 copies over the distance · Shift + / −: one copy more or less · arrows: lock an axis · %{copy_key}: mirrored copy"
-      again: "Type a distance, 5x or /5 to redo the copies · or click another part or assembly to copy"
+      again: "Type a distance, 5x or /5 to redo the copies · or click another part or module to copy"
     vcb:
       distance: "Distance"
   copy_grid:
     name: "Copy on Grid"
     hint:
-      pick: "Click the part or assembly to copy · Shift: multiple selection · Drag: rectangle (→ inside, ← touching)"
+      pick: "Click the part or module to copy · Shift: multiple selection · Drag: rectangle (→ inside, ← touching)"
       place: "Click to place the copies, or type two distances (x;y) · 3x;/4: number of copies per side · Shift + / −: one copy more or less per side · arrows: lock the plane's normal · %{copy_key}: mirrored copy"
-      again: "Type two distances (x;y) or two numbers (3x;/4) to redo the copies · or click another part or assembly to copy"
+      again: "Type two distances (x;y) or two numbers (3x;/4) to redo the copies · or click another part or module to copy"
     vcb:
       size: "Dimensions"
   distribute:
     name: "Distribute"
     hint:
-      pick: "Click the part or assembly to distribute · Shift: multiple selection · Drag: rectangle (→ inside, ← touching)"
+      pick: "Click the part or module to distribute · Shift: multiple selection · Drag: rectangle (→ inside, ← touching)"
       start: "Click the first measuring point · double-click: repeat the last distribution"
       end: "Click the second measuring point, or type a distance · 5x: 5 parts, /5: 5 intervals · Shift + / −: one part more or less · 30;50: spacings · arrows: lock an axis · hold %{copy_key}: up to the next obstacle"
-      again: "Type a number (5x, /5), spacings (30;50) or a distance to redo the distribution · or click another part or assembly to distribute"
+      again: "Type a number (5x, /5), spacings (30;50) or a distance to redo the distribution · or click another part or module to distribute"
     vcb:
       distance: "Distance"
     say:
@@ -1856,9 +1856,9 @@ operation:
   # Parts put into a part, as its bodies (decision 0044).
   move_parts_into: "Put Into Part"
   copy_parts_into: "Copy Into Part"
-  # Occurrences moved (copied) into another assembly (decision 0044).
-  move_occurrences_into: "Put Into Assembly"
-  copy_occurrences_into: "Copy Into Assembly"
+  # Occurrences moved (copied) into another module (decision 0044).
+  move_occurrences_into: "Put Into Module"
+  copy_occurrences_into: "Copy Into Module"
   add_part: "$t(common.part)"
   add_machining: "Machining"
   add_body: "Blank"
@@ -1889,7 +1889,7 @@ operation:
   make_unique: "$t(common.make_unique)"
   place: "Place"
   replace: "Replace"
-  # A part or an assembly deleted with all its occurrences (docs/ui/components-library.md).
+  # A part or a module deleted with all its occurrences (docs/ui/components-library.md).
   delete_component: "Delete"
   purge_unused: "Purge Unused"
   union: "Union"
@@ -1950,7 +1950,7 @@ unit:
 
 default_name:
   model: "$t(common.model)"
-  assembly: "$t(common.assembly)"
+  module: "$t(common.module)"
   part: "$t(common.part)"
   extrusion: "Extrusion"
   revolution: "Revolution"
@@ -1995,7 +1995,7 @@ property:
   entity:
     model: "Model"
     part: "Part"
-    assembly: "Assembly"
+    module: "Module"
     occurrence: "Instance"
     body_def: "Body"
     body: "Body Instance"
@@ -2033,8 +2033,8 @@ error:
   model:
     not_found: "%{id} not found"
     not_a_part: "%{id} is not a part"
-    not_an_assembly: "%{id} is not an assembly"
-    cycle: "an assembly would contain itself"
+    not_a_module: "%{id} is not a module"
+    cycle: "a module would contain itself"
     in_part: "“%{part}”: %{error}"
     out_of_step: "the kernel's results don't match the operation"
     placement_not_rigid: "a placement is a translation and a rotation"
@@ -2044,9 +2044,9 @@ error:
     array_count: "number of copies out of range"
     root_renamed: "the model cannot be renamed"
     root_source: "the model has no source: its parts have one"
-    name_taken: "another part or assembly has this name"
-    empty_assembly: "nothing to put in the assembly"
-    not_ungrouped: "only an assembly or a composition can be ungrouped"
+    name_taken: "another part or module has this name"
+    empty_module: "nothing to put in the module"
+    not_ungrouped: "only a module or a composition can be ungrouped"
     root_placed: "the model cannot be placed"
     root_deleted: "the model cannot be deleted"
     self_boolean: "a part cannot be combined with itself"
@@ -2104,7 +2104,7 @@ error:
     too_large: "file too large once decompressed"
     too_new: "file in version %{version}, newer than this app's (%{supported})"
     too_new_revision: "file in revision %{revision} of the format, newer than this app's (%{supported}): update Skraft"
-    root_not_assembly: "the root is not an assembly"
+    root_not_module: "the root is not a module"
     bad_component_id: "invalid component id %{id}"
     bad_body_id: "invalid body id %{id}"
     bad_occurrence_id: "invalid instance id %{id}"
@@ -2113,7 +2113,7 @@ error:
     bad_link: "invalid link %{id}"
     misfiled: "component %{id} filed under %{key}"
     shape_out_of_step: "part %{id}: shape unrelated to its bodies"
-    duplicate_occurrence: "instance %{occurrence} twice in %{assembly}"
+    duplicate_occurrence: "instance %{occurrence} twice in %{module}"
     bad_material_id: "invalid material id %{id}"
     unknown_material: "unknown material %{id}"
     bad_prop: "invalid property %{key}"
@@ -2196,7 +2196,7 @@ gallery:
     note: "A note under the menu's rows."
     pin: "Pin"
     unpin: "Remove from the gallery"
-    assembly: "$t(common.assembly)"
+    module: "$t(common.module)"
     part: "$t(common.part)"
     body: "Body"
     hidden: "Hidden body"

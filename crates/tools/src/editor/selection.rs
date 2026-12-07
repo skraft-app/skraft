@@ -1,4 +1,4 @@
-//! Selection and the context being edited: select, enter and leave assemblies, open and close
+//! Selection and the context being edited: select, enter and leave modules, open and close
 //! a part (docs/model/opening-a-part.md), erase, group, ungroup, make a part on its own.
 
 use skraft_i18n::t;
@@ -53,7 +53,7 @@ impl Editor {
         !self.selection.is_empty() || !self.deep.is_empty() || !self.deep_guides.is_empty()
     }
 
-    /// Does the selection at any depth go through an assembly placed more than once (a change
+    /// Does the selection at any depth go through a module placed more than once (a change
     /// to it reaches the other copies, unless made unique: the scope, docs/tools/selection.md)?
     pub fn deep_shared(&self) -> bool {
         let doc = self.document();
@@ -61,7 +61,7 @@ impl Editor {
             || self
                 .deep_guides
                 .iter()
-                .any(|g| doc.component_at(&g.occurrences).is_ok_and(|(c, _)| doc.assembly(c).is_ok()) && doc.shared_along(&g.occurrences))
+                .any(|g| doc.component_at(&g.occurrences).is_ok_and(|(c, _)| doc.module(c).is_ok()) && doc.shared_along(&g.occurrences))
     }
 
     pub fn select(&mut self, ids: Vec<Id>) {
@@ -83,7 +83,7 @@ impl Editor {
         self.deep_guides.clear();
         self.selection = self
             .document()
-            .assembly(ctx)
+            .module(ctx)
             .map(|a| a.occurrences().iter().filter(|o| show_hidden || !o.hidden).map(|o| o.id).collect())
             .unwrap_or_default();
         self.selection.extend(guides);
@@ -114,7 +114,7 @@ impl Editor {
             self.context = path.occurrences.clone();
             self.open_part = None;
             self.open_composition.clear();
-            self.drop_empty_assemblies(false);
+            self.drop_empty_modules(false);
             self.sync_scene();
         }
         if self.document().resolve(path).is_ok() {
@@ -122,7 +122,7 @@ impl Editor {
         }
     }
 
-    /// The model chosen (the navigator's first row clicked): every assembly left and the part
+    /// The model chosen (the navigator's first row clicked): every module left and the part
     /// closed (its profile's editing with it), nothing selected — the model is, until anything
     /// else is.
     pub fn select_model(&mut self) {
@@ -135,7 +135,7 @@ impl Editor {
             self.open_part = None;
             self.open_composition.clear();
             self.listed_hover = None;
-            self.drop_empty_assemblies(false);
+            self.drop_empty_modules(false);
             self.sync_scene();
         }
         self.clear_selection();
@@ -169,7 +169,7 @@ impl Editor {
         }
     }
 
-    /// The navigator's range of occurrences `paths`, all in one assembly
+    /// The navigator's range of occurrences `paths`, all in one module
     /// (docs/ui/interface.md#selecting-in-a-list): selected in its context, in place of the
     /// selection, or `add`ed to it when that context is the active one.
     pub fn select_path_range(&mut self, paths: &[EntityPath], add: bool) {
@@ -278,7 +278,7 @@ impl Editor {
         }
     }
 
-    /// Edits the assembly the occurrence `id` of the active context places, or opens the part
+    /// Edits the module the occurrence `id` of the active context places, or opens the part
     /// it places.
     pub fn enter(&mut self, id: Id) {
         // In an open part: a composition of its bodies opened (docs/model/bodies.md#compositions).
@@ -297,8 +297,8 @@ impl Editor {
         }
         let doc = self.document();
         let ctx = self.context_definition();
-        let is_part = doc.assembly(ctx).ok().and_then(|a| a.occurrence(id)).is_some_and(|o| doc.part(o.component).is_ok());
-        if doc.is_assembly_occurrence(ctx, id) {
+        let is_part = doc.module(ctx).ok().and_then(|a| a.occurrence(id)).is_some_and(|o| doc.part(o.component).is_ok());
+        if doc.is_module_occurrence(ctx, id) {
             self.context.push(id);
         } else if is_part {
             self.open_part = Some(id);
@@ -333,7 +333,7 @@ impl Editor {
             }
             self.set_selection(vec![id]);
             self.listed_hover = None;
-            self.drop_empty_assemblies(false);
+            self.drop_empty_modules(false);
             self.sync_scene();
         }
     }
@@ -399,8 +399,8 @@ impl Editor {
             return any;
         }
         let doc = self.document();
-        let assemblies = doc.components().filter_map(|c| c.as_assembly()).chain([doc.root_assembly()]);
-        let any = assemblies.flat_map(|a| a.occurrences()).any(|o| o.hidden);
+        let modules = doc.components().filter_map(|c| c.as_module()).chain([doc.root_module()]);
+        let any = modules.flat_map(|a| a.occurrences()).any(|o| o.hidden);
         self.has_hidden.set(Some((revision, any)));
         any
     }
@@ -420,7 +420,7 @@ impl Editor {
         self.erase(guides);
     }
 
-    /// Puts the selection in a new assembly; in an open part, groups its bodies selected.
+    /// Puts the selection in a new module; in an open part, groups its bodies selected.
     pub fn group(&mut self) {
         if self.busy() {
             return;
@@ -440,42 +440,42 @@ impl Editor {
     }
 
     /// « Grouper » under « Pièces » (docs/tools/selection.md): the parts (and guides)
-    /// selected at any depth, all in one assembly, put in a new one there; else refused, told.
+    /// selected at any depth, all in one module, put in a new one there; else refused, told.
     fn group_deep(&mut self) {
         let crate::tools::Moved::Deep { mut groups, unique } = self.cx().moved_deep(&self.deep, &self.deep_guides) else { return };
         let one = groups.len() == 1 && groups[0].part.is_none();
         let Some(g) = groups.pop().filter(|_| one) else {
-            self.notify(super::NoticeKind::Error, t!("status.group_one_assembly"), None);
+            self.notify(super::NoticeKind::Error, t!("status.group_one_module"), None);
             return;
         };
         let make = Operation::Group { context: Id(0), entities: g.entities, name: None };
         let _ = self.start(Operation::At { parent: g.parent, unique, op: Box::new(make) }, After::SelectNamed, false);
     }
 
-    /// The selected occurrences of assemblies, in the active context.
-    pub(super) fn selected_assemblies(&self) -> Vec<Id> {
+    /// The selected occurrences of modules, in the active context.
+    pub(super) fn selected_modules(&self) -> Vec<Id> {
         let ctx = self.context_definition();
-        self.selection.iter().copied().filter(|id| self.document().is_assembly_occurrence(ctx, *id)).collect()
+        self.selection.iter().copied().filter(|id| self.document().is_module_occurrence(ctx, *id)).collect()
     }
 
-    /// The assemblies selected at any depth (« Parts », from the tree drop-up).
-    fn deep_assemblies(&self) -> Vec<EntityPath> {
+    /// The modules selected at any depth (« Parts », from the tree drop-up).
+    fn deep_modules(&self) -> Vec<EntityPath> {
         let doc = self.document();
-        self.deep.iter().filter(|p| doc.resolve(p).is_ok_and(|o| doc.assembly(o.component).is_ok())).cloned().collect()
+        self.deep.iter().filter(|p| doc.resolve(p).is_ok_and(|o| doc.module(o.component).is_ok())).cloned().collect()
     }
 
-    /// Can the selection be ungrouped: an assembly among it, here or at any depth, or, in an
+    /// Can the selection be ungrouped: a module among it, here or at any depth, or, in an
     /// open part, a composition?
     pub fn can_ungroup(&self) -> bool {
         if self.open_part.is_none() {
-            return !self.selected_assemblies().is_empty() || !self.deep_assemblies().is_empty();
+            return !self.selected_modules().is_empty() || !self.deep_modules().is_empty();
         }
         let Some((target, bodies)) = self.selected_bodies() else { return false };
         let Ok((_, p, _)) = self.document().resolve_container(&target) else { return false };
         bodies.iter().any(|id| p.body(*id).is_some_and(|b| p.def_of(b).is_composition()))
     }
 
-    /// « Dégrouper », by what is selected: the assemblies put in their context; in an open part,
+    /// « Dégrouper », by what is selected: the modules put in their context; in an open part,
     /// its compositions undone, what they held then selected.
     pub fn ungroup(&mut self) {
         if self.busy() {
@@ -491,19 +491,19 @@ impl Editor {
         }
         let context = self.context_definition();
         self.collected.clear();
-        for occurrence in self.selected_assemblies() {
+        for occurrence in self.selected_modules() {
             self.queue.push_back((Operation::Ungroup { context, occurrence }, After::Collect));
         }
         self.pump();
     }
 
-    /// « Dégrouper » under « Pièces » (docs/tools/selection.md): the assemblies selected, each at
+    /// « Dégrouper » under « Pièces » (docs/tools/selection.md): the modules selected, each at
     /// its parent, in one step; what they held then selected by its paths.
     fn ungroup_deep(&mut self) {
-        let mut paths = self.deep_assemblies();
+        let mut paths = self.deep_modules();
         let doc = self.document();
         let unique = self.part_scope == Scope::This && paths.iter().any(|p| doc.shared_along(&p.occurrences));
-        // The deepest first: an assembly ungrouped takes those inside it out of their paths.
+        // The deepest first: a module ungrouped takes those inside it out of their paths.
         paths.sort_by_key(|p| std::cmp::Reverse(p.occurrences.len()));
         // Reached through two copies of a parent changed for all: once.
         let mut seen = Vec::new();
@@ -601,7 +601,7 @@ impl Editor {
             }
             return;
         }
-        // Under « Pièces »: each part on its own, the assemblies along its path made unique
+        // Under « Pièces »: each part on its own, the modules along its path made unique
         // first, in one step (docs/tools/selection.md).
         if !self.deep.is_empty() {
             let ops = self
@@ -617,7 +617,7 @@ impl Editor {
             return;
         }
         let context = self.context_definition();
-        let Ok(a) = self.document().assembly(context) else { return };
+        let Ok(a) = self.document().module(context) else { return };
         let occurrences: Vec<Id> = self.selection.iter().copied().filter(|id| a.occurrence(*id).is_some()).collect();
         for occurrence in occurrences {
             self.queue.push_back((Operation::MakeUnique { context, occurrence }, After::Unique));

@@ -153,7 +153,7 @@ impl Default for KitGallery {
             color: [196, 152, 98],
             folds,
             selected: 1,
-            names: [t!("gallery.sample.assembly"), t!("gallery.sample.part"), t!("gallery.sample.body"), t!("gallery.sample.hidden")],
+            names: [t!("gallery.sample.module"), t!("gallery.sample.part"), t!("gallery.sample.body"), t!("gallery.sample.hidden")],
             pinned: [true, false, true],
             strip: 0,
             keys: [true, false, false, false],
@@ -902,7 +902,7 @@ fn fold_key(k: usize) -> egui::Id {
 fn rows(ui: &mut egui::Ui, g: &mut KitGallery) {
     entry(ui, "tree_line · start_rename · rename_field · linked_mark", |ui| {
         block(ui, 4, |ui| {
-            // An assembly, its part, the part's two bodies (the band), the second hidden.
+            // A module, its part, the part's two bodies (the band), the second hidden.
             let lines = [(0, true, icons::BODY_COMPOSITION), (1, true, icons::PART), (2, false, icons::SOLID), (2, false, icons::SOLID)];
             let salt = window_id().with("tree");
             let KitGallery { folds, selected, names, .. } = g;

@@ -2,7 +2,7 @@
 //! docs/tools/selection.md): under « Parts », the copy modifier (Option on macOS,
 //! Ctrl elsewhere) held over a part while a tool picks lists its path from the root — the
 //! levels above the active context disabled —; a row hovered is drawn hovered in the view, a
-//! row clicked is selected (the part, or one of the assemblies holding it); the key released
+//! row clicked is selected (the part, or one of the modules holding it); the key released
 //! closes the list. The tap its release makes is not the tool's (no copy toggled).
 
 use glam::DVec2;
@@ -51,7 +51,7 @@ impl Editor {
     }
 
     /// The copy modifier pressed: the list of the path of the part under the cursor, when it
-    /// is in an assembly under the active context (a single row would choose nothing).
+    /// is in a module under the active context (a single row would choose nothing).
     pub(super) fn open_tree(&mut self) {
         self.tree_tap = false;
         if !self.tree_allowed() {
@@ -88,7 +88,7 @@ impl Editor {
         }
     }
 
-    /// The row `row` clicked: selected (the part, or an assembly holding it), the list closed;
+    /// The row `row` clicked: selected (the part, or a module holding it), the list closed;
     /// a tool picking takes it. A tool taking it its own way does (Paint paints it).
     pub fn pick_tree_row(&mut self, row: usize) {
         let Some(path) = self.tree.as_ref().and_then(|t| t.rows.get(row)).filter(|r| r.enabled).map(|r| r.path.clone()) else {

@@ -157,19 +157,19 @@ pub fn methods() -> Vec<Method> {
         ),
         m(
             "context.open",
-            "Opens, in turn, each of `ids` from the level open, as a double-click: an occurrence of the assembly edited (edited), of a part (opened), a group or a body node of the part or group open (opened). Refused at the first that cannot be.",
+            "Opens, in turn, each of `ids` from the level open, as a double-click: an occurrence of the module edited (edited), of a part (opened), a group or a body node of the part or group open (opened). Refused at the first that cannot be.",
             true,
             schema::<OpenParams>,
         ),
         m(
             "context.close",
-            "Leaves one level open (or `levels`, or `all`), as Esc: a body open, a group or node, the part, an assembly; what was left is selected.",
+            "Leaves one level open (or `levels`, or `all`), as Esc: a body open, a group or node, the part, a module; what was left is selected.",
             true,
             schema::<CloseParams>,
         ),
         m(
             "context.select",
-            "Selects entities of the level open by id (`add`: added): occurrences of the assembly edited, bodies of the part or group open, guides. Refused, nothing changed, naming one that is not there.",
+            "Selects entities of the level open by id (`add`: added): occurrences of the module edited, bodies of the part or group open, guides. Refused, nothing changed, naming one that is not there.",
             true,
             schema::<SelectParams>,
         ),
@@ -193,7 +193,7 @@ pub fn methods() -> Vec<Method> {
         ),
         m(
             "model.components",
-            "The document's components library (docs/ui/components-library.md): every part and assembly with its name, kind, whether named, its count in the model (occurrences at any depth) and whether unused (placed nowhere); the one chosen.",
+            "The document's components library (docs/ui/components-library.md): every part and module with its name, kind, whether named, its count in the model (occurrences at any depth) and whether unused (placed nowhere); the one chosen.",
             true,
             schema::<NoParams>,
         ),

@@ -42,7 +42,7 @@ fn guides_belong_to_their_component() {
     assert_ne!(copy, part);
     assert_eq!(h.document().component(copy).unwrap().guide(g).unwrap().shape, line);
 
-    // An ungrouped assembly hands its guides to the context, where they stood.
+    // An ungrouped module hands its guides to the context, where they stood.
     let asm = h.apply(Operation::Group { context: root, entities: vec![a], name: None }).unwrap().created[0];
     // Its axes have their origin at the low corner of its content.
     assert!(close(occ(h.document(), &EntityPath::root(asm)).transform.translation, DVec3::new(100.0, 0.0, 0.0)));
@@ -78,7 +78,7 @@ fn guides_are_erased_moved_copied_and_grouped_like_occurrences() {
     // Erased.
     h.apply(Operation::Delete { context: root, entities: vec![out.created[0]] }).unwrap();
     assert_eq!(guides(&h).len(), 2);
-    // Grouped: the guide goes into the assembly, where it stood — in its axes, whose origin is
+    // Grouped: the guide goes into the module, where it stood — in its axes, whose origin is
     // the low corner of its content.
     let asm = h.apply(Operation::Group { context: root, entities: vec![a, g], name: None }).unwrap().created[0];
     assert_eq!(guides(&h).len(), 1);
@@ -86,7 +86,7 @@ fn guides_are_erased_moved_copied_and_grouped_like_occurrences() {
     let def = occ(h.document(), &EntityPath::root(asm)).component;
     let moved = GuideShape::Line { origin: DVec3::new(0.0, 5.0, 0.0), dir: DVec3::X };
     assert_eq!(h.document().component(def).unwrap().guide(g).unwrap().shape, moved);
-    // Only guides: no assembly.
+    // Only guides: no module.
     let rest = guides(&h)[0].id;
     assert!(h.apply(Operation::Group { context: root, entities: vec![rest], name: None }).is_err());
 }

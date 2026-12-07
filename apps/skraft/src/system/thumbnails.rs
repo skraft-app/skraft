@@ -1,5 +1,5 @@
 //! The components' thumbnails (docs/ui/components-library.md#thumbnails): one picture per part or
-//! assembly, drawn off screen by the viewport's renderer ([`skraft_render::Renderer::render_picture`]),
+//! module, drawn off screen by the viewport's renderer ([`skraft_render::Renderer::render_picture`]),
 //! kept per document under a key of what it shows. The library asks for the ones it
 //! shows ([`Thumbnails::get`]); the viewport draws those asked for at its next frame, a few
 //! within a time budget ([`crate::workspaces::common::viewport::Viewport`]), the nature's icon standing in meanwhile.
@@ -16,7 +16,7 @@ use skraft_tools::Editor;
 pub const TILE: f32 = 64.0;
 /// The most thumbnails kept, all documents together: the least recently shown go first.
 pub const CAP: usize = 300;
-/// The most placements an assembly's thumbnail draws (a model of many copies: the first ones).
+/// The most placements a module's thumbnail draws (a model of many copies: the first ones).
 const MAX_PLACEMENTS: usize = 5000;
 
 /// A part mesh and its placements, each with the material it shows.
@@ -53,7 +53,7 @@ impl Content {
                 }
                 return;
             }
-            let Ok(a) = doc.assembly(c) else { return };
+            let Ok(a) = doc.module(c) else { return };
             for o in a.occurrences().iter().filter(|o| !o.hidden) {
                 walk(doc, o.component, t * o.transform, parts, count, depth + 1);
             }
@@ -337,7 +337,7 @@ mod tests {
     }
 
     #[test]
-    fn a_thumbnail_draws_its_parts_where_its_assembly_places_them() {
+    fn a_thumbnail_draws_its_parts_where_its_module_places_them() {
         let mut e = Editor::new(Document::new(), Box::new(Inline::default()));
         let root = e.document().root();
         let a = add(&mut e, DVec3::ZERO);
@@ -352,7 +352,7 @@ mod tests {
         assert_eq!(part.parts.len(), 1);
         assert_eq!(part.parts[0].1, vec![(DAffine3::IDENTITY, skraft_model::Seen::NONE)]);
 
-        // An assembly: its parts as placed in it.
+        // A module: its parts as placed in it.
         let content = Content::of(doc, asm);
         assert_eq!(content.parts.len(), 2);
         let at = |c: &Content, k: usize| c.parts[k].1[0].0.translation;

@@ -3,8 +3,8 @@
 //! places in the model.
 //!
 //! Each definition at a scale becomes a component: its faces a **part** (built by the kernel,
-//! kept only if closed), its instances an **assembly**; a definition holding both becomes an
-//! assembly whose first occurrence is the part of its faces. Instances become occurrences, by
+//! kept only if closed), its instances a **module**; a definition holding both becomes a
+//! module whose first occurrence is the part of its faces. Instances become occurrences, by
 //! the rigid transform the kernel kept on them (their scale is in the geometry).
 
 use std::sync::Arc;
@@ -17,8 +17,8 @@ use web_time::Instant;
 
 use crate::Result;
 use crate::document::{
-    Allowance2, Allowance3, Assembly, AtStd, Behavior, ComponentKind, CoveringSpec, Density, Document, Family, Id, MassUnit, Material,
-    MaterialKind, MaterialSpec, Occurrence, Per, Price, Rated, Rates, Std, StretchMask, TypeSpec,
+    Allowance2, Allowance3, AtStd, Behavior, ComponentKind, CoveringSpec, Density, Document, Family, Id, MassUnit, Material, MaterialKind,
+    MaterialSpec, Module, Occurrence, Per, Price, Rated, Rates, Std, StretchMask, TypeSpec,
 };
 use skraft_kernel::SkpImport;
 
@@ -236,8 +236,8 @@ impl Items {
 #[derive(Clone, Debug, Default)]
 pub struct ImportReport {
     pub parts: usize,
-    pub assemblies: usize,
-    /// Occurrences in the document (each counted once, in its assembly).
+    pub modules: usize,
+    /// Occurrences in the document (each counted once, in its module).
     pub occurrences: usize,
     /// Parts placed in the scene (through every path).
     pub placed_parts: usize,
@@ -247,7 +247,7 @@ pub struct ImportReport {
     pub painted: usize,
     /// Definitions (at a given scale) whose faces gave no solid, with the reason.
     pub excluded: Vec<(String, String)>,
-    /// Instances dropped: hidden by an excluded part (an assembly emptied by it) or naming
+    /// Instances dropped: hidden by an excluded part (a module emptied by it) or naming
     /// an unknown definition.
     pub dropped_instances: usize,
     /// The slowest builds: time, name, faces, built or not.
@@ -318,9 +318,9 @@ impl Document {
             }
         }
         // Nodes come children first (the kernel numbers a node after those it places): one
-        // pass bottom-up. A node is its part alone when it has no children, else an assembly.
+        // pass bottom-up. A node is its part alone when it has no children, else a module.
         let mut component_of: Vec<Option<Id>> = vec![None; skp.nodes.len()];
-        // The instances painted, by (assembly, occurrence), settled on their parts at the end.
+        // The instances painted, by (module, occurrence), settled on their parts at the end.
         let mut painted: crate::FastMap<(Id, Id), Id> = crate::FastMap::default();
         for n in 0..skp.nodes.len() {
             if n == skp.root {
@@ -354,9 +354,9 @@ impl Document {
                     }
                     list.push(Occurrence { id, name, component, transform, hidden: false, props: Default::default() });
                 }
-                let assembly = Assembly::new(list);
-                report.assemblies += 1;
-                let id = doc.insert_component(&name_of(node.definition), named_def(node.definition), ComponentKind::Assembly(assembly));
+                let module = Module::new(list);
+                report.modules += 1;
+                let id = doc.insert_component(&name_of(node.definition), named_def(node.definition), ComponentKind::Module(module));
                 painted.extend(paints.into_iter().map(|(o, m)| ((id, o), m)));
                 doc.component_mut(id)?.behavior = behavior(node.definition);
                 Some(id)
@@ -398,7 +398,7 @@ impl Document {
         // The root's own part, first when it has one, is not painted.
         let painted_top = top.iter().skip(top.len() - top_paints.len()).zip(&top_paints);
         painted.extend(painted_top.filter_map(|(o, m)| m.map(|m| ((root_id, o.id), m))));
-        *doc.assembly_mut(root_id)?.occurrences_mut() = top;
+        *doc.module_mut(root_id)?.occurrences_mut() = top;
         // Instances' materials onto their parts (docs/io/skp-import.md): the copies it
         // makes are counted.
         let before: std::collections::HashSet<Id> = doc.components.keys().copied().collect();
@@ -407,23 +407,23 @@ impl Document {
             if c.is_part() {
                 report.parts += 1;
             } else {
-                report.assemblies += 1;
+                report.modules += 1;
             }
         }
-        // Parts nothing places any more (only under excluded assemblies) are dropped.
+        // Parts nothing places any more (only under excluded modules) are dropped.
         let used: std::collections::HashSet<Id> =
-            doc.components.values().filter_map(|c| c.as_assembly()).flat_map(|a| a.occurrences().iter().map(|o| o.component)).collect();
+            doc.components.values().filter_map(|c| c.as_module()).flat_map(|a| a.occurrences().iter().map(|o| o.component)).collect();
         let unused: Vec<Id> = doc.components.keys().copied().filter(|id| *id != root_id && !used.contains(id)).collect();
         for id in unused {
             if let Some(c) = doc.components.remove(&id) {
                 if c.is_part() {
                     report.parts -= 1;
                 } else {
-                    report.assemblies -= 1;
+                    report.modules -= 1;
                 }
             }
         }
-        report.occurrences = doc.components.values().filter_map(|c| c.as_assembly()).map(|a| a.occurrences().len()).sum();
+        report.occurrences = doc.components.values().filter_map(|c| c.as_module()).map(|a| a.occurrences().len()).sum();
         report.placed_parts = doc.placed_parts().len();
         report.assemble = t.elapsed();
         doc.settle_names(None);

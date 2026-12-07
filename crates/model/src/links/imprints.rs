@@ -25,7 +25,7 @@ pub struct ImprintRecipe {
     pub clearance: Clearance,
 }
 
-/// A source and a part it enters, by their occurrences from the assembly imprinting.
+/// A source and a part it enters, by their occurrences from the module imprinting.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ImprintPair {
     pub source: Vec<Id>,
@@ -84,7 +84,7 @@ impl ImprintPlan {
     }
 }
 
-/// A part placed under the assembly a plan looks in.
+/// A part placed under the module a plan looks in.
 struct Placed {
     path: Vec<Id>,
     part: Id,
@@ -151,13 +151,13 @@ fn own_bodies(p: &Part) -> Vec<(Id, Sign, DAffine3, *const Solid)> {
 }
 
 impl Document {
-    /// Every part under the assembly `context`, with its path from it.
+    /// Every part under the module `context`, with its path from it.
     fn placed_under(&self, context: Id) -> Vec<Placed> {
         fn walk(doc: &Document, at: Id, path: &mut Vec<Id>, t: DAffine3, out: &mut Vec<Placed>) {
             if path.len() > MAX_DEPTH {
                 return;
             }
-            let Ok(a) = doc.assembly(at) else { return };
+            let Ok(a) = doc.module(at) else { return };
             for o in a.occurrences() {
                 let placed = t * o.transform;
                 path.push(o.id);
@@ -231,7 +231,7 @@ impl Document {
         let mut linked: FastSet<(Id, Id)> = FastSet::default();
         // The model's own links too: `components()` leaves it out.
         for c in self.components.values() {
-            if let ComponentKind::Assembly(h) = &c.kind {
+            if let ComponentKind::Module(h) = &c.kind {
                 for l in h.links() {
                     if let (Some(s), Some(r)) = (l.source.last(), l.receiver.last()) {
                         linked.insert((*s, *r));
@@ -310,7 +310,7 @@ impl Document {
     fn live_links(&self) -> Vec<Live> {
         let mut out = Vec::new();
         for holder in self.link_holders() {
-            let Ok(a) = self.assembly(holder) else { continue };
+            let Ok(a) = self.module(holder) else { continue };
             for l in a.links() {
                 if self.link_state(holder, l) != LinkState::Seated {
                     continue;
@@ -402,7 +402,7 @@ impl Document {
             self.recompute(part, Some(&ids), solver)?;
         }
         let count = links.len();
-        self.assembly_mut(context)?.links_mut().extend(links);
+        self.module_mut(context)?.links_mut().extend(links);
         self.settle_link_holders();
         Ok(Outcome { imprinted: (machinings, count), ..Outcome::default() })
     }
@@ -500,7 +500,7 @@ impl Document {
         }
         let mut seated: BTreeMap<(Id, Id), Vec<Seated>> = BTreeMap::new();
         for holder in self.link_holders() {
-            let (Ok(a), Ok(old)) = (self.assembly(holder), before.assembly(holder)) else { continue };
+            let (Ok(a), Ok(old)) = (self.module(holder), before.module(holder)) else { continue };
             for l in a.links() {
                 let Some(was) = old.links().iter().find(|o| o.id == l.id) else { continue };
                 let Ok((from, to, pose)) = self.link_pose(holder, l) else { continue };
@@ -533,7 +533,7 @@ impl Document {
             // Every link takes its pose, decided without the solids made here: they are stand-ins
             // while the job is recorded. One whose source is not where the body lies reads off.
             for Seated { holder, link, pose } in seated.remove(&(to, body)).unwrap_or_default() {
-                if let Some(l) = self.assembly_mut(holder)?.links_mut().iter_mut().find(|l| l.id == link) {
+                if let Some(l) = self.module_mut(holder)?.links_mut().iter_mut().find(|l| l.id == link) {
                     l.seat = pose;
                 }
             }

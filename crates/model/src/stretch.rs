@@ -1,4 +1,4 @@
-//! Stretching a part or an assembly (docs/tools/stretch.md), after OpenCutList's
+//! Stretching a part or a module (docs/tools/stretch.md), after OpenCutList's
 //! split and apply workers (`common_stretch_split_worker.rb`, `common_stretch_apply_worker.rb`).
 //!
 //! The stretch is given in the axes of the component the target occurrence places. Walking
@@ -6,7 +6,7 @@
 //! - **moved** when its content lies in sections that move alike: only its placement changes,
 //!   its component is not touched; a component locked along the axis (its `Behavior`) is a
 //!   block, always moved — with the section holding its origin, even across a cutter;
-//! - else **stretched**: a part has its recipe stretched (`stretch_part`), an assembly has its
+//! - else **stretched**: a part has its recipe stretched (`stretch_part`), a module has its
 //!   occurrences walked in turn — each component in its own axes, the stretch brought there
 //!   ([`Stretch::in_frame`]). Its **origin follows its anchor**, the section holding the end of
 //!   its extent nearest the origin (OCL's `section_def` of a split container): the occurrence
@@ -102,7 +102,7 @@ struct Walk<'a> {
     /// Several occurrences stretched: a refusal in a part names it, even at the top.
     several: bool,
     stretched: Vec<StretchedPart>,
-    /// The occurrences the walk placed, by the assembly (as it is after) holding them.
+    /// The occurrences the walk placed, by the module (as it is after) holding them.
     walked: FastSet<(Id, Id)>,
     /// Per component changed in place, how far its origin moved in its axes: its occurrences
     /// the walk did not reach move as much (OCL's back translation of extern instances).
@@ -132,7 +132,7 @@ impl Document {
         }
         match &self.component(component).ok()?.kind {
             ComponentKind::Part(p) => s.extent(p.shape()),
-            ComponentKind::Assembly(a) => a
+            ComponentKind::Module(a) => a
                 .occurrences()
                 .iter()
                 .filter_map(|o| self.placed_extent(o.component, s, &o.transform, depth + 1))
@@ -147,11 +147,11 @@ impl Document {
         Some((lo + shift, hi + shift))
     }
 
-    /// The occurrences `occurrences` of the assembly `context` leads into, each with its
+    /// The occurrences `occurrences` of the module `context` leads into, each with its
     /// placement in the axes `frame` places in the context's: what a stretch in those axes
     /// applies to. Refused when there is none, or one is not there.
     fn stretched_occurrences(&self, context: &[Id], occurrences: &[Id], frame: &DAffine3) -> Result<Vec<(Occurrence, DAffine3)>> {
-        let a = self.assembly(self.context_of(context)?)?;
+        let a = self.module(self.context_of(context)?)?;
         if occurrences.is_empty() {
             return Err(Error::Invalid(crate::Refusal::NothingStretched));
         }
@@ -233,7 +233,7 @@ impl Document {
         }
         match &c.kind {
             ComponentKind::Part(p) => out.extend(s.closed_curve_spans(p.shape()).into_iter().map(|(lo, hi)| (lo + shift, hi + shift))),
-            ComponentKind::Assembly(a) => {
+            ComponentKind::Module(a) => {
                 for o in a.occurrences() {
                     let at = s.axis().dot(o.transform.translation);
                     self.collect_closed_spans(o.component, &s.in_frame(&o.transform), shift + at, out, depth + 1);
@@ -281,7 +281,7 @@ impl Document {
                     }
                 }
             }
-            ComponentKind::Assembly(a) => {
+            ComponentKind::Module(a) => {
                 self.collect_occurrence_spans(a.occurrences().iter().map(|o| (o.component, o.transform)), s, shift, spans, depth + 1);
             }
         }
@@ -369,7 +369,7 @@ impl Document {
                 .components
                 .values()
                 .filter_map(|x| {
-                    let a = x.as_assembly()?;
+                    let a = x.as_module()?;
                     let ids: Vec<Id> = a
                         .occurrences()
                         .iter()
@@ -380,7 +380,7 @@ impl Document {
                 })
                 .collect();
             for (holder, ids) in holders {
-                let a = self.assembly_mut(holder)?;
+                let a = self.module_mut(holder)?;
                 for id in ids {
                     if let Some(o) = a.occurrence_mut(id) {
                         o.transform *= DAffine3::from_translation(*v);
@@ -434,7 +434,7 @@ impl Document {
     }
 
     /// Adds to `out` what the stretch `s` (in `c`'s axes) does to each piece of `c`, as moves
-    /// along its axis: a part's bodies, its guides; an assembly's
+    /// along its axis: a part's bodies, its guides; a module's
     /// occurrences — moved whole, or their own pieces — and its guides.
     fn piece_moves(&self, c: Id, s: &Stretch, out: &mut Vec<f64>, depth: usize) {
         let Ok(component) = self.component(c) else { return };
@@ -448,7 +448,7 @@ impl Document {
                     out.extend(s.in_frame(&b.placement).piece_moves(p.solid_of(b)));
                 }
             }
-            ComponentKind::Assembly(a) => {
+            ComponentKind::Module(a) => {
                 for o in a.occurrences() {
                     let local = s.in_frame(&o.transform);
                     let Some((lo, hi)) = self.extent_along(o.component, &local, depth + 1) else { continue };
@@ -470,11 +470,11 @@ impl Document {
     }
 
     /// How many times the document places each component below `component` (every path):
-    /// worked out over the distinct assemblies (each one's contents counted once, in runs),
+    /// worked out over the distinct modules (each one's contents counted once, in runs),
     /// then carried down from `component` in topological order — not by visiting every
     /// placement.
     pub(crate) fn count_placed(&self, component: Id, placed: &mut FastMap<Id, usize>) {
-        // Each assembly reached: its components, with how many occurrences of each.
+        // Each module reached: its components, with how many occurrences of each.
         let mut direct: FastMap<Id, Vec<(Id, usize)>> = FastMap::default();
         // Reverse post-order of the depth-first walk: holders before what they hold.
         let mut order = Vec::new();
@@ -489,11 +489,11 @@ impl Document {
         }
     }
 
-    fn gather_contents(&self, assembly: Id, direct: &mut FastMap<Id, Vec<(Id, usize)>>, order: &mut Vec<Id>, depth: usize) {
-        if depth > MAX_DEPTH || direct.contains_key(&assembly) {
+    fn gather_contents(&self, module: Id, direct: &mut FastMap<Id, Vec<(Id, usize)>>, order: &mut Vec<Id>, depth: usize) {
+        if depth > MAX_DEPTH || direct.contains_key(&module) {
             return;
         }
-        let Ok(a) = self.assembly(assembly) else { return };
+        let Ok(a) = self.module(module) else { return };
         // Runs of the same component counted before one lookup each.
         let mut at: FastMap<Id, usize> = FastMap::default();
         let mut counts: Vec<(Id, usize)> = Vec::new();
@@ -511,13 +511,13 @@ impl Document {
                 }
             }
         }
-        direct.insert(assembly, counts.clone());
+        direct.insert(module, counts.clone());
         for (c, _) in &counts {
-            if matches!(self.component(*c).map(|x| &x.kind), Ok(ComponentKind::Assembly(_))) {
+            if matches!(self.component(*c).map(|x| &x.kind), Ok(ComponentKind::Module(_))) {
                 self.gather_contents(*c, direct, order, depth + 1);
             }
         }
-        order.push(assembly);
+        order.push(module);
     }
 
     /// Makes the change of `c` by the stretch `s` (in its axes, relative to its anchor, which
@@ -560,7 +560,7 @@ impl Document {
                 })?;
                 walk.stretched.push(StretchedPart { part: id, from: c, stretch: s.clone() });
             }
-            ComponentKind::Assembly(a) => {
+            ComponentKind::Module(a) => {
                 let occs: Vec<_> = a.occurrences().iter().map(|o| (o.clone(), o.transform)).collect();
                 self.make_occurrences(walk, id, &occs, s, &DAffine3::IDENTITY, stretch_part, depth + 1)?;
                 self.stretch_guides(id, s, None)?;
@@ -569,8 +569,8 @@ impl Document {
         Ok((id, to_anchor))
     }
 
-    /// Stretches the occurrences `occs` of the assembly `id` (each with its placement in the
-    /// axes of `s`, which `frame` places in the assembly's): moved when in sections that move
+    /// Stretches the occurrences `occs` of the module `id` (each with its placement in the
+    /// axes of `s`, which `frame` places in the module's): moved when in sections that move
     /// alike, else their component made by [`Document::make`].
     #[allow(clippy::too_many_arguments)]
     fn make_occurrences(
@@ -597,7 +597,7 @@ impl Document {
                 }
             };
             walk.walked.insert((id, o.id));
-            if let Some(occ) = self.assembly_mut(id)?.occurrence_mut(o.id) {
+            if let Some(occ) = self.module_mut(id)?.occurrence_mut(o.id) {
                 (occ.transform, occ.component) = (transform, component);
             }
         }
@@ -647,7 +647,7 @@ impl Walk<'_> {
         if !changes.contains(&key) {
             changes.push(key);
         }
-        let Ok(a) = self.before.assembly(c) else { return };
+        let Ok(a) = self.before.module(c) else { return };
         if depth > MAX_DEPTH {
             return;
         }
@@ -674,7 +674,7 @@ impl Walk<'_> {
         if depth > MAX_DEPTH || !self.kept.insert(c) {
             return;
         }
-        let Ok(a) = self.before.assembly(c) else { return };
+        let Ok(a) = self.before.module(c) else { return };
         let below: Vec<Id> = a.occurrences().iter().map(|o| o.component).collect();
         for b in below {
             self.keep(b, depth + 1);

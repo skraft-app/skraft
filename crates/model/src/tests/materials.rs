@@ -13,7 +13,7 @@ use super::props::set_props;
 use super::support::*;
 
 #[test]
-fn materials_paint_parts_assemblies_and_faces() {
+fn materials_paint_parts_modules_and_faces() {
     let mut h = History::new(Document::new());
     let root = h.document().root();
     let a = add(&mut h, cube(DVec3::ZERO, 10.0));
@@ -36,10 +36,10 @@ fn materials_paint_parts_assemblies_and_faces() {
     let placed = |h: &History, o: Id| h.document().placed_parts().into_iter().find(|p| p.path.entity == o).unwrap().shown().top();
     assert_eq!(placed(&h, a), Some(oak));
     assert_eq!(placed(&h, b), None);
-    let part_a = h.document().root_assembly().occurrence(a).unwrap().component;
+    let part_a = h.document().root_module().occurrence(a).unwrap().component;
     assert_eq!(h.document().part(part_a).unwrap().finish, Some(oak));
 
-    // An assembly painted paints every part below it, one painted too; it has none itself.
+    // A module painted paints every part below it, one painted too; it has none itself.
     let asm = h.apply(Operation::Group { context: root, entities: vec![a, b], name: None }).unwrap().created[0];
     h.apply(paint(vec![EntityPath::root(asm)], Some(walnut), Scope::All)).unwrap();
     assert_eq!((placed(&h, a), placed(&h, b)), (Some(walnut), Some(walnut)));
@@ -113,7 +113,7 @@ fn each_family_goes_to_its_layer_finishes_over_the_others() {
     let paint = item(&mut h, "Peinture", None);
     let families = |h: &History| [oak, veneer, paint].map(|m| h.document().material(m).unwrap().family());
     assert_eq!(families(&h), [Family::Material, Family::Covering, Family::Finish]);
-    let part = h.document().root_assembly().occurrence(a).unwrap().component;
+    let part = h.document().root_module().occurrence(a).unwrap().component;
     let on_part = |layer, material| Operation::PaintParts { targets: vec![EntityPath::root(a)], layer, material, scope: Scope::All };
     let on_face = |layer, material| Operation::PaintFaces { part, faces: vec![0], layer, material };
     let refused = |r: Result<Outcome>| matches!(r, Err(Error::Invalid(Refusal::MaterialLayer)));
@@ -165,13 +165,13 @@ fn a_source_is_kept_by_the_file_and_the_copies() {
         .unwrap()
         .created[0];
     h.apply(Operation::Duplicate { context: root, entities: vec![a], transform: DAffine3::from_translation(DVec3::X * 20.0) }).unwrap();
-    let occurrences = h.document().assembly(root).unwrap().occurrences().iter().map(|o| (o.id, o.component)).collect::<Vec<_>>();
+    let occurrences = h.document().module(root).unwrap().occurrences().iter().map(|o| (o.id, o.component)).collect::<Vec<_>>();
     let part = occurrences[0].1;
     h.apply(Operation::SetSource { component: part, source: Source::Bought }).unwrap();
     let doc = Document::from_file(&h.document().to_file().unwrap()).unwrap();
     assert_eq!(doc.component(part).unwrap().source, Source::Bought, "saved");
     h.apply(Operation::MakeUnique { context: root, occurrence: occurrences[1].0 }).unwrap();
-    let copy = h.document().assembly(root).unwrap().occurrence(occurrences[1].0).unwrap().component;
+    let copy = h.document().module(root).unwrap().occurrence(occurrences[1].0).unwrap().component;
     assert_ne!(copy, part);
     assert_eq!(h.document().component(copy).unwrap().source, Source::Bought, "a copy comes from where its part does");
 }
@@ -247,7 +247,7 @@ fn painting_only_these_copies_makes_their_parts_unique() {
     let material = |h: &History, p: EntityPath| h.document().resolve_part(&p).unwrap().1.finish;
     assert_eq!(parts(&h), 2);
 
-    // « Only this one » on one copy of the assembly: it and its parts made its own.
+    // « Only this one » on one copy of the module: it and its parts made its own.
     let paint = |targets, scope| Operation::PaintParts { targets, layer: Family::Finish, material: Some(oak), scope };
     h.apply(paint(vec![EntityPath::root(copy)], Scope::This)).unwrap();
     assert_eq!(parts(&h), 4);
@@ -261,7 +261,7 @@ fn painting_only_these_copies_makes_their_parts_unique() {
     assert_eq!(material(&h, EntityPath::new(vec![asm], a)), Some(oak));
     assert!(h.undo());
 
-    // One part of one copy: that copy of the assembly made its own, a copy of the part alone.
+    // One part of one copy: that copy of the module made its own, a copy of the part alone.
     h.apply(paint(vec![EntityPath::new(vec![copy], a)], Scope::This)).unwrap();
     assert_eq!(parts(&h), 3);
     assert_eq!(material(&h, EntityPath::new(vec![copy], b)), None);
@@ -454,11 +454,11 @@ fn materials_are_counted_per_placed_part_and_purged_when_nothing_refers_to_them(
     let part =
         h.apply(Operation::AddPrimitive { context: root, primitive, placement: DAffine3::IDENTITY, material: Some(oak) }).unwrap().created
             [0];
-    let assembly = h.apply(Operation::Group { context: root, entities: vec![part], name: Some("A".into()) }).unwrap().created[0];
-    let definition = h.document().root_assembly().occurrence(assembly).unwrap().component;
+    let module = h.apply(Operation::Group { context: root, entities: vec![part], name: Some("A".into()) }).unwrap().created[0];
+    let definition = h.document().root_module().occurrence(module).unwrap().component;
     h.apply(Operation::PlaceOccurrence { context: root, component: definition, transform: DAffine3::IDENTITY }).unwrap();
     let counts = h.document().material_counts();
-    assert_eq!(counts.get(&oak), Some(&2), "one part, through two assemblies");
+    assert_eq!(counts.get(&oak), Some(&2), "one part, through two modules");
     assert!(!counts.contains_key(&ash) && !counts.contains_key(&free));
     h.apply(Operation::PurgeMaterials).unwrap();
     assert!(h.document().material(oak).is_ok(), "referred to: kept");
@@ -685,7 +685,7 @@ fn a_components_description_and_url_are_optional_kept_in_the_file_and_by_its_cop
         .unwrap()
         .created[0];
     h.apply(Operation::Duplicate { context: root, entities: vec![a], transform: DAffine3::from_translation(DVec3::X * 20.0) }).unwrap();
-    let occurrences = h.document().assembly(root).unwrap().occurrences().iter().map(|o| (o.id, o.component)).collect::<Vec<_>>();
+    let occurrences = h.document().module(root).unwrap().occurrences().iter().map(|o| (o.id, o.component)).collect::<Vec<_>>();
     let part = occurrences[0].1;
     assert!(!h.document().to_json().unwrap().contains("\"description\""), "none given: nothing in the file");
     let notes =
@@ -696,7 +696,7 @@ fn a_components_description_and_url_are_optional_kept_in_the_file_and_by_its_cop
     let doc = Document::from_file(&h.document().to_file().unwrap()).unwrap();
     assert_eq!(doc.component(part).unwrap().description, "Tablette du haut", "saved");
     h.apply(Operation::MakeUnique { context: root, occurrence: occurrences[1].0 }).unwrap();
-    let copy = h.document().assembly(root).unwrap().occurrence(occurrences[1].0).unwrap().component;
+    let copy = h.document().module(root).unwrap().occurrence(occurrences[1].0).unwrap().component;
     assert_eq!(h.document().component(copy).unwrap().url, "https://example.com/plans", "copied");
     // Typed in a row: one step.
     h.apply(notes("Tablette", "")).unwrap();

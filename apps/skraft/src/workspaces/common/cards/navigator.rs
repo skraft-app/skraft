@@ -71,7 +71,7 @@ impl Pickable {
         }
     }
 
-    /// Can `self` and `other` be selected together: occurrences of one assembly, bodies of one
+    /// Can `self` and `other` be selected together: occurrences of one module, bodies of one
     /// part or composition?
     fn same(&self, other: &Pickable) -> bool {
         match (self, other) {
@@ -140,9 +140,9 @@ pub(super) struct NavigatorRow<'d> {
     /// The occurrences above it.
     pub(super) path: Vec<Id>,
     pub(super) occurrence: &'d Occurrence,
-    /// Its folding state, for an assembly, a part, a composition.
+    /// Its folding state, for a module, a part, a composition.
     pub(super) fold: Option<Fold>,
-    /// An assembly above it is hidden: it is not drawn either.
+    /// A module above it is hidden: it is not drawn either.
     hidden_above: bool,
     /// The body this line shows, of the part `occurrence` places: none for the occurrence's own.
     pub(super) body: Option<BodyRow<'d>>,
@@ -249,7 +249,7 @@ pub fn navigator(
     if state.births.next_id != doc.next_id() {
         state.births.update(doc.next_id());
     }
-    if doc.root_assembly().occurrences().is_empty() {
+    if doc.root_module().occurrences().is_empty() {
         area.show(ui, |ui| {
             ui.set_min_width(ui.available_width());
             model_row(ui, editor, name, height, actions);
@@ -390,7 +390,7 @@ struct OccurrenceLook {
     broken: bool,
     inner: bool,
     /// A link to look at (docs/model/bodies.md#links): this source off its seat (`here`, the
-    /// assembly it lies in), or a linked body broken or a source off or overlapping below it.
+    /// module it lies in), or a linked body broken or a source off or overlapping below it.
     here: Id,
     link_off: bool,
     link_below: bool,
@@ -408,7 +408,7 @@ struct OccurrenceLinks {
 }
 
 fn occurrence_links(editor: &Editor, doc: &Document, here: Id, o: &Occurrence) -> OccurrenceLinks {
-    let source = skraft_model::LinkSource { assembly: here, occurrence: o.id };
+    let source = skraft_model::LinkSource { module: here, occurrence: o.id };
     let list: Vec<_> = editor.link_overlaps().of(source).collect();
     let overlap_tip = (!list.is_empty()).then(|| {
         let mut parts: Vec<String> = list.iter().map(|(s, _)| doc.link_source_name(*s)).collect();
@@ -438,7 +438,7 @@ fn occurrence_look(ui: &egui::Ui, cx: TreeCx<'_>, row: &NavigatorRow<'_>, errors
     let on_path = open_here && !editor.open_composition().is_empty();
     let selected = (editor.context() == row.path.as_slice() && (selection.contains(&o.id) || open))
         || editor.deep_selection().iter().any(|p| p.occurrences == row.path && p.entity == o.id);
-    // Hidden, itself or by an assembly above: greyed.
+    // Hidden, itself or by a module above: greyed.
     let greyed = o.hidden || row.hidden_above;
     let tint = if selected || on_path {
         on_selection
@@ -450,7 +450,7 @@ fn occurrence_look(ui: &egui::Ui, cx: TreeCx<'_>, row: &NavigatorRow<'_>, errors
         text
     };
     // A part in several pieces, or empty: an error to correct (docs/model/bodies.md). A body failed
-    // in it, at any depth, or a part in error in an assembly: ⚠ too, its name as it is
+    // in it, at any depth, or a part in error in a module: ⚠ too, its name as it is
     // (the error is below, seen once unfolded).
     let part = doc.part(o.component).ok();
     let pieces = part.map_or(1, |p| p.pieces());
@@ -542,7 +542,7 @@ fn occurrence_line(
 }
 
 /// What is dragged over an occurrence's row (decision 0044): a part takes bodies or parts in, at
-/// its root; an assembly makes a part of bodies.
+/// its root; a module makes a part of bodies.
 fn drop_on_occurrence(
     ui: &egui::Ui,
     editor: &Editor,
@@ -571,8 +571,8 @@ fn drop_on_occurrence(
             }
             (None, Some(drag)) => {
                 let inside: Vec<Id> = path.occurrences.iter().copied().chain([o.id]).collect();
-                drag.onto_assembly(doc, inside.clone(), false)
-                    .map(|_| (Mark::Into, Box::new(move |copy| drag.onto_assembly(doc, inside, copy).expect("checked")) as Box<_>))
+                drag.onto_module(doc, inside.clone(), false)
+                    .map(|_| (Mark::Into, Box::new(move |copy| drag.onto_module(doc, inside, copy).expect("checked")) as Box<_>))
             }
             _ => None,
         };
@@ -593,7 +593,7 @@ fn occurrence_menu(
     let doc = editor.document();
     // A source off its seat (docs/model/bodies.md#links): put back from here.
     let here = doc.context_of(&path.occurrences).unwrap_or(doc.root());
-    let off = editor.link_status().is_off(here, o.id).then_some(skraft_model::LinkSource { assembly: here, occurrence: o.id });
+    let off = editor.link_status().is_off(here, o.id).then_some(skraft_model::LinkSource { module: here, occurrence: o.id });
     let part = doc.part(o.component).ok();
     let in_selection = (editor.open_part().is_none() && editor.context() == path.occurrences.as_slice() && selection.contains(&o.id))
         || editor.deep_selection().iter().any(|p| p.occurrences == path.occurrences && p.entity == o.id);
@@ -603,7 +603,7 @@ fn occurrence_menu(
     let composed = part.is_some_and(|p| p.has_tree());
     row_menu(
         response,
-        doc.assembly(o.component).is_ok(),
+        doc.module(o.component).is_ok(),
         (rename, own),
         select,
         actions,
@@ -656,7 +656,7 @@ fn occurrence_row(
     let tip = match pieces {
         0 => Some(t!("panel.navigator.empty_part")),
         1 if inner && part.is_some() => Some(t!("panel.navigator.failed_inside_part")),
-        1 if inner => Some(t!("panel.navigator.error_inside_assembly")),
+        1 if inner => Some(t!("panel.navigator.error_inside_module")),
         1 => None,
         _ => Some(t!("panel.navigator.pieces", count = pieces)),
     };
@@ -665,7 +665,7 @@ fn occurrence_row(
     let tip = tip.or_else(|| match (link_off, link_below, part.is_some()) {
         (true, ..) => Some(t!("panel.navigator.link_off")),
         (_, true, true) => Some(t!("panel.navigator.link_lost_in_part")),
-        (_, true, false) => Some(t!("panel.navigator.link_inside_assembly")),
+        (_, true, false) => Some(t!("panel.navigator.link_inside_module")),
         _ => None,
     });
     let response = match tip {
@@ -679,14 +679,14 @@ fn occurrence_row(
     }
     crate::kit::handles::publish(|| format!("navigator:occurrence:{}", o.id.0), response.rect);
     // Bodies dragged onto their part's row: to its root (decision 0044).
-    // Dragged (decision 0044): the selected occurrences of its assembly with it when it
-    // is selected. Dropped on: a part takes bodies or parts in, at its root; an assembly
+    // Dragged (decision 0044): the selected occurrences of its module with it when it
+    // is selected. Dropped on: a part takes bodies or parts in, at its root; a module
     // makes a part of bodies.
     let (response, lifted) = crate::kit::touch::drag_source(ui, response);
     let with: Vec<Id> = match selected && editor.context() == path.occurrences.as_slice() {
         true => doc
             .context_of(&path.occurrences)
-            .and_then(|c| doc.assembly(c))
+            .and_then(|c| doc.module(c))
             .map(|a| a.occurrences().iter().map(|x| x.id).filter(|id| selection.contains(id)).collect())
             .unwrap_or_default(),
         false => vec![o.id],
@@ -829,8 +829,8 @@ fn model_row(ui: &mut egui::Ui, editor: &Editor, name: &str, height: f32, action
         // Occurrences dropped on the model: to its root.
         let doc = editor.document();
         let target = drag
-            .onto_assembly(doc, Vec::new(), false)
-            .map(|_| (Mark::Into, Box::new(move |copy| drag.onto_assembly(doc, Vec::new(), copy).expect("checked")) as DropOperation<'_>));
+            .onto_module(doc, Vec::new(), false)
+            .map(|_| (Mark::Into, Box::new(move |copy| drag.onto_module(doc, Vec::new(), copy).expect("checked")) as DropOperation<'_>));
         drop_on_row(ui, &response, 0.0, target, actions);
     }
     if response.tip(t!("panel.navigator.model_tip")).clicked() {
@@ -838,7 +838,7 @@ fn model_row(ui: &mut egui::Ui, editor: &Editor, name: &str, height: f32, action
     }
 }
 
-/// Where the editing is (the navigator's active path): the assemblies edited and the part open,
+/// Where the editing is (the navigator's active path): the modules edited and the part open,
 /// the compositions open in it, the body whose profile is edited.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(super) struct ActivePath {
@@ -945,7 +945,7 @@ struct Walk<'a, 'd> {
 }
 
 /// `items` as the navigator lists them (docs/ui/interface.md#sorting): those `ahead` first —
-/// the assemblies before the parts, the compositions before the bodies —, each kind in its order of
+/// the modules before the parts, the compositions before the bodies —, each kind in its order of
 /// creation, or `by_name` by `name` (its order of creation between equal names).
 fn ordered<T>(items: &[T], by_name: bool, ahead: impl Fn(&T) -> bool, name: impl Fn(&T) -> NameKey) -> Vec<&T> {
     let mut rows: Vec<&T> = items.iter().collect();
@@ -957,14 +957,14 @@ fn ordered<T>(items: &[T], by_name: bool, ahead: impl Fn(&T) -> bool, name: impl
     rows
 }
 
-/// The occurrences of an assembly as the navigator lists them: the assemblies first, each kind
+/// The occurrences of a module as the navigator lists them: the modules first, each kind
 /// by the name its row shows first (its own, else its component's) when `by_name`.
-fn occurrences_ordered<'d>(doc: &Document, a: &'d skraft_model::Assembly, by_name: bool) -> Vec<&'d Occurrence> {
+fn occurrences_ordered<'d>(doc: &Document, a: &'d skraft_model::Module, by_name: bool) -> Vec<&'d Occurrence> {
     let name = |o: &Occurrence| {
         let own = (!o.name.is_empty()).then_some(o.name.as_str());
         NameKey::new(own.or_else(|| doc.component(o.component).ok().map(|c| c.name.as_str())).unwrap_or_default())
     };
-    ordered(a.occurrences(), by_name, |o| doc.assembly(o.component).is_ok(), name)
+    ordered(a.occurrences(), by_name, |o| doc.module(o.component).is_ok(), name)
 }
 
 /// The bodies `bodies` of `p` as the navigator lists them: the compositions (and the nodes) first, each
@@ -974,13 +974,13 @@ fn bodies_ordered<'d>(p: &skraft_model::Part, bodies: &'d [skraft_model::Body], 
     ordered(bodies, by_name, |b| p.def_of(b).is_composition(), name)
 }
 
-/// The rows of the tree under `assembly`, those of folded assemblies left out (`hidden_above`:
-/// an occurrence above `assembly` is hidden).
+/// The rows of the tree under `module`, those of folded modules left out (`hidden_above`:
+/// an occurrence above `module` is hidden).
 #[allow(clippy::too_many_arguments)]
 fn flatten<'d>(
     walk: Walk<'_, 'd>,
     folds: &mut FastSet<egui::Id>,
-    assembly: Id,
+    module: Id,
     active: &[Id],
     path: &mut Vec<Id>,
     out: &mut Vec<NavigatorRow<'d>>,
@@ -988,7 +988,7 @@ fn flatten<'d>(
     depth: usize,
 ) {
     let Walk { births, editor, doc, by_name } = walk;
-    let Ok(a) = doc.assembly(assembly) else { return };
+    let Ok(a) = doc.module(module) else { return };
     if depth > skraft_model::MAX_DEPTH {
         return;
     }
@@ -1031,7 +1031,7 @@ fn flatten<'d>(
             }
             continue;
         }
-        if doc.assembly(o.component).is_err() {
+        if doc.module(o.component).is_err() {
             out.push(NavigatorRow { path: path.clone(), occurrence: o, fold: None, hidden_above, body: None, dim: false });
             continue;
         }
@@ -1085,7 +1085,7 @@ impl<'d> Filtered<'_, 'd> {
         }
         let h = match self.doc.component(c).map(|c| &c.kind) {
             Ok(ComponentKind::Part(p)) => self.holds_body(p, &p.bodies, 0),
-            Ok(ComponentKind::Assembly(a)) if depth <= skraft_model::MAX_DEPTH => {
+            Ok(ComponentKind::Module(a)) if depth <= skraft_model::MAX_DEPTH => {
                 a.occurrences().iter().any(|o| self.occurrence(o) || self.holds(o.component, depth + 1))
             }
             _ => false,
@@ -1094,10 +1094,10 @@ impl<'d> Filtered<'_, 'd> {
         h
     }
 
-    /// The rows of the assembly `assembly` under `path`.
-    pub(super) fn rows(&mut self, assembly: Id, path: &mut Vec<Id>, out: &mut Vec<NavigatorRow<'d>>, hidden_above: bool, depth: usize) {
+    /// The rows of the module `module` under `path`.
+    pub(super) fn rows(&mut self, module: Id, path: &mut Vec<Id>, out: &mut Vec<NavigatorRow<'d>>, hidden_above: bool, depth: usize) {
         let doc = self.doc;
-        let Ok(a) = doc.assembly(assembly) else { return };
+        let Ok(a) = doc.module(module) else { return };
         if depth > skraft_model::MAX_DEPTH {
             return;
         }
@@ -1167,8 +1167,8 @@ fn unfold(folds: &mut FastSet<egui::Id>, key: egui::Id, forced: bool) -> bool {
 }
 
 /// Is the component `id` in error, or does it hold one, at any depth: a part in several pieces
-/// or empty, or holding a body failed; an assembly holding such a part. Remembered in `memo`,
-/// `depth` assemblies down.
+/// or empty, or holding a body failed; a module holding such a part. Remembered in `memo`,
+/// `depth` modules down.
 fn in_error(doc: &Document, id: Id, memo: &mut FastMap<Id, bool>, depth: usize) -> bool {
     if let Some(e) = memo.get(&id) {
         return *e;
@@ -1177,7 +1177,7 @@ fn in_error(doc: &Document, id: Id, memo: &mut FastMap<Id, bool>, depth: usize) 
         Ok(p) => p.pieces() != 1 || holds_failure(p, &p.bodies, 0),
         Err(_) => {
             depth <= skraft_model::MAX_DEPTH
-                && doc.assembly(id).is_ok_and(|a| a.occurrences().iter().any(|o| in_error(doc, o.component, memo, depth + 1)))
+                && doc.module(id).is_ok_and(|a| a.occurrences().iter().any(|o| in_error(doc, o.component, memo, depth + 1)))
         }
     };
     memo.insert(id, e);
@@ -1332,7 +1332,7 @@ pub(super) type DropOperation<'a> = Box<dyn FnOnce(bool) -> Operation + 'a>;
 /// Where a drag may land on a row: how it is marked, and what dropping it there does.
 pub(super) type DropTarget<'a> = Option<(Mark, DropOperation<'a>)>;
 
-/// Occurrences dragged in the navigator (decision 0044): the assembly they lie in (the
+/// Occurrences dragged in the navigator (decision 0044): the module they lie in (the
 /// occurrences leading to it), which of its occurrences.
 #[derive(Clone, Debug)]
 pub(super) struct PartsDrag {
@@ -1342,7 +1342,7 @@ pub(super) struct PartsDrag {
 
 impl PartsDrag {
     /// Into the part `part` places, at its level `level`, as its bodies: not a part they place,
-    /// nor one inside them (an assembly dragged), nor themselves.
+    /// nor one inside them (a module dragged), nor themselves.
     fn onto_part(&self, doc: &Document, part: &EntityPath, level: Vec<Id>, copy: bool) -> Option<Operation> {
         let n = self.from.len();
         let inside =
@@ -1351,7 +1351,7 @@ impl PartsDrag {
         let component = doc.resolve(part).ok()?.component;
         let context = doc.context_of(&self.from).ok()?;
         let placed =
-            doc.assembly(context).ok()?.occurrences().iter().filter(|o| self.occurrences.contains(&o.id)).any(|o| o.component == component);
+            doc.module(context).ok()?.occurrences().iter().filter(|o| self.occurrences.contains(&o.id)).any(|o| o.component == component);
         (!inside && !itself && !placed).then(|| Operation::MoveParts {
             from: self.from.clone(),
             occurrences: self.occurrences.clone(),
@@ -1362,12 +1362,12 @@ impl PartsDrag {
 }
 
 impl PartsDrag {
-    /// Into the assembly `to` leads to (empty: the model): not the one they lie in, nor one of
+    /// Into the module `to` leads to (empty: the model): not the one they lie in, nor one of
     /// them or one they hold (decision 0044).
-    fn onto_assembly(&self, doc: &Document, to: Vec<Id>, copy: bool) -> Option<Operation> {
+    fn onto_module(&self, doc: &Document, to: Vec<Id>, copy: bool) -> Option<Operation> {
         let (from, into) = (doc.context_of(&self.from).ok()?, doc.context_of(&to).ok()?);
         let holds = doc
-            .assembly(from)
+            .module(from)
             .ok()?
             .occurrences()
             .iter()
@@ -1398,7 +1398,7 @@ fn inner_path(composition: &[Id], id: Id) -> Vec<Id> {
 /// How a row shows where a drop on it goes.
 #[derive(Clone, Copy)]
 pub(super) enum Mark {
-    /// Into the row's composition, part or assembly: the row framed.
+    /// Into the row's composition, part or module: the row framed.
     Into,
     /// Beside the row, in its level: a line above it (`true`) or under it.
     Beside(bool),

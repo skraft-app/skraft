@@ -10,7 +10,7 @@ pub(crate) type Step = fn(&mut Value);
 
 /// The steps, in order: `STEPS[n]` brings revision `n` to `n + 1`. A step is added, never
 /// changed nor removed, each with a file of its revision in the tests.
-const STEPS: &[Step] = &[typed_catalog, spacing_and_margin, compositions];
+const STEPS: &[Step] = &[typed_catalog, spacing_and_margin, compositions, modules];
 
 /// 0 → 1 (2026-11-30): the catalog's items typed by family then by type
 /// (docs/decisions/0064-material-standards-and-parts-list-groups.md). An item's `kind` becomes
@@ -78,6 +78,27 @@ fn compositions(document: &mut Value) {
             map.values_mut().for_each(compositions);
         }
         Value::Array(items) => items.iter_mut().for_each(compositions),
+        _ => {}
+    }
+}
+
+/// 3 → 4 (2026-12-07): an assembly is a module (docs/decisions/0074-modules.md): every key
+/// `assembly` becomes `module` — a component's kind, a link's source — and a property
+/// definition's `applies_to` names `module`.
+fn modules(document: &mut Value) {
+    match document {
+        Value::Object(map) => {
+            if let Some(v) = map.remove("assembly") {
+                map.insert("module".to_owned(), v);
+            }
+            if let Some(Value::Array(kinds)) = map.get_mut("applies_to") {
+                for kind in kinds.iter_mut().filter(|k| k.as_str() == Some("assembly")) {
+                    *kind = Value::String("module".to_owned());
+                }
+            }
+            map.values_mut().for_each(modules);
+        }
+        Value::Array(items) => items.iter_mut().for_each(modules),
         _ => {}
     }
 }
@@ -158,6 +179,19 @@ mod tests {
         let defs = &document["components"]["2"]["kind"]["Part"]["defs"];
         assert_eq!(defs[0], json!({ "id": 3, "composition": { "children": [] } }));
         assert_eq!(defs[1], json!({ "id": 4, "profile": null }));
+    }
+
+    #[test]
+    fn modules_renamed() {
+        let mut document = json!({
+            "components": { "1": { "name": "Modèle", "kind": { "assembly": { "occurrences": [] } } } },
+            "links": [{ "source": { "assembly": 1, "occurrence": 2 } }],
+            "props": { "defs": [{ "key": "x", "applies_to": ["part", "assembly"] }] },
+        });
+        modules(&mut document);
+        assert_eq!(document["components"]["1"]["kind"], json!({ "module": { "occurrences": [] } }));
+        assert_eq!(document["links"][0]["source"], json!({ "module": 1, "occurrence": 2 }));
+        assert_eq!(document["props"]["defs"][0]["applies_to"], json!(["part", "module"]));
     }
 
     #[test]

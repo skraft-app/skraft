@@ -29,13 +29,13 @@ fn pasting_in_the_same_document_gives_occurrences_of_the_same_parts() {
     let components = h.document().components().count();
 
     let fragment = Arc::new(h.document().entities_fragment(&[], &[asm, g]).unwrap());
-    // Only what the copied occurrences use: the assembly and its two parts.
+    // Only what the copied occurrences use: the module and its two parts.
     assert_eq!(fragment.components().count(), 3);
     let up = DAffine3::from_translation(DVec3::Z * 50.0);
     let out = paste(&mut h, root, &fragment, up, true);
     assert_eq!(out.created.len(), 2, "the occurrence and the guide");
     let doc = h.document();
-    assert_eq!(doc.components().count(), components, "no new part nor assembly");
+    assert_eq!(doc.components().count(), components, "no new part nor module");
     let def = occ(doc, &EntityPath::root(asm)).component;
     assert_eq!(doc.occurrence_count(def), 2);
     let pasted = occ(doc, &EntityPath::root(out.created[0]));
@@ -44,7 +44,7 @@ fn pasting_in_the_same_document_gives_occurrences_of_the_same_parts() {
     let guide = doc.component(root).unwrap().guide(out.created[1]).unwrap();
     assert_eq!(guide.shape, GuideShape::Line { origin: DVec3::new(0.0, 5.0, 50.0), dir: DVec3::X });
 
-    // Pasted into the assembly it copied: it would contain itself.
+    // Pasted into the module it copied: it would contain itself.
     assert!(matches!(
         h.apply(Operation::Paste { context: def, fragment: fragment.clone(), transform: DAffine3::IDENTITY, reuse: true }),
         Err(Error::Cycle)
@@ -69,13 +69,13 @@ fn the_fragment_is_in_world_axes_and_pastes_in_place_in_any_context() {
     h.apply(Operation::Transform { context: root, entities: vec![asm], transform: DAffine3::from_translation(DVec3::Y * 100.0) }).unwrap();
     let before = world_bounds(h.document(), &EntityPath::new(vec![asm], a));
 
-    // Copied inside the assembly, pasted in place at the root: where it was in the world.
+    // Copied inside the module, pasted in place at the root: where it was in the world.
     let fragment = Arc::new(h.document().entities_fragment(&[asm], &[a]).unwrap());
     let out = paste(&mut h, root, &fragment, DAffine3::IDENTITY, true);
     let after = world_bounds(h.document(), &EntityPath::root(out.created[0]));
     assert!(close(before.0, after.0) && close(before.1, after.1), "{before:?} {after:?}");
 
-    // And back in the assembly, brought into its axes.
+    // And back in the module, brought into its axes.
     let def = h.document().context_of(&[asm]).unwrap();
     let to_axes = h.document().transform_of(&[asm]).unwrap().inverse();
     let out = paste(&mut h, def, &fragment, to_axes, true);
@@ -99,7 +99,7 @@ fn pasting_in_another_document_grafts_and_keeps_occurrences_loose() {
         .unwrap();
     // Two occurrences of one part: still one part once pasted.
     h.apply(Operation::Duplicate { context: root, entities: vec![b], transform: DAffine3::from_translation(DVec3::X * 20.0) }).unwrap();
-    let all: Vec<Id> = h.document().root_assembly().occurrences().iter().map(|o| o.id).collect();
+    let all: Vec<Id> = h.document().root_module().occurrences().iter().map(|o| o.id).collect();
     let fragment = Arc::new(h.document().entities_fragment(&[], &all).unwrap());
     assert_eq!(fragment.materials().count(), 1, "only the material used");
 
@@ -115,7 +115,7 @@ fn pasting_in_another_document_grafts_and_keeps_occurrences_loose() {
     let out = paste(&mut other, other_root, &fragment, DAffine3::IDENTITY, false);
     let doc = other.document();
     assert_eq!(out.created.len(), 3);
-    assert_eq!(doc.root_assembly().occurrences().len(), 4, "loose, not gathered in an assembly");
+    assert_eq!(doc.root_module().occurrences().len(), 4, "loose, not gathered in a module");
     assert_eq!(doc.components().count(), parts + 2);
     assert_eq!(doc.materials().count(), 1, "the same oak");
     assert_eq!(doc.part(occ(doc, &EntityPath::root(out.created[0])).component).unwrap().finish, Some(oak2));
@@ -241,7 +241,7 @@ fn parts_paste_into_a_part_as_compositions_unless_plain() {
     let back = Document::from_json(&h.document().to_json().unwrap()).unwrap();
     assert_eq!(back.part(part).unwrap(), p);
 
-    // An assembly: one body per part under it, the hidden ones left out.
+    // A module: one body per part under it, the hidden ones left out.
     let a = add(&mut h, cube(DVec3::new(500.0, 0.0, 0.0), 10.0));
     let b = add(&mut h, cube(DVec3::new(520.0, 0.0, 0.0), 10.0));
     let c = add(&mut h, cube(DVec3::new(540.0, 0.0, 0.0), 10.0));

@@ -8,7 +8,7 @@ use crate::kit::style::Tip;
 ///
 /// One line high, not a `ui.scope`: in a `Grid` cell a scope spans the whole height the row had
 /// the frame before (its centred row layout), so the row never shrank back — the « Dimensions »
-/// row kept the three position fields' height of the row it replaced (an assembly's).
+/// row kept the three position fields' height of the row it replaced (a module's).
 pub(crate) fn cut_label(ui: &mut egui::Ui, text: impl Into<egui::WidgetText>, width: f32) {
     let size = egui::vec2(width, ui.spacing().interact_size.y);
     ui.allocate_ui_with_layout(size, egui::Layout::left_to_right(egui::Align::Center), |ui| {

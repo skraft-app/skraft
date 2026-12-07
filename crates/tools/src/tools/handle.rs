@@ -98,7 +98,7 @@ impl Bounds {
 /// The bounds, in the axes `in_context` places in the context's, of what the occurrences
 /// `occs` of the context `context` hold: a part's exact box when it lies square to the axes
 /// (read from the document: there before its mesh is), else its display mesh's vertices (its
-/// box's corners would swell it); an assembly's parts as the scene places them.
+/// box's corners would swell it); a module's parts as the scene places them.
 pub(crate) fn occurrences_bounds(cx: &Cx<'_>, context: &[Id], occs: &[&Occurrence], in_context: DAffine3) -> Option<(DVec3, DVec3)> {
     let to_world = cx.doc.transform_of(context).ok()?;
     let mut b = Bounds::new();
@@ -231,7 +231,7 @@ impl Target {
             if cx.open_part.is_some() {
                 return None;
             }
-            let a = cx.doc.assembly(cx.context_def).ok()?;
+            let a = cx.doc.module(cx.context_def).ok()?;
             let occs: Vec<&Occurrence> = ids.iter().filter_map(|id| a.occurrence(*id)).collect();
             let in_context = match (axes, &occs[..]) {
                 (_, []) => return None,
@@ -249,7 +249,7 @@ impl Target {
     }
 
     /// The parts `paths` selected at any depth (« Parts », docs/tools/selection.md), in the
-    /// axes `axes`: each from its own assembly, their box in those axes; the guides selected
+    /// axes `axes`: each from its own module, their box in those axes; the guides selected
     /// at any depth with them go along, out of the box.
     pub fn of_deep(cx: &Cx<'_>, paths: &[EntityPath], axes: Axes) -> Option<Target> {
         if cx.open_part.is_some() || paths.is_empty() {
@@ -264,7 +264,7 @@ impl Target {
         };
         let mut b: Option<(DVec3, DVec3)> = None;
         for g in groups.iter().filter(|g| g.part.is_none()) {
-            let a = cx.doc.assembly(cx.doc.context_of(&g.parent).ok()?).ok()?;
+            let a = cx.doc.module(cx.doc.context_of(&g.parent).ok()?).ok()?;
             let occs: Vec<&Occurrence> = g.entities.iter().filter_map(|id| a.occurrence(*id)).collect();
             let in_parent = g.frame.inverse() * frame;
             let Some((lo, hi)) = occurrences_bounds(cx, &g.parent, &occs, in_parent) else { continue };

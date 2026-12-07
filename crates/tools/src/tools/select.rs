@@ -1,4 +1,4 @@
-//! Select: click, Shift+click, double-click to enter an assembly or open a part
+//! Select: click, Shift+click, double-click to enter a module or open a part
 //! (docs/model/opening-a-part.md), a click off its grey box to leave it. In an open part showing its
 //! machinings, clicks take its machinings' tools. Dragging draws a selection rectangle (SketchUp):
 //! left to right it takes the entities it encloses entirely (window), right to left those it
@@ -383,8 +383,8 @@ mod tests {
 
     #[test]
     fn the_rectangle_takes_what_a_scan_takes() {
-        // Boxes of several sizes in a grid, a few gathered in an assembly (copied), one of
-        // them holding an assembly in turn: entities of one part or of several, far apart.
+        // Boxes of several sizes in a grid, a few gathered in a module (copied), one of
+        // them holding a module in turn: entities of one part or of several, far apart.
         let mut doc = Document::new();
         let root = doc.root();
         let mut made = Vec::new();
@@ -417,7 +417,7 @@ mod tests {
             (seed >> 33) as f64 / (1u64 << 31) as f64
         };
         let mut taken = 0;
-        // At the model's level, then inside the assembly (its occurrences the entities).
+        // At the model's level, then inside the module (its occurrences the entities).
         for (view, parallel, inside) in [
             (StandardView::Iso, false, false),
             (StandardView::Top, true, false),

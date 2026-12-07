@@ -64,7 +64,7 @@ pub struct Notice {
 /// A notice's button.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NoticeAction {
-    /// Opens the naming dialog on this part, assembly or body definition, just made
+    /// Opens the naming dialog on this part, module or body definition, just made
     /// (docs/tools/quick-tools.md#naming-what-was-just-made, [`Editor::naming_of`]).
     Rename(NameTarget),
     /// Acts on what an operation left of linked bodies
@@ -111,7 +111,7 @@ pub struct Editor {
     kernel: Box<dyn KernelService>,
     next_job: JobId,
     pending: Option<Pending>,
-    /// Operations of one action (ungroup several assemblies), applied one after the other.
+    /// Operations of one action (ungroup several modules), applied one after the other.
     queue: VecDeque<(Operation, After)>,
     collected: Vec<Id>,
     /// What the operations of « Rendre unique » gave their own definition, offered to be named
@@ -203,7 +203,7 @@ pub struct Editor {
     /// The section's cut lines, kept while the plane and the meshes stay (docs/render/look.md).
     section_cuts: crate::section_cut::SectionCuts,
     /// Is anything hidden, at the history's revision ([`Editor::has_hidden`]: asked at every
-    /// frame, found by a pass over every assembly).
+    /// frame, found by a pass over every module).
     has_hidden: std::cell::Cell<Option<(u64, bool)>>,
     selection: Vec<Id>,
     tool: Box<dyn Tool>,
@@ -465,7 +465,7 @@ impl Editor {
         self.open_part.map(|id| EntityPath::new(self.context.clone(), id).in_composition(self.open_composition.clone()))
     }
 
-    /// How many occurrences of the open part the scene shows (through copies of assemblies
+    /// How many occurrences of the open part the scene shows (through copies of modules
     /// too): what a change reaches under the scope "all".
     pub fn open_part_copies(&self) -> usize {
         self.open_part_path().map_or(0, |p| self.cx().copies_shown(&p))
@@ -611,7 +611,7 @@ impl Editor {
     fn part_in_context(&self) -> DAffine3 {
         let doc = self.document();
         self.open_part
-            .and_then(|id| doc.assembly(self.context_definition()).ok()?.occurrence(id).map(|o| o.transform))
+            .and_then(|id| doc.module(self.context_definition()).ok()?.occurrence(id).map(|o| o.transform))
             .unwrap_or(DAffine3::IDENTITY)
     }
 
@@ -622,7 +622,7 @@ impl Editor {
         let composition = self
             .open_part
             .filter(|_| !self.open_composition.is_empty())
-            .and_then(|id| doc.assembly(self.context_definition()).ok()?.occurrence(id).and_then(|o| doc.part(o.component).ok()))
+            .and_then(|id| doc.module(self.context_definition()).ok()?.occurrence(id).and_then(|o| doc.part(o.component).ok()))
             .and_then(|p| p.composition_chain(&self.open_composition).ok())
             .map_or(DAffine3::IDENTITY, |(_, t)| t);
         self.part_in_context() * composition
@@ -1666,7 +1666,7 @@ impl Editor {
                     Operation::AddPrimitive { .. } | Operation::DrawPrimitive { .. } => {
                         After::Card { ask_name: Some(self.cx().toggle(tools::ASK_NAME)) }
                     }
-                    // A part made in another assembly (« Dessiner dans », docs/tools/draw-options.md).
+                    // A part made in another module (« Dessiner dans », docs/tools/draw-options.md).
                     Operation::At { op: ref made, .. }
                         if matches!(**made, Operation::AddPrimitive { .. } | Operation::DrawPrimitive { .. }) =>
                     {

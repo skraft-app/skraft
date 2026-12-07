@@ -20,7 +20,7 @@ pub struct Row {
     pub name: String,
     /// The material's name; none: no material.
     pub material_name: Option<String>,
-    /// A part or an assembly bought: no material of its own (« — »), in the bought items' group.
+    /// A part or a module bought: no material of its own (« — »), in the bought items' group.
     pub article: bool,
     /// Length, width, thickness (along its axes); none while its shape is not known yet.
     pub dims: Option<[f64; 3]>,
@@ -67,11 +67,11 @@ pub fn rows(doc: &Document, bounds: impl Fn(&Arc<Solid>) -> Option<(DVec3, DVec3
     for listed in doc.listed() {
         let Ok(c) = doc.component(listed.component) else { continue };
         let i = *index.entry(c.id).or_insert_with(|| {
-            // Bought, a part as an assembly: an article, counted apart from the materials.
+            // Bought, a part as a module: an article, counted apart from the materials.
             let (material, article, dims) = match &c.kind {
                 ComponentKind::Part(p) if c.source == Source::Bought => (None, true, bounds(p.shape())),
                 ComponentKind::Part(p) => (p.material, false, bounds(p.shape())),
-                ComponentKind::Assembly(_) => (None, true, assembly_bounds(doc, c.id, &bounds)),
+                ComponentKind::Module(_) => (None, true, module_bounds(doc, c.id, &bounds)),
             };
             let material_name = material.and_then(|m| doc.material(m).ok()).map(|m| m.name.clone());
             let dims = dims.map(|(lo, hi)| (hi - lo).to_array());
@@ -294,11 +294,11 @@ pub fn tolerance(units: &Units) -> f64 {
     0.5 * units.length.mm() / 10f64.powi(units.decimals.min(9) as i32)
 }
 
-/// The box of `assembly`'s parts in its axes, each part's box placed (its corners); none while
+/// The box of `module`'s parts in its axes, each part's box placed (its corners); none while
 /// one's shape is not known yet. Empty: a point.
-fn assembly_bounds(doc: &Document, assembly: Id, bounds: impl Fn(&Arc<Solid>) -> Option<(DVec3, DVec3)>) -> Option<(DVec3, DVec3)> {
+fn module_bounds(doc: &Document, module: Id, bounds: impl Fn(&Arc<Solid>) -> Option<(DVec3, DVec3)>) -> Option<(DVec3, DVec3)> {
     let (mut lo, mut hi) = (DVec3::INFINITY, DVec3::NEG_INFINITY);
-    for pp in doc.parts_below(assembly) {
+    for pp in doc.parts_below(module) {
         let (a, b) = bounds(&pp.shape)?;
         for k in 0..8 {
             let corner =
@@ -364,7 +364,7 @@ mod tests {
             transform: glam::DAffine3::from_translation(DVec3::Z * 100.0),
         })
         .unwrap();
-        let component = |h: &History, o: Id| h.document().assembly(root).unwrap().occurrence(o).unwrap().component;
+        let component = |h: &History, o: Id| h.document().module(root).unwrap().occurrence(o).unwrap().component;
         let (slide_c, wall_c, shelf_c) = (component(&h, slide), component(&h, wall), component(&h, shelf));
         assert_eq!(rows(h.document(), |s| s.vertex_bounds()).len(), 4, "made: every part");
         h.apply(Operation::SetSource { component: slide_c, source: Source::Bought }).unwrap();

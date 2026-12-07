@@ -102,7 +102,7 @@ pub struct PlacedGuide {
 }
 
 impl Document {
-    /// Every part of the scene, placed: a part of an assembly with three occurrences appears
+    /// Every part of the scene, placed: a part of a module with three occurrences appears
     /// three times.
     pub fn placed_parts(&self) -> Vec<PlacedPart> {
         let mut out = Vec::new();
@@ -110,20 +110,20 @@ impl Document {
         out
     }
 
-    /// The parts placed below `assembly`, in its axes (`transform`: part to assembly), their
+    /// The parts placed below `module`, in its axes (`transform`: part to module), their
     /// paths from it.
-    pub fn parts_below(&self, assembly: Id) -> Vec<PlacedPart> {
+    pub fn parts_below(&self, module: Id) -> Vec<PlacedPart> {
         let mut out = Vec::new();
-        self.walk(assembly, &mut Vec::new(), DAffine3::IDENTITY, None, &mut out, 0);
+        self.walk(module, &mut Vec::new(), DAffine3::IDENTITY, None, &mut out, 0);
         out
     }
 
     /// What the parts list counts (docs/ui/parts-list.md#rows), in the model's order: each
-    /// occurrence of a part made, and of a component bought, part or assembly, not gone through;
+    /// occurrence of a part made, and of a component bought, part or module, not gone through;
     /// nothing of an existing one. Hidden occurrences count: they are in the model.
     pub fn listed(&self) -> Vec<Listed> {
-        fn walk(doc: &Document, assembly: Id, path: &mut Vec<Id>, out: &mut Vec<Listed>) {
-            let Ok(a) = doc.assembly(assembly) else { return };
+        fn walk(doc: &Document, module: Id, path: &mut Vec<Id>, out: &mut Vec<Listed>) {
+            let Ok(a) = doc.module(module) else { return };
             if path.len() > MAX_DEPTH {
                 return;
             }
@@ -134,7 +134,7 @@ impl Document {
                     (Source::Bought, _) | (Source::Made, ComponentKind::Part(_)) => {
                         out.push(Listed { path: EntityPath::new(path.clone(), o.id), component: c.id });
                     }
-                    (Source::Made, ComponentKind::Assembly(_)) => {
+                    (Source::Made, ComponentKind::Module(_)) => {
                         path.push(o.id);
                         walk(doc, c.id, path, out);
                         path.pop();
@@ -152,7 +152,7 @@ impl Document {
     /// as `self` places them, each with what `before` placed there (part and part-to-world).
     /// Paths `before` lacks are left out. What both share (the same components, unchanged down
     /// the tree, placed alike) is skipped whole: a change to a few occurrences of a large model
-    /// costs a pass over the assemblies holding them, not a walk of every placement.
+    /// costs a pass over the modules holding them, not a walk of every placement.
     pub fn placed_changes(&self, before: &Document, touched: &[Id]) -> Vec<(PlacedPart, Id, DAffine3)> {
         let mut walk = ChangesWalk { before, touched, dirty: FastMap::default(), out: Vec::new() };
         let t = DAffine3::IDENTITY;
@@ -170,7 +170,7 @@ impl Document {
             || match (self.components.get(&id), walk.before.components.get(&id)) {
                 (Some(c), Some(cb)) if Arc::ptr_eq(c, cb) => match &c.kind {
                     ComponentKind::Part(_) => false,
-                    ComponentKind::Assembly(a) => a.occurrences.iter().any(|o| self.dirty(walk, o.component, depth + 1)),
+                    ComponentKind::Module(a) => a.occurrences.iter().any(|o| self.dirty(walk, o.component, depth + 1)),
                 },
                 _ => true,
             };
@@ -181,14 +181,14 @@ impl Document {
     fn walk_changes(
         &self,
         walk: &mut ChangesWalk<'_>,
-        (assembly, was): (Id, Id),
+        (module, was): (Id, Id),
         path: &mut Vec<Id>,
         (t, tb): (DAffine3, DAffine3),
         hidden_at: Option<u32>,
         depth: usize,
     ) {
         let before = walk.before;
-        let (Ok(a), Ok(b)) = (self.assembly(assembly), before.assembly(was)) else { return };
+        let (Ok(a), Ok(b)) = (self.module(module), before.module(was)) else { return };
         if depth > MAX_DEPTH {
             return;
         }
@@ -239,7 +239,7 @@ impl Document {
                     cb.id,
                     tb,
                 )),
-                (ComponentKind::Assembly(_), ComponentKind::Assembly(_)) => {
+                (ComponentKind::Module(_), ComponentKind::Module(_)) => {
                     path.push(o.id);
                     self.walk_changes(walk, (c.id, cb.id), path, (t, tb), hidden_at, depth + 1);
                     path.pop();
@@ -253,14 +253,14 @@ impl Document {
     /// occurrences above.
     pub(crate) fn walk(
         &self,
-        assembly: Id,
+        module: Id,
         path: &mut Vec<Id>,
         t: DAffine3,
         hidden_at: Option<u32>,
         out: &mut Vec<PlacedPart>,
         depth: usize,
     ) {
-        let Ok(a) = self.assembly(assembly) else { return };
+        let Ok(a) = self.module(module) else { return };
         if depth > MAX_DEPTH {
             return;
         }
@@ -278,7 +278,7 @@ impl Document {
                     finish: p.finish,
                     hidden_at,
                 }),
-                ComponentKind::Assembly(_) => {
+                ComponentKind::Module(_) => {
                     path.push(o.id);
                     self.walk(c.id, path, t, hidden_at, out, depth + 1);
                     path.pop();
@@ -315,7 +315,7 @@ impl Document {
         for g in &c.guides {
             out.push(PlacedGuide { path: path.clone(), component, transform: t, guide: g.clone(), hidden_at });
         }
-        if let ComponentKind::Assembly(a) = &c.kind {
+        if let ComponentKind::Module(a) = &c.kind {
             for o in &a.occurrences {
                 path.push(o.id);
                 let hidden_at = if o.hidden { Some(depth as u32) } else { hidden_at };

@@ -1215,7 +1215,7 @@ impl Tool for PrismTool {
     fn preview(&self, cx: &Cx<'_>) -> Preview {
         let mut drawing = Drawing::default();
         let d = &mut cx.axes_drawer(&mut drawing);
-        // The assembly « Dessiner dans » draws in, at every step (docs/tools/draw-options.md).
+        // The module « Dessiner dans » draws in, at every step (docs/tools/draw-options.md).
         self.first.container_preview(cx, d);
         let mut inference = self.snap.clone();
         let mut tip = None;

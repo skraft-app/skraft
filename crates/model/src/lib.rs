@@ -1,4 +1,4 @@
-//! Skraft's document: components — parts (positive and negative bodies) and assemblies —
+//! Skraft's document: components — parts (positive and negative bodies) and modules —
 //! placed by occurrences, the operations that change it, its undo history and its file
 //! format. See docs/model/data-model.md–docs/model/undo.md and docs/io/file-format.md.
 
@@ -31,10 +31,10 @@ mod tests;
 pub use clipboard::BodyFragment;
 pub use dimensions::{Anchor, DIM_TEXT_MM, DIM_TEXT_RANGE, DimKind, Dimension, Entity, Found, Orient, part_names};
 pub use document::{
-    Allowance2, Allowance3, Assembly, AtStd, Behavior, BlendMode, Body, BodyComposition, BodyDef, BodySource, Catalog, Component,
-    ComponentKind, CoveringSpec, Density, Document, EntityPath, Family, FinishSpec, Fit, Guide, GuidePath, GuideShape, Id, Listed,
-    MAX_DEPTH, MassUnit, Material, MaterialKind, MaterialSpec, Nature, Occurrence, Part, Per, PlacedGuide, PlacedPart, Price, Rated, Rates,
-    RawCache, RawCell, Seen, Sign, Source, Spec, Std, StdDim, StretchMask, Texture, TypeSpec, name_base,
+    Allowance2, Allowance3, AtStd, Behavior, BlendMode, Body, BodyComposition, BodyDef, BodySource, Catalog, Component, ComponentKind,
+    CoveringSpec, Density, Document, EntityPath, Family, FinishSpec, Fit, Guide, GuidePath, GuideShape, Id, Listed, MAX_DEPTH, MassUnit,
+    Material, MaterialKind, MaterialSpec, Module, Nature, Occurrence, Part, Per, PlacedGuide, PlacedPart, Price, Rated, Rates, RawCache,
+    RawCell, Seen, Sign, Source, Spec, Std, StdDim, StretchMask, Texture, TypeSpec, name_base,
 };
 pub use drawing::{
     Border, Container, Corner, Crop, Direction, Drawing, Element, ElementComposition, ElementKind, FieldOn, Frame, Look, Paper,
@@ -69,13 +69,13 @@ pub use weld::{WELD, Weld};
 pub enum Error {
     NotFound(Id),
     NotAPart(Id),
-    NotAnAssembly(Id),
-    /// An assembly would contain itself.
+    NotAModule(Id),
+    /// A module would contain itself.
     Cycle,
     Invalid(Refusal),
     Kernel(kernel::Error),
     File(FileError),
-    /// Refused in this part (by its name), of an assembly being changed.
+    /// Refused in this part (by its name), of a module being changed.
     InPart {
         part: String,
         error: Box<Error>,
@@ -101,11 +101,11 @@ pub enum Refusal {
     RootRenamed,
     /// The model is neither made nor bought: its parts are.
     RootSource,
-    /// Another part or assembly has that name.
+    /// Another part or module has that name.
     NameTaken,
-    /// Nothing to put in the assembly.
-    EmptyAssembly,
-    /// Only an assembly or a composition is ungrouped.
+    /// Nothing to put in the module.
+    EmptyModule,
+    /// Only a module or a composition is ungrouped.
     NotUngrouped,
     RootPlaced,
     RootDeleted,
@@ -210,7 +210,7 @@ pub enum FileError {
     TooNew(u32),
     /// A revision of the format newer than this build's (docs/io/file-format.md#revisions).
     TooNewRevision(u32),
-    RootNotAssembly,
+    RootNotModule,
     BadComponentId(Id),
     BadBodyId(Id),
     BadOccurrenceId(Id),
@@ -225,7 +225,7 @@ pub enum FileError {
     ShapeOutOfStep(Id),
     DuplicateOccurrence {
         occurrence: Id,
-        assembly: Id,
+        module: Id,
     },
     BadMaterialId(Id),
     /// Something painted with a material the document does not have.
@@ -253,7 +253,7 @@ impl std::fmt::Display for Error {
         let text = match self {
             Error::NotFound(id) => t!("error.model.not_found", id = id),
             Error::NotAPart(id) => t!("error.model.not_a_part", id = id),
-            Error::NotAnAssembly(id) => t!("error.model.not_an_assembly", id = id),
+            Error::NotAModule(id) => t!("error.model.not_a_module", id = id),
             Error::Cycle => t!("error.model.cycle"),
             Error::Invalid(r) => r.to_string(),
             Error::Kernel(e) => e.to_string(),
@@ -293,7 +293,7 @@ impl std::fmt::Display for Refusal {
             Refusal::RootRenamed => t!("error.model.root_renamed"),
             Refusal::RootSource => t!("error.model.root_source"),
             Refusal::NameTaken => t!("error.model.name_taken"),
-            Refusal::EmptyAssembly => t!("error.model.empty_assembly"),
+            Refusal::EmptyModule => t!("error.model.empty_module"),
             Refusal::NotUngrouped => t!("error.model.not_ungrouped"),
             Refusal::RootPlaced => t!("error.model.root_placed"),
             Refusal::RootDeleted => t!("error.model.root_deleted"),
@@ -351,7 +351,7 @@ impl std::fmt::Display for FileError {
             FileError::TooNewRevision(revision) => {
                 t!("error.file.too_new_revision", revision = revision, supported = io::catch_up::REVISION)
             }
-            FileError::RootNotAssembly => t!("error.file.root_not_assembly"),
+            FileError::RootNotModule => t!("error.file.root_not_module"),
             FileError::BadComponentId(id) => t!("error.file.bad_component_id", id = id),
             FileError::BadBodyId(id) => t!("error.file.bad_body_id", id = id),
             FileError::BadOccurrenceId(id) => t!("error.file.bad_occurrence_id", id = id),
@@ -367,8 +367,8 @@ impl std::fmt::Display for FileError {
             FileError::BadDrawing(id) => t!("error.file.bad_drawing", id = id),
             FileError::MaterialsOnly => t!("error.file.materials_only"),
             FileError::TemplateOnly => t!("error.file.template_only"),
-            FileError::DuplicateOccurrence { occurrence, assembly } => {
-                t!("error.file.duplicate_occurrence", occurrence = occurrence, assembly = assembly)
+            FileError::DuplicateOccurrence { occurrence, module } => {
+                t!("error.file.duplicate_occurrence", occurrence = occurrence, module = module)
             }
         })
     }

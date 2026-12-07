@@ -425,15 +425,15 @@ impl Document {
         out
     }
 
-    /// The structural invariants a file must keep: the root an assembly, known components, no
+    /// The structural invariants a file must keep: the root a module, known components, no
     /// cycle, ids below `next_id` — unique in the document for components, within their
-    /// assembly for occurrences and within their part for bodies and their definitions (docs/model/data-model.md),
+    /// module for occurrences and within their part for bodies and their definitions (docs/model/data-model.md),
     /// every body's definition there, guides within their
     /// component and apart from its occurrences or bodies —, a positive body in every part, its
     /// shape there exactly when it is not plain ([`Part::is_plain`]), and only its bodies
     /// marked failed.
     fn check(&self) -> Result<()> {
-        self.assembly(self.root).map_err(|_| Error::File(FileError::RootNotAssembly))?;
+        self.module(self.root).map_err(|_| Error::File(FileError::RootNotModule))?;
         let mut seen = std::collections::HashSet::new();
         let mut fresh = |id: Id, bad: fn(Id) -> FileError| {
             if id.0 >= self.next_id || !seen.insert(id) {
@@ -550,11 +550,11 @@ impl Document {
                         return Err(Error::File(FileError::ShapeOutOfStep(c.id)));
                     }
                 }
-                ComponentKind::Assembly(a) => {
+                ComponentKind::Module(a) => {
                     for o in a.occurrences() {
                         below(o.id)?;
                         if !here.insert(o.id) {
-                            return Err(Error::File(FileError::DuplicateOccurrence { occurrence: o.id, assembly: c.id }));
+                            return Err(Error::File(FileError::DuplicateOccurrence { occurrence: o.id, module: c.id }));
                         }
                         self.component(o.component)?;
                         if o.component == self.root || self.contains_component(o.component, c.id) {

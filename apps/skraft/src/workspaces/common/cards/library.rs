@@ -1,5 +1,5 @@
 //! The library outside a sheet, the components (docs/ui/components-library.md): the
-//! document's parts and assemblies in a tab each, how many times each is in the model, the
+//! document's parts and modules in a tab each, how many times each is in the model, the
 //! unused ones apart; a click chooses one (the entity info shows it), its menu selects its
 //! occurrences, replaces the selection by it, renames or deletes it; « Purger » drops the
 //! unused ones.
@@ -28,19 +28,19 @@ pub struct LibraryState {
     rows: Option<(u64, String, Shelves)>,
 }
 
-/// The card's tabs: the parts, the assemblies.
+/// The card's tabs: the parts, the modules.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Tab {
     #[default]
     Parts,
-    Assemblies,
+    Modules,
 }
 
 /// The components the search lets through, a tab's each.
 #[derive(Default)]
 struct Shelves {
     parts: Rows,
-    assemblies: Rows,
+    modules: Rows,
 }
 
 impl Shelves {
@@ -53,14 +53,14 @@ impl Shelves {
             if !matcher.name([c.name.as_str()]) {
                 continue;
             }
-            let rows = if c.is_part() { &mut shelves.parts } else { &mut shelves.assemblies };
+            let rows = if c.is_part() { &mut shelves.parts } else { &mut shelves.modules };
             match counts.get(&c.id) {
                 Some(&n) => rows.used.push((c.id, n)),
                 None => rows.unused.push(c.id),
             }
         }
         let name = |id: &Id| doc.component(*id).map(|c| c.name.as_str()).unwrap_or("");
-        for rows in [&mut shelves.parts, &mut shelves.assemblies] {
+        for rows in [&mut shelves.parts, &mut shelves.modules] {
             rows.used.sort_by(|a, b| natural_cmp(name(&a.0), name(&b.0)));
             rows.unused.sort_by(|a, b| natural_cmp(name(a), name(b)));
         }
@@ -70,7 +70,7 @@ impl Shelves {
     fn tab(&self, tab: Tab) -> &Rows {
         match tab {
             Tab::Parts => &self.parts,
-            Tab::Assemblies => &self.assemblies,
+            Tab::Modules => &self.modules,
         }
     }
 }
@@ -130,7 +130,7 @@ pub struct Look<'a> {
     pub margin: f32,
 }
 
-/// The card's content, in `area`: the tabs (parts, assemblies), the search and the grid / list
+/// The card's content, in `area`: the tabs (parts, modules), the search and the grid / list
 /// toggle, then the tab's components in their sections, as tiles of thumbnails or as rows (only
 /// the rows in view laid out, only the thumbnails in view asked for: a model may hold thousands
 /// of definitions).
@@ -148,21 +148,19 @@ pub fn components(
     let shelves = crate::kit::search::listed(&mut state.rows, editor.history().revision(), &state.search, || Shelves::of(doc, &matcher));
     // The tabs, the ribbon's, their band from the title bar's line across the card; each with
     // what the search lets through, so a match in the other is seen.
-    let labels = [
-        t!("panel.components.parts_tab", count = shelves.parts.len()),
-        t!("panel.components.assemblies_tab", count = shelves.assemblies.len()),
-    ];
-    let ids = [ui.make_persistent_id("components_tab_parts"), ui.make_persistent_id("components_tab_assemblies")];
+    let labels =
+        [t!("panel.components.parts_tab", count = shelves.parts.len()), t!("panel.components.modules_tab", count = shelves.modules.len())];
+    let ids = [ui.make_persistent_id("components_tab_parts"), ui.make_persistent_id("components_tab_modules")];
     let m = look.margin as i8;
     let inset = egui::Margin { left: m, right: m, top: (ui.cursor().top() - look.band_top).max(0.0).ceil() as i8, bottom: 0 };
     let shown = match state.tab {
         Tab::Parts => 0,
-        Tab::Assemblies => 1,
+        Tab::Modules => 1,
     };
-    let handles = ["library:parts", "library:assemblies"];
+    let handles = ["library:parts", "library:modules"];
     match TabStrip::new(&labels, &ids, Some(shown)).inset(inset).corners(Corners::Square).handles(&handles).show(ui) {
         Some(0) => state.tab = Tab::Parts,
-        Some(_) => state.tab = Tab::Assemblies,
+        Some(_) => state.tab = Tab::Modules,
         None => {}
     }
     let gap = crate::kit::search::GAP - ui.spacing().item_spacing.y;
@@ -183,7 +181,7 @@ pub fn components(
         let none = match state.tab {
             _ if matcher.is_active() => t!("search.no_match"),
             Tab::Parts => t!("panel.components.no_parts"),
-            Tab::Assemblies => t!("panel.components.no_assemblies"),
+            Tab::Modules => t!("panel.components.no_modules"),
         };
         ui.weak(none);
         return;
@@ -220,7 +218,7 @@ impl Shelf for Components<'_> {
         self.editor.document().component(id).map_or_else(|_| (String::new(), false), |c| (c.name.clone(), !c.named))
     }
 
-    /// Greyed: the whole card while a part is open, the assemblies along the active path.
+    /// Greyed: the whole card while a part is open, the modules along the active path.
     fn ink(&mut self, ui: &egui::Ui, id: Id) -> Ink {
         Ink::new(ui, self.chosen == Some(id), self.disabled || self.editor.on_active_path(id))
     }
@@ -319,7 +317,7 @@ fn item(
         actions.push(Action::Apply(skraft_model::Operation::RenameComponent { component: id, name }));
     }
     // A click chooses it; a drag out of the card carries one more occurrence of it at the
-    // cursor (chosen meanwhile), but of an assembly along the active path (it would hold
+    // cursor (chosen meanwhile), but of a module along the active path (it would hold
     // itself).
     let place = cx.editor.can_place_component(id);
     if lifted && place {
@@ -381,10 +379,10 @@ mod tests {
         }
         e.apply(Operation::Group { context: root, entities: vec![ids[0]], name: Some("Caisson".into()) }).unwrap();
         let all = Shelves::of(e.document(), &Matcher::default());
-        assert_eq!((all.parts.used.len(), all.assemblies.used.len()), (2, 1), "a tab each");
+        assert_eq!((all.parts.used.len(), all.modules.used.len()), (2, 1), "a tab each");
         assert!(all.parts.used.iter().all(|(id, _)| e.document().part(*id).is_ok()));
         let named = Shelves::of(e.document(), &Matcher::new("CAIS"));
-        assert_eq!((named.parts.len(), named.assemblies.len()), (0, 1));
+        assert_eq!((named.parts.len(), named.modules.len()), (0, 1));
     }
 
     #[test]

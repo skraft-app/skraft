@@ -57,7 +57,7 @@ pub struct Display {
     pub section_active: bool,
     /// The construction guides (docs/tools/tape-measure.md): drawn, inferred on and picked only when shown.
     pub guides: bool,
-    /// While a part is open or an assembly edited, the rest of the model is hidden (neither
+    /// While a part is open or a module edited, the rest of the model is hidden (neither
     /// drawn, picked nor inferred on) instead of faded.
     pub hide_rest_of_model: bool,
     /// The occurrences hidden by the user are drawn faded, picked and inferred on, as if

@@ -3,8 +3,8 @@
 //! places in the model.
 //!
 //! A product with one body and nothing else is a part; a product with several bodies, or bodies and
-//! products, is an assembly holding one part per body (a component made of several solids — a
-//! cabinet of boards, a frame of tubes — is several parts); a product of products is an assembly. A
+//! products, is a module holding one part per body (a component made of several solids — a
+//! cabinet of boards, a frame of tubes — is several parts); a product of products is a module. A
 //! body's colour becomes a finish (one per colour) of its part; a product's material
 //! designation a material (generic, one per name) of its parts; a product bought a component
 //! bought (docs/decisions/0057-materials-on-the-definition-typed-sources.md).
@@ -16,7 +16,7 @@ use glam::DAffine3;
 use skraft_i18n::t;
 use skraft_kernel::StepImport;
 
-use crate::document::{Assembly, ComponentKind, Document, Id, Material, MaterialKind, Occurrence, Source};
+use crate::document::{ComponentKind, Document, Id, Material, MaterialKind, Module, Occurrence, Source};
 
 /// The colour of a material a STEP file names: a neutral grey, the file saying nothing of it.
 const MATERIAL_COLOR: [u8; 3] = [190, 190, 190];
@@ -25,7 +25,7 @@ const MATERIAL_COLOR: [u8; 3] = [190, 190, 190];
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct StepReport {
     pub parts: usize,
-    pub assemblies: usize,
+    pub modules: usize,
     /// Bodies left out, with the reason.
     pub excluded: usize,
 }
@@ -126,14 +126,14 @@ impl Document {
                 continue;
             }
             let id = doc.insert_component(
-                &product_name.clone().unwrap_or_else(|| t!("default_name.assembly")),
+                &product_name.clone().unwrap_or_else(|| t!("default_name.module")),
                 product_name.is_some(),
-                ComponentKind::Assembly(Assembly::new(occurrences)),
+                ComponentKind::Module(Module::new(occurrences)),
             );
             if let Ok(c) = doc.component_mut(id) {
                 c.source = source(p);
             }
-            report.assemblies += 1;
+            report.modules += 1;
             component_of[k] = Some(id);
         }
         let mut top = Vec::new();
@@ -150,7 +150,7 @@ impl Document {
                 });
             }
         }
-        if let Ok(a) = doc.assembly_mut(root) {
+        if let Ok(a) = doc.module_mut(root) {
             *a.occurrences_mut() = top;
         }
         doc.settle_names(None);

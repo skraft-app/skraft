@@ -157,10 +157,10 @@ pub fn is_key(key: &str) -> bool {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum EntityKind {
-    /// The model itself: the root assembly.
+    /// The model itself: the root module.
     Model,
     Part,
-    Assembly,
+    Module,
     Occurrence,
     BodyDef,
     Body,
@@ -218,9 +218,9 @@ impl PropDef {
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PropTarget {
-    /// A part or an assembly — the root: the model.
+    /// A part or a module — the root: the model.
     Component(Id),
-    /// An occurrence of the assembly `context`.
+    /// An occurrence of the module `context`.
     Occurrence {
         context: Id,
         occurrence: Id,
@@ -244,19 +244,19 @@ pub enum PropTarget {
 }
 
 impl Component {
-    /// Every properties it holds — its own, its guides', its occurrences' (an assembly), its
+    /// Every properties it holds — its own, its guides', its occurrences' (a module), its
     /// body definitions' and bodies' (a part) —, with the kind of their entity; `root`: the
     /// model's root, its own properties the model's.
     fn each_props(&self, root: bool) -> Vec<(EntityKind, &Props)> {
         let own = match (&self.kind, root) {
             (_, true) => EntityKind::Model,
             (ComponentKind::Part(_), _) => EntityKind::Part,
-            (ComponentKind::Assembly(_), _) => EntityKind::Assembly,
+            (ComponentKind::Module(_), _) => EntityKind::Module,
         };
         let mut out = vec![(own, &self.props)];
         out.extend(self.guides.iter().map(|g| (EntityKind::Guide, &g.props)));
         match &self.kind {
-            ComponentKind::Assembly(a) => out.extend(a.occurrences().iter().map(|o| (EntityKind::Occurrence, &o.props))),
+            ComponentKind::Module(a) => out.extend(a.occurrences().iter().map(|o| (EntityKind::Occurrence, &o.props))),
             ComponentKind::Part(p) => {
                 out.extend(p.defs.iter().map(|d| (EntityKind::BodyDef, &d.props)));
                 let children = p.defs.iter().flat_map(|d| d.children());
@@ -272,7 +272,7 @@ impl Component {
         r(&mut self.props);
         self.guides.iter_mut().for_each(|g| r(&mut g.props));
         match &mut self.kind {
-            ComponentKind::Assembly(a) => a.occurrences_mut().iter_mut().for_each(|o| r(&mut o.props)),
+            ComponentKind::Module(a) => a.occurrences_mut().iter_mut().for_each(|o| r(&mut o.props)),
             ComponentKind::Part(p) => {
                 for d in &mut p.defs {
                     r(&mut d.props);
@@ -299,7 +299,7 @@ impl Document {
             PropTarget::Component(id) if *id == self.root => EntityKind::Model,
             PropTarget::Component(id) => match self.component(*id)?.kind {
                 ComponentKind::Part(_) => EntityKind::Part,
-                ComponentKind::Assembly(_) => EntityKind::Assembly,
+                ComponentKind::Module(_) => EntityKind::Module,
             },
             PropTarget::Occurrence { .. } => EntityKind::Occurrence,
             PropTarget::BodyDef { .. } => EntityKind::BodyDef,
@@ -315,7 +315,7 @@ impl Document {
         Ok(match target {
             PropTarget::Component(id) => &self.component(*id)?.props,
             PropTarget::Occurrence { context, occurrence } => {
-                &self.assembly(*context)?.occurrences().iter().find(|o| o.id == *occurrence).ok_or(missing(*occurrence))?.props
+                &self.module(*context)?.occurrences().iter().find(|o| o.id == *occurrence).ok_or(missing(*occurrence))?.props
             }
             PropTarget::BodyDef { part, def } => &self.part(*part)?.def(*def).ok_or(missing(*def))?.props,
             PropTarget::Body { part, body } => &self.part(*part)?.any_body(*body).ok_or(missing(*body))?.props,
@@ -331,7 +331,7 @@ impl Document {
         Ok(match target {
             PropTarget::Component(id) => &mut self.component_mut(*id)?.props,
             PropTarget::Occurrence { context, occurrence } => {
-                &mut self.assembly_mut(*context)?.occurrence_mut(*occurrence).ok_or(missing(*occurrence))?.props
+                &mut self.module_mut(*context)?.occurrence_mut(*occurrence).ok_or(missing(*occurrence))?.props
             }
             PropTarget::BodyDef { part, def } => {
                 &mut self.part_mut(*part)?.defs.iter_mut().find(|d| d.id == *def).ok_or(missing(*def))?.props

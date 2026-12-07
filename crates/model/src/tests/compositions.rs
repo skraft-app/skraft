@@ -344,7 +344,7 @@ fn bodies_take_names_of_their_own_as_occurrences_do() {
     // A single body pasted out as a part: its name the occurrence's.
     let fragment = Arc::new(h.document().bodies_fragment(&target, &[hole]).unwrap());
     let out = h.apply(Operation::PasteAsPart { context: root, fragment, transform: DAffine3::IDENTITY }).unwrap();
-    let o = h.document().root_assembly().occurrence(out.created[0]).unwrap();
+    let o = h.document().root_module().occurrence(out.created[0]).unwrap();
     assert_eq!(o.name, "Haut");
     let (_, p, _) = h.document().resolve_part(&EntityPath::root(o.id)).unwrap();
     assert_eq!(p.bodies[0].name, "");

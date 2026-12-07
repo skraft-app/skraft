@@ -130,7 +130,7 @@ impl Document {
         if !keep.tools {
             for t in &used {
                 let ctx = self.context_of(&t.path.occurrences)?;
-                self.assembly_mut(ctx)?.occurrences_mut().retain(|o| o.id != t.path.entity);
+                self.module_mut(ctx)?.occurrences_mut().retain(|o| o.id != t.path.entity);
             }
         }
         if keep.drop_unused {
@@ -176,7 +176,7 @@ impl Document {
             let o = self.resolve(&targets[k])?.clone();
             let id = self.fresh_id();
             let ctx = self.context_of(&targets[k].occurrences)?;
-            self.assembly_mut(ctx)?.occurrences_mut().push(Occurrence { id, component: copy, hidden: false, ..o });
+            self.module_mut(ctx)?.occurrences_mut().push(Occurrence { id, component: copy, hidden: false, ..o });
             targets[k] = EntityPath::new(targets[k].occurrences.clone(), id);
         }
         Ok(())
@@ -234,7 +234,7 @@ impl Document {
         Ok(())
     }
 
-    /// Makes the assemblies on `path`'s way its own, as [`Document::separate`], then points its
+    /// Makes the modules on `path`'s way its own, as [`Document::separate`], then points its
     /// occurrence at `part`.
     pub(crate) fn separate_onto(&mut self, path: &EntityPath, part: Id) -> Result<()> {
         if !path.occurrences.is_empty() {
@@ -244,7 +244,7 @@ impl Document {
             ))?;
         }
         let ctx = self.context_of(&path.occurrences)?;
-        if let Some(o) = self.assembly_mut(ctx)?.occurrence_mut(path.entity) {
+        if let Some(o) = self.module_mut(ctx)?.occurrence_mut(path.entity) {
             o.component = part;
         }
         Ok(())
