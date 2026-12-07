@@ -148,9 +148,16 @@ driver not installed).
 - **On OpenGL, the adapter's own limits**: egui asks WebGL2's of an OpenGL adapter, which have
   no storage buffers; the device asks for all the adapter has instead, so an OpenGL 4.3 driver
   draws.
+- **A device that cannot draw says so**: the shaders read storage buffers — 3 in the fragment
+  stage (palette, texture entries, finishes), 1 in the vertex stage (the edges' segments),
+  `render::STORAGE_BUFFERS_PER_STAGE` and `render::missing`. Where the device lacks them (an
+  OpenGL driver older than 4.3), no renderer is made: the 3D view shows, on the theme's view
+  ground, a message naming the driver to install in place of its picture, and the log says
+  what the GPU lacks. Modelling goes on; the pictures drawn elsewhere (thumbnails, a sheet's
+  views, captures) stay empty.
 
-**Why:** egui's limits gave an OpenGL device no storage buffers: the renderer made on it was
-a validation error, a crash as soon as the first view was shown (a new part).
+**Why:** a renderer made on a device without them was a validation error, a crash as soon as
+the first view was shown (a new part) — on any OpenGL driver while egui's limits were asked.
 
 ## Web
 

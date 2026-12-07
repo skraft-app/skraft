@@ -1980,3 +1980,35 @@ fn a_body_s_texture_is_projected_in_its_part_s_axes() {
     let close = |a: [f32; 4], b: [f32; 4]| a.iter().zip(b).all(|(p, q)| (p - q).abs() < 1e-5);
     assert!(close(x, [0.0, 1.0, 0.0, 0.0]) && close(y, [-1.0, 0.0, 0.0, 10.0]) && close(z, [0.0, 0.0, 1.0, 0.0]), "{x:?} {y:?} {z:?}");
 }
+
+/// [`missing`] tells a device the renderer cannot draw on: WebGL2's limits (egui's on OpenGL)
+/// have no storage buffers.
+#[test]
+fn missing_storage_buffers() {
+    let webgl2 = wgpu::Limits::downlevel_webgl2_defaults();
+    assert!(missing(&webgl2, wgpu::DownlevelFlags::all()).is_some());
+    assert!(missing(&wgpu::Limits::default(), wgpu::DownlevelFlags::all() - wgpu::DownlevelFlags::VERTEX_STORAGE).is_some());
+    assert_eq!(missing(&wgpu::Limits::default(), wgpu::DownlevelFlags::all()), None);
+}
+
+/// [`STORAGE_BUFFERS_PER_STAGE`] is what the renderer reads: it is made on a device that has
+/// that many, and not on one that has one less.
+#[test]
+fn storage_buffers_per_stage_is_the_renderers() {
+    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+    let Ok(adapter) = pollster::block_on(instance.request_adapter(&Default::default())) else {
+        eprintln!("no GPU adapter: skipped");
+        return;
+    };
+    let made = |storage: u32| {
+        let required_limits = wgpu::Limits { max_storage_buffers_per_shader_stage: storage, ..wgpu::Limits::default() };
+        let descriptor =
+            wgpu::DeviceDescriptor { required_features: adapter.features() & OPTIONAL_FEATURES, required_limits, ..Default::default() };
+        let (device, _queue) = pollster::block_on(adapter.request_device(&descriptor)).unwrap();
+        let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
+        let _renderer = Renderer::new(&device);
+        pollster::block_on(scope.pop()).is_none()
+    };
+    assert!(made(STORAGE_BUFFERS_PER_STAGE));
+    assert!(!made(STORAGE_BUFFERS_PER_STAGE - 1));
+}
