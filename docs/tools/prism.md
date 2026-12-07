@@ -184,7 +184,9 @@ radii](../decisions/0076-profiles-as-corners-with-radii.md)):
   inserts a corner where it was clicked;
 - a side's middle sets its bulge (the arc through the cursor), snapping to the half circle
   and to straight (the chord) within 10 px: a straight side bent, a bent one straightened.
-  Typed: its height (sagitta) — on a straight side outwards, negative the other way;
+  Typed: its height (sagitta) — on a straight side outwards, negative the other way — or its
+  radius followed by `r` (`40r`: the shorter arc of it on the chord; under half the chord,
+  refused, said), a suffix of the box's value (`Vcb::suffixed`), not an option's;
 - Delete over a corner takes it away (the outline must stay simple, at least three corners
   or an arc).
 

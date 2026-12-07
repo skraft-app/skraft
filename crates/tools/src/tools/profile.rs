@@ -29,7 +29,8 @@
 //!   the last radius set (in any profile of the document).
 //! - A side's middle (a diamond; a straight side's shows under the cursor) sets its bulge (the
 //!   arc through the cursor), snapping to the half circle and to straight within 10 px. Typed:
-//!   its height (sagitta), outwards for a straight side, negative the other way.
+//!   its height (sagitta), outwards for a straight side, negative the other way; or its radius,
+//!   `40r` (the shorter arc).
 //! - Delete over a corner takes it away.
 //!
 //! An outline that would cross itself is refused, said in the status bar.
@@ -223,6 +224,26 @@ fn inserted(b: &BodyProfile, i: usize, q: DVec2) -> BodyProfile {
     let mut p = b.profile.clone();
     p.insert(i + 1, Corner::new(q));
     BodyProfile { profile: p, ..b.clone() }
+}
+
+/// `base` with its side `i` bent to the sagitta `h`: on the side it bulges to in `now`, a
+/// straight side's outwards (right of a counter-clockwise outline); negative, the other.
+fn bent(base: &BodyProfile, now: &BodyProfile, i: usize, h: f64) -> BodyProfile {
+    let n = base.profile.len();
+    let (a, c) = (base.profile[i].p, base.profile[(i + 1) % n].p);
+    let left = (c - a).normalize().perp();
+    let bulge = now.profile[i].bulge;
+    let side = if bulge != 0.0 {
+        -bulge.signum()
+    } else if profile::signed_area2(&base.profile) > 0.0 {
+        -1.0
+    } else {
+        1.0
+    };
+    let side = if h < 0.0 { -side } else { side };
+    let mut b = base.clone();
+    b.profile[i].bulge = profile::bulge_through(a, (a + c) / 2.0 + left * h.abs() * side, c);
+    b
 }
 
 /// The profile without its corner `i`, the side before it running on straight to the next one.
@@ -592,23 +613,18 @@ impl ProfileTool {
                     (Grip::Radius, VcbValue::Lengths(v)) if v[0].abs() >= MIN => {
                         profile::with_radius(&base.profile, v[0].abs()).map(|profile| BodyProfile { profile, ..base.clone() })
                     }
-                    (Grip::Bulge(i), VcbValue::Lengths(v)) => {
-                        let (a, c) = (base.profile[i].p, base.profile[(i + 1) % n].p);
-                        let left = (c - a).normalize().perp();
-                        // The side the arc bulges to now; a straight one's outwards (right of
-                        // a counter-clockwise outline); negative, the other.
-                        let bulge = now.profile[i].bulge;
-                        let side = if bulge != 0.0 {
-                            -bulge.signum()
-                        } else if profile::signed_area2(&base.profile) > 0.0 {
-                            -1.0
-                        } else {
-                            1.0
-                        };
-                        let side = if v[0] < 0.0 { -side } else { side };
-                        let mut b = base.clone();
-                        b.profile[i].bulge = profile::bulge_through(a, (a + c) / 2.0 + left * v[0].abs() * side, c);
-                        Some(b)
+                    (Grip::Bulge(i), VcbValue::Lengths(v)) => Some(bent(&base, &now, i, v[0])),
+                    // A radius: the shorter arc of it on the chord, none under half the chord.
+                    (Grip::Bulge(i), VcbValue::Suffixed { suffix: 'r', lengths }) => {
+                        let (r, l) = (lengths[0].abs(), base.profile[i].p.distance(base.profile[(i + 1) % n].p));
+                        if r < l / 2.0 - MIN {
+                            return vec![super::refuse(t!(
+                                "tool.profile.say.radius_too_small",
+                                min = crate::vcb::format(l / 2.0, cx.units())
+                            ))];
+                        }
+                        let h = r - (r * r - l * l / 4.0).max(0.0).sqrt();
+                        Some(bent(&base, &now, i, h.copysign(lengths[0])))
                     }
                     _ => None,
                 };
@@ -737,7 +753,7 @@ impl Tool for ProfileTool {
             Grip::Bulge(i) => {
                 let s = Side::new(now.profile[*i].p, now.profile[(i + 1) % n].p, now.profile[*i].bulge);
                 let mid = (s.a() + s.b()) / 2.0;
-                Some(Vcb::new(t!("tool.profile.vcb.bulge"), VcbKind::Lengths(vec![s.at(0.5).distance(mid)])))
+                Some(Vcb::new(t!("tool.profile.vcb.bulge"), VcbKind::Lengths(vec![s.at(0.5).distance(mid)])).suffixed(&['r']))
             }
             Grip::Fillet(i) => Some(Vcb::new(t!("tool.profile.vcb.fillet"), VcbKind::Lengths(vec![now.profile[*i].fillet]))),
             Grip::Radius => {

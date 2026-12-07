@@ -5111,6 +5111,20 @@ fn profile_side_bent_by_its_middle_then_moved_keeps_its_sagitta() {
     assert!((sagitta(&e) - 50.0).abs() < 1e-6, "{}", sagitta(&e));
     let (lo, _) = mesh_bounds_of(&e, &EntityPath::root(id));
     assert!((lo.y + 150.0).abs() < 0.5, "{lo}");
+    // Its radius typed (`r`): the shorter arc of it; under half the chord, refused, said.
+    let b = blank_profile(&e, id);
+    let mid = Side::new(b.profile[0].p, b.profile[1].p, b.profile[0].bulge).at(0.5).extend(0.0);
+    let chord = b.profile[0].p.distance(b.profile[1].p);
+    click(&mut e, mid);
+    e.input(ToolInput::Vcb("1000r".into()));
+    let r = 1000f64;
+    assert!((sagitta(&e) - (r - (r * r - chord * chord / 4.0).sqrt())).abs() < 1e-6, "{}", sagitta(&e));
+    let b = blank_profile(&e, id);
+    let mid = Side::new(b.profile[0].p, b.profile[1].p, b.profile[0].bulge).at(0.5).extend(0.0);
+    click(&mut e, mid);
+    e.input(ToolInput::Vcb("100r".into()));
+    assert!(e.last_notice().contains("trop petit"), "{}", e.last_notice());
+    key(&mut e, Key::Escape);
     // Its middle brought back near the chord: straight again.
     let b = blank_profile(&e, id);
     let mid = Side::new(b.profile[0].p, b.profile[1].p, b.profile[0].bulge).at(0.5).extend(0.0);

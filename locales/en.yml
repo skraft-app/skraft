@@ -1716,7 +1716,7 @@ tool:
       idle: "Click a corner to move it, a side to offset it, the diamond in a side's middle to bend it, the grip inside a corner for its fillet · double-click on a side: add a corner · Delete on a corner: remove it, on a fillet: make it sharp"
       corner: "Click the new place, or type a distance or a point · %{copy_key} held: keep its sides' direction · arrows: lock an axis · Esc: cancel"
       side: "Click the side's new place, or type a distance · the neighboring sides follow · Esc: cancel"
-      bulge: "Click the side's bulge, or type its height (negative: the other way) · near the chord: straight · Esc: cancel"
+      bulge: "Click the side's bulge, or type its height (negative: the other way), or its radius followed by r · near the chord: straight · Esc: cancel"
       radius: "Click the disk's radius, or type it · Esc: cancel"
       fillet: "Click the fillet's radius, or type it · too large for the sides: reduced, kept for later · on the corner: sharp · Shift: the last radius · double-click: the last radius · Esc: cancel"
     vcb:
@@ -1727,6 +1727,7 @@ tool:
     say:
       crossed: "The outline would cross itself, or have no area: not applied"
       no_fillet: "This corner cannot be rounded: one of its sides is bent"
+      radius_too_small: "Radius too small for this side: at least %{min}"
     kept: "Sides kept"
   stretch:
     name: "Stretch"

@@ -30,11 +30,20 @@ pub struct Vcb {
     /// A list of spacings is taken too (Distribute, docs/tools/copy-array.md): two lengths or more, `;`
     /// between them, empty slots left unset.
     pub spacings: bool,
+    /// The suffixes a length typed may end with, saying what it measures (the Profile tool's
+    /// `40r` on a side's middle: a radius, not its sagitta): read by the tool, given as
+    /// [`VcbValue::Suffixed`]. Not an option's (`5x`, `5r`: `Tool::length_suffix`, read first).
+    pub suffixes: Vec<char>,
 }
 
 impl Vcb {
     pub fn new(label: impl Into<String>, kind: VcbKind) -> Self {
-        Vcb { label: label.into(), kind, point: None, optional: 0, counts: 0, spacings: false }
+        Vcb { label: label.into(), kind, point: None, optional: 0, counts: 0, spacings: false, suffixes: Vec::new() }
+    }
+
+    /// The same, a length typed ending with one of `suffixes` read as what it says.
+    pub fn suffixed(self, suffixes: &[char]) -> Self {
+        Vcb { suffixes: suffixes.to_vec(), ..self }
     }
 
     /// The same, taking up to `n` counts too.
@@ -86,6 +95,11 @@ pub enum VcbValue {
     Spacings(Vec<Option<f64>>),
     /// World.
     Point(DVec3),
+    /// Lengths typed with one of the box's suffixes ([`Vcb::suffixes`], lower case), signed.
+    Suffixed {
+        suffix: char,
+        lengths: Vec<f64>,
+    },
 }
 
 /// Reads `text` for `vcb`; `context` is the context's frame (to world), for points. The error
@@ -108,6 +122,11 @@ pub fn read(vcb: &Vcb, text: &str, units: &Units, context: &DAffine3) -> Result<
     }
     match &vcb.kind {
         VcbKind::Lengths(current) => {
+            let trimmed = text.trim();
+            if let Some(suffix) = trimmed.chars().last().map(|c| c.to_ascii_lowercase()).filter(|c| vcb.suffixes.contains(c)) {
+                let v = measure::lengths(&trimmed[..trimmed.len() - 1], units, current).map_err(|e| refused(&e))?;
+                return Ok(VcbValue::Suffixed { suffix, lengths: v });
+            }
             let mut v = measure::lengths(text, units, current).map_err(|e| refused(&e))?;
             let typed = measure::list(text).len();
             v.truncate(typed.max(current.len().saturating_sub(vcb.optional)));
@@ -272,6 +291,19 @@ mod tests {
         // Beyond the values taken: left out.
         assert_eq!(read(&with_height, "1;2;3;4", &mm, &id), Ok(VcbValue::Lengths(vec![1.0, -2.0, 3.0])));
         assert_eq!(read(&base, "7====", &mm, &id), Ok(VcbValue::Lengths(vec![7.0, -7.0])));
+    }
+
+    #[test]
+    fn a_suffix_the_box_takes_says_what_the_length_measures() {
+        let mm = Units::default();
+        let id = DAffine3::IDENTITY;
+        let vcb = Vcb::new("Flèche", VcbKind::Lengths(vec![10.0])).suffixed(&['r']);
+        assert_eq!(read(&vcb, "40r", &mm, &id), Ok(VcbValue::Suffixed { suffix: 'r', lengths: vec![40.0] }));
+        assert_eq!(read(&vcb, " 2*20 R ", &mm, &id), Ok(VcbValue::Suffixed { suffix: 'r', lengths: vec![40.0] }));
+        assert_eq!(read(&vcb, "-5", &mm, &id), Ok(VcbValue::Lengths(vec![-5.0])));
+        assert_eq!(read(&vcb, "4cm", &mm, &id), Ok(VcbValue::Lengths(vec![40.0])), "a unit is no suffix");
+        // A box without it: refused, said.
+        assert!(read(&Vcb::new("Flèche", VcbKind::Lengths(vec![10.0])), "40r", &mm, &id).is_err());
     }
 
     #[test]
