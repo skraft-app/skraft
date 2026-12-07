@@ -614,7 +614,14 @@ view shows what it measures. Its kinds (`DimKind`):
   them. Its line `offset` millimetres of paper off them (along its extension lines,
   `dims::offset_per`); extension lines 1 mm off the points and 1.5 mm past the line, filled
   arrows (2.5 × 1.2 mm), the value above the line (the document's units, with their symbol
-  when the document shows it).
+  when the document shows it). **Arrows and text where they fit** (`dims::linear_drawn`): the
+  arrows inside while the line holds them both and 1 mm, else outside its extension lines
+  pointing in, the line passing each by two arrows; the text in the middle while it fits
+  between them (1 mm each side), else after them on the line extended, under it — after in
+  its reading direction (right, or up). Its width is estimated, 0.55 of its height per
+  character (`dims::text_width`, the PDF placing it alike). A dimension may say where
+  (`Dimension::place`: before, middle, after; `Dimension::arrows`: inside, outside; « Texte »
+  and « Flèches » in its entity info), automatic when it does not (not written in the file).
 - **In a perspective view**, as in an oblique one (`dims::Sight::oblique`): along the subject's
   axes or aligned in true length, angles as the model has them. A view maps its subject onto the
   sheet in homogeneous points (`dims::Sight`: parallel along its frame at its scale, or from its
