@@ -1179,6 +1179,11 @@ mod tests {
         for q in [DVec2::new(247.0, 10.0), DVec2::new(287.0, 30.0), DVec2::new(247.0, 20.0)] {
             assert!(on.iter().any(|p| p.0.distance(q) < 1e-9) && align.iter().any(|p| p.distance(q) < 1e-9), "{q}");
         }
+        // The line's middle and the rectangle's sides', snapped on and aligned with.
+        for q in [DVec2::new(267.0, 20.0), DVec2::new(267.0, 10.0), DVec2::new(287.0, 20.0)] {
+            assert!(on.iter().any(|p| p.0.distance(q) < 1e-9 && p.1 == SnapKind::Midpoint), "{q}");
+            assert!(align.iter().any(|p| p.distance(q) < 1e-9), "{q}");
+        }
         // Not on the occurrence being dragged.
         assert!(snap_points(&e, d, &mut ViewsCache::default(), sheet, &[], &[i]).0.is_empty());
     }

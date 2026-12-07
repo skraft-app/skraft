@@ -69,9 +69,9 @@ puis un point du cercle), « Trait » (deux bouts), d'un clic à l'autre ou d'un
 dimensions se tapent aussi dans les « Mesures ». « Texte » pose un texte d'un clic ; ses mots et
 sa taille s'écrivent dans les infos sur l'entité.
 
-Le pointeur s'aimante sur les coins, centres et bouts des éléments et sur les sommets des vues ;
-sinon il s'aligne sur eux, un pointillé rouge ou vert le montrant ; sinon il suit la grille de la
-feuille.
+Le pointeur s'aimante sur les coins, centres, bouts et milieux des éléments, sur les sommets des
+vues ; sinon il s'aligne sur eux, un pointillé rouge ou vert le montrant ; sinon il suit la
+grille de la feuille.
 
 Sélectionné seul, un élément a des poignées, des petits carrés blancs : les coins et les milieux
 des côtés d'un rectangle (avec Maj, un coin garde ses proportions), les bouts d'un trait, quatre

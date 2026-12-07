@@ -27,20 +27,22 @@ pub(super) enum SnapKind {
     Center,
     /// A circle's right, top, left or bottom point.
     Quadrant,
+    /// A line's middle, a rectangle's or an image's side's.
+    Midpoint,
 }
 
 /// A point snapped on (on the sheet), and what it is.
 pub(super) type Snap = (DVec2, SnapKind);
 
-/// The points of sheet `sheet` a point snaps on, and those it aligns with: rectangles' and
-/// images' corners, circles' centres and quadrants, lines' ends, views' frame corners (both);
+/// The points of sheet `sheet`'s elements a point snaps on, and those it aligns with: rectangles'
+/// and images' corners and sides' middles, circles' centres and quadrants, lines' ends and
+/// middles, views' frame corners (both);
 /// views' vertices (snapped on only: so many would align everywhere), through its occurrences; not
 /// those of `skip` (right in the level `open`), nor what is hidden.
 pub(super) fn snap_points(e: &Editor, d: &Drawing, views: &mut ViewsCache, sheet: Id, open: &[Id], skip: &[Id]) -> (Vec<Snap>, Vec<DVec2>) {
     // The points aligned with, snapped on too.
     let (mut on, mut align) = (Vec::new(), Vec::<Snap>::new());
     let Some(s) = d.sheet(sheet) else { return (on, Vec::new()) };
-    let corners = |lo: DVec2, hi: DVec2| [lo, DVec2::new(hi.x, lo.y), hi, DVec2::new(lo.x, hi.y)];
     for shown in d.placed(s.id) {
         if shown.hidden || shown.under(open).is_some_and(|u| skip.contains(&u)) {
             continue;
@@ -50,8 +52,12 @@ pub(super) fn snap_points(e: &Editor, d: &Drawing, views: &mut ViewsCache, sheet
         match &el.kind {
             ElementKind::Rect { min, max } | ElementKind::Image { min, max, .. } => {
                 align.extend(corners(*min, *max).map(|q| (t.transform_point2(q), SnapKind::End)));
+                align.extend(middles(*min, *max).map(|q| (t.transform_point2(q), SnapKind::Midpoint)));
             }
-            ElementKind::Line { from, to } => align.extend([*from, *to].map(|q| (t.transform_point2(q), SnapKind::End))),
+            ElementKind::Line { from, to } => {
+                align.extend([*from, *to].map(|q| (t.transform_point2(q), SnapKind::End)));
+                align.push((t.transform_point2((*from + *to) / 2.0), SnapKind::Midpoint));
+            }
             ElementKind::Circle { center, radius } => {
                 let r = *radius;
                 align.push((t.transform_point2(*center), SnapKind::Center));
@@ -70,6 +76,17 @@ pub(super) fn snap_points(e: &Editor, d: &Drawing, views: &mut ViewsCache, sheet
     }
     on.extend(align.iter().copied());
     (on, align.into_iter().map(|(q, _)| q).collect())
+}
+
+/// Box `lo`–`hi`'s corners, from its low one, anticlockwise.
+fn corners(lo: DVec2, hi: DVec2) -> [DVec2; 4] {
+    [lo, DVec2::new(hi.x, lo.y), hi, DVec2::new(lo.x, hi.y)]
+}
+
+/// Box `lo`–`hi`'s sides' middles: bottom, right, top, left.
+fn middles(lo: DVec2, hi: DVec2) -> [DVec2; 4] {
+    let m = (lo + hi) / 2.0;
+    [DVec2::new(m.x, lo.y), DVec2::new(hi.x, m.y), DVec2::new(m.x, hi.y), DVec2::new(lo.x, m.y)]
 }
 
 /// Where a pointer at `p` aims (sheet millimetres, `reach` the snapping distance): the nearest
@@ -419,7 +436,7 @@ pub(super) fn snap_marker(kind: SnapKind, theme: &Theme) -> Marker {
     match kind {
         SnapKind::End => Marker::Point(viewport::color(theme.endpoint)),
         SnapKind::Center => Marker::Center(viewport::color(theme.center)),
-        SnapKind::Quadrant => Marker::Point(viewport::color(theme.midpoint)),
+        SnapKind::Quadrant | SnapKind::Midpoint => Marker::Point(viewport::color(theme.midpoint)),
     }
 }
 
