@@ -68,7 +68,8 @@ pub fn native_options() -> eframe::NativeOptions {
 }
 
 /// egui's wgpu setup, the device also asked for the optional features the viewport uses
-/// where the adapter has them ([`skraft_render::OPTIONAL_FEATURES`]).
+/// where the adapter has them ([`skraft_render::OPTIONAL_FEATURES`]), and on OpenGL for the
+/// adapter's own limits (docs/render/display.md#desktop).
 fn wgpu_options() -> egui_wgpu::WgpuConfiguration {
     let mut options = egui_wgpu::WgpuConfiguration::default();
     if let egui_wgpu::WgpuSetup::CreateNew(setup) = &mut options.wgpu_setup {
@@ -82,6 +83,11 @@ fn wgpu_options() -> egui_wgpu::WgpuConfiguration {
         setup.device_descriptor = std::sync::Arc::new(move |adapter| {
             let mut descriptor = base(adapter);
             descriptor.required_features |= adapter.features() & skraft_render::OPTIONAL_FEATURES;
+            // egui asks WebGL2's limits of an OpenGL adapter, which have no storage buffers:
+            // the renderer could not draw even where the driver has them (OpenGL 4.3).
+            if adapter.get_info().backend == wgpu::Backend::Gl {
+                descriptor.required_limits = adapter.limits();
+            }
             descriptor
         });
     }

@@ -341,6 +341,27 @@ impl Dash {
 /// the near plane a thousandth of the distance: a part 5 mm behind a face showed through it).
 pub const OPTIONAL_FEATURES: wgpu::Features = wgpu::Features::DEPTH_CLIP_CONTROL.union(wgpu::Features::DEPTH32FLOAT_STENCIL8);
 
+/// The storage buffers read by the stage that reads the most of them: the fragment shader's
+/// palette, texture entries and finishes (the vertex shader reads one, the edges' segments).
+pub const STORAGE_BUFFERS_PER_STAGE: u32 = 3;
+
+/// What a device lacks to draw with the [`Renderer`] — the storage buffers its shaders read,
+/// in the vertex stage too — or `None` when it has it all; [`Renderer::new`] fails on a device
+/// that lacks them. An OpenGL driver older than 4.3 has none (docs/render/display.md#desktop).
+pub fn missing(limits: &wgpu::Limits, downlevel: wgpu::DownlevelFlags) -> Option<String> {
+    let mut lacks = Vec::new();
+    if limits.max_storage_buffers_per_shader_stage < STORAGE_BUFFERS_PER_STAGE {
+        lacks.push(format!(
+            "{STORAGE_BUFFERS_PER_STAGE} storage buffers per shader stage (it has {})",
+            limits.max_storage_buffers_per_shader_stage
+        ));
+    }
+    if !downlevel.contains(wgpu::DownlevelFlags::VERTEX_STORAGE) {
+        lacks.push("storage buffers in vertex shaders".to_string());
+    }
+    (!lacks.is_empty()).then(|| lacks.join(", "))
+}
+
 /// A square grid on the XY plane centred on the origin.
 #[derive(Clone, Copy, Debug)]
 pub struct Grid {

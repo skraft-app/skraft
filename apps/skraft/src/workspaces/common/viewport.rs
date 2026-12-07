@@ -117,6 +117,9 @@ const LOUPE_GAP: f32 = 40.0;
 #[derive(Default)]
 pub struct Viewport {
     renderer: Option<render::Renderer>,
+    /// The device cannot draw with the renderer ([`render::missing`]): the view says so in
+    /// place of its picture, and no renderer is made (docs/render/display.md#desktop).
+    unsupported: bool,
     texture: Option<(egui::TextureId, u64)>,
     last_hover: Option<egui::Pos2>,
     last_trackpad: f64,
@@ -313,7 +316,11 @@ impl Viewport {
             return;
         }
         let colours = self.sync(state, editor, theme);
-        let Some(renderer) = self.renderer.as_mut() else { return };
+        let Some(renderer) = self.renderer.as_mut() else {
+            // None will be drawn (`app.wait` `idle` does not wait for them).
+            self.sheet_busy = false;
+            return;
+        };
         let scene = editor.scene();
         let start = web_time::Instant::now();
         let ppp = ctx.pixels_per_point();
@@ -450,6 +457,15 @@ impl Viewport {
         };
         let start = web_time::Instant::now();
         self.render(state, size, ppp, editor, theme);
+        if self.unsupported {
+            let width = (rect.width() - 64.0).clamp(1.0, 480.0);
+            // No picture paints the view's ground: the theme's, and its text's colour on it.
+            let ink = color(theme.ui.view_text);
+            ui.painter().rect_filled(rect, 0.0, color(theme.ui.view));
+            let text = ui.painter().layout(t!("error.gpu.unsupported").to_string(), egui::FontId::proportional(15.0), ink, width);
+            ui.painter().galley(rect.center() - text.size() / 2.0, text, ink);
+            return;
+        }
         self.render_thumbnails(ui.ctx(), state, ppp, editor, theme);
         self.timing.render_ms = start.elapsed().as_secs_f64() * 1e3 - self.timing.view_ms;
         let now = ui.input(|i| i.time);
@@ -1029,6 +1045,22 @@ impl Viewport {
             uploads.push((dm, paint));
         }
         let document = self.document;
+        if self.renderer.is_none() && !self.unsupported {
+            let downlevel = state.adapter.get_downlevel_capabilities().flags;
+            if let Some(lacks) = render::missing(&device.limits(), downlevel) {
+                let info = state.adapter.get_info();
+                log::error!(
+                    "the GPU cannot draw the 3D view ({} on {:?}, driver {}): it lacks {lacks}",
+                    info.name,
+                    info.backend,
+                    info.driver_info
+                );
+                self.unsupported = true;
+            }
+        }
+        if self.unsupported {
+            return self.colours(doc, theme);
+        }
         let renderer = self.renderer.get_or_insert_with(|| render::Renderer::new(device));
         renderer.set_document(document);
         for (dm, paint) in &uploads {

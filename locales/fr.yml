@@ -2340,6 +2340,9 @@ error:
     overlaps: "compression trop forte : la matière de deux sections se traverserait"
     meets: "une forme courbe étirée à travers une coupe touche une matière qui ne fait que se déplacer"
     unreadable: "l'étirement a écrit un solide invalide (%{what})"
+  # The GPU cannot draw the 3D view (docs/render/display.md#desktop): shown in its place.
+  gpu:
+    unsupported: "La carte graphique ou son pilote ne permet pas d'afficher la vue 3D : Skraft a besoin de Vulkan, ou d'OpenGL 4.3 au moins. Sous Linux, installez le pilote Vulkan de la carte (le paquet mesa-vulkan-drivers pour Intel et AMD), puis relancez Skraft."
   # The web version cannot run (docs/render/display.md#web): shown in place of the app.
   web:
     webgpu: "Skraft a besoin de WebGPU, que ce navigateur n'offre pas ou a désactivé. Ouvrez-le dans un navigateur récent qui le prend en charge."

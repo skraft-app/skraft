@@ -60,6 +60,11 @@ chmod +x Skraft-*.AppImage
 
 Elle tourne sur les distributions de 2022 et plus récentes (Ubuntu 22.04, Debian 12, Fedora…).
 
+Il lui faut le pilote Vulkan de la carte graphique, ou à défaut OpenGL 4.3 au moins. Si la vue
+3D affiche à la place un message sur la carte graphique, installez ce pilote (sur Ubuntu,
+Debian ou Linux Mint, avec une carte Intel ou AMD : `sudo apt install mesa-vulkan-drivers`),
+puis relancez Skraft.
+
 ## Mettre à jour
 
 Téléchargez la nouvelle version de la même façon et installez-la par-dessus l'ancienne (sous

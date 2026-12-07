@@ -138,6 +138,27 @@ Not yet: reaching the other solid of a tie (cycling, a list under the cursor).
   texture): the app shows it as an egui image. Rendering is thus independent of egui and
   testable without a window.
 
+## Desktop
+
+wgpu takes Metal on macOS, Direct3D 12 on Windows (`apps/skraft/src/lib.rs`, `wgpu_options`:
+Intel's Vulkan driver crashes the app at launch; `WGPU_BACKEND` still chooses another), and on
+Linux Vulkan, or OpenGL where no Vulkan driver is found (an old card, a virtual machine, the
+driver not installed).
+
+- **On OpenGL, the adapter's own limits**: egui asks WebGL2's of an OpenGL adapter, which have
+  no storage buffers; the device asks for all the adapter has instead, so an OpenGL 4.3 driver
+  draws.
+- **A device that cannot draw says so**: the shaders read storage buffers — 3 in the fragment
+  stage (palette, texture entries, finishes), 1 in the vertex stage (the edges' segments),
+  `render::STORAGE_BUFFERS_PER_STAGE` and `render::missing`. Where the device lacks them (an
+  OpenGL driver older than 4.3), no renderer is made: the 3D view shows, on the theme's view
+  ground, a message naming the driver to install in place of its picture, and the log says
+  what the GPU lacks. Modelling goes on; the pictures drawn elsewhere (thumbnails, a sheet's
+  views, captures) stay empty.
+
+**Why:** a renderer made on a device without them was a validation error, a crash as soon as
+the first view was shown (a new part) — on any OpenGL driver while egui's limits were asked.
+
 ## Web
 
 On the web, **WebGPU only**: wgpu is built without its WebGL backend (eframe's
