@@ -1381,6 +1381,9 @@ notice:
   display_failed: "Affichage impossible"
   imported: "%{file} importé : %{count} pièce"
   imported_plural: "%{file} importé : %{count} pièces"
+  # Under it: the occurrences that come hidden, as the file hides them.
+  imported_hidden: "%{count} élément masqué, comme dans le fichier"
+  imported_hidden_plural: "%{count} éléments masqués, comme dans le fichier"
   # Bodies of the file that are no closed solid (surfaces), left out: a warning of its own after
   # the import, its detail under it.
   import_excluded: "%{count} corps non solide ignoré"

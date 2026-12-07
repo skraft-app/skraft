@@ -10,7 +10,7 @@
 //! - « Planche » scaled ×2 along X at Y 1000, named « Longue »;
 //! - « Socle » (a 100 mm cube) holding « Pied » (10 × 10 × 50) at Z 100, placed at X 3000;
 //! - a 5 mm cube drawn in the model itself, at Y −500;
-//! - left out: a « Planche » hidden, a « Pied » on the hidden tag « Caché ».
+//! - hidden: a « Planche » hidden, a « Pied » on the hidden tag « Caché ».
 
 use glam::{DMat3, DVec3};
 use skraft_model::kernel::{Job, Output, Task};
@@ -35,15 +35,22 @@ fn definitions_become_shared_parts_and_modules() {
         assert_eq!(report.excluded.len(), 1, "{:?}", report.excluded);
         assert_eq!(report.excluded[0].0, "Groupe2");
         assert_eq!(report.dropped_instances, 1, "the open group's instance");
-        // 2 × 2 boards, the long one, Socle and its leg, the cube: nothing hidden.
-        assert_eq!(report.placed_parts, 8);
-        assert_eq!(doc.root_module().occurrences().len(), 5);
+        // 2 × 2 boards, the long one, Socle and its leg, the cube; and the two hidden, which
+        // come hidden, out of the parts list.
+        assert_eq!(report.placed_parts, 10);
+        assert_eq!(report.hidden, 2);
+        let hidden: Vec<String> =
+            doc.placed_parts().iter().filter(|p| p.hidden_at.is_some()).map(|p| doc.component(p.part).unwrap().name.clone()).collect();
+        assert_eq!(hidden.len(), 2, "{hidden:?}");
+        assert!(hidden.iter().any(|n| n == "Planche") && hidden.iter().any(|n| n == "Pied"), "{hidden:?}");
+        assert_eq!(doc.listed().len(), 8);
+        assert_eq!(doc.root_module().occurrences().len(), 7);
         assert_eq!(doc.component(doc.root()).unwrap().name, "cabinet.skp");
 
         let board = doc.components().find(|c| c.name == "Planche").unwrap();
         assert!(board.named);
         assert_eq!(board.behavior.no_stretch.0, 4);
-        assert_eq!(doc.occurrence_count(board.id), 1, "« Haut » painted, « Bas » not: two parts");
+        assert_eq!(doc.occurrence_count(board.id), 2, "« Haut » painted, « Bas » and the hidden one not: two parts");
         let (lo, hi) = board.as_part().unwrap().shape().bounds().unwrap();
         assert!(((hi - lo) - DVec3::new(600.0, 300.0, 18.0)).length() < 1e-9);
 
@@ -69,7 +76,7 @@ fn definitions_become_shared_parts_and_modules() {
 
         // It saves and reads back as any document.
         let back = Document::from_json(&doc.to_json().unwrap()).unwrap();
-        assert_eq!(back.placed_parts().len(), 8);
+        assert_eq!(back.placed_parts().len(), 10);
     }
 }
 

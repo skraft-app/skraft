@@ -247,6 +247,8 @@ pub struct ImportReport {
     pub painted: usize,
     /// Definitions (at a given scale) whose faces gave no solid, with the reason.
     pub excluded: Vec<(String, String)>,
+    /// Occurrences that come hidden (hidden in SketchUp, or on a hidden tag).
+    pub hidden: usize,
     /// Instances dropped: hidden by an excluded part (a module emptied by it) or naming
     /// an unknown definition.
     pub dropped_instances: usize,
@@ -332,11 +334,11 @@ impl Document {
             if let Some(p) = part
                 && !node.children.is_empty()
             {
-                occurrences.push((p, DAffine3::IDENTITY, String::new(), None));
+                occurrences.push((p, DAffine3::IDENTITY, String::new(), None, false));
             }
             for c in &node.children {
                 match component_of[c.node] {
-                    Some(id) => occurrences.push((id, c.transform, c.name.clone(), c.material)),
+                    Some(id) => occurrences.push((id, c.transform, c.name.clone(), c.material, c.hidden)),
                     None => report.dropped_instances += 1,
                 }
             }
@@ -347,12 +349,13 @@ impl Document {
             } else {
                 let mut list = Vec::with_capacity(occurrences.len());
                 let mut paints = Vec::new();
-                for (component, transform, name, material) in occurrences {
+                for (component, transform, name, material, hidden) in occurrences {
                     let id = doc.fresh_id();
                     if let Some(m) = material.and_then(|m| items.item(&mut doc, skp, m, Laid::Instance)) {
                         paints.push((id, m));
                     }
-                    list.push(Occurrence { id, name, component, transform, hidden: false, props: Default::default() });
+                    report.hidden += usize::from(hidden);
+                    list.push(Occurrence { id, name, component, transform, hidden, props: Default::default() });
                 }
                 let module = Module::new(list);
                 report.modules += 1;
@@ -380,12 +383,13 @@ impl Document {
             match component_of[c.node] {
                 Some(component) => {
                     top_paints.push(c.material.and_then(|m| items.item(&mut doc, skp, m, Laid::Instance)));
+                    report.hidden += usize::from(c.hidden);
                     top.push(Occurrence {
                         id: Id(0),
                         name: c.name.clone(),
                         component,
                         transform: c.transform,
-                        hidden: false,
+                        hidden: c.hidden,
                         props: Default::default(),
                     });
                 }

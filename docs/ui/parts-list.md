@@ -23,7 +23,8 @@ placed, in which material, of which size, how many.
   are two parts); a component bought has none (« — »): what identifies it (a reference, a
   supplier, a price) comes later. **Hidden occurrences are left out**, with all they hold
   (`Document::listed`), the cutting diagrams with them; « Voir les éléments masqués » changes
-  nothing here. **Why:** OpenCutList's rule, where hiding sets a variant or a jig aside.
+  nothing here. **Why:** OpenCutList's rule, where hiding sets a variant or a jig aside; a
+  SketchUp file's hidden instances come in hidden ([SketchUp import](../io/skp-import.md)).
   Components not placed are not listed.
 - **Columns**: name (the part's), material (« Matériau »; « Aucune » when none), length, width, thickness —
   the box of the part's final B-rep along its red, green and blue axes (the scene's

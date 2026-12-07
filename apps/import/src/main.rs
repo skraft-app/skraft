@@ -132,6 +132,9 @@ fn skp(input: &std::path::Path, output: &std::path::Path) -> ExitCode {
     for (t, name, faces, ok) in &report.slowest {
         println!("    {:>9.1} ms  {:>6} faces  {}{name}", ms(*t), faces, if *ok { "" } else { "(excluded) " });
     }
+    if report.hidden > 0 {
+        println!("  occurrences hidden (as in the file): {}", report.hidden);
+    }
     if report.dropped_instances > 0 {
         println!("  instances dropped (under excluded definitions): {}", report.dropped_instances);
     }

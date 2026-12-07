@@ -107,8 +107,8 @@ occurrence of the module (its definition is shared).
   masqués », off) draws them faded and lets them be picked, inferred on and framed;
   `view.show_all` (`Operation::ShowAll`, « Tout afficher », enabled while something is hidden)
   shows every occurrence again.
-- Exploding a hidden module leaves its content hidden; copies keep the flag; imports (STEP,
-  SketchUp) come in shown.
+- Exploding a hidden module leaves its content hidden; copies keep the flag; a STEP import
+  comes in shown, a SketchUp one as the file hides it ([SketchUp import](../io/skp-import.md)).
 
 ## Eraser
 

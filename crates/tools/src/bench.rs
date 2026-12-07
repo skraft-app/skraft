@@ -41,7 +41,13 @@ fn boxes(defs: usize, length: impl Fn(usize) -> f64) -> skraft_kernel::SkpImport
         skp.nodes.push(SkpNode { definition: Some(k), part: Some(k), children: Vec::new() });
         for c in 0..4 {
             let t = DVec3::new((k % 100) as f64 * 300.0, ((k / 100) * 4 + c) as f64 * 80.0, 0.0);
-            top.push(SkpChild { node: k, transform: glam::DAffine3::from_translation(t), name: String::new(), material: None });
+            top.push(SkpChild {
+                node: k,
+                transform: glam::DAffine3::from_translation(t),
+                name: String::new(),
+                material: None,
+                hidden: false,
+            });
         }
     }
     skp.nodes.push(SkpNode { definition: None, part: None, children: top });

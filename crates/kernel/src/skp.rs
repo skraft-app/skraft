@@ -11,8 +11,8 @@
 //!
 //! Materials come with their textures (image and real size), on instances and on faces: a face
 //! takes the material of its side facing out, found again in the built solid by its vertices.
-//! Hidden entities and those on hidden tags are left out; so are edges alone, images, texts
-//! and dimensions.
+//! Instances hidden, or on a hidden tag, come hidden; faces hidden, or on a hidden tag, are
+//! left out, as are edges alone, images, texts and dimensions.
 
 use std::time::Duration;
 
@@ -96,6 +96,9 @@ pub struct SkpChild {
     pub name: String,
     /// Index into [`SkpImport::materials`].
     pub material: Option<usize>,
+    /// Hidden in SketchUp, or on a hidden tag.
+    #[serde(default)]
+    pub hidden: bool,
 }
 
 /// The faces of a node, built: the solid, or why they make none.
@@ -153,7 +156,7 @@ pub(crate) mod read {
         }
     }
 
-    /// The visible faces (mm, in the definition's axes) and instances of an entity list.
+    /// The visible faces (mm, in the definition's axes) and the instances of an entity list.
     #[derive(Default)]
     struct Entities {
         vertices: Vec<DVec3>,
@@ -169,6 +172,8 @@ pub(crate) mod read {
         name: String,
         transform: DAffine3,
         material: Option<usize>,
+        /// Hidden, or on a hidden tag.
+        hidden: bool,
     }
 
     /// The file's entity lists as the plan walks them: the model's own, then the definitions
@@ -249,40 +254,39 @@ pub(crate) mod read {
             }))
         };
         let faces_of = |r: usize, out: &mut SkpImport| faces_of(model, r, &mut |slot| material_index(slot, out));
-        let mut placed = |defref: u32, transform: &[f64; 13], material: u16, name: String, out: &mut SkpImport| -> Option<Instance> {
-            let Some(&k) = definition_of.get(&defref) else {
-                out.dropped += 1;
-                return None;
-            };
-            let def = &model.definitions[k];
-            if def.kind == DefinitionKind::Image {
-                return None;
-            }
-            let definition = *index.entry(defref).or_insert_with(|| {
-                out.definitions.push(SkpDefinition {
-                    name: def.name.clone(),
-                    group: def.kind == DefinitionKind::Group,
-                    // The u32 after the behaviour bits: the mask, checked against SketchUp.
-                    no_scale_mask: (def.behaviour.extra & 0x7f) as u8,
+        let mut placed =
+            |defref: u32, transform: &[f64; 13], material: u16, name: String, hidden: bool, out: &mut SkpImport| -> Option<Instance> {
+                let Some(&k) = definition_of.get(&defref) else {
+                    out.dropped += 1;
+                    return None;
+                };
+                let def = &model.definitions[k];
+                if def.kind == DefinitionKind::Image {
+                    return None;
+                }
+                let definition = *index.entry(defref).or_insert_with(|| {
+                    out.definitions.push(SkpDefinition {
+                        name: def.name.clone(),
+                        group: def.kind == DefinitionKind::Group,
+                        // The u32 after the behaviour bits: the mask, checked against SketchUp.
+                        no_scale_mask: (def.behaviour.extra & 0x7f) as u8,
+                    });
+                    queue.borrow_mut().push(defref);
+                    out.definitions.len() - 1
                 });
-                queue.borrow_mut().push(defref);
-                out.definitions.len() - 1
-            });
-            let material = material_index(material, out);
-            Some(Instance { definition, name, transform: affine(transform), material })
-        };
+                let material = material_index(material, out);
+                Some(Instance { definition, name, transform: affine(transform), material, hidden })
+            };
 
         // The model's own entities: the run of no definition, and the instances outside every
         // definition's run.
         let mut root = model.geometry.iter().position(|r| r.def_index.is_none()).map(|r| faces_of(r, out)).unwrap_or_default();
         for i in &model.instances {
-            if model.geometry.iter().any(|r| r.start <= i.offset && i.offset < r.end)
-                || i.hidden.unwrap_or(false)
-                || !visible_layer(i.layer.unwrap_or(0))
-            {
+            if model.geometry.iter().any(|r| r.start <= i.offset && i.offset < r.end) {
                 continue;
             }
-            if let Some(inst) = placed(i.defref, &i.transform, i.material.unwrap_or(0), i.name.clone().unwrap_or_default(), out) {
+            let hidden = i.hidden.unwrap_or(false) || !visible_layer(i.layer.unwrap_or(0));
+            if let Some(inst) = placed(i.defref, &i.transform, i.material.unwrap_or(0), i.name.clone().unwrap_or_default(), hidden, out) {
                 root.instances.push(inst);
             }
         }
@@ -297,11 +301,9 @@ pub(crate) mod read {
             if let Some(&r) = run_of.get(&(defref as usize)) {
                 e = faces_of(r, out);
                 for p in &model.geometry[r].placed {
-                    if p.hidden || !visible_layer(p.layer) {
-                        continue;
-                    }
                     let name = name_of.get(&p.pid).map_or_else(String::new, |n| (*n).to_owned());
-                    if let Some(inst) = placed(p.defref, &p.transform, p.material, name, out) {
+                    let hidden = p.hidden || !visible_layer(p.layer);
+                    if let Some(inst) = placed(p.defref, &p.transform, p.material, name, hidden, out) {
                         e.instances.push(inst);
                     }
                 }
@@ -557,7 +559,7 @@ pub(crate) mod read {
                 let (r, d) = split(a * inst.transform.matrix3);
                 let node = self.node(source, Some(inst.definition), d, depth + 1);
                 let transform = DAffine3 { matrix3: r, translation: a * inst.transform.translation };
-                children.push(SkpChild { node, transform, name: inst.name.clone(), material: inst.material });
+                children.push(SkpChild { node, transform, name: inst.name.clone(), material: inst.material, hidden: inst.hidden });
             }
             self.nodes.push(SkpNode { definition, part, children });
             let n = self.nodes.len() - 1;
