@@ -857,8 +857,8 @@ For the shapes' offset: `OptionValue::Length` (mm), a group of the bar (its name
 caption), before the choices, its value in the document's units in a text field always framed,
 its text right-aligned (the field's ground and an outline): the outline alone tells the state —
 the border's colour at rest, the hovered ink's, the selection's when not zero, twice as thick
-when focused. Focused, all of it selected; Enter applies, Esc or a click away puts the value
-back. Read like the measurements box (`measure::coordinate`, `@` the current value). No modal
+when focused. Focused, all of it selected; Enter or a click away applies it, Esc puts the value
+back (as the entity info's: decided 2026-12-07, a value typed was lost by a click in the view). Read like the measurements box (`measure::coordinate`, `@` the current value). No modal
 dialog, unlike OCL. The measurements box sets it too, at any step: a text ending in `x` (`3x`,
 `-2mmx`) goes to the active tool's first length option (OCL's `_read_offset`), unless the box
 takes a count of copies (Move's `5x`).

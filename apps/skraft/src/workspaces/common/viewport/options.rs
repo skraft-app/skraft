@@ -286,7 +286,8 @@ fn choice_option(ui: &mut egui::Ui, first: &mut bool, o: &ToolOption, listed: bo
 }
 
 /// A length option's value, after its group's name: a [`framed_field`], lit when the value is
-/// not zero. Esc or a click away puts the value back. The text typed, when applied.
+/// not zero. Enter or a click away applies it, as the entity info's; Esc puts the value back.
+/// The text typed, when applied.
 fn length_option(ui: &mut egui::Ui, key: &str, tip: &str, value: f64, units: &Units) -> Option<String> {
     let shown = units.format(value);
     let exact = format!("{}{}", units.exact_number(value), units.suffix());
@@ -297,7 +298,7 @@ fn length_option(ui: &mut egui::Ui, key: &str, tip: &str, value: f64, units: &Un
         align: egui::Align2::RIGHT_CENTER,
         lit: value != 0.0,
         addon: None,
-        blur_applies: false,
+        blur_applies: true,
         empty_applies: false,
         handle: Some(format!("option:{key}")),
     };
