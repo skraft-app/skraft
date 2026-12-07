@@ -650,7 +650,11 @@ bodies, the map the kernel gave with its shape,
 [Names beside the caches](../model/bodies.md#body-nodes); decision 0042) and the point
 picked, in the part's axes. Found again (`Document::find`) as the model is now: among the
 vertices or edges carrying those names (each face's tags met by one of the candidate's
-faces), the one nearest the point — so a dimension follows its corner through a stretch —;
+faces), the one nearest the point — so a dimension follows its corner through a stretch —; a
+tag matching another of the same face whose path of bodies ends with its own, or the other way
+round (`same_face`): a round or a chamfer made since wraps the body in a node, putting the
+node's id before its faces' names, and a dimension made before still finds its corner, as
+one made inside the node once it is undone;
 without names, the nearest of its kind within a hundredth of the part's size plus 0.1 mm.
 Not found (the part gone, a name lost, nothing near): an **orphan**, drawn in red where its
 point was, its value « ? », the entity info saying so; it is deleted and drawn again (no

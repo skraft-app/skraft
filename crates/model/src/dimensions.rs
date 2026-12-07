@@ -138,7 +138,13 @@ pub fn part_names(part: &Part) -> Option<FaceMap> {
 
 /// Do the faces `cand` (each its tags) carry every face of `names` (one tag of each, at least)?
 fn carries(names: &[Vec<FaceTag>], cand: &[Vec<FaceTag>]) -> bool {
-    names.iter().all(|n| cand.iter().any(|c| c.iter().any(|t| n.contains(t))))
+    names.iter().all(|n| cand.iter().any(|c| c.iter().any(|t| n.iter().any(|x| same_face(x, t)))))
+}
+
+/// Are two tags one face, a node wrapped around its body since (or taken off): the same name,
+/// one's path of bodies ending with the other's — a body's id is unique in its part.
+fn same_face(a: &FaceTag, b: &FaceTag) -> bool {
+    a.face == b.face && (a.path.ends_with(&b.path) || b.path.ends_with(&a.path))
 }
 
 impl Document {

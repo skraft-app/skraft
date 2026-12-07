@@ -1010,3 +1010,54 @@ fn a_rounds_and_a_chamfers_edges_read_their_size() {
         assert_eq!(doc.find_cylinder(&Subject::Model, &anchor), None, "a chamfer's edge has no cylinder");
     }
 }
+
+/// A part dimensioned, then rounded elsewhere: its body wrapped in the round's node, its faces'
+/// names under the node's id, the dimension still finds its corner; the round undone, too.
+#[test]
+fn a_dimension_anchor_follows_its_vertex_into_a_round_and_out() {
+    use skraft_kernel::names::Blend;
+    let mut h = History::new(Document::new());
+    let root = h.document().root();
+    let primitive = Primitive::Box { origin: DVec3::ZERO, size: DVec3::new(100.0, 50.0, 20.0) };
+    let b =
+        h.apply(Operation::AddPrimitive { context: root, primitive, placement: DAffine3::IDENTITY, material: None }).unwrap().created[0];
+    let doc = h.document();
+    let placed = doc.subject_parts(&Subject::Model).into_iter().find(|p| p.path.entity == b).unwrap();
+    let corner = DVec3::new(100.0, 50.0, 0.0);
+    let shape = doc.part(placed.part).unwrap().shape().clone();
+    let v = shape.vertex_points().iter().position(|p| (*p - corner).length() < 1e-9).unwrap() as u32;
+    let anchor = doc.anchor(&placed, Entity::Vertex, v, corner).unwrap();
+    // The top front edge rounded, then the top back one chamfered: a node in a node.
+    let target = EntityPath::root(b);
+    for (blend, pick) in [(Blend::Round, DVec3::new(50.0, 0.0, 20.0)), (Blend::Chamfer, DVec3::new(50.0, 50.0, 20.0))] {
+        let bodies = h.document().resolve_part(&target).unwrap().1.bodies.iter().map(|b| b.id).collect();
+        let op = Operation::Blend {
+            target: target.clone(),
+            bodies,
+            blend,
+            size: 3.0,
+            section: Default::default(),
+            picks: vec![pick],
+            sides: Vec::new(),
+            scope: Scope::All,
+        };
+        h.apply(op).unwrap();
+        assert_eq!(h.document().find(&Subject::Model, &anchor), Some(Found::Point(corner)), "{blend:?}");
+    }
+    // An edge of the round, named in the nodes, found again once they are undone and redone.
+    let doc = h.document();
+    let shape = doc.part(placed.part).unwrap().shape().clone();
+    let e = (0..shape.edge_count() as u32).find(|&e| shape.edge_cylinder(e).is_some()).unwrap();
+    let at = match shape.edge_shape(e).unwrap() {
+        EdgeShape::Line { a, b } => (a + b) / 2.0,
+        _ => unreachable!(),
+    };
+    let edge = doc.anchor(&placed, Entity::Edge, e, at).unwrap();
+    assert!(h.undo());
+    assert_eq!(h.document().find(&Subject::Model, &anchor), Some(Found::Point(corner)), "the chamfer undone");
+    assert!(h.document().find_cylinder(&Subject::Model, &edge).is_some(), "the round's edge, its outer node gone");
+    assert!(h.undo());
+    assert_eq!(h.document().find(&Subject::Model, &anchor), Some(Found::Point(corner)), "the round undone");
+    assert!(h.redo() && h.redo());
+    assert_eq!(h.document().find_cylinder(&Subject::Model, &edge).map(|(r, _)| r), Some(3.0));
+}
