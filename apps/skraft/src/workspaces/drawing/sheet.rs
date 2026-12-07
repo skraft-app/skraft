@@ -504,6 +504,11 @@ pub const SCALES: &[f64] = &[
 use skraft_tools::vcb::{Vcb, VcbKind, VcbValue};
 
 impl SheetState {
+    /// Element `id`'s box in the axes of the level open, as drawn last frame.
+    pub fn box_of(&self, id: Id) -> Option<(DVec2, DVec2)> {
+        self.boxes.get(&id).copied()
+    }
+
     /// The presentation shown: the sheet's, else the one last shown, else the first.
     pub fn presentation<'a>(&self, d: &'a Drawing) -> Option<&'a skraft_model::Presentation> {
         self.current

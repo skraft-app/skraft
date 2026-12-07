@@ -750,7 +750,10 @@ In « Mise en plan », the entity info panel shows (`drawing::cards::info`):
   left; « Insérer un champ ») and size (millimetres);
 - **a composition picked** (an occurrence): its name (edited), its **anchor** (« Libre » or a corner of
   the paper, only right on a sheet; changing it leaves it where it is, `Place::with_corner`), its
-  **X** and **Y** (from that corner, else from the sheet's or composition's origin), its **rotation**,
+  **X** and **Y** — of its box's corner that the anchor names (its low one when free), from that
+  corner of the paper, else from the sheet's or composition's origin: what is seen, not its
+  origin, which nothing shows (the box drawn last, the origin kept: a field grown longer does not
+  move it) —, its **rotation**,
   its values ([Fields](#fields));
 - several picked, how many;
 - **else the sheet**: its name (edited), its size (A4 to A0) and orientation (landscape,

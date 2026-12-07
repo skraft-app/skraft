@@ -98,8 +98,10 @@ menu, la pose à la place de son premier exemplaire : un cartouche à son coin. 
 « Navigateur », « Placer une copie », au menu d'un exemplaire, en pose un autre à côté.
 
 Dans ses infos, l'« Ancrage » d'un exemplaire l'attache à un coin du papier (« Bas droite »…) :
-il suit ce coin quand le format change, et un même cartouche sert en A3 comme en A4. Sa
-« Rotation » le tourne.
+il suit ce coin quand le format change, et un même cartouche sert en A3 comme en A4. « Libre »
+le détache. Ses « X » et « Y » placent le coin de sa boîte qui correspond, depuis ce coin du
+papier : un cartouche ancré en bas à droite à 10 mm du bord a pour X -10 et pour Y 10. Libre,
+c'est son coin bas gauche, depuis le coin bas gauche de la feuille. Sa « Rotation » le tourne.
 
 ![La composition dans la bibliothèque](../images/fr/annotate-04-composition.png)
 
