@@ -744,6 +744,11 @@ mod tests {
         assert!(count >= names.len(), "{count} pages for {names:?}");
         for language in languages(&guide).unwrap() {
             for name in &names {
+                // A page not translated yet is not in that language's site (they lag between tags).
+                if !guide.join(&language).join(format!("{name}.md")).is_file() {
+                    assert!(!out.join(&language).join(format!("{name}.html")).exists(), "{language}/{name}: made from nothing");
+                    continue;
+                }
                 let html = std::fs::read_to_string(out.join(&language).join(format!("{name}.html"))).unwrap();
                 assert!(!html.contains(".md\""), "{language}/{name}: a link still to Markdown");
                 // Its footer leads out of the guide: the home page, the source code.
