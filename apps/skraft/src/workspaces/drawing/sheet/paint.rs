@@ -465,8 +465,8 @@ fn draw_view(
     Some((rect, (lo, hi)))
 }
 
-/// A dimension, read on its view; kept but not drawn on a perspective, which has no measure
-/// to read (decision 0051).
+/// A dimension, read on its view; not drawn when a point it measures is behind a perspective's
+/// eye.
 fn draw_dimension(
     k: &Ink<'_>,
     views: &mut ViewsCache,
@@ -478,11 +478,11 @@ fn draw_dimension(
     let Ink { painter, e, d, accent, .. } = *k;
     let el = shown.element;
     let r = d.resolve_as(dim.view, shown.projection)?;
-    if r.perspective.is_some() {
-        return None;
-    }
     let centre = views.get(e, dim.view, &r).centre()?;
     let shape = crate::workspaces::drawing::dims::shape(e.document(), &r, centre, dim);
+    if shape.unseen {
+        return None;
+    }
     let rect = draw_dim(painter, pv, &shape);
     if picked {
         painter.rect_stroke(rect, 0.0, accent, egui::StrokeKind::Middle);

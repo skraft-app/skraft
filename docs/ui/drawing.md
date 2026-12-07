@@ -145,8 +145,9 @@ stays parallel.
 
 A perspective view (`Perspective`: eye, opening, and the size on the paper that opening spans) has
 **its own frame**, cropped as above. It is marked « Sans échelle »,
-takes no part in the sheet's scale field and takes **no dimension**: those it has are kept, hidden,
-counted in its entity info, and come back in parallel. Its lines come from the display meshes,
+takes no part in the sheet's scale field, and is **dimensioned as an oblique view**, along its
+subject's axes, its dimensions drawn through its vanishing points ([Dimensions](#dimensions);
+decision 0075). Its lines come from the display meshes,
 cut at the eye and at its frame ([Lines](#lines)).
 
 ## Lines
@@ -614,8 +615,21 @@ view shows what it measures. Its kinds (`DimKind`):
   `dims::offset_per`); extension lines 1 mm off the points and 1.5 mm past the line, filled
   arrows (2.5 × 1.2 mm), the value above the line (the document's units, with their symbol
   when the document shows it).
+- **In a perspective view**, as in an oblique one (`dims::Sight::oblique`): along the subject's
+  axes or aligned in true length, angles as the model has them. A view maps its subject onto the
+  sheet in homogeneous points (`dims::Sight`: parallel along its frame at its scale, or from its
+  eye), a direction of the model having its point where its lines meet — at infinity in
+  parallel (`Sight::toward`). A linear dimension's line goes through its points' middle moved
+  `offset` along the extension lines there (`Sight::local`: the view's directions about a
+  point, the perspective's derivative), towards its axis's vanishing point; each extension line
+  towards its axis's (`dims::linear_feet`): the dimension converges with the model, its text
+  and arrows at their paper size. Parallel, the same construction gives the sheet's fixed
+  directions. A dimension with a point behind the eye is not drawn (`DimShape::unseen`), its
+  entity info saying « hors champ ».
 - **Radius** or **diameter** of a circular edge seen face on: the text at `at` from the
-  centre; « R 20 », « Ø 40 ». A whole circle: a line from the centre (across for a diameter) to
+  centre; « R 20 », « Ø 40 ». Seen neither face on nor edge on (an ellipse: in perspective, in
+  an oblique view, slanted in a face view; `dims::face_on`, `edge_on`): a leader from the text
+  to the circle's point seen the nearest its way from the centre, its arrow there. A whole circle: a line from the centre (across for a diameter) to
   the text, its arrow on the circle. An arc: a leader from the text along its radius, its arrow
   on the arc — no line to the centre, which a flat arc's puts far off the sheet. Or of a
   **straight edge along a cylinder** — a round seen across its axis, in any view (`topo`'s
@@ -664,7 +678,7 @@ the faces around a vertex or an edge, an edge's line or circle), no kernel.
 **Tools** (the ribbon's « Coter » group, `SheetTool::Linear` / `Radius` / `Diameter` /
 `Angle` / `Chamfer`): the pointer snaps, within 8 points, on the vertices (linear; none near, its straight
 edges — after an edge, one parallel to it as the view shows them, as the model has them in an
-oblique view, not on its line) or edges (radius, diameter: a circle face on, its normal placed
+oblique view, not on its line) or edges (radius, diameter: a circle not seen edge on, its normal placed
 in the subject's axes, or a straight edge along a cylinder not seen end on; angle: a straight
 edge; chamfer: an edge of a chamfer — the record read for the edges within reach only) of a view right in
 the level open — of those seen at one place (an iso view's corner in front of the one behind

@@ -1,6 +1,6 @@
 # Drawing: a view's content and point of view chosen from the sheet
 
-- Status: accepted (2026-11-23; built)
+- Status: accepted (2026-11-23; built; a perspective view dimensioned since [0075](0075-dimensions-on-perspective-views.md))
 - Design: [Drawing](../ui/drawing.md#views)
 - Amends [Drawing: free sheets in the document](0048-drawing-sheets-in-the-document.md), where a
   view is added from the selection and takes the 3D camera of the moment

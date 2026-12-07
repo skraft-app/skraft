@@ -15,8 +15,9 @@ Le groupe « Coter » a cinq outils. Chacun se termine par Espace, Échap revien
 
   ![Une cote entre deux coins de la vue de face](../images/fr/annotate-01-linear.png)
 
-- « Rayon » et « Diamètre » : cliquer une arête circulaire vue de face, puis où poser la cote.
-  Ils prennent aussi un arrondi vu de côté, dans n'importe quelle vue : cliquer l'une de ses
+- « Rayon » et « Diamètre » : cliquer une arête circulaire, puis où poser la cote. Vue de face,
+  la cote part de son centre ; vue de biais, en ellipse, elle se pose au bout d'une ligne de
+  repère vers le cercle. Ils prennent aussi un arrondi vu de côté, dans n'importe quelle vue : cliquer l'une de ses
   arêtes droites, puis où poser la cote, au bout d'une ligne de repère.
 - « Angle » : cliquer deux arêtes droites, puis où poser l'arc.
 - « Chanfrein » : cliquer une arête d'un chanfrein, dans n'importe quelle vue, puis où poser la
@@ -32,6 +33,14 @@ d'attache le long d'un autre, selon le pointeur, ou alignée ; elle donne la lon
 une cote d'angle l'angle vrai : 90° au coin d'un cube.
 
 ![Des cotes le long des axes, sur une vue isométrique](../images/fr/annotate-07-iso.png)
+
+Une vue en perspective se cote de la même façon, le long des axes du modèle : ses cotes fuient
+avec lui, leurs lignes vers les mêmes points que les arêtes, leurs textes et leurs flèches
+gardant leur taille sur le papier. Une vue passée de parallèle à perspective garde ses cotes, et
+l'inverse. Une cote dont un point passe derrière l'œil de la vue n'est plus dessinée : ses infos
+disent « hors champ ».
+
+![La même vue en perspective, ses cotes et le diamètre du trou](../images/fr/annotate-09-perspective.png)
 
 La hauteur du texte des cotes se choisit pour toute la mise en plan : « Texte des cotes », dans
 les infos sur l'entité du document (le nom du document, cliqué dans le navigateur). Une cote

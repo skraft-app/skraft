@@ -112,6 +112,8 @@ fn element_rows(ui: &mut egui::Ui, cx: DrawingCx<'_>, el: &Element, sheet: &Shee
         ui.label(t!("panel.entity_info.value"));
         if s.orphan {
             ui.colored_label(ui.visuals().error_fg_color, t!("drawing.dim.orphan")).on_hover_text(t!("drawing.dim.orphan_tip"));
+        } else if s.unseen {
+            ui.label(format!("{} ({})", s.text, t!("drawing.dim.unseen"))).on_hover_text(t!("drawing.dim.unseen_tip"));
         } else {
             ui.label(&s.text);
         }
@@ -406,15 +408,6 @@ fn base_view_rows(
         ui.label(t!("panel.entity_info.scale"));
         ui.label(t!("drawing.no_scale"));
         ui.end_row();
-        let hidden = d
-            .container_of(id)
-            .and_then(|c| d.elements_in(c))
-            .map_or(0, |list| list.iter().filter(|el| matches!(&el.kind, ElementKind::Dimension(dim) if dim.view == id)).count());
-        if hidden > 0 {
-            ui.label(t!("panel.entity_info.view_dimensions"));
-            ui.label(t!("drawing.dims_hidden", count = hidden));
-            ui.end_row();
-        }
     } else {
         field_label(ui, t!("panel.entity_info.scale"));
         crate::kit::widgets::ChoiceList::new(("drawing_scale", id.0), crate::workspaces::drawing::sheet::scale_label(*scale))

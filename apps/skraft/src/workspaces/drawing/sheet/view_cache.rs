@@ -53,13 +53,18 @@ impl ViewData {
     pub(super) fn snaps(&self, e: &Editor, r: &Resolved<'_>) -> &Snaps {
         self.snaps.get_or_init(|| {
             let Some(centre) = self.centre() else { return Snaps::default() };
-            let on_sheet = |p: DVec3| r.at + (r.frame.project(p).truncate() - centre) * r.scale;
+            // Behind a perspective's eye, nothing.
+            let sight = crate::workspaces::drawing::dims::Sight::of(r, centre);
+            let on_sheet = |p: DVec3| sight.on_sheet(p);
             let mut s = Snaps::default();
             for (k, p) in self.placed.iter().enumerate() {
                 let Ok(part) = e.document().part(p.part) else { continue };
                 let shape = part.shape();
                 for (v, q) in shape.vertex_points().into_iter().enumerate() {
-                    s.vertices.push((k, v as u32, q, on_sheet(p.transform.transform_point3(q))));
+                    let w = p.transform.transform_point3(q);
+                    if sight.seen(w) {
+                        s.vertices.push((k, v as u32, q, on_sheet(w)));
+                    }
                 }
                 for i in 0..shape.edge_count() as u32 {
                     let Some(es) = shape.edge_shape(i) else { continue };
@@ -82,6 +87,9 @@ impl ViewData {
                             vec![a, b]
                         }
                     };
+                    if !pts.iter().all(|q| sight.seen(p.transform.transform_point3(*q))) {
+                        continue;
+                    }
                     let sheet: Vec<DVec2> = pts.iter().map(|q| on_sheet(p.transform.transform_point3(*q))).collect();
                     s.edges.push((k, i, es, pts, sheet));
                 }

@@ -28,6 +28,8 @@ pub struct DimShape {
     pub text_mm: f64,
     /// An anchor not found: drawn where it was, in the orphans' colour.
     pub orphan: bool,
+    /// A point it measures is behind a perspective's eye: not drawn.
+    pub unseen: bool,
     /// The value measured (model millimetres, or degrees), none for an orphan.
     pub value: Option<f64>,
     /// Where its handle is (docs/ui/drawing.md#handles): a linear one's line middle, a
@@ -75,6 +77,120 @@ fn readable(a: f64) -> f64 {
     a
 }
 
+/// How a view maps its subject onto the sheet: parallel along its frame, at its scale; or in
+/// perspective from its eye, `focal` millimetres of paper per tangent off its axis
+/// (docs/ui/drawing.md#dimensions). Its points are homogeneous, so that a direction of the
+/// model has a point of the sheet too, where its lines meet (at infinity when parallel).
+#[derive(Clone, Copy, Debug)]
+pub struct Sight {
+    pub frame: Frame,
+    at: DVec2,
+    scale: f64,
+    centre: DVec2,
+    lens: Option<(DVec3, f64)>,
+}
+
+/// How far in front of the eye a point is seen (model millimetres).
+const NEAR: f64 = 1e-3;
+
+impl Sight {
+    /// View `r`'s, its subject's box centred at `centre` in its frame.
+    pub fn of(r: &Resolved<'_>, centre: DVec2) -> Sight {
+        let lens = r.perspective.map(|p| (p.eye, p.size.y / (2.0 * (p.fov_y / 2.0).tan())));
+        Sight { frame: r.frame, at: r.at, scale: r.scale, centre, lens }
+    }
+
+    /// Along `frame`, at scale 1, the subject's origin at the sheet's.
+    #[cfg(test)]
+    pub fn parallel(frame: Frame) -> Sight {
+        Sight { frame, at: DVec2::ZERO, scale: 1.0, centre: DVec2::ZERO, lens: None }
+    }
+
+    /// From `eye` along `frame`, `focal` millimetres of paper per tangent, its axis at the
+    /// sheet's origin.
+    #[cfg(test)]
+    pub fn perspective(frame: Frame, eye: DVec3, focal: f64) -> Sight {
+        Sight { frame, at: DVec2::ZERO, scale: 1.0, centre: DVec2::ZERO, lens: Some((eye, focal)) }
+    }
+
+    /// A length on the sheet is not the model's: it looks along none of the subject's axes, or
+    /// in perspective; its linear dimensions go along the subject's axes.
+    pub fn oblique(&self) -> bool {
+        self.lens.is_some() || self.frame.oblique()
+    }
+
+    /// Point `p` of the subject, homogeneous on the sheet.
+    fn point(&self, p: DVec3) -> DVec3 {
+        match self.lens {
+            None => (self.at + (self.frame.project(p).truncate() - self.centre) * self.scale).extend(1.0),
+            Some((eye, _)) => self.toward(p - eye),
+        }
+    }
+
+    /// Where the lines along `v` (subject's axes) meet on the sheet, homogeneous: at infinity
+    /// in parallel, and for a direction across a perspective.
+    fn toward(&self, v: DVec3) -> DVec3 {
+        let q = self.frame.project(v);
+        match self.lens {
+            None => (q.truncate() * self.scale).extend(0.0),
+            Some((_, focal)) => (self.at * q.z + q.truncate() * focal).extend(q.z),
+        }
+    }
+
+    /// Point `p` in front of the eye (always, in parallel).
+    pub fn seen(&self, p: DVec3) -> bool {
+        self.lens.is_none_or(|(eye, _)| (p - eye).dot(self.frame.forward) > NEAR)
+    }
+
+    /// Point `p` of the subject on the sheet (one behind the eye is not `seen`).
+    pub fn on_sheet(&self, p: DVec3) -> DVec2 {
+        let h = self.point(p);
+        h.truncate() / h.z.max(NEAR)
+    }
+
+    /// How far `p` is from the eye along the view (in parallel, from the frame's origin).
+    pub fn depth(&self, p: DVec3) -> f64 {
+        self.frame.project(p - self.lens.map_or(DVec3::ZERO, |(eye, _)| eye)).z
+    }
+
+    /// Millimetres of paper per millimetre of the model across the view at `p`.
+    pub fn per_mm(&self, p: DVec3) -> f64 {
+        match self.lens {
+            None => self.scale,
+            Some((_, focal)) => focal / self.depth(p).max(NEAR),
+        }
+    }
+
+    /// The view's directions as the sheet shows them about `p`.
+    pub fn local(&self, p: DVec3) -> Local {
+        let (f, oblique) = (self.frame, self.oblique());
+        match self.lens {
+            None => Local { frame: f, x: f.right, y: f.up, oblique },
+            // The perspective's derivative there, over its scale there.
+            Some((_, focal)) => {
+                let k = (self.at - self.on_sheet(p)) / focal;
+                Local { frame: f, x: f.right + f.forward * k.x, y: f.up + f.forward * k.y, oblique }
+            }
+        }
+    }
+}
+
+/// A view's directions as the sheet shows them about a point of its subject, at a scale of 1
+/// across the view there: the same everywhere in parallel.
+#[derive(Clone, Copy, Debug)]
+pub struct Local {
+    pub frame: Frame,
+    x: DVec3,
+    y: DVec3,
+    oblique: bool,
+}
+
+/// The line of the sheet through the points `a` and `b` (homogeneous), or where the lines `a`
+/// and `b` meet.
+fn join(a: DVec3, b: DVec3) -> DVec3 {
+    a.cross(b)
+}
+
 /// What a linear dimension measures between, in its view's subject's axes: its two points —
 /// a vertex, or the foot of the other point on a straight edge's line (two parallel edges:
 /// from the middle of where the first runs beside the second) —, and the edges extended past
@@ -87,11 +203,12 @@ pub struct LinearEnds {
 }
 
 /// The points linear dimension's anchors found as `a` and `b` (none: an orphan, at `a_at`,
-/// `b_at`) give, seen in `f`: perpendicular to an edge as the view shows it — as the model has
+/// `b_at`) give, seen in `s`: perpendicular to an edge as the view shows it — as the model has
 /// it in an oblique view (docs/ui/drawing.md#dimensions).
-pub fn linear_ends(f: &Frame, a: Option<Found>, b: Option<Found>, a_at: DVec3, b_at: DVec3) -> LinearEnds {
+pub fn linear_ends(s: &Sight, a: Option<Found>, b: Option<Found>, a_at: DVec3, b_at: DVec3) -> LinearEnds {
     // Where lengths are measured: the sheet's plane, the model's in an oblique view.
-    let flat = |v: DVec3| if f.oblique() { v } else { v - f.forward * v.dot(f.forward) };
+    let f = &s.frame;
+    let flat = |v: DVec3| if s.oblique() { v } else { v - f.forward * v.dot(f.forward) };
     let line = |x: Option<Found>| match x {
         Some(Found::Edge(EdgeShape::Line { a, b })) => Some((a, b)),
         _ => None,
@@ -129,25 +246,31 @@ pub fn linear_ends(f: &Frame, a: Option<Found>, b: Option<Found>, a_at: DVec3, b
     LinearEnds { a, b, extended }
 }
 
-/// A direction of the subject's axes as the sheet shows it.
-fn on_paper(f: &Frame, v: DVec3) -> DVec2 {
-    DVec2::new(v.dot(f.right), v.dot(f.up))
+/// A direction of the subject's axes as the sheet shows it, where `l` is.
+fn on_paper(l: &Local, v: DVec3) -> DVec2 {
+    DVec2::new(v.dot(l.x), v.dot(l.y))
 }
 
-/// A linear dimension's line on the sheet between the points `sa` and `sb` (seen in `f`): its
-/// direction, and the one its offset and extension lines go along — square to it, or in an
-/// oblique view its `across` direction as the sheet shows it (not too slanted on the line).
-pub fn linear_axes(f: &Frame, orient: Orient, sa: DVec2, sb: DVec2, across: Option<DVec3>) -> (DVec2, DVec2) {
-    let (t, n) = linear_line(f, orient, sa, sb);
-    let slanted = across.filter(|_| f.oblique()).map(|v| on_paper(f, v).normalize_or_zero()).filter(|m| m.perp_dot(t).abs() > SLANT);
-    (t, slanted.unwrap_or(n))
+/// A linear dimension's line on the sheet between the points `sa` and `sb` (seen as `l`, at
+/// their middle): its direction, and the one its offset and extension lines go along — square
+/// to it, or in an oblique view its `across` direction as the sheet shows it (not too slanted
+/// on the line).
+pub fn linear_axes(l: &Local, orient: Orient, sa: DVec2, sb: DVec2, across: Option<DVec3>) -> (DVec2, DVec2) {
+    let (t, n) = linear_line(l, orient, sa, sb);
+    (t, slanted(l, t, across).unwrap_or(n))
+}
+
+/// An oblique dimension's `across` direction as the sheet shows it, unless too slanted on its
+/// line `t`.
+fn slanted(l: &Local, t: DVec2, across: Option<DVec3>) -> Option<DVec2> {
+    across.filter(|_| l.oblique).map(|v| on_paper(l, v).normalize_or_zero()).filter(|m| m.perp_dot(t).abs() > SLANT)
 }
 
 /// How far from the dimension's line an extension line may slant (the sine between them).
 const SLANT: f64 = 0.3;
 
 /// A linear dimension's line's direction and the normal to it.
-fn linear_line(f: &Frame, orient: Orient, sa: DVec2, sb: DVec2) -> (DVec2, DVec2) {
+fn linear_line(l: &Local, orient: Orient, sa: DVec2, sb: DVec2) -> (DVec2, DVec2) {
     match orient {
         Orient::Horizontal => (DVec2::X, DVec2::Y),
         Orient::Vertical => (DVec2::Y, DVec2::X),
@@ -156,7 +279,7 @@ fn linear_line(f: &Frame, orient: Orient, sa: DVec2, sb: DVec2) -> (DVec2, DVec2
             (t, t.perp())
         }
         Orient::X | Orient::Y | Orient::Z => {
-            let t = on_paper(f, orient.axis().unwrap_or(DVec3::X)).normalize_or(DVec2::X);
+            let t = on_paper(l, orient.axis().unwrap_or(DVec3::X)).normalize_or(DVec2::X);
             (t, t.perp())
         }
     }
@@ -170,17 +293,17 @@ pub fn offset_per(t: DVec2, n: DVec2) -> DVec2 {
 }
 
 /// The direction an oblique view's linear dimension measuring along `u` (subject's axes) takes
-/// its extension lines, for the pointer `w` away from its points (on the sheet; its line along
-/// `t`): of the subject's axes made square to `u`, the one the sheet shows the nearest the
-/// pointer's way, neither end on nor too slanted on the line.
-pub fn linear_across(f: &Frame, u: DVec3, t: DVec2, w: DVec2) -> Option<DVec3> {
+/// its extension lines, for the pointer `w` away from its points (on the sheet, seen as `l`;
+/// its line along `t`): of the subject's axes made square to `u`, the one the sheet shows the
+/// nearest the pointer's way, neither end on nor too slanted on the line.
+pub fn linear_across(l: &Local, u: DVec3, t: DVec2, w: DVec2) -> Option<DVec3> {
     let u = u.normalize_or_zero();
     let w = w.normalize_or_zero();
     [DVec3::X, DVec3::Y, DVec3::Z]
         .into_iter()
         .filter_map(|axis| {
             let c = (axis - u * axis.dot(u)).try_normalize()?;
-            let m = on_paper(f, c);
+            let m = on_paper(l, c);
             let m = (m.length() > 0.1).then(|| m.normalize())?;
             (m.perp_dot(t).abs() > SLANT).then_some((w.dot(m).abs(), c))
         })
@@ -188,28 +311,31 @@ pub fn linear_across(f: &Frame, u: DVec3, t: DVec2, w: DVec2) -> Option<DVec3> {
         .map(|(_, c)| c)
 }
 
-/// What a linear dimension between points `d3` apart (in the subject's axes) measures, seen in
-/// `f`: along the sheet's axes, the subject's, or between them — as the view shows them, their
+/// What a linear dimension between points `d3` apart (in the subject's axes) measures, seen as
+/// `l`: along the sheet's axes, the subject's, or between them — as the view shows them, their
 /// true distance in an oblique view.
-pub fn linear_value(f: &Frame, orient: Orient, d3: DVec3) -> f64 {
+pub fn linear_value(l: &Local, orient: Orient, d3: DVec3) -> f64 {
+    let f = &l.frame;
     match orient {
         Orient::Horizontal => d3.dot(f.right).abs(),
         Orient::Vertical => d3.dot(f.up).abs(),
-        Orient::Aligned if f.oblique() => d3.length(),
+        Orient::Aligned if l.oblique => d3.length(),
         Orient::Aligned => DVec2::new(d3.dot(f.right), d3.dot(f.up)).length(),
         Orient::X | Orient::Y | Orient::Z => d3.dot(orient.axis().unwrap_or(DVec3::X)).abs(),
     }
 }
 
-/// Along what and how far off a linear dimension between the points `sa` and `sb` (on the
-/// sheet; `d3` apart in the subject's axes, seen in `f`) goes for the pointer at `p`. Looking
-/// along an axis: past the points' span across → horizontal (or vertical), within it →
-/// aligned. Oblique: the subject's axis (or the line through them) the most across the way
-/// the pointer is from them — an axis rather than the line when both run alike, none the
-/// points do not move along, nor one seen end on.
-pub fn linear_place(f: &Frame, sa: DVec2, sb: DVec2, d3: DVec3, p: DVec2) -> (Orient, f64, Option<DVec3>) {
-    let mid = (sa + sb) / 2.0;
-    let orient = if f.oblique() {
+/// Along what and how far off a linear dimension between the points `a` and `b` (in the
+/// subject's axes, seen in `s`) goes for the pointer at `p` (on the sheet). Looking along an
+/// axis: past the points' span across → horizontal (or vertical), within it → aligned.
+/// Oblique: the subject's axis (or the line through them) the most across the way the pointer
+/// is from them — an axis rather than the line when both run alike, none the points do not
+/// move along, nor one seen end on.
+pub fn linear_place(s: &Sight, a: DVec3, b: DVec3, p: DVec2) -> (Orient, f64, Option<DVec3>) {
+    let (sa, sb, d3) = (s.on_sheet(a), s.on_sheet(b), b - a);
+    let f = &s.local((a + b) / 2.0);
+    let mid = s.on_sheet((a + b) / 2.0);
+    let orient = if f.oblique {
         let w = (p - mid).normalize_or(DVec2::Y);
         let across = |o: Orient| {
             let (t, _) = linear_line(f, o, sa, sb);
@@ -218,7 +344,7 @@ pub fn linear_place(f: &Frame, sa: DVec2, sb: DVec2, d3: DVec3, p: DVec2) -> (Or
         let size = d3.length().max(1e-9);
         let axes = [Orient::X, Orient::Y, Orient::Z].into_iter().filter(|o| {
             let axis = o.axis().unwrap_or(DVec3::X);
-            d3.dot(axis).abs() > size * 1e-6 && DVec2::new(axis.dot(f.right), axis.dot(f.up)).length() > 0.1
+            d3.dot(axis).abs() > size * 1e-6 && on_paper(f, axis).length() > 0.1
         });
         let best = axes.map(|o| (across(o), o)).max_by(|a, b| a.0.total_cmp(&b.0));
         match best {
@@ -237,25 +363,109 @@ pub fn linear_place(f: &Frame, sa: DVec2, sb: DVec2, d3: DVec3, p: DVec2) -> (Or
             Orient::Aligned
         }
     };
-    linear_offset(f, orient, sa, sb, d3, p)
+    linear_offset(s, orient, a, b, p)
 }
 
-/// Where linear dimension `orient` between the points `sa` and `sb` (on the sheet; `d3` apart
-/// in the subject's axes, seen in `f`) goes for the pointer at `p`: its line through it, its
-/// extension lines along the subject's axes in an oblique view (`linear_across`).
-pub fn linear_offset(f: &Frame, orient: Orient, sa: DVec2, sb: DVec2, d3: DVec3, p: DVec2) -> (Orient, f64, Option<DVec3>) {
-    let mid = (sa + sb) / 2.0;
+/// Where linear dimension `orient` between the points `a` and `b` (in the subject's axes, seen
+/// in `s`) goes for the pointer at `p` (on the sheet): its line through it, its extension
+/// lines along the subject's axes in an oblique view (`linear_across`). Its offset is
+/// measured at the points' middle, as the sheet shows it there.
+pub fn linear_offset(s: &Sight, orient: Orient, a: DVec3, b: DVec3, p: DVec2) -> (Orient, f64, Option<DVec3>) {
+    let (sa, sb) = (s.on_sheet(a), s.on_sheet(b));
+    let f = &s.local((a + b) / 2.0);
+    let mid = s.on_sheet((a + b) / 2.0);
     let (t, _) = linear_line(f, orient, sa, sb);
-    let across = if f.oblique() { linear_across(f, orient.axis().unwrap_or(d3), t, p - mid) } else { None };
+    let across = if f.oblique { linear_across(f, orient.axis().unwrap_or(b - a), t, p - mid) } else { None };
     let (t, n) = linear_axes(f, orient, sa, sb, across);
-    (orient, (p - mid).dot(offset_per(t, n)), across)
+    (orient, linear_offset_at(s, orient, a, b, t, n, p), across)
+}
+
+/// Linear dimension `orient`'s offset for its line through `p`: where the line from `p` to
+/// where the lines along its direction meet crosses the one from its middle along `n` (its
+/// extension lines' way there; `t` its line's).
+fn linear_offset_at(s: &Sight, orient: Orient, a: DVec3, b: DVec3, t: DVec2, n: DVec2, p: DVec2) -> f64 {
+    let mid = s.on_sheet((a + b) / 2.0);
+    let flat = (p - mid).dot(offset_per(t, n));
+    let through_p = linear_line_through(s, orient, b - a, t, p);
+    let at_mid = join(mid.extend(1.0), n.extend(0.0));
+    let q = join(through_p, at_mid);
+    if q.z.abs() < 1e-12 {
+        return flat;
+    }
+    (q.truncate() / q.z - mid).dot(offset_per(t, n))
+}
+
+/// The direction in the model a linear dimension's line goes along (points `d3` apart): none
+/// seen end on, where the sheet's way is taken.
+fn linear_dir(s: &Sight, orient: Orient, d3: DVec3) -> Option<DVec3> {
+    let f = &s.frame;
+    let u = match orient {
+        Orient::Horizontal => f.right,
+        Orient::Vertical => f.up,
+        Orient::Aligned if s.oblique() => d3,
+        Orient::Aligned => d3 - f.forward * d3.dot(f.forward),
+        Orient::X | Orient::Y | Orient::Z => orient.axis().unwrap_or(DVec3::X),
+    };
+    u.try_normalize().filter(|u| s.lens.is_some() || u.cross(f.forward).length() > 1e-6)
 }
 
 /// An angle dimension's value (degrees): its arc's sweep `sweep` (radians) as the view shows
 /// it; in an oblique view, the angle in the model between the edges' directions `e1` and `e2`
 /// its rays show.
-fn angle_value(f: &Frame, sweep: f64, e1: DVec3, e2: DVec3) -> f64 {
-    if f.oblique() { e1.dot(e2).clamp(-1.0, 1.0).acos() } else { sweep.abs() }.to_degrees()
+fn angle_value(oblique: bool, sweep: f64, e1: DVec3, e2: DVec3) -> f64 {
+    if oblique { e1.dot(e2).clamp(-1.0, 1.0).acos() } else { sweep.abs() }.to_degrees()
+}
+
+/// A circle's plane is square to the view: it shows as a circle (in perspective too).
+pub fn face_on(f: &Frame, circle: &EdgeShape) -> bool {
+    matches!(circle, EdgeShape::Circle { normal, .. } if normal.normalize_or_zero().dot(f.forward).abs() > 0.999)
+}
+
+/// A circle's plane is along the view: it shows as a line.
+pub fn edge_on(f: &Frame, circle: &EdgeShape) -> bool {
+    matches!(circle, EdgeShape::Circle { normal, .. } if normal.normalize_or_zero().dot(f.forward).abs() < 0.05)
+}
+
+/// A circle or an arc sampled, from its start to its end about its normal (a whole turn when
+/// closed).
+pub fn circle_points(circle: &EdgeShape) -> Vec<DVec3> {
+    let &EdgeShape::Circle { centre, normal, radius, a, b } = circle else { return Vec::new() };
+    let x = (a - centre).normalize_or_zero();
+    let y = normal.normalize_or_zero().cross(x);
+    let end = (b - centre).normalize_or_zero();
+    let mut sweep = end.dot(y).atan2(end.dot(x));
+    if sweep <= 1e-9 {
+        sweep += std::f64::consts::TAU;
+    }
+    let n = 48;
+    (0..=n).map(|j| centre + (x * (sweep * j as f64 / n as f64).cos() + y * (sweep * j as f64 / n as f64).sin()) * radius).collect()
+}
+
+/// A linear dimension's line through `p` (on the sheet; its points `d3` apart, its direction
+/// `along` there), homogeneous: towards where the lines along its direction meet.
+fn linear_line_through(s: &Sight, orient: Orient, d3: DVec3, along: DVec2, p: DVec2) -> DVec3 {
+    let line = linear_dir(s, orient, d3).map(|u| join(p.extend(1.0), s.toward(u)));
+    line.filter(|l| l.truncate().length() > 1e-12).unwrap_or_else(|| join(p.extend(1.0), along.extend(0.0)))
+}
+
+/// Where linear dimension `orient` between the points `a` and `b` (subject's axes, seen in
+/// `s`) has its arrows' tips: its line's direction and its extension lines' at the points'
+/// middle; its line through the middle moved `offset` along them, towards where the lines along
+/// its direction meet; each point's foot on it, along its extension line (towards where the
+/// lines along `across` meet) — in parallel, the same directions everywhere.
+pub fn linear_feet(s: &Sight, orient: Orient, a: DVec3, b: DVec3, offset: f64, across: Option<DVec3>) -> (DVec2, DVec2) {
+    let (sa, sb) = (s.on_sheet(a), s.on_sheet(b));
+    let l = s.local((a + b) / 2.0);
+    let mid = s.on_sheet((a + b) / 2.0);
+    let (along, n) = linear_axes(&l, orient, sa, sb, across);
+    let line = linear_line_through(s, orient, b - a, along, mid + n * offset);
+    let ext = slanted(&l, along, across).and(across).map_or(n.extend(0.0), |c| s.toward(c));
+    let per = offset_per(along, n);
+    let foot = |q: DVec2| {
+        let h = join(line, join(q.extend(1.0), ext));
+        if h.z.abs() > 1e-12 { h.truncate() / h.z } else { q + n * (offset - (q - mid).dot(per)) }
+    };
+    (foot(sa), foot(sb))
 }
 
 /// A leader from text `at` millimetres of paper off point `q` (on the sheet) to it, its arrow on
@@ -286,8 +496,14 @@ pub fn chamfer_text(c: &skraft_model::ChamferSize, len: impl Fn(f64) -> String) 
 /// the model is now.
 pub fn shape(doc: &Document, r: &Resolved<'_>, centre: DVec2, dim: &Dimension) -> DimShape {
     let units = &doc.settings().units;
-    let f = &r.frame;
-    let on_sheet = |p: DVec3| r.at + (f.project(p).truncate() - centre) * r.scale;
+    let sight = Sight::of(r, centre);
+    let on_sheet = |p: DVec3| sight.on_sheet(p);
+    // A point it measures behind the eye.
+    let mut unseen = false;
+    let mut see = |p: DVec3| {
+        unseen |= !sight.seen(p);
+        sight.on_sheet(p)
+    };
     // An anchor found, or where it was picked (an orphan).
     let mut orphan = false;
     let mut find = |a: &Anchor| match doc.find(r.subject, a) {
@@ -303,24 +519,20 @@ pub fn shape(doc: &Document, r: &Resolved<'_>, centre: DVec2, dim: &Dimension) -
     let mut s = DimShape { text_mm, ..DimShape::default() };
     match &dim.kind {
         DimKind::Linear { a, b, orient, offset, across } => {
-            let ends = linear_ends(f, find(a), find(b), a.at, b.at);
+            let ends = linear_ends(&sight, find(a), find(b), a.at, b.at);
             let (pa3, pb3) = (ends.a, ends.b);
-            let (sa, sb) = (on_sheet(pa3), on_sheet(pb3));
+            let (sa, sb) = (see(pa3), see(pb3));
             // An edge extended to the foot past its end.
             for (end, q) in &ends.extended {
-                let (e, q) = (on_sheet(*end), on_sheet(*q));
+                let (e, q) = (see(*end), see(*q));
                 let dir = (q - e).normalize_or_zero();
                 s.lines.push([e + dir * GAP_MM, q + dir * PAST_MM]);
             }
             let d3 = pb3 - pa3;
-            let mid = (sa + sb) / 2.0;
-            // The line's direction; each point's foot: along the extension lines onto the line through `mid` moved
-            // `offset` along them.
-            let (along, n) = linear_axes(f, *orient, sa, sb, *across);
-            let per = offset_per(along, n);
-            let foot = |q: DVec2| q + n * (*offset - (q - mid).dot(per));
-            let (fa, fb) = (foot(sa), foot(sb));
-            let value = linear_value(f, *orient, d3);
+            let l = sight.local((pa3 + pb3) / 2.0);
+            let (along, _) = linear_axes(&l, *orient, sa, sb, *across);
+            let (fa, fb) = linear_feet(&sight, *orient, pa3, pb3, *offset, *across);
+            let value = linear_value(&l, *orient, d3);
             // Extension lines from a little off each point to a little past the line.
             for (p, foot) in [(sa, fa), (sb, fb)] {
                 let dir = (foot - p).normalize_or_zero();
@@ -346,35 +558,53 @@ pub fn shape(doc: &Document, r: &Resolved<'_>, centre: DVec2, dim: &Dimension) -
             let radius = found.map_or(0.0, |(radius, _)| radius);
             let value = if *diameter { 2.0 * radius } else { radius };
             let mark = if *diameter { "Ø" } else { "R" };
-            leader(&mut s, on_sheet(found.map_or(edge.at, |(_, q)| q)), *at, k);
+            leader(&mut s, see(found.map_or(edge.at, |(_, q)| q)), *at, k);
             s.value = found.map(|_| value);
             s.text = format!("{mark} {}", units.format(value));
             orphan |= found.is_none();
         }
         DimKind::Chamfer { edge, at } => {
             let found = doc.find_chamfer(r.subject, edge);
-            leader(&mut s, on_sheet(found.map_or(edge.at, |(_, q)| q)), *at, k);
+            leader(&mut s, see(found.map_or(edge.at, |(_, q)| q)), *at, k);
             s.value = found.map(|(c, _)| c.legs[1]);
             s.text = found.map_or_else(|| "?".into(), |(c, _)| chamfer_text(&c, |v| units.format(v)));
             orphan |= found.is_none();
         }
         DimKind::Radius { edge, diameter, at } => {
-            let circle = find(edge).and_then(|found| match found {
-                Found::Edge(EdgeShape::Circle { centre, radius, a, b, .. }) => Some((centre, radius, a.distance(b) <= radius * 1e-9)),
+            let found = find(edge).and_then(|found| match found {
+                Found::Edge(circle @ EdgeShape::Circle { .. }) => Some(circle),
+                _ => None,
+            });
+            let circle = found.and_then(|found| match found {
+                EdgeShape::Circle { centre, radius, a, b, .. } => Some((centre, radius, a.distance(b) <= radius * 1e-9)),
                 _ => None,
             });
             let (c3, radius, whole) = circle.unwrap_or((edge.at, 0.0, true));
             if circle.is_none() {
                 orphan = true;
             }
-            let c = on_sheet(c3);
-            let rs = radius * r.scale;
+            let c = see(c3);
+            let rs = radius * sight.per_mm(c3);
             let dir = at.normalize_or(DVec2::X);
             let text_at = c + *at;
             s.grip = text_at;
             let rim = c + dir * rs;
             let outside = at.length() > rs;
-            if !whole {
+            // Not seen face on (an ellipse on the sheet): a leader from the text to the point of
+            // the circle seen the nearest its way from the centre.
+            let slanted = found.filter(|f| !face_on(&sight.frame, f)).map(|f| {
+                let pts = circle_points(&f);
+                let rim = pts
+                    .iter()
+                    .map(|q| see(*q))
+                    .max_by(|x, y| dir.dot((*x - c).normalize_or_zero()).total_cmp(&dir.dot((*y - c).normalize_or_zero())));
+                rim.unwrap_or(c)
+            });
+            if let Some(rim) = slanted {
+                s.lines.push([text_at, rim]);
+                let way = (text_at - rim).normalize_or(dir);
+                s.arrows.push(arrow(rim, -way, k));
+            } else if !whole {
                 // An arc: a leader from the text, its arrow on the arc along its radius; its
                 // centre, far off for a flat arc, left out.
                 s.lines.push([text_at, rim]);
@@ -394,12 +624,14 @@ pub fn shape(doc: &Document, r: &Resolved<'_>, centre: DVec2, dim: &Dimension) -
             s.value = circle.map(|_| value);
             let mark = if *diameter { "Ø" } else { "R" };
             s.text = format!("{mark} {}", units.format(value));
+            // Along its leader when slanted.
+            let dir = slanted.map_or(dir, |rim| (text_at - rim).normalize_or(dir));
             s.text_at = text_at + dir.perp() * (text_mm * 0.8);
             s.text_angle = readable(dir.y.atan2(dir.x));
         }
         DimKind::Angle { a, b, at } => {
-            let line = |found: Option<Found>| match found {
-                Some(Found::Edge(EdgeShape::Line { a: p, b: q })) => Some((on_sheet(p), on_sheet(q), (q - p).normalize_or_zero())),
+            let mut line = |found: Option<Found>| match found {
+                Some(Found::Edge(EdgeShape::Line { a: p, b: q })) => Some((see(p), see(q), (q - p).normalize_or_zero())),
                 _ => None,
             };
             let (fa, fb) = (find(a), find(b));
@@ -444,7 +676,7 @@ pub fn shape(doc: &Document, r: &Resolved<'_>, centre: DVec2, dim: &Dimension) -
                     s.lines.push([far + ray * GAP_MM, o + ray * (radius + PAST_MM)]);
                 }
             }
-            let value = angle_value(f, a2 - a1, e1 * s1, e2 * s2);
+            let value = angle_value(sight.oblique(), a2 - a1, e1 * s1, e2 * s2);
             s.value = Some(value);
             s.text = format!("{}°", skraft_i18n::number(&format!("{}", (value * 10.0).round() / 10.0)));
             let mid = (a1 + a2) / 2.0;
@@ -454,6 +686,7 @@ pub fn shape(doc: &Document, r: &Resolved<'_>, centre: DVec2, dim: &Dimension) -
         }
     }
     s.orphan = orphan;
+    s.unseen = unseen;
     if orphan && !s.text.ends_with('?') {
         s.text.push_str(" ?");
     }
@@ -471,6 +704,11 @@ mod tests {
         f.project(p).truncate()
     }
 
+    /// View `f`'s directions on the sheet, parallel.
+    fn flat(f: &Frame) -> Local {
+        Sight::parallel(*f).local(DVec3::ZERO)
+    }
+
     #[test]
     fn an_iso_view_measures_along_the_models_axes() {
         // Issue #30: a 20 mm cube in iso showed ≈ 16.3 on each of its edges.
@@ -481,34 +719,34 @@ mod tests {
             let b = end * 20.0;
             let (sa, sb) = (corner(&f, o), corner(&f, b));
             // The pointer pulled away across the edge, on either side.
-            let (t, n) = linear_line(&f, want, sa, sb);
+            let (t, n) = linear_line(&flat(&f), want, sa, sb);
             assert!(t.perp_dot((sb - sa).normalize()).abs() < 1e-9, "its line along the edge");
             for side in [1.0, -1.0] {
                 let p = (sa + sb) / 2.0 + n * 10.0 * side;
-                let (orient, offset, across) = linear_place(&f, sa, sb, b - o, p);
+                let (orient, offset, across) = linear_place(&Sight::parallel(f), o, b, p);
                 assert_eq!(orient, want);
                 // Its extension lines along another axis, its line through the pointer.
                 let v = across.unwrap();
                 assert!(v.dot(end).abs() < 1e-9 && v.abs().max_element() > 1.0 - 1e-9, "{v}");
-                let (t, n) = linear_axes(&f, orient, sa, sb, across);
+                let (t, n) = linear_axes(&flat(&f), orient, sa, sb, across);
                 let line = (sa + sb) / 2.0 + n * offset;
                 assert!((p - line).perp_dot(t).abs() < 1e-9);
             }
-            assert!((linear_value(&f, want, b - o) - 20.0).abs() < 1e-9);
-            assert!((linear_value(&f, Orient::Aligned, b - o) - 20.0).abs() < 1e-9, "true length");
+            assert!((linear_value(&flat(&f), want, b - o) - 20.0).abs() < 1e-9);
+            assert!((linear_value(&flat(&f), Orient::Aligned, b - o) - 20.0).abs() < 1e-9, "true length");
         }
         // A face's diagonal: along each of its axes by the pointer, or its true length.
         let (a, b) = (DVec3::ZERO, DVec3::new(20.0, 0.0, 20.0));
         let (sa, sb) = (corner(&f, a), corner(&f, b));
         let mid = (sa + sb) / 2.0;
-        let pulled = |o: Orient| mid + linear_line(&f, o, sa, sb).1 * 15.0;
-        assert_eq!(linear_place(&f, sa, sb, b - a, pulled(Orient::X)).0, Orient::X);
-        assert_eq!(linear_place(&f, sa, sb, b - a, pulled(Orient::Z)).0, Orient::Z);
-        assert_eq!(linear_place(&f, sa, sb, b - a, pulled(Orient::Aligned)).0, Orient::Aligned);
-        assert!((linear_value(&f, Orient::Aligned, b - a) - 20.0 * 2f64.sqrt()).abs() < 1e-9);
-        assert!((linear_value(&f, Orient::Z, b - a) - 20.0).abs() < 1e-9);
+        let pulled = |o: Orient| mid + linear_line(&flat(&f), o, sa, sb).1 * 15.0;
+        assert_eq!(linear_place(&Sight::parallel(f), a, b, pulled(Orient::X)).0, Orient::X);
+        assert_eq!(linear_place(&Sight::parallel(f), a, b, pulled(Orient::Z)).0, Orient::Z);
+        assert_eq!(linear_place(&Sight::parallel(f), a, b, pulled(Orient::Aligned)).0, Orient::Aligned);
+        assert!((linear_value(&flat(&f), Orient::Aligned, b - a) - 20.0 * 2f64.sqrt()).abs() < 1e-9);
+        assert!((linear_value(&flat(&f), Orient::Z, b - a) - 20.0).abs() < 1e-9);
         // Never along an axis the points do not move along: pulled across y, aligned.
-        assert_ne!(linear_place(&f, sa, sb, b - a, pulled(Orient::Y)).0, Orient::Y);
+        assert_ne!(linear_place(&Sight::parallel(f), a, b, pulled(Orient::Y)).0, Orient::Y);
     }
 
     #[test]
@@ -518,19 +756,84 @@ mod tests {
         let (a, b) = (DVec3::new(0.0, 0.0, 20.0), DVec3::new(20.0, 0.0, 20.0));
         let (sa, sb) = (corner(&f, a), corner(&f, b));
         let mid = (sa + sb) / 2.0;
-        let up = linear_place(&f, sa, sb, b - a, mid + DVec2::new(0.0, 10.0));
+        let up = linear_place(&Sight::parallel(f), a, b, mid + DVec2::new(0.0, 10.0));
         assert_eq!(up.0, Orient::X);
         assert!(up.2.unwrap().cross(DVec3::Z).length() < 1e-9, "{:?}", up.2);
-        let y = on_paper(&f, DVec3::Y).normalize();
-        let side = linear_place(&f, sa, sb, b - a, mid - y * 10.0);
+        let y = on_paper(&flat(&f), DVec3::Y).normalize();
+        let side = linear_place(&Sight::parallel(f), a, b, mid - y * 10.0);
         assert!(side.2.unwrap().cross(DVec3::Y).length() < 1e-9, "{:?}", side.2);
         // Each point's foot on its line, along z from the point.
-        let (t, n) = linear_axes(&f, up.0, sa, sb, up.2);
+        let (t, n) = linear_axes(&flat(&f), up.0, sa, sb, up.2);
         let per = offset_per(t, n);
         for q in [sa, sb] {
             let foot = q + n * (up.1 - (q - mid).dot(per));
-            assert!((foot - q).perp_dot(on_paper(&f, DVec3::Z)).abs() < 1e-9);
+            assert!((foot - q).perp_dot(on_paper(&flat(&f), DVec3::Z)).abs() < 1e-9);
             assert!((foot - (mid + n * up.1)).perp_dot(t).abs() < 1e-9);
+        }
+    }
+
+    #[test]
+    fn in_parallel_the_feet_are_those_of_the_sheets_directions() {
+        // The construction through where lines meet gives the parallel one's feet.
+        let s = Sight::parallel(Frame::of(Direction::Iso));
+        let (a, b) = (DVec3::new(0.0, 0.0, 20.0), DVec3::new(20.0, 0.0, 20.0));
+        let (sa, sb) = (s.on_sheet(a), s.on_sheet(b));
+        let mid = (sa + sb) / 2.0;
+        let (orient, offset, across) = linear_place(&s, a, b, mid + DVec2::new(0.0, 10.0));
+        let (t, n) = linear_axes(&s.local(DVec3::ZERO), orient, sa, sb, across);
+        let per = offset_per(t, n);
+        let (fa, fb) = linear_feet(&s, orient, a, b, offset, across);
+        for (q, foot) in [(sa, fa), (sb, fb)] {
+            assert!(foot.distance(q + n * (offset - (q - mid).dot(per))) < 1e-9);
+        }
+    }
+
+    /// A perspective looking at the origin from (60, -100, 50), 50 mm of paper per tangent.
+    fn perspective() -> Sight {
+        let eye = DVec3::new(60.0, -100.0, 50.0);
+        Sight::perspective(Frame::looking(-eye, DVec3::Z), eye, 50.0)
+    }
+
+    #[test]
+    fn a_perspective_maps_as_its_lines_do() {
+        let s = perspective();
+        assert!(s.oblique() && s.seen(DVec3::ZERO) && !s.seen(DVec3::new(120.0, -200.0, 100.0)));
+        // Its axis at the frame's middle; a point at a tangent off it, 50 mm per tangent.
+        assert!(s.on_sheet(DVec3::ZERO).length() < 1e-9);
+        let (eye, f) = (DVec3::new(60.0, -100.0, 50.0), s.frame);
+        let d = (DVec3::ZERO - eye).length();
+        assert!((s.on_sheet(eye + f.forward * d + f.right * d * 0.2).x - 10.0).abs() < 1e-9);
+        // Its local directions: the derivative there, over the scale there.
+        let p = DVec3::new(20.0, 10.0, 5.0);
+        let l = s.local(p);
+        for v in [DVec3::X, DVec3::Y, DVec3::Z] {
+            let h = 1e-5;
+            let num = (s.on_sheet(p + v * h) - s.on_sheet(p - v * h)) / (2.0 * h) / s.per_mm(p);
+            assert!(num.distance(on_paper(&l, v)) < 1e-6, "{v}: {num} {}", on_paper(&l, v));
+        }
+    }
+
+    #[test]
+    fn a_perspective_dimension_goes_along_the_models_axis_as_it_vanishes() {
+        // A 20 mm cube's top front edge, along x, pulled up the sheet.
+        let s = perspective();
+        let (a, b) = (DVec3::new(0.0, 0.0, 20.0), DVec3::new(20.0, 0.0, 20.0));
+        let mid = s.on_sheet((a + b) / 2.0);
+        let p = mid + DVec2::new(0.0, 6.0);
+        let (orient, offset, across) = linear_place(&s, a, b, p);
+        assert_eq!(orient, Orient::X);
+        assert!(across.unwrap().cross(DVec3::Z).length() < 1e-9, "{across:?}");
+        assert!((linear_value(&s.local((a + b) / 2.0), orient, b - a) - 20.0).abs() < 1e-9);
+        let (fa, fb) = linear_feet(&s, orient, a, b, offset, across);
+        // Its line through the pointer, towards where the lines along x meet…
+        let vx = s.toward(DVec3::X);
+        let vx = vx.truncate() / vx.z;
+        assert!((fb - fa).normalize().perp_dot((vx - fa).normalize()).abs() < 1e-9);
+        assert!((p - fa).normalize().perp_dot((fb - fa).normalize()).abs() < 1e-9, "through the pointer");
+        // …each extension line along z from its point: the image of a line along z.
+        for (q, foot) in [(a, fa), (b, fb)] {
+            let (sq, up) = (s.on_sheet(q), s.on_sheet(q + DVec3::Z * 10.0));
+            assert!((foot - sq).normalize().perp_dot((up - sq).normalize()).abs() < 1e-9);
         }
     }
 
@@ -538,36 +841,34 @@ mod tests {
     fn a_view_along_an_axis_keeps_the_sheets_directions() {
         let f = Frame::of(Direction::Front);
         let (a, b) = (DVec3::ZERO, DVec3::new(20.0, 5.0, 10.0));
-        let (sa, sb) = (corner(&f, a), corner(&f, b));
-        let (orient, offset, across) = linear_place(&f, sa, sb, b - a, DVec2::new(10.0, 30.0));
+        let (orient, offset, across) = linear_place(&Sight::parallel(f), a, b, DVec2::new(10.0, 30.0));
         assert_eq!((orient, across), (Orient::Horizontal, None));
         assert!((offset - 25.0).abs() < 1e-9);
-        assert_eq!(linear_place(&f, sa, sb, b - a, DVec2::new(40.0, 5.0)).0, Orient::Vertical);
-        assert_eq!(linear_place(&f, sa, sb, b - a, DVec2::new(8.0, 3.0)).0, Orient::Aligned);
+        assert_eq!(linear_place(&Sight::parallel(f), a, b, DVec2::new(40.0, 5.0)).0, Orient::Vertical);
+        assert_eq!(linear_place(&Sight::parallel(f), a, b, DVec2::new(8.0, 3.0)).0, Orient::Aligned);
         // As the view shows them: the depth left out.
-        assert!((linear_value(&f, Orient::Aligned, b - a) - 500f64.sqrt()).abs() < 1e-9);
+        assert!((linear_value(&flat(&f), Orient::Aligned, b - a) - 500f64.sqrt()).abs() < 1e-9);
     }
 
     #[test]
     fn an_iso_view_measures_angles_in_the_model() {
         // Two edges of a cube's corner: 90° in the model, 120° on the sheet.
-        let f = Frame::of(Direction::Iso);
         let sweep = 120f64.to_radians();
-        assert!((angle_value(&f, sweep, DVec3::X, DVec3::Y) - 90.0).abs() < 1e-9);
-        assert!((angle_value(&Frame::of(Direction::Top), sweep, DVec3::X, DVec3::Y) - 120.0).abs() < 1e-9);
+        assert!((angle_value(Frame::of(Direction::Iso).oblique(), sweep, DVec3::X, DVec3::Y) - 90.0).abs() < 1e-9);
+        assert!((angle_value(Frame::of(Direction::Top).oblique(), sweep, DVec3::X, DVec3::Y) - 120.0).abs() < 1e-9);
     }
 
     #[test]
     fn a_point_to_an_edge_measures_to_its_line() {
         let edge = |a: DVec3, b: DVec3| Some(Found::Edge(EdgeShape::Line { a, b }));
-        let (iso, front) = (Frame::of(Direction::Iso), Frame::of(Direction::Front));
+        let (iso, front) = (Sight::parallel(Frame::of(Direction::Iso)), Sight::parallel(Frame::of(Direction::Front)));
         // The foot past the edge's start: the edge extended to it.
         let p = Some(Found::Point(DVec3::new(0.0, 0.0, 20.0)));
         let e = edge(DVec3::new(10.0, 0.0, 0.0), DVec3::new(30.0, 0.0, 0.0));
         let ends = linear_ends(&iso, p, e, DVec3::ZERO, DVec3::ZERO);
         assert!(ends.b.distance(DVec3::ZERO) < 1e-9);
         assert_eq!(ends.extended, vec![(DVec3::new(10.0, 0.0, 0.0), ends.b)]);
-        assert!((linear_value(&iso, Orient::Aligned, ends.b - ends.a) - 20.0).abs() < 1e-9);
+        assert!((linear_value(&iso.local(DVec3::ZERO), Orient::Aligned, ends.b - ends.a) - 20.0).abs() < 1e-9);
         // Either way round.
         let back = linear_ends(&iso, e, p, DVec3::ZERO, DVec3::ZERO);
         assert_eq!((back.a, back.b), (ends.b, ends.a));
@@ -575,15 +876,15 @@ mod tests {
         let deep = Some(Found::Point(DVec3::new(15.0, 5.0, 20.0)));
         let ends = linear_ends(&front, deep, e, DVec3::ZERO, DVec3::ZERO);
         assert!(ends.extended.is_empty());
-        assert!((linear_value(&front, Orient::Aligned, ends.b - ends.a) - 20.0).abs() < 1e-9);
+        assert!((linear_value(&front.local(DVec3::ZERO), Orient::Aligned, ends.b - ends.a) - 20.0).abs() < 1e-9);
         let ends = linear_ends(&iso, deep, e, DVec3::ZERO, DVec3::ZERO);
-        assert!((linear_value(&iso, Orient::Aligned, ends.b - ends.a) - 425f64.sqrt()).abs() < 1e-9);
+        assert!((linear_value(&iso.local(DVec3::ZERO), Orient::Aligned, ends.b - ends.a) - 425f64.sqrt()).abs() < 1e-9);
     }
 
     #[test]
     fn two_parallel_edges_measure_where_they_run_beside_each_other() {
         let edge = |a: DVec3, b: DVec3| Some(Found::Edge(EdgeShape::Line { a, b }));
-        let f = Frame::of(Direction::Front);
+        let f = Sight::parallel(Frame::of(Direction::Front));
         let la = edge(DVec3::ZERO, DVec3::new(20.0, 0.0, 0.0));
         let lb = edge(DVec3::new(40.0, 0.0, 10.0), DVec3::new(10.0, 0.0, 10.0));
         let ends = linear_ends(&f, la, lb, DVec3::ZERO, DVec3::ZERO);

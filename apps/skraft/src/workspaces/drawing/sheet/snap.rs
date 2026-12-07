@@ -63,10 +63,7 @@ pub(super) fn snap_points(e: &Editor, d: &Drawing, views: &mut ViewsCache, sheet
                 let data = views.get(e, el.id, &r);
                 let (lo, hi) = frame_of(&r, data.bx3.map(|(lo, hi)| (lo.truncate(), hi.truncate())));
                 align.extend(corners(lo, hi).map(|q| (t.transform_point2(q), SnapKind::End)));
-                // Its vertices are placed as seen parallel.
-                if r.perspective.is_none() {
-                    on.extend(data.snaps(e, &r).vertices.iter().map(|v| (t.transform_point2(v.3), SnapKind::End)));
-                }
+                on.extend(data.snaps(e, &r).vertices.iter().map(|v| (t.transform_point2(v.3), SnapKind::End)));
             }
             _ => {}
         }
@@ -334,9 +331,12 @@ pub(super) fn dim_normal(e: &Editor, st: &mut SheetState, dim: &Dimension) -> Op
             let projection = st.projection(d);
             let (r, c) = view_map(e, d, &mut st.views, dim.view, projection)?;
             let find = |x: &skraft_model::Anchor| e.document().find(r.subject, x);
-            let ends = crate::workspaces::drawing::dims::linear_ends(&r.frame, find(a), find(b), a.at, b.at);
+            let sight = crate::workspaces::drawing::dims::Sight::of(&r, c);
+            let ends = crate::workspaces::drawing::dims::linear_ends(&sight, find(a), find(b), a.at, b.at);
+            // At its points' middle: the same everywhere but in perspective.
+            let local = sight.local((ends.a + ends.b) / 2.0);
             let (t, n) =
-                crate::workspaces::drawing::dims::linear_axes(&r.frame, *orient, on_sheet(&r, c, ends.a), on_sheet(&r, c, ends.b), *across);
+                crate::workspaces::drawing::dims::linear_axes(&local, *orient, sight.on_sheet(ends.a), sight.on_sheet(ends.b), *across);
             crate::workspaces::drawing::dims::offset_per(t, n)
         }
     })

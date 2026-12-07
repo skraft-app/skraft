@@ -918,7 +918,10 @@ fn dimension_tool(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState, s: &OnShee
             }
             // Where a click puts it.
             if let Some((r, c)) = view_map(e, drawing, &mut st.views, dim.view, projection) {
-                draw_dim(painter, &lv, &crate::workspaces::drawing::dims::shape(e.document(), &r, c, &dim));
+                let shape = crate::workspaces::drawing::dims::shape(e.document(), &r, c, &dim);
+                if !shape.unseen {
+                    draw_dim(painter, &lv, &shape);
+                }
             }
             if clicked {
                 st.picks.clear();

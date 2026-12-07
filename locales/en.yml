@@ -775,6 +775,8 @@ drawing:
     chamfer: "Chamfer dimension"
     orphan: "Orphan"
     orphan_tip: "What it measured is no longer in the model: delete it and dimension again"
+    unseen: "out of sight"
+    unseen_tip: "A point it measures is behind the perspective view's eye: it is not drawn"
     text_default: "Drawing (%{size})"
   template:
     default: "A4 with title block"
@@ -797,7 +799,6 @@ drawing:
   no_scale: "No scale"
   frame_auto: "Automatic"
   frame_free: "Free"
-  dims_hidden: "%{count} hidden"
   framer:
     ok: "Validate"
     empty: "This view shows nothing"
@@ -969,7 +970,6 @@ panel:
     type_projected_view: "Projected view"
     type_sheet: "Sheet"
     subject: "Shows"
-    view_dimensions: "Dimensions"
     view_frame: "Frame"
     direction: "Direction"
     scale: "Scale"
