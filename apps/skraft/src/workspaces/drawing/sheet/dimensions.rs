@@ -1,6 +1,7 @@
 //! Dimensions on a sheet: picked on a view, placed, drawn.
 
 use super::*;
+use crate::workspaces::drawing::dims;
 
 /// Dimension `dim` as drawn now, its view's box computed afresh (the PDF's).
 pub fn dim_shape(e: &Editor, dim: &Dimension, projection: skraft_model::Projection) -> Option<crate::workspaces::drawing::dims::DimShape> {
@@ -118,24 +119,6 @@ pub(super) fn pick_mark(
     })
 }
 
-/// Along what and how far off a linear dimension between `sa` and `sb` goes for the pointer
-/// at `p` (sheet millimetres): past the points' span across → horizontal (or vertical);
-/// within it → aligned.
-pub(super) fn linear_place(sa: DVec2, sb: DVec2, p: DVec2) -> (Orient, f64) {
-    let (lo, hi) = (sa.min(sb), sa.max(sb));
-    let mid = (sa + sb) / 2.0;
-    let out_y = (p.y - hi.y).max(lo.y - p.y);
-    let out_x = (p.x - hi.x).max(lo.x - p.x);
-    if out_y > 0.0 && out_y >= out_x {
-        (Orient::Horizontal, p.y - mid.y)
-    } else if out_x > 0.0 {
-        (Orient::Vertical, p.x - mid.x)
-    } else {
-        let n = (sb - sa).normalize_or(DVec2::X).perp();
-        (Orient::Aligned, (p - sa).dot(n))
-    }
-}
-
 /// The dimension the picks and the pointer at `p` make (none while it needs more picks).
 pub(super) fn dimension_of(
     e: &Editor,
@@ -151,8 +134,9 @@ pub(super) fn dimension_of(
     let found = |a: &skraft_model::Anchor| e.document().find(r.subject, a);
     let kind = match (tool, picks) {
         (SheetTool::Linear, [(_, a), (_, b)]) => {
-            let (sa, sb) = (on_sheet(&r, centre, found(a)?.point()), on_sheet(&r, centre, found(b)?.point()));
-            let (orient, offset) = linear_place(sa, sb, p);
+            let (pa, pb) = (found(a)?.point(), found(b)?.point());
+            let (sa, sb) = (on_sheet(&r, centre, pa), on_sheet(&r, centre, pb));
+            let (orient, offset) = dims::linear_place(&r.frame, sa, sb, pb - pa, p);
             DimKind::Linear { a: a.clone(), b: b.clone(), orient, offset }
         }
         (SheetTool::Radius | SheetTool::Diameter, [(_, edge)]) => {

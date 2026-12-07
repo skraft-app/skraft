@@ -30,9 +30,10 @@ pub struct Dimension {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum DimKind {
-    /// The distance between two points, along the sheet's x (horizontal), y (vertical) or
-    /// between them (aligned); its line `offset` millimetres of paper off the line through
-    /// them (on the side of the normal turned left from `a` to `b`).
+    /// The distance between two points, along the sheet's x (horizontal), y (vertical), an
+    /// axis of the view's subject (x, y, z: in an oblique view) or between them (aligned: as
+    /// the view shows them, their true distance in an oblique view); its line `offset`
+    /// millimetres of paper off the points (on the side of its line's normal turned left).
     Linear { a: Anchor, b: Anchor, orient: Orient, offset: f64 },
     /// A circular edge's radius (or diameter), its text at `at` millimetres of paper from the
     /// circle's centre on the sheet.
@@ -42,13 +43,29 @@ pub enum DimKind {
     Angle { a: Anchor, b: Anchor, at: DVec2 },
 }
 
-/// Along what a linear dimension measures.
+/// Along what a linear dimension measures: the sheet's axes in a view looking along an axis
+/// of its subject, the subject's axes in an oblique one (an iso view: docs/ui/drawing.md#dimensions).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Orient {
     Horizontal,
     Vertical,
     Aligned,
+    X,
+    Y,
+    Z,
+}
+
+impl Orient {
+    /// The subject's axis it measures along (x, y, z).
+    pub fn axis(self) -> Option<DVec3> {
+        match self {
+            Orient::X => Some(DVec3::X),
+            Orient::Y => Some(DVec3::Y),
+            Orient::Z => Some(DVec3::Z),
+            _ => None,
+        }
+    }
 }
 
 /// What an anchor points at.

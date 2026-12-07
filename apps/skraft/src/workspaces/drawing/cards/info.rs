@@ -84,6 +84,9 @@ fn element_type(kind: &ElementKind) -> String {
         ElementKind::Dimension(dim) => match dim.kind {
             skraft_model::DimKind::Linear { orient: skraft_model::Orient::Horizontal, .. } => t!("drawing.dim.horizontal"),
             skraft_model::DimKind::Linear { orient: skraft_model::Orient::Vertical, .. } => t!("drawing.dim.vertical"),
+            skraft_model::DimKind::Linear {
+                orient: skraft_model::Orient::X | skraft_model::Orient::Y | skraft_model::Orient::Z, ..
+            } => t!("drawing.dim.along_axis"),
             skraft_model::DimKind::Linear { .. } => t!("drawing.dim.aligned"),
             skraft_model::DimKind::Radius { diameter: false, .. } => t!("drawing.dim.radius"),
             skraft_model::DimKind::Radius { .. } => t!("drawing.dim.diameter"),

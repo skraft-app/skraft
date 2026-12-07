@@ -253,6 +253,7 @@ fn name_of(d: &Drawing, el: &Element) -> String {
         ElementKind::Dimension(dim) => match dim.kind {
             DimKind::Linear { orient: Orient::Horizontal, .. } => t!("drawing.dim.horizontal"),
             DimKind::Linear { orient: Orient::Vertical, .. } => t!("drawing.dim.vertical"),
+            DimKind::Linear { orient: Orient::X | Orient::Y | Orient::Z, .. } => t!("drawing.dim.along_axis"),
             DimKind::Linear { .. } => t!("drawing.dim.aligned"),
             DimKind::Radius { diameter: false, .. } => t!("drawing.dim.radius"),
             DimKind::Radius { .. } => t!("drawing.dim.diameter"),

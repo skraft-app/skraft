@@ -327,13 +327,13 @@ pub(super) fn dim_normal(e: &Editor, st: &mut SheetState, dim: &Dimension) -> Op
     Some(match orient {
         Orient::Horizontal => DVec2::Y,
         Orient::Vertical => DVec2::X,
-        // Across the points, as the dimension's shape takes them (where picked, an orphan's).
-        Orient::Aligned => {
+        // Across its line, as the dimension's shape takes it (an orphan's points where picked).
+        _ => {
             let d = e.document().drawing();
             let projection = st.projection(d);
             let (r, c) = view_map(e, d, &mut st.views, dim.view, projection)?;
             let at = |x: &skraft_model::Anchor| on_sheet(&r, c, e.document().find(r.subject, x).map_or(x.at, |f| f.point()));
-            (at(b) - at(a)).normalize_or(DVec2::X).perp()
+            crate::workspaces::drawing::dims::linear_axes(&r.frame, *orient, at(a), at(b)).1
         }
     })
 }
