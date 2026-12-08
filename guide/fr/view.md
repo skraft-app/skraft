@@ -61,8 +61,33 @@ Dans le ▾ de la barre de vue ou la [« Palette de commandes »](palette.md) :
 
 ![Le cylindre masqué](../images/fr/view-04-hidden.png)
 
-« Voir les éléments masqués » les montre en transparence, pour les retrouver. « Tout afficher »
-les rend tous visibles.
+« Voir les éléments masqués » les montre en transparence, pour les retrouver : on peut alors
+les cliquer comme les autres.
+
+![Le cylindre masqué, vu en transparence](../images/fr/view-06-show-hidden.png)
+
+Pour en faire réapparaître une, « Effacer » avec Maj maintenu la réaffiche : au survol, tant que
+Maj est enfoncé, elle se montre déjà telle qu'elle reviendra. « Tout afficher » les rend toutes
+visibles.
+
+## Le menu d'une pièce
+
+Un clic droit sur une pièce, dans la vue, ouvre son menu, quel que soit l'outil tant qu'il n'a
+rien commencé :
+
+- « Masquer », ou « Afficher » sur une pièce masquée ;
+- « Grouper », quand plusieurs pièces sont sélectionnées ;
+- « Aplatir » et « Dégrouper », sur un module ;
+- « Effacer ».
+
+Si la pièce fait partie de la sélection, le menu agit sur toute la sélection ; sinon, sur elle
+seule. L'ouvrir ne change rien : la pièce reste surlignée tant qu'il est ouvert.
+
+![Le menu du cylindre masqué, ouvert d'un clic droit](../images/fr/view-07-menu.png)
+
+Sur une ligne du « Navigateur », le clic droit ouvre le même menu, avec en plus « Zoom
+sélection » et « Renommer ». Sur un écran tactile, un appui long, relâché sans bouger, ouvre le
+menu ; un appui long suivi d'un glissement trace un rectangle de sélection.
 
 ## Les panneaux
 

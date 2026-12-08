@@ -1,5 +1,5 @@
 {
-  "summary": "The view: its bar, the standard views, a part hidden and shown again (guide/fr/view.md).",
+  "summary": "The view: its bar, the standard views, a part hidden, seen see-through and shown again from its menu (guide/fr/view.md).",
   "steps": [
     { "note": "A block and a cylinder standing on it.",
       "call": "tool.input", "params": { "inputs": [{ "tool": "cuboid" }, { "click": { "at": [0, 0, 0] } }, { "vcb": "300;200" }, { "vcb": "40" }, { "tool": "select" }] } },
@@ -25,8 +25,14 @@
       "call": "tool.input", "params": { "inputs": [{ "tool": "erase" }, { "click": { "at": [150, 100, 160], "toggle": true } }, { "tool": "select" }] } },
     { "call": "model.geometry", "params": { "volume": false }, "expect": { "/parts/1/hidden": true } },
     { "shot": "view-04-hidden" },
-    { "note": "« Tout afficher »: shown again.",
-      "call": "app.run", "params": { "id": "view.show_all" }, "window": true },
-    { "call": "model.geometry", "params": { "volume": false }, "expect": { "/parts/1/hidden": false }, "window": true }
+    { "note": "The hidden shown, see-through.",
+      "call": "app.run", "params": { "id": "view.show_hidden" }, "window": true },
+    { "shot": "view-06-show-hidden" },
+    { "note": "A right click on the hidden cylinder: its menu, « Afficher » in it.",
+      "call": "ui.click", "params": { "where": { "at": [150, 100, 160] }, "button": "right" }, "window": true },
+    { "shot": "view-07-menu", "around": ["view:menu:show", "view:menu:delete"], "mark": ["view:menu:show"] },
+    { "call": "ui.click", "params": { "where": { "handle": "view:menu:show" } }, "window": true },
+    { "call": "model.geometry", "params": { "volume": false }, "expect": { "/parts/1/hidden": false }, "window": true },
+    { "call": "app.run", "params": { "id": "view.show_hidden" }, "window": true }
   ]
 }

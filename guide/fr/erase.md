@@ -1,7 +1,8 @@
 # Effacer
 
 « Effacer » efface d'un clic la pièce, le module ou le guide sous le pointeur, ou tout ce
-que la souris survole en glissant. Maj maintenue, il masque au lieu d'effacer.
+que la souris survole en glissant. Maj maintenue, il masque au lieu d'effacer, ou réaffiche une
+pièce masquée.
 
 Où : groupe « Sélection », à gauche du ruban, dans tous les onglets. Raccourci : E.
 
@@ -39,7 +40,7 @@ sélection, c'est la touche Suppr, ou « Effacer » dans le menu « Édition »
 
 | Étape | Touche | Effet |
 |---|---|---|
-| Toutes | Maj maintenue | Masquer au lieu d'effacer |
+| Toutes | Maj maintenue | Masquer au lieu d'effacer ; réafficher une pièce masquée |
 | Toutes | glisser | Effacer tout ce qui est survolé, au relâcher |
 | Glisser | Échap | Abandonner |
 | Toutes | Tab | Passer de « Contexte » à « Pièces », et retour |
@@ -48,6 +49,10 @@ sélection, c'est la touche Suppr, ou « Effacer » dans le menu « Édition »
 
 - Une pièce masquée reste dans le modèle, mais sort de la « Liste des pièces » tant qu'elle
   est masquée ; on la fait réapparaître depuis le « Navigateur » ([La vue](view.md)).
+- Avec « Voir les éléments masqués », les pièces masquées se voient en transparence : Maj
+  maintenue, un clic en réaffiche une, qui se montre déjà telle qu'elle reviendra au survol.
+  En glissant, la première pièce touchée décide pour toutes : visible, le geste masque ;
+  masquée, il réaffiche.
 - Effacer se défait comme le reste : « Annuler » (⌘Z).
 
 ## Voir aussi
