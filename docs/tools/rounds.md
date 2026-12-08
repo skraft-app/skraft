@@ -65,8 +65,13 @@ would be guessing what the user meant.
 Each change (an edge, the size) asks the kernel for the node alone (`Document::blend_job`,
 `Task::Node`, not the part computed again around it), the job before it dropped
 (`Editor::update_blend_preview`). Its result is drawn in the body's or the part's stead (the
-stretch's swaps, `Editor::blend_done`); a refusal of the preview is said in the status bar, one at Enter in a toast. Applied, the
-preview is held until the kernel gives the part its new shape (`Editor::held`, as a stretch's).
+stretch's swaps, `Editor::blend_done`); a refusal of the preview is said in the status bar,
+and the preview refused is **not validated** (`Editor::preview_refused`): ✓ dimmed, its tip
+why; Enter refused in a toast, the tool keeping what it took, to change. **Enter while the preview is computed** (a
+value typed, then ✓ clicked: the field applies it in the same frame) waits for it
+(`Editor::enter_waits`), taken or refused as it comes; another tool chosen meanwhile gives it
+at once, the operation applied or failing as before. Applied, the preview is held until the
+kernel gives the part its new shape (`Editor::held`, as a stretch's).
 
 ## Editing a node
 

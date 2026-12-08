@@ -70,7 +70,7 @@ Refusals (`NodeRefusal`), the operation failing, never adjusted:
 
 As a round's: each change (a face, the angle) asks the kernel for the node alone
 (`Document::blend_job`), its result drawn in the body's stead, a refusal said in the status
-bar.
+bar; refused, it is not validated (✓ dimmed, Enter refused), the faces kept ([Rounds and chamfers](rounds.md#the-preview)).
 
 ## Editing a node
 

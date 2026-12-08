@@ -362,6 +362,10 @@ impl Editor {
             } else if self.blend_job == Some(id) {
                 self.blend_job = None;
                 self.blend_done(result);
+                // An Enter waiting for it: taken now, or refused with it.
+                if let Some(mods) = self.enter_waits.take() {
+                    self.inside(|e| e.input_tool(crate::tools::ToolInput::Key { key: crate::tools::Key::Enter, mods }));
+                }
             } else if self.steepest_job == Some(id) {
                 self.steepest_job = None;
                 self.steepest_done(result);

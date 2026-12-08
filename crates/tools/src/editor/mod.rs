@@ -202,7 +202,7 @@ pub struct Editor {
     /// The round or chamfer previewed (docs/tools/rounds.md): what the kernel was asked, its
     /// job while it runs, why it refused it, and whether its result is in the scene's preview.
     blend_asked: Option<tools::BlendPreview>,
-    blend_job: Option<JobId>,
+    pub(crate) blend_job: Option<JobId>,
     blend_note: Option<String>,
     blend_shown: bool,
     /// A draft refused as too steep (docs/tools/draft.md): the job seeking its steepest angle —
@@ -210,6 +210,11 @@ pub struct Editor {
     /// (its title, and the detail it said first).
     steepest_job: Option<JobId>,
     pub(crate) steepest_failed: Option<(JobId, String, String)>,
+    /// Enter given while the preview of what it would apply is computed (a value typed, then ✓
+    /// clicked: the field applies it in the same frame): taken once the preview has come.
+    enter_waits: Option<crate::tools::Modifiers>,
+    /// That Enter given now, without its preview: another tool chosen meanwhile.
+    enter_now: bool,
     /// The open body node's children's result (docs/tools/rounds.md): the last one known, the
     /// job computing it when its cache does not hold, and the children that job is for.
     node_raw: Option<Arc<skraft_model::RawCache>>,
@@ -378,6 +383,8 @@ impl Editor {
             blend_shown: false,
             steepest_job: None,
             steepest_failed: None,
+            enter_waits: None,
+            enter_now: false,
             selection_drawing: std::cell::RefCell::new(None),
             section_cuts: Default::default(),
             has_hidden: std::cell::Cell::new(None),
@@ -682,6 +689,12 @@ impl Editor {
     /// Esc)? Not while the kernel computes: only Esc is taken then.
     pub fn tool_awaits_validation(&self) -> bool {
         !self.busy() && self.tool.awaits_validation()
+    }
+
+    /// Why the kernel refuses the round, chamfer or draft the tool previews, when it does: its
+    /// validation is not taken (✓ dimmed, Enter refused).
+    pub fn preview_refused(&self) -> Option<&str> {
+        self.blend_asked.as_ref().and(self.blend_note.as_deref())
     }
 
     /// Does the option bar show the active tool's choices as drop-down lists?
@@ -1242,6 +1255,13 @@ impl Editor {
     }
 
     fn switch_tool(&mut self, kind: ToolKind) {
+        // An Enter waiting for its preview: given now, the tool left (what it took no longer
+        // matters), its operation applied or failing as before.
+        if let Some(mods) = self.enter_waits.take() {
+            self.enter_now = true;
+            self.input_tool(ToolInput::Key { key: Key::Enter, mods });
+            self.enter_now = false;
+        }
         // Another tool gives up a paste carried.
         self.settle_carry(true);
         let mut tool = tools::make(kind);
@@ -1332,6 +1352,27 @@ impl Editor {
         }
         if !matches!(input, ToolInput::Hover { .. }) {
             self.message = None;
+        }
+        if !matches!(input, ToolInput::Hover { .. }) {
+            self.enter_waits = None;
+        }
+        // Enter on a round, chamfer or draft whose preview is being computed (its value just
+        // changed): it waits for it, to be taken or refused as it comes (`blend_done`).
+        if let ToolInput::Key { key: Key::Enter, mods } = input {
+            self.update_blend_preview();
+            if self.blend_job.is_some() && !self.enter_now {
+                self.enter_waits = Some(mods);
+                return;
+            }
+        }
+        // The round, chamfer or draft previewed refused by the kernel: not applied, the tool
+        // keeping what it took, to change (docs/tools/rounds.md).
+        if let ToolInput::Key { key: Key::Enter, .. } = input
+            && let Some(why) = self.preview_refused()
+        {
+            let why = why.to_owned();
+            self.notify(NoticeKind::Warning, why, None);
+            return;
         }
         // A typed value is read for what the tool takes now (vcb.rs).
         let input = match input {
