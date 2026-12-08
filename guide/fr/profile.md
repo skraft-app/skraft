@@ -38,7 +38,8 @@ Chaque poignée a un seul geste. Elle se prend d'un clic et se pose d'un autre, 
 - **Le losange** au milieu d'un côté règle son bombé : le côté passe par le pointeur. Ramené sur
   le côté, il le redresse ; il s'accroche aussi au demi-cercle. Sa mesure s'affiche en
   pointillés : la corde et la flèche, ou le rayon depuis le centre de l'arc. La touche de copie,
-  appui bref, passe de l'une à l'autre.
+  appui bref, passe de l'une à l'autre. Un double-clic sur le losange reprend le dernier bombé
+  donné, dans la mesure affichée (la flèche, ou le rayon) et du même côté.
 - **Le rond** à l'intérieur d'un coin règle son congé. Ramené sur le coin, il le rend vif.
 - **Un double-clic sur un côté droit** y ajoute un coin.
 - **Suppr** sur un coin le retire ; sur un rond, rend le coin vif.
@@ -72,6 +73,7 @@ Sur Mac, la touche de copie est Option ; ailleurs, Ctrl.
 | Coin | Suppr | Retirer le coin |
 | Côté droit | double-clic | Ajouter un coin |
 | Losange | Option, appui bref | Mesurer et taper la flèche ou le rayon |
+| Losange | double-clic | Reprendre le dernier bombé |
 | Rond | Maj maintenue, double-clic | Reprendre le dernier rayon de congé |
 | Rond | Suppr | Rendre le coin vif |
 | Toutes | Échap | Annuler le geste en cours ; sans geste, refermer le profil |
