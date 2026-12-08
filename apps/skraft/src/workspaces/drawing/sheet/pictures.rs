@@ -70,6 +70,12 @@ const HIDDEN_MM: f64 = 0.18;
 
 const DASH_MM: [f64; 2] = [2.0, 1.0];
 
+/// The widest the lines get on screen (points): visible, hidden. Zoomed in past their width on
+/// paper, they stay this fine, for what is aimed at to show (the PDF keeps the paper's).
+const LINE_PT: f64 = 1.5;
+
+const HIDDEN_PT: f64 = 0.75;
+
 /// The largest side of a view's picture, in pixels.
 const MAX_PICTURE: f64 = 4096.0;
 
@@ -149,10 +155,19 @@ pub(super) fn wanted_picture(
 ) -> Option<Wanted> {
     let b = data.bx3?;
     let size = [picture_side((frame.x * ppp) as f64), picture_side((frame.y * ppp) as f64)];
-    // Points per paper millimetre in the picture.
+    // Points per paper millimetre in the picture, and on screen.
     let on_paper = frame_of(r, Some((b.0.truncate(), b.1.truncate())));
     let frame_mm = (on_paper.1.x - on_paper.0.x).max(1e-9);
     let ppm = size[0] as f64 / ppp as f64 / frame_mm;
+    let on_screen = (frame.x as f64 / frame_mm).max(1e-9);
+    // A line's width in the picture: its paper width on screen, `cap` points at most; in steps
+    // of a fifth, as the picture's size, so that a zoom redraws it only past a step (also when
+    // the picture is at its largest, stretched over its frame).
+    let line = |mm: f64, cap: f64| {
+        let screen = (mm * on_screen).min(cap);
+        let picture = screen * ppm / on_screen;
+        1.2f64.powf((picture.max(1e-3).ln() / 1.2f64.ln()).round())
+    };
     let f = &r.frame;
     let lines = lines.filter(|_| style != ViewStyle::Rendered).map(|l| PictureLines {
         lines: l,
@@ -161,14 +176,16 @@ pub(super) fn wanted_picture(
         depth: r.perspective.map_or(b.0.z - 1.0, |p| ((b.0.z + b.1.z) / 2.0 - p.eye.dot(f.forward)).max(lens_near(r, b) * 1.5)),
         eye: r.perspective.map(|p| p.eye),
         hidden: style == ViewStyle::Lines,
-        width: (LINE_MM * ppm).max(1.0) as f32,
-        hidden_width: (HIDDEN_MM * ppm).max(0.6) as f32,
+        // A pixel at least.
+        width: line(LINE_MM, LINE_PT).max(1.0 / ppp as f64) as f32,
+        hidden_width: line(HIDDEN_MM, HIDDEN_PT).max(1.0 / ppp as f64) as f32,
         dash: [(DASH_MM[0] * ppm).max(3.0) as f32, (DASH_MM[1] * ppm).max(2.0) as f32],
     });
     let (parts, images) = if style == ViewStyle::Lines { (Vec::new(), Arc::default()) } else { (data.parts.clone(), data.images.clone()) };
     let camera = picture_camera(r, b);
     let mut h = std::collections::hash_map::DefaultHasher::new();
     (e_key(r), size, slot.0.0, style as u8, clear, lines.as_ref().map(|l| Arc::as_ptr(&l.lines) as usize)).hash(&mut h);
+    lines.as_ref().map(|l| (l.width.to_bits(), l.hidden_width.to_bits())).hash(&mut h);
     // Its box moves the camera; a picture of lines alone does not show the parts' look.
     (camera.0.to_cols_array().map(f64::to_bits), camera.1.to_cols_array().map(f32::to_bits)).hash(&mut h);
     if style != ViewStyle::Lines {

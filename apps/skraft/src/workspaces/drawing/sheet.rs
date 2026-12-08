@@ -1063,6 +1063,21 @@ mod tests {
         assert!(clear.clear);
         assert_ne!(clear.stamp, rendered);
 
+        // Its lines 0.35 and 0.18 mm wide on paper, 200 mm here: at 2 points a millimetre, 0.7
+        // and a pixel (0.36 is less) on screen; at 10, capped at 1.5 and 0.75 (within a fifth).
+        let width = |points: f32| {
+            let lines = Some(Arc::new(skraft_tools::hidden_lines::ViewLines::default()));
+            let w = wanted_picture((id, None), ViewStyle::Lines, false, &r, &data, lines, egui::vec2(points, points * 0.3), 2.0).unwrap();
+            let l = w.lines.unwrap();
+            // In the picture's points, to the screen's.
+            (l.width as f64 * (points as f64 * 2.0) / w.size[0] as f64, l.hidden_width as f64 * (points as f64 * 2.0) / w.size[0] as f64)
+        };
+        let near = |a: f64, b: f64| (a / b - 1.0).abs() < 0.11;
+        let (seen, hidden) = width(400.0);
+        assert!(near(seen, 0.7) && near(hidden, 0.5), "{seen} {hidden}");
+        let (seen, hidden) = width(2000.0);
+        assert!(near(seen, 1.5) && near(hidden, 0.75), "{seen} {hidden}");
+
         // A material it does not use: nothing to draw again.
         e.apply(Operation::EditMaterial { material: other, name: "O".into(), color: [20, 20, 20] }).unwrap();
         settle(&mut e, &hold);

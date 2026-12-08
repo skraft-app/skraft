@@ -188,7 +188,9 @@ shown while new ones are on their way.
 The lines are drawn into the view's picture ([Rendered views](#rendered-views)) by the
 renderer, over everything (its overlay): the visible ones 0.35 mm wide on paper, nearly black,
 the hidden ones 0.18 mm, grey, dashed 2 mm / 1 mm (on screen, from each segment's start), at the
-picture's points per paper millimetre.
+picture's points per paper millimetre. On screen their widths stop at 1.5 and 0.75 points
+(`LINE_PT`, `HIDDEN_PT`), a pixel at least, by steps of a fifth: zoomed in on a sheet, they stay
+fine for what is aimed at to show; the PDF keeps the paper's.
 
 ## Rendered views
 
