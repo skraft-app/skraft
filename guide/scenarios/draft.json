@@ -1,0 +1,24 @@
+{
+  "summary": "A block's four sides drafted 3° from its top, kept as it is (guide/fr/draft.md).",
+  "steps": [
+    { "call": "view.camera", "params": { "perspective": true, "eye": [380, -520, 380], "target": [30, 20, 70] } },
+    { "note": "A block, 300 × 200, 60 high.",
+      "call": "tool.input", "params": { "inputs": [{ "tool": "cuboid" }, { "click": { "at": [0, 0, 0] } }, { "vcb": "300;200" }, { "vcb": "60" }, { "tool": "select" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "call": "context.select", "params": { "ids": [] } },
+    { "call": "tool.input", "params": { "inputs": [{ "tool": "draft" }, { "option": { "key": "angle", "value": { "angle": 3.0 } } }] } },
+    { "shot": "draft-01-tool", "around": ["ribbon_label:modelling/build/reshape", "ribbon:tool.draft"], "mark": ["ribbon:tool.draft"] },
+    { "shot": "draft-04-options", "around": "tool_card",
+      "number": ["option:angle"] },
+    { "note": "The top double-clicked: fixed, with the four sides bordering it.",
+      "call": "tool.input", "params": { "inputs": [{ "click": { "at": [150, 100, 60] } }, { "double_click": { "at": [150, 100, 60] } }, { "hover": { "at": [450, 100, 60] } }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "shot": "draft-02-faces" },
+    { "note": "The angle typed, Enter.",
+      "call": "tool.input", "params": { "inputs": [{ "vcb": "3" }, { "key": { "name": "enter" } }, { "tool": "select" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "call": "model.geometry", "expect": { "/parts/0/volume": 3506457.0109853875, "/parts/0/bodies/0/nature": "draft" } },
+    { "call": "context.select", "params": { "ids": [] } },
+    { "shot": "draft-03-drafted" }
+  ]
+}

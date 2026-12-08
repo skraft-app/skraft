@@ -8,13 +8,21 @@ Où : onglet « Construire », groupe « Remodeler ». Pas de raccourci par déf
 ## Pas à pas
 
 1. Choisir « Dépouiller ».
+
+   ![« Dépouiller » dans le groupe « Remodeler » du ruban](../images/fr/draft-01-tool.png)
+
 2. Cliquer la face fixe : une face plane, qui garde son contour. La pente part d'elle, et une
    flèche montre de quel côté. Un double-clic sur elle la prend avec toutes les faces qui la
    bordent : il ne reste qu'à valider.
 3. Cliquer les faces à incliner, d'équerre avec la face fixe. Un double-clic sur l'une d'elles
    prend toutes les faces qui bordent la face fixe.
+
+   ![Le dessus du bloc, face fixe, et ses quatre côtés à incliner](../images/fr/draft-02-faces.png)
+
 4. Taper l'angle : `3`, puis Entrée. Le résultat s'affiche avant d'être appliqué.
 5. Entrée applique la dépouille.
+
+   ![Le bloc aux côtés dépouillés de 3°](../images/fr/draft-03-drafted.png)
 
 Toutes les faces choisies doivent être d'un même corps. Pendant le choix, la face fixe est
 en bleu soutenu, cernée d'un trait épais ; les faces à incliner en bleu plus clair, cernées
@@ -36,6 +44,8 @@ referme la dépouille.
 
 Elles s'affichent dans la carte de l'outil, sous le ruban, et se gardent d'une fois sur
 l'autre.
+
+![Les options de « Dépouiller », numérotées comme ci-dessous](../images/fr/draft-04-options.png)
 
 1. **« Angle »** : l'angle de la dépouille, en degrés. Son `×` remet 3°.
 
