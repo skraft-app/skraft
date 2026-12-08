@@ -820,8 +820,30 @@
    "window": true
   },
   {
+   "call": "app.run",
+   "params": {
+    "id": "view.entity_info"
+   },
+   "window": true,
+   "note": "Entity info closed for the shot: the library takes its height, its tile whole."
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
    "shot": "annotate-04-composition",
    "around": "card:view.library"
+  },
+  {
+   "call": "app.run",
+   "params": {
+    "id": "view.entity_info"
+   },
+   "window": true
   },
   {
    "call": "app.run",
