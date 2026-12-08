@@ -28,9 +28,11 @@
 //!   smaller ([`profile::fillet_effective`]) and drawn so. Shift held, or a double-click, takes
 //!   the last radius set (in any profile of the document).
 //! - A side's middle (a diamond; a straight side's shows under the cursor) sets its bulge (the
-//!   arc through the cursor), snapping to the half circle and to straight within 10 px. Typed:
-//!   its height (sagitta), outwards for a straight side, negative the other way; or its radius,
-//!   `40r` (the shorter arc).
+//!   arc through the cursor), snapping to the half circle and to straight within 10 px. Its
+//!   measure is drawn dashed: the chord and the sagitta, or the radius from the centre. The
+//!   copy modifier tapped turns the measure between the two (kept for the next diamonds).
+//!   Typed: its height (sagitta), outwards for a straight side, negative the other way, or its
+//!   radius `40r`; the radius measured, the radius without `r` (the shorter arc).
 //! - Delete over a corner takes it away.
 //!
 //! An outline that would cross itself is refused, said in the status bar.
@@ -84,6 +86,9 @@ pub struct ProfileTool {
     snap: Option<Inference>,
     /// Shift held: a corner moved keeps its sides' directions.
     keep: bool,
+    /// A side's bulge is measured and typed by its radius (the copy modifier tapped), else by
+    /// its sagitta.
+    by_radius: bool,
     /// How far inside a sharp corner its fillet grip shows (axes, [`FILLET_INSET_PX`]).
     inset: f64,
     /// The body whose profile is edited; none: the open part's first profiled positive body.
@@ -344,9 +349,23 @@ impl ProfileTool {
                 let to = self.grip_now(*grip, b, *from, base);
                 d.pen(dashed).line(*from, to).length_always(*from, to, INK, Some(0));
             }
+            // Dashed: the chord and the sagitta from its middle, or the radius from the centre.
             Grip::Bulge(i) => {
                 let s = Side::new(p[i].p, p[(i + 1) % n].p, p[i].bulge);
-                d.length_always(((s.a() + s.b()) / 2.0).extend(z), s.at(0.5).extend(z), MAGENTA, Some(0));
+                let (a, b, top) = (s.a().extend(z), s.b().extend(z), s.at(0.5).extend(z));
+                match s {
+                    Side::Arc { c, .. } if self.by_radius => {
+                        let c = c.extend(z);
+                        d.pen(dashed).line(c, top).length_always(c, top, INK, Some(0));
+                    }
+                    _ => {
+                        let mid = (a + b) / 2.0;
+                        d.pen(dashed).line(a, b);
+                        if top.distance(mid) > MIN {
+                            d.pen(dashed).line(mid, top).length_always(mid, top, INK, Some(0));
+                        }
+                    }
+                }
             }
             // From the fillet's middle to its centre, on the bisector: the radius made, in the
             // pick colour when smaller than asked.
@@ -577,6 +596,8 @@ impl ProfileTool {
                     return self.set_fillet(cx, &base, i, last);
                 }
             }
+            // The copy modifier tapped on a diamond: its measure turned, sagitta or radius.
+            (ToolInput::Key { key: Key::Copy, .. }, State::Moving { grip: Grip::Bulge(_), .. }) => self.by_radius = !self.by_radius,
             (ToolInput::Key { key: Key::Delete, .. }, State::Over(Grip::Corner(i))) => return self.apply(cx, removed(&b, i)),
             (ToolInput::Key { key: Key::Delete, .. }, State::Over(Grip::Fillet(i))) => {
                 let mut sharp = b.clone();
@@ -599,9 +620,9 @@ impl ProfileTool {
                     (Grip::Radius, VcbValue::Lengths(v)) if v[0].abs() >= MIN => {
                         profile::with_radius(&base.profile, v[0].abs()).map(|profile| BodyProfile { profile, ..base.clone() })
                     }
-                    (Grip::Bulge(i), VcbValue::Lengths(v)) => Some(bent(&base, &now, i, v[0])),
+                    (Grip::Bulge(i), VcbValue::Lengths(v)) if !self.by_radius => Some(bent(&base, &now, i, v[0])),
                     // A radius: the shorter arc of it on the chord, none under half the chord.
-                    (Grip::Bulge(i), VcbValue::Suffixed { suffix: 'r', lengths }) => {
+                    (Grip::Bulge(i), VcbValue::Lengths(lengths) | VcbValue::Suffixed { suffix: 'r', lengths }) => {
                         let (r, l) = (lengths[0].abs(), base.profile[i].p.distance(base.profile[(i + 1) % n].p));
                         if r < l / 2.0 - MIN {
                             return vec![super::refuse(t!(
@@ -716,11 +737,12 @@ impl Tool for ProfileTool {
     fn status(&self) -> String {
         let key = copy_key();
         match &self.state {
-            State::Moving { grip: Grip::Bulge(_), .. } => t!("tool.profile.hint.bulge"),
+            State::Moving { grip: Grip::Bulge(_), .. } if self.by_radius => t!("tool.profile.hint.bulge_radius", copy_key = key),
+            State::Moving { grip: Grip::Bulge(_), .. } => t!("tool.profile.hint.bulge", copy_key = key),
             State::Moving { grip: Grip::Radius, .. } => t!("tool.profile.hint.radius"),
             State::Moving { grip: Grip::Fillet(_), .. } => t!("tool.profile.hint.fillet"),
             State::Moving { grip: Grip::Side(_), .. } => t!("tool.profile.hint.side"),
-            State::Moving { .. } => t!("tool.profile.hint.corner", copy_key = key),
+            State::Moving { .. } => t!("tool.profile.hint.corner"),
             _ => t!("tool.profile.hint.idle"),
         }
     }
@@ -738,6 +760,13 @@ impl Tool for ProfileTool {
             }
             Grip::Bulge(i) => {
                 let s = Side::new(now.profile[*i].p, now.profile[(i + 1) % n].p, now.profile[*i].bulge);
+                if self.by_radius {
+                    let r = match s {
+                        Side::Arc { r, .. } => r,
+                        Side::Line { .. } => 0.0,
+                    };
+                    return Some(Vcb::new(t!("tool.profile.vcb.radius"), VcbKind::Lengths(vec![r])).suffixed(&['r']));
+                }
                 let mid = (s.a() + s.b()) / 2.0;
                 Some(Vcb::new(t!("tool.profile.vcb.bulge"), VcbKind::Lengths(vec![s.at(0.5).distance(mid)])).suffixed(&['r']))
             }

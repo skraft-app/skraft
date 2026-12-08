@@ -4683,6 +4683,29 @@ fn prism_rounds_and_bends_the_part_placed_with_its_grips() {
 }
 
 #[test]
+fn prism_diamond_measured_by_its_radius_once_the_copy_modifier_is_tapped() {
+    use skraft_model::kernel::profile::Side;
+    let mut e = top_editor(Document::new());
+    e.set_tool(ToolKind::Prism);
+    corners(&mut e, &[(0.0, 0.0), (600.0, 0.0), (600.0, 300.0), (0.0, 300.0)]);
+    // The top side's diamond taken, the copy modifier tapped: its radius, not « Inversé ».
+    let diamond = draw_grip(&mut e, DVec3::new(300.0, 300.0, 0.0), PointShape::Diamond);
+    click(&mut e, diamond);
+    key(&mut e, Key::Copy);
+    assert!(e.vcb().is_some_and(|(l, _)| l == "Rayon"), "{:?}", e.vcb());
+    let reversed = |e: &Editor| e.tool_options().into_iter().find(|o| o.key == "reversed").map(|o| o.value);
+    assert_eq!(reversed(&e), Some(OptionValue::Toggle(false)));
+    // 500 typed: the shorter arc of radius 500 on the chord of 600, its sagitta 100.
+    e.input(ToolInput::Vcb("500".into()));
+    key(&mut e, Key::Enter);
+    e.input(ToolInput::Vcb("18".into()));
+    let b = blank_profile(&e, drawn(&e));
+    let k = b.profile.iter().position(|c| c.p.distance(glam::DVec2::new(600.0, 300.0)) < 1e-3).unwrap();
+    let s = Side::new(b.profile[k].p, b.profile[(k + 1) % b.profile.len()].p, b.profile[k].bulge);
+    assert!((s.at(0.5).distance((s.a() + s.b()) / 2.0) - 100.0).abs() < 1e-6, "{b:?}");
+}
+
+#[test]
 fn prism_rounds_a_corner_next_to_a_side_it_bent() {
     use skraft_model::kernel::profile;
     let mut e = top_editor(Document::new());
@@ -5107,6 +5130,23 @@ fn profile_side_bent_by_its_middle_then_moved_keeps_its_sagitta() {
     click(&mut e, mid);
     e.input(ToolInput::Vcb("100r".into()));
     assert!(e.last_notice().contains("trop petit"), "{}", e.last_notice());
+    key(&mut e, Key::Escape);
+    // The copy modifier tapped: the radius measured and typed without `r`, dashed from the
+    // centre; tapped again, the sagitta.
+    let b = blank_profile(&e, id);
+    let mid = Side::new(b.profile[0].p, b.profile[1].p, b.profile[0].bulge).at(0.5).extend(0.0);
+    click(&mut e, mid);
+    key(&mut e, Key::Copy);
+    assert!(e.vcb().is_some_and(|(l, v)| l == "Rayon" && v.starts_with("1000")), "{:?}", e.vcb());
+    e.input(ToolInput::Vcb("2000".into()));
+    let r = 2000f64;
+    assert!((sagitta(&e) - (r - (r * r - chord * chord / 4.0).sqrt())).abs() < 1e-6, "{}", sagitta(&e));
+    let b = blank_profile(&e, id);
+    let mid = Side::new(b.profile[0].p, b.profile[1].p, b.profile[0].bulge).at(0.5).extend(0.0);
+    click(&mut e, mid);
+    assert!(e.vcb().is_some_and(|(l, _)| l == "Rayon"), "kept for the next diamond: {:?}", e.vcb());
+    key(&mut e, Key::Copy);
+    assert!(e.vcb().is_some_and(|(l, _)| l == "Flèche"), "{:?}", e.vcb());
     key(&mut e, Key::Escape);
     // Its middle brought back near the chord: straight again.
     let b = blank_profile(&e, id);

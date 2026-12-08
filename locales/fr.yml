@@ -1627,12 +1627,15 @@ tool:
     name: "Prisme"
     hint:
       fillet: "Cliquer le rayon du congé, ou le taper · trop grand pour les côtés : réduit · sur le coin : vif · Échap : annuler"
-      bend: "Cliquer le bombé du côté, ou taper sa flèche (négative : vers l'autre côté), ou son rayon suivi de r · près de la corde : droit · Échap : annuler"
+      bend: "Cliquer le bombé du côté, ou taper sa flèche (négative : vers l'autre côté), ou son rayon suivi de r · %{copy_key} : taper le rayon · près de la corde : droit · Échap : annuler"
+      # The diamond held, its radius measured and typed (the copy modifier tapped).
+      bend_radius: "Cliquer le bombé du côté, ou taper son rayon (négatif : vers l'autre côté) · %{copy_key} : taper la flèche · près de la corde : droit · Échap : annuler"
       first: "Cliquer le premier point · flèches : plan rouge, vert, bleu · ↓ : plan de la face · %{copy_key} maintenu : centre de la face, + Maj : face entière · %{alt_key} : depuis un coin"
       corners: "Cliquer le point suivant, ou taper une longueur · tirer un rond posé pour arrondir un coin, un losange pour cintrer un côté · clic sur un point posé, double-clic ou Entrée : fermer · flèches : bloquer un axe · Maj : guide · %{copy_key} : inverser · Échap : retirer le dernier point"
     vcb:
       fillet: "Congé"
       bulge: "Flèche"
+      radius: "Rayon"
       length: "Longueur"
       height: "$t(common.height)"
     say:
@@ -1863,7 +1866,9 @@ tool:
       idle: "Cliquer un coin pour le déplacer, un côté pour le décaler, le losange au milieu d'un côté pour le cintrer, la poignée à l'intérieur d'un coin pour son congé · double-clic sur un côté : ajouter un coin · Suppr sur un coin : le retirer, sur un congé : le rendre vif"
       corner: "Cliquer la nouvelle place, ou taper une distance ou un point · Maj maintenue : garder la direction de ses côtés · flèches : bloquer un axe · Échap : annuler"
       side: "Cliquer la nouvelle place du côté, ou taper une distance · les côtés voisins suivent · Échap : annuler"
-      bulge: "Cliquer le bombé du côté, ou taper sa flèche (négative : vers l'autre côté), ou son rayon suivi de r · près de la corde : droit · Échap : annuler"
+      bulge: "Cliquer le bombé du côté, ou taper sa flèche (négative : vers l'autre côté), ou son rayon suivi de r · %{copy_key} : taper le rayon · près de la corde : droit · Échap : annuler"
+      # The diamond held, its radius measured and typed (the copy modifier tapped).
+      bulge_radius: "Cliquer le bombé du côté, ou taper son rayon (négatif : vers l'autre côté) · %{copy_key} : taper la flèche · près de la corde : droit · Échap : annuler"
       radius: "Cliquer le rayon du disque, ou le taper · Échap : annuler"
       fillet: "Cliquer le rayon du congé, ou le taper · trop grand pour les côtés : réduit, gardé pour plus tard · sur le coin : vif · Maj : le dernier rayon · double-clic : le dernier rayon · Échap : annuler"
     vcb:

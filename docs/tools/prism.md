@@ -125,7 +125,11 @@ height.
   by a click (dropped by another) or a drag, it takes the measurements box while held: a
   round's radius (« Congé »); a diamond's sagitta (« Flèche », a straight side bent outwards,
   negative the other way) or its radius with `r` (`40r`, the shorter arc; under half the
-  chord, refused, said). Esc gives the gesture back. The outline made is previewed while a
+  chord, refused, said). A diamond held draws its measure dashed, as a move does: the chord
+  and the sagitta from its middle, or the radius from the arc's centre; the copy modifier
+  tapped turns it (« Flèche » or « Rayon », the radius then typed without `r`), kept for the
+  next diamonds of the tool's session — tapped with no diamond held, it turns « Inversé » as
+  before. Esc gives the gesture back. The outline made is previewed while a
   grip is held. So that a grip never takes a click meant for a corner: a placed corner the
   outline could close on wins, a grip not set yet is taken within 6 px only (a set one 10), and
   the grips show on sides at least 60 px long on screen (a small outline: zoom in). *Why:* the
@@ -195,7 +199,9 @@ radii](../decisions/0076-profiles-as-corners-with-radii.md)):
   and to straight (the chord) within 10 px: a straight side bent, a bent one straightened.
   Typed: its height (sagitta) — on a straight side outwards, negative the other way — or its
   radius followed by `r` (`40r`: the shorter arc of it on the chord; under half the chord,
-  refused, said), a suffix of the box's value (`Vcb::suffixed`), not an option's;
+  refused, said), a suffix of the box's value (`Vcb::suffixed`), not an option's. Its measure
+  is drawn dashed, and the copy modifier tapped turns it between the sagitta and the radius
+  (typed then without `r`), as the Prism's diamond;
 - Delete over a corner takes it away (the outline must stay simple, at least three corners
   or an arc).
 

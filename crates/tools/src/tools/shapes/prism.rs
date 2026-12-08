@@ -20,7 +20,9 @@
 //!   [`DrawGrip::Round`]) and a diamond in each placed side's middle (its sagitta,
 //!   [`DrawGrip::Bend`]), shown when set or near the cursor; taken by a click (dropped by
 //!   another) or a drag, typed while held (a radius; a sagitta, or a radius with `r`), Esc
-//!   giving the gesture back. A corner's own radius wins over the « Fillet » option.
+//!   giving the gesture back. A diamond held draws its measure dashed (the chord and the
+//!   sagitta, or the radius from the centre); the copy modifier tapped then turns it, sagitta
+//!   or radius (typed without `r`), kept for the next diamonds. A corner's own radius wins over the « Fillet » option.
 //! - The copy modifier tapped reverses the way corners are added (before the first instead of
 //!   after the last); Shift tapped adds a guide from the last corner towards the cursor.
 //! - Esc takes away the last corner placed; from the height, back to the corners.
@@ -118,6 +120,9 @@ pub struct PrismTool {
     /// The grip of the outline drawn under the cursor, and the one taken.
     over: Option<DrawGrip>,
     held: Option<Held>,
+    /// A side's bend is measured and typed by its radius (the copy modifier tapped while a
+    /// diamond is held), else by its sagitta.
+    by_radius: bool,
     /// The cursor's last place (pixels): the grips near it show.
     hover_px: Option<DVec2>,
     /// Turning the outline about an axis rather than pulling it (§ module doc).
@@ -971,8 +976,8 @@ impl PrismTool {
         };
         match (held.grip, v) {
             (DrawGrip::Round(i), VcbValue::Lengths(v)) => c.fillets[i] = Some(if v[0].abs() < MIN { 0.0 } else { v[0].abs() }),
-            (DrawGrip::Bend(i), VcbValue::Lengths(v)) => sagitta(&mut c, i, v[0]),
-            (DrawGrip::Bend(i), VcbValue::Suffixed { suffix: 'r', lengths }) => {
+            (DrawGrip::Bend(i), VcbValue::Lengths(v)) if !self.by_radius => sagitta(&mut c, i, v[0]),
+            (DrawGrip::Bend(i), VcbValue::Lengths(lengths) | VcbValue::Suffixed { suffix: 'r', lengths }) => {
                 let (r, l) = (lengths[0].abs(), c.along[i].distance(c.along[i + 1]));
                 if r < l / 2.0 - MIN {
                     self.state = State::Corners(c);
@@ -1077,6 +1082,14 @@ impl PrismTool {
             }
 
             // ---- the corners
+            // The copy modifier tapped on a diamond held: its measure turned, sagitta or radius.
+            (ToolInput::Key { key: Key::Copy, .. }, State::Corners(c))
+                if self.held.as_ref().is_some_and(|h| matches!(h.grip, DrawGrip::Bend(_))) =>
+            {
+                self.by_radius = !self.by_radius;
+                self.state = State::Corners(c);
+                return vec![];
+            }
             (ToolInput::Key { key: Key::Copy, .. }, State::Corners(c)) => {
                 self.state = State::Corners(c);
                 return vec![Command::SetOption { key: REVERSED, value: OptionValue::Toggle(!self.reversed) }];
@@ -1264,6 +1277,27 @@ impl Tool for PrismTool {
                 {
                     d.pen(pen(color, false)).curve(&ring(&f, &profile::rounded(&o), 0.0), true);
                 }
+                // A diamond held: its measure dashed, the chord and the sagitta, or the radius
+                // from the centre.
+                if let Some(DrawGrip::Bend(i)) = self.held.as_ref().map(|h| h.grip) {
+                    let (a, b) = (c.along[i], c.along[i + 1]);
+                    let dim = Pen::dimension(INK);
+                    match c.mids[i] {
+                        Some(top) if self.by_radius => {
+                            if let profile::Side::Arc { c: centre, .. } = side_in(&f, a, Some(top), b) {
+                                let centre = at3(&f, centre);
+                                d.pen(dim).line(centre, top).length_always(centre, top, INK, Some(0));
+                            }
+                        }
+                        top => {
+                            let mid = (a + b) / 2.0;
+                            d.pen(dim).line(a, b);
+                            if let Some(top) = top {
+                                d.pen(dim).line(mid, top).length_always(mid, top, INK, Some(0));
+                            }
+                        }
+                    }
+                }
                 // The grips of the part placed: set, under the cursor, held, or near it.
                 for (g, at, set) in self.grips(cx, c) {
                     let hot = self.over == Some(g) || self.held.as_ref().is_some_and(|h| h.grip == g);
@@ -1394,7 +1428,8 @@ impl Tool for PrismTool {
             State::First => t!("tool.prism.hint.first", copy_key = copy_key(), alt_key = alt_key()),
             State::Corners(_) => match self.held.as_ref().map(|h| h.grip) {
                 Some(DrawGrip::Round(_)) => t!("tool.prism.hint.fillet"),
-                Some(DrawGrip::Bend(_)) => t!("tool.prism.hint.bend"),
+                Some(DrawGrip::Bend(_)) if self.by_radius => t!("tool.prism.hint.bend_radius", copy_key = copy_key()),
+                Some(DrawGrip::Bend(_)) => t!("tool.prism.hint.bend", copy_key = copy_key()),
                 None => t!("tool.prism.hint.corners", copy_key = copy_key()),
             },
             State::Height { .. } => t!("tool.shape.hint.height", copy_key = copy_key()),
@@ -1413,7 +1448,16 @@ impl Tool for PrismTool {
             State::Corners(c) if let Some(h) = &self.held => match h.grip {
                 DrawGrip::Round(i) => Some(Vcb::new(t!("tool.prism.vcb.fillet"), VcbKind::Lengths(vec![c.fillets[i].unwrap_or(h.option)]))),
                 DrawGrip::Bend(i) => {
-                    let mid = (c.along[i] + c.along[i + 1]) / 2.0;
+                    let (a, b) = (c.along[i], c.along[i + 1]);
+                    if self.by_radius {
+                        let f = c.frame();
+                        let r = match side_in(&f, a, c.mids[i], b) {
+                            profile::Side::Arc { r, .. } => r,
+                            profile::Side::Line { .. } => 0.0,
+                        };
+                        return Some(Vcb::new(t!("tool.prism.vcb.radius"), VcbKind::Lengths(vec![r])).suffixed(&['r']));
+                    }
+                    let mid = (a + b) / 2.0;
                     let h = c.mids[i].map_or(0.0, |m| m.distance(mid));
                     Some(Vcb::new(t!("tool.prism.vcb.bulge"), VcbKind::Lengths(vec![h])).suffixed(&['r']))
                 }

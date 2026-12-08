@@ -6,7 +6,8 @@
 - Amends [0019](0019-profile-edits-keep-shape-without-solver.md) (chains of tangent arcs kept,
   a corner moving alone by default, no « Libre » toggle)
 - Amended 2026-12-08: a fillet next to a bent side is made (point 5); Shift, not the copy
-  modifier, keeps a corner's sides (point 3)
+  modifier, keeps a corner's sides, and the copy modifier tapped turns a diamond's measure
+  (point 3)
 
 ## Context
 
@@ -66,13 +67,16 @@ edited.
      neighbours prolonged (`side_moved`); a bent side keeps its sagitta;
    - the **diamond** in a side's middle bends it (its sagitta; shown on a straight side under
      the cursor, always on a bent one); brought back within 6 px of the chord, the side is
-     straight again;
+     straight again; its measure drawn dashed (the chord and the sagitta, or the radius from
+     the centre), the copy modifier tapped turning it between the two (added 2026-12-08, the
+     Prism's diamond alike);
    - the **round** grip of a corner sets its radius (unchanged), past the room left the radius
      asked is kept and drawn reduced (in the « pick » colour, « R 33 · demandé 40 »);
    - a **double-click on a straight side** inserts a corner there;
    - typed on a round grip: `12` the radius, `3f` the sagitta (R = f / (1 − cos(φ/2)));
      on a diamond: `5` the sagitta, `40r` the radius (the shorter arc), `-5` bends the other
-     way. A typed radius too big for the room is taken, reduced as dragged.
+     way; the radius measured, `40` the radius. A typed radius too big for the room is
+     taken, reduced as dragged.
    The option « Libre » and the copy modifier tapped for it are removed.
 4. **The Prism draws lines only; the outline is curved with the Profile tool's grips, while it
    is drawn.** Drawing an outline is placing the corners of its polygon: a click places a

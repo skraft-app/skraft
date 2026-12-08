@@ -36,7 +36,9 @@ Chaque poignée a un seul geste. Elle se prend d'un clic et se pose d'un autre, 
 - **Un côté**, pris n'importe où le long de lui, se décale parallèlement à lui-même ; ses voisins
   s'allongent ou raccourcissent. Un côté cintré garde son bombé.
 - **Le losange** au milieu d'un côté règle son bombé : le côté passe par le pointeur. Ramené sur
-  le côté, il le redresse ; il s'accroche aussi au demi-cercle.
+  le côté, il le redresse ; il s'accroche aussi au demi-cercle. Sa mesure s'affiche en
+  pointillés : la corde et la flèche, ou le rayon depuis le centre de l'arc. La touche de copie,
+  appui bref, passe de l'une à l'autre.
 - **Le rond** à l'intérieur d'un coin règle son congé. Ramené sur le coin, il le rend vif.
 - **Un double-clic sur un côté droit** y ajoute un coin.
 - **Suppr** sur un coin le retire ; sur un rond, rend le coin vif.
@@ -53,7 +55,9 @@ applique ([Taper des valeurs](values.md)).
 - **Un coin ou un côté** (« Distance ») : la distance du déplacement, dans la direction de la
   souris ; pour un coin, aussi un point, `[300;0;0]` ou `<0;20;0>`.
 - **Un côté cintré** (« Flèche ») : la hauteur de son bombé, `30`, vers l'extérieur pour un côté
-  droit (négative : de l'autre côté) ; ou son rayon suivi de `r`, `250r`.
+  droit (négative : de l'autre côté) ; ou son rayon suivi de `r`, `250r`. Mesuré par son rayon
+  (« Rayon », après un appui bref sur la touche de copie) : le rayon tout court, `250`. Ce
+  choix reste pour les losanges suivants.
 - **Un congé** (« Congé ») : son rayon, `40`.
 - **Un disque** (« Rayon ») : le profil d'un cylindre n'a qu'une poignée, son rayon.
 
@@ -67,6 +71,7 @@ Sur Mac, la touche de copie est Option ; ailleurs, Ctrl.
 | Coin | → ← ↑ | Bloquer le déplacement sur l'axe rouge, vert ou bleu |
 | Coin | Suppr | Retirer le coin |
 | Côté droit | double-clic | Ajouter un coin |
+| Losange | Option, appui bref | Mesurer et taper la flèche ou le rayon |
 | Rond | Maj maintenue, double-clic | Reprendre le dernier rayon de congé |
 | Rond | Suppr | Rendre le coin vif |
 | Toutes | Échap | Annuler le geste en cours ; sans geste, refermer le profil |

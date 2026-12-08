@@ -38,7 +38,9 @@ troisième point, quand le pointeur s'en approche :
   sur le côté le redresse.
 
 Une poignée se prend d'un clic et se pose d'un autre, ou se tire. Tant qu'on la tient, sa valeur
-se tape. Échap la lâche sans rien changer, et le tracé reprend où il en était.
+se tape. Échap la lâche sans rien changer, et le tracé reprend où il en était. Un losange tenu
+montre sa mesure en pointillés : la corde et la flèche, ou le rayon depuis le centre de l'arc ;
+la touche de copie, appui bref, passe de l'une à l'autre.
 
 Pour une moulure en doucine, une courbe en S : tracer le zigzag de ses tangentes, puis arrondir
 ses deux coins. Les deux arrondis restent tangents l'un à l'autre ; trop grands pour le côté qui
@@ -63,7 +65,8 @@ Les valeurs s'écrivent dans les « Mesures », sans cliquer nulle part, et Entr
   point. Ou un point : `[300;0;0]` dans les axes, `<0;60;0>` depuis le dernier point.
 - **Un congé**, son rond tenu (« Congé ») : son rayon, `40`.
 - **Un côté cintré**, son losange tenu (« Flèche ») : la hauteur de son bombé, `5`, vers
-  l'extérieur (négative : vers l'intérieur) ; ou son rayon suivi de `r`, `40r`.
+  l'extérieur (négative : vers l'intérieur) ; ou son rayon suivi de `r`, `40r`. Mesuré par son
+  rayon (« Rayon », après un appui bref sur la touche de copie) : le rayon tout court, `40`.
 - **L'épaisseur** (« Hauteur ») : `18`.
 - **Le décalage** et **le congé**, à tout moment : `3x`, `5r`.
 - **Depuis un coin** : les distances du premier point au coin, `20` ou `20;30`.
@@ -106,9 +109,10 @@ Sur Mac, la touche de copie est Option et l'autre touche Cmd ; ailleurs, Ctrl et
 | Points | → ← ↑ | Bloquer le côté sur l'axe rouge, vert ou bleu ; ↓ le libère |
 | Points | Maj maintenue | Garder la direction proposée |
 | Points | Maj, appui bref | Poser un guide du dernier point vers le pointeur |
-| Points | Option | Basculer « Inversé » |
+| Points | Option | Basculer « Inversé » (sans losange tenu) |
 | Points | clic ou glisser sur un rond | Arrondir le coin |
 | Points | clic ou glisser sur un losange | Cintrer le côté |
+| Losange tenu | Option, appui bref | Mesurer et taper la flèche ou le rayon |
 | Points | double-clic, ou Entrée sans valeur | Fermer le contour |
 | Points | Échap | Lâcher la poignée tenue, sinon retirer le dernier point |
 | Hauteur | Maj maintenue, double-clic | Reprendre la dernière épaisseur |

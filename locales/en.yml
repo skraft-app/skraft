@@ -1480,12 +1480,14 @@ tool:
     name: "Prism"
     hint:
       fillet: "Click the fillet's radius, or type it · too large for the sides: reduced · on the corner: sharp · Esc: cancel"
-      bend: "Click the side's bulge, or type its height (negative: the other way), or its radius followed by r · near the chord: straight · Esc: cancel"
+      bend: "Click the side's bulge, or type its height (negative: the other way), or its radius followed by r · %{copy_key}: type the radius · near the chord: straight · Esc: cancel"
+      bend_radius: "Click the side's bulge, or type its radius (negative: the other way) · %{copy_key}: type the height · near the chord: straight · Esc: cancel"
       first: "Click the first point · arrows: red, green, blue plane · ↓: the face's plane · hold %{copy_key}: the face's center, + Shift: whole face · %{alt_key}: from a corner"
       corners: "Click the next point, or type a length · drag a round placed to round a corner, a diamond to bend a side · click a point placed, double-click or Enter: close · arrows: lock an axis · Shift: guide · %{copy_key}: reverse · Esc: remove the last point"
     vcb:
       fillet: "Fillet"
       bulge: "Bulge"
+      radius: "Radius"
       length: "Length"
       height: "$t(common.height)"
     say:
@@ -1706,7 +1708,8 @@ tool:
       idle: "Click a corner to move it, a side to offset it, the diamond in a side's middle to bend it, the grip inside a corner for its fillet · double-click on a side: add a corner · Delete on a corner: remove it, on a fillet: make it sharp"
       corner: "Click the new place, or type a distance or a point · Shift held: keep its sides' direction · arrows: lock an axis · Esc: cancel"
       side: "Click the side's new place, or type a distance · the neighboring sides follow · Esc: cancel"
-      bulge: "Click the side's bulge, or type its height (negative: the other way), or its radius followed by r · near the chord: straight · Esc: cancel"
+      bulge: "Click the side's bulge, or type its height (negative: the other way), or its radius followed by r · %{copy_key}: type the radius · near the chord: straight · Esc: cancel"
+      bulge_radius: "Click the side's bulge, or type its radius (negative: the other way) · %{copy_key}: type the height · near the chord: straight · Esc: cancel"
       radius: "Click the disk's radius, or type it · Esc: cancel"
       fillet: "Click the fillet's radius, or type it · too large for the sides: reduced, kept for later · on the corner: sharp · Shift: the last radius · double-click: the last radius · Esc: cancel"
     vcb:

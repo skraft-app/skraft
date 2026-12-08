@@ -72,9 +72,10 @@ Sur Mac, la touche de copie est Option ; ailleurs, Ctrl.
 | Points | → ← ↑ | Bloquer le côté sur l'axe rouge, vert ou bleu ; ↓ le libère |
 | Points | Maj maintenue | Garder la direction proposée |
 | Points | Maj, appui bref | Poser un guide du dernier point vers le pointeur |
-| Points | Option | Basculer « Inversé » |
+| Points | Option | Basculer « Inversé » (sans losange tenu) |
 | Points | clic ou glisser sur un rond | Arrondir le coin |
 | Points | clic ou glisser sur un losange | Cintrer le côté |
+| Losange tenu | Option, appui bref | Mesurer et taper la flèche ou le rayon |
 | Points | double-clic, ou Entrée sans valeur | Fermer le profil : la pièce est faite |
 | Points | Échap | Lâcher la poignée tenue, sinon retirer le dernier point |
 
