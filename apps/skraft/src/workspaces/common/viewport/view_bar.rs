@@ -305,6 +305,7 @@ fn more(ui: &mut egui::Ui, side: Dock, pinned: &[&'static str], views: &[Command
                         checked: None,
                         pinned: pinned.contains(&id),
                         runs: false,
+                        separated: false,
                     });
                 }
                 views.iter().find(|v| v.id == id).map(|c| PinItem::command(c, pinned.contains(&id)))

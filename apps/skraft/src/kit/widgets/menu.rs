@@ -165,6 +165,8 @@ pub(crate) struct PinItem<'a> {
     pub(crate) pinned: bool,
     /// A click on the row runs it (not a row whose menu is its button's).
     pub(crate) runs: bool,
+    /// It starts a section: a line above it.
+    pub(crate) separated: bool,
 }
 
 impl<'a> PinItem<'a> {
@@ -179,6 +181,7 @@ impl<'a> PinItem<'a> {
             checked: c.checked,
             pinned,
             runs: true,
+            separated: false,
         }
     }
 }
@@ -224,6 +227,9 @@ pub(crate) fn pin_menu<'a>(response: &egui::Response, menu: &PinMenu, items: imp
 pub(crate) fn pin_list(ui: &mut egui::Ui, items: &[PinItem], checks: bool, texts: &PinTexts) -> Option<PinEvent> {
     let mut event = None;
     for item in items {
+        if item.separated {
+            ui.separator();
+        }
         let (run, pin) = pin_row(ui, item, checks, texts);
         if run.clicked() && item.runs {
             event = Some(PinEvent::Run(item.id));

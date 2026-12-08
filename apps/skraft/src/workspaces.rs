@@ -117,7 +117,8 @@ pub const WORKSPACES: &[Workspace] = &[
                         || t!("ribbon.group.handle"),
                         &["tool.move", "tool.rotate", "tool.flip", "tool.copy_line", "tool.copy_grid", "tool.distribute"],
                         &["tool.move", "tool.rotate", "tool.flip", "tool.copy_line", "tool.copy_grid", "tool.distribute"],
-                    ),
+                    )
+                    .breaks(&["tool.copy_line"]),
                     group(
                         "reshape",
                         || t!("ribbon.group.reshape"),
@@ -141,7 +142,8 @@ pub const WORKSPACES: &[Workspace] = &[
                             "tool.difference",
                             "tool.intersection",
                         ],
-                    ),
+                    )
+                    .breaks(&["tool.round", "tool.union"]),
                     group("appearance", || t!("ribbon.group.appearance"), &["tool.paint", "tool.sample"], &["tool.paint", "tool.sample"]),
                 ],
             },
@@ -159,9 +161,12 @@ pub const WORKSPACES: &[Workspace] = &[
                 id: "inspect",
                 label: || t!("ribbon.tab.inspect"),
                 groups: &[
-                    group("measure", || t!("ribbon.group.measure"), &["tool.measure", "edit.delete_guides"], &["tool.measure"]),
-                    group("section", || t!("ribbon.group.section"), &["tool.section", "view.section_clear"], &["tool.section"]),
-                    group("view", || t!("ribbon.group.view"), VIEWS_AND_CAPTURE, &["view.zoom_extents", "tool.capture"]),
+                    group("measure", || t!("ribbon.group.measure"), &["tool.measure", "edit.delete_guides"], &["tool.measure"])
+                        .breaks(&["edit.delete_guides"]),
+                    group("section", || t!("ribbon.group.section"), &["tool.section", "view.section_clear"], &["tool.section"])
+                        .breaks(&["view.section_clear"]),
+                    group("view", || t!("ribbon.group.view"), VIEWS_AND_CAPTURE, &["view.zoom_extents", "tool.capture"])
+                        .breaks(&["view.top", "tool.capture"]),
                 ],
             },
         ],
@@ -180,7 +185,7 @@ pub const WORKSPACES: &[Workspace] = &[
         tabs: &[Tab {
             id: "list",
             label: || t!("ribbon.tab.list"),
-            groups: &[group("view", || t!("ribbon.group.view"), STANDARD_VIEWS, &["view.zoom_extents"])],
+            groups: &[group("view", || t!("ribbon.group.view"), STANDARD_VIEWS, &["view.zoom_extents"]).breaks(&["view.top"])],
         }],
     },
     Workspace {
