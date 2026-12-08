@@ -5,7 +5,8 @@
 - Design: [Prism tool and profiled blanks](../tools/prism.md)
 - Amends [0019](0019-profile-edits-keep-shape-without-solver.md) (chains of tangent arcs kept,
   a corner moving alone by default, no « Libre » toggle)
-- Amended 2026-12-08: a fillet next to a bent side is made (point 5)
+- Amended 2026-12-08: a fillet next to a bent side is made (point 5); Shift, not the copy
+  modifier, keeps a corner's sides (point 3)
 
 ## Context
 
@@ -57,8 +58,10 @@ edited.
    0019's rule) and whole discs stay as they are.
 3. **The Profile tool edits the corners, one gesture per grip, no « Libre »**:
    - a corner (square, on the sharp corner, a fillet's too) moves **alone**, its sides
-     following; the copy modifier **held** during the gesture keeps its two sides' directions
-     (today's default, `corner_moved`), said at the cursor;
+     following; Shift **held** during the gesture keeps its two sides' directions (today's
+     default, `corner_moved`), said at the cursor (amended 2026-12-08: first the copy
+     modifier; Shift reads as a constraint, and the copy modifier stays the gesture's variant,
+     below), Shift then holding no inferred line on a corner;
    - a **side**, taken anywhere along it (straight or bent), moves parallel to itself, its
      neighbours prolonged (`side_moved`); a bent side keeps its sagitta;
    - the **diamond** in a side's middle bends it (its sagitta; shown on a straight side under
@@ -70,7 +73,7 @@ edited.
    - typed on a round grip: `12` the radius, `3f` the sagitta (R = f / (1 − cos(φ/2)));
      on a diamond: `5` the sagitta, `40r` the radius (the shorter arc), `-5` bends the other
      way. A typed radius too big for the room is taken, reduced as dragged.
-   The option « Libre » and the copy modifier tapped are removed.
+   The option « Libre » and the copy modifier tapped for it are removed.
 4. **The Prism draws lines only; the outline is curved with the Profile tool's grips, while it
    is drawn.** Drawing an outline is placing the corners of its polygon: a click places a
    corner, always. The option « Tracé » goes, with its three modes, Tab, and the drag from the
@@ -128,8 +131,8 @@ edited.
 - **Recognition widens**: an outline taken whole from a face (Shift with the copy modifier)
   or a profile set keeps its tangent chains as corners with radii; its corners lie off the
   outline, where tangents meet (squares in the void, as a fillet's today).
-- **Gestures change**: a corner moves alone; resizing a rectangle by a corner needs the held
-  modifier. On a touch screen, with no key, that modifier needs a held on-screen button
+- **Gestures change**: a corner moves alone; resizing a rectangle by a corner needs Shift
+  held. On a touch screen, with no key, that modifier needs a held on-screen button
   ([Touch](../ui/touch.md)).
 - **Measurements box**: `f` becomes a value suffix of the Profile tool (sagitta); the box gets
   value suffixes beside the option suffixes it has (`5x`, `5r`). `f` is no length unit (`ft`

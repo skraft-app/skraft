@@ -4812,12 +4812,12 @@ fn profile_fillets_follow_a_moved_corner() {
     e.enter(id);
     e.set_tool(ToolKind::Profile);
     // The rounded corner's grip is the sharp corner, off the outline, its sides dashed to it.
-    // Moved, its sides kept (the copy modifier held), the board stays a rectangle with its
-    // four fillets: 200 × 50.
-    e.set_copy(true);
+    // Moved, its sides kept (Shift held), the board stays a rectangle with its four fillets:
+    // 200 × 50.
+    e.set_shift(true);
     click(&mut e, DVec3::new(100.0, 50.0, 18.0));
     click(&mut e, DVec3::new(200.0, 50.0, 18.0));
-    e.set_copy(false);
+    e.set_shift(false);
     let b = blank_profile(&e, id);
     assert!(b.profile.iter().all(|c| c.fillet == 10.0), "{b:?}");
     assert!(b.profile.iter().any(|c| c.p.distance(glam::DVec2::new(200.0, 50.0)) < 1e-3), "{b:?}");
@@ -4893,14 +4893,14 @@ fn profile_corner_alone_side_along_it_corner_by_double_click() {
 }
 
 #[test]
-fn profile_corner_keeps_its_sides_directions_while_the_copy_modifier_is_held() {
+fn profile_corner_keeps_its_sides_directions_while_shift_is_held() {
     let (mut e, id) = board_profile_editor();
     let has = |e: &Editor, x: f64, y: f64| blank_profile(e, id).profile.iter().any(|c| c.p.distance(glam::DVec2::new(x, y)) < 1e-3);
     // Held: the far corner dragged down and right, its sides translated, still a rectangle.
-    e.set_copy(true);
+    e.set_shift(true);
     click(&mut e, DVec3::new(600.0, 300.0, 0.0));
     click(&mut e, DVec3::new(650.0, 200.0, 0.0));
-    e.set_copy(false);
+    e.set_shift(false);
     let (lo, hi) = bounds_of(&e, &EntityPath::root(id));
     assert!(close(lo, DVec3::ZERO) && close(hi, DVec3::new(650.0, 200.0, 18.0)), "{lo} {hi}");
     let (_, part, _) = e.document().resolve_part(&EntityPath::root(id)).unwrap();
@@ -4909,10 +4909,10 @@ fn profile_corner_keeps_its_sides_directions_while_the_copy_modifier_is_held() {
     click(&mut e, DVec3::new(650.0, 200.0, 0.0));
     e.input(ToolInput::Hover { px: px(&e, DVec3::new(700.0, 250.0, 0.0)) });
     assert!(e.preview().tip.is_none());
-    e.set_copy(true);
+    e.set_shift(true);
     assert!(e.preview().tip.is_some_and(|t| t.contains("gardés")));
     click(&mut e, DVec3::new(700.0, 250.0, 0.0));
-    e.set_copy(false);
+    e.set_shift(false);
     let (_, hi) = bounds_of(&e, &EntityPath::root(id));
     assert!(close(hi, DVec3::new(700.0, 250.0, 18.0)), "{hi}");
     // Not held: the corner alone, its neighbours left in place.

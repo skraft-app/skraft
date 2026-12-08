@@ -1861,7 +1861,7 @@ tool:
     name: "Profil"
     hint:
       idle: "Cliquer un coin pour le déplacer, un côté pour le décaler, le losange au milieu d'un côté pour le cintrer, la poignée à l'intérieur d'un coin pour son congé · double-clic sur un côté : ajouter un coin · Suppr sur un coin : le retirer, sur un congé : le rendre vif"
-      corner: "Cliquer la nouvelle place, ou taper une distance ou un point · %{copy_key} maintenu : garder la direction de ses côtés · flèches : bloquer un axe · Échap : annuler"
+      corner: "Cliquer la nouvelle place, ou taper une distance ou un point · Maj maintenue : garder la direction de ses côtés · flèches : bloquer un axe · Échap : annuler"
       side: "Cliquer la nouvelle place du côté, ou taper une distance · les côtés voisins suivent · Échap : annuler"
       bulge: "Cliquer le bombé du côté, ou taper sa flèche (négative : vers l'autre côté), ou son rayon suivi de r · près de la corde : droit · Échap : annuler"
       radius: "Cliquer le rayon du disque, ou le taper · Échap : annuler"
@@ -1875,7 +1875,7 @@ tool:
       crossed: "Le contour se croiserait, ou n'aurait plus d'aire : non appliqué"
       no_fillet: "Ce coin ne peut pas être arrondi : ses côtés s'y suivent déjà sans angle"
       radius_too_small: "Rayon trop petit pour ce côté : au moins %{min}"
-    # The copy modifier held while a corner moves: its sides keep their direction (docs/tools/prism.md).
+    # Shift held while a corner moves: its sides keep their direction (docs/tools/prism.md).
     kept: "Côtés gardés"
   stretch:
     name: "Étirer"

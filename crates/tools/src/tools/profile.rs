@@ -11,10 +11,10 @@
 //! One gesture per grip, no free mode (docs/decisions/0076-profiles-as-corners-with-radii.md):
 //!
 //! - A corner (a square) follows the cursor alone, its sides pivoting, inferred with the lines
-//!   through where it was and brought onto the cap's plane. The copy modifier held (pressed or
-//!   released during the gesture) keeps its two sides' directions instead: translated through
-//!   it, the corners beyond sliding along their sides (a rectangle stays one). Typed: a
-//!   distance along the move, or a point.
+//!   through where it was and brought onto the cap's plane. Shift held (pressed or released
+//!   during the gesture) keeps its two sides' directions instead: translated through it, the
+//!   corners beyond sliding along their sides (a rectangle stays one); Shift then holds no
+//!   inferred line. Typed: a distance along the move, or a point.
 //! - A side, taken anywhere along it (straight or bent), moves across itself, its neighbours
 //!   extended; a bent side keeps its sagitta. A double-click on a straight side inserts a
 //!   corner there.
@@ -82,7 +82,7 @@ enum Grip {
 pub struct ProfileTool {
     state: State,
     snap: Option<Inference>,
-    /// The copy modifier held: a corner moved keeps its sides' directions.
+    /// Shift held: a corner moved keeps its sides' directions.
     keep: bool,
     /// How far inside a sharp corner its fillet grip shows (axes, [`FILLET_INSET_PX`]).
     inset: f64,
@@ -271,7 +271,7 @@ impl ProfileTool {
         }
     }
 
-    /// The corner moved alone, if the gesture moves one (a corner, the copy modifier not held).
+    /// The corner moved alone, if the gesture moves one (a corner, Shift not held).
     fn lone(&self, grip: Grip) -> Option<usize> {
         match grip {
             Grip::Corner(i) if !self.keep => Some(i),
@@ -280,7 +280,7 @@ impl ProfileTool {
     }
 
     /// `base` with the grip `grip` brought to `q` (axes, on the cap): a corner alone or with its
-    /// sides keeping their direction (the copy modifier held), a side across itself from `from`.
+    /// sides keeping their direction (Shift held), a side across itself from `from`.
     fn placed(&self, grip: Grip, from: DVec3, base: &BodyProfile, q: DVec2) -> Option<BodyProfile> {
         if !base.is_turned() {
             return self.placed_anywhere(grip, from, base, q);
@@ -430,7 +430,9 @@ impl ProfileTool {
         match grip {
             Grip::Corner(_) | Grip::Side(_) | Grip::Radius => {
                 let plane = (cx.to_world(DVec3::new(0.0, 0.0, z)), cx.axis(2));
-                let inf = cx.infer_from(px, |_| true, Some(plane), cx.to_world(from), cx.lock())?;
+                // A corner: Shift keeps its sides, it holds no inferred line.
+                let lock = if matches!(grip, Grip::Corner(_)) { Cx { shift_lock: None, ..cx.clone() }.lock() } else { cx.lock() };
+                let inf = cx.infer_from(px, |_| true, Some(plane), cx.to_world(from), lock)?;
                 let q = cx.to_axes(inf.point).truncate();
                 Some((self.placed(grip, from, base, q)?, Some(inf)))
             }
@@ -535,7 +537,7 @@ impl ProfileTool {
     fn input_in(&mut self, input: &ToolInput, cx: &Cx<'_>, b: BodyProfile) -> Vec<Command> {
         self.inset = inset(cx, &b);
         // Held or not, read at every input: the editor hovers again when it changes.
-        self.keep = cx.copy_down;
+        self.keep = cx.shift_down;
         match (input, self.state.clone()) {
             (ToolInput::Hover { px }, State::Idle | State::Over(_)) => {
                 self.state = self.grip_under(cx, &b, *px).map_or(State::Idle, |(g, _)| State::Over(g));

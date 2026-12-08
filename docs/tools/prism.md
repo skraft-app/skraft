@@ -183,10 +183,11 @@ gesture per grip, no free mode ([A profile is drawn and edited as corners with
 radii](../decisions/0076-profiles-as-corners-with-radii.md)):
 
 - a corner follows the cursor alone, its sides pivoting, inferred with the lines through where
-  it was and brought onto the cap's plane; the copy modifier **held** (pressed or released
-  during the gesture: the editor hovers again) keeps its two sides' directions instead
-  ([Sides keep their direction](#sides-keep-their-direction)), the cursor carrying « Côtés
-  gardés ». Typed: a distance along the move, or a point;
+  it was and brought onto the cap's plane; Shift **held** (pressed or released during the
+  gesture: the editor hovers again) keeps its two sides' directions instead ([Sides keep
+  their direction](#sides-keep-their-direction)), the cursor carrying « Côtés gardés »; on a
+  corner, Shift then holds no inferred line (on a side it does, as elsewhere). Typed: a
+  distance along the move, or a point;
 - a side, taken anywhere along it, straight or bent, moves across itself, its neighbours
   extended; a bent side moves whole, its sagitta kept. A double-click on a straight side
   inserts a corner where it was clicked;
@@ -252,7 +253,7 @@ Decision record: [A profile is drawn and edited as corners with radii](../decisi
 
 ### Sides keep their direction
 
-The grip of a corner, the copy modifier held, moves the two sides meeting there parallel to themselves, through the
+The grip of a corner, Shift held, moves the two sides meeting there parallel to themselves, through the
 cursor's point, and the neighbouring corners slide along the sides beyond (a rectangle stays a
 rectangle, a trapezoid keeps its angles; 2 degrees of freedom: inferred on the cap's plane, typed
 as a distance along the move or a point). When that would move every corner (a triangle: a mere

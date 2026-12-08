@@ -30,9 +30,9 @@ Ici, une tablette de 400 sur 150, de 18 d'épaisseur, vue de dessus.
 Chaque poignée a un seul geste. Elle se prend d'un clic et se pose d'un autre, ou se tire ;
 Échap annule le geste en cours. Chaque geste s'annule ensuite d'un coup.
 
-- **Un coin** (carré) se déplace seul : ses deux côtés pivotent pour le suivre. Avec la touche
-  de copie maintenue, ses deux côtés gardent leur direction et se décalent avec lui : un
-  rectangle reste un rectangle. Le pointeur l'indique : « Côtés gardés ».
+- **Un coin** (carré) se déplace seul : ses deux côtés pivotent pour le suivre. Avec Maj
+  maintenue, ses deux côtés gardent leur direction et se décalent avec lui : un rectangle reste
+  un rectangle. Le pointeur l'indique : « Côtés gardés ».
 - **Un côté**, pris n'importe où le long de lui, se décale parallèlement à lui-même ; ses voisins
   s'allongent ou raccourcissent. Un côté cintré garde son bombé.
 - **Le losange** au milieu d'un côté règle son bombé : le côté passe par le pointeur. Ramené sur
@@ -63,7 +63,7 @@ Sur Mac, la touche de copie est Option ; ailleurs, Ctrl.
 
 | Poignée | Touche | Effet |
 |---|---|---|
-| Coin | Option maintenue | Garder la direction de ses côtés |
+| Coin | Maj maintenue | Garder la direction de ses côtés |
 | Coin | → ← ↑ | Bloquer le déplacement sur l'axe rouge, vert ou bleu |
 | Coin | Suppr | Retirer le coin |
 | Côté droit | double-clic | Ajouter un coin |

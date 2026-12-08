@@ -1704,7 +1704,7 @@ tool:
     name: "Profile"
     hint:
       idle: "Click a corner to move it, a side to offset it, the diamond in a side's middle to bend it, the grip inside a corner for its fillet · double-click on a side: add a corner · Delete on a corner: remove it, on a fillet: make it sharp"
-      corner: "Click the new place, or type a distance or a point · %{copy_key} held: keep its sides' direction · arrows: lock an axis · Esc: cancel"
+      corner: "Click the new place, or type a distance or a point · Shift held: keep its sides' direction · arrows: lock an axis · Esc: cancel"
       side: "Click the side's new place, or type a distance · the neighboring sides follow · Esc: cancel"
       bulge: "Click the side's bulge, or type its height (negative: the other way), or its radius followed by r · near the chord: straight · Esc: cancel"
       radius: "Click the disk's radius, or type it · Esc: cancel"
