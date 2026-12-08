@@ -76,8 +76,10 @@ impl LinesJob {
             let exact = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 skraft_kernel::drawing::part_lines(solid, place, l.right, l.up, l.forward)
             }));
-            if let Ok(Ok((visible, hidden))) = exact {
-                return ViewLines { visible, hidden };
+            if let Ok(Ok((visible, hidden, edges))) = exact {
+                // The part alone: the first of the view's.
+                let sources = edges.into_iter().map(|e| e.map(|e| (0, e))).collect();
+                return ViewLines { visible, hidden, sources };
             }
         }
         skraft_tools::hidden_lines::hidden_lines(&self.meshes, &self.look)

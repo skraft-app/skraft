@@ -23,6 +23,9 @@ use skraft_model::FastMap;
 pub struct ViewLines {
     pub visible: Vec<Vec<DVec2>>,
     pub hidden: Vec<Vec<DVec2>>,
+    /// Per visible polyline, the B-rep edge it draws — its part (an index into the parts drawn)
+    /// and the edge's index in the part's record —; none for a silhouette.
+    pub sources: Vec<Option<(u32, u32)>>,
 }
 
 impl ViewLines {
@@ -33,9 +36,10 @@ impl ViewLines {
 
     /// What of them lies within `lo`–`hi`.
     pub fn clipped(&self, lo: DVec2, hi: DVec2) -> ViewLines {
+        // Each piece with the index of the line it comes from.
         let cut = |lines: &[Vec<DVec2>]| {
-            let mut out: Vec<Vec<DVec2>> = Vec::new();
-            for line in lines {
+            let mut out: Vec<(usize, Vec<DVec2>)> = Vec::new();
+            for (k, line) in lines.iter().enumerate() {
                 let mut open: Option<Vec<DVec2>> = None;
                 for w in line.windows(2) {
                     let (a, d) = (w[0], w[1] - w[0]);
@@ -53,26 +57,29 @@ impl ViewLines {
                         }
                     }
                     if !inside || from >= to {
-                        out.extend(open.take());
+                        out.extend(open.take().map(|l| (k, l)));
                         continue;
                     }
                     let (p, q) = (a + d * from, a + d * to);
                     match &mut open {
                         Some(l) if from == 0.0 => l.push(q),
                         _ => {
-                            out.extend(open.take());
+                            out.extend(open.take().map(|l| (k, l)));
                             open = Some(vec![p, q]);
                         }
                     }
                     if to < 1.0 {
-                        out.extend(open.take());
+                        out.extend(open.take().map(|l| (k, l)));
                     }
                 }
-                out.extend(open);
+                out.extend(open.map(|l| (k, l)));
             }
             out
         };
-        ViewLines { visible: cut(&self.visible), hidden: cut(&self.hidden) }
+        let visible = cut(&self.visible);
+        let sources = visible.iter().map(|(k, _)| self.sources.get(*k).copied().flatten()).collect();
+        let strip = |v: Vec<(usize, Vec<DVec2>)>| v.into_iter().map(|(_, l)| l).collect();
+        ViewLines { visible: strip(visible), hidden: strip(cut(&self.hidden)), sources }
     }
 
     /// The segments' count.
@@ -253,9 +260,11 @@ pub fn hidden_lines(parts: &[(Arc<Mesh>, DAffine3)], look: &Look) -> ViewLines {
     let mut occ = Vec::new();
     let mut segs = Vec::new();
     let mut chain = 0u32;
+    // Per chain, the edge it draws (part, edge in its record); none for a silhouette.
+    let mut drawn: Vec<Option<(u32, u32)>> = Vec::new();
     let (mut lo, mut hi) = (DVec2::splat(f64::MAX), DVec2::splat(f64::MIN));
     let mut inner: FastMap<*const Mesh, Vec<(u32, u32, u32, u32)>> = FastMap::default();
-    for (mesh, place) in parts {
+    for (pi, (mesh, place)) in parts.iter().enumerate() {
         let m = &**mesh;
         let t = *place * DAffine3::from_translation(m.origin);
         let flip = t.matrix3.determinant() < 0.0;
@@ -299,11 +308,12 @@ pub fn hidden_lines(parts: &[(Arc<Mesh>, DAffine3)], look: &Look) -> ViewLines {
             }
         }
         // The part's edges, one chain each.
-        for poly in &m.edges {
+        for (j, poly) in m.edges.iter().enumerate() {
             for w in poly.windows(2) {
                 let p = |v: [f32; 3]| look.project(t.transform_point3(DVec3::from(v.map(f64::from))) - eye);
                 add_segment(&mut segs, mapped, p(w[0]), p(w[1]), chain);
             }
+            drawn.push(m.edge_ids.get(j).map(|e| (pi as u32, *e)));
             chain += 1;
         }
         // The silhouettes: edges inside one B-rep face whose two triangles face either way.
@@ -311,6 +321,7 @@ pub fn hidden_lines(parts: &[(Arc<Mesh>, DAffine3)], look: &Look) -> ViewLines {
         for &(t0, t1, i, j) in edges.iter() {
             if (facing[t0 as usize] > 0.0) != (facing[t1 as usize] > 0.0) {
                 add_segment(&mut segs, mapped, pts[i as usize], pts[j as usize], chain);
+                drawn.push(None);
                 chain += 1;
             }
         }
@@ -379,8 +390,13 @@ pub fn hidden_lines(parts: &[(Arc<Mesh>, DAffine3)], look: &Look) -> ViewLines {
                 match &mut open[k] {
                     Some((c, line)) if *c == s.chain && line.last().is_some_and(|l| l.distance_squared(a) < 1e-18) => line.push(b),
                     slot => {
-                        if let Some((_, line)) = slot.take() {
-                            if visible { out.visible.push(line) } else { out.hidden.push(line) }
+                        if let Some((c, line)) = slot.take() {
+                            if visible {
+                                out.visible.push(line);
+                                out.sources.push(drawn[c as usize]);
+                            } else {
+                                out.hidden.push(line)
+                            }
                         }
                         *slot = Some((s.chain, vec![a, b]));
                     }
@@ -394,8 +410,13 @@ pub fn hidden_lines(parts: &[(Arc<Mesh>, DAffine3)], look: &Look) -> ViewLines {
             piece(t, 1.0, true);
         }
         for (k, slot) in open.into_iter().enumerate() {
-            if let Some((_, line)) = slot {
-                if k == 0 { out.visible.push(line) } else { out.hidden.push(line) }
+            if let Some((c, line)) = slot {
+                if k == 0 {
+                    out.visible.push(line);
+                    out.sources.push(drawn[c as usize]);
+                } else {
+                    out.hidden.push(line)
+                }
             }
         }
         out
@@ -404,6 +425,7 @@ pub fn hidden_lines(parts: &[(Arc<Mesh>, DAffine3)], look: &Look) -> ViewLines {
     for p in parts {
         lines.visible.extend(p.visible);
         lines.hidden.extend(p.hidden);
+        lines.sources.extend(p.sources);
     }
     // In perspective, back to tangents.
     if let Some(m) = mapped {
@@ -743,10 +765,12 @@ mod tests {
         let lines = ViewLines {
             visible: vec![vec![DVec2::new(-5.0, 1.0), DVec2::new(5.0, 1.0), DVec2::new(5.0, 9.0), DVec2::new(20.0, 9.0)]],
             hidden: vec![vec![DVec2::new(20.0, 20.0), DVec2::new(30.0, 20.0)]],
+            sources: vec![Some((0, 7))],
         };
         let cut = lines.clipped(DVec2::ZERO, DVec2::splat(10.0));
         assert_eq!(cut.visible, vec![vec![DVec2::new(0.0, 1.0), DVec2::new(5.0, 1.0), DVec2::new(5.0, 9.0), DVec2::new(10.0, 9.0)]]);
         assert!(cut.hidden.is_empty());
+        assert_eq!(cut.sources, vec![Some((0, 7))], "its edge kept");
     }
 
     #[test]

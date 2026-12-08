@@ -174,7 +174,9 @@ shown while new ones are on their way.
   whole. The occluders are grown a little (no cracks between neighbours), a segment within
   1e-4 of the view's size of a face's plane is not behind it, and pieces shorter than that
   take their neighbours' look (no specks at corners), a segment shorter than that whole the look
-  of most of it (a small part's edges behind a face, a Clamex's, not drawn as dots). Pieces of one edge join into polylines.
+  of most of it (a small part's edges behind a face, a Clamex's, not drawn as dots). Each visible
+  polyline keeps the edge it draws (its part, the edge's index in the record: the mesh's
+  `edge_ids`, SolidCore's line source), none for a silhouette. Pieces of one edge join into polylines.
   On Cruise (2 789 parts, 3.97 M triangles; `bench_hidden_lines`): 0.4 to 1.2 s a view on every
   core.
 - **In perspective, always on the meshes** (SolidCore's are orthographic): the same search on the
