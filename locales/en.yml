@@ -1148,6 +1148,8 @@ panel:
     texture_tip: "Choose a texture image (PNG, JPEG), instead of the color"
     texture_change_tip: "Change the texture's image"
     texture_rotate_tip: "Turn a quarter turn: the grain the other way"
+    grain: "Grain direction"
+    grain_tip: "The parts' grain goes this way, along their length: turn the image to lay its own so"
     blend: "Mode"
     blend_cover: "Covering"
     blend_tint: "Tinting"

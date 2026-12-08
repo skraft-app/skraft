@@ -94,7 +94,9 @@ le cadre « Ajouter », ou glissée depuis le Finder ou l'Explorateur et dépos�
 le cadre s'allume, « Déposer l'image », et l'image va à la matière de la boîte ouverte, sinon à
 celle qu'affiche « Infos sur l'entité ». Avec une texture, la couleur devient la couleur moyenne de l'image,
 verrouillée tant que l'image reste. Sur l'image, un bouton la tourne d'un quart de tour (le fil
-dans l'autre sens), un autre la retire. Sa **Taille réelle**, largeur x hauteur, dit la surface
+dans l'autre sens), un autre la retire. Sous l'image d'une matière qui a un **Sens du fil**,
+une flèche montre où va ce fil sur les pièces, le long de leur longueur : on tourne l'image
+pour y mettre le sien. Sa **Taille réelle**, largeur x hauteur, dit la surface
 que couvre l'image sur les pièces.
 
 Une couche a aussi son **Mode** (« Couvrant » ou « Teintant ») et son **Intensité**.

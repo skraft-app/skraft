@@ -277,7 +277,9 @@ A finish never does (`Refusal::FinishTexture`; a file's is dropped when it is re
   info's (`file::drop_texture`); while images hover, that box is lit in the accent, « Déposer
   l'image », and the box opens its « Apparence » page. **Why** anywhere on the window: winit
   0.30 gives no pointer position while files are dragged over, and only one texture box is
-  ever the target. Then the texture's width and height, typed as lengths (the
+  ever the target. In the material box, under the image of an item that has a grain (« Sens du fil » on
+  « Suit la longueur »), an arrow captioned « Sens du fil » points along the box's width: the parts' length, where the image's width goes, turned as
+  shown — the grain an image has is laid along it with the ↻. Then the texture's width and height, typed as lengths (the
   image's own, which a turn does not swap). A finish has its « Couleur » box alone, the field's width. Thumbnails: 256 texels, decoded once per image and turned by moving their pixels, a texture per quarter turn shown (`materials::thumbnail`: then drawn as any image, its corners rounded), decoded
   off the interface's thread, two at a time (one per frame in the browser, without threads).
 

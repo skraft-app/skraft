@@ -1250,6 +1250,8 @@ panel:
     texture_tip: "Choisir une image de texture (PNG, JPEG), à la place de la couleur"
     texture_change_tip: "Changer l'image de la texture"
     texture_rotate_tip: "Tourner d'un quart de tour : le fil dans l'autre sens"
+    grain: "Sens du fil"
+    grain_tip: "Le fil des pièces suit ce sens, celui de leur longueur : tourner l'image pour y mettre le sien"
     # A coat's blend (docs/decisions/0057): laid over what is under, or tinting it.
     blend: "Mode"
     blend_cover: "Couvrant"

@@ -253,6 +253,32 @@ pub(crate) fn texture_field(
     }
 }
 
+/// Under a texture's image, `width` wide: an arrow along it, captioned, the way the grain
+/// goes on the parts — their length, which the image's width follows, turned as shown
+/// (docs/render/look.md#textures).
+pub(crate) fn grain_arrow(ui: &mut egui::Ui, width: f32) {
+    let (rect, r) = ui.allocate_exact_size(egui::vec2(width, GRAIN_HEIGHT), egui::Sense::hover());
+    let visuals = ui.visuals();
+    let ink = if r.hovered() { visuals.text_color() } else { visuals.weak_text_color() };
+    let painter = ui.painter();
+    let font = egui::TextStyle::Small.resolve(ui.style());
+    let text = painter.layout_no_wrap(t!("panel.materials.grain"), font, ink);
+    // The line broken around its caption, in its middle.
+    let y = rect.center().y;
+    let gap = text.size().x / 2.0 + 6.0;
+    let stroke = egui::Stroke::new(1.0, ink);
+    let (left, right) = (rect.left() + 1.0, rect.right() - 1.0);
+    painter.line_segment([egui::pos2(left, y), egui::pos2(rect.center().x - gap, y)], stroke);
+    crate::kit::overlay::arrow(painter, egui::pos2(rect.center().x + gap, y), egui::pos2(right, y), GRAIN_HEAD, stroke);
+    painter.galley(rect.center() - text.size() / 2.0, text, ink);
+    crate::kit::handles::publish(|| "material_box:grain".to_owned(), rect);
+    r.tip(t!("panel.materials.grain_tip"));
+}
+
+/// The grain's arrow: its row's height, its head's length (points).
+const GRAIN_HEIGHT: f32 = 20.0;
+const GRAIN_HEAD: f32 = 7.0;
+
 /// The small unframed button of the material's rows (a coat moved or taken out, a texture
 /// removed).
 fn small(ui: &mut egui::Ui, icon: egui::ImageSource<'static>, tip: String, enabled: bool) -> egui::Response {

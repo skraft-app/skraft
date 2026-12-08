@@ -1,8 +1,8 @@
 //! What the 2D stages draw on screen over their content, the 3D view's and the drawing sheet's
 //! alike (docs/render/drawer.md#screen-overlays): the dashes by what they mean, the selection
 //! rectangle, the capture frame, the square grip, the grips of the tools, the cross, a turned
-//! text, the markers of the points inferred; and the leader of the interface's figures (the
-//! mouse of the Preferences, « Empreindre »'s tenon).
+//! text, the markers of the points inferred; and the leader and the arrow of the interface's
+//! figures (the mouse of the Preferences, « Empreindre »'s tenon, a texture's grain).
 
 use skraft_theme::Theme;
 
@@ -34,6 +34,16 @@ pub fn leader(painter: &egui::Painter, anchor: egui::Pos2, end: egui::Pos2, shel
     let back = if end.x >= anchor.x { -shelf } else { shelf };
     painter.add(egui::Shape::line(vec![anchor, egui::pos2(end.x + back, end.y), end], stroke));
     painter.circle_filled(anchor, 2.0, stroke.color);
+}
+
+/// An arrow from `from` to `to`, its open head `head` long, drawn with its line's stroke
+/// (a texture's grain in the material box).
+pub fn arrow(painter: &egui::Painter, from: egui::Pos2, to: egui::Pos2, head: f32, stroke: egui::Stroke) {
+    let dir = (to - from).normalized();
+    let back = -dir * head;
+    let side = dir.rot90() * head * 0.5;
+    painter.line_segment([from, to], stroke);
+    painter.add(egui::Shape::line(vec![to + back + side, to, to + back - side], stroke));
 }
 
 /// The polyline `path`, dashed.
