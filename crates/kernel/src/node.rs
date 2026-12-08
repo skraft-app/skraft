@@ -292,6 +292,20 @@ fn apply(k: &mut Kernel, shape: Brep, op: &NodeOp, picks: &[[f64; 3]], path: &[u
     }
 }
 
+/// How far from `shape` a point picked on its display mesh may lie, mm: the mesh's chord
+/// tolerance — a 1000th of the solid (`MeshTolerance::display_of`), its triangles that far inside
+/// a curved face at most — twice over, 0.5 at least. The nearest face or edge is taken, so a
+/// wider reach takes no neighbour. A fixed 0.5 refused faces of a body over half a metre, a
+/// triangle's centre 0.56 mm inside a 300 mm cylinder.
+fn pick_reach(k: &Kernel, shape: &Brep) -> f64 {
+    use solidcore::query::api_queries::brep_bounding_box;
+    let size = brep_bounding_box(k, shape, true)
+        .ok()
+        .filter(|e| e.is_defined())
+        .map_or(0.0, |e| DVec3::new(e.max_at(0) - e.min_at(0), e.max_at(1) - e.min_at(1), e.max_at(2) - e.min_at(2)).length());
+    (2.0 * solidcore_tess::MeshTolerance::display_of(size).chord).max(0.5)
+}
+
 /// [`apply`] for a draft (docs/tools/draft.md): with `picks`, the first on the fixed face, the
 /// others on the faces to lean.
 fn apply_draft(
@@ -304,6 +318,7 @@ fn apply_draft(
     use solidcore_record::brep::Surface;
     let call = "node";
     let before = read(k, &mut shape, call)?;
+    let reach = pick_reach(k, &shape);
     let strip = |t: &FaceTag| FaceTag { path: t.path[path.len().min(t.path.len())..].to_vec(), face: t.face.clone() };
     let body = solidcore_ops::Body::from_kernel(shape);
     let mut named = op.clone();
@@ -313,7 +328,7 @@ fn apply_draft(
     // The record faces taken: the fixed one, then those to lean.
     let (fixed, faces) = if !picks.is_empty() {
         let native: Vec<solidcore::topology::FaceId> = body.kernel().face_list().to_vec();
-        let picked = match solidcore_ops::pick::faces(&body, picks, 0.5) {
+        let picked = match solidcore_ops::pick::faces(&body, picks, reach) {
             Ok(Ok(p)) => p,
             _ => return refused(body, named, NodeRefusal::NoFace),
         };
@@ -446,6 +461,7 @@ fn apply_blend(
     use solidcore_ops::blend::{Corners, blend};
     let call = "node";
     let before = read(k, &mut shape, call)?;
+    let reach = pick_reach(k, &shape);
     let native: Vec<solidcore::topology::EdgeId> = shape.edge_list().to_vec();
     let record_of: Vec<Option<usize>> = native.iter().map(|&e| before.edge_of(e)).collect();
     // The name of native edge `x`, relative to the node: a tag of each face — of a merged face,
@@ -469,7 +485,7 @@ fn apply_blend(
     let mut edges: Vec<usize> = Vec::new();
     let mut taken: Vec<NodeEdges> = Vec::new();
     if !picks.is_empty() {
-        let picked = match solidcore_ops::pick::edges(&body, picks, 0.5) {
+        let picked = match solidcore_ops::pick::edges(&body, picks, reach) {
             Ok(Ok(p)) => p,
             _ => return Ok((std::mem::take(&mut *body.kernel()), op.edges.clone(), Some(NodeRefusal::NoEdge))),
         };

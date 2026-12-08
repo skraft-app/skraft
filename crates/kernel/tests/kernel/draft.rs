@@ -150,3 +150,17 @@ fn no_face_to_lean_is_refused() {
     let r = drafted(&board(100.0, 60.0, 40.0), NodeOp::draft_of(5.0, [0.0, 0.0, -1.0]), vec![[50.0, 30.0, 40.0]]);
     assert_eq!(r.refusal, Some(NodeRefusal::NoFace));
 }
+
+#[test]
+fn a_large_cylinders_sides_are_found_from_its_display_mesh() {
+    // Ø 300 × 500, its top fixed: the tool picks each half side at a triangle's centre of its
+    // display mesh, 0.56 mm inside the surface — past a fixed 0.5 reach.
+    let mut p = vec![profile::Corner::arc(DVec2::new(150.0, 0.0), 1.0), profile::Corner::arc(DVec2::new(-150.0, 0.0), 1.0)];
+    profile::settle_ids(&mut p);
+    let c = Primitive::Prism { origin: DVec3::ZERO, profile: p, height: 500.0 };
+    let picks = vec![[46.5, 37.4, 500.0], [9.098, -149.165, 259.259], [-9.098, 149.165, 259.259]];
+    let r = drafted(&c, NodeOp::draft_of(8.0, [0.0, 0.0, -1.0]), picks);
+    assert_eq!(r.refusal, None);
+    let NodeOp::Draft(d) = &r.op else { panic!("{:?}", r.op) };
+    assert_eq!((d.fixed.as_ref().map(|f| &f.face), d.faces.len()), (Some(&FaceName::Top), 2));
+}

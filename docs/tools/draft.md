@@ -36,7 +36,10 @@ Two steps (the steps bar): the fixed face, then the faces to lean.
 - **Enter** or ✓ applies it; Esc lets the faces go, then the fixed face.
 
 Each face goes to the kernel as **a point inside it** (the centre of its triangle nearest the
-point picked), in the part's axes, the fixed face's first.
+point picked), in the part's axes, the fixed face's first. On a curved face that centre lies
+inside the surface, by the display mesh's chord tolerance at most (a 1000th of the solid): the
+kernel takes the nearest face within twice that, 0.5 mm at least (`pick_reach`,
+`crates/kernel/src/node.rs`).
 
 **The colours**: the fixed face filled in blue at 40 %, outlined bold; the faces in the same
 blue at 20 %, outlined thin; the face under the cursor lit fainter. **Why** blue (decided
