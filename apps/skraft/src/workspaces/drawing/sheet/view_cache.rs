@@ -27,6 +27,8 @@ pub(super) struct ViewData {
     pub(super) images: Arc<[String]>,
     /// Its vertices and edges on the sheet, made when a dimension's tool asks.
     pub(super) snaps: std::sync::OnceLock<Snaps>,
+    /// What its visible lines show a dimension's tool, made once for the lines they are.
+    pub(super) visible: std::sync::Mutex<Option<(Arc<skraft_tools::hidden_lines::ViewLines>, Arc<Visible>)>>,
 }
 
 /// An edge a dimension's tool may pick: its placed part, its index, its shape in the part's
@@ -47,6 +49,18 @@ impl ViewData {
     /// The centre of its box in its frame (what its frame's centre stands for).
     pub(super) fn centre(&self) -> Option<DVec2> {
         self.bx3.map(|(lo, hi)| ((lo + hi) / 2.0).truncate())
+    }
+
+    /// What its lines `lines` show a dimension's tool: their visible ones on the sheet.
+    pub(super) fn visible(&self, r: &Resolved<'_>, lines: &Arc<skraft_tools::hidden_lines::ViewLines>) -> Option<Arc<Visible>> {
+        let centre = self.centre()?;
+        let mut kept = self.visible.lock().unwrap_or_else(|p| p.into_inner());
+        if let Some((_, v)) = kept.as_ref().filter(|(l, _)| Arc::ptr_eq(l, lines)) {
+            return Some(v.clone());
+        }
+        let v = Arc::new(Visible::of(lines, &crate::workspaces::drawing::dims::Sight::of(r, centre)));
+        *kept = Some((lines.clone(), v.clone()));
+        Some(v)
     }
 
     /// Its vertices and edges on the sheet.
@@ -131,6 +145,7 @@ impl ViewsCache {
                     lines: crate::workspaces::drawing::sheet::lines::LinesJob::of(e, r, &placed).map(Arc::new),
                     placed,
                     snaps: std::sync::OnceLock::new(),
+                    visible: Default::default(),
                 })
             })
             .clone()

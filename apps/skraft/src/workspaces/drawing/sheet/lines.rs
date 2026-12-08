@@ -223,6 +223,16 @@ impl LinesCache {
         });
     }
 
+    /// Computes what was asked for, waiting for it.
+    #[cfg(all(test, not(target_arch = "wasm32")))]
+    pub fn finish(&mut self) {
+        self.start_up_to(usize::MAX);
+        while !self.running.is_empty() {
+            std::thread::sleep(std::time::Duration::from_millis(1));
+            self.collect();
+        }
+    }
+
     /// Forgets the views not in `kept`.
     pub fn retain(&mut self, kept: &HashSet<Id>) {
         self.done.retain(|(v, _), _| kept.contains(v));

@@ -1589,10 +1589,92 @@ mod tests {
         let d = e.document().drawing();
         let list: Vec<_> = d.sheets().next()?.elements.iter().filter(|el| el.id == id).cloned().collect();
         let mut views = ViewsCache::default();
-        let (view, anchor, _) = pick_at(e, d, &mut views, &list, Projection::default(), tool, p, 1.0, None)?;
+        let mut lines = lines::LinesCache::default();
+        let (view, anchor, _) = pick_at(e, d, &mut views, &mut lines, &mut false, &list, Projection::default(), tool, p, 1.0, None)?;
         let dim = dimension_of(e, d, &mut views, tool, &[(view, anchor)], p + DVec2::splat(10.0), Projection::default())?;
         let shape = dim_shape(e, &dim, Projection::default())?;
         Some((dim, shape))
+    }
+
+    #[test]
+    fn a_dimension_picks_what_a_rendered_view_hides_only_in_lines() {
+        // A slab 100 × 20 × 100 in front of a cube 20 behind it, seen from the front.
+        let mut h = skraft_model::History::new(Document::new());
+        let root = h.document().root();
+        for (origin, size) in [(DVec3::ZERO, DVec3::new(100.0, 20.0, 100.0)), (DVec3::new(30.0, 50.0, 30.0), DVec3::splat(20.0))] {
+            let primitive = skraft_model::Primitive::Box { origin, size };
+            h.apply(Operation::AddPrimitive { context: root, primitive, placement: DAffine3::IDENTITY, material: None }).unwrap();
+        }
+        // And a cube turned about y behind it, a corner on the slab's right edge, its edges going
+        // left, slanted, behind the slab.
+        let primitive = skraft_model::Primitive::Box { origin: DVec3::ZERO, size: DVec3::splat(20.0) };
+        let turn = DAffine3::from_rotation_y(5.0 * std::f64::consts::FRAC_PI_4);
+        let placement = DAffine3::from_translation(DVec3::new(100.0, 50.0, 50.0)) * turn;
+        h.apply(Operation::AddPrimitive { context: root, primitive, placement, material: None }).unwrap();
+        // And a block behind it, its top 0.1 under the slab's: its top edge along the slab's.
+        let primitive = skraft_model::Primitive::Box { origin: DVec3::new(20.0, 50.0, 79.9), size: DVec3::splat(20.0) };
+        h.apply(Operation::AddPrimitive { context: root, primitive, placement: DAffine3::IDENTITY, material: None }).unwrap();
+        let hold = Hold::default();
+        let mut e = Editor::new(h.document().clone(), Box::new(hold.clone()));
+        settle(&mut e, &hold);
+        let sheet = e.apply(Operation::AddPresentation { name: None, paper: Some(Paper::A3) }).unwrap().unwrap().sheet.unwrap();
+        let look = skraft_model::Look::Camera { forward: DVec3::Y, up: DVec3::Z, perspective: None };
+        let kind = ViewKind::Base { subject: skraft_model::Subject::Model, look, scale: 1.0, at: DVec2::new(150.0, 150.0) };
+        let element = ElementKind::View(View { name: "V".into(), kind, style: ViewStyle::Hybrid, crop: None, transparent: false });
+        let id = e.apply(Operation::AddElement { to: Container::Sheet(sheet), element }).unwrap().unwrap().element.unwrap();
+
+        // Where the view shows a point of the model.
+        let at = |e: &Editor, w: DVec3| {
+            let d = e.document().drawing();
+            let r = d.resolve(id).unwrap();
+            let data = ViewsCache::default().get(e, id, &r);
+            crate::workspaces::drawing::dims::Sight::of(&r, data.centre().unwrap()).on_sheet(w)
+        };
+        let (hidden_corner, hidden_edge, seen_corner, on_edge, under_top) = (
+            at(&e, DVec3::new(30.0, 50.0, 30.0)),
+            at(&e, DVec3::new(40.0, 50.0, 50.0)),
+            at(&e, DVec3::new(0.0, 0.0, 100.0)),
+            at(&e, DVec3::new(100.0, 50.0, 50.0)),
+            at(&e, DVec3::new(30.0, 50.0, 99.9)),
+        );
+        let hit = |e: &Editor, lines: &mut lines::LinesCache, tool: SheetTool, p: DVec2, waiting: &mut bool| {
+            let d = e.document().drawing();
+            let list = d.sheets().next().unwrap().elements.clone();
+            pick_at(e, d, &mut ViewsCache::default(), lines, waiting, &list, Projection::default(), tool, p, 1.0, None)
+        };
+        let picks = |e: &Editor, lines: &mut lines::LinesCache, tool: SheetTool, p: DVec2| {
+            let mut waiting = false;
+            (hit(e, lines, tool, p, &mut waiting).is_some(), waiting)
+        };
+        // A vertex picked (its mark a point), not an edge (its ends).
+        let vertex = |e: &Editor, lines: &mut lines::LinesCache, p: DVec2| {
+            hit(e, lines, SheetTool::Linear, p, &mut false).is_some_and(|h| h.2.len() == 1)
+        };
+
+        // Hybrid: nothing until its lines come, then only what they show.
+        let mut lines = lines::LinesCache::default();
+        assert_eq!(picks(&e, &mut lines, SheetTool::Linear, seen_corner), (false, true), "its lines on their way");
+        lines.finish();
+        assert_eq!(picks(&e, &mut lines, SheetTool::Linear, seen_corner), (true, false));
+        assert!(!picks(&e, &mut lines, SheetTool::Linear, hidden_corner).0, "a corner behind the slab");
+        assert!(!picks(&e, &mut lines, SheetTool::Angle, hidden_edge).0, "an edge behind the slab");
+        assert!(!vertex(&e, &mut lines, on_edge), "a corner behind the slab, on its edge: the edge, not the corner");
+        // On the block's top edge, 0.1 under the slab's: the slab's (100 long), not the block's.
+        let top = hit(&e, &mut lines, SheetTool::Angle, under_top, &mut false).expect("the slab's top edge");
+        assert!((top.2[0].distance(top.2[top.2.len() - 1]) - 100.0).abs() < 1e-6, "{:?}", top.2);
+
+        // Lines: the hidden ones drawn, picked.
+        let mut kind = e.document().drawing().element(id).unwrap().kind.clone();
+        if let ElementKind::View(v) = &mut kind {
+            v.style = ViewStyle::Lines;
+        }
+        e.apply(Operation::SetElement { element: id, kind }).unwrap();
+        let mut lines = lines::LinesCache::default();
+        assert_eq!(picks(&e, &mut lines, SheetTool::Linear, hidden_corner), (true, false));
+        assert!(picks(&e, &mut lines, SheetTool::Angle, hidden_edge).0);
+        assert!(vertex(&e, &mut lines, on_edge));
+        let top = hit(&e, &mut lines, SheetTool::Angle, under_top, &mut false).unwrap();
+        assert!((top.2[0].distance(top.2[top.2.len() - 1]) - 20.0).abs() < 1e-6, "the block's, nearest: {:?}", top.2);
     }
 
     #[test]
@@ -1905,6 +1987,7 @@ mod pictures;
 mod snap;
 mod stage;
 mod view_cache;
+mod visible;
 
 pub(crate) use compositions::*;
 pub(crate) use dimensions::*;
@@ -1915,3 +1998,4 @@ pub(crate) use pictures::*;
 use snap::*;
 pub(crate) use stage::*;
 pub(crate) use view_cache::*;
+use visible::*;

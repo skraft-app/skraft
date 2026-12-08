@@ -697,7 +697,12 @@ oblique view, not on its line) or edges (radius, diameter: a circle not seen edg
 in the subject's axes, or a straight edge along a cylinder not seen end on; angle: a straight
 edge; chamfer: an edge of a chamfer — the record read for the edges within reach only) of a view right in
 the level open — of those seen at one place (an iso view's corner in front of the one behind
-it, a face view's front and back edges), the nearest the eye —, a vertex marked as an end ([Snapping](#snapping)), an edge drawn over in orange (each view's vertices and edges on the sheet made
+it, a face view's front and back edges), the nearest the eye; in a view whose style draws no
+hidden lines (*Rendered*, *Hybrid*), only what its visible lines show, told by the edge each
+one draws (`ViewLines::sources`), not by where it lies: an edge where its own visible line passes,
+a vertex where one of its edges' does, within 0.2 mm of paper — an edge behind a face running
+along a visible line, a corner behind it lying on one, are not picked (`sheet::Visible`, made once per lines; the
+lines asked for then, a *Rendered* view's too, nothing picked in it until they come) —, a vertex marked as an end ([Snapping](#snapping)), an edge drawn over in orange (each view's vertices and edges on the sheet made
 once, `ViewData::snaps`); a click picks it — the second pick in the first's view, the first
 kept marked (`pick_mark`) and a linear one's vertex joined to the pointer, or to the vertex
 under it or its foot on the edge under it, by a dashed line —; then the dimension follows the pointer, a linear one's line

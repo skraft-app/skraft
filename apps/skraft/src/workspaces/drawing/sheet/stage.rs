@@ -361,7 +361,7 @@ fn active_sheet(ui: &mut egui::Ui, e: &mut Editor, st: &mut SheetState, stage: S
     out.others.retain(|w| !asked.contains(&w.slot));
     (st.frames, st.boxes, st.open_box) = (drawn.frames, drawn.boxes, drawn.level_box);
     draw_aids(ui, e, st, &s, drawing, aim, move_aim);
-    tool_frame(ui, e, st, &s, &preview, aim);
+    tool_frame(ui, e, st, &s, &preview, aim, out.lines);
     carry_composition(ui, e, st, paper_room, board, Paperview::new(centre, st.pan, st.zoom), Some((id, to, lv)));
 }
 
@@ -748,7 +748,16 @@ fn draw_aids(ui: &egui::Ui, e: &Editor, st: &mut SheetState, s: &OnSheet<'_>, dr
 }
 
 /// What the active tool does with this frame's pointer.
-fn tool_frame(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState, s: &OnSheet<'_>, preview: &Option<Drawing>, aim: Option<Aim>) {
+#[allow(clippy::too_many_arguments)]
+fn tool_frame(
+    ui: &egui::Ui,
+    e: &mut Editor,
+    st: &mut SheetState,
+    s: &OnSheet<'_>,
+    preview: &Option<Drawing>,
+    aim: Option<Aim>,
+    lines: &mut crate::workspaces::drawing::sheet::lines::LinesCache,
+) {
     match st.tool {
         SheetTool::Select => select_tool(e, st, s, preview),
         SheetTool::Text => text_tool(ui, e, st, s, aim),
@@ -756,7 +765,7 @@ fn tool_frame(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState, s: &OnSheet<'_
         SheetTool::Circle => tool_cursor(ui, s, Cursor::PencilCircle),
         SheetTool::Line => tool_cursor(ui, s, Cursor::PencilLine),
         tool @ (SheetTool::Linear | SheetTool::Radius | SheetTool::Diameter | SheetTool::Angle | SheetTool::Chamfer) => {
-            dimension_tool(ui, e, st, s, preview, tool)
+            dimension_tool(ui, e, st, s, preview, tool, lines)
         }
         SheetTool::Place => place_tool(ui, e, st, s, preview),
         SheetTool::Project { base } => project_tool(ui, e, st, s, preview, base),
@@ -843,7 +852,15 @@ fn text_tool(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState, s: &OnSheet<'_>
     }
 }
 
-fn dimension_tool(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState, s: &OnSheet<'_>, preview: &Option<Drawing>, tool: SheetTool) {
+fn dimension_tool(
+    ui: &egui::Ui,
+    e: &mut Editor,
+    st: &mut SheetState,
+    s: &OnSheet<'_>,
+    preview: &Option<Drawing>,
+    tool: SheetTool,
+    lines: &mut crate::workspaces::drawing::sheet::lines::LinesCache,
+) {
     let OnSheet { stage, id, to, place, projection, pv, lv, grid, .. } = *s;
     let Stage { painter, response, clicked, theme, .. } = stage;
     let drawing = shown_drawing(preview, e);
@@ -862,7 +879,12 @@ fn dimension_tool(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState, s: &OnShee
             // A vertex or an edge to pick, of the first pick's view once there is one.
             let first = st.picks.first().cloned();
             let list = drawing.elements_in(to).unwrap_or(&[]);
-            let hit = pick_at(e, drawing, &mut st.views, list, projection, tool, at, 8.0 / pv.zoom, first.as_ref());
+            let mut waiting = false;
+            let hit = pick_at(e, drawing, &mut st.views, lines, &mut waiting, list, projection, tool, at, 8.0 / pv.zoom, first.as_ref());
+            if waiting {
+                // A view's lines on their way, what it may pick with them.
+                ui.ctx().request_repaint_after(std::time::Duration::from_millis(50));
+            }
             st.dim_lines = None;
             // The first pick kept marked; from its vertex, a dashed line to the second.
             if let Some(first) = st.picks.first().and_then(|f| pick_mark(e, drawing, &mut st.views, projection, f)) {
