@@ -7,6 +7,38 @@ What changes in Skraft from one release to the next, for its users. The format f
 An entry is written when a version is tagged (`/changelog` in Claude Code, from
 `scripts/changelog.sh`); the release workflow publishes it as the GitHub Release's text.
 
+## [0.0.13] - 2026-12-08
+
+### Added
+- **Flip**, in the **Manipulate** tab: turns occurrences, parts or the open part's bodies over in place, across the middle of their box, along the direction chosen.
+- Drawings: dimensions on perspective and oblique views run along the model's axes and measure true lengths; a 20 mm cube in an iso view now reads 20, not 16.3.
+- Drawings: **Radius** dimensions rounds and turned edges seen side on, and a new **Chamfer** dimension reads a chamfer as « 10 × 45° ».
+- Drawings: a linear dimension can go from a vertex to a straight edge, or between two parallel edges.
+- Drawings: a linear dimension's **Text** place and **Arrows** can be chosen; a dimension too short for them lays its arrows and text outside.
+- Drawings: the paper's corners, middles and centre, its border's, and the middles of lines and boxes are points to snap on.
+- **Prism**: corners are clicked as lines, then each corner's radius and each side's bend are set by grips on the placed part, or typed (40r gives a side a radius of 40). Fillets too large for their sides shrink to fit, and a corner next to a bent side can be rounded.
+- **Parts list**: occurrences placed mirrored make a row of their own, marked by a mirror icon, as OpenCutList's flipped parts; a component checked **Symmetric** keeps one row.
+- SketchUp import: instances hidden in SketchUp, or on a hidden tag, come in hidden and stay out of the **Parts list**.
+
+### Changed
+- **Group** (G) and **Ungroup** are one pair of commands for everything: parts make a module, bodies or sheet elements a composition. Shortcuts set on the former commands are lost.
+- Assemblies are now called **Modules**, and the **Assemble** tab **Compose**. Older files open as they are.
+- Drawings: an element's **X** and **Y** on a sheet place the corner of its box, and it turns about its box's middle.
+- Drawings: of coincident points, the one nearest the eye is picked, so an iso view's dimensions no longer catch a hidden corner.
+- Drawing tools: an edge under the cursor now wins over the guide lines of a tracked point.
+- A field's « × » is always shown; on a number it puts back the default value. A value typed in the option bar is kept when you click away.
+- Saving an untitled model offers the tab's name.
+- Windows 10 or later is required; the installer refuses older systems.
+- New version of the SolidCore kernel: more SketchUp and STEP solids import, at the cost of a slower STEP import. Files saved by this version do not open cleanly in 0.0.12 or earlier.
+
+### Fixed
+- A part's dimensions on a drawing are no longer lost when the part is rounded or chamfered afterwards.
+- A round or a chamfer edited inside another one no longer loses the one above.
+- SketchUp import: a solid with a hidden face is no longer left out.
+- On Linux, a graphics driver without what Skraft needs no longer crashes the app: the view says which driver to install.
+- **Draw In** and **Eyedropper** work in the **Lathe** tool.
+- The entity info's fields no longer overflow their card with long labels.
+
 ## [0.0.12] - 2026-12-04
 
 ### Added
