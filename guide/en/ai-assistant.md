@@ -9,9 +9,12 @@ This page explains how to connect it, once and for all.
 <!-- src: e9223f50b646 -->
 ## What it takes
 
-<!-- src: e7073f749549 -->
+<!-- src: 40fe1510b57b -->
 - **Skraft installed** on the computer, on macOS, Windows or Linux
   ([Installing Skraft](install.md)). The web version cannot serve an assistant.
+- **On macOS, Skraft opened once** and allowed ("Open Anyway", see
+  [Installing Skraft](install.md)): until macOS has allowed it, it stops Skraft when the
+  assistant launches it, without a message.
 - **An assistant that can use MCP servers**: Claude Desktop, Claude Code, or another one whose
   documentation says so.
 
