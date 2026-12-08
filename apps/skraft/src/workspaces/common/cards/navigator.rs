@@ -1824,21 +1824,6 @@ fn row_menu(
     });
 }
 
-#[cfg(test)]
-mod tests {
-    use super::ordered;
-
-    #[test]
-    fn ordered_puts_what_goes_ahead_first_each_kind_in_its_order_or_by_name() {
-        use skraft_tools::search::NameKey;
-        let items = ["b4", "a1", "b2", "a3", "b10"];
-        let a = |x: &&str| x.starts_with('a');
-        let name = |x: &&str| NameKey::new(x);
-        assert_eq!(ordered(&items, false, a, name).into_iter().copied().collect::<Vec<_>>(), ["a1", "a3", "b4", "b2", "b10"]);
-        assert_eq!(ordered(&items, true, a, name).into_iter().copied().collect::<Vec<_>>(), ["a1", "a3", "b2", "b4", "b10"]);
-    }
-}
-
 /// A body node's size (a round's radius, a chamfer's distance) or angle (a draft's), as it shows
 /// after its name.
 pub(crate) fn node_value(op: &skraft_model::kernel::names::NodeOp, units: &skraft_model::Units) -> String {
@@ -1852,5 +1837,20 @@ pub(crate) fn node_value(op: &skraft_model::kernel::names::NodeOp, units: &skraf
             }
         }
         NodeOp::Draft(d) => skraft_tools::vcb::format_angle(d.angle.to_radians()).replace(skraft_model::APPROX, ""),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ordered;
+
+    #[test]
+    fn ordered_puts_what_goes_ahead_first_each_kind_in_its_order_or_by_name() {
+        use skraft_tools::search::NameKey;
+        let items = ["b4", "a1", "b2", "a3", "b10"];
+        let a = |x: &&str| x.starts_with('a');
+        let name = |x: &&str| NameKey::new(x);
+        assert_eq!(ordered(&items, false, a, name).into_iter().copied().collect::<Vec<_>>(), ["a1", "a3", "b4", "b2", "b10"]);
+        assert_eq!(ordered(&items, true, a, name).into_iter().copied().collect::<Vec<_>>(), ["a1", "a3", "b2", "b4", "b10"]);
     }
 }
