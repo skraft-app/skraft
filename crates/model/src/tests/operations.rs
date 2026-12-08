@@ -227,6 +227,16 @@ fn samples() -> Vec<Sample> {
             let node = h.apply(round(target.clone(), vec![blank, drill], 3.0)).unwrap().bodies[0];
             Operation::SetBlend { target, body: node, blend: kernel::names::Blend::Round, size: 5.0, picks: vec![], scope: Scope::All }
         },
+        // Drafts (docs/tools/draft.md).
+        |h| {
+            let (target, _, blank, drill) = drilled(h);
+            draft(target, vec![blank, drill], 3.0)
+        },
+        |h| {
+            let (target, _, blank, drill) = drilled(h);
+            let node = h.apply(draft(target.clone(), vec![blank, drill], 3.0)).unwrap().bodies[0];
+            Operation::SetDraft { target, body: node, angle: 5.0, pull: None, picks: vec![], scope: Scope::All }
+        },
         // A component's behaviour and source, the document's settings.
         |h| {
             let a = board(h);
@@ -573,6 +583,12 @@ fn template(h: &mut History) -> Arc<Document> {
 fn round(target: EntityPath, bodies: Vec<Id>, size: f64) -> Operation {
     let blend = kernel::names::Blend::Round;
     Operation::Blend { target, bodies, blend, size, picks: vec![DVec3::new(100.0, 0.0, 18.0)], scope: Scope::All }
+}
+
+/// A draft of `angle` degrees of [`drilled`]'s board's front, its top fixed.
+fn draft(target: EntityPath, bodies: Vec<Id>, angle: f64) -> Operation {
+    let picks = vec![DVec3::new(100.0, 25.0, 18.0), DVec3::new(100.0, 0.0, 9.0)];
+    Operation::Draft { target, bodies, angle, pull: DVec3::NEG_Z, picks, scope: Scope::All }
 }
 
 /// A new item of the catalog.
