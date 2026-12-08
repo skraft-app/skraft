@@ -16,7 +16,8 @@
     { "note": "The round of the corner (44, 38): taken, pulled inside.",
       "call": "tool.input", "params": { "inputs": [
         { "click": { "at": [44, 38, 0], "offset_px": [-7.64, 16.31] } }, { "hover": { "at": [40.6, 30.75, 0] } } ] } },
-    { "call": "tool.state", "expect": { "/vcb/label": "Congé" } },
+    { "call": "tool.state", "language": "fr", "expect": { "/vcb/label": "Congé" } },
+    { "call": "tool.state", "language": "en", "expect": { "/vcb/label": "Fillet" } },
     { "shot": "prism-05-rounding", "around": "view" },
     { "note": "Its radius typed: too big for the side between the two, both made smaller, meeting tangent.",
       "call": "tool.input", "params": { "inputs": [{ "vcb": "40" }, { "key": { "name": "enter" } }] } },
