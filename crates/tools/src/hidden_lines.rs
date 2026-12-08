@@ -428,8 +428,15 @@ fn covered(hid: &mut Vec<(f64, f64)>) -> bool {
 }
 
 /// The hidden intervals with what lies within `min` of an end or of each other joined, and
-/// those shorter than `min` dropped.
+/// those shorter than `min` dropped; a segment shorter than `min` whole takes the look of most
+/// of it (hidden ones would else all come out seen: specks, a small part's edges behind a face
+/// drawn as dots).
 fn absorb(hid: &mut Vec<(f64, f64)>, min: f64) {
+    if min >= 1.0 {
+        let hidden: f64 = hid.iter().map(|(a, b)| b - a).sum();
+        *hid = if hidden >= 0.5 { vec![(0.0, 1.0)] } else { Vec::new() };
+        return;
+    }
     for iv in hid.iter_mut() {
         if iv.0 < min {
             iv.0 = 0.0;
@@ -668,6 +675,17 @@ mod tests {
         // and its sides' upper halves (2 × 50).
         assert!((seen - 550.0).abs() < 1e-3, "{seen}");
         assert!(lines.bounds().is_some_and(|(lo, hi)| (hi - lo - DVec2::new(100.0, 150.0)).length() < 1e-9));
+    }
+
+    #[test]
+    fn a_small_box_behind_a_face_leaves_no_speck() {
+        // A panel 2 000 wide, a 0.1 mm block 4.5 mm behind its face: its edges shorter than the
+        // depth's tolerance (1e-4 of the view, 0.2), hidden whole all the same.
+        let panel = (cube(DVec3::ZERO, DVec3::new(2000.0, 19.0, 2000.0)), DAffine3::IDENTITY);
+        let block = (cube(DVec3::new(500.0, 4.5, 500.0), DVec3::new(500.1, 4.6, 500.1)), DAffine3::IDENTITY);
+        let lines = hidden_lines(&[panel, block], &front());
+        assert!((length(&lines.visible) - 8000.0).abs() < 1e-3, "{}", length(&lines.visible));
+        assert!(length(&lines.hidden) > 0.5, "{}", length(&lines.hidden));
     }
 
     #[test]

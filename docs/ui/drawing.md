@@ -173,7 +173,8 @@ shown while new ones are on their way.
   occluders of each cell it crosses in that order, until one lies behind it or it is hidden
   whole. The occluders are grown a little (no cracks between neighbours), a segment within
   1e-4 of the view's size of a face's plane is not behind it, and pieces shorter than that
-  take their neighbours' look (no specks at corners). Pieces of one edge join into polylines.
+  take their neighbours' look (no specks at corners), a segment shorter than that whole the look
+  of most of it (a small part's edges behind a face, a Clamex's, not drawn as dots). Pieces of one edge join into polylines.
   On Cruise (2 789 parts, 3.97 M triangles; `bench_hidden_lines`): 0.4 to 1.2 s a view on every
   core.
 - **In perspective, always on the meshes** (SolidCore's are orthographic): the same search on the
