@@ -509,6 +509,11 @@ impl Editor {
                     ghost: self.xray() || p.hidden,
                     faint_edges: false,
                 };
+                if erased(p) && preview.erasing_shows {
+                    // To be shown again (Shift+eraser on the hidden): drawn as it will be.
+                    ps.push(ViewPlacement { faded: outside(p), ghost: self.xray(), ..vp });
+                    continue;
+                }
                 if erased(p) {
                     push_to(&mut ghosts, def, ViewPlacement { ghost: true, faint_edges: true, ..vp });
                     continue;

@@ -149,7 +149,10 @@ near the cursor at any depth under the context, else the part under it
 - A click erases at once; a drag gathers everything it passes over (sampled every 4 px between
   two cursor positions, so a quick stroke misses nothing) and erases it on release, in one
   operation (one undo step); Esc drops the drag. With Shift held on release, the occurrences
-  taken are hidden instead (`SetHidden`), guides and machinings left.
+  taken are hidden instead (`SetHidden`), guides and machinings left — or shown again when the
+  first taken is hidden (seen with the hidden shown): the first sets the way for the whole
+  stroke. While Shift is held over hidden ones, they are drawn whole, as they will be
+  (`Preview::erasing_shows`), not as the ghost of what goes.
 - The selection is let go when the tool starts (activating it erases nothing, unlike
   SketchUp).
 - What would go is drawn as a ghost (`Preview::erasing`): translucent faces as an open part's
