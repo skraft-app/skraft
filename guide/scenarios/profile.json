@@ -1,0 +1,35 @@
+{
+  "summary": "A shelf's profile edited: the part opened, its body opened, its top side bent by its diamond, a corner rounded by its grip (guide/fr/profile.md).",
+  "steps": [
+    { "call": "tool.input", "params": { "inputs": [{ "tool": "prism" }] } },
+    { "note": "Seen from above while drawing.",
+      "call": "view.camera", "params": { "perspective": false, "eye": [200, 99.99, 1000], "target": [200, 100, 0], "height": 600 } },
+    { "note": "A shelf 400 × 150, 18 thick.",
+      "call": "tool.input", "params": { "inputs": [
+        { "click": { "at": [0, 0, 0] } }, { "click": { "at": [400, 0, 0] } }, { "click": { "at": [400, 150, 0] } },
+        { "click": { "at": [0, 150, 0] } }, { "click": { "at": [0, 0, 0] } }, { "vcb": "18" }, { "tool": "select" } ] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "note": "The shelf framed from above, before the part is opened (its axes then).",
+      "call": "view.camera", "params": { "perspective": false, "view": "top", "fit": true } },
+    { "note": "A double-click opens the part, another its body: its profile, with its grips.",
+      "call": "tool.input", "params": { "inputs": [{ "click": { "at": [200, 75, 18] } }, { "double_click": { "at": [200, 75, 18] } }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "call": "tool.input", "params": { "inputs": [{ "click": { "at": [200, 75, 18] } }, { "double_click": { "at": [200, 75, 18] } }] } },
+    { "call": "tool.state", "expect": { "/tool": "profile" } },
+    { "note": "The top side under the pointer: its diamond shows.",
+      "call": "tool.input", "params": { "inputs": [{ "hover": { "at": [280, 150, 0] } }] } },
+    { "shot": "profile-01-grips", "around": "view" },
+    { "note": "The diamond taken, the sagitta typed: the side bent outwards.",
+      "call": "tool.input", "params": { "inputs": [{ "click": { "at": [200, 150, 0] } }] } },
+    { "call": "tool.state", "expect": { "/vcb/label": "Flèche" } },
+    { "call": "tool.input", "params": { "inputs": [{ "vcb": "30" }] } },
+    { "note": "The corner (400, 150) hovered: its fillet grip, 18 px inside, taken, its radius typed.",
+      "call": "tool.input", "params": { "inputs": [
+        { "hover": { "at": [400, 150, 0] } }, { "click": { "at": [400, 150, 0], "offset_px": [-14.47, 10.71] } } ] } },
+    { "call": "tool.state", "expect": { "/vcb/label": "Congé" } },
+    { "call": "tool.input", "params": { "inputs": [{ "vcb": "40" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "call": "tool.input", "params": { "inputs": [{ "hover": { "at": [200, 60, 0] } }] } },
+    { "shot": "profile-02-edited", "around": "view" }
+  ]
+}

@@ -22,12 +22,37 @@ Où : onglet « Construire », groupe « Dessiner ». Raccourci : P.
 
    ![L'équerre faite : 18 d'épaisseur](../images/fr/prism-03-bracket.png)
 
-Les côtés peuvent être des arcs : voir « Tracé » plus bas, ou tirer depuis le dernier point au
-lieu de cliquer, ce qui dessine un arc tangent au côté précédent.
-
 Le contour reste modifiable après coup : c'est le profil de la pièce, qu'on retrouve en
-l'ouvrant. Dessiné dans une pièce ouverte, le prisme en devient un solide, qui ajoute ou enlève
-de la matière ([Le principe de modélisation](modelling.md)).
+l'ouvrant ([Modifier un profil](profile.md)). Dessiné dans une pièce ouverte, le prisme en
+devient un solide, qui ajoute ou enlève de la matière ([Le principe de modélisation](modelling.md)).
+
+### Arrondir et cintrer en traçant
+
+Le « Prisme » ne trace que des côtés droits : on pose les coins. Les courbes viennent ensuite,
+pendant le tracé, de deux poignées qui apparaissent sur la partie déjà posée, à partir du
+troisième point, quand le pointeur s'en approche :
+
+- **le rond**, à l'intérieur d'un coin, règle son congé : le tirer arrondit le coin, le ramener
+  sur le coin le rend vif ;
+- **le losange**, au milieu d'un côté, règle son bombé : le tirer cintre le côté, le ramener
+  sur le côté le redresse.
+
+Une poignée se prend d'un clic et se pose d'un autre, ou se tire. Tant qu'on la tient, sa valeur
+se tape. Échap la lâche sans rien changer, et le tracé reprend où il en était.
+
+Pour une moulure en doucine, une courbe en S : tracer le zigzag de ses tangentes, puis arrondir
+ses deux coins. Les deux arrondis restent tangents l'un à l'autre ; trop grands pour le côté qui
+les sépare, ils sont réduits jusqu'à se rejoindre.
+
+1. Tracer les premiers coins du zigzag. Ici, une moulure de 96 sur 38.
+2. Prendre le rond d'un coin et taper son rayon : `40`, puis Entrée.
+3. Poser le coin suivant, puis arrondir le second coin de la même façon.
+
+   ![Le second coin de la doucine en train d'être arrondi](../images/fr/prism-05-rounding.png)
+
+4. Fermer le contour, monter la souris et taper la longueur de la moulure : `100`.
+
+   ![La moulure faite](../images/fr/prism-06-moulding.png)
 
 ## Taper les cotes
 
@@ -36,9 +61,9 @@ Les valeurs s'écrivent dans les « Mesures », sans cliquer nulle part, et Entr
 
 - **Un côté droit** (« Longueur ») : `300`, dans la direction de la souris depuis le dernier
   point. Ou un point : `[300;0;0]` dans les axes, `<0;60;0>` depuis le dernier point.
-- **Un arc tangent** (« Rayon ») : son rayon, `40` ; il tourne du côté où va la souris.
-- **Un arc 2 points** : la longueur de sa corde (« Longueur »), puis la hauteur de son bombé
-  (« Flèche »).
+- **Un congé**, son rond tenu (« Congé ») : son rayon, `40`.
+- **Un côté cintré**, son losange tenu (« Flèche ») : la hauteur de son bombé, `5`, vers
+  l'extérieur (négative : vers l'intérieur) ; ou son rayon suivi de `r`, `40r`.
 - **L'épaisseur** (« Hauteur ») : `18`.
 - **Le décalage** et **le congé**, à tout moment : `3x`, `5r`.
 - **Depuis un coin** : les distances du premier point au coin, `20` ou `20;30`.
@@ -52,24 +77,18 @@ Elles s'affichent dans la carte de l'outil, sous le ruban.
 1. **« Décalage »** : décale le contour fait, pas l'épaisseur : positif vers l'extérieur,
    négatif vers l'intérieur. Le contour tracé reste en pointillés, le contour fait apparaît en
    trait plein.
-2. **« Congé »** : arrondit d'un rayon les coins entre deux côtés droits, après le décalage. Un
-   coin dont les côtés sont trop courts pour ce rayon reste vif.
-3. **« Tracé » : « Ligne »** : le côté suivant est droit.
-4. **« Tracé » : « Arc tangent »** : le côté suivant est un arc qui prolonge le côté précédent
-   sans cassure, jusqu'au point cliqué.
-5. **« Tracé » : « Arc 2 points »** : le côté suivant est un arc libre : cliquer son extrémité,
-   puis son bombé. Il s'accroche au demi-cercle quand il en passe près.
-6. **« Inversé »** : les nouveaux points s'ajoutent avant le premier au lieu d'après le
+2. **« Congé »** : arrondit d'un rayon tous les coins, après le décalage. Un coin arrondi par
+   son rond garde son propre rayon. Un congé trop grand pour ses côtés est réduit.
+3. **« Inversé »** : les nouveaux points s'ajoutent avant le premier au lieu d'après le
    dernier : le contour peut grandir par ses deux bouts.
-7. **« Hauteur centrée »** : l'épaisseur s'étend autant de part et d'autre du contour.
-8. **« Depuis un coin »** : le premier point se mesure depuis le coin le plus proche du
+4. **« Hauteur centrée »** : l'épaisseur s'étend autant de part et d'autre du contour.
+5. **« Depuis un coin »** : le premier point se mesure depuis le coin le plus proche du
    pointeur.
-9. **« Dessiner dans »** : le prisme va dans le module de la pièce visée au premier clic.
-10. **« Pipette »** : le prisme prend la matière de la pièce visée au premier clic.
-11. **« Nommage des pièces »** : demande le nom du prisme dès qu'il est fait.
+6. **« Dessiner dans »** : le prisme va dans le module de la pièce visée au premier clic.
+7. **« Pipette »** : le prisme prend la matière de la pièce visée au premier clic.
+8. **« Nommage des pièces »** : demande le nom du prisme dès qu'il est fait.
 
-Chaque contour commence en « Ligne » : le « Tracé » ne se garde pas. Les autres options se
-gardent d'une fois sur l'autre, sauf « Depuis un coin ». « Décalage », « Hauteur centrée »,
+Les options se gardent d'une fois sur l'autre, sauf « Depuis un coin ». « Décalage », « Hauteur centrée »,
 « Dessiner dans », « Pipette » et « Nommage des pièces » sont partagés avec les autres formes
 ([Cuboïde](cuboid.md)) ; dans une pièce ouverte, les trois derniers disparaissent.
 
@@ -88,10 +107,10 @@ Sur Mac, la touche de copie est Option et l'autre touche Cmd ; ailleurs, Ctrl et
 | Points | Maj maintenue | Garder la direction proposée |
 | Points | Maj, appui bref | Poser un guide du dernier point vers le pointeur |
 | Points | Option | Basculer « Inversé » |
-| Points | Tab | Passer au « Tracé » suivant |
-| Points | tirer depuis le dernier point | Un arc tangent, posé au relâcher |
+| Points | clic ou glisser sur un rond | Arrondir le coin |
+| Points | clic ou glisser sur un losange | Cintrer le côté |
 | Points | double-clic, ou Entrée sans valeur | Fermer le contour |
-| Points | Échap | Abandonner l'arc en cours, sinon retirer le dernier point |
+| Points | Échap | Lâcher la poignée tenue, sinon retirer le dernier point |
 | Hauteur | Maj maintenue, double-clic | Reprendre la dernière épaisseur |
 | Hauteur | Option maintenue | Monter jusqu'à la première face rencontrée |
 | Hauteur | Option, appui bref | Basculer « Hauteur centrée » |
@@ -107,8 +126,10 @@ et un clic dessus ferme le contour. Il s'aligne aussi sur les points posés, le 
   Une flèche au premier point le fixe d'emblée.
 - « Il faut au moins trois points pour fermer le contour ».
 - « Le contour se croise : impossible de le fermer » : deux côtés se coupent.
-- « Un arc tangent ne peut pas repartir en arrière » : son extrémité est droit derrière le
-  côté précédent.
+- « Rayon trop petit pour ce côté : au moins 20 » : un rayon tapé avec `r` sur un losange doit
+  valoir au moins la moitié du côté.
+- Les ronds et les losanges n'apparaissent que sur les côtés assez longs à l'écran : sur un
+  petit contour, zoomer.
 - « Cette face a des bords ni droits ni en arc (ellipse, courbe libre) : pas prise en charge » :
   la face prise entière (Option puis Maj) a un bord courbe qui n'est pas un arc de cercle.
 - « Prisme vide : hauteur nulle » : l'épaisseur vaut zéro.
@@ -121,4 +142,6 @@ et un clic dessus ferme le contour. Il s'aligne aussi sur les points posés, le 
 
 - [Cuboïde](cuboid.md), [Cylindre](cylinder.md) : les formes simples.
 - [Tournage](turn.md) : un contour tourné autour d'un axe plutôt qu'épaissi.
+- [Modifier un profil](profile.md) : déplacer les coins et les côtés, arrondir et cintrer après
+  coup.
 - [Le principe de modélisation](modelling.md) : pièces, solides, profils.

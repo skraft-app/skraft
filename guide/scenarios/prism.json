@@ -4,7 +4,7 @@
     { "call": "tool.input", "params": { "inputs": [{ "tool": "prism" }] } },
     { "shot": "prism-01-tool", "around": ["ribbon_label:modelling/build/draw", "ribbon:tool.prism"], "mark": ["ribbon:tool.prism"] },
     { "shot": "prism-04-options", "around": "tool_card",
-      "number": ["option:offset", "option:fillet", "option:trace:line", "option:trace:tangent", "option:trace:arc", "option:reversed", "option:pull_centered", "option:from_corner", "option:draw_in", "option:pick_material", "option:ask_name"] },
+      "number": ["option:offset", "option:fillet", "option:reversed", "option:pull_centered", "option:from_corner", "option:draw_in", "option:pick_material", "option:ask_name"] },
     { "note": "The work area in view: its corners well apart on screen.",
       "call": "view.camera", "params": { "perspective": true, "eye": [560, -440, 600], "target": [60, 60, 0] } },
     { "note": "The profile's corners on the ground, the last click on the first point closing it.",

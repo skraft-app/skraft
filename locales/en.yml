@@ -1716,7 +1716,7 @@ tool:
       fillet: "Fillet"
     say:
       crossed: "The outline would cross itself, or have no area: not applied"
-      no_fillet: "This corner cannot be rounded: one of its sides is bent"
+      no_fillet: "This corner cannot be rounded: its sides already run on there without an angle"
       radius_too_small: "Radius too small for this side: at least %{min}"
     kept: "Sides kept"
   stretch:

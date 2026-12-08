@@ -1,0 +1,31 @@
+{
+  "summary": "An ogee moulding: its zigzag of tangents drawn in lines, two corners rounded by their grips while drawing, then pulled (guide/fr/prism.md).",
+  "steps": [
+    { "call": "tool.input", "params": { "inputs": [{ "tool": "prism" }] } },
+    { "note": "Seen from above, 80 mm high, aimed left of and above the section's middle: the cards leave the view's free part right of and under the viewport's.",
+      "call": "view.camera", "params": { "perspective": false, "eye": [30, 25.09, 500], "target": [30, 25.1, 0], "height": 80 } },
+    { "note": "The zigzag's first corners, the plane set from the third; a point typed where an alignment would pull the click.",
+      "call": "tool.input", "params": { "inputs": [
+        { "click": { "at": [0, 0, 0] } }, { "click": { "at": [96, 0, 0] } }, { "click": { "at": [96, 14, 0] } },
+        { "click": { "at": [64, 14, 0] } }, { "hover": { "at": [44, 38, 0] } }, { "vcb": "[44;38;0]" } ] } },
+    { "note": "The round of the corner (64, 14), 18 px inside it along its bisector: taken, its radius typed.",
+      "call": "tool.input", "params": { "inputs": [
+        { "click": { "at": [64, 14, 0], "offset_px": [7.64, -16.31] } }, { "vcb": "40" } ] } },
+    { "call": "tool.state", "expect": { "/tool": "prism" } },
+    { "call": "tool.input", "params": { "inputs": [{ "hover": { "at": [0, 38, 0] } }, { "vcb": "[0;38;0]" }] } },
+    { "note": "The round of the corner (44, 38): taken, pulled inside.",
+      "call": "tool.input", "params": { "inputs": [
+        { "click": { "at": [44, 38, 0], "offset_px": [-7.64, 16.31] } }, { "hover": { "at": [40.6, 30.75, 0] } } ] } },
+    { "call": "tool.state", "expect": { "/vcb/label": "Congé" } },
+    { "shot": "prism-05-rounding", "around": "view" },
+    { "note": "Its radius typed: too big for the side between the two, both made smaller, meeting tangent.",
+      "call": "tool.input", "params": { "inputs": [{ "vcb": "40" }, { "key": { "name": "enter" } }] } },
+    { "note": "Seen in perspective, the pointer up along the height, its length typed.",
+      "call": "view.camera", "params": { "perspective": true, "eye": [260, -240, 260], "target": [48, 19, 30] } },
+    { "call": "tool.input", "params": { "inputs": [{ "hover": { "at": [48, 19, 60] } }, { "vcb": "100" }, { "tool": "select" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "call": "model.geometry", "expect": { "/total": 1, "/parts/0/bounds/world/max/2": 100 } },
+    { "call": "view.camera", "params": { "view": "iso", "fit": true } },
+    { "shot": "prism-06-moulding" }
+  ]
+}
