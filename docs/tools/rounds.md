@@ -32,7 +32,8 @@ SketchUp): the interaction is Skraft's.
 
 Each edge goes to the kernel as **a point inside it** (its middle, half way round a whole
 circle), in the part's axes (the open part's or group's, else the part's): a point at a
-vertex between two edges names neither, and is refused.
+vertex between two edges names neither, and is refused. A point on a curved edge's polyline
+lies off the curve: the kernel reaches as for a draft's faces ([Drafts](draft.md#picking-the-faces)).
 
 ## One profile
 

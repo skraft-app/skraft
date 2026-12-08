@@ -682,3 +682,15 @@ fn bench_a_parts_recipe_named_or_not() {
     let (plain, named) = (time(&joined(None)), time(&joined(Some(map))));
     println!("tenon joined to it: {plain:.1} ms plain, {named:.1} ms named");
 }
+
+#[test]
+fn a_large_discs_rim_is_found_from_its_display_mesh() {
+    // Ø 300 × 500: the tool picks the top rim on its display mesh's polyline, 0.6 mm inside
+    // the circle — past a fixed 0.5 reach.
+    let disc =
+        Primitive::Prism { origin: DVec3::ZERO, profile: outline(&[(150.0, 0.0), (-150.0, 0.0)], &[(0, 1.0), (1, 1.0)]), height: 500.0 };
+    let solid = Arc::new(disc.build().unwrap());
+    let r = node(vec![solid], vec![leaf(1, false, DVec3::ZERO, 0, Some(disc))], round(5.0, Vec::new()), vec![[0.0, 149.4, 500.0]]);
+    assert_eq!(r.refusal, None);
+    assert_eq!(r.edges.len(), 1);
+}
