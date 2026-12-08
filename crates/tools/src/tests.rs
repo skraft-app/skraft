@@ -4627,17 +4627,6 @@ fn mesh_bounds_of(e: &Editor, path: &EntityPath) -> (DVec3, DVec3) {
     (lo, hi)
 }
 
-/// Is there a point of the last part drawn's display mesh near `p` (world)?
-fn mesh_has(e: &Editor, p: DVec3) -> bool {
-    let path = EntityPath::root(drawn(e));
-    let (_, _, t) = e.document().resolve_part(&path).unwrap();
-    let def = e.document().resolve(&path).unwrap().component;
-    e.scene().definition_mesh(def).unwrap().parts.iter().any(|part| {
-        let m = &part.mesh;
-        m.positions.iter().any(|q| t.transform_point3(m.origin + DVec3::new(q[0] as f64, q[1] as f64, q[2] as f64)).distance(p) < 0.5)
-    })
-}
-
 /// Near enough for a display mesh (`f32`, arcs as chords).
 fn near(a: DVec3, b: DVec3) -> bool {
     (a - b).length() < 0.05
@@ -4648,107 +4637,75 @@ fn part_topology(e: &Editor) -> (usize, usize, usize) {
     part.shape().topology_counts()
 }
 
-fn trace(e: &Editor) -> Option<OptionValue> {
-    e.tool_options().into_iter().find(|o| o.key == "trace").map(|o| o.value)
+/// The grip of the outline drawn near `near` (world), of the shape `shape`, once the cursor is
+/// there (docs/tools/prism.md, the grips while drawing).
+fn draw_grip(e: &mut Editor, near: DVec3, shape: PointShape) -> DVec3 {
+    e.input(ToolInput::Hover { px: px(e, near) });
+    e.overlay_points()
+        .into_iter()
+        .filter(|g| g.shape == shape && g.stroke == Some(crate::tools::MAGENTA))
+        .min_by(|a, b| (a.at - near).length().total_cmp(&(b.at - near).length()))
+        .expect("a grip")
+        .at
 }
 
 #[test]
-fn prism_tangent_arc_and_back_to_lines() {
+fn prism_rounds_and_bends_the_part_placed_with_its_grips() {
+    use skraft_model::kernel::profile::Side;
     let mut e = top_editor(Document::new());
     e.set_tool(ToolKind::Prism);
-    corners(&mut e, &[(0.0, 0.0), (200.0, 0.0)]);
-    // A quarter circle tangent to the bottom side, to (300, 100).
-    e.set_tool_option("trace", OptionValue::Choice("tangent".into()));
-    click(&mut e, DVec3::new(300.0, 100.0, 0.0));
-    assert_eq!(trace(&e), Some(OptionValue::Choice("tangent".into())), "the mode stays");
-    e.set_tool_option("trace", OptionValue::Choice("line".into()));
-    corners(&mut e, &[(300.0, 300.0), (0.0, 300.0), (0.0, 0.0)]);
-    e.input(ToolInput::Vcb("10".into()));
-    let (lo, hi) = bounds_of(&e, &EntityPath::root(drawn(&e)));
-    assert!(close(lo, DVec3::ZERO) && close(hi, DVec3::new(300.0, 300.0, 10.0)), "{lo} {hi}");
-    // Five sides (one an arc) and two caps.
-    assert_eq!(part_topology(&e), (7, 15, 10));
-    // The quarter circle about (200, 100), tangent to the bottom: through its middle
-    // (200 + 100·sin 45°, 100 − 100·cos 45°), not bulging inwards.
-    let h = 100.0 * std::f64::consts::FRAC_1_SQRT_2;
-    assert!(mesh_has(&e, DVec3::new(200.0 + h, 100.0 - h, 0.0)));
-    assert!(!mesh_has(&e, DVec3::new(300.0 - h, h, 0.0)));
-    // Each new outline starts with lines.
-    corners(&mut e, &[(500.0, 0.0)]);
-    assert_eq!(trace(&e), Some(OptionValue::Choice("line".into())));
-}
-
-#[test]
-fn prism_drag_from_the_last_corner_draws_a_tangent_arc() {
-    let none = Modifiers::default();
-    let mut e = top_editor(Document::new());
-    e.set_tool(ToolKind::Prism);
-    corners(&mut e, &[(0.0, 0.0), (200.0, 0.0)]);
-    // Pressed on the last corner and dragged: a tangent arc while the button is down.
-    let (last, end) = (DVec3::new(200.0, 0.0, 0.0), DVec3::new(300.0, 100.0, 0.0));
-    e.input(ToolInput::Hover { px: px(&e, last) });
-    e.input(ToolInput::DragStart { px: px(&e, last), mods: none });
-    e.input(ToolInput::Drag { px: px(&e, end) });
-    assert_eq!(trace(&e), Some(OptionValue::Choice("tangent".into())));
-    assert!(e.status().contains("relâcher"), "{}", e.status());
-    // Released: the quarter circle placed (about (200, 100), radius 100), lines again.
-    e.input(ToolInput::DragEnd { px: px(&e, end), mods: none });
-    assert_eq!(trace(&e), Some(OptionValue::Choice("line".into())));
-    let centre = DVec3::new(200.0, 100.0, 0.0);
-    let on_arc = |p: DVec3| (p.distance(centre) - 100.0).abs() < 0.5 && p.x > 200.5 && p.y < 99.5;
-    let lines = e.preview().drawing.lines;
-    assert!(lines.iter().filter(|l| on_arc(l.a) && on_arc(l.b)).count() >= 3, "{lines:?}");
-
-    // Esc during the drag drops the arc only: the corners stay, lines again.
-    e.input(ToolInput::Hover { px: px(&e, end) });
-    e.input(ToolInput::DragStart { px: px(&e, end), mods: none });
-    e.input(ToolInput::Drag { px: px(&e, DVec3::new(200.0, 200.0, 0.0)) });
-    e.input(ToolInput::Key { key: Key::Escape, mods: none });
-    e.input(ToolInput::DragEnd { px: px(&e, DVec3::new(200.0, 200.0, 0.0)), mods: none });
-    assert_eq!(trace(&e), Some(OptionValue::Choice("line".into())));
-    // A drag from elsewhere is a click at the release: a straight side from the arc's end.
-    let next = DVec3::new(0.0, 150.0, 0.0);
-    e.input(ToolInput::Hover { px: px(&e, DVec3::new(100.0, 120.0, 0.0)) });
-    e.input(ToolInput::DragStart { px: px(&e, DVec3::new(100.0, 120.0, 0.0)), mods: none });
-    e.input(ToolInput::Drag { px: px(&e, next) });
-    e.input(ToolInput::DragEnd { px: px(&e, next), mods: none });
-    let lines = e.preview().drawing.lines;
-    assert!(lines.iter().any(|l| close(l.a, end) && close(l.b, next) && l.pen.stipple == crate::draw::Stipple::Solid), "{lines:?}");
-}
-
-#[test]
-fn prism_arc_by_two_points_its_end_then_its_bulge() {
-    let mut e = top_editor(Document::new());
-    e.set_tool(ToolKind::Prism);
-    corners(&mut e, &[(0.0, 0.0), (200.0, 0.0)]);
-    e.set_tool_option("trace", OptionValue::Choice("arc".into()));
-    // The end (200, 200), then the bulge out to the right: a half circle (snapped).
-    click(&mut e, DVec3::new(200.0, 200.0, 0.0));
-    assert!(e.status().contains("bombé"), "{}", e.status());
-    // Esc drops the arc under way, not the corners.
+    corners(&mut e, &[(0.0, 0.0), (600.0, 0.0), (600.0, 300.0), (0.0, 300.0)]);
+    // The round inside the corner (600, 0), shown near the cursor: taken, 50 typed.
+    let round = draw_grip(&mut e, DVec3::new(570.0, 30.0, 0.0), PointShape::Round);
+    click(&mut e, round);
+    assert!(e.vcb().is_some_and(|(l, _)| l == "Congé"), "{:?}", e.vcb());
+    e.input(ToolInput::Vcb("50".into()));
+    // The top side's diamond: taken, 40 typed, bent outwards.
+    let diamond = draw_grip(&mut e, DVec3::new(300.0, 300.0, 0.0), PointShape::Diamond);
+    click(&mut e, diamond);
+    assert!(e.vcb().is_some_and(|(l, _)| l == "Flèche"), "{:?}", e.vcb());
+    e.input(ToolInput::Vcb("40".into()));
+    // A grip taken then given back (Esc): nothing changes, the outline goes on.
+    let round = draw_grip(&mut e, DVec3::new(570.0, 30.0, 0.0), PointShape::Round);
+    click(&mut e, round);
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(450.0, 150.0, 0.0)) });
     key(&mut e, Key::Escape);
-    click(&mut e, DVec3::new(200.0, 200.0, 0.0));
-    click(&mut e, DVec3::new(302.0, 100.0, 0.0));
-    e.set_tool_option("trace", OptionValue::Choice("line".into()));
-    click(&mut e, DVec3::new(0.0, 200.0, 0.0));
     key(&mut e, Key::Enter);
-    e.input(ToolInput::Vcb("10".into()));
-    // The half circle bulges out to x = 300 (the part's corners stop at 200).
-    let (lo, hi) = mesh_bounds_of(&e, &EntityPath::root(drawn(&e)));
-    assert!(near(lo, DVec3::ZERO) && near(hi, DVec3::new(300.0, 200.0, 10.0)), "{lo} {hi}");
+    e.input(ToolInput::Vcb("18".into()));
+    let id = drawn(&e);
+    let b = blank_profile(&e, id);
+    assert!(b.profile.iter().any(|c| c.p.distance(glam::DVec2::new(600.0, 0.0)) < 1e-3 && c.fillet == 50.0), "{b:?}");
+    let k = b.profile.iter().position(|c| c.p.distance(glam::DVec2::new(600.0, 300.0)) < 1e-3).unwrap();
+    let s = Side::new(b.profile[k].p, b.profile[(k + 1) % b.profile.len()].p, b.profile[k].bulge);
+    assert!((s.at(0.5).distance((s.a() + s.b()) / 2.0) - 40.0).abs() < 1e-6, "{b:?}");
+    let (_, hi) = mesh_bounds_of(&e, &EntityPath::root(id));
+    assert!((hi.y - 340.0).abs() < 0.5, "outwards: {hi}");
+}
 
-    // Closing with an arc: Enter sets the end (the first corner), the bulge typed.
+#[test]
+fn prism_ogee_drawn_as_a_zigzag_rounded_by_its_grips_is_tangent() {
+    use skraft_model::kernel::profile;
+    let mut e = top_editor(Document::new());
     e.set_tool(ToolKind::Prism);
-    corners(&mut e, &[(500.0, 0.0), (700.0, 0.0)]);
-    e.set_tool_option("trace", OptionValue::Choice("arc".into()));
-    e.input(ToolInput::Hover { px: px(&e, DVec3::new(600.0, -50.0, 0.0)) });
+    // The ogee's two corners rounded R400 as the outline is drawn: too big for the side
+    // between them, made smaller, meeting tangent (docs/decisions/0076-profiles-as-corners-with-radii.md).
+    corners(&mut e, &[(0.0, 0.0), (960.0, 0.0), (960.0, 140.0), (640.0, 140.0), (440.0, 380.0)]);
+    let round = draw_grip(&mut e, DVec3::new(640.0, 150.0, 0.0), PointShape::Round);
+    click(&mut e, round);
+    e.input(ToolInput::Vcb("400".into()));
+    corners(&mut e, &[(0.0, 380.0)]);
+    let round = draw_grip(&mut e, DVec3::new(440.0, 370.0, 0.0), PointShape::Round);
+    click(&mut e, round);
+    e.input(ToolInput::Vcb("400".into()));
     key(&mut e, Key::Enter);
-    e.input(ToolInput::Hover { px: px(&e, DVec3::new(600.0, 50.0, 0.0)) });
-    e.input(ToolInput::Vcb("100".into()));
-    e.input(ToolInput::Vcb("10".into()));
-    // A half disc above the bottom side.
-    let (lo, hi) = mesh_bounds_of(&e, &EntityPath::root(drawn(&e)));
-    assert!(near(lo, DVec3::new(500.0, 0.0, 0.0)) && near(hi, DVec3::new(700.0, 100.0, 10.0)), "{lo} {hi}");
+    e.input(ToolInput::Vcb("200".into()));
+    let b = blank_profile(&e, drawn(&e));
+    assert_eq!(b.profile.len(), 6, "{b:?}");
+    assert_eq!(b.profile.iter().filter(|c| c.fillet == 400.0).count(), 2, "{b:?}");
+    let r = profile::rounded(&b.profile);
+    let s = profile::sides(&r);
+    let kinks = (0..s.len()).filter(|&k| s[k].tangents().1.dot(s[(k + 1) % s.len()].tangents().0) < 1.0 - 1e-9).count();
+    assert_eq!(kinks, 4, "the four sharp corners only: {r:?}");
 }
 
 #[test]

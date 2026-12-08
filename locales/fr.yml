@@ -1626,19 +1626,17 @@ tool:
   prism:
     name: "Prisme"
     hint:
+      fillet: "Cliquer le rayon du congé, ou le taper · trop grand pour les côtés : réduit · sur le coin : vif · Échap : annuler"
+      bend: "Cliquer le bombé du côté, ou taper sa flèche (négative : vers l'autre côté), ou son rayon suivi de r · près de la corde : droit · Échap : annuler"
       first: "Cliquer le premier point · flèches : plan rouge, vert, bleu · ↓ : plan de la face · %{copy_key} maintenu : centre de la face, + Maj : face entière · %{alt_key} : depuis un coin"
-      corners: "Cliquer le point suivant, ou taper une longueur · tirer depuis le dernier point : arc tangent · clic sur un point posé, double-clic ou Entrée : fermer · flèches : bloquer un axe · Maj : guide · %{copy_key} : inverser · Échap : retirer le dernier point"
-      tangent: "Arc tangent : cliquer son extrémité, ou taper le rayon · %{copy_key} : inverser · Échap : retirer le dernier point"
-      tangent_drag: "Arc tangent : relâcher à son extrémité · Échap : abandonner l'arc"
-      arc_end: "Arc 2 points : cliquer son extrémité, ou taper la longueur de la corde · %{copy_key} : inverser · Échap : retirer le dernier point"
-      bulge: "Cliquer le bombé de l'arc, ou taper sa flèche · Échap : abandonner l'arc"
+      corners: "Cliquer le point suivant, ou taper une longueur · tirer un rond posé pour arrondir un coin, un losange pour cintrer un côté · clic sur un point posé, double-clic ou Entrée : fermer · flèches : bloquer un axe · Maj : guide · %{copy_key} : inverser · Échap : retirer le dernier point"
     vcb:
-      length: "Longueur"
-      radius: "Rayon"
+      fillet: "Congé"
       bulge: "Flèche"
+      length: "Longueur"
       height: "$t(common.height)"
     say:
-      behind: "Un arc tangent ne peut pas repartir en arrière"
+      radius_too_small: "Rayon trop petit pour ce côté : au moins %{min}"
       too_few: "Il faut au moins trois points pour fermer le contour"
       crossed: "Le contour se croise : impossible de le fermer"
       empty: "Prisme vide : hauteur nulle"
@@ -1647,14 +1645,6 @@ tool:
     option:
       reversed: "Inversé"
       reversed_tip: "Les nouveaux points s'ajoutent avant le premier au lieu d'après le dernier (%{copy_key} : basculer)"
-      trace: "Tracé"
-      trace_tip: "Ce que trace le côté suivant (Tab pour changer)"
-      line: "Ligne"
-      line_tip: "Un côté droit"
-      tangent: "Arc tangent"
-      tangent_tip: "Un arc tangent au côté précédent, jusqu'au point cliqué (ou revenir se poser sur le dernier point)"
-      arc: "Arc 2 points"
-      arc_tip: "Un arc libre : cliquer son extrémité, puis son bombé"
   turn:
     name: "Tournage"
     hint:

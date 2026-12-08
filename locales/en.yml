@@ -1479,19 +1479,17 @@ tool:
   prism:
     name: "Prism"
     hint:
+      fillet: "Click the fillet's radius, or type it · too large for the sides: reduced · on the corner: sharp · Esc: cancel"
+      bend: "Click the side's bulge, or type its height (negative: the other way), or its radius followed by r · near the chord: straight · Esc: cancel"
       first: "Click the first point · arrows: red, green, blue plane · ↓: the face's plane · hold %{copy_key}: the face's center, + Shift: whole face · %{alt_key}: from a corner"
-      corners: "Click the next point, or type a length · drag from the last point: tangent arc · click a point placed, double-click or Enter: close · arrows: lock an axis · Shift: guide · %{copy_key}: reverse · Esc: remove the last point"
-      tangent: "Tangent arc: click its end, or type the radius · %{copy_key}: reverse · Esc: remove the last point"
-      tangent_drag: "Tangent arc: release at its end · Esc: drop the arc"
-      arc_end: "2-point arc: click its end, or type the chord's length · %{copy_key}: reverse · Esc: remove the last point"
-      bulge: "Click the arc's bulge, or type its height · Esc: abandon the arc"
+      corners: "Click the next point, or type a length · drag a round placed to round a corner, a diamond to bend a side · click a point placed, double-click or Enter: close · arrows: lock an axis · Shift: guide · %{copy_key}: reverse · Esc: remove the last point"
     vcb:
-      length: "Length"
-      radius: "Radius"
+      fillet: "Fillet"
       bulge: "Bulge"
+      length: "Length"
       height: "$t(common.height)"
     say:
-      behind: "A tangent arc cannot turn back"
+      radius_too_small: "Radius too small for this side: at least %{min}"
       too_few: "At least three points are needed to close the outline"
       crossed: "The outline crosses itself: cannot close it"
       empty: "Empty prism: zero height"
@@ -1500,14 +1498,6 @@ tool:
     option:
       reversed: "Reversed"
       reversed_tip: "New points are added before the first one instead of after the last one (%{copy_key}: toggle)"
-      trace: "Segment"
-      trace_tip: "What the next side draws (Tab to change)"
-      line: "Line"
-      line_tip: "A straight side"
-      tangent: "Tangent Arc"
-      tangent_tip: "An arc tangent to the previous side, up to the point clicked (or come back onto the last point)"
-      arc: "2-Point Arc"
-      arc_tip: "A free arc: click its end, then its bulge"
   turn:
     name: "Lathe"
     hint:
