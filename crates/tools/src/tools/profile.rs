@@ -21,7 +21,7 @@
 //! - Either way the arcs are fitted again as they lay ([`profile::rearced`]): a half circle
 //!   between parallel sides stays tangent to both, an arc tangent to a straight side stays so,
 //!   any other keeps its sagitta. A whole circle (a cylinder's) has a single grip, its radius.
-//! - Fillets: hovering a sharp corner between two straight sides shows a small grip on its
+//! - Fillets: hovering a sharp corner, its sides straight or bent, shows a small grip on its
 //!   bisector, just inside; dragged, it rounds the corner (typed: the radius). A rounded corner's
 //!   grip sits at its arc's middle, always shown; brought back onto the corner (10 px) it makes
 //!   it sharp again, as Delete over it does. A radius too big for the sides is kept, made
@@ -143,12 +143,13 @@ fn base_z(b: &BodyProfile) -> f64 {
     b.extrusion().map_or(0.0, |(z0, _)| z0)
 }
 
-/// Is the fillet of the corner `i` made (a radius, between two straight sides)?
+/// Is the fillet of the corner `i` made (a radius, on a corner a fillet rounds)?
 fn rounded_at(b: &BodyProfile, i: usize) -> bool {
     b.profile[i].fillet > 0.0 && profile::fillet_effective(&b.profile, i).is_some()
 }
 
-/// Is the fillet of the corner `i` made smaller than its radius (its sides too short)?
+/// Is the fillet of the corner `i` made smaller than its radius (its sides too short, an arc
+/// too small)?
 fn reduced_at(b: &BodyProfile, i: usize) -> bool {
     profile::fillet_effective(&b.profile, i).is_some_and(|r| r < b.profile[i].fillet - 1e-9)
 }
@@ -178,27 +179,10 @@ fn grip_at(b: &BodyProfile, g: Grip, inset: f64) -> DVec3 {
     }
 }
 
-/// From each corner a fillet rounds, the stretches of its two sides the fillet cuts off.
+/// From each corner a fillet rounds, the stretches of its two sides the fillet cuts off, as
+/// segments ([`profile::fillet_stubs`]).
 fn fillet_stubs(b: &BodyProfile) -> Vec<(DVec2, DVec2)> {
-    let p = &b.profile;
-    let n = p.len();
-    let mut out = Vec::new();
-    for i in 0..n {
-        let (before, next) = ((i + n - 1) % n, (i + 1) % n);
-        if p[i].fillet <= 0.0 || p[i].bulge != 0.0 || p[before].bulge != 0.0 {
-            continue;
-        }
-        let (Some(u_in), Some(u_out)) = ((p[i].p - p[before].p).try_normalize(), (p[next].p - p[i].p).try_normalize()) else {
-            continue;
-        };
-        let turn = u_in.perp_dot(u_out).atan2(u_in.dot(u_out)).abs();
-        let Some(r) = profile::fillet_effective(p, i) else { continue };
-        let t = r * (turn / 2.0).tan();
-        let (l_in, l_out) = (p[i].p.distance(p[before].p), p[i].p.distance(p[next].p));
-        out.push((p[i].p, p[i].p - u_in * t.min(l_in)));
-        out.push((p[i].p, p[i].p + u_out * t.min(l_out)));
-    }
-    out
+    profile::fillet_stubs(&b.profile).iter().flat_map(|s| s.points(STEP).windows(2).map(|w| (w[0], w[1])).collect::<Vec<_>>()).collect()
 }
 
 /// Every grip of the outline (the sides are taken along themselves, [`ProfileTool::side_under`]):

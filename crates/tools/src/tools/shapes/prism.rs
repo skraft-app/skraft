@@ -27,7 +27,7 @@
 //! - The height is the box's.
 //! - The "Offset" option (the box's and the cylinder's, `3x` at any step) moves the outline
 //!   made ([`profile::offset`], as SolidCraft's sketch offset, a side it turns over taken out as
-//!   Clipper does), then the "Fillet" option (`5r`) rounds its corners between straight sides,
+//!   Clipper does), then the "Fillet" option (`5r`) rounds its corners (not where sides run on tangent),
 //!   recorded as radii on them ([`profile::with_fillets`], made arcs by [`profile::rounded`]):
 //!   the outline drawn is dashed then, the one made solid.
 //!
@@ -400,18 +400,16 @@ fn offset_refused(e: profile::OffsetError) -> String {
     }
 }
 
-/// `p` with its corners' radii [`UNSET`] given `fillet` (the « Fillet » option's) between two
-/// straight sides, none elsewhere.
+/// `p` with its corners' radii [`UNSET`] given `fillet` (the « Fillet » option's) where a
+/// fillet can round them, none elsewhere (where the sides run on tangent).
 fn resolved(p: &[Corner], fillet: f64) -> Vec<Corner> {
-    let n = p.len();
-    let straight = |i: usize| p[i].bulge == 0.0;
-    (0..n)
+    (0..p.len())
         .map(|i| {
             let c = p[i];
             if c.fillet >= 0.0 {
                 return c;
             }
-            let r = if fillet > 0.0 && straight(i) && straight((i + n - 1) % n) { fillet } else { 0.0 };
+            let r = if fillet > 0.0 && profile::fillet_bisector(p, i).is_some() { fillet } else { 0.0 };
             Corner { fillet: r, ..c }
         })
         .collect()

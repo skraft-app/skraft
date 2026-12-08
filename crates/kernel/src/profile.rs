@@ -23,7 +23,7 @@ const FLAT: f64 = 1e-9;
 
 /// A corner of an outline and the side leaving it: straight (`bulge` 0) or an arc of sweep
 /// 4·atan(`bulge`), turning counter-clockwise when positive. `fillet`: the radius rounding the
-/// corner when both its sides are straight (0: sharp), applied by [`rounded`]. `id`: the side
+/// corner, tangent to its sides, straight or bent (0: sharp), applied by [`rounded`]. `id`: the side
 /// leaving it, stable while the profile is edited (docs/decisions/0042-body-nodes-operators.md):
 /// the faces the side makes are named by it, a fillet's by the corner's ([`SideName`]); 0 for
 /// none yet ([`settle_ids`]).
@@ -776,9 +776,8 @@ pub fn with_radius(p: &[Corner], r: f64) -> Option<Vec<Corner>> {
     (r > SAME).then(|| p.iter().map(|k| Corner { p: c + (k.p - c) * (r / r0), ..*k }).collect())
 }
 
-/// A corner `i` a fillet can round (both its sides straight, a true corner): the unit bisector
-/// pointing inside its angle, half that angle, and how far along each side a fillet of radius 1
-/// starts.
+/// A corner `i` between two straight sides, a true corner: the unit bisector pointing inside
+/// its angle, half that angle, and how far along each side a fillet of radius 1 starts.
 fn fillet_frame(p: &[Corner], i: usize) -> Option<(DVec2, f64, f64)> {
     let n = p.len();
     if n < 3 {
@@ -798,27 +797,185 @@ fn fillet_frame(p: &[Corner], i: usize) -> Option<(DVec2, f64, f64)> {
     Some(((u_out - u_in).normalize(), half, (turn.abs() / 2.0).tan()))
 }
 
-/// Where the middle of a fillet of radius `r` on the corner `i` lies (on its bisector, inside);
-/// none for a corner no fillet can round.
+/// A fillet on a corner: where it leaves the side coming in and reaches the side going out,
+/// the share of each side it takes (a fraction of the side, from the corner: of its length for
+/// a line, of its sweep for an arc), its centre and signed sweep.
+#[derive(Clone, Copy, Debug)]
+struct Cut {
+    from: DVec2,
+    to: DVec2,
+    take_in: f64,
+    take_out: f64,
+    centre: DVec2,
+    sweep: f64,
+}
+
+impl Cut {
+    /// The middle of its arc, of radius `r`.
+    fn middle(&self, r: f64) -> DVec2 {
+        let half = DVec2::from_angle((self.from - self.centre).to_angle() + self.sweep / 2.0);
+        self.centre + half * r
+    }
+}
+
+/// The sides of `p` coming into its corner `i` and leaving it.
+fn corner_sides(p: &[Corner], i: usize) -> Option<(Side, Side)> {
+    let n = p.len();
+    if n < 3 {
+        return None;
+    }
+    let before = (i + n - 1) % n;
+    Some((Side::new(p[before].p, p[i].p, p[before].bulge), Side::new(p[i].p, p[(i + 1) % n].p, p[i].bulge)))
+}
+
+/// The signed turn at the corner where `a` runs into `b`; none where they are tangent (nothing
+/// to round) or where `b` turns back along `a`.
+fn corner_turn(a: &Side, b: &Side) -> Option<f64> {
+    let turn = angle_to(a.tangents().1, b.tangents().0);
+    (turn.abs() >= 1e-9 && turn.abs() <= PI - 1e-9).then_some(turn)
+}
+
+/// `angle` brought into (−π, π].
+fn wrapped(angle: f64) -> f64 {
+    let a = angle.rem_euclid(TAU);
+    if a > PI { a - TAU } else { a }
+}
+
+/// The fillet of radius `r` tangent to `a` and `b`, at the corner where `a` runs into `b`
+/// (docs/decisions/0076-profiles-as-corners-with-radii.md), whatever share of them it takes;
+/// none where they are tangent, or where no such fillet exists (inside an arc smaller than
+/// it). Between two lines, the corner's own formula; next to an arc, its centre is where the
+/// sides' carriers moved by `r` towards the turn meet (a line moved along its normal, an arc
+/// made the concentric one), the meeting nearest the corner whose touching points lie behind
+/// it on `a` and ahead of it on `b`.
+fn fillet_cut(a: &Side, b: &Side, r: f64) -> Option<Cut> {
+    if r <= SAME {
+        return None;
+    }
+    let turn = corner_turn(a, b)?;
+    let corner = a.b();
+    let (ta, tb) = (a.tangents().1, b.tangents().0);
+    if let (Side::Line { .. }, Side::Line { .. }) = (a, b) {
+        let t = r * (turn.abs() / 2.0).tan();
+        let half = (PI - turn.abs()) / 2.0;
+        let centre = corner + (tb - ta).normalize() * (r / half.sin());
+        return Some(Cut {
+            from: corner - ta * t,
+            to: corner + tb * t,
+            take_in: t / a.length(),
+            take_out: t / b.length(),
+            centre,
+            sweep: turn,
+        });
+    }
+    let s = turn.signum();
+    // The carrier of a side moved by `r` towards the turn: a line (a point, its direction) or
+    // a circle (its centre, its radius).
+    let carrier = |x: &Side| -> Option<(DVec2, DVec2, f64)> {
+        match *x {
+            Side::Line { a, b } => {
+                let u = (b - a).normalize();
+                Some((a + u.perp() * s * r, u, 0.0))
+            }
+            Side::Arc { c, r: big, sweep, .. } => {
+                let moved = big - s * sweep.signum() * r;
+                (moved > SAME).then_some((c, DVec2::ZERO, moved))
+            }
+        }
+    };
+    let (ca, cb) = (carrier(a)?, carrier(b)?);
+    let centres: Vec<DVec2> = match (ca.2 > 0.0, cb.2 > 0.0) {
+        (false, false) => lines_meet(ca.0, ca.1, cb.0, cb.1).into_iter().collect(),
+        (false, true) => line_circle(ca.0, ca.1, cb.0, cb.2),
+        (true, false) => line_circle(cb.0, cb.1, ca.0, ca.2),
+        (true, true) => circle_circle(ca.0, ca.2, cb.0, cb.2),
+    };
+    // Where a fillet about `q` touches the side `x`.
+    let foot = |x: &Side, q: DVec2| match *x {
+        Side::Line { a, b } => {
+            let u = (b - a).normalize();
+            a + u * (q - a).dot(u)
+        }
+        Side::Arc { c, r: big, .. } => c + (q - c).normalize() * big,
+    };
+    // How much of `x` lies between the point `t` on it and its end (`at_end`) or its start.
+    let share = |x: &Side, t: DVec2, at_end: bool| match *x {
+        Side::Line { a, b } => {
+            let u = b - a;
+            let along = (t - a).dot(u) / u.length_squared();
+            if at_end { 1.0 - along } else { along }
+        }
+        Side::Arc { a, b, c, sweep, .. } => {
+            let (from, to) = if at_end { (t, b) } else { (a, t) };
+            wrapped(((to - c).to_angle() - (from - c).to_angle()) * sweep.signum()) / sweep.abs()
+        }
+    };
+    centres
+        .into_iter()
+        .filter_map(|centre| {
+            let (from, to) = (foot(a, centre), foot(b, centre));
+            let (take_in, take_out) = (share(a, from, true), share(b, to, false));
+            if take_in < -1e-9 || take_out < -1e-9 {
+                return None;
+            }
+            let sweep = (((to - centre).to_angle() - (from - centre).to_angle()) * s).rem_euclid(TAU) * s;
+            Some(Cut { from, to, take_in: take_in.max(0.0), take_out: take_out.max(0.0), centre, sweep })
+        })
+        .min_by(|x, y| x.centre.distance(corner).total_cmp(&y.centre.distance(corner)))
+}
+
+/// The largest `r` in (0, `hi`] for which `ok` holds, `ok` holding for the small ones and not
+/// past some radius (a fillet's room, its existence): by halving, as close as a float goes.
+fn largest(hi: f64, ok: impl Fn(f64) -> bool) -> Option<f64> {
+    if ok(hi) {
+        return Some(hi);
+    }
+    let (mut lo, mut up) = (0.0, hi);
+    for _ in 0..64 {
+        let mid = (lo + up) / 2.0;
+        if ok(mid) { lo = mid } else { up = mid }
+    }
+    (lo > SAME).then_some(lo)
+}
+
+/// Where the middle of a fillet of radius `r` on the corner `i` lies (inside); none for a
+/// corner no fillet can round.
 pub fn fillet_middle(p: &[Corner], i: usize, r: f64) -> Option<DVec2> {
-    let (bisector, half, _) = fillet_frame(p, i)?;
-    Some(p[i].p + bisector * r * (1.0 / half.sin() - 1.0))
+    let (a, b) = corner_sides(p, i)?;
+    Some(fillet_cut(&a, &b, r)?.middle(r))
 }
 
 /// The radius of the fillet on the corner `i` whose middle lies `d` from the corner along its
-/// bisector (inside).
+/// bisector (inside): the corner's formula between two lines, found by halving next to an arc
+/// (as large as the corner takes, when `d` is past it).
 pub fn fillet_through(p: &[Corner], i: usize, d: f64) -> Option<f64> {
-    let (_, half, _) = fillet_frame(p, i)?;
-    Some(d.max(0.0) / (1.0 / half.sin() - 1.0))
+    if let Some((_, half, _)) = fillet_frame(p, i) {
+        return Some(d.max(0.0) / (1.0 / half.sin() - 1.0));
+    }
+    let (a, b) = corner_sides(p, i)?;
+    let bisector = fillet_bisector(p, i)?;
+    if d <= 0.0 {
+        return Some(0.0);
+    }
+    let reach = |r: f64| fillet_cut(&a, &b, r).map(|c| (c.middle(r) - p[i].p).dot(bisector));
+    // A radius whose middle is past `d`, or the largest one the corner takes.
+    let mut hi = d;
+    while reach(hi).is_some_and(|m| m < d) && hi < 1e12 {
+        hi *= 2.0;
+    }
+    largest(hi, |r| reach(r).is_some_and(|m| m <= d))
 }
 
-/// The bisector pointing inside the corner `i`, for a corner a fillet can round.
+/// The bisector pointing inside the corner `i` (between the directions its sides run in
+/// there), for a corner a fillet can round.
 pub fn fillet_bisector(p: &[Corner], i: usize) -> Option<DVec2> {
-    fillet_frame(p, i).map(|f| f.0)
+    let (a, b) = corner_sides(p, i)?;
+    corner_turn(&a, &b)?;
+    (b.tangents().0 - a.tangents().1).try_normalize()
 }
 
-/// The largest fillet the corner `i` takes, its neighbours' fillets kept (what is left of each
-/// side once the fillet at its other end has taken its share).
+/// The largest fillet the corner `i` between two straight sides takes, its neighbours' fillets
+/// kept (what is left of each side once the fillet at its other end has taken its share).
 pub fn fillet_max(p: &[Corner], i: usize) -> Option<f64> {
     let n = p.len();
     let (_, _, tan_i) = fillet_frame(p, i)?;
@@ -829,87 +986,117 @@ pub fn fillet_max(p: &[Corner], i: usize) -> Option<f64> {
     Some((room_in.min(room_out) / tan_i).max(0.0))
 }
 
-/// `p` with a fillet of radius `r` on every corner between two straight sides (0: none), the
-/// others left as they are.
+/// `p` with a fillet of radius `r` on every corner a fillet can round (0: none), the others
+/// (where the sides are tangent: a slot's end) left as they are.
 pub fn with_fillets(p: &[Corner], r: f64) -> Vec<Corner> {
-    let n = p.len();
-    (0..n)
+    (0..p.len())
         .map(|i| {
-            let c = p[i];
-            let fillet = if r > SAME && c.straight() && p[(i + n - 1) % n].straight() { r } else { 0.0 };
-            Corner { fillet, ..c }
+            let fillet = if r > SAME && fillet_bisector(p, i).is_some() { r } else { 0.0 };
+            Corner { fillet, ..p[i] }
         })
         .collect()
 }
 
-/// Per corner of `p`, the fillet it gets: how far along each side it starts and its signed
-/// turn; none for a sharp corner, one without a radius or one next to an arc. Where the
-/// fillets at both ends of a side need more than its length, both are scaled down to fit
-/// (docs/decisions/0076-profiles-as-corners-with-radii.md): each corner takes the smaller
-/// factor of its two sides, whatever the outline's order, so that no side is overrun; a side
-/// used up entirely leaves the two fillets meeting, tangent.
-fn fillet_cuts(p: &[Corner]) -> Vec<Option<(f64, f64)>> {
+/// Per corner of `p`, the fillet it gets and its radius; none for a sharp corner, one without
+/// a radius, or one where no fillet exists. A radius no fillet takes (inside an arc smaller
+/// than it) is first brought down to the largest one that does. Where the fillets at both ends
+/// of a side need more than all of it, both are scaled down to fit
+/// (docs/decisions/0076-profiles-as-corners-with-radii.md): each corner may take, of each of
+/// its sides, its share scaled by that side's factor, whatever the outline's order, so that no
+/// side is overrun; a side used up entirely leaves the two fillets meeting, tangent. Between
+/// two lines the share goes with the radius, so the radius takes the smaller factor of its two
+/// sides; next to an arc it does not, and the radius is found by halving.
+fn fillet_cuts(p: &[Corner]) -> Vec<Option<(f64, Cut)>> {
     let n = p.len();
-    let mut want: Vec<Option<(f64, f64)>> = vec![None; n];
-    if n < 3 {
-        return want;
+    let none = vec![None; n];
+    if n < 3 || p.iter().all(|c| c.fillet <= SAME) {
+        return none;
     }
-    for i in 0..n {
-        let before = (i + n - 1) % n;
-        let r = p[i].fillet;
-        if r <= SAME || !p[before].straight() || !p[i].straight() {
-            continue;
-        }
-        let (Some(u_in), Some(u_out)) = ((p[i].p - p[before].p).try_normalize(), (p[(i + 1) % n].p - p[i].p).try_normalize()) else {
-            continue;
-        };
-        let turn = angle_to(u_in, u_out);
-        if turn.abs() < 1e-9 || turn.abs() > PI - 1e-9 {
-            continue;
-        }
-        want[i] = Some((r * (turn.abs() / 2.0).tan(), turn));
-    }
-    // Per side (from corner `i` to the next): the share its two fillets may take.
-    let share: Vec<f64> = (0..n)
+    let s = sides(p);
+    let around = |i: usize| (s[(i + n - 1) % n], s[i]);
+    let want: Vec<Option<(f64, Cut)>> = (0..n)
         .map(|i| {
-            let need = want[i].map_or(0.0, |w| w.0) + want[(i + 1) % n].map_or(0.0, |w| w.0);
-            let len = p[i].p.distance(p[(i + 1) % n].p);
-            if need > len && need > 0.0 { len / need } else { 1.0 }
+            let (a, b) = around(i);
+            let r = largest(p[i].fillet, |r| fillet_cut(&a, &b, r).is_some())?;
+            Some((r, fillet_cut(&a, &b, r)?))
         })
         .collect();
-    (0..n).map(|i| want[i].map(|(t, turn)| (t * share[(i + n - 1) % n].min(share[i]), turn))).collect()
+    // Per side (from corner `i` to the next): the factor its two fillets' shares take.
+    let factor: Vec<f64> = (0..n)
+        .map(|i| {
+            let need = want[i].map_or(0.0, |w| w.1.take_out) + want[(i + 1) % n].map_or(0.0, |w| w.1.take_in);
+            if need > 1.0 { 1.0 / need } else { 1.0 }
+        })
+        .collect();
+    (0..n)
+        .map(|i| {
+            let (r, cut) = want[i]?;
+            let (f_in, f_out) = (factor[(i + n - 1) % n], factor[i]);
+            if f_in >= 1.0 && f_out >= 1.0 {
+                return Some((r, cut));
+            }
+            let (a, b) = around(i);
+            let r = if matches!((a, b), (Side::Line { .. }, Side::Line { .. })) {
+                r * f_in.min(f_out)
+            } else {
+                let (room_in, room_out) = (cut.take_in * f_in + 1e-12, cut.take_out * f_out + 1e-12);
+                largest(r, |r| fillet_cut(&a, &b, r).is_some_and(|c| c.take_in <= room_in && c.take_out <= room_out))?
+            };
+            Some((r, fillet_cut(&a, &b, r)?))
+        })
+        .collect()
 }
 
 /// The radius the fillet of corner `i` is made with: its own, or less where its sides are too
-/// short ([`fillet_cuts`]); none for a corner left sharp.
+/// short or an arc too small for it ([`fillet_cuts`]); none for a corner left sharp.
 pub fn fillet_effective(p: &[Corner], i: usize) -> Option<f64> {
-    let (t, turn) = (*fillet_cuts(p).get(i)?)?;
-    Some(t / (turn.abs() / 2.0).tan())
+    fillet_cuts(p).get(i).copied().flatten().map(|(r, _)| r)
 }
 
-/// The outline `p` with its fillets made arcs: each corner between two straight sides that
-/// carries a radius is rounded by an arc tangent to both, of that radius or less where its
-/// sides are too short for it ([`fillet_cuts`]). The result carries no radius.
+/// The stretches of its sides each fillet of `p` cuts off, from where it touches them to the
+/// corner (the sharp corner an editor shows the radius on).
+pub fn fillet_stubs(p: &[Corner]) -> Vec<Side> {
+    let n = p.len();
+    let mut out = Vec::new();
+    for (i, cut) in fillet_cuts(p).into_iter().enumerate() {
+        let Some((_, c)) = cut else { continue };
+        let before = (i + n - 1) % n;
+        let part = |bulge: f64, take: f64| if bulge.abs() < FLAT { 0.0 } else { bulge_of(4.0 * bulge.atan() * take) };
+        out.push(Side::new(c.from, p[i].p, part(p[before].bulge, c.take_in)));
+        out.push(Side::new(p[i].p, c.to, part(p[i].bulge, c.take_out)));
+    }
+    out
+}
+
+/// The outline `p` with its fillets made arcs: each corner that carries a radius is rounded by
+/// an arc tangent to both its sides, straight or bent, of that radius or less where there is
+/// not the room for it ([`fillet_cuts`]); a bent side keeps its circle, shortened at the ends
+/// a fillet takes. The result carries no radius.
 pub fn rounded(p: &[Corner]) -> Vec<Corner> {
     let p = cleaned(p);
     let n = p.len();
     let sharp = |c: &Corner| Corner { fillet: 0.0, ..*c };
-    if n < 3 || p.iter().all(|c| c.fillet <= SAME) {
+    let cut = fillet_cuts(&p);
+    if cut.iter().all(Option::is_none) {
         return p.iter().map(sharp).collect();
     }
-    let cut = fillet_cuts(&p);
     let mut out = Vec::with_capacity(2 * n);
     for i in 0..n {
-        match cut[i] {
-            Some((t, turn)) => {
-                let before = (i + n - 1) % n;
-                let u_in = (p[i].p - p[before].p).normalize();
-                let u_out = (p[(i + 1) % n].p - p[i].p).normalize();
-                out.push(Corner { id: FILLET | p[i].id, ..Corner::arc(p[i].p - u_in * t, bulge_of(turn)) });
-                out.push(Corner { id: p[i].id, ..Corner::new(p[i].p + u_out * t) });
+        let (here, next) = (cut[i].map(|c| c.1), cut[(i + 1) % n].map(|c| c.1));
+        let start = match here {
+            Some(c) => {
+                out.push(Corner { id: FILLET | p[i].id, ..Corner::arc(c.from, bulge_of(c.sweep)) });
+                c.to
             }
-            None => out.push(sharp(&p[i])),
-        }
+            None => p[i].p,
+        };
+        let bulge = if p[i].straight() || (here.is_none() && next.is_none()) {
+            p[i].bulge
+        } else {
+            let left = 1.0 - here.map_or(0.0, |c| c.take_out) - next.map_or(0.0, |c| c.take_in);
+            bulge_of(4.0 * p[i].bulge.atan() * left.max(0.0))
+        };
+        out.push(Corner { p: start, bulge, fillet: 0.0, id: p[i].id });
     }
     cleaned(&out)
 }
@@ -1313,12 +1500,101 @@ mod tests {
         let back = reversed(&one);
         assert_eq!(back.iter().find(|c| c.p == v(10.0, 10.0)).unwrap().fillet, 3.0);
         assert!((signed_area2(&rounded(&back)) + signed_area2(&rounded(&one))).abs() < 1e-9);
-        // with_fillets skips corners next to an arc.
+        // with_fillets skips the corners where the sides are tangent (the half circle's).
         let w = with_fillets(
             &[Corner::new(v(0.0, 0.0)), Corner::new(v(10.0, 0.0)), Corner::arc(v(10.0, 10.0), 1.0), Corner::new(v(0.0, 10.0))],
             2.0,
         );
         assert_eq!(w.iter().map(|c| c.fillet).collect::<Vec<_>>(), vec![2.0, 2.0, 0.0, 0.0]);
+    }
+
+    /// The sides of `rounded(p)`, checked: simple, each fillet tangent to its neighbours.
+    fn fillets_tangent(p: &[Corner]) -> Vec<Side> {
+        let r = rounded(p);
+        let s = sides(&r);
+        let n = s.len();
+        for k in 0..n {
+            if r[k].id & FILLET == 0 {
+                continue;
+            }
+            // A fillet that uses its side up ends on the next corner, sharp.
+            let sharp = |q: DVec2| p.iter().any(|c| c.p.distance(q) < 1e-6);
+            let (before, after) = (s[(k + n - 1) % n], s[(k + 1) % n]);
+            assert!(sharp(s[k].a()) || before.tangents().1.dot(s[k].tangents().0) > 1.0 - 1e-9, "{k} in {r:?}");
+            assert!(sharp(s[k].b()) || s[k].tangents().1.dot(after.tangents().0) > 1.0 - 1e-9, "{k} in {r:?}");
+        }
+        assert!(is_simple(&r), "{r:?}");
+        s
+    }
+
+    fn arc_of(s: &[Side], k: usize) -> (DVec2, f64) {
+        match s[k] {
+            Side::Arc { c, r, .. } => (c, r),
+            Side::Line { .. } => panic!("side {k} straight"),
+        }
+    }
+
+    #[test]
+    fn a_fillet_rounds_a_corner_next_to_a_bent_side() {
+        // A square whose top bulges out, then in: the corner between the right side and the
+        // top rounded R2, tangent to both, the top keeping its circle.
+        for bulge in [0.2, -0.2] {
+            let mut p = poly(&[(0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0)]);
+            settle_ids(&mut p);
+            p[2].bulge = bulge;
+            p[2].fillet = 2.0;
+            let top = arc_of(&sides(&p), 2);
+            let s = fillets_tangent(&p);
+            assert_eq!(s.len(), 5);
+            let k = rounded(&p).iter().position(|c| c.id & FILLET != 0).unwrap();
+            assert!((arc_of(&s, k).1 - 2.0).abs() < 1e-9);
+            let (c, r) = arc_of(&s, k + 1);
+            assert!(c.distance(top.0) < 1e-9 && (r - top.1).abs() < 1e-9);
+            assert!((fillet_effective(&p, 2).unwrap() - 2.0).abs() < 1e-9);
+            // Its grip: the middle lies on the arc made, and gives the radius back.
+            let m = fillet_middle(&p, 2, 2.0).unwrap();
+            assert!(s[k].at(0.5).distance(m) < 1e-9);
+            let d = (m - p[2].p).dot(fillet_bisector(&p, 2).unwrap());
+            assert!((fillet_through(&p, 2, d).unwrap() - 2.0).abs() < 1e-6);
+        }
+    }
+
+    #[test]
+    fn a_fillet_between_two_bent_sides_is_tangent_to_both() {
+        let mut p = poly(&[(0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0)]);
+        p[1].bulge = 0.15;
+        p[2].bulge = -0.1;
+        p[2].fillet = 1.5;
+        let s = fillets_tangent(&p);
+        assert_eq!(s.iter().filter(|x| matches!(x, Side::Arc { .. })).count(), 3);
+        assert!((fillet_effective(&p, 2).unwrap() - 1.5).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_fillet_too_big_for_a_bent_side_is_reduced() {
+        // Inside an arc bulging out (R 6.25), no fillet of R 20: the largest the room leaves.
+        let mut p = poly(&[(0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0)]);
+        p[2].bulge = 0.5;
+        p[2].fillet = 20.0;
+        let r = fillet_effective(&p, 2).unwrap();
+        assert!(r < 6.25 && r > 1.0, "{r}");
+        fillets_tangent(&p);
+        // Two fillets sharing a short bent side: both reduced, the side used up, whatever the
+        // outline's start.
+        let mut q = poly(&[(0.0, 0.0), (30.0, 0.0), (30.0, 4.0), (0.0, 4.0)]);
+        q[1].bulge = 0.1;
+        q[1].fillet = 10.0;
+        q[2].fillet = 10.0;
+        let s = fillets_tangent(&q);
+        assert_eq!(s.len(), 5, "{s:?}");
+        let (r1, r2) = (fillet_effective(&q, 1).unwrap(), fillet_effective(&q, 2).unwrap());
+        assert!(r1 < 10.0 && r2 < 10.0);
+        for k in 1..4 {
+            let mut turned = q.clone();
+            turned.rotate_left(k);
+            assert!((fillet_effective(&turned, (1 + 4 - k) % 4).unwrap() - r1).abs() < 1e-9);
+            fillets_tangent(&turned);
+        }
     }
 
     #[test]
@@ -1459,7 +1735,7 @@ mod tests {
         all[1].fillet = 5.0;
         all[3].fillet = 5.0;
         assert!((fillet_max(&all, 2).unwrap() - 5.0).abs() < 1e-12);
-        // Not a corner a fillet rounds: next to an arc.
+        // Not a corner a fillet rounds: where an arc runs on tangent.
         let tomb = [Corner::new(v(0.0, 0.0)), Corner::new(v(10.0, 0.0)), Corner::arc(v(10.0, 10.0), 1.0), Corner::new(v(0.0, 10.0))];
         assert!(fillet_middle(&tomb, 2, 1.0).is_none() && fillet_middle(&tomb, 1, 1.0).is_some());
     }

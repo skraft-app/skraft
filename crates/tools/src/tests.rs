@@ -4683,6 +4683,32 @@ fn prism_rounds_and_bends_the_part_placed_with_its_grips() {
 }
 
 #[test]
+fn prism_rounds_a_corner_next_to_a_side_it_bent() {
+    use skraft_model::kernel::profile;
+    let mut e = top_editor(Document::new());
+    e.set_tool(ToolKind::Prism);
+    corners(&mut e, &[(0.0, 0.0), (600.0, 0.0), (600.0, 300.0), (0.0, 300.0)]);
+    // The top side bent 40 outwards, then the corner (600, 300) beside it rounded R50: tangent
+    // to the side and to the arc (docs/decisions/0076-profiles-as-corners-with-radii.md).
+    let diamond = draw_grip(&mut e, DVec3::new(300.0, 300.0, 0.0), PointShape::Diamond);
+    click(&mut e, diamond);
+    e.input(ToolInput::Vcb("40".into()));
+    let round = draw_grip(&mut e, DVec3::new(570.0, 270.0, 0.0), PointShape::Round);
+    click(&mut e, round);
+    e.input(ToolInput::Vcb("50".into()));
+    key(&mut e, Key::Enter);
+    e.input(ToolInput::Vcb("18".into()));
+    let b = blank_profile(&e, drawn(&e));
+    let k = b.profile.iter().position(|c| c.p.distance(glam::DVec2::new(600.0, 300.0)) < 1e-3).unwrap();
+    assert_eq!(b.profile[k].fillet, 50.0, "{b:?}");
+    assert!((profile::fillet_effective(&b.profile, k).unwrap() - 50.0).abs() < 1e-9);
+    let r = profile::rounded(&b.profile);
+    let s = profile::sides(&r);
+    let kinks = (0..s.len()).filter(|&k| s[k].tangents().1.dot(s[(k + 1) % s.len()].tangents().0) < 1.0 - 1e-9).count();
+    assert_eq!(kinks, 3, "the three corners left sharp only: {r:?}");
+}
+
+#[test]
 fn prism_ogee_drawn_as_a_zigzag_rounded_by_its_grips_is_tangent() {
     use skraft_model::kernel::profile;
     let mut e = top_editor(Document::new());
