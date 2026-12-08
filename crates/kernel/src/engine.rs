@@ -286,6 +286,19 @@ fn input<'a>(job: &'a Job, out: &'a [Output], i: u32) -> Result<&'a Solid> {
     found.ok_or_else(|| Error::Convert { call: "job".into(), message: format!("no input {i:#x}") })
 }
 
+/// The face map of what the earlier task `i` (an [`EARLIER`] input) produced, when it gave one:
+/// a node's, or a recipe's named.
+fn earlier_faces(out: &[Output], i: u32) -> Option<crate::names::FaceMap> {
+    if i & EARLIER == 0 {
+        return None;
+    }
+    match out.get((i & !EARLIER) as usize)? {
+        Output::Node { faces, .. } if !faces.is_empty() => Some(faces.clone()),
+        Output::Recipe { faces: Some(faces), .. } if !faces.is_empty() => Some(faces.clone()),
+        _ => None,
+    }
+}
+
 /// What a job runs with: where its progress goes, and the token that stops it.
 pub struct Context<'a> {
     pub report: &'a (dyn Fn(Progress) + Sync),
@@ -381,6 +394,8 @@ fn run_tasks(job: &Job, cx: &Context) -> JobResult {
                     at.push(i);
                     (at.len() - 1) as u32
                 });
+                // A group or a node an earlier task computed: named by that task's face map.
+                crate::names::resolve_earlier(&mut children, &mut |i| earlier_faces(&out, at[i as usize]));
                 let inputs = at.iter().map(|&i| input(i)).collect::<Result<Vec<_>>>()?;
                 let r = crate::node::node(&inputs, &children, op, picks)?;
                 let display = r.solid.display().map_err(|e| e.to_string());
