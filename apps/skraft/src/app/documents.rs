@@ -400,9 +400,9 @@ impl SkraftApp {
     pub(super) fn save_document_to(&mut self, id: DocId, path: Option<String>) {
         self.draw_file_picture(id);
         let Some(d) = self.docs.iter().find(|d| d.id == id) else { return };
-        // The name offered: its file's, else the default one.
-        let name = d.path.as_deref().map(file_name).map(|n| n.trim_end_matches(&format!(".{}", file::EXTENSION)).to_owned());
-        let name = name.unwrap_or_else(|| t!("default_name.file"));
+        // The name offered: its tab's (its file's, else « Sans titre »), without the extension.
+        let name = d.name();
+        let name = name.strip_suffix(&format!(".{}", file::EXTENSION)).unwrap_or(&name).to_owned();
         let view = FileView { workspace: Some(d.workspace.id.to_owned()), camera: Some(d.editor.camera.seen()), board: d.sheet.seen() };
         let saved = file::Saved { document: d.editor.document(), view: &view, thumbnail: d.thumbnail.as_deref() };
         file::save(id, saved, d.editor.history().revision(), path.as_deref(), &name, &self.inbox, &self.ctx);
