@@ -30,7 +30,7 @@ struct Ran {
 fn node(inputs: Vec<Arc<Solid>>, children: Vec<TreeBody>, op: NodeOp, picks: Vec<[f64; 3]>) -> Ran {
     let job = Job { inputs, tasks: vec![Task::Node { children, op, picks }] };
     match run(&job).unwrap().pop() {
-        Some(Output::Node { solid, edges, failed, refusal, .. }) => Ran { solid, edges, failed, refusal },
+        Some(Output::Node { solid, op, failed, refusal, .. }) => Ran { solid, edges: op.edges().to_vec(), failed, refusal },
         o => panic!("{o:?}"),
     }
 }
@@ -484,8 +484,8 @@ fn blended_board(
         tasks: vec![Task::Node { children: children.clone(), op: NodeOp::blend_of(blend, size, Vec::new()), picks }],
     };
     match run(&job).unwrap().pop() {
-        Some(Output::Node { solid: s, edges, failed, refusal, faces, .. }) => {
-            (solid, children, Ran { solid: s, edges, failed, refusal }, faces)
+        Some(Output::Node { solid: s, op, failed, refusal, faces, .. }) => {
+            (solid, children, Ran { solid: s, edges: op.edges().to_vec(), failed, refusal }, faces)
         }
         o => panic!("{o:?}"),
     }

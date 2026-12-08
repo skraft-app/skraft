@@ -32,6 +32,7 @@ mod links;
 mod loading;
 mod naming;
 mod navigation;
+mod node_menu;
 mod quick;
 mod selection;
 mod stack;
@@ -44,6 +45,7 @@ use document::{After, Pending, Probe};
 pub use links::LinkAct;
 pub use loading::{LoadEnd, LoadKind, Loading};
 pub use naming::{NameTarget, Naming};
+pub use node_menu::NodeMenu;
 pub use tree::{Tree, TreeRow};
 pub use view::{Look, Mark, OrientedBox, SectionCut, View, ViewHighlight, ViewPlacement};
 
@@ -160,6 +162,8 @@ pub struct Editor {
     deep_guides: Vec<GuidePath>,
     /// OCL's tree drop-up, while the copy modifier is held over a part (docs/tools/selection.md).
     tree: Option<tree::Tree>,
+    /// A body node's menu, after Select's double-click on it (docs/model/bodies.md#nodes).
+    node_menu: Option<node_menu::NodeMenu>,
     /// The tree drop-up was opened since the copy modifier was pressed: the tap its release
     /// makes is not the tool's.
     tree_tap: bool,
@@ -340,6 +344,7 @@ impl Editor {
             deep: Vec::new(),
             deep_guides: Vec::new(),
             tree: None,
+            node_menu: None,
             tree_tap: false,
             navigator_hover: None,
             parts_hover: Vec::new(),
@@ -720,6 +725,9 @@ impl Editor {
         if self.tree.is_some() {
             return t!("status.tree");
         }
+        if self.node_menu.is_some() {
+            return t!("status.node_menu");
+        }
         self.message.clone().unwrap_or_else(|| {
             let mut s = self.tool.status();
             // Why the round previewed is refused (« 25 mm au plus »).
@@ -826,16 +834,17 @@ impl Editor {
 
     /// The body node open (the composition open is one, docs/tools/rounds.md): its id, its name, its
     /// operation.
-    pub fn open_node(&self) -> Option<(Id, String, skraft_model::kernel::names::BlendOp)> {
-        let (parent, node, op) = tools::BlendTool::node(&self.cx())?;
+    pub fn open_node(&self) -> Option<(Id, String, skraft_model::kernel::names::NodeOp)> {
+        let (&node, above) = self.open_composition.split_last()?;
+        let parent = self.open_part_path()?.in_composition(above.to_vec());
         let (_, p, _) = self.document().resolve_container(&parent).ok()?;
-        let name = p.body(node).map(|b| p.def_of(b).name.clone())?;
-        Some((node, name, op))
+        let def = p.body(node).map(|b| p.def_of(b))?;
+        Some((node, def.name.clone(), def.op()?.clone()))
     }
 
-    /// Is the active tool a node's (« Arrondir », « Chanfreiner »)?
+    /// Is the active tool a node's (« Arrondir », « Chanfreiner », « Dépouiller »)?
     pub fn blending(&self) -> bool {
-        matches!(self.tool.kind(), ToolKind::Round | ToolKind::Chamfer)
+        matches!(self.tool.kind(), ToolKind::Round | ToolKind::Chamfer | ToolKind::Draft)
     }
 
     pub(crate) fn cx(&self) -> Cx<'_> {
@@ -998,9 +1007,13 @@ impl Editor {
     /// the status bar says why not.
     pub fn type_tool_length(&mut self, key: &str, text: &str) {
         let Some(option) = self.tool_options().into_iter().find(|o| o.key == key) else { return };
-        let OptionValue::Length(current) = option.value else { return };
-        match measure::coordinate(text, &self.document().settings().units, current) {
-            Ok(v) => self.set_tool_option(option.key, OptionValue::Length(v)),
+        let read = match option.value {
+            OptionValue::Length(current) => measure::coordinate(text, &self.document().settings().units, current).map(OptionValue::Length),
+            OptionValue::Angle(current) => measure::angle(text, current).map(OptionValue::Angle),
+            _ => return,
+        };
+        match read {
+            Ok(v) => self.set_tool_option(option.key, v),
             Err(e) => self.notify(NoticeKind::Error, t!("tool.vcb.refused", label = option.label, text = text.trim(), error = e), None),
         }
     }
@@ -1251,6 +1264,16 @@ impl Editor {
             if self.tool.kind() != ToolKind::Paint || matches!(input, ToolInput::Key { .. }) {
                 self.chosen_material = None;
             }
+        }
+        // The node's menu open: a click elsewhere closes it, Esc only closes it.
+        if self.node_menu.is_some()
+            && matches!(input, ToolInput::Click { .. } | ToolInput::DoubleClick { .. } | ToolInput::DragStart { .. })
+        {
+            self.node_menu = None;
+        }
+        if self.node_menu.is_some() && matches!(input, ToolInput::Key { key: Key::Escape, .. }) {
+            self.node_menu = None;
+            return;
         }
         self.note(journal::Event::Input { input: input.clone(), count: 1 }, Some(journal::Step::Input(input.clone())));
         self.inside(|e| {
@@ -1665,7 +1688,10 @@ impl Editor {
                 let stretching = matches!(op, Operation::Stretch { .. } | Operation::StretchBodies { .. });
                 let held = stretching.then(|| self.stretch_meshed.clone()).flatten();
                 // A round applied: its preview drawn until the kernel gives the part its shape.
-                let blending = matches!(op, Operation::Blend { .. } | Operation::SetBlend { .. }) && self.blend_shown;
+                let blending = matches!(
+                    op,
+                    Operation::Blend { .. } | Operation::SetBlend { .. } | Operation::Draft { .. } | Operation::SetDraft { .. }
+                ) && self.blend_shown;
                 let held_blend = blending.then(|| self.blend_asked.clone()).flatten();
                 // What a boolean or a drawing tool makes is not selected: the next shape is
                 // drawn straight away.
@@ -1727,6 +1753,7 @@ impl Editor {
             Command::RememberFillet(r) => self.last_fillet = Some(r),
             Command::RememberCaptureFrame(half) => self.capture_free = Some(half),
             Command::Enter(id) => self.enter(id),
+            Command::NodeMenu(id, px) => self.open_node_menu(id, px),
             Command::SelectPath(path) => self.select_path(&path),
             Command::EditProfile(body) => {
                 self.set_tool(ToolKind::Profile);
@@ -1734,6 +1761,7 @@ impl Editor {
                 self.clear_selection();
             }
             Command::Exit => self.exit(),
+            Command::LeaveNode(px) => self.leave_node(px),
             Command::ClickOff(px) => match self.context_bounds() {
                 Some(b) if !b.hit_by(&self.camera.ray(px, self.size)) => self.exit(),
                 _ => self.clear_selection(),

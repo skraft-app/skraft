@@ -172,15 +172,7 @@ impl Solver for Recorder {
         skraft_kernel::names::map_leaves(&mut children, &mut |i| inputs[i as usize]);
         let solid = self.task(Task::Node { children, op: op.clone(), picks: picks.to_vec() })?;
         self.nodes.insert(Arc::as_ptr(&solid));
-        Ok(NodeOutcome {
-            solid,
-            faces: Vec::new(),
-            edges: op.edges().to_vec(),
-            failed: Vec::new(),
-            refusal: None,
-            inner: Vec::new(),
-            raw: None,
-        })
+        Ok(NodeOutcome { solid, faces: Vec::new(), op: op.clone(), failed: Vec::new(), refusal: None, inner: Vec::new(), raw: None })
     }
 
     fn named_later(&self, solid: &Arc<Solid>) -> bool {
@@ -268,11 +260,11 @@ impl Solver for Replayer {
 
     fn node(&mut self, _: &[Arc<Solid>], _: &[TreeBody], _: &NodeOp, _: &[[f64; 3]]) -> Result<NodeOutcome> {
         match self.outputs.next() {
-            Some(Output::Node { solid, display, faces, edges, failed, refusal, inner, raw }) => {
+            Some(Output::Node { solid, display, faces, op, failed, refusal, inner, raw }) => {
                 let solid = Arc::new(solid);
                 self.displays.push((solid.clone(), display));
                 let raw = raw.map(|(s, f)| (Arc::new(s), f));
-                Ok(NodeOutcome { solid, faces, edges, failed, refusal, inner, raw })
+                Ok(NodeOutcome { solid, faces, op, failed, refusal, inner, raw })
             }
             _ => Err(Error::Invalid(Refusal::OutOfStep)),
         }

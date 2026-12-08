@@ -50,6 +50,7 @@ icon!(STRETCH, "stretch");
 icon!(REORIENT, "reorient");
 icon!(ROUND, "round");
 icon!(CHAMFER, "chamfer");
+icon!(DRAFT, "draft");
 icon!(COPY_LINE, "copy_line");
 icon!(COPY_GRID, "copy_grid");
 icon!(DISTRIBUTE, "distribute");
@@ -155,6 +156,7 @@ pub fn command(id: &str) -> Option<ImageSource<'static>> {
         "tool.reorient" => REORIENT,
         "tool.round" => ROUND,
         "tool.chamfer" => CHAMFER,
+        "tool.draft" => DRAFT,
         "tool.copy_line" => COPY_LINE,
         "tool.copy_grid" => COPY_GRID,
         "tool.distribute" => DISTRIBUTE,

@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use glam::{DAffine3, DVec3};
-use skraft_kernel::names::{Blend, FaceMap, NodeEdges, NodeOp, NodeRefusal, TreeBody, TreeNode};
+use skraft_kernel::names::{Blend, FaceMap, NodeOp, NodeRefusal, TreeBody, TreeNode};
 use skraft_kernel::{Job, Solid};
 
 use crate::document::{Body, BodyDef, Document, EntityPath, Id};
@@ -27,9 +27,44 @@ impl Document {
         scope: Scope,
         solver: &mut dyn Solver,
     ) -> Result<Outcome> {
+        if !(size.is_finite() && size > 0.0) {
+            return Err(Error::Invalid(Refusal::NoBodies));
+        }
+        self.make_node(target, bodies, NodeOp::blend_of(blend, size, Vec::new()), picks, scope, solver)
+    }
+
+    /// Wraps `bodies` of the part `target` places in a new draft node ([`Operation::Draft`]).
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn draft(
+        &mut self,
+        target: &EntityPath,
+        bodies: &[Id],
+        angle: f64,
+        pull: DVec3,
+        picks: &[DVec3],
+        scope: Scope,
+        solver: &mut dyn Solver,
+    ) -> Result<Outcome> {
+        if !draft_angle(angle) || !pull.is_finite() || pull == DVec3::ZERO {
+            return Err(Error::Invalid(Refusal::NoBodies));
+        }
+        self.make_node(target, bodies, NodeOp::draft_of(angle, pull.to_array()), picks, scope, solver)
+    }
+
+    /// Wraps `bodies` of the part `target` places in a new body node doing `op`, what it takes
+    /// found at `picks`.
+    fn make_node(
+        &mut self,
+        target: &EntityPath,
+        bodies: &[Id],
+        op: NodeOp,
+        picks: &[DVec3],
+        scope: Scope,
+        solver: &mut dyn Solver,
+    ) -> Result<Outcome> {
         let (part, _, ids) = self.bodies_of(target, bodies, scope)?;
         let ids = self.editable(part, ids)?;
-        if ids.is_empty() || !(size.is_finite() && size > 0.0) {
+        if ids.is_empty() {
             return Err(Error::Invalid(Refusal::NoBodies));
         }
         let p = self.part(part)?;
@@ -38,7 +73,6 @@ impl Document {
         // Negatives alone: a machining rounded, its children the shape it takes away
         // (intersections alone, an intersection rounded).
         let sign = composition_sign(&mut children);
-        let op = NodeOp::blend_of(blend, size, Vec::new());
         let composition = crate::BodyComposition { op: Some(op), ..crate::BodyComposition::plain(children, BTreeSet::new()) };
         let picks: Vec<[f64; 3]> = picks.iter().map(|p| p.to_array()).collect();
         let (solid, composition, inner) = Self::computed_composition(&defs, composition, &picks, solver)?;
@@ -75,10 +109,67 @@ impl Document {
         if !(size.is_finite() && size > 0.0) {
             return Err(Error::Invalid(Refusal::NotANode));
         }
+        let change = |op: &mut NodeOp| match op.blend_mut() {
+            Some(op) => {
+                op.kind = blend;
+                op.size = size;
+                if !picks.is_empty() {
+                    op.edges.clear();
+                }
+                true
+            }
+            None => false,
+        };
+        self.set_node(target, body, &change, picks, scope, solver)
+    }
+
+    /// Changes the draft node `body` ([`Operation::SetDraft`]).
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn set_draft(
+        &mut self,
+        target: &EntityPath,
+        body: Id,
+        angle: f64,
+        pull: Option<DVec3>,
+        picks: &[DVec3],
+        scope: Scope,
+        solver: &mut dyn Solver,
+    ) -> Result<Outcome> {
+        if !draft_angle(angle) || pull.is_some_and(|p| !p.is_finite() || p == DVec3::ZERO) {
+            return Err(Error::Invalid(Refusal::NotANode));
+        }
+        let change = |op: &mut NodeOp| match op.draft_mut() {
+            Some(op) => {
+                op.angle = angle;
+                if let Some(pull) = pull {
+                    op.pull = pull.to_array();
+                }
+                if !picks.is_empty() {
+                    op.fixed = None;
+                    op.faces.clear();
+                }
+                true
+            }
+            None => false,
+        };
+        self.set_node(target, body, &change, picks, scope, solver)
+    }
+
+    /// Changes the body node `body` by `change` (false: not a node of its kind), what it takes
+    /// found again at `picks` when there are some.
+    fn set_node(
+        &mut self,
+        target: &EntityPath,
+        body: Id,
+        change: &dyn Fn(&mut NodeOp) -> bool,
+        picks: &[DVec3],
+        scope: Scope,
+        solver: &mut dyn Solver,
+    ) -> Result<Outcome> {
         let (_, p, _) = self.resolve_part(target)?;
         let b = p.body(body).ok_or(Error::NotFound(body))?;
         let def = b.def;
-        if p.def(def).and_then(|d| d.op()).and_then(|o| o.blend()).is_none() {
+        if !p.def(def).and_then(|d| d.op()).is_some_and(|o| change(&mut o.clone())) {
             return Err(Error::Invalid(Refusal::NotANode));
         }
         if scope == Scope::This {
@@ -87,12 +178,8 @@ impl Document {
         let (part, p, _) = self.resolve_part(target)?;
         let defs = p.defs.clone();
         let mut composition = defs.iter().find(|d| d.id == def).and_then(|d| d.composition.clone()).ok_or(Error::NotFound(def))?;
-        if let Some(op) = composition.op.as_mut().and_then(|o| o.blend_mut()) {
-            op.kind = blend;
-            op.size = size;
-            if !picks.is_empty() {
-                op.edges.clear();
-            }
+        if let Some(op) = composition.op.as_mut() {
+            change(op);
         }
         let picks: Vec<[f64; 3]> = picks.iter().map(|p| p.to_array()).collect();
         let (solid, composition, inner) = Self::computed_composition(&defs, composition, &picks, solver)?;
@@ -114,7 +201,11 @@ impl Document {
     /// task alone, not the part computed again around it: its output is the node's solid, or
     /// why the kernel refuses it (docs/tools/rounds.md).
     pub fn blend_job(&self, op: &Operation) -> Result<Job> {
-        let (Operation::Blend { target, .. } | Operation::SetBlend { target, .. }) = op else {
+        let (Operation::Blend { target, .. }
+        | Operation::SetBlend { target, .. }
+        | Operation::Draft { target, .. }
+        | Operation::SetDraft { target, .. }) = op
+        else {
             return Err(Error::Invalid(Refusal::NotANode));
         };
         let (_, p, _) = self.resolve_container(target)?;
@@ -124,6 +215,26 @@ impl Document {
                 // As the operation makes it: negatives alone, a machining rounded (intersections alone, an intersection).
                 composition_sign(&mut children);
                 (children, NodeOp::blend_of(*blend, *size, Vec::new()), picks, None)
+            }
+            Operation::Draft { bodies, angle, pull, picks, .. } => {
+                let mut children: Vec<Body> = p.bodies.iter().filter(|b| bodies.contains(&b.id)).cloned().collect();
+                composition_sign(&mut children);
+                (children, NodeOp::draft_of(*angle, pull.to_array()), picks, None)
+            }
+            // A draft changed: its faces kept unless picked again.
+            Operation::SetDraft { body, angle, pull, picks, .. } => {
+                let b = p.body(*body).ok_or(Error::NotFound(*body))?;
+                let g = p.def(b.def).and_then(|d| d.composition.as_ref()).ok_or(Error::Invalid(Refusal::NotANode))?;
+                let mut op = g.op.as_ref().and_then(|o| o.draft()).ok_or(Error::Invalid(Refusal::NotANode))?.clone();
+                op.angle = *angle;
+                if let Some(pull) = pull {
+                    op.pull = pull.to_array();
+                }
+                if !picks.is_empty() {
+                    op.fixed = None;
+                    op.faces.clear();
+                }
+                (g.children.clone(), NodeOp::Draft(op), picks, Some(g))
             }
             // A node changed: its children as they are, its edges kept unless picked again —
             // from their result cached, when it holds.
@@ -174,7 +285,7 @@ impl Document {
         }
         let (task, task_leaves, _) = node_input(g, &tree, &leaves);
         let mut recorder = Recorder::default();
-        recorder.node(&task_leaves, &task, &op.clone().with_edges(Vec::new()), &[])?;
+        recorder.node(&task_leaves, &task, &op.clone().emptied(), &[])?;
         Ok(NodeRaw::Ask(RawAsk { tree, leaves, job: recorder.job }))
     }
 }
@@ -207,7 +318,8 @@ impl RawAsk {
 pub(crate) struct NodeOutcome {
     pub solid: Arc<Solid>,
     pub faces: FaceMap,
-    pub edges: Vec<NodeEdges>,
+    /// Its operation, as it named what it took.
+    pub op: NodeOp,
     pub failed: Vec<Vec<u64>>,
     pub refusal: Option<NodeRefusal>,
     /// The nodes inside computed with it that were refused (by path), and why.
@@ -260,4 +372,9 @@ pub(crate) fn note_refused(defs: &mut [BodyDef], inner: InnerRefusals) {
             g.refused = Some(why);
         }
     }
+}
+
+/// Is `angle` (degrees) a draft's: not nought, below a right angle either way.
+fn draft_angle(angle: f64) -> bool {
+    angle.is_finite() && angle != 0.0 && angle.abs() < 89.0
 }

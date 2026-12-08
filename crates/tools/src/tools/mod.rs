@@ -9,6 +9,7 @@ mod copy_grid;
 mod copy_line;
 mod copying;
 mod distribute;
+mod draft;
 mod erase;
 mod face;
 mod flip;
@@ -34,6 +35,7 @@ pub use capture::{CaptureFrame, CaptureRequest, CaptureTool};
 pub use copy_grid::CopyGridTool;
 pub use copy_line::CopyLineTool;
 pub use distribute::DistributeTool;
+pub use draft::{ANGLE_OPTION as DRAFT_ANGLE_OPTION, DraftTool, option_default as draft_option_default};
 pub use erase::EraseTool;
 pub use flip::FlipTool;
 pub use measure::MeasureTool;
@@ -152,12 +154,19 @@ pub enum Command {
     /// Edits the profile of the open part's body `Id` (its double-click, docs/model/bodies.md): the Profile
     /// tool on it.
     EditProfile(Id),
+    /// Opens the menu of the body node `Id` (a round, a chamfer, a draft) at the pixel: its
+    /// tool on it, or the node opened (its double-click, docs/model/bodies.md#nodes).
+    NodeMenu(Id, DVec2),
     /// Closes the open part, else leaves the active context for its parent.
     Exit,
     /// A click on nothing of the active context, at this pixel: off the grey box of the part
     /// open or the module being edited, it leaves it ([`Command::Exit`]); inside, it clears
     /// the selection.
     ClickOff(DVec2),
+    /// A click on nothing, at this pixel, while a node's tool edits it (docs/tools/rounds.md,
+    /// docs/tools/draft.md): off the grey box, its change validated (as Enter), then the node
+    /// left for Select; inside, nothing.
+    LeaveNode(DVec2),
     /// A message for the app's toasts (docs/ui/interface.md#toasts), after OpenCutList's
     /// `notify` and `notify_errors`: why a gesture or a value is refused (an error), what it
     /// warns of, what to do next. The status bar keeps the tools' hints.
@@ -408,6 +417,8 @@ pub enum OptionValue {
     /// A length (mm), shown in the document's units and typed in place (or `<length>x` in the
     /// measurements box, docs/ui/interface.md).
     Length(f64),
+    /// An angle (degrees), typed in place.
+    Angle(f64),
 }
 
 /// One of a choice's values, as the bar shows it.
@@ -557,6 +568,8 @@ pub enum ToolKind {
     Round,
     /// Chamfers edges (docs/tools/rounds.md).
     Chamfer,
+    /// Drafts faces (docs/tools/draft.md).
+    Draft,
     /// Gives a part or a module new axes (docs/tools/reorient.md).
     Reorient,
     /// Imprints a part in the parts it goes into (docs/decisions/0055-linked-bodies-through-imprints.md).
@@ -567,7 +580,7 @@ pub enum ToolKind {
 
 impl ToolKind {
     /// Every tool.
-    pub const ALL: [ToolKind; 26] = [
+    pub const ALL: [ToolKind; 27] = [
         ToolKind::Select,
         ToolKind::Cuboid,
         ToolKind::Cylinder,
@@ -591,6 +604,7 @@ impl ToolKind {
         ToolKind::Profile,
         ToolKind::Round,
         ToolKind::Chamfer,
+        ToolKind::Draft,
         ToolKind::Reorient,
         ToolKind::Imprint,
         ToolKind::Capture,
@@ -627,6 +641,7 @@ impl ToolKind {
             ToolKind::Profile => "profile",
             ToolKind::Round => "round",
             ToolKind::Chamfer => "chamfer",
+            ToolKind::Draft => "draft",
             ToolKind::Reorient => "reorient",
             ToolKind::Imprint => "imprint",
             ToolKind::Capture => "capture",
@@ -659,6 +674,7 @@ impl ToolKind {
             ToolKind::Profile => t!("tool.profile.name"),
             ToolKind::Round => t!("tool.round.name"),
             ToolKind::Chamfer => t!("tool.chamfer.name"),
+            ToolKind::Draft => t!("tool.draft.name"),
             ToolKind::Reorient => t!("tool.reorient.name"),
             ToolKind::Imprint => t!("tool.imprint.name"),
             ToolKind::Capture => t!("tool.capture.name"),
@@ -827,6 +843,13 @@ impl Cx<'_> {
         let id = self.pick_body(px)?;
         let (_, part, _) = self.doc.resolve_container(&self.open_part_path()?).ok()?;
         part.body(id).filter(|b| part.def_of(b).is_composition()).map(|b| b.id)
+    }
+
+    /// Is the body `id` of the open part (or composition) a node (a round, a chamfer, a draft)?
+    pub fn is_node(&self, id: Id) -> bool {
+        let Some(path) = self.open_part_path() else { return false };
+        let Ok((_, part, _)) = self.doc.resolve_container(&path) else { return false };
+        part.body(id).is_some_and(|b| part.def_of(b).op().is_some())
     }
 
     /// The occurrences from the root to the component guides are drawn in now: the open
@@ -1268,6 +1291,14 @@ impl Cx<'_> {
         }
     }
 
+    /// The angle option `key` saved (degrees), 0 when there is none.
+    pub fn angle(&self, key: &str) -> f64 {
+        match self.options.get(key) {
+            Some(OptionValue::Angle(v)) => *v,
+            _ => 0.0,
+        }
+    }
+
     /// How many occurrences of the part `path` names the scene shows (through copies of
     /// modules too).
     pub fn copies_shown(&self, path: &EntityPath) -> usize {
@@ -1367,6 +1398,7 @@ pub enum Cursor {
     Profile,
     Round,
     Chamfer,
+    Draft,
     Reorient,
     Imprint,
     Capture,
@@ -1394,7 +1426,7 @@ pub enum Cursor {
 
 impl Cursor {
     /// Every cursor.
-    pub const ALL: [Cursor; 44] = [
+    pub const ALL: [Cursor; 45] = [
         Cursor::Select,
         Cursor::SelectPlusMinus,
         Cursor::SelectRect,
@@ -1420,6 +1452,7 @@ impl Cursor {
         Cursor::Profile,
         Cursor::Round,
         Cursor::Chamfer,
+        Cursor::Draft,
         Cursor::Reorient,
         Cursor::Imprint,
         Cursor::Capture,
@@ -1827,6 +1860,7 @@ pub fn make(kind: ToolKind) -> Box<dyn Tool> {
         ToolKind::Profile => Box::new(ProfileTool::default()),
         ToolKind::Round => Box::new(BlendTool::new(skraft_model::kernel::names::Blend::Round)),
         ToolKind::Chamfer => Box::new(BlendTool::new(skraft_model::kernel::names::Blend::Chamfer)),
+        ToolKind::Draft => Box::new(DraftTool::default()),
     }
 }
 

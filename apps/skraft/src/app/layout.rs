@@ -809,6 +809,11 @@ impl SkraftApp {
             let at = view.min + egui::vec2(tree.at.x as f32, tree.at.y as f32);
             crate::workspaces::common::viewport::drop_up::show(ctx, view, at, tree, actions);
         }
+        // A body node's menu, after a double-click on it (docs/model/bodies.md#nodes).
+        if let Some(menu) = doc.editor.node_menu() {
+            let at = view.min + egui::vec2(menu.at.x as f32, menu.at.y as f32);
+            crate::workspaces::common::viewport::node_menu::show(ctx, view, at, menu, actions);
+        }
         // The steps bar at the bottom centre of the view, the validation at the top under the
         // tool's options (docs/ui/interface.md#steps-bar).
         let steps = doc.editor.tool_steps();

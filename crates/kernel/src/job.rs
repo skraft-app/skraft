@@ -172,7 +172,8 @@ pub enum Output {
         /// Its result's face map (relative to it).
         #[serde(default)]
         faces: crate::names::FaceMap,
-        edges: Vec<crate::names::NodeEdges>,
+        /// Its operation, as it named what it took (a round's edges, a draft's faces).
+        op: crate::names::NodeOp,
         failed: Vec<Vec<u64>>,
         refusal: Option<crate::names::NodeRefusal>,
         /// The nodes inside it computed with it that left their children's result as it was

@@ -200,6 +200,7 @@ pub const COMMANDS: &[Command] = &[
     c("tool.reorient", || t!("tool.reorient.name"), M::Solids, None),
     c("tool.round", || t!("tool.round.name"), M::Solids, None),
     c("tool.chamfer", || t!("tool.chamfer.name"), M::Solids, None),
+    c("tool.draft", || t!("tool.draft.name"), M::Solids, None),
     c("debug.crash_kernel", || t!("menu.debug.crash_kernel"), M::Debug, None),
     // Every widget of the kit in its states (docs/ui/interface.md#the-kits-gallery).
     c("debug.kit_gallery", || t!("menu.debug.kit_gallery"), M::Debug, None),
@@ -368,6 +369,9 @@ pub enum Action {
     /// A row of the tree drop-up hovered (none: left), or clicked (docs/tools/selection.md).
     TreeHover(Option<usize>),
     TreePick(usize),
+    /// A row of a body node's menu clicked: its tool on it (`true`), the node opened; none: the
+    /// menu closed (docs/model/bodies.md#nodes).
+    NodeMenu(Option<bool>),
     /// The navigator's first row, the model, clicked: every module and part edited left,
     /// nothing selected.
     SelectModel,

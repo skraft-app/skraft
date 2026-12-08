@@ -8098,10 +8098,134 @@ fn notched_round(e: &mut Editor) -> (Id, Id) {
     (a, node)
 }
 
+/// A double-click on a node opens its menu: its tool on it, or the node opened; Esc and a
+/// click elsewhere close it (docs/model/bodies.md#nodes).
+#[test]
+fn a_double_click_on_a_node_offers_its_tool_or_its_children() {
+    let mut e = top_editor(Document::new());
+    let (a, node) = notched_round(&mut e);
+    e.set_tool(ToolKind::Select);
+    e.enter(a);
+    let on = |e: &Editor| px(e, DVec3::new(50.0, 50.0, 20.0));
+    let double = |e: &mut Editor| {
+        let at = on(e);
+        e.input(ToolInput::DoubleClick { px: at, mods: Modifiers::default() });
+    };
+    double(&mut e);
+    let menu = e.node_menu().expect("its menu");
+    assert_eq!(menu.node, node);
+    assert!(e.open_node().is_none());
+    // Esc closes it, and only it.
+    key(&mut e, Key::Escape);
+    assert!(e.node_menu().is_none());
+    assert!(e.open_part_path().is_some());
+    // Its second row: the node opened.
+    double(&mut e);
+    e.pick_node_menu(false);
+    assert_eq!(e.open_node().map(|n| n.0), Some(node));
+    assert_eq!(e.tool_kind(), ToolKind::Select);
+    key(&mut e, Key::Escape);
+    assert!(e.open_node().is_none());
+    // A click elsewhere closes it.
+    double(&mut e);
+    click(&mut e, DVec3::new(-500.0, -500.0, 0.0));
+    assert!(e.node_menu().is_none());
+    // That click, off the part, closed it too.
+    if e.open_part_path().is_none() {
+        e.enter(a);
+    }
+    // Its first row: its tool on it.
+    double(&mut e);
+    e.pick_node_menu(true);
+    assert_eq!(e.tool_kind(), ToolKind::Round);
+    assert_eq!(e.open_node().map(|n| n.0), Some(node));
+}
+
+/// A node's tool on it, a click on nothing off the grey box: its change validated, the node
+/// left, Select on; inside the box, nothing (docs/tools/rounds.md).
+#[test]
+fn a_click_off_the_box_validates_a_node_s_tool_and_leaves_it() {
+    let mut e = top_editor(Document::new());
+    let (a, node) = notched_round(&mut e);
+    let path = EntityPath::root(a);
+    let edges = |e: &Editor| {
+        let (_, p, _) = e.document().resolve_part(&path).unwrap();
+        p.def_of(p.body(node).unwrap()).op().unwrap().edges().len()
+    };
+    let before = edges(&e);
+    e.set_tool(ToolKind::Select);
+    e.enter(a);
+    e.edit_blend(node);
+    assert_eq!(e.tool_kind(), ToolKind::Round);
+    click(&mut e, DVec3::new(100.0, 0.0, 20.0));
+    // Off the box: validated, then left.
+    click(&mut e, DVec3::new(-500.0, -500.0, 0.0));
+    e.poll();
+    assert_eq!(e.tool_kind(), ToolKind::Select);
+    assert!(e.open_node().is_none());
+    assert!(e.open_part_path().is_some());
+    assert_eq!(edges(&e), before + 1);
+    // Unchanged: left all the same.
+    e.edit_blend(node);
+    click(&mut e, DVec3::new(-500.0, -500.0, 0.0));
+    assert_eq!(e.tool_kind(), ToolKind::Select);
+    assert!(e.open_node().is_none());
+}
+
+/// A U standing on its base, its two arms' ends at the same height (z = 60): one body.
+fn standing_u(e: &mut Editor) -> Id {
+    let root = e.document().root();
+    let profile = skraft_kernel::profile::polygon(&[
+        glam::DVec2::new(0.0, 0.0),
+        glam::DVec2::new(100.0, 0.0),
+        glam::DVec2::new(100.0, 60.0),
+        glam::DVec2::new(60.0, 60.0),
+        glam::DVec2::new(60.0, 20.0),
+        glam::DVec2::new(40.0, 20.0),
+        glam::DVec2::new(40.0, 60.0),
+        glam::DVec2::new(0.0, 60.0),
+    ]);
+    let primitive = Primitive::Prism { origin: DVec3::ZERO, profile, height: 40.0 };
+    // Its profile up: y to z, its height along -y.
+    let placement = glam::DAffine3::from_rotation_x(std::f64::consts::FRAC_PI_2);
+    let occ = e.apply(Operation::AddPrimitive { context: root, primitive, placement, material: None }).unwrap().unwrap().created[0];
+    while e.busy() || e.meshing() {
+        e.poll();
+    }
+    occ
+}
+
+/// The faces the draft tool's preview would lean (its fixed face's pick first, left out).
+fn draft_picks(e: &Editor) -> Vec<DVec3> {
+    match e.preview().blend.map(|b| b.op) {
+        Some(Operation::Draft { picks, .. }) => picks[1..].to_vec(),
+        o => panic!("{o:?}"),
+    }
+}
+
+/// A double-click on the fixed face takes it and all round it: only the faces bordering it,
+/// not the other arm's walls that only reach its plane (docs/tools/draft.md).
+#[test]
+fn a_double_click_on_the_fixed_face_takes_the_faces_bordering_it() {
+    let mut e = top_editor(Document::new());
+    let a = standing_u(&mut e);
+    e.enter(a);
+    e.set_tool(ToolKind::Draft);
+    let top = px(&e, DVec3::new(20.0, -20.0, 60.0));
+    e.input(ToolInput::Hover { px: top });
+    e.input(ToolInput::Click { px: top, mods: Modifiers::default() });
+    e.input(ToolInput::DoubleClick { px: top, mods: Modifiers::default() });
+    let picks = draft_picks(&e);
+    // Its arm's outer and inner walls, the U's two faces; the other arm's walls (x = 60, 100)
+    // only reach its plane.
+    assert_eq!(picks.len(), 4, "{picks:?}");
+    assert!(picks.iter().all(|p| (p.x - 60.0).abs() > 1.0 && (p.x - 100.0).abs() > 1.0), "{picks:?}");
+}
+
 /// The edges of the node open, as they are lit.
 fn lit_edges(e: &Editor) -> Vec<crate::infer::EdgeHit> {
     let (_, _, op) = e.open_node().expect("a node open");
-    tools::BlendTool::load(&e.cx(), &op)
+    tools::BlendTool::load(&e.cx(), op.blend().expect("a blend"))
 }
 
 #[test]

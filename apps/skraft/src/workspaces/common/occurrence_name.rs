@@ -24,9 +24,19 @@ const FAINT: f32 = 0.55;
 /// The name of an occurrence whose own name is `own` (empty: none) and whose definition is
 /// named `def`, automatically when `auto`.
 pub fn job(own: &str, def: &str, auto: bool, ink: NameInk) -> LayoutJob {
+    within("%{name}", own, def, auto, ink)
+}
+
+/// `text` (a catalog's, « Ouvrir %{name} ») in the names' ink, its `%{name}` the name of an
+/// occurrence written as [`job`] writes it.
+pub fn within(text: &str, own: &str, def: &str, auto: bool, ink: NameInk) -> LayoutJob {
     let regular = |color: Color32| TextFormat { font_id: egui::FontId::proportional(ink.size), color, ..Default::default() };
     let faint = ink.weak.gamma_multiply(FAINT);
+    let (before, after) = text.split_once("%{name}").unwrap_or((text, ""));
     let mut job = LayoutJob::default();
+    if !before.is_empty() {
+        job.append(before, 0.0, regular(ink.ink));
+    }
     if !own.is_empty() {
         job.append(own, 0.0, TextFormat { font_id: crate::kit::style::semibold(ink.size), ..regular(ink.ink) });
         job.append(" ", 0.0, regular(ink.ink));
@@ -35,6 +45,9 @@ pub fn job(own: &str, def: &str, auto: bool, ink: NameInk) -> LayoutJob {
     let def_format = if auto { TextFormat { italics: true, ..regular(ink.weak) } } else { regular(ink.ink) };
     job.append(def, 0.0, def_format);
     job.append(">", 0.0, regular(faint));
+    if !after.is_empty() {
+        job.append(after, 0.0, regular(ink.ink));
+    }
     job
 }
 

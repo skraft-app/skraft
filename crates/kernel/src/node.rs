@@ -16,7 +16,8 @@ use solidcore_record::brep::{Brep as Record, Loop};
 
 use crate::engine::{guarded, kernel, kernel_err, row_major, to_record_ordered};
 use crate::names::{
-    Blend, BlendOp, EdgeName, FaceMap, FaceName, FaceTag, InputNames, NodeEdges, NodeOp, NodeRefusal, TreeBody, TreeNode, leaf_faces, under,
+    Blend, BlendOp, DraftOp, EdgeName, FaceMap, FaceName, FaceTag, InputNames, NodeEdges, NodeOp, NodeRefusal, TreeBody, TreeNode,
+    leaf_faces, under,
 };
 use crate::{Error, Result, Solid};
 
@@ -279,18 +280,159 @@ struct Session<'a> {
 }
 
 /// `op` applied to `shape`, the result of the node at `path` (its names relative to it); with
-/// `picks`, its edges taken nearest those points instead (the tool's), and named. The shape as
-/// it came when the node is refused, and why; the edges it took, by name.
-fn apply(
+/// `picks`, what it takes found at those points instead (the tool's), and named. The shape as
+/// it came when the node is refused, and why; the operation as it named what it took.
+fn apply(k: &mut Kernel, shape: Brep, op: &NodeOp, picks: &[[f64; 3]], path: &[u64]) -> Result<(Brep, NodeOp, Option<NodeRefusal>)> {
+    match op {
+        NodeOp::Blend(b) => {
+            let (shape, edges, refusal) = apply_blend(k, shape, b, picks, path)?;
+            Ok((shape, NodeOp::Blend(BlendOp { edges, ..b.clone() }), refusal))
+        }
+        NodeOp::Draft(d) => apply_draft(k, shape, d, picks, path),
+    }
+}
+
+/// [`apply`] for a draft (docs/tools/draft.md): with `picks`, the first on the fixed face, the
+/// others on the faces to lean.
+fn apply_draft(
     k: &mut Kernel,
-    shape: Brep,
-    op: &NodeOp,
+    mut shape: Brep,
+    op: &DraftOp,
     picks: &[[f64; 3]],
     path: &[u64],
-) -> Result<(Brep, Vec<NodeEdges>, Option<NodeRefusal>)> {
-    match op {
-        NodeOp::Blend(b) => apply_blend(k, shape, b, picks, path),
+) -> Result<(Brep, NodeOp, Option<NodeRefusal>)> {
+    use solidcore_record::brep::Surface;
+    let call = "node";
+    let before = read(k, &mut shape, call)?;
+    let strip = |t: &FaceTag| FaceTag { path: t.path[path.len().min(t.path.len())..].to_vec(), face: t.face.clone() };
+    let body = solidcore_ops::Body::from_kernel(shape);
+    let mut named = op.clone();
+    let refused = |body: solidcore_ops::Body, named: DraftOp, why: NodeRefusal| {
+        Ok((std::mem::take(&mut *body.kernel()), NodeOp::Draft(named), Some(why)))
+    };
+    // The record faces taken: the fixed one, then those to lean.
+    let (fixed, faces) = if !picks.is_empty() {
+        let native: Vec<solidcore::topology::FaceId> = body.kernel().face_list().to_vec();
+        let picked = match solidcore_ops::pick::faces(&body, picks, 0.5) {
+            Ok(Ok(p)) => p,
+            _ => return refused(body, named, NodeRefusal::NoFace),
+        };
+        let records: Vec<usize> =
+            picked.iter().filter_map(|&x| before.order.faces.iter().position(|&f| Some(&f) == native.get(x))).collect();
+        // A face by its own name: of a merged face's, the first.
+        let name = |i: usize| before.tags.get(i).and_then(|t| t.first()).map(&strip);
+        let Some((&fixed, rest)) = records.split_first().filter(|_| records.len() == picks.len()) else {
+            return refused(body, named, NodeRefusal::NoFace);
+        };
+        named.fixed = name(fixed);
+        named.faces.clear();
+        let mut faces = Vec::new();
+        for &i in rest.iter().filter(|&&i| i != fixed) {
+            if !faces.contains(&i) {
+                faces.push(i);
+                if let Some(n) = name(i).filter(|n| !named.faces.contains(n)) {
+                    named.faces.push(n);
+                }
+            }
+        }
+        (fixed, faces)
+    } else {
+        let matching = |t: &FaceTag| {
+            let t = under(path, t);
+            (0..before.tags.len()).filter(|&i| before.tags[i].contains(&t)).collect::<Vec<usize>>()
+        };
+        let Some(f) = &op.fixed else { return refused(body, named, NodeRefusal::NoFace) };
+        let mut lost: Vec<FaceTag> = Vec::new();
+        let fixed = matching(f).first().copied();
+        if fixed.is_none() {
+            lost.push(f.clone());
+        }
+        let mut faces = Vec::new();
+        for t in &op.faces {
+            let all = matching(t);
+            if all.is_empty() {
+                lost.push(t.clone());
+            }
+            for i in all {
+                if Some(i) != fixed && !faces.contains(&i) {
+                    faces.push(i);
+                }
+            }
+        }
+        match fixed {
+            Some(fixed) if lost.is_empty() => (fixed, faces),
+            _ => return refused(body, named, NodeRefusal::LostFaces(lost)),
+        }
+    };
+    if faces.is_empty() {
+        return refused(body, named, NodeRefusal::NoFace);
     }
+    // The neutral plane, its normal along the pull.
+    let r = &before.record;
+    let v = DVec3::from_array;
+    let plane = |s: &Surface| match *s {
+        Surface::Plane { origin, u_axis, v_axis } => Some((v(origin), v(u_axis).cross(v(v_axis)))),
+        Surface::PlaneThrough { origin, u_point, v_point } => Some((v(origin), (v(u_point) - v(origin)).cross(v(v_point) - v(origin)))),
+        _ => None,
+    };
+    let pull = v(op.pull).normalize_or_zero();
+    let Some((origin, normal)) = plane(&r.faces[fixed].surface).filter(|(_, n)| n.length() > 0.0 && pull != DVec3::ZERO) else {
+        return refused(body, named, NodeRefusal::NotFlat);
+    };
+    let normal = normal.normalize();
+    let pull = if normal.dot(pull) >= 0.0 { normal } else { -normal };
+    // Each face runs along the pull: a plane square to the fixed one, a cylinder about it.
+    const ALONG: f64 = 1e-6;
+    let upright = faces.iter().all(|&i| match &r.faces[i].surface {
+        s @ (Surface::Plane { .. } | Surface::PlaneThrough { .. }) => {
+            plane(s).is_some_and(|(_, m)| m.normalize_or_zero().dot(pull).abs() < ALONG)
+        }
+        Surface::Cylinder { frame, .. } => v(frame.x_axis).cross(v(frame.y_axis)).normalize_or_zero().cross(pull).length() < ALONG,
+        Surface::Cone { .. } => false,
+        _ => true,
+    });
+    if !upright {
+        return refused(body, named, NodeRefusal::Inclined);
+    }
+    let (origin, pull) = (origin.to_array(), pull.to_array());
+    let draft = |body: &solidcore_ops::Body, order: &solidcore_ops::order::Order, degrees: f64| {
+        solidcore_ops::draft(body, order, &faces, origin, pull, pull, degrees.to_radians())
+    };
+    if let Err(e) = draft(&body, &before.order, op.angle) {
+        use solidcore_ops::{Error as E, OffsetRefusal as O};
+        let why = match e {
+            E::OffsetRefused { why: O::DraftClosesWall { largest }, .. } => NodeRefusal::TooSteep { angle: Some(largest.to_degrees()) },
+            E::OffsetRefused { why: O::DraftConeCloses | O::EdgeVanishes | O::FaceCloses { .. }, .. }
+            | E::DraftCutsThrough { .. }
+            | E::WallFolds { .. }
+            | E::FaceClosesToPoint { .. } => NodeRefusal::TooSteep { angle: steepest(&before.record, op.angle, &draft) },
+            e => NodeRefusal::Kernel(e.to_string()),
+        };
+        return refused(body, named, why);
+    }
+    Ok((std::mem::take(&mut *body.kernel()), NodeOp::Draft(named), None))
+}
+
+/// The steepest angle (degrees, of `angle`'s sign, a tenth down) below `angle` that `draft`
+/// builds on the solid `record`, found by halving: the kernel says only that its faces close.
+/// None when none does.
+fn steepest(
+    record: &Record,
+    angle: f64,
+    draft: &dyn Fn(&solidcore_ops::Body, &solidcore_ops::order::Order, f64) -> solidcore_ops::Result<()>,
+) -> Option<f64> {
+    let (mut builds, mut fails) = (0.0, angle.abs());
+    // 0.1° apart at most below 90°: ten halvings.
+    for _ in 0..10 {
+        let mid = (builds + fails) / 2.0;
+        let (body, order) = solidcore_ops::Body::from_record(record, true).ok()?;
+        match draft(&body, &order, mid.copysign(angle)) {
+            Ok(()) => builds = mid,
+            Err(_) => fails = mid,
+        }
+    }
+    let tenths = (builds * 10.0).floor() / 10.0;
+    (tenths > 0.0).then(|| tenths.copysign(angle))
 }
 
 /// [`apply`] for a round or a chamfer.
@@ -473,12 +615,13 @@ fn apply_blend(
     Ok((shape, taken, None))
 }
 
-/// What [`crate::Task::Node`] gives: the node's solid, the edges it took by name, the children
+/// What [`crate::Task::Node`] gives: the node's solid, what it took by name, the children
 /// whose boolean failed (by path), and why it left its children's result as it was.
 pub(crate) struct NodeResult {
     pub solid: Solid,
     pub faces: FaceMap,
-    pub edges: Vec<NodeEdges>,
+    /// Its operation, as it named what it took.
+    pub op: NodeOp,
     pub failed: Vec<Vec<u64>>,
     pub refusal: Option<NodeRefusal>,
     /// The nodes inside it computed with it that were refused: by path, and why.
@@ -501,7 +644,7 @@ pub(crate) fn node(inputs: &[&Solid], children: &[TreeBody], op: &NodeOp, picks:
                 return Ok(NodeResult {
                     solid: Solid::empty(),
                     faces: Vec::new(),
-                    edges: op.edges().to_vec(),
+                    op: op.clone(),
                     failed: Vec::new(),
                     refusal: None,
                     inner: std::mem::take(&mut cx.inner),
@@ -513,9 +656,9 @@ pub(crate) fn node(inputs: &[&Solid], children: &[TreeBody], op: &NodeOp, picks:
             // Its children's result, unless it is the one it was given as it is.
             let given = matches!(children, [TreeBody { node: TreeNode::Base { .. }, .. }]);
             let raw = if given { None } else { Some(read_map(&mut k, &mut shape, "node")?) };
-            let (mut shape, edges, refusal) = apply(&mut k, shape, op, picks, &[])?;
+            let (mut shape, op, refusal) = apply(&mut k, shape, op, picks, &[])?;
             let (solid, faces) = read_map(&mut k, &mut shape, "node")?;
-            Ok(NodeResult { solid, faces, edges, failed: Vec::new(), refusal, inner: std::mem::take(&mut cx.inner), raw })
+            Ok(NodeResult { solid, faces, op, failed: Vec::new(), refusal, inner: std::mem::take(&mut cx.inner), raw })
         });
         match r {
             Ok(mut r) => {

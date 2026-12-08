@@ -586,6 +586,9 @@ fn part(e: &Editor, pp: &PlacedPart, p: &GeometryParams, volumes: &mut HashMap<u
                             skraft_model::kernel::names::NodeOp::Blend(o) => {
                                 json!({ "blend": o.kind, "size": o.size, "edges": o.edges.len() })
                             }
+                            skraft_model::kernel::names::NodeOp::Draft(o) => {
+                                json!({ "draft": o.angle, "fixed": o.fixed.is_some(), "faces": o.faces.len() })
+                            }
                         };
                         node["refused"] = json!(part.refusal_of(b.id));
                         v["node"] = node;
@@ -744,6 +747,7 @@ fn set_option(e: &mut Editor, o: &OptionInput) -> Result<(), Error> {
         }
         (OptionSetting::Toggle(b), OptionValue::Toggle(_)) => OptionValue::Toggle(*b),
         (OptionSetting::Length(l), OptionValue::Length(_)) if l.is_finite() => OptionValue::Length(*l),
+        (OptionSetting::Angle(a), OptionValue::Angle(_)) if a.is_finite() => OptionValue::Angle(*a),
         _ => return Err(Error::BadParams(format!("{:?} takes a value like {}", o.key, json!(option.value)))),
     };
     e.set_tool_option(&o.key, value);

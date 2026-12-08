@@ -249,6 +249,7 @@ pub(crate) fn tool_of(id: &str) -> Option<ToolKind> {
         "tool.reorient" => ToolKind::Reorient,
         "tool.round" => ToolKind::Round,
         "tool.chamfer" => ToolKind::Chamfer,
+        "tool.draft" => ToolKind::Draft,
         "tool.copy_line" => ToolKind::CopyLine,
         "tool.copy_grid" => ToolKind::CopyGrid,
         "tool.distribute" => ToolKind::Distribute,

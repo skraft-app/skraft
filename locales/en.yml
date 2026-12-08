@@ -583,10 +583,6 @@ option_bar:
     y_tip: "Lock on the green axis (left arrow)"
     z: "Z"
     z_tip: "Lock on the blue axis (up arrow)"
-  # The context card naming the round or chamfer open (docs/tools/rounds.md).
-  node_open_tip: "The node open: its children as they are, its edges in colour"
-  node_edit: "Edit"
-  node_edit_tip: "Take up its tool again to change its edges and its size"
   options: "Options"
   options_tip: "The options to turn on or off"
   body_sign: "Solid"
@@ -964,8 +960,8 @@ panel:
     # A part's or a module's box (docs/decisions/0069-resource-editors-in-modal-boxes.md).
     edit: "Edit"
     # A round's or a chamfer's edges, picked again (docs/tools/rounds.md).
-    blend_edges: "Pick the edges"
     blend_edges_tip: "Open the node and pick its edges again on its children"
+    draft_faces_tip: "Open the node and pick its fixed face and faces again on its children"
     title: "Entity Info"
     no_selection: "No selection"
     editing: "Editing “%{name}”"
@@ -1326,6 +1322,14 @@ imprint:
   ok: "Imprint"
 
 # The dialog naming what was just made (docs/tools/quick-tools.md; apps/skraft/src/naming.rs).
+# A body node's menu, after Select's double-click on it (docs/model/bodies.md#nodes).
+node_menu:
+  # Over its rows, a caption.
+  title: "Possible choices"
+  edit_round: "Edit the round"
+  edit_chamfer: "Edit the chamfer"
+  edit_draft: "Edit the draft"
+  open: "Edit the body %{name}"
 naming:
   title_part: "Part Name"
   title_module: "Module Name"
@@ -1338,7 +1342,9 @@ naming:
 
 status:
   # A round or a chamfer open, another tool on (docs/tools/rounds.md).
-  node_open: "%{name} open: « Edit » to change its edges or its size"
+  node_open: "%{name} open"
+  # A body node's menu open, after a double-click on it (docs/model/bodies.md#nodes).
+  node_menu: "Edit the operation, or edit the body to reach its children"
   measurements: "Measurements"
   tree: "Choose an item in the list"
   tree_key: "%{key} held: parent item"
@@ -1695,6 +1701,23 @@ tool:
       size_tip: "The chamfers' distance, kept for the next ones"
     hint:
       pick: "Click the edges to chamfer, of a body of the open part or of a part · double-click: the whole tangent chain · type the distance"
+  # Leans faces about the plane of a fixed face (docs/tools/draft.md).
+  draft:
+    name: "Draft"
+    vcb: "Angle"
+    option:
+      angle_tip: "The draft's angle, positive to narrow, negative to flare, kept for the next ones"
+    step:
+      fixed: "Pick the fixed face"
+      faces: "Pick the faces to slope (double-click: all round)"
+    hint:
+      fixed: "Click the fixed face, flat: its outline keeps its size, the slope starts from it · double-click: with all round it · type the angle"
+      faces: "Click the faces to slope, square to the fixed face · double-click: the faces bordering it · type the angle · click the fixed face: change it"
+      validate: "Click more faces, or a picked one to drop it · type the angle · click the fixed face: change it · Enter: validate · Esc: drop the faces"
+    not_flat: "The fixed face must be flat"
+    not_square: "This face is not square to the fixed face"
+    # Over a linked body's face (docs/model/bodies.md#links).
+    linked_body: "Machining linked to %{source}: its faces follow %{source}, break the link to change them"
   # Both, Round and Chamfer.
   blend:
     linked_body: "Machining linked to %{source}: its edges follow %{source}, break the link to change them"
@@ -1974,6 +1997,8 @@ operation:
   chamfer: "Chamfer"
   set_round: "Edit Round"
   set_chamfer: "Edit Chamfer"
+  draft: "Draft"
+  set_draft: "Edit Draft"
   hide: "$t(common.hide)"
   show: "$t(common.show)"
   show_all: "$t(common.show_all)"
@@ -1999,6 +2024,8 @@ default_name:
   # A body node rounding or chamfering edges of its children (docs/decisions/0042).
   round: "Round"
   chamfer: "Chamfer"
+  # A body node drafting faces of its children (docs/tools/draft.md).
+  draft: "Draft"
   material: "Material %{number}"
   covering: "Covering %{number}"
   finish: "Finish %{number}"
@@ -2135,6 +2162,14 @@ error:
     blend_too_large: "too large: %{size} mm at most"
     blend_no_room: "too large for these faces"
     blend_failed: "the kernel does not build it: %{error}"
+    draft_lost: "%{count} face no longer exists"
+    draft_lost_plural: "%{count} faces no longer exist"
+    draft_no_face: "no face to slope"
+    draft_not_flat: "the fixed face is not flat"
+    draft_inclined: "a face is not square to the fixed face"
+    # The steepest angle that builds, in degrees.
+    draft_too_steep: "angle too steep: %{angle}° at most"
+    draft_closes: "angle too steep: the faces would meet"
   file:
     unreadable: "unreadable file: %{error}"
     not_skraft: "not a Skraft file (%{format})"
