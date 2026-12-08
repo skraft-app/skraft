@@ -27,7 +27,7 @@ mod tests;
 pub use camera::{Camera, Projection, Ray, StandardView, ViewArea};
 pub use editor::journal;
 pub use editor::{
-    Clip, Content, Editor, LinkAct, LoadEnd, LoadKind, Loading, Look, Mark, NameTarget, Naming, Notice, NoticeAction, NoticeKind,
+    Clip, Content, Editor, LinkAct, LoadEnd, LoadKind, Loading, Look, Mark, NameTarget, Naming, NodeMenu, Notice, NoticeAction, NoticeKind,
     OrientedBox, SectionCut, Tree, TreeRow, View, ViewHighlight, ViewPlacement, cap_histories,
 };
 pub use infer::{Curve, EdgeRef, InferKind, Inference, LineKind};

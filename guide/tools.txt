@@ -19,6 +19,7 @@ tool.stretch       stretch
 tool.reorient      reorient
 tool.round         round
 tool.chamfer       chamfer
+tool.draft         draft
 tool.union         union         say: tool.boolean.say.validate_b
 tool.difference    difference    say: tool.boolean
 tool.intersection  intersection  say: tool.boolean

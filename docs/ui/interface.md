@@ -283,6 +283,11 @@ In `apps/skraft/src/kit/widgets.rs`:
   enabled or not, its icon, shortcut, handle (`navigator:menu:rename`) and tip when it has
   them. A menu never adds egui's
   `ui.button`.
+- **`drop_up`**, a menu opened at a point of the view rather than under a button (OCL's tree
+  drop-up, a body node's menu): a corner on the cursor, kept inside the view, in the menus'
+  frame and style, a title over its rows if it has one (a `style::caption`, « Choix
+  possibles »), its rows `MenuEntry`s (`MenuEntry::job` for a label laid out already, the
+  tree's names in two inks); it tells a press off it, which closes it.
 - **`unpin_menu`**, the right click on a button these menus pinned: « Retirer de… » (the pin's
   tip), then the bar's own items if it has some (the ribbon's), after a separator.
 - **The one text field**, drawn in one frame (`input.rs`, `TextInput`, OpenCutList's

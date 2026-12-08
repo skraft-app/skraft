@@ -23,7 +23,9 @@ Où : onglet « Construire », groupe « Remodeler ». Pas de raccourci par déf
 
 Toutes les arêtes choisies doivent être d'une même pièce, ou d'un même corps dans une pièce
 ouverte. L'arrondi reste modifiable : on le retrouve en ouvrant la pièce, où son rayon se
-change, et « Choisir les arêtes » en reprend le choix.
+change dans les infos sur l'entité, et « Modifier » en reprend le choix des arêtes. Un
+double-clic sur lui propose aussi « Modifier l'arrondi », ou « Éditer le corps » pour
+atteindre ce qu'il arrondit.
 
 ## Taper les cotes
 

@@ -2267,6 +2267,7 @@ mod tests {
 
 pub(crate) mod capture;
 pub(crate) mod drop_up;
+pub(crate) mod node_menu;
 pub(crate) mod options;
 pub(crate) mod pins;
 pub(crate) mod steps;

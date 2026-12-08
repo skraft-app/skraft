@@ -144,7 +144,7 @@ impl Document {
             def
         };
         let inner = out.inner.into_iter().filter_map(|(path, why)| Some((def_at(&path)?, why))).collect();
-        let op = op.with_edges(out.edges);
+        let op = out.op;
         let node = crate::BodyComposition { failed, op: Some(op), refused: out.refusal, raw, ..composition }
             .with_faces(&out.solid, Some(out.faces));
         Ok((out.solid, node, inner))
@@ -699,7 +699,7 @@ pub(crate) fn relocate(composition: &mut crate::BodyComposition, prefix: &[Id], 
         moves.iter().map(|(old, new)| (old.iter().map(|i| i.0).collect(), new.iter().map(|i| i.0).collect())).collect();
     let mut follow = |t: &mut skraft_kernel::names::FaceTag| relocate_tag(t, &prefix, &moves);
     if let Some(op) = &mut composition.op {
-        op.tags_mut().for_each(&mut follow);
+        op.tags_mut().into_iter().for_each(&mut follow);
     }
     composition.faces.iter_mut().flatten().for_each(&mut follow);
 }

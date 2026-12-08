@@ -11,13 +11,7 @@ use crate::kit::widgets::{ChoiceList, Field, OPTION_HEIGHT, Segment, framed_fiel
 /// Whether the context card has anything to show (docs/ui/interface.md#context-card): the
 /// selection's scope of a tool that picks parts, or the open part's scope.
 pub fn has_context_options(editor: &Editor) -> bool {
-    shows_part_scope(editor) || editor.tool_options().iter().any(is_context_option) || shows_open_node(editor)
-}
-
-/// A round or a chamfer open, another tool on: the card says it, and how its edges are changed
-/// (docs/tools/rounds.md).
-fn shows_open_node(editor: &Editor) -> bool {
-    !editor.blending() && editor.open_node().is_some()
+    shows_part_scope(editor) || editor.tool_options().iter().any(is_context_option)
 }
 
 /// Whether the tool's card has anything to show: the active tool's own options, or an open
@@ -86,21 +80,6 @@ pub fn context_options(ui: &mut egui::Ui, editor: &Editor, actions: &mut Vec<Act
         let mut first = true;
         for o in options.iter().filter(|o| is_context_option(o)) {
             choice_option(ui, &mut first, o, false, actions);
-        }
-        // The node open: its name and size, its edges picked again from here.
-        if shows_open_node(editor)
-            && let Some((node, name, op)) = editor.open_node()
-        {
-            option_group(ui, &mut first, &name, &t!("option_bar.node_open_tip"));
-            let size = editor.document().settings().units.format(op.size);
-            let size = match op.kind {
-                skraft_model::kernel::names::Blend::Round => t!("panel.navigator.round_size", size = size),
-                skraft_model::kernel::names::Blend::Chamfer => t!("panel.navigator.chamfer_size", size = size),
-            };
-            ui.label(size);
-            if crate::kit::widgets::TextButton::new(t!("option_bar.node_edit")).show(ui).tip(t!("option_bar.node_edit_tip")).clicked() {
-                actions.push(Action::EditBlend(node));
-            }
         }
         if shows_part_scope(editor) {
             option_group(ui, &mut first, &t!("tool.boolean.option.scope"), &t!("option_bar.part_scope_tip"));
@@ -242,6 +221,11 @@ pub fn tool_options(ui: &mut egui::Ui, editor: &Editor, actions: &mut Vec<Action
                     format!("{}{}", units.exact_number(d), units.suffix()),
                     v,
                 ),
+                // Degrees, to a tenth.
+                OptionValue::Angle(v) => {
+                    let degrees = |a: f64| skraft_tools::vcb::format_angle(a.to_radians()).replace(skraft_model::APPROX, "");
+                    (degrees(v), degrees(v), degrees(d), v)
+                }
                 OptionValue::Choice(_) => {
                     choice_option(ui, &mut first, o, listed, actions);
                     continue;

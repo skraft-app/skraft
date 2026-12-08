@@ -265,10 +265,13 @@ impl Editor {
         let holder =
             if open { path.part_path().in_composition(self.open_composition[..self.open_composition.len() - 1].to_vec()) } else { path };
         let Ok((_, p, _)) = self.document().resolve_container(&holder) else { return };
-        let Some(op) = p.body(node).and_then(|b| p.def_of(b).op()).and_then(|o| o.blend()) else { return };
-        let kind = match op.kind {
-            skraft_model::kernel::names::Blend::Round => ToolKind::Round,
-            skraft_model::kernel::names::Blend::Chamfer => ToolKind::Chamfer,
+        let Some(op) = p.body(node).and_then(|b| p.def_of(b).op()) else { return };
+        let kind = match op {
+            skraft_model::kernel::names::NodeOp::Blend(b) => match b.kind {
+                skraft_model::kernel::names::Blend::Round => ToolKind::Round,
+                skraft_model::kernel::names::Blend::Chamfer => ToolKind::Chamfer,
+            },
+            skraft_model::kernel::names::NodeOp::Draft(_) => ToolKind::Draft,
         };
         if !open {
             self.enter(node);

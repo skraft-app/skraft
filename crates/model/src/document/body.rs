@@ -118,6 +118,7 @@ impl BodyDef {
                 Blend::Round => Nature::Round,
                 Blend::Chamfer => Nature::Chamfer,
             },
+            (Some(NodeOp::Draft(_)), _) => Nature::Draft,
             _ if self.is_composition() => Nature::Composition,
             (_, Some(f)) if f.is_turned() => Nature::Revolution,
             (_, Some(_)) => Nature::Extrusion,
@@ -146,6 +147,8 @@ pub enum Nature {
     Round,
     /// A body node chamfering them.
     Chamfer,
+    /// A body node drafting faces of its children's result.
+    Draft,
 }
 
 impl Nature {
@@ -158,6 +161,7 @@ impl Nature {
             Nature::Composition => t!("default_name.composition"),
             Nature::Round => t!("default_name.round"),
             Nature::Chamfer => t!("default_name.chamfer"),
+            Nature::Draft => t!("default_name.draft"),
         }
     }
 }

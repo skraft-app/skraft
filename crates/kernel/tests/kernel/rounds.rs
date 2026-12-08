@@ -35,7 +35,7 @@ fn blended(l: f64, w: f64, t: f64, blend: Blend, size: f64, picks: Vec<[f64; 3]>
     let op = NodeOp::blend_of(blend, size, Vec::new());
     let job = Job { inputs: vec![solid], tasks: vec![Task::Node { children: vec![leaf(1, DVec3::ZERO, 0, Some(b))], op, picks }] };
     match run(&job).unwrap().pop() {
-        Some(Output::Node { solid, edges, refusal: None, failed, .. }) if failed.is_empty() => (solid, edges),
+        Some(Output::Node { solid, op, refusal: None, failed, .. }) if failed.is_empty() => (solid, op.edges().to_vec()),
         o => panic!("the node: {o:?}"),
     }
 }
@@ -271,7 +271,8 @@ fn a_node_over_a_rounded_board_notched() {
     let picks = vec![[40.0, 0.0, 10.0], [60.0, 0.0, 10.0]];
     let job = Job { inputs: vec![solid, notch], tasks: vec![Task::Node { children: vec![notched], op, picks }] };
     match run(&job).unwrap().pop() {
-        Some(Output::Node { solid, refusal: None, failed, edges, .. }) if failed.is_empty() => {
+        Some(Output::Node { solid, refusal: None, failed, op, .. }) if failed.is_empty() => {
+            let edges = op.edges().to_vec();
             assert_eq!(edges.len(), 2, "{edges:?}");
             sound(&solid, None, "round over the notch");
         }
@@ -309,7 +310,8 @@ fn a_round_over_the_edge_where_a_notch_meets_the_round() {
     let op = NodeOp::blend_of(Blend::Round, 1.0, Vec::new());
     let job = Job { inputs: vec![solid, notch], tasks: vec![Task::Node { children: vec![notched], op, picks }] };
     match run(&job).unwrap().pop() {
-        Some(Output::Node { solid, refusal: None, failed, edges, .. }) if failed.is_empty() => {
+        Some(Output::Node { solid, refusal: None, failed, op, .. }) if failed.is_empty() => {
+            let edges = op.edges().to_vec();
             assert!(!edges.is_empty());
             sound(&solid, None, "round over the notch's arc");
         }
@@ -332,7 +334,8 @@ fn a_rounded_board_whose_board_is_stretched_keeps_its_rounds() {
         tasks: vec![Task::Node { children: vec![leaf(1, DVec3::ZERO, 0, Some(longer))], op, picks: Vec::new() }],
     };
     match run(&job).unwrap().pop() {
-        Some(Output::Node { solid, refusal: None, failed, edges, .. }) if failed.is_empty() => {
+        Some(Output::Node { solid, refusal: None, failed, op, .. }) if failed.is_empty() => {
+            let edges = op.edges().to_vec();
             assert_eq!(edges, names);
             let section = 60.0 * 20.0 - (1.0 - std::f64::consts::FRAC_PI_4) * R * R * 2.0;
             sound(&solid, Some(rounded_volume() + 50.0 * section), "stretched");

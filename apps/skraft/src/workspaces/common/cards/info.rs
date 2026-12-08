@@ -71,6 +71,7 @@ const INFO_LABELS: &[&str] = &[
     "panel.entity_info.copies",
     "tool.round.vcb",
     "tool.chamfer.vcb",
+    "tool.draft.vcb",
     "panel.entity_info.subject",
     "panel.entity_info.direction",
     "panel.entity_info.scale",
@@ -519,6 +520,7 @@ fn body_info(ui: &mut egui::Ui, editor: &Editor, part: Id, p: &skraft_model::Par
         ui.label(match def.nature() {
             Nature::Round => t!("default_name.round"),
             Nature::Chamfer => t!("default_name.chamfer"),
+            Nature::Draft => t!("default_name.draft"),
             _ if def.is_composition() => t!("panel.entity_info.type_composition"),
             _ => t!("panel.entity_info.type_body"),
         });
@@ -553,51 +555,6 @@ fn body_info(ui: &mut egui::Ui, editor: &Editor, part: Id, p: &skraft_model::Par
             Sign::Intersect => t!("panel.entity_info.role_intersect"),
         });
         ui.end_row();
-        // A body node's size, edited here (docs/tools/rounds.md).
-        if let Some(op) = def.op().and_then(|o| o.blend()) {
-            let label = match op.kind {
-                skraft_model::kernel::names::Blend::Round => t!("tool.round.vcb"),
-                skraft_model::kernel::names::Blend::Chamfer => t!("tool.chamfer.vcb"),
-            };
-            field_label(ui, label);
-            let shown = units.format(op.size);
-            let exact = format!("{}{}", units.exact_number(op.size), units.suffix());
-            let size = skraft_tools::tools::blend_option_default(skraft_tools::tools::SIZE_OPTION).unwrap_or(0.0);
-            let size_default = format!("{}{}", units.exact_number(size), units.suffix());
-            let f = Field {
-                hint: None,
-                tip: None,
-                width: field,
-                align: egui::Align2::RIGHT_CENTER,
-                lit: false,
-                addon: None,
-                blur_applies: true,
-                empty_applies: false,
-                handle: Some("info:blend_size".into()),
-                // Its « × »: the size the tool starts with.
-                reset: Some(&size_default),
-            };
-            let id = ui.make_persistent_id(("info_blend_size", b.id));
-            if let Some(text) = ui.vertical(|ui| framed_field(ui, id, &shown, &exact, f)).inner
-                && let Ok(size) = measure::length(&text, units, op.size)
-                && size > 0.0
-                && let Some(target) = editor.open_part_path()
-            {
-                let scope = editor.part_scope();
-                actions.push(Action::Apply(Operation::SetBlend { target, body: b.id, blend: op.kind, size, picks: Vec::new(), scope }));
-            }
-            ui.end_row();
-            // Its edges, picked again on its children (the node opened).
-            ui.label("");
-            if crate::kit::widgets::TextButton::new(t!("panel.entity_info.blend_edges"))
-                .show(ui)
-                .tip(t!("panel.entity_info.blend_edges_tip"))
-                .clicked()
-            {
-                actions.push(Action::EditBlend(b.id));
-            }
-            ui.end_row();
-        }
         // A linked body made by « Empreindre »: its clearance (docs/model/bodies.md#links).
         if let Some(r) = def.imprint.as_ref().filter(|_| source.is_some()) {
             let c = r.clearance;
@@ -655,10 +612,113 @@ fn body_info(ui: &mut egui::Ui, editor: &Editor, part: Id, p: &skraft_model::Par
             ui.end_row();
         }
     });
+    // A body node's settings, under its dimensions, apart (docs/tools/rounds.md, docs/tools/draft.md).
+    if def.op().is_some() {
+        ui.separator();
+        info_grid_salted(ui, "info_node").show(ui, |ui| node_settings(ui, editor, b, def, field, actions));
+    }
     // Its definition's (every copy's), then its own (docs/model/properties.md).
     let doc = editor.document();
     props::section(ui, doc, &PropTarget::BodyDef { part, def: def.id }, t!("panel.properties.title"), actions);
     props::section(ui, doc, &PropTarget::Body { part, body: b.id }, t!("panel.properties.occurrence_title"), actions);
+}
+
+/// A body node's settings, rows of an entity info's grid: its size or its angle, edited here,
+/// then « Modifier » (its tool started on it, the node opened), at the value column's right.
+fn node_settings(
+    ui: &mut egui::Ui,
+    editor: &Editor,
+    b: &skraft_model::Body,
+    def: &skraft_model::BodyDef,
+    field: f32,
+    actions: &mut Vec<Action>,
+) {
+    let units = &editor.document().settings().units;
+    // A body node's size, edited here (docs/tools/rounds.md).
+    if let Some(op) = def.op().and_then(|o| o.blend()) {
+        let label = match op.kind {
+            skraft_model::kernel::names::Blend::Round => t!("tool.round.vcb"),
+            skraft_model::kernel::names::Blend::Chamfer => t!("tool.chamfer.vcb"),
+        };
+        field_label(ui, label);
+        let shown = units.format(op.size);
+        let exact = format!("{}{}", units.exact_number(op.size), units.suffix());
+        let size = skraft_tools::tools::blend_option_default(skraft_tools::tools::SIZE_OPTION).unwrap_or(0.0);
+        let size_default = format!("{}{}", units.exact_number(size), units.suffix());
+        let f = Field {
+            hint: None,
+            tip: None,
+            width: field,
+            align: egui::Align2::RIGHT_CENTER,
+            lit: false,
+            addon: None,
+            blur_applies: true,
+            empty_applies: false,
+            handle: Some("info:blend_size".into()),
+            // Its « × »: the size the tool starts with.
+            reset: Some(&size_default),
+        };
+        let id = ui.make_persistent_id(("info_blend_size", b.id));
+        if let Some(text) = ui.vertical(|ui| framed_field(ui, id, &shown, &exact, f)).inner
+            && let Ok(size) = measure::length(&text, units, op.size)
+            && size > 0.0
+            && let Some(target) = editor.open_part_path()
+        {
+            let scope = editor.part_scope();
+            actions.push(Action::Apply(Operation::SetBlend { target, body: b.id, blend: op.kind, size, picks: Vec::new(), scope }));
+        }
+        ui.end_row();
+        // Its edges, picked again on its children (the node opened).
+        edit_row(ui, field, &t!("panel.entity_info.blend_edges_tip"), b.id, actions);
+    }
+    // A draft node's angle, edited here (docs/tools/draft.md).
+    if let Some(op) = def.op().and_then(|o| o.draft()) {
+        field_label(ui, t!("tool.draft.vcb"));
+        let degrees = |a: f64| skraft_tools::vcb::format_angle(a.to_radians()).replace(skraft_model::APPROX, "");
+        let shown = degrees(op.angle);
+        let start = degrees(skraft_tools::tools::draft_option_default(skraft_tools::tools::DRAFT_ANGLE_OPTION).unwrap_or(0.0));
+        let f = Field {
+            hint: None,
+            tip: None,
+            width: field,
+            align: egui::Align2::RIGHT_CENTER,
+            lit: false,
+            addon: None,
+            blur_applies: true,
+            empty_applies: false,
+            handle: Some("info:draft_angle".into()),
+            // Its « × »: the angle the tool starts with.
+            reset: Some(&start),
+        };
+        let id = ui.make_persistent_id(("info_draft_angle", b.id));
+        if let Some(text) = ui.vertical(|ui| framed_field(ui, id, &shown, &shown, f)).inner
+            && let Ok(angle) = skraft_model::measure::angle(&text, op.angle)
+            && angle != 0.0
+            && angle.abs() < 89.0
+            && let Some(target) = editor.open_part_path()
+        {
+            let scope = editor.part_scope();
+            actions.push(Action::Apply(Operation::SetDraft { target, body: b.id, angle, pull: None, picks: Vec::new(), scope }));
+        }
+        ui.end_row();
+        // Its fixed face and faces, picked again on its children (the node opened).
+        edit_row(ui, field, &t!("panel.entity_info.draft_faces_tip"), b.id, actions);
+    }
+}
+
+/// « Modifier », alone at the right of the value column: the node's tool started on it.
+fn edit_row(ui: &mut egui::Ui, field: f32, tip: &str, node: Id, actions: &mut Vec<Action>) {
+    ui.label("");
+    let row = egui::vec2(field, OPTION_HEIGHT);
+    let clicked = ui
+        .allocate_ui_with_layout(row, egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            crate::kit::widgets::TextButton::new(t!("panel.entity_info.edit")).show(ui).tip(tip).clicked()
+        })
+        .inner;
+    if clicked {
+        actions.push(Action::EditBlend(node));
+    }
+    ui.end_row();
 }
 
 #[cfg(test)]

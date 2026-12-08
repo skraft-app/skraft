@@ -80,14 +80,15 @@ pub enum Blend {
     Chamfer,
 }
 
-/// What a node does to its children's result (docs/decisions/0042-body-nodes-operators.md).
-/// One kind yet, others to come (a shell); not the intersection, a sign of bodies, nor the
-/// mirror, a placement.
+/// What a node does to its children's result (docs/decisions/0042-body-nodes-operators.md):
+/// not the intersection, a sign of bodies, nor the mirror, a placement.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum NodeOp {
     /// Edges rounded or chamfered.
     Blend(BlendOp),
+    /// Faces drafted about the plane of a fixed face.
+    Draft(DraftOp),
 }
 
 /// A round or a chamfer: its kind, its size, the edges it takes.
@@ -98,7 +99,51 @@ pub struct BlendOp {
     pub edges: Vec<NodeEdges>,
 }
 
+/// A draft (docs/tools/draft.md): faces leaning by `angle` going away from the plane of a fixed
+/// face, which keeps its outline — inwards for a positive angle, outwards for a negative one.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct DraftOp {
+    /// Degrees.
+    pub angle: f64,
+    /// The fixed face, its plane the neutral plane; none before it is picked.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fixed: Option<FaceTag>,
+    /// The way the faces lean along, in the node's axes: off the fixed face into the body. Its
+    /// plane's normal is taken on this side, as the face is computed again.
+    pub pull: [f64; 3],
+    /// The faces drafted: every face carrying one of these names.
+    pub faces: Vec<FaceTag>,
+}
+
 impl NodeOp {
+    /// A draft of `angle` degrees along `pull`, its faces to pick.
+    pub fn draft_of(angle: f64, pull: [f64; 3]) -> NodeOp {
+        NodeOp::Draft(DraftOp { angle, fixed: None, pull, faces: Vec::new() })
+    }
+
+    /// Its draft, when it is one.
+    pub fn draft(&self) -> Option<&DraftOp> {
+        match self {
+            NodeOp::Draft(d) => Some(d),
+            _ => None,
+        }
+    }
+
+    pub fn draft_mut(&mut self) -> Option<&mut DraftOp> {
+        match self {
+            NodeOp::Draft(d) => Some(d),
+            _ => None,
+        }
+    }
+
+    /// The same, taking nothing: what its children's result is computed with.
+    pub fn emptied(self) -> NodeOp {
+        match self {
+            NodeOp::Blend(b) => NodeOp::Blend(BlendOp { edges: Vec::new(), ..b }),
+            NodeOp::Draft(d) => NodeOp::Draft(DraftOp { fixed: None, faces: Vec::new(), ..d }),
+        }
+    }
+
     /// A round or a chamfer of `size` taking `edges`.
     pub fn blend_of(kind: Blend, size: f64, edges: Vec<NodeEdges>) -> NodeOp {
         NodeOp::Blend(BlendOp { kind, size, edges })
@@ -108,33 +153,38 @@ impl NodeOp {
     pub fn blend(&self) -> Option<&BlendOp> {
         match self {
             NodeOp::Blend(b) => Some(b),
+            _ => None,
         }
     }
 
     pub fn blend_mut(&mut self) -> Option<&mut BlendOp> {
         match self {
             NodeOp::Blend(b) => Some(b),
+            _ => None,
         }
     }
 
-    /// The edges it takes by name: those of its children's result it names.
+    /// The edges it takes by name: those of its children's result it names (none for a draft).
     pub fn edges(&self) -> &[NodeEdges] {
         match self {
             NodeOp::Blend(b) => &b.edges,
+            NodeOp::Draft(_) => &[],
         }
     }
 
-    /// The same, taking `edges` instead (as the kernel named them).
+    /// The same, taking `edges` instead (a blend's; a draft as it is).
     pub fn with_edges(self, edges: Vec<NodeEdges>) -> NodeOp {
         match self {
             NodeOp::Blend(b) => NodeOp::Blend(BlendOp { edges, ..b }),
+            d => d,
         }
     }
 
     /// Every face name it holds, to rewrite (bodies moved under it).
-    pub fn tags_mut(&mut self) -> impl Iterator<Item = &mut FaceTag> {
+    pub fn tags_mut(&mut self) -> Vec<&mut FaceTag> {
         match self {
-            NodeOp::Blend(b) => b.edges.iter_mut().flat_map(|e| e.name.faces.iter_mut()),
+            NodeOp::Blend(b) => b.edges.iter_mut().flat_map(|e| e.name.faces.iter_mut()).collect(),
+            NodeOp::Draft(d) => d.fixed.iter_mut().chain(d.faces.iter_mut()).collect(),
         }
     }
 }
@@ -250,6 +300,18 @@ pub enum NodeRefusal {
     TooLarge { size: Option<f64> },
     /// The kernel refused it otherwise.
     Kernel(String),
+    /// A draft's names that no longer match a face.
+    LostFaces(Vec<FaceTag>),
+    /// A draft with no face to lean, or no fixed face.
+    NoFace,
+    /// A draft's fixed face is not flat.
+    NotFlat,
+    /// A face to draft does not run along the pull: leaning already (a cone's side), or not
+    /// square to the fixed face.
+    Inclined,
+    /// A draft's angle is too steep: `angle` (degrees) the steepest that builds, when the
+    /// kernel says.
+    TooSteep { angle: Option<f64> },
 }
 
 /// Each leaf's `solid` index of `bodies`, at any depth, replaced by `f` of it.

@@ -147,6 +147,7 @@ page is in a part and every heading's French is its keys'.
 - [Réorienter](fr/reorient.md) · [Reorient](en/reorient.md)
 - [Arrondir](fr/round.md) · [Round](en/round.md)
 - [Chanfreiner](fr/chamfer.md) · [Chamfer](en/chamfer.md)
+- [Dépouiller](fr/draft.md) · [Draft](en/draft.md)
 - [Unir](fr/union.md) · [Unite](en/union.md)
 - [Soustraire](fr/difference.md) · [Subtract](en/difference.md)
 - [Intersecter](fr/intersection.md) · [Intersect](en/intersection.md)

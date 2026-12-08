@@ -931,6 +931,12 @@ impl Document {
             Operation::SetBlend { target, body, blend, size, picks, scope } => {
                 self.set_blend(target, *body, *blend, *size, picks, *scope, solver)
             }
+            Operation::Draft { target, bodies, angle, pull, picks, scope } => {
+                self.draft(target, bodies, *angle, *pull, picks, *scope, solver)
+            }
+            Operation::SetDraft { target, body, angle, pull, picks, scope } => {
+                self.set_draft(target, *body, *angle, *pull, picks, *scope, solver)
+            }
             Operation::SetSource { component, source } => {
                 if *component == self.root {
                     return Err(Error::Invalid(Refusal::RootSource));

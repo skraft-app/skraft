@@ -410,6 +410,32 @@ pub enum Operation {
         #[serde(default)]
         scope: Scope,
     },
+    /// Drafts faces of the bodies `bodies` of the part `target` places (docs/tools/draft.md): a
+    /// body node takes their place, as [`Operation::Blend`]'s does; `picks` (points in the
+    /// part's axes, on its children's result) the first on the fixed face, the others on the
+    /// faces to lean by `angle` degrees along `pull`, off the fixed face into the body.
+    Draft {
+        target: EntityPath,
+        bodies: Vec<Id>,
+        angle: f64,
+        pull: DVec3,
+        picks: Vec<DVec3>,
+        #[serde(default)]
+        scope: Scope,
+    },
+    /// Changes the draft node `body` of the part `target` places: its angle, and with `picks`
+    /// (not empty) its fixed face and faces, taken again there (`pull` given with them).
+    SetDraft {
+        target: EntityPath,
+        body: Id,
+        angle: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pull: Option<DVec3>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        picks: Vec<DVec3>,
+        #[serde(default)]
+        scope: Scope,
+    },
     /// Sets how `component` is stretched: its locked axes and its cutters (docs/tools/stretch.md
     /// ). Every occurrence shows it; no scope. Changes in a row to one component undo
     /// in one go.
@@ -770,6 +796,8 @@ impl Operation {
             Operation::Blend { blend: Blend::Chamfer, .. } => t!("operation.chamfer"),
             Operation::SetBlend { blend: Blend::Round, .. } => t!("operation.set_round"),
             Operation::SetBlend { blend: Blend::Chamfer, .. } => t!("operation.set_chamfer"),
+            Operation::Draft { .. } => t!("operation.draft"),
+            Operation::SetDraft { .. } => t!("operation.set_draft"),
             Operation::At { op, .. } => op.label(),
             Operation::Batch(ops) => ops.first().map_or_else(|| t!("operation.batch"), |op| op.label()),
         }
@@ -811,6 +839,8 @@ impl Operation {
             | Operation::SetProfile { target, scope, .. }
             | Operation::Blend { target, scope, .. }
             | Operation::SetBlend { target, scope, .. }
+            | Operation::Draft { target, scope, .. }
+            | Operation::SetDraft { target, scope, .. }
             | Operation::PasteBodies { target, scope, .. }
             | Operation::PasteParts { target, scope, .. }
             | Operation::GroupBodies { target, scope, .. }

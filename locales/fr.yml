@@ -652,10 +652,6 @@ option_bar:
     y_tip: "Verrouiller sur l'axe vert (flèche gauche)"
     z: "Z"
     z_tip: "Verrouiller sur l'axe bleu (flèche haut)"
-  # The context card naming the round or chamfer open (docs/tools/rounds.md).
-  node_open_tip: "Le nœud ouvert : ses enfants tels quels"
-  node_edit: "Modifier"
-  node_edit_tip: "Reprendre son outil pour changer ses arêtes et sa taille"
   # The group of the lone options (toggles), at the end of the bar.
   options: "Options"
   options_tip: "Les options à activer ou désactiver"
@@ -1052,8 +1048,8 @@ panel:
     # A part's or a module's box (docs/decisions/0069-resource-editors-in-modal-boxes.md).
     edit: "Modifier"
     # A round's or a chamfer's edges, picked again (docs/tools/rounds.md).
-    blend_edges: "Choisir les arêtes"
     blend_edges_tip: "Ouvrir le nœud et choisir à nouveau ses arêtes sur ses enfants"
+    draft_faces_tip: "Ouvrir le nœud et choisir à nouveau sa face fixe et ses faces sur ses enfants"
     title: "Infos sur l'entité"
     no_selection: "Aucune sélection"
     editing: "Édition de « %{name} »"
@@ -1457,6 +1453,14 @@ imprint:
   ok: "Empreindre"
 
 # The dialog naming what was just made (docs/tools/quick-tools.md; apps/skraft/src/naming.rs).
+# A body node's menu, after Select's double-click on it (docs/model/bodies.md#nodes).
+node_menu:
+  # Over its rows, a caption.
+  title: "Choix possibles"
+  edit_round: "Modifier l'arrondi"
+  edit_chamfer: "Modifier le chanfrein"
+  edit_draft: "Modifier la dépouille"
+  open: "Éditer le corps %{name}"
 naming:
   title_part: "Nom de la pièce"
   title_module: "Nom du module"
@@ -1470,7 +1474,9 @@ naming:
 # The status bar: the measurements box and the editor's messages.
 status:
   # A round or a chamfer open, another tool on (docs/tools/rounds.md).
-  node_open: "%{name} ouvert : « Modifier » pour en changer les arêtes ou la taille"
+  node_open: "%{name} ouvert"
+  # A body node's menu open, after a double-click on it (docs/model/bodies.md#nodes).
+  node_menu: "Modifier l'opération, ou éditer le corps pour atteindre ses enfants"
   measurements: "Mesures"
   # The tree drop-up open (OCL's, docs/tools/selection.md): the path of the part hovered, listed.
   tree: "Choisir un élément dans la liste"
@@ -1852,6 +1858,23 @@ tool:
       size_tip: "La distance des chanfreins, gardée pour les suivants"
     hint:
       pick: "Cliquer les arêtes à chanfreiner, d'un corps de la pièce ouverte ou d'une pièce · double-clic : toute la chaîne tangente · taper la distance"
+  # Leans faces about the plane of a fixed face (docs/tools/draft.md).
+  draft:
+    name: "Dépouiller"
+    vcb: "Angle"
+    option:
+      angle_tip: "L'angle de la dépouille, positif pour resserrer, négatif pour évaser, gardé pour les suivantes"
+    step:
+      fixed: "Choisir la face fixe"
+      faces: "Choisir les faces à incliner (double-clic : tout le tour)"
+    hint:
+      fixed: "Cliquer la face fixe, plane : son contour garde sa taille, la pente part d'elle · double-clic : avec tout son tour · taper l'angle"
+      faces: "Cliquer les faces à incliner, d'équerre avec la face fixe · double-clic : les faces qui la bordent · taper l'angle · clic sur la face fixe : en changer"
+      validate: "Cliquer d'autres faces, ou une choisie pour la retirer · taper l'angle · clic sur la face fixe : en changer · Entrée : valider · Échap : retirer les faces"
+    not_flat: "La face fixe doit être plane"
+    not_square: "Cette face n'est pas d'équerre avec la face fixe"
+    # Over a linked body's face (docs/model/bodies.md#links).
+    linked_body: "Usinage lié à %{source} : ses faces suivent %{source}, rompez le lien pour les modifier"
   # Both, Arrondir and Chanfreiner.
   blend:
     # Over a linked body's edge (docs/model/bodies.md#links).
@@ -2157,6 +2180,8 @@ operation:
   chamfer: "Chanfreiner"
   set_round: "Modifier l'arrondi"
   set_chamfer: "Modifier le chanfrein"
+  draft: "Dépouiller"
+  set_draft: "Modifier la dépouille"
   hide: "$t(common.hide)"
   show: "$t(common.show)"
   show_all: "$t(common.show_all)"
@@ -2190,6 +2215,8 @@ default_name:
   # A body node rounding or chamfering edges of its children (docs/decisions/0042).
   round: "Arrondi"
   chamfer: "Chanfrein"
+  # A body node drafting faces of its children (docs/tools/draft.md).
+  draft: "Dépouille"
   material: "Matériau %{number}"
   covering: "Revêtement %{number}"
   finish: "Finition %{number}"
@@ -2333,6 +2360,14 @@ error:
     blend_too_large: "trop grand : %{size} mm au plus"
     blend_no_room: "trop grand pour ces faces"
     blend_failed: "le noyau ne le construit pas : %{error}"
+    draft_lost: "%{count} face n'existe plus"
+    draft_lost_plural: "%{count} faces n'existent plus"
+    draft_no_face: "aucune face à incliner"
+    draft_not_flat: "la face fixe n'est pas plane"
+    draft_inclined: "une face n'est pas d'équerre avec la face fixe"
+    # The steepest angle that builds, in degrees.
+    draft_too_steep: "angle trop grand : %{angle}° au plus"
+    draft_closes: "angle trop grand : les faces se rejoindraient"
   # A file that cannot be opened.
   file:
     unreadable: "fichier illisible : %{error}"
@@ -2425,6 +2460,7 @@ gallery:
     tab_stock: "Stock"
     kerf: "Trait de scie"
     stages: "Niveaux"
+    drop_up_open: "Ouvrir le menu"
     action_open: "Ouvrir la boîte"
     label: "Libellé"
     long: "Un libellé bien trop long pour sa place"

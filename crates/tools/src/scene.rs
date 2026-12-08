@@ -652,6 +652,14 @@ impl DisplayScene {
         (!snaps.edges.is_empty()).then_some((raw, snaps))
     }
 
+    /// The open body node's children's result and its mesh, once it is meshed: what a draft
+    /// node's faces are picked on (docs/tools/draft.md), in the node's axes.
+    pub fn node_raw_mesh(&self) -> Option<(&skraft_model::RawCache, &PartMesh)> {
+        let raw = self.node_raw.as_deref()?;
+        let part = self.definitions.get(&NODE_RAW_KEY)?.parts.first()?;
+        (!part.mesh.indices.is_empty()).then_some((raw, part))
+    }
+
     /// The part open or the module being edited (`chain`, root first; empty: the model),
     /// from the next [`DisplayScene::sync`]: the occurrences hidden along it show, and with
     /// `hide_rest_of_model`, the rest of the model is hidden from picking, inferences and the

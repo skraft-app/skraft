@@ -30,6 +30,8 @@ pub fn command_item(ui: &mut egui::Ui, v: &CommandView, column: bool) -> bool {
 /// published under a handle when it has one, its tip when it needs one; clicked?
 pub(crate) struct MenuEntry {
     label: String,
+    /// Its label laid out already (a name in two inks), in place of `label`.
+    job: Option<egui::text::LayoutJob>,
     icon: Option<egui::ImageSource<'static>>,
     shortcut: Option<String>,
     enabled: bool,
@@ -39,7 +41,13 @@ pub(crate) struct MenuEntry {
 
 impl MenuEntry {
     pub(crate) fn new(label: impl Into<String>) -> Self {
-        MenuEntry { label: label.into(), icon: None, shortcut: None, enabled: true, handle: None, tip: None }
+        MenuEntry { label: label.into(), job: None, icon: None, shortcut: None, enabled: true, handle: None, tip: None }
+    }
+
+    /// An entry whose label is laid out already (the tree drop-up's names, their inks and
+    /// their level's indent).
+    pub(crate) fn job(job: egui::text::LayoutJob) -> Self {
+        MenuEntry { job: Some(job), ..MenuEntry::new("") }
     }
 
     pub(crate) fn enabled(mut self, enabled: bool) -> Self {
@@ -72,12 +80,17 @@ impl MenuEntry {
 
     /// Laid out in the menu `ui`: clicked?
     pub(crate) fn show(self, ui: &mut egui::Ui) -> bool {
-        let mut button = match self.icon {
-            Some(icon) => {
-                let image = egui::Image::new(icon).fit_to_exact_size(egui::Vec2::splat(16.0)).tint(ui.visuals().text_color());
-                egui::Button::new((image, self.label))
-            }
-            None => crate::kit::style::menu_item(self.label, None, false),
+        self.response(ui).clicked()
+    }
+
+    /// Laid out in the menu `ui`: its response (hovered, clicked).
+    pub(crate) fn response(self, ui: &mut egui::Ui) -> egui::Response {
+        let image = |icon| egui::Image::new(icon).fit_to_exact_size(egui::Vec2::splat(16.0)).tint(ui.visuals().text_color());
+        let mut button = match (self.job, self.icon) {
+            (Some(job), Some(icon)) => egui::Button::new((image(icon), job)),
+            (Some(job), None) => egui::Button::new(job),
+            (None, Some(icon)) => egui::Button::new((image(icon), self.label)),
+            (None, None) => crate::kit::style::menu_item(self.label, None, false),
         };
         if let Some(s) = self.shortcut {
             button = button.shortcut_text(s);
@@ -87,10 +100,54 @@ impl MenuEntry {
             crate::kit::handles::publish_enabled(|| handle, r.rect, self.enabled);
         }
         match self.tip {
-            Some(tip) => r.tip(tip).clicked(),
-            None => r.clicked(),
+            Some(tip) => r.tip(tip),
+            None => r,
         }
     }
+}
+
+/// A menu at a point of the view rather than under a button (OCL's tree drop-up, a body
+/// node's menu): its `pivot` corner on `at`, kept inside `view`, in the menus' frame and
+/// style, its rows as wide as it, a `title` over them if it has one (a caption, at the rows'
+/// margin), each row on one line. Its response tells a press elsewhere, which the caller takes to close it.
+pub(crate) fn drop_up<R>(
+    ctx: &egui::Context,
+    id: &'static str,
+    (view, at, pivot): (egui::Rect, egui::Pos2, egui::Align2),
+    title: Option<&str>,
+    add: impl FnOnce(&mut egui::Ui) -> R,
+) -> DropUp<R> {
+    let shown = egui::Area::new(egui::Id::unique(id)).fixed_pos(at).pivot(pivot).constrain_to(view).order(egui::Order::Foreground).show(
+        ctx,
+        |ui| {
+            crate::kit::style::menu(ui.style_mut());
+            // Its rows on one line each, the menu as wide as the longest.
+            ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+            egui::Frame::menu(ui.style())
+                .show(ui, |ui| {
+                    if let Some(title) = title {
+                        let pad = ui.spacing().button_padding;
+                        ui.horizontal(|ui| {
+                            ui.add_space(pad.x);
+                            ui.label(crate::kit::style::caption(title));
+                        });
+                        ui.add_space(pad.y);
+                    }
+                    ui.with_layout(egui::Layout::top_down_justified(egui::Align::LEFT), add).inner
+                })
+                .inner
+        },
+    );
+    let rect = shown.response.rect;
+    let pressed_off = ctx.input(|i| i.pointer.any_pressed() && i.pointer.interact_pos().is_some_and(|p| !rect.contains(p)));
+    DropUp { inner: shown.inner, pressed_off }
+}
+
+/// What [`drop_up`] gives back.
+pub(crate) struct DropUp<R> {
+    pub(crate) inner: R,
+    /// A press off it this frame.
+    pub(crate) pressed_off: bool,
 }
 
 /// A row of a menu listing commands to pin (the ribbon's groups, the view bar's and the quick

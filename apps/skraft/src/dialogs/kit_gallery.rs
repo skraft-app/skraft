@@ -18,7 +18,7 @@ use crate::kit::widgets::{
     FormValue, IconButton, Keycaps, LabelButton, Look, MenuEntry, MenuFace, ModalBox, PinEvent, PinItem, PinMenu, PinTexts, PresetMenu,
     RENAMING, Segment, SizeEvent, SizeRow, SizeTexts, StdKey, TabStrip, TabsAlign, TabsGround, TextButton, Tick, TreeLine, badge,
     badge_button, band_block, bar_menu, card_slide, card_title, choice_bar, choice_field, choice_item, command_item, confirm_buttons,
-    count_badge, cut_label, form, form_columns, framed_field, key_toggle, keycaps, keypad, linked_badge, linked_mark, live_area,
+    count_badge, cut_label, drop_up, form, form_columns, framed_field, key_toggle, keycaps, keypad, linked_badge, linked_mark, live_area,
     live_field, live_link, option_button, picture_badge, pin_list, pin_menu, rename_field, segmented, segmented_sized, size_input,
     size_list, start_rename, std_attributes, tick, tile_outline, tree_line, tree_row, unpin_menu, warning, warning_box,
 };
@@ -109,6 +109,8 @@ pub struct KitGallery {
     box_menu: PresetMenu,
     sample: Sample,
     box_open: bool,
+    /// The `drop_up` specimen's menu, open at this point.
+    drop_up: Option<egui::Pos2>,
     question_open: bool,
 }
 
@@ -162,6 +164,7 @@ impl Default for KitGallery {
             box_menu: PresetMenu::default(),
             sample: <Sample as crate::presets::Preset>::origin(&skraft_model::Units::default()),
             box_open: false,
+            drop_up: None,
             question_open: false,
         }
     }
@@ -750,6 +753,29 @@ fn menus(ui: &mut egui::Ui, g: &mut KitGallery, views: &[CommandView]) {
                     let mark = style::menu_mark(move |ui, r, ink| paint_swatch(ui, r, Some(color), egui::Stroke::new(1.0, ink)));
                     ui.add(style::menu_item_lead(mark, &item));
                 })
+            });
+        });
+    });
+    entry(ui, "drop_up", |ui| {
+        row(ui, |ui| {
+            specimen(ui, 3, "drop_up(ctx, id, (view, at, pivot), title, rows)", |ui| {
+                let open = TextButton::new(t!("gallery.sample.drop_up_open")).show(ui);
+                crate::kit::handles::publish(|| "gallery:drop_up".to_owned(), open.rect);
+                if open.clicked() {
+                    g.drop_up = Some(open.rect.left_top());
+                }
+                if let Some(at) = g.drop_up {
+                    let view = ui.ctx().content_rect();
+                    let title = t!("gallery.sample.menu");
+                    let shown = drop_up(ui.ctx(), "gallery_drop_up", (view, at, egui::Align2::LEFT_BOTTOM), Some(&title), |ui| {
+                        let a = MenuEntry::new(&item).icon(icons::VIEW_TOP).show(ui);
+                        let b = MenuEntry::new(&item).icon(icons::SOLID).show(ui);
+                        a || b
+                    });
+                    if shown.inner || shown.pressed_off {
+                        g.drop_up = None;
+                    }
+                }
             });
         });
     });

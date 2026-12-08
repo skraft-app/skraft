@@ -326,6 +326,9 @@ impl Tool for BlendTool {
             ToolInput::Click { px, .. } => {
                 if let Some(e) = self.edge(cx, *px) {
                     self.toggle(vec![e]);
+                } else if self.loaded.is_some() && cx.pick(*px).is_none() {
+                    // A node edited, a click on nothing: off its box, validated and left.
+                    return vec![Command::LeaveNode(*px)];
                 }
             }
             ToolInput::DoubleClick { px, .. } => {

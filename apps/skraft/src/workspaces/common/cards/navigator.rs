@@ -171,6 +171,7 @@ fn nature_icon(nature: Nature) -> egui::ImageSource<'static> {
         Nature::Composition => icons::BODY_COMPOSITION,
         Nature::Round => icons::ROUND,
         Nature::Chamfer => icons::CHAMFER,
+        Nature::Draft => icons::DRAFT,
     }
 }
 
@@ -1590,13 +1591,9 @@ fn body_line(
         let color = if failed { ui.visuals().error_fg_color } else { tint };
         let back = band_color(ui.visuals());
         let (_, split) = occurrence_label(ui, &b.body.name, &b.label(), !def.named, color, selected, back);
-        // A body node's size after its name (docs/tools/rounds.md).
-        if let Some(op) = def.op().and_then(|o| o.blend()) {
-            let size = editor.document().settings().units.format(op.size);
-            let text = match op.kind {
-                skraft_model::kernel::names::Blend::Round => t!("panel.navigator.round_size", size = size),
-                skraft_model::kernel::names::Blend::Chamfer => t!("panel.navigator.chamfer_size", size = size),
-            };
+        // A body node's size or angle after its name (docs/tools/rounds.md, docs/tools/draft.md).
+        if let Some(op) = def.op() {
+            let text = node_value(op, &editor.document().settings().units);
             ui.add_space(6.0);
             ui.label(egui::RichText::new(text).color(weak));
         }
@@ -1825,6 +1822,22 @@ fn row_menu(
             actions.push(Action::Command("edit.erase"));
         }
     });
+}
+
+/// A body node's size (a round's radius, a chamfer's distance) or angle (a draft's), as it shows
+/// after its name.
+pub(crate) fn node_value(op: &skraft_model::kernel::names::NodeOp, units: &skraft_model::Units) -> String {
+    use skraft_model::kernel::names::{Blend, NodeOp};
+    match op {
+        NodeOp::Blend(b) => {
+            let size = units.format(b.size);
+            match b.kind {
+                Blend::Round => t!("panel.navigator.round_size", size = size),
+                Blend::Chamfer => t!("panel.navigator.chamfer_size", size = size),
+            }
+        }
+        NodeOp::Draft(d) => skraft_tools::vcb::format_angle(d.angle.to_radians()).replace(skraft_model::APPROX, ""),
+    }
 }
 
 #[cfg(test)]

@@ -381,6 +381,8 @@ pub enum OptionSetting {
     Toggle(bool),
     /// A length, mm.
     Length(f64),
+    /// An angle, degrees.
+    Angle(f64),
 }
 
 /// `context.open`.

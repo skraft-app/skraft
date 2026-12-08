@@ -1,0 +1,152 @@
+//! Drafts (docs/tools/draft.md): a body node leaning faces about the plane of a fixed face,
+//! the faces picked by points and named, found again by their names, refusals.
+
+use std::sync::Arc;
+
+use glam::{DAffine3, DVec2, DVec3};
+use skraft_kernel::names::{FaceName, NodeOp, NodeRefusal, TreeBody, TreeNode};
+use skraft_kernel::profile;
+use skraft_kernel::{Job, Output, Primitive, Solid, Task, run};
+
+/// A rectangle's prism `l × w × t`, its sides' ids 1..4 from its corner at the origin: 1 along
+/// y = 0, 2 along x = l, 3 along y = w, 4 along x = 0.
+fn board(l: f64, w: f64, t: f64) -> Primitive {
+    let mut p = profile::polygon(&[DVec2::ZERO, DVec2::new(l, 0.0), DVec2::new(l, w), DVec2::new(0.0, w)]);
+    profile::settle_ids(&mut p);
+    Primitive::Prism { origin: DVec3::ZERO, profile: p, height: t }
+}
+
+struct Ran {
+    solid: Solid,
+    op: NodeOp,
+    refusal: Option<NodeRefusal>,
+}
+
+/// The node `op` over the leaf `p` alone, its faces `picks`.
+fn drafted(p: &Primitive, op: NodeOp, picks: Vec<[f64; 3]>) -> Ran {
+    let solid = Arc::new(p.build().unwrap());
+    let recipe = matches!(p, Primitive::Prism { .. }).then(|| p.clone());
+    let children = vec![TreeBody {
+        id: 1,
+        negative: false,
+        intersect: false,
+        placement: DAffine3::IDENTITY,
+        node: TreeNode::Leaf { solid: 0, recipe },
+    }];
+    let job = Job { inputs: vec![solid], tasks: vec![Task::Node { children, op, picks }] };
+    match run(&job).unwrap().pop() {
+        Some(Output::Node { solid, op, refusal, failed, .. }) if failed.is_empty() => Ran { solid, op, refusal },
+        o => panic!("{o:?}"),
+    }
+}
+
+/// A prismatoid's volume: its two ends' areas, its middle section's, its height.
+fn prismatoid(bottom: f64, middle: f64, top: f64, h: f64) -> f64 {
+    h / 6.0 * (bottom + 4.0 * middle + top)
+}
+
+/// The board 100 × 60 × 40, its top fixed, its four sides leaning `angle` going down.
+fn all_round(angle: f64) -> Ran {
+    let picks = vec![[50.0, 30.0, 40.0], [50.0, 0.0, 20.0], [100.0, 30.0, 20.0], [50.0, 60.0, 20.0], [0.0, 30.0, 20.0]];
+    drafted(&board(100.0, 60.0, 40.0), NodeOp::draft_of(angle, [0.0, 0.0, -1.0]), picks)
+}
+
+#[test]
+fn a_board_drafted_all_round_from_its_top_is_a_frustum_named_by_its_recipe() {
+    let r = all_round(5.0);
+    assert_eq!(r.refusal, None);
+    let d = 40.0 * 5f64.to_radians().tan();
+    let area = |k: f64| (100.0 - 2.0 * k) * (60.0 - 2.0 * k);
+    let expected = prismatoid(area(d), area(d / 2.0), area(0.0), 40.0);
+    let v = r.solid.volume().unwrap();
+    assert!((v - expected).abs() < 1e-3 * expected, "{v} against {expected}");
+    // The top keeps its outline: its four corners are vertices still.
+    let b = r.solid.bounds().unwrap();
+    assert!((b.1 - b.0 - DVec3::new(100.0, 60.0, 40.0)).length() < 1e-6, "{b:?}");
+    let draft = r.op.draft().unwrap();
+    assert_eq!(draft.fixed.as_ref().map(|f| (&f.face, f.path.as_slice())), Some((&FaceName::Top, &[1u64][..])));
+    let mut sides: Vec<FaceName> = draft.faces.iter().map(|f| f.face.clone()).collect();
+    sides.sort();
+    assert_eq!(sides, (1..=4).map(FaceName::Side).collect::<Vec<_>>());
+    // Computed again by its names, no picks: the same solid.
+    let again = drafted(&board(100.0, 60.0, 40.0), r.op.clone(), Vec::new());
+    assert_eq!(again.refusal, None);
+    assert_eq!(again.op, r.op);
+    assert!((again.solid.volume().unwrap() - v).abs() < 1e-6);
+}
+
+#[test]
+fn two_sides_drafted_from_the_bottom_lean_in_going_up() {
+    // The bottom fixed (pull +Z): sides 1 and 2 lean in, the others stay upright.
+    let picks = vec![[50.0, 30.0, 0.0], [50.0, 0.0, 20.0], [100.0, 30.0, 20.0]];
+    let r = drafted(&board(100.0, 60.0, 40.0), NodeOp::draft_of(3.0, [0.0, 0.0, 1.0]), picks);
+    assert_eq!(r.refusal, None);
+    let d = 40.0 * 3f64.to_radians().tan();
+    let area = |k: f64| (100.0 - k) * (60.0 - k);
+    let expected = prismatoid(area(0.0), area(d / 2.0), area(d), 40.0);
+    let v = r.solid.volume().unwrap();
+    assert!((v - expected).abs() < 1e-3 * expected, "{v} against {expected}");
+}
+
+#[test]
+fn a_negative_angle_leans_out() {
+    let r = all_round(-4.0);
+    assert_eq!(r.refusal, None);
+    let d = -40.0 * 4f64.to_radians().tan();
+    let area = |k: f64| (100.0 - 2.0 * k) * (60.0 - 2.0 * k);
+    let expected = prismatoid(area(d), area(d / 2.0), area(0.0), 40.0);
+    let v = r.solid.volume().unwrap();
+    assert!((v - expected).abs() < 1e-3 * expected, "{v} against {expected}");
+}
+
+#[test]
+fn a_cylinder_drafted_from_its_base_is_a_cone_frustum() {
+    let c = Primitive::Cylinder { origin: DVec3::ZERO, radius: 20.0, height: 50.0 };
+    let r = drafted(&c, NodeOp::draft_of(10.0, [0.0, 0.0, 1.0]), vec![[5.0, 5.0, 0.0], [20.0, 0.0, 25.0]]);
+    assert_eq!(r.refusal, None);
+    let top = 20.0 - 50.0 * 10f64.to_radians().tan();
+    let expected = std::f64::consts::PI * 50.0 / 3.0 * (20.0 * 20.0 + 20.0 * top + top * top);
+    let v = r.solid.volume().unwrap();
+    assert!((v - expected).abs() < 1e-3 * expected, "{v} against {expected}");
+}
+
+#[test]
+fn a_cones_side_is_refused_as_inclined_already() {
+    let c = Primitive::Cone { origin: DVec3::ZERO, base_radius: 20.0, top_radius: 10.0, height: 50.0 };
+    let r = drafted(&c, NodeOp::draft_of(5.0, [0.0, 0.0, 1.0]), vec![[5.0, 5.0, 0.0], [15.0, 0.0, 25.0]]);
+    assert_eq!(r.refusal, Some(NodeRefusal::Inclined));
+}
+
+#[test]
+fn a_face_not_square_to_the_fixed_one_is_refused() {
+    // The top fixed, the bottom (parallel to it) asked to lean.
+    let picks = vec![[50.0, 30.0, 40.0], [50.0, 30.0, 0.0]];
+    let r = drafted(&board(100.0, 60.0, 40.0), NodeOp::draft_of(5.0, [0.0, 0.0, -1.0]), picks);
+    assert_eq!(r.refusal, Some(NodeRefusal::Inclined));
+}
+
+#[test]
+fn a_curved_fixed_face_is_refused() {
+    let c = Primitive::Cylinder { origin: DVec3::ZERO, radius: 20.0, height: 50.0 };
+    let r = drafted(&c, NodeOp::draft_of(5.0, [-1.0, 0.0, 0.0]), vec![[20.0, 0.0, 25.0], [5.0, 5.0, 50.0]]);
+    assert_eq!(r.refusal, Some(NodeRefusal::NotFlat));
+}
+
+#[test]
+fn an_angle_closing_the_sides_is_refused() {
+    // 40 mm high: past atan(30 / 40) ≈ 36.9° the long sides meet.
+    let r = all_round(40.0);
+    // The steepest that builds, a tenth down.
+    let steepest = (30f64 / 40.0).atan().to_degrees();
+    assert!(
+        matches!(r.refusal, Some(NodeRefusal::TooSteep { angle: Some(a) }) if a <= steepest && a > steepest - 0.25),
+        "{:?} against {steepest}",
+        r.refusal
+    );
+}
+
+#[test]
+fn no_face_to_lean_is_refused() {
+    let r = drafted(&board(100.0, 60.0, 40.0), NodeOp::draft_of(5.0, [0.0, 0.0, -1.0]), vec![[50.0, 30.0, 40.0]]);
+    assert_eq!(r.refusal, Some(NodeRefusal::NoFace));
+}

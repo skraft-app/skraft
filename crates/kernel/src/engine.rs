@@ -403,7 +403,7 @@ fn run_tasks(job: &Job, cx: &Context) -> JobResult {
                     solid: r.solid,
                     display,
                     faces: r.faces,
-                    edges: r.edges,
+                    op: r.op,
                     failed: r.failed,
                     refusal: r.refusal,
                     inner: r.inner,

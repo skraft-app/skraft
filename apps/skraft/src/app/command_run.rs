@@ -672,6 +672,8 @@ impl SkraftApp {
             Action::PartScope(s) => e.set_part_scope(s),
             Action::TreeHover(row) => e.hover_tree_row(row),
             Action::TreePick(row) => e.pick_tree_row(row),
+            Action::NodeMenu(Some(edit)) => e.pick_node_menu(edit),
+            Action::NodeMenu(None) => e.close_node_menu(),
             Action::BodySign(s) => e.set_body_sign(s),
             Action::HoverMachining(m) => e.set_listed_hover(m),
             // The view is drawn before the panels: again, for the hover to show this frame.
