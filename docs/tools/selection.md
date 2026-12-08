@@ -188,8 +188,10 @@ module); the key released closes it, and the tap it makes is swallowed (no copy,
 toggled). Over a part of the active context itself, no list: the key keeps its meaning. Once
 picking is over the key keeps its other meanings (copy in Move / Rotate, mirror in the copy
 tools), as in OCL where the state decides. The status says it (« Option maintenu : élément
-parent », « Choisir un élément dans la liste »).
+parent », « Choisir un élément dans la liste »). It is drawn by the kit's `drop_up`, its rows
+menu entries, as every menu's ([Widgets](../ui/interface.md#widgets)).
 
-**One name writer** (`apps/skraft/src/workspaces/common/occurrence_name.rs`), for the navigator's rows and the
-drop-up: the occurrence's own name in semibold, then its definition's between faint angle
+**One name writer** (`apps/skraft/src/workspaces/common/occurrence_name.rs`), for the navigator's rows, the
+drop-up and a body node's menu (`within`: the name inside a catalog's text, « Éditer le corps
+%{name} »): the occurrence's own name in semibold, then its definition's between faint angle
 brackets, own name or not (an automatic one in italics, greyed).

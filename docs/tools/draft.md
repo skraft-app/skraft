@@ -1,0 +1,77 @@
+---
+status: built
+code: [crates/tools/src/tools/draft.rs, crates/model/src/ops/nodes.rs, crates/kernel/src/node.rs, crates/kernel/src/names.rs]
+---
+
+# Drafts
+
+« Dépouiller » (the ribbon's « Remodeler » group, after « Chanfreiner ») leans faces of a body by
+an angle about the plane of a **fixed face**, which keeps its outline: a mould's sides, a part
+to release, a top thinning towards its base. What it makes is a **body node**, as a round:
+its children's result, then drafted ([Body nodes](../model/bodies.md#body-nodes)); why a tool
+and a node: [0077](../decisions/0077-drafts-as-a-body-node.md). OpenCutList has no such tool:
+the interaction is Skraft's, after the rounds' ([Rounds and chamfers](rounds.md)).
+
+## Picking the faces
+
+Two steps (the steps bar): the fixed face, then the faces to lean.
+
+- **The fixed face**: a flat face (`not_flat` otherwise) of one body, picked on the meshes
+  shown (`DraftTool::face_at`, a ray against the triangles); in an open part, a body's own, as
+  the rounds pick edges. A linked body's faces are refused, naming its source. Its plane is the
+  neutral plane; **the pull** goes from it into the body (its outward normal reversed), drawn as
+  a thin arrow from its middle, 60 points long on screen, dashed where the solid hides it, in
+  its colour.
+- **The faces**: of the same body, square to the fixed face (their triangles within
+  `SQUARE` of it); a face inclined already — a cone's side — is refused (`not_square`): the
+  angles do not add. **A click** takes a face or lets it go; a click on the fixed face lets it
+  go with its faces, back to the first step.
+- **A double click** takes every face that **borders** the fixed face (`DraftTool::all_round`: a
+  side of its outline along the fixed face's, an edge between them) — not a face merely
+  reaching its plane, an island's at the same height. On the fixed face at its first pick (or
+  picked again), it takes the face and all round it at once.
+- **The angle** is typed in the measurements box at any time, or in the option bar: a saved
+  option (`angle`), 3° at first; positive, the faces close in going away from the fixed face,
+  negative they flare. 0 and 89° or more are refused before the kernel.
+- **Enter** or ✓ applies it; Esc lets the faces go, then the fixed face.
+
+Each face goes to the kernel as **a point inside it** (the centre of its triangle nearest the
+point picked), in the part's axes, the fixed face's first.
+
+**The colours**: the fixed face filled in blue at 40 %, outlined bold; the faces in the same
+blue at 20 %, outlined thin; the face under the cursor lit fainter. **Why** blue (decided
+2026-12-08): an orange fixed face read as a negative body's.
+
+## What it makes
+
+`Operation::Draft { target, bodies, angle, pull, picks, scope }`, the bodies wrapped as a
+round's (the body the faces are of, in an open part; else the part's root content). The
+kernel names the faces the picks fall in (in the node's children: `FaceTag`, the fixed one
+apart), builds the draft (`solidcore_ops::draft`, `crates/kernel/src/node.rs`), and the node
+keeps the names: `DraftOp { angle, fixed, pull, faces }`.
+
+Refusals (`NodeRefusal`), the operation failing, never adjusted:
+- `NotFlat`: the fixed face is not a plane; `Inclined`: a face is not upright to it (a plane
+  square to the pull, or a cylinder along it), a cone's side among them; `NoFace`: nothing to
+  lean;
+- `TooSteep { angle }`: the faces would meet — with **the steepest that builds**, found by
+  halving the angle (ten times, floored to a tenth: « angle trop grand : 36,8° au plus »);
+- `LostFaces`: names no longer matching a face (an edit below it).
+
+## The preview
+
+As a round's: each change (a face, the angle) asks the kernel for the node alone
+(`Document::blend_job`), its result drawn in the body's stead, a refusal said in the status
+bar.
+
+## Editing a node
+
+As a round's ([Editing a node](rounds.md#editing-a-node)): its angle in the entity info
+(`Operation::SetDraft`, `pull: None` keeping its own), « Modifier » or the node's menu
+starting its tool on it, its fixed face and faces loaded by name on its **children's result**
+and picked there again; Enter applies `SetDraft` with the picks and the pull, then closes the
+node. The navigator shows its angle after its name (« Dépouille#1 6° »).
+
+Not yet: a free neutral plane (a plane not of the body's faces); a draft of a body with
+others' cutters in it reads that body's faces only (a groove made by another body is not in
+them).

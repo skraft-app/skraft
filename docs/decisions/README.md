@@ -83,3 +83,4 @@ state and link the records behind it.
 | 0074 | [What gathers parts is a « Module »](0074-modules.md) | accepted (2026-12-07; built) |
 | 0075 | [A perspective view is dimensioned along its subject's axes](0075-dimensions-on-perspective-views.md) | accepted (2026-12-07; built) |
 | 0076 | [A profile is drawn and edited as corners with radii](0076-profiles-as-corners-with-radii.md) | accepted (2026-12-07; built) |
+| 0077 | [A draft is an action tool making a body node](0077-drafts-as-a-body-node.md) | accepted (2026-12-08; built) |

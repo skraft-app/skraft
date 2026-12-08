@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/tools/src/tools/blend.rs, crates/tools/src/infer/edges.rs, crates/tools/src/editor/mod.rs, crates/model/src/ops/nodes.rs, crates/kernel/src/node.rs, crates/kernel/src/names.rs]
+code: [crates/tools/src/tools/blend.rs, crates/tools/src/editor/node_menu.rs, apps/skraft/src/workspaces/common/viewport/node_menu.rs, crates/tools/src/infer/edges.rs, crates/tools/src/editor/mod.rs, crates/model/src/ops/nodes.rs, crates/kernel/src/node.rs, crates/kernel/src/names.rs]
 ---
 
 # Rounds and chamfers
@@ -69,11 +69,20 @@ preview is held until the kernel gives the part its new shape (`Editor::held`, a
 
 ## Editing a node
 
-- **Its size** in the entity info (« Rayon » / « Distance »): `Operation::SetBlend`, every copy
+- **Its size** in the entity info (« Rayon » / « Distance »), under its dimensions, apart
+  (a separator), the node's settings there for any node: `Operation::SetBlend`, every copy
   of the node changed; a size refused is not applied. The navigator shows it after the node's
   name (« Arrondi#1 r 5 »).
-- **Its edges**: the entity info's « Choisir les arêtes » opens the node and starts its tool
-  (`Editor::edit_blend`). In a node opened, the tool picks the node's edges again rather than
+- **Its menu**: Select's double click on a node (a round, a chamfer, a draft) opens a menu at
+  the cursor (the kit's `drop_up`, « Choix possibles »): « Modifier l'arrondi » (« le
+  chanfrein », « la dépouille »), its tool on it, or « Éditer le corps <Arrondi#1> », the node
+  opened to reach its children — its name written as the navigator writes it. A click
+  elsewhere or Esc closes it (`Editor::node_menu`, `Command::NodeMenu`). **Why** a menu
+  (decided 2026-12-08): the double click opened the node only; a double click on the node's
+  own edges or faces to start its tool was tried, hard to find and to hit (a draft's faces
+  cover nearly all the body), and it hid the children's.
+- **Its edges**: the entity info's « Modifier » (at the right, under its size) or the menu's
+  first row opens the node and starts its tool (`Editor::edit_blend`). In a node opened, the tool picks the node's edges again rather than
   wrapping a body: its children are shown as they are (the node not applied, as any group
   opened), its edges picked already. Edges are read and picked on the **children's
   result** (`Document::node_raw`, `DisplayScene::node_raw`, `names::edges_named`), not on the
@@ -84,15 +93,16 @@ preview is held until the kernel gives the part its new shape (`Editor::held`, a
   size (shown in the bar and the measurements box, following the entity info's; typed
   there, it changes the node's, not the tool's saved one) — then closes the node, selected,
   the selection tool back. ✓ shows only once its edges or its size changed; Esc takes its edges
-  back as they are. **Its last edge let go**, Enter undoes the node (`Operation::DissolveNode`):
+  back as they are. **A click on nothing off the grey box** validates as Enter does, then leaves
+  the node, Select on — unchanged or refused (said), it leaves all the same
+  (`Command::LeaveNode`, as Select's click off: [Opening a part](../model/opening-a-part.md)). **Its last edge let go**, Enter undoes the node (`Operation::DissolveNode`):
   every copy of it in the part, at any level, gives way to its children, in one undo step. A
   copy that cannot be ungrouped (« Dégrouper »'s refusals) refuses it whole, the node left open.
   **Why:** the node's edges are shared by its copies, so all of them lose it together. Edges
   not known (the children's result to come, names no longer matching) never read as let go.
-- **A node open, under another tool than its own** (the selection's, after a double click):
-  its children are drawn as they are, nothing lit on them; the context card names it with its
-  size and « Modifier » (its tool started on it: its edges, its size), and the status bar says
-  so first (`Editor::open_node`). The navigator marks the node's row open, as a part's, the
+- **A node open, under another tool than its own** (the selection's, after « Éditer le
+  corps »): its children are drawn as they are, nothing lit on them, and the status bar names
+  it first (« Arrondi#1 ouvert », `Editor::open_node`). The navigator marks the node's row open, as a part's, the
   levels above it on the way only by their name in the accent's colour.
 - **Its children**, by opening it as a composition: they are edited as in a composition, and the node
   applied again by its names. Opened, the part's shape is not drawn (it holds the node's
