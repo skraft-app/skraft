@@ -58,7 +58,7 @@ Les dimensions standard, celles que l'on trouve dans le commerce :
   **Longueurs**, **Largeurs** d'un chant. Une valeur par ligne : `+` en ajoute une, `−` la
   retire, `×` l'efface. Dans une ligne, `x` passe de la longueur à la largeur.
 - **Épaisseur** d'un placage ou d'un chant : une seule, deux épaisseurs font deux matières.
-- **Sens** : les pièces ont un sens le long de leur longueur, le fil du bois ou un décor.
+- **Sens du fil** : les pièces ont un fil le long de leur longueur, celui du bois ou d'un décor.
 
 ![Un panneau et ses dimensions standard](../images/fr/materials-01-standards.png)
 
@@ -94,7 +94,9 @@ le cadre « Ajouter », ou glissée depuis le Finder ou l'Explorateur et dépos�
 le cadre s'allume, « Déposer l'image », et l'image va à la matière de la boîte ouverte, sinon à
 celle qu'affiche « Infos sur l'entité ». Avec une texture, la couleur devient la couleur moyenne de l'image,
 verrouillée tant que l'image reste. Sur l'image, un bouton la tourne d'un quart de tour (le fil
-dans l'autre sens), un autre la retire. Sa **Taille réelle**, largeur x hauteur, dit la surface
+dans l'autre sens), un autre la retire. Sous l'image d'une matière qui a un **Sens du fil**,
+une flèche montre où va ce fil sur les pièces, le long de leur longueur : on tourne l'image
+pour y mettre le sien. Sa **Taille réelle**, largeur x hauteur, dit la surface
 que couvre l'image sur les pièces.
 
 Une couche a aussi son **Mode** (« Couvrant » ou « Teintant ») et son **Intensité**.

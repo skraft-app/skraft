@@ -334,7 +334,8 @@ In `apps/skraft/src/kit/widgets.rs`:
   confirmation).
 - **`overlay::leader`**, a figure's leader to its text — a dot, a slant, a short shelf —, in
   the dim ink, in the accent's when what it points at is picked or typed: the mouse of the
-  Preferences to its gestures, « Empreindre »'s tenon to its clearances.
+  Preferences to its gestures, « Empreindre »'s tenon to its clearances; **`overlay::arrow`**,
+  an arrow, its open head drawn with its line's stroke: a texture's grain in the material box.
 - **`option_button`** and **`segmented`**, the option bar's toggles and choices; a few values
   side by side elsewhere too (the theme in the preferences, the view framer's directions and
   lens). A segment can be disabled (`Segment::enabled`): dimmed, its tip saying why.

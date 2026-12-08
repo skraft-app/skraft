@@ -18,7 +18,7 @@ use crate::kit::widgets::{
     AttrEvent, AttrRow, AttrTexts, Confirm, FieldLook, Form, FormField, FormValue, ModalBox, PresetMenu, SizeEvent, SizeRow, SizeTexts,
     StdKey, confirm_buttons, form, form_columns, live_area, live_field, live_link, move_row, size_input, size_list, std_attributes,
 };
-use crate::workspaces::common::cards::{color_field, family_label, kind_label, props, sequence_list, texture_field};
+use crate::workspaces::common::cards::{color_field, family_label, grain_arrow, kind_label, props, sequence_list, texture_field};
 
 /// The description's height, in lines.
 const DESCRIPTION_ROWS: usize = 3;
@@ -468,7 +468,8 @@ impl Dialog {
     }
 
     /// « Apparence »: its colour, and but for a finish its texture, each across the fields, the
-    /// texture's real size under it; a coat's blend and intensity.
+    /// grain's way under the image when it has one, the texture's real size under it; a coat's blend and
+    /// intensity.
     fn look_page(&mut self, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         let Ok(m) = self.draft.material(self.material) else { return };
         let doc = &self.draft;
@@ -482,7 +483,16 @@ impl Dialog {
             f.block(&color, |ui| color_field(ui, id, m, size(ui, COLOR_HEIGHT), actions));
             // A finish has its colour alone (docs/decisions/0057-materials-on-the-definition-typed-sources.md).
             if m.family() != Family::Finish {
-                f.block(&t!("panel.materials.texture"), |ui| texture_field(ui, doc, id, m, size(ui, TEXTURE_HEIGHT), drop, actions));
+                f.block(&t!("panel.materials.texture"), |ui| {
+                    ui.vertical(|ui| {
+                        let size = size(ui, TEXTURE_HEIGHT);
+                        texture_field(ui, doc, id, m, size, drop, actions);
+                        // Only on what has a grain: its parts' way, « Sens du fil ».
+                        if m.texture().is_some() && directed(&m.spec.type_spec()) == Some(true) {
+                            grain_arrow(ui, size.x);
+                        }
+                    })
+                });
                 if m.texture().is_some() {
                     let units = &doc.settings().units;
                     let unit = units.length.symbol().to_owned();
