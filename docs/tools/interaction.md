@@ -104,7 +104,8 @@ occurrence of the module (its definition is shared).
   (`PlacedPart::hidden_at`, the deepest hidden occurrence of the path, compared with the
   active path at each `DisplayScene::sync`).
 - The document setting `display.show_hidden` (command `view.show_hidden`, « Voir les éléments
-  masqués », off) draws them faded and lets them be picked, inferred on and framed;
+  masqués », off) draws them faded and see-through (ghosts, `ViewPlacement::ghost`), their marks
+  too — hovered, selected —, and lets them be picked, inferred on and framed;
   `view.show_all` (`Operation::ShowAll`, « Tout afficher », enabled while something is hidden)
   shows every occurrence again.
 - Exploding a hidden module leaves its content hidden; copies keep the flag; a STEP import

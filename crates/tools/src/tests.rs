@@ -9378,3 +9378,20 @@ fn hiding_several_is_one_step() {
     e.undo();
     assert!(!hidden(&e, a) && !hidden(&e, b));
 }
+
+#[test]
+fn the_hidden_shown_are_see_through_marks_and_all() {
+    let mut e = top_editor(Document::new());
+    let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(100.0, 100.0, 0.0), "50");
+    let _b = draw_box(&mut e, DVec3::new(300.0, 0.0, 0.0), DVec3::new(400.0, 100.0, 0.0), "50");
+    e.set_hidden(&EntityPath::root(a), true);
+    let mut s = e.document().settings().clone();
+    s.display.show_hidden = true;
+    e.apply(Operation::SetSettings(s)).unwrap();
+    e.select(vec![a]);
+    let v = e.view();
+    let placements: Vec<&ViewPlacement> = v.batches.iter().flat_map(|(_, p)| p).collect();
+    assert_eq!(placements.iter().filter(|p| p.ghost && p.faded).count(), 1, "the hidden one alone");
+    assert!(v.highlights.iter().any(|h| h.mark == Mark::Selected));
+    assert!(v.highlights.iter().filter(|h| h.mark == Mark::Selected).all(|h| h.ghost));
+}

@@ -461,7 +461,8 @@ impl Editor {
             Some(o) => p.entity_path() != *o,
             None => !p.path.starts_with(&self.context),
         };
-        // Hidden by the user: not drawn, or faded with the hidden shown.
+        // Hidden by the user: not drawn, or faded and see-through with the hidden shown
+        // (docs/tools/interaction.md#hiding).
         let show_hidden = doc.settings().display.show_hidden;
         let hidden = |p: &&crate::scene::Placement| {
             (hide_rest_of_model && outside(p))
@@ -505,7 +506,7 @@ impl Editor {
                     faded: outside(p) || p.hidden,
                     material: p.material,
                     look: Look::Shape,
-                    ghost: self.xray(),
+                    ghost: self.xray() || p.hidden,
                     faint_edges: false,
                 };
                 if erased(p) {
@@ -904,6 +905,21 @@ impl Editor {
                 mark(&mut gone, &p.occurrences, p.entity, Mark::Hover, DAffine3::IDENTITY);
             }
             v.highlights.retain(|h| !gone.iter().any(|g| g.definition == h.definition && g.transform.abs_diff_eq(h.transform, 1e-9)));
+        }
+        // The hidden, shown see-through: their marks too (hovered, selected), not drawn full.
+        if show_hidden {
+            let hidden: Vec<(Id, DAffine3)> = self
+                .scene
+                .placements()
+                .flat_map(|(def, places)| places.iter().filter(|p| p.hidden).map(move |p| (def, p.transform)))
+                .collect();
+            if !hidden.is_empty() {
+                for h in v.highlights.iter_mut() {
+                    if hidden.iter().any(|(def, t)| *def == h.definition && t.abs_diff_eq(h.transform, 1e-9)) {
+                        h.ghost = true;
+                    }
+                }
+            }
         }
         // What is drawn stretched or moved is marked so (the selection's mark would draw it as
         // it was).
