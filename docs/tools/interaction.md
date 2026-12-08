@@ -1,12 +1,12 @@
 ---
 status: built
-code: [crates/tools/src/tools/mod.rs, crates/tools/src/editor/mod.rs, crates/tools/src/camera.rs, crates/tools/src/tools/select.rs, crates/tools/src/tools/erase.rs, crates/tools/src/scene.rs, crates/tools/src/vcb.rs, crates/model/src/expr.rs, crates/model/src/measure.rs]
+code: [crates/tools/src/tools/mod.rs, crates/tools/src/editor/mod.rs, crates/tools/src/editor/object_menu.rs, apps/skraft/src/workspaces/common/object_menu.rs, crates/tools/src/camera.rs, crates/tools/src/tools/select.rs, crates/tools/src/tools/erase.rs, crates/tools/src/scene.rs, crates/tools/src/vcb.rs, crates/model/src/expr.rs, crates/model/src/measure.rs]
 ---
 
 # Interaction: SketchUp-style tools
 
 How the user acts on the model: the active tool and its preview, navigation and standard
-views, selection, hiding, the eraser, drags, typed dimensions and copies. The interaction
+views, selection, hiding, the object menu, the eraser, drags, typed dimensions and copies. The interaction
 follows SketchUp's, with OpenCutList's refinements where noted. Inferences (the point a tool
 takes under the cursor) have their own page: [Inferences](inferences.md).
 
@@ -109,6 +109,33 @@ occurrence of the module (its definition is shared).
   shows every occurrence again.
 - Exploding a hidden module leaves its content hidden; copies keep the flag; a STEP import
   comes in shown, a SketchUp one as the file hides it ([SketchUp import](../io/skp-import.md)).
+
+## Object menu
+
+A right click on an object in the view (a long press lifted where it came down, under a finger:
+[Touch screens](../ui/touch.md#gestures-in-the-view)) opens its menu, with any tool at rest — none
+while a tool has started something (`Tool::busy`), nor while the kernel is at work. It names what
+a click of Select would take there (`MenuTarget`: an occurrence of the active context, a part at
+any depth under « Parts », a body of the open part); on nothing, none opens. Its frame is the
+kit's `drop_up`, its top left corner on the cursor ([Application interface](../ui/interface.md#widgets)).
+
+- **The navigator's rule**: opening it changes nothing; the object is drawn hovered while it is
+  open. Its commands act on the selection when the object is in it, else on the object alone,
+  chosen first as a click would.
+- **Its entries** (`object_menu::entries`, `Place::View`): « Masquer » while one of those it acts
+  on shows, « Afficher » while one is hidden (both on a mix; occurrences only: a body has no
+  hidden flag); « Sortir de… » and the links' entries; « Grouper » from two things; « Aplatir »
+  on a part with a tree or a composition, « Dégrouper » on a module or a composition;
+  « Effacer ». Separators only between groups that have entries.
+- **The navigator row's menu is the same** (`Place::Navigator`), with « Zoom sélection » first
+  and « Renommer » after the hiding: what the view leaves to the row (the row's field opens in
+  place, which the view has not).
+- Hiding several is one operation (`Editor::set_hidden_all`: one `SetHidden` per module, in a
+  `Batch`), one undo step.
+- A click elsewhere, Esc or an entry chosen closes it.
+
+**Why** the navigator's rule rather than SketchUp's (which selects on the right click): the same
+gesture in the tree and in the view, and a menu opened to look changes nothing.
 
 ## Eraser
 

@@ -64,6 +64,10 @@ struct Touch {
     /// The select tool's long press: a selection rectangle the finger draws, driven here (egui
     /// gives a long-pressed widget no drag), till it is lifted.
     marquee: Option<egui::Pos2>,
+    /// A long press held still, from where it came down: lifted there, the object's menu
+    /// opens; moved, with the select tool, it draws a selection rectangle
+    /// (docs/ui/touch.md#gestures-in-the-view).
+    long_press: Option<egui::Pos2>,
     /// The tool was given a drag by a finger, not yet ended: given up (Esc) if the touch
     /// turns into navigation.
     tool_drag: bool,
@@ -72,7 +76,7 @@ struct Touch {
 impl Touch {
     /// The pointer is the touch's navigation's, not the tool's.
     fn navigates(&self) -> bool {
-        self.fingers || self.orbit || self.marquee.is_some()
+        self.fingers || self.orbit || self.marquee.is_some() || self.long_press.is_some()
     }
 }
 
@@ -697,6 +701,10 @@ impl Viewport {
                     _ => {}
                 }
             }
+            // A right click the style leaves free: the object's menu (docs/tools/interaction.md#object-menu).
+            if response.clicked_by(egui::PointerButton::Secondary) && style.resolve(Trigger::Click(Button::Right), nav_mods).is_none() {
+                editor.open_object_menu(local(p));
+            }
         }
 
         self.touch_input(ui, response, rect, editor, nav);
@@ -833,17 +841,35 @@ impl Viewport {
             }
             return;
         }
-        // A long press with the select tool: the finger draws a selection rectangle from where
-        // it came down, given to the tool as a drag, till it is lifted.
+        // A long press: lifted where it came down, the object's menu (the right click's); moved,
+        // with the select tool, the finger draws a selection rectangle from where it came down,
+        // given to the tool as a drag, till it is lifted.
         let mods = Modifiers { toggle: self.latched.shift, ..Modifiers::default() };
         let (down, at) = ui.input(|i| (i.pointer.primary_down(), i.pointer.latest_pos()));
         if self.touch.marquee.is_none()
+            && self.touch.long_press.is_none()
             && response.long_touched()
-            && editor.tool_kind() == skraft_tools::ToolKind::Select
             && let Some(from) = ui.input(|i| i.pointer.press_origin())
         {
-            self.touch.marquee = Some(from);
-            editor.input(ToolInput::DragStart { px: local(from), mods });
+            self.touch.long_press = Some(from);
+        }
+        if let Some(from) = self.touch.long_press {
+            match at.filter(|_| down) {
+                Some(at) if at.distance(from) > crate::window::form::TAP_SLOP => {
+                    self.touch.long_press = None;
+                    if editor.tool_kind() == skraft_tools::ToolKind::Select {
+                        self.touch.marquee = Some(from);
+                        editor.input(ToolInput::DragStart { px: local(from), mods });
+                    }
+                }
+                Some(_) => return,
+                None => {
+                    self.touch.long_press = None;
+                    self.last_hover = None;
+                    editor.open_object_menu(local(from));
+                    return;
+                }
+            }
         }
         if let Some(last) = self.touch.marquee {
             let at = at.unwrap_or(last);

@@ -452,8 +452,11 @@ pub enum Action {
     HoverNavigator(Option<EntityPath>),
     /// The occurrences of the parts list's row hovered, if any (docs/ui/parts-list.md).
     HoverParts(Vec<EntityPath>),
-    /// Hide the occurrence (true) or show it again: the navigator's eye.
-    SetHidden(EntityPath, bool),
+    /// Hide the occurrences (true) or show them again, in one operation: the navigator's eye,
+    /// an object's menu.
+    SetHidden(Vec<EntityPath>, bool),
+    /// The view's object menu closed (docs/tools/interaction.md#object-menu).
+    CloseObjectMenu,
     /// The ribbon's own state: tab, pins, labels (docs/ui/ribbon.md).
     Ribbon(crate::window::ribbon::Change),
     /// The shown document into workspace `id` (decision 0047).

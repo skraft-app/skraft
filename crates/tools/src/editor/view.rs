@@ -838,6 +838,12 @@ impl Editor {
         for p in &self.parts_hover {
             mark(&mut v.highlights, &p.occurrences, p.entity, Mark::Hover, DAffine3::IDENTITY);
         }
+        // The object whose menu is open (docs/tools/interaction.md#object-menu).
+        match self.object_menu.as_ref().map(|m| &m.target) {
+            Some(super::MenuTarget::Occurrence(p)) => mark(&mut v.highlights, &p.occurrences, p.entity, Mark::Hover, DAffine3::IDENTITY),
+            Some(super::MenuTarget::Body(_, b)) => mark(&mut v.highlights, &self.context, *b, Mark::Hover, DAffine3::IDENTITY),
+            None => {}
+        }
         // The row hovered in the tree drop-up (docs/tools/selection.md).
         if let Some(p) = self.tree_hovered() {
             mark(&mut v.highlights, &p.occurrences, p.entity, Mark::Hover, DAffine3::IDENTITY);
