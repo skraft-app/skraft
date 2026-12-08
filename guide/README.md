@@ -130,6 +130,7 @@ page is in a part and every heading's French is its keys'.
 - [Cylindre](fr/cylinder.md) · [Cylinder](en/cylinder.md)
 - [Prisme](fr/prism.md) · [Prism](en/prism.md)
 - [Tournage](fr/turn.md) · [Lathe](en/turn.md)
+- [Modifier un profil](fr/profile.md) · [Editing a profile](en/profile.md)
 
 #### Construire › Manipuler · `ribbon.tab.build` › `ribbon.group.handle`
 

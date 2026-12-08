@@ -20,6 +20,9 @@ Où : onglet « Construire », groupe « Dessiner ». Raccourci : L.
 
    ![Un pied tourné : 30 de rayon sur 350, puis fuselé jusqu'à 12](../images/fr/turn-02-leg.png)
 
+Pendant le tracé, les coins s'arrondissent et les côtés se cintrent avec leurs poignées, le rond
+et le losange, comme pour le [Prisme](prism.md).
+
 La pièce est faite dès que le profil est fermé : pas de hauteur à donner. Un profil qui ne
 touche pas l'axe donne un anneau ou un bol. Dessinée dans une pièce ouverte, elle en devient un
 solide, qui ajoute ou enlève de la matière ([Le principe de modélisation](modelling.md)).
@@ -36,8 +39,8 @@ Les valeurs s'écrivent dans les « Mesures », sans cliquer nulle part, et Entr
 - **L'axe** (« Axe ») : sa longueur, `600`, dans la direction de la souris.
 - **Un côté droit** (« Longueur ») : `30`, dans la direction de la souris depuis le dernier
   point ; ou un point, `[30;0;350]` ou `<0;0;350>`.
-- **Un arc tangent** (« Rayon ») et **un arc 2 points** (« Longueur », puis « Flèche ») : comme
-  pour le [Prisme](prism.md).
+- **Un congé** (« Congé ») et **un côté cintré** (« Flèche », ou un rayon suivi de `r`), leur
+  poignée tenue : comme pour le [Prisme](prism.md).
 - **Le congé**, à tout moment : `5r`.
 
 ## Les options
@@ -46,18 +49,15 @@ Elles s'affichent dans la carte de l'outil, sous le ruban.
 
 ![Les options du « Tournage », numérotées comme ci-dessous](../images/fr/turn-03-options.png)
 
-1. **« Congé »** : arrondit d'un rayon les coins du profil entre deux côtés droits.
-2. **« Tracé » : « Ligne »** : le côté suivant est droit.
-3. **« Tracé » : « Arc tangent »** : le côté suivant prolonge le précédent sans cassure.
-4. **« Tracé » : « Arc 2 points »** : un arc libre : son extrémité, puis son bombé.
-5. **« Inversé »** : les nouveaux points s'ajoutent avant le premier au lieu d'après le dernier.
-6. **« Dessiner dans »** : la pièce va dans le module de la pièce visée au premier point de
+1. **« Congé »** : arrondit d'un rayon tous les coins du profil. Un coin arrondi par son rond
+   garde son propre rayon.
+2. **« Inversé »** : les nouveaux points s'ajoutent avant le premier au lieu d'après le dernier.
+3. **« Dessiner dans »** : la pièce va dans le module de la pièce visée au premier point de
    l'axe.
-7. **« Pipette »** : la pièce prend la matière de la pièce visée au premier point de l'axe.
-8. **« Nommage des pièces »** : demande le nom de la pièce dès qu'elle est faite.
+4. **« Pipette »** : la pièce prend la matière de la pièce visée au premier point de l'axe.
+5. **« Nommage des pièces »** : demande le nom de la pièce dès qu'elle est faite.
 
-Le « Tournage » n'a ni « Décalage » ni « Hauteur centrée ». Chaque profil commence en
-« Ligne ». « Dessiner dans », « Pipette » et « Nommage des pièces » sont partagés avec les
+Le « Tournage » n'a ni « Décalage » ni « Hauteur centrée ». « Dessiner dans », « Pipette » et « Nommage des pièces » sont partagés avec les
 autres formes ; dans une pièce ouverte, ils disparaissent.
 
 ## Les touches
@@ -72,11 +72,12 @@ Sur Mac, la touche de copie est Option ; ailleurs, Ctrl.
 | Points | → ← ↑ | Bloquer le côté sur l'axe rouge, vert ou bleu ; ↓ le libère |
 | Points | Maj maintenue | Garder la direction proposée |
 | Points | Maj, appui bref | Poser un guide du dernier point vers le pointeur |
-| Points | Option | Basculer « Inversé » |
-| Points | Tab | Passer au « Tracé » suivant |
-| Points | tirer depuis le dernier point | Un arc tangent, posé au relâcher |
+| Points | Option | Basculer « Inversé » (sans losange tenu) |
+| Points | clic ou glisser sur un rond | Arrondir le coin |
+| Points | clic ou glisser sur un losange | Cintrer le côté |
+| Losange tenu | Option, appui bref | Mesurer et taper la flèche ou le rayon |
 | Points | double-clic, ou Entrée sans valeur | Fermer le profil : la pièce est faite |
-| Points | Échap | Abandonner l'arc en cours, sinon retirer le dernier point |
+| Points | Échap | Lâcher la poignée tenue, sinon retirer le dernier point |
 
 Les points du profil s'accrochent à l'axe et à son origine, et aux points déjà posés.
 
@@ -89,11 +90,11 @@ Les points du profil s'accrochent à l'axe et à son origine, et aux points déj
 - « Le demi-profil traverse l'axe : impossible de le tourner ».
 - « Il faut au moins trois points pour fermer le contour ».
 - « Le contour se croise : impossible de le fermer » : deux côtés se coupent.
-- « Un arc tangent ne peut pas repartir en arrière » : son extrémité est droit derrière le
-  côté précédent.
 
 ## Voir aussi
 
 - [Prisme](prism.md) : le même tracé de contour, épaissi au lieu d'être tourné.
+- [Modifier un profil](profile.md) : le demi-profil se modifie après coup, comme celui d'un
+  prisme.
 - [Cylindre](cylinder.md) : pour une pièce ronde toute droite.
 - [Le principe de modélisation](modelling.md) : pièces, solides, profils.

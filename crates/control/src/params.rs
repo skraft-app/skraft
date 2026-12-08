@@ -285,6 +285,9 @@ pub struct Pointer {
     pub at: Option<[f64; 3]>,
     /// A pixel of the viewport.
     pub px: Option<[f64; 2]>,
+    /// Pixels added to where `at` or `px` lands (x right, y down): a grip drawn at a set
+    /// distance on screen from a world point (a sharp corner's fillet grip, 18 px inside).
+    pub offset_px: Option<[f64; 2]>,
     /// The toggle modifier held (Shift).
     #[serde(default)]
     pub toggle: bool,

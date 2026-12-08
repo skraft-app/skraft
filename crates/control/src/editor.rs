@@ -654,13 +654,16 @@ fn tool_state(e: &Editor) -> Answer {
 
 /// The pixel `p` lands on: its world point projected, or its pixel.
 fn pixel(e: &Editor, p: &Pointer) -> Result<DVec2, Error> {
-    match (p.at, p.px) {
-        (Some(at), None) => {
-            e.camera.project(DVec3::from_array(at), e.viewport_size()).ok_or_else(|| Error::Failed(format!("{at:?} is behind the camera")))
-        }
-        (None, Some(px)) => Ok(DVec2::from_array(px)),
-        _ => Err(Error::BadParams("a pointer is `at` (a world point) or `px` (a pixel), one of them".into())),
-    }
+    let offset = p.offset_px.map_or(DVec2::ZERO, DVec2::from_array);
+    Ok(offset
+        + match (p.at, p.px) {
+            (Some(at), None) => e
+                .camera
+                .project(DVec3::from_array(at), e.viewport_size())
+                .ok_or_else(|| Error::Failed(format!("{at:?} is behind the camera"))),
+            (None, Some(px)) => Ok(DVec2::from_array(px)),
+            _ => Err(Error::BadParams("a pointer is `at` (a world point) or `px` (a pixel), one of them".into())),
+        }?)
 }
 
 fn mods(toggle: bool, copy: bool) -> Modifiers {

@@ -58,8 +58,9 @@ const SQUARE: f64 = 1e-9;
 
 impl BodyProfile {
     /// The profile of a primitive built at its own origin ([`Primitive::at_origin`]): a box's
-    /// rectangle, a cylinder's disc (two half circles), a prism's outline (an arc tangent to two
-    /// straight sides recorded as a fillet, [`profile::recognized`]); none for the others.
+    /// rectangle, a cylinder's disc (two half circles), a prism's outline (its arcs tangent at both
+    /// ends recorded as fillets, chains of them included, [`profile::recognized`]); none for the
+    /// others.
     pub fn of(primitive: &Primitive) -> Option<BodyProfile> {
         match *primitive {
             Primitive::Box { origin, size } => {

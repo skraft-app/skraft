@@ -48,3 +48,19 @@ fn only_a_box_fills_its_box() {
     let turned = b.transformed(&glam::DAffine3::from_rotation_z(0.3)).unwrap();
     assert!(!turned.fills_its_box());
 }
+
+#[test]
+fn a_prism_with_an_ogee_of_two_fillets_meeting_is_built() {
+    let v = DVec2::new;
+    // Two fillets of opposite turns on a zigzag, too big for the side between them: reduced,
+    // that side used up, the arcs meeting tangent (docs/tools/prism.md, fillets are radii).
+    let mut ogee = polygon(&[v(0.0, 0.0), v(96.0, 0.0), v(96.0, 14.0), v(64.0, 14.0), v(44.0, 38.0), v(0.0, 38.0)]);
+    ogee[2].fillet = 3.0;
+    ogee[3].fillet = 34.0;
+    ogee[4].fillet = 34.0;
+    let s = Solid::new_prism(DVec3::ZERO, &ogee, 20.0).unwrap();
+    // Eight sides (five lines, three arcs), two caps; 24 edges; 16 vertices.
+    assert_eq!(s.topology_counts(), (10, 24, 16));
+    let (lo, hi) = s.vertex_bounds().unwrap();
+    assert!((lo - DVec3::ZERO).length() < 1e-6 && (hi - DVec3::new(96.0, 38.0, 20.0)).length() < 1e-6, "{lo} {hi}");
+}

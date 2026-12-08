@@ -10,22 +10,26 @@
 //!   side the plane's (bold in the held line's when locked). The plane follows OCL's: through the first corner as the box's
 //!   second corner sets it (a second corner straight off it, along its normal, kept: the
 //!   plane through that side the eye faces, as an upright edge's), then through the first two and the cursor's point, set from three
-//!   corners on (or from the first arc). From three corners, the cursor snaps to a placed corner
+//!   corners on. From three corners, the cursor snaps to a placed corner
 //!   near it, and a click there closes the outline (as a double-click, or Enter); from two, it
 //!   snaps to the foot of a placed corner on the line it draws (OCL's alignment).
 //!   The placed corners are the inference's own points: their axes inferred, a locked line too.
-//! - Sides: the choice « Tracé » (Tab) — a line, an arc tangent to the side before, or an arc
-//!   by two points (its end, then its bulge, SketchUp's). Fusion's gesture draws one tangent
-//!   arc: press on the last corner and drag, the release placing its end, back to the mode
-//!   then. The side closing the outline follows the mode.
+//! - Sides: lines only, as OCL's (docs/decisions/0076-profiles-as-corners-with-radii.md): a
+//!   click places a corner, always. Once the plane is set, the part placed has the Profile
+//!   tool's grips: a round inside each corner between two placed sides (its fillet's radius,
+//!   [`DrawGrip::Round`]) and a diamond in each placed side's middle (its sagitta,
+//!   [`DrawGrip::Bend`]), shown when set or near the cursor; taken by a click (dropped by
+//!   another) or a drag, typed while held (a radius; a sagitta, or a radius with `r`), Esc
+//!   giving the gesture back. A diamond held draws its measure dashed (the chord and the
+//!   sagitta, or the radius from the centre); the copy modifier tapped then turns it, sagitta
+//!   or radius (typed without `r`), kept for the next diamonds. A corner's own radius wins over the « Fillet » option.
 //! - The copy modifier tapped reverses the way corners are added (before the first instead of
 //!   after the last); Shift tapped adds a guide from the last corner towards the cursor.
-//! - Esc drops an arc under way, else takes away the last corner placed; from the height, back
-//!   to the corners.
+//! - Esc takes away the last corner placed; from the height, back to the corners.
 //! - The height is the box's.
 //! - The "Offset" option (the box's and the cylinder's, `3x` at any step) moves the outline
 //!   made ([`profile::offset`], as SolidCraft's sketch offset, a side it turns over taken out as
-//!   Clipper does), then the "Fillet" option (`5r`) rounds its corners between straight sides,
+//!   Clipper does), then the "Fillet" option (`5r`) rounds its corners (not where sides run on tangent),
 //!   recorded as radii on them ([`profile::with_fillets`], made arcs by [`profile::rounded`]):
 //!   the outline drawn is dashed then, the one made solid.
 //!
@@ -37,14 +41,12 @@
 //! anywhere: on a face, an edge; over nothing, on the horizontal plane through the axis's
 //! start — the plane through the axis facing the eye when that one is seen edge on); a
 //! first point on the axis leaves it free, each point then inferred as the first one and the
-//! plane through the axis and the cursor's, until a corner (or an arc) off the axis sets it —
+//! plane through the axis and the cursor's, until a corner off the axis sets it —
 //! locked from then on, on one side of the axis; closed by hand, it is turned a whole turn about the axis at once (no
 //! height). Before the first point, its radius from the axis is drawn dashed and measured,
 //! with the circle it turns along, faint. Its mirror across the axis is drawn dashed meanwhile. A profile across the axis is
-//! refused. The body's Z is the axis, its X towards the profile. Options: the fillet, the
-//! trace, reversed (no offset).
-
-use std::f64::consts::PI;
+//! refused. The body's Z is the axis, its X towards the profile. Options: the fillet,
+//! reversed (no offset).
 
 use super::*;
 use crate::tools::{Lock, PointMarker, PointShape};
@@ -53,11 +55,6 @@ use skraft_model::{GuideShape, Operation};
 
 /// The option: new corners go before the first one (OCL's `measure_reversed`, saved).
 const REVERSED: &str = "reversed";
-/// The choice: what the next side is (not saved: each outline starts with lines).
-const TRACE: &str = "trace";
-const LINE: &str = "line";
-const TANGENT: &str = "tangent";
-const ARC: &str = "arc";
 /// Turning: how opaque (a share of the ink's) the circle the profile's first point turns along
 /// is drawn.
 const RADIUS_CIRCLE_ALPHA: f32 = 0.35;
@@ -69,37 +66,48 @@ const CORNER_PX: f64 = 10.0;
 /// How near the foot of a placed corner (pixels) the cursor snaps to it (OCL's 30 px aperture,
 /// across).
 const ALIGN_PX: f64 = 15.0;
-/// Fusion's tangent arc: how near the last corner (pixels) a drag starts to draw one, and how
-/// far from the press (pixels) its release must be to place its end.
-const ON_PX: f64 = 8.0;
-const DRAG_MIN_PX: f64 = 20.0;
+/// How near a grip of the outline drawn (pixels) the cursor takes it; one not set yet (a sharp
+/// corner's round, a straight side's diamond), nearer still: a click there places a corner
+/// otherwise.
+const GRIP_PX: f64 = 10.0;
+const UNSET_GRIP_PX: f64 = 6.0;
+/// How long on screen (pixels) a placed side must be for its grips (its diamond, the rounds at
+/// its ends) to be offered: shorter, they would crowd the corners (zoom in for them).
+const GRIP_SIDE_PX: f64 = 60.0;
+/// How near a grip's place (pixels) the cursor shows a grip not set yet (a sharp corner's
+/// round, a straight side's diamond).
+const NEAR_PX: f64 = 40.0;
+/// How far inside a sharp corner (pixels) its round grip shows.
+const FILLET_INSET_PX: f64 = 18.0;
+/// How near the chord or the half circle (pixels) a side's diamond snaps to it.
+const SNAP_PX: f64 = 10.0;
+/// A placed corner's radius not set by its grip: the « Fillet » option's, applied when the
+/// outline is made ([`resolved`]). Never leaves the tool.
+const UNSET: f64 = -1.0;
 
-/// What the next side is.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-enum Mode {
-    #[default]
-    Line,
-    /// An arc tangent to the side before.
-    Tangent,
-    /// An arc by its end, then its bulge.
-    Arc,
+/// A grip of the outline drawn (§ module doc).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum DrawGrip {
+    /// The fillet of the corner `i` (along the outline), between two placed sides.
+    Round(usize),
+    /// The middle of the placed side leaving the corner `i`: its sagitta.
+    Bend(usize),
 }
 
-impl Mode {
-    fn value(self) -> &'static str {
-        match self {
-            Mode::Line => LINE,
-            Mode::Tangent => TANGENT,
-            Mode::Arc => ARC,
-        }
-    }
+/// A grip taken while drawing: the corners as they were, whether it is dragged (dropped on
+/// release) or was clicked (dropped by the next click), and the « Fillet » option's radius
+/// then (a corner's without its own).
+#[derive(Clone, Debug)]
+struct Held {
+    grip: DrawGrip,
+    base: Corners,
+    drag: bool,
+    option: f64,
 }
-
 #[derive(Default)]
 pub struct PrismTool {
     state: State,
     first: First,
-    mode: Mode,
     /// The cursor's point while placing corners.
     cursor: Option<Cursor>,
     snap: Option<Inference>,
@@ -109,11 +117,14 @@ pub struct PrismTool {
     /// Where a click just closed the outline: the double-click that may follow there is that
     /// click's, not a call for the last height.
     closed_at: Option<DVec2>,
-    /// The cursor on the last corner, an arc tangent to the side ending there possible: a drag
-    /// from there draws one (Fusion's gesture).
-    on_anchor: bool,
-    /// A tangent arc dragged from the last corner: the mode before it, and where the press was.
-    drag_arc: Option<(Mode, DVec2)>,
+    /// The grip of the outline drawn under the cursor, and the one taken.
+    over: Option<DrawGrip>,
+    held: Option<Held>,
+    /// A side's bend is measured and typed by its radius (the copy modifier tapped while a
+    /// diamond is held), else by its sagitta.
+    by_radius: bool,
+    /// The cursor's last place (pixels): the grips near it show.
+    hover_px: Option<DVec2>,
     /// Turning the outline about an axis rather than pulling it (§ module doc).
     turning: bool,
     /// Turning: the axis's first point (axes), then the axis.
@@ -192,6 +203,8 @@ struct Corners {
     along: Vec<DVec3>,
     /// Per corner, the middle of the side leaving it when an arc (the last: the closing side).
     mids: Vec<Option<DVec3>>,
+    /// Per corner, its fillet's radius set by its grip (none: the « Fillet » option's).
+    fillets: Vec<Option<f64>>,
     /// In the order they were placed (Esc takes the last away).
     placed: Vec<DVec3>,
     /// The plane's normal so far (towards the eye); set from three corners on, from the first
@@ -202,24 +215,14 @@ struct Corners {
     /// The direction the first click gave (an edge aimed at): the sides of the second corner's
     /// plane.
     dir: Option<DVec3>,
-    /// An arc by two points under way: its end is set, its bulge follows the cursor.
-    pending: Option<Pending>,
     /// Turning, every corner on the axis so far: no plane yet, the cursor's point gives it
     /// (the plane through the axis and it), until a corner off the axis locks it.
     free: bool,
 }
 
-/// The end of an arc by two points, the plane it is drawn in, and whether it closes the outline.
-#[derive(Clone, Copy, Debug)]
-struct Pending {
-    end: DVec3,
-    n: DVec3,
-    closes: bool,
-}
-
 /// The cursor's point while placing corners: where it is (axes), the plane's normal with it,
 /// the placed corner it snaps to (an index along the outline), or the corner whose foot on the
-/// line drawn it snaps to; for an arc, its middle; a tangent arc ending straight behind.
+/// line drawn it snaps to.
 #[derive(Clone, Copy, Debug)]
 struct Cursor {
     p: DVec3,
@@ -228,13 +231,11 @@ struct Cursor {
     n: DVec3,
     on_corner: Option<usize>,
     aligned: Option<DVec3>,
-    mid: Option<DVec3>,
-    behind: bool,
 }
 
 impl Corners {
     fn new(p: DVec3, n: DVec3, locked: Option<DVec3>, dir: Option<DVec3>) -> Corners {
-        Corners { along: vec![p], mids: vec![None], placed: vec![p], n: locked.unwrap_or(n), locked, dir, pending: None, free: false }
+        Corners { along: vec![p], mids: vec![None], fillets: vec![None], placed: vec![p], n: locked.unwrap_or(n), locked, dir, free: false }
     }
 
     fn arcs(&self) -> bool {
@@ -262,24 +263,6 @@ impl Corners {
         if reversed { self.along[self.along.len() - 1] } else { self.along[0] }
     }
 
-    /// The side from the corner `i` to the next one, in the plane.
-    fn side(&self, f: &Frame, i: usize) -> profile::Side {
-        let n = self.along.len();
-        side_in(f, self.along[i], self.mids[i], self.along[(i + 1) % n])
-    }
-
-    /// The unit direction (axes) the outline runs into the anchor: along the side ending there,
-    /// or, reversed, back along the side leaving the first corner. None with no side yet.
-    fn incoming(&self, reversed: bool) -> Option<DVec3> {
-        let k = self.along.len();
-        if k < 2 {
-            return None;
-        }
-        let f = self.frame();
-        let t = if reversed { -self.side(&f, 0).tangents().0 } else { self.side(&f, k - 2).tangents().1 };
-        (f.u * t.x + f.v * t.y).try_normalize()
-    }
-
     /// Adds the corner `p` (with the plane `n`), the side reaching it an arc through `mid` or
     /// straight.
     fn add(&mut self, p: DVec3, n: DVec3, mid: Option<DVec3>, reversed: bool) {
@@ -288,11 +271,13 @@ impl Corners {
         if reversed {
             self.along.insert(0, p);
             self.mids.insert(0, mid);
+            self.fillets.insert(0, None);
         } else {
             let k = self.mids.len();
             self.mids[k - 1] = mid;
             self.along.push(p);
             self.mids.push(None);
+            self.fillets.push(None);
         }
         self.placed.push(p);
         if !set {
@@ -310,6 +295,7 @@ impl Corners {
             let before = (i + n - 1) % n;
             self.along.remove(i);
             self.mids.remove(i);
+            self.fillets.remove(i);
             if !self.along.is_empty() {
                 let before = if before > i { before - 1 } else { before.min(self.along.len() - 1) };
                 self.mids[before] = None;
@@ -318,10 +304,28 @@ impl Corners {
         !self.along.is_empty()
     }
 
-    /// The outline in the plane of `f`, closed by its last side.
+    /// The outline in the plane of `f`, closed by its last side; a corner's radius [`UNSET`]
+    /// when its grip set none.
     fn outline(&self, f: &Frame) -> Vec<Corner> {
         let n = self.along.len();
-        (0..n).map(|i| Corner::arc(local2(f, self.along[i]), bulge_in(f, self.along[i], self.mids[i], self.along[(i + 1) % n]))).collect()
+        (0..n)
+            .map(|i| Corner {
+                fillet: self.fillets[i].unwrap_or(UNSET),
+                ..Corner::arc(local2(f, self.along[i]), bulge_in(f, self.along[i], self.mids[i], self.along[(i + 1) % n]))
+            })
+            .collect()
+    }
+
+    /// The part placed as its grips see it (the plane set): the outline closed, its first and
+    /// last corners sharp (a side of theirs not placed yet), the others with their radius, the
+    /// « Fillet » option's `fillet` when unset.
+    fn drawn(&self, f: &Frame, fillet: f64) -> Vec<Corner> {
+        let k = self.along.len();
+        let mut p = resolved(&self.outline(f), fillet);
+        for i in [0, k - 1] {
+            p[i].fillet = 0.0;
+        }
+        p
     }
 }
 
@@ -348,26 +352,6 @@ fn side_in(f: &Frame, a: DVec3, mid: Option<DVec3>, b: DVec3) -> profile::Side {
 /// Points along the side from `a` to `b` through `mid` (axes).
 fn side_points(f: &Frame, a: DVec3, mid: Option<DVec3>, b: DVec3) -> Vec<DVec3> {
     side_in(f, a, mid, b).points(STEP).into_iter().map(|p| at3(f, p)).collect()
-}
-
-/// The middle of the arc from `a`, leaving along `t` (unit) in the plane of normal `n`, to `q`:
-/// none when `q` lies straight ahead (a line); `Err` straight behind, where no arc goes.
-fn tangent_mid(a: DVec3, t: DVec3, q: DVec3, n: DVec3) -> Result<Option<DVec3>, ()> {
-    let d = q - a;
-    if d.length() < MIN {
-        return Ok(None);
-    }
-    let phi = n.dot(t.cross(d)).atan2(t.dot(d));
-    if phi.abs() > PI - 1e-6 {
-        return Err(());
-    }
-    if phi.abs() < 1e-9 {
-        return Ok(None);
-    }
-    // Turning by φ from its tangent to its chord, the arc sweeps 2φ: its bulge is tan(φ / 2).
-    let f = Frame::new(a, n, None);
-    let s = profile::Side::new(DVec2::ZERO, local2(&f, q), (phi / 2.0).tan());
-    Ok(Some(at3(&f, s.at(0.5))))
 }
 
 /// A face's outline: each corner, with the middle of the side leaving it when an arc.
@@ -421,16 +405,33 @@ fn offset_refused(e: profile::OffsetError) -> String {
     }
 }
 
-/// The outline made from the one drawn: offset, then its fillets' radius on its corners
-/// (§ module doc). Its shape: [`profile::rounded`].
-fn made(cx: &Cx<'_>, drawn: &[Corner]) -> Result<Vec<Corner>, profile::OffsetError> {
-    let o = profile::offset(drawn, cx.length(OFFSET))?;
-    Ok(profile::with_fillets(&o, cx.length(FILLET)))
+/// `p` with its corners' radii [`UNSET`] given `fillet` (the « Fillet » option's) where a
+/// fillet can round them, none elsewhere (where the sides run on tangent).
+fn resolved(p: &[Corner], fillet: f64) -> Vec<Corner> {
+    (0..p.len())
+        .map(|i| {
+            let c = p[i];
+            if c.fillet >= 0.0 {
+                return c;
+            }
+            let r = if fillet > 0.0 && profile::fillet_bisector(p, i).is_some() { fillet } else { 0.0 };
+            Corner { fillet: r, ..c }
+        })
+        .collect()
 }
 
-/// Does the outline made differ from the one drawn (an offset or a fillet)?
-fn changed(cx: &Cx<'_>) -> bool {
-    cx.length(OFFSET) != 0.0 || cx.length(FILLET) > 0.0
+/// The outline made from the one drawn: offset (each corner's radius carried), then the
+/// « Fillet » option's radius on the corners whose grip set none (§ module doc). Its shape:
+/// [`profile::rounded`].
+fn made(cx: &Cx<'_>, drawn: &[Corner]) -> Result<Vec<Corner>, profile::OffsetError> {
+    let o = profile::offset(drawn, cx.length(OFFSET))?;
+    Ok(resolved(&o, cx.length(FILLET)))
+}
+
+/// Does the outline made differ from the one drawn `p` (an offset, a fillet option, a corner's
+/// own radius)?
+fn changed(cx: &Cx<'_>, p: &[Corner]) -> bool {
+    cx.length(OFFSET) != 0.0 || cx.length(FILLET) > 0.0 || p.iter().any(|c| c.fillet > 0.0)
 }
 
 /// The middle of a profile's box (in its plane).
@@ -544,7 +545,6 @@ impl PrismTool {
                 let n = self.aim_n.unwrap_or(ax.n);
                 let free = ax.on(p);
                 self.state = State::Corners(Corners { free, ..Corners::new(p, n, (!free).then_some(n), None) });
-                self.mode = Mode::Line;
                 self.cursor = None;
                 self.snap = None;
                 vec![Command::ClearLocks]
@@ -579,7 +579,7 @@ impl PrismTool {
                 Corner { p: DVec2::new(if r.abs() < ON { 0.0 } else { r }, l.dot(z)), bulge: c.bulge * way, ..*c }
             })
             .collect();
-        let half = profile::with_fillets(&half, cx.length(FILLET));
+        let half = resolved(&half, cx.length(FILLET));
         if !profile::is_turnable(&half) {
             return refuse(self, corners);
         }
@@ -628,15 +628,7 @@ impl PrismTool {
         let a = c.anchor(self.reversed);
         let k = c.along.len();
         let ray = cx.axes_ray(px).dir;
-        let cursor = |p: DVec3, n: DVec3, on_corner, aligned| Cursor {
-            p,
-            world: (cx.to_world(a), cx.to_world(p)),
-            n,
-            on_corner,
-            aligned,
-            mid: None,
-            behind: false,
-        };
+        let cursor = |p: DVec3, n: DVec3, on_corner, aligned| Cursor { p, world: (cx.to_world(a), cx.to_world(p)), n, on_corner, aligned };
         let lock = side_lock(cx, c);
         // A placed corner near the cursor, once the outline can close (on the locked axis, its
         // foot).
@@ -727,49 +719,14 @@ impl PrismTool {
         Some((cursor(p, n, None, aligned), snap))
     }
 
-    /// Can a click on a placed corner close the outline now: three corners, or two and an arc
-    /// (drawn, or the next side's)?
+    /// Can a click on a placed corner close the outline now: three corners, or two and an arc?
     fn closable(&self, c: &Corners) -> bool {
-        c.along.len() >= 3 || c.along.len() == 2 && (c.arcs() || self.mode != Mode::Line)
+        c.along.len() >= 3 || c.along.len() == 2 && c.arcs()
     }
 
-    /// The cursor under `px` for the side the mode draws: an arc's middle with it, or, an arc by
-    /// two points under way, its bulge.
+    /// The cursor under `px` while placing corners.
     fn cursor_at(&self, cx: &Cx<'_>, px: DVec2, c: &Corners) -> Option<(Cursor, Option<Inference>)> {
-        let a = c.anchor(self.reversed);
-        if let Some(pend) = c.pending {
-            return self.bulge_at(cx, px, a, pend).map(|cur| (cur, None));
-        }
-        let (mut cur, snap) = self.point_at(cx, px, c)?;
-        if self.mode == Mode::Tangent
-            && let Some(t) = c.incoming(self.reversed)
-        {
-            // On a placed corner, the side closing the outline.
-            let to = if cur.on_corner.is_some() { c.other_end(self.reversed) } else { cur.p };
-            match tangent_mid(a, t, to, cur.n) {
-                Ok(mid) => cur.mid = mid,
-                Err(()) => cur.behind = true,
-            }
-        }
-        Some((cur, snap))
-    }
-
-    /// The bulge of an arc by two points from `a` to the end set: the cursor's point on its
-    /// plane, its distance from the chord the arc's height; near the half circle, that.
-    fn bulge_at(&self, cx: &Cx<'_>, px: DVec2, a: DVec3, pend: Pending) -> Option<Cursor> {
-        let q = pend.end;
-        let chord = q - a;
-        let l = chord.length();
-        let u = chord.try_normalize()?;
-        let left = pend.n.cross(u);
-        let p = cx.axes_ray(px).hit_plane(a, pend.n)?;
-        let mut s = (p - a).dot(left);
-        let half = a + chord / 2.0 + left * (l / 2.0) * s.signum();
-        if cx.camera.project(cx.to_world(half), cx.size).is_some_and(|h| h.distance(px) <= SQUARE_PX) {
-            s = (l / 2.0) * s.signum();
-        }
-        let mid = (s.abs() >= MIN).then(|| a + chord / 2.0 + left * s);
-        Some(Cursor { p: q, world: (cx.to_world(a), cx.to_world(q)), n: pend.n, on_corner: None, aligned: None, mid, behind: false })
+        self.point_at(cx, px, c)
     }
 
     /// A corner placed at `p` (with the plane `n`), the side to it through `mid`: added, the
@@ -800,7 +757,6 @@ impl PrismTool {
     fn close(&mut self, mut c: Corners, end: DVec3, mid: Option<DVec3>) -> Vec<Command> {
         let k = c.mids.len();
         c.mids[k - 1] = mid;
-        c.pending = None;
         if c.along.len() < 2 || c.along.len() == 2 && !c.arcs() {
             c.mids[k - 1] = None;
             self.state = State::Corners(c);
@@ -819,73 +775,20 @@ impl PrismTool {
         vec![Command::ClearLocks]
     }
 
-    /// The side closing the outline in the current mode: a tangent arc's middle, or for an arc
-    /// by two points, its bulge still to come (`Err` with the end set).
-    fn closing(&self, c: &Corners) -> Result<Option<DVec3>, Option<Pending>> {
-        let (a, to) = (c.anchor(self.reversed), c.other_end(self.reversed));
-        match self.mode {
-            Mode::Line => Ok(None),
-            Mode::Tangent => match c.incoming(self.reversed) {
-                Some(t) => tangent_mid(a, t, to, c.n).map_err(|()| None),
-                None => Ok(None),
-            },
-            Mode::Arc => Err(Some(Pending { end: to, n: c.n, closes: true })),
-        }
-    }
-
-    /// Closes the outline (Enter, a double-click) with the mode's closing side.
-    fn close_now(&mut self, mut c: Corners) -> Vec<Command> {
+    /// Closes the outline (Enter, a double-click), its closing side straight.
+    fn close_now(&mut self, c: Corners) -> Vec<Command> {
         let end = c.anchor(self.reversed);
-        match self.closing(&c) {
-            Ok(mid) => self.close(c, end, mid),
-            Err(Some(pend)) if self.closable(&c) => {
-                c.pending = Some(pend);
-                self.state = State::Corners(c);
-                vec![]
-            }
-            Err(Some(_)) => self.close(c, end, None),
-            Err(None) => {
-                self.state = State::Corners(c);
-                vec![crate::tools::refuse(t!("tool.prism.say.behind"))]
-            }
-        }
+        self.close(c, end, None)
     }
 
-    /// A click at the cursor `cur` while placing corners.
-    fn clicked(&mut self, mut c: Corners, cur: Cursor) -> Vec<Command> {
-        // The bulge of an arc by two points: the arc made.
-        if let Some(pend) = c.pending {
-            if pend.closes {
-                let end = c.anchor(self.reversed);
-                return self.close(c, end, cur.mid);
-            }
-            c.pending = None;
-            return self.add(c, pend.end, pend.n, cur.mid);
-        }
-        let on_corner = cur.on_corner.filter(|&i| cur.p == c.along[i]);
-        if self.mode == Mode::Arc {
-            // The end of an arc by two points: its bulge next.
-            let pend = match on_corner {
-                Some(_) => Pending { end: c.other_end(self.reversed), n: c.n, closes: true },
-                None if cur.p.distance(c.anchor(self.reversed)) < MIN => {
-                    self.state = State::Corners(c);
-                    return vec![];
-                }
-                None => Pending { end: cur.p, n: cur.n, closes: false },
-            };
-            c.pending = Some(pend);
-            self.state = State::Corners(c);
-            return vec![Command::ClearLocks];
-        }
-        if cur.behind {
-            self.state = State::Corners(c);
-            return vec![crate::tools::refuse(t!("tool.prism.say.behind"))];
-        }
-        if let Some(i) = on_corner {
+    /// A click at the cursor `cur` while placing corners: the outline closed on a placed corner,
+    /// else a corner added.
+    fn clicked(&mut self, c: Corners, cur: Cursor) -> Vec<Command> {
+        if let Some(i) = cur.on_corner.filter(|&i| cur.p == c.along[i]) {
             let end = c.along[i];
-            return self.close(c, end, cur.mid);
+            return self.close(c, end, None);
         }
-        self.add(c, cur.p, cur.n, cur.mid)
+        self.add(c, cur.p, cur.n, None)
     }
 
     /// The prism on `profile` (in `f`'s plane), pulled to `h`.
@@ -933,24 +836,6 @@ impl PrismTool {
         vec![Command::Apply(Operation::AddGuide { component, shape: shape.transformed(&frame.inverse()) })]
     }
 
-    /// Is the cursor at `px` on the last corner, a tangent arc possible from there (a side
-    /// ending there, lines or tangent arcs, no arc by two points under way)?
-    fn at_anchor(&self, cx: &Cx<'_>, px: DVec2, c: &Corners) -> bool {
-        matches!(self.mode, Mode::Line | Mode::Tangent)
-            && c.pending.is_none()
-            && c.incoming(self.reversed).is_some()
-            && cx.camera.project(cx.to_world(c.anchor(self.reversed)), cx.size).is_some_and(|at| at.distance(px) <= ON_PX)
-    }
-
-    /// The radius of the tangent arc the cursor gives, and its turn from the tangent.
-    fn tangent_radius(&self, c: &Corners, cur: &Cursor) -> Option<(f64, f64, DVec3)> {
-        let a = c.anchor(self.reversed);
-        let t = c.incoming(self.reversed)?;
-        let d = cur.p - a;
-        let phi = cur.n.dot(t.cross(d)).atan2(t.dot(d));
-        (phi.abs() > 1e-9).then(|| (d.length() / (2.0 * phi.sin().abs()), phi, t))
-    }
-
     /// A value typed while placing corners.
     fn typed(&mut self, cx: &Cx<'_>, c: Corners, v: &VcbValue) -> Vec<Command> {
         let a = c.anchor(self.reversed);
@@ -960,61 +845,158 @@ impl PrismTool {
         };
         // A typed point, brought onto the plane once it is set.
         let onto = |q: DVec3| if c.plane_set() { Frame::new(c.along[0], c.n, None).flatten(q) } else { q };
-        match (v, c.pending, self.mode) {
-            // The bulge's height, the way the cursor gives.
-            (VcbValue::Lengths(v), Some(pend), _) => {
-                let (q, l) = (pend.end, pend.end.distance(a));
-                let side = cur.mid.map_or(1.0, |m| (m - (a + q) / 2.0).dot(pend.n.cross((q - a) / l)).signum());
-                let mid = (v[0].abs() >= MIN).then(|| (a + q) / 2.0 + pend.n.cross((q - a) / l) * v[0].abs() * side);
-                let cur = Cursor { mid, ..cur };
-                self.clicked(c, cur)
-            }
-            // The tangent arc's radius, the cursor keeping its turn.
-            (VcbValue::Lengths(v), None, Mode::Tangent) => match self.tangent_radius(&c, &cur) {
-                Some((_, phi, t)) if v[0].abs() >= MIN => {
-                    let n = cur.n;
-                    let d = t * phi.cos() + n.cross(t) * phi.sin();
-                    let q = a + d * (2.0 * v[0].abs() * phi.sin().abs());
-                    let mid = tangent_mid(a, t, q, n).ok().flatten();
-                    self.add(c, q, n, mid)
-                }
-                _ => {
-                    self.state = State::Corners(c);
-                    vec![]
-                }
-            },
-            // A length along the cursor's direction: the next corner, or an arc's end.
-            (VcbValue::Lengths(v), None, _) => {
+        match v {
+            // A length along the cursor's direction: the next corner.
+            VcbValue::Lengths(v) => {
                 let Some(d) = (cur.p - a).try_normalize() else {
                     self.state = State::Corners(c);
                     return vec![];
                 };
                 let q = a + d * v[0];
-                let cur = Cursor { p: q, on_corner: None, mid: None, ..cur };
-                let cur = match (self.mode, c.incoming(self.reversed)) {
-                    (Mode::Tangent, Some(t)) => Cursor { mid: tangent_mid(a, t, q, cur.n).ok().flatten(), ..cur },
-                    _ => cur,
-                };
-                self.clicked(c, cur)
+                self.clicked(c, Cursor { p: q, on_corner: None, ..cur })
             }
-            (VcbValue::Point(w), None, _) => {
+            VcbValue::Point(w) => {
                 let q = onto(cx.to_axes(*w));
-                let mut cur = Cursor { p: q, on_corner: None, mid: None, behind: false, ..cur };
-                if self.mode == Mode::Tangent
-                    && let Some(t) = c.incoming(self.reversed)
-                {
-                    match tangent_mid(a, t, q, cur.n) {
-                        Ok(mid) => cur.mid = mid,
-                        Err(()) => cur.behind = true,
-                    }
-                }
-                self.clicked(c, cur)
+                self.clicked(c, Cursor { p: q, on_corner: None, ..cur })
             }
             _ => {
                 self.state = State::Corners(c);
                 vec![]
             }
         }
+    }
+}
+
+impl PrismTool {
+    /// The grips of the part placed (§ module doc), each with where it is (axes) and whether it
+    /// is set (a fillet made, a side bent); none before the plane is set.
+    fn grips(&self, cx: &Cx<'_>, c: &Corners) -> Vec<(DrawGrip, DVec3, bool)> {
+        let k = c.along.len();
+        if !c.plane_set() || k < 2 {
+            return vec![];
+        }
+        let f = c.frame();
+        let p = c.drawn(&f, cx.length(FILLET));
+        // Long enough on screen, the placed side leaving the corner `i`.
+        let long =
+            |i: usize| match (cx.camera.project(cx.to_world(c.along[i]), cx.size), cx.camera.project(cx.to_world(c.along[i + 1]), cx.size))
+            {
+                (Some(a), Some(b)) => a.distance(b) >= GRIP_SIDE_PX,
+                _ => false,
+            };
+        let mut out = Vec::new();
+        for i in 1..k - 1 {
+            if !(long(i - 1) && long(i)) && c.fillets[i].is_none_or(|r| r <= 0.0) {
+                continue;
+            }
+            let Some(bisector) = profile::fillet_bisector(&p, i) else { continue };
+            match profile::fillet_effective(&p, i).and_then(|r| profile::fillet_middle(&p, i, r)) {
+                Some(m) => out.push((DrawGrip::Round(i), at3(&f, m), true)),
+                None => {
+                    let inset = cx.camera.world_per_pixel(cx.size, cx.to_world(c.along[i])) * FILLET_INSET_PX;
+                    out.push((DrawGrip::Round(i), at3(&f, p[i].p + bisector * inset), false));
+                }
+            }
+        }
+        for i in (0..k - 1).filter(|&i| long(i) || c.mids[i].is_some()) {
+            out.push((DrawGrip::Bend(i), c.mids[i].unwrap_or((c.along[i] + c.along[i + 1]) / 2.0), c.mids[i].is_some()));
+        }
+        out
+    }
+
+    /// The grip under `px`, the nearest within reach; none on a placed corner the outline
+    /// could close on (the click closes it).
+    fn grip_under(&self, cx: &Cx<'_>, px: DVec2, c: &Corners) -> Option<DrawGrip> {
+        let on_corner = self.closable(c)
+            && c.along.iter().any(|p| cx.camera.project(cx.to_world(*p), cx.size).is_some_and(|q| q.distance(px) <= CORNER_PX));
+        if on_corner {
+            return None;
+        }
+        self.grips(cx, c)
+            .into_iter()
+            .filter_map(|(g, at, set)| Some((g, cx.camera.project(cx.to_world(at), cx.size)?.distance(px), set)))
+            .filter(|(_, d, set)| *d <= if *set { GRIP_PX } else { UNSET_GRIP_PX })
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(g, ..)| g)
+    }
+
+    /// The corners with the grip `held` brought by the cursor at `px`: a fillet through the
+    /// cursor's point on its bisector (sharp near the corner), a side through it (straight near
+    /// the chord, a half circle near one).
+    fn grip_moved(&self, cx: &Cx<'_>, px: DVec2, held: &Held) -> Option<Corners> {
+        let mut c = held.base.clone();
+        let f = c.frame();
+        let q = cx.axes_ray(px).hit_plane(c.along[0], c.n)?;
+        let near = |p: DVec3| cx.camera.project(cx.to_world(p), cx.size).is_some_and(|w| w.distance(px) <= SNAP_PX);
+        match held.grip {
+            DrawGrip::Round(i) => {
+                let p = held.base.drawn(&f, cx.length(FILLET));
+                let bisector = profile::fillet_bisector(&p, i)?;
+                let r = if near(c.along[i]) { 0.0 } else { profile::fillet_through(&p, i, (local2(&f, q) - p[i].p).dot(bisector))? };
+                c.fillets[i] = Some(if r < MIN { 0.0 } else { r });
+            }
+            DrawGrip::Bend(i) => {
+                let (a, b) = (c.along[i], c.along[i + 1]);
+                let chord = b - a;
+                let left = c.n.cross(chord.try_normalize()?);
+                let mid = a + chord / 2.0;
+                let mut h = (q - a).dot(left);
+                if near(mid) {
+                    h = 0.0;
+                } else if near(mid + left * (chord.length() / 2.0) * h.signum()) {
+                    h = chord.length() / 2.0 * h.signum();
+                }
+                c.mids[i] = (h.abs() >= MIN).then(|| mid + left * h);
+            }
+        }
+        Some(c)
+    }
+
+    /// A value typed while a grip is held: a fillet's radius; a side's sagitta (the way it bends
+    /// now, a straight side's outwards, negative the other), or its radius with `r` (the
+    /// shorter arc).
+    fn typed_grip(&mut self, cx: &Cx<'_>, mut c: Corners, held: Held, v: &VcbValue) -> Vec<Command> {
+        let f = c.frame();
+        let sagitta = |c: &mut Corners, i: usize, h: f64| {
+            let (a, b) = (c.along[i], c.along[i + 1]);
+            let chord = b - a;
+            let Some(u) = chord.try_normalize() else { return };
+            let left = c.n.cross(u);
+            let mid = a + chord / 2.0;
+            let now = c.mids[i].map_or(0.0, |m| (m - mid).dot(left));
+            let way = if now != 0.0 {
+                now.signum()
+            } else if profile::signed_area2(&c.outline(&f)) > 0.0 {
+                -1.0
+            } else {
+                1.0
+            };
+            let way = if h < 0.0 { -way } else { way };
+            c.mids[i] = (h.abs() >= MIN).then(|| mid + left * h.abs() * way);
+        };
+        match (held.grip, v) {
+            (DrawGrip::Round(i), VcbValue::Lengths(v)) => c.fillets[i] = Some(if v[0].abs() < MIN { 0.0 } else { v[0].abs() }),
+            (DrawGrip::Bend(i), VcbValue::Lengths(v)) if !self.by_radius => sagitta(&mut c, i, v[0]),
+            (DrawGrip::Bend(i), VcbValue::Lengths(lengths) | VcbValue::Suffixed { suffix: 'r', lengths }) => {
+                let (r, l) = (lengths[0].abs(), c.along[i].distance(c.along[i + 1]));
+                if r < l / 2.0 - MIN {
+                    self.state = State::Corners(c);
+                    self.held = Some(held);
+                    return vec![crate::tools::refuse(t!(
+                        "tool.prism.say.radius_too_small",
+                        min = crate::vcb::format(l / 2.0, cx.units())
+                    ))];
+                }
+                sagitta(&mut c, i, (r - (r * r - l * l / 4.0).max(0.0).sqrt()).copysign(lengths[0]));
+            }
+            _ => {
+                self.state = State::Corners(c);
+                self.held = Some(held);
+                return vec![];
+            }
+        }
+        self.state = State::Corners(c);
+        vec![]
     }
 }
 
@@ -1040,7 +1022,8 @@ impl PrismTool {
                         let n = dir_to_axes(cx, face.normal);
                         let along: Vec<DVec3> = lp.iter().map(|(p, _)| cx.to_axes(*p)).collect();
                         let mids = lp.iter().map(|(_, m)| m.map(|m| cx.to_axes(m))).collect();
-                        let c = Corners { placed: along.clone(), along, mids, n, locked: Some(n), dir: None, pending: None, free: false };
+                        let fillets = vec![None; along.len()];
+                        let c = Corners { placed: along.clone(), along, mids, fillets, n, locked: Some(n), dir: None, free: false };
                         let (end, closing) = (c.along[0], c.mids[c.mids.len() - 1]);
                         self.first.from_corner = false;
                         return self.close(c, end, closing);
@@ -1055,7 +1038,6 @@ impl PrismTool {
                 if let Some(s) = start_at(cx, *px) {
                     self.state = State::Corners(Corners::new(s.f.o, s.f.n, locked_normal(cx), s.dir));
                     self.first.from_corner = false;
-                    self.mode = Mode::Line;
                     return vec![Command::ClearLocks];
                 }
             }
@@ -1063,12 +1045,51 @@ impl PrismTool {
                 if let Some((f, dir)) = self.first.typed(v) {
                     self.state = State::Corners(Corners::new(f.o, f.n, locked_normal(cx), dir));
                     self.first.from_corner = false;
-                    self.mode = Mode::Line;
                     return vec![Command::ClearLocks];
                 }
             }
 
+            // ---- a grip of the outline drawn (§ module doc)
+            (ToolInput::Hover { px } | ToolInput::Drag { px }, State::Corners(c)) if self.held.is_some() => {
+                self.hover_px = Some(*px);
+                let moved = self.held.as_ref().and_then(|h| self.grip_moved(cx, *px, h));
+                self.state = State::Corners(moved.unwrap_or(c));
+                return vec![];
+            }
+            (ToolInput::Click { .. } | ToolInput::DoubleClick { .. }, State::Corners(c)) if self.held.as_ref().is_some_and(|h| !h.drag) => {
+                self.held = None;
+                self.state = State::Corners(c);
+                return vec![];
+            }
+            (ToolInput::DragEnd { .. }, State::Corners(c)) if self.held.as_ref().is_some_and(|h| h.drag) => {
+                self.held = None;
+                self.state = State::Corners(c);
+                return vec![];
+            }
+            (ToolInput::Value(v), State::Corners(c)) if self.held.is_some() => {
+                let held = self.held.take().expect("held");
+                return self.typed_grip(cx, c, held, v);
+            }
+            (ToolInput::Click { px, .. } | ToolInput::DragStart { px, .. }, State::Corners(c))
+                if self.grip_under(cx, *px, &c).is_some() =>
+            {
+                let grip = self.grip_under(cx, *px, &c).expect("a grip");
+                let drag = matches!(input, ToolInput::DragStart { .. });
+                self.held = Some(Held { grip, base: c.clone(), drag, option: cx.length(FILLET) });
+                self.over = Some(grip);
+                self.state = State::Corners(c);
+                return vec![];
+            }
+
             // ---- the corners
+            // The copy modifier tapped on a diamond held: its measure turned, sagitta or radius.
+            (ToolInput::Key { key: Key::Copy, .. }, State::Corners(c))
+                if self.held.as_ref().is_some_and(|h| matches!(h.grip, DrawGrip::Bend(_))) =>
+            {
+                self.by_radius = !self.by_radius;
+                self.state = State::Corners(c);
+                return vec![];
+            }
             (ToolInput::Key { key: Key::Copy, .. }, State::Corners(c)) => {
                 self.state = State::Corners(c);
                 return vec![Command::SetOption { key: REVERSED, value: OptionValue::Toggle(!self.reversed) }];
@@ -1078,32 +1099,13 @@ impl PrismTool {
                 self.state = State::Corners(c);
                 return commands;
             }
-            (ToolInput::Key { key: Key::Enter, .. }, State::Corners(c)) if c.pending.is_none() => return self.close_now(c),
-            // Fusion's tangent arc: a drag from the last corner (§ module doc).
-            (ToolInput::DragStart { px, .. }, State::Corners(c)) if self.on_anchor => {
-                self.drag_arc = Some((self.mode, *px));
-                self.mode = Mode::Tangent;
-                self.state = State::Corners(c);
-                return self.input_pulled(&ToolInput::Hover { px: *px }, cx);
-            }
-            (ToolInput::Drag { px }, State::Corners(c)) if self.drag_arc.is_some() => {
-                self.state = State::Corners(c);
-                return self.input_pulled(&ToolInput::Hover { px: *px }, cx);
-            }
-            (ToolInput::DragEnd { px, mods }, State::Corners(c)) if let Some((before, from)) = self.drag_arc => {
-                self.state = State::Corners(c);
-                let commands = if from.distance(*px) >= DRAG_MIN_PX {
-                    self.input_pulled(&ToolInput::Click { px: *px, mods: *mods }, cx)
-                } else {
-                    vec![]
-                };
-                self.drag_arc = None;
-                self.mode = before;
-                self.input_pulled(&ToolInput::Hover { px: *px }, cx);
-                return commands;
+            (ToolInput::Key { key: Key::Enter, .. }, State::Corners(c)) => {
+                self.held = None;
+                return self.close_now(c);
             }
             (ToolInput::Hover { px }, State::Corners(mut c)) => {
-                self.on_anchor = self.drag_arc.is_none() && self.at_anchor(cx, *px, &c);
+                self.hover_px = Some(*px);
+                self.over = self.grip_under(cx, *px, &c);
                 if let Some((cur, snap)) = self.cursor_at(cx, *px, &c) {
                     // Turning, no plane yet: the cursor's.
                     if c.free {
@@ -1119,8 +1121,7 @@ impl PrismTool {
                     self.state = State::Corners(c);
                     return vec![];
                 };
-                let closes =
-                    c.pending.is_none_or(|p| p.closes) && (c.pending.is_some() || cur.on_corner.is_some_and(|i| cur.p == c.along[i]));
+                let closes = cur.on_corner.is_some_and(|i| cur.p == c.along[i]);
                 let commands = self.clicked(c, cur);
                 if closes && matches!(self.state, State::Height { .. }) {
                     self.closed_at = Some(*px);
@@ -1129,9 +1130,7 @@ impl PrismTool {
             }
             // A double-click: its second click has closed the outline already (or the corner is
             // added and that is all, under three).
-            (ToolInput::DoubleClick { px, .. }, State::Corners(c))
-                if c.along.len() >= 3 && c.pending.is_none() && self.mode != Mode::Arc =>
-            {
+            (ToolInput::DoubleClick { px, .. }, State::Corners(c)) if c.along.len() >= 3 => {
                 self.closed_at = Some(*px);
                 return self.close_now(c);
             }
@@ -1218,7 +1217,6 @@ impl Tool for PrismTool {
         // The module « Dessiner dans » draws in, at every step (docs/tools/draw-options.md).
         self.first.container_preview(cx, d);
         let mut inference = self.snap.clone();
-        let mut tip = None;
         // A placed corner's grip.
         let corner = |d: &mut Drawer<'_>, p: DVec3, radius: f32| {
             d.grip(p, radius, Some(INK), None, PointShape::Round);
@@ -1264,7 +1262,7 @@ impl Tool for PrismTool {
                 let f = if c.plane_set() { c.frame() } else { Frame::new(c.along[0], n, None) };
                 let color = if c.plane_set() || c.along.len() >= 2 { plane_color(cx, &f) } else { INK };
                 // With an offset or a fillet, the outline drawn is dashed and the one made solid.
-                let dash = changed(cx);
+                let dash = changed(cx, &c.outline(&f));
                 let k = c.along.len();
                 for i in 0..k - 1 {
                     side(d, side_points(&f, c.along[i], c.mids[i], c.along[i + 1]), color, dash);
@@ -1272,7 +1270,51 @@ impl Tool for PrismTool {
                 for p in &c.along {
                     corner(d, *p, 4.0);
                 }
-                if let Some(cur) = self.cursor {
+                // A grip held: the outline made as it would close now, no side to the cursor.
+                if self.held.is_some()
+                    && dash
+                    && let Ok(o) = made(cx, &c.outline(&f))
+                {
+                    d.pen(pen(color, false)).curve(&ring(&f, &profile::rounded(&o), 0.0), true);
+                }
+                // A diamond held: its measure dashed, the chord and the sagitta, or the radius
+                // from the centre.
+                if let Some(DrawGrip::Bend(i)) = self.held.as_ref().map(|h| h.grip) {
+                    let (a, b) = (c.along[i], c.along[i + 1]);
+                    let dim = Pen::dimension(INK);
+                    match c.mids[i] {
+                        Some(top) if self.by_radius => {
+                            if let profile::Side::Arc { c: centre, .. } = side_in(&f, a, Some(top), b) {
+                                let centre = at3(&f, centre);
+                                d.pen(dim).line(centre, top).length_always(centre, top, INK, Some(0));
+                            }
+                        }
+                        top => {
+                            let mid = (a + b) / 2.0;
+                            d.pen(dim).line(a, b);
+                            if let Some(top) = top {
+                                d.pen(dim).line(mid, top).length_always(mid, top, INK, Some(0));
+                            }
+                        }
+                    }
+                }
+                // The grips of the part placed: set, under the cursor, held, or near it.
+                for (g, at, set) in self.grips(cx, c) {
+                    let hot = self.over == Some(g) || self.held.as_ref().is_some_and(|h| h.grip == g);
+                    let near = self
+                        .hover_px
+                        .is_some_and(|h| cx.camera.project(cx.to_world(at), cx.size).is_some_and(|q| q.distance(h) <= NEAR_PX));
+                    if !(set || hot || near) {
+                        continue;
+                    }
+                    let (radius, shape) = match g {
+                        DrawGrip::Round(_) => (4.0, PointShape::Round),
+                        DrawGrip::Bend(_) => (5.0, PointShape::Diamond),
+                    };
+                    let radius = if hot { radius + 2.0 } else { radius };
+                    d.grip(at, radius, Some(if hot { crate::tools::PICK } else { crate::tools::WHITE }), Some(MAGENTA), shape);
+                }
+                if let Some(cur) = self.cursor.filter(|_| self.held.is_none()) {
                     let a = c.anchor(self.reversed);
                     let to = c.other_end(self.reversed);
                     // OCL's: the endless guide from the last corner towards the cursor takes
@@ -1287,60 +1329,23 @@ impl Tool for PrismTool {
                                 .guide(&GuideShape::Line { origin: o, dir });
                         }
                     };
-                    // The measurements box takes the tangent arc's radius, not the side's length.
-                    let length = (!(self.mode == Mode::Tangent && c.incoming(self.reversed).is_some())).then_some(0);
-                    match c.pending {
-                        // An arc by two points: its chord, and the arc through the cursor's bulge.
-                        Some(pend) => {
-                            d.pen(Pen::dimension(INK)).line(a, pend.end);
-                            side(d, side_points(&f, a, cur.mid, pend.end), color, dash);
-                            if let Some(m) = cur.mid {
-                                d.mark(m).length((a + pend.end) / 2.0, m, MAGENTA, Some(0));
-                            }
-                        }
-                        None if self.mode == Mode::Arc => {
-                            guide(d);
-                            d.pen(Pen::dimension(held.unwrap_or(color)).bold_if(held.is_some()))
-                                .line(a, cur.p)
-                                .length(a, cur.p, color, length);
-                        }
-                        None if cur.mid.is_some() && cur.on_corner.is_none() => {
-                            side(d, side_points(&f, a, cur.mid, cur.p), color, dash);
-                            // The tangent arc's radius, from its centre to the cursor.
-                            if length.is_none()
-                                && let Some((r, phi, t)) = self.tangent_radius(c, &cur)
-                                && let Some(left) = cur.n.cross(t).try_normalize()
-                            {
-                                let centre = a + left * r * phi.signum();
-                                d.pen(Pen::dimension(INK)).line(centre, cur.p).length(centre, cur.p, MAGENTA, Some(0));
-                            }
-                        }
-                        None => {
-                            guide(d);
-                            d.pen(pen(held.unwrap_or(color), dash).bold_if(held.is_some())).line(a, cur.p).length(a, cur.p, color, length);
-                        }
-                    }
+                    guide(d);
+                    d.pen(pen(held.unwrap_or(color), dash).bold_if(held.is_some())).line(a, cur.p).length(a, cur.p, color, Some(0));
                     // Where the outline would close: from the cursor, or, on a placed corner (a
                     // click there closes it; right after a click, the corner just placed), the
-                    // closing side itself — a tangent arc's in that mode.
-                    if c.pending.is_none() && k >= 2 {
-                        let (from, mid) = match cur.on_corner {
-                            Some(_) if self.mode == Mode::Tangent => (a, cur.mid),
-                            Some(_) => (a, None),
-                            None => (cur.p, None),
-                        };
+                    // closing side itself.
+                    if k >= 2 {
+                        let from = if cur.on_corner.is_some() { a } else { cur.p };
                         // Solid as the other sides (dashed with them, under an offset or a fillet).
                         if from.distance(to) >= MIN {
-                            side(d, side_points(&f, from, mid, to), color, dash);
+                            side(d, side_points(&f, from, None, to), color, dash);
                         }
                     }
                     // The outline made, as it would close with the cursor.
                     if dash {
                         let mut closed = c.clone();
-                        if c.pending.is_none() && cur.on_corner.is_none() && !cur.behind && self.mode != Mode::Arc {
-                            closed.add(cur.p, c.n, cur.mid, self.reversed);
-                        } else if let Some(pend) = c.pending.filter(|p| !p.closes) {
-                            closed.add(pend.end, c.n, cur.mid, self.reversed);
+                        if cur.on_corner.is_none() {
+                            closed.add(cur.p, c.n, None, self.reversed);
                         }
                         let drawn = closed.outline(&f);
                         if drawn.len() >= 3
@@ -1366,28 +1371,6 @@ impl Tool for PrismTool {
                             }
                         }
                     }
-                    // The mode by the cursor, for an arc (the inference's tip, on a bare point if
-                    // nothing is inferred).
-                    let word = match self.mode {
-                        Mode::Line => None,
-                        Mode::Tangent => Some(t!("tool.prism.option.tangent")),
-                        Mode::Arc => Some(t!("tool.prism.option.arc")),
-                    };
-                    if let Some(word) = word {
-                        tip = Some(word);
-                        let at = cx.to_world(if c.pending.is_some() { cur.mid.unwrap_or(cur.p) } else { cur.p });
-                        inference = inference.or(Some(Inference {
-                            point: at,
-                            kind: InferKind::OnPlane,
-                            path: None,
-                            hit: None,
-                            line: None,
-                            line2: None,
-                            edge: None,
-                            curve: None,
-                            crossed: Vec::new(),
-                        }));
-                    }
                 }
             }
             State::Height { f, profile, end, h, .. } => {
@@ -1398,7 +1381,7 @@ impl Tool for PrismTool {
                     d.segments(p.iter().map(|c| (f.at(c.p.extend(z0)), f.at(c.p.extend(z1)))));
                 };
                 // With an offset or a fillet, the outline drawn dashed and the prism made solid.
-                let dash = changed(cx);
+                let dash = changed(cx, profile);
                 prism(d, profile, dash);
                 if dash && let Ok(o) = made(cx, profile) {
                     prism(d, &profile::rounded(&o), false);
@@ -1415,25 +1398,24 @@ impl Tool for PrismTool {
             let k = c.along.len();
             let mut drawn: Vec<Vec<DVec3>> = (0..k - 1).map(|i| side_points(&f, c.along[i], c.mids[i], c.along[i + 1])).collect();
             // The side to the cursor and the closing one, as drawn above: the mirror closed.
-            if let Some(cur) = self.cursor.filter(|_| c.pending.is_none()) {
+            if let Some(cur) = self.cursor {
                 let (a, to) = (c.anchor(self.reversed), c.other_end(self.reversed));
-                let (from, mid) = match cur.on_corner {
-                    Some(_) if self.mode == Mode::Tangent => (a, cur.mid),
-                    Some(_) => (a, None),
+                let from = match cur.on_corner {
+                    Some(_) => a,
                     None => {
-                        drawn.push(side_points(&f, a, cur.mid, cur.p));
-                        (cur.p, None)
+                        drawn.push(side_points(&f, a, None, cur.p));
+                        cur.p
                     }
                 };
                 if from.distance(to) >= MIN {
-                    drawn.push(side_points(&f, from, mid, to));
+                    drawn.push(side_points(&f, from, None, to));
                 }
             } else if k >= 2 {
                 drawn.push(side_points(&f, c.along[k - 1], None, c.along[0]));
             }
             self.preview_axis(cx, d, &drawn);
         }
-        Preview { drawing, inference, tip, ..Default::default() }
+        Preview { drawing, inference, ..Default::default() }
     }
 
     fn status(&self) -> String {
@@ -1444,11 +1426,12 @@ impl Tool for PrismTool {
                 (_, Some(_)) => t!("tool.turn.hint.first"),
             },
             State::First => t!("tool.prism.hint.first", copy_key = copy_key(), alt_key = alt_key()),
-            State::Corners(c) if c.pending.is_some() => t!("tool.prism.hint.bulge"),
-            State::Corners(_) if self.drag_arc.is_some() => t!("tool.prism.hint.tangent_drag"),
-            State::Corners(_) if self.mode == Mode::Tangent => t!("tool.prism.hint.tangent", copy_key = copy_key()),
-            State::Corners(_) if self.mode == Mode::Arc => t!("tool.prism.hint.arc_end", copy_key = copy_key()),
-            State::Corners(_) => t!("tool.prism.hint.corners", copy_key = copy_key()),
+            State::Corners(_) => match self.held.as_ref().map(|h| h.grip) {
+                Some(DrawGrip::Round(_)) => t!("tool.prism.hint.fillet"),
+                Some(DrawGrip::Bend(_)) if self.by_radius => t!("tool.prism.hint.bend_radius", copy_key = copy_key()),
+                Some(DrawGrip::Bend(_)) => t!("tool.prism.hint.bend", copy_key = copy_key()),
+                None => t!("tool.prism.hint.corners", copy_key = copy_key()),
+            },
             State::Height { .. } => t!("tool.shape.hint.height", copy_key = copy_key()),
         }
     }
@@ -1462,23 +1445,28 @@ impl Tool for PrismTool {
                 _ => None,
             },
             State::First => self.first.vcb(),
+            State::Corners(c) if let Some(h) = &self.held => match h.grip {
+                DrawGrip::Round(i) => Some(Vcb::new(t!("tool.prism.vcb.fillet"), VcbKind::Lengths(vec![c.fillets[i].unwrap_or(h.option)]))),
+                DrawGrip::Bend(i) => {
+                    let (a, b) = (c.along[i], c.along[i + 1]);
+                    if self.by_radius {
+                        let f = c.frame();
+                        let r = match side_in(&f, a, c.mids[i], b) {
+                            profile::Side::Arc { r, .. } => r,
+                            profile::Side::Line { .. } => 0.0,
+                        };
+                        return Some(Vcb::new(t!("tool.prism.vcb.radius"), VcbKind::Lengths(vec![r])).suffixed(&['r']));
+                    }
+                    let mid = (a + b) / 2.0;
+                    let h = c.mids[i].map_or(0.0, |m| m.distance(mid));
+                    Some(Vcb::new(t!("tool.prism.vcb.bulge"), VcbKind::Lengths(vec![h])).suffixed(&['r']))
+                }
+            },
             State::Corners(c) => {
                 let a = c.anchor(self.reversed);
                 let point = self.cursor.map(|cur| PointRef { from: cur.world.0, to: cur.world.1 });
-                match (c.pending, self.mode, self.cursor) {
-                    (Some(pend), _, cur) => {
-                        let s = cur.and_then(|cur| cur.mid).map_or(0.0, |m| m.distance((a + pend.end) / 2.0));
-                        Some(Vcb::new(t!("tool.prism.vcb.bulge"), VcbKind::Lengths(vec![s])))
-                    }
-                    (None, Mode::Tangent, Some(cur)) if c.incoming(self.reversed).is_some() => {
-                        let r = self.tangent_radius(c, &cur).map_or(0.0, |(r, _, _)| r);
-                        Some(Vcb { point, ..Vcb::new(t!("tool.prism.vcb.radius"), VcbKind::Lengths(vec![r])) })
-                    }
-                    _ => {
-                        let len = self.cursor.map_or(0.0, |cur| (cur.p - a).length());
-                        Some(Vcb { point, ..Vcb::new(t!("tool.prism.vcb.length"), VcbKind::Lengths(vec![len])) })
-                    }
-                }
+                let len = self.cursor.map_or(0.0, |cur| (cur.p - a).length());
+                Some(Vcb { point, ..Vcb::new(t!("tool.prism.vcb.length"), VcbKind::Lengths(vec![len])) })
             }
             State::Height { h, .. } => Some(Vcb::new(t!("tool.prism.vcb.height"), VcbKind::Lengths(vec![whole(*h, self.pull_centered)]))),
         }
@@ -1489,22 +1477,6 @@ impl Tool for PrismTool {
     }
 
     fn options(&self, cx: &Cx<'_>) -> Vec<ToolOption> {
-        let choice =
-            |value: &'static str, label: String, tip: String, icon: &'static str| OptionChoice { value, label, tip, icon: Some(icon) };
-        let trace = ToolOption {
-            key: TRACE,
-            label: t!("tool.prism.option.trace"),
-            tip: t!("tool.prism.option.trace_tip"),
-            value: OptionValue::Choice(self.mode.value().into()),
-            choices: vec![
-                choice(LINE, t!("tool.prism.option.line"), t!("tool.prism.option.line_tip"), "trace_line"),
-                choice(TANGENT, t!("tool.prism.option.tangent"), t!("tool.prism.option.tangent_tip"), "trace_tangent"),
-                choice(ARC, t!("tool.prism.option.arc"), t!("tool.prism.option.arc_tip"), "trace_arc"),
-            ],
-            saved: false,
-            icon: None,
-            swatch: None,
-        };
         let reversed = toggle(
             REVERSED,
             t!("tool.prism.option.reversed"),
@@ -1514,9 +1486,9 @@ impl Tool for PrismTool {
             "measure_reversed",
         );
         if self.turning {
-            return [fillet_option(cx), trace, reversed].into_iter().chain(part_options(cx, &self.first)).collect();
+            return [fillet_option(cx), reversed].into_iter().chain(part_options(cx, &self.first)).collect();
         }
-        [offset_option(cx), fillet_option(cx), trace, reversed]
+        [offset_option(cx), fillet_option(cx), reversed]
             .into_iter()
             .chain(shared_options(cx, &self.first))
             .chain(part_options(cx, &self.first))
@@ -1528,19 +1500,6 @@ impl Tool for PrismTool {
             (REVERSED, OptionValue::Toggle(on)) => self.reversed = *on,
             (PULL_CENTERED, OptionValue::Toggle(on)) => self.pull_centered = *on,
             (FROM_CORNER, OptionValue::Toggle(on)) => self.first.from_corner = *on,
-            (TRACE, OptionValue::Choice(v)) => {
-                self.mode = match v.as_str() {
-                    TANGENT => Mode::Tangent,
-                    ARC => Mode::Arc,
-                    _ => Mode::Line,
-                };
-                // An arc by two points under way is dropped with its mode.
-                if let State::Corners(c) = &mut self.state
-                    && self.mode != Mode::Arc
-                {
-                    c.pending = None;
-                }
-            }
             _ => {}
         }
     }
@@ -1550,12 +1509,13 @@ impl Tool for PrismTool {
     }
 
     /// The press clicks for the first corner, and for the axis's start when turning (not for
-    /// its end); from the last corner, a drag is the tool's: a tangent arc (§ module doc).
+    /// its end).
     fn drag_clicks(&self) -> DragClicks {
         let axis_end = self.turning && self.axis_start.is_some() && self.axis.is_none();
         match self.state {
             State::First if !axis_end => DragClicks::PressAndRelease,
-            State::Corners(_) if self.on_anchor => DragClicks::No,
+            // A grip of the outline drawn under the cursor, or dragged: the tool's drag.
+            State::Corners(_) if self.over.is_some() || self.held.as_ref().is_some_and(|h| h.drag) => DragClicks::No,
             _ => DragClicks::Release,
         }
     }
@@ -1575,21 +1535,20 @@ impl Tool for PrismTool {
         self.aim_n = None;
         self.cursor = None;
         self.snap = None;
-        self.on_anchor = false;
+        self.over = None;
+        self.hover_px = None;
     }
 
     fn back(&mut self) {
-        // A tangent arc dragged: dropped, and only that.
-        if let Some((before, _)) = self.drag_arc.take() {
-            self.mode = before;
+        // A grip held: its gesture given back, and only that.
+        if let Some(h) = self.held.take() {
+            if matches!(self.state, State::Corners(_)) {
+                self.state = State::Corners(h.base);
+            }
             return;
         }
         self.state = match std::mem::take(&mut self.state) {
             State::Height { corners, .. } => State::Corners(corners),
-            State::Corners(mut c) if c.pending.is_some() => {
-                c.pending = None;
-                State::Corners(c)
-            }
             State::Corners(mut c) => {
                 if c.remove_last() {
                     // Turning: back to corners all on the axis, the plane free again.
@@ -1619,12 +1578,13 @@ impl Tool for PrismTool {
 
     fn reset(&mut self) {
         self.state = State::First;
+        self.held = None;
+        self.over = None;
         self.axis_start = None;
         self.axis = None;
         self.aim = None;
         self.aim_n = None;
         self.cursor = None;
         self.snap = None;
-        self.mode = Mode::Line;
     }
 }

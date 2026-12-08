@@ -580,7 +580,7 @@ const FROM_CORNER: &str = "from_corner";
 /// The outline is moved by this length, out (positive) or in (saved for each tool).
 const OFFSET: &str = "offset";
 
-/// The corners between straight sides rounded by this radius (saved for each tool: the cuboid's,
+/// The corners rounded by this radius (saved for each tool: the cuboid's,
 /// the prism's).
 const FILLET: &str = "fillet";
 /// How far an arc turns between two points of its preview (radians).

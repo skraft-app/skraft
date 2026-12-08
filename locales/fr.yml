@@ -1626,19 +1626,20 @@ tool:
   prism:
     name: "Prisme"
     hint:
+      fillet: "Cliquer le rayon du congé, ou le taper · trop grand pour les côtés : réduit · sur le coin : vif · Échap : annuler"
+      bend: "Cliquer le bombé du côté, ou taper sa flèche (négative : vers l'autre côté), ou son rayon suivi de r · %{copy_key} : taper le rayon · près de la corde : droit · Échap : annuler"
+      # The diamond held, its radius measured and typed (the copy modifier tapped).
+      bend_radius: "Cliquer le bombé du côté, ou taper son rayon (négatif : vers l'autre côté) · %{copy_key} : taper la flèche · près de la corde : droit · Échap : annuler"
       first: "Cliquer le premier point · flèches : plan rouge, vert, bleu · ↓ : plan de la face · %{copy_key} maintenu : centre de la face, + Maj : face entière · %{alt_key} : depuis un coin"
-      corners: "Cliquer le point suivant, ou taper une longueur · tirer depuis le dernier point : arc tangent · clic sur un point posé, double-clic ou Entrée : fermer · flèches : bloquer un axe · Maj : guide · %{copy_key} : inverser · Échap : retirer le dernier point"
-      tangent: "Arc tangent : cliquer son extrémité, ou taper le rayon · %{copy_key} : inverser · Échap : retirer le dernier point"
-      tangent_drag: "Arc tangent : relâcher à son extrémité · Échap : abandonner l'arc"
-      arc_end: "Arc 2 points : cliquer son extrémité, ou taper la longueur de la corde · %{copy_key} : inverser · Échap : retirer le dernier point"
-      bulge: "Cliquer le bombé de l'arc, ou taper sa flèche · Échap : abandonner l'arc"
+      corners: "Cliquer le point suivant, ou taper une longueur · tirer un rond posé pour arrondir un coin, un losange pour cintrer un côté · clic sur un point posé, double-clic ou Entrée : fermer · flèches : bloquer un axe · Maj : guide · %{copy_key} : inverser · Échap : retirer le dernier point"
     vcb:
-      length: "Longueur"
-      radius: "Rayon"
+      fillet: "Congé"
       bulge: "Flèche"
+      radius: "Rayon"
+      length: "Longueur"
       height: "$t(common.height)"
     say:
-      behind: "Un arc tangent ne peut pas repartir en arrière"
+      radius_too_small: "Rayon trop petit pour ce côté : au moins %{min}"
       too_few: "Il faut au moins trois points pour fermer le contour"
       crossed: "Le contour se croise : impossible de le fermer"
       empty: "Prisme vide : hauteur nulle"
@@ -1647,14 +1648,6 @@ tool:
     option:
       reversed: "Inversé"
       reversed_tip: "Les nouveaux points s'ajoutent avant le premier au lieu d'après le dernier (%{copy_key} : basculer)"
-      trace: "Tracé"
-      trace_tip: "Ce que trace le côté suivant (Tab pour changer)"
-      line: "Ligne"
-      line_tip: "Un côté droit"
-      tangent: "Arc tangent"
-      tangent_tip: "Un arc tangent au côté précédent, jusqu'au point cliqué (ou revenir se poser sur le dernier point)"
-      arc: "Arc 2 points"
-      arc_tip: "Un arc libre : cliquer son extrémité, puis son bombé"
   turn:
     name: "Tournage"
     hint:
@@ -1870,12 +1863,14 @@ tool:
   profile:
     name: "Profil"
     hint:
-      idle: "Cliquer une poignée : un coin à déplacer, le milieu d'un côté pour le décaler, d'un arc pour son bombé, la poignée à l'intérieur d'un coin pour son congé · %{copy_key} : libre (un coin seul, ou ajouter un coin) · Suppr sur un coin : le retirer, sur un congé : le rendre vif"
-      corner: "Cliquer la nouvelle place, ou taper une distance ou un point · flèches : bloquer un axe · %{copy_key} : libre · Échap : annuler"
-      side: "Cliquer la nouvelle place du côté, ou taper une distance · les côtés voisins suivent · %{copy_key} : ajouter un coin à la place · Échap : annuler"
-      bulge: "Cliquer le bombé de l'arc, ou taper sa flèche · près de la corde : droit · Échap : annuler"
+      idle: "Cliquer un coin pour le déplacer, un côté pour le décaler, le losange au milieu d'un côté pour le cintrer, la poignée à l'intérieur d'un coin pour son congé · double-clic sur un côté : ajouter un coin · Suppr sur un coin : le retirer, sur un congé : le rendre vif"
+      corner: "Cliquer la nouvelle place, ou taper une distance ou un point · Maj maintenue : garder la direction de ses côtés · flèches : bloquer un axe · Échap : annuler"
+      side: "Cliquer la nouvelle place du côté, ou taper une distance · les côtés voisins suivent · Échap : annuler"
+      bulge: "Cliquer le bombé du côté, ou taper sa flèche (négative : vers l'autre côté), ou son rayon suivi de r · %{copy_key} : taper le rayon · près de la corde : droit · Échap : annuler"
+      # The diamond held, its radius measured and typed (the copy modifier tapped).
+      bulge_radius: "Cliquer le bombé du côté, ou taper son rayon (négatif : vers l'autre côté) · %{copy_key} : taper la flèche · près de la corde : droit · Échap : annuler"
       radius: "Cliquer le rayon du disque, ou le taper · Échap : annuler"
-      fillet: "Cliquer le rayon du congé, ou le taper · sur le coin : vif · Maj : le dernier rayon · double-clic : le dernier rayon · Échap : annuler"
+      fillet: "Cliquer le rayon du congé, ou le taper · trop grand pour les côtés : réduit, gardé pour plus tard · sur le coin : vif · Maj : le dernier rayon · double-clic : le dernier rayon · Échap : annuler"
     vcb:
       distance: "Distance"
       bulge: "Flèche"
@@ -1883,13 +1878,10 @@ tool:
       fillet: "Congé"
     say:
       crossed: "Le contour se croiserait, ou n'aurait plus d'aire : non appliqué"
-      fillet_too_big: "Congé trop grand pour les côtés du coin : non appliqué"
-    # The copy modifier tapped: a corner moved alone, a corner inserted in a side (docs/tools/prism.md).
-    free: "Libre"
-    freely: "(libre)"
-    option:
-      free: "Libre"
-      free_tip: "Déplacer un coin seul, sans garder la direction de ses côtés, ou ajouter un coin au milieu d'un côté (%{copy_key} tapé)"
+      no_fillet: "Ce coin ne peut pas être arrondi : ses côtés s'y suivent déjà sans angle"
+      radius_too_small: "Rayon trop petit pour ce côté : au moins %{min}"
+    # Shift held while a corner moves: its sides keep their direction (docs/tools/prism.md).
+    kept: "Côtés gardés"
   stretch:
     name: "Étirer"
     hint:

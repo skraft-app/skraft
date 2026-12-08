@@ -8,7 +8,7 @@ tool.erase         erase
 tool.cuboid        cuboid         say: tool.shape
 tool.cylinder      cylinder      say: tool.shape
 tool.prism         prism         say: tool.shape
-tool.turn          turn          say: tool.prism.say.too_few tool.prism.say.crossed tool.prism.say.behind
+tool.turn          turn          say: tool.prism.say.too_few tool.prism.say.crossed
 tool.move          move
 tool.rotate        rotate
 tool.flip          flip
