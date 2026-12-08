@@ -494,7 +494,8 @@ Decision record: [Body definitions may be groups: a CSG tree without history](..
 - A composition opens as a part does, nested in it — `EntityPath::composition` (the bodies leading to it,
   the part's own first; `in_composition`, `part_path`), the editor's `open_composition`
   (`Editor::open_composition`), `open_part_path` carrying it. A double-click on a composition body opens it
-  (`Cx::group_body_at`); Échap, or a click off its box, goes back to its parent, the composition
+  (`Cx::composition_body_at`) — on a node, its menu instead: its tool, or the node opened
+  ([Editing a node](../tools/rounds.md#editing-a-node)); Échap, or a click off its box, goes back to its parent, the composition
   selected; a composition no longer there (undone, ungrouped) closes. The entity info shows the body
   selected in the composition, as in the part.
 - **Every operation on bodies takes it**: `Document::apply_in_group` puts the composition's
@@ -531,18 +532,22 @@ A **body node** is a composition with an operation ([0042](../decisions/0042-bod
 its children's result, `(∪ positives) − (∪ negatives)`, then rounded or chamfered
 ([Rounds and chamfers](../tools/rounds.md)). It is a body as any composition is — a sign (a
 machining rounded: a negative node of positive children), a definition its copies share, its
-solid a cache, opened and edited as a composition, named « Arrondi#n » / « Chanfrein#n » —; the
-tree is its history: what is under it, its past; what is above, its future.
+solid a cache, opened and edited as a composition, named « Arrondi#n » / « Chanfrein#n » /
+« Dépouille#n » —; the tree is its history: what is under it, its past; what is above, its
+future. A draft is one too ([Drafts](../tools/draft.md)).
 
 ```
 BodyComposition { children, failed, op: Option<NodeOp>, refused: Option<NodeRefusal> }
-NodeOp    = Blend(BlendOp)                          (a shell to come)
+NodeOp    = Blend(BlendOp) | Draft(DraftOp)         (a shell to come)
 BlendOp   { kind: Round | Chamfer, size, edges: Vec<NodeEdges { name, near }> }
+DraftOp   { angle (degrees), fixed: Option<FaceTag>, pull: [f64; 3], faces: Vec<FaceTag> }
 ```
 
 `NodeOp` is an enum of the kinds of node (written `"op": {"blend": {"kind": "round", …}}`),
-one yet: what is blend-specific asks `NodeOp::blend()`, what is not (the names it holds,
-rewritten when bodies move under it: `tags_mut`) takes any. The intersection is no node but a
+what is blend-specific asks `NodeOp::blend()`, a draft's `NodeOp::draft()`, what is not (the
+names it holds, rewritten when bodies move under it: `tags_mut` — a blend's edges' faces, a
+draft's fixed face and faces) takes any; `emptied` is the same op taking nothing, what its
+children's result is computed with. The intersection is no node but a
 sign of bodies, the mirror no node but a placement (decided 2026-11-20).
 
 - **Edges by name, in its children only.** A leaf's faces are named by its recipe — a
