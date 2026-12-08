@@ -144,7 +144,7 @@ impl Document {
             return Err(Error::Invalid(Refusal::NoBodies));
         }
         let mut leaves = Vec::new();
-        let children = tree(&p.defs, &children, &mut leaves)?;
+        let children = tree(&p.defs, &children, &mut leaves, &|_| false)?;
         let (children, leaves) = match group {
             Some(g) => {
                 let (children, leaves, _) = node_input(g, &children, &leaves);
@@ -168,7 +168,7 @@ impl Document {
         let g = p.def(b.def).and_then(|d| d.composition.as_ref()).ok_or(Error::Invalid(Refusal::NotANode))?;
         let op = g.op.as_ref().ok_or(Error::Invalid(Refusal::NotANode))?;
         let mut leaves = Vec::new();
-        let tree = tree(&p.defs, &g.children, &mut leaves)?;
+        let tree = tree(&p.defs, &g.children, &mut leaves, &|_| false)?;
         if let Some(c) = g.raw.0.iter().chain(known).find(|c| c.holds(&tree, &leaves)) {
             return Ok(NodeRaw::Ready(c.clone()));
         }

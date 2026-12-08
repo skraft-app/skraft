@@ -114,7 +114,7 @@ impl Document {
             return Ok((solid, composition, Vec::new()));
         };
         let mut leaves = Vec::new();
-        let children = tree(defs, &composition.children, &mut leaves)?;
+        let children = tree(defs, &composition.children, &mut leaves, &|s| solver.named_later(s))?;
         // From its children's result when it holds: their booleans not done again.
         let (task, task_leaves, cached) = node_input(&composition, &children, &leaves);
         let out = solver.node(&task_leaves, &task, &op, picks)?;
@@ -740,7 +740,15 @@ pub(super) fn composition_sign(children: &mut [Body]) -> Sign {
     sign
 }
 
-pub(super) fn tree(defs: &[BodyDef], children: &[Body], leaves: &mut Vec<Arc<Solid>>) -> Result<Vec<TreeBody>> {
+/// The bodies `children` as a node's task takes them, their solids pushed on `leaves`: each
+/// composition computed already as it is, by its face map, and one the same job computes
+/// (`later`: [`Solver::named_later`]) from that task's result.
+pub(super) fn tree(
+    defs: &[BodyDef],
+    children: &[Body],
+    leaves: &mut Vec<Arc<Solid>>,
+    later: &dyn Fn(&Arc<Solid>) -> bool,
+) -> Result<Vec<TreeBody>> {
     children
         .iter()
         .map(|b| {
@@ -752,7 +760,14 @@ pub(super) fn tree(defs: &[BodyDef], children: &[Body], leaves: &mut Vec<Arc<Sol
                     leaves.push(d.solid.clone());
                     TreeNode::Mapped { solid: (leaves.len() - 1) as u32, faces: d.face_map().cloned().unwrap_or_default() }
                 }
-                Some(g) => TreeNode::Group { children: tree(defs, &g.children, leaves)?, op: g.op.clone() },
+                // A node this operation computes before (one edited inside this one): from its
+                // result, as the kernel names it — computed again from its leaves, it would lose
+                // the edges its task finds by the picks.
+                Some(_) if later(&d.solid) => {
+                    leaves.push(d.solid.clone());
+                    TreeNode::Earlier { solid: (leaves.len() - 1) as u32 }
+                }
+                Some(g) => TreeNode::Group { children: tree(defs, &g.children, leaves, later)?, op: g.op.clone() },
                 None => {
                     leaves.push(d.solid.clone());
                     TreeNode::Leaf { solid: (leaves.len() - 1) as u32, recipe: d.profile.as_ref().map(|p| p.primitive()) }
