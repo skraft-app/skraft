@@ -397,6 +397,9 @@ pub struct Style<'a> {
     /// entry, `A` then `B` (rgb), what is under (its colour or texture) shown as `A·x + B`;
     /// entries past its end have none ([`NO_OVERLAY`]).
     pub overlays: &'a [[f32; 4]],
+    /// Draw the edges (and silhouettes): off for a drawing view's picture whose lines are drawn
+    /// apart (docs/ui/drawing.md#rendered-views).
+    pub edges: bool,
     /// Draw the outline of curved faces.
     pub silhouettes: bool,
     pub section: Option<Section>,
@@ -420,6 +423,7 @@ impl Default for Style<'_> {
             palette: &[],
             textures: &[],
             overlays: &[],
+            edges: true,
             silhouettes: true,
             section: None,
             cap_shade: 0.25,
@@ -1964,7 +1968,9 @@ impl Renderer {
             }
             // Edges, then silhouettes (same ink, same instances), their segments' indices.
             // A ghost's edges all (seen through it), an opaque part's those it does not hide.
-            if let Some(ei) = &self.segment_indices.buffer {
+            if style.edges
+                && let Some(ei) = &self.segment_indices.buffer
+            {
                 pass.set_index_buffer(ei.slice(..), wgpu::IndexFormat::Uint32);
                 for ghost in [false, true] {
                     for dashed in [false, true] {
@@ -1992,7 +1998,8 @@ impl Renderer {
                     }
                 }
             }
-            if style.silhouettes
+            if style.edges
+                && style.silhouettes
                 && let Some(oi) = &self.segment_indices.buffer
             {
                 pass.set_index_buffer(oi.slice(..), wgpu::IndexFormat::Uint32);
@@ -2045,6 +2052,7 @@ impl Renderer {
         }
         // Faint edges and silhouettes, over the ghosts' faces.
         if let Some(inst) = &self.instances.buffer
+            && style.edges
             && frame.batches.iter().any(|b| b.faint_edges)
         {
             pass.set_vertex_buffer(1, inst.slice(..));
@@ -2372,6 +2380,7 @@ fn fingerprint(frame: &Frame<'_>, size: [u32; 2], generation: u64) -> u64 {
     for o in s.overlays {
         h.fs(o);
     }
+    s.edges.hash(&mut h.0);
     s.silhouettes.hash(&mut h.0);
     match s.section {
         Some(sec) => {

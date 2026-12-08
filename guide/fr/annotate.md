@@ -26,6 +26,10 @@ Le groupe « Coter » a cinq outils. Chacun se termine par Espace, Échap revien
 
   ![Un arrondi et un chanfrein cotés, dans les vues de face et de dessus](../images/fr/annotate-08-blends.png)
 
+Les outils ne prennent que ce que la vue montre : dans une vue « Traits », les arêtes cachées,
+dessinées en pointillé, se cotent aussi ; dans une vue « Rendu » ou « Hybride », seulement les
+sommets et les arêtes visibles. Une arête en partie cachée se prend par sa partie visible.
+
 Une cote donne la vraie mesure, quelle que soit l'échelle de la vue, et suit le modèle quand il
 change. Dans une vue isométrique (ou d'une autre direction en biais), où le papier raccourcit
 les longueurs, la cote se pose le long d'un axe du modèle (« Cote selon un axe »), ses lignes

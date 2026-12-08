@@ -139,6 +139,15 @@ impl Sight {
         }
     }
 
+    /// A point of the view's lines (`skraft_tools::hidden_lines::ViewLines`: in its frame, in
+    /// model units; in perspective, tangents off its axis) on the sheet.
+    pub fn line_point(&self, q: DVec2) -> DVec2 {
+        match self.lens {
+            None => self.at + (q - self.centre) * self.scale,
+            Some((_, focal)) => self.at + q * focal,
+        }
+    }
+
     /// Where the lines along `v` (subject's axes) meet on the sheet, homogeneous: at infinity
     /// in parallel, and for a direction across a perspective.
     fn toward(&self, v: DVec3) -> DVec3 {

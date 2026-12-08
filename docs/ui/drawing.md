@@ -173,7 +173,10 @@ shown while new ones are on their way.
   occluders of each cell it crosses in that order, until one lies behind it or it is hidden
   whole. The occluders are grown a little (no cracks between neighbours), a segment within
   1e-4 of the view's size of a face's plane is not behind it, and pieces shorter than that
-  take their neighbours' look (no specks at corners). Pieces of one edge join into polylines.
+  take their neighbours' look (no specks at corners), a segment shorter than that whole the look
+  of most of it (a small part's edges behind a face, a Clamex's, not drawn as dots). Each visible
+  polyline keeps the edge it draws (its part, the edge's index in the record: the mesh's
+  `edge_ids`, SolidCore's line source), none for a silhouette. Pieces of one edge join into polylines.
   On Cruise (2 789 parts, 3.97 M triangles; `bench_hidden_lines`): 0.4 to 1.2 s a view on every
   core.
 - **In perspective, always on the meshes** (SolidCore's are orthographic): the same search on the
@@ -185,7 +188,13 @@ shown while new ones are on their way.
 The lines are drawn into the view's picture ([Rendered views](#rendered-views)) by the
 renderer, over everything (its overlay): the visible ones 0.35 mm wide on paper, nearly black,
 the hidden ones 0.18 mm, grey, dashed 2 mm / 1 mm (on screen, from each segment's start), at the
-picture's points per paper millimetre.
+picture's points per paper millimetre. On screen their widths stop at 1.5 and 0.75 points
+(`LINE_PT`, `HIDDEN_PT`), a pixel at least, by steps of a fifth: zoomed in on a sheet, they stay
+fine for what is aimed at to show; the PDF keeps the paper's. A picture stretched past its largest
+(4 096 pixels, zoomed in deep) would blur them: its lines are then drawn on screen by the board
+instead, with the same inks, widths and dashes, cut to its frame, and the picture drawn without
+them nor its parts' edges (`Style::edges`). A *Rendered* view's edges, its only lines, still
+stretch.
 
 ## Rendered views
 
@@ -694,7 +703,12 @@ oblique view, not on its line) or edges (radius, diameter: a circle not seen edg
 in the subject's axes, or a straight edge along a cylinder not seen end on; angle: a straight
 edge; chamfer: an edge of a chamfer — the record read for the edges within reach only) of a view right in
 the level open — of those seen at one place (an iso view's corner in front of the one behind
-it, a face view's front and back edges), the nearest the eye —, a vertex marked as an end ([Snapping](#snapping)), an edge drawn over in orange (each view's vertices and edges on the sheet made
+it, a face view's front and back edges), the nearest the eye; in a view whose style draws no
+hidden lines (*Rendered*, *Hybrid*), only what its visible lines show, told by the edge each
+one draws (`ViewLines::sources`), not by where it lies: an edge where its own visible line passes,
+a vertex where one of its edges' does, within 0.2 mm of paper — an edge behind a face running
+along a visible line, a corner behind it lying on one, are not picked (`sheet::Visible`, made once per lines; the
+lines asked for then, a *Rendered* view's too, nothing picked in it until they come) —, a vertex marked as an end ([Snapping](#snapping)), an edge drawn over in orange (each view's vertices and edges on the sheet made
 once, `ViewData::snaps`); a click picks it — the second pick in the first's view, the first
 kept marked (`pick_mark`) and a linear one's vertex joined to the pointer, or to the vertex
 under it or its foot on the edge under it, by a dashed line —; then the dimension follows the pointer, a linear one's line
