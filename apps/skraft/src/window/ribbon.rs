@@ -38,6 +38,8 @@ pub struct Group {
     pub commands: &'static [&'static str],
     /// The buttons shown until the user changes them.
     pub pinned: &'static [&'static str],
+    /// The commands that start a section of its menu, a line above them (none: one section).
+    pub breaks: &'static [&'static str],
 }
 
 pub(crate) const fn group(
@@ -46,7 +48,14 @@ pub(crate) const fn group(
     commands: &'static [&'static str],
     pinned: &'static [&'static str],
 ) -> Group {
-    Group { id, label, commands, pinned }
+    Group { id, label, commands, pinned, breaks: &[] }
+}
+
+impl Group {
+    /// The group, its menu in sections, each of `breaks` starting one.
+    pub(crate) const fn breaks(self, breaks: &'static [&'static str]) -> Group {
+        Group { breaks, ..self }
+    }
 }
 
 /// A group's key in the pins: `"<workspace>/<tab>/<group>"`, `"<workspace>/<group>"` for the
@@ -743,10 +752,16 @@ fn group_label(ui: &mut egui::Ui, l: &Laid, rect: Rect, lit: bool) -> egui::Resp
 /// A group's menu's texts.
 const PIN_TEXTS: PinTexts = PinTexts { tip: |on| if on { t!("ribbon.unpin") } else { t!("ribbon.pin") }, note: || t!("ribbon.menu_note") };
 
-/// A group's menu's rows: every command, each with its pin.
+/// A group's menu's rows: every command, each with its pin, a line above those starting a
+/// section.
 fn group_items<'a>(v: &'a View, key: &str, group: &'static Group) -> Vec<PinItem<'a>> {
     let pinned = v.prefs.pinned(key, group);
-    group.commands.iter().filter_map(|id| v.command(id)).map(|c| PinItem::command(c, pinned.contains(&c.id))).collect()
+    group
+        .commands
+        .iter()
+        .filter_map(|id| v.command(id))
+        .map(|c| PinItem { separated: group.breaks.contains(&c.id), ..PinItem::command(c, pinned.contains(&c.id)) })
+        .collect()
 }
 
 /// What was done in a group's menu.
@@ -810,6 +825,9 @@ mod tests {
             }
             for id in g.pinned {
                 assert!(g.commands.contains(id), "{key}: {id} pinned but not in the group");
+            }
+            for id in g.breaks {
+                assert!(g.commands[1..].contains(id), "{key}: {id} starts a section but is not in the group after its first");
             }
         }
     }

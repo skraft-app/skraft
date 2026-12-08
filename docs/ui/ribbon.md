@@ -81,7 +81,9 @@ shows its frame alone, lighter.
 ## Pins
 
 A group shows its **pinned** commands as buttons; its label (with ▾) opens its menu, which lists
-**every** command of the group, each row with a pin to pin or unpin it. Right click on a button:
+**every** command of the group, each row with a pin to pin or unpin it, in sections when the
+group has kinds of commands (`Group::breaks`: Manipuler moves, then copies; Remodeler shapes,
+blends, booleans; Vue zooms, views, capture), a line between them. Right click on a button:
 Unpin; right click on the ribbon: Reset this tab (its groups and the fixed group), and the
 labels' switch. Order is the group's order (buttons are not reordered by a drag, unlike the view
 bar's). A group with no pin is drawn as a single button opening its menu. Preference `ribbon`
