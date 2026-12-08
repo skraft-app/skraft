@@ -584,7 +584,7 @@ option_bar:
     z: "Z"
     z_tip: "Lock on the blue axis (up arrow)"
   # The context card naming the round or chamfer open (docs/tools/rounds.md).
-  node_open_tip: "The node open: its children as they are, its edges in colour"
+  node_open_tip: "The node open: its children as they are"
   node_edit: "Edit"
   node_edit_tip: "Take up its tool again to change its edges and its size"
   options: "Options"

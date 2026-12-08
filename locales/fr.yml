@@ -653,7 +653,7 @@ option_bar:
     z: "Z"
     z_tip: "Verrouiller sur l'axe bleu (flèche haut)"
   # The context card naming the round or chamfer open (docs/tools/rounds.md).
-  node_open_tip: "Le nœud ouvert : ses enfants tels quels, ses arêtes en couleur"
+  node_open_tip: "Le nœud ouvert : ses enfants tels quels"
   node_edit: "Modifier"
   node_edit_tip: "Reprendre son outil pour changer ses arêtes et sa taille"
   # The group of the lone options (toggles), at the end of the bar.
