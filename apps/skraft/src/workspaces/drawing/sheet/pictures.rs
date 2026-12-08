@@ -45,6 +45,8 @@ pub struct Wanted {
     pub images: Arc<[String]>,
     /// On a clear ground, else on the paper's white.
     pub clear: bool,
+    /// Its parts' edges drawn: not when its lines are drawn on screen instead.
+    pub edges: bool,
     pub stamp: u64,
 }
 
@@ -75,6 +77,23 @@ const DASH_MM: [f64; 2] = [2.0, 1.0];
 const LINE_PT: f64 = 1.5;
 
 const HIDDEN_PT: f64 = 0.75;
+
+/// The lines' widths on screen (points), `on_screen` points a paper millimetre: their paper
+/// width, capped: visible, hidden.
+pub(super) fn screen_widths(on_screen: f64) -> (f32, f32) {
+    ((LINE_MM * on_screen).min(LINE_PT) as f32, (HIDDEN_MM * on_screen).min(HIDDEN_PT) as f32)
+}
+
+/// The hidden lines' dash and gap on screen (points), `on_screen` points a paper millimetre.
+pub(super) fn screen_dash(on_screen: f64) -> [f32; 2] {
+    [(DASH_MM[0] * on_screen) as f32, (DASH_MM[1] * on_screen) as f32]
+}
+
+/// Is a view's picture, its frame `frame` points on screen, stretched over it, past its largest
+/// size? Its lines are then drawn on screen rather than in it (docs/ui/drawing.md#rendered-views).
+pub(super) fn stretched(frame: egui::Vec2, ppp: f32) -> bool {
+    (frame.x.max(frame.y) * ppp) as f64 > MAX_PICTURE
+}
 
 /// The largest side of a view's picture, in pixels.
 const MAX_PICTURE: f64 = 4096.0;
@@ -141,7 +160,8 @@ fn picture_side(px: f64) -> u32 {
 
 /// The picture of view slot `slot` (`style`, on a clear ground if `clear`, showing `data`) asks
 /// for, its frame `frame` points wide and high on screen (turned or not), its lines (`lines`, as
-/// last computed) over its parts.
+/// last computed) over its parts — or, `apart`, neither its lines nor its parts' edges: its lines
+/// are drawn on screen (*Lines*, *Hybrid*, its picture stretched).
 #[allow(clippy::too_many_arguments)]
 pub(super) fn wanted_picture(
     slot: ViewSlot,
@@ -150,10 +170,14 @@ pub(super) fn wanted_picture(
     r: &Resolved<'_>,
     data: &ViewData,
     lines: Option<Arc<skraft_tools::hidden_lines::ViewLines>>,
+    apart: bool,
     frame: egui::Vec2,
     ppp: f32,
 ) -> Option<Wanted> {
     let b = data.bx3?;
+    let apart = apart && style != ViewStyle::Rendered;
+    let edges = !apart;
+    let lines = lines.filter(|_| !apart);
     let size = [picture_side((frame.x * ppp) as f64), picture_side((frame.y * ppp) as f64)];
     // Points per paper millimetre in the picture, and on screen.
     let on_paper = frame_of(r, Some((b.0.truncate(), b.1.truncate())));
@@ -186,6 +210,7 @@ pub(super) fn wanted_picture(
     let mut h = std::collections::hash_map::DefaultHasher::new();
     (e_key(r), size, slot.0.0, style as u8, clear, lines.as_ref().map(|l| Arc::as_ptr(&l.lines) as usize)).hash(&mut h);
     lines.as_ref().map(|l| (l.width.to_bits(), l.hidden_width.to_bits())).hash(&mut h);
+    edges.hash(&mut h);
     // Its box moves the camera; a picture of lines alone does not show the parts' look.
     (camera.0.to_cols_array().map(f64::to_bits), camera.1.to_cols_array().map(f32::to_bits)).hash(&mut h);
     if style != ViewStyle::Lines {
@@ -199,7 +224,7 @@ pub(super) fn wanted_picture(
             m.hash(&mut h);
         }
     }
-    Some(Wanted { slot, size, camera, parts, lines, images, clear, stamp: h.finish() })
+    Some(Wanted { slot, size, camera, parts, lines, images, clear, edges, stamp: h.finish() })
 }
 
 /// What a view puts on paper (the PDF's, docs/ui/drawing.md#pdf): its frame (sheet
@@ -229,7 +254,17 @@ pub fn printed(e: &Editor, id: Id, style: ViewStyle, clear: bool, r: &Resolved<'
         let mut parts: Vec<_> = by_part.into_iter().collect();
         parts.sort_by_key(|(p, _)| *p);
         let size = [px(frame.1.x - frame.0.x), px(frame.1.y - frame.0.y)];
-        Wanted { slot: (id, None), size, camera: picture_camera(r, b), parts, lines: None, images: Arc::default(), clear, stamp: 0 }
+        Wanted {
+            slot: (id, None),
+            size,
+            camera: picture_camera(r, b),
+            parts,
+            lines: None,
+            images: Arc::default(),
+            clear,
+            edges: true,
+            stamp: 0,
+        }
     });
     let lines = if style == ViewStyle::Rendered {
         None

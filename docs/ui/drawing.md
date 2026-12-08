@@ -190,7 +190,11 @@ renderer, over everything (its overlay): the visible ones 0.35 mm wide on paper,
 the hidden ones 0.18 mm, grey, dashed 2 mm / 1 mm (on screen, from each segment's start), at the
 picture's points per paper millimetre. On screen their widths stop at 1.5 and 0.75 points
 (`LINE_PT`, `HIDDEN_PT`), a pixel at least, by steps of a fifth: zoomed in on a sheet, they stay
-fine for what is aimed at to show; the PDF keeps the paper's.
+fine for what is aimed at to show; the PDF keeps the paper's. A picture stretched past its largest
+(4 096 pixels, zoomed in deep) would blur them: its lines are then drawn on screen by the board
+instead, with the same inks, widths and dashes, cut to its frame, and the picture drawn without
+them nor its parts' edges (`Style::edges`). A *Rendered* view's edges, its only lines, still
+stretch.
 
 ## Rendered views
 

@@ -431,21 +431,30 @@ fn draw_view(
     if let Some(tex) = ready.get(&slot) {
         draw_picture(painter, *tex, quad);
     }
-    if painter.clip_rect().intersects(rect) && asked.insert(slot) {
-        // Its lines as last computed (new ones on their way when it changed).
-        let got = if v.style == ViewStyle::Rendered {
-            None
-        } else {
-            let (got, busy) = lines.get(slot, data.lines.as_ref(), !level.printed);
-            if busy {
-                painter.ctx().request_repaint_after(std::time::Duration::from_millis(50));
-            }
-            got
-        };
-        let size = (hi - lo) * pv.zoom;
-        if let Some(w) = wanted_picture(slot, v.style, v.transparent, &r, &data, got, egui::vec2(size.x as f32, size.y as f32), ppp) {
-            wanted.push(w);
+    let seen = painter.clip_rect().intersects(rect);
+    // Its lines as last computed (new ones on their way when it changed).
+    let got = if !seen || v.style == ViewStyle::Rendered {
+        None
+    } else {
+        let (got, busy) = lines.get(slot, data.lines.as_ref(), !level.printed);
+        if busy {
+            painter.ctx().request_repaint_after(std::time::Duration::from_millis(50));
         }
+        got
+    };
+    let size = (hi - lo) * pv.zoom;
+    let frame = egui::vec2(size.x as f32, size.y as f32);
+    // Its picture stretched past its largest: its lines drawn on screen, sharp, instead.
+    let on_screen = stretched(frame, ppp);
+    if seen
+        && asked.insert(slot)
+        && let Some(w) = wanted_picture(slot, v.style, v.transparent, &r, &data, got.clone(), on_screen, frame, ppp)
+    {
+        wanted.push(w);
+    }
+    if let (true, Some(l), Some(centre)) = (on_screen && v.style != ViewStyle::Rendered, &got, data.centre()) {
+        let sight = crate::workspaces::drawing::dims::Sight::of(&r, centre);
+        draw_lines(painter, pv, &sight, (lo, hi), l, v.style == ViewStyle::Lines);
     }
     if !level.printed {
         if picked {
@@ -463,6 +472,90 @@ fn draw_view(
         crate::kit::handles::publish(|| format!("sheet_view:{}", el.id.0), rect);
     }
     Some((rect, (lo, hi)))
+}
+
+/// A view's lines (`lines`, `sight` putting them on the sheet) drawn on screen over its picture,
+/// within its frame `lo`–`hi` (sheet millimetres) and the painter's clip: the visible ones nearly
+/// black, the hidden ones (`hidden`: *Lines*) grey and dashed, as its picture draws them, their
+/// widths capped on screen (`screen_widths`).
+fn draw_lines(
+    painter: &egui::Painter,
+    pv: &Paperview,
+    sight: &crate::workspaces::drawing::dims::Sight,
+    (lo, hi): (DVec2, DVec2),
+    lines: &skraft_tools::hidden_lines::ViewLines,
+    hidden: bool,
+) {
+    let (width, hidden_width) = screen_widths(pv.zoom);
+    let [on, off] = screen_dash(pv.zoom);
+    let clip = painter.clip_rect().expand(2.0);
+    // Each polyline's runs within the frame and the clip, on screen.
+    let runs = |line: &[DVec2], out: &mut Vec<Vec<egui::Pos2>>| {
+        let mut run: Vec<egui::Pos2> = Vec::new();
+        for w in line.windows(2) {
+            let kept = clip_segment(sight.line_point(w[0]), sight.line_point(w[1]), lo, hi)
+                .map(|(a, b)| (pv.to_screen(a), pv.to_screen(b)))
+                .filter(|(a, b)| clip.intersects(egui::Rect::from_two_pos(*a, *b)));
+            match kept {
+                Some((a, b)) if run.last().is_some_and(|l| l.distance(a) < 1e-3) => run.push(b),
+                Some((a, b)) => {
+                    if run.len() > 1 {
+                        out.push(std::mem::take(&mut run));
+                    }
+                    run = vec![a, b];
+                }
+                None => {
+                    if run.len() > 1 {
+                        out.push(std::mem::take(&mut run));
+                    }
+                    run.clear();
+                }
+            }
+        }
+        if run.len() > 1 {
+            out.push(run);
+        }
+    };
+    let mut out = Vec::new();
+    if hidden {
+        let grey = egui::Color32::from_gray(skraft_theme::srgb_byte(0.25));
+        for line in &lines.hidden {
+            runs(line, &mut out);
+        }
+        for run in out.drain(..) {
+            overlay::dashed(painter, &run, egui::Stroke::new(hidden_width, grey), overlay::Dash { on, off });
+        }
+    }
+    let ink = egui::Color32::from_gray(skraft_theme::srgb_byte(0.01));
+    for line in &lines.visible {
+        runs(line, &mut out);
+    }
+    for run in out {
+        painter.add(egui::Shape::line(run, egui::Stroke::new(width, ink)));
+    }
+}
+
+/// The part of segment `a`–`b` within the box `lo`–`hi` (Liang–Barsky); none outside.
+fn clip_segment(a: DVec2, b: DVec2, lo: DVec2, hi: DVec2) -> Option<(DVec2, DVec2)> {
+    let d = b - a;
+    let (mut t0, mut t1) = (0.0f64, 1.0f64);
+    for k in 0..2 {
+        for (p, q) in [(-d[k], a[k] - lo[k]), (d[k], hi[k] - a[k])] {
+            if p == 0.0 {
+                if q < 0.0 {
+                    return None;
+                }
+            } else {
+                let t = q / p;
+                if p < 0.0 {
+                    t0 = t0.max(t);
+                } else {
+                    t1 = t1.min(t);
+                }
+            }
+        }
+    }
+    (t0 < t1).then(|| (a + d * t0, a + d * t1))
 }
 
 /// A dimension, read on its view; not drawn when a point it measures is behind a perspective's

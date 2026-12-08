@@ -1258,6 +1258,7 @@ impl Viewport {
             palette: &palette,
             textures: &textures,
             overlays: &overlays,
+            edges: true,
             silhouettes: display.silhouettes,
             section: view.section.map(|s| render::Section { origin: s.origin, normal: s.normal }),
             cap_shade: theme.cap_shade,
@@ -1546,6 +1547,7 @@ fn draw_sheet_picture(
             palette,
             textures,
             overlays,
+            edges: w.edges,
             silhouettes: true,
             section: None,
             ..render::Style::default()

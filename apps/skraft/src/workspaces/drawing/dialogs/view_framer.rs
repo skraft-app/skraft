@@ -689,8 +689,17 @@ pub fn ui(
         painter.image(*texture, room, uv, egui::Color32::WHITE);
     }
     // Asked for at every frame: the viewport draws it when its stamp changes or a texture comes.
-    let wanted =
-        vec![Wanted { slot: SLOT, size, camera, parts: f.parts.clone(), lines: None, images: f.images.clone(), clear: false, stamp }];
+    let wanted = vec![Wanted {
+        slot: SLOT,
+        size,
+        camera,
+        parts: f.parts.clone(),
+        lines: None,
+        images: f.images.clone(),
+        clear: false,
+        edges: true,
+        stamp,
+    }];
     if f.stamp != Some(stamp) || !ready.contains_key(&SLOT) {
         f.stamp = Some(stamp);
         ui.ctx().request_repaint();

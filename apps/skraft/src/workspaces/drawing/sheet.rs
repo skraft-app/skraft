@@ -1024,7 +1024,7 @@ mod tests {
     fn picture_stamp(e: &Editor, id: Id, style: ViewStyle) -> u64 {
         let r = e.document().drawing().resolve(id).unwrap();
         let data = ViewsCache::default().get(e, id, &r);
-        wanted_picture((id, None), style, false, &r, &data, None, egui::vec2(400.0, 300.0), 2.0).unwrap().stamp
+        wanted_picture((id, None), style, false, &r, &data, None, false, egui::vec2(400.0, 300.0), 2.0).unwrap().stamp
     }
 
     #[test]
@@ -1059,7 +1059,7 @@ mod tests {
         // On a clear ground: another picture.
         let r = e.document().drawing().resolve(id).unwrap();
         let data = ViewsCache::default().get(&e, id, &r);
-        let clear = wanted_picture((id, None), ViewStyle::Rendered, true, &r, &data, None, egui::vec2(400.0, 300.0), 2.0).unwrap();
+        let clear = wanted_picture((id, None), ViewStyle::Rendered, true, &r, &data, None, false, egui::vec2(400.0, 300.0), 2.0).unwrap();
         assert!(clear.clear);
         assert_ne!(clear.stamp, rendered);
 
@@ -1067,7 +1067,8 @@ mod tests {
         // and a pixel (0.36 is less) on screen; at 10, capped at 1.5 and 0.75 (within a fifth).
         let width = |points: f32| {
             let lines = Some(Arc::new(skraft_tools::hidden_lines::ViewLines::default()));
-            let w = wanted_picture((id, None), ViewStyle::Lines, false, &r, &data, lines, egui::vec2(points, points * 0.3), 2.0).unwrap();
+            let w = wanted_picture((id, None), ViewStyle::Lines, false, &r, &data, lines, false, egui::vec2(points, points * 0.3), 2.0)
+                .unwrap();
             let l = w.lines.unwrap();
             // In the picture's points, to the screen's.
             (l.width as f64 * (points as f64 * 2.0) / w.size[0] as f64, l.hidden_width as f64 * (points as f64 * 2.0) / w.size[0] as f64)
