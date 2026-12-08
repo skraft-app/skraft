@@ -80,6 +80,15 @@ pub enum Task {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         picks: Vec<[f64; 3]>,
     },
+    /// The steepest angle a draft node builds at (docs/tools/draft.md): its `children` and
+    /// `op` (`picks`) as [`Task::Node`]'s, a draft whose faces would close, found by halving —
+    /// apart from the node's own task, which refuses at once. An [`Output::Steepest`].
+    Steepest {
+        children: Vec<crate::names::TreeBody>,
+        op: crate::names::NodeOp,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        picks: Vec<[f64; 3]>,
+    },
     /// The display mesh and snap features of `inputs[solid]`, at `quality`.
     Display {
         solid: u32,
@@ -185,6 +194,9 @@ pub enum Output {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         raw: Option<(Solid, crate::names::FaceMap)>,
     },
+    /// The steepest angle (degrees, of the draft's sign, a tenth down) that builds, none when
+    /// none does or the draft builds ([`Task::Steepest`]).
+    Steepest(Option<f64>),
     /// Whether two solids share material ([`Task::Contact`]).
     Contact(bool),
     /// A STEP file read (boxed: far larger than the others).

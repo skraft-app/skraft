@@ -386,7 +386,7 @@ fn run_tasks(job: &Job, cx: &Context) -> JobResult {
                 solid(input(*receiver)?.imprint_tool(input(*source)?, placed, clearance, previous)?)
             }
             Task::Contact { source, receiver, placed } => Output::Contact(input(*receiver)?.has_contact(input(*source)?, placed)?),
-            Task::Node { children, op, picks } => {
+            Task::Node { children, op, picks } | Task::Steepest { children, op, picks } => {
                 // The leaves' solids (inputs, or earlier tasks' outputs), indexed afresh.
                 let mut children = children.clone();
                 let mut at = Vec::new();
@@ -397,17 +397,26 @@ fn run_tasks(job: &Job, cx: &Context) -> JobResult {
                 // A group or a node an earlier task computed: named by that task's face map.
                 crate::names::resolve_earlier(&mut children, &mut |i| earlier_faces(&out, at[i as usize]));
                 let inputs = at.iter().map(|&i| input(i)).collect::<Result<Vec<_>>>()?;
-                let r = crate::node::node(&inputs, &children, op, picks)?;
-                let display = r.solid.display().map_err(|e| e.to_string());
-                Output::Node {
-                    solid: r.solid,
-                    display,
-                    faces: r.faces,
-                    op: r.op,
-                    failed: r.failed,
-                    refusal: r.refusal,
-                    inner: r.inner,
-                    raw: r.raw,
+                let steepest = matches!(task, Task::Steepest { .. });
+                let r = crate::node::node(&inputs, &children, op, picks, steepest)?;
+                if steepest {
+                    use crate::names::NodeRefusal;
+                    Output::Steepest(match r.refusal {
+                        Some(NodeRefusal::TooSteep { angle }) => angle,
+                        _ => None,
+                    })
+                } else {
+                    let display = r.solid.display().map_err(|e| e.to_string());
+                    Output::Node {
+                        solid: r.solid,
+                        display,
+                        faces: r.faces,
+                        op: r.op,
+                        failed: r.failed,
+                        refusal: r.refusal,
+                        inner: r.inner,
+                        raw: r.raw,
+                    }
                 }
             }
             Task::Display { solid: i, quality } => Output::Display(input(*i)?.display_at(*quality).map_err(|e| e.to_string())),

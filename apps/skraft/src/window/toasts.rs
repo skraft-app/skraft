@@ -176,6 +176,19 @@ pub struct Toasts {
 }
 
 impl Toasts {
+    /// `note` in the place of the toast of its title saying `detail`, shown again from its
+    /// start; pushed when none shows (closed, gone).
+    pub fn replace(&mut self, detail: &str, note: Note) {
+        match self.list.iter_mut().find(|t| t.note.title == note.title && t.note.detail.as_deref() == Some(detail)) {
+            Some(t) => {
+                log::info!("{note}");
+                t.note = note;
+                t.since = None;
+            }
+            None => self.push(note),
+        }
+    }
+
     pub fn push(&mut self, note: Note) {
         log::info!("{note}");
         if let Some(t) = self.list.iter_mut().find(|t| t.note == note) {
@@ -413,11 +426,17 @@ mod tests {
     #[test]
     fn a_notice_of_the_editor_is_a_toast() {
         use skraft_tools::{NameTarget, Notice, NoticeAction, NoticeKind};
-        let n = Notice { kind: NoticeKind::Error, title: "t".into(), detail: Some("d".into()), action: None, also: None };
+        let n = Notice { kind: NoticeKind::Error, title: "t".into(), detail: Some("d".into()), action: None, also: None, replaces: None };
         assert_eq!(Note::of_notice(n, 1), Note::error("t", "d"));
         let target = NameTarget::Component(skraft_model::Id(7));
-        let n =
-            Notice { kind: NoticeKind::Success, title: "p".into(), detail: None, action: Some(NoticeAction::Rename(target)), also: None };
+        let n = Notice {
+            kind: NoticeKind::Success,
+            title: "p".into(),
+            detail: None,
+            action: Some(NoticeAction::Rename(target)),
+            also: None,
+            replaces: None,
+        };
         let note = Note::of_notice(n, 2);
         assert_eq!(note.action, Some(("Renommer".into(), Act::Rename { doc: 2, target })));
         // Two buttons, about linked bodies.
@@ -428,6 +447,7 @@ mod tests {
             detail: None,
             action: Some(NoticeAction::Link(replace)),
             also: Some(NoticeAction::Link(separate)),
+            replaces: None,
         };
         let shown = Note::of_notice(links, 3);
         assert_eq!(shown.action, Some(("Replacer".into(), Act::Link { doc: 3, act: replace })));

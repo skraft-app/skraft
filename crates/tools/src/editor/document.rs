@@ -347,7 +347,10 @@ impl Editor {
                 let applied = result.map_err(Into::into).and_then(|outputs| self.document().commit(&p.op, outputs));
                 self.last = Some(match applied {
                     Ok(a) => Ok(self.finish(p.op, a, p.after)),
-                    Err(e) => Err(self.fail(&p.op, e.to_string(), p.restore)),
+                    Err(e) => {
+                        self.seek_steepest(&p.op, &e);
+                        Err(self.fail(&p.op, e.to_string(), p.restore))
+                    }
                 });
                 // The operations queued after it (a batch) are theirs too.
                 self.pump();
@@ -359,6 +362,11 @@ impl Editor {
             } else if self.blend_job == Some(id) {
                 self.blend_job = None;
                 self.blend_done(result);
+            } else if self.steepest_job == Some(id) {
+                self.steepest_job = None;
+                self.steepest_done(result);
+            } else if let Some((_, title, said)) = self.steepest_failed.take_if(|(j, ..)| *j == id) {
+                self.steepest_failed_done(title, said, result);
             } else if self.node_raw_job == Some(id) {
                 self.node_raw_job = None;
                 self.node_raw_done(result);

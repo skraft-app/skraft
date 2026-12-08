@@ -9502,3 +9502,32 @@ fn shift_eraser_over_the_hidden_draws_them_whole_under_parts() {
     assert!(e.preview().erasing_shows);
     assert_eq!(drawn(&e), [(false, false)]);
 }
+
+/// A draft too steep fails at once, the faces said to close; its steepest angle, sought apart,
+/// takes that toast's place when found (docs/tools/draft.md).
+#[test]
+fn a_draft_too_steep_fails_at_once_its_steepest_angle_said_after() {
+    use skraft_model::kernel::names::NodeRefusal;
+    let mut e = top_editor(Document::new());
+    let occ = draw_box(&mut e, DVec3::ZERO, DVec3::new(100.0, 60.0, 0.0), "40");
+    let target = EntityPath::root(occ);
+    let bodies: Vec<Id> = {
+        let (_, p, _) = e.document().resolve_part(&target).unwrap();
+        p.bodies.iter().map(|b| b.id).collect()
+    };
+    let picks = [[50.0, 30.0, 40.0], [50.0, 0.0, 20.0], [100.0, 30.0, 20.0], [50.0, 60.0, 20.0], [0.0, 30.0, 20.0]];
+    let picks = picks.iter().map(|p| DVec3::from_array(*p)).collect();
+    e.take_notices();
+    let op = Operation::Draft { target, bodies, angle: 40.0, pull: DVec3::NEG_Z, picks, scope: Scope::All };
+    let closes = skraft_model::blend_refusal(&NodeRefusal::TooSteep { angle: None });
+    assert!(e.apply(op).is_err());
+    let first = e.take_notices();
+    assert_eq!(first.last().and_then(|n| n.detail.clone()), Some(closes.clone()), "{first:?}");
+    while e.busy() || e.meshing() || e.steepest_failed.is_some() {
+        e.poll();
+    }
+    let after = e.take_notices();
+    let n = after.last().expect("the steepest said");
+    assert_eq!((n.title.as_str(), n.replaces.as_deref()), (first[0].title.as_str(), Some(closes.as_str())));
+    assert!(n.detail.as_deref().is_some_and(|d| d.contains("36,8")), "{n:?}");
+}

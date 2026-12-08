@@ -157,7 +157,7 @@ impl Editor {
                 (false, false) => (Some(NoticeAction::Link(LinkAct::Replace)), None),
                 (true, _) => (Some(NoticeAction::Link(LinkAct::Separate)), None),
             };
-            self.push_notice(Notice { kind: NoticeKind::Warning, title, detail, action, also });
+            self.push_notice(Notice { kind: NoticeKind::Warning, title, detail, action, also, replaces: None });
         }
         if !lost.is_empty() {
             // It stays until answered, and goes once the document changes (undone, it would be
@@ -168,6 +168,7 @@ impl Editor {
                 detail: None,
                 action: Some(NoticeAction::Link(LinkAct::RemoveLost)),
                 also: Some(NoticeAction::Link(LinkAct::KeepLost)),
+                replaces: None,
             });
         }
     }

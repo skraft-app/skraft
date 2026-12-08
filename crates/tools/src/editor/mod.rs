@@ -15,6 +15,7 @@ use std::sync::Arc;
 
 use glam::{DAffine3, DVec2, DVec3};
 use skraft_i18n::t;
+use skraft_model::kernel::names::NodeRefusal;
 use skraft_model::kernel::{JobId, KernelService, Quality, Solid};
 use skraft_model::{Document, EntityPath, GuidePath, History, Id, Operation, Outcome, Scope, Sign, measure};
 
@@ -63,6 +64,9 @@ pub struct Notice {
     pub action: Option<NoticeAction>,
     /// A second button, after it.
     pub also: Option<NoticeAction>,
+    /// The detail of the notice of the same title it follows up, whose toast it takes the
+    /// place of while that one shows (a draft too steep, then its steepest angle found).
+    pub replaces: Option<String>,
 }
 
 /// A notice's button.
@@ -201,6 +205,11 @@ pub struct Editor {
     blend_job: Option<JobId>,
     blend_note: Option<String>,
     blend_shown: bool,
+    /// A draft refused as too steep (docs/tools/draft.md): the job seeking its steepest angle —
+    /// of the preview, to say in the status bar; of an operation failed, to say in its toast
+    /// (its title, and the detail it said first).
+    steepest_job: Option<JobId>,
+    pub(crate) steepest_failed: Option<(JobId, String, String)>,
     /// The open body node's children's result (docs/tools/rounds.md): the last one known, the
     /// job computing it when its cache does not hold, and the children that job is for.
     node_raw: Option<Arc<skraft_model::RawCache>>,
@@ -367,6 +376,8 @@ impl Editor {
             node_raw_asked: None,
             blend_note: None,
             blend_shown: false,
+            steepest_job: None,
+            steepest_failed: None,
             selection_drawing: std::cell::RefCell::new(None),
             section_cuts: Default::default(),
             has_hidden: std::cell::Cell::new(None),
@@ -710,7 +721,7 @@ impl Editor {
     }
 
     pub(super) fn notify(&mut self, kind: NoticeKind, title: String, detail: Option<String>) {
-        self.push_notice(Notice { kind, title, detail, action: None, also: None });
+        self.push_notice(Notice { kind, title, detail, action: None, also: None, replaces: None });
     }
 
     pub(super) fn push_notice(&mut self, notice: Notice) {
@@ -1636,7 +1647,7 @@ impl Editor {
         if wanted == self.blend_asked {
             return;
         }
-        if let Some(j) = self.blend_job.take() {
+        for j in [self.blend_job.take(), self.steepest_job.take()].into_iter().flatten() {
             self.kernel.cancel(j);
         }
         self.blend_note = None;
@@ -1673,6 +1684,14 @@ impl Editor {
         let Some(skraft_model::kernel::Output::Node { display, refusal, .. }) = out else { return };
         if let Some(r) = refusal {
             self.blend_note = Some(skraft_model::blend_refusal(&r));
+            // Too steep: said at once, its steepest angle sought apart, said when found.
+            if r == (NodeRefusal::TooSteep { angle: None })
+                && let Ok(job) = self.document().steepest_job(&w.op)
+            {
+                let id = self.job_id();
+                self.kernel.submit(id, job);
+                self.steepest_job = Some(id);
+            }
             return;
         }
         let Ok(d) = display else { return };
@@ -1691,6 +1710,44 @@ impl Editor {
             }
         }
         self.blend_shown = true;
+    }
+
+    /// The steepest angle of the draft previewed, found: the status bar says it.
+    pub(super) fn steepest_done(&mut self, result: skraft_model::kernel::JobResult) {
+        if let Some(angle) = steepest_of(result) {
+            self.blend_note = Some(skraft_model::blend_refusal(&NodeRefusal::TooSteep { angle: Some(angle) }));
+        }
+    }
+
+    /// The operation `op` failed with `e`: a draft too steep has its steepest angle sought, for
+    /// its toast to say when found ([`Editor::steepest_failed_done`]).
+    pub(super) fn seek_steepest(&mut self, op: &Operation, e: &skraft_model::Error) {
+        if !matches!(e, skraft_model::Error::Blend(NodeRefusal::TooSteep { angle: None })) {
+            return;
+        }
+        if let Some((j, ..)) = self.steepest_failed.take() {
+            self.kernel.cancel(j);
+        }
+        if let Ok(job) = self.document().steepest_job(op) {
+            let id = self.job_id();
+            self.kernel.submit(id, job);
+            self.steepest_failed = Some((id, t!("notice.op_failed", op = op.label()), e.to_string()));
+        }
+    }
+
+    /// The steepest angle of a draft failed, found: its toast says it instead.
+    pub(super) fn steepest_failed_done(&mut self, title: String, said: String, result: skraft_model::kernel::JobResult) {
+        if let Some(angle) = steepest_of(result) {
+            let detail = skraft_model::blend_refusal(&NodeRefusal::TooSteep { angle: Some(angle) });
+            self.push_notice(Notice {
+                kind: NoticeKind::Error,
+                title,
+                detail: Some(detail),
+                action: None,
+                also: None,
+                replaces: Some(said),
+            });
+        }
     }
 
     pub(crate) fn run(&mut self, c: Command) {
@@ -1916,5 +1973,13 @@ impl Editor {
     /// The round points the tool draws over everything (the app draws them).
     pub fn overlay_points(&self) -> Vec<tools::PreviewPoint> {
         self.preview().drawing.grips
+    }
+}
+
+/// The steepest angle a [`skraft_model::kernel::Task::Steepest`] found, if it did.
+fn steepest_of(result: skraft_model::kernel::JobResult) -> Option<f64> {
+    match result.ok()?.pop()? {
+        skraft_model::kernel::Output::Steepest(angle) => angle,
+        _ => None,
     }
 }

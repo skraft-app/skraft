@@ -647,13 +647,19 @@ impl eframe::App for SkraftApp {
 impl SkraftApp {
     /// The editors' notices (an operation failed, a file imported), every document's, as toasts.
     fn take_notices(&mut self, ctx: &egui::Context) {
-        let notes: Vec<Note> =
-            self.docs.iter_mut().flat_map(|d| d.editor.take_notices().into_iter().map(|n| Note::of_notice(n, d.id))).collect();
+        let notes: Vec<(Option<String>, Note)> = self
+            .docs
+            .iter_mut()
+            .flat_map(|d| d.editor.take_notices().into_iter().map(|mut n| (n.replaces.take(), Note::of_notice(n, d.id))))
+            .collect();
         if !notes.is_empty() {
             ctx.request_repaint();
         }
-        for n in notes {
-            self.toasts.push(n);
+        for (replaces, n) in notes {
+            match replaces {
+                Some(detail) => self.toasts.replace(&detail, n),
+                None => self.toasts.push(n),
+            }
         }
     }
 

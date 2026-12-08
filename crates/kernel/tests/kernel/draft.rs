@@ -132,17 +132,37 @@ fn a_curved_fixed_face_is_refused() {
     assert_eq!(r.refusal, Some(NodeRefusal::NotFlat));
 }
 
+/// [`Task::Steepest`] of the node `op` over the leaf `p` alone, its faces `picks`.
+fn steepest_of(p: &Primitive, op: NodeOp, picks: Vec<[f64; 3]>) -> Option<f64> {
+    let solid = Arc::new(p.build().unwrap());
+    let recipe = matches!(p, Primitive::Prism { .. }).then(|| p.clone());
+    let children = vec![TreeBody {
+        id: 1,
+        negative: false,
+        intersect: false,
+        placement: DAffine3::IDENTITY,
+        node: TreeNode::Leaf { solid: 0, recipe },
+    }];
+    let job = Job { inputs: vec![solid], tasks: vec![Task::Steepest { children, op, picks }] };
+    match run(&job).unwrap().pop() {
+        Some(Output::Steepest(angle)) => angle,
+        o => panic!("{o:?}"),
+    }
+}
+
 #[test]
-fn an_angle_closing_the_sides_is_refused() {
-    // 40 mm high: past atan(30 / 40) ≈ 36.9° the long sides meet.
+fn an_angle_closing_the_sides_is_refused_at_once_its_steepest_apart() {
+    // 40 mm high: past atan(30 / 40) ≈ 36.9° the long sides meet. The node refuses without
+    // seeking how far it could go: a draft or so, not a dozen.
     let r = all_round(40.0);
-    // The steepest that builds, a tenth down.
+    assert_eq!(r.refusal, Some(NodeRefusal::TooSteep { angle: None }));
+    // The steepest that builds, a tenth down, its own task's.
+    let picks = vec![[50.0, 30.0, 40.0], [50.0, 0.0, 20.0], [100.0, 30.0, 20.0], [50.0, 60.0, 20.0], [0.0, 30.0, 20.0]];
+    let a = steepest_of(&board(100.0, 60.0, 40.0), NodeOp::draft_of(40.0, [0.0, 0.0, -1.0]), picks.clone());
     let steepest = (30f64 / 40.0).atan().to_degrees();
-    assert!(
-        matches!(r.refusal, Some(NodeRefusal::TooSteep { angle: Some(a) }) if a <= steepest && a > steepest - 0.25),
-        "{:?} against {steepest}",
-        r.refusal
-    );
+    assert!(a.is_some_and(|a| a <= steepest && a > steepest - 0.25), "{a:?} against {steepest}");
+    // A draft that builds: none to seek.
+    assert_eq!(steepest_of(&board(100.0, 60.0, 40.0), NodeOp::draft_of(5.0, [0.0, 0.0, -1.0]), picks), None);
 }
 
 #[test]
