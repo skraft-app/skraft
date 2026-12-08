@@ -1,7 +1,7 @@
 //! The kernel as an operation sees it: a [`Solver`] that records the calls ([`Recorder`]),
 //! another that hands out their results ([`Replayer`]).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use glam::DAffine3;
@@ -51,6 +51,14 @@ pub(crate) trait Solver {
     ) -> Result<Arc<Solid>>;
     /// A body node: `children` (their leaves `leaves[i]`) computed, then `op` ([`Task::Node`]).
     fn node(&mut self, leaves: &[Arc<Solid>], children: &[TreeBody], op: &NodeOp, picks: &[[f64; 3]]) -> Result<NodeOutcome>;
+    /// Is `solid` what a node task of this job will give, its face map with it — a node above,
+    /// in the same operation, then starts from it ([`TreeNode::Earlier`]) rather than computing
+    /// it again from its leaves.
+    ///
+    /// [`TreeNode::Earlier`]: skraft_kernel::names::TreeNode::Earlier
+    fn named_later(&self, _solid: &Arc<Solid>) -> bool {
+        false
+    }
 }
 
 /// Records the calls into a job and answers with stand-ins (the operation only stores them,
@@ -63,6 +71,8 @@ pub(crate) struct Recorder {
     inputs: HashMap<*const Solid, u32>,
     /// Held so their addresses stay theirs.
     stand_ins: Vec<Arc<Solid>>,
+    /// The stand-ins for nodes' results, by `Arc` address ([`Solver::named_later`]).
+    nodes: HashSet<*const Solid>,
 }
 
 impl Recorder {
@@ -161,6 +171,7 @@ impl Solver for Recorder {
         let mut children = children.to_vec();
         skraft_kernel::names::map_leaves(&mut children, &mut |i| inputs[i as usize]);
         let solid = self.task(Task::Node { children, op: op.clone(), picks: picks.to_vec() })?;
+        self.nodes.insert(Arc::as_ptr(&solid));
         Ok(NodeOutcome {
             solid,
             faces: Vec::new(),
@@ -170,6 +181,10 @@ impl Solver for Recorder {
             inner: Vec::new(),
             raw: None,
         })
+    }
+
+    fn named_later(&self, solid: &Arc<Solid>) -> bool {
+        self.nodes.contains(&Arc::as_ptr(solid))
     }
 }
 

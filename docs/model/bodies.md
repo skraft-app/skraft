@@ -585,7 +585,13 @@ sign of bodies, the mirror no node but a placement (decided 2026-11-20).
   cache named by its map (`TreeNode::Mapped`), not computed again from its leaves; one without
   (a composition whose solid came from elsewhere: a part pasted as a composition, a composition edited while no
   node is above it) from its leaves, as before. A composition edited under a node is computed with
-  its map. Measured (`bench_a_node_over_a_group_from_its_leaves_or_its_cache`, debug): a node
+  its map. **A node computed in the same operation** as a node above it (one edited from inside
+  the other: its size, its edges picked again) has no map yet when the operation is recorded:
+  the one above takes it as the earlier task's result (`TreeNode::Earlier`, `Solver::named_later`),
+  named by the map that task gives when the job runs (`names::resolve_earlier`; none, a node
+  emptied, its faces by record index). **Why:** computed again from its leaves, the edges a node
+  finds by picks have no name yet — the node above lost them (its result without the node
+  below's operation, 2026-12-08). Measured (`bench_a_node_over_a_group_from_its_leaves_or_its_cache`, debug): a node
   over a board drilled 30 times, 99 ms from the cache against 202 ms from its leaves; naming the
   composition's recipe costs nothing measurable (166 ms against 164 ms).
 - **A part's shape named the same way** (`Part::face_names`, for the shape of fingerprint

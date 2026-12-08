@@ -703,3 +703,48 @@ fn the_body_under_a_stack_of_nodes_deleted_leaves_them_empty() {
     assert!(h.undo());
     assert!(h.document().part(part).unwrap().shape().volume().unwrap() > 0.0);
 }
+
+#[test]
+fn a_node_given_other_edges_under_another_gives_it_its_result() {
+    let mut h = History::new(Document::new());
+    let root = h.document().root();
+    let cube = Primitive::Box { origin: DVec3::ZERO, size: DVec3::splat(100.0) };
+    let add = Operation::AddPrimitive { context: root, primitive: cube, placement: DAffine3::IDENTITY, material: None };
+    let target = EntityPath::root(h.apply(add).unwrap().created[0]);
+    let (part, p, _) = h.document().resolve_part(&target).unwrap();
+    let body = p.bodies[0].id;
+    let chamfer = |bodies: Vec<Id>, size: f64, picks: Vec<DVec3>| Operation::Blend {
+        target: target.clone(),
+        bodies,
+        blend: Blend::Chamfer,
+        size,
+        picks,
+        scope: Scope::All,
+    };
+    // A vertical edge and a top one chamfered 20, then the top front edge 5 over them.
+    let c1 = h.apply(chamfer(vec![body], 20.0, vec![DVec3::new(0.0, 0.0, 50.0), DVec3::new(50.0, 100.0, 100.0)])).unwrap().bodies[0];
+    let c2 = h.apply(chamfer(vec![c1], 5.0, vec![DVec3::new(60.0, 0.0, 100.0)])).unwrap().bodies[0];
+    let both = volume(h.document(), part);
+    // The first one's top edge let go, from inside the second: the second chamfers what the
+    // first now makes (its edges found by the picks, not by names), not its leaves.
+    let set = Operation::SetBlend {
+        target: target.clone().in_composition(vec![c2]),
+        body: c1,
+        blend: Blend::Chamfer,
+        size: 20.0,
+        picks: vec![DVec3::new(0.0, 0.0, 50.0)],
+        scope: Scope::All,
+    };
+    h.apply(set).unwrap();
+    let p = h.document().part(part).unwrap();
+    assert_eq!(p.refusal_of(c1), None);
+    assert_eq!(p.refusal_of(c2), None);
+    // The vertical chamfer kept, the top one given back: 20 × 20 / 2 × 100 more, less the
+    // corner the two shared.
+    let one = volume(h.document(), part);
+    let top = 20.0 * 20.0 / 2.0 * 100.0;
+    assert!(one > both + top - 20.0 * 20.0 * 20.0, "{both} → {one}");
+    assert!(one < 1e6 - 20.0 * 20.0 / 2.0 * 100.0, "{one}: the vertical chamfer is gone");
+    // Cube, one chamfer of 20 and one of 5: 8 faces.
+    assert_eq!(p.shape().record().faces.len(), 8);
+}

@@ -151,6 +151,10 @@ fn group(k: &mut Kernel, children: &[TreeBody], path: &[u64], cx: &mut Session) 
             TreeNode::Mapped { solid, faces } => tagged(k, cx.inputs[*solid as usize], &here, &InputNames::Map(faces.clone()), call)?,
             // The node's children's result already: named from the node, not from a child.
             TreeNode::Base { solid, faces } => tagged(k, cx.inputs[*solid as usize], path, &InputNames::Map(faces.clone()), call)?,
+            // Resolved when the job runs (`names::resolve_earlier`): never here.
+            TreeNode::Earlier { .. } => {
+                return Err(Error::Convert { call: call.into(), message: "an earlier task's result left unnamed".into() });
+            }
             TreeNode::Group { children, op } => {
                 let inner = group(k, children, &here, cx)?;
                 let inner = match (inner, op) {

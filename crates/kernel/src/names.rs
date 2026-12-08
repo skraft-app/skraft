@@ -167,6 +167,11 @@ pub enum TreeNode {
     /// `faces`, relative to the node): what the bodies after it join or cut, as the first
     /// positive. Its body's id and placement are not used: it is the node's, not a child's.
     Base { solid: u32, faces: FaceMap },
+    /// A group or a node an earlier task of the same job computes (`solid` an [`crate::EARLIER`]
+    /// input): named by the face map that task gives, filled in when the job runs
+    /// ([`resolve_earlier`]), then as [`TreeNode::Mapped`]. A node edited and the node above it,
+    /// in one operation, the one above starting from what the other made.
+    Earlier { solid: u32 },
 }
 
 /// The names of a solid's faces, by record face index: each face's tags (several where faces
@@ -251,8 +256,29 @@ pub enum NodeRefusal {
 pub fn map_leaves(bodies: &mut [TreeBody], f: &mut dyn FnMut(u32) -> u32) {
     for b in bodies {
         match &mut b.node {
-            TreeNode::Leaf { solid, .. } | TreeNode::Mapped { solid, .. } | TreeNode::Base { solid, .. } => *solid = f(*solid),
+            TreeNode::Leaf { solid, .. } | TreeNode::Mapped { solid, .. } | TreeNode::Base { solid, .. } | TreeNode::Earlier { solid } => {
+                *solid = f(*solid)
+            }
             TreeNode::Group { children, .. } => map_leaves(children, f),
+        }
+    }
+}
+
+/// Each [`TreeNode::Earlier`] of `bodies`, at any depth, made the [`TreeNode::Mapped`] of its
+/// solid, named by `faces` of it — or, the task giving none (a node emptied), a free shape's
+/// leaf, its faces named by their record index.
+pub fn resolve_earlier(bodies: &mut [TreeBody], faces: &mut dyn FnMut(u32) -> Option<FaceMap>) {
+    for b in bodies {
+        match &mut b.node {
+            TreeNode::Earlier { solid } => {
+                let solid = *solid;
+                b.node = match faces(solid) {
+                    Some(faces) => TreeNode::Mapped { solid, faces },
+                    None => TreeNode::Leaf { solid, recipe: None },
+                };
+            }
+            TreeNode::Group { children, .. } => resolve_earlier(children, faces),
+            _ => {}
         }
     }
 }

@@ -768,7 +768,8 @@ impl Operation {
             Operation::SetProfile { .. } => t!("operation.set_profile"),
             Operation::Blend { blend: Blend::Round, .. } => t!("operation.round"),
             Operation::Blend { blend: Blend::Chamfer, .. } => t!("operation.chamfer"),
-            Operation::SetBlend { .. } => t!("operation.set_blend"),
+            Operation::SetBlend { blend: Blend::Round, .. } => t!("operation.set_round"),
+            Operation::SetBlend { blend: Blend::Chamfer, .. } => t!("operation.set_chamfer"),
             Operation::At { op, .. } => op.label(),
             Operation::Batch(ops) => ops.first().map_or_else(|| t!("operation.batch"), |op| op.label()),
         }
