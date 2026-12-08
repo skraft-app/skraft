@@ -2201,8 +2201,6 @@ default_name:
   material: "Matériau %{number}"
   covering: "Revêtement %{number}"
   finish: "Finition %{number}"
-  # A file name proposed when saving, without its extension.
-  file: "modele"
   # An imported SketchUp definition holding both faces and components: its faces make
   # this part, placed in the module that takes the definition's name.
   loose_faces: "%{name} (faces)"

@@ -2012,7 +2012,6 @@ default_name:
   material: "Material %{number}"
   covering: "Covering %{number}"
   finish: "Finish %{number}"
-  file: "model"
   loose_faces: "%{name} (faces)"
   step_color: "Color %{hex}"
 
