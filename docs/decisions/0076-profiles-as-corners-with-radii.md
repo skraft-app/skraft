@@ -1,7 +1,8 @@
 # A profile is drawn and edited as corners with radii
 
-- Status: accepted (2026-12-07)
-- Design: [Prism tool and profiled blanks](../tools/prism.md) (to update when built)
+- Status: accepted (2026-12-07; built, but for the sagitta's suffix `f` and touch's held
+  button, put off)
+- Design: [Prism tool and profiled blanks](../tools/prism.md)
 - Amends [0019](0019-profile-edits-keep-shape-without-solver.md) (chains of tangent arcs kept,
   a corner moving alone by default, no « Libre » toggle)
 - Amended 2026-12-08: a fillet next to a bent side is made (point 5)

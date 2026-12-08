@@ -10,7 +10,7 @@
 //!   side the plane's (bold in the held line's when locked). The plane follows OCL's: through the first corner as the box's
 //!   second corner sets it (a second corner straight off it, along its normal, kept: the
 //!   plane through that side the eye faces, as an upright edge's), then through the first two and the cursor's point, set from three
-//!   corners on (or from the first arc). From three corners, the cursor snaps to a placed corner
+//!   corners on. From three corners, the cursor snaps to a placed corner
 //!   near it, and a click there closes the outline (as a double-click, or Enter); from two, it
 //!   snaps to the foot of a placed corner on the line it draws (OCL's alignment).
 //!   The placed corners are the inference's own points: their axes inferred, a locked line too.
@@ -39,7 +39,7 @@
 //! anywhere: on a face, an edge; over nothing, on the horizontal plane through the axis's
 //! start — the plane through the axis facing the eye when that one is seen edge on); a
 //! first point on the axis leaves it free, each point then inferred as the first one and the
-//! plane through the axis and the cursor's, until a corner (or an arc) off the axis sets it —
+//! plane through the axis and the cursor's, until a corner off the axis sets it —
 //! locked from then on, on one side of the axis; closed by hand, it is turned a whole turn about the axis at once (no
 //! height). Before the first point, its radius from the axis is drawn dashed and measured,
 //! with the circle it turns along, faint. Its mirror across the axis is drawn dashed meanwhile. A profile across the axis is

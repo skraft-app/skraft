@@ -5,9 +5,9 @@ code: [crates/tools/src/tools/shapes/prism.rs, crates/tools/src/tools/profile.rs
 
 # Prism tool and profiled blanks
 
-The « Prisme » tool draws a closed outline of lines and arcs and pulls it into a
-prism, after OpenCutList's `SmartDrawPolygonActionHandler` (`tool/smart_draw_tool.rb`). The
-outline is kept as the profile of the body it makes, and edited later in the open part by the
+The « Prisme » tool draws a closed outline and pulls it into a prism, after OpenCutList's
+`SmartDrawPolygonActionHandler` (`tool/smart_draw_tool.rb`): it places the corners of a polygon,
+lines only, its corners rounded and its sides bent by grips as it is drawn. The outline is kept as the profile of the body it makes, and edited later in the open part by the
 Profile tool, which keeps the outline's shape (directions, fillets, tangencies) without a
 constraint solver.
 
@@ -39,10 +39,11 @@ profile that crosses itself before the kernel does.
 
 ## Arcs
 
-Each corner is `Corner { p, bulge, fillet }`, as DXF's LWPOLYLINE (OCL's DXF export): `bulge` =
+Each corner is `Corner { p, bulge, fillet, id }`, as DXF's LWPOLYLINE (OCL's DXF export): `bulge` =
 tan(sweep / 4) curves the side from that corner to the next one, 0 straight, positive turning
 counter-clockwise; `fillet` is a radius on a sharp corner ([Fillets are
-radii](#fillets-are-radii)). The ends are shared, so the outline cannot open.
+radii](#fillets-are-radii)); `id` names the side leaving it ([Sides have ids](#sides-have-ids)).
+The ends are shared, so the outline cannot open.
 `kernel::profile` works on these outlines: area, clean-up, simplicity (lines and arcs crossing),
 the box, the offset (an arc offset is the concentric arc, as SolidCraft's; an arc the offset
 turns over or shrinks to nothing is taken out as a line would be), the fillets, and points along
@@ -70,7 +71,7 @@ height.
   The plane, as OCL: with one corner, the cuboid's second-corner rules (an axis plane through
   the first corner the point lies in, an edge or a guide and the first corner, a face the
   first corner lies on, else the upright plane through both); with two, the plane through
-  them and the cursor's point; from three on (or from the first arc) it is set, and the
+  them and the cursor's point; from three on it is set, and the
   cursor's point is brought onto it. A plane locked at the first point overrides all of this.
   The placed corners are the inference's own points ([Inferences](inferences.md), `tool_points`):
   their axes are inferred from the start, so the cursor aligns on a corner along an axis (a
@@ -89,8 +90,8 @@ height.
 - **Guides**: Shift tapped adds a guide from the last corner (the first, reversed) towards the
   cursor: a real guide of the context ([Tape measure and guides](tape-measure.md), its own undo step), where OCL draws a
   construction line it erases when leaving the step.
-- **Esc** drops an arc under way, else takes away the last corner placed (in the order placed,
-  OCL's stack); with none left, back to the first point. From the height, back to the points,
+- **Esc** gives a grip held back, else takes away the last corner placed (in the order placed,
+  OCL's stack), its radius with it; with none left, back to the first point. From the height, back to the points,
   all kept.
 - **Typed**: a length along the cursor's direction from the last corner (first, reversed), or
   a point (`[x;y;z]`, `<dx;dy;dz>`), brought onto the plane once it is set.
@@ -111,27 +112,34 @@ height.
   triangle). Refused, said in a toast, the height step kept: nothing left (inward past
   the middle), or an outline that would cross itself (an outward offset closing a notch, an
   inward one pinching a neck: one outline cannot be two pieces).
-- **Sides**: the choice « Tracé » in the bar — Ligne, Arc tangent, Arc 2 points —
-  turned by Tab, not saved (each outline starts with lines, as SolidCraft's chains); the
-  cursor carries a word for an arc mode (the inference's tip). Fusion's gesture draws
-  one tangent arc, in lines or tangent arcs: press on the last corner (within 8 px, a side
-  ending there) and drag, the arc following the cursor; the release places its end (not
-  within 20 px of the press: nothing then), and the mode comes back. Esc during the drag
-  drops the arc only. *Why:* SolidCraft's switch (leave the last corner, come back and rest
-  there) was tried first: nothing told it, and it went off when the cursor lingered by the
-  corner. The side closing the outline follows the mode.
-  - *Arc tangent*: from the last corner (the first, reversed), tangent to the side ending
-    there, to the cursor's point; with no side yet, a line. Its end straight behind is
-    refused. Typed: the radius, the cursor keeping the side the arc turns to.
-  - *Arc 2 points* (SketchUp's): a click sets the end, a second one the bulge (the arc
-    through the cursor's point); the bulge snaps to the half circle within 10 px. Typed: the
-    end as a line's, then the bulge's height (sagitta). Esc drops the arc under way.
+- **Sides**: lines only, as OCL's: a click places a corner, always. Arcs are not drawn, they
+  are made by the grips of the part already placed, the Profile tool's ([Editing the
+  profile](#editing-the-profile), [A profile is drawn and edited as corners with
+  radii](../decisions/0076-profiles-as-corners-with-radii.md)), live once the plane is set:
+  - a **round** inside each corner between two placed sides sets its fillet's radius (the arc
+    through the cursor's point on the bisector; back within 10 px of the corner, sharp again);
+  - a **diamond** in each placed side's middle bends it (the arc through the cursor), snapping
+    to the chord (straight again) and to the half circle within 10 px.
+
+  A grip shows when it is set (its fillet or its bend made), or near the cursor (40 px). Taken
+  by a click (dropped by another) or a drag, it takes the measurements box while held: a
+  round's radius (« Congé »); a diamond's sagitta (« Flèche », a straight side bent outwards,
+  negative the other way) or its radius with `r` (`40r`, the shorter arc; under half the
+  chord, refused, said). Esc gives the gesture back. The outline made is previewed while a
+  grip is held. So that a grip never takes a click meant for a corner: a placed corner the
+  outline could close on wins, a grip not set yet is taken within 6 px only (a set one 10), and
+  the grips show on sides at least 60 px long on screen (a small outline: zoom in). *Why:* the
+  modes « Ligne », « Arc tangent », « Arc 2 points » (Tab) and Fusion's drag from the last
+  corner, built first, were two ways to one tangent arc and an arc blind to tangency; a corner
+  rounded is tangent by construction, and the grips are the ones the outline is edited with
+  afterwards.
 - **Fillet**: the « Congé » length option (saved for the tool, `5r` at any step, as
-  the offset's `5x`) rounds every corner between two straight sides at creation, after the
-  offset — the radius is the made part's. A corner whose sides are too short for it is
-  rounded less ([Fillets are radii](#fillets-are-radii)). Previewed with the offset's outline.
-  Recorded as radii on the sharp corners (`profile::with_fillets`, [Fillets are
-  radii](#fillets-are-radii)).
+  the offset's `5x`) rounds every corner at creation (not where the sides run on tangent),
+  after the offset — the radius is the made part's. A corner rounded by its own grip keeps its
+  own radius. A corner whose sides are too short for it is rounded less ([Fillets are
+  radii](#fillets-are-radii)). Previewed with the offset's outline. Recorded as radii on the
+  sharp corners (`profile::with_fillets`, [Fillets are radii](#fillets-are-radii)), carried by
+  the offset (each corner made keeps the radius and id of the one its side leaves).
 - **Whole face**: Shift with the copy modifier held takes a face's outer outline with its arcs
   too (a face with edges neither straight nor arcs — an ellipse, a free curve — is refused,
   said).
@@ -215,12 +223,12 @@ another edge when a corner is inserted.
 
 ### Fillets are radii
 
-`Corner { p, bulge, fillet }` — `fillet`, a radius on a sharp corner between two straight sides
+`Corner { p, bulge, fillet }` — `fillet`, a radius on a sharp corner, its sides straight or bent
 (0: sharp); the outline stores the sharp corner, the arc is computed wherever the outline is used
 (the body built, its box, the display; `profile::rounded`), so it follows every edit
-and stays tangent. The Prism's « Congé » option records radii instead of arcs. An arc tangent at
-both ends, under a half turn, however it was drawn (an arc tangent closed tangent, a face taken
-whole), is a fillet: recognised when the profile is recorded (`profile::recognized`), it becomes
+and stays tangent. The Prism's « Congé » option and its round grips record radii, not arcs. An
+arc tangent at both ends, under a half turn, however it was made (a face taken whole, an older
+file), is a fillet: recognised when the profile is recorded (`profile::recognized`), it becomes
 its radius on the sharp corner where its end tangents meet. Its neighbours may be straight sides
 or other such arcs: a chain of tangent arcs (an S, an ogee) becomes a zigzag of corners with
 radii, the control side between two of them their common tangent. An arc tangent to nothing or
@@ -230,6 +238,15 @@ each corner taking the smaller factor of its two sides (`profile::fillet_cuts`, 
 outline's order); a side used up entirely leaves the two fillets meeting, tangent — an ogee is
 two fillets of opposite turns on a zigzag. The radius stored stays the one asked for and comes
 back when there is room again (`profile::fillet_effective`, the radius made).
+
+Next to a bent side, the fillet is tangent to its arc: its centre is where the sides' carriers
+moved by the radius towards the turn meet (a line along its normal, an arc made the concentric
+one; the meeting nearest the corner), it touches each side at the foot of that centre, and the
+bent side keeps its circle, shortened there (`profile::fillet_cut`). Closed forms, no solver.
+Inside an arc smaller than it, a radius takes the largest fillet that exists. The room is
+counted in shares of each side (of its length, of an arc's sweep); next to an arc a share no
+longer goes with the radius, so the radius that fits is found by halving. A fillet tangent to
+a free arc is not recognised yet: a face taken whole keeps it as two arcs.
 
 Decision record: [A profile is drawn and edited as corners with radii](../decisions/0076-profiles-as-corners-with-radii.md)
 
@@ -247,7 +264,7 @@ Without the modifier, a corner moves alone, its sides pivoting. Built by
 
 ### Tangencies kept by rules
 
-Read on the outline as it was when the grip was taken, no solver; free moves too
+Read on the outline as it was when the grip was taken, no solver; a corner moved alone too
 (`kernel::profile::rearced`):
 
 - a fillet ([Fillets are radii](#fillets-are-radii));
@@ -262,14 +279,16 @@ Read on the outline as it was when the grip was taken, no solver; free moves too
 
 ### Fillet grip
 
-Hovering a sharp corner between two straight sides shows a small grip on its bisector, 18 px
+Hovering a sharp corner (its sides straight or bent; not where they run on tangent) shows a small grip on its bisector, 18 px
 inside; dragging it rounds the corner, the arc through the cursor's point on the bisector (typed:
 the radius). On a fillet, the grip sits at the arc's middle, always shown; brought back onto the
 corner (10 px) it makes it sharp again, as Delete over it does. Dragged or typed too big for the
 sides, the radius asked is kept and the fillet made smaller ([Fillets are
 radii](#fillets-are-radii)): its grip at the arc made, in the pick colour, its radius drawn there
 in it while taken, the measurements box showing the one asked (`profile::{fillet_middle,
-fillet_through, fillet_effective}`). On a corner next to a bent side it is refused, said.
+fillet_through, fillet_effective}`; next to a bent side the radius through the cursor is found
+by halving). The pieces of the sides it cuts off run on to the sharp corner, dashed
+(`profile::fillet_stubs`). Where no fillet can round the corner, it is refused, said.
 Shift held takes the last radius set, a double-click on the grip sets it — the last of any
 profile of the document, kept for its session, so that a fillet goes from one part to another
 (`Command::RememberFillet`, as the box's last height).

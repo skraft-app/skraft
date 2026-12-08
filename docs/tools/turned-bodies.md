@@ -39,14 +39,14 @@ a separate tool for the user, the Prism's code in a turning mode (`PrismTool::tu
 - **The axis** first, two points, inferred as a line's (a typed length for the second); only its
   origin is marked and no length is shown: only its way matters. It is drawn as an endless guide
   line in its axis colour.
-- **The half profile** then, drawn point by point as the Prism's outline (its arcs, fillets,
-  typed lengths and inferences — the axis among them, as a guide line, its origin as an
+- **The half profile** then, drawn point by point as the Prism's outline (its lines, its corners
+  rounded and sides bent by grips, typed lengths and inferences — the axis among them, as a guide line, its origin as an
   endpoint, through `Tool::infer_line`), on one side of the axis, in the plane through the axis
   and the profile's first point. The plane is decided by that click: a point inferred on a face
   or an edge; over nothing, taken on the horizontal plane through the axis's start, that plane
   seen edge on giving the plane through the axis facing the eye. A first point on the axis
   decides nothing: the plane follows the cursor (through the axis and its point, inferred as the
-  first one's) as long as every corner placed lies on the axis, the first corner or arc off it
+  first one's) as long as every corner placed lies on the axis, the first corner off it
   deciding it (Esc back to corners all on the axis frees it again); locked for the rest of the
   outline.
 - **Previews**: before the first point, its radius from the axis dashed with its length, and the
@@ -61,7 +61,7 @@ a separate tool for the user, the Prism's code in a turning mode (`PrismTool::tu
   body's axes (its Z along the axis, its origin on the axis at the profile's lowest height,
   `Primitive::at_origin`); in an open part it is a body of it ([Bodies](../model/bodies.md),
   positive or negative as the drawing tools'), placed in the part's axes.
-- **Options**: the fillet, the trace (« Tracé »), reversed; no offset.
+- **Options**: the fillet, reversed; no offset.
 
 ## Editing the half profile
 
