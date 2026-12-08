@@ -8,6 +8,9 @@ lit. Cette page explique comment le brancher, une fois pour toutes.
 
 - **Skraft installé** sur l'ordinateur, sous macOS, Windows ou Linux
   ([Installer Skraft](install.md)). La version web ne peut pas servir à un assistant.
+- **Sous macOS, Skraft ouvert une première fois** et autorisé ("Ouvrir quand même", voir
+  [Installer Skraft](install.md)) : tant que macOS ne l'a pas autorisé, il arrête Skraft
+  lancé par l'assistant, sans message.
 - **Un assistant qui sait utiliser des serveurs MCP** : Claude Desktop, Claude Code, ou un
   autre qui le dit dans sa documentation.
 
