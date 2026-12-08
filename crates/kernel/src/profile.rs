@@ -514,9 +514,12 @@ struct Moved {
     side: Side,
     from: DVec2,
     to: DVec2,
+    /// The corner of the original the side leaves: its radius and id go to the corner made.
+    src: Corner,
 }
 
-/// The simple outline `p` offset by `d` (positive: outward), its corners sharp, as SolidCraft's
+/// The simple outline `p` offset by `d` (positive: outward), each corner keeping the radius and
+/// id of the one its side leaves (the radius as it is: a fillet is applied after), as SolidCraft's
 /// sketch offset (`crates/sketch/src/offset.rs`): each line moved along its outward normal, each
 /// arc made the concentric one, the corners where neighbouring sides meet (the nearest
 /// crossing to where their ends went). A side the offset turns over (inward, a short side between
@@ -535,12 +538,12 @@ pub fn offset(p: &[Corner], d: f64) -> Result<Vec<Corner>, OffsetError> {
     }
     // Outward is on the right of a counter-clockwise outline.
     let mut moved: Vec<Moved> = Vec::with_capacity(p.len());
-    for s in sides(&p) {
+    for (s, &src) in sides(&p).into_iter().zip(&p) {
         match s {
             Side::Line { a, b } => {
                 let u = (b - a).normalize();
                 let n = DVec2::new(u.y, -u.x) * d;
-                moved.push(Moved { side: Side::Line { a: a + n, b: b + n }, from: a + n, to: b + n });
+                moved.push(Moved { side: Side::Line { a: a + n, b: b + n }, from: a + n, to: b + n, src });
             }
             Side::Arc { a, b, c, r, start, sweep } => {
                 // Turning left (counter-clockwise), its centre is inside: outward grows it.
@@ -549,7 +552,7 @@ pub fn offset(p: &[Corner], d: f64) -> Result<Vec<Corner>, OffsetError> {
                     continue;
                 }
                 let (from, to) = (c + (a - c).normalize() * r2, c + (b - c).normalize() * r2);
-                moved.push(Moved { side: Side::Arc { a: from, b: to, c, r: r2, start, sweep }, from, to });
+                moved.push(Moved { side: Side::Arc { a: from, b: to, c, r: r2, start, sweep }, from, to, src });
             }
         }
     }
@@ -597,11 +600,11 @@ pub fn offset(p: &[Corner], d: f64) -> Result<Vec<Corner>, OffsetError> {
             None => {
                 let out: Vec<Corner> = (0..m)
                     .map(|i| match moved[i].side {
-                        Side::Line { .. } => Corner::new(corners[i]),
+                        Side::Line { .. } => Corner { p: corners[i], bulge: 0.0, ..moved[i].src },
                         Side::Arc { c, sweep, .. } => {
                             let turned =
                                 (((corners[(i + 1) % m] - c).to_angle() - (corners[i] - c).to_angle()) * sweep.signum()).rem_euclid(TAU);
-                            Corner::arc(corners[i], bulge_of(turned * sweep.signum()))
+                            Corner { p: corners[i], bulge: bulge_of(turned * sweep.signum()), ..moved[i].src }
                         }
                     })
                     .collect();
@@ -1044,6 +1047,20 @@ mod tests {
         // A corner between an arc and a line stays.
         let tomb = [Corner::new(v(0.0, 0.0)), Corner::new(v(10.0, 0.0)), Corner::arc(v(10.0, 10.0), 1.0), Corner::new(v(0.0, 10.0))];
         assert_eq!(cleaned(&tomb).len(), 4);
+    }
+
+    #[test]
+    fn offset_keeps_each_corner_s_radius_and_id() {
+        let mut p = poly(&[(0.0, 0.0), (20.0, 0.0), (20.0, 10.0), (0.0, 10.0)]);
+        settle_ids(&mut p);
+        p[2].fillet = 3.0;
+        for d in [2.0, -2.0] {
+            let o = offset(&p, d).unwrap();
+            assert_eq!(o.len(), 4);
+            let far = o.iter().max_by(|a, b| (a.p.x + a.p.y).total_cmp(&(b.p.x + b.p.y))).unwrap();
+            assert_eq!((far.fillet, far.id), (3.0, p[2].id), "{o:?}");
+            assert_eq!(o.iter().filter(|c| c.fillet > 0.0).count(), 1);
+        }
     }
 
     #[test]
