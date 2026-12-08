@@ -238,6 +238,8 @@ pub struct Editor {
     last_height: Option<f64>,
     /// The radius of the last fillet set in a profile: the next can take it again.
     last_fillet: Option<f64>,
+    /// The bend of the last side bent in a profile: the next can take it again.
+    last_bend: Option<tools::Bend>,
     /// « Capturer »'s free frame as last pulled (half size, points).
     capture_free: Option<DVec2>,
     /// Points tracked (docs/tools/inferences.md, step 3): hovered [`TRACK_AFTER`] seconds; the latest
@@ -384,6 +386,7 @@ impl Editor {
             shift_lock: None,
             last_height: None,
             last_fillet: None,
+            last_bend: None,
             capture_free: None,
             tracked: Vec::new(),
             dwell: None,
@@ -893,6 +896,7 @@ impl Editor {
             held: self.tool_held(),
             last_height: self.last_height,
             last_fillet: self.last_fillet,
+            last_bend: self.last_bend,
             capture_free: self.capture_free,
             shift_lock: self.shift_lock,
             tracked: &self.tracked,
@@ -1762,6 +1766,7 @@ impl Editor {
             Command::SetOption { key, value } => self.set_tool_option(key, value),
             Command::RememberHeight(h) => self.last_height = Some(h),
             Command::RememberFillet(r) => self.last_fillet = Some(r),
+            Command::RememberBend(b) => self.last_bend = Some(b),
             Command::RememberCaptureFrame(half) => self.capture_free = Some(half),
             Command::Enter(id) => self.enter(id),
             Command::NodeMenu(id, px) => self.open_node_menu(id, px),

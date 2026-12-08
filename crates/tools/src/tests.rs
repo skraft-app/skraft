@@ -5208,6 +5208,48 @@ fn profile_fillet_takes_the_last_radius_from_any_part() {
 }
 
 #[test]
+fn profile_diamond_takes_the_last_bend() {
+    use skraft_model::kernel::profile::Side;
+    let (mut e, id) = board_profile_editor();
+    // The side whose ends are `a` and `b` (axes), as it is.
+    let side = |e: &Editor, a: DVec2, b: DVec2| {
+        let p = blank_profile(e, id).profile;
+        let n = p.len();
+        let i = (0..n).find(|&i| p[i].p.distance(a) < 1e-6 && p[(i + 1) % n].p.distance(b) < 1e-6).expect("the side");
+        Side::new(p[i].p, p[(i + 1) % n].p, p[i].bulge)
+    };
+    let sagitta = |s: &Side| s.at(0.5).distance((s.a() + s.b()) / 2.0);
+    // A straight side's diamond, shown by hovering the side, double-clicked.
+    let double = |e: &mut Editor, along: DVec3, middle: DVec3| {
+        e.input(ToolInput::Hover { px: px(e, along) });
+        click(e, middle);
+        e.input(ToolInput::DoubleClick { px: px(e, middle), mods: Modifiers::default() });
+    };
+    let (bottom, top) = ((DVec2::new(0.0, 0.0), DVec2::new(600.0, 0.0)), (DVec2::new(600.0, 300.0), DVec2::new(0.0, 300.0)));
+    // No bend set yet: a double-click bends nothing.
+    double(&mut e, DVec3::new(150.0, 0.0, 0.0), DVec3::new(300.0, 0.0, 0.0));
+    key(&mut e, Key::Escape);
+    assert!(blank_profile(&e, id).profile.iter().all(|c| c.bulge == 0.0));
+    // 50 typed on the bottom side, then a double-click on the top one's diamond: 50 outwards.
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(150.0, 0.0, 0.0)) });
+    click(&mut e, DVec3::new(300.0, 0.0, 0.0));
+    e.input(ToolInput::Vcb("50".into()));
+    double(&mut e, DVec3::new(150.0, 300.0, 0.0), DVec3::new(300.0, 300.0, 0.0));
+    let s = side(&e, top.0, top.1);
+    assert!((sagitta(&s) - 50.0).abs() < 1e-6 && s.at(0.5).y > 300.0, "{s:?}");
+    // By the radius (the copy modifier tapped), inwards on the right side: the left one
+    // double-clicked takes that radius, inwards too.
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(600.0, 75.0, 0.0)) });
+    click(&mut e, DVec3::new(600.0, 150.0, 0.0));
+    key(&mut e, Key::Copy);
+    e.input(ToolInput::Vcb("-400".into()));
+    double(&mut e, DVec3::new(0.0, 75.0, 0.0), DVec3::new(0.0, 150.0, 0.0));
+    let s = side(&e, top.1, bottom.0);
+    let Side::Arc { r, .. } = s else { panic!("{s:?}") };
+    assert!((r - 400.0).abs() < 1e-6 && s.at(0.5).x > 0.0, "{s:?}");
+}
+
+#[test]
 fn profile_shows_where_it_lies_whatever_the_view() {
     let (e, _) = board_profile_editor();
     // No cursor yet: seen from above too, on the bottom cap (z = 0), where the profile lies.

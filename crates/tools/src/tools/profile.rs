@@ -33,6 +33,8 @@
 //!   copy modifier tapped turns the measure between the two (kept for the next diamonds).
 //!   Typed: its height (sagitta), outwards for a straight side, negative the other way, or its
 //!   radius `40r`; the radius measured, the radius without `r` (the shorter arc).
+//!   A double-click takes the last bend set (in any profile of the document) by the measure
+//!   shown, sagitta or radius, on the side it was (outwards or in).
 //! - Delete over a corner takes it away.
 //!
 //! An outline that would cross itself is refused, said in the status bar.
@@ -48,7 +50,7 @@ use skraft_i18n::t;
 use skraft_model::kernel::profile::{self, Corner, Side};
 use skraft_model::{BodyProfile, EntityPath, Id, Operation};
 
-use super::{Command, Cx, INK, Key, MAGENTA, PICK, PointShape, Preview, Tool, ToolInput, ToolKind, WHITE, copy_key};
+use super::{Bend, Command, Cx, INK, Key, MAGENTA, PICK, PointShape, Preview, Tool, ToolInput, ToolKind, WHITE, copy_key};
 use crate::draw::{Drawer, Drawing, Pen};
 use crate::infer::Inference;
 use crate::vcb::{PointRef, Vcb, VcbKind, VcbValue};
@@ -233,6 +235,29 @@ fn bent(base: &BodyProfile, now: &BodyProfile, i: usize, h: f64) -> BodyProfile 
     let mut b = base.clone();
     b.profile[i].bulge = profile::bulge_through(a, (a + c) / 2.0 + left * h.abs() * side, c);
     b
+}
+
+/// The bend of the side `i` of `b`, if it is bent.
+fn bend_of(b: &BodyProfile, i: usize) -> Option<Bend> {
+    let n = b.profile.len();
+    let Side::Arc { a, b: c, r, .. } = Side::new(b.profile[i].p, b.profile[(i + 1) % n].p, b.profile[i].bulge) else { return None };
+    let s = Side::new(a, c, b.profile[i].bulge);
+    let out = if profile::signed_area2(&b.profile) > 0.0 { 1.0 } else { -1.0 };
+    let sagitta = s.at(0.5).distance((a + c) / 2.0) * b.profile[i].bulge.signum() * out;
+    Some(Bend { sagitta, radius: r })
+}
+
+/// `base` with its side `i` bent to the radius `r` (the shorter arc on the chord), the sagitta
+/// `h`'s sign telling the side as [`bent`] does with `now`; under half the chord, why not
+/// (said).
+fn bent_by_radius(cx: &Cx<'_>, base: &BodyProfile, now: &BodyProfile, i: usize, r: f64, h: f64) -> Result<BodyProfile, String> {
+    let n = base.profile.len();
+    let l = base.profile[i].p.distance(base.profile[(i + 1) % n].p);
+    if r < l / 2.0 - MIN {
+        return Err(t!("tool.profile.say.radius_too_small", min = crate::vcb::format(l / 2.0, cx.units())));
+    }
+    let h = (r - (r * r - l * l / 4.0).max(0.0).sqrt()).copysign(h);
+    Ok(bent(base, now, i, h))
 }
 
 /// The profile without its corner `i`, the side before it running on straight to the next one.
@@ -508,6 +533,16 @@ impl ProfileTool {
         vec![Command::Apply(Operation::SetProfile { target, body, profile: now, scope: cx.part_scope })]
     }
 
+    /// The side `i` bent as in `now` (from its diamond): the operation, its bend remembered.
+    fn set_bend(&mut self, cx: &Cx<'_>, now: BodyProfile, i: usize) -> Vec<Command> {
+        let bend = bend_of(&now, i);
+        let mut out = self.apply(cx, now);
+        if let (Some(b), Some(Command::Apply(_))) = (bend, out.first()) {
+            out.push(Command::RememberBend(b));
+        }
+        out
+    }
+
     /// The fillet of the corner `i` of `base` set to `r` (0: sharp), remembered when it rounds;
     /// too big for its sides, kept and made smaller; on a corner no fillet rounds, refused and
     /// said.
@@ -578,6 +613,9 @@ impl ProfileTool {
                     if let Grip::Fillet(i) = grip {
                         return self.set_fillet(cx, &base, i, now.profile[i].fillet);
                     }
+                    if let Grip::Bulge(i) = grip {
+                        return self.set_bend(cx, now, i);
+                    }
                     return self.apply(cx, now);
                 }
             }
@@ -596,6 +634,23 @@ impl ProfileTool {
                     return self.set_fillet(cx, &base, i, last);
                 }
             }
+            // A double-click on a diamond: the last bend set again, by the measure shown (sagitta
+            // or radius), on the side it was (outwards or in).
+            (ToolInput::DoubleClick { .. }, State::Moving { grip: Grip::Bulge(i), base, .. }) => {
+                if let Some(last) = cx.last_bend {
+                    let mut straight = base.clone();
+                    straight.profile[i].bulge = 0.0;
+                    let now = if self.by_radius {
+                        match bent_by_radius(cx, &base, &straight, i, last.radius, last.sagitta) {
+                            Ok(now) => now,
+                            Err(why) => return vec![super::refuse(why)],
+                        }
+                    } else {
+                        bent(&base, &straight, i, last.sagitta)
+                    };
+                    return self.set_bend(cx, now, i);
+                }
+            }
             // The copy modifier tapped on a diamond: its measure turned, sagitta or radius.
             (ToolInput::Key { key: Key::Copy, .. }, State::Moving { grip: Grip::Bulge(_), .. }) => self.by_radius = !self.by_radius,
             (ToolInput::Key { key: Key::Delete, .. }, State::Over(Grip::Corner(i))) => return self.apply(cx, removed(&b, i)),
@@ -608,7 +663,6 @@ impl ProfileTool {
                 return self.set_fillet(cx, &base, i, v[0].abs());
             }
             (ToolInput::Value(v), State::Moving { grip, from, base, now, .. }) => {
-                let n = base.profile.len();
                 let typed = match (grip, v) {
                     // A distance along the move made so far.
                     (Grip::Corner(_) | Grip::Side(_), VcbValue::Lengths(v)) => {
@@ -623,19 +677,17 @@ impl ProfileTool {
                     (Grip::Bulge(i), VcbValue::Lengths(v)) if !self.by_radius => Some(bent(&base, &now, i, v[0])),
                     // A radius: the shorter arc of it on the chord, none under half the chord.
                     (Grip::Bulge(i), VcbValue::Lengths(lengths) | VcbValue::Suffixed { suffix: 'r', lengths }) => {
-                        let (r, l) = (lengths[0].abs(), base.profile[i].p.distance(base.profile[(i + 1) % n].p));
-                        if r < l / 2.0 - MIN {
-                            return vec![super::refuse(t!(
-                                "tool.profile.say.radius_too_small",
-                                min = crate::vcb::format(l / 2.0, cx.units())
-                            ))];
+                        match bent_by_radius(cx, &base, &now, i, lengths[0].abs(), lengths[0]) {
+                            Ok(now) => Some(now),
+                            Err(why) => return vec![super::refuse(why)],
                         }
-                        let h = r - (r * r - l * l / 4.0).max(0.0).sqrt();
-                        Some(bent(&base, &now, i, h.copysign(lengths[0])))
                     }
                     _ => None,
                 };
                 if let Some(now) = typed {
+                    if let Grip::Bulge(i) = grip {
+                        return self.set_bend(cx, now, i);
+                    }
                     return self.apply(cx, now);
                 }
             }

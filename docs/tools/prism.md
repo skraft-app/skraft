@@ -201,7 +201,10 @@ radii](../decisions/0076-profiles-as-corners-with-radii.md)):
   radius followed by `r` (`40r`: the shorter arc of it on the chord; under half the chord,
   refused, said), a suffix of the box's value (`Vcb::suffixed`), not an option's. Its measure
   is drawn dashed, and the copy modifier tapped turns it between the sagitta and the radius
-  (typed then without `r`), as the Prism's diamond;
+  (typed then without `r`), as the Prism's diamond. A double-click on it takes the last bend
+  set, by the measure shown (the sagitta, or the radius), on the side it was (outwards or
+  in) — the last of any profile of the document, kept for its session, as a fillet's radius
+  (`Command::RememberBend`);
 - Delete over a corner takes it away (the outline must stay simple, at least three corners
   or an arc).
 

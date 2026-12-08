@@ -135,6 +135,14 @@ pub enum ToolInput {
     Value(VcbValue),
 }
 
+/// A side's bend as a profile's diamond sets it (docs/tools/prism.md): its sagitta, positive
+/// outwards, and its radius.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Bend {
+    pub sagitta: f64,
+    pub radius: f64,
+}
+
 /// What a tool asks the editor to do.
 #[derive(Clone, Debug, PartialEq)]
 #[allow(clippy::large_enum_variant)] // Transient: made and taken at once, an operation most often.
@@ -177,6 +185,9 @@ pub enum Command {
     /// The radius of the fillet just set: the next one can take it again (Shift, double-click),
     /// whatever the part, for the document's session.
     RememberFillet(f64),
+    /// The bend of the side just bent (by its diamond): the next can take it again
+    /// (double-click), whatever the part, for the document's session.
+    RememberBend(Bend),
     /// Sets an option of the active tool, as a click in the bar does (a key that toggles it).
     SetOption {
         key: &'static str,
@@ -744,6 +755,8 @@ pub struct Cx<'a> {
     pub last_height: Option<f64>,
     /// The radius of the last fillet set in a profile, if any.
     pub last_fillet: Option<f64>,
+    /// The bend of the last side bent in a profile, if any.
+    pub last_bend: Option<Bend>,
     /// « Capturer »'s free frame, its half size (points) as last pulled, if ever, for the
     /// document's session (docs/ui/capture.md).
     pub capture_free: Option<DVec2>,
