@@ -57,15 +57,21 @@ Refusals (`NodeRefusal`), the operation failing, never adjusted:
 - `NotFlat`: the fixed face is not a plane; `Inclined`: a face is not upright to it (a plane
   square to the pull, or a cylinder along it), a cone's side among them; `NoFace`: nothing to
   lean;
-- `TooSteep { angle }`: the faces would meet — with **the steepest that builds**, found by
-  halving the angle (ten times, floored to a tenth: « angle trop grand : 36,8° au plus »);
+- `TooSteep { angle }`: the faces would meet — at once, after one draft (« angle trop grand :
+  les faces se rejoindraient »), unless the kernel says how far it goes. **The steepest that
+  builds** is sought apart (`Task::Steepest`, `Document::steepest_job`), by halving the angle
+  (ten drafts, floored to a tenth), and said when found: « angle trop grand : 36,8° au plus »
+  in the status bar for the preview, in the place of the failure's toast for an operation
+  (`Notice::replaces`). A new change cancels it. **Why** apart (decided 2026-12-08): the halving
+  cost ten times a draft, waited for before saying anything;
 - `LostFaces`: names no longer matching a face (an edit below it).
 
 ## The preview
 
 As a round's: each change (a face, the angle) asks the kernel for the node alone
 (`Document::blend_job`), its result drawn in the body's stead, a refusal said in the status
-bar.
+bar; refused, it is not validated (✓ dimmed, Enter refused), the faces kept, and an angle too
+steep shows its field in the error colour ([Rounds and chamfers](rounds.md#the-preview)).
 
 ## Editing a node
 

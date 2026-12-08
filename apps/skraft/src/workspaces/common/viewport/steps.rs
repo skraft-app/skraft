@@ -52,12 +52,13 @@ pub fn bar(ctx: &egui::Context, center: f32, (left, right): (f32, f32), bottom: 
 
 /// Draws ✗ and ✓ below `top` (under the tool's options), centred on `center` (the view's); their
 /// bottom.
-pub fn validation(ctx: &egui::Context, center: f32, top: f32, actions: &mut Vec<Action>) -> f32 {
+/// `refused`: why ✓ is not taken (the kernel refuses what the tool previews), dimmed, its tip.
+pub fn validation(ctx: &egui::Context, center: f32, top: f32, refused: Option<&str>, actions: &mut Vec<Action>) -> f32 {
     egui::Area::new(egui::Id::unique("validation"))
         .pivot(Align2::CENTER_TOP)
         .fixed_pos(pos2(center, top))
         .order(egui::Order::Foreground)
-        .show(ctx, |ui| buttons(ui, true, actions))
+        .show(ctx, |ui| buttons(ui, true, refused, actions))
         .response
         .rect
         .bottom()
@@ -70,7 +71,7 @@ pub fn step_back(ctx: &egui::Context, center: f32, top: f32, actions: &mut Vec<A
         .pivot(Align2::CENTER_TOP)
         .fixed_pos(pos2(center, top))
         .order(egui::Order::Foreground)
-        .show(ctx, |ui| buttons(ui, false, actions));
+        .show(ctx, |ui| buttons(ui, false, None, actions));
 }
 
 /// The step's sentence on its own lines (`\n` only), unless it is wider than `room`: then
@@ -135,7 +136,7 @@ fn number(painter: &egui::Painter, square: Rect, name: &str, (fill, line, text):
 
 /// ✗ (Esc) and ✓ (Enter), OCL's red and green squares.
 /// ✗ and, with `enter`, ✓.
-fn buttons(ui: &mut egui::Ui, enter: bool, actions: &mut Vec<Action>) {
+fn buttons(ui: &mut egui::Ui, enter: bool, refused: Option<&str>, actions: &mut Vec<Action>) {
     let width = if enter { 2.0 * BUTTON + BUTTON_GAP } else { BUTTON };
     let (rect, _) = ui.allocate_exact_size(vec2(width, BUTTON), Sense::hover());
     let cancel = Rect::from_min_size(rect.min, vec2(BUTTON, BUTTON));
@@ -145,12 +146,17 @@ fn buttons(ui: &mut egui::Ui, enter: bool, actions: &mut Vec<Action>) {
         (ok, Level::Success, Key::Enter, "validation:ok", t!("steps.validate")),
     ];
     for (r, level, key, name, tip) in both.into_iter().take(if enter { 2 } else { 1 }) {
-        let response = ui.interact(r, ui.scope_id().with(name), Sense::click()).tip(tip);
+        // ✓ refused: dimmed, its tip why, its click not taken.
+        let off = key == Key::Enter && refused.is_some();
+        let tip = if off { refused.unwrap_or_default().to_owned() } else { tip };
+        let sense = if off { Sense::hover() } else { Sense::click() };
+        let response = ui.interact(r, ui.scope_id().with(name), sense).tip(tip);
         crate::kit::handles::publish(|| name.into(), r);
         let dark = ui.visuals().dark_mode;
         let (hue, fill, _) = crate::window::toasts::colors(ui.visuals(), level, dark);
+        let (hue, fill) = if off { (hue.gamma_multiply(0.35), fill.gamma_multiply(0.35)) } else { (hue, fill) };
         // Hovered, the colours swap (OCL's `:hover` style).
-        let (ground, ink) = if response.hovered() { (hue, fill) } else { (fill, hue) };
+        let (ground, ink) = if response.hovered() && !off { (hue, fill) } else { (fill, hue) };
         let painter = ui.painter();
         painter.rect(r, 4.0, ground, Stroke::new(2.0, hue), StrokeKind::Inside);
         motif(painter, Rect::from_center_size(r.center(), vec2(MOTIF, MOTIF)), key == Key::Enter, ink);

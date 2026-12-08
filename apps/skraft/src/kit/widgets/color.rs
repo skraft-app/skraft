@@ -289,6 +289,7 @@ fn panel(ui: &mut egui::Ui, id: Id, color: Rgb) -> Option<Rgb> {
                 width: HEX_FIELD,
                 align: egui::Align2::LEFT_CENTER,
                 lit: false,
+                bad: false,
                 addon: None,
                 blur_applies: true,
                 empty_applies: false,

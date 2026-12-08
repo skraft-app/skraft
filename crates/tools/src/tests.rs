@@ -9502,3 +9502,95 @@ fn shift_eraser_over_the_hidden_draws_them_whole_under_parts() {
     assert!(e.preview().erasing_shows);
     assert_eq!(drawn(&e), [(false, false)]);
 }
+
+/// A draft too steep fails at once, the faces said to close; its steepest angle, sought apart,
+/// takes that toast's place when found (docs/tools/draft.md).
+#[test]
+fn a_draft_too_steep_fails_at_once_its_steepest_angle_said_after() {
+    use skraft_model::kernel::names::NodeRefusal;
+    let mut e = top_editor(Document::new());
+    let occ = draw_box(&mut e, DVec3::ZERO, DVec3::new(100.0, 60.0, 0.0), "40");
+    let target = EntityPath::root(occ);
+    let bodies: Vec<Id> = {
+        let (_, p, _) = e.document().resolve_part(&target).unwrap();
+        p.bodies.iter().map(|b| b.id).collect()
+    };
+    let picks = [[50.0, 30.0, 40.0], [50.0, 0.0, 20.0], [100.0, 30.0, 20.0], [50.0, 60.0, 20.0], [0.0, 30.0, 20.0]];
+    let picks = picks.iter().map(|p| DVec3::from_array(*p)).collect();
+    e.take_notices();
+    let op = Operation::Draft { target, bodies, angle: 40.0, pull: DVec3::NEG_Z, picks, scope: Scope::All };
+    let closes = skraft_model::blend_refusal(&NodeRefusal::TooSteep { angle: None });
+    assert!(e.apply(op).is_err());
+    let first = e.take_notices();
+    assert_eq!(first.last().and_then(|n| n.detail.clone()), Some(closes.clone()), "{first:?}");
+    while e.busy() || e.meshing() || e.steepest_failed.is_some() {
+        e.poll();
+    }
+    let after = e.take_notices();
+    let n = after.last().expect("the steepest said");
+    assert_eq!((n.title.as_str(), n.replaces.as_deref()), (first[0].title.as_str(), Some(closes.as_str())));
+    assert!(n.detail.as_deref().is_some_and(|d| d.contains("36,8")), "{n:?}");
+}
+
+/// The draft previewed refused (too steep): Enter does not apply it, the tool keeps its faces
+/// to change the angle (docs/tools/rounds.md).
+#[test]
+fn a_draft_refused_in_preview_is_not_validated_its_faces_kept() {
+    let mut e = top_editor(Document::new());
+    draw_box(&mut e, DVec3::ZERO, DVec3::new(100.0, 60.0, 0.0), "40");
+    let before = e.document().to_json().unwrap();
+    e.select(vec![]);
+    e.set_tool(ToolKind::Draft);
+    let top = px(&e, DVec3::new(50.0, 30.0, 40.0));
+    e.input(ToolInput::Hover { px: top });
+    e.input(ToolInput::Click { px: top, mods: Modifiers::default() });
+    e.input(ToolInput::DoubleClick { px: top, mods: Modifiers::default() });
+    e.input(ToolInput::Vcb("40".into()));
+    while e.busy() || e.meshing() || e.preview_refused().is_none() && e.tool_awaits_validation() && e.blend_job.is_some() {
+        e.poll();
+    }
+    assert!(e.preview_refused().is_some(), "{}", e.status());
+    assert!(e.tool_value_refused().is_some(), "its angle field red");
+    let picks = draft_picks(&e).len();
+    e.input(ToolInput::Key { key: Key::Enter, mods: Modifiers::default() });
+    while e.busy() {
+        e.poll();
+    }
+    assert_eq!(e.document().to_json().unwrap(), before, "not applied");
+    assert_eq!(draft_picks(&e).len(), picks, "its faces kept");
+    assert!(e.tool_awaits_validation());
+}
+
+/// An angle too steep typed and ✓ clicked at once (the field applies it as it loses the
+/// focus, Enter in the same frame): Enter waits for the preview, refused, the faces kept.
+#[test]
+fn enter_given_with_a_value_waits_for_its_preview() {
+    let mut e = top_editor(Document::new());
+    draw_box(&mut e, DVec3::ZERO, DVec3::new(100.0, 60.0, 0.0), "40");
+    let before = e.document().to_json().unwrap();
+    e.select(vec![]);
+    e.set_tool(ToolKind::Draft);
+    let top = px(&e, DVec3::new(50.0, 30.0, 40.0));
+    e.input(ToolInput::Hover { px: top });
+    e.input(ToolInput::Click { px: top, mods: Modifiers::default() });
+    e.input(ToolInput::DoubleClick { px: top, mods: Modifiers::default() });
+    while e.busy() || e.blend_job.is_some() {
+        e.poll();
+    }
+    let picks = draft_picks(&e).len();
+    e.input(ToolInput::Vcb("40".into()));
+    e.input(ToolInput::Key { key: Key::Enter, mods: Modifiers::default() });
+    while e.busy() || e.blend_job.is_some() {
+        e.poll();
+    }
+    assert_eq!(e.document().to_json().unwrap(), before, "not applied");
+    assert_eq!(draft_picks(&e).len(), picks, "its faces kept");
+    assert!(e.tool_value_refused().is_some(), "{}", e.status());
+    // A right angle typed, Enter at once: applied once its preview came.
+    e.input(ToolInput::Vcb("5".into()));
+    e.input(ToolInput::Key { key: Key::Enter, mods: Modifiers::default() });
+    while e.busy() || e.blend_job.is_some() {
+        e.poll();
+    }
+    assert_ne!(e.document().to_json().unwrap(), before, "applied");
+}

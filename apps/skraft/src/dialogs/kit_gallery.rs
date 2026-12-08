@@ -503,6 +503,7 @@ fn fields(ui: &mut egui::Ui, g: &mut KitGallery) {
         width: width(2),
         align,
         lit,
+        bad: false,
         addon,
         blur_applies: true,
         empty_applies: false,

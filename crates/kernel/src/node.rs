@@ -161,7 +161,7 @@ fn group(k: &mut Kernel, children: &[TreeBody], path: &[u64], cx: &mut Session) 
                 let inner = match (inner, op) {
                     // Refused, its children's result goes on, and the node is told why.
                     (Some(b), Some(op)) => {
-                        let (b, _, refusal) = apply(k, b, op, &[], &here)?;
+                        let (b, _, refusal) = apply(k, b, op, &[], &here, false)?;
                         if let Some(why) = refusal {
                             cx.inner.push((here.clone(), why));
                         }
@@ -283,13 +283,22 @@ struct Session<'a> {
 /// `op` applied to `shape`, the result of the node at `path` (its names relative to it); with
 /// `picks`, what it takes found at those points instead (the tool's), and named. The shape as
 /// it came when the node is refused, and why; the operation as it named what it took.
-fn apply(k: &mut Kernel, shape: Brep, op: &NodeOp, picks: &[[f64; 3]], path: &[u64]) -> Result<(Brep, NodeOp, Option<NodeRefusal>)> {
+/// `steepest`: a draft whose faces would close says the steepest angle that builds (a dozen
+/// drafts more), else refuses at once ([`crate::Task::Steepest`]).
+fn apply(
+    k: &mut Kernel,
+    shape: Brep,
+    op: &NodeOp,
+    picks: &[[f64; 3]],
+    path: &[u64],
+    steepest: bool,
+) -> Result<(Brep, NodeOp, Option<NodeRefusal>)> {
     match op {
         NodeOp::Blend(b) => {
             let (shape, edges, refusal) = apply_blend(k, shape, b, picks, path)?;
             Ok((shape, NodeOp::Blend(BlendOp { edges, ..b.clone() }), refusal))
         }
-        NodeOp::Draft(d) => apply_draft(k, shape, d, picks, path),
+        NodeOp::Draft(d) => apply_draft(k, shape, d, picks, path, steepest),
     }
 }
 
@@ -315,6 +324,7 @@ fn apply_draft(
     op: &DraftOp,
     picks: &[[f64; 3]],
     path: &[u64],
+    seek: bool,
 ) -> Result<(Brep, NodeOp, Option<NodeRefusal>)> {
     use solidcore_record::brep::Surface;
     let call = "node";
@@ -426,7 +436,9 @@ fn apply_draft(
             E::OffsetRefused { why: O::DraftConeCloses | O::EdgeVanishes | O::FaceCloses { .. }, .. }
             | E::DraftCutsThrough { .. }
             | E::WallFolds { .. }
-            | E::FaceClosesToPoint { .. } => NodeRefusal::TooSteep { angle: steepest(&before.record, op.angle, &draft) },
+            | E::FaceClosesToPoint { .. } => {
+                NodeRefusal::TooSteep { angle: if seek { steepest(&before.record, op.angle, &draft)? } else { None } }
+            }
             e => NodeRefusal::Kernel(e.to_string()),
         };
         return refused(body, named, why);
@@ -441,19 +453,22 @@ fn steepest(
     record: &Record,
     angle: f64,
     draft: &dyn Fn(&solidcore_ops::Body, &solidcore_ops::order::Order, f64) -> solidcore_ops::Result<()>,
-) -> Option<f64> {
+) -> Result<Option<f64>> {
     let (mut builds, mut fails) = (0.0, angle.abs());
-    // 0.1° apart at most below 90°: ten halvings.
+    // 0.1° apart at most below 90°: ten halvings, each given up when the job is.
     for _ in 0..10 {
+        if solidcore_ops::cancel::current().is_some_and(|t| t.is_cancelled()) {
+            return Err(Error::Cancelled);
+        }
         let mid = (builds + fails) / 2.0;
-        let (body, order) = solidcore_ops::Body::from_record(record, true).ok()?;
+        let Ok((body, order)) = solidcore_ops::Body::from_record(record, true) else { return Ok(None) };
         match draft(&body, &order, mid.copysign(angle)) {
             Ok(()) => builds = mid,
             Err(_) => fails = mid,
         }
     }
     let tenths = (builds * 10.0).floor() / 10.0;
-    (tenths > 0.0).then(|| tenths.copysign(angle))
+    Ok((tenths > 0.0).then(|| tenths.copysign(angle)))
 }
 
 /// [`apply`] for a round or a chamfer.
@@ -656,7 +671,8 @@ pub(crate) struct NodeResult {
 
 /// [`crate::Task::Node`]: `children` computed in one session, then `op` (with `picks`, its
 /// edges taken there); a child whose boolean fails is skipped and the session started again.
-pub(crate) fn node(inputs: &[&Solid], children: &[TreeBody], op: &NodeOp, picks: &[[f64; 3]]) -> Result<NodeResult> {
+/// `steepest`: [`crate::Task::Steepest`]'s, the refusal of a draft too steep with its angle.
+pub(crate) fn node(inputs: &[&Solid], children: &[TreeBody], op: &NodeOp, picks: &[[f64; 3]], steepest: bool) -> Result<NodeResult> {
     let mut skip: Vec<Vec<u64>> = Vec::new();
     loop {
         let mut cx = Session { inputs, skip: skip.clone(), at: None, inner: Vec::new(), empty: Vec::new() };
@@ -678,7 +694,7 @@ pub(crate) fn node(inputs: &[&Solid], children: &[TreeBody], op: &NodeOp, picks:
             // Its children's result, unless it is the one it was given as it is.
             let given = matches!(children, [TreeBody { node: TreeNode::Base { .. }, .. }]);
             let raw = if given { None } else { Some(read_map(&mut k, &mut shape, "node")?) };
-            let (mut shape, op, refusal) = apply(&mut k, shape, op, picks, &[])?;
+            let (mut shape, op, refusal) = apply(&mut k, shape, op, picks, &[], steepest)?;
             let (solid, faces) = read_map(&mut k, &mut shape, "node")?;
             Ok(NodeResult { solid, faces, op, failed: Vec::new(), refusal, inner: std::mem::take(&mut cx.inner), raw })
         });

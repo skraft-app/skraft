@@ -826,7 +826,13 @@ impl SkraftApp {
             crate::workspaces::common::viewport::steps::bar(ctx, view.center().x, (free_left, free_right), view.bottom(), steps.as_ref());
         if doc.editor.tool_awaits_validation() {
             // What is framed starts below it (« Capturer »'s frame, docs/ui/capture.md).
-            free_top = crate::workspaces::common::viewport::steps::validation(ctx, view.center().x, free_top, actions) + room.margin;
+            free_top = crate::workspaces::common::viewport::steps::validation(
+                ctx,
+                view.center().x,
+                free_top,
+                doc.editor.preview_refused(),
+                actions,
+            ) + room.margin;
         } else if self.probe.coarse && doc.editor.tool_under_way() && !doc.editor.busy() {
             // Under a finger, no Esc key: ✗ steps the operation back (docs/ui/touch.md#modifiers).
             crate::workspaces::common::viewport::steps::step_back(ctx, view.center().x, free_top, actions);

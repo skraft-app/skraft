@@ -15,6 +15,7 @@ use std::sync::Arc;
 
 use glam::{DAffine3, DVec2, DVec3};
 use skraft_i18n::t;
+use skraft_model::kernel::names::NodeRefusal;
 use skraft_model::kernel::{JobId, KernelService, Quality, Solid};
 use skraft_model::{Document, EntityPath, GuidePath, History, Id, Operation, Outcome, Scope, Sign, measure};
 
@@ -63,6 +64,9 @@ pub struct Notice {
     pub action: Option<NoticeAction>,
     /// A second button, after it.
     pub also: Option<NoticeAction>,
+    /// The detail of the notice of the same title it follows up, whose toast it takes the
+    /// place of while that one shows (a draft too steep, then its steepest angle found).
+    pub replaces: Option<String>,
 }
 
 /// A notice's button.
@@ -198,9 +202,22 @@ pub struct Editor {
     /// The round or chamfer previewed (docs/tools/rounds.md): what the kernel was asked, its
     /// job while it runs, why it refused it, and whether its result is in the scene's preview.
     blend_asked: Option<tools::BlendPreview>,
-    blend_job: Option<JobId>,
+    pub(crate) blend_job: Option<JobId>,
     blend_note: Option<String>,
+    /// Is it refused for its value (a draft too steep, a round too large): the tool's field in
+    /// the error's colour.
+    blend_value_refused: bool,
     blend_shown: bool,
+    /// A draft refused as too steep (docs/tools/draft.md): the job seeking its steepest angle —
+    /// of the preview, to say in the status bar; of an operation failed, to say in its toast
+    /// (its title, and the detail it said first).
+    steepest_job: Option<JobId>,
+    pub(crate) steepest_failed: Option<(JobId, String, String)>,
+    /// Enter given while the preview of what it would apply is computed (a value typed, then ✓
+    /// clicked: the field applies it in the same frame): taken once the preview has come.
+    enter_waits: Option<crate::tools::Modifiers>,
+    /// That Enter given now, without its preview: another tool chosen meanwhile.
+    enter_now: bool,
     /// The open body node's children's result (docs/tools/rounds.md): the last one known, the
     /// job computing it when its cache does not hold, and the children that job is for.
     node_raw: Option<Arc<skraft_model::RawCache>>,
@@ -366,7 +383,12 @@ impl Editor {
             node_raw_job: None,
             node_raw_asked: None,
             blend_note: None,
+            blend_value_refused: false,
             blend_shown: false,
+            steepest_job: None,
+            steepest_failed: None,
+            enter_waits: None,
+            enter_now: false,
             selection_drawing: std::cell::RefCell::new(None),
             section_cuts: Default::default(),
             has_hidden: std::cell::Cell::new(None),
@@ -673,6 +695,18 @@ impl Editor {
         !self.busy() && self.tool.awaits_validation()
     }
 
+    /// Why the kernel refuses the round, chamfer or draft the tool previews, when it does: its
+    /// validation is not taken (✓ dimmed, Enter refused).
+    pub fn preview_refused(&self) -> Option<&str> {
+        self.blend_asked.as_ref().and(self.blend_note.as_deref())
+    }
+
+    /// Why the kernel refuses what the tool previews, when it is for the value of its option
+    /// (an angle too steep, a size too large): its field shown in the error's colour.
+    pub fn tool_value_refused(&self) -> Option<&str> {
+        self.preview_refused().filter(|_| self.blend_value_refused)
+    }
+
     /// Does the option bar show the active tool's choices as drop-down lists?
     /// What the tool's option `key` starts with: its field's « × » puts it back (none: 0).
     pub fn tool_option_default(&self, key: &str) -> f64 {
@@ -710,7 +744,7 @@ impl Editor {
     }
 
     pub(super) fn notify(&mut self, kind: NoticeKind, title: String, detail: Option<String>) {
-        self.push_notice(Notice { kind, title, detail, action: None, also: None });
+        self.push_notice(Notice { kind, title, detail, action: None, also: None, replaces: None });
     }
 
     pub(super) fn push_notice(&mut self, notice: Notice) {
@@ -1231,6 +1265,13 @@ impl Editor {
     }
 
     fn switch_tool(&mut self, kind: ToolKind) {
+        // An Enter waiting for its preview: given now, the tool left (what it took no longer
+        // matters), its operation applied or failing as before.
+        if let Some(mods) = self.enter_waits.take() {
+            self.enter_now = true;
+            self.input_tool(ToolInput::Key { key: Key::Enter, mods });
+            self.enter_now = false;
+        }
         // Another tool gives up a paste carried.
         self.settle_carry(true);
         let mut tool = tools::make(kind);
@@ -1321,6 +1362,27 @@ impl Editor {
         }
         if !matches!(input, ToolInput::Hover { .. }) {
             self.message = None;
+        }
+        if !matches!(input, ToolInput::Hover { .. }) {
+            self.enter_waits = None;
+        }
+        // Enter on a round, chamfer or draft whose preview is being computed (its value just
+        // changed): it waits for it, to be taken or refused as it comes (`blend_done`).
+        if let ToolInput::Key { key: Key::Enter, mods } = input {
+            self.update_blend_preview();
+            if self.blend_job.is_some() && !self.enter_now {
+                self.enter_waits = Some(mods);
+                return;
+            }
+        }
+        // The round, chamfer or draft previewed refused by the kernel: not applied, the tool
+        // keeping what it took, to change (docs/tools/rounds.md).
+        if let ToolInput::Key { key: Key::Enter, .. } = input
+            && let Some(why) = self.preview_refused()
+        {
+            let why = why.to_owned();
+            self.notify(NoticeKind::Warning, why, None);
+            return;
         }
         // A typed value is read for what the tool takes now (vcb.rs).
         let input = match input {
@@ -1636,10 +1698,11 @@ impl Editor {
         if wanted == self.blend_asked {
             return;
         }
-        if let Some(j) = self.blend_job.take() {
+        for j in [self.blend_job.take(), self.steepest_job.take()].into_iter().flatten() {
             self.kernel.cancel(j);
         }
         self.blend_note = None;
+        self.blend_value_refused = false;
         if self.blend_shown {
             self.scene.set_preview(Vec::new());
             self.stretch_swaps.clear();
@@ -1673,6 +1736,15 @@ impl Editor {
         let Some(skraft_model::kernel::Output::Node { display, refusal, .. }) = out else { return };
         if let Some(r) = refusal {
             self.blend_note = Some(skraft_model::blend_refusal(&r));
+            self.blend_value_refused = matches!(r, NodeRefusal::TooSteep { .. } | NodeRefusal::TooLarge { .. });
+            // Too steep: said at once, its steepest angle sought apart, said when found.
+            if r == (NodeRefusal::TooSteep { angle: None })
+                && let Ok(job) = self.document().steepest_job(&w.op)
+            {
+                let id = self.job_id();
+                self.kernel.submit(id, job);
+                self.steepest_job = Some(id);
+            }
             return;
         }
         let Ok(d) = display else { return };
@@ -1691,6 +1763,44 @@ impl Editor {
             }
         }
         self.blend_shown = true;
+    }
+
+    /// The steepest angle of the draft previewed, found: the status bar says it.
+    pub(super) fn steepest_done(&mut self, result: skraft_model::kernel::JobResult) {
+        if let Some(angle) = steepest_of(result) {
+            self.blend_note = Some(skraft_model::blend_refusal(&NodeRefusal::TooSteep { angle: Some(angle) }));
+        }
+    }
+
+    /// The operation `op` failed with `e`: a draft too steep has its steepest angle sought, for
+    /// its toast to say when found ([`Editor::steepest_failed_done`]).
+    pub(super) fn seek_steepest(&mut self, op: &Operation, e: &skraft_model::Error) {
+        if !matches!(e, skraft_model::Error::Blend(NodeRefusal::TooSteep { angle: None })) {
+            return;
+        }
+        if let Some((j, ..)) = self.steepest_failed.take() {
+            self.kernel.cancel(j);
+        }
+        if let Ok(job) = self.document().steepest_job(op) {
+            let id = self.job_id();
+            self.kernel.submit(id, job);
+            self.steepest_failed = Some((id, t!("notice.op_failed", op = op.label()), e.to_string()));
+        }
+    }
+
+    /// The steepest angle of a draft failed, found: its toast says it instead.
+    pub(super) fn steepest_failed_done(&mut self, title: String, said: String, result: skraft_model::kernel::JobResult) {
+        if let Some(angle) = steepest_of(result) {
+            let detail = skraft_model::blend_refusal(&NodeRefusal::TooSteep { angle: Some(angle) });
+            self.push_notice(Notice {
+                kind: NoticeKind::Error,
+                title,
+                detail: Some(detail),
+                action: None,
+                also: None,
+                replaces: Some(said),
+            });
+        }
     }
 
     pub(crate) fn run(&mut self, c: Command) {
@@ -1916,5 +2026,13 @@ impl Editor {
     /// The round points the tool draws over everything (the app draws them).
     pub fn overlay_points(&self) -> Vec<tools::PreviewPoint> {
         self.preview().drawing.grips
+    }
+}
+
+/// The steepest angle a [`skraft_model::kernel::Task::Steepest`] found, if it did.
+fn steepest_of(result: skraft_model::kernel::JobResult) -> Option<f64> {
+    match result.ok()?.pop()? {
+        skraft_model::kernel::Output::Steepest(angle) => angle,
+        _ => None,
     }
 }

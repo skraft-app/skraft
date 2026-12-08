@@ -159,6 +159,7 @@ impl Editor {
                 detail: None,
                 action: Some(NoticeAction::Rename(target)),
                 also: None,
+                replaces: None,
             });
         }
     }
@@ -172,7 +173,14 @@ impl Editor {
             Nature::Module => t!("notice.module_created", name = name),
             _ => t!("notice.composition_created", name = name),
         };
-        self.push_notice(Notice { kind: NoticeKind::Success, title, detail: None, action: Some(NoticeAction::Rename(target)), also: None });
+        self.push_notice(Notice {
+            kind: NoticeKind::Success,
+            title,
+            detail: None,
+            action: Some(NoticeAction::Rename(target)),
+            also: None,
+            replaces: None,
+        });
     }
 
     /// Once « Rendre unique » is done (all its operations): the one made unique offered to be
@@ -191,6 +199,7 @@ impl Editor {
                     detail: None,
                     action: Some(NoticeAction::Rename(*target)),
                     also: None,
+                    replaces: None,
                 });
             }
             many => self.notify(NoticeKind::Success, t!("notice.many_made_unique", count = many.len()), None),

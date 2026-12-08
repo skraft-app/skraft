@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use glam::{DAffine3, DVec3};
 use skraft_kernel::names::{Blend, FaceMap, NodeOp, NodeRefusal, TreeBody, TreeNode};
-use skraft_kernel::{Job, Solid};
+use skraft_kernel::{Job, Solid, Task};
 
 use crate::document::{Body, BodyDef, Document, EntityPath, Id};
 use crate::{Error, Refusal, Result};
@@ -267,6 +267,21 @@ impl Document {
         let picks: Vec<[f64; 3]> = picks.iter().map(|p| p.to_array()).collect();
         recorder.node(&leaves, &children, &node, &picks)?;
         Ok(recorder.job)
+    }
+
+    /// The kernel job seeking the steepest angle the draft `op` ([`Operation::Draft`],
+    /// [`Operation::SetDraft`]) builds at, once refused as too steep: [`Document::blend_job`]'s,
+    /// its node's task a [`Task::Steepest`] (docs/tools/draft.md).
+    pub fn steepest_job(&self, op: &Operation) -> Result<Job> {
+        if !matches!(op, Operation::Draft { .. } | Operation::SetDraft { .. }) {
+            return Err(Error::Invalid(Refusal::NotANode));
+        }
+        let mut job = self.blend_job(op)?;
+        match job.tasks.pop() {
+            Some(Task::Node { children, op, picks }) => job.tasks.push(Task::Steepest { children, op, picks }),
+            _ => return Err(Error::Invalid(Refusal::NotANode)),
+        }
+        Ok(job)
     }
 
     /// The children's result of the body node `node` of what `target` leads into, where its
