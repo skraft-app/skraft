@@ -164,3 +164,48 @@ fn a_large_cylinders_sides_are_found_from_its_display_mesh() {
     let NodeOp::Draft(d) = &r.op else { panic!("{:?}", r.op) };
     assert_eq!((d.fixed.as_ref().map(|f| &f.face), d.faces.len()), (Some(&FaceName::Top), 2));
 }
+
+/// A disc's profile (two half circles, ids settled) of radius `r` about the origin.
+fn disc(r: f64) -> Vec<profile::Corner> {
+    let mut p = vec![profile::Corner::arc(DVec2::new(r, 0.0), 1.0), profile::Corner::arc(DVec2::new(-r, 0.0), 1.0)];
+    profile::settle_ids(&mut p);
+    p
+}
+
+/// The node `op` over the leaf built from `solid`, named by `recipe`.
+fn drafted_on(solid: &Primitive, recipe: &Primitive, op: NodeOp, picks: Vec<[f64; 3]>) -> Ran {
+    let children = vec![TreeBody {
+        id: 1,
+        negative: false,
+        intersect: false,
+        placement: DAffine3::IDENTITY,
+        node: TreeNode::Leaf { solid: 0, recipe: Some(recipe.clone()) },
+    }];
+    let job = Job { inputs: vec![Arc::new(solid.build().unwrap())], tasks: vec![Task::Node { children, op, picks }] };
+    match run(&job).unwrap().pop() {
+        Some(Output::Node { solid, op, refusal, failed, .. }) if failed.is_empty() => Ran { solid, op, refusal },
+        o => panic!("{o:?}"),
+    }
+}
+
+#[test]
+fn a_drawn_cylinders_side_stays_whole_once_its_radius_changes() {
+    // Drawn: a cylinder primitive, named by its disc's prism; its base fixed, its side picked.
+    let drawn = Primitive::Cylinder { origin: DVec3::ZERO, radius: 20.0, height: 50.0 };
+    let r = drafted_on(
+        &drawn,
+        &Primitive::Prism { origin: DVec3::ZERO, profile: disc(20.0), height: 50.0 },
+        NodeOp::draft_of(10.0, [0.0, 0.0, 1.0]),
+        vec![[5.0, 5.0, 0.0], [20.0, 0.0, 25.0]],
+    );
+    assert_eq!(r.refusal, None);
+    // Its radius changed: the prism of its disc, its draft found again by name.
+    let wider = Primitive::Prism { origin: DVec3::ZERO, profile: disc(30.0), height: 50.0 };
+    let again = drafted_on(&wider, &wider, r.op.clone(), Vec::new());
+    assert_eq!(again.refusal, None, "{:?}", r.op);
+    let top = 30.0 - 50.0 * 10f64.to_radians().tan();
+    let expected = std::f64::consts::PI * 50.0 / 3.0 * (30.0 * 30.0 + 30.0 * top + top * top);
+    let v = again.solid.volume().unwrap();
+    assert!((v - expected).abs() < 1e-3 * expected, "{v} against {expected}: {:?}", r.op);
+    assert_eq!(again.solid.topology_counts().0, 3, "one side, two caps");
+}

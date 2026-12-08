@@ -4525,7 +4525,7 @@ fn prism_takes_a_whole_face_arcs_included() {
     e.input(ToolInput::Vcb("10".into()));
     let (lo, hi) = mesh_bounds_of(&e, &EntityPath::root(drawn(&e)));
     assert!(near(lo, DVec3::new(550.0, 550.0, 30.0)) && near(hi, DVec3::new(650.0, 650.0, 40.0)), "{lo} {hi}");
-    assert_eq!(part_topology(&e).0, 4, "two half cylinders and two caps");
+    assert_eq!(part_topology(&e).0, 3, "its side and two caps");
     // The box's top: its outline is the profile, the height next.
     e.set_copy(true);
     hover(&mut e, DVec3::new(100.0, 50.0, 150.0));

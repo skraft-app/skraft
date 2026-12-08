@@ -50,7 +50,7 @@ blue at 20 %, outlined thin; the face under the cursor lit fainter. **Why** blue
 `Operation::Draft { target, bodies, angle, pull, picks, scope }`, the bodies wrapped as a
 round's (the body the faces are of, in an open part; else the part's root content). The
 kernel names the faces the picks fall in (in the node's children: `FaceTag`, the fixed one
-apart), builds the draft (`solidcore_ops::draft`, `crates/kernel/src/node.rs`), and the node
+apart; a face to lean by all its names, a cylinder's side by both its half circles), builds the draft (`solidcore_ops::draft`, `crates/kernel/src/node.rs`), and the node
 keeps the names: `DraftOp { angle, fixed, pull, faces }`.
 
 Refusals (`NodeRefusal`), the operation failing, never adjusted:

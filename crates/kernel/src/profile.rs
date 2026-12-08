@@ -268,6 +268,40 @@ pub fn sides(p: &[Corner]) -> Vec<Side> {
     (0..n).map(|i| Side::new(p[i].p, p[(i + 1) % n].p, p[i].bulge)).collect()
 }
 
+/// The sides `sides` of a closed outline, each run of arcs on one circle (one centre, one
+/// radius, one way round: tangent, so one smooth side) made one arc — a disc's two half
+/// circles a whole circle: what a prism builds, one face per smooth side.
+pub fn merged_arcs(sides: Vec<Side>) -> Vec<Side> {
+    let same = |s: &Side, t: &Side| match (s, t) {
+        (Side::Arc { c, r, sweep, .. }, Side::Arc { c: c2, r: r2, sweep: sweep2, .. }) => {
+            let tol = 1e-9 * (1.0 + r.max(*r2));
+            c.distance(*c2) <= tol && (r - r2).abs() <= tol && sweep.signum() == sweep2.signum()
+        }
+        _ => false,
+    };
+    let join = |s: &Side, t: &Side| match (*s, *t) {
+        (Side::Arc { a, c, r, start, sweep, .. }, Side::Arc { b, sweep: more, .. }) => Side::Arc { a, b, c, r, start, sweep: sweep + more },
+        _ => *s,
+    };
+    let n = sides.len();
+    // Start after a break, so a run across the loop's start stays whole; none: all one circle.
+    let Some(first) = (0..n).find(|&i| !same(&sides[(i + n - 1) % n], &sides[i])) else {
+        return match sides.split_first() {
+            Some((s, rest)) => vec![rest.iter().fold(*s, |acc, t| join(&acc, t))],
+            None => sides,
+        };
+    };
+    let mut out: Vec<Side> = Vec::with_capacity(n);
+    for k in 0..n {
+        let s = sides[(first + k) % n];
+        match out.last_mut() {
+            Some(last) if same(last, &s) => *last = join(last, &s),
+            _ => out.push(s),
+        }
+    }
+    out
+}
+
 /// Twice the signed area of the outline `p` (positive: counter-clockwise).
 pub fn signed_area2(p: &[Corner]) -> f64 {
     let n = p.len();

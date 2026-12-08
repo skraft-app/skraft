@@ -554,7 +554,9 @@ sign of bodies, the mirror no node but a placement (decided 2026-11-20).
   profile's caps `Bottom` / `Top`, the face of a side by the side's id (`Corner::id`, stable
   while the profile is edited: [Prism tool and profiled blanks](../tools/prism.md)), a
   fillet's by its corner's: each face the side holding all its vertices and fitting its surface,
-  a plane on a straight side, `names::leaf_faces` —, a free shape's by their record index; each name tagged with the
+  a plane on a straight side, `names::leaf_faces` —, a side no face holds alone giving its name
+  to the faces lying on it too (a disc's two half circles both a cylinder's side,
+  `names::leaf_names`) —, a free shape's by their record index; each name tagged with the
   path of bodies from the node down. The node's children are computed **from their leaves in
   one kernel session** (`Task::Node`, `crates/kernel/src/node.rs`): the tags go through the
   booleans as an application attribute of SolidCore's (a face cut keeps its tag, faces merged

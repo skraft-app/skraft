@@ -286,7 +286,7 @@ pub fn under(path: &[u64], tag: &FaceTag) -> FaceTag {
 /// The face map of a leaf's solid `r` (built from `recipe`), seen from its parent: its body
 /// `id` before each name.
 pub fn leaf_map(r: &Record, recipe: Option<&Primitive>, id: u64) -> FaceMap {
-    leaf_faces(r, recipe).into_iter().map(|face| vec![FaceTag { path: vec![id], face }]).collect()
+    leaf_names(r, recipe).into_iter().map(|names| names.into_iter().map(|face| FaceTag { path: vec![id], face }).collect()).collect()
 }
 
 /// Why a node left its children's result as it was.
@@ -418,7 +418,15 @@ fn is_plane(s: &Surface) -> bool {
 /// place, the corner of two sides): the side nearest a point inside it, its plane's middle on
 /// the axis, is its own.
 pub fn leaf_faces(r: &Record, recipe: Option<&Primitive>) -> Vec<FaceName> {
-    let free = || (0..r.faces.len() as u32).map(FaceName::Face).collect();
+    leaf_names(r, recipe).into_iter().map(|mut names| names.swap_remove(0)).collect()
+}
+
+/// Every name of `r`'s faces ([`leaf_faces`]'s first): a side no face stands on alone is also
+/// the name of the faces lying on it — a disc's two half circles both a cylinder's side, made
+/// one face (a cylinder drawn, a prism's arcs on one circle: `profile::merged_arcs`), so its
+/// side keeps both names whichever the profile becomes.
+pub fn leaf_names(r: &Record, recipe: Option<&Primitive>) -> Vec<Vec<FaceName>> {
+    let free = || (0..r.faces.len() as u32).map(|i| vec![FaceName::Face(i)]).collect();
     let (corners, sweep): (Vec<profile::Corner>, Option<(f64, f64)>) = match recipe {
         Some(Primitive::Prism { origin, profile, height }) => {
             (profile.iter().map(|c| profile::Corner { p: c.p + origin.truncate(), ..*c }).collect(), Some((origin.z, *height)))
@@ -451,7 +459,7 @@ pub fn leaf_faces(r: &Record, recipe: Option<&Primitive>) -> Vec<FaceName> {
         Some(_) => q.truncate(),
         None => DVec2::new(q.truncate().length(), q.z),
     };
-    (0..r.faces.len())
+    let named: Vec<(FaceName, Vec<FaceName>)> = (0..r.faces.len())
         .map(|i| {
             let plane = is_plane(&r.faces[i].surface);
             let vertices: Vec<DVec3> = vertices_of(r, i).collect();
@@ -461,9 +469,9 @@ pub fn leaf_faces(r: &Record, recipe: Option<&Primitive>) -> Vec<FaceName> {
                 && vertices.iter().all(|v| (v.z - z).abs() < tol)
             {
                 if (z - z0).abs() < tol {
-                    return FaceName::Bottom;
+                    return (FaceName::Bottom, Vec::new());
                 } else if (z - z0 - h).abs() < tol {
-                    return FaceName::Top;
+                    return (FaceName::Top, Vec::new());
                 }
             }
             let fits = |s: &profile::Side| match (s, sweep) {
@@ -482,7 +490,15 @@ pub fn leaf_faces(r: &Record, recipe: Option<&Primitive>) -> Vec<FaceName> {
                 [] => nearest(&mut sides.iter()),
                 several => nearest(&mut several.iter().copied()),
             };
-            name.unwrap_or(FaceName::Face(i as u32))
+            (name.unwrap_or(FaceName::Face(i as u32)), on.iter().map(|(_, n)| n.clone()).collect())
+        })
+        .collect();
+    let own: Vec<&FaceName> = named.iter().map(|(n, _)| n).collect();
+    named
+        .iter()
+        .map(|(name, on)| {
+            let alone = on.iter().filter(|n| !own.contains(n));
+            std::iter::once(name.clone()).chain(alone.cloned()).collect()
         })
         .collect()
 }

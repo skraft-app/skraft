@@ -17,7 +17,7 @@ use solidcore_record::brep::{Brep as Record, Loop};
 use crate::engine::{guarded, kernel, kernel_err, row_major, to_record_ordered};
 use crate::names::{
     Blend, BlendOp, DraftOp, EdgeName, FaceMap, FaceName, FaceTag, InputNames, NodeEdges, NodeOp, NodeRefusal, TreeBody, TreeNode,
-    leaf_faces, under,
+    leaf_names, under,
 };
 use crate::{Error, Result, Solid};
 
@@ -225,13 +225,14 @@ fn tagged(k: &mut Kernel, s: &Solid, path: &[u64], names: &InputNames, call: &st
     let (mut b, order) = solidcore_convert::brep::to_kernel(k, s.record(), true)
         .map_err(|e| Error::Convert { call: call.into(), message: e.to_string() })?;
     let leaf = match names {
-        InputNames::Recipe(recipe) => leaf_faces(s.record(), recipe.as_ref()),
+        InputNames::Recipe(recipe) => leaf_names(s.record(), recipe.as_ref()),
         InputNames::Map(_) | InputNames::Own(_) => Vec::new(),
     };
     for (i, &f) in order.faces.iter().enumerate() {
         let tags: BTreeSet<FaceTag> = match names {
             InputNames::Recipe(_) => {
-                BTreeSet::from([FaceTag { path: path.to_vec(), face: leaf.get(i).cloned().unwrap_or(FaceName::Face(i as u32)) }])
+                let names = leaf.get(i).cloned().unwrap_or_else(|| vec![FaceName::Face(i as u32)]);
+                names.into_iter().map(|face| FaceTag { path: path.to_vec(), face }).collect()
             }
             InputNames::Map(map) => map.get(i).into_iter().flatten().map(|t| under(path, t)).collect(),
             InputNames::Own(map) => map.get(i).into_iter().flatten().cloned().collect(),
@@ -334,8 +335,11 @@ fn apply_draft(
         };
         let records: Vec<usize> =
             picked.iter().filter_map(|&x| before.order.faces.iter().position(|&f| Some(&f) == native.get(x))).collect();
-        // A face by its own name: of a merged face's, the first.
+        // The fixed face by its own name: of a merged face's, the first; a face to lean by all
+        // its names, so that all it covers leans still once split (a drawn cylinder's side, its
+        // two half circles, made a prism's two faces).
         let name = |i: usize| before.tags.get(i).and_then(|t| t.first()).map(&strip);
+        let names = |i: usize| before.tags.get(i).into_iter().flatten().map(&strip).collect::<Vec<_>>();
         let Some((&fixed, rest)) = records.split_first().filter(|_| records.len() == picks.len()) else {
             return refused(body, named, NodeRefusal::NoFace);
         };
@@ -345,8 +349,10 @@ fn apply_draft(
         for &i in rest.iter().filter(|&&i| i != fixed) {
             if !faces.contains(&i) {
                 faces.push(i);
-                if let Some(n) = name(i).filter(|n| !named.faces.contains(n)) {
-                    named.faces.push(n);
+                for n in names(i) {
+                    if !named.faces.contains(&n) {
+                        named.faces.push(n);
+                    }
                 }
             }
         }
