@@ -48,12 +48,16 @@ fn near_polyline(line: &[DVec2], p: DVec2) -> (f64, usize, f64) {
 /// one along a cylinder: radius, diameter; a straight one: angle; one of a chamfer: chamfer)
 /// of a view right in `list`, what is edited (after a `first` pick: its
 /// view's; a dimension stays beside its view, so one in an occurrence is dimensioned once in
-/// its composition), `p` in its axes; its view, its anchor, and where it is.
+/// its composition), `p` in its axes; its view, its anchor, and where it is. In a view whose
+/// style shows no hidden lines (*Rendered*, *Hybrid*), only what its visible lines draw
+/// (`lines`, asked for when they are not there yet: `waiting` then).
 #[allow(clippy::too_many_arguments)]
 pub(super) fn pick_at(
     e: &Editor,
     d: &Drawing,
     views: &mut ViewsCache,
+    lines: &mut crate::workspaces::drawing::sheet::lines::LinesCache,
+    waiting: &mut bool,
     list: &[skraft_model::Element],
     projection: Projection,
     tool: SheetTool,
@@ -63,11 +67,13 @@ pub(super) fn pick_at(
 ) -> Option<(Id, skraft_model::Anchor, Vec<DVec2>)> {
     use skraft_model::kernel::topo::EdgeShape;
     let only = first.map(|f| f.0);
-    let ids: Vec<Id> = list
+    let ids: Vec<(Id, &View)> = list
         .iter()
-        .filter(|el| matches!(el.kind, ElementKind::View(_)) && !el.hidden)
-        .map(|el| el.id)
-        .filter(|id| only.is_none_or(|o| o == *id))
+        .filter(|el| !el.hidden && only.is_none_or(|o| o == el.id))
+        .filter_map(|el| match &el.kind {
+            ElementKind::View(v) => Some((el.id, v)),
+            _ => None,
+        })
         .collect();
     // The nearest on the sheet; of those seen at one place (an iso view's corner in front of
     // the one behind it, a face view's front and back edges), the nearest the eye.
@@ -75,12 +81,24 @@ pub(super) fn pick_at(
     let better = |best: &Option<(f64, f64, Id, skraft_model::Anchor, Vec<DVec2>)>, dist: f64, depth: f64| {
         best.as_ref().is_none_or(|b| dist < b.0 - SAME_MM || (dist <= b.0 + SAME_MM && depth < b.1))
     };
-    for id in ids {
+    for (id, v) in ids {
         let Some(r) = d.resolve_as(id, projection) else { continue };
         let data = views.get(e, id, &r);
         let snaps = data.snaps(e, &r);
         let Some(centre) = data.centre() else { continue };
         let sight = dims::Sight::of(&r, centre);
+        // What it shows: all of its vertices and edges, its hidden ones drawn too; else those
+        // its visible lines draw, nothing until they are computed.
+        let seen = if v.style == ViewStyle::Lines {
+            None
+        } else {
+            let (got, busy) = lines.get(slot_of(id, v, projection), data.lines.as_ref(), true);
+            *waiting |= busy;
+            match got.and_then(|l| data.visible(&r, &l)) {
+                Some(seen) => Some(seen),
+                None => continue,
+            }
+        };
         // The first pick's straight edge, in the subject's axes: what a second edge runs along.
         let along = first.filter(|_| tool == SheetTool::Linear).and_then(|(_, a)| match e.document().find(r.subject, a) {
             Some(Found::Edge(EdgeShape::Line { a, b })) => Some((a, b)),
@@ -98,7 +116,7 @@ pub(super) fn pick_at(
             for (k, v, q, at) in &snaps.vertices {
                 let dist = at.distance(p);
                 let depth = sight.depth(data.placed[*k].transform.transform_point3(*q));
-                if dist <= reach && better(&best, dist, depth) {
+                if dist <= reach && better(&best, dist, depth) && seen.as_ref().is_none_or(|s| s.shows_vertex(snaps, *k, *q, *at)) {
                     let Some(anchor) = e.document().anchor(&data.placed[*k], Entity::Vertex, *v, *q) else { continue };
                     best = Some((dist, depth, id, anchor, vec![*at]));
                 }
@@ -112,6 +130,20 @@ pub(super) fn pick_at(
                 let depth = sight.depth(place.transform_point3(at));
                 if dist > reach || !better(&best, dist, depth) {
                     continue;
+                }
+                // Seen there: its own visible line (an arc's point taken on it, not on its
+                // samples' chord).
+                if let Some(s) = &seen {
+                    let on = match shape {
+                        EdgeShape::Circle { centre, normal, radius, .. } => {
+                            let v = at - *centre;
+                            *centre + (v - *normal * v.dot(*normal)).normalize_or_zero() * *radius
+                        }
+                        _ => at,
+                    };
+                    if !s.shows_edge(*k, *i, sight.on_sheet(place.transform_point3(on))) {
+                        continue;
+                    }
                 }
                 // The part's shape, read only for the edges near (its cylinders, its chamfers).
                 let part = || e.document().part(data.placed[*k].part).ok().map(|p| p.shape());

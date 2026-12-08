@@ -933,19 +933,6 @@ impl Editor {
                 }
             }
         }
-        // A node open (docs/tools/rounds.md): its edges lit on its children, whatever the tool
-        // but its own (which draws them as it picks them).
-        if !self.blending()
-            && let Some((_, _, op)) = self.open_node()
-            && let Some(op) = op.blend()
-        {
-            let cx = self.cx();
-            let edges = tools::BlendTool::load(&cx, op);
-            let d = &mut Drawer::new(&self.camera, self.size, &doc.settings().units, &mut v.drawing);
-            for e in &edges {
-                d.pen(Pen::new(Color::Theme(ThemeColor::Selected)).bold().over()).polyline(&e.drawn);
-            }
-        }
         v.inference = preview.inference.map(|i| (i.point, i.kind));
         v.marquee = preview.marquee;
         v.left_out = left_out;

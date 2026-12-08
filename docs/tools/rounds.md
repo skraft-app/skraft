@@ -75,11 +75,11 @@ preview is held until the kernel gives the part its new shape (`Editor::held`, a
 - **Its edges**: the entity info's « Choisir les arêtes » opens the node and starts its tool
   (`Editor::edit_blend`). In a node opened, the tool picks the node's edges again rather than
   wrapping a body: its children are shown as they are (the node not applied, as any group
-  opened), its edges lit and picked already. Edges are read and picked on the **children's
+  opened), its edges picked already. Edges are read and picked on the **children's
   result** (`Document::node_raw`, `DisplayScene::node_raw`, `names::edges_named`), not on the
   children shown: an edge between two of them lies on neither. That result is the node's
   cache, or, when it does not hold (a file just read, it is not saved), computed in the
-  background when the node is opened, its edges lit once it comes (`Editor::update_node_raw`).
+  background when the node is opened, its edges picked once it comes (`Editor::update_node_raw`).
   Enter applies `SetBlend` with the picks, the node's edges named again — with the node's own
   size (shown in the bar and the measurements box, following the entity info's; typed
   there, it changes the node's, not the tool's saved one) — then closes the node, selected,
@@ -90,10 +90,10 @@ preview is held until the kernel gives the part its new shape (`Editor::held`, a
   **Why:** the node's edges are shared by its copies, so all of them lose it together. Edges
   not known (the children's result to come, names no longer matching) never read as let go.
 - **A node open, under another tool than its own** (the selection's, after a double click):
-  its edges are lit on its children all the same, the context card names it with its size and
-  « Modifier » (its tool started on it: its edges, its size), and the status bar says so first
-  (`Editor::open_node`). The navigator marks the node's row open, as a part's, the levels above
-  it on the way only by their name in the accent's colour.
+  its children are drawn as they are, nothing lit on them; the context card names it with its
+  size and « Modifier » (its tool started on it: its edges, its size), and the status bar says
+  so first (`Editor::open_node`). The navigator marks the node's row open, as a part's, the
+  levels above it on the way only by their name in the accent's colour.
 - **Its children**, by opening it as a composition: they are edited as in a composition, and the node
   applied again by its names. Opened, the part's shape is not drawn (it holds the node's
   result, which would show over its children raw): the bodies of the levels above it, but those

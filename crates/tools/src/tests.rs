@@ -8222,28 +8222,28 @@ fn a_double_click_on_the_fixed_face_takes_the_faces_bordering_it() {
     assert!(picks.iter().all(|p| (p.x - 60.0).abs() > 1.0 && (p.x - 100.0).abs() > 1.0), "{picks:?}");
 }
 
-/// The edges of the node open, as they are lit.
-fn lit_edges(e: &Editor) -> Vec<crate::infer::EdgeHit> {
+/// The edges of the node open, as its tool loads them.
+fn node_edges(e: &Editor) -> Vec<crate::infer::EdgeHit> {
     let (_, _, op) = e.open_node().expect("a node open");
     tools::BlendTool::load(&e.cx(), op.blend().expect("a blend"))
 }
 
 #[test]
-fn a_node_opened_lights_its_edges_between_two_children() {
+fn a_node_opened_finds_its_edges_between_two_children() {
     let mut e = top_editor(Document::new());
     let (a, node) = notched_round(&mut e);
     e.enter(a);
     e.enter(node);
     e.poll();
-    let lit = lit_edges(&e);
-    assert_eq!(lit.len(), 2);
-    for l in &lit {
+    let edges = node_edges(&e);
+    assert_eq!(edges.len(), 2);
+    for l in &edges {
         assert!((l.middle - DVec3::new(150.0, 75.0, 20.0)).length() < 1e-6 || (l.middle - DVec3::new(175.0, 50.0, 20.0)).length() < 1e-6);
     }
 }
 
 #[test]
-fn a_node_read_from_a_file_lights_its_edges_once_its_children_are_computed() {
+fn a_node_read_from_a_file_finds_its_edges_once_its_children_are_computed() {
     let mut e = top_editor(Document::new());
     let (a, node) = notched_round(&mut e);
     // Its children's result is not in the file.
@@ -8251,12 +8251,12 @@ fn a_node_read_from_a_file_lights_its_edges_once_its_children_are_computed() {
     let mut e = top_editor(read);
     e.enter(a);
     e.enter(node);
-    assert!(lit_edges(&e).is_empty(), "not computed yet");
+    assert!(node_edges(&e).is_empty(), "not computed yet");
     assert!(e.meshing(), "waited for");
     while e.meshing() {
         e.poll();
     }
-    assert_eq!(lit_edges(&e).len(), 2);
+    assert_eq!(node_edges(&e).len(), 2);
 }
 
 #[test]
