@@ -4,13 +4,14 @@
 - Design: [Prism tool and profiled blanks](../tools/prism.md) (to update when built)
 - Amends [0019](0019-profile-edits-keep-shape-without-solver.md) (chains of tangent arcs kept,
   a corner moving alone by default, no « Libre » toggle)
+- Amended 2026-12-08: a fillet next to a bent side is made (point 5)
 
 ## Context
 
 A profile is `Corner { p, bulge, fillet, id }`: a side is straight or an arc of `bulge` (DXF's
-LWPOLYLINE), a corner between two straight sides may carry a fillet radius, applied by
-`profile::rounded`. Three things go wrong once an outline is more than straight lines
-(feedback of 2026-12-07):
+LWPOLYLINE), a corner may carry a fillet radius, applied by `profile::rounded` between two
+straight sides only (until point 5). Three things go wrong once an outline is more than
+straight lines (feedback of 2026-12-07):
 
 - **Drawing**: the Prism has three side modes — « Ligne », « Arc tangent », « Arc 2 points » —
   and a drag from the last corner that draws one tangent arc and goes back to the mode before.
@@ -79,9 +80,18 @@ edited.
    is held; a click elsewhere places a corner again). The « Congé » option stays as it is:
    a radius on every corner at creation (`5r`), for the common case (a bracket, a top's
    corners). The Turn tool, which draws with the Prism, follows.
-5. **A fillet stays between two straight control sides.** Next to a bent side the radius
-   waits (kept, not applied, said « R 20 en attente »), as a fillet today waits for room. A
-   fillet tangent to a free arc is not in this decision.
+5. **A fillet rounds any corner, its sides straight or bent** (amended 2026-12-08, first « a
+   fillet stays between two straight control sides », the radius waiting next to a bent one;
+   asked for when trying step 5). No solver either: its centre is where the sides' carriers
+   moved by the radius towards the turn meet (a line along its normal, an arc made the
+   concentric one: a line–circle or circle–circle meeting, the nearest to the corner), it
+   touches each side at the foot of that centre, and a bent side keeps its circle, shortened
+   there. Inside an arc smaller than it, a radius takes the largest fillet that exists. The
+   room shared on a side (point 1) is counted in shares of it (of its length, of an arc's
+   sweep); next to an arc a share no longer goes with the radius, so the radius that fits is
+   found by halving. Only the corners where the sides run on tangent (a slot's end) take no
+   fillet. Recognising a fillet tangent to a free arc (point 2) is left for later: an outline
+   taken whole from a face keeps it as two arcs.
 
 ## Alternatives considered
 
