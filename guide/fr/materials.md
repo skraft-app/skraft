@@ -58,7 +58,7 @@ Les dimensions standard, celles que l'on trouve dans le commerce :
   **Longueurs**, **Largeurs** d'un chant. Une valeur par ligne : `+` en ajoute une, `−` la
   retire, `×` l'efface. Dans une ligne, `x` passe de la longueur à la largeur.
 - **Épaisseur** d'un placage ou d'un chant : une seule, deux épaisseurs font deux matières.
-- **Sens** : les pièces ont un sens le long de leur longueur, le fil du bois ou un décor.
+- **Sens du fil** : les pièces ont un fil le long de leur longueur, celui du bois ou d'un décor.
 
 ![Un panneau et ses dimensions standard](../images/fr/materials-01-standards.png)
 

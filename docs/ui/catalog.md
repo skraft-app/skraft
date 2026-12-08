@@ -83,7 +83,7 @@ group of the [parts list](parts-list.md) and of its cutting diagram's title bar;
   « Préréglages » menu at their row's end ([Presets and action boxes](presets.md): the
   dictionary `material.<kind>`, `Action::MaterialPreset`, handle `material_box:presets`), shown
   for the types with standards; a category changed shows its first tab:
-  - « Formats »: « Sens » (« Sans sens », « Le sens suit la longueur »), a veneer's or an edge's
+  - « Formats »: « Sens du fil » (« Aucun », « Suit la longueur »), a veneer's or an edge's
     one « Épaisseur », its standards as `size_list`s of one or two dimensions, no quantity, no
     grip (the model keeps them sorted: `TypeSpec::normalized`) — « Épaisseurs », « Épaisseurs
     brutes », « Formats » length x width, « Sections » width x thickness, « Longueurs »,
