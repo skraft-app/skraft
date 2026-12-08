@@ -68,13 +68,13 @@ is for.
 <!-- src: 420f247cfa76 -->
 The standard dimensions, the ones found in shops:
 
-<!-- src: f525466ce142 -->
+<!-- src: 26a07ecf9ca4 -->
 - **Thicknesses** of a sheet, **Rough thicknesses** of solid wood, **Formats** of a sheet or a
   veneer (length x width), **Sections** of a profile (width x thickness), **Lengths**,
   **Widths** of an edge banding. One value per row: `+` adds one, `−` removes it, `×` clears
   it. In a row, `x` goes from the length to the width.
 - **Thickness** of a veneer or an edge banding: only one, two thicknesses make two materials.
-- **Direction**: the parts have a direction along their length, the wood's grain or a pattern.
+- **Grain direction**: the parts have a grain along their length, the wood's or a pattern's.
 
 <!-- src: efe827ea721b -->
 ![A sheet and its standard dimensions](../images/en/materials-01-standards.png)
@@ -112,13 +112,15 @@ The **Allowances**: what is added to the part to cut it, for each of its dimensi
 <!-- src: b0abb0b21385 -->
 ## Appearance
 
-<!-- src: c912b8001fe0 -->
+<!-- src: f755f0858f6f -->
 The material's **Color**, and its **Texture**: an image (PNG, JPEG) chosen with a click in the
 “Add” frame, or dragged from the Finder or the Explorer and dropped on the window: the frame
 lights up, “Drop the image”, and the image goes to the material of the open box, otherwise to
 the one “Entity Info” shows. With a texture, the color becomes the image's mean color, locked
 while the image stays. On the image, one button turns it a quarter turn (the grain the other
-way), another removes it. Its **Real size**, width x height, tells the area the image covers on
+way), another removes it. Under the image of a material that has a **Grain direction**, an arrow shows
+where that grain goes on the parts, along their length: you turn the image to lay its own so.
+Its **Real size**, width x height, tells the area the image covers on
 the parts.
 
 <!-- src: e63fd43d5bb6 -->

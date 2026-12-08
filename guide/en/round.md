@@ -31,10 +31,11 @@ Where: the “Build” tab, “Reshape” group. No shortcut by default.
 <!-- src: 011a85f97a85 -->
    ![The tabletop with rounded edges](../images/en/round-03-rounded.png)
 
-<!-- src: 465922bb0a9a -->
+<!-- src: a4d9354c79d5 -->
 All the edges chosen must be of one part, or of one body in an open part. The round stays
-editable: you find it again by opening the part, where its radius can be changed, and “Pick the
-edges” takes their choice up again.
+editable: you find it again by opening the part, where its radius can be changed in the entity
+info, and “Edit” takes the choice of the edges up again. A double click on it also offers “Edit
+the round”, or “Edit the body” to reach what it rounds.
 
 <!-- src: 8638e33fd08a -->
 ## Typing dimensions

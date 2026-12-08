@@ -26,10 +26,11 @@ Where: the “Build” tab, “Reshape” group. No shortcut by default.
 <!-- src: 51c195b40641 -->
    ![The tabletop with chamfered ends](../images/en/chamfer-02-chamfered.png)
 
-<!-- src: a7e2dcf3baba -->
+<!-- src: 336891a4c843 -->
 All the edges chosen must be of one part, or of one body in an open part. The chamfer stays
-editable: you find it again by opening the part, where its distance can be changed, and “Pick
-the edges” takes their choice up again.
+editable: you find it again by opening the part, where its distance can be changed in the entity
+info, and “Edit” takes the choice of the edges up again. A double click on it also offers “Edit
+the chamfer”, or “Edit the body” to reach what it chamfers.
 
 <!-- src: 8638e33fd08a -->
 ## Typing dimensions

@@ -33,6 +33,11 @@ The “Dimension” group has five tools. Each ends with Space, Esc goes back a 
 <!-- src: 2cdff3c2f2a3 -->
   ![A round and a chamfer dimensioned, in the front and top views](../images/en/annotate-08-blends.png)
 
+<!-- src: 58d859dc267e -->
+The tools take only what the view shows: in a “Lines” view, the hidden edges, drawn dotted, can
+be dimensioned too; in a “Rendered” or “Hybrid” view, only the visible vertices and edges. An
+edge partly hidden is taken by its visible part.
+
 <!-- src: 6ded5f6ce88b -->
 A dimension gives the true measure, whatever the view's scale, and follows the model when it
 changes. In an isometric view (or one from another slanted direction), where the paper shortens
