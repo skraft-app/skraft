@@ -96,7 +96,8 @@ pub enum NavAction { Orbit, Pan, ZoomDrag, ZoomWindow, Recentre, ZoomExtents, Pr
   does nothing until they match again; it ends only when the button is released.
 - **Right button: click ≠ drag**. When `Drag(Right)` has a binding, nothing happens until the
   pointer has moved past egui's drag threshold. Released before that, it is a click, which
-  stays reserved for a context menu: the viewport has none (not yet), so it does nothing. Ctrl+left
+  opens the object's menu ([Interaction](../tools/interaction.md#object-menu)) when the style
+  binds nothing to `Click(Right)`. Ctrl+left
   click on macOS stays a left click with Ctrl (winit), the tool's.
 - **The middle and side buttons**: a drag starts at once (`drag_started_by`).
 - **The pivot** (`Editor::nav_begin_about`):

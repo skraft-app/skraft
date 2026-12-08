@@ -809,6 +809,11 @@ impl SkraftApp {
             let at = view.min + egui::vec2(tree.at.x as f32, tree.at.y as f32);
             crate::workspaces::common::viewport::drop_up::show(ctx, view, at, tree, actions);
         }
+        // An object's menu, after a right click on it (docs/tools/interaction.md#object-menu).
+        if let Some(menu) = doc.editor.object_menu() {
+            let at = view.min + egui::vec2(menu.at.x as f32, menu.at.y as f32);
+            crate::workspaces::common::object_menu::show(ctx, view, at, &doc.editor, &menu.target, actions);
+        }
         // A body node's menu, after a double-click on it (docs/model/bodies.md#nodes).
         if let Some(menu) = doc.editor.node_menu() {
             let at = view.min + egui::vec2(menu.at.x as f32, menu.at.y as f32);

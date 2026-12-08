@@ -2,6 +2,8 @@
 
 use super::*;
 use crate::kit::list_select;
+use crate::workspaces::common::object_menu::{self, Place, RenameRequest, scope_in};
+use skraft_tools::MenuTarget;
 use skraft_tools::search::NameKey;
 
 fn occurrence_icon(doc: &Document, o: &Occurrence) -> egui::ImageSource<'static> {
@@ -465,6 +467,11 @@ fn occurrence_look(ui: &egui::Ui, cx: TreeCx<'_>, row: &NavigatorRow<'_>, errors
     // is on it (F2: where it has one), else its component's (« Occurrence <Composant> »).
     let rename = ui.make_persistent_id(("navigator_rename", &row.path, o.id));
     let rename_occurrence = rename.with("occurrence");
+    // « Renommer » chosen in an object's menu (docs/tools/interaction.md#object-menu).
+    if let Some(own) = RenameRequest::take(ui.ctx(), &MenuTarget::Occurrence(EntityPath::new(row.path.clone(), o.id))) {
+        let key = if own { rename_occurrence } else { rename };
+        ui.data_mut(|d| d.insert_temp(egui::Id::unique(RENAMING), key));
+    }
     let renaming = match ui.data(|d| d.get_temp::<egui::Id>(egui::Id::unique(RENAMING))) {
         Some(id) if id == rename => Some(false),
         Some(id) if id == rename_occurrence => Some(true),
@@ -581,61 +588,6 @@ fn drop_on_occurrence(
     }
 }
 
-/// An occurrence's right-click menu, « Aplatir » on a part with a tree.
-fn occurrence_menu(
-    editor: &Editor,
-    selection: &std::collections::HashSet<Id>,
-    o: &Occurrence,
-    path: &EntityPath,
-    response: &egui::Response,
-    (rename, rename_occurrence): (egui::Id, egui::Id),
-    actions: &mut Vec<Action>,
-) {
-    let doc = editor.document();
-    // A source off its seat (docs/model/bodies.md#links): put back from here.
-    let here = doc.context_of(&path.occurrences).unwrap_or(doc.root());
-    let off = editor.link_status().is_off(here, o.id).then_some(skraft_model::LinkSource { module: here, occurrence: o.id });
-    let part = doc.part(o.component).ok();
-    let in_selection = (editor.open_part().is_none() && editor.context() == path.occurrences.as_slice() && selection.contains(&o.id))
-        || editor.deep_selection().iter().any(|p| p.occurrences == path.occurrences && p.entity == o.id);
-    let select = (!in_selection).then(|| Action::SelectPath(path.clone(), false));
-    let own = (!o.name.is_empty()).then_some(rename_occurrence);
-    // « Aplatir » on a part with a tree: the parts selected with it, when it is.
-    let composed = part.is_some_and(|p| p.has_tree());
-    row_menu(
-        response,
-        doc.module(o.component).is_ok(),
-        (rename, own),
-        select,
-        actions,
-        |ui, actions| {
-            if let Some(source) = off {
-                ui.separator();
-                menu_op(ui, "reseat", t!("operation.reseat_sources"), Operation::ReseatSources { sources: vec![source] }, actions);
-                menu_op(ui, "bring", t!("operation.bring_linked_body"), Operation::BringLinkedBody { source }, actions);
-                let separate = Operation::SeparateReceivers { sources: vec![source] };
-                menu_op(ui, "separate", t!("operation.separate_receivers"), separate, actions);
-            }
-        },
-        |ui, actions| {
-            if composed && flatten_button(ui) {
-                let targets: Vec<EntityPath> = match in_selection {
-                    true => selection
-                        .iter()
-                        .map(|id| EntityPath::new(path.occurrences.clone(), *id))
-                        .chain(editor.deep_selection().iter().cloned())
-                        .filter(|q| doc.resolve_part(q).is_ok_and(|(_, p, _)| p.has_tree()))
-                        .collect(),
-                    false => vec![path.clone()],
-                };
-                let scope = scope_in(editor, path);
-                let ops = targets.into_iter().map(|target| Operation::FlattenPart { target, scope }).collect();
-                actions.push(Action::Apply(Operation::Batch(ops)));
-            }
-        },
-    );
-}
-
 /// An occurrence's row of the tree.
 fn occurrence_row(
     ui: &mut egui::Ui,
@@ -718,9 +670,12 @@ fn occurrence_row(
         }
         _ => {}
     }
-    occurrence_menu(editor, selection, o, &path, &response, (rename, rename_occurrence), actions);
+    let target = MenuTarget::Occurrence(path.clone());
+    egui::Popup::context_menu(&response)
+        .style(crate::kit::style::menu)
+        .show(|ui| object_menu::entries(ui, editor, &target, Place::Navigator, actions));
     if eye {
-        actions.push(Action::SetHidden(path, !o.hidden));
+        actions.push(Action::SetHidden(vec![path], !o.hidden));
     } else if list_select::clicked(ui.ctx(), &response) {
         *clicked = Some((Pickable::Occurrence(path), list_select::gesture(ui.input(|i| i.modifiers))));
     }
@@ -1320,13 +1275,6 @@ impl BodiesDrag {
     }
 }
 
-/// The scope a change made from a row acts with: the one its part is open with (here or in one
-/// of its compositions), else all.
-fn scope_in(editor: &Editor, path: &EntityPath) -> Scope {
-    let part_open = editor.open_part_path().is_some_and(|o| o.part_path() == path.part_path());
-    if part_open { editor.part_scope() } else { Scope::All }
-}
-
 /// The operation a drop makes, told whether the copy modifier is held.
 pub(super) type DropOperation<'a> = Box<dyn FnOnce(bool) -> Operation + 'a>;
 
@@ -1446,8 +1394,6 @@ fn dragged_over(response: &egui::Response) -> (Option<std::sync::Arc<BodiesDrag>
 struct BodyLook<'d> {
     path: EntityPath,
     def: &'d skraft_model::BodyDef,
-    /// The level open is the one it lies in.
-    open: bool,
     /// Its bodies shown, there: it can be selected, lit, hovered.
     shown: bool,
     selected: bool,
@@ -1512,6 +1458,11 @@ fn body_look<'d>(ui: &egui::Ui, editor: &Editor, row: &NavigatorRow<'d>, b: &Bod
     // occurrence's row.
     let rename = ui.make_persistent_id(("navigator_rename", &row.path, row.occurrence.id, &b.group, b.body.id));
     let rename_own = rename.with("own");
+    // « Renommer » chosen in an object's menu (docs/tools/interaction.md#object-menu).
+    if let Some(own) = RenameRequest::take(ui.ctx(), &MenuTarget::Body(path.clone(), b.body.id)) {
+        let key = if own { rename_own } else { rename };
+        ui.data_mut(|d| d.insert_temp(egui::Id::unique(RENAMING), key));
+    }
     let renaming = match ui.data(|d| d.get_temp::<egui::Id>(egui::Id::unique(RENAMING))) {
         Some(id) if id == rename => Some(false),
         Some(id) if id == rename_own => Some(true),
@@ -1520,7 +1471,6 @@ fn body_look<'d>(ui: &egui::Ui, editor: &Editor, row: &NavigatorRow<'d>, b: &Bod
     BodyLook {
         path,
         def,
-        open,
         shown,
         selected,
         lit,
@@ -1661,51 +1611,6 @@ fn drop_on_body(
     }
 }
 
-/// A body's row's menu, with « Sortir du groupe » (« Sortir de la pièce », at its root), acting
-/// on the bodies `with`.
-fn body_menu(
-    editor: &Editor,
-    b: &BodyRow<'_>,
-    look: &BodyLook<'_>,
-    response: &egui::Response,
-    with: &[Id],
-    part: Id,
-    actions: &mut Vec<Action>,
-) {
-    let path = &look.path;
-    let (def, open, rename, rename_own) = (look.def, look.open, look.rename, look.rename_own);
-    let select = (!(open && editor.selection().contains(&b.body.id))).then(|| Action::SelectBody(path.clone(), b.body.id, false));
-    // A linked body's name is its source's: only its own can be edited.
-    let linked = look.linked;
-    let own = (!linked && !b.body.name.is_empty()).then_some(rename_own);
-    let is_composition = def.is_composition();
-    let move_out = |ui: &mut egui::Ui, actions: &mut Vec<Action>| {
-        ui.separator();
-        if !linked {
-            let (label, to) = match b.group.split_last() {
-                Some((_, up)) => (t!("menu.edit.move_out"), skraft_model::BodiesTo::Level(up.to_vec())),
-                None => (t!("menu.edit.move_out_of_part"), skraft_model::BodiesTo::NewPart(path.occurrences.clone())),
-            };
-            if crate::kit::widgets::MenuEntry::new(label).handle("navigator:menu:move_out").show(ui) {
-                let scope = scope_in(editor, path);
-                actions.push(Action::Apply(Operation::MoveBodies { from: path.clone(), bodies: with.to_vec(), to, copy: false, scope }));
-            }
-        }
-        if linked && b.group.is_empty() {
-            let unlink = Operation::Unlink { part, bodies: vec![b.body.id] };
-            menu_op(ui, "unlink", t!("operation.unlink"), unlink, actions);
-        }
-    };
-    let flatten = |ui: &mut egui::Ui, actions: &mut Vec<Action>| {
-        if is_composition && flatten_button(ui) {
-            let scope = scope_in(editor, path);
-            actions.push(Action::Apply(Operation::FlattenBodies { target: path.clone(), bodies: with.to_vec(), scope }));
-        }
-    };
-    let named = if linked { rename_own } else { rename };
-    row_menu(response, is_composition, (named, own), select, actions, move_out, flatten);
-}
-
 fn body_row(
     ui: &mut egui::Ui,
     editor: &Editor,
@@ -1743,7 +1648,10 @@ fn body_row(
         (split, _) => split.is_some(),
     };
     let key = if on_own || look.linked { rename_own } else { rename };
-    body_menu(editor, b, &look, &response, &with, row.occurrence.component, actions);
+    let target = MenuTarget::Body(look.path.clone(), b.body.id);
+    egui::Popup::context_menu(&response)
+        .style(crate::kit::style::menu)
+        .show(|ui| object_menu::entries(ui, editor, &target, Place::Navigator, actions));
     let part = row.occurrence.component;
     match (renaming, start_rename(ui, &response, renaming.is_some(), alone, key, renamed)) {
         (Some(true), Some(Some(name))) => actions.push(Action::Apply(Operation::RenameBody { part, body: b.body.id, name })),
@@ -1764,64 +1672,6 @@ fn body_row(
     } else if list_select::clicked(ui.ctx(), &response) {
         *clicked = Some((Pickable::Body(look.path, b.body.id), list_select::gesture(ui.input(|i| i.modifiers))));
     }
-}
-
-/// A navigator menu's entry applying `op`, under the handle `navigator_menu:<handle>`.
-fn menu_op(ui: &mut egui::Ui, handle: &str, label: String, op: Operation, actions: &mut Vec<Action>) {
-    if crate::kit::widgets::MenuEntry::new(label).handle(format!("navigator:menu:{handle}")).show(ui) {
-        actions.push(Action::Apply(op));
-    }
-}
-
-/// The menu's « Aplatir » (docs/model/bodies.md#flattening): clicked?
-fn flatten_button(ui: &mut egui::Ui) -> bool {
-    crate::kit::widgets::MenuEntry::new(t!("common.flatten")).handle("navigator:menu:flatten").show(ui)
-}
-
-/// A navigator row's right-click menu: « Zoom sélection », « Renommer » (the field a double-click opens, under the
-/// key `rename`; with an occurrence name, under `own`, one entry for each name), what `move_out`
-/// adds (with its own separator), then « Aplatir » (`flatten`), « Dégrouper » where the row can be
-/// (`ungroupable`), « Effacer ». Opening it changes nothing; the commands act on the selection
-/// when the row is in it, else on the row alone, `select` choosing it first (docs/ui/interface.md).
-fn row_menu(
-    response: &egui::Response,
-    ungroupable: bool,
-    (rename, own): (egui::Id, Option<egui::Id>),
-    mut select: Option<Action>,
-    actions: &mut Vec<Action>,
-    move_out: impl FnOnce(&mut egui::Ui, &mut Vec<Action>),
-    flatten: impl FnOnce(&mut egui::Ui, &mut Vec<Action>),
-) {
-    egui::Popup::context_menu(response).style(crate::kit::style::menu).show(|ui| {
-        if crate::kit::widgets::MenuEntry::new(t!("menu.view.zoom_selection")).handle("navigator:menu:zoom_selection").show(ui) {
-            actions.extend(select.take());
-            actions.push(Action::Command("view.zoom_selection"));
-        }
-        ui.separator();
-        let names = match own {
-            Some(own) => vec![
-                (t!("panel.navigator.rename_occurrence"), own, "rename_occurrence"),
-                (t!("panel.navigator.rename_definition"), rename, "rename"),
-            ],
-            None => vec![(t!("panel.navigator.rename"), rename, "rename")],
-        };
-        for (label, key, handle) in names {
-            if crate::kit::widgets::MenuEntry::new(label).handle(format!("navigator:menu:{handle}")).show(ui) {
-                ui.data_mut(|d| d.insert_temp(egui::Id::unique(RENAMING), key));
-            }
-        }
-        move_out(ui, actions);
-        ui.separator();
-        flatten(ui, actions);
-        if ungroupable && crate::kit::widgets::MenuEntry::new(t!("menu.edit.ungroup")).handle("navigator:menu:ungroup").show(ui) {
-            actions.extend(select.take());
-            actions.push(Action::Command("edit.ungroup"));
-        }
-        if crate::kit::widgets::MenuEntry::new(t!("menu.edit.erase")).handle("navigator:menu:delete").show(ui) {
-            actions.extend(select.take());
-            actions.push(Action::Command("edit.erase"));
-        }
-    });
 }
 
 /// A body node's size (a round's radius, a chamfer's distance) or angle (a draft's), as it shows

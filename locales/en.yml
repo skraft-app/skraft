@@ -1423,8 +1423,8 @@ tool:
   erase:
     name: "Erase"
     hint:
-      idle: "Click to erase · Drag to erase everything hovered · Hold Shift: hide instead of erasing"
-      sweep: "Release to erase what was hovered · Hold Shift: hide it · Esc: cancel"
+      idle: "Click to erase · Drag to erase everything hovered · Hold Shift: hide (or show what is hidden) instead of erasing"
+      sweep: "Release to erase what was hovered · Hold Shift: hide it (or show it) · Esc: cancel"
   shape:
     say:
       offset_empty: "The offset leaves nothing of the shape"

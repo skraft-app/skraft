@@ -60,10 +60,17 @@ On a phone's screen the window takes the compact arrangement instead: [Touch scr
   in the drawing's (`widgets::paint_drag_ghost`): its icon, its name, « +n » for what goes with it.
   A finger picks it up by a long press, then a move, its drag scrolling the list
   (`kit::touch::drag_source`, [Touch screens](touch.md#lists)).
-- **A right-click on a navigator row opens its menu**: « Zoom sélection »
-  ([Navigation styles](navigation-styles.md#zoom-selection)); « Renommer » (the field a double-click
-  opens; on a row with an occurrence name, « Renommer l'exemplaire » and « Renommer la définition »); on a body, « Sortir de la composition » (« Sortir de la pièce » at the part's root), « Rompre le lien » on a linked one; on a part off its linked machining, « Replacer », « Amener l'usinage ici », « Séparer » ([Links](../model/bodies.md#links)); then « Aplatir » on a composition or a part with a tree, « Dégrouper » on a module or a composition, « Effacer ». Separators set these groups apart.
-  Opening it changes nothing; its row stays highlighted while it is open. Its commands act on the whole selection when the row is in it,
+- **A right-click on a navigator row opens its menu**, the object's menu of the view
+  ([Interaction](../tools/interaction.md#object-menu)) with two entries of its own: « Zoom
+  sélection » first ([Navigation styles](navigation-styles.md#zoom-selection)), then, after
+  « Masquer » / « Afficher », « Renommer » (the field a double-click opens; on a row with an
+  occurrence name, « Renommer l'exemplaire » and « Renommer la définition »); then on a body
+  « Sortir de la composition » (« Sortir de la pièce » at the part's root), « Rompre le lien »
+  on a linked one; on a part off its linked machining, « Replacer », « Amener l'usinage ici »,
+  « Séparer » ([Links](../model/bodies.md#links)); then « Grouper » from two things, « Aplatir »
+  on a composition or a part with a tree, « Dégrouper » on a module or a composition,
+  « Effacer ». Separators set these groups apart. Opening it changes nothing; its row stays
+  highlighted while it is open. Its commands act on the whole selection when the row is in it,
   else on the row alone, chosen as a click would.
 - **The navigator** (« Navigateur », `PanelId::Navigator`; `outliner` read in layouts saved
   before) shows the workspace's tree: the model's here, the drawing's on a sheet. Its rows span the whole list
@@ -284,9 +291,9 @@ In `apps/skraft/src/kit/widgets.rs`:
   them. A menu never adds egui's
   `ui.button`.
 - **`drop_up`**, a menu opened at a point of the view rather than under a button (OCL's tree
-  drop-up, a body node's menu): a corner on the cursor, kept inside the view, in the menus'
-  frame and style, a title over its rows if it has one (a `style::caption`, « Choix
-  possibles »), its rows `MenuEntry`s (`MenuEntry::job` for a label laid out already, the
+  drop-up, a body node's menu, an object's right-click menu): a corner on the cursor, kept
+  inside the view, above its floating cards (the quick tools'), in the menus' frame and style,
+  a title over its rows if it has one (a `style::caption`, « Choix possibles »), its rows `MenuEntry`s (`MenuEntry::job` for a label laid out already, the
   tree's names in two inks); it tells a press off it, which closes it.
 - **`unpin_menu`**, the right click on a button these menus pinned: « Retirer de… » (the pin's
   tip), then the bar's own items if it has some (the ribbon's), after a separator.

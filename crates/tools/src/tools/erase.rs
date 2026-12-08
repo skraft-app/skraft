@@ -2,7 +2,9 @@
 //! cursor — as a click of Select takes it: a guide, a machining of the open part while they
 //! are shown, else an occurrence —; a drag erases everything it passes over, at once when it is
 //! released (one operation), and Esc drops it. With Shift held, the occurrences taken are
-//! hidden instead (guides and machinings are left). What would go is drawn as a ghost.
+//! hidden instead — or, the first one taken hidden (seen with the hidden shown), shown again:
+//! the first sets the way for the whole stroke —, guides and machinings left. What would go is
+//! drawn as a ghost.
 //! Started on a selection, it erases it at once (the editor, docs/tools/selection.md); selected while it
 //! runs, the selection is left alone. Under « Parts », it takes the parts and the guides at any
 //! depth.
@@ -60,10 +62,11 @@ impl EraseTool {
     }
 
     /// Erasing the parts `paths` and the guides `guides` at any depth, or with `hide`, hiding
-    /// the parts (« Parts »).
+    /// the parts — showing them again when the first is hidden (« Parts »).
     fn apply_parts(paths: &[EntityPath], guides: &[GuidePath], hide: bool, cx: &Cx<'_>) -> Vec<Command> {
         let op = if hide && !paths.is_empty() {
-            cx.deep_op(paths, |entities| Operation::SetHidden { context: Id(0), entities, hidden: true })
+            let hidden = !cx.doc.resolve(&paths[0]).is_ok_and(|o| o.hidden);
+            cx.deep_op(paths, |entities| Operation::SetHidden { context: Id(0), entities, hidden })
         } else if !hide && !(paths.is_empty() && guides.is_empty()) {
             cx.erase_deep(paths, guides)
         } else {
@@ -82,7 +85,14 @@ impl EraseTool {
         if entities.is_empty() {
             return vec![];
         }
-        let op = if hide { Operation::SetHidden { context: cx.context_def, entities, hidden: true } } else { cx.erase(entities) };
+        let op = match hide {
+            // The first taken sets the way: hidden, they are all shown again.
+            true => {
+                let first_hidden = cx.doc.module(cx.context_def).is_ok_and(|a| a.occurrence(entities[0]).is_some_and(|o| o.hidden));
+                Operation::SetHidden { context: cx.context_def, entities, hidden: !first_hidden }
+            }
+            false => cx.erase(entities),
+        };
         vec![Command::Apply(op)]
     }
 }
@@ -156,7 +166,15 @@ impl Tool for EraseTool {
             Some(_) => self.swept_guides.clone(),
             None => self.hover_guide.iter().cloned().collect(),
         };
-        Preview { erasing: Self::taken(ids, cx.shift_down, cx), erasing_paths, erasing_guides, ..Default::default() }
+        let erasing = Self::taken(ids, cx.shift_down, cx);
+        // Shift on a hidden one first: shown again, not gone.
+        let erasing_shows = cx.shift_down
+            && match (erasing.first(), erasing_paths.first()) {
+                (Some(id), _) => cx.doc.module(cx.context_def).is_ok_and(|a| a.occurrence(*id).is_some_and(|o| o.hidden)),
+                (None, Some(p)) => cx.doc.resolve(p).is_ok_and(|o| o.hidden),
+                (None, None) => false,
+            };
+        Preview { erasing, erasing_paths, erasing_guides, erasing_shows, ..Default::default() }
     }
 
     fn status(&self) -> String {

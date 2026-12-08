@@ -1569,8 +1569,8 @@ tool:
   erase:
     name: "Effacer"
     hint:
-      idle: "Cliquer pour effacer · Glisser pour effacer tout ce qui est survolé · Maj maintenu : masquer au lieu d'effacer"
-      sweep: "Relâcher pour effacer ce qui est survolé · Maj maintenu : le masquer · Échap : annuler"
+      idle: "Cliquer pour effacer · Glisser pour effacer tout ce qui est survolé · Maj maintenu : masquer (ou afficher ce qui est masqué) au lieu d'effacer"
+      sweep: "Relâcher pour effacer ce qui est survolé · Maj maintenu : le masquer (ou l'afficher) · Échap : annuler"
   # What the cuboid and the cylinder share.
   shape:
     say:

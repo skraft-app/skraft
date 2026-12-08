@@ -21,7 +21,8 @@ Les deux trous forment maintenant une composition.
 sélectionnées en un [module](modelling.md#grouper-les-pièces-en-modules) ; sur une feuille, les
 éléments en une [composition](annotate.md#les-compositions). « Dégrouper », à côté, défait ce
 que « Grouper » a fait : une composition sélectionnée rend ses corps à la pièce, un module
-ses pièces.
+ses pièces. Les deux sont aussi au clic droit, dans la vue, sur ce qui est sélectionné
+([Le menu d'une pièce](view.md#le-menu-dune-pièce)).
 
 Pour sortir un seul corps d'une composition, l'ouvrir d'un double-clic, puis faire un clic droit
 sur le corps dans le « Navigateur » et choisir « Sortir de la composition ». Le corps revient au

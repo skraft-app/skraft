@@ -300,6 +300,9 @@ pub struct Preview {
     pub erasing_paths: Vec<EntityPath>,
     /// The guides at any depth the eraser would take (« Parts »).
     pub erasing_guides: Vec<GuidePath>,
+    /// What the eraser takes would be shown again (Shift on a hidden one first): drawn whole,
+    /// as it will be, rather than as a ghost.
+    pub erasing_shows: bool,
     /// What the paint tool would paint, drawn in the colour it would take (docs/render/look.md).
     pub paint: Option<PaintPreview>,
     /// What the view leaves out of the editing state (« Capturer »'s options): it shows what

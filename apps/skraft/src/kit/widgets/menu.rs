@@ -108,7 +108,7 @@ impl MenuEntry {
 
 /// A menu at a point of the view rather than under a button (OCL's tree drop-up, a body
 /// node's menu): its `pivot` corner on `at`, kept inside `view`, in the menus' frame and
-/// style, its rows as wide as it, a `title` over them if it has one (a caption, at the rows'
+/// style, above the view's other floating cards, its rows as wide as it, a `title` over them if it has one (a caption, at the rows'
 /// margin), each row on one line. Its response tells a press elsewhere, which the caller takes to close it.
 pub(crate) fn drop_up<R>(
     ctx: &egui::Context,
@@ -138,6 +138,8 @@ pub(crate) fn drop_up<R>(
                 .inner
         },
     );
+    // Above the cards the view floats (the quick tools'), however long these have been shown.
+    ctx.move_to_top(shown.response.layer_id);
     let rect = shown.response.rect;
     let pressed_off = ctx.input(|i| i.pointer.any_pressed() && i.pointer.interact_pos().is_some_and(|p| !rect.contains(p)));
     DropUp { inner: shown.inner, pressed_off }

@@ -33,6 +33,7 @@ mod loading;
 mod naming;
 mod navigation;
 mod node_menu;
+mod object_menu;
 mod quick;
 mod selection;
 mod stack;
@@ -46,6 +47,7 @@ pub use links::LinkAct;
 pub use loading::{LoadEnd, LoadKind, Loading};
 pub use naming::{NameTarget, Naming};
 pub use node_menu::NodeMenu;
+pub use object_menu::{MenuTarget, ObjectMenu};
 pub use tree::{Tree, TreeRow};
 pub use view::{Look, Mark, OrientedBox, SectionCut, View, ViewHighlight, ViewPlacement};
 
@@ -164,6 +166,8 @@ pub struct Editor {
     tree: Option<tree::Tree>,
     /// A body node's menu, after Select's double-click on it (docs/model/bodies.md#nodes).
     node_menu: Option<node_menu::NodeMenu>,
+    /// An object's menu, after a right click on it (docs/tools/interaction.md#object-menu).
+    object_menu: Option<object_menu::ObjectMenu>,
     /// The tree drop-up was opened since the copy modifier was pressed: the tap its release
     /// makes is not the tool's.
     tree_tap: bool,
@@ -345,6 +349,7 @@ impl Editor {
             deep_guides: Vec::new(),
             tree: None,
             node_menu: None,
+            object_menu: None,
             tree_tap: false,
             navigator_hover: None,
             parts_hover: Vec::new(),
@@ -1273,6 +1278,12 @@ impl Editor {
         }
         if self.node_menu.is_some() && matches!(input, ToolInput::Key { key: Key::Escape, .. }) {
             self.node_menu = None;
+            return;
+        }
+        // An object's menu open: closed by a click or Esc, Esc then doing nothing else.
+        let closing = matches!(input, ToolInput::Click { .. } | ToolInput::DoubleClick { .. } | ToolInput::DragStart { .. });
+        let escape = matches!(input, ToolInput::Key { key: Key::Escape, .. });
+        if (closing || escape) && self.object_menu.take().is_some() && escape {
             return;
         }
         self.note(journal::Event::Input { input: input.clone(), count: 1 }, Some(journal::Step::Input(input.clone())));

@@ -1,12 +1,12 @@
 ---
 status: built
-code: [crates/tools/src/tools/mod.rs, crates/tools/src/editor/mod.rs, crates/tools/src/camera.rs, crates/tools/src/tools/select.rs, crates/tools/src/tools/erase.rs, crates/tools/src/scene.rs, crates/tools/src/vcb.rs, crates/model/src/expr.rs, crates/model/src/measure.rs]
+code: [crates/tools/src/tools/mod.rs, crates/tools/src/editor/mod.rs, crates/tools/src/editor/object_menu.rs, apps/skraft/src/workspaces/common/object_menu.rs, crates/tools/src/camera.rs, crates/tools/src/tools/select.rs, crates/tools/src/tools/erase.rs, crates/tools/src/scene.rs, crates/tools/src/vcb.rs, crates/model/src/expr.rs, crates/model/src/measure.rs]
 ---
 
 # Interaction: SketchUp-style tools
 
 How the user acts on the model: the active tool and its preview, navigation and standard
-views, selection, hiding, the eraser, drags, typed dimensions and copies. The interaction
+views, selection, hiding, the object menu, the eraser, drags, typed dimensions and copies. The interaction
 follows SketchUp's, with OpenCutList's refinements where noted. Inferences (the point a tool
 takes under the cursor) have their own page: [Inferences](inferences.md).
 
@@ -104,11 +104,39 @@ occurrence of the module (its definition is shared).
   (`PlacedPart::hidden_at`, the deepest hidden occurrence of the path, compared with the
   active path at each `DisplayScene::sync`).
 - The document setting `display.show_hidden` (command `view.show_hidden`, « Voir les éléments
-  masqués », off) draws them faded and lets them be picked, inferred on and framed;
+  masqués », off) draws them faded and see-through (ghosts, `ViewPlacement::ghost`), their marks
+  too — hovered, selected —, and lets them be picked, inferred on and framed;
   `view.show_all` (`Operation::ShowAll`, « Tout afficher », enabled while something is hidden)
   shows every occurrence again.
 - Exploding a hidden module leaves its content hidden; copies keep the flag; a STEP import
   comes in shown, a SketchUp one as the file hides it ([SketchUp import](../io/skp-import.md)).
+
+## Object menu
+
+A right click on an object in the view (a long press lifted where it came down, under a finger:
+[Touch screens](../ui/touch.md#gestures-in-the-view)) opens its menu, with any tool at rest — none
+while a tool has started something (`Tool::busy`), nor while the kernel is at work. It names what
+a click of Select would take there (`MenuTarget`: an occurrence of the active context, a part at
+any depth under « Parts », a body of the open part); on nothing, none opens. Its frame is the
+kit's `drop_up`, its top left corner on the cursor ([Application interface](../ui/interface.md#widgets)).
+
+- **The navigator's rule**: opening it changes nothing; the object is drawn hovered while it is
+  open. Its commands act on the selection when the object is in it, else on the object alone,
+  chosen first as a click would.
+- **Its entries** (`object_menu::entries`, `Place::View`): « Masquer » while one of those it acts
+  on shows, « Afficher » while one is hidden (both on a mix; occurrences only: a body has no
+  hidden flag); « Sortir de… » and the links' entries; « Grouper » from two things; « Aplatir »
+  on a part with a tree or a composition, « Dégrouper » on a module or a composition;
+  « Effacer ». Separators only between groups that have entries.
+- **The navigator row's menu is the same** (`Place::Navigator`), with « Zoom sélection » first
+  and « Renommer » after the hiding: what the view leaves to the row (the row's field opens in
+  place, which the view has not).
+- Hiding several is one operation (`Editor::set_hidden_all`: one `SetHidden` per module, in a
+  `Batch`), one undo step.
+- A click elsewhere, Esc or an entry chosen closes it.
+
+**Why** the navigator's rule rather than SketchUp's (which selects on the right click): the same
+gesture in the tree and in the view, and a menu opened to look changes nothing.
 
 ## Eraser
 
@@ -121,7 +149,10 @@ near the cursor at any depth under the context, else the part under it
 - A click erases at once; a drag gathers everything it passes over (sampled every 4 px between
   two cursor positions, so a quick stroke misses nothing) and erases it on release, in one
   operation (one undo step); Esc drops the drag. With Shift held on release, the occurrences
-  taken are hidden instead (`SetHidden`), guides and machinings left.
+  taken are hidden instead (`SetHidden`), guides and machinings left — or shown again when the
+  first taken is hidden (seen with the hidden shown): the first sets the way for the whole
+  stroke. While Shift is held over hidden ones, they are drawn whole, as they will be
+  (`Preview::erasing_shows`), not as the ghost of what goes.
 - The selection is let go when the tool starts (activating it erases nothing, unlike
   SketchUp).
 - What would go is drawn as a ghost (`Preview::erasing`): translucent faces as an open part's

@@ -661,7 +661,8 @@ impl SkraftApp {
             Action::ReplaceSelection(c) => e.replace_selection(c),
             Action::DeleteComponent(c) => e.delete_component(c),
             Action::EditProfile(p, body) => e.edit_body_profile(&p, body),
-            Action::SetHidden(p, hidden) => e.set_hidden(&p, hidden),
+            Action::SetHidden(paths, hidden) => e.set_hidden_all(&paths, hidden),
+            Action::CloseObjectMenu => e.close_object_menu(),
             Action::Apply(op) => {
                 let _ = e.apply(op);
             }

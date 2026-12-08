@@ -9313,3 +9313,150 @@ fn flip_turns_parts_over_in_place() {
     assert!(close(lo, DVec3::ZERO) && close(hi, DVec3::new(100.0, 50.0, 20.0)), "{lo} {hi}");
     assert!(occ(&e, a).transform.matrix3.determinant() < 0.0 && occ(&e, b).transform.matrix3.determinant() < 0.0);
 }
+
+#[test]
+fn object_menu_names_what_a_click_would_take() {
+    let mut e = top_editor(Document::new());
+    let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(100.0, 100.0, 0.0), "50");
+    let b = draw_box(&mut e, DVec3::new(300.0, 0.0, 0.0), DVec3::new(400.0, 100.0, 0.0), "50");
+    e.select(vec![]);
+    let on_a = px(&e, DVec3::new(50.0, 50.0, 50.0));
+
+    // Opening it changes nothing; its object alone, not in the selection.
+    assert!(e.open_object_menu(on_a));
+    let target = e.object_menu().expect("its menu").target.clone();
+    assert_eq!(target, MenuTarget::Occurrence(EntityPath::root(a)));
+    assert!(e.selection().is_empty());
+    assert!(!e.menu_in_selection(&target));
+    assert_eq!(e.menu_occurrences(&target), [EntityPath::root(a)]);
+    assert_eq!(e.menu_count(&target), 1);
+    // Drawn hovered while open.
+    assert!(e.view().highlights.iter().any(|h| h.mark == Mark::Hover));
+
+    // In the selection: the whole selection, « Grouper » then offered.
+    e.select(vec![a, b]);
+    assert!(e.menu_in_selection(&target));
+    assert_eq!(e.menu_count(&target), 2);
+
+    // Esc closes it and does nothing else; a click closes it too; on nothing, none opens.
+    e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
+    assert!(e.object_menu().is_none());
+    assert_eq!(e.selection().len(), 2);
+    assert!(e.open_object_menu(on_a));
+    e.input(ToolInput::Click { px: on_a, mods: Modifiers::default() });
+    assert!(e.object_menu().is_none());
+    assert!(!e.open_object_menu(DVec2::new(1.0, 1.0)));
+}
+
+#[test]
+fn object_menu_waits_for_the_tool_at_rest() {
+    let mut e = top_editor(Document::new());
+    let _a = draw_box(&mut e, DVec3::ZERO, DVec3::new(100.0, 100.0, 0.0), "50");
+    let on_a = px(&e, DVec3::new(50.0, 50.0, 50.0));
+    // A cuboid started (its first corner put): the right click opens nothing.
+    e.set_tool(ToolKind::Cuboid);
+    e.input(ToolInput::Click { px: px(&e, DVec3::new(500.0, 500.0, 0.0)), mods: Modifiers::default() });
+    assert!(e.tool_under_way());
+    assert!(!e.open_object_menu(on_a));
+    // At rest again: it opens, with any tool.
+    e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
+    assert!(!e.tool_under_way());
+    assert!(e.open_object_menu(on_a));
+}
+
+#[test]
+fn hiding_several_is_one_step() {
+    let mut e = top_editor(Document::new());
+    let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(100.0, 100.0, 0.0), "50");
+    let b = draw_box(&mut e, DVec3::new(300.0, 0.0, 0.0), DVec3::new(400.0, 100.0, 0.0), "50");
+    e.select(vec![a, b]);
+    e.set_hidden_all(&[EntityPath::root(a), EntityPath::root(b)], true);
+    let hidden = |e: &Editor, id| e.document().root_module().occurrence(id).is_some_and(|o| o.hidden);
+    assert!(hidden(&e, a) && hidden(&e, b));
+    // Out of the selection; one undo shows both again.
+    assert!(e.selection().is_empty());
+    e.undo();
+    assert!(!hidden(&e, a) && !hidden(&e, b));
+}
+
+#[test]
+fn shift_eraser_shows_what_it_takes_hidden_first() {
+    let mut e = top_editor(Document::new());
+    let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(100.0, 100.0, 0.0), "50");
+    let b = draw_box(&mut e, DVec3::new(300.0, 0.0, 0.0), DVec3::new(400.0, 100.0, 0.0), "50");
+    let hidden = |e: &Editor, id| e.document().root_module().occurrence(id).is_some_and(|o| o.hidden);
+    let shift = Modifiers { toggle: true, ..Modifiers::default() };
+    let (on_a, on_b) = (px(&e, DVec3::new(50.0, 50.0, 50.0)), px(&e, DVec3::new(350.0, 50.0, 50.0)));
+    e.set_tool(ToolKind::Erase);
+    // Shift: hidden, not erased.
+    e.input(ToolInput::Click { px: on_a, mods: shift });
+    assert!(hidden(&e, a));
+    // The hidden shown: Shift on it shows it again.
+    let mut s = e.document().settings().clone();
+    s.display.show_hidden = true;
+    e.apply(Operation::SetSettings(s)).unwrap();
+    e.input(ToolInput::Click { px: on_a, mods: shift });
+    assert!(!hidden(&e, a));
+    // A stroke: the first taken sets the way for all (a hidden first, both shown).
+    e.input(ToolInput::Click { px: on_a, mods: shift });
+    assert!(hidden(&e, a) && !hidden(&e, b));
+    e.input(ToolInput::DragStart { px: on_a, mods: shift });
+    e.input(ToolInput::Drag { px: on_b });
+    e.input(ToolInput::DragEnd { px: on_b, mods: shift });
+    assert!(!hidden(&e, a) && !hidden(&e, b));
+}
+
+#[test]
+fn the_hidden_shown_are_see_through_marks_and_all() {
+    let mut e = top_editor(Document::new());
+    let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(100.0, 100.0, 0.0), "50");
+    let _b = draw_box(&mut e, DVec3::new(300.0, 0.0, 0.0), DVec3::new(400.0, 100.0, 0.0), "50");
+    e.set_hidden(&EntityPath::root(a), true);
+    let mut s = e.document().settings().clone();
+    s.display.show_hidden = true;
+    e.apply(Operation::SetSettings(s)).unwrap();
+    e.select(vec![a]);
+    let v = e.view();
+    let placements: Vec<&ViewPlacement> = v.batches.iter().flat_map(|(_, p)| p).collect();
+    assert_eq!(placements.iter().filter(|p| p.ghost && p.faded).count(), 1, "the hidden one alone");
+    assert!(v.highlights.iter().any(|h| h.mark == Mark::Selected));
+    assert!(v.highlights.iter().filter(|h| h.mark == Mark::Selected).all(|h| h.ghost));
+}
+
+#[test]
+fn shift_eraser_over_the_hidden_draws_them_whole() {
+    let mut e = top_editor(Document::new());
+    let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(100.0, 100.0, 0.0), "50");
+    e.set_hidden(&EntityPath::root(a), true);
+    let mut s = e.document().settings().clone();
+    s.display.show_hidden = true;
+    e.apply(Operation::SetSettings(s)).unwrap();
+    e.set_tool(ToolKind::Erase);
+    let drawn = |e: &Editor| e.view().batches.into_iter().flat_map(|(_, p)| p).map(|p| (p.ghost, p.faded)).collect::<Vec<_>>();
+    // Hovered: see-through, as the hidden are; Shift held: whole, as it will be shown.
+    hover(&mut e, DVec3::new(50.0, 50.0, 50.0));
+    assert_eq!(drawn(&e), [(true, true)]);
+    // Shift pressed, the cursor still: at once.
+    e.set_shift(true);
+    assert_eq!(drawn(&e), [(false, false)]);
+    e.set_shift(false);
+    assert_eq!(drawn(&e), [(true, true)]);
+}
+
+#[test]
+fn shift_eraser_over_the_hidden_draws_them_whole_under_parts() {
+    let mut e = top_editor(Document::new());
+    let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(100.0, 100.0, 0.0), "50");
+    e.set_hidden(&EntityPath::root(a), true);
+    let mut s = e.document().settings().clone();
+    s.display.show_hidden = true;
+    e.apply(Operation::SetSettings(s)).unwrap();
+    e.set_tool(ToolKind::Erase);
+    e.set_tool_option(crate::tools::PICK_SCOPE, OptionValue::Choice(crate::tools::PICK_PARTS.into()));
+    let drawn = |e: &Editor| e.view().batches.into_iter().flat_map(|(_, p)| p).map(|p| (p.ghost, p.faded)).collect::<Vec<_>>();
+    hover(&mut e, DVec3::new(50.0, 50.0, 50.0));
+    assert!(e.preview().erasing.is_empty() && !e.preview().erasing_paths.is_empty());
+    e.set_shift(true);
+    assert!(e.preview().erasing_shows);
+    assert_eq!(drawn(&e), [(false, false)]);
+}

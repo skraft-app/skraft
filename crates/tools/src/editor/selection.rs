@@ -363,25 +363,43 @@ impl Editor {
         let _ = self.start(op, After::Nothing, false);
     }
 
-    /// Hides the occurrence `path` names, or shows it again (the navigator's eye). Hidden, it
-    /// leaves the selection, unless the hidden are shown — with what is selected under it at
-    /// any depth (« Parts »), unless it is on the way to the context edited (shown then).
+    /// Hides the occurrence `path` names, or shows it again (the navigator's eye).
     pub fn set_hidden(&mut self, path: &EntityPath, hidden: bool) {
-        if self.busy() {
+        self.set_hidden_all(std::slice::from_ref(path), hidden);
+    }
+
+    /// Hides the occurrences `paths` name, or shows them again, in one operation (an object's
+    /// menu on the selection). Hidden, each leaves the selection, unless the hidden are shown —
+    /// with what is selected under it at any depth (« Parts »), unless it is on the way to the
+    /// context edited (shown then).
+    pub fn set_hidden_all(&mut self, paths: &[EntityPath], hidden: bool) {
+        if self.busy() || paths.is_empty() {
             return;
         }
-        let Ok(context) = self.document().context_of(&path.occurrences) else { return };
-        let op = Operation::SetHidden { context, entities: vec![path.entity], hidden };
+        // One `SetHidden` per module they lie in, in the order first met.
+        let mut by_context: Vec<(Id, Vec<Id>)> = Vec::new();
+        for path in paths {
+            let Ok(context) = self.document().context_of(&path.occurrences) else { return };
+            match by_context.iter_mut().find(|(c, _)| *c == context) {
+                Some((_, entities)) => entities.push(path.entity),
+                None => by_context.push((context, vec![path.entity])),
+            }
+        }
+        let mut ops: Vec<Operation> =
+            by_context.into_iter().map(|(context, entities)| Operation::SetHidden { context, entities, hidden }).collect();
+        let op = if ops.len() == 1 { ops.remove(0) } else { Operation::Batch(ops) };
         if self.start(op, After::Nothing, false).is_err() || !hidden || self.document().settings().display.show_hidden {
             return;
         }
-        if self.context == path.occurrences {
-            self.selection.retain(|id| *id != path.entity);
-        }
-        let gone: Vec<Id> = path.occurrences.iter().copied().chain([path.entity]).collect();
-        if !self.context.starts_with(&gone) {
-            self.deep.retain(|p| p != path && !p.occurrences.starts_with(&gone));
-            self.deep_guides.retain(|g| !g.occurrences.starts_with(&gone));
+        for path in paths {
+            if self.context == path.occurrences {
+                self.selection.retain(|id| *id != path.entity);
+            }
+            let gone: Vec<Id> = path.occurrences.iter().copied().chain([path.entity]).collect();
+            if !self.context.starts_with(&gone) {
+                self.deep.retain(|p| p != path && !p.occurrences.starts_with(&gone));
+                self.deep_guides.retain(|g| !g.occurrences.starts_with(&gone));
+            }
         }
     }
 
@@ -530,7 +548,7 @@ impl Editor {
     }
 
     /// The bodies selected in the open part, with its path.
-    fn selected_bodies(&self) -> Option<(EntityPath, Vec<Id>)> {
+    pub(super) fn selected_bodies(&self) -> Option<(EntityPath, Vec<Id>)> {
         let target = self.open_part_path()?;
         let (_, p, _) = self.document().resolve_container(&target).ok()?;
         let bodies: Vec<Id> = self.selection.iter().copied().filter(|id| p.body(*id).is_some()).collect();
