@@ -2217,6 +2217,7 @@ gallery:
     tab_stock: "Stock"
     kerf: "Saw kerf"
     stages: "Stages"
+    drop_up_open: "Open the menu"
     action_open: "Open the box"
     label: "Label"
     long: "A label far too long for its room"

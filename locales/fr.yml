@@ -2425,6 +2425,7 @@ gallery:
     tab_stock: "Stock"
     kerf: "Trait de scie"
     stages: "Niveaux"
+    drop_up_open: "Ouvrir le menu"
     action_open: "Ouvrir la boîte"
     label: "Libellé"
     long: "Un libellé bien trop long pour sa place"
