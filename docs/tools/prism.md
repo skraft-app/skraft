@@ -34,7 +34,9 @@ plane through `origin` (relative to it, at least three, a simple outline, either
 kernel turns it), extruded along +Z by `height`. Its `at_origin` puts the part's origin at the
 lowest corner of the profile's box (arcs included), as a cuboid's. Built by SolidCore's
 `prism::extrude::extrude_region` (a `Region2` of `Seg2::Line`s and `Seg2::Arc`s on the frame,
-swept from 0 to `height`; `Solid::new_prism`). One outer loop only: no holes. The tool refuses a
+swept from 0 to `height`; `Solid::new_prism`), the arcs that follow one another on one circle
+made one (`profile::merged_arcs`): a disc's two half circles are one side, as a drawn cylinder's
+— a draft, a round on it keep it whole once its radius changes. One outer loop only: no holes. The tool refuses a
 profile that crosses itself before the kernel does.
 
 ## Arcs

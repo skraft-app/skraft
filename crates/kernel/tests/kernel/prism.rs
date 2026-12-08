@@ -24,11 +24,18 @@ fn a_prism_with_arcs_is_built() {
     let (lo, hi) = s.vertex_bounds().unwrap();
     assert!((lo - DVec3::new(0.0, 0.0, 5.0)).length() < 1e-6 && (hi - DVec3::new(600.0, 300.0, 23.0)).length() < 1e-6, "{lo} {hi}");
 
-    // A disc as two half circles, either way round: a cylinder of two faces.
+    // A disc as two half circles, either way round: a cylinder of one side, as one drawn.
     let disc = [Corner::arc(v(-5.0, 0.0), 1.0), Corner::arc(v(5.0, 0.0), 1.0)];
-    assert_eq!(Solid::new_prism(DVec3::ZERO, &disc, 10.0).unwrap().topology_counts(), (4, 6, 4));
+    assert_eq!(Solid::new_prism(DVec3::ZERO, &disc, 10.0).unwrap().topology_counts(), (3, 3, 2));
     let disc = skraft_kernel::profile::reversed(&disc);
-    assert_eq!(Solid::new_prism(DVec3::ZERO, &disc, 10.0).unwrap().topology_counts(), (4, 6, 4));
+    assert_eq!(Solid::new_prism(DVec3::ZERO, &disc, 10.0).unwrap().topology_counts(), (3, 3, 2));
+    // A circle of three arcs: one side still.
+    let three = [
+        Corner::arc(v(5.0, 0.0), 0.5773502691896257),
+        Corner::arc(v(-2.5, 4.330127018922193), 0.5773502691896257),
+        Corner::arc(v(-2.5, -4.330127018922193), 0.5773502691896257),
+    ];
+    assert_eq!(Solid::new_prism(DVec3::ZERO, &three, 10.0).unwrap().topology_counts(), (3, 3, 2));
 }
 
 #[test]

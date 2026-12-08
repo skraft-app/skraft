@@ -62,7 +62,7 @@ impl Solid {
         // The outer loop counter-clockwise.
         let p = pr::counter_clockwise(&p);
         let pt = |v: DVec2| solidcore::Point2::new(v.x, v.y);
-        let segs = pr::sides(&p)
+        let segs = pr::merged_arcs(pr::sides(&p))
             .into_iter()
             .map(|s| match s {
                 Side::Line { a, b } => Seg2::Line { a: pt(a), b: pt(b) },
