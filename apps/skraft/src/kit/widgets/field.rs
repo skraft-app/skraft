@@ -52,6 +52,8 @@ pub(crate) struct Field<'a> {
     pub(crate) align: egui::Align2,
     /// Outlined with the selection's colour (a tool option's value set).
     pub(crate) lit: bool,
+    /// In the error's colour: a value refused (a tool option the kernel cannot build with).
+    pub(crate) bad: bool,
     /// A letter in a colour, in a box on the left (an axis' `X`).
     pub(crate) addon: Option<(&'a str, egui::Color32)>,
     /// A click away applies what was typed (Entity Info), else puts the value back (the tool
@@ -203,7 +205,7 @@ pub(crate) fn framed_field(ui: &mut egui::Ui, id: egui::Id, shown: &str, exact: 
         width: f.width,
         align: f.align,
         lit: f.lit,
-        bad: false,
+        bad: f.bad,
         addon: f.addon,
         unit: "",
         handle: f.handle,
@@ -361,6 +363,7 @@ mod clear_tests {
                 width: 80.0,
                 align: egui::Align2::RIGHT_CENTER,
                 lit: true,
+                bad: false,
                 addon: None,
                 blur_applies: false,
                 empty_applies: false,

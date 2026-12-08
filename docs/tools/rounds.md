@@ -67,7 +67,9 @@ Each change (an edge, the size) asks the kernel for the node alone (`Document::b
 (`Editor::update_blend_preview`). Its result is drawn in the body's or the part's stead (the
 stretch's swaps, `Editor::blend_done`); a refusal of the preview is said in the status bar,
 and the preview refused is **not validated** (`Editor::preview_refused`): ✓ dimmed, its tip
-why; Enter refused in a toast, the tool keeping what it took, to change. **Enter while the preview is computed** (a
+why; Enter refused in a toast, the tool keeping what it took, to change. Refused for its value
+(a size too large, a draft too steep: `Editor::tool_value_refused`), the option's field is in
+the error colour (`Field::bad`), why in its tip. **Enter while the preview is computed** (a
 value typed, then ✓ clicked: the field applies it in the same frame) waits for it
 (`Editor::enter_waits`), taken or refused as it comes; another tool chosen meanwhile gives it
 at once, the operation applied or failing as before. Applied, the preview is held until the

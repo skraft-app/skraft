@@ -211,6 +211,8 @@ pub fn tool_options(ui: &mut egui::Ui, editor: &Editor, actions: &mut Vec<Action
         // follow comes first: « Arrondir »'s profile), its toggles together after them.
         let listed = editor.tool_lists_choices();
         let units = &editor.document().settings().units;
+        // The value refused (a draft too steep, a round too large): its field red, why its tip.
+        let refused = editor.tool_value_refused();
         for o in &options {
             // The « × » puts back what the option starts with (else 0).
             let d = editor.tool_option_default(o.key);
@@ -233,7 +235,7 @@ pub fn tool_options(ui: &mut egui::Ui, editor: &Editor, actions: &mut Vec<Action
                 OptionValue::Toggle(_) => continue,
             };
             option_group(ui, &mut first, &o.label, &o.tip);
-            if let Some(text) = length_option(ui, o.key, &o.tip, &shown, &exact, &reset, v != 0.0) {
+            if let Some(text) = length_option(ui, o.key, refused.unwrap_or(&o.tip), &shown, &exact, &reset, v != 0.0, refused.is_some()) {
                 actions.push(Action::ToolLength(o.key, text));
             }
         }
@@ -287,14 +289,16 @@ fn choice_option(ui: &mut egui::Ui, first: &mut bool, o: &ToolOption, listed: bo
 /// A length or angle option's value (`shown`, `exact` when typed into), after its group's name:
 /// a [`framed_field`], lit when the value is not zero. Enter or a click away applies it, as the
 /// entity info's; Esc puts the value back; its « × » applies `reset`, its default. The text
-/// typed, when applied.
-fn length_option(ui: &mut egui::Ui, key: &str, tip: &str, shown: &str, exact: &str, reset: &str, lit: bool) -> Option<String> {
+/// typed, when applied. `bad`: in the error's colour (the kernel refuses the value).
+#[allow(clippy::too_many_arguments)]
+fn length_option(ui: &mut egui::Ui, key: &str, tip: &str, shown: &str, exact: &str, reset: &str, lit: bool, bad: bool) -> Option<String> {
     let field = Field {
         hint: None,
         tip: Some(tip),
         width: 80.0,
         align: egui::Align2::RIGHT_CENTER,
         lit,
+        bad,
         addon: None,
         blur_applies: true,
         empty_applies: false,

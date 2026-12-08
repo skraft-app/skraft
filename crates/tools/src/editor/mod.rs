@@ -204,6 +204,9 @@ pub struct Editor {
     blend_asked: Option<tools::BlendPreview>,
     pub(crate) blend_job: Option<JobId>,
     blend_note: Option<String>,
+    /// Is it refused for its value (a draft too steep, a round too large): the tool's field in
+    /// the error's colour.
+    blend_value_refused: bool,
     blend_shown: bool,
     /// A draft refused as too steep (docs/tools/draft.md): the job seeking its steepest angle —
     /// of the preview, to say in the status bar; of an operation failed, to say in its toast
@@ -380,6 +383,7 @@ impl Editor {
             node_raw_job: None,
             node_raw_asked: None,
             blend_note: None,
+            blend_value_refused: false,
             blend_shown: false,
             steepest_job: None,
             steepest_failed: None,
@@ -695,6 +699,12 @@ impl Editor {
     /// validation is not taken (✓ dimmed, Enter refused).
     pub fn preview_refused(&self) -> Option<&str> {
         self.blend_asked.as_ref().and(self.blend_note.as_deref())
+    }
+
+    /// Why the kernel refuses what the tool previews, when it is for the value of its option
+    /// (an angle too steep, a size too large): its field shown in the error's colour.
+    pub fn tool_value_refused(&self) -> Option<&str> {
+        self.preview_refused().filter(|_| self.blend_value_refused)
     }
 
     /// Does the option bar show the active tool's choices as drop-down lists?
@@ -1692,6 +1702,7 @@ impl Editor {
             self.kernel.cancel(j);
         }
         self.blend_note = None;
+        self.blend_value_refused = false;
         if self.blend_shown {
             self.scene.set_preview(Vec::new());
             self.stretch_swaps.clear();
@@ -1725,6 +1736,7 @@ impl Editor {
         let Some(skraft_model::kernel::Output::Node { display, refusal, .. }) = out else { return };
         if let Some(r) = refusal {
             self.blend_note = Some(skraft_model::blend_refusal(&r));
+            self.blend_value_refused = matches!(r, NodeRefusal::TooSteep { .. } | NodeRefusal::TooLarge { .. });
             // Too steep: said at once, its steepest angle sought apart, said when found.
             if r == (NodeRefusal::TooSteep { angle: None })
                 && let Ok(job) = self.document().steepest_job(&w.op)

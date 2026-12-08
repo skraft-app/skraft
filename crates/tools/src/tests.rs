@@ -9550,6 +9550,7 @@ fn a_draft_refused_in_preview_is_not_validated_its_faces_kept() {
         e.poll();
     }
     assert!(e.preview_refused().is_some(), "{}", e.status());
+    assert!(e.tool_value_refused().is_some(), "its angle field red");
     let picks = draft_picks(&e).len();
     e.input(ToolInput::Key { key: Key::Enter, mods: Modifiers::default() });
     while e.busy() {
@@ -9584,7 +9585,7 @@ fn enter_given_with_a_value_waits_for_its_preview() {
     }
     assert_eq!(e.document().to_json().unwrap(), before, "not applied");
     assert_eq!(draft_picks(&e).len(), picks, "its faces kept");
-    assert!(e.preview_refused().is_some(), "{}", e.status());
+    assert!(e.tool_value_refused().is_some(), "{}", e.status());
     // A right angle typed, Enter at once: applied once its preview came.
     e.input(ToolInput::Vcb("5".into()));
     e.input(ToolInput::Key { key: Key::Enter, mods: Modifiers::default() });
