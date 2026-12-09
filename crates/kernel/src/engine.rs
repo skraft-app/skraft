@@ -385,6 +385,7 @@ fn run_tasks(job: &Job, cx: &Context) -> JobResult {
                 let previous = previous.map(input).transpose()?;
                 solid(input(*receiver)?.imprint_tool(input(*source)?, placed, clearance, previous)?)
             }
+            Task::Slab { solid: i, frame, lower, upper } => solid(input(*i)?.slab(frame, *lower, *upper)?),
             Task::Contact { source, receiver, placed } => Output::Contact(input(*receiver)?.has_contact(input(*source)?, placed)?),
             Task::Node { children, op, picks } | Task::Steepest { children, op, picks } => {
                 // The leaves' solids (inputs, or earlier tasks' outputs), indexed afresh.
