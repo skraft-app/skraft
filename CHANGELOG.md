@@ -7,6 +7,31 @@ What changes in Skraft from one release to the next, for its users. The format f
 An entry is written when a version is tagged (`/changelog` in Claude Code, from
 `scripts/changelog.sh`); the release workflow publishes it as the GitHub Release's text.
 
+## [0.0.14] - 2026-12-09
+
+### Added
+- **Draft**: slopes the faces you pick by an angle about the plane of a fixed face, which keeps its outline; positive narrows, negative flares. An angle too steep is refused at once, and the steepest that builds is then given.
+- A right click on an object in the view opens the same menu as its row in the navigator: **Hide** / **Show**, **Group**, **Ungroup**, **Erase**… A long press does it on a touch screen.
+- A double-click on a round, chamfer or draft node opens a menu: edit the operation, or edit the body under it.
+- With **Show Hidden Items** on, **Erase** with Shift shows a hidden part again instead of hiding it.
+- **Prism**: a double-click on a side's diamond gives it the last bend set in the model.
+- Material box: an arrow under the texture shows the **Grain direction** the parts take.
+
+### Changed
+- Hidden parts shown by **Show Hidden Items** are drawn faded and see-through, so that they no longer pass for shown ones.
+- The ribbon's group menus are split into sections.
+- Drawings: in **Rendered** and **Hybrid** views, dimensions pick only the edges and points the view shows.
+- Drawings: zoomed in on a sheet, a view's lines stay thin and sharp on screen; the PDF keeps their paper widths.
+- Round, chamfer and draft: a value the kernel refuses turns its field red, the reason in its tip, and the preview can no longer be validated.
+- An opened round or chamfer node no longer highlights its edges.
+- The **Reorient** icon reads better.
+
+### Fixed
+- Drawings: small edges behind a face are no longer drawn as dots, which made dark smudges on detailed models.
+- Round, chamfer and draft no longer refuse the curved faces and edges of large bodies.
+- A cylinder whose radius was changed keeps its side whole for a draft.
+- Validating a refused round or chamfer no longer drops the edges picked.
+
 ## [0.0.13] - 2026-12-08
 
 ### Added
