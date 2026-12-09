@@ -125,6 +125,7 @@ pub const WORKSPACES: &[Workspace] = &[
                         &[
                             "tool.stretch",
                             "tool.reorient",
+                            "tool.slice",
                             "tool.round",
                             "tool.chamfer",
                             "tool.draft",
@@ -135,6 +136,7 @@ pub const WORKSPACES: &[Workspace] = &[
                         &[
                             "tool.stretch",
                             "tool.reorient",
+                            "tool.slice",
                             "tool.round",
                             "tool.chamfer",
                             "tool.draft",

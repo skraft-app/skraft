@@ -88,13 +88,34 @@ impl Slice {
             || self.dropped.iter().any(|k| *k >= self.slabs())
             || self.kept().next().is_none()
         {
-            return Err(Error::Invalid(Refusal::BadSlice));
+            return Err(Error::Invalid(Refusal::BadGenerator));
         }
         Ok(())
     }
 }
 
 impl GeneratorKind {
+    /// The keys of the parts it makes, in order: each one a part of its own.
+    pub fn keys(&self) -> Vec<u32> {
+        match self {
+            GeneratorKind::Slice(s) => s.kept().collect(),
+        }
+    }
+
+    /// Refused when its parameters are not well formed.
+    pub(crate) fn check(&self) -> Result<()> {
+        match self {
+            GeneratorKind::Slice(s) => s.check(),
+        }
+    }
+
+    /// The name of the module it makes, numbered (« Tranchage#1 »).
+    fn module_name(&self) -> String {
+        match self {
+            GeneratorKind::Slice(_) => t!("generator.slice_name"),
+        }
+    }
+
     /// What of `source` (the source part's shape) the part `key` is.
     fn solid(&self, key: u32, source: &Arc<Solid>, solver: &mut dyn Solver) -> Result<Arc<Solid>> {
         match self {
@@ -172,26 +193,27 @@ impl Document {
         Ok(())
     }
 
-    /// « Trancher » (docs/decisions/0078-generators-parts-made-from-a-source.md): each part
-    /// `targets` leads to, sliced by its [`Slice`] (in that part's axes), becomes a module of its
-    /// name holding the part, hidden, as the source of a generator, and the slabs it makes. Only
-    /// that occurrence with [`Scope::This`]; with [`Scope::All`], every occurrence of the part.
-    pub(crate) fn slice(&mut self, targets: &[(EntityPath, Slice)], scope: Scope) -> Result<Outcome> {
+    /// A generator made on each part `targets` leads to, of its kind (its parameters in that
+    /// part's axes, docs/decisions/0078-generators-parts-made-from-a-source.md): the part becomes
+    /// a module of what it is (« Tranchage#1 ») holding the part, hidden, as its source, and the
+    /// parts it makes. Only that occurrence with [`Scope::This`]; with [`Scope::All`], every
+    /// occurrence of the part.
+    pub(crate) fn generate(&mut self, targets: &[(EntityPath, GeneratorKind)], scope: Scope) -> Result<Outcome> {
         if targets.is_empty() {
-            return Err(Error::Invalid(Refusal::BadSlice));
+            return Err(Error::Invalid(Refusal::BadGenerator));
         }
         let mut created = Vec::new();
-        for (path, slice) in targets {
-            slice.check()?;
+        for (path, kind) in targets {
+            kind.check()?;
             self.resolve_part(path)?;
             if scope == Scope::This {
                 self.separate(path)?;
             }
             let (part, _, _) = self.resolve_part(path)?;
             if self.is_generator_source(part) {
-                return Err(Error::Invalid(Refusal::BadSlice));
+                return Err(Error::Invalid(Refusal::BadGenerator));
             }
-            let module = self.sliced_module(part, slice)?;
+            let module = self.generated_module(part, kind)?;
             // The occurrences of the part that become the module's: this one, or all of them.
             let holder = |d: &Document, path: &EntityPath| -> Result<Id> {
                 let mut at = d.root;
@@ -228,35 +250,71 @@ impl Document {
         Ok(Outcome { created, ..Outcome::default() })
     }
 
-    /// The module made for the part `part` sliced by `slice`: the part, hidden, then a part per
-    /// slab kept — its generated body still empty, made by [`Document::update_generators`]. The
-    /// module takes the part's name, the part becoming « X (source) », the slabs « X #1 », « X #2 »….
-    fn sliced_module(&mut self, part: Id, slice: &Slice) -> Result<Id> {
-        let (name, named) = {
-            let c = self.component(part)?;
-            (c.name.clone(), c.named)
-        };
-        let source_name = self.unique_name(&t!("generator.source_name", name = name), true);
-        let c = self.component_mut(part)?;
-        (c.name, c.named) = (source_name, true);
-        let base = format!("{} ", crate::name_base(&name).trim_end());
+    /// The module made for the generator of kind `kind` on the part `part`: the part, hidden,
+    /// then a part per key — its generated body still empty, made by
+    /// [`Document::update_generators`]. The module is named after what it is (« Tranchage#1 »),
+    /// the part keeps its name, the parts made are numbered after it (« Plateau#1 »,
+    /// « Plateau#2 », automatic for a part named so).
+    fn generated_module(&mut self, part: Id, kind: &GeneratorKind) -> Result<Id> {
+        let base = crate::name_base(&self.component(part)?.name).to_owned();
         let mut occurrences = vec![Occurrence { hidden: true, ..self.placed(part) }];
         let mut outputs = Vec::new();
-        for key in slice.kept() {
-            let (def, body) = (self.fresh_id(), self.fresh_id());
-            let generated = BodyDef { source: BodySource::Generated, ..BodyDef::new(def, Arc::new(Solid::empty())) };
-            let piece = Part::of_body(generated, Body::new(body, def, Sign::Positive, DAffine3::IDENTITY));
-            let piece_name = numbered_name(&base, 1, |n| self.components.values().any(|c| c.name == n));
-            let id = self.piece_of(part, &piece_name, piece)?;
-            occurrences.push(self.placed(id));
-            outputs.push(GeneratorOutput { key, part: id, def });
+        for key in kind.keys() {
+            let out = self.new_output(part, &base, key)?;
+            occurrences.push(self.placed(out.part));
+            outputs.push(out);
         }
-        let generator = Generator { id: self.fresh_id(), source: part, kind: GeneratorKind::Slice(slice.clone()), outputs };
+        let generator = Generator { id: self.fresh_id(), source: part, kind: kind.clone(), outputs };
         let mut m = Module::new(occurrences);
         m.generators_mut().push(generator);
-        // The part's name is the module's now.
-        let module = self.insert_component(&name, named, ComponentKind::Module(m));
-        Ok(module)
+        Ok(self.insert_component(&kind.module_name(), false, ComponentKind::Module(m)))
+    }
+
+    /// A part made for the slab `key` of `source`, named `base#n` (the first free; automatic when
+    /// the source's name is), its generated body still empty.
+    fn new_output(&mut self, source: Id, base: &str, key: u32) -> Result<GeneratorOutput> {
+        let (def, body) = (self.fresh_id(), self.fresh_id());
+        let generated = BodyDef { source: BodySource::Generated, ..BodyDef::new(def, Arc::new(Solid::empty())) };
+        let piece = Part::of_body(generated, Body::new(body, def, Sign::Positive, DAffine3::IDENTITY));
+        let name = numbered_name(base, 1, |n| self.components.values().any(|c| c.name == n));
+        let named = self.component(source)?.named;
+        let part = self.piece_of(source, &name, named, piece)?;
+        Ok(GeneratorOutput { key, part, def })
+    }
+
+    /// A generator changed (« Modifier le tranchage »): the generator `generator` of the module
+    /// `module` makes its parts by `kind` now, of its own kind
+    /// (docs/decisions/0078-generators-parts-made-from-a-source.md). A part whose key is still
+    /// there keeps its part — its machinings, its rounds, its name —; one new is a part placed in
+    /// the module where the source is; one gone leaves the module.
+    pub(crate) fn set_generator(&mut self, module: Id, generator: Id, kind: &GeneratorKind) -> Result<Outcome> {
+        kind.check()?;
+        let m = self.module(module)?;
+        let g = m.generators().iter().find(|g| g.id == generator).ok_or(Error::NotFound(generator))?.clone();
+        if std::mem::discriminant(&g.kind) != std::mem::discriminant(kind) {
+            return Err(Error::Invalid(Refusal::BadGenerator));
+        }
+        let at = m.occurrences().iter().find(|o| o.component == g.source).map_or(DAffine3::IDENTITY, |o| o.transform);
+        let base = crate::name_base(&self.component(g.source)?.name).to_owned();
+        let keys = kind.keys();
+        let gone: Vec<Id> = g.outputs.iter().filter(|o| !keys.contains(&o.key)).map(|o| o.part).collect();
+        let mut outputs: Vec<GeneratorOutput> = g.outputs.iter().filter(|o| keys.contains(&o.key)).copied().collect();
+        let mut created = Vec::new();
+        for key in keys.iter().filter(|k| !g.outputs.iter().any(|o| o.key == **k)) {
+            let out = self.new_output(g.source, &base, *key)?;
+            let o = Occurrence { transform: at, ..self.placed(out.part) };
+            created.push(o.id);
+            self.module_mut(module)?.occurrences_mut().push(o);
+            outputs.push(out);
+        }
+        outputs.sort_by_key(|o| o.key);
+        let m = self.module_mut(module)?;
+        m.occurrences_mut().retain(|o| !gone.contains(&o.component));
+        if let Some(g) = m.generators_mut().iter_mut().find(|g| g.id == generator) {
+            g.kind = kind.clone();
+            g.outputs = outputs;
+        }
+        Ok(Outcome { created, ..Outcome::default() })
     }
 
     /// An occurrence of `component` at the identity, of a fresh id.
@@ -273,14 +331,14 @@ impl Document {
 
     /// A part named `name` of the content `piece`, with what `part` is besides its bodies:
     /// its material, its finish, its properties, its source.
-    fn piece_of(&mut self, part: Id, name: &str, piece: Part) -> Result<Id> {
+    fn piece_of(&mut self, part: Id, name: &str, named: bool, piece: Part) -> Result<Id> {
         let src: Component = self.component(part)?.clone();
         let (material, finish) = match &src.kind {
             ComponentKind::Part(p) => (p.material, p.finish),
             ComponentKind::Module(_) => (None, None),
         };
         let piece = Part { material, finish, ..piece };
-        let id = self.insert_component(name, true, ComponentKind::Part(piece));
+        let id = self.insert_component(name, named, ComponentKind::Part(piece));
         let c = self.component_mut(id)?;
         (c.props, c.source, c.description, c.url) = (src.props, src.source, src.description, src.url);
         Ok(id)

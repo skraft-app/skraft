@@ -115,6 +115,8 @@ impl Tool for SelectTool {
                     false => vec![Command::Enter(group)],
                 },
                 None => match cx.pick(*px).and_then(|h| cx.selectable(&h.path)) {
+                    // A part a generator made, or its module: its menu, its tool or the part opened.
+                    Some(id) if cx.has_generator(id) => vec![Command::NodeMenu(id, *px)],
                     Some(id) => vec![Command::Enter(id)],
                     None => vec![],
                 },

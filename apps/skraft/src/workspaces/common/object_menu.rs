@@ -133,6 +133,24 @@ pub(crate) fn entries(ui: &mut egui::Ui, editor: &Editor, target: &MenuTarget, p
     // Out of its module or composition, and the links' (docs/model/bodies.md#links).
     match target {
         MenuTarget::Occurrence(_) => {
+            // A part a generator made (docs/decisions/0078-generators-parts-made-from-a-source.md):
+            // « Détacher », for it and the parts made selected with it.
+            if facts.generated {
+                separator(ui);
+                if entry(ui, "detach", t!("operation.detach")) {
+                    let parts: Vec<Id> = match in_selection {
+                        true => occurrences
+                            .iter()
+                            .filter_map(|q| doc.resolve(q).ok().map(|o| o.component))
+                            .filter(|c| doc.generator_of(*c).is_some())
+                            .collect(),
+                        false => vec![facts.part],
+                    };
+                    let mut parts = parts;
+                    parts.dedup();
+                    actions.push(Action::Apply(Operation::Detach { parts }));
+                }
+            }
             if let Some(source) = facts.off {
                 separator(ui);
                 let ops = [
@@ -212,6 +230,8 @@ struct Facts {
     flattens: bool,
     /// « Dégrouper »: a module, a composition.
     ungroups: bool,
+    /// A part a generator made: « Détacher ».
+    generated: bool,
 }
 
 impl Facts {
@@ -230,6 +250,7 @@ impl Facts {
                     off,
                     flattens: doc.part(o.component).is_ok_and(|p| p.has_tree()),
                     ungroups: doc.module(o.component).is_ok(),
+                    generated: doc.generator_of(o.component).is_some(),
                 })
             }
             MenuTarget::Body(path, body) => {
@@ -249,6 +270,7 @@ impl Facts {
                     off: None,
                     flattens: def.is_composition(),
                     ungroups: def.is_composition(),
+                    generated: false,
                 })
             }
         }

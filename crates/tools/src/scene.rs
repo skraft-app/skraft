@@ -185,7 +185,8 @@ pub struct RecipeTool {
     pub failed: bool,
     /// An intersection (∩), not a machining.
     pub intersect: bool,
-    /// A linked body (docs/model/bodies.md#links), its edges dashed.
+    /// A body following another part — linked (docs/model/bodies.md#links), generated
+    /// (docs/decisions/0078-generators-parts-made-from-a-source.md) —, its edges dashed.
     pub linked: bool,
 }
 
@@ -254,6 +255,10 @@ pub struct DisplayScene {
     shown_under: Vec<Id>,
     /// The occurrences hidden are shown (picked, inferred on and framed).
     show_hidden: bool,
+    /// Occurrences (their chains) a tool shows though hidden, and those it hides: picked and
+    /// inferred on as drawn (a generator edited, its source, docs/decisions/0078).
+    unveiled: Vec<Vec<Id>>,
+    veiled: Vec<Vec<Id>>,
     /// The open occurrence whose recipe is shown, its meshes, and their placements in the
     /// world (the blank's, then each tool's).
     recipe_path: Option<EntityPath>,
@@ -385,7 +390,8 @@ impl DisplayScene {
                     placement: b.placement,
                     failed: p.is_failed(b.id),
                     intersect: b.sign == Sign::Intersect,
-                    linked: p.def_of(b).source == skraft_model::BodySource::Linked,
+                    // It follows another part: a linked body, a generated one.
+                    linked: p.def_of(b).source.follows(),
                 };
                 if b.sign == Sign::Positive { blanks.push(t) } else { tools.push(t) }
             }
@@ -672,7 +678,25 @@ impl DisplayScene {
     /// Is `p` shown: neither in the rest of the model, hidden, nor hidden by the user (but
     /// with the hidden shown)?
     pub fn is_shown(&self, p: &Placement) -> bool {
+        if !self.veiled.is_empty() && self.veiled.contains(&p.path) {
+            return false;
+        }
+        if !self.unveiled.is_empty() && self.unveiled.contains(&p.path) {
+            return p.path.starts_with(&self.shown_under);
+        }
         is_shown(p, &self.shown_under, self.show_hidden)
+    }
+
+    /// The occurrences a tool shows though hidden, and those it hides (their paths): picked and
+    /// inferred on as the view draws them.
+    pub fn set_veils(&mut self, shows: &[EntityPath], hides: &[EntityPath]) {
+        let chains =
+            |l: &[EntityPath]| l.iter().map(|p| p.occurrences.iter().copied().chain([p.entity]).collect()).collect::<Vec<Vec<Id>>>();
+        let (unveiled, veiled) = (chains(shows), chains(hides));
+        if unveiled != self.unveiled || veiled != self.veiled {
+            (self.unveiled, self.veiled) = (unveiled, veiled);
+            self.generation += 1;
+        }
     }
 
     /// Is the recipe drawn and inferred on?

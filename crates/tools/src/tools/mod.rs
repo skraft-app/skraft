@@ -169,6 +169,12 @@ pub enum Command {
     NodeMenu(Id, DVec2),
     /// Closes the open part, else leaves the active context for its parent.
     Exit,
+    /// The generator open validated and left (docs/decisions/0078-generators-parts-made-from-a-source.md):
+    /// its slicing pending applied, Select on, its source hidden again, the parts it made shown.
+    /// With a pixel, a click on nothing there: only off its source's grey box.
+    LeaveGenerator(Option<DVec2>),
+    /// What the generator open makes, pending (applied when it is left validated).
+    PendGenerator(skraft_model::GeneratorKind),
     /// A click on nothing of the active context, at this pixel: off the grey box of the part
     /// open or the module being edited, it leaves it ([`Command::Exit`]); inside, it clears
     /// the selection.
@@ -301,6 +307,13 @@ pub struct Preview {
     /// The round or chamfer to preview: the editor has the kernel compute it
     /// (docs/tools/rounds.md).
     pub blend: Option<BlendPreview>,
+    /// The slabs « Trancher » keeps, drawn in their parts' stead: the editor has the kernel
+    /// compute them (docs/decisions/0078-generators-parts-made-from-a-source.md).
+    pub slab: Option<Vec<SlabPreview>>,
+    /// Occurrences drawn though hidden, and occurrences not drawn, by path: a generator edited
+    /// shows its source, not the parts it made (docs/decisions/0078-generators-parts-made-from-a-source.md).
+    pub shows: Vec<EntityPath>,
+    pub hides: Vec<EntityPath>,
     /// The selected occurrences drawn as any others: the tool shows what it took its own way
     /// (the stretch tool's grips and cutters, whose colours the selection's would blur).
     pub hide_selection: bool,
@@ -332,6 +345,17 @@ pub struct LeftOut {
     pub selection: bool,
     pub guides: bool,
     pub axes: bool,
+}
+
+/// A part « Trancher » cuts, drawn as the slab it keeps: its occurrence (path, its axes to world),
+/// the slab's frame in those axes and its bounds along the frame's Z.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SlabPreview {
+    pub path: EntityPath,
+    pub world: DAffine3,
+    pub frame: DAffine3,
+    pub lower: skraft_kernel::Bound,
+    pub upper: skraft_kernel::Bound,
 }
 
 /// What the paint tool would paint, and with what (docs/render/look.md).
@@ -790,6 +814,41 @@ pub struct Cx<'a> {
     ///
     /// [`Editor::set_pilot_points`]: crate::Editor::set_pilot_points
     pub pilot_points: &'a [(DVec2, DVec3)],
+    /// The generator « Trancher » edits (« Modifier le tranchage »), if it was started so.
+    pub generator_edit: Option<&'a GeneratorEdit>,
+}
+
+/// A generator open, edited by its kind's tool (docs/decisions/0078-generators-parts-made-from-a-source.md):
+/// the module holding it, its id, its source's occurrence path and axes to world, what it makes
+/// pending — applied once it is left validated.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GeneratorEdit {
+    pub module: Id,
+    pub generator: Id,
+    pub source: EntityPath,
+    pub source_world: DAffine3,
+    pub kind: skraft_model::GeneratorKind,
+}
+
+/// The tool a generator of kind `kind` is made and edited with (docs/decisions/0078).
+pub fn generator_tool(kind: &skraft_model::GeneratorKind) -> ToolKind {
+    match kind {
+        skraft_model::GeneratorKind::Slice(_) => ToolKind::Slice,
+    }
+}
+
+/// The entry of a part's menu that opens its generator (« Modifier le tranchage »).
+pub fn generator_edit_label(kind: &skraft_model::GeneratorKind) -> String {
+    match kind {
+        skraft_model::GeneratorKind::Slice(_) => t!("node_menu.edit_slice"),
+    }
+}
+
+/// The options of its tool a generator open sets, as it makes its parts (Trancher's mode).
+pub(crate) fn generator_options(kind: &skraft_model::GeneratorKind) -> Vec<(&'static str, OptionValue)> {
+    match kind {
+        skraft_model::GeneratorKind::Slice(s) => slice::options_of(s),
+    }
 }
 
 /// How near on screen, in pixels, a point inferred at a pilot's pixel must be to the world
@@ -866,6 +925,14 @@ impl Cx<'_> {
         let id = self.pick_body(px)?;
         let (_, part, _) = self.doc.resolve_container(&self.open_part_path()?).ok()?;
         part.body(id).filter(|b| part.def_of(b).is_composition()).map(|b| b.id)
+    }
+
+    /// Does the occurrence `id` of the active context place a part a generator made: what
+    /// Select's double-click opens a menu on (docs/decisions/0078-generators-parts-made-from-a-source.md)?
+    /// Its module is entered as any.
+    pub fn has_generator(&self, id: Id) -> bool {
+        let Some(o) = self.doc.module(self.context_def).ok().and_then(|m| m.occurrence(id)) else { return false };
+        self.doc.generator_of(o.component).is_some()
     }
 
     /// Is the body `id` of the open part (or composition) a node (a round, a chamfer, a draft)?

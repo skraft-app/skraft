@@ -91,11 +91,15 @@ pub enum Operation {
     /// its walls there moved by `around` (cheeks) and `deep` (bottom); the pairs are those the
     /// kernel found sharing material (docs/decisions/0055-linked-bodies-through-imprints.md).
     Imprint { context: Id, pairs: Vec<crate::ImprintPair>, around: f64, deep: f64 },
-    /// « Trancher »: each part a path leads to, sliced by its slice, in that part's axes
-    /// (docs/decisions/0078-generators-parts-made-from-a-source.md): that occurrence
+    /// A generator made on each part a path leads to, of its kind, in that part's axes (« Trancher »,
+    /// docs/decisions/0078-generators-parts-made-from-a-source.md): that occurrence
     /// ([`Scope::This`]) or every occurrence of the part ([`Scope::All`]) becomes a module of the
-    /// part, hidden, and its slabs.
-    Slice { targets: Vec<(EntityPath, crate::Slice)>, scope: Scope },
+    /// part, hidden, and the parts it makes.
+    Generate { targets: Vec<(EntityPath, crate::GeneratorKind)>, scope: Scope },
+    /// A generator changed (« Modifier le tranchage »): the generator `generator` of the module
+    /// `module` makes its parts by `kind` now, of its kind; the parts of the keys kept stay, new
+    /// ones are made, those gone leave.
+    SetGenerator { module: Id, generator: Id, kind: crate::GeneratorKind },
     /// « Détacher »: these parts, made by generators, keep their shape as a body of their own.
     Detach { parts: Vec<Id> },
     /// A linked body's clearance: on its cheeks, on its bottom.
@@ -767,8 +771,11 @@ impl Operation {
             Operation::AddBody { sign: Sign::Intersect, .. } => t!("operation.add_intersect"),
             Operation::Imprint { .. } => t!("operation.add_link"),
             Operation::SetClearance { .. } => t!("operation.set_clearance"),
-            Operation::Slice { .. } => t!("operation.slice"),
+            Operation::Generate { targets, .. } => match targets.first().map(|(_, k)| k) {
+                Some(crate::GeneratorKind::Slice(_)) | None => t!("operation.slice"),
+            },
             Operation::Detach { .. } => t!("operation.detach"),
+            Operation::SetGenerator { kind: crate::GeneratorKind::Slice(_), .. } => t!("operation.set_slice"),
             Operation::ReseatSources { .. } => t!("operation.reseat_sources"),
             Operation::SeparateReceivers { .. } => t!("operation.separate_receivers"),
             Operation::BringLinkedBody { .. } => t!("operation.bring_linked_body"),

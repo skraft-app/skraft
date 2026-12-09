@@ -1209,13 +1209,13 @@ impl Viewport {
                             Look::Tool | Look::LinkedTool => tool_slot,
                             Look::FailedTool => tool_slot + 1,
                             Look::Intersect => tool_slot + 2,
-                            Look::Shape | Look::Blank => slot(p.material),
+                            Look::Shape | Look::Blank | Look::LinkedBlank => slot(p.material),
                         },
                     })
                     .collect(),
                 ghost: places.iter().any(|p| p.ghost),
                 faint_edges: places.iter().any(|p| p.faint_edges),
-                dashed_edges: places.iter().any(|p| p.look == Look::LinkedTool && !p.faint_edges),
+                dashed_edges: places.iter().any(|p| matches!(p.look, Look::LinkedTool | Look::LinkedBlank) && !p.faint_edges),
             })
             .collect();
         let highlights: Vec<render::Highlight> = view

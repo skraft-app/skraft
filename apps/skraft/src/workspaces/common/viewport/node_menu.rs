@@ -27,10 +27,24 @@ pub fn show(ctx: &egui::Context, view: Rect, at: egui::Pos2, menu: &NodeMenu, ac
         let size = egui::TextStyle::Body.resolve(ui.style()).size;
         let ink = ui.visuals().text_color();
         let weak = ink.lerp_to_gamma(ui.visuals().window_fill, weak_share(ui.visuals()));
-        let raw = t!("node_menu.open", name = "%{name}");
+        // A part a generator made, or its module: it opened (docs/decisions/0078).
+        let raw = if menu.part { t!("node_menu.open_part", name = "%{name}") } else { t!("node_menu.open", name = "%{name}") };
         let job = occurrence_name::within(&raw, &menu.own, &menu.def, menu.auto, NameInk { size, ink, weak });
-        if MenuEntry::job(job).icon(icons::SOLID).handle("node_menu:open").show(ui) {
+        let icon = match (menu.part, menu.module) {
+            (false, _) => icons::SOLID,
+            (true, false) => icons::PART,
+            (true, true) => icons::COMPONENT,
+        };
+        if MenuEntry::job(job).icon(icon).handle("node_menu:open").show(ui) {
             actions.push(Action::NodeMenu(Some(false)));
+        }
+        // A part a generator made: its source opened, to change what it is made from.
+        if menu.part {
+            let raw = t!("node_menu.edit_source", name = "%{name}");
+            let job = occurrence_name::within(&raw, &menu.source_own, &menu.source_def, menu.source_auto, NameInk { size, ink, weak });
+            if MenuEntry::job(job).icon(icons::PART_SOURCE).handle("node_menu:source").show(ui) {
+                actions.push(Action::NodeMenuSource);
+            }
         }
     });
     // A press off it (a panel, the ribbon): closed; one in the view closes it in the editor.

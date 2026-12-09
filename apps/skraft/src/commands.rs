@@ -198,6 +198,7 @@ pub const COMMANDS: &[Command] = &[
     c("tool.intersection", || t!("tool.boolean.intersection.name"), M::Solids, None),
     c("tool.stretch", || t!("tool.stretch.name"), M::Solids, Some("S")),
     c("tool.reorient", || t!("tool.reorient.name"), M::Solids, None),
+    c("tool.slice", || t!("tool.slice.name"), M::Solids, None),
     c("tool.round", || t!("tool.round.name"), M::Solids, None),
     c("tool.chamfer", || t!("tool.chamfer.name"), M::Solids, None),
     c("tool.draft", || t!("tool.draft.name"), M::Solids, None),
@@ -372,6 +373,8 @@ pub enum Action {
     /// A row of a body node's menu clicked: its tool on it (`true`), the node opened; none: the
     /// menu closed (docs/model/bodies.md#nodes).
     NodeMenu(Option<bool>),
+    /// « Éditer la source » in the menu of a part a generator made (docs/decisions/0078).
+    NodeMenuSource,
     /// The navigator's first row, the model, clicked: every module and part edited left,
     /// nothing selected.
     SelectModel,

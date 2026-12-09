@@ -9674,7 +9674,14 @@ fn cut_keeps_the_side_clicked() {
     e.input(ToolInput::Key { key: Key::Right, mods: Modifiers::default() });
     e.input(ToolInput::Vcb("250".into()));
     assert!(e.document().generators().next().is_none(), "the side first");
+    // The side under the cursor: its slab previewed, asked of the kernel.
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(800.0, 100.0, 20.0)) });
+    let slabs = e.preview().slab.expect("the slab kept previewed");
+    assert_eq!((slabs.len(), slabs[0].lower, slabs[0].upper), (1, skraft_kernel::Bound::At(250.0), skraft_kernel::Bound::Open));
+    assert!(e.slab_job.is_some() || e.document().generators().next().is_none());
     click(&mut e, DVec3::new(800.0, 100.0, 20.0));
+    let notices: Vec<String> = e.take_notices().into_iter().map(|n| format!("{} {:?}", n.title, n.detail)).collect();
+    assert!(e.document().generators().next().is_some(), "{notices:?} {}", e.status());
     let (g, lengths) = sliced_lengths(&e);
     assert!(near_all(&lengths, &[750.0]), "{lengths:?} {}", e.status());
     assert!(matches!(g.kind, skraft_model::GeneratorKind::Slice(ref s) if s.dropped == [0]));
@@ -9699,4 +9706,139 @@ fn slice_by_a_face_across_the_thickness() {
         })
         .collect();
     assert!(near_all(&thick, &[15.0, 5.0]), "{thick:?} {}", e.status());
+}
+
+#[test]
+fn slice_by_three_points_validated_on_the_third() {
+    use crate::tools::OptionValue;
+    let mut e = top_editor(Document::new());
+    draw_box(&mut e, DVec3::ZERO, DVec3::new(1000.0, 200.0, 0.0), "20");
+    e.set_tool(ToolKind::Slice);
+    e.set_tool_option("slice_reference", OptionValue::Choice("points".into()));
+    assert_eq!(e.tool_steps().map(|s| (s.index, s.count)), Some((1, 6)));
+    // Three corners of the top: the third point validates the plane.
+    click(&mut e, DVec3::new(0.0, 0.0, 20.0));
+    click(&mut e, DVec3::new(1000.0, 0.0, 20.0));
+    assert_eq!(e.tool_steps().map(|s| s.index), Some(3));
+    click(&mut e, DVec3::new(0.0, 200.0, 20.0));
+    assert_eq!(e.tool_steps().map(|s| s.index), Some(5), "{}", e.status());
+    // Its normal (b − a) × (c − a) up: 5 below it.
+    e.input(ToolInput::Vcb("-5".into()));
+    let d = e.document();
+    let g = d.generators().last().unwrap().1;
+    let mut thick: Vec<f64> = g
+        .outputs
+        .iter()
+        .map(|o| {
+            let (lo, hi) = d.part(o.part).unwrap().shape().vertex_bounds().unwrap();
+            hi.z - lo.z
+        })
+        .collect();
+    thick.sort_by(f64::total_cmp);
+    assert!(near_all(&thick, &[5.0, 15.0]), "{thick:?} {}", e.status());
+}
+
+#[test]
+fn cut_shows_both_sides_at_once_then_takes_the_slab_previewed() {
+    use crate::tools::OptionValue;
+    let mut e = top_editor(Document::new());
+    draw_box(&mut e, DVec3::ZERO, DVec3::new(1000.0, 200.0, 0.0), "20");
+    e.set_tool(ToolKind::Slice);
+    e.set_tool_option("slice_mode", OptionValue::Choice("cut".into()));
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(100.0, 100.0, 20.0)) });
+    e.input(ToolInput::Key { key: Key::Right, mods: Modifiers::default() });
+    e.input(ToolInput::Vcb("250".into()));
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(800.0, 100.0, 20.0)) });
+    // The preview's job done: both sides known.
+    while e.slab_job.is_some() {
+        e.poll();
+    }
+    // The other side shows at once, with no job.
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(100.0, 100.0, 20.0)) });
+    assert!(e.slab_job.is_none(), "known already");
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(800.0, 100.0, 20.0)) });
+    // Validated: done at once, the slab previewed taken.
+    click(&mut e, DVec3::new(800.0, 100.0, 20.0));
+    assert!(!e.busy());
+    let (_, lengths) = sliced_lengths(&e);
+    assert!(near_all(&lengths, &[750.0]), "{lengths:?} {}", e.status());
+}
+
+#[test]
+fn a_slicing_is_edited_from_its_menu() {
+    use crate::tools::OptionValue;
+    let mut e = top_editor(Document::new());
+    let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(1000.0, 200.0, 0.0), "20");
+    e.set_tool(ToolKind::Slice);
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(100.0, 100.0, 20.0)) });
+    e.input(ToolInput::Key { key: Key::Right, mods: Modifiers::default() });
+    e.input(ToolInput::Vcb("/2".into()));
+    e.input(ToolInput::Key { key: Key::Enter, mods: Modifiers::default() });
+    let (g, _) = sliced_lengths(&e);
+    // Select's double-click on the module sliced: entered, as any; on a slab in it, its menu,
+    // « Modifier le tranchage » first, its source named.
+    e.set_tool(ToolKind::Select);
+    let at = px(&e, DVec3::new(300.0, 100.0, 20.0));
+    e.input(ToolInput::Hover { px: at });
+    e.input(ToolInput::DoubleClick { px: at, mods: Modifiers::default() });
+    assert!(e.node_menu().is_none());
+    assert_eq!(e.context(), [a]);
+    e.input(ToolInput::DoubleClick { px: at, mods: Modifiers::default() });
+    let menu = e.node_menu().expect("its menu").clone();
+    assert!(menu.part && !menu.module);
+    assert_eq!(menu.source_def, e.document().component(g.source).unwrap().name);
+    let slab = menu.node;
+    e.pick_node_menu(true);
+    assert_eq!(e.tool_kind(), ToolKind::Slice);
+    assert!(e.open_generator().is_some());
+    // Its source shown, the parts it made not.
+    let preview = e.preview();
+    assert_eq!(preview.shows.len(), 1);
+    assert_eq!(preview.hides.len(), 2);
+    let drawn: Vec<Id> = e.view().batches.iter().filter(|(_, ps)| !ps.is_empty()).map(|(d, _)| *d).collect();
+    assert!(drawn.contains(&g.source), "the source drawn: {drawn:?}");
+    assert!(!g.outputs.iter().any(|o| drawn.contains(&o.part)), "not the parts made: {drawn:?} {:?}", g.outputs);
+    // Picked and inferred on as drawn: the source, not the parts made.
+    let ray = e.camera.ray(px(&e, DVec3::new(300.0, 100.0, 20.0)), e.viewport_size());
+    let hit = e.scene().pick(&ray, |_| true).expect("a part under the cursor");
+    assert_eq!(e.document().resolve(&hit.path).unwrap().component, g.source);
+    assert!(e.selection().is_empty());
+    // An option changed: still open, still on its source.
+    e.set_tool_option("slice_reference", OptionValue::Choice("points".into()));
+    e.set_tool_option("slice_reference", OptionValue::Choice("face".into()));
+    assert!(e.open_generator().is_some());
+    // Three pieces now: pending, the generator still open, the document as it was.
+    e.input(ToolInput::Vcb("/3".into()));
+    assert_eq!(sliced_lengths(&e).1.len(), 2);
+    assert!(
+        e.open_generator().is_some_and(|o| matches!(&o.kind, skraft_model::GeneratorKind::Slice(s) if s.cuts.len() == 2))
+            && e.tool_kind() == ToolKind::Slice
+    );
+    // A click off the part: validated, applied, left; Select on, the parts made shown again.
+    click(&mut e, DVec3::new(800.0, 800.0, 0.0));
+    let (g2, lengths) = sliced_lengths(&e);
+    assert!(near_all(&lengths, &[1000.0 / 3.0; 3]), "{lengths:?} {}", e.status());
+    assert_eq!((g2.id, g2.outputs[0].part, g2.outputs[1].part), (g.id, g.outputs[0].part, g.outputs[1].part), "the same parts");
+    assert!(e.open_generator().is_none());
+    assert_eq!(e.tool_kind(), ToolKind::Select);
+    assert!(e.preview().hides.is_empty());
+    // Open again: at the plane, no pick step; Esc back to the reference, Esc again leaves.
+    e.edit_generator(slab);
+    assert!(e.open_generator().is_some());
+    assert_eq!(e.tool_steps().map(|s| (s.index, s.count)), Some((1, 2)));
+    // A change pending, given up: Esc back to the reference, Esc again leaves it.
+    e.input(ToolInput::Vcb("/5".into()));
+    e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
+    assert!(e.open_generator().is_some());
+    assert_eq!(e.tool_steps().map(|s| s.index), Some(0));
+    e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
+    assert!(e.open_generator().is_none() && e.tool_kind() == ToolKind::Select);
+    assert_eq!(sliced_lengths(&e).1.len(), 3, "given up");
+    // « Éditer la source » from the menu: the source opened.
+    let at = px(&e, DVec3::new(300.0, 100.0, 20.0));
+    e.input(ToolInput::Hover { px: at });
+    e.input(ToolInput::DoubleClick { px: at, mods: Modifiers::default() });
+    e.pick_node_menu_source();
+    let open = e.open_part_path().expect("the source open");
+    assert_eq!(e.document().resolve(&open).unwrap().component, g.source);
 }

@@ -1336,6 +1336,8 @@ panel:
     link_inside_module: "Une pièce de ce module a un lien à revoir"
     link_overlap: "Chevauche %{parts} dans %{receivers}"
     linked: "Usinage lié à %{source} : il suit sa forme et sa place. Pour le changer, modifiez %{source} ou rompez le lien (clic droit)"
+    # A part a generator made (decision 0078).
+    generated: "Tranche de « %{source} » : elle suit sa source. Modifiez la source, ou détachez la pièce (clic droit)"
     imprints_in: "Empreint sa forme dans : %{parts}"
     faces_tip: "Faces : %{names}"
     # Under a body with a profile (an extrusion, a revolution): its profile, a click editing it.
@@ -1462,7 +1464,11 @@ node_menu:
   edit_round: "Modifier l'arrondi"
   edit_chamfer: "Modifier le chanfrein"
   edit_draft: "Modifier la dépouille"
+  edit_slice: "Modifier le tranchage"
+  edit_source: "Éditer la source %{name}"
   open: "Éditer le corps %{name}"
+  # A part a generator made, or its module (decision 0078): opened.
+  open_part: "Éditer %{name}"
 naming:
   title_part: "Nom de la pièce"
   title_module: "Nom du module"
@@ -1475,8 +1481,8 @@ naming:
 
 # Generators: parts made from a source part (decision 0078).
 generator:
-  # The part a generator consumed, renamed: its name goes to the module made.
-  source_name: "%{name} (source)"
+  # The module « Trancher » makes, numbered (« Tranchage#1 »).
+  slice_name: "Tranchage"
 
 # The status bar: the measurements box and the editor's messages.
 status:
@@ -2020,9 +2026,14 @@ tool:
       slice: "Cliquer pour trancher les pièces, ou taper une distance · 5x : 5 plans, /5 : 5 morceaux, 600; : espacements · Maj + / − : un plan de plus ou de moins · ←↑→ : changer d'axe, ↓ : revenir au plan choisi · %{alt_key} : cette pièce ou toutes"
       cut: "Cliquer pour placer le plan de coupe, ou taper une distance · Maj : reprendre la dernière mesure · ←↑→ : changer d'axe, ↓ : revenir au plan choisi · %{alt_key} : cette pièce ou toutes"
       side: "Cliquer du côté de la partie à conserver"
+      # The generator open (decision 0078), at rest.
+      rest: "Cliquer le plan pour le déplacer, ou une face de la pièce pour une autre référence · taper une distance, 5x, /5 ou des espacements · Maj + / − : un plan de plus ou de moins · ←↑→ : depuis le bout le long d'un axe · cliquer hors de la pièce ou Échap pour sortir"
       distribute: "Cliquer pour trancher les pièces en %{count} morceaux, ou taper des espacements · Maj + / − : un plan de plus ou de moins"
     step:
+      pick: "Sélectionner les pièces à trancher"
       reference: "Choisir le plan de référence"
+      point: "Placer le point %{index} sur 3 du plan de référence"
+      points_validate: "Valider le plan de référence"
       slice: "Placer le plan de coupe"
       side: "Choisir le côté à conserver"
     vcb:
@@ -2034,7 +2045,6 @@ tool:
       divisor: "Le diviseur %{value} est invalide"
       bad_point: "Ce point ne forme pas de plan avec les précédents"
       no_face: "Aucune face sous le curseur"
-      no_side: "Choisir un côté du plan de coupe"
     option:
       mode: "Mode"
       mode_tip: "Garder toutes les parties, ou une seule"
@@ -2167,6 +2177,7 @@ operation:
   # Generators (decision 0078).
   slice: "Trancher"
   detach: "Détacher"
+  set_slice: "Modifier le tranchage"
   # Bodies grouped into a composition, a composition ungrouped (docs/model/bodies.md#body-groups).
   group: "$t(common.group)"
   ungroup: "$t(common.ungroup)"
@@ -2386,7 +2397,7 @@ error:
     bad_clearance: "réglage de jeu invalide"
     # Generators (decision 0078).
     generated_body: "pièce produite : elle suit sa source. Modifiez la source, ou détachez la pièce"
-    bad_slice: "tranchage impossible : un plan manque, ou la pièce est déjà une source"
+    bad_generator: "générateur impossible : ses réglages ne vont pas, ou la pièce est déjà une source"
     not_generated: "cette pièce n'a pas été produite par un générateur"
     not_at_path: "seule une opération sur des exemplaires s'applique en profondeur"
     turned_across: "un corps tourné ne s'étire que le long de son axe, sans couper un arc de son profil"

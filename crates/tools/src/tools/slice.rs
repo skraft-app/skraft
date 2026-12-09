@@ -20,10 +20,10 @@
 use glam::{DAffine3, DVec2, DVec3};
 use skraft_i18n::t;
 use skraft_kernel::Bound;
-use skraft_model::{EntityPath, Id, Operation, Scope, Slice, frame_across};
+use skraft_model::{EntityPath, GeneratorKind, Id, Operation, Scope, Slice, frame_across};
 
 use super::face::{Face, plane_at};
-use super::handle::{ACTIVE, AXES, Axes, CONTEXT, ENTITY, Target, count_step, dotted_box};
+use super::handle::{ACTIVE, AXES, Axes, CONTEXT, ENTITY, Target, count_step, dotted_box, draw_measure};
 use super::pick::Picker;
 use super::{
     Command, Cursor, Cx, Key, OptionChoice, OptionValue, Preview, Steps, Tool, ToolInput, ToolKind, ToolOption, alt_key, axis_ink,
@@ -52,6 +52,12 @@ const FILL_IDLE: f32 = 0.1;
 /// The reference's colour (OCL's magenta), and the kept side's arrow length (pixels).
 const MAGENTA: [f32; 4] = [1.0, 0.0, 1.0, 1.0];
 const ARROW_PX: f64 = 75.0;
+/// The radius of the dots on a measure of fixed planes (the kit's « Round dot »).
+const DOT: f32 = 3.0;
+/// How far a reference's outline comes towards the eye (pixels).
+const EYE_PX: f64 = 2.0;
+/// The reference's sides' width (OCL's 2 px; 3 locked, [`crate::draw::BOLD`]).
+const SIDE: f32 = 2.0;
 /// Thinner than this, a piece is none (mm).
 const THINNEST: f64 = 1e-3;
 
@@ -75,6 +81,8 @@ struct Reference {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum State {
+    /// The generator open, at rest: its planes shown as they slice (docs/decisions/0078).
+    Rest,
     Reference,
     Slice,
     Side,
@@ -88,6 +96,8 @@ struct Sliced {
     to_world: DAffine3,
     lo: DVec3,
     hi: DVec3,
+    /// The part is that box exactly: its box is not drawn (over its edges).
+    filled: bool,
 }
 
 impl Sliced {
@@ -153,10 +163,14 @@ pub struct SliceTool {
     state: State,
     /// The reference under the cursor (a face, or the plane of the points so far).
     hover: Option<Reference>,
-    /// The points placed (« points »), the one under the cursor, the axis the next is locked on.
+    /// The points placed (« points »), the one under the cursor (the point inferred, `raw`,
+    /// projected on the axis locked), the axis the next is locked on.
     points: Vec<DVec3>,
     point: Option<DVec3>,
+    raw: Option<DVec3>,
     lock: Option<usize>,
+    /// The point inferred under the cursor, marked as the inferences are.
+    snap: Option<crate::infer::Inference>,
     /// The plane picked (a face or three points), which ↓ goes back to from an axis.
     picked: Option<Reference>,
     reference: Option<Reference>,
@@ -176,6 +190,9 @@ pub struct SliceTool {
     /// The options as last seen (the status bar has no view of them).
     by_points: bool,
     cut: bool,
+    /// Started in a generator open (« Modifier le tranchage »): read from the editor
+    /// ([`Cx::generator_edit`]), never kept here — an option changed leaves it open.
+    editing: bool,
 }
 
 impl Default for SliceTool {
@@ -186,7 +203,9 @@ impl Default for SliceTool {
             hover: None,
             points: Vec::new(),
             point: None,
+            raw: None,
             lock: None,
+            snap: None,
             picked: None,
             reference: None,
             distance: 0.0,
@@ -198,6 +217,7 @@ impl Default for SliceTool {
             aimed: false,
             by_points: false,
             cut: false,
+            editing: false,
         }
     }
 }
@@ -242,6 +262,13 @@ fn parts_under(cx: &Cx<'_>, module: Id, at: &[Id], depth: usize, out: &mut Vec<E
 impl SliceTool {
     /// The parts the tool slices: those the selection holds, at any depth.
     fn parts(&self, cx: &Cx<'_>) -> Vec<Sliced> {
+        if let Some(e) = cx.generator_edit {
+            let part = cx.doc.resolve(&e.source).ok().and_then(|o| cx.doc.part(o.component).ok());
+            let Some(part) = part.filter(|p| !p.shape().is_empty()) else { return Vec::new() };
+            let Some((lo, hi)) = cx.scene.bounds_of(part.shape()).or_else(|| part.shape().vertex_bounds()) else { return Vec::new() };
+            let filled = super::handle::fills(part.shape(), DAffine3::IDENTITY);
+            return vec![Sliced { path: e.source.clone(), to_world: e.source_world, lo, hi, filled }];
+        }
         if cx.open_part.is_some() || !self.picker.taken(cx) {
             return Vec::new();
         }
@@ -275,13 +302,17 @@ impl SliceTool {
                 }
                 let (lo, hi) = cx.scene.bounds_of(part.shape()).or_else(|| part.shape().vertex_bounds())?;
                 let to_world = cx.doc.transform_of(&path.occurrences).ok()? * o.transform;
-                Some(Sliced { path, to_world, lo, hi })
+                let filled = super::handle::fills(part.shape(), DAffine3::IDENTITY);
+                Some(Sliced { path, to_world, lo, hi, filled })
             })
             .collect()
     }
 
     /// The selection's box in the axes chosen (the arrows' ends).
     fn target(&self, cx: &Cx<'_>) -> Option<Target> {
+        if let Some(e) = cx.generator_edit {
+            return Target::of_deep(cx, std::slice::from_ref(&e.source), axes(cx));
+        }
         let deep = self.picker.deep(cx);
         if deep.is_empty() { Target::of(cx, &self.picker.selection(cx), axes(cx)) } else { Target::of_deep(cx, &deep, axes(cx)) }
     }
@@ -318,10 +349,12 @@ impl SliceTool {
     /// through the last point.
     fn aim_point(&mut self, cx: &Cx<'_>, px: DVec2) {
         let inf = cx.infer(px, |_| true, None);
+        self.snap = inf.clone();
         let mut p = inf.map(|i| i.point).or_else(|| {
             let (o, n) = cx.ground();
             cx.ray(px).hit_plane(o, n)
         });
+        self.raw = p;
         if let (Some(k), Some(last)) = (self.lock, self.points.last()) {
             p = Some(cx.ray(px).closest_on_line(*last, cx.axis(k)));
         }
@@ -340,7 +373,9 @@ impl SliceTool {
             self.reference = self.axis_reference(cx, k, px);
         }
         let Some(r) = self.reference.as_mut() else { return };
-        let p = cx.infer(px, |_| true, None).map(|i| i.point).unwrap_or_else(|| cx.ray(px).closest_on_line(r.point, r.normal));
+        let inf = cx.infer(px, |_| true, None);
+        let p = inf.as_ref().map(|i| i.point).unwrap_or_else(|| cx.ray(px).closest_on_line(r.point, r.normal));
+        self.snap = inf;
         let mut d = (p - r.point).dot(r.normal);
         if r.kind == Kind::Points && d < 0.0 {
             r.normal = -r.normal;
@@ -355,6 +390,9 @@ impl SliceTool {
     /// The planes now, by their distances from the reference along its normal; the pieces'
     /// boundaries as shares of the extent when spread.
     fn planes(&self, cx: &Cx<'_>) -> Result<Vec<f64>, String> {
+        if self.state == State::Rest {
+            return Ok(rest_planes(cx, &self.parts(cx)));
+        }
         let Some(r) = &self.reference else { return Ok(Vec::new()) };
         if self.state != State::Distribute {
             return Ok(vec![self.distance]);
@@ -420,7 +458,12 @@ impl SliceTool {
                 targets.push((p.path.clone(), slice));
             }
         }
-        let slice = Operation::Slice { targets, scope: scope(cx) };
+        if let Some(e) = cx.generator_edit {
+            let Some((_, slice)) = targets.into_iter().next() else { return Ok(None) };
+            return Ok(Some(Operation::SetGenerator { module: e.module, generator: e.generator, kind: GeneratorKind::Slice(slice) }));
+        }
+        let targets = targets.into_iter().map(|(p, s)| (p, GeneratorKind::Slice(s))).collect();
+        let slice = Operation::Generate { targets, scope: scope(cx) };
         // « cut »: the parts of the context wholly on the side left are erased (OCL's).
         let gone: Vec<Id> = match (self.state, self.side) {
             (State::Side, Some(s)) => {
@@ -451,6 +494,11 @@ impl SliceTool {
                 if self.state == State::Side {
                     self.last_cut = self.distance;
                 }
+                // In the generator open: pending, applied once it is left validated; at rest.
+                if let Operation::SetGenerator { kind, .. } = op {
+                    self.at_rest();
+                    return vec![Command::PendGenerator(kind)];
+                }
                 let (number, spacings, last_cut) = (self.number, self.spacings.clone(), self.last_cut);
                 *self = SliceTool { number, spacings, last_cut, ..SliceTool::default() };
                 self.picker.drop();
@@ -459,6 +507,13 @@ impl SliceTool {
             Ok(None) => vec![super::refuse(t!("tool.slice.say.nothing"))],
             Err(say) => vec![super::refuse(say)],
         }
+    }
+
+    /// The plane placed (« cut »): on to the side, one always chosen — at first the one towards
+    /// the reference, what the distance measured.
+    fn enter_side(&mut self) {
+        self.state = State::Side;
+        self.side = Some(if self.distance > THINNEST { -1.0 } else { 1.0 });
     }
 
     /// The reference validated: on to the slice, or to the distribution when planes are spread.
@@ -494,18 +549,263 @@ impl SliceTool {
                 }
                 self.points.push(p);
                 self.lock = None;
+                // The third point validates the plane at once (OCL's).
+                if let [a, b, c] = self.points[..]
+                    && let Some(r) = plane_of(a, b, c)
+                {
+                    self.picked = Some(r.clone());
+                    self.referenced(r);
+                }
             }
             ToolInput::Click { px, .. } => match Self::face_reference(cx, *px) {
                 Some(r) => {
                     self.picked = Some(r.clone());
                     self.referenced(r);
                 }
+                // In the generator open: off its source, left (as a node is).
+                None if cx.generator_edit.is_some() => return vec![Command::LeaveGenerator(Some(*px))],
                 None => return vec![super::refuse(t!("tool.slice.say.no_face"))],
             },
             _ => {}
         }
         vec![]
     }
+}
+
+impl SliceTool {
+    /// The reference's points (OCL's `_preview_reference_points`): those placed, the side
+    /// being drawn from the last to the cursor in the colour of the axis it follows (bolder
+    /// locked, the cursor dotted to its projection), the others in magenta, the triangle
+    /// tinted once the three are known.
+    fn preview_points(&self, cx: &Cx<'_>, draw: &mut crate::draw::Drawer<'_>) {
+        let mouse = if self.points.len() < 3 { self.point } else { None };
+        let points: Vec<DVec3> = self.points.iter().copied().chain(mouse).collect();
+        if points.is_empty() {
+            return;
+        }
+        // The sides but the one being drawn, drawn below.
+        let outline: Vec<DVec3> = match (mouse, &self.points[..]) {
+            (None, _) => points.clone(),
+            (Some(m), [a, b]) => vec![m, *a, *b],
+            _ => Vec::new(),
+        };
+        if outline.len() > 1 {
+            let pen = Pen::new(MAGENTA).width(SIDE).x_ray();
+            if mouse.is_none() && outline.len() == 3 {
+                draw.pen(pen).polygon(&outline);
+            } else {
+                draw.pen(pen).polyline(&outline);
+            }
+        }
+        if let (Some(m), Some(last)) = (mouse, self.points.last()) {
+            let color = cx.ink_along(m - *last, 1e-6).unwrap_or(MAGENTA);
+            let width = if self.lock.is_some() { crate::draw::BOLD } else { SIDE };
+            draw.pen(Pen::new(color).width(width).x_ray()).line(*last, m);
+            if let (Some(k), Some(raw)) = (self.lock, self.raw)
+                && (raw - m).length() > THINNEST
+            {
+                draw.pen(Pen::new(axis_ink(k)).dotted().over()).line(raw, m);
+            }
+        }
+        if let [a, b, c] = points[..] {
+            draw.brush(Brush::new([MAGENTA[0], MAGENTA[1], MAGENTA[2], 0.1])).fill_triangles(&[a, b, c]);
+        }
+        for q in &self.points {
+            draw.grip(*q, 3.0, Some(super::WHITE), Some(MAGENTA), super::PointShape::Round);
+        }
+    }
+}
+
+/// The generator open, and its slice as the document has it now
+/// (docs/decisions/0078-generators-parts-made-from-a-source.md).
+fn opened(cx: &Cx<'_>) -> Option<(super::GeneratorEdit, Slice)> {
+    let e = cx.generator_edit?;
+    // Pending: what it will slice once validated.
+    let skraft_model::GeneratorKind::Slice(s) = &e.kind;
+    Some((e.clone(), s.clone()))
+}
+
+/// The options of « Trancher » a generator open sets, as it slices: its mode.
+pub(super) fn options_of(s: &Slice) -> Vec<(&'static str, OptionValue)> {
+    let mode = if s.dropped.is_empty() { SLICE } else { CUT };
+    vec![(MODE, OptionValue::Choice(mode.into()))]
+}
+
+/// The plane the generator open slices from: its frame's, in the world.
+fn rest_reference(cx: &Cx<'_>) -> Option<Reference> {
+    let (e, s) = opened(cx)?;
+    let w = e.source_world * s.frame;
+    Some(Reference { point: w.translation, normal: w.matrix3.z_axis.normalize(), kind: Kind::Face, outline: Vec::new() })
+}
+
+/// The side the generator open keeps, along its normal, when it cuts.
+fn rest_side(cx: &Cx<'_>) -> Option<f64> {
+    match opened(cx)?.1.dropped[..] {
+        [0] => Some(1.0),
+        [_] => Some(-1.0),
+        _ => None,
+    }
+}
+
+/// The planes of the generator open, by their distances from its reference: a share of the
+/// extent read on the source's box.
+fn rest_planes(cx: &Cx<'_>, parts: &[Sliced]) -> Vec<f64> {
+    let (Some((_, s)), Some(r), Some(part)) = (opened(cx), rest_reference(cx), parts.first()) else { return Vec::new() };
+    let base = r.point.dot(r.normal);
+    let (a, b) = part.extent(r.normal);
+    let (a, b) = (a - base, b - base);
+    s.cuts
+        .iter()
+        .map(|c| match *c {
+            Bound::At(z) => z,
+            Bound::Extent { fraction, offset } => a + fraction * (b - a) + offset,
+            Bound::Open => 0.0,
+        })
+        .collect()
+}
+
+impl SliceTool {
+    /// At rest in the generator open: what it slices read again on the next input.
+    fn at_rest(&mut self) {
+        self.state = State::Rest;
+        self.points.clear();
+        (self.point, self.raw, self.hover, self.reference, self.picked, self.lock, self.snap) = (None, None, None, None, None, None, None);
+    }
+
+    /// What the generator open slices now, read into the tool's values: its distance, or its
+    /// pieces and spacings spread, the side it keeps; its reference.
+    fn read_open(&mut self, cx: &Cx<'_>) -> Option<Reference> {
+        let (_, s) = opened(cx)?;
+        self.side = rest_side(cx);
+        match &s.cuts[..] {
+            [Bound::At(d)] => {
+                self.distance = *d;
+                (self.number, self.spacings) = (0, Vec::new());
+            }
+            cuts => {
+                let shares: Option<Vec<(f64, f64)>> = cuts
+                    .iter()
+                    .map(|c| match *c {
+                        Bound::Extent { fraction, offset } => Some((fraction, offset)),
+                        _ => None,
+                    })
+                    .collect();
+                self.number = cuts.len() as u32;
+                self.spacings = shares.map(|s| spacings_of(&s)).unwrap_or_default();
+            }
+        }
+        rest_reference(cx)
+    }
+
+    /// Is `px` on the plane of the generator open (as drawn: past the source by its margin)?
+    fn on_plane(&self, cx: &Cx<'_>, r: &Reference, px: DVec2) -> bool {
+        let parts = self.parts(cx);
+        let at = r.point + r.normal * self.distance;
+        let Some(q) = cx.ray(px).hit_plane(at, r.normal) else { return false };
+        let pad = cx.camera.world_per_pixel(cx.size, at) * PLANE_PX;
+        let u = r.normal.any_orthonormal_vector();
+        let v = r.normal.cross(u);
+        let inside = |dir: DVec3| {
+            let (a, b) =
+                parts.iter().map(|s| s.extent(dir)).fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), (x, y)| (a.min(x), b.max(y)));
+            (a - pad..=b + pad).contains(&q.dot(dir))
+        };
+        inside(u) && inside(v)
+    }
+
+    /// An input at rest in the generator open: a value typed applied at once; a click on its
+    /// plane takes it again, on its source a new reference, elsewhere leaves it.
+    fn input_rest(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
+        let Some(r) = self.read_open(cx) else { return vec![] };
+        let apply = |tool: &mut Self, state: State| {
+            tool.reference = Some(r.clone());
+            tool.state = state;
+            tool.commit(cx)
+        };
+        if let Some(by) = count_step(input).filter(|_| !cutting(cx)) {
+            self.number = (self.number as i64 + by).max(1) as u32;
+            return apply(self, State::Distribute);
+        }
+        match input {
+            // Enter: validated, left (as a click off its source).
+            ToolInput::Key { key: Key::Enter, .. } => return vec![Command::LeaveGenerator(None)],
+            ToolInput::Key { key: key @ (Key::Right | Key::Left | Key::Up), .. } => {
+                let k = match key {
+                    Key::Right => 0,
+                    Key::Left => 1,
+                    _ => 2,
+                };
+                if let Some(a) = self.axis_reference(cx, k, self.last_px.unwrap_or_default()) {
+                    self.number = 0;
+                    self.referenced(a);
+                }
+            }
+            ToolInput::Value(VcbValue::Lengths(l)) => {
+                self.distance = l[0];
+                self.number = 0;
+                let state = if cutting(cx) && self.side.is_some() { State::Side } else { State::Slice };
+                return apply(self, state);
+            }
+            ToolInput::Value(VcbValue::Counts(c)) if !cutting(cx) => {
+                match c.first().copied().flatten() {
+                    Some(Repeat::Times(n)) if n > 0 => self.number = n,
+                    Some(Repeat::Divide(n)) if n >= 2 => self.number = n - 1,
+                    Some(Repeat::Divide(n)) => return vec![super::refuse(t!("tool.slice.say.divisor", value = n))],
+                    _ => return vec![],
+                }
+                return apply(self, State::Distribute);
+            }
+            ToolInput::Value(VcbValue::Spacings(sp)) if !cutting(cx) => {
+                let typed = sp.iter().filter(|s| s.is_some_and(|v| v > 0.0)).count() as u32;
+                self.spacings = sp.clone();
+                self.number = self.number.max(typed).max(1);
+                return apply(self, State::Distribute);
+            }
+            ToolInput::Click { px, .. } => {
+                // Its one plane: taken again, it follows the cursor.
+                if self.number == 0 && self.on_plane(cx, &r, *px) {
+                    self.picked = Some(r.clone());
+                    self.reference = Some(r);
+                    self.state = State::Slice;
+                    return vec![];
+                }
+                let source = cx.generator_edit.map(|e| e.source.clone());
+                let on_source = cx.pick(*px).is_some_and(|h| Some(&h.path) == source.as_ref());
+                if !on_source {
+                    return vec![Command::LeaveGenerator(Some(*px))];
+                }
+                self.number = 0;
+                self.state = State::Reference;
+                return self.input_reference(input, cx);
+            }
+            _ => {}
+        }
+        vec![]
+    }
+}
+
+/// The spacings `shares` were made from ([`shares`] turned back): the first pieces pinned
+/// (boundaries at no share of the length), then the last ones (at all of it); empty when none.
+fn spacings_of(shares: &[(f64, f64)]) -> Vec<Option<f64>> {
+    let heads: Vec<f64> = shares.iter().take_while(|(f, _)| *f == 0.0).map(|(_, o)| *o).collect();
+    let tails: Vec<f64> = shares.iter().rev().take_while(|(f, _)| *f == 1.0).map(|(_, o)| -o).collect();
+    if heads.is_empty() && tails.is_empty() || heads.len() + tails.len() > shares.len() {
+        return Vec::new();
+    }
+    // Boundaries to pieces: the heads from the start, the tails (from the end) back in order.
+    let mut out: Vec<Option<f64>> = heads.iter().scan(0.0, |at, h| Some(Some(h - std::mem::replace(at, *h)))).collect();
+    out.push(None);
+    let mut last: Vec<Option<f64>> = tails.iter().scan(0.0, |at, t| Some(Some(t - std::mem::replace(at, *t)))).collect();
+    last.reverse();
+    out.extend(last);
+    out
+}
+
+/// `p` moved a pixel or two towards the eye (OCL's `depth_offset`): a line on the edges of a
+/// face drawn over them, its hidden parts still hidden.
+fn toward_eye(cx: &Cx<'_>, p: DVec3) -> DVec3 {
+    let Some(px) = cx.camera.project(p, cx.size) else { return p };
+    p - cx.ray(px).dir * cx.camera.world_per_pixel(cx.size, p) * EYE_PX
 }
 
 /// The plane through three points, normal `(b − a) × (c − a)`: none when they are in line.
@@ -528,7 +828,7 @@ impl Tool for SliceTool {
     }
 
     fn cursor(&self, cx: &Cx<'_>) -> Option<Cursor> {
-        if !self.picker.taken(cx) || !self.picker.aims() {
+        if cx.generator_edit.is_none() && (!self.picker.taken(cx) || !self.picker.aims()) {
             return Some(self.picker.cursor(cx, Cursor::Slice));
         }
         match self.state {
@@ -539,18 +839,22 @@ impl Tool for SliceTool {
 
     fn input(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
         self.picker.shift_released(cx);
-        if !self.picker.taken(cx) || !self.picker.aims() {
+        if cx.generator_edit.is_none() && (!self.picker.taken(cx) || !self.picker.aims()) {
             let picker = self.picker.clone();
             self.reset();
             self.picker = picker;
             let out = self.picker.input(input, cx).0;
             self.aimed = self.picker.taken(cx) && self.picker.aims();
+            (self.by_points, self.cut) = (by_points(cx), cutting(cx));
             return out;
         }
         self.aimed = true;
         (self.by_points, self.cut) = (by_points(cx), cutting(cx));
         if let Some(px) = input_px(input) {
             self.last_px = Some(px);
+        }
+        if self.state == State::Rest {
+            return self.input_rest(input, cx);
         }
         // The other modifier tapped: this occurrence or every one (OCL's « make unique »).
         if let ToolInput::Key { key: Key::Alt, .. } = input {
@@ -614,8 +918,7 @@ impl Tool for SliceTool {
                     if self.operation(cx).ok().flatten().is_none() {
                         return vec![super::refuse(t!("tool.slice.say.nothing"))];
                     }
-                    self.state = State::Side;
-                    self.side = None;
+                    self.enter_side();
                     return vec![];
                 }
                 return self.commit(cx);
@@ -623,8 +926,7 @@ impl Tool for SliceTool {
             (State::Slice, ToolInput::Value(VcbValue::Lengths(l))) => {
                 self.distance = l[0];
                 if cutting(cx) {
-                    self.state = State::Side;
-                    self.side = None;
+                    self.enter_side();
                     return vec![];
                 }
                 return self.commit(cx);
@@ -649,11 +951,11 @@ impl Tool for SliceTool {
                 let plane = r.point + r.normal * self.distance;
                 let p = cx.infer(*px, |_| true, None).map(|i| i.point).unwrap_or_else(|| cx.ray(*px).closest_on_line(plane, r.normal));
                 let d = (p - plane).dot(r.normal);
-                self.side = (d.abs() > THINNEST).then_some(d.signum());
+                // Always one side: on the plane, the last one stays.
+                if d.abs() > THINNEST {
+                    self.side = Some(d.signum());
+                }
                 if let ToolInput::Click { .. } = input {
-                    if self.side.is_none() {
-                        return vec![super::refuse(t!("tool.slice.say.no_side"))];
-                    }
                     return self.commit(cx);
                 }
             }
@@ -665,34 +967,93 @@ impl Tool for SliceTool {
 
     fn preview(&self, cx: &Cx<'_>) -> Preview {
         let mut p = Preview::default();
-        if !self.picker.taken(cx) || !self.picker.aims() {
+        if cx.generator_edit.is_none() && (!self.picker.taken(cx) || !self.picker.aims()) {
             self.picker.preview(&mut p);
             return p;
         }
         let parts = self.parts(cx);
+        // The parts taken: their boxes drawn by the tool, not their selection's marks (which
+        // would draw over the reference's outline, as the stretch's).
+        p.hide_selection = true;
+        // A generator edited: its source shown, the parts it made not.
+        if let Some(e) = cx.generator_edit {
+            p.shows = vec![e.source.clone()];
+            let made: Vec<Id> = cx
+                .doc
+                .module(e.module)
+                .ok()
+                .and_then(|m| m.generators().iter().find(|g| g.id == e.generator))
+                .map(|g| g.outputs.iter().map(|o| o.part).collect())
+                .unwrap_or_default();
+            if let Ok(m) = cx.doc.module(e.module) {
+                p.hides = m
+                    .occurrences()
+                    .iter()
+                    .filter(|o| made.contains(&o.component))
+                    .map(|o| EntityPath::new(e.source.occurrences.clone(), o.id))
+                    .collect();
+            }
+        }
         let draw = &mut cx.drawer(&mut p.drawing);
-        for s in &parts {
-            dotted_box(draw, s.lo, s.hi, s.to_world);
+        if cx.generator_edit.is_none() {
+            for s in &parts {
+                if !s.filled {
+                    dotted_box(draw, s.lo, s.hi, s.to_world);
+                }
+            }
         }
         // The reference: under the cursor, or chosen.
-        let shown = if self.state == State::Reference { self.hover.as_ref() } else { self.reference.as_ref() };
+        let shown = match self.state {
+            State::Reference if self.by_points => None,
+            State::Reference => self.hover.as_ref(),
+            // The side chosen, at rest: the plane and the part kept only.
+            State::Side | State::Rest => None,
+            _ => self.reference.as_ref(),
+        };
         if let Some(r) = shown {
             let pen = match r.kind {
                 Kind::Axis(_) => Pen::new(MAGENTA).dashed(),
-                _ => Pen::new(MAGENTA).bold(),
+                _ => Pen::new(MAGENTA).width(SIDE),
             };
-            draw.pen(pen.over()).segments(r.outline.iter().copied());
+            let near = |p: DVec3| toward_eye(cx, p);
+            draw.pen(pen.x_ray()).segments(r.outline.iter().map(|(a, b)| (near(*a), near(*b))));
         }
         if self.state == State::Reference {
-            for q in self.points.iter().chain(self.point.as_ref()) {
-                draw.mark(*q);
-            }
-            if let (Some(k), Some(last), Some(q)) = (self.lock, self.points.last(), self.point) {
-                draw.pen(Pen::new(axis_ink(k)).dotted()).line(*last, q);
+            if self.by_points {
+                self.preview_points(cx, draw);
+                p.inference = self.snap.clone().filter(|_| self.points.len() < 3);
             }
             return p;
         }
-        let Some(r) = &self.reference else { return p };
+        if self.state == State::Slice {
+            p.inference = self.snap.clone();
+        }
+        // « cut », a side chosen: each part crossed drawn as the slab it keeps, which the kernel
+        // computes (OCL draws it in wireframe).
+        // At rest, cutting: the part kept as pending, computed as at the side's step.
+        if self.state == State::Rest
+            && let (Some((e, s)), Some(side)) = (opened(cx), rest_side(cx))
+        {
+            let cut = s.cuts.first().copied().unwrap_or(Bound::Open);
+            let (lower, upper) = if side > 0.0 { (cut, Bound::Open) } else { (Bound::Open, cut) };
+            p.slab = Some(vec![super::SlabPreview { path: e.source.clone(), world: e.source_world, frame: s.frame, lower, upper }]);
+        }
+        if let (State::Side, Some(side), Some(r)) = (self.state, self.side, &self.reference) {
+            // As the operation slices: its frame, its bounds, so the slab computed here is the
+            // one it takes (docs/decisions/0078-generators-parts-made-from-a-source.md).
+            let at = r.point + r.normal * self.distance;
+            let frame = frame_across(r.point, r.normal);
+            let cut = Bound::At(self.distance);
+            let (lower, upper) = if side > 0.0 { (cut, Bound::Open) } else { (Bound::Open, cut) };
+            let slabs: Vec<super::SlabPreview> = parts
+                .iter()
+                .filter(|s| s.crossed(at, r.normal))
+                .map(|s| super::SlabPreview { path: s.path.clone(), world: s.to_world, frame: s.to_world.inverse() * frame, lower, upper })
+                .collect();
+            p.slab = (!slabs.is_empty()).then_some(slabs);
+        }
+        let rest = if self.state == State::Rest { rest_reference(cx) } else { None };
+        let Some(r) = rest.as_ref().or(self.reference.as_ref()) else { return p };
         let Ok(planes) = self.planes(cx) else { return p };
         // The planes, as wide as the selection seen along them.
         let (u, v) = (r.normal.any_orthonormal_vector(), r.normal.cross(r.normal.any_orthonormal_vector()));
@@ -713,18 +1074,58 @@ impl Tool for SliceTool {
             let crossing = parts.iter().any(|s| s.crossed(at, r.normal));
             let fill = if crossing { FILL } else { FILL_IDLE };
             draw.brush(Brush::new([color[0], color[1], color[2], fill])).fill_rectangle(origin, eu, ev);
-            let pen = if crossing { Pen::new(color).bold() } else { Pen::new(color).dashed() };
+            let pen = if crossing { Pen::new(color).width(SIDE) } else { Pen::new(color).dashed() };
             draw.pen(pen).rectangle(origin, eu, ev);
         }
-        // The measure from the reference to the plane (one plane).
-        if let [d] = planes[..] {
+        // The planes fixed (spread, or the generator open at rest): the copy tools' measure
+        // across the whole part, along its middle, a dot at each end and at each plane's centre,
+        // each piece's length between (OCL's).
+        if matches!(self.state, State::Distribute | State::Rest) && !planes.is_empty() {
+            let base = r.point.dot(r.normal);
+            let (a, b) = span(r.normal);
+            let mut ends: Vec<f64> = vec![a - base];
+            let mut inner = planes.clone();
+            inner.sort_by(f64::total_cmp);
+            ends.extend(inner);
+            ends.push(b - base);
+            let middle = |x: DVec3| x + u * ((u0 + u1) * 0.5 - x.dot(u)) + v * ((v0 + v1) * 0.5 - x.dot(v));
+            let at = |t: f64| middle(r.point + r.normal * t);
+            draw_measure(cx, draw, at(ends[0]), at(ends[ends.len() - 1]), color);
+            // The kit's « Round dot » (its gallery's `overlay::grip`): a disc of the plane's
+            // colour, no ring.
+            for t in &ends {
+                draw.grip(at(*t), DOT, Some(color), None, super::PointShape::Round);
+            }
+            for e in ends.windows(2) {
+                draw.length_always(at(e[0]), at(e[1]), color, None);
+            }
+        }
+        // The measure from the reference to the plane (one plane, not spread).
+        if let ([d], false) = (&planes[..], matches!(self.state, State::Distribute | State::Rest)) {
+            let d = *d;
             let at = r.point + r.normal * d;
-            draw.pen(Pen::dimension(color)).edge(r.point, at, Ends::None);
+            // The plane's centre, over the selection: the measure runs to it from the reference
+            // across, whatever point of the reference was clicked.
+            let c = at + u * ((u0 + u1) * 0.5 - at.dot(u)) + v * ((v0 + v1) * 0.5 - at.dot(v));
+            if !matches!(self.state, State::Side | State::Rest) && d.abs() > THINNEST {
+                // The copy tools' measure: dashed, seen through, a round grip at each end, its
+                // length the measurements box's value (typed, it shows what is typed).
+                let from = c - r.normal * d;
+                draw_measure(cx, draw, from, c, color);
+                for end in [from, c] {
+                    draw.grip(end, 4.0, Some(super::WHITE), Some(color), super::PointShape::Round);
+                }
+                draw.length_always(from, c, color, (self.state == State::Slice).then_some(0));
+            }
             // « cut »: the side kept, an arrow from the plane's centre.
-            if let (State::Side, Some(s)) = (self.state, self.side) {
-                let c = at + u * ((u0 + u1) * 0.5 - at.dot(u)) + v * ((v0 + v1) * 0.5 - at.dot(v));
+            let side = match self.state {
+                State::Side => self.side,
+                State::Rest => rest_side(cx),
+                _ => None,
+            };
+            if let Some(s) = side {
                 let len = draw.px(c, ARROW_PX);
-                draw.pen(Pen::new(color).bold()).edge(c, c + r.normal * s * len, Ends::End);
+                draw.pen(Pen::new(color).width(SIDE).x_ray()).edge(c, c + r.normal * s * len, Ends::End);
             }
         }
         p
@@ -735,6 +1136,7 @@ impl Tool for SliceTool {
             return self.picker.status(t!("tool.slice.hint.pick"), t!("tool.handle.hint.gather"));
         }
         match self.state {
+            State::Rest => t!("tool.slice.hint.rest"),
             State::Reference if self.points.len() == 3 => t!("tool.slice.hint.points_done"),
             State::Reference if !self.points.is_empty() => t!("tool.slice.hint.point", index = self.points.len() + 1),
             State::Reference if self.by_points => t!("tool.slice.hint.point", index = 1),
@@ -753,11 +1155,19 @@ impl Tool for SliceTool {
                 Some(vcb.counts(1).spacings())
             }
             State::Distribute => Some(Vcb::new(t!("tool.slice.vcb.spacings"), VcbKind::Count).counts(1).spacings()),
+            State::Rest if self.number == 0 => {
+                Some(Vcb::new(t!("tool.slice.vcb.distance"), VcbKind::Lengths(vec![self.distance])).counts(1).spacings())
+            }
+            State::Rest => Some(Vcb::new(t!("tool.slice.vcb.spacings"), VcbKind::Count).counts(1).spacings()),
             _ => None,
         }
     }
 
     fn busy(&self) -> bool {
+        // In the generator open: Esc steps back to the reference, then leaves it.
+        if self.editing {
+            return self.state != State::Reference || !self.points.is_empty();
+        }
         self.picker.busy() || self.state != State::Reference || !self.points.is_empty()
     }
 
@@ -778,16 +1188,27 @@ impl Tool for SliceTool {
     }
 
     fn takes_counts(&self) -> bool {
-        matches!(self.state, State::Slice | State::Distribute)
+        matches!(self.state, State::Slice | State::Distribute | State::Rest)
     }
 
     fn steps(&self) -> Option<Steps> {
+        // OCL's: the parts, the reference — one step per point and one to validate them by
+        // points —, the plane, then the side when cutting.
+        let reference = if self.by_points { 4 } else { 1 };
+        // In the generator open: no pick, the source is what it slices; at rest, at the plane
+        // (docs/decisions/0078-generators-parts-made-from-a-source.md).
+        let pick = usize::from(!self.editing);
         let (index, text) = match self.state {
-            State::Reference => (0, t!("tool.slice.step.reference")),
-            State::Slice | State::Distribute => (1, t!("tool.slice.step.slice")),
-            State::Side => (2, t!("tool.slice.step.side")),
+            _ if !self.aimed => (0, t!("tool.slice.step.pick")),
+            State::Rest => (pick + reference, t!("tool.slice.step.slice")),
+            State::Reference if self.by_points && self.points.len() >= 3 => (pick + 3, t!("tool.slice.step.points_validate")),
+            State::Reference if self.by_points => (pick + self.points.len(), t!("tool.slice.step.point", index = self.points.len() + 1)),
+            State::Reference => (pick, t!("tool.slice.step.reference")),
+            State::Slice | State::Distribute => (pick + reference, t!("tool.slice.step.slice")),
+            State::Side => (pick + 1 + reference, t!("tool.slice.step.side")),
         };
-        Some(Steps { count: if self.state == State::Side { 3 } else { 2 }, index, text, names: Vec::new() })
+        let count = pick + 1 + reference + usize::from(self.cut);
+        Some(Steps { count, index, text, names: Vec::new() })
     }
 
     fn options(&self, cx: &Cx<'_>) -> Vec<ToolOption> {
@@ -797,7 +1218,7 @@ impl Tool for SliceTool {
             Axes::Context => CONTEXT,
             Axes::Entity => ENTITY,
         };
-        vec![
+        let mut options = vec![
             ToolOption {
                 key: MODE,
                 label: t!("tool.slice.option.mode"),
@@ -876,10 +1297,20 @@ impl Tool for SliceTool {
                 icon: None,
                 swatch: None,
             },
-        ]
+        ];
+        // In the generator open, what it changes is the generator: no scope.
+        if cx.generator_edit.is_some() {
+            options.retain(|o| o.key != SCOPE);
+        }
+        options
     }
 
-    fn set_option(&mut self, key: &str, _: &OptionValue) {
+    fn set_option(&mut self, key: &str, value: &OptionValue) {
+        match (key, value) {
+            (MODE, OptionValue::Choice(v)) => self.cut = v == CUT,
+            (REFERENCE, OptionValue::Choice(v)) => self.by_points = v == POINTS,
+            _ => {}
+        }
         match key {
             // Another mode: no planes spread, the reference kept (OCL's).
             MODE => {
@@ -891,9 +1322,24 @@ impl Tool for SliceTool {
             // Another way to the reference: taken again.
             REFERENCE => {
                 let (number, spacings, last_cut, picker) = (self.number, self.spacings.clone(), self.last_cut, self.picker.clone());
-                *self = SliceTool { number, spacings, last_cut, picker, ..SliceTool::default() };
+                let (aimed, cut, by_points, editing) = (self.aimed, self.cut, self.by_points, self.editing);
+                *self = SliceTool { number, spacings, last_cut, picker, aimed, cut, by_points, editing, ..SliceTool::default() };
+                if editing {
+                    self.at_rest();
+                }
             }
             _ => {}
+        }
+    }
+
+    /// The options and the selection read at once: the steps bar shows the right step.
+    fn started(&mut self, cx: &Cx<'_>) {
+        (self.by_points, self.cut) = (by_points(cx), cutting(cx));
+        self.aimed = self.picker.taken(cx) && self.picker.aims();
+        if cx.generator_edit.is_some() {
+            (self.editing, self.aimed) = (true, true);
+            self.at_rest();
+            self.read_open(cx);
         }
     }
 
@@ -907,7 +1353,25 @@ impl Tool for SliceTool {
         if self.picker.back() {
             return;
         }
+        // In the generator open: from the plane at rest to the reference (then Esc leaves it),
+        // from a plane placed or spread back to rest, from the side to the plane.
+        if self.editing {
+            match self.state {
+                State::Rest => {
+                    self.state = State::Reference;
+                    self.reference = None;
+                }
+                State::Side => self.state = State::Slice,
+                State::Reference if !self.points.is_empty() => {
+                    self.points.pop();
+                    self.lock = None;
+                }
+                _ => self.at_rest(),
+            }
+            return;
+        }
         match self.state {
+            State::Rest => {}
             State::Side => self.state = State::Slice,
             State::Distribute if !self.spacings.is_empty() => self.spacings.clear(),
             State::Distribute => {
@@ -928,8 +1392,11 @@ impl Tool for SliceTool {
     }
 
     fn reset(&mut self) {
-        let (number, spacings, last_cut) = (self.number, self.spacings.clone(), self.last_cut);
-        *self = SliceTool { number, spacings, last_cut, ..SliceTool::default() };
+        let (number, spacings, last_cut, editing) = (self.number, self.spacings.clone(), self.last_cut, self.editing);
+        *self = SliceTool { number, spacings, last_cut, editing, aimed: editing, ..SliceTool::default() };
+        if editing {
+            self.at_rest();
+        }
     }
 }
 
@@ -960,6 +1427,15 @@ mod tests {
         // Both, nothing left to share: the first from the start, the last from the end.
         let s = shares(2, &[Some(100.0), None, Some(200.0)]);
         assert!(near(&lengths(&s, 1000.0), &[100.0, 900.0]));
+    }
+
+    #[test]
+    fn spacings_come_back_from_their_shares() {
+        for spacings in [vec![Some(600.0), None], vec![None, Some(300.0)], vec![Some(100.0), Some(50.0), None, Some(200.0)]] {
+            let back = spacings_of(&shares(5, &spacings));
+            assert!(near(&lengths(&shares(5, &back), 1000.0), &lengths(&shares(5, &spacings), 1000.0)), "{spacings:?} → {back:?}");
+        }
+        assert!(spacings_of(&shares(4, &[])).is_empty());
     }
 
     #[test]

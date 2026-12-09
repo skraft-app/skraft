@@ -53,7 +53,7 @@ pub use io::step::StepReport;
 pub use links::imprints::{ImprintPair, ImprintPlan, ImprintProbe, ImprintRecipe};
 pub use links::overlaps::{LinkOverlap, LinkOverlaps, OverlapMemo, OverlapProbe};
 pub use links::{Followed, Link, LinkMap, LinkSource, LinkState, LinkStatus};
-pub use ops::{Applied, BodiesTo, Boolean, MAX_ARRAY, NodeRaw, Operation, Outcome, Prepared, RawAsk, Scope, Warning};
+pub use ops::{Applied, BodiesTo, Boolean, MAX_ARRAY, NodeRaw, Operation, Outcome, Prepared, RawAsk, Scope, Warning, remember_slab};
 pub use paint::{Coat, compose};
 pub use profile::BodyProfile;
 pub use props::{EntityKind, PropDef, PropTarget, Props, Value, ValueKind};
@@ -192,9 +192,10 @@ pub enum Refusal {
     /// A generated body edited, or its part stretched: it follows its generator's source
     /// (docs/decisions/0078-generators-parts-made-from-a-source.md).
     GeneratedBody,
-    /// « Trancher » with no plane, a plane not finite, every slab dropped, or a part already a
+    /// A generator's parameters not well formed (« Trancher » with no plane, a plane not finite,
+    /// every slab dropped), of another kind than the generator changed, or on a part already a
     /// generator's source.
-    BadSlice,
+    BadGenerator,
     /// « Détacher » a part no generator made.
     NotGenerated,
     /// A source's links ask one linked body for two places.
@@ -342,7 +343,7 @@ impl std::fmt::Display for Refusal {
             Refusal::BadLink => t!("error.model.bad_link"),
             Refusal::LinkedBody => t!("error.model.linked_body"),
             Refusal::GeneratedBody => t!("error.model.generated_body"),
-            Refusal::BadSlice => t!("error.model.bad_slice"),
+            Refusal::BadGenerator => t!("error.model.bad_generator"),
             Refusal::NotGenerated => t!("error.model.not_generated"),
             Refusal::LinkConflict => t!("error.model.link_conflict"),
             Refusal::NothingToImprint => t!("error.model.nothing_to_imprint"),

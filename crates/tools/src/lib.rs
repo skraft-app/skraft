@@ -34,5 +34,5 @@ pub use infer::{Curve, EdgeRef, InferKind, Inference, LineKind};
 pub use scene::{DefinitionMesh, DisplayScene, Hit, Owner, PartMesh, Piece, Placement, RecipeMeshes, RecipeTool, SceneGuide};
 pub use tools::{
     Cursor, Key, Marquee, Modifiers, OptionChoice, OptionValue, OptionValues, PointMarker, PointShape, PreviewLabel, StepBadge, Steps,
-    ToolInput, ToolKind, ToolOption,
+    ToolInput, ToolKind, ToolOption, generator_edit_label, generator_tool,
 };

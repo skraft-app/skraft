@@ -686,14 +686,21 @@ impl Document {
             Operation::ReseatSources { sources } => self.reseat_sources(sources),
             Operation::SeparateReceivers { sources } => self.separate_receivers(sources, solver),
             Operation::BringLinkedBody { source } => self.bring_linked_body(*source, solver),
-            Operation::Slice { targets, scope } => self.slice(targets, *scope),
+            Operation::Generate { targets, scope } => self.generate(targets, *scope),
             Operation::Detach { parts } => self.detach(parts),
+            Operation::SetGenerator { module, generator, kind } => self.set_generator(*module, *generator, kind),
             Operation::Unlink { part, bodies } => self.unlink_bodies(*part, bodies),
             Operation::RemoveLinked { bodies } => self.remove_linked(bodies, solver),
             Operation::DeleteBodies { target, bodies, scope } => {
                 // The last positive ones too: the part is then empty, an error shown (docs/model/bodies.md
                 // « Empty parts »).
                 let (part, guides, bodies) = &self.bodies_of(target, bodies, *scope)?;
+                // A generated body is its part's very matter: its generator makes it (« Détacher »
+                // first, docs/decisions/0078-generators-parts-made-from-a-source.md).
+                let p = self.part(*part)?;
+                if bodies.iter().any(|id| p.any_body(*id).is_some_and(|b| p.def_of(b).source == crate::BodySource::Generated)) {
+                    return Err(Error::Invalid(Refusal::GeneratedBody));
+                }
                 self.component_mut(*part)?.guides.retain(|g| !guides.contains(&g.id));
                 if !bodies.is_empty() {
                     let p = self.part_mut(*part)?;

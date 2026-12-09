@@ -1221,6 +1221,8 @@ panel:
     link_inside_module: "A part of this module has a link to review"
     link_overlap: "Overlaps %{parts} inside %{receivers}"
     linked: "Machining linked to %{source}: it follows its shape and place. To change it, edit %{source} or break the link (right-click)"
+    # A part a generator made (decision 0078).
+    generated: "Slice of « %{source} »: it follows its source. Change the source, or detach the part (right click)"
     imprints_in: "Imprints its shape in: %{parts}"
     faces_tip: "Faces: %{names}"
     profile: "Profile"
@@ -1331,7 +1333,10 @@ node_menu:
   edit_round: "Edit the round"
   edit_chamfer: "Edit the chamfer"
   edit_draft: "Edit the draft"
+  edit_slice: "Edit the slicing"
+  edit_source: "Edit the source %{name}"
   open: "Edit the body %{name}"
+  open_part: "Edit %{name}"
 naming:
   title_part: "Part Name"
   title_module: "Module Name"
@@ -1343,7 +1348,7 @@ naming:
   gone: "it no longer exists"
 
 generator:
-  source_name: "%{name} (source)"
+  slice_name: "Slicing"
 
 status:
   # A round or a chamfer open, another tool on (docs/tools/rounds.md).
@@ -1852,9 +1857,13 @@ tool:
       slice: "Click to slice the parts, or type a distance · 5x: 5 planes, /5: 5 pieces, 600;: spacings · Shift + / −: one plane more or fewer · ←↑→: change axis, ↓: back to the plane chosen · %{alt_key}: this part or all"
       cut: "Click to place the cutting plane, or type a distance · Shift: the last measure again · ←↑→: change axis, ↓: back to the plane chosen · %{alt_key}: this part or all"
       side: "Click the side of the part to keep"
+      rest: "Click the plane to move it, or a face of the part for another reference · type a distance, 5x, /5 or spacings · Shift + / −: one plane more or fewer · ←↑→: from the end along an axis · click off the part or Esc to leave"
       distribute: "Click to slice the parts in %{count} pieces, or type spacings · Shift + / −: one plane more or fewer"
     step:
+      pick: "Select the parts to slice"
       reference: "Choose the reference plane"
+      point: "Place point %{index} of 3 of the reference plane"
+      points_validate: "Validate the reference plane"
       slice: "Place the cutting plane"
       side: "Choose the side to keep"
     vcb:
@@ -1866,7 +1875,6 @@ tool:
       divisor: "The divisor %{value} is invalid"
       bad_point: "This point makes no plane with the previous ones"
       no_face: "No face under the cursor"
-      no_side: "Choose a side of the cutting plane"
     option:
       mode: "Mode"
       mode_tip: "Keep every piece, or one"
@@ -1983,6 +1991,7 @@ operation:
   set_clearance: "Set the Imprint"
   slice: "Slice"
   detach: "Detach"
+  set_slice: "Edit the Slicing"
   group: "$t(common.group)"
   ungroup: "$t(common.ungroup)"
   add_guide: "Guide"
@@ -2184,7 +2193,7 @@ error:
     nothing_to_imprint: "the source shares no material with any of these parts"
     bad_clearance: "invalid clearance"
     generated_body: "generated part: it follows its source. Change the source, or detach the part"
-    bad_slice: "cannot slice: a plane is missing, or the part is already a source"
+    bad_generator: "impossible generator: its settings are wrong, or the part is already a source"
     not_generated: "this part was not made by a generator"
     not_at_path: "only an operation on instances applies at depth"
     turned_across: "a turned body only stretches along its axis, without cutting an arc of its profile"

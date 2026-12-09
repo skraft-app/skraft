@@ -7,7 +7,12 @@ use skraft_tools::MenuTarget;
 use skraft_tools::search::NameKey;
 
 fn occurrence_icon(doc: &Document, o: &Occurrence) -> egui::ImageSource<'static> {
-    if doc.part(o.component).is_ok() { icons::PART } else { icons::COMPONENT }
+    match doc.part(o.component) {
+        // A generator's source: its own mark (docs/decisions/0078).
+        Ok(_) if doc.is_generator_source(o.component) => icons::PART_SOURCE,
+        Ok(_) => icons::PART,
+        Err(_) => icons::COMPONENT,
+    }
 }
 
 /// The name of an occurrence — of a component, of a body — in its navigator row, its colour `color`,
@@ -164,6 +169,11 @@ pub(super) struct BodyRow<'d> {
     pub(super) profile: bool,
 }
 
+/// The icon of a generator: its kind's tool's (docs/decisions/0078-generators-parts-made-from-a-source.md).
+fn generator_icon(kind: &skraft_model::GeneratorKind) -> egui::ImageSource<'static> {
+    icons::command(&format!("tool.{}", skraft_tools::generator_tool(kind).id())).unwrap_or(icons::PART)
+}
+
 /// The icon of a body's nature (docs/model/bodies.md#body-names).
 fn nature_icon(nature: Nature) -> egui::ImageSource<'static> {
     match nature {
@@ -198,10 +208,18 @@ impl BodyRow<'_> {
         body_label(self.part, self.body)
     }
 
-    /// Its nature's; a linked body's says where it comes from: « Empreindre ».
-    pub(super) fn icon(&self) -> egui::ImageSource<'static> {
+    /// Its nature's; a linked body's says where it comes from: « Empreindre »; a generated
+    /// one's, its generator's tool (docs/decisions/0078).
+    pub(super) fn icon(&self, doc: &Document) -> egui::ImageSource<'static> {
         let def = self.part.def_of(self.body);
-        if def.source == skraft_model::BodySource::Linked { icons::IMPRINT } else { nature_icon(def.nature()) }
+        match def.source {
+            skraft_model::BodySource::Linked => icons::IMPRINT,
+            skraft_model::BodySource::Generated => {
+                let g = doc.generators().find(|(_, g)| g.outputs.iter().any(|o| o.def == def.id));
+                g.map_or(icons::PART, |(_, g)| generator_icon(&g.kind))
+            }
+            skraft_model::BodySource::Local => nature_icon(def.nature()),
+        }
     }
 }
 
@@ -437,9 +455,12 @@ fn occurrence_look(ui: &egui::Ui, cx: TreeCx<'_>, row: &NavigatorRow<'_>, errors
     // The part open: marked open when it is the level open, else (a composition open in it) only
     // as on the way to it, its name in the accent's colour (docs/model/opening-a-part.md).
     let open_here = editor.open_part() == Some(o.id) && editor.context() == row.path.as_slice();
-    let open = open_here && editor.open_composition().is_empty() && selection.is_empty() && editing.is_none();
+    // The source of the generator open, shown as open (docs/decisions/0078).
+    let source_open = editor.open_generator().is_some_and(|g| g.source.occurrences == row.path && g.source.entity == o.id);
+    let open = (open_here && editor.open_composition().is_empty() && selection.is_empty() && editing.is_none()) || source_open;
     let on_path = open_here && !editor.open_composition().is_empty();
     let selected = (editor.context() == row.path.as_slice() && (selection.contains(&o.id) || open))
+        || source_open
         || editor.deep_selection().iter().any(|p| p.occurrences == row.path && p.entity == o.id);
     // Hidden, itself or by a module above: greyed.
     let greyed = o.hidden || row.hidden_above;
@@ -508,6 +529,15 @@ fn occurrence_line(
         // its tip naming them.
         if let Some(parts) = &links.shapes {
             ui.add(linked_mark(ui, mark)).tip(t!("panel.navigator.imprints_in", parts = parts));
+        }
+        // A part a generator made: its tool's mark, its tip naming its source
+        // (docs/decisions/0078-generators-parts-made-from-a-source.md).
+        if let Some((g, _)) = doc.generator_of(o.component) {
+            let source = doc.component(g.source).map(|c| c.name.clone()).unwrap_or_default();
+            let img = egui::Image::new(generator_icon(&g.kind)).fit_to_exact_size(egui::vec2(14.0, 14.0)).tint(mark);
+            let r = ui.add(img.sense(egui::Sense::hover()));
+            crate::kit::handles::publish(|| format!("navigator:generated:{}", o.id.0), r.rect);
+            r.tip(t!("panel.navigator.generated", source = source));
         }
         // A component bought or existing: its mark, left of the rest (docs/ui/parts-list.md#rows).
         let source = doc.component(o.component).map_or(Source::Made, |c| c.source);
@@ -994,6 +1024,9 @@ fn flatten<'d>(
         let key = births.occurrence_fold(path, o.id);
         // Open along the context being edited.
         let along = editor.context().len() > path.len() && editor.context().starts_with(path) && editor.context()[path.len()] == o.id;
+        // Along the source of the generator open too.
+        let to_source = editor.open_generator().map(|g| g.source.occurrences.as_slice()).unwrap_or_default();
+        let along = along || (to_source.len() > path.len() && to_source.starts_with(path) && to_source[path.len()] == o.id);
         let open = unfold(folds, key, along);
         out.push(NavigatorRow { path: path.clone(), occurrence: o, fold: Some(Fold { key, open }), hidden_above, body: None, dim: false });
         if open {
@@ -1499,7 +1532,7 @@ fn body_line(
     folds: (egui::Id, &mut FastSet<egui::Id>),
 ) -> (egui::Response, LineOutcome) {
     let BodyLook { def, selected, lit, tint, weak, failed, warned, linked, rename, rename_own, renaming, .. } = *look;
-    let icon = egui::Image::new(b.icon()).fit_to_exact_size(egui::vec2(14.0, 14.0)).tint(tint);
+    let icon = egui::Image::new(b.icon(editor.document())).fit_to_exact_size(egui::vec2(14.0, 14.0)).tint(tint);
     // Under the part's icon: its level, plus one, plus the compositions above.
     let depth = row.path.len() + 1 + b.group.len();
     let line = TreeLine { height, selected, lit, band: true, depth, fold: row.fold, icon };
@@ -1638,7 +1671,7 @@ fn body_row(
     let picking = list_select::picking(ui.ctx());
     if lifted && !picking {
         let shown = if b.body.name.is_empty() { b.label() } else { b.body.name.to_string() };
-        set_drag_ghost(ui.ctx(), b.icon(), shown, with.len());
+        set_drag_ghost(ui.ctx(), b.icon(editor.document()), shown, with.len());
         egui::DragAndDrop::set_payload(ui.ctx(), BodiesDrag { from: look.path.clone(), bodies: with.clone() });
     }
     drop_on_body(ui, editor, &row, b, &look, &response, actions);

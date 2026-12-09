@@ -359,6 +359,12 @@ impl Editor {
                 self.held = None;
                 self.update_preview_mesh();
                 self.update_blend_preview();
+                self.update_slab_preview();
+            } else if self.slab_job == Some(id) {
+                self.slab_job = None;
+                if let Some(asked) = self.slab_asked.clone() {
+                    self.slab_done(asked, result);
+                }
             } else if self.blend_job == Some(id) {
                 self.blend_job = None;
                 self.blend_done(result);
