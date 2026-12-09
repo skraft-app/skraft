@@ -12,7 +12,7 @@ impl Document {
     /// Stretches `part` (docs/tools/stretch.md): each body moved when in one section, stretched in its own
     /// axes across a cutter (its profile kept when it stays one, docs/tools/prism.md), and its guides;
     /// then computes it again.
-    pub(super) fn stretch_part(&mut self, part: Id, stretch: &Stretch, solver: &mut dyn Solver) -> Result<()> {
+    pub(crate) fn stretch_part(&mut self, part: Id, stretch: &Stretch, solver: &mut dyn Solver) -> Result<()> {
         self.stretch_bodies(part, None, stretch, solver)?;
         self.stretch_guides(part, stretch, None)?;
         self.recompute(part, None, solver)

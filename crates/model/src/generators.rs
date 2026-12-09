@@ -10,7 +10,7 @@ use glam::{DAffine3, DVec3};
 use serde::{Deserialize, Serialize};
 use skraft_i18n::t;
 use skraft_kernel::names::{FaceMap, InputNames};
-use skraft_kernel::{Bound, SlabNames, Solid};
+use skraft_kernel::{Bound, SlabNames, Solid, Stretch};
 
 use crate::document::{
     Body, BodyDef, BodySource, Component, ComponentKind, Document, EntityPath, Id, Module, Occurrence, Part, Sign, numbered_name,
@@ -473,17 +473,68 @@ impl Document {
         Ok(id)
     }
 
-    /// Does `component` hold a part a generator made, at any depth? A stretch does not reach
-    /// one: it follows its source.
-    pub(crate) fn holds_generated(&self, component: Id, depth: usize) -> bool {
-        if depth > crate::MAX_DEPTH {
-            return false;
+    /// The parts generators made under the occurrences `occs` (each placed in a stretch's frame),
+    /// by their paths of occurrences from there, each with the stretch `s` in its axes — its
+    /// source's: a stretch reaching them stretches their sources ([`Document::stretch_sources`]).
+    pub(crate) fn parts_made_reached(&self, occs: &[(Occurrence, DAffine3)], s: &Stretch) -> Vec<(Vec<Id>, Stretch)> {
+        fn walk(d: &Document, occs: &[(Occurrence, DAffine3)], s: &Stretch, at: &mut Vec<Id>, out: &mut Vec<(Vec<Id>, Stretch)>) {
+            if at.len() > crate::MAX_DEPTH {
+                return;
+            }
+            for (o, t) in occs {
+                at.push(o.id);
+                if d.generator_of(o.component).is_some() {
+                    out.push((at.clone(), s.in_frame(t)));
+                } else if let Ok(m) = d.module(o.component) {
+                    let inner: Vec<(Occurrence, DAffine3)> = m.occurrences().iter().map(|c| (c.clone(), *t * c.transform)).collect();
+                    walk(d, &inner, s, at, out);
+                }
+                at.pop();
+            }
         }
-        match self.component(component).map(|c| &c.kind) {
-            Ok(ComponentKind::Part(p)) => p.defs.iter().any(|d| d.source == BodySource::Generated),
-            Ok(ComponentKind::Module(m)) => m.occurrences().iter().any(|o| self.holds_generated(o.component, depth + 1)),
-            Err(_) => false,
+        let mut out = Vec::new();
+        walk(self, occs, s, &mut Vec::new(), &mut out);
+        out
+    }
+
+    /// The sources of the generators of the parts made `made` (paths from the module `context`
+    /// leads into, as after the stretch: its modules maybe made unique) stretched, each once, by
+    /// the stretch the first of its parts saw; its parts then follow it.
+    pub(crate) fn stretch_sources(&mut self, context: &[Id], made: &[(Vec<Id>, Stretch)], solver: &mut dyn Solver) -> Result<()> {
+        let mut done: BTreeSet<Id> = BTreeSet::new();
+        for (path, local) in made {
+            let Some((&entity, inner)) = path.split_last() else { continue };
+            let at: Vec<Id> = context.iter().chain(inner).copied().collect();
+            let Ok(o) = self.resolve(&EntityPath::new(at, entity)) else { continue };
+            let Some((module, generator)) =
+                self.generators().find(|(_, g)| g.outputs.iter().any(|x| x.part == o.component)).map(|(m, g)| (m, g.id))
+            else {
+                continue;
+            };
+            if !done.insert(generator) {
+                continue;
+            }
+            self.on_source(module, generator, |d, id| d.stretch_part(id, local, solver))?;
         }
+        Ok(())
+    }
+
+    /// `f` on the document, the source of the generator `generator` of `module` standing in it as
+    /// a part of its own (its id the generator's) for the while, then given back.
+    fn on_source<R>(&mut self, module: Id, generator: Id, f: impl FnOnce(&mut Document, Id) -> Result<R>) -> Result<R> {
+        let g = self.module(module)?.generators().iter().find(|g| g.id == generator).ok_or(Error::NotFound(generator))?;
+        let standing = Component::standing(generator, g.name.clone(), ComponentKind::Part((*g.source).clone()));
+        self.components.insert(generator, Arc::new(standing));
+        let done = f(self, generator);
+        let part = match self.components.remove(&generator).map(|c| Arc::unwrap_or_clone(c).kind) {
+            Some(ComponentKind::Part(p)) => p,
+            _ => return Err(Error::NotFound(generator)),
+        };
+        let r = done?;
+        if let Some(g) = self.module_mut(module)?.generators_mut().iter_mut().find(|g| g.id == generator) {
+            g.source = Arc::new(part);
+        }
+        Ok(r)
     }
 
     /// « Détacher »: the parts `parts`, made by generators, keep their shape as a body of their

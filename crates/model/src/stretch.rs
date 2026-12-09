@@ -150,7 +150,12 @@ impl Document {
     /// The occurrences `occurrences` of the module `context` leads into, each with its
     /// placement in the axes `frame` places in the context's: what a stretch in those axes
     /// applies to. Refused when there is none, or one is not there.
-    fn stretched_occurrences(&self, context: &[Id], occurrences: &[Id], frame: &DAffine3) -> Result<Vec<(Occurrence, DAffine3)>> {
+    pub(crate) fn stretched_occurrences(
+        &self,
+        context: &[Id],
+        occurrences: &[Id],
+        frame: &DAffine3,
+    ) -> Result<Vec<(Occurrence, DAffine3)>> {
         let a = self.module(self.context_of(context)?)?;
         if occurrences.is_empty() {
             return Err(Error::Invalid(crate::Refusal::NothingStretched));
@@ -584,6 +589,13 @@ impl Document {
         depth: usize,
     ) -> Result<()> {
         for (o, t) in occs {
+            // A part a generator made follows its source, which is stretched instead
+            // (docs/decisions/0078-generators-parts-made-from-a-source.md): neither moved nor
+            // stretched itself.
+            if walk.before.generator_of(o.component).is_some() {
+                walk.walked.insert((id, o.id));
+                continue;
+            }
             let local = s.in_frame(t);
             let Some((lo, hi)) = walk.before.extent_along(o.component, &local, depth) else { continue };
             let (transform, component) = match walk.before.whole_move(o.component, &local, lo, hi) {

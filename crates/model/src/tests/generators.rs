@@ -270,27 +270,38 @@ fn a_file_keeps_its_generators() {
 }
 
 #[test]
-fn a_part_made_is_not_stretched() {
-    let mut h = History::new(Document::new());
-    let o = board(&mut h);
-    slice(&mut h, o, along_x(vec![Bound::At(300.0)], vec![]), Scope::This).unwrap();
-    let (module, _) = sliced(&h, o);
-    let root = h.document().root();
-    let stretch = |context: Vec<Id>, occurrences: Vec<Id>| Operation::Stretch {
+fn a_stretch_reaching_parts_made_stretches_their_source() {
+    let stretch = |context: Vec<Id>, occurrences: Vec<Id>, at: f64| Operation::Stretch {
         context,
         occurrences,
         frame: DAffine3::IDENTITY,
         axis: DVec3::X,
-        cuts: vec![100.0],
-        moves: vec![0.0, 50.0],
+        cuts: vec![at],
+        moves: vec![0.0, 100.0],
         scope: Scope::All,
         cutters: None,
     };
-    // The module holding the slabs, a slab: refused.
-    refused(h.apply(stretch(vec![], vec![o])), Refusal::GeneratedBody);
-    let piece = h.document().module(module).unwrap().occurrences()[1].id;
-    refused(h.apply(stretch(vec![o], vec![piece])), Refusal::GeneratedBody);
-    let _ = root;
+    // A plane fixed at 300: the module stretched at 600 (in the second slab), the source once,
+    // the first slab as it was, the second longer.
+    let mut h = History::new(Document::new());
+    let o = board(&mut h);
+    slice(&mut h, o, along_x(vec![Bound::At(300.0)], vec![]), Scope::This).unwrap();
+    h.apply(stretch(vec![], vec![o], 600.0)).unwrap();
+    let l = lengths(&h, &sliced(&h, o).1);
+    assert!(close(l[0], 300.0) && close(l[1], 800.0), "{l:?}");
+    // A slab alone, in its module: its source stretched as well.
+    let (module, g) = sliced(&h, o);
+    let second = h.document().module(module).unwrap().occurrences().iter().find(|x| x.component == g.outputs[1].part).unwrap().id;
+    h.apply(stretch(vec![o], vec![second], 700.0)).unwrap();
+    let l = lengths(&h, &sliced(&h, o).1);
+    assert!(close(l[0], 300.0) && close(l[1], 900.0), "{l:?}");
+    // Halves: they stay halves of the source stretched.
+    let mut h = History::new(Document::new());
+    let o = board(&mut h);
+    slice(&mut h, o, along_x(vec![Bound::Extent { fraction: 0.5, offset: 0.0 }], vec![]), Scope::This).unwrap();
+    h.apply(stretch(vec![], vec![o], 200.0)).unwrap();
+    let l = lengths(&h, &sliced(&h, o).1);
+    assert!(close(l[0], 550.0) && close(l[1], 550.0), "{l:?}");
 }
 
 #[test]
