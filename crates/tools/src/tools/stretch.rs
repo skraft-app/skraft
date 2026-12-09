@@ -763,7 +763,16 @@ impl StretchTool {
     fn selected_bodies(&self, cx: &Cx<'_>) -> Option<Vec<Id>> {
         let r = cx.recipe?;
         let ids: Vec<Id> = cx.selection.iter().copied().filter(|id| r.body(*id).is_some()).collect();
-        (!ids.is_empty()).then_some(ids)
+        if ids.is_empty() {
+            // Nothing selected in a generator's source open: all its bodies, not the part made
+            // it was reached through (docs/decisions/0078-generators-parts-made-from-a-source.md).
+            let path = cx.open_part_path()?;
+            cx.doc.source_through(&path)?;
+            let (_, source, _) = cx.doc.resolve_container(&path).ok()?;
+            let all: Vec<Id> = source.bodies.iter().map(|b| b.id).collect();
+            return (!all.is_empty()).then_some(all);
+        }
+        Some(ids)
     }
 
     /// The occurrences of the context `ids` names (not its guides).

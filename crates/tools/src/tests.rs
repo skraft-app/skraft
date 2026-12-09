@@ -9849,3 +9849,54 @@ fn a_slicing_is_edited_from_its_menu() {
     let open = e.open_part_path().expect("the source open");
     assert!(e.document().source_through(&open).is_some_and(|(_, id, ..)| id == g.id), "{open:?}");
 }
+
+#[test]
+fn the_source_open_keeps_its_bodies_selected_after_a_change() {
+    let mut e = top_editor(Document::new());
+    let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(1000.0, 200.0, 0.0), "20");
+    e.set_tool(ToolKind::Slice);
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(100.0, 100.0, 20.0)) });
+    e.input(ToolInput::Key { key: Key::Right, mods: Modifiers::default() });
+    e.input(ToolInput::Vcb("300".into()));
+    e.set_tool(ToolKind::Select);
+    // Into the module, the first slab, its generated body: its source opened.
+    let at = px(&e, DVec3::new(150.0, 100.0, 20.0));
+    let double = |e: &mut Editor| {
+        e.input(ToolInput::Hover { px: at });
+        e.input(ToolInput::DoubleClick { px: at, mods: Modifiers::default() });
+    };
+    double(&mut e);
+    double(&mut e);
+    double(&mut e);
+    e.pick_node_menu(false);
+    let open = e.open_part_path().expect("the source open");
+    let (_, source, _) = e.document().resolve_container(&open).unwrap();
+    let body = source.bodies[0].id;
+    e.select(vec![body]);
+    // Its body stretched, longer: still the one selected, the source still open.
+    let op = Operation::StretchBodies {
+        target: open.clone(),
+        bodies: vec![body],
+        frame: glam::DAffine3::IDENTITY,
+        axis: DVec3::X,
+        cuts: vec![900.0],
+        moves: vec![0.0, 100.0],
+        scope: Scope::All,
+    };
+    e.apply(op).unwrap();
+    assert_eq!(e.open_part_path().as_ref(), Some(&open), "the source still open");
+    assert_eq!(e.selection(), [body], "its body still selected");
+    // Stretch again, its body or nothing selected: the source's box (1100 long), not the slab's.
+    // Its grips' span along X.
+    let span = |e: &Editor| -> f64 {
+        let xs: Vec<f64> = e.view().drawing.grips.iter().map(|g| g.at.x).collect();
+        xs.iter().copied().fold(f64::MIN, f64::max) - xs.iter().copied().fold(f64::MAX, f64::min)
+    };
+    e.set_tool(ToolKind::Stretch);
+    assert!((span(&e) - 1100.0).abs() < 1e-6, "selected: {}", span(&e));
+    e.set_tool(ToolKind::Select);
+    e.select(vec![]);
+    e.set_tool(ToolKind::Stretch);
+    assert!((span(&e) - 1100.0).abs() < 1e-6, "nothing selected: {}", span(&e));
+    let _ = a;
+}
