@@ -1842,6 +1842,48 @@ tool:
       active_tip: "Flip along the model's axes"
       context_tip: "Flip along the axes of the module holding the selection (the open part's for its bodies)"
       entity_tip: "Flip each instance along its own axes, in place"
+  slice:
+    name: "Slice"
+    hint:
+      pick: "Click a part or a module to slice · Shift: multiple selection · Drag: rectangle (→ inside, ← touched)"
+      reference: "Click the reference face, anywhere in the model · ←↑→: slice across an axis from the selection's end"
+      point: "Click to place point %{index} of 3 of the reference plane, anywhere in the model · ←↑→: lock on an axis"
+      points_done: "Click to validate the reference plane, or Esc to take back the last point"
+      slice: "Click to slice the parts, or type a distance · 5x: 5 planes, /5: 5 pieces, 600;: spacings · Shift + / −: one plane more or fewer · ←↑→: change axis, ↓: back to the plane chosen · %{alt_key}: this part or all"
+      cut: "Click to place the cutting plane, or type a distance · Shift: the last measure again · ←↑→: change axis, ↓: back to the plane chosen · %{alt_key}: this part or all"
+      side: "Click the side of the part to keep"
+      distribute: "Click to slice the parts in %{count} pieces, or type spacings · Shift + / −: one plane more or fewer"
+    step:
+      reference: "Choose the reference plane"
+      slice: "Place the cutting plane"
+      side: "Choose the side to keep"
+    vcb:
+      distance: "Distance"
+      spacings: "Spacings"
+    say:
+      nothing: "The plane crosses no part"
+      overflow: "Cannot spread %{count} pieces over the selection"
+      divisor: "The divisor %{value} is invalid"
+      bad_point: "This point makes no plane with the previous ones"
+      no_face: "No face under the cursor"
+      no_side: "Choose a side of the cutting plane"
+    option:
+      mode: "Mode"
+      mode_tip: "Keep every piece, or one"
+      slice: "Slice"
+      slice_tip: "Slice the parts and keep every piece"
+      cut: "Cut"
+      cut_tip: "Cut the parts and keep one piece only"
+      reference: "Reference"
+      reference_tip: "How the reference plane is placed"
+      face: "Face"
+      face_tip: "Reference plane taken on a face"
+      points: "3 points"
+      points_tip: "Reference plane through 3 points"
+      axes_tip: "The axes the arrows choose"
+      scope_tip: "What the slicing changes (%{alt_key}: toggle)"
+      this_tip: "Only the copy sliced: the others keep the whole part"
+      all_tip: "Every copy of the part is sliced"
   copy_line:
     name: "Copy Along Line"
     hint:

@@ -27,6 +27,7 @@ mod sample;
 mod section;
 mod select;
 mod shapes;
+mod slice;
 mod stretch;
 
 pub use blend::{BlendPreview, BlendTool, SIZE_OPTION, option_default as blend_option_default};
@@ -48,6 +49,7 @@ pub use sample::SampleTool;
 pub use section::SectionTool;
 pub use select::SelectTool;
 pub use shapes::{CuboidTool, CylinderTool, PrismTool, synced_with};
+pub use slice::SliceTool;
 pub use stretch::StretchTool;
 
 use std::collections::BTreeMap;
@@ -588,13 +590,15 @@ pub enum ToolKind {
     Reorient,
     /// Imprints a part in the parts it goes into (docs/decisions/0055-linked-bodies-through-imprints.md).
     Imprint,
+    /// Slices parts into parts that follow them (docs/decisions/0078-generators-parts-made-from-a-source.md).
+    Slice,
     /// Saves an image of a frame of the view (docs/ui/capture.md).
     Capture,
 }
 
 impl ToolKind {
     /// Every tool.
-    pub const ALL: [ToolKind; 27] = [
+    pub const ALL: [ToolKind; 28] = [
         ToolKind::Select,
         ToolKind::Cuboid,
         ToolKind::Cylinder,
@@ -621,6 +625,7 @@ impl ToolKind {
         ToolKind::Draft,
         ToolKind::Reorient,
         ToolKind::Imprint,
+        ToolKind::Slice,
         ToolKind::Capture,
     ];
 
@@ -658,6 +663,7 @@ impl ToolKind {
             ToolKind::Draft => "draft",
             ToolKind::Reorient => "reorient",
             ToolKind::Imprint => "imprint",
+            ToolKind::Slice => "slice",
             ToolKind::Capture => "capture",
         }
     }
@@ -691,6 +697,7 @@ impl ToolKind {
             ToolKind::Draft => t!("tool.draft.name"),
             ToolKind::Reorient => t!("tool.reorient.name"),
             ToolKind::Imprint => t!("tool.imprint.name"),
+            ToolKind::Slice => t!("tool.slice.name"),
             ToolKind::Capture => t!("tool.capture.name"),
         }
     }
@@ -1417,6 +1424,7 @@ pub enum Cursor {
     Draft,
     Reorient,
     Imprint,
+    Slice,
     Capture,
     /// The shape tools' height (OCL's `STATE_PULL`).
     Pull,
@@ -1869,6 +1877,7 @@ pub fn make(kind: ToolKind) -> Box<dyn Tool> {
         ToolKind::Stretch => Box::new(StretchTool::default()),
         ToolKind::Reorient => Box::new(ReorientTool::default()),
         ToolKind::Imprint => Box::new(imprint::ImprintTool::default()),
+        ToolKind::Slice => Box::new(SliceTool::default()),
         ToolKind::Capture => Box::new(CaptureTool::default()),
         ToolKind::CopyLine => Box::new(CopyLineTool::default()),
         ToolKind::CopyGrid => Box::new(CopyGridTool::default()),

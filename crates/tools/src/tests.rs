@@ -9594,3 +9594,109 @@ fn enter_given_with_a_value_waits_for_its_preview() {
     }
     assert_ne!(e.document().to_json().unwrap(), before, "applied");
 }
+
+/// The generator a slice made, its slabs' lengths along X.
+fn sliced_lengths(e: &Editor) -> (skraft_model::Generator, Vec<f64>) {
+    let d = e.document();
+    let g = d.generators().last().unwrap().1.clone();
+    let lengths = g
+        .outputs
+        .iter()
+        .map(|o| {
+            let (lo, hi) = d.part(o.part).unwrap().shape().vertex_bounds().unwrap();
+            hi.x - lo.x
+        })
+        .collect();
+    (g, lengths)
+}
+
+fn near_all(a: &[f64], b: &[f64]) -> bool {
+    a.len() == b.len() && a.iter().zip(b).all(|(x, y)| (x - y).abs() < 1e-3)
+}
+
+#[test]
+fn slice_from_an_axis_end_at_a_distance_typed() {
+    let mut e = top_editor(Document::new());
+    let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(1000.0, 200.0, 0.0), "20");
+    e.set_tool(ToolKind::Slice);
+    // The selection taken: the reference. → the end of its box along red nearest the cursor.
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(100.0, 100.0, 20.0)) });
+    e.input(ToolInput::Key { key: Key::Right, mods: Modifiers::default() });
+    e.input(ToolInput::Vcb("300".into()));
+    let (g, lengths) = sliced_lengths(&e);
+    assert!(near_all(&lengths, &[300.0, 700.0]), "{lengths:?} {}", e.status());
+    assert!(matches!(g.kind, skraft_model::GeneratorKind::Slice(ref s) if s.cuts == [skraft_kernel::Bound::At(300.0)]));
+    // The occurrence now places the module; the selection let go.
+    let d = e.document();
+    assert!(d.module(d.root_module().occurrence(a).unwrap().component).is_ok());
+    assert!(e.selection().is_empty());
+}
+
+#[test]
+fn slice_spread_in_pieces_follows_the_part() {
+    let mut e = top_editor(Document::new());
+    draw_box(&mut e, DVec3::ZERO, DVec3::new(1000.0, 200.0, 0.0), "20");
+    e.set_tool(ToolKind::Slice);
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(900.0, 100.0, 20.0)) });
+    e.input(ToolInput::Key { key: Key::Right, mods: Modifiers::default() });
+    e.input(ToolInput::Vcb("/4".into()));
+    e.input(ToolInput::Key { key: Key::Enter, mods: Modifiers::default() });
+    let (g, lengths) = sliced_lengths(&e);
+    assert!(near_all(&lengths, &[250.0; 4]), "{lengths:?} {}", e.status());
+    // One part: shares of its extent.
+    assert!(
+        matches!(g.kind, skraft_model::GeneratorKind::Slice(ref s) if s.cuts.iter().all(|c| matches!(c, skraft_kernel::Bound::Extent { .. })))
+    );
+}
+
+#[test]
+fn slice_spacings_pin_the_first_piece() {
+    let mut e = top_editor(Document::new());
+    draw_box(&mut e, DVec3::ZERO, DVec3::new(1000.0, 200.0, 0.0), "20");
+    e.set_tool(ToolKind::Slice);
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(100.0, 100.0, 20.0)) });
+    e.input(ToolInput::Key { key: Key::Right, mods: Modifiers::default() });
+    e.input(ToolInput::Vcb("/3".into()));
+    e.input(ToolInput::Vcb("600;".into()));
+    e.input(ToolInput::Key { key: Key::Enter, mods: Modifiers::default() });
+    let (_, lengths) = sliced_lengths(&e);
+    assert!(near_all(&lengths, &[600.0, 200.0, 200.0]), "{lengths:?} {}", e.status());
+}
+
+#[test]
+fn cut_keeps_the_side_clicked() {
+    use crate::tools::OptionValue;
+    let mut e = top_editor(Document::new());
+    draw_box(&mut e, DVec3::ZERO, DVec3::new(1000.0, 200.0, 0.0), "20");
+    e.set_tool(ToolKind::Slice);
+    e.set_tool_option("slice_mode", OptionValue::Choice("cut".into()));
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(100.0, 100.0, 20.0)) });
+    e.input(ToolInput::Key { key: Key::Right, mods: Modifiers::default() });
+    e.input(ToolInput::Vcb("250".into()));
+    assert!(e.document().generators().next().is_none(), "the side first");
+    click(&mut e, DVec3::new(800.0, 100.0, 20.0));
+    let (g, lengths) = sliced_lengths(&e);
+    assert!(near_all(&lengths, &[750.0]), "{lengths:?} {}", e.status());
+    assert!(matches!(g.kind, skraft_model::GeneratorKind::Slice(ref s) if s.dropped == [0]));
+}
+
+#[test]
+fn slice_by_a_face_across_the_thickness() {
+    let mut e = top_editor(Document::new());
+    draw_box(&mut e, DVec3::ZERO, DVec3::new(1000.0, 200.0, 0.0), "20");
+    e.set_tool(ToolKind::Slice);
+    // The top face: planes parallel to it, measured down into the board.
+    click(&mut e, DVec3::new(500.0, 100.0, 20.0));
+    e.input(ToolInput::Vcb("-5".into()));
+    let d = e.document();
+    let g = d.generators().last().unwrap().1;
+    let thick: Vec<f64> = g
+        .outputs
+        .iter()
+        .map(|o| {
+            let (lo, hi) = d.part(o.part).unwrap().shape().vertex_bounds().unwrap();
+            hi.z - lo.z
+        })
+        .collect();
+    assert!(near_all(&thick, &[15.0, 5.0]), "{thick:?} {}", e.status());
+}
