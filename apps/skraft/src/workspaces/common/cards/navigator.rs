@@ -523,7 +523,7 @@ fn occurrence_line(
         let eye = eye.tip(tip).clicked();
         // What it tells of itself, left of the eye in the info ink, a separator between
         // (the parts list's, OpenCutList's): never clicked.
-        let generator = doc.generator_of(o.component).map(|(g, _)| (g.kind.clone(), g.name.clone()));
+        let generator = doc.generator_of(o.component).map(|(g, _)| (g.kind.clone(), g.named.then(|| g.name.clone())));
         let source_mark = match doc.component(o.component).map_or(Source::Made, |c| c.source) {
             Source::Made => None,
             Source::Bought => Some((icons::BOUGHT, t!("panel.entity_info.source_bought"))),
@@ -536,10 +536,15 @@ fn occurrence_line(
         if let Some(parts) = &links.shapes {
             crate::kit::widgets::info_mark(ui, icons::LINKED, t!("panel.navigator.imprints_in", parts = parts));
         }
-        // A part a generator made: its tool's mark, its tip naming its source
+        // A part a generator made: its tool's mark, its tip naming its source when the user
+        // named it — an automatic name is the part consumed's, gone
         // (docs/decisions/0078-generators-parts-made-from-a-source.md).
         if let Some((kind, source)) = generator {
-            let r = crate::kit::widgets::info_mark(ui, generator_icon(&kind), t!("panel.navigator.generated", source = source));
+            let tip = match source {
+                Some(source) => t!("panel.navigator.generated", source = source),
+                None => t!("panel.navigator.generated_unnamed"),
+            };
+            let r = crate::kit::widgets::info_mark(ui, generator_icon(&kind), tip);
             crate::kit::handles::publish(|| format!("navigator:generated:{}", o.id.0), r.rect);
         }
         // A component bought or existing (docs/ui/parts-list.md#rows).

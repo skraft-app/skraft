@@ -1223,6 +1223,7 @@ panel:
     linked: "Machining linked to %{source}: it follows its shape and place. To change it, edit %{source} or break the link (right-click)"
     # A part a generator made (decision 0078).
     generated: "Slice of « %{source} »: it follows its source. Change the source, or detach the part (right click)"
+    generated_unnamed: "Slice: it follows its source. Change the source, or detach the part (right click)"
     imprints_in: "Imprints its shape in: %{parts}"
     faces_tip: "Faces: %{names}"
     profile: "Profile"
@@ -1335,6 +1336,7 @@ node_menu:
   edit_draft: "Edit the draft"
   edit_slice: "Edit the slicing"
   edit_source: "Edit the source %{name}"
+  edit_source_unnamed: "Edit the source"
   open: "Edit the body %{name}"
 naming:
   title_part: "Part Name"

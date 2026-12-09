@@ -98,7 +98,9 @@ its parameters, the keys of the parts it makes, how it computes one, its tool, i
     takes the source's name when the user gave it (« Plateau »: its tip, « Tranche de
     « Plateau » », and its menu, « Éditer la source Plateau », say it), else « Source#1 »,
     automatically (its nature's): an automatic name (« Pièce#3 ») tells nothing, and would read
-    as one more of the numbered parts made. Renamed as any body.
+    as one more of the numbered parts made. Renamed as any body. Nor do the tip and the menu say
+    an automatic name — the part consumed's, gone from the model —: « Tranche : elle suit sa
+    source… », « Éditer la source ».
 
 ### In the navigator
 
