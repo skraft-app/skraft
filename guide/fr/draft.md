@@ -3,13 +3,14 @@
 « Dépouiller » incline des faces d'une pièce d'un petit angle, en gardant le contour d'une face
 fixe : les côtés d'un moule, d'une pièce à démouler, d'un plateau qui s'affine vers le bas.
 
-Où : onglet « Construire », groupe « Remodeler ». Pas de raccourci par défaut.
+Où : onglet « Construire », menu ▾ du groupe « Remodeler ». Pas de raccourci par défaut.
 
 ## Pas à pas
 
-1. Choisir « Dépouiller ».
+1. Cliquer le nom du groupe « Remodeler » pour ouvrir son menu, puis choisir « Dépouiller ». Sa
+   punaise l'ajoute aux boutons du groupe.
 
-   ![« Dépouiller » dans le groupe « Remodeler » du ruban](../images/fr/draft-01-tool.png)
+   ![« Dépouiller » dans le menu du groupe « Remodeler » du ruban](../images/fr/draft-01-tool.png)
 
 2. Cliquer la face fixe : une face plane, qui garde son contour. La pente part d'elle, et une
    flèche montre de quel côté. Un double-clic sur elle la prend avec toutes les faces qui la
