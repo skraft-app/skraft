@@ -9594,3 +9594,53 @@ fn enter_given_with_a_value_waits_for_its_preview() {
     }
     assert_ne!(e.document().to_json().unwrap(), before, "applied");
 }
+
+/// A draft node opened, its faces all let go (with its fixed face): ✓ is offered, and takes the
+/// node away, as a round's (docs/tools/draft.md#editing-a-node).
+#[test]
+fn letting_go_of_a_draft_node_s_faces_undoes_it() {
+    let mut e = top_editor(Document::new());
+    let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(100.0, 60.0, 0.0), "40");
+    let path = EntityPath::root(a);
+    let volume = |e: &Editor| e.document().resolve_part(&path).unwrap().1.shape().volume().unwrap();
+    let sharp = volume(&e);
+    e.select(Vec::new());
+    e.set_tool(ToolKind::Draft);
+    let top = px(&e, DVec3::new(50.0, 30.0, 40.0));
+    e.input(ToolInput::Hover { px: top });
+    e.input(ToolInput::Click { px: top, mods: Modifiers::default() });
+    e.input(ToolInput::DoubleClick { px: top, mods: Modifiers::default() });
+    key(&mut e, Key::Enter);
+    while e.busy() || e.meshing() || e.blend_job.is_some() {
+        e.poll();
+    }
+    let drafted = volume(&e);
+    assert!(drafted < sharp, "{}", e.status());
+    e.set_tool(ToolKind::Select);
+    e.enter(a);
+    let node = e.document().resolve_part(&path).unwrap().1.bodies[0].id;
+    e.edit_blend(node);
+    while e.busy() || e.meshing() {
+        e.poll();
+    }
+    assert_eq!(e.tool_kind(), ToolKind::Draft);
+    e.input(ToolInput::Hover { px: top });
+    assert!(!e.tool_awaits_validation(), "its faces as they are");
+    // Its fixed face let go, its faces with it: ✓ is offered, and takes the node away.
+    e.input(ToolInput::Click { px: top, mods: Modifiers::default() });
+    assert!(e.tool_awaits_validation());
+    key(&mut e, Key::Enter);
+    while e.busy() || e.meshing() {
+        e.poll();
+    }
+    assert!(e.open_composition().is_empty());
+    assert_eq!(e.tool_kind(), ToolKind::Select);
+    let (_, part, _) = e.document().resolve_part(&path).unwrap();
+    assert!(part.bodies.iter().all(|b| part.def_of(b).op().is_none()), "the node gone");
+    assert_eq!(e.selection(), &[part.bodies[0].id], "what it held selected");
+    assert!((volume(&e) - sharp).abs() < 1e-2, "{} vs {sharp}: {}", volume(&e), e.status());
+    // One step to undo.
+    e.undo();
+    e.poll();
+    assert!((volume(&e) - drafted).abs() < 1e-2);
+}
