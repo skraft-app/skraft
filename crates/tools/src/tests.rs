@@ -9900,3 +9900,80 @@ fn the_source_open_keeps_its_bodies_selected_after_a_change() {
     assert!((span(&e) - 1100.0).abs() < 1e-6, "nothing selected: {}", span(&e));
     let _ = a;
 }
+
+#[test]
+fn a_generator_open_measures_its_source_not_the_part_made() {
+    let mut e = top_editor(Document::new());
+    draw_box(&mut e, DVec3::ZERO, DVec3::new(1000.0, 200.0, 0.0), "20");
+    e.set_tool(ToolKind::Slice);
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(100.0, 100.0, 20.0)) });
+    e.input(ToolInput::Key { key: Key::Right, mods: Modifiers::default() });
+    e.input(ToolInput::Vcb("300".into()));
+    e.set_tool(ToolKind::Select);
+    // « Modifier le tranchage » from the second slab's generated body (700 long).
+    let at = px(&e, DVec3::new(800.0, 100.0, 20.0));
+    let double = |e: &mut Editor| {
+        e.input(ToolInput::Hover { px: at });
+        e.input(ToolInput::DoubleClick { px: at, mods: Modifiers::default() });
+    };
+    double(&mut e);
+    double(&mut e);
+    double(&mut e);
+    e.pick_node_menu(true);
+    assert!(e.open_generator().is_some());
+    // Its grey box the source's (1000 long), not the slab's.
+    e.input(ToolInput::Hover { px: at });
+    let v = e.view();
+    let grey = crate::draw::Color::Theme(crate::draw::ThemeColor::ContextBox);
+    let lens: Vec<f64> = v
+        .drawing
+        .boxes
+        .iter()
+        .filter(|b| b.pen.color == grey)
+        .map(|b| (b.bounds.frame.transform_point3(b.bounds.hi) - b.bounds.frame.transform_point3(b.bounds.lo)).x.abs())
+        .collect();
+    assert!(matches!(lens[..], [l] if l > 1000.0 && l < 1100.0), "{lens:?}");
+    // Its axis taken again by the arrow, near the source's start (the slab starts at 300).
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(50.0, 100.0, 20.0)) });
+    e.input(ToolInput::Key { key: Key::Right, mods: Modifiers::default() });
+    // Its plane placed inferred on the source, not on the slab: no end of the slab's cut at 300.
+    let near = px(&e, DVec3::new(300.0, 0.0, 20.0)) + glam::DVec2::new(3.0, -3.0);
+    e.input(ToolInput::Hover { px: near });
+    let inferred = e.inference();
+    assert!(!matches!(inferred, Some((_, crate::InferKind::Endpoint))), "{inferred:?}");
+    // The plane 500 from the source's end, not from the slab's.
+    e.input(ToolInput::Vcb("500".into()));
+    e.input(ToolInput::Key { key: Key::Enter, mods: Modifiers::default() });
+    assert!(e.open_generator().is_none());
+    let l = sliced_lengths(&e).1;
+    assert!(matches!(l[..], [a, b] if (a - 500.0).abs() < 1e-6 && (b - 500.0).abs() < 1e-6), "{l:?}");
+}
+
+#[test]
+fn a_generator_open_infers_on_its_source_mesh() {
+    let mut e = top_editor(Document::new());
+    draw_box(&mut e, DVec3::ZERO, DVec3::new(1000.0, 200.0, 0.0), "20");
+    e.set_tool(ToolKind::Slice);
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(100.0, 100.0, 20.0)) });
+    e.input(ToolInput::Key { key: Key::Right, mods: Modifiers::default() });
+    e.input(ToolInput::Vcb("300".into()));
+    e.set_tool(ToolKind::Select);
+    // « Modifier le tranchage » from the first slab's generated body (0 to 300).
+    let at = px(&e, DVec3::new(150.0, 100.0, 20.0));
+    for _ in 0..3 {
+        e.input(ToolInput::Hover { px: at });
+        e.input(ToolInput::DoubleClick { px: at, mods: Modifiers::default() });
+    }
+    e.pick_node_menu(true);
+    assert!(e.open_generator().is_some());
+    e.input(ToolInput::Hover { px: at });
+    // Hit on the source, inferred on its mesh, not the slab's sharing its path.
+    let ray = crate::camera::Ray { origin: DVec3::new(2000.0, 100.0, 10.0), dir: -DVec3::X, t_min: 0.0 };
+    let hit = e.scene().pick_inferable(&ray, |_| true).expect("a hit");
+    assert!((hit.point.x - 1000.0).abs() < 1e-6, "{:?}", hit.point);
+    let (t, mesh) = e.scene().inferable_at(&hit).expect("its mesh");
+    let xs: Vec<f64> =
+        mesh.mesh.positions.iter().map(|p| t.transform_point3(DVec3::new(p[0] as f64, p[1] as f64, p[2] as f64)).x).collect();
+    let span = xs.iter().copied().fold(f64::MIN, f64::max) - xs.iter().copied().fold(f64::MAX, f64::min);
+    assert!((span - 1000.0).abs() < 1e-3, "the slab's mesh: {span}");
+}

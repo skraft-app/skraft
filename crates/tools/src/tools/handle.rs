@@ -102,27 +102,31 @@ impl Bounds {
 pub(crate) fn occurrences_bounds(cx: &Cx<'_>, context: &[Id], occs: &[&Occurrence], in_context: DAffine3) -> Option<(DVec3, DVec3)> {
     let to_world = cx.doc.transform_of(context).ok()?;
     let mut b = Bounds::new();
-    let mut add_part = |def: Id, t: DAffine3| {
+    // What stands in a part's stead (a generator open's source) is measured in its place.
+    let mut add_part = |def: Id, chain: &[Id], t: DAffine3| {
+        let (def, shape) = match cx.scene.stand_in_at(chain) {
+            Some(s) => (crate::scene::SOURCE_KEY, Some(s)),
+            None => (def, cx.doc.part(def).ok().map(|p| p.shape())),
+        };
         let mesh = cx.scene.definition_mesh(def).filter(|m| !square(&t.matrix3) && m.parts.iter().any(|p| !p.mesh.positions.is_empty()));
         if let Some(m) = mesh {
             b.add_mesh(m, t);
-        } else if let Some((lo, hi)) =
-            cx.doc.part(def).ok().and_then(|p| cx.scene.bounds_of(p.shape()).or_else(|| p.shape().vertex_bounds()))
-        {
+        } else if let Some((lo, hi)) = shape.and_then(|s| cx.scene.bounds_of(s).or_else(|| s.vertex_bounds())) {
             corners(lo, hi).into_iter().for_each(|c| b.add(t.transform_point3(c)));
         }
     };
     let to_target = in_context.inverse();
     let world_to_target = (to_world * in_context).inverse();
     for o in occs {
+        let chain: Vec<Id> = context.iter().copied().chain([o.id]).collect();
         if cx.doc.part(o.component).is_ok() {
-            add_part(o.component, to_target * o.transform);
+            add_part(o.component, &chain, to_target * o.transform);
             continue;
         }
-        let chain: Vec<Id> = context.iter().copied().chain([o.id]).collect();
         for (def, places) in cx.scene.placements() {
-            for p in places.iter().filter(|p| p.path.starts_with(&chain)) {
-                add_part(def, world_to_target * p.transform);
+            // The stand-in's own placement: measured as the part's it stands for.
+            for p in places.iter().filter(|p| p.path.starts_with(&chain) && !p.stand_in) {
+                add_part(def, &p.path, world_to_target * p.transform);
             }
         }
     }
@@ -241,7 +245,7 @@ impl Target {
             };
             let (lo, hi) = occurrences_bounds(cx, cx.context, &occs, in_context)?;
             let filled =
-                matches!(&occs[..], [o] if cx.doc.part(o.component).is_ok_and(|p| fills(p.shape(), in_context.inverse() * o.transform)));
+                matches!(&occs[..], [o] if cx.placed_shape(cx.context, o).is_some_and(|s| fills(s, in_context.inverse() * o.transform)));
             let (_, frame) = to_world(in_context);
             (frame, lo, hi, filled)
         };
@@ -275,7 +279,7 @@ impl Target {
             [p] => (|| {
                 let o = cx.doc.resolve(p).ok()?;
                 let to_world = cx.doc.transform_of(&p.occurrences).ok()? * o.transform;
-                Some(fills(cx.doc.part(o.component).ok()?.shape(), frame.inverse() * to_world))
+                Some(fills(cx.placed_shape(&p.occurrences, o)?, frame.inverse() * to_world))
             })()
             .unwrap_or(false),
             _ => false,

@@ -265,8 +265,14 @@ impl Editor {
     /// The grey box drawn around the body open (its profile edited), else the part open, else
     /// the module being edited (`None` at the model's level).
     pub(super) fn context_bounds(&self) -> Option<OrientedBox> {
-        // The generator open: its source's (docs/decisions/0078).
+        // The generator open: its source's, standing in the stead of the part made
+        // (docs/decisions/0078).
         if let Some(e) = &self.generator_edit {
+            let chain: Vec<Id> = e.source.occurrences.iter().copied().chain([e.source.entity]).collect();
+            if self.scene.stand_in_at(&chain).is_some() {
+                let u = crate::scene::Under { part: crate::scene::SOURCE_KEY, transform: e.source_world, material: Default::default() };
+                return self.content_box(e.source_world, DAffine3::IDENTITY, &[u], CONTEXT_BOX_OFFSET_PX);
+            }
             let index = ContextIndex::new(self.document(), &e.source.occurrences)?;
             return self.content_bounds(&index, e.source.entity, DAffine3::IDENTITY, CONTEXT_BOX_OFFSET_PX);
         }

@@ -595,7 +595,7 @@ impl DisplayScene {
         self.entries_under(&chain)
             .iter()
             .map(|i| self.entry(*i))
-            .filter(|(p, _)| p.path == chain)
+            .filter(|(p, _)| p.path == chain && !self.replaced(p))
             .map(|(p, m)| (p, m, Piece::Shape))
             .collect()
     }
@@ -709,6 +709,9 @@ impl DisplayScene {
         if p.stand_in {
             return p.path.starts_with(&self.shown_under);
         }
+        if self.replaced(p) {
+            return false;
+        }
         if !self.veiled.is_empty() && self.veiled.contains(&p.path) {
             return false;
         }
@@ -721,6 +724,20 @@ impl DisplayScene {
     /// The source of the generator open, drawn, picked and inferred on in the stead of the part
     /// made at `path` (its solid, what its faces show), or none; whether it changed — the scene
     /// is then synced again (docs/decisions/0078-generators-parts-made-from-a-source.md).
+    /// Does something stand in the stead of the part `p` places (a generator open's source)? It
+    /// is then neither drawn, picked, inferred on nor found by its path, whatever the tool
+    /// shows: the stand-in, sharing its path, is (docs/decisions/0078).
+    fn replaced(&self, p: &Placement) -> bool {
+        !p.stand_in && self.stand_in.as_ref().is_some_and(|s| s.chain == p.path)
+    }
+
+    /// The solid standing at the occurrence path `chain` (its occurrences, then its entity) in
+    /// the stead of the part placed there — a generator open's source: what every tool measures
+    /// and draws there, its box included (docs/decisions/0078-generators-parts-made-from-a-source.md).
+    pub fn stand_in_at(&self, chain: &[Id]) -> Option<&Arc<Solid>> {
+        self.stand_in.as_ref().filter(|s| s.chain == chain).map(|s| &s.solid)
+    }
+
     pub fn set_stand_in(&mut self, s: Option<(&EntityPath, Arc<Solid>, Seen)>) -> bool {
         let s = s.map(|(p, solid, material)| StandIn { chain: p.occurrences.iter().copied().chain([p.entity]).collect(), solid, material });
         let same = match (&self.stand_in, &s) {
@@ -902,14 +919,20 @@ impl DisplayScene {
     /// The occurrence `path` names: its part-to-world transform and its mesh.
     pub fn part_at(&self, path: &EntityPath) -> Option<(DAffine3, &PartMesh)> {
         let chain: Vec<Id> = path.occurrences.iter().copied().chain([path.entity]).collect();
-        self.entries_under(&chain).iter().map(|i| self.entry(*i)).find(|(p, _)| p.path == chain).map(|(p, part)| (p.transform, part))
+        self.entries_under(&chain)
+            .iter()
+            .map(|i| self.entry(*i))
+            .find(|(p, _)| p.path == chain && !self.replaced(p))
+            .map(|(p, part)| (p.transform, part))
     }
 
     /// World bounds of the parts drawn at the occurrence `path` names or below it (a
     /// module's: all its parts).
     pub fn bounds_under(&self, path: &EntityPath) -> Option<(DVec3, DVec3)> {
         let chain: Vec<Id> = path.occurrences.iter().copied().chain([path.entity]).collect();
-        self.entries_under(&chain).iter().map(|i| self.entry(*i)).fold(None, |out, (p, part)| match part.bounds {
+        self.entries_under(&chain).iter().map(|i| self.entry(*i)).filter(|(p, _)| !self.replaced(p)).fold(None, |out, (p, part)| match part
+            .bounds
+        {
             Some(b) => Some(union(out, transform_bounds(&p.transform, b))),
             None => out,
         })

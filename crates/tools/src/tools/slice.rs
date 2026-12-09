@@ -262,18 +262,14 @@ fn parts_under(cx: &Cx<'_>, module: Id, at: &[Id], depth: usize, out: &mut Vec<E
 impl SliceTool {
     /// The parts the tool slices: those the selection holds, at any depth.
     fn parts(&self, cx: &Cx<'_>) -> Vec<Sliced> {
+        let mut paths = Vec::new();
+        // The generator open: the part made it was opened on, its source standing there.
         if let Some(e) = cx.generator_edit {
-            let part = cx.doc.source_of(e.module, e.generator);
-            let Some(part) = part.filter(|p| !p.shape().is_empty()) else { return Vec::new() };
-            let Some((lo, hi)) = cx.scene.bounds_of(part.shape()).or_else(|| part.shape().vertex_bounds()) else { return Vec::new() };
-            let filled = super::handle::fills(part.shape(), DAffine3::IDENTITY);
-            return vec![Sliced { path: e.source.clone(), to_world: e.source_world, lo, hi, filled }];
-        }
-        if cx.open_part.is_some() || !self.picker.taken(cx) {
+            paths.push(e.source.clone());
+        } else if cx.open_part.is_some() || !self.picker.taken(cx) {
             return Vec::new();
         }
-        let mut paths = Vec::new();
-        for p in self.picker.deep(cx) {
+        for p in self.picker.deep(cx).into_iter().filter(|_| cx.generator_edit.is_none()) {
             if cx.doc.resolve(&p).is_ok_and(|o| cx.doc.part(o.component).is_ok()) {
                 paths.push(p);
             } else if let Ok(o) = cx.doc.resolve(&p) {
@@ -281,7 +277,9 @@ impl SliceTool {
                 parts_under(cx, o.component, &at, 0, &mut paths);
             }
         }
-        if let Ok(m) = cx.doc.module(cx.context_def) {
+        if let Ok(m) = cx.doc.module(cx.context_def)
+            && cx.generator_edit.is_none()
+        {
             for id in self.picker.selection(cx) {
                 let Some(o) = m.occurrence(id) else { continue };
                 if cx.doc.part(o.component).is_ok() {
@@ -296,13 +294,14 @@ impl SliceTool {
             .into_iter()
             .filter_map(|path| {
                 let o = cx.doc.resolve(&path).ok()?;
-                let part = cx.doc.part(o.component).ok()?;
-                if part.shape().is_empty() {
+                // Its shape, or what stands in its stead (a generator open's source).
+                let shape = cx.placed_shape(&path.occurrences, o)?;
+                if shape.is_empty() {
                     return None;
                 }
-                let (lo, hi) = cx.scene.bounds_of(part.shape()).or_else(|| part.shape().vertex_bounds())?;
+                let (lo, hi) = cx.scene.bounds_of(shape).or_else(|| shape.vertex_bounds())?;
                 let to_world = cx.doc.transform_of(&path.occurrences).ok()? * o.transform;
-                let filled = super::handle::fills(part.shape(), DAffine3::IDENTITY);
+                let filled = super::handle::fills(shape, DAffine3::IDENTITY);
                 Some(Sliced { path, to_world, lo, hi, filled })
             })
             .collect()
