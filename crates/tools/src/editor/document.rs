@@ -357,6 +357,7 @@ impl Editor {
                 self.journal.set_origin(now);
                 // A stretch held while computed is done: the part is drawn as it now is.
                 self.held = None;
+                self.held_generator = None;
                 self.update_preview_mesh();
                 self.update_blend_preview();
                 self.update_slab_preview();
@@ -438,6 +439,7 @@ impl Editor {
         // Stopped: no need to compute what nobody waits for.
         self.kernel.cancel(p.job);
         self.held = None;
+        self.held_generator = None;
         self.update_preview_mesh();
         self.queue.clear();
         self.collected.clear();

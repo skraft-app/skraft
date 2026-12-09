@@ -121,15 +121,25 @@ impl Editor {
     /// makes pending applied in one step; else (Esc at its tool's first step) given up —: Select
     /// on, its source hidden again, the parts it made shown.
     pub fn leave_generator(&mut self, apply: bool) {
-        let Some(e) = self.generator_edit.take() else { return };
+        let Some(e) = self.generator_edit.clone() else { return };
         let now =
             self.document().module(e.module).ok().and_then(|m| m.generators().iter().find(|g| g.id == e.generator)).map(|g| g.kind.clone());
-        if apply && now.as_ref() != Some(&e.kind) {
+        let changed = apply && now.as_ref() != Some(&e.kind);
+        // What its tool shows it will make (its source in the stead of the part made, the parts it
+        // made hidden, what it previews of the new ones): held while the kernel makes them, the
+        // old parts never shown meanwhile.
+        let shown = changed.then(|| self.tool.preview(&self.cx()).outcome());
+        self.generator_edit = None;
+        if changed {
             self.run(crate::tools::Command::Apply(skraft_model::Operation::SetGenerator {
                 module: e.module,
                 generator: e.generator,
-                kind: e.kind,
+                kind: e.kind.clone(),
             }));
+            if let (Some(shown), Some(job)) = (shown, self.pending.as_ref().map(|p| p.job)) {
+                self.held = Some((job, shown));
+                self.held_generator = Some((job, e));
+            }
         }
         self.inside(|e| e.switch_tool(ToolKind::Select));
         self.update_slab_preview();

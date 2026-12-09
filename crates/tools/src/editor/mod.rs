@@ -196,6 +196,9 @@ pub struct Editor {
     /// the part its new shape (else it would show as it was for a frame or more): the
     /// stretch, or the selection's ghost (copies left behind: as a copy).
     held: Option<(JobId, Preview)>,
+    /// The generator left validated, while the kernel makes its parts: its source still standing
+    /// in the stead of the part made, with the preview held (docs/decisions/0078).
+    held_generator: Option<(JobId, tools::GeneratorEdit)>,
     /// The occurrences a stretch previewed draws otherwise, by path: the mesh, the transform.
     stretch_swaps: HashMap<EntityPath, (Id, DAffine3)>,
     /// The bodies of the open part a stretch previewed draws otherwise (docs/model/bodies.md): the mesh, the
@@ -385,6 +388,7 @@ impl Editor {
             stretch_meshed: None,
             preview_revision: 0,
             held: None,
+            held_generator: None,
             stretch_swaps: HashMap::new(),
             body_swaps: HashMap::new(),
             blend_asked: None,
@@ -1791,21 +1795,29 @@ impl Editor {
         self.blend_shown = true;
     }
 
-    /// Asks the kernel for the slabs « Trancher » previews, when they changed: shown at once when
-    /// known (both sides of a cut are asked together), else the job before dropped and the
-    /// slabs shown until then kept ([`Editor::slab_done`]).
-    pub(super) fn update_slab_preview(&mut self) {
-        let preview = self.preview();
-        // What the tool shows though hidden, or hides: picked and inferred on as drawn.
+    /// The scene as the tool's preview `preview` and the generator open have it, whatever its
+    /// kind (docs/decisions/0078-generators-parts-made-from-a-source.md): what the tool shows
+    /// though hidden, or hides, picked and inferred on as drawn; the generator's source in the
+    /// stead of the part made it was opened on — left validated, until the kernel has made its
+    /// parts.
+    fn update_stand_in(&mut self, preview: &Preview) {
         self.scene.set_veils(&preview.shows, &preview.hides);
-        // The generator open: its source in the stead of the part made it was opened on.
-        let stand_in = self.generator_edit.as_ref().and_then(|e| {
+        let held = self.held_generator.as_ref().filter(|(j, _)| self.pending.as_ref().is_some_and(|p| p.job == *j)).map(|(_, e)| e);
+        let stand_in = self.generator_edit.as_ref().or(held).and_then(|e| {
             let source = self.document().source_of(e.module, e.generator)?;
             Some((e.source.clone(), source.shape().clone(), source.shown()))
         });
         if self.scene.set_stand_in(stand_in.as_ref().map(|(p, s, m)| (p, s.clone(), *m))) {
             self.sync_scene();
         }
+    }
+
+    /// Asks the kernel for the slabs « Trancher » previews, when they changed: shown at once when
+    /// known (both sides of a cut are asked together), else the job before dropped and the
+    /// slabs shown until then kept ([`Editor::slab_done`]).
+    pub(super) fn update_slab_preview(&mut self) {
+        let preview = self.preview();
+        self.update_stand_in(&preview);
         let wanted = preview.slab;
         if wanted == self.slab_asked {
             return;

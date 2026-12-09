@@ -9977,3 +9977,49 @@ fn a_generator_open_infers_on_its_source_mesh() {
     let span = xs.iter().copied().fold(f64::MIN, f64::max) - xs.iter().copied().fold(f64::MAX, f64::min);
     assert!((span - 1000.0).abs() < 1e-3, "the slab's mesh: {span}");
 }
+
+#[test]
+fn a_generator_left_shows_its_source_until_its_parts_are_made() {
+    let (mut e, k) = deferred_editor(Document::new());
+    let cube = add_cube(&mut e, &k);
+    let settle = |e: &mut Editor| {
+        for _ in 0..8 {
+            k.run_all();
+            e.poll();
+        }
+    };
+    e.select(vec![cube]);
+    e.set_tool(ToolKind::Slice);
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(10.0, 50.0, 100.0)) });
+    e.input(ToolInput::Key { key: Key::Right, mods: Modifiers::default() });
+    e.input(ToolInput::Vcb("30".into()));
+    settle(&mut e);
+    assert!(!e.busy());
+    let old: Vec<Id> = e.document().generators().last().unwrap().1.outputs.iter().map(|o| o.part).collect();
+    assert_eq!(old.len(), 2);
+    e.set_tool(ToolKind::Select);
+    // « Modifier le tranchage » from the first slab's generated body; its cuts changed.
+    let at = px(&e, DVec3::new(15.0, 50.0, 100.0));
+    for _ in 0..3 {
+        e.input(ToolInput::Hover { px: at });
+        e.input(ToolInput::DoubleClick { px: at, mods: Modifiers::default() });
+    }
+    e.pick_node_menu(true);
+    assert!(e.open_generator().is_some());
+    e.input(ToolInput::Vcb("/4".into()));
+    settle(&mut e);
+    let drawn = |e: &Editor, def: Id| e.view().batches.iter().find(|(k, _)| *k == def).map_or(0, |(_, ps)| ps.len());
+    // Left validated, while the kernel makes its parts: its source drawn, not the old parts.
+    e.input(ToolInput::Key { key: Key::Enter, mods: Modifiers::default() });
+    assert!(e.open_generator().is_none());
+    assert!(e.busy());
+    assert_eq!(drawn(&e, crate::scene::SOURCE_KEY), 1, "its source still drawn");
+    assert!(old.iter().all(|p| drawn(&e, *p) == 0), "the old parts shown");
+    // Made: its new parts drawn, the source no more.
+    settle(&mut e);
+    assert!(!e.busy());
+    assert_eq!(drawn(&e, crate::scene::SOURCE_KEY), 0);
+    let new: Vec<Id> = e.document().generators().last().unwrap().1.outputs.iter().map(|o| o.part).collect();
+    assert_eq!(new.len(), 4);
+    assert!(new.iter().all(|p| drawn(&e, *p) == 1), "its new parts drawn");
+}

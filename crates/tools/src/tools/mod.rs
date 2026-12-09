@@ -338,6 +338,27 @@ pub struct Preview {
     pub capture: Option<CaptureFrame>,
 }
 
+impl Preview {
+    /// What it shows of what its tool will make — the shapes it previews, what it shows in the
+    /// stead of what it hides —, without its gestures (lines, grips, inference, hover, tip): what
+    /// stays drawn while the kernel makes it (a generator left validated,
+    /// docs/decisions/0078-generators-parts-made-from-a-source.md). A tool's new kind of
+    /// preview of its result joins here.
+    pub fn outcome(self) -> Preview {
+        Preview {
+            ghost: self.ghost,
+            copies: self.copies,
+            stretch: self.stretch,
+            blend: self.blend,
+            slab: self.slab,
+            shows: self.shows,
+            hides: self.hides,
+            hide_selection: self.hide_selection,
+            ..Preview::default()
+        }
+    }
+}
+
 /// What of the editing state the view leaves out: the selection's marks and boxes (and the box
 /// of what is open), the guides, the axes and the grid (docs/ui/capture.md).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
