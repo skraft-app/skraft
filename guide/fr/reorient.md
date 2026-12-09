@@ -4,13 +4,14 @@ Chaque pièce a ses propres axes : sa longueur suit son axe rouge, sa largeur so
 épaisseur son axe bleu. C'est ce que lit la « Liste des pièces », et pour du bois massif, c'est
 le sens du fil : il suit la longueur. « Réorienter » change ces axes sans bouger la pièce.
 
-Où : onglet « Construire », groupe « Remodeler ». Pas de raccourci par défaut.
+Où : onglet « Construire », menu ▾ du groupe « Remodeler ». Pas de raccourci par défaut.
 
 ## Pas à pas
 
-1. Choisir « Réorienter ».
+1. Cliquer le nom du groupe « Remodeler » pour ouvrir son menu, puis choisir « Réorienter ». Sa
+   punaise l'ajoute aux boutons du groupe.
 
-   ![« Réorienter » dans le groupe « Remodeler » du ruban](../images/fr/reorient-01-tool.png)
+   ![« Réorienter » dans le menu du groupe « Remodeler » du ruban](../images/fr/reorient-01-tool.png)
 
 2. Choisir le « Mode », dans les options (voir plus bas) : ici « Longueur ↔ Largeur ».
 3. Survoler la pièce : l'outil montre ses axes, une flèche le long de sa longueur, et en

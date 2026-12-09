@@ -5,7 +5,7 @@ disque tiré d'une planche et d'un disque, un profil découpé dans un bloc. B d
 intersection de A, qu'on retrouve en ouvrant la pièce, et qu'on peut encore déplacer ou
 supprimer.
 
-Où : onglet « Construire », groupe « Remodeler ». Pas de raccourci par défaut.
+Où : onglet « Construire », menu ▾ du groupe « Remodeler ». Pas de raccourci par défaut.
 
 ## Pas à pas
 
@@ -13,9 +13,10 @@ Ici, une planche de 300 × 300 posée sur le quart d'un disque de 300 de rayon.
 
 ![Une planche et un disque qui se recouvrent sur un quart](../images/fr/intersection-01-parts.png)
 
-1. Choisir « Intersecter ».
+1. Cliquer le nom du groupe « Remodeler » pour ouvrir son menu, puis choisir « Intersecter ». Sa
+   punaise l'ajoute aux boutons du groupe.
 
-   ![« Intersecter » dans le groupe « Remodeler » du ruban](../images/fr/intersection-02-tool.png)
+   ![« Intersecter » dans le menu du groupe « Remodeler » du ruban](../images/fr/intersection-02-tool.png)
 
 2. Cliquer la pièce A, la planche, puis la pièce B, le disque : il ne reste que ce qui est
    dans les deux.

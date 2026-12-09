@@ -5,13 +5,14 @@ en morceaux, ou un bout qu'on retire. Les morceaux restent liés à la pièce d'
 devient leur source : on peut encore déplacer les plans, ou modifier la source, et les morceaux
 suivent.
 
-Où : onglet « Construire », groupe « Remodeler ». Pas de raccourci par défaut.
+Où : onglet « Construire », menu ▾ du groupe « Remodeler ». Pas de raccourci par défaut.
 
 ## Pas à pas
 
-1. Choisir « Trancher ».
+1. Cliquer le nom du groupe « Remodeler » pour ouvrir son menu, puis choisir « Trancher ». Sa
+   punaise l'ajoute aux boutons du groupe.
 
-   ![« Trancher » dans le groupe « Remodeler » du ruban](../images/fr/slice-01-tool.png)
+   ![« Trancher » dans le menu du groupe « Remodeler » du ruban](../images/fr/slice-01-tool.png)
 
 2. Cliquer la pièce à trancher. Si des pièces sont déjà sélectionnées, l'outil les prend et
    passe à l'étape suivante.

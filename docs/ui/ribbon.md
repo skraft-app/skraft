@@ -56,8 +56,10 @@ Each tab a list of groups, each group a list of commands of the registry
 ([Command registry and external driving](commands.md)) — a command may be in several groups:
 
 - **Build** « Construire »: Draw « Dessiner » (Cuboid, Cylinder, Prism, Turn), Manipulate
-  « Manipuler » (Move, Rotate, the copy tools: in line, in a grid, distribute), Reshape
-  « Remodeler » (Stretch, Union, Difference, Intersection), Appearance (Paint, « Prélever »);
+  « Manipuler » (Move, Rotate, Flip, the copy tools: in line, in a grid, distribute), Reshape
+  « Remodeler » (Reorient, Stretch, Slice; Round, Chamfer, Draft; Union, Difference,
+  Intersection; Stretch, Round, Chamfer, Union and Difference pinned), Appearance (Paint,
+  « Prélever »);
 - **Compose** « Composer »: Components (Group, Ungroup, Make unique, Imprint) — the manipulating tools stay in Build only;
 - **Inspect** « Inspecter »: Measure (Tape measure, Delete guides; Tape measure pinned), Section
   (Section plane, Clear section; Section plane pinned), View (Zoom extents, the standard views,
