@@ -7,12 +7,7 @@ use skraft_tools::MenuTarget;
 use skraft_tools::search::NameKey;
 
 fn occurrence_icon(doc: &Document, o: &Occurrence) -> egui::ImageSource<'static> {
-    match doc.part(o.component) {
-        // A generator's source: its own mark (docs/decisions/0078).
-        Ok(_) if doc.is_generator_source(o.component) => icons::PART_SOURCE,
-        Ok(_) => icons::PART,
-        Err(_) => icons::COMPONENT,
-    }
+    if doc.part(o.component).is_ok() { icons::PART } else { icons::COMPONENT }
 }
 
 /// The name of an occurrence — of a component, of a body — in its navigator row, its colour `color`,
@@ -533,7 +528,7 @@ fn occurrence_line(
         // A part a generator made: its tool's mark, its tip naming its source
         // (docs/decisions/0078-generators-parts-made-from-a-source.md).
         if let Some((g, _)) = doc.generator_of(o.component) {
-            let source = doc.component(g.source).map(|c| c.name.clone()).unwrap_or_default();
+            let source = g.name.clone();
             let img = egui::Image::new(generator_icon(&g.kind)).fit_to_exact_size(egui::vec2(14.0, 14.0)).tint(mark);
             let r = ui.add(img.sense(egui::Sense::hover()));
             crate::kit::handles::publish(|| format!("navigator:generated:{}", o.id.0), r.rect);
@@ -1000,19 +995,19 @@ fn flatten<'d>(
             if open {
                 let open_composition =
                     (editor.context() == path.as_slice() && editor.open_part() == Some(o.id)).then(|| editor.open_composition());
-                let row = |fold, group, body, siblings, profile| NavigatorRow {
+                let row = |fold, group, body, siblings, profile, part| NavigatorRow {
                     path: path.clone(),
                     occurrence: o,
                     fold,
                     hidden_above,
-                    body: Some(BodyRow { part: p, body, group, siblings, profile }),
+                    body: Some(BodyRow { part, body, group, siblings, profile }),
                     dim: false,
                 };
                 let at = (path.as_slice(), o.id);
                 // The profile edited, in the composition open: its body unfolded.
                 let open = Open { group: open_composition.unwrap_or(&[]), profile: open_composition.and(editor.profile_body()) };
-                body_rows((births, by_name), folds, at, p, &p.bodies, &mut Vec::new(), open, &mut |r: BodyLine<'d>| {
-                    out.push(row(r.0, r.1, r.2, r.3, r.4))
+                body_rows(doc, (births, by_name), folds, at, p, &p.bodies, &mut Vec::new(), open, &mut |r: BodyLine<'d>| {
+                    out.push(row(r.0, r.1, r.2, r.3, r.4, r.5))
                 });
             }
             continue;
@@ -1181,7 +1176,9 @@ fn holds_failure(p: &skraft_model::Part, bodies: &[skraft_model::Body], depth: u
 
 /// A body row's parts: its folding state (a composition's, a profiled body's), the compositions it lies in,
 /// the body, its siblings, whether the row is the body's profile's.
-pub(super) type BodyLine<'d> = (Option<Fold>, Vec<Id>, &'d skraft_model::Body, &'d [skraft_model::Body], bool);
+/// A body's line: its fold, its compositions, itself, its siblings, its profile's line or not, the
+/// part (or generator's source) whose definitions it is of.
+pub(super) type BodyLine<'d> = (Option<Fold>, Vec<Id>, &'d skraft_model::Body, &'d [skraft_model::Body], bool, &'d skraft_model::Part);
 
 /// What is open in a part, its rows unfolded along it: the composition open (the bodies leading to
 /// it), the body of that composition whose profile is edited.
@@ -1197,6 +1194,7 @@ pub(super) struct Open<'a> {
 /// unfolded.
 #[allow(clippy::too_many_arguments)]
 fn body_rows<'d>(
+    doc: &'d Document,
     (births, by_name): (&Births, bool),
     folds: &mut FastSet<egui::Id>,
     at: (&[Id], Id),
@@ -1218,10 +1216,18 @@ fn body_rows<'d>(
         if step.is_some_and(|id| id != b.id) {
             continue;
         }
-        let children = p.def_of(b).children();
+        // A generated body: its generator, unfolded to its source's tree (docs/decisions/0078).
+        let def = p.def_of(b);
+        let source = (def.source == skraft_model::BodySource::Generated)
+            .then(|| doc.generators().find(|(_, g)| g.outputs.iter().any(|o| o.def == def.id)).map(|(_, g)| &*g.source))
+            .flatten();
+        let (children, inner) = match source {
+            Some(s) => (&s.bodies[..], s),
+            None => (def.children(), p),
+        };
         let profiled = p.profile_of(b).is_some();
         if children.is_empty() && !profiled {
-            out((None, group.clone(), b, bodies, false));
+            out((None, group.clone(), b, bodies, false, p));
             continue;
         }
         let key = births.body_fold(at, group, b.id);
@@ -1230,15 +1236,15 @@ fn body_rows<'d>(
         group.push(b.id);
         let opened = unfold(folds, key, edited || open.group.starts_with(group));
         group.pop();
-        out((Some(Fold { key, open: opened }), group.clone(), b, bodies, false));
+        out((Some(Fold { key, open: opened }), group.clone(), b, bodies, false, p));
         if !opened {
             continue;
         }
         if profiled {
-            out((None, group.clone(), b, bodies, true));
+            out((None, group.clone(), b, bodies, true, p));
         } else {
             group.push(b.id);
-            body_rows((births, by_name), folds, at, p, children, group, open, out);
+            body_rows(doc, (births, by_name), folds, at, inner, children, group, open, out);
             group.pop();
         }
     }

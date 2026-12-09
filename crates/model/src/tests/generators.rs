@@ -51,11 +51,25 @@ fn refused(r: Result<Outcome>, why: Refusal) {
     }
 }
 
-/// A part added to the source of `module` (by the model's occurrence `occurrence`), making it
-/// `more` longer.
+/// The path into the source of the generator the model's occurrence `occurrence` places: through
+/// its first part made, by its generated body.
+fn into_source(h: &History, occurrence: Id) -> EntityPath {
+    let (module, g) = sliced(h, occurrence);
+    let d = h.document();
+    // A part made placed in the module (not one consumed by a generator chained).
+    let (made, out) = g
+        .outputs
+        .iter()
+        .find_map(|out| d.module(module).unwrap().occurrences().iter().find(|o| o.component == out.part).map(|o| (o.id, *out)))
+        .unwrap();
+    let body = d.part(out.part).unwrap().bodies.iter().find(|b| b.def == out.def).unwrap().id;
+    EntityPath::new(vec![occurrence], made).in_composition(vec![body])
+}
+
+/// A part added to the source of the generator the model's occurrence `occurrence` places,
+/// making it `more` longer.
 fn lengthen(h: &mut History, occurrence: Id, more: f64) {
-    let source = h.document().module(sliced(h, occurrence).0).unwrap().occurrences()[0].id;
-    let target = EntityPath::new(vec![occurrence], source);
+    let target = into_source(h, occurrence);
     let primitive = Primitive::Box { origin: DVec3::new(LENGTH, 0.0, 0.0), size: DVec3::new(more, 200.0, 20.0) };
     h.apply(Operation::AddBody { target, primitive, placement: DAffine3::IDENTITY, sign: Sign::Positive, scope: Scope::All }).unwrap();
 }
@@ -69,15 +83,14 @@ fn a_part_sliced_becomes_a_module_of_its_source_and_its_slabs() {
     slice(&mut h, o, along_x(vec![Bound::At(300.0)], vec![]), Scope::This).unwrap();
     let (module, g) = sliced(&h, o);
     let d = h.document();
-    // The module named after what it is; the part, hidden in it, its source, keeps its name.
+    // The module named after what it is, holding the parts made only; the part consumed, its
+    // content the generator's source, its name the generator's, gone from the model.
     assert_eq!(d.component(module).unwrap().name, "Tranchage#1");
     assert!(!d.component(module).unwrap().named);
-    assert_eq!(g.source, part);
-    assert!(d.is_generator_source(part));
-    assert_eq!(d.component(part).unwrap().name, name);
-    let occurrences = d.module(module).unwrap().occurrences();
-    assert!(occurrences[0].hidden && occurrences[0].component == part);
-    assert_eq!(occurrences.len(), 3);
+    assert_eq!(g.name, name);
+    assert!(d.component(part).is_err());
+    assert!(close(g.source.shape().volume().unwrap(), LENGTH * SECTION));
+    assert_eq!(d.module(module).unwrap().occurrences().len(), 2);
     // Two slabs, numbered after the part (automatic, as its name).
     assert_eq!(g.outputs.iter().map(|o| o.key).collect::<Vec<_>>(), [0, 1]);
     let lengths = lengths(&h, &g);
@@ -173,7 +186,7 @@ fn a_generated_body_is_not_edited_but_what_is_added_to_its_part_stays() {
     slice(&mut h, o, along_x(vec![Bound::At(500.0)], vec![]), Scope::This).unwrap();
     let (module, g) = sliced(&h, o);
     let piece = g.outputs[0];
-    let occurrence = h.document().module(module).unwrap().occurrences()[1].id;
+    let occurrence = h.document().module(module).unwrap().occurrences()[0].id;
     let target = EntityPath::new(vec![o], occurrence);
     let body = h.document().part(piece.part).unwrap().bodies[0].id;
     let moved = DAffine3::from_translation(DVec3::Z * 10.0);
@@ -186,9 +199,9 @@ fn a_generated_body_is_not_edited_but_what_is_added_to_its_part_stays() {
     let primitive = Primitive::Box { origin: DVec3::new(100.0, 50.0, 0.0), size: DVec3::new(10.0, 10.0, 20.0) };
     h.apply(Operation::AddBody { target, primitive, placement: DAffine3::IDENTITY, sign: Sign::Negative, scope: Scope::All }).unwrap();
     assert!(close(volume(&h, piece.part), 500.0 * SECTION - 2000.0));
-    let source = h.document().module(module).unwrap().occurrences()[0].id;
+    let _ = module;
     let primitive = Primitive::Box { origin: DVec3::new(0.0, 0.0, 20.0), size: DVec3::new(LENGTH, 200.0, 5.0) };
-    let target = EntityPath::new(vec![o], source);
+    let target = into_source(&h, o);
     h.apply(Operation::AddBody { target, primitive, placement: DAffine3::IDENTITY, sign: Sign::Positive, scope: Scope::All }).unwrap();
     assert!(close(volume(&h, piece.part), 500.0 * 200.0 * 25.0 - 2000.0), "{}", volume(&h, piece.part));
 }
@@ -214,12 +227,14 @@ fn generators_chain() {
     let o = board(&mut h);
     slice(&mut h, o, along_x(vec![Bound::Extent { fraction: 0.5, offset: 0.0 }], vec![]), Scope::This).unwrap();
     let (module, g) = sliced(&h, o);
-    // The first half sliced again across its width.
-    let half = h.document().module(module).unwrap().occurrences()[1].id;
+    // The first half sliced again across its width: consumed, its generator makes it into the
+    // second's source.
+    let half = h.document().module(module).unwrap().occurrences()[0].id;
     let across = Slice { frame: frame_across(DVec3::ZERO, DVec3::Y), cuts: vec![Bound::At(50.0)], dropped: vec![] };
     h.apply(Operation::Generate { targets: vec![(EntityPath::new(vec![o], half), GeneratorKind::Slice(across))], scope: Scope::This })
         .unwrap();
-    let inner = h.document().generators().find(|(_, x)| x.source == g.outputs[0].part).unwrap().1.clone();
+    let inner = h.document().generators().find(|(_, x)| x.id != g.id).unwrap().1.clone();
+    assert_eq!(sliced(&h, o).1.outputs[0].part, inner.id);
     let area = |h: &History, part: Id| volume(h, part) / 20.0;
     assert!(close(area(&h, inner.outputs[0].part), 500.0 * 50.0));
     // The board made longer: its halves, then the strips of the first one, follow.
@@ -262,11 +277,7 @@ fn a_part_made_is_not_stretched() {
     refused(h.apply(stretch(vec![], vec![o])), Refusal::GeneratedBody);
     let piece = h.document().module(module).unwrap().occurrences()[1].id;
     refused(h.apply(stretch(vec![o], vec![piece])), Refusal::GeneratedBody);
-    // Its source: the slabs follow.
-    let source = h.document().module(module).unwrap().occurrences()[0].id;
-    h.apply(stretch(vec![o], vec![source])).unwrap();
-    let lengths = lengths(&h, &sliced(&h, o).1);
-    assert!(close(lengths[0], 300.0) && close(lengths[1], 750.0), "{lengths:?} {root:?}");
+    let _ = root;
 }
 
 #[test]
@@ -323,14 +334,14 @@ fn a_slicing_changed_keeps_the_slabs_still_there() {
     let lengths = lengths(&h, &g);
     assert!(lengths.iter().all(|l| close(*l, LENGTH / 3.0)), "{lengths:?}");
     assert_eq!(created.len(), 1);
-    assert_eq!(h.document().module(module).unwrap().occurrences().len(), 4);
+    assert_eq!(h.document().module(module).unwrap().occurrences().len(), 3);
     // One cut, the first slab dropped: one part left, the others out of the module.
     let op = Operation::SetGenerator { module, generator: g.id, kind: GeneratorKind::Slice(along_x(vec![Bound::At(400.0)], vec![0])) };
     h.apply(op).unwrap();
     let g2 = sliced(&h, o).1;
     assert_eq!(g2.outputs.iter().map(|o| o.part).collect::<Vec<_>>(), [g.outputs[1].part]);
     assert!(close(lengths_of(&h, &g2)[0], 600.0));
-    assert_eq!(h.document().module(module).unwrap().occurrences().len(), 2);
+    assert_eq!(h.document().module(module).unwrap().occurrences().len(), 1);
     // Undone: as it was.
     h.undo();
     assert_eq!(sliced(&h, o).1, g);
@@ -338,4 +349,42 @@ fn a_slicing_changed_keeps_the_slabs_still_there() {
 
 fn lengths_of(h: &History, g: &Generator) -> Vec<f64> {
     lengths(h, g)
+}
+
+#[test]
+fn a_part_made_gone_leaves_its_generator() {
+    let mut h = History::new(Document::new());
+    let o = board(&mut h);
+    slice(&mut h, o, along_x(vec![Bound::At(300.0)], vec![]), Scope::This).unwrap();
+    let (module, g) = sliced(&h, o);
+    let slab = h.document().module(module).unwrap().occurrences().iter().find(|x| x.component == g.outputs[1].part).unwrap().id;
+    h.apply(Operation::Delete { context: module, entities: vec![slab] }).unwrap();
+    h.apply(Operation::PurgeUnused).unwrap();
+    assert_eq!(sliced(&h, o).1.outputs.len(), 1, "its output dropped");
+    let d = Document::from_file(&h.document().to_file().unwrap()).unwrap();
+    assert_eq!(d.generators().count(), 1);
+    lengthen(&mut h, o, 100.0);
+}
+
+#[test]
+fn a_module_made_unique_has_a_generator_of_its_own() {
+    let mut h = History::new(Document::new());
+    let o = board(&mut h);
+    slice(&mut h, o, along_x(vec![Bound::Extent { fraction: 0.5, offset: 0.0 }], vec![]), Scope::This).unwrap();
+    let root = h.document().root();
+    let copy = h
+        .apply(Operation::Duplicate { context: root, entities: vec![o], transform: DAffine3::from_translation(DVec3::Y * 500.0) })
+        .unwrap()
+        .created[0];
+    // A copy: the same module, one generator.
+    assert_eq!(h.document().generators().count(), 1);
+    h.apply(Operation::MakeUnique { context: root, occurrence: copy }).unwrap();
+    let (a, b) = (sliced(&h, o).1, sliced(&h, copy).1);
+    assert_ne!(a.id, b.id);
+    assert!(a.outputs.iter().zip(&b.outputs).all(|(x, y)| x.part != y.part), "parts of its own");
+    assert!(Document::from_file(&h.document().to_file().unwrap()).is_ok());
+    // Each its own: the copy's source made longer, the first one's parts as they were.
+    lengthen(&mut h, copy, 400.0);
+    assert!(close(lengths(&h, &sliced(&h, o).1)[0], 500.0));
+    assert!(close(lengths(&h, &sliced(&h, copy).1)[0], 700.0));
 }

@@ -263,7 +263,7 @@ impl SliceTool {
     /// The parts the tool slices: those the selection holds, at any depth.
     fn parts(&self, cx: &Cx<'_>) -> Vec<Sliced> {
         if let Some(e) = cx.generator_edit {
-            let part = cx.doc.resolve(&e.source).ok().and_then(|o| cx.doc.part(o.component).ok());
+            let part = cx.doc.source_of(e.module, e.generator);
             let Some(part) = part.filter(|p| !p.shape().is_empty()) else { return Vec::new() };
             let Some((lo, hi)) = cx.scene.bounds_of(part.shape()).or_else(|| part.shape().vertex_bounds()) else { return Vec::new() };
             let filled = super::handle::fills(part.shape(), DAffine3::IDENTITY);
@@ -1036,7 +1036,8 @@ impl Tool for SliceTool {
         {
             let cut = s.cuts.first().copied().unwrap_or(Bound::Open);
             let (lower, upper) = if side > 0.0 { (cut, Bound::Open) } else { (Bound::Open, cut) };
-            p.slab = Some(vec![super::SlabPreview { path: e.source.clone(), world: e.source_world, frame: s.frame, lower, upper }]);
+            let source = Some((e.module, e.generator));
+            p.slab = Some(vec![super::SlabPreview { path: e.source.clone(), source, world: e.source_world, frame: s.frame, lower, upper }]);
         }
         if let (State::Side, Some(side), Some(r)) = (self.state, self.side, &self.reference) {
             // As the operation slices: its frame, its bounds, so the slab computed here is the
@@ -1048,7 +1049,14 @@ impl Tool for SliceTool {
             let slabs: Vec<super::SlabPreview> = parts
                 .iter()
                 .filter(|s| s.crossed(at, r.normal))
-                .map(|s| super::SlabPreview { path: s.path.clone(), world: s.to_world, frame: s.to_world.inverse() * frame, lower, upper })
+                .map(|s| super::SlabPreview {
+                    path: s.path.clone(),
+                    source: cx.generator_edit.map(|e| (e.module, e.generator)),
+                    world: s.to_world,
+                    frame: s.to_world.inverse() * frame,
+                    lower,
+                    upper,
+                })
                 .collect();
             p.slab = (!slabs.is_empty()).then_some(slabs);
         }

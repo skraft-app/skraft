@@ -748,13 +748,6 @@ impl Document {
         self.reroute_links(&|at, rest| (at == context && entities.contains(&rest[0])).then(|| (1, vec![made, rest[0]])));
     }
 
-    /// The occurrences `replaced` (each by its module and id) now places a module holding the
-    /// part they placed as its occurrence `source`: their links go through it to that part
-    /// (docs/decisions/0078-generators-parts-made-from-a-source.md).
-    pub(crate) fn links_into_module(&mut self, replaced: &[(Id, Id)], source: Id) {
-        self.reroute_links(&|at, rest| (rest.len() == 1 && replaced.contains(&(at, rest[0]))).then(|| (1, vec![rest[0], source])));
-    }
-
     /// The occurrence `ungrouped` of `context`, an occurrence of `module`, replaced by copies
     /// of its content (`copies`: each occurrence of `module`, and its copy in `context`). The
     /// links through it go through its copies; those it held are held by `context` too.

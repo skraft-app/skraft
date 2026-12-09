@@ -54,15 +54,9 @@ impl Editor {
             };
             let Ok(c) = doc.component(o.component) else { return };
             let (own, def, auto, module) = (o.name.clone(), c.name.clone(), !c.named, doc.module(c.id).is_ok());
-            // Its source: the occurrence beside it placing the generator's source.
-            let here = doc.context_of(&self.context).unwrap_or(doc.root());
-            let source = doc.generator_of(c.id).and_then(|(g, _)| {
-                let at = doc.module(here).ok()?.occurrences().iter().find(|x| x.component == g.source)?;
-                let sc = doc.component(g.source).ok()?;
-                Some((at.name.clone(), sc.name.clone(), !sc.named))
-            });
-            let (source_own, source_def, source_auto) = source.unwrap_or_default();
+            // Its source: named as the part it consumed.
             let Some((g, _)) = doc.generator_of(c.id) else { return };
+            let (source_own, source_def, source_auto) = (String::new(), g.name.clone(), !g.named);
             let (tool, edit) = (crate::tools::generator_tool(&g.kind), crate::tools::generator_edit_label(&g.kind));
             self.node_menu =
                 Some(NodeMenu { node, at, tool, edit, own, def, auto, part: true, module, source_own, source_def, source_auto });
@@ -98,31 +92,15 @@ impl Editor {
     /// source opened, as a part is (docs/decisions/0078-generators-parts-made-from-a-source.md).
     pub fn pick_node_menu_source(&mut self) {
         let Some(menu) = self.node_menu.take().filter(|m| m.part) else { return };
+        // The part made opened, then its generated body: its generator's source, as a
+        // composition is.
         let doc = self.document();
         let Ok(here) = doc.context_of(&self.context) else { return };
         let Some(o) = doc.module(here).ok().and_then(|m| m.occurrence(menu.node)).cloned() else { return };
-        // The module holding the generator: this one, entered first, or the context.
-        let module = match doc.module(o.component) {
-            Ok(m) if !m.generators().is_empty() => Some(o.component),
-            _ => None,
-        };
-        let holder = module.unwrap_or(here);
-        let Some(g) = doc
-            .module(holder)
-            .ok()
-            .and_then(|m| m.generators().iter().find(|g| module.is_some() || g.outputs.iter().any(|x| x.part == o.component)))
-            .cloned()
-        else {
-            return;
-        };
-        let Some(source) = doc.module(holder).ok().and_then(|m| m.occurrences().iter().find(|x| x.component == g.source).map(|x| x.id))
-        else {
-            return;
-        };
-        if module.is_some() {
-            self.enter(menu.node);
-        }
-        self.enter(source);
+        let Some((_, out)) = doc.generator_of(o.component) else { return };
+        let Some(body) = doc.part(o.component).ok().and_then(|p| p.bodies.iter().find(|b| b.def == out.def).map(|b| b.id)) else { return };
+        self.enter(menu.node);
+        self.enter(body);
     }
 
     /// A row of the menu clicked: its tool on the node (`edit`), else the node opened.
@@ -142,29 +120,18 @@ impl Editor {
         let doc = self.document();
         let Ok(here) = doc.context_of(&self.context) else { return };
         let Some(o) = doc.module(here).ok().and_then(|m| m.occurrence(id)) else { return };
-        let (module, at, g) = match doc.module(o.component) {
-            Ok(m) if !m.generators().is_empty() => {
-                let at: Vec<Id> = self.context.iter().copied().chain([id]).collect();
-                (o.component, at, m.generators()[0].clone())
-            }
-            _ => {
-                let Some(g) =
-                    doc.module(here).ok().and_then(|m| m.generators().iter().find(|g| g.outputs.iter().any(|x| x.part == o.component)))
-                else {
-                    return;
-                };
-                (here, self.context.clone(), g.clone())
-            }
-        };
-        let Some(source) = doc.module(module).ok().and_then(|m| m.occurrences().iter().find(|x| x.component == g.source).cloned()) else {
+        let Some((module, g)) =
+            doc.generators().find(|(_, g)| g.outputs.iter().any(|x| x.part == o.component)).map(|(m, g)| (m, g.clone()))
+        else {
             return;
         };
-        let Ok(to_module) = doc.transform_of(&at) else { return };
+        let Ok(to_here) = doc.transform_of(&self.context) else { return };
+        // Its source drawn in the stead of the part made clicked, where that part is.
         let edit = crate::tools::GeneratorEdit {
             module,
             generator: g.id,
-            source: skraft_model::EntityPath::new(at, source.id),
-            source_world: to_module * source.transform,
+            source: skraft_model::EntityPath::new(self.context.clone(), id),
+            source_world: to_here * o.transform,
             kind: g.kind.clone(),
         };
         // Its kind's tool, its options as it makes its parts now.

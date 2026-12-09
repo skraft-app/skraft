@@ -352,6 +352,9 @@ pub struct LeftOut {
 #[derive(Clone, Debug, PartialEq)]
 pub struct SlabPreview {
     pub path: EntityPath,
+    /// The generator whose source is cut, by its module and id (a generator open), else the
+    /// part `path` places.
+    pub source: Option<(Id, Id)>,
     pub world: DAffine3,
     pub frame: DAffine3,
     pub lower: skraft_kernel::Bound,

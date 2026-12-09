@@ -573,17 +573,21 @@ impl Document {
                             return Err(Error::File(FileError::BadLink(l.id)));
                         }
                     }
+                    // A generator: its parts made there (or, chained, in a source), its source a part's
+                    // content, its kind well formed (docs/decisions/0078).
                     for g in a.generators() {
-                        let made = |part: Id, def: Option<Id>| {
-                            self.part(part)
-                                .is_ok_and(|p| def.is_none_or(|d| p.def(d).is_some_and(|d| d.source == crate::BodySource::Generated)))
+                        let generated = |d: &crate::BodyDef| d.source == crate::BodySource::Generated;
+                        let made = |o: &crate::GeneratorOutput| match self.part(o.part) {
+                            Ok(p) => p.def(o.def).is_some_and(generated),
+                            Err(_) => self.generators().any(|(_, x)| x.id == o.part && x.source.def(o.def).is_some_and(generated)),
                         };
-                        let crate::GeneratorKind::Slice(s) = &g.kind;
+                        let source = &g.source;
+                        let sound = !source.bodies.is_empty() && source.all_bodies().all(|b| source.def(b.def).is_some());
                         if g.id.0 >= self.next_id
                             || !here.insert(g.id)
-                            || !made(g.source, None)
-                            || !g.outputs.iter().all(|o| made(o.part, Some(o.def)) && o.key < s.slabs())
-                            || s.check().is_err()
+                            || !sound
+                            || !g.outputs.iter().all(|o| made(o) && g.kind.keys().contains(&o.key))
+                            || g.kind.check().is_err()
                         {
                             return Err(Error::File(FileError::BadGenerator(g.id)));
                         }

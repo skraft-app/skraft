@@ -29,6 +29,15 @@ impl Document {
 
     pub(crate) fn apply_in_place(&mut self, op: &Operation, solver: &mut dyn Solver) -> Result<Outcome> {
         let mut inner = op.clone();
+        // Through a part made, by its generated body: into its generator's source
+        // (docs/decisions/0078-generators-parts-made-from-a-source.md).
+        if let Some((target, _)) = inner.body_target_mut()
+            && let Some((module, generator)) = self.source_through(target)
+        {
+            target.composition.remove(0);
+            let path = target.clone();
+            return self.apply_in_source(&path, module, generator, &inner, solver);
+        }
         if let Some((target, scope)) = inner.body_target_mut()
             && !target.composition.is_empty()
         {

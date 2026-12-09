@@ -9786,7 +9786,7 @@ fn a_slicing_is_edited_from_its_menu() {
     e.input(ToolInput::DoubleClick { px: at, mods: Modifiers::default() });
     let menu = e.node_menu().expect("its menu").clone();
     assert!(menu.part && !menu.module);
-    assert_eq!(menu.source_def, e.document().component(g.source).unwrap().name);
+    assert_eq!(menu.source_def, g.name);
     let slab = menu.node;
     e.pick_node_menu(true);
     assert_eq!(e.tool_kind(), ToolKind::Slice);
@@ -9796,12 +9796,12 @@ fn a_slicing_is_edited_from_its_menu() {
     assert_eq!(preview.shows.len(), 1);
     assert_eq!(preview.hides.len(), 2);
     let drawn: Vec<Id> = e.view().batches.iter().filter(|(_, ps)| !ps.is_empty()).map(|(d, _)| *d).collect();
-    assert!(drawn.contains(&g.source), "the source drawn: {drawn:?}");
+    assert!(drawn.contains(&crate::scene::SOURCE_KEY), "the source drawn: {drawn:?}");
     assert!(!g.outputs.iter().any(|o| drawn.contains(&o.part)), "not the parts made: {drawn:?} {:?}", g.outputs);
     // Picked and inferred on as drawn: the source, not the parts made.
     let ray = e.camera.ray(px(&e, DVec3::new(300.0, 100.0, 20.0)), e.viewport_size());
     let hit = e.scene().pick(&ray, |_| true).expect("a part under the cursor");
-    assert_eq!(e.document().resolve(&hit.path).unwrap().component, g.source);
+    assert_eq!(Some(&hit.path), e.open_generator().map(|o| &o.source), "the source, in the stead of the part made");
     assert!(e.selection().is_empty());
     // An option changed: still open, still on its source.
     e.set_tool_option("slice_reference", OptionValue::Choice("points".into()));
@@ -9840,5 +9840,5 @@ fn a_slicing_is_edited_from_its_menu() {
     e.input(ToolInput::DoubleClick { px: at, mods: Modifiers::default() });
     e.pick_node_menu_source();
     let open = e.open_part_path().expect("the source open");
-    assert_eq!(e.document().resolve(&open).unwrap().component, g.source);
+    assert!(e.document().source_through(&open).is_some_and(|(_, id)| id == g.id), "{open:?}");
 }

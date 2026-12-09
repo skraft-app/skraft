@@ -67,6 +67,9 @@ pub struct Placement {
     /// Hidden by the user: it, or an occurrence above it, out of the active path (what is
     /// being edited shows).
     pub hidden: bool,
+    /// Placed by a tool in the stead of the part its path names (a generator open, its source,
+    /// docs/decisions/0078): shown, picked and inferred on, whatever hides that part.
+    pub stand_in: bool,
 }
 
 impl Placement {
@@ -145,6 +148,18 @@ const NODE_RAW_KEY: Id = Id(RECIPE_KEY);
 /// The key of the first mesh a tool previews in a part's stead (a part stretched, docs/tools/stretch.md
 /// ); the others follow it ([`preview_key`]).
 pub const PREVIEW_KEY: Id = Id(1 << 61);
+
+/// The key of the source of the generator open, drawn in the stead of a part made
+/// (docs/decisions/0078-generators-parts-made-from-a-source.md).
+pub const SOURCE_KEY: Id = Id(1 << 60);
+
+/// A generator's source standing in for a part made: its path (root first), its solid, its look.
+#[derive(Clone, Debug)]
+struct StandIn {
+    chain: Vec<Id>,
+    solid: Arc<Solid>,
+    material: Seen,
+}
 
 /// The key of the `i`-th mesh a tool previews.
 pub fn preview_key(i: usize) -> Id {
@@ -259,6 +274,8 @@ pub struct DisplayScene {
     /// inferred on as drawn (a generator edited, its source, docs/decisions/0078).
     unveiled: Vec<Vec<Id>>,
     veiled: Vec<Vec<Id>>,
+    /// The source of the generator open, in the stead of a part made.
+    stand_in: Option<StandIn>,
     /// The open occurrence whose recipe is shown, its meshes, and their placements in the
     /// world (the blank's, then each tool's).
     recipe_path: Option<EntityPath>,
@@ -404,6 +421,9 @@ impl DisplayScene {
         if let Some(raw) = self.node_raw.clone() {
             self.define(&raw.solid, NODE_RAW_KEY, &BTreeMap::new(), &mut seen);
         }
+        if let Some(s) = self.stand_in.clone() {
+            self.define(&s.solid, SOURCE_KEY, &BTreeMap::new(), &mut seen);
+        }
         // Keep what the document shows, and what something else holds (undo, a job).
         self.solids.retain(|key, c| seen.contains(key) || Arc::strong_count(&c.solid) > 1);
 
@@ -413,7 +433,15 @@ impl DisplayScene {
             let mut path = p.path.occurrences;
             path.push(p.path.entity);
             let hidden = hidden_off(&path, p.hidden_at, &self.active);
-            self.placements.entry(p.part).or_default().push(Placement { path, transform: p.transform, material, hidden });
+            self.placements.entry(p.part).or_default().push(Placement { path, transform: p.transform, material, hidden, stand_in: false });
+        }
+        // A generator open: its source in the stead of the part made it was opened on.
+        if let Some(s) = self.stand_in.clone() {
+            let at = self.placements.values().flatten().find(|p| p.path == s.chain).map(|p| p.transform);
+            if let Some(transform) = at {
+                let place = Placement { path: s.chain, transform, material: s.material, hidden: false, stand_in: true };
+                self.placements.entry(SOURCE_KEY).or_default().push(place);
+            }
         }
         self.section = doc.settings().display.active_section();
         self.show_hidden = doc.settings().display.show_hidden;
@@ -678,6 +706,9 @@ impl DisplayScene {
     /// Is `p` shown: neither in the rest of the model, hidden, nor hidden by the user (but
     /// with the hidden shown)?
     pub fn is_shown(&self, p: &Placement) -> bool {
+        if p.stand_in {
+            return p.path.starts_with(&self.shown_under);
+        }
         if !self.veiled.is_empty() && self.veiled.contains(&p.path) {
             return false;
         }
@@ -685,6 +716,20 @@ impl DisplayScene {
             return p.path.starts_with(&self.shown_under);
         }
         is_shown(p, &self.shown_under, self.show_hidden)
+    }
+
+    /// The source of the generator open, drawn, picked and inferred on in the stead of the part
+    /// made at `path` (its solid, what its faces show), or none; whether it changed — the scene
+    /// is then synced again (docs/decisions/0078-generators-parts-made-from-a-source.md).
+    pub fn set_stand_in(&mut self, s: Option<(&EntityPath, Arc<Solid>, Seen)>) -> bool {
+        let s = s.map(|(p, solid, material)| StandIn { chain: p.occurrences.iter().copied().chain([p.entity]).collect(), solid, material });
+        let same = match (&self.stand_in, &s) {
+            (None, None) => true,
+            (Some(a), Some(b)) => a.chain == b.chain && Arc::ptr_eq(&a.solid, &b.solid) && a.material == b.material,
+            _ => false,
+        };
+        self.stand_in = s;
+        !same
     }
 
     /// The occurrences a tool shows though hidden, and those it hides (their paths): picked and
