@@ -1005,25 +1005,12 @@ fn row_handle(r: &Row) -> String {
     if r.mirrored { format!("{}:mirrored", r.component.0) } else { r.component.0.to_string() }
 }
 
-/// A short vertical line between a row's info marks and its mini-tools (OpenCutList's).
-fn info_separator(ui: &mut egui::Ui) {
-    let (rect, _) = ui.allocate_exact_size(vec2(1.0, 12.0), Sense::hover());
-    ui.painter().vline(rect.center().x, rect.y_range(), ui.visuals().widgets.noninteractive.bg_stroke);
-}
-
-/// The ink of what a row tells about its part (OpenCutList's blue info icons).
-fn info_ink(ui: &egui::Ui) -> egui::Color32 {
-    if ui.visuals().dark_mode { egui::Color32::from_rgb(110, 160, 220) } else { egui::Color32::from_rgb(51, 110, 180) }
-}
-
 /// The mark of a row of mirrored occurrences (OpenCutList's flipped part): the copy tools'
-/// mirror icon, in the info ink, at the name's right end before its pencil.
+/// mirror icon, an info mark, at the name's right end before its pencil.
 fn mirrored(ui: &mut egui::Ui) {
-    let (rect, mark) = ui.allocate_exact_size(vec2(14.0, 14.0), Sense::hover());
     if let Some(icon) = crate::kit::icons::option("mirror") {
-        egui::Image::new(icon).tint(info_ink(ui)).paint_at(ui, rect);
+        crate::kit::widgets::info_mark(ui, icon, t!("parts_list.mirrored_tip"));
     }
-    mark.on_hover_text(t!("parts_list.mirrored_tip"));
 }
 
 fn warning(ui: &mut egui::Ui, tip: String) {
@@ -1220,7 +1207,7 @@ fn block_table(
                                 // What it is, at the right end before the actions, a small
                                 // separator between (OpenCutList's).
                                 if r.mirrored {
-                                    info_separator(ui);
+                                    crate::kit::widgets::info_separator(ui);
                                     mirrored(ui);
                                 }
                                 ui.with_layout(Layout::left_to_right(Align::Center), |ui| {

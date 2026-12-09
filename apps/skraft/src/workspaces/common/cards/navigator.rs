@@ -520,32 +520,31 @@ fn occurrence_line(
         let eye = crate::kit::widgets::IconButton::new(icon, 0.0, 14.0).ink(mark).show(ui);
         crate::kit::handles::publish(|| format!("navigator:eye:{}", o.id.0), eye.rect);
         let eye = eye.tip(tip).clicked();
-        // A part shaping others: the chain left of the eye, in the column of the bodies' marks,
-        // its tip naming them.
-        if let Some(parts) = &links.shapes {
-            ui.add(linked_mark(ui, mark)).tip(t!("panel.navigator.imprints_in", parts = parts));
-        }
-        // A part a generator made: its tool's mark, its tip naming its source
-        // (docs/decisions/0078-generators-parts-made-from-a-source.md).
-        if let Some((g, _)) = doc.generator_of(o.component) {
-            let source = g.name.clone();
-            let img = egui::Image::new(generator_icon(&g.kind)).fit_to_exact_size(egui::vec2(14.0, 14.0)).tint(mark);
-            let r = ui.add(img.sense(egui::Sense::hover()));
-            crate::kit::handles::publish(|| format!("navigator:generated:{}", o.id.0), r.rect);
-            r.tip(t!("panel.navigator.generated", source = source));
-        }
-        // A component bought or existing: its mark, left of the rest (docs/ui/parts-list.md#rows).
-        let source = doc.component(o.component).map_or(Source::Made, |c| c.source);
-        let source_mark = match source {
+        // What it tells of itself, left of the eye in the info ink, a separator between
+        // (the parts list's, OpenCutList's): never clicked.
+        let generator = doc.generator_of(o.component).map(|(g, _)| (g.kind.clone(), g.name.clone()));
+        let source_mark = match doc.component(o.component).map_or(Source::Made, |c| c.source) {
             Source::Made => None,
             Source::Bought => Some((icons::BOUGHT, t!("panel.entity_info.source_bought"))),
             Source::Existing => Some((icons::EXISTING, t!("panel.entity_info.source_existing"))),
         };
+        if links.shapes.is_some() || generator.is_some() || source_mark.is_some() {
+            crate::kit::widgets::info_separator(ui);
+        }
+        // A part shaping others: the chain, its tip naming them.
+        if let Some(parts) = &links.shapes {
+            crate::kit::widgets::info_mark(ui, icons::LINKED, t!("panel.navigator.imprints_in", parts = parts));
+        }
+        // A part a generator made: its tool's mark, its tip naming its source
+        // (docs/decisions/0078-generators-parts-made-from-a-source.md).
+        if let Some((kind, source)) = generator {
+            let r = crate::kit::widgets::info_mark(ui, generator_icon(&kind), t!("panel.navigator.generated", source = source));
+            crate::kit::handles::publish(|| format!("navigator:generated:{}", o.id.0), r.rect);
+        }
+        // A component bought or existing (docs/ui/parts-list.md#rows).
         if let Some((icon, tip)) = source_mark {
-            let img = egui::Image::new(icon).fit_to_exact_size(egui::vec2(14.0, 14.0)).tint(mark);
-            let r = ui.add(img.sense(egui::Sense::hover()));
+            let r = crate::kit::widgets::info_mark(ui, icon, tip);
             crate::kit::handles::publish(|| format!("navigator:source:{}", o.id.0), r.rect);
-            r.tip(tip);
         }
         eye
     };
@@ -1551,7 +1550,7 @@ fn body_line(
             Sign::Intersect => (icons::INTERSECT, t!("panel.navigator.sign_intersect")),
         };
         let mark = if selected { tint } else { weak };
-        let sign = crate::kit::widgets::IconButton::new(icon, 0.0, 14.0).ink(mark).inert(linked).show(ui);
+        let sign = crate::kit::widgets::IconButton::new(icon, 0.0, 14.0).ink(mark).enabled(!linked).show(ui);
         crate::kit::handles::publish(|| format!("navigator:sign:{}", b.body.id.0), sign.rect);
         // A linked body is a machining by its link (docs/model/bodies.md#links): its sign is not
         // clicked, a chain on its corner, its tip naming the source. Tied to it as the source's
