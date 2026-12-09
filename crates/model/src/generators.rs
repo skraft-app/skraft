@@ -395,9 +395,11 @@ impl Document {
     /// first free; automatic when `from`'s name is), its generated body still empty.
     fn new_output(&mut self, from: &Component, base: &str, key: u32) -> Result<GeneratorOutput> {
         let (def, body) = (self.fresh_id(), self.fresh_id());
-        // Named after the source: its row in the navigator is its generator (docs/decisions/0078).
-        let generated =
-            BodyDef { source: BodySource::Generated, name: from.name.clone(), named: true, ..BodyDef::new(def, Arc::new(Solid::empty())) };
+        // Named as the source was by the user (« Plateau »: its tip and its menu say so), else
+        // automatically « Source#1 » (its nature's), an automatic name telling nothing
+        // (docs/decisions/0078).
+        let (name, named) = if from.named { (from.name.clone(), true) } else { (String::new(), false) };
+        let generated = BodyDef { source: BodySource::Generated, name, named, ..BodyDef::new(def, Arc::new(Solid::empty())) };
         let piece = Part::of_body(generated, Body::new(body, def, Sign::Positive, DAffine3::IDENTITY));
         let name = numbered_name(base, 1, |n| self.components.values().any(|c| c.name == n));
         let part = self.piece_of(from, &name, piece)?;

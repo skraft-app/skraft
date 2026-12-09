@@ -455,3 +455,31 @@ fn a_round_on_a_part_made_follows_its_source() {
     assert!(refused.is_none(), "the round lost its edge: {refused:?}");
     assert!(close(v2, v), "{v2} {v}");
 }
+
+#[test]
+fn a_generated_body_is_named_source_unless_its_source_was_named() {
+    let names = |h: &History, o: Id| -> Vec<(String, bool)> {
+        let (_, g) = sliced(h, o);
+        g.outputs
+            .iter()
+            .map(|out| {
+                let d = h.document().part(out.part).unwrap().def(out.def).unwrap();
+                (d.name.clone(), d.named)
+            })
+            .collect()
+    };
+    // Its source named automatically: « Source#1 », automatic.
+    let mut h = History::new(Document::new());
+    let o = board(&mut h);
+    slice(&mut h, o, along_x(vec![Bound::At(300.0)], vec![]), Scope::This).unwrap();
+    let auto = (format!("{}#1", skraft_i18n::t!("default_name.source")), false);
+    assert_eq!(names(&h, o), [auto.clone(), auto]);
+    // Named by the user: its name, as given.
+    let mut h = History::new(Document::new());
+    let o = board(&mut h);
+    let part = h.document().root_module().occurrence(o).unwrap().component;
+    h.apply(Operation::RenameComponent { component: part, name: "Plateau".into() }).unwrap();
+    slice(&mut h, o, along_x(vec![Bound::At(300.0)], vec![]), Scope::This).unwrap();
+    let given = ("Plateau".to_string(), true);
+    assert_eq!(names(&h, o), [given.clone(), given]);
+}

@@ -94,7 +94,11 @@ its parameters, the keys of the parts it makes, how it computes one, its tool, i
    or all of them ([`Scope::All`]) —, holding the parts made; the generator lies in it, and the
    module's copies share it. It is a plain module: moved as a whole, entered by a double-click.
 10. **The parts made are numbered after the source**, its name's base then `#n` with no space
-    (« Plateau#1 », « Plateau#2 »), automatic when the source's name is.
+    (« Plateau#1 », « Plateau#2 »), automatic when the source's name is. Their generated body
+    takes the source's name when the user gave it (« Plateau »: its tip, « Tranche de
+    « Plateau » », and its menu, « Éditer la source Plateau », say it), else « Source#1 »,
+    automatically (its nature's): an automatic name (« Pièce#3 ») tells nothing, and would read
+    as one more of the numbered parts made. Renamed as any body.
 
 ### In the navigator
 

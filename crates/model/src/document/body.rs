@@ -114,6 +114,7 @@ impl BodyDef {
     pub fn nature(&self) -> Nature {
         use skraft_kernel::names::{Blend, NodeOp};
         match (self.op(), &self.profile) {
+            _ if self.source == BodySource::Generated => Nature::Source,
             (Some(NodeOp::Blend(b)), _) => match b.kind {
                 Blend::Round => Nature::Round,
                 Blend::Chamfer => Nature::Chamfer,
@@ -149,6 +150,9 @@ pub enum Nature {
     Chamfer,
     /// A body node drafting faces of its children's result.
     Draft,
+    /// What a generator made of its source, in a part made: its source standing there
+    /// (docs/decisions/0078-generators-parts-made-from-a-source.md).
+    Source,
 }
 
 impl Nature {
@@ -162,6 +166,7 @@ impl Nature {
             Nature::Round => t!("default_name.round"),
             Nature::Chamfer => t!("default_name.chamfer"),
             Nature::Draft => t!("default_name.draft"),
+            Nature::Source => t!("default_name.source"),
         }
     }
 }

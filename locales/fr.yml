@@ -2278,6 +2278,8 @@ default_name:
   chamfer: "Chanfrein"
   # A body node drafting faces of its children (docs/tools/draft.md).
   draft: "Dépouille"
+  # What a generator made of its source, in a part made (decision 0078): its source there.
+  source: "Source"
   material: "Matériau %{number}"
   covering: "Revêtement %{number}"
   finish: "Finition %{number}"

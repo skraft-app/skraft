@@ -2083,6 +2083,7 @@ default_name:
   chamfer: "Chamfer"
   # A body node drafting faces of its children (docs/tools/draft.md).
   draft: "Draft"
+  source: "Source"
   material: "Material %{number}"
   covering: "Covering %{number}"
   finish: "Finish %{number}"

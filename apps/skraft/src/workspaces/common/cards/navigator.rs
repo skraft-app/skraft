@@ -179,6 +179,7 @@ fn nature_icon(nature: Nature) -> egui::ImageSource<'static> {
         Nature::Round => icons::ROUND,
         Nature::Chamfer => icons::CHAMFER,
         Nature::Draft => icons::DRAFT,
+        Nature::Source => icons::PART_SOURCE,
     }
 }
 

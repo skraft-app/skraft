@@ -756,7 +756,10 @@ Decision record: [Automatic names are stored, numbered from #1](../decisions/003
   definition « Extrusion#2 ». Components unique in the document
   ([Components](data-model.md#components-parts-and-modules)), body definitions in their part.
 - **Per nature** (`BodyDef::nature`, `Nature::base`: `default_name.extrusion`, `revolution`,
-  `solid`, `composition`): « Extrusion#1 », « Révolution#1 », « Solide#1 », « Composition#1 » in one part.
+  `solid`, `composition`, the nodes', `source`): « Extrusion#1 », « Révolution#1 », « Solide#1 »,
+  « Composition#1 » in one part; a generated body, whatever its shape, « Source#1 » (unless its
+  source had a name given, which it takes): its generator's source standing in a part made
+  ([ADR 0078](../decisions/0078-generators-parts-made-from-a-source.md)).
 - **Settled after each operation** (`Document::settle_names`, the parts it changed; every part
   of a file read or imported): `Part::settle_names` names anew, from the first number free,
   a definition with no name yet, one whose nature changed (an extrusion stretched askew is a
