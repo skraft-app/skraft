@@ -62,8 +62,21 @@ fn into_source(h: &History, occurrence: Id) -> EntityPath {
         .iter()
         .find_map(|out| d.module(module).unwrap().occurrences().iter().find(|o| o.component == out.part).map(|o| (o.id, *out)))
         .unwrap();
-    let body = d.part(out.part).unwrap().bodies.iter().find(|b| b.def == out.def).unwrap().id;
-    EntityPath::new(vec![occurrence], made).in_composition(vec![body])
+    // Its generated body, under the nodes over it.
+    let p = d.part(out.part).unwrap();
+    fn to(p: &Part, bodies: &[Body], def: Id, path: &mut Vec<Id>) -> bool {
+        bodies.iter().any(|b| {
+            path.push(b.id);
+            let found = b.def == def || to(p, p.def_of(b).children(), def, path);
+            if !found {
+                path.pop();
+            }
+            found
+        })
+    }
+    let mut chain = Vec::new();
+    assert!(to(p, &p.bodies, out.def, &mut chain));
+    EntityPath::new(vec![occurrence], made).in_composition(chain)
 }
 
 /// A part added to the source of the generator the model's occurrence `occurrence` places,
@@ -304,11 +317,16 @@ fn a_slab_previewed_is_taken_as_it_is() {
     let o = board(&mut h);
     let part = h.document().resolve(&EntityPath::root(o)).unwrap().component;
     let shape = h.document().part(part).unwrap().shape().clone();
+    let given = slab_names(h.document().part(part).unwrap(), false);
     let s = along_x(vec![Bound::At(300.0)], vec![0]);
-    // The slab kept, computed as a preview would, remembered.
-    let slab = std::sync::Arc::new(shape.slab(&s.frame, Bound::At(300.0), Bound::Open).unwrap());
+    // The slab kept, computed and named as a preview would, remembered.
+    let kernel::SlabNames::Leaf { body, recipe } = &given else { panic!("a board, one body: {given:?}") };
+    let names = kernel::names::InputNames::Map(kernel::names::leaf_map(shape.record(), recipe.as_ref(), *body));
+    let (slab, faces) = shape.slab_named(&s.frame, Bound::At(300.0), Bound::Open, &names).unwrap();
+    let slab = std::sync::Arc::new(slab);
     let display = slab.display().map_err(|e| e.to_string());
-    remember_slab(&shape, &s.frame, Bound::At(300.0), Bound::Open, slab.clone(), display);
+    let of = SlabOf { source: &shape, frame: &s.frame, lower: Bound::At(300.0), upper: Bound::Open, names: Some(&given) };
+    remember_slab(of, slab.clone(), display, faces);
     let op = Operation::Generate { targets: vec![(EntityPath::root(o), GeneratorKind::Slice(s))], scope: Scope::This };
     let Ok(Prepared::Done(applied)) = h.document().prepare(&op) else { panic!("the kernel asked again") };
     let g = applied.document.generators().next().unwrap().1.clone();
@@ -387,4 +405,42 @@ fn a_module_made_unique_has_a_generator_of_its_own() {
     lengthen(&mut h, copy, 400.0);
     assert!(close(lengths(&h, &sliced(&h, o).1)[0], 500.0));
     assert!(close(lengths(&h, &sliced(&h, copy).1)[0], 700.0));
+}
+
+#[test]
+fn a_round_on_a_part_made_follows_its_source() {
+    let mut h = History::new(Document::new());
+    let o = board(&mut h);
+    slice(&mut h, o, along_x(vec![Bound::At(300.0)], vec![]), Scope::This).unwrap();
+    let (module, g) = sliced(&h, o);
+    let first = g.outputs[0];
+    let slab = h.document().module(module).unwrap().occurrences().iter().find(|x| x.component == first.part).unwrap().id;
+    let body = h.document().part(first.part).unwrap().bodies[0].id;
+    // The top front edge of the first slab (along X at y = 0, z = 20), rounded 3.
+    let target = EntityPath::new(vec![o], slab);
+    let op = Operation::Blend {
+        target,
+        bodies: vec![body],
+        blend: kernel::names::Blend::Round,
+        size: 3.0,
+        picks: vec![DVec3::new(150.0, 0.0, 20.0)],
+        scope: Scope::All,
+    };
+    h.apply(op).unwrap();
+    let rounded = |h: &History| {
+        let p = h.document().part(first.part).unwrap();
+        let node = p.bodies[0].id;
+        (p.refusal_of(node).cloned(), p.shape().volume().unwrap())
+    };
+    let (refused, v) = rounded(&h);
+    assert!(refused.is_none(), "{refused:?}");
+    // A quarter round taken off along 300 mm: (1 − π/4) × 3² each mm.
+    let off = (1.0 - std::f64::consts::FRAC_PI_4) * 9.0;
+    assert!(close(v, 300.0 * SECTION - 300.0 * off), "{v}");
+    // The source longer: the first slab the same, its round kept; the source's top made of two
+    // bodies now, its faces named by the recipe computed in the same job.
+    lengthen(&mut h, o, 400.0);
+    let (refused, v2) = rounded(&h);
+    assert!(refused.is_none(), "the round lost its edge: {refused:?}");
+    assert!(close(v2, v), "{v2} {v}");
 }

@@ -61,7 +61,7 @@ pub use polyhedron::{PolyFace, Polyhedron};
 pub use shared::{KernelHandle, SharedKernel};
 pub use skp::{SkpChild, SkpDefinition, SkpImport, SkpMaterial, SkpNode, SkpPart, SkpTexture};
 pub use skp_export::{SkpExport, SkpImage, SkpRelease, SkpUnit, SkpUnits};
-pub use slab::Bound;
+pub use slab::{Bound, SLAB_CUT, SLAB_SOURCE, SlabNames};
 pub use snaps::{Plane, SnapCurve, SnapEdge, Snaps};
 pub use step::{StepBody, StepExcluded, StepImport, StepInstance, StepProduct};
 pub use step_export::StepExport;

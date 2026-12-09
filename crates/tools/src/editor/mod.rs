@@ -1830,11 +1830,12 @@ impl Editor {
         let doc = self.document();
         let mut job = skraft_model::kernel::Job::default();
         for s in &slabs {
-            let Some(shape) = slab_source(doc, s) else { return };
+            let Some((shape, names)) = slab_source(doc, s) else { return };
             job.inputs.push(shape);
             let solid = (job.inputs.len() - 1) as u32;
+            // Named as the operation names it: what it takes as it is must be the same.
             for (lower, upper) in [(s.lower, s.upper), (s.upper, s.lower)] {
-                job.tasks.push(skraft_model::kernel::Task::Slab { solid, frame: s.frame, lower, upper });
+                job.tasks.push(skraft_model::kernel::Task::Slab { solid, frame: s.frame, lower, upper, names: names.clone() });
             }
         }
         let id = self.job_id();
@@ -1875,13 +1876,18 @@ impl Editor {
         let mut outputs = outputs.into_iter();
         for s in &job {
             for (lower, upper) in [(s.lower, s.upper), (s.upper, s.lower)] {
-                let Some(skraft_model::kernel::Output::Solid { solid, display }) = outputs.next() else { return };
+                let (solid, display, faces) = match outputs.next() {
+                    Some(skraft_model::kernel::Output::Solid { solid, display }) => (solid, display, None),
+                    Some(skraft_model::kernel::Output::Recipe { solid, display, faces, .. }) => (solid, display, faces),
+                    _ => return,
+                };
                 let solid = Arc::new(solid);
                 // Not while an operation computes: its two passes must read the same.
                 if self.pending.is_none()
-                    && let Some(shape) = slab_source(&doc, s)
+                    && let Some((shape, names)) = slab_source(&doc, s)
                 {
-                    skraft_model::remember_slab(&shape, &s.frame, lower, upper, solid.clone(), display.clone());
+                    let of = skraft_model::SlabOf { source: &shape, frame: &s.frame, lower, upper, names: names.as_ref() };
+                    skraft_model::remember_slab(of, solid.clone(), display.clone(), faces);
                 }
                 let Ok(d) = display else { continue };
                 let key = tools::SlabPreview { lower, upper, ..s.clone() };
@@ -2193,10 +2199,15 @@ fn steepest_of(result: skraft_model::kernel::JobResult) -> Option<f64> {
     }
 }
 
-/// What a slab previewed cuts: a generator's source, else the part its path places.
-fn slab_source(doc: &skraft_model::Document, s: &tools::SlabPreview) -> Option<Arc<skraft_model::kernel::Solid>> {
-    match s.source {
-        Some((module, generator)) => doc.source_of(module, generator).map(|p| p.shape().clone()),
-        None => doc.resolve_part(&s.path).ok().map(|(_, p, _)| p.shape().clone()),
-    }
+/// What a slab previewed cuts — a generator's source, else the part its path places —, and how
+/// its faces are named.
+fn slab_source(
+    doc: &skraft_model::Document,
+    s: &tools::SlabPreview,
+) -> Option<(Arc<skraft_model::kernel::Solid>, Option<skraft_model::kernel::SlabNames>)> {
+    let part = match s.source {
+        Some((module, generator)) => doc.source_of(module, generator)?,
+        None => doc.resolve_part(&s.path).ok()?.1,
+    };
+    Some((part.shape().clone(), Some(skraft_model::slab_names(part, false))))
 }

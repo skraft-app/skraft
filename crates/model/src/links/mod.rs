@@ -324,6 +324,18 @@ impl Document {
         Ok(kept)
     }
 
+    /// [`Document::editable`] for a node over bodies (a round, a chamfer, a draft): a generated
+    /// body is taken, its generator naming its faces; a linked one is not.
+    pub(crate) fn editable_by_nodes(&self, part: Id, bodies: Vec<Id>) -> Result<Vec<Id>> {
+        let p = self.part(part)?;
+        let kept: Vec<Id> =
+            bodies.iter().copied().filter(|id| p.body(*id).is_none_or(|b| p.def_of(b).source != BodySource::Linked)).collect();
+        if kept.is_empty() && !bodies.is_empty() {
+            return Err(Error::Invalid(Refusal::LinkedBody));
+        }
+        Ok(kept)
+    }
+
     /// Each linked body named after its source part. One that lost its source keeps the last.
     pub(crate) fn settle_link_names(&mut self) {
         let mut names: BTreeMap<(Id, Id), String> = BTreeMap::new();

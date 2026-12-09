@@ -143,10 +143,9 @@ impl Document {
         }
         // Through a part made, by its generated body: its generator's source, in the part's axes
         // (docs/decisions/0078-generators-parts-made-from-a-source.md).
-        if let Some((module, generator)) = self.source_through(path) {
+        if let Some((module, generator, k, placed)) = self.source_through(path) {
             let source = self.source_of(module, generator).ok_or(Error::NotFound(generator))?;
-            let placed = p.body(path.composition[0]).map_or(DAffine3::IDENTITY, |b| b.placement);
-            let rest = &path.composition[1..];
+            let rest = &path.composition[k + 1..];
             if rest.is_empty() {
                 return Ok((id, std::borrow::Cow::Owned(source.clone()), t * placed));
             }

@@ -9840,5 +9840,5 @@ fn a_slicing_is_edited_from_its_menu() {
     e.input(ToolInput::DoubleClick { px: at, mods: Modifiers::default() });
     e.pick_node_menu_source();
     let open = e.open_part_path().expect("the source open");
-    assert!(e.document().source_through(&open).is_some_and(|(_, id)| id == g.id), "{open:?}");
+    assert!(e.document().source_through(&open).is_some_and(|(_, id, ..)| id == g.id), "{open:?}");
 }

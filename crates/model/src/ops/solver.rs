@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use glam::DAffine3;
 use skraft_kernel::names::{FaceMap, NodeOp, RecipeNames, TreeBody};
-use skraft_kernel::{Bound, Display, EARLIER, Job, Output, Primitive, Solid, Stretch, Task};
+use skraft_kernel::{Bound, Display, EARLIER, Job, Output, Primitive, SlabNames, Solid, Stretch, Task};
 
 use crate::{Error, Refusal, Result};
 
@@ -49,8 +49,16 @@ pub(crate) trait Solver {
         previous: Option<&Arc<Solid>>,
         clearance: &skraft_kernel::Clearance,
     ) -> Result<Arc<Solid>>;
-    /// What of `solid` lies between `lower` and `upper` along the Z of `frame` ([`Task::Slab`]).
-    fn slab(&mut self, solid: &Arc<Solid>, frame: &DAffine3, lower: Bound, upper: Bound) -> Result<Arc<Solid>>;
+    /// What of `solid` lies between `lower` and `upper` along the Z of `frame` ([`Task::Slab`]);
+    /// with `names` (how its faces are named), its face map too when the kernel gives one.
+    fn slab(
+        &mut self,
+        solid: &Arc<Solid>,
+        frame: &DAffine3,
+        lower: Bound,
+        upper: Bound,
+        names: Option<&SlabNames>,
+    ) -> Result<(Arc<Solid>, Option<FaceMap>)>;
     /// A body node: `children` (their leaves `leaves[i]`) computed, then `op` ([`Task::Node`]).
     fn node(&mut self, leaves: &[Arc<Solid>], children: &[TreeBody], op: &NodeOp, picks: &[[f64; 3]]) -> Result<NodeOutcome>;
     /// Is `solid` what a node task of this job will give, its face map with it — a node above,
@@ -67,16 +75,17 @@ pub(crate) trait Solver {
 /// with their displays: a slab asked again of a solid the operation did not make is taken from
 /// here, with no kernel task. Filled by the app between operations only, so the two passes of
 /// one operation read the same.
-type KnownSlab = (SlabKey, Arc<Solid>, std::result::Result<Display, String>);
+type KnownSlab = (SlabKey, Arc<Solid>, std::result::Result<Display, String>, Option<FaceMap>);
 static KNOWN_SLABS: std::sync::Mutex<Vec<KnownSlab>> = std::sync::Mutex::new(Vec::new());
 /// How many slabs are kept known: a preview's both sides, of a few parts.
 const KNOWN_SLABS_MAX: usize = 32;
 
-/// A slab by what makes it: its solid's fingerprint, the frame and the bounds, bit for bit.
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct SlabKey(u64, [u64; 12], [u64; 6]);
+/// A slab by what makes it: its solid's fingerprint, the frame and the bounds, bit for bit, and
+/// how the solid's faces are named.
+#[derive(Clone, Debug, PartialEq)]
+struct SlabKey(u64, [u64; 12], [u64; 6], Option<SlabNames>);
 
-fn slab_key(solid: &Solid, frame: &DAffine3, lower: Bound, upper: Bound) -> SlabKey {
+fn slab_key(solid: &Solid, frame: &DAffine3, lower: Bound, upper: Bound, names: Option<&SlabNames>) -> SlabKey {
     let bits = |b: Bound| match b {
         Bound::Open => [0, 0, 0],
         Bound::At(z) => [1, z.to_bits(), 0],
@@ -87,32 +96,38 @@ fn slab_key(solid: &Solid, frame: &DAffine3, lower: Bound, upper: Bound) -> Slab
         skraft_kernel::names::fingerprint(solid.record()),
         frame.to_cols_array().map(f64::to_bits),
         [l[0], l[1], l[2], u[0], u[1], u[2]],
+        names.cloned(),
     )
 }
 
-/// Remembers the slab of `source` between `lower` and `upper` along the Z of `frame`: `slab`,
-/// and its display (docs/decisions/0078-generators-parts-made-from-a-source.md).
-pub fn remember_slab(
-    source: &Solid,
-    frame: &DAffine3,
-    lower: Bound,
-    upper: Bound,
-    slab: Arc<Solid>,
-    display: std::result::Result<Display, String>,
-) {
-    let key = slab_key(source, frame, lower, upper);
+/// What makes a slab: its source, its frame, its bounds, how its source's faces are named.
+pub struct SlabOf<'a> {
+    pub source: &'a Solid,
+    pub frame: &'a DAffine3,
+    pub lower: Bound,
+    pub upper: Bound,
+    pub names: Option<&'a SlabNames>,
+}
+
+/// Remembers the slab `of` makes: `slab`, its display and its face map
+/// (docs/decisions/0078-generators-parts-made-from-a-source.md).
+pub fn remember_slab(of: SlabOf<'_>, slab: Arc<Solid>, display: std::result::Result<Display, String>, faces: Option<FaceMap>) {
+    let key = slab_key(of.source, of.frame, of.lower, of.upper, of.names);
     let Ok(mut known) = KNOWN_SLABS.lock() else { return };
     known.retain(|(k, ..)| *k != key);
     if known.len() >= KNOWN_SLABS_MAX {
         drop(known.remove(0));
     }
-    known.push((key, slab, display));
+    known.push((key, slab, display, faces));
 }
 
+/// A slab remembered: the solid, its display, its face map.
+type Known = (Arc<Solid>, std::result::Result<Display, String>, Option<FaceMap>);
+
 /// The slab remembered for these, if any.
-fn known_slab(source: &Solid, frame: &DAffine3, lower: Bound, upper: Bound) -> Option<(Arc<Solid>, std::result::Result<Display, String>)> {
-    let key = slab_key(source, frame, lower, upper);
-    KNOWN_SLABS.lock().ok()?.iter().find(|(k, ..)| *k == key).map(|(_, s, d)| (s.clone(), d.clone()))
+fn known_slab(source: &Solid, frame: &DAffine3, lower: Bound, upper: Bound, names: Option<&SlabNames>) -> Option<Known> {
+    let key = slab_key(source, frame, lower, upper, names);
+    KNOWN_SLABS.lock().ok()?.iter().find(|(k, ..)| *k == key).map(|(_, s, d, f)| (s.clone(), d.clone(), f.clone()))
 }
 
 /// Records the calls into a job and answers with stand-ins (the operation only stores them,
@@ -193,7 +208,13 @@ impl Solver for Recorder {
         let positives = positives.iter().map(|(s, p)| (self.input(s), *p)).collect();
         let negatives = negatives.iter().map(|(s, p)| (self.input(s), *p)).collect();
         let intersects = intersects.iter().map(|(s, p)| (self.input(s), *p)).collect();
-        Ok((self.task(Task::Recipe { base, positives, negatives, intersects, names })?, Vec::new(), None))
+        let named = names.is_some();
+        let solid = self.task(Task::Recipe { base, positives, negatives, intersects, names })?;
+        // Its face map comes with it: what is cut from it in this job is named by it.
+        if named {
+            self.nodes.insert(Arc::as_ptr(&solid));
+        }
+        Ok((solid, Vec::new(), None))
     }
 
     /// Refused here already when the record cannot be stretched: the operation is refused when
@@ -222,15 +243,27 @@ impl Solver for Recorder {
         self.task(Task::Imprint { source, receiver, placed: *placed, previous, clearance: *clearance })
     }
 
-    fn slab(&mut self, solid: &Arc<Solid>, frame: &DAffine3, lower: Bound, upper: Bound) -> Result<Arc<Solid>> {
+    fn slab(
+        &mut self,
+        solid: &Arc<Solid>,
+        frame: &DAffine3,
+        lower: Bound,
+        upper: Bound,
+        names: Option<&SlabNames>,
+    ) -> Result<(Arc<Solid>, Option<FaceMap>)> {
         // A solid this operation made is a stand-in here: never known (the replay does the same).
         let made = self.inputs.get(&Arc::as_ptr(solid)).is_some_and(|i| i & EARLIER != 0);
-        if !made && let Some((s, d)) = known_slab(solid, frame, lower, upper) {
+        if !made && let Some((s, d, f)) = known_slab(solid, frame, lower, upper, names) {
             self.displays.push((s.clone(), d));
-            return Ok(s);
+            return Ok((s, f));
         }
         let solid = self.input(solid);
-        self.task(Task::Slab { solid, frame: *frame, lower, upper })
+        let s = self.task(Task::Slab { solid, frame: *frame, lower, upper, names: names.cloned() })?;
+        // Named, its face map comes with it: a node over it in this job names it so.
+        if names.is_some() {
+            self.nodes.insert(Arc::as_ptr(&s));
+        }
+        Ok((s, None))
     }
 
     fn node(&mut self, leaves: &[Arc<Solid>], children: &[TreeBody], op: &NodeOp, picks: &[[f64; 3]]) -> Result<NodeOutcome> {
@@ -328,14 +361,32 @@ impl Solver for Replayer {
         self.next()
     }
 
-    fn slab(&mut self, solid: &Arc<Solid>, frame: &DAffine3, lower: Bound, upper: Bound) -> Result<Arc<Solid>> {
+    fn slab(
+        &mut self,
+        solid: &Arc<Solid>,
+        frame: &DAffine3,
+        lower: Bound,
+        upper: Bound,
+        names: Option<&SlabNames>,
+    ) -> Result<(Arc<Solid>, Option<FaceMap>)> {
         if !self.made.contains(&Arc::as_ptr(solid))
-            && let Some((s, d)) = known_slab(solid, frame, lower, upper)
+            && let Some((s, d, f)) = known_slab(solid, frame, lower, upper, names)
         {
             self.displays.push((s.clone(), d));
-            return Ok(s);
+            return Ok((s, f));
         }
-        self.next()
+        if names.is_none() {
+            return Ok((self.next()?, None));
+        }
+        match self.outputs.next() {
+            Some(Output::Recipe { solid, display, faces, .. }) => {
+                let solid = Arc::new(solid);
+                self.displays.push((solid.clone(), display));
+                self.made.insert(Arc::as_ptr(&solid));
+                Ok((solid, faces))
+            }
+            _ => Err(Error::Invalid(Refusal::OutOfStep)),
+        }
     }
 
     fn node(&mut self, _: &[Arc<Solid>], _: &[TreeBody], _: &NodeOp, _: &[[f64; 3]]) -> Result<NodeOutcome> {

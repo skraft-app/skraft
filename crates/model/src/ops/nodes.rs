@@ -63,7 +63,9 @@ impl Document {
         solver: &mut dyn Solver,
     ) -> Result<Outcome> {
         let (part, _, ids) = self.bodies_of(target, bodies, scope)?;
-        let ids = self.editable(part, ids)?;
+        // A generated body rounded, chamfered, drafted as any: its generator names its faces
+        // (docs/decisions/0078-generators-parts-made-from-a-source.md).
+        let ids = self.editable_by_nodes(part, ids)?;
         if ids.is_empty() {
             return Err(Error::Invalid(Refusal::NoBodies));
         }

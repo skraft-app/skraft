@@ -43,7 +43,7 @@ pub use drawing::{
     text_fields,
 };
 pub use fast_hash::{FastBuild, FastHasher, FastMap, FastSet};
-pub use generators::{Generator, GeneratorKind, GeneratorOutput, Slice, frame_across};
+pub use generators::{Generator, GeneratorKind, GeneratorOutput, Slice, frame_across, slab_names};
 pub use history::History;
 pub use io::assets::{Asset, ImageKind};
 pub use io::export::{ExportFormat, ExportPlan};
@@ -53,7 +53,9 @@ pub use io::step::StepReport;
 pub use links::imprints::{ImprintPair, ImprintPlan, ImprintProbe, ImprintRecipe};
 pub use links::overlaps::{LinkOverlap, LinkOverlaps, OverlapMemo, OverlapProbe};
 pub use links::{Followed, Link, LinkMap, LinkSource, LinkState, LinkStatus};
-pub use ops::{Applied, BodiesTo, Boolean, MAX_ARRAY, NodeRaw, Operation, Outcome, Prepared, RawAsk, Scope, Warning, remember_slab};
+pub use ops::{
+    Applied, BodiesTo, Boolean, MAX_ARRAY, NodeRaw, Operation, Outcome, Prepared, RawAsk, Scope, SlabOf, Warning, remember_slab,
+};
 pub use paint::{Coat, compose};
 pub use profile::BodyProfile;
 pub use props::{EntityKind, PropDef, PropTarget, Props, Value, ValueKind};

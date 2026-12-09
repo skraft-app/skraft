@@ -9,7 +9,8 @@ use std::sync::Arc;
 use glam::{DAffine3, DVec3};
 use serde::{Deserialize, Serialize};
 use skraft_i18n::t;
-use skraft_kernel::{Bound, Solid};
+use skraft_kernel::names::{FaceMap, InputNames};
+use skraft_kernel::{Bound, SlabNames, Solid};
 
 use crate::document::{
     Body, BodyDef, BodySource, Component, ComponentKind, Document, EntityPath, Id, Module, Occurrence, Part, Sign, numbered_name,
@@ -137,11 +138,15 @@ impl GeneratorKind {
     }
 
     /// What of `source` (the source part's shape) the part `key` is.
-    fn solid(&self, key: u32, source: &Arc<Solid>, solver: &mut dyn Solver) -> Result<Arc<Solid>> {
+    /// What of `source` the part `key` is, its faces named after the source's (and its own:
+    /// Slice's cuts) when the source's are, so that a node over it keeps its edges
+    /// (docs/decisions/0078-generators-parts-made-from-a-source.md).
+    fn solid(&self, key: u32, source: &Part, solver: &mut dyn Solver) -> Result<(Arc<Solid>, Option<FaceMap>)> {
         match self {
             GeneratorKind::Slice(s) => {
                 let (lower, upper) = s.bounds(key);
-                solver.slab(source, &s.frame, lower, upper)
+                let names = slab_names(source, solver.named_later(source.shape()));
+                solver.slab(source.shape(), &s.frame, lower, upper, Some(&names))
             }
         }
     }
@@ -190,7 +195,7 @@ impl Document {
             if !moved && was.as_ref().is_some_and(|w| w.kind == g.kind && w.outputs == g.outputs) {
                 continue;
             }
-            let source = g.source.shape().clone();
+            let source = g.source.clone();
             for o in &g.outputs {
                 // A part made new or changed by this operation, or whose source changed.
                 let fresh = was.as_ref().is_none_or(|w| !w.outputs.contains(o) || w.kind != g.kind);
@@ -215,20 +220,15 @@ impl Document {
     }
 
     /// `solid` for the generated body of `o`, its part (or the source holding it) computed again.
-    fn set_output(&mut self, o: &GeneratorOutput, solid: Arc<Solid>, solver: &mut dyn Solver) -> Result<()> {
+    fn set_output(&mut self, o: &GeneratorOutput, (solid, faces): (Arc<Solid>, Option<FaceMap>), solver: &mut dyn Solver) -> Result<()> {
         if self.part(o.part).is_ok() {
-            if let Some(d) = self.part_mut(o.part)?.defs.iter_mut().find(|d| d.id == o.def) {
-                d.solid = solid;
-            }
+            let mut p = self.part(o.part)?.clone();
+            renew(&mut p.defs, o.def, solid, faces, solver)?;
+            *self.part_mut(o.part)? = p;
             return self.recompute(o.part, None, solver);
         }
         let Some(module) = self.generators().find(|(_, g)| g.id == o.part).map(|(m, _)| m) else { return Ok(()) };
-        self.with_source(module, o.part, solver, |p, _| {
-            if let Some(d) = p.defs.iter_mut().find(|d| d.id == o.def) {
-                d.solid = solid;
-            }
-            Ok(())
-        })
+        self.with_source(module, o.part, solver, |p, solver| renew(&mut p.defs, o.def, solid, faces, solver))
     }
 
     /// `f` on the source of the generator `generator` of `module`, standing as a part of its own
@@ -257,15 +257,23 @@ impl Document {
         Ok(r)
     }
 
-    /// The generator `path` leads into, by its module and id: through a part made, its generated
-    /// body first in the path's compositions.
-    pub fn source_through(&self, path: &EntityPath) -> Option<(Id, Id)> {
-        let first = *path.composition.first()?;
+    /// The generator `path` leads into, by its module and id, with the rank in the path's
+    /// compositions of the generated body it goes through (under the nodes over it), and that
+    /// body's placement in the part's axes.
+    pub fn source_through(&self, path: &EntityPath) -> Option<(Id, Id, usize, DAffine3)> {
         let (part, p, _) = self.resolve_part(path).ok()?;
-        let b = p.body(first)?;
-        let made = p.def_of(b).source == BodySource::Generated;
-        let (m, g) = self.generators().find(|(_, g)| g.outputs.iter().any(|o| o.part == part && o.def == b.def))?;
-        made.then_some((m, g.id))
+        let (mut bodies, mut placed) = (&p.bodies[..], DAffine3::IDENTITY);
+        for (k, id) in path.composition.iter().enumerate() {
+            let b = bodies.iter().find(|b| b.id == *id)?;
+            placed *= b.placement;
+            let d = p.def_of(b);
+            if d.source == BodySource::Generated {
+                let (m, g) = self.generators().find(|(_, g)| g.outputs.iter().any(|o| o.part == part && o.def == d.id))?;
+                return Some((m, g.id, k, placed));
+            }
+            bodies = d.children();
+        }
+        None
     }
 
     /// The source of the generator `generator` of `module`.
@@ -538,6 +546,55 @@ impl Document {
             }
         }
     }
+}
+
+/// How the shape of `p`, a generator's source, names its faces for a slab of it: always as a
+/// part of several bodies names them, each body's faces under its id, so the names hold when it
+/// gets more bodies or loses some — its one leaf unplaced named by the kernel on the solid
+/// itself; a shape computed in this job (`later`) by the map its task gives; else the part's
+/// map, else its faces by index. Never hanging on a solid's content, which differs between an
+/// operation's two passes (a stand-in, then the solid).
+pub fn slab_names(p: &Part, later: bool) -> SlabNames {
+    if p.is_plain() {
+        let (b, d) = (&p.bodies[0], p.def_of(&p.bodies[0]));
+        if !d.is_composition() && d.face_map().is_none() {
+            return SlabNames::Leaf { body: b.id.0, recipe: d.profile.as_ref().map(|f| f.primitive()) };
+        }
+    }
+    if later {
+        return SlabNames::Earlier;
+    }
+    SlabNames::Given(p.face_names().map_or(InputNames::Recipe(None), InputNames::Map))
+}
+
+/// The generated body's definition `def` of `defs` given `solid` and its names (held while that
+/// solid is its), then the compositions holding it computed again, the innermost first: a round
+/// over it found on its edges again (docs/decisions/0042-body-nodes-operators.md).
+fn renew(defs: &mut [BodyDef], def: Id, solid: Arc<Solid>, faces: Option<FaceMap>, solver: &mut dyn Solver) -> Result<()> {
+    let Some(d) = defs.iter_mut().find(|d| d.id == def) else { return Ok(()) };
+    d.kept_faces_of = if faces.is_some() { skraft_kernel::names::fingerprint(solid.record()) } else { 0 };
+    d.kept_faces = faces.unwrap_or_default();
+    d.solid = solid;
+    // The compositions holding it, those holding fewer first: the innermost.
+    let mut holding: Vec<(usize, Id)> = defs
+        .iter()
+        .filter(|g| g.is_composition())
+        .filter_map(|g| {
+            let under = crate::document::used_defs(defs, g.children());
+            under.contains(&def).then_some((under.len(), g.id))
+        })
+        .collect();
+    holding.sort();
+    for (_, id) in holding {
+        let Some(composition) = defs.iter().find(|d| d.id == id).and_then(|d| d.composition.clone()) else { continue };
+        let (solid, composition, inner) = Document::computed_composition(defs, composition, &[], solver)?;
+        crate::ops::note_refused(defs, inner);
+        if let Some(d) = defs.iter_mut().find(|d| d.id == id) {
+            d.solid = solid;
+            d.composition = Some(composition);
+        }
+    }
+    Ok(())
 }
 
 /// A frame whose Z is `normal` (a unit vector), at `origin`: its X and Y any square pair.

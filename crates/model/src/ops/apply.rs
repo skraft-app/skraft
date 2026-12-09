@@ -32,9 +32,9 @@ impl Document {
         // Through a part made, by its generated body: into its generator's source
         // (docs/decisions/0078-generators-parts-made-from-a-source.md).
         if let Some((target, _)) = inner.body_target_mut()
-            && let Some((module, generator)) = self.source_through(target)
+            && let Some((module, generator, k, _)) = self.source_through(target)
         {
-            target.composition.remove(0);
+            target.composition.drain(..=k);
             let path = target.clone();
             return self.apply_in_source(&path, module, generator, &inner, solver);
         }
