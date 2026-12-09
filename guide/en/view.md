@@ -77,9 +77,41 @@ the eye at the end of its row hides or shows it.
 <!-- src: d4e34db57f0d -->
 ![The cylinder hidden](../images/en/view-04-hidden.png)
 
-<!-- src: a24e7e10dd96 -->
-“Show Hidden Items” shows them see-through, to find them again. “Show All” makes them all
-visible.
+<!-- src: b0de3ef7c2de -->
+“Show Hidden Items” shows them see-through, to find them again: they can then be clicked as the
+others.
+
+<!-- src: b2b3e521cfae -->
+![The hidden cylinder, seen see-through](../images/en/view-06-show-hidden.png)
+
+<!-- src: a26aaaa9fa36 -->
+To bring one back, “Erase” with Shift held shows it again: under the pointer, while Shift is
+down, it already looks as it will come back. “Show All” makes them all visible.
+
+<!-- src: 1b6dbf5dae1a -->
+## A part's menu
+
+<!-- src: 6735b845eb8b -->
+A right click on a part, in the view, opens its menu, whatever the tool as long as it has
+started nothing:
+
+<!-- src: 4f60e21b4454 -->
+- “Hide”, or “Show” on a hidden part;
+- “Group”, when several parts are selected;
+- “Flatten” and “Ungroup”, on a module;
+- “Erase”.
+
+<!-- src: 565f45f726a4 -->
+If the part is in the selection, the menu acts on the whole selection; otherwise, on it alone.
+Opening it changes nothing: the part stays highlighted while it is open.
+
+<!-- src: 27abb9731b67 -->
+![The hidden cylinder's menu, opened by a right click](../images/en/view-07-menu.png)
+
+<!-- src: 78bfd64521a8 -->
+On a row of the “Navigator”, the right click opens the same menu, with “Zoom Selection” and
+“Rename” as well. On a touch screen, a long press, released without moving, opens the menu; a
+long press followed by a drag draws a selection rectangle.
 
 <!-- src: 038fb68878f3 -->
 ## The panels
