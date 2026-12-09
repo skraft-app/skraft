@@ -108,9 +108,11 @@ its parameters, the keys of the parts it makes, how it computes one, its tool, i
 
 ### Editing
 
-12. **A double-click on a part made** opens a menu, as a body node's: « Modifier le tranchage »
-    (its kind's words), « Éditer <the part> » (opened as any), « Éditer la source <its name> ».
-    Its module is entered as any module.
+12. **What a generator made is the generated body, not the part**: a double-click on a part made
+    opens it as any part (its module entered as any module); in it, its generated body —
+    drawn with its edges dashed, not edited itself — opens on a double-click a menu, as a body
+    node's: « Modifier le tranchage » (its kind's words: the generator opened, the part left) and
+    « Éditer la source <its name> » (the source opened, as a composition is).
 13. **The generator is edited open, as a node is**: a state of the editor, not of a tool. Only
     its kind's tool works in it (another tool leaves it); its source shown, the parts it made
     hidden, the rest of the model faded, the grey box around the source; picked and inferred on
@@ -215,6 +217,8 @@ another system.
   consumed does it.
 - **Each change applied at once in the generator open** (built first): a kernel job at each
   value typed, the manipulation held up; pending until left instead.
+- **The menu on the part made** (« Modifier », « Éditer <the part> », « Éditer la source »): the
+  part may hold what is its own (machinings, rounds); what the generator made is its body.
 - **The menu on the module too**, **the module named after the part**, **the source renamed
   « X (source) »**: dropped for the plain module, named after its kind.
 - **Another system for the cavities and the joints**: their sources are parts kept, their

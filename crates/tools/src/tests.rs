@@ -9775,20 +9775,26 @@ fn a_slicing_is_edited_from_its_menu() {
     e.input(ToolInput::Vcb("/2".into()));
     e.input(ToolInput::Key { key: Key::Enter, mods: Modifiers::default() });
     let (g, _) = sliced_lengths(&e);
-    // Select's double-click on the module sliced: entered, as any; on a slab in it, its menu,
-    // « Modifier le tranchage » first, its source named.
+    // Select's double-click on the module sliced: entered, as any; on a slab in it: opened, as
+    // any part; on its generated body: its menu, « Modifier le tranchage », « Éditer la source ».
     e.set_tool(ToolKind::Select);
     let at = px(&e, DVec3::new(300.0, 100.0, 20.0));
-    e.input(ToolInput::Hover { px: at });
-    e.input(ToolInput::DoubleClick { px: at, mods: Modifiers::default() });
+    let double = |e: &mut Editor| {
+        e.input(ToolInput::Hover { px: at });
+        e.input(ToolInput::DoubleClick { px: at, mods: Modifiers::default() });
+    };
+    double(&mut e);
     assert!(e.node_menu().is_none());
     assert_eq!(e.context(), [a]);
-    e.input(ToolInput::DoubleClick { px: at, mods: Modifiers::default() });
-    let menu = e.node_menu().expect("its menu").clone();
-    assert!(menu.part && !menu.module);
-    assert_eq!(menu.source_def, g.name);
-    let slab = menu.node;
+    double(&mut e);
+    assert!(e.node_menu().is_none());
+    let slab = e.open_part().expect("the slab open");
+    double(&mut e);
+    let menu = e.node_menu().expect("its generated body's menu").clone();
+    assert!(menu.generated);
+    assert_eq!(menu.def, g.name);
     e.pick_node_menu(true);
+    assert!(e.open_part().is_none(), "the slab left for its generator");
     assert_eq!(e.tool_kind(), ToolKind::Slice);
     assert!(e.open_generator().is_some());
     // Its source shown, the parts it made not.
@@ -9834,11 +9840,12 @@ fn a_slicing_is_edited_from_its_menu() {
     e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
     assert!(e.open_generator().is_none() && e.tool_kind() == ToolKind::Select);
     assert_eq!(sliced_lengths(&e).1.len(), 3, "given up");
-    // « Éditer la source » from the menu: the source opened.
-    let at = px(&e, DVec3::new(300.0, 100.0, 20.0));
-    e.input(ToolInput::Hover { px: at });
-    e.input(ToolInput::DoubleClick { px: at, mods: Modifiers::default() });
-    e.pick_node_menu_source();
+    // « Éditer la source » from its generated body's menu: the source opened.
+    double(&mut e);
+    assert!(e.open_part().is_some());
+    double(&mut e);
+    assert!(e.node_menu().is_some_and(|m| m.generated));
+    e.pick_node_menu(false);
     let open = e.open_part_path().expect("the source open");
     assert!(e.document().source_through(&open).is_some_and(|(_, id, ..)| id == g.id), "{open:?}");
 }

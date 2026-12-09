@@ -1467,8 +1467,6 @@ node_menu:
   edit_slice: "Modifier le tranchage"
   edit_source: "Éditer la source %{name}"
   open: "Éditer le corps %{name}"
-  # A part a generator made, or its module (decision 0078): opened.
-  open_part: "Éditer %{name}"
 naming:
   title_part: "Nom de la pièce"
   title_module: "Nom du module"

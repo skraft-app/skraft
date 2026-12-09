@@ -1,7 +1,9 @@
 //! A body node's menu (docs/model/bodies.md#nodes): Select's double-click on a round, a chamfer
 //! or a draft lists its two ways in — its tool started on it (« Modifier la dépouille »), or
-//! the node opened to reach its children (« Éditer le corps <Dépouille#1> »). A row clicked does it; a
-//! click elsewhere in the view, or Esc, closes it.
+//! the node opened to reach its children (« Éditer le corps <Dépouille#1> »); on a generated body
+//! (docs/decisions/0078-generators-parts-made-from-a-source.md), its generator opened
+//! (« Modifier le tranchage ») or its source (« Éditer la source <Plateau> »). A row clicked does
+//! it; a click elsewhere in the view, or Esc, closes it.
 
 use glam::DVec2;
 use skraft_i18n::t;
@@ -27,15 +29,9 @@ pub struct NodeMenu {
     pub own: String,
     pub def: String,
     pub auto: bool,
-    /// The menu of a part a generator made, or of its module (docs/decisions/0078): `node` is its
-    /// occurrence in the active context, the second row opens it.
-    pub part: bool,
-    /// That occurrence places a module (its icon).
-    pub module: bool,
-    /// A part made: its source's name, as the second row's (« Éditer la source <Plateau> »).
-    pub source_own: String,
-    pub source_def: String,
-    pub source_auto: bool,
+    /// A generated body's menu: its first row opens its generator, its second its source (named
+    /// in `own`, `def`, `auto`).
+    pub generated: bool,
 }
 
 impl Editor {
@@ -46,25 +42,18 @@ impl Editor {
 
     /// Select's double-click on the node `node` at `at`: its menu.
     pub(super) fn open_node_menu(&mut self, node: Id, at: DVec2) {
-        // A part a generator made, or its module: « Modifier le tranchage », or it opened.
-        if self.open_part().is_none() {
-            let doc = self.document();
-            let Some(o) = doc.module(doc.context_of(&self.context).unwrap_or(doc.root())).ok().and_then(|m| m.occurrence(node)) else {
-                return;
-            };
-            let Ok(c) = doc.component(o.component) else { return };
-            let (own, def, auto, module) = (o.name.clone(), c.name.clone(), !c.named, doc.module(c.id).is_ok());
-            // Its source: named as the part it consumed.
-            let Some((g, _)) = doc.generator_of(c.id) else { return };
-            let (source_own, source_def, source_auto) = (String::new(), g.name.clone(), !g.named);
-            let (tool, edit) = (crate::tools::generator_tool(&g.kind), crate::tools::generator_edit_label(&g.kind));
-            self.node_menu =
-                Some(NodeMenu { node, at, tool, edit, own, def, auto, part: true, module, source_own, source_def, source_auto });
-            return;
-        }
         let Some(path) = self.open_part_path() else { return };
         let Ok((_, p, _)) = self.document().resolve_container(&path) else { return };
         let Some(def) = p.body(node).map(|b| p.def_of(b)) else { return };
+        // A generated body: its generator, or its source.
+        if def.source == skraft_model::BodySource::Generated {
+            let doc = self.document();
+            let Some((_, g)) = doc.generators().find(|(_, g)| g.outputs.iter().any(|o| o.def == def.id)) else { return };
+            let (tool, edit) = (crate::tools::generator_tool(&g.kind), crate::tools::generator_edit_label(&g.kind));
+            let (def, auto) = (g.name.clone(), !g.named);
+            self.node_menu = Some(NodeMenu { node, at, tool, edit, own: String::new(), def, auto, generated: true });
+            return;
+        }
         let (tool, edit) = match def.op() {
             Some(NodeOp::Blend(b)) if b.kind == Blend::Round => (ToolKind::Round, t!("node_menu.edit_round")),
             Some(NodeOp::Blend(_)) => (ToolKind::Chamfer, t!("node_menu.edit_chamfer")),
@@ -72,43 +61,23 @@ impl Editor {
             None => return,
         };
         let own = p.body(node).map(|b| b.name.clone()).unwrap_or_default();
-        self.node_menu = Some(NodeMenu {
-            node,
-            at,
-            tool,
-            edit,
-            own,
-            def: def.name.clone(),
-            auto: !def.named,
-            part: false,
-            module: false,
-            source_own: String::new(),
-            source_def: String::new(),
-            source_auto: false,
-        });
-    }
-
-    /// « Éditer la source » chosen in the menu of a part a generator made (or its module): its
-    /// source opened, as a part is (docs/decisions/0078-generators-parts-made-from-a-source.md).
-    pub fn pick_node_menu_source(&mut self) {
-        let Some(menu) = self.node_menu.take().filter(|m| m.part) else { return };
-        // The part made opened, then its generated body: its generator's source, as a
-        // composition is.
-        let doc = self.document();
-        let Ok(here) = doc.context_of(&self.context) else { return };
-        let Some(o) = doc.module(here).ok().and_then(|m| m.occurrence(menu.node)).cloned() else { return };
-        let Some((_, out)) = doc.generator_of(o.component) else { return };
-        let Some(body) = doc.part(o.component).ok().and_then(|p| p.bodies.iter().find(|b| b.def == out.def).map(|b| b.id)) else { return };
-        self.enter(menu.node);
-        self.enter(body);
+        self.node_menu = Some(NodeMenu { node, at, tool, edit, own, def: def.name.clone(), auto: !def.named, generated: false });
     }
 
     /// A row of the menu clicked: its tool on the node (`edit`), else the node opened.
     pub fn pick_node_menu(&mut self, edit: bool) {
         let Some(menu) = self.node_menu.take() else { return };
-        match (edit, menu.part) {
-            (true, true) => self.edit_generator(menu.node),
+        match (edit, menu.generated) {
+            // Its generator opened: the part left, the generator open in its stead.
+            (true, true) => {
+                let Some(part) = self.open_part() else { return };
+                while self.open_part().is_some() {
+                    self.exit();
+                }
+                self.edit_generator(part);
+            }
             (true, false) => self.edit_blend(menu.node),
+            // Its source opened, as a composition is (the node, or the generated body).
             (false, _) => self.enter(menu.node),
         }
     }

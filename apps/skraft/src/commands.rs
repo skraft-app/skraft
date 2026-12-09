@@ -373,8 +373,6 @@ pub enum Action {
     /// A row of a body node's menu clicked: its tool on it (`true`), the node opened; none: the
     /// menu closed (docs/model/bodies.md#nodes).
     NodeMenu(Option<bool>),
-    /// « Éditer la source » in the menu of a part a generator made (docs/decisions/0078).
-    NodeMenuSource,
     /// The navigator's first row, the model, clicked: every module and part edited left,
     /// nothing selected.
     SelectModel,

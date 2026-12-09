@@ -930,12 +930,12 @@ impl Cx<'_> {
         part.body(id).filter(|b| part.def_of(b).is_composition()).map(|b| b.id)
     }
 
-    /// Does the occurrence `id` of the active context place a part a generator made: what
-    /// Select's double-click opens a menu on (docs/decisions/0078-generators-parts-made-from-a-source.md)?
-    /// Its module is entered as any.
-    pub fn has_generator(&self, id: Id) -> bool {
-        let Some(o) = self.doc.module(self.context_def).ok().and_then(|m| m.occurrence(id)) else { return false };
-        self.doc.generator_of(o.component).is_some()
+    /// The generated body of the open part (or composition) under `px`, while they are shown:
+    /// what Select's double-click opens its generator's menu on (docs/decisions/0078-generators-parts-made-from-a-source.md).
+    pub fn generated_body_at(&self, px: DVec2) -> Option<Id> {
+        let id = self.pick_body(px)?;
+        let (_, part, _) = self.doc.resolve_container(&self.open_part_path()?).ok()?;
+        part.body(id).filter(|b| part.def_of(b).source == skraft_model::BodySource::Generated).map(|b| b.id)
     }
 
     /// Is the body `id` of the open part (or composition) a node (a round, a chamfer, a draft)?

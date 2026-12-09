@@ -1336,7 +1336,6 @@ node_menu:
   edit_slice: "Edit the slicing"
   edit_source: "Edit the source %{name}"
   open: "Edit the body %{name}"
-  open_part: "Edit %{name}"
 naming:
   title_part: "Part Name"
   title_module: "Module Name"
