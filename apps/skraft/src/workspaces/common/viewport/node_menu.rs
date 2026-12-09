@@ -27,9 +27,22 @@ pub fn show(ctx: &egui::Context, view: Rect, at: egui::Pos2, menu: &NodeMenu, ac
         let size = egui::TextStyle::Body.resolve(ui.style()).size;
         let ink = ui.visuals().text_color();
         let weak = ink.lerp_to_gamma(ui.visuals().window_fill, weak_share(ui.visuals()));
-        let raw = t!("node_menu.open", name = "%{name}");
-        let job = occurrence_name::within(&raw, &menu.own, &menu.def, menu.auto, NameInk { size, ink, weak });
-        if MenuEntry::job(job).icon(icons::SOLID).handle("node_menu:open").show(ui) {
+        // A generated body: its source opened, to change what it is made from (docs/decisions/0078).
+        // Its source named when the user named it — an automatic name is the part consumed's, gone.
+        let entry = match (menu.generated, menu.auto) {
+            (true, true) => MenuEntry::new(t!("node_menu.edit_source_unnamed")).icon(icons::PART_SOURCE),
+            (true, false) => {
+                let raw = t!("node_menu.edit_source", name = "%{name}");
+                MenuEntry::job(occurrence_name::within(&raw, &menu.own, &menu.def, false, NameInk { size, ink, weak }))
+                    .icon(icons::PART_SOURCE)
+            }
+            (false, _) => {
+                let raw = t!("node_menu.open", name = "%{name}");
+                MenuEntry::job(occurrence_name::within(&raw, &menu.own, &menu.def, menu.auto, NameInk { size, ink, weak }))
+                    .icon(icons::SOLID)
+            }
+        };
+        if entry.handle("node_menu:open").show(ui) {
             actions.push(Action::NodeMenu(Some(false)));
         }
     });

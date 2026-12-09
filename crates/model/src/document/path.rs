@@ -141,6 +141,18 @@ impl Document {
         if path.composition.is_empty() {
             return Ok((id, std::borrow::Cow::Borrowed(p), t));
         }
+        // Through a part made, by its generated body: its generator's source, in the part's axes
+        // (docs/decisions/0078-generators-parts-made-from-a-source.md).
+        if let Some((module, generator, k, placed)) = self.source_through(path) {
+            let source = self.source_of(module, generator).ok_or(Error::NotFound(generator))?;
+            let rest = &path.composition[k + 1..];
+            if rest.is_empty() {
+                return Ok((id, std::borrow::Cow::Owned(source.clone()), t * placed));
+            }
+            let (chain, inner) = source.composition_chain(rest)?;
+            let def = source.def(*chain.last().expect("a group path is not empty")).ok_or(Error::NotFound(path.entity))?;
+            return Ok((id, std::borrow::Cow::Owned(source.composition_as_part(def)), t * placed * inner));
+        }
         let (chain, placed) = p.composition_chain(&path.composition)?;
         let def = p.def(*chain.last().expect("a group path is not empty")).ok_or(Error::NotFound(path.entity))?;
         Ok((id, std::borrow::Cow::Owned(p.composition_as_part(def)), t * placed))

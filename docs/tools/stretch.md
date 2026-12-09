@@ -138,6 +138,12 @@ placement); different changes make separate components ([Data model](../model/da
 A **linked body** is its source's: Stretch neither moves nor stretches it and leaves it out of
 its measures. It is then built again from its source ([Links](../model/bodies.md#links)).
 
+A **part a generator made** follows its source: the walk passes it by, neither moved nor
+stretched, and the stretch goes to the source instead — each generator's once, as the first of
+its parts reached sees it —, the parts then made again by their generator's planes
+([Generators](../model/generators.md#the-parts-made)). Not yet: the preview draws them as they
+were until the stretch is applied.
+
 ### Blocks and refusals
 
 - A component below the target that is locked along the axis is a block (« Behavior » below),

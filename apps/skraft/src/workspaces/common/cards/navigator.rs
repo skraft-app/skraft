@@ -164,6 +164,11 @@ pub(super) struct BodyRow<'d> {
     pub(super) profile: bool,
 }
 
+/// The icon of a generator: its kind's tool's (docs/decisions/0078-generators-parts-made-from-a-source.md).
+fn generator_icon(kind: &skraft_model::GeneratorKind) -> egui::ImageSource<'static> {
+    icons::command(&format!("tool.{}", skraft_tools::generator_tool(kind).id())).unwrap_or(icons::PART)
+}
+
 /// The icon of a body's nature (docs/model/bodies.md#body-names).
 fn nature_icon(nature: Nature) -> egui::ImageSource<'static> {
     match nature {
@@ -174,6 +179,7 @@ fn nature_icon(nature: Nature) -> egui::ImageSource<'static> {
         Nature::Round => icons::ROUND,
         Nature::Chamfer => icons::CHAMFER,
         Nature::Draft => icons::DRAFT,
+        Nature::Source => icons::PART_SOURCE,
     }
 }
 
@@ -198,10 +204,18 @@ impl BodyRow<'_> {
         body_label(self.part, self.body)
     }
 
-    /// Its nature's; a linked body's says where it comes from: « Empreindre ».
-    pub(super) fn icon(&self) -> egui::ImageSource<'static> {
+    /// Its nature's; a linked body's says where it comes from: « Empreindre »; a generated
+    /// one's, its generator's tool (docs/decisions/0078).
+    pub(super) fn icon(&self, doc: &Document) -> egui::ImageSource<'static> {
         let def = self.part.def_of(self.body);
-        if def.source == skraft_model::BodySource::Linked { icons::IMPRINT } else { nature_icon(def.nature()) }
+        match def.source {
+            skraft_model::BodySource::Linked => icons::IMPRINT,
+            skraft_model::BodySource::Generated => {
+                let g = doc.generators().find(|(_, g)| g.outputs.iter().any(|o| o.def == def.id));
+                g.map_or(icons::PART, |(_, g)| generator_icon(&g.kind))
+            }
+            skraft_model::BodySource::Local => nature_icon(def.nature()),
+        }
     }
 }
 
@@ -437,9 +451,12 @@ fn occurrence_look(ui: &egui::Ui, cx: TreeCx<'_>, row: &NavigatorRow<'_>, errors
     // The part open: marked open when it is the level open, else (a composition open in it) only
     // as on the way to it, its name in the accent's colour (docs/model/opening-a-part.md).
     let open_here = editor.open_part() == Some(o.id) && editor.context() == row.path.as_slice();
-    let open = open_here && editor.open_composition().is_empty() && selection.is_empty() && editing.is_none();
+    // The source of the generator open, shown as open (docs/decisions/0078).
+    let source_open = editor.open_generator().is_some_and(|g| g.source.occurrences == row.path && g.source.entity == o.id);
+    let open = (open_here && editor.open_composition().is_empty() && selection.is_empty() && editing.is_none()) || source_open;
     let on_path = open_here && !editor.open_composition().is_empty();
     let selected = (editor.context() == row.path.as_slice() && (selection.contains(&o.id) || open))
+        || source_open
         || editor.deep_selection().iter().any(|p| p.occurrences == row.path && p.entity == o.id);
     // Hidden, itself or by a module above: greyed.
     let greyed = o.hidden || row.hidden_above;
@@ -504,23 +521,36 @@ fn occurrence_line(
         let eye = crate::kit::widgets::IconButton::new(icon, 0.0, 14.0).ink(mark).show(ui);
         crate::kit::handles::publish(|| format!("navigator:eye:{}", o.id.0), eye.rect);
         let eye = eye.tip(tip).clicked();
-        // A part shaping others: the chain left of the eye, in the column of the bodies' marks,
-        // its tip naming them.
-        if let Some(parts) = &links.shapes {
-            ui.add(linked_mark(ui, mark)).tip(t!("panel.navigator.imprints_in", parts = parts));
-        }
-        // A component bought or existing: its mark, left of the rest (docs/ui/parts-list.md#rows).
-        let source = doc.component(o.component).map_or(Source::Made, |c| c.source);
-        let source_mark = match source {
+        // What it tells of itself, left of the eye in the info ink, a separator between
+        // (the parts list's, OpenCutList's): never clicked.
+        let generator = doc.generator_of(o.component).map(|(g, _)| (g.kind.clone(), g.named.then(|| g.name.clone())));
+        let source_mark = match doc.component(o.component).map_or(Source::Made, |c| c.source) {
             Source::Made => None,
             Source::Bought => Some((icons::BOUGHT, t!("panel.entity_info.source_bought"))),
             Source::Existing => Some((icons::EXISTING, t!("panel.entity_info.source_existing"))),
         };
+        if links.shapes.is_some() || generator.is_some() || source_mark.is_some() {
+            crate::kit::widgets::info_separator(ui);
+        }
+        // A part shaping others: the chain, its tip naming them.
+        if let Some(parts) = &links.shapes {
+            crate::kit::widgets::info_mark(ui, icons::LINKED, t!("panel.navigator.imprints_in", parts = parts));
+        }
+        // A part a generator made: its tool's mark, its tip naming its source when the user
+        // named it — an automatic name is the part consumed's, gone
+        // (docs/decisions/0078-generators-parts-made-from-a-source.md).
+        if let Some((kind, source)) = generator {
+            let tip = match source {
+                Some(source) => t!("panel.navigator.generated", source = source),
+                None => t!("panel.navigator.generated_unnamed"),
+            };
+            let r = crate::kit::widgets::info_mark(ui, generator_icon(&kind), tip);
+            crate::kit::handles::publish(|| format!("navigator:generated:{}", o.id.0), r.rect);
+        }
+        // A component bought or existing (docs/ui/parts-list.md#rows).
         if let Some((icon, tip)) = source_mark {
-            let img = egui::Image::new(icon).fit_to_exact_size(egui::vec2(14.0, 14.0)).tint(mark);
-            let r = ui.add(img.sense(egui::Sense::hover()));
+            let r = crate::kit::widgets::info_mark(ui, icon, tip);
             crate::kit::handles::publish(|| format!("navigator:source:{}", o.id.0), r.rect);
-            r.tip(tip);
         }
         eye
     };
@@ -970,19 +1000,19 @@ fn flatten<'d>(
             if open {
                 let open_composition =
                     (editor.context() == path.as_slice() && editor.open_part() == Some(o.id)).then(|| editor.open_composition());
-                let row = |fold, group, body, siblings, profile| NavigatorRow {
+                let row = |fold, group, body, siblings, profile, part| NavigatorRow {
                     path: path.clone(),
                     occurrence: o,
                     fold,
                     hidden_above,
-                    body: Some(BodyRow { part: p, body, group, siblings, profile }),
+                    body: Some(BodyRow { part, body, group, siblings, profile }),
                     dim: false,
                 };
                 let at = (path.as_slice(), o.id);
                 // The profile edited, in the composition open: its body unfolded.
                 let open = Open { group: open_composition.unwrap_or(&[]), profile: open_composition.and(editor.profile_body()) };
-                body_rows((births, by_name), folds, at, p, &p.bodies, &mut Vec::new(), open, &mut |r: BodyLine<'d>| {
-                    out.push(row(r.0, r.1, r.2, r.3, r.4))
+                body_rows(doc, (births, by_name), folds, at, p, &p.bodies, &mut Vec::new(), open, &mut |r: BodyLine<'d>| {
+                    out.push(row(r.0, r.1, r.2, r.3, r.4, r.5))
                 });
             }
             continue;
@@ -994,6 +1024,9 @@ fn flatten<'d>(
         let key = births.occurrence_fold(path, o.id);
         // Open along the context being edited.
         let along = editor.context().len() > path.len() && editor.context().starts_with(path) && editor.context()[path.len()] == o.id;
+        // Along the source of the generator open too.
+        let to_source = editor.open_generator().map(|g| g.source.occurrences.as_slice()).unwrap_or_default();
+        let along = along || (to_source.len() > path.len() && to_source.starts_with(path) && to_source[path.len()] == o.id);
         let open = unfold(folds, key, along);
         out.push(NavigatorRow { path: path.clone(), occurrence: o, fold: Some(Fold { key, open }), hidden_above, body: None, dim: false });
         if open {
@@ -1148,7 +1181,9 @@ fn holds_failure(p: &skraft_model::Part, bodies: &[skraft_model::Body], depth: u
 
 /// A body row's parts: its folding state (a composition's, a profiled body's), the compositions it lies in,
 /// the body, its siblings, whether the row is the body's profile's.
-pub(super) type BodyLine<'d> = (Option<Fold>, Vec<Id>, &'d skraft_model::Body, &'d [skraft_model::Body], bool);
+/// A body's line: its fold, its compositions, itself, its siblings, its profile's line or not, the
+/// part (or generator's source) whose definitions it is of.
+pub(super) type BodyLine<'d> = (Option<Fold>, Vec<Id>, &'d skraft_model::Body, &'d [skraft_model::Body], bool, &'d skraft_model::Part);
 
 /// What is open in a part, its rows unfolded along it: the composition open (the bodies leading to
 /// it), the body of that composition whose profile is edited.
@@ -1164,6 +1199,7 @@ pub(super) struct Open<'a> {
 /// unfolded.
 #[allow(clippy::too_many_arguments)]
 fn body_rows<'d>(
+    doc: &'d Document,
     (births, by_name): (&Births, bool),
     folds: &mut FastSet<egui::Id>,
     at: (&[Id], Id),
@@ -1185,10 +1221,18 @@ fn body_rows<'d>(
         if step.is_some_and(|id| id != b.id) {
             continue;
         }
-        let children = p.def_of(b).children();
+        // A generated body: its generator, unfolded to its source's tree (docs/decisions/0078).
+        let def = p.def_of(b);
+        let source = (def.source == skraft_model::BodySource::Generated)
+            .then(|| doc.generators().find(|(_, g)| g.outputs.iter().any(|o| o.def == def.id)).map(|(_, g)| &*g.source))
+            .flatten();
+        let (children, inner) = match source {
+            Some(s) => (&s.bodies[..], s),
+            None => (def.children(), p),
+        };
         let profiled = p.profile_of(b).is_some();
         if children.is_empty() && !profiled {
-            out((None, group.clone(), b, bodies, false));
+            out((None, group.clone(), b, bodies, false, p));
             continue;
         }
         let key = births.body_fold(at, group, b.id);
@@ -1197,15 +1241,15 @@ fn body_rows<'d>(
         group.push(b.id);
         let opened = unfold(folds, key, edited || open.group.starts_with(group));
         group.pop();
-        out((Some(Fold { key, open: opened }), group.clone(), b, bodies, false));
+        out((Some(Fold { key, open: opened }), group.clone(), b, bodies, false, p));
         if !opened {
             continue;
         }
         if profiled {
-            out((None, group.clone(), b, bodies, true));
+            out((None, group.clone(), b, bodies, true, p));
         } else {
             group.push(b.id);
-            body_rows((births, by_name), folds, at, p, children, group, open, out);
+            body_rows(doc, (births, by_name), folds, at, inner, children, group, open, out);
             group.pop();
         }
     }
@@ -1499,7 +1543,7 @@ fn body_line(
     folds: (egui::Id, &mut FastSet<egui::Id>),
 ) -> (egui::Response, LineOutcome) {
     let BodyLook { def, selected, lit, tint, weak, failed, warned, linked, rename, rename_own, renaming, .. } = *look;
-    let icon = egui::Image::new(b.icon()).fit_to_exact_size(egui::vec2(14.0, 14.0)).tint(tint);
+    let icon = egui::Image::new(b.icon(editor.document())).fit_to_exact_size(egui::vec2(14.0, 14.0)).tint(tint);
     // Under the part's icon: its level, plus one, plus the compositions above.
     let depth = row.path.len() + 1 + b.group.len();
     let line = TreeLine { height, selected, lit, band: true, depth, fold: row.fold, icon };
@@ -1512,7 +1556,7 @@ fn body_line(
             Sign::Intersect => (icons::INTERSECT, t!("panel.navigator.sign_intersect")),
         };
         let mark = if selected { tint } else { weak };
-        let sign = crate::kit::widgets::IconButton::new(icon, 0.0, 14.0).ink(mark).inert(linked).show(ui);
+        let sign = crate::kit::widgets::IconButton::new(icon, 0.0, 14.0).ink(mark).enabled(!linked).show(ui);
         crate::kit::handles::publish(|| format!("navigator:sign:{}", b.body.id.0), sign.rect);
         // A linked body is a machining by its link (docs/model/bodies.md#links): its sign is not
         // clicked, a chain on its corner, its tip naming the source. Tied to it as the source's
@@ -1638,7 +1682,7 @@ fn body_row(
     let picking = list_select::picking(ui.ctx());
     if lifted && !picking {
         let shown = if b.body.name.is_empty() { b.label() } else { b.body.name.to_string() };
-        set_drag_ghost(ui.ctx(), b.icon(), shown, with.len());
+        set_drag_ghost(ui.ctx(), b.icon(editor.document()), shown, with.len());
         egui::DragAndDrop::set_payload(ui.ctx(), BodiesDrag { from: look.path.clone(), bodies: with.clone() });
     }
     drop_on_body(ui, editor, &row, b, &look, &response, actions);

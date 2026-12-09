@@ -37,6 +37,7 @@ pub use nodes::{NodeRaw, RawAsk};
 pub(crate) use occurrences::is_rigid;
 pub use operation::{BodiesTo, Boolean, MAX_ARRAY, Operation, Scope};
 pub(crate) use solver::{Recorder, Solver};
+pub use solver::{SlabOf, remember_slab};
 
 use solver::Replayer;
 
@@ -149,6 +150,8 @@ impl Document {
         let mut doc = self.clone();
         let mut outcome = doc.apply_in_place(op, &mut recorder)?;
         outcome.welds = doc.weld(self, &mut recorder)?;
+        doc.settle_generated(self);
+        doc.update_generators(self, &mut recorder)?;
         doc.update_imprints(self, &mut recorder)?;
         outcome.links = doc.follow_links(self, &mut recorder)?;
         doc.drop_dead_links();
@@ -156,7 +159,8 @@ impl Document {
         if recorder.job.tasks.is_empty() {
             doc.settle_names(Some(self));
             doc.drop_unused_empty_modules();
-            return Ok(Prepared::Done(Box::new(Applied { document: doc, outcome, displays: Vec::new() })));
+            let displays = std::mem::take(&mut recorder.displays);
+            return Ok(Prepared::Done(Box::new(Applied { document: doc, outcome, displays })));
         }
         Ok(Prepared::Kernel(recorder.job))
     }
@@ -164,10 +168,12 @@ impl Document {
     /// Applies `op` with the outputs of the job [`Document::prepare`] gave for it, on this same
     /// document.
     pub fn commit(&self, op: &Operation, outputs: Vec<Output>) -> Result<Applied> {
-        let mut replayer = Replayer { outputs: outputs.into_iter(), displays: Vec::new() };
+        let mut replayer = Replayer { outputs: outputs.into_iter(), displays: Vec::new(), made: Default::default() };
         let mut doc = self.clone();
         let mut outcome = doc.apply_in_place(op, &mut replayer)?;
         outcome.welds = doc.weld(self, &mut replayer)?;
+        doc.settle_generated(self);
+        doc.update_generators(self, &mut replayer)?;
         doc.update_imprints(self, &mut replayer)?;
         outcome.links = doc.follow_links(self, &mut replayer)?;
         doc.drop_dead_links();

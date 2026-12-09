@@ -29,6 +29,15 @@ impl Document {
 
     pub(crate) fn apply_in_place(&mut self, op: &Operation, solver: &mut dyn Solver) -> Result<Outcome> {
         let mut inner = op.clone();
+        // Through a part made, by its generated body: into its generator's source
+        // (docs/decisions/0078-generators-parts-made-from-a-source.md).
+        if let Some((target, _)) = inner.body_target_mut()
+            && let Some((module, generator, k, _)) = self.source_through(target)
+        {
+            target.composition.drain(..=k);
+            let path = target.clone();
+            return self.apply_in_source(&path, module, generator, &inner, solver);
+        }
         if let Some((target, scope)) = inner.body_target_mut()
             && !target.composition.is_empty()
         {
@@ -686,12 +695,21 @@ impl Document {
             Operation::ReseatSources { sources } => self.reseat_sources(sources),
             Operation::SeparateReceivers { sources } => self.separate_receivers(sources, solver),
             Operation::BringLinkedBody { source } => self.bring_linked_body(*source, solver),
+            Operation::Generate { targets, scope } => self.generate(targets, *scope),
+            Operation::Detach { parts } => self.detach(parts),
+            Operation::SetGenerator { module, generator, kind } => self.set_generator(*module, *generator, kind),
             Operation::Unlink { part, bodies } => self.unlink_bodies(*part, bodies),
             Operation::RemoveLinked { bodies } => self.remove_linked(bodies, solver),
             Operation::DeleteBodies { target, bodies, scope } => {
                 // The last positive ones too: the part is then empty, an error shown (docs/model/bodies.md
                 // « Empty parts »).
                 let (part, guides, bodies) = &self.bodies_of(target, bodies, *scope)?;
+                // A generated body is its part's very matter: its generator makes it (« Détacher »
+                // first, docs/decisions/0078-generators-parts-made-from-a-source.md).
+                let p = self.part(*part)?;
+                if bodies.iter().any(|id| p.any_body(*id).is_some_and(|b| p.def_of(b).source == crate::BodySource::Generated)) {
+                    return Err(Error::Invalid(Refusal::GeneratedBody));
+                }
                 self.component_mut(*part)?.guides.retain(|g| !guides.contains(&g.id));
                 if !bodies.is_empty() {
                     let p = self.part_mut(*part)?;
@@ -874,8 +892,13 @@ impl Document {
             }
             Operation::Stretch { context, occurrences, frame, axis, cuts, moves, scope, cutters } => {
                 let stretch = Stretch::new(*axis, cuts.clone(), moves.clone()).map_err(skraft_kernel::Error::from)?;
+                // The parts generators made follow their sources, stretched instead, once each, as
+                // the first part made reached sees the stretch (docs/decisions/0078).
+                let occs = self.stretched_occurrences(context, occurrences, frame)?;
+                let made = self.parts_made_reached(&occs, &stretch);
                 let stretched = self
                     .stretch_tree(context, occurrences, frame, &stretch, *scope, &mut |doc, part, s| doc.stretch_part(part, s, solver))?;
+                self.stretch_sources(context, &made, solver)?;
                 if let (Some(cutters), [o]) = (cutters, &occurrences[..]) {
                     let component = self.module(self.context_of(context)?)?.occurrence(*o).ok_or(Error::NotFound(*o))?.component;
                     let mut behavior = self.component(component)?.behavior.clone();

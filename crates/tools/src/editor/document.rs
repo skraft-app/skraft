@@ -357,8 +357,15 @@ impl Editor {
                 self.journal.set_origin(now);
                 // A stretch held while computed is done: the part is drawn as it now is.
                 self.held = None;
+                self.held_generator = None;
                 self.update_preview_mesh();
                 self.update_blend_preview();
+                self.update_slab_preview();
+            } else if self.slab_job == Some(id) {
+                self.slab_job = None;
+                if let Some(asked) = self.slab_asked.clone() {
+                    self.slab_done(asked, result);
+                }
             } else if self.blend_job == Some(id) {
                 self.blend_job = None;
                 self.blend_done(result);
@@ -432,6 +439,7 @@ impl Editor {
         // Stopped: no need to compute what nobody waits for.
         self.kernel.cancel(p.job);
         self.held = None;
+        self.held_generator = None;
         self.update_preview_mesh();
         self.queue.clear();
         self.collected.clear();
@@ -772,9 +780,12 @@ impl Editor {
         let guides_shown = doc.settings().display.guides;
         let guide = |id: &skraft_model::Id| guides_shown && doc.component(guide_component).is_ok_and(|c| c.guide(*id).is_some());
         match open {
-            // An open part: its machinings while shown, and its guides.
+            // An open part: its machinings while shown, and its guides — those of what is open in
+            // it (a composition, a generator's source, docs/decisions/0078).
             Some((_, p, _)) => {
-                self.selection.retain(|id| p.body(*id).is_some() || guide(id));
+                let open = self.open_part_path().and_then(|o| doc.resolve_container(&o).ok()).map(|(_, c, _)| c);
+                let held = |id: &skraft_model::Id| open.as_ref().map_or(p.body(*id).is_some(), |c| c.body(*id).is_some());
+                self.selection.retain(|id| held(id) || guide(id));
             }
             None => {
                 if let Ok(a) = doc.module(ctx)

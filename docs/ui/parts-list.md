@@ -30,8 +30,8 @@ placed, in which material, of which size, how many.
   number of mirrors along their path, the sign of their world placement's determinant
   (`Listed::mirrored`) — are a row of their own (`Row::mirrored`, its key `RowKey`: component
   and hand), with its own letter on the diagrams; the same name, and the copy tools' mirror
-  icon at the name's right end, in the info ink (a blue), a short line between it and the
-  pencil (OpenCutList's info icons before its mini-tools; « Cette pièce est en miroir par
+  icon at the name's right end, an `info_mark` (the kit's info ink, a blue), an
+  `info_separator` between it and the pencil (OpenCutList's info icons before its mini-tools; « Cette pièce est en miroir par
   rapport à sa définition »). Components bought alike. **Unless symmetric**
   (`Component::symmetric`, the box's « Symétrique », OpenCutList's `symmetrical`): its
   occurrences then make one row whatever their hand. **Why** never guessed, not even for a

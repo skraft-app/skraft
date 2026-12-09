@@ -150,6 +150,25 @@ pub enum ComponentKind {
 }
 
 impl Component {
+    /// A component of nothing but `kind`, named `name`, under the id `id`: what stands for
+    /// something else while an operation runs (a generator's source computed as a part,
+    /// docs/decisions/0078-generators-parts-made-from-a-source.md).
+    pub(crate) fn standing(id: Id, name: String, kind: ComponentKind) -> Component {
+        Component {
+            id,
+            name,
+            named: true,
+            kind,
+            guides: Vec::new(),
+            behavior: Behavior::default(),
+            props: Props::default(),
+            source: Source::Made,
+            description: String::new(),
+            url: String::new(),
+            symmetric: false,
+        }
+    }
+
     pub fn as_part(&self) -> Option<&Part> {
         match &self.kind {
             ComponentKind::Part(p) => Some(p),
@@ -377,7 +396,38 @@ impl Document {
         let c = self.component_mut(copy)?;
         (c.guides, c.behavior, c.props, c.source) = (src.guides, src.behavior, src.props, src.source);
         (c.description, c.url) = (src.description, src.url);
+        self.copy_generators(copy)?;
         Ok(copy)
+    }
+
+    /// The generators of the module `copy`, just copied, made its own: each a fresh id, its parts
+    /// made copied and its occurrences placing the copies — an independent one, its source shared
+    /// until either is changed (docs/decisions/0078-generators-parts-made-from-a-source.md).
+    fn copy_generators(&mut self, copy: Id) -> Result<()> {
+        let Ok(m) = self.module(copy) else { return Ok(()) };
+        if m.generators().is_empty() {
+            return Ok(());
+        }
+        let mut generators = m.generators().to_vec();
+        let mut parts: Vec<(Id, Id)> = Vec::new();
+        for g in &mut generators {
+            g.id = self.fresh_id();
+            for o in &mut g.outputs {
+                if self.part(o.part).is_ok() {
+                    let made = self.copy_component(o.part)?;
+                    parts.push((o.part, made));
+                    o.part = made;
+                }
+            }
+        }
+        let m = self.module_mut(copy)?;
+        for o in m.occurrences_mut() {
+            if let Some((_, made)) = parts.iter().find(|(was, _)| *was == o.component) {
+                o.component = *made;
+            }
+        }
+        *m.generators_mut() = generators;
+        Ok(())
     }
 
     /// A name not used by another component, from `base` (its number dropped: a copy of

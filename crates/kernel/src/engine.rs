@@ -385,6 +385,23 @@ fn run_tasks(job: &Job, cx: &Context) -> JobResult {
                 let previous = previous.map(input).transpose()?;
                 solid(input(*receiver)?.imprint_tool(input(*source)?, placed, clearance, previous)?)
             }
+            Task::Slab { solid: i, frame, lower, upper, names: None } => solid(input(*i)?.slab(frame, *lower, *upper)?),
+            // Named: its face map with it, as a recipe's.
+            Task::Slab { solid: i, frame, lower, upper, names: Some(names) } => {
+                // Its solid made earlier in the job: named by the map that task gave.
+                let names = match names {
+                    crate::SlabNames::Given(n) => n.clone(),
+                    crate::SlabNames::Earlier => {
+                        earlier_faces(&out, *i).map_or(crate::names::InputNames::Recipe(None), crate::names::InputNames::Map)
+                    }
+                    crate::SlabNames::Leaf { body, recipe } => {
+                        crate::names::InputNames::Map(crate::names::leaf_map(input(*i)?.record(), recipe.as_ref(), *body))
+                    }
+                };
+                let (shape, faces) = input(*i)?.slab_named(frame, *lower, *upper, &names)?;
+                let display = shape.display().map_err(|e| e.to_string());
+                Output::Recipe { solid: shape, display, failed: Vec::new(), faces }
+            }
             Task::Contact { source, receiver, placed } => Output::Contact(input(*receiver)?.has_contact(input(*source)?, placed)?),
             Task::Node { children, op, picks } | Task::Steepest { children, op, picks } => {
                 // The leaves' solids (inputs, or earlier tasks' outputs), indexed afresh.
@@ -462,7 +479,7 @@ fn placed_in(k: &mut Kernel, solid: &Solid, t: &DAffine3, call: &str) -> Result<
 /// With `names` (a group's, a part's), its inputs' faces tagged — the base's too, with its
 /// map — and its result's face map given (docs/decisions/0042-body-nodes-operators.md); none
 /// when it is not built in one session, or a base comes without its map.
-fn recipe(
+pub(crate) fn recipe(
     base: Option<&Solid>,
     positives: &[(&Solid, DAffine3)],
     negatives: &[(&Solid, DAffine3)],

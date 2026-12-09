@@ -1,0 +1,659 @@
+//! Generators (docs/decisions/0078-generators-parts-made-from-a-source.md): parts made from a
+//! source, kept with their parameters. A generator owns its source — the content of the part it
+//! consumed — and lies in the module its gesture made; it names the parts it made, not their
+//! occurrences, so a part moved anywhere keeps its shape's link.
+
+use std::collections::BTreeSet;
+use std::sync::Arc;
+
+use glam::{DAffine3, DVec3};
+use serde::{Deserialize, Serialize};
+use skraft_i18n::t;
+use skraft_kernel::names::{FaceMap, InputNames};
+use skraft_kernel::{Bound, SlabNames, Solid, Stretch};
+
+use crate::document::{
+    Body, BodyDef, BodySource, Component, ComponentKind, Document, EntityPath, Id, Module, Occurrence, Part, Sign, numbered_name,
+};
+use crate::ops::{Outcome, Scope, Solver, is_rigid};
+use crate::{Error, Refusal, Result};
+
+/// Parts made from a source, by `kind`.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Generator {
+    pub id: Id,
+    /// The name of the part it consumed, its source's: the parts it makes are numbered after it.
+    pub name: String,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub named: bool,
+    /// What it makes its parts from: the content of the part it consumed — its bodies, their
+    /// definitions, its shape — in that part's axes; no part of the model.
+    pub source: Arc<Part>,
+    pub kind: GeneratorKind,
+    /// The parts made, each by its key.
+    pub outputs: Vec<GeneratorOutput>,
+}
+
+/// Its source the same one, or equal (read back from a file): a source is compared by address
+/// first, its records only when they differ.
+impl PartialEq for Generator {
+    fn eq(&self, o: &Self) -> bool {
+        self.id == o.id
+            && self.name == o.name
+            && self.named == o.named
+            && self.kind == o.kind
+            && self.outputs == o.outputs
+            && (Arc::ptr_eq(&self.source, &o.source) || self.source == o.source)
+    }
+}
+
+/// One part a generator made: what of the source it is (`key`), and its generated body's
+/// definition, whose solid is that part of the source as last computed. `part` names the part
+/// made — or, a part made consumed by another generator (generators chained), that generator,
+/// whose source holds the definition now.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GeneratorOutput {
+    pub key: u32,
+    pub part: Id,
+    pub def: Id,
+}
+
+/// What a generator makes.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GeneratorKind {
+    /// « Trancher »: the slabs between planes across the source.
+    Slice(Slice),
+}
+
+/// The slabs of a part between parallel planes (« Trancher »): the planes across the Z of
+/// `frame` (its axes in the source's), lowest first, each fixed or a share of the source's
+/// extent along it; slab `k` lies between cuts `k - 1` and `k`, the first and the last open.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Slice {
+    pub frame: DAffine3,
+    pub cuts: Vec<Bound>,
+    /// The slabs left out (« couper »: one side kept).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub dropped: Vec<u32>,
+}
+
+impl Slice {
+    /// How many slabs its cuts make.
+    pub fn slabs(&self) -> u32 {
+        self.cuts.len() as u32 + 1
+    }
+
+    /// The slabs kept, lowest first.
+    pub fn kept(&self) -> impl Iterator<Item = u32> + '_ {
+        (0..self.slabs()).filter(|k| !self.dropped.contains(k))
+    }
+
+    /// The bounds of slab `key`.
+    pub fn bounds(&self, key: u32) -> (Bound, Bound) {
+        let k = key as usize;
+        let lower = if k == 0 { Bound::Open } else { self.cuts[k - 1] };
+        let upper = self.cuts.get(k).copied().unwrap_or(Bound::Open);
+        (lower, upper)
+    }
+
+    pub(crate) fn check(&self) -> Result<()> {
+        let finite = |b: &Bound| match *b {
+            Bound::Open => false,
+            Bound::At(z) => z.is_finite(),
+            Bound::Extent { fraction, offset } => fraction.is_finite() && offset.is_finite(),
+        };
+        if self.cuts.is_empty()
+            || !self.cuts.iter().all(finite)
+            || !is_rigid(&self.frame)
+            || self.dropped.iter().any(|k| *k >= self.slabs())
+            || self.kept().next().is_none()
+        {
+            return Err(Error::Invalid(Refusal::BadGenerator));
+        }
+        Ok(())
+    }
+}
+
+impl GeneratorKind {
+    /// The keys of the parts it makes, in order: each one a part of its own.
+    pub fn keys(&self) -> Vec<u32> {
+        match self {
+            GeneratorKind::Slice(s) => s.kept().collect(),
+        }
+    }
+
+    /// Refused when its parameters are not well formed.
+    pub(crate) fn check(&self) -> Result<()> {
+        match self {
+            GeneratorKind::Slice(s) => s.check(),
+        }
+    }
+
+    /// The name of the module it makes, numbered (« Tranchage#1 »).
+    fn module_name(&self) -> String {
+        match self {
+            GeneratorKind::Slice(_) => t!("generator.slice_name"),
+        }
+    }
+
+    /// What of `source` (the source part's shape) the part `key` is.
+    /// What of `source` the part `key` is, its faces named after the source's (and its own:
+    /// Slice's cuts) when the source's are, so that a node over it keeps its edges
+    /// (docs/decisions/0078-generators-parts-made-from-a-source.md).
+    fn solid(&self, key: u32, source: &Part, solver: &mut dyn Solver) -> Result<(Arc<Solid>, Option<FaceMap>)> {
+        match self {
+            GeneratorKind::Slice(s) => {
+                let (lower, upper) = s.bounds(key);
+                let names = slab_names(source, solver.named_later(source.shape()));
+                solver.slab(source.shape(), &s.frame, lower, upper, Some(&names))
+            }
+        }
+    }
+}
+
+impl Document {
+    /// Every generator, with the module holding it.
+    pub fn generators(&self) -> impl Iterator<Item = (Id, &Generator)> {
+        self.components
+            .iter()
+            .filter_map(|(id, c)| match &c.kind {
+                ComponentKind::Module(m) if !m.generators().is_empty() => Some(m.generators().iter().map(move |g| (*id, g))),
+                _ => None,
+            })
+            .flatten()
+    }
+
+    /// The generator that made `part`, and which of its outputs it is.
+    pub fn generator_of(&self, part: Id) -> Option<(&Generator, GeneratorOutput)> {
+        self.generators().find_map(|(_, g)| g.outputs.iter().find(|o| o.part == part).map(|o| (g, *o)))
+    }
+
+    /// The parts generators made after an operation (`before` the document it was applied
+    /// to): those of a generator new or changed, or whose source changed — the sources first, so
+    /// a part made from a part made follows (docs/decisions/0078-generators-parts-made-from-a-source.md).
+    /// Decided on the solids' identities only: the job is recorded with stand-ins.
+    pub(crate) fn update_generators(&mut self, before: &Document, solver: &mut dyn Solver) -> Result<()> {
+        let mut todo: Vec<(Id, Id)> = self.generators().map(|(m, g)| (m, g.id)).collect();
+        if todo.is_empty() {
+            return Ok(());
+        }
+        // The parts made, and the generators whose source holds a part made, changed here.
+        let mut reshaped: BTreeSet<Id> = BTreeSet::new();
+        while !todo.is_empty() {
+            // A generator waits while its source holds a part still to make.
+            let pending: BTreeSet<Id> = todo
+                .iter()
+                .filter_map(|(m, id)| self.module(*m).ok()?.generators().iter().find(|g| g.id == *id).cloned())
+                .flat_map(|g| g.outputs.iter().map(|o| o.part).collect::<Vec<_>>())
+                .collect();
+            let at = todo.iter().position(|(_, id)| !pending.contains(id)).unwrap_or(0);
+            let (module, id) = todo.remove(at);
+            let Some(g) = self.module(module).ok().and_then(|m| m.generators().iter().find(|g| g.id == id)).cloned() else { continue };
+            let was = before.generators().find(|(_, w)| w.id == g.id).map(|(_, w)| w.clone());
+            let moved = reshaped.contains(&g.id) || was.as_ref().is_none_or(|w| !Arc::ptr_eq(&w.source, &g.source));
+            if !moved && was.as_ref().is_some_and(|w| w.kind == g.kind && w.outputs == g.outputs) {
+                continue;
+            }
+            let source = g.source.clone();
+            for o in &g.outputs {
+                // A part made new or changed by this operation, or whose source changed.
+                let fresh = was.as_ref().is_none_or(|w| !w.outputs.contains(o) || w.kind != g.kind);
+                if (!fresh && !moved) || !self.makes(o) {
+                    continue;
+                }
+                let solid = g.kind.solid(o.key, &source, solver)?;
+                self.set_output(o, solid, solver)?;
+                reshaped.insert(o.part);
+            }
+        }
+        Ok(())
+    }
+
+    /// Is the definition of `o` there: in the part it names, or in the source of the generator
+    /// it names (chained)?
+    fn makes(&self, o: &GeneratorOutput) -> bool {
+        match self.part(o.part) {
+            Ok(p) => p.def(o.def).is_some(),
+            Err(_) => self.generators().any(|(_, g)| g.id == o.part && g.source.def(o.def).is_some()),
+        }
+    }
+
+    /// `solid` for the generated body of `o`, its part (or the source holding it) computed again.
+    fn set_output(&mut self, o: &GeneratorOutput, (solid, faces): (Arc<Solid>, Option<FaceMap>), solver: &mut dyn Solver) -> Result<()> {
+        if self.part(o.part).is_ok() {
+            let mut p = self.part(o.part)?.clone();
+            renew(&mut p.defs, o.def, solid, faces, solver)?;
+            *self.part_mut(o.part)? = p;
+            return self.recompute(o.part, None, solver);
+        }
+        let Some(module) = self.generators().find(|(_, g)| g.id == o.part).map(|(m, _)| m) else { return Ok(()) };
+        self.with_source(module, o.part, solver, |p, solver| renew(&mut p.defs, o.def, solid, faces, solver))
+    }
+
+    /// `f` on the source of the generator `generator` of `module`, standing as a part of its own
+    /// (its id the generator's, for the while), then computed again and given back.
+    pub(crate) fn with_source<R>(
+        &mut self,
+        module: Id,
+        generator: Id,
+        solver: &mut dyn Solver,
+        f: impl FnOnce(&mut Part, &mut dyn Solver) -> Result<R>,
+    ) -> Result<R> {
+        let g = self.module(module)?.generators().iter().find(|g| g.id == generator).ok_or(Error::NotFound(generator))?;
+        let (mut part, name) = ((*g.source).clone(), g.name.clone());
+        let r = f(&mut part, solver)?;
+        let standing = Component::standing(generator, name, ComponentKind::Part(part));
+        self.components.insert(generator, Arc::new(standing));
+        let done = self.recompute(generator, None, solver);
+        let part = match self.components.remove(&generator).map(|c| Arc::unwrap_or_clone(c).kind) {
+            Some(ComponentKind::Part(p)) => p,
+            _ => return Err(Error::NotFound(generator)),
+        };
+        done?;
+        if let Some(g) = self.module_mut(module)?.generators_mut().iter_mut().find(|g| g.id == generator) {
+            g.source = Arc::new(part);
+        }
+        Ok(r)
+    }
+
+    /// The generator `path` leads into, by its module and id, with the rank in the path's
+    /// compositions of the generated body it goes through (under the nodes over it), and that
+    /// body's placement in the part's axes.
+    pub fn source_through(&self, path: &EntityPath) -> Option<(Id, Id, usize, DAffine3)> {
+        let (part, p, _) = self.resolve_part(path).ok()?;
+        let (mut bodies, mut placed) = (&p.bodies[..], DAffine3::IDENTITY);
+        for (k, id) in path.composition.iter().enumerate() {
+            let b = bodies.iter().find(|b| b.id == *id)?;
+            placed *= b.placement;
+            let d = p.def_of(b);
+            if d.source == BodySource::Generated {
+                let (m, g) = self.generators().find(|(_, g)| g.outputs.iter().any(|o| o.part == part && o.def == d.id))?;
+                return Some((m, g.id, k, placed));
+            }
+            bodies = d.children();
+        }
+        None
+    }
+
+    /// The source of the generator `generator` of `module`.
+    pub fn source_of(&self, module: Id, generator: Id) -> Option<&Part> {
+        self.module(module).ok()?.generators().iter().find(|g| g.id == generator).map(|g| &*g.source)
+    }
+
+    /// `op`, an operation on bodies whose target `path` led through the part made it names into
+    /// its generator's source (`path` without its generated body now, maybe into a composition of
+    /// the source): applied to the source standing in the part's place, as a composition is
+    /// (docs/model/bodies.md#compositions), then given back to the generator — the parts it makes
+    /// computed again after the operation.
+    pub(crate) fn apply_in_source(
+        &mut self,
+        path: &EntityPath,
+        module: Id,
+        generator: Id,
+        op: &crate::Operation,
+        solver: &mut dyn Solver,
+    ) -> Result<Outcome> {
+        let (part, _, _) = self.resolve_part(path)?;
+        let source = self.source_of(module, generator).ok_or(Error::NotFound(generator))?.clone();
+        let original = std::mem::replace(self.part_mut(part)?, source);
+        let done = self.apply_in_place(op, solver);
+        let edited = std::mem::replace(self.part_mut(part)?, original);
+        let outcome = done?;
+        if let Some(g) = self.module_mut(module)?.generators_mut().iter_mut().find(|g| g.id == generator) {
+            g.source = Arc::new(edited);
+        }
+        Ok(outcome)
+    }
+
+    /// A generator made on each part `targets` leads to, of its kind (its parameters in that
+    /// part's axes, docs/decisions/0078-generators-parts-made-from-a-source.md): the part is
+    /// consumed — its content the generator's source, its material, finish and properties its
+    /// parts made's —, a module of what it is (« Tranchage#1 ») holding the parts made taking its
+    /// place: that occurrence with [`Scope::This`], every one with [`Scope::All`]. The part leaves
+    /// the model once nothing places it.
+    pub(crate) fn generate(&mut self, targets: &[(EntityPath, GeneratorKind)], scope: Scope) -> Result<Outcome> {
+        if targets.is_empty() {
+            return Err(Error::Invalid(Refusal::BadGenerator));
+        }
+        let mut created = Vec::new();
+        for (path, kind) in targets {
+            kind.check()?;
+            self.resolve_part(path)?;
+            if scope == Scope::This {
+                self.separate(path)?;
+            }
+            let (part, _, _) = self.resolve_part(path)?;
+            let (module, generator) = self.generated_module(part, kind)?;
+            // The occurrences of the part that become the module's: this one, or all of them.
+            let holder = |d: &Document, path: &EntityPath| -> Result<Id> {
+                let mut at = d.root;
+                for &i in &path.occurrences {
+                    at = d.module(at)?.occurrence(i).ok_or(Error::NotFound(i))?.component;
+                }
+                Ok(at)
+            };
+            let replaced: Vec<(Id, Id)> = match scope {
+                Scope::This => vec![(holder(self, path)?, path.entity)],
+                Scope::All => self
+                    .components
+                    .iter()
+                    .filter_map(|(id, c)| match &c.kind {
+                        ComponentKind::Module(m) => {
+                            Some(m.occurrences().iter().filter(|o| o.component == part).map(|o| (*id, o.id)).collect::<Vec<_>>())
+                        }
+                        ComponentKind::Part(_) => None,
+                    })
+                    .flatten()
+                    .collect(),
+            };
+            for (at, occurrence) in &replaced {
+                if let Some(o) = self.module_mut(*at)?.occurrence_mut(*occurrence) {
+                    o.component = module;
+                }
+            }
+            // A part made, consumed: its generator makes it into this one's source now.
+            for m in self.generators().map(|(m, _)| m).collect::<BTreeSet<_>>() {
+                for g in self.module_mut(m)?.generators_mut() {
+                    for o in g.outputs.iter_mut().filter(|o| o.part == part) {
+                        o.part = generator;
+                    }
+                }
+            }
+            if self.occurrence_count(part) == 0 {
+                self.components.remove(&part);
+            }
+            created.push(path.entity);
+        }
+        Ok(Outcome { created, ..Outcome::default() })
+    }
+
+    /// The module made for the generator of kind `kind` consuming the part `part`, and the
+    /// generator's id: a part per key — its generated body still empty, made by
+    /// [`Document::update_generators`] —, named after the part (« Plateau#1 », « Plateau#2 »,
+    /// automatic for a part named so); the module named after what it is (« Tranchage#1 »).
+    fn generated_module(&mut self, part: Id, kind: &GeneratorKind) -> Result<(Id, Id)> {
+        let consumed = self.component(part)?.clone();
+        let ComponentKind::Part(content) = &consumed.kind else { return Err(Error::NotAPart(part)) };
+        let base = crate::name_base(&consumed.name).to_owned();
+        let mut occurrences = Vec::new();
+        let mut outputs = Vec::new();
+        for key in kind.keys() {
+            let out = self.new_output(&consumed, &base, key)?;
+            occurrences.push(self.placed(out.part));
+            outputs.push(out);
+        }
+        let id = self.fresh_id();
+        let source = Arc::new(content.clone());
+        let generator = Generator { id, name: consumed.name.clone(), named: consumed.named, source, kind: kind.clone(), outputs };
+        let mut m = Module::new(occurrences);
+        m.generators_mut().push(generator);
+        Ok((self.insert_component(&kind.module_name(), false, ComponentKind::Module(m)), id))
+    }
+
+    /// A part made for the key `key` of a generator whose source was `from`, named `base#n` (the
+    /// first free; automatic when `from`'s name is), its generated body still empty.
+    fn new_output(&mut self, from: &Component, base: &str, key: u32) -> Result<GeneratorOutput> {
+        let (def, body) = (self.fresh_id(), self.fresh_id());
+        // Named as the source was by the user (« Plateau »: its tip and its menu say so), else
+        // automatically « Source#1 » (its nature's), an automatic name telling nothing
+        // (docs/decisions/0078).
+        let (name, named) = if from.named { (from.name.clone(), true) } else { (String::new(), false) };
+        let generated = BodyDef { source: BodySource::Generated, name, named, ..BodyDef::new(def, Arc::new(Solid::empty())) };
+        let piece = Part::of_body(generated, Body::new(body, def, Sign::Positive, DAffine3::IDENTITY));
+        let name = numbered_name(base, 1, |n| self.components.values().any(|c| c.name == n));
+        let part = self.piece_of(from, &name, piece)?;
+        Ok(GeneratorOutput { key, part, def })
+    }
+
+    /// A generator changed (« Modifier le tranchage »): the generator `generator` of the module
+    /// `module` makes its parts by `kind` now, of its own kind
+    /// (docs/decisions/0078-generators-parts-made-from-a-source.md). A part whose key is still
+    /// there keeps its part — its machinings, its rounds, its name —; one new is a part placed in
+    /// the module as the others are; one gone leaves the module.
+    pub(crate) fn set_generator(&mut self, module: Id, generator: Id, kind: &GeneratorKind) -> Result<Outcome> {
+        kind.check()?;
+        let m = self.module(module)?;
+        let g = m.generators().iter().find(|g| g.id == generator).ok_or(Error::NotFound(generator))?.clone();
+        if std::mem::discriminant(&g.kind) != std::mem::discriminant(kind) {
+            return Err(Error::Invalid(Refusal::BadGenerator));
+        }
+        // Placed as the parts it made are; made of what the first of them is.
+        let made: Vec<Id> = g.outputs.iter().map(|o| o.part).collect();
+        let first = m.occurrences().iter().find(|o| made.contains(&o.component));
+        let at = first.map_or(DAffine3::IDENTITY, |o| o.transform);
+        let from = match first.map(|o| o.component).or(made.first().copied()) {
+            Some(p) if self.part(p).is_ok() => self.component(p)?.clone(),
+            _ => Component::standing(generator, g.name.clone(), ComponentKind::Part((*g.source).clone())),
+        };
+        let from = Component { name: g.name.clone(), named: g.named, ..from };
+        let base = crate::name_base(&g.name).to_owned();
+        let keys = kind.keys();
+        let gone: Vec<Id> = g.outputs.iter().filter(|o| !keys.contains(&o.key)).map(|o| o.part).collect();
+        let mut outputs: Vec<GeneratorOutput> = g.outputs.iter().filter(|o| keys.contains(&o.key)).copied().collect();
+        let mut created = Vec::new();
+        for key in keys.iter().filter(|k| !g.outputs.iter().any(|o| o.key == **k)) {
+            let out = self.new_output(&from, &base, *key)?;
+            let o = Occurrence { transform: at, ..self.placed(out.part) };
+            created.push(o.id);
+            self.module_mut(module)?.occurrences_mut().push(o);
+            outputs.push(out);
+        }
+        outputs.sort_by_key(|o| o.key);
+        let m = self.module_mut(module)?;
+        m.occurrences_mut().retain(|o| !gone.contains(&o.component));
+        if let Some(g) = m.generators_mut().iter_mut().find(|g| g.id == generator) {
+            g.kind = kind.clone();
+            g.outputs = outputs;
+        }
+        Ok(Outcome { created, ..Outcome::default() })
+    }
+
+    /// An occurrence of `component` at the identity, of a fresh id.
+    fn placed(&mut self, component: Id) -> Occurrence {
+        Occurrence {
+            id: self.fresh_id(),
+            name: String::new(),
+            component,
+            transform: DAffine3::IDENTITY,
+            hidden: false,
+            props: Default::default(),
+        }
+    }
+
+    /// A part named `name` of the content `piece`, with what `from` is besides its bodies:
+    /// its material, its finish, its properties, its source, its name given or not.
+    fn piece_of(&mut self, from: &Component, name: &str, piece: Part) -> Result<Id> {
+        let (material, finish) = match &from.kind {
+            ComponentKind::Part(p) => (p.material, p.finish),
+            ComponentKind::Module(_) => (None, None),
+        };
+        let piece = Part { material, finish, ..piece };
+        let id = self.insert_component(name, from.named, ComponentKind::Part(piece));
+        let c = self.component_mut(id)?;
+        (c.props, c.source, c.description, c.url) = (from.props.clone(), from.source, from.description.clone(), from.url.clone());
+        Ok(id)
+    }
+
+    /// The parts generators made under the occurrences `occs` (each placed in a stretch's frame),
+    /// by their paths of occurrences from there, each with the stretch `s` in its axes — its
+    /// source's: a stretch reaching them stretches their sources ([`Document::stretch_sources`]).
+    pub(crate) fn parts_made_reached(&self, occs: &[(Occurrence, DAffine3)], s: &Stretch) -> Vec<(Vec<Id>, Stretch)> {
+        fn walk(d: &Document, occs: &[(Occurrence, DAffine3)], s: &Stretch, at: &mut Vec<Id>, out: &mut Vec<(Vec<Id>, Stretch)>) {
+            if at.len() > crate::MAX_DEPTH {
+                return;
+            }
+            for (o, t) in occs {
+                at.push(o.id);
+                if d.generator_of(o.component).is_some() {
+                    out.push((at.clone(), s.in_frame(t)));
+                } else if let Ok(m) = d.module(o.component) {
+                    let inner: Vec<(Occurrence, DAffine3)> = m.occurrences().iter().map(|c| (c.clone(), *t * c.transform)).collect();
+                    walk(d, &inner, s, at, out);
+                }
+                at.pop();
+            }
+        }
+        let mut out = Vec::new();
+        walk(self, occs, s, &mut Vec::new(), &mut out);
+        out
+    }
+
+    /// The sources of the generators of the parts made `made` (paths from the module `context`
+    /// leads into, as after the stretch: its modules maybe made unique) stretched, each once, by
+    /// the stretch the first of its parts saw; its parts then follow it.
+    pub(crate) fn stretch_sources(&mut self, context: &[Id], made: &[(Vec<Id>, Stretch)], solver: &mut dyn Solver) -> Result<()> {
+        let mut done: BTreeSet<Id> = BTreeSet::new();
+        for (path, local) in made {
+            let Some((&entity, inner)) = path.split_last() else { continue };
+            let at: Vec<Id> = context.iter().chain(inner).copied().collect();
+            let Ok(o) = self.resolve(&EntityPath::new(at, entity)) else { continue };
+            let Some((module, generator)) =
+                self.generators().find(|(_, g)| g.outputs.iter().any(|x| x.part == o.component)).map(|(m, g)| (m, g.id))
+            else {
+                continue;
+            };
+            if !done.insert(generator) {
+                continue;
+            }
+            self.on_source(module, generator, |d, id| d.stretch_part(id, local, solver))?;
+        }
+        Ok(())
+    }
+
+    /// `f` on the document, the source of the generator `generator` of `module` standing in it as
+    /// a part of its own (its id the generator's) for the while, then given back.
+    fn on_source<R>(&mut self, module: Id, generator: Id, f: impl FnOnce(&mut Document, Id) -> Result<R>) -> Result<R> {
+        let g = self.module(module)?.generators().iter().find(|g| g.id == generator).ok_or(Error::NotFound(generator))?;
+        let standing = Component::standing(generator, g.name.clone(), ComponentKind::Part((*g.source).clone()));
+        self.components.insert(generator, Arc::new(standing));
+        let done = f(self, generator);
+        let part = match self.components.remove(&generator).map(|c| Arc::unwrap_or_clone(c).kind) {
+            Some(ComponentKind::Part(p)) => p,
+            _ => return Err(Error::NotFound(generator)),
+        };
+        let r = done?;
+        if let Some(g) = self.module_mut(module)?.generators_mut().iter_mut().find(|g| g.id == generator) {
+            g.source = Arc::new(part);
+        }
+        Ok(r)
+    }
+
+    /// « Détacher »: the parts `parts`, made by generators, keep their shape as a body of their
+    /// own; their generators no longer make them.
+    pub(crate) fn detach(&mut self, parts: &[Id]) -> Result<Outcome> {
+        if parts.is_empty() || parts.iter().any(|p| self.generator_of(*p).is_none()) {
+            return Err(Error::Invalid(Refusal::NotGenerated));
+        }
+        let holders: Vec<Id> = self.generators().map(|(m, _)| m).collect::<BTreeSet<_>>().into_iter().collect();
+        for m in holders {
+            let module = self.module_mut(m)?;
+            for g in module.generators_mut() {
+                g.outputs.retain(|o| !parts.contains(&o.part));
+            }
+        }
+        for &part in parts {
+            let p = self.part_mut(part)?;
+            for d in p.defs.iter_mut().filter(|d| d.source == BodySource::Generated) {
+                d.source = BodySource::Local;
+            }
+        }
+        Ok(Outcome::default())
+    }
+
+    /// The generated bodies no generator makes any more (an output part copied, a generator's
+    /// module gone) become bodies of their own: what they are, frozen. Only the parts the
+    /// operation changed or added (`before` the document it was applied to), and those it took
+    /// from their generator, are looked at.
+    pub(crate) fn settle_generated(&mut self, before: &Document) {
+        // An output whose part (or generator chained) is gone: dropped.
+        let gone: Vec<(Id, Id, GeneratorOutput)> = self
+            .generators()
+            .flat_map(|(m, g)| g.outputs.iter().map(move |o| (m, g.id, *o)))
+            .filter(|(_, _, o)| !self.components.contains_key(&o.part) && !self.generators().any(|(_, g)| g.id == o.part))
+            .collect();
+        for (m, id, o) in gone {
+            if let Ok(module) = self.module_mut(m)
+                && let Some(g) = module.generators_mut().iter_mut().find(|g| g.id == id)
+            {
+                g.outputs.retain(|x| *x != o);
+            }
+        }
+        let made: BTreeSet<(Id, Id)> = self.generators().flat_map(|(_, g)| g.outputs.iter().map(|o| (o.part, o.def))).collect();
+        let left: BTreeSet<Id> =
+            before.generators().flat_map(|(_, g)| g.outputs.iter()).filter(|o| !made.contains(&(o.part, o.def))).map(|o| o.part).collect();
+        let orphans: Vec<Id> = self
+            .components
+            .iter()
+            .filter(|(id, c)| left.contains(id) || before.components.get(*id).is_none_or(|b| !Arc::ptr_eq(b, c)))
+            .filter(|(id, c)| matches!(&c.kind, ComponentKind::Part(p) if p.defs.iter().any(|d| d.source == BodySource::Generated && !made.contains(&(**id, d.id)))))
+            .map(|(id, _)| *id)
+            .collect();
+        for id in orphans {
+            if let Ok(p) = self.part_mut(id) {
+                for d in p.defs.iter_mut() {
+                    if d.source == BodySource::Generated && !made.contains(&(id, d.id)) {
+                        d.source = BodySource::Local;
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// How the shape of `p`, a generator's source, names its faces for a slab of it: always as a
+/// part of several bodies names them, each body's faces under its id, so the names hold when it
+/// gets more bodies or loses some — its one leaf unplaced named by the kernel on the solid
+/// itself; a shape computed in this job (`later`) by the map its task gives; else the part's
+/// map, else its faces by index. Never hanging on a solid's content, which differs between an
+/// operation's two passes (a stand-in, then the solid).
+pub fn slab_names(p: &Part, later: bool) -> SlabNames {
+    if p.is_plain() {
+        let (b, d) = (&p.bodies[0], p.def_of(&p.bodies[0]));
+        if !d.is_composition() && d.face_map().is_none() {
+            return SlabNames::Leaf { body: b.id.0, recipe: d.profile.as_ref().map(|f| f.primitive()) };
+        }
+    }
+    if later {
+        return SlabNames::Earlier;
+    }
+    SlabNames::Given(p.face_names().map_or(InputNames::Recipe(None), InputNames::Map))
+}
+
+/// The generated body's definition `def` of `defs` given `solid` and its names (held while that
+/// solid is its), then the compositions holding it computed again, the innermost first: a round
+/// over it found on its edges again (docs/decisions/0042-body-nodes-operators.md).
+fn renew(defs: &mut [BodyDef], def: Id, solid: Arc<Solid>, faces: Option<FaceMap>, solver: &mut dyn Solver) -> Result<()> {
+    let Some(d) = defs.iter_mut().find(|d| d.id == def) else { return Ok(()) };
+    d.kept_faces_of = if faces.is_some() { skraft_kernel::names::fingerprint(solid.record()) } else { 0 };
+    d.kept_faces = faces.unwrap_or_default();
+    d.solid = solid;
+    // The compositions holding it, those holding fewer first: the innermost.
+    let mut holding: Vec<(usize, Id)> = defs
+        .iter()
+        .filter(|g| g.is_composition())
+        .filter_map(|g| {
+            let under = crate::document::used_defs(defs, g.children());
+            under.contains(&def).then_some((under.len(), g.id))
+        })
+        .collect();
+    holding.sort();
+    for (_, id) in holding {
+        let Some(composition) = defs.iter().find(|d| d.id == id).and_then(|d| d.composition.clone()) else { continue };
+        let (solid, composition, inner) = Document::computed_composition(defs, composition, &[], solver)?;
+        crate::ops::note_refused(defs, inner);
+        if let Some(d) = defs.iter_mut().find(|d| d.id == id) {
+            d.solid = solid;
+            d.composition = Some(composition);
+        }
+    }
+    Ok(())
+}
+
+/// A frame whose Z is `normal` (a unit vector), at `origin`: its X and Y any square pair.
+pub fn frame_across(origin: DVec3, normal: DVec3) -> DAffine3 {
+    let z = normal.normalize();
+    let x = z.any_orthonormal_vector();
+    let y = z.cross(x);
+    DAffine3::from_cols(x, y, z, origin)
+}

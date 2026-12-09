@@ -288,7 +288,9 @@ impl Editor {
         if self.open_part.is_some() {
             let Some(path) = self.open_part_path() else { return };
             let Ok((_, p, _)) = self.document().resolve_container(&path) else { return };
-            if !p.body(id).is_some_and(|b| p.def_of(b).is_composition()) {
+            // A composition, or a generated body: its generator's source (docs/decisions/0078).
+            let opens = |b: &skraft_model::Body| p.def_of(b).is_composition() || p.def_of(b).source == skraft_model::BodySource::Generated;
+            if !p.body(id).is_some_and(opens) {
                 return;
             }
             self.open_composition.push(id);

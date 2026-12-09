@@ -150,7 +150,12 @@ impl Document {
     /// The occurrences `occurrences` of the module `context` leads into, each with its
     /// placement in the axes `frame` places in the context's: what a stretch in those axes
     /// applies to. Refused when there is none, or one is not there.
-    fn stretched_occurrences(&self, context: &[Id], occurrences: &[Id], frame: &DAffine3) -> Result<Vec<(Occurrence, DAffine3)>> {
+    pub(crate) fn stretched_occurrences(
+        &self,
+        context: &[Id],
+        occurrences: &[Id],
+        frame: &DAffine3,
+    ) -> Result<Vec<(Occurrence, DAffine3)>> {
         let a = self.module(self.context_of(context)?)?;
         if occurrences.is_empty() {
             return Err(Error::Invalid(crate::Refusal::NothingStretched));
@@ -255,7 +260,7 @@ impl Document {
         let (_, p, _) = self.resolve_container(target)?;
         let s = Stretch::new(axis, cuts.to_vec(), vec![0.0; cuts.len() + 1]).map_err(skraft_kernel::Error::from)?;
         let mut spans = vec![None; cuts.len() + 1];
-        for b in p.bodies.iter().filter(|b| bodies.contains(&b.id) && p.def_of(b).source != crate::BodySource::Linked) {
+        for b in p.bodies.iter().filter(|b| bodies.contains(&b.id) && !p.def_of(b).source.follows()) {
             let t = frame.inverse() * b.placement;
             for (i, span) in s.in_frame(&t).section_spans(p.solid_of(b)).into_iter().enumerate() {
                 if let Some(span) = span {
@@ -444,7 +449,7 @@ impl Document {
         match &component.kind {
             ComponentKind::Part(p) => {
                 // A linked body is its source's: never stretched (docs/model/bodies.md#links).
-                for b in p.bodies.iter().filter(|b| p.def_of(b).source != crate::BodySource::Linked) {
+                for b in p.bodies.iter().filter(|b| !p.def_of(b).source.follows()) {
                     out.extend(s.in_frame(&b.placement).piece_moves(p.solid_of(b)));
                 }
             }
@@ -584,6 +589,13 @@ impl Document {
         depth: usize,
     ) -> Result<()> {
         for (o, t) in occs {
+            // A part a generator made follows its source, which is stretched instead
+            // (docs/decisions/0078-generators-parts-made-from-a-source.md): neither moved nor
+            // stretched itself.
+            if walk.before.generator_of(o.component).is_some() {
+                walk.walked.insert((id, o.id));
+                continue;
+            }
             let local = s.in_frame(t);
             let Some((lo, hi)) = walk.before.extent_along(o.component, &local, depth) else { continue };
             let (transform, component) = match walk.before.whole_move(o.component, &local, lo, hi) {
@@ -738,7 +750,7 @@ pub(crate) fn bodies_stretch(defs: &[crate::BodyDef], bodies: &[crate::Body], id
     let mut kept: FastSet<Id> = FastSet::default();
     for b in bodies.iter().filter(|b| ids.is_none_or(|ids| ids.contains(&b.id))) {
         // A linked body is its source's: never stretched (docs/model/bodies.md#links).
-        if defs.iter().any(|d| d.id == b.def && d.source == crate::BodySource::Linked) {
+        if defs.iter().any(|d| d.id == b.def && d.source.follows()) {
             continue;
         }
         let local = stretch.in_frame(&b.placement);

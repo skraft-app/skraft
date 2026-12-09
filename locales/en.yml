@@ -1221,6 +1221,9 @@ panel:
     link_inside_module: "A part of this module has a link to review"
     link_overlap: "Overlaps %{parts} inside %{receivers}"
     linked: "Machining linked to %{source}: it follows its shape and place. To change it, edit %{source} or break the link (right-click)"
+    # A part a generator made (decision 0078).
+    generated: "Slice of « %{source} »: it follows its source. Change the source, or detach the part (right click)"
+    generated_unnamed: "Slice: it follows its source. Change the source, or detach the part (right click)"
     imprints_in: "Imprints its shape in: %{parts}"
     faces_tip: "Faces: %{names}"
     profile: "Profile"
@@ -1331,6 +1334,9 @@ node_menu:
   edit_round: "Edit the round"
   edit_chamfer: "Edit the chamfer"
   edit_draft: "Edit the draft"
+  edit_slice: "Edit the slicing"
+  edit_source: "Edit the source %{name}"
+  edit_source_unnamed: "Edit the source"
   open: "Edit the body %{name}"
 naming:
   title_part: "Part Name"
@@ -1341,6 +1347,9 @@ naming:
   cancel: "Cancel"
   empty: "the name is empty"
   gone: "it no longer exists"
+
+generator:
+  slice_name: "Slicing"
 
 status:
   # A round or a chamfer open, another tool on (docs/tools/rounds.md).
@@ -1839,6 +1848,51 @@ tool:
       active_tip: "Flip along the model's axes"
       context_tip: "Flip along the axes of the module holding the selection (the open part's for its bodies)"
       entity_tip: "Flip each instance along its own axes, in place"
+  slice:
+    name: "Slice"
+    hint:
+      pick: "Click a part or a module to slice · Shift: multiple selection · Drag: rectangle (→ inside, ← touched)"
+      reference: "Click the reference face, anywhere in the model · ←↑→: slice across an axis from the selection's end"
+      point: "Click to place point %{index} of 3 of the reference plane, anywhere in the model · ←↑→: lock on an axis"
+      points_done: "Click to validate the reference plane, or Esc to take back the last point"
+      slice: "Click to slice the parts, or type a distance · 5x: 5 planes, /5: 5 pieces, 600;: spacings · Shift + / −: one plane more or fewer · ←↑→: change axis, ↓: back to the plane chosen · %{alt_key}: this part or all"
+      cut: "Click to place the cutting plane, or type a distance · Shift: the last measure again · ←↑→: change axis, ↓: back to the plane chosen · %{alt_key}: this part or all"
+      side: "Click the side of the part to keep"
+      rest: "Click the plane to move it, or a face of the part for another reference · type a distance, 5x, /5 or spacings · Shift + / −: one plane more or fewer · ←↑→: from the end along an axis · click off the part or Esc to leave"
+      distribute: "Click to slice the parts in %{count} pieces, or type spacings · Shift + / −: one plane more or fewer"
+    step:
+      pick: "Select the parts to slice"
+      reference: "Choose the reference plane"
+      point: "Place point %{index} of 3 of the reference plane"
+      points_validate: "Validate the reference plane"
+      slice: "Place the cutting plane"
+      side: "Choose the side to keep"
+    vcb:
+      distance: "Distance"
+      spacings: "Spacings"
+    say:
+      nothing: "The plane crosses no part"
+      overflow: "Cannot spread %{count} pieces over the selection"
+      divisor: "The divisor %{value} is invalid"
+      bad_point: "This point makes no plane with the previous ones"
+      no_face: "No face under the cursor"
+    option:
+      mode: "Mode"
+      mode_tip: "Keep every piece, or one"
+      slice: "Slice"
+      slice_tip: "Slice the parts and keep every piece"
+      cut: "Cut"
+      cut_tip: "Cut the parts and keep one piece only"
+      reference: "Reference"
+      reference_tip: "How the reference plane is placed"
+      face: "Face"
+      face_tip: "Reference plane taken on a face"
+      points: "3 points"
+      points_tip: "Reference plane through 3 points"
+      axes_tip: "The axes the arrows choose"
+      scope_tip: "What the slicing changes (%{alt_key}: toggle)"
+      this_tip: "Only the copy sliced: the others keep the whole part"
+      all_tip: "Every copy of the part is sliced"
   copy_line:
     name: "Copy Along Line"
     hint:
@@ -1936,6 +1990,9 @@ operation:
   unlink: "Break the Link"
   remove_linked: "Remove the Machinings"
   set_clearance: "Set the Imprint"
+  slice: "Slice"
+  detach: "Detach"
+  set_slice: "Edit the Slicing"
   group: "$t(common.group)"
   ungroup: "$t(common.ungroup)"
   add_guide: "Guide"
@@ -2028,6 +2085,7 @@ default_name:
   chamfer: "Chamfer"
   # A body node drafting faces of its children (docs/tools/draft.md).
   draft: "Draft"
+  source: "Source"
   material: "Material %{number}"
   covering: "Covering %{number}"
   finish: "Finish %{number}"
@@ -2136,6 +2194,9 @@ error:
     link_conflict: "its links ask for two different places for one machining"
     nothing_to_imprint: "the source shares no material with any of these parts"
     bad_clearance: "invalid clearance"
+    generated_body: "generated part: it follows its source. Change the source, or detach the part"
+    bad_generator: "impossible generator: its settings are wrong, or the part is already a source"
+    not_generated: "this part was not made by a generator"
     not_at_path: "only an operation on instances applies at depth"
     turned_across: "a turned body only stretches along its axis, without cutting an arc of its profile"
     bad_guide: "guide without a direction or a radius"
@@ -2187,6 +2248,7 @@ error:
     bad_guide: "invalid guide %{id}"
     bad_behavior: "component %{id}: invalid cutting planes or locked axes"
     bad_link: "invalid link %{id}"
+    bad_generator: "invalid generator %{id}"
     misfiled: "component %{id} filed under %{key}"
     shape_out_of_step: "part %{id}: shape unrelated to its bodies"
     duplicate_occurrence: "instance %{occurrence} twice in %{module}"

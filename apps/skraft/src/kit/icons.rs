@@ -17,6 +17,8 @@ icon!(EXTRUSION, "extrusion");
 icon!(REVOLUTION, "revolution");
 icon!(SOLID, "solid");
 icon!(PART, "part");
+// A generator's source part (docs/decisions/0078-generators-parts-made-from-a-source.md).
+icon!(PART_SOURCE, "part_source");
 icon!(PROFILE, "profile");
 icon!(MOVE, "move");
 icon!(ROTATE, "rotate");
@@ -48,6 +50,7 @@ icon!(MEASURE, "measure");
 icon!(CAPTURE, "capture");
 icon!(STRETCH, "stretch");
 icon!(REORIENT, "reorient");
+icon!(SLICE, "slice");
 icon!(ROUND, "round");
 icon!(CHAMFER, "chamfer");
 icon!(DRAFT, "draft");
@@ -154,6 +157,7 @@ pub fn command(id: &str) -> Option<ImageSource<'static>> {
         "tool.flip" => FLIP,
         "tool.stretch" => STRETCH,
         "tool.reorient" => REORIENT,
+        "tool.slice" => SLICE,
         "tool.round" => ROUND,
         "tool.chamfer" => CHAMFER,
         "tool.draft" => DRAFT,

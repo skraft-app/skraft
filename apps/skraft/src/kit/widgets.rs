@@ -145,6 +145,27 @@ pub fn warning(ui: &egui::Ui) -> egui::Image<'static> {
     egui::Image::new(icons::WARNING).fit_to_exact_size(egui::vec2(side, side)).tint(ui.visuals().error_fg_color)
 }
 
+/// The ink of what a row tells about what it shows, apart from what is clicked on it
+/// (OpenCutList's blue info icons): the parts list's marks, the navigator's.
+pub fn info_ink(ui: &egui::Ui) -> egui::Color32 {
+    if ui.visuals().dark_mode { egui::Color32::from_rgb(110, 160, 220) } else { egui::Color32::from_rgb(51, 110, 180) }
+}
+
+/// A mark that only tells, `icon` in the [`info_ink`], its tip `tip` under the pointer: what a
+/// row is (mirrored, made by a generator, shaping others, bought), never clicked.
+pub fn info_mark(ui: &mut egui::Ui, icon: egui::ImageSource<'static>, tip: String) -> egui::Response {
+    let (rect, mark) = ui.allocate_exact_size(egui::vec2(14.0, 14.0), egui::Sense::hover());
+    egui::Image::new(icon).tint(info_ink(ui)).paint_at(ui, rect);
+    crate::kit::style::Tip::tip(mark, tip)
+}
+
+/// A short vertical line between a row's [`info_mark`]s and its buttons (OpenCutList's), only
+/// when it has some.
+pub fn info_separator(ui: &mut egui::Ui) {
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(1.0, 12.0), egui::Sense::hover());
+    ui.painter().vline(rect.center().x, rect.y_range(), ui.visuals().widgets.noninteractive.bg_stroke);
+}
+
 /// The mark of the two ends of a link: a part shaping others, a body shaped by one; in `ink`,
 /// its row's (the selection's on a selected row).
 pub fn linked_mark(ui: &egui::Ui, ink: egui::Color32) -> egui::Image<'static> {

@@ -43,6 +43,9 @@ pub enum Look {
     Tool,
     /// A linked body's (docs/model/bodies.md#links): a machining's look, its edges dashed.
     LinkedTool,
+    /// A generated body's (docs/decisions/0078-generators-parts-made-from-a-source.md): a
+    /// blank's look, its edges dashed — it follows its source, as a linked body does.
+    LinkedBlank,
     /// A tool that failed to cut.
     FailedTool,
     /// One of its intersections (∩ bodies, docs/decisions/0045-intersection-a-third-sign.md).
@@ -262,6 +265,17 @@ impl Editor {
     /// The grey box drawn around the body open (its profile edited), else the part open, else
     /// the module being edited (`None` at the model's level).
     pub(super) fn context_bounds(&self) -> Option<OrientedBox> {
+        // The generator open: its source's, standing in the stead of the part made
+        // (docs/decisions/0078).
+        if let Some(e) = &self.generator_edit {
+            let chain: Vec<Id> = e.source.occurrences.iter().copied().chain([e.source.entity]).collect();
+            if self.scene.stand_in_at(&chain).is_some() {
+                let u = crate::scene::Under { part: crate::scene::SOURCE_KEY, transform: e.source_world, material: Default::default() };
+                return self.content_box(e.source_world, DAffine3::IDENTITY, &[u], CONTEXT_BOX_OFFSET_PX);
+            }
+            let index = ContextIndex::new(self.document(), &e.source.occurrences)?;
+            return self.content_bounds(&index, e.source.entity, DAffine3::IDENTITY, CONTEXT_BOX_OFFSET_PX);
+        }
         if let Some(b) = self.profile_body().and_then(|id| self.body_bounds(id, CONTEXT_BOX_OFFSET_PX)) {
             return Some(b);
         }
@@ -416,7 +430,8 @@ impl Editor {
         let around_node = self.around_open_node();
         // What a tool previews stretched (docs/tools/stretch.md): each occurrence it changes drawn from its
         // preview mesh, or where it moves (`stretch_swaps`).
-        let swaps = if preview.stretch.is_some() || preview.blend.is_some() { Some(&self.stretch_swaps) } else { None };
+        let swaps =
+            if preview.stretch.is_some() || preview.blend.is_some() || preview.slab.is_some() { Some(&self.stretch_swaps) } else { None };
         let swap = |p: &crate::scene::Placement| swaps.and_then(|s| s.get(&p.entity_path())).copied();
         // An open part showing its machinings is drawn as its recipe instead — but stretched,
         // as its shape.
@@ -457,16 +472,23 @@ impl Editor {
         };
         // Outside the context being edited: faded, or hidden with the rest of the model.
         let hide_rest_of_model = doc.settings().display.hide_rest_of_model;
-        let outside = |p: &crate::scene::Placement| match &open {
-            Some(o) => p.entity_path() != *o,
-            None => !p.path.starts_with(&self.context),
+        let opened_source = self.generator_edit.as_ref().map(|e| e.source.clone());
+        let outside = |p: &crate::scene::Placement| match (&opened_source, &open) {
+            // The generator open: all but its source (docs/decisions/0078).
+            (Some(s), _) => p.entity_path() != *s,
+            (None, Some(o)) => p.entity_path() != *o,
+            (None, None) => !p.path.starts_with(&self.context),
         };
         // Hidden by the user: not drawn, or faded and see-through with the hidden shown
         // (docs/tools/interaction.md#hiding).
         let show_hidden = doc.settings().display.show_hidden;
+        // A tool may show some hidden and hide some shown (a generator edited, its source).
+        let shown_now = |p: &crate::scene::Placement| !preview.shows.is_empty() && preview.shows.contains(&p.entity_path());
+        let hidden_now = |p: &crate::scene::Placement| !p.stand_in && !preview.hides.is_empty() && preview.hides.contains(&p.entity_path());
         let hidden = |p: &&crate::scene::Placement| {
             (hide_rest_of_model && outside(p))
-                || (p.hidden && !show_hidden)
+                || (p.hidden && !show_hidden && !shown_now(p))
+                || hidden_now(p)
                 || (hide_original && p.path.starts_with(&self.context) && p.path.get(depth).is_some_and(|id| selected.contains(id)))
                 || (hide_original && under_any(&drawing.deep, &p.path, depth))
                 || (recipe.is_some() && open.as_ref().is_some_and(|o| p.entity_path() == *o))
@@ -501,12 +523,13 @@ impl Editor {
         for (def, places) in self.scene.placements() {
             let mut ps = Vec::with_capacity(places.len());
             for p in places.iter().filter(|p| !hidden(p)) {
+                let veiled = p.hidden && !shown_now(p);
                 let vp = ViewPlacement {
                     transform: p.transform,
-                    faded: outside(p) || p.hidden,
+                    faded: outside(p) || veiled,
                     material: p.material,
                     look: Look::Shape,
-                    ghost: self.xray() || p.hidden,
+                    ghost: self.xray() || veiled,
                     faint_edges: false,
                 };
                 if erased(p) && preview.erasing_shows {
@@ -558,7 +581,7 @@ impl Editor {
                     transform: t * placement,
                     faded: faded(b.body),
                     material,
-                    look: Look::Blank,
+                    look: if b.linked { Look::LinkedBlank } else { Look::Blank },
                     ghost: true,
                     faint_edges: erasing.contains(&b.body),
                 };

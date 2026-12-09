@@ -69,6 +69,19 @@ pub enum Task {
         previous: Option<u32>,
         clearance: crate::Clearance,
     },
+    /// What of `inputs[solid]` lies between `lower` and `upper` along the Z of `frame` (its axes
+    /// in the solid's), the solid's extent read here
+    /// (docs/decisions/0078-generators-parts-made-from-a-source.md).
+    Slab {
+        solid: u32,
+        frame: DAffine3,
+        lower: crate::Bound,
+        upper: crate::Bound,
+        /// The solid's faces named: the slab's face map given with it, an [`Output::Recipe`]
+        /// (its faces as [`Solid::slab_named`] names them).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        names: Option<crate::SlabNames>,
+    },
     /// Do `inputs[source]`, placed by `placed`, and `inputs[receiver]` share material?
     Contact { source: u32, receiver: u32, placed: DAffine3 },
     /// A body node (docs/decisions/0042-body-nodes-operators.md): its `children` computed from

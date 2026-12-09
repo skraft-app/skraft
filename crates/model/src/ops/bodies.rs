@@ -767,6 +767,12 @@ pub(super) fn tree(
                     leaves.push(d.solid.clone());
                     TreeNode::Earlier { solid: (leaves.len() - 1) as u32 }
                 }
+                // A leaf this operation names before (a generated body made again,
+                // docs/decisions/0078): by the names its task gives.
+                None if later(&d.solid) => {
+                    leaves.push(d.solid.clone());
+                    TreeNode::Earlier { solid: (leaves.len() - 1) as u32 }
+                }
                 Some(g) => TreeNode::Group { children: tree(defs, &g.children, leaves, later)?, op: g.op.clone() },
                 None => {
                     leaves.push(d.solid.clone());

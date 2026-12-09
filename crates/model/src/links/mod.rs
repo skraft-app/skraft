@@ -316,6 +316,18 @@ impl Document {
     /// their shape or place applies to. Refused when it leaves none of them.
     pub(crate) fn editable(&self, part: Id, bodies: Vec<Id>) -> Result<Vec<Id>> {
         let p = self.part(part)?;
+        let kept: Vec<Id> = bodies.iter().copied().filter(|id| p.body(*id).is_none_or(|b| !p.def_of(b).source.follows())).collect();
+        if kept.is_empty() && !bodies.is_empty() {
+            let generated = bodies.iter().any(|id| p.body(*id).is_some_and(|b| p.def_of(b).source == BodySource::Generated));
+            return Err(Error::Invalid(if generated { Refusal::GeneratedBody } else { Refusal::LinkedBody }));
+        }
+        Ok(kept)
+    }
+
+    /// [`Document::editable`] for a node over bodies (a round, a chamfer, a draft): a generated
+    /// body is taken, its generator naming its faces; a linked one is not.
+    pub(crate) fn editable_by_nodes(&self, part: Id, bodies: Vec<Id>) -> Result<Vec<Id>> {
+        let p = self.part(part)?;
         let kept: Vec<Id> =
             bodies.iter().copied().filter(|id| p.body(*id).is_none_or(|b| p.def_of(b).source != BodySource::Linked)).collect();
         if kept.is_empty() && !bodies.is_empty() {

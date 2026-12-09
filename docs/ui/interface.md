@@ -82,9 +82,12 @@ On a phone's screen the window takes the compact arrangement instead: [Touch scr
   part's name, its material then its finish, a swatch each (`materials::paint_material`,
   as the « Matières » card and the material fields draw it), then, when faces carry a covering
   or a finish of their own, a swatch cut across (the most used of them in its lower half,
-  all named in its tooltip). Left of an occurrence's eye, its marks: the chain of a part
-  shaping others, then a component's source when not « Fabriqué » (`icons::BOUGHT`, a tag;
-  `icons::EXISTING`, a wall; its tooltip naming it, [Parts list](parts-list.md#rows)). The tree follows
+  all named in its tooltip). Left of an occurrence's eye, a short line, then its marks in the
+  info ink (`info_mark`, the parts list's blue: what is told apart from what is clicked): the
+  chain of a part shaping others, the mark of its generator's tool on a part one made (its tip
+  naming the source, [ADR 0078](../decisions/0078-generators-parts-made-from-a-source.md)), then
+  a component's source when not « Fabriqué » (`icons::BOUGHT`, a tag; `icons::EXISTING`, a
+  wall; its tooltip naming it, [Parts list](parts-list.md#rows)). The tree follows
   the path being edited down to its end: a part's bodies under it (a single one too), a composition's
   under it, and under a body with a profile (an extrusion, a revolution) its « Profil »
   (`icons::PROFILE`, a square with a handle at each corner), a click editing it (`Action::EditProfile`, `Editor::edit_body_profile`:
@@ -258,14 +261,15 @@ kit lacks (a size, a lit state, a look) is added to its widget.
 
 In `apps/skraft/src/kit/widgets.rs`:
 
-- **`IconButton`**, the one icon button: a size, an icon and a `Look`. `Plain` has no frame (a
-  navigator row's), `Framed` egui's frame (the entity info's; lit, a segment chosen's frame and its icon in the accent: the navigator's by name), `Veil` a veil of its ink when
+- **`IconButton`**, the one icon button: a size, an icon and a `Look`. `Plain` has no frame at
+  rest (a navigator row's): a veil of its ink when hovered or pressed, disabled its icon dimmed
+  but its tip still shown (a linked body's sign, which says why), `Framed` egui's frame (the entity info's; lit, a segment chosen's frame and its icon in the accent: the navigator's by name), `Veil` a veil of its ink when
   hovered or pressed (the title bar, the tabs; `show_at` for a strip laid out by hand), `Bar` the
   floating bars' (the view bar, the quick tools): it senses drags even when it cannot run, so it
   is dimmed rather than disabled. `untabbed`: Tab passes it by (a list's « − » and « + », a
   picture's badges). `natural` keeps an icon's own colours (the app's mark in the
-  compact title bar); `inert`, a `Plain` one only tells, neither clicked nor dimmed (a linked
-  body's sign). `Mini { hot }`, a table row's mini-tool, OpenCutList's: no frame, its icon
+  compact title bar); `inert`, a `Plain` one only tells, neither clicked, veiled nor dimmed (a
+  size list's « ? »). `Mini { hot }`, a table row's mini-tool, OpenCutList's: no frame, its icon
   fainter than the faint text, the strong text's when hovered or while its row is (`hot`: the
   tool a click on the row runs; the parts list's).
 - **`TextButton`**, the one text button: egui's framed button, an icon before its label when it
@@ -399,8 +403,12 @@ option whose value the kernel refuses: a draft too steep, a round too large, why
 - **`keypad`**, the numeric keypad the measurements box opens under a finger
   ([Touch screens](touch.md#the-keypad)).
 - **`linked_mark`**, the chain at both ends of a link: a part shaping others, a body shaped by
-  one ([Links](../model/bodies.md#links)): in the navigator, left of a part's eye, in its ink;
+  one ([Links](../model/bodies.md#links)), as high as the text, in an ink given;
   **`linked_badge`**, the same chain small on the corner of a linked body's sign.
+- **`info_mark`**, a mark that only tells what a row is, in the info ink (`info_ink`,
+  OpenCutList's blue info icons), its tip under the pointer: a mirrored row of the parts list,
+  a navigator row's chain, generator, bought or existing source; **`info_separator`**, the short
+  line between a row's marks and its buttons, only when it has some.
 - **`badge`**, an icon on a disc cutting what is under it, the one badge: `linked_badge`; over a
   picture (`picture_badge`, `badge_button`: a disc of the panel's colour in a corner), a locked
   colour's padlock, a texture's ✕ and ↻.

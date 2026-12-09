@@ -329,7 +329,8 @@ const MINI_FAINT: f32 = 0.55;
 /// How an [`IconButton`] shows itself.
 #[derive(Clone, Copy)]
 pub(crate) enum Look {
-    /// No frame at all (a navigator row's).
+    /// No frame at rest (a navigator row's): a [`veil`] of its ink when hovered or pressed;
+    /// disabled, its icon dimmed, its tip still shown.
     Plain,
     /// A table row's mini-tool: no frame, its icon fainter than the text, darker hovered — or
     /// while its row is (`hot`: the tool a click on the row runs), as OpenCutList's.
@@ -417,13 +418,8 @@ impl IconButton {
 
     /// Laid out in `ui`.
     pub(crate) fn show(self, ui: &mut egui::Ui) -> egui::Response {
-        let enabled = self.enabled;
         match self.look {
-            Look::Plain => {
-                let inert = self.inert;
-                let button = self.button(ui).frame(false);
-                if inert { ui.add(button.sense(egui::Sense::hover())) } else { ui.add_enabled(enabled, button) }
-            }
+            Look::Plain => self.plain(ui),
             Look::Mini { hot } => self.mini(ui, hot),
             Look::Framed => self.framed(ui),
             Look::Veil => self.veiled(ui),
@@ -444,11 +440,25 @@ impl IconButton {
         response
     }
 
-    /// As an egui button, its margins kept.
-    fn button(self, ui: &egui::Ui) -> egui::Button<'static> {
-        let ink = self.ink.unwrap_or_else(|| ui.visuals().text_color());
-        let image = egui::Image::new(self.icon).fit_to_exact_size(egui::Vec2::splat(self.glyph)).tint(ink);
-        egui::Button::image(image).min_size(egui::Vec2::splat(self.side))
+    /// A [`Look::Plain`]: its icon alone, as large as egui's button around it (its margins
+    /// kept); a [`veil`] of its ink when hovered or pressed; disabled, dimmed but still sensing
+    /// the pointer, so that its tip says why; inert, neither.
+    fn plain(self, ui: &mut egui::Ui) -> egui::Response {
+        let pad = ui.spacing().button_padding;
+        let size = egui::vec2(self.side.max(self.glyph + 2.0 * pad.x), self.side.max(self.glyph + 2.0 * pad.y));
+        let live = self.enabled && !self.inert;
+        let (rect, response) = ui.allocate_exact_size(size, if live { self.sense() } else { egui::Sense::hover() });
+        let enabled = self.enabled;
+        response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, ""));
+        let mut ink = self.ink.unwrap_or_else(|| ui.visuals().text_color());
+        if live && let Some(fill) = veil_of(ink, &response) {
+            ui.painter().rect_filled(rect, VEIL_RADIUS, fill);
+        }
+        if !self.enabled {
+            ink = ink.gamma_multiply(0.35);
+        }
+        egui::Image::new(self.icon).tint(ink).paint_at(ui, egui::Rect::from_center_size(rect.center(), egui::Vec2::splat(self.glyph)));
+        response
     }
 
     /// A [`Look::Mini`]: its icon alone, in the faint text's colour, the strong text's when it

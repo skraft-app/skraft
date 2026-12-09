@@ -18,9 +18,10 @@ use crate::kit::widgets::{
     FormValue, IconButton, Keycaps, LabelButton, Look, MenuEntry, MenuFace, ModalBox, PinEvent, PinItem, PinMenu, PinTexts, PresetMenu,
     RENAMING, Segment, SizeEvent, SizeRow, SizeTexts, StdKey, TabStrip, TabsAlign, TabsGround, TextButton, Tick, TreeLine, badge,
     badge_button, band_block, bar_menu, card_slide, card_title, choice_bar, choice_field, choice_item, command_item, confirm_buttons,
-    count_badge, cut_label, drop_up, form, form_columns, framed_field, key_toggle, keycaps, keypad, linked_badge, linked_mark, live_area,
-    live_field, live_link, option_button, picture_badge, pin_list, pin_menu, rename_field, segmented, segmented_sized, size_input,
-    size_list, start_rename, std_attributes, tick, tile_outline, tree_line, tree_row, unpin_menu, warning, warning_box,
+    count_badge, cut_label, drop_up, form, form_columns, framed_field, info_mark, info_separator, key_toggle, keycaps, keypad,
+    linked_badge, linked_mark, live_area, live_field, live_link, option_button, picture_badge, pin_list, pin_menu, rename_field, segmented,
+    segmented_sized, size_input, size_list, start_rename, std_attributes, tick, tile_outline, tree_line, tree_row, unpin_menu, warning,
+    warning_box,
 };
 use crate::kit::{icons, overlay, search};
 
@@ -930,7 +931,7 @@ fn fold_key(k: usize) -> egui::Id {
 }
 
 fn rows(ui: &mut egui::Ui, g: &mut KitGallery) {
-    entry(ui, "tree_line · start_rename · rename_field · linked_mark", |ui| {
+    entry(ui, "tree_line · start_rename · rename_field · info_mark", |ui| {
         block(ui, 4, |ui| {
             // A module, its part, the part's two bodies (the band), the second hidden.
             let lines = [(0, true, icons::BODY_COMPOSITION), (1, true, icons::PART), (2, false, icons::SOLID), (2, false, icons::SOLID)];
@@ -967,7 +968,8 @@ fn rows(ui: &mut egui::Ui, g: &mut KitGallery) {
                             IconButton::new(if hidden { icons::EYE_OFF } else { icons::EYE }, 18.0, 14.0).ink(ink).show(ui);
                         }
                         if k == 1 {
-                            ui.add(linked_mark(ui, ink));
+                            info_separator(ui);
+                            info_mark(ui, icons::LINKED, t!("gallery.sample.tip"));
                         }
                     },
                     |ui| {
@@ -1081,10 +1083,19 @@ fn rows(ui: &mut egui::Ui, g: &mut KitGallery) {
 }
 
 fn marks(ui: &mut egui::Ui, doc: Option<&Document>) {
-    entry(ui, "warning · linked_mark · linked_badge · badge", |ui| {
+    entry(ui, "warning · linked_mark · info_mark · info_separator · linked_badge · badge", |ui| {
         row(ui, |ui| {
             specimen(ui, 1, "warning", |ui| ui.add(warning(ui)));
             specimen(ui, 1, "linked_mark", |ui| ui.add(linked_mark(ui, ui.visuals().text_color())));
+            specimen(ui, 1, "info_mark", |ui| info_mark(ui, icons::LINKED, t!("gallery.sample.tip")));
+            specimen(ui, 1, "info_separator", |ui| {
+                ui.horizontal(|ui| {
+                    info_mark(ui, icons::BOUGHT, t!("gallery.sample.tip"));
+                    info_separator(ui);
+                    IconButton::new(icons::EYE, 0.0, 14.0).show(ui);
+                })
+                .response
+            });
             specimen(ui, 1, "linked_badge", |ui| {
                 let rect = space(ui, egui::Vec2::splat(18.0));
                 let ink = ui.visuals().text_color();

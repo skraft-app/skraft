@@ -1336,6 +1336,10 @@ panel:
     link_inside_module: "Une pièce de ce module a un lien à revoir"
     link_overlap: "Chevauche %{parts} dans %{receivers}"
     linked: "Usinage lié à %{source} : il suit sa forme et sa place. Pour le changer, modifiez %{source} ou rompez le lien (clic droit)"
+    # A part a generator made (decision 0078).
+    generated: "Tranche de « %{source} » : elle suit sa source. Modifiez la source, ou détachez la pièce (clic droit)"
+    # Its source's name automatic: not said (the part it was is gone).
+    generated_unnamed: "Tranche : elle suit sa source. Modifiez la source, ou détachez la pièce (clic droit)"
     imprints_in: "Empreint sa forme dans : %{parts}"
     faces_tip: "Faces : %{names}"
     # Under a body with a profile (an extrusion, a revolution): its profile, a click editing it.
@@ -1462,6 +1466,10 @@ node_menu:
   edit_round: "Modifier l'arrondi"
   edit_chamfer: "Modifier le chanfrein"
   edit_draft: "Modifier la dépouille"
+  edit_slice: "Modifier le tranchage"
+  edit_source: "Éditer la source %{name}"
+  # Its source's name automatic: not said (the part it was is gone).
+  edit_source_unnamed: "Éditer la source"
   open: "Éditer le corps %{name}"
 naming:
   title_part: "Nom de la pièce"
@@ -1472,6 +1480,11 @@ naming:
   cancel: "Annuler"
   empty: "le nom est vide"
   gone: "il n'existe plus"
+
+# Generators: parts made from a source part (decision 0078).
+generator:
+  # The module « Trancher » makes, numbered (« Tranchage#1 »).
+  slice_name: "Tranchage"
 
 # The status bar: the measurements box and the editor's messages.
 status:
@@ -2005,6 +2018,52 @@ tool:
       active_tip: "Retourner le long des axes du modèle"
       context_tip: "Retourner le long des axes du module contenant la sélection (ceux de la pièce ouverte pour ses corps)"
       entity_tip: "Retourner chaque exemplaire le long de ses propres axes, sur place"
+  slice:
+    name: "Trancher"
+    hint:
+      pick: "Cliquer une pièce ou un module à trancher · Maj : sélection multiple · Glisser : rectangle (→ contenu, ← touché)"
+      reference: "Cliquer la face de référence, n'importe où dans le modèle · ←↑→ : trancher perpendiculairement à un axe depuis l'extrémité de la sélection"
+      point: "Cliquer pour placer le point %{index} sur 3 du plan de référence, n'importe où dans le modèle · ←↑→ : bloquer sur un axe"
+      points_done: "Cliquer pour valider le plan de référence, ou Échap pour retirer le dernier point"
+      slice: "Cliquer pour trancher les pièces, ou taper une distance · 5x : 5 plans, /5 : 5 morceaux, 600; : espacements · Maj + / − : un plan de plus ou de moins · ←↑→ : changer d'axe, ↓ : revenir au plan choisi · %{alt_key} : cette pièce ou toutes"
+      cut: "Cliquer pour placer le plan de coupe, ou taper une distance · Maj : reprendre la dernière mesure · ←↑→ : changer d'axe, ↓ : revenir au plan choisi · %{alt_key} : cette pièce ou toutes"
+      side: "Cliquer du côté de la partie à conserver"
+      # The generator open (decision 0078), at rest.
+      rest: "Cliquer le plan pour le déplacer, ou une face de la pièce pour une autre référence · taper une distance, 5x, /5 ou des espacements · Maj + / − : un plan de plus ou de moins · ←↑→ : depuis le bout le long d'un axe · cliquer hors de la pièce ou Échap pour sortir"
+      distribute: "Cliquer pour trancher les pièces en %{count} morceaux, ou taper des espacements · Maj + / − : un plan de plus ou de moins"
+    step:
+      pick: "Sélectionner les pièces à trancher"
+      reference: "Choisir le plan de référence"
+      point: "Placer le point %{index} sur 3 du plan de référence"
+      points_validate: "Valider le plan de référence"
+      slice: "Placer le plan de coupe"
+      side: "Choisir le côté à conserver"
+    vcb:
+      distance: "Distance"
+      spacings: "Espacements"
+    say:
+      nothing: "Le plan ne traverse aucune pièce"
+      overflow: "Impossible de répartir %{count} morceaux sur la sélection"
+      divisor: "Le diviseur %{value} est invalide"
+      bad_point: "Ce point ne forme pas de plan avec les précédents"
+      no_face: "Aucune face sous le curseur"
+    option:
+      mode: "Mode"
+      mode_tip: "Garder toutes les parties, ou une seule"
+      slice: "Trancher"
+      slice_tip: "Trancher les pièces et conserver toutes les parties"
+      cut: "Couper"
+      cut_tip: "Couper les pièces et ne conserver qu'une partie"
+      reference: "Référence"
+      reference_tip: "Comment poser le plan de référence"
+      face: "Face"
+      face_tip: "Plan de référence pris sur une face"
+      points: "3 points"
+      points_tip: "Plan de référence passant par 3 points"
+      axes_tip: "Les axes que les flèches choisissent"
+      scope_tip: "Ce que le tranchage modifie (%{alt_key} : basculer)"
+      this_tip: "Seulement l'exemplaire tranché : les autres gardent la pièce entière"
+      all_tip: "Tous les exemplaires de la pièce sont tranchés"
   copy_line:
     name: "Copier en ligne"
     hint:
@@ -2117,6 +2176,10 @@ operation:
   unlink: "Rompre le lien"
   remove_linked: "Retirer les usinages"
   set_clearance: "Régler l'empreinte"
+  # Generators (decision 0078).
+  slice: "Trancher"
+  detach: "Détacher"
+  set_slice: "Modifier le tranchage"
   # Bodies grouped into a composition, a composition ungrouped (docs/model/bodies.md#body-groups).
   group: "$t(common.group)"
   ungroup: "$t(common.ungroup)"
@@ -2219,6 +2282,8 @@ default_name:
   chamfer: "Chanfrein"
   # A body node drafting faces of its children (docs/tools/draft.md).
   draft: "Dépouille"
+  # What a generator made of its source, in a part made (decision 0078): its source there.
+  source: "Source"
   material: "Matériau %{number}"
   covering: "Revêtement %{number}"
   finish: "Finition %{number}"
@@ -2334,6 +2399,10 @@ error:
     link_conflict: "ses liens demandent deux positions différentes pour un même usinage"
     nothing_to_imprint: "la source ne partage de matière avec aucune de ces pièces"
     bad_clearance: "réglage de jeu invalide"
+    # Generators (decision 0078).
+    generated_body: "pièce produite : elle suit sa source. Modifiez la source, ou détachez la pièce"
+    bad_generator: "générateur impossible : ses réglages ne vont pas, ou la pièce est déjà une source"
+    not_generated: "cette pièce n'a pas été produite par un générateur"
     not_at_path: "seule une opération sur des exemplaires s'applique en profondeur"
     turned_across: "un corps tourné ne s'étire que le long de son axe, sans couper un arc de son profil"
     bad_guide: "guide sans direction ou sans rayon"
@@ -2386,6 +2455,7 @@ error:
     bad_guide: "guide %{id} invalide"
     bad_behavior: "composant %{id} : plans de coupe ou axes bloqués invalides"
     bad_link: "lien %{id} invalide"
+    bad_generator: "générateur %{id} invalide"
     misfiled: "composant %{id} rangé sous %{key}"
     shape_out_of_step: "pièce %{id} : forme sans rapport avec ses corps"
     duplicate_occurrence: "exemplaire %{occurrence} en double dans %{module}"

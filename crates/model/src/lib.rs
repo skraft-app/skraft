@@ -12,6 +12,7 @@ mod document;
 pub mod drawing;
 pub mod expr;
 mod fast_hash;
+mod generators;
 mod history;
 mod io;
 mod links;
@@ -42,6 +43,7 @@ pub use drawing::{
     text_fields,
 };
 pub use fast_hash::{FastBuild, FastHasher, FastMap, FastSet};
+pub use generators::{Generator, GeneratorKind, GeneratorOutput, Slice, frame_across, slab_names};
 pub use history::History;
 pub use io::assets::{Asset, ImageKind};
 pub use io::export::{ExportFormat, ExportPlan};
@@ -51,7 +53,9 @@ pub use io::step::StepReport;
 pub use links::imprints::{ImprintPair, ImprintPlan, ImprintProbe, ImprintRecipe};
 pub use links::overlaps::{LinkOverlap, LinkOverlaps, OverlapMemo, OverlapProbe};
 pub use links::{Followed, Link, LinkMap, LinkSource, LinkState, LinkStatus};
-pub use ops::{Applied, BodiesTo, Boolean, MAX_ARRAY, NodeRaw, Operation, Outcome, Prepared, RawAsk, Scope, Warning};
+pub use ops::{
+    Applied, BodiesTo, Boolean, MAX_ARRAY, NodeRaw, Operation, Outcome, Prepared, RawAsk, Scope, SlabOf, Warning, remember_slab,
+};
 pub use paint::{Coat, compose};
 pub use profile::BodyProfile;
 pub use props::{EntityKind, PropDef, PropTarget, Props, Value, ValueKind};
@@ -187,6 +191,15 @@ pub enum Refusal {
     BadLink,
     /// A linked body edited: it follows its source.
     LinkedBody,
+    /// A generated body edited, or its part stretched: it follows its generator's source
+    /// (docs/decisions/0078-generators-parts-made-from-a-source.md).
+    GeneratedBody,
+    /// A generator's parameters not well formed (« Trancher » with no plane, a plane not finite,
+    /// every slab dropped), of another kind than the generator changed, or on a part already a
+    /// generator's source.
+    BadGenerator,
+    /// « Détacher » a part no generator made.
+    NotGenerated,
     /// A source's links ask one linked body for two places.
     LinkConflict,
     /// « Empreindre » with no body reaching into another part.
@@ -235,6 +248,10 @@ pub enum FileError {
     BadBehavior(Id),
     /// A link with an id taken or past the counter, a path empty, or a seat not rigid.
     BadLink(Id),
+    /// A generator with an id taken or past the counter, its source or a part it made not a
+    /// part, a generated body not there, or its slice malformed
+    /// (docs/decisions/0078-generators-parts-made-from-a-source.md).
+    BadGenerator(Id),
     /// A property, or its definition, not well formed, or a value not as its definition says
     /// (its key).
     BadProp(String),
@@ -327,6 +344,9 @@ impl std::fmt::Display for Refusal {
             Refusal::IntersectsRegrouped => t!("error.model.intersects_regrouped"),
             Refusal::BadLink => t!("error.model.bad_link"),
             Refusal::LinkedBody => t!("error.model.linked_body"),
+            Refusal::GeneratedBody => t!("error.model.generated_body"),
+            Refusal::BadGenerator => t!("error.model.bad_generator"),
+            Refusal::NotGenerated => t!("error.model.not_generated"),
             Refusal::LinkConflict => t!("error.model.link_conflict"),
             Refusal::NothingToImprint => t!("error.model.nothing_to_imprint"),
             Refusal::BadClearance => t!("error.model.bad_clearance"),
@@ -373,6 +393,7 @@ impl std::fmt::Display for FileError {
             FileError::UnknownMaterial(id) => t!("error.file.unknown_material", id = id),
             FileError::BadBehavior(id) => t!("error.file.bad_behavior", id = id),
             FileError::BadLink(id) => t!("error.file.bad_link", id = id),
+            FileError::BadGenerator(id) => t!("error.file.bad_generator", id = id),
             FileError::BadProp(key) => t!("error.file.bad_prop", key = key),
             FileError::BadTexture(id) => t!("error.file.bad_texture", id = id),
             FileError::BadDrawing(id) => t!("error.file.bad_drawing", id = id),

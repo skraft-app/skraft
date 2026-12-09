@@ -1,0 +1,138 @@
+---
+status: built (one kind, « Trancher »)
+code: [crates/model/src/generators.rs, crates/kernel/src/slab.rs, crates/model/src/ops/solver.rs, crates/tools/src/editor/node_menu.rs, crates/tools/src/scene.rs]
+---
+
+# Generators
+
+A **generator** makes several parts from one shape, and keeps what it made them from and how:
+its **source** and its **parameters**. Changing either remakes the parts, which keep what is
+their own (machinings, rounds, names). « Trancher » is the first kind
+([Slice](../tools/slice.md)); the frame is the generators', any kind of them, a kind bringing
+only its parameters, the keys of the parts it makes, how it computes one, its tool and its
+texts. Why, and what it must carry next (OpenCutList's « Panneauter », SmartBuild, SmartJoin):
+[0078](../decisions/0078-generators-parts-made-from-a-source.md).
+
+## The model
+
+```
+Module    { occurrences, links, generators: Vec<Generator> }
+Generator { id, name, named, source: Arc<Part>, kind: GeneratorKind, outputs: Vec<GeneratorOutput> }
+  kind = Slice { frame, cuts: Vec<Bound>, dropped: Vec<u32> }
+GeneratorOutput { key, part, def }
+```
+
+- **The source is the generator's own**: the content of the part it was made from — its body
+  definitions and bodies, the whole tree with its machinings and nodes —, no part of the model.
+  It is in no parts list, cutting diagram or export, has no occurrence to hide or purge: it lives
+  and goes with its generator. `name` and `named` are the part's it consumed.
+- **Each output is an ordinary part** whose root holds a positive **generated body**
+  (`BodySource::Generated`, its definition `def`): its solid the cache of what the generator
+  computes for its `key`. Above it, the part keeps a tree of its own; the generated body is its
+  past, the generator that body's.
+- **Keys are stable**: Slice's are the ranks of its slabs in its cuts, not their positions. A
+  slab `dropped` has no output (the « cut » mode, one side kept).
+- **Chained**: an output's `part` may be another generator's id — the part made was consumed by
+  that generator and now lies in its source (a top sliced, a slat sliced again).
+
+`GeneratorKind` (`keys`, `check`, `module_name`, `solid`) is all a kind adds; the rest is shared.
+
+## Making and changing them
+
+- **`Operation::Generate { targets: Vec<(EntityPath, GeneratorKind)>, scope }`** makes a
+  generator on each part a path leads to. The part is **consumed**: its content becomes the
+  source, and a module **named after the kind**, automatic and numbered (« Tranchage#1 »), takes
+  its place — that occurrence (`Scope::This`) or all of them (`Scope::All`) —, holding the parts
+  made, numbered after the source (« Plateau#1 », « Plateau#2 », automatic when its name is).
+  The part goes when no occurrence is left. The parts made take its material, finish and
+  properties.
+- **`Operation::SetGenerator { module, generator, kind }`** changes one, of its own kind: an
+  output whose key stays keeps its part (its machinings, rounds, name), a new key makes a part
+  placed as the others are, a key gone takes its part out.
+- **`Operation::Detach`** (« Détacher », the part made's right-click menu): the generated body
+  becomes a plain body, its link gone — OpenCutList's one-shot result.
+- **A module made unique** copies its generators (`copy_generators`: fresh ids, the parts made
+  copied, its occurrences pointed at them); a file read checks them (outputs made or chained,
+  the source sound, keys within the kind: `FileError::BadGenerator`).
+
+## Recomputing
+
+`Document::update_generators`, in the operation's job (one step of undo): the generators whose
+source changed, in dependency order (an output that is another generator's source before it),
+each output's solid computed (`GeneratorKind::solid`) and given to its generated body
+(`renew`), which recomputes the compositions and nodes holding it, innermost first.
+
+- **Slice's slab** is a kernel task (`Task::Slab`, `crates/kernel/src/slab.rs`): what of the
+  source lies between two bounds along its frame's Z, each `Bound::Open`, `At(z)` or
+  `Extent { fraction, offset }` — a share of the source's extent the kernel reads itself, so a
+  spreading over one part follows it when stretched.
+- **The faces are named**: the slab is a named recipe, the source's faces keeping their names
+  under `SLAB_SOURCE`, its two cuts the caps of a box under `SLAB_CUT`. The generated body keeps
+  that face map (`kept_faces`), so a round, a chamfer or a draft over it finds its edges again
+  when the source changes. The source's faces are always named as a part of several bodies
+  names them, under each body's id (`SlabNames`): `Leaf` for one leaf, named by the kernel on
+  the solid itself; `Earlier` for a source computed in the same job, named by the map its
+  recipe gives; else `Given`. Whether a slab is named never hangs on a solid's content, which
+  differs between an operation's two passes ([The kernel](kernel.md)).
+- **What was previewed is taken as it is**: a slab the tool previewed is remembered
+  (`remember_slab`, keyed by the source, the frame, the bounds and the names) and reused by the
+  operation; not while an operation is pending.
+
+## The parts made
+
+- **Their generated body follows**: drawn with its edges dashed, as a linked body; never moved,
+  stretched, its sign changed, deleted (`Refusal::GeneratedBody`) nor taken out of its part.
+  The modifiers — rounds, chamfers, drafts — take it as any body (`editable_by_nodes`), on the
+  names its generator gives its faces.
+- **Its name**: the source's when the user gave it (« Plateau »), else « Source#1 », automatic,
+  its nature's (`Nature::Source`): an automatic name is the part consumed's, gone from the
+  model ([Automatic names](bodies.md#automatic-names)).
+- **Stretched, they stretch their source**: a stretch reaching parts made leaves them where they
+  are (`make_occurrences` passes them by) and stretches each generator's source once, by the
+  stretch the first of its parts reached sees (`parts_made_reached`, `stretch_sources`); the
+  parts follow, as the generator's planes decide.
+
+## Reaching the source
+
+An operation on bodies reaches the source through a part made: the path enters the part made,
+then its generated body, as it enters a composition (`EntityPath::composition`).
+`Document::source_through` walks that chain — under nodes too — to the generated body, and
+`apply_in_source` applies the operation to the source standing as a part of its own, then gives
+it back and remakes the parts; `resolve_container` gives the source at the part made's place.
+« Éditer la source » opens it so: every tool of bodies works there (a machining, a stretch, its
+profile, rounds), the selection kept on the source's bodies.
+
+## In the editor
+
+- **The menu**: a double-click on a part made opens it as any part; in it, a double-click on
+  its generated body opens a menu as a body node's (`NodeMenu::generated`): « Modifier le
+  tranchage » (its kind's words) and « Éditer la source <its name> » — the name said only when
+  the user gave it.
+- **The generator open** (`GeneratorEdit`, `Editor::edit_generator`): a state of the editor,
+  not of a tool, as a node open. Only its kind's tool works in it, at its last step (Slice: its
+  planes); its source shown, the parts it made hidden, the rest of the model faded, the grey box
+  around the source. Changes are **pending**: a click off the grey box or Enter applies them in
+  one step (`SetGenerator`) and leaves it; Esc, at the tool's first step, or another tool gives
+  them up.
+- **The source stands in the stead of the part made** it was opened on, at the same path
+  (`Scene::stand_in_at`, its solid under `SOURCE_KEY`): drawn, picked and inferred on; that part
+  is left out wherever it is looked up by path (`Scene::replaced`: shown, inferred on, its mesh,
+  its bounds), and the tools' shared box measures the stand-in (`Cx::placed_shape`), whatever
+  the tool.
+- **Left validated**, what its tool shows it will make (`Preview::outcome`: the shapes it
+  previews, what it shows and hides, not its gestures) and the stand-in are held until the
+  kernel has made the parts (`held_generator`): the old parts are never shown meanwhile.
+
+## In the navigator
+
+- **The generator is the past of the parts it made**: the row of a part's generated body is
+  its generator — its kind's tool's icon, its name —, unfolded to the source's tree (its bodies,
+  machinings, nodes). A click on one of the source's bodies opens the source with it selected.
+  The generator has no row of its own: deeper in the tree is earlier in the history.
+- **A part made** has its generator's mark among its info marks, in the info ink
+  ([The navigator](../ui/interface.md#navigator)); its tip names the source when the user named
+  it (« Tranche de « Plateau » : elle suit sa source… »), else not.
+
+Not yet: new keys told rather than made when a source changes; twins sharing a part; what
+becomes of the links imprinting the part consumed or imprinted in it; whether the parts made
+keep following the source's material.

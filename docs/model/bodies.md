@@ -141,9 +141,9 @@ Link     { id, source: path, receiver: path, body, seat: T }
 - **Named after its source** (`Document::settle_link_names`, after each operation and on reading a
   file): renaming the part renames it; a body that lost its source keeps the last name.
 - **Told in the navigator** (`Document::link_map`): the icon of « Empreindre », and a chain on the
-  corner of its sign, which is not clicked, whose tip names the source and says how to change it
-  (no chain once its link is broken); a chain left of the eye of each occurrence imprinting, whose
-  tip names the parts it shapes — per occurrence, not per part: of two copies of a source, the one
+  corner of its sign, which is disabled, whose tip names the source and says how to change it
+  (no chain once its link is broken); a chain left of the eye of each occurrence imprinting, an info
+  mark past a short line, whose tip names the parts it shapes — per occurrence, not per part: of two copies of a source, the one
   whose link was broken or removed shows none. The entity info gives « Lié à » in place of its
   name.
 - **Held by the module** `context`, by occurrence paths relative to it: placing that module
@@ -230,6 +230,15 @@ Link     { id, source: path, receiver: path, body, seat: T }
   that machining.
 - Not yet: a preview of the body while dragging, a clearance on the cheeks of a fully rounded end
   (refused by `offset_faces`).
+
+## Generated bodies
+
+A part a generator made holds a **generated body** (`BodySource::Generated`): what its
+generator computes from its source for that part, a slab of a top sliced. It follows, drawn
+dashed as a linked body, never moved, stretched, deleted nor its sign changed; rounds,
+chamfers and drafts take it, on the faces its generator names; « Détacher » makes it a plain
+body. Its row in the navigator is its generator, unfolded to the source's tree
+([Generators](generators.md)).
 
 ## Plane welding
 
@@ -756,7 +765,10 @@ Decision record: [Automatic names are stored, numbered from #1](../decisions/003
   definition « Extrusion#2 ». Components unique in the document
   ([Components](data-model.md#components-parts-and-modules)), body definitions in their part.
 - **Per nature** (`BodyDef::nature`, `Nature::base`: `default_name.extrusion`, `revolution`,
-  `solid`, `composition`): « Extrusion#1 », « Révolution#1 », « Solide#1 », « Composition#1 » in one part.
+  `solid`, `composition`, the nodes', `source`): « Extrusion#1 », « Révolution#1 », « Solide#1 »,
+  « Composition#1 » in one part; a generated body, whatever its shape, « Source#1 » (unless its
+  source had a name given, which it takes): its generator's source standing in a part made
+  ([ADR 0078](../decisions/0078-generators-parts-made-from-a-source.md)).
 - **Settled after each operation** (`Document::settle_names`, the parts it changed; every part
   of a file read or imported): `Part::settle_names` names anew, from the first number free,
   a definition with no name yet, one whose nature changed (an extrusion stretched askew is a

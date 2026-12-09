@@ -198,6 +198,7 @@ pub const COMMANDS: &[Command] = &[
     c("tool.intersection", || t!("tool.boolean.intersection.name"), M::Solids, None),
     c("tool.stretch", || t!("tool.stretch.name"), M::Solids, Some("S")),
     c("tool.reorient", || t!("tool.reorient.name"), M::Solids, None),
+    c("tool.slice", || t!("tool.slice.name"), M::Solids, None),
     c("tool.round", || t!("tool.round.name"), M::Solids, None),
     c("tool.chamfer", || t!("tool.chamfer.name"), M::Solids, None),
     c("tool.draft", || t!("tool.draft.name"), M::Solids, None),

@@ -27,6 +27,7 @@ mod sample;
 mod section;
 mod select;
 mod shapes;
+mod slice;
 mod stretch;
 
 pub use blend::{BlendPreview, BlendTool, SIZE_OPTION, option_default as blend_option_default};
@@ -48,6 +49,7 @@ pub use sample::SampleTool;
 pub use section::SectionTool;
 pub use select::SelectTool;
 pub use shapes::{CuboidTool, CylinderTool, PrismTool, synced_with};
+pub use slice::SliceTool;
 pub use stretch::StretchTool;
 
 use std::collections::BTreeMap;
@@ -167,6 +169,12 @@ pub enum Command {
     NodeMenu(Id, DVec2),
     /// Closes the open part, else leaves the active context for its parent.
     Exit,
+    /// The generator open validated and left (docs/decisions/0078-generators-parts-made-from-a-source.md):
+    /// its slicing pending applied, Select on, its source hidden again, the parts it made shown.
+    /// With a pixel, a click on nothing there: only off its source's grey box.
+    LeaveGenerator(Option<DVec2>),
+    /// What the generator open makes, pending (applied when it is left validated).
+    PendGenerator(skraft_model::GeneratorKind),
     /// A click on nothing of the active context, at this pixel: off the grey box of the part
     /// open or the module being edited, it leaves it ([`Command::Exit`]); inside, it clears
     /// the selection.
@@ -299,6 +307,13 @@ pub struct Preview {
     /// The round or chamfer to preview: the editor has the kernel compute it
     /// (docs/tools/rounds.md).
     pub blend: Option<BlendPreview>,
+    /// The slabs « Trancher » keeps, drawn in their parts' stead: the editor has the kernel
+    /// compute them (docs/decisions/0078-generators-parts-made-from-a-source.md).
+    pub slab: Option<Vec<SlabPreview>>,
+    /// Occurrences drawn though hidden, and occurrences not drawn, by path: a generator edited
+    /// shows its source, not the parts it made (docs/decisions/0078-generators-parts-made-from-a-source.md).
+    pub shows: Vec<EntityPath>,
+    pub hides: Vec<EntityPath>,
     /// The selected occurrences drawn as any others: the tool shows what it took its own way
     /// (the stretch tool's grips and cutters, whose colours the selection's would blur).
     pub hide_selection: bool,
@@ -323,6 +338,27 @@ pub struct Preview {
     pub capture: Option<CaptureFrame>,
 }
 
+impl Preview {
+    /// What it shows of what its tool will make — the shapes it previews, what it shows in the
+    /// stead of what it hides —, without its gestures (lines, grips, inference, hover, tip): what
+    /// stays drawn while the kernel makes it (a generator left validated,
+    /// docs/decisions/0078-generators-parts-made-from-a-source.md). A tool's new kind of
+    /// preview of its result joins here.
+    pub fn outcome(self) -> Preview {
+        Preview {
+            ghost: self.ghost,
+            copies: self.copies,
+            stretch: self.stretch,
+            blend: self.blend,
+            slab: self.slab,
+            shows: self.shows,
+            hides: self.hides,
+            hide_selection: self.hide_selection,
+            ..Preview::default()
+        }
+    }
+}
+
 /// What of the editing state the view leaves out: the selection's marks and boxes (and the box
 /// of what is open), the guides, the axes and the grid (docs/ui/capture.md).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -330,6 +366,20 @@ pub struct LeftOut {
     pub selection: bool,
     pub guides: bool,
     pub axes: bool,
+}
+
+/// A part « Trancher » cuts, drawn as the slab it keeps: its occurrence (path, its axes to world),
+/// the slab's frame in those axes and its bounds along the frame's Z.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SlabPreview {
+    pub path: EntityPath,
+    /// The generator whose source is cut, by its module and id (a generator open), else the
+    /// part `path` places.
+    pub source: Option<(Id, Id)>,
+    pub world: DAffine3,
+    pub frame: DAffine3,
+    pub lower: skraft_kernel::Bound,
+    pub upper: skraft_kernel::Bound,
 }
 
 /// What the paint tool would paint, and with what (docs/render/look.md).
@@ -588,13 +638,15 @@ pub enum ToolKind {
     Reorient,
     /// Imprints a part in the parts it goes into (docs/decisions/0055-linked-bodies-through-imprints.md).
     Imprint,
+    /// Slices parts into parts that follow them (docs/decisions/0078-generators-parts-made-from-a-source.md).
+    Slice,
     /// Saves an image of a frame of the view (docs/ui/capture.md).
     Capture,
 }
 
 impl ToolKind {
     /// Every tool.
-    pub const ALL: [ToolKind; 27] = [
+    pub const ALL: [ToolKind; 28] = [
         ToolKind::Select,
         ToolKind::Cuboid,
         ToolKind::Cylinder,
@@ -621,6 +673,7 @@ impl ToolKind {
         ToolKind::Draft,
         ToolKind::Reorient,
         ToolKind::Imprint,
+        ToolKind::Slice,
         ToolKind::Capture,
     ];
 
@@ -658,6 +711,7 @@ impl ToolKind {
             ToolKind::Draft => "draft",
             ToolKind::Reorient => "reorient",
             ToolKind::Imprint => "imprint",
+            ToolKind::Slice => "slice",
             ToolKind::Capture => "capture",
         }
     }
@@ -691,6 +745,7 @@ impl ToolKind {
             ToolKind::Draft => t!("tool.draft.name"),
             ToolKind::Reorient => t!("tool.reorient.name"),
             ToolKind::Imprint => t!("tool.imprint.name"),
+            ToolKind::Slice => t!("tool.slice.name"),
             ToolKind::Capture => t!("tool.capture.name"),
         }
     }
@@ -783,6 +838,41 @@ pub struct Cx<'a> {
     ///
     /// [`Editor::set_pilot_points`]: crate::Editor::set_pilot_points
     pub pilot_points: &'a [(DVec2, DVec3)],
+    /// The generator « Trancher » edits (« Modifier le tranchage »), if it was started so.
+    pub generator_edit: Option<&'a GeneratorEdit>,
+}
+
+/// A generator open, edited by its kind's tool (docs/decisions/0078-generators-parts-made-from-a-source.md):
+/// the module holding it, its id, its source's occurrence path and axes to world, what it makes
+/// pending — applied once it is left validated.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GeneratorEdit {
+    pub module: Id,
+    pub generator: Id,
+    pub source: EntityPath,
+    pub source_world: DAffine3,
+    pub kind: skraft_model::GeneratorKind,
+}
+
+/// The tool a generator of kind `kind` is made and edited with (docs/decisions/0078).
+pub fn generator_tool(kind: &skraft_model::GeneratorKind) -> ToolKind {
+    match kind {
+        skraft_model::GeneratorKind::Slice(_) => ToolKind::Slice,
+    }
+}
+
+/// The entry of a part's menu that opens its generator (« Modifier le tranchage »).
+pub fn generator_edit_label(kind: &skraft_model::GeneratorKind) -> String {
+    match kind {
+        skraft_model::GeneratorKind::Slice(_) => t!("node_menu.edit_slice"),
+    }
+}
+
+/// The options of its tool a generator open sets, as it makes its parts (Trancher's mode).
+pub(crate) fn generator_options(kind: &skraft_model::GeneratorKind) -> Vec<(&'static str, OptionValue)> {
+    match kind {
+        skraft_model::GeneratorKind::Slice(s) => slice::options_of(s),
+    }
 }
 
 /// How near on screen, in pixels, a point inferred at a pilot's pixel must be to the world
@@ -805,6 +895,15 @@ impl Cx<'_> {
         let r = self.ray(px);
         let inv = self.axes().inverse();
         Ray { origin: inv.transform_point3(r.origin), dir: inv.transform_vector3(r.dir).normalize(), t_min: r.t_min }
+    }
+
+    /// The shape the occurrence `o` of the module `context` leads to places, when it places a
+    /// part: its own, or what stands in its stead in the scene (a generator open's source,
+    /// [`crate::scene::Scene::stand_in_at`]) — what a tool measures it by.
+    pub fn placed_shape(&self, context: &[Id], o: &skraft_model::Occurrence) -> Option<&std::sync::Arc<skraft_model::kernel::Solid>> {
+        let part = self.doc.part(o.component).ok()?;
+        let chain: Vec<Id> = context.iter().copied().chain([o.id]).collect();
+        Some(self.scene.stand_in_at(&chain).unwrap_or(part.shape()))
     }
 
     /// The open part's occurrence path.
@@ -859,6 +958,14 @@ impl Cx<'_> {
         let id = self.pick_body(px)?;
         let (_, part, _) = self.doc.resolve_container(&self.open_part_path()?).ok()?;
         part.body(id).filter(|b| part.def_of(b).is_composition()).map(|b| b.id)
+    }
+
+    /// The generated body of the open part (or composition) under `px`, while they are shown:
+    /// what Select's double-click opens its generator's menu on (docs/decisions/0078-generators-parts-made-from-a-source.md).
+    pub fn generated_body_at(&self, px: DVec2) -> Option<Id> {
+        let id = self.pick_body(px)?;
+        let (_, part, _) = self.doc.resolve_container(&self.open_part_path()?).ok()?;
+        part.body(id).filter(|b| part.def_of(b).source == skraft_model::BodySource::Generated).map(|b| b.id)
     }
 
     /// Is the body `id` of the open part (or composition) a node (a round, a chamfer, a draft)?
@@ -1417,6 +1524,7 @@ pub enum Cursor {
     Draft,
     Reorient,
     Imprint,
+    Slice,
     Capture,
     /// The shape tools' height (OCL's `STATE_PULL`).
     Pull,
@@ -1869,6 +1977,7 @@ pub fn make(kind: ToolKind) -> Box<dyn Tool> {
         ToolKind::Stretch => Box::new(StretchTool::default()),
         ToolKind::Reorient => Box::new(ReorientTool::default()),
         ToolKind::Imprint => Box::new(imprint::ImprintTool::default()),
+        ToolKind::Slice => Box::new(SliceTool::default()),
         ToolKind::Capture => Box::new(CaptureTool::default()),
         ToolKind::CopyLine => Box::new(CopyLineTool::default()),
         ToolKind::CopyGrid => Box::new(CopyGridTool::default()),

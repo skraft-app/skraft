@@ -170,6 +170,8 @@ pub struct Editor {
     tree: Option<tree::Tree>,
     /// A body node's menu, after Select's double-click on it (docs/model/bodies.md#nodes).
     node_menu: Option<node_menu::NodeMenu>,
+    /// The generator « Trancher » was started on to edit it (« Modifier le tranchage »).
+    pub(super) generator_edit: Option<tools::GeneratorEdit>,
     /// An object's menu, after a right click on it (docs/tools/interaction.md#object-menu).
     object_menu: Option<object_menu::ObjectMenu>,
     /// The tree drop-up was opened since the copy modifier was pressed: the tap its release
@@ -194,6 +196,9 @@ pub struct Editor {
     /// the part its new shape (else it would show as it was for a frame or more): the
     /// stretch, or the selection's ghost (copies left behind: as a copy).
     held: Option<(JobId, Preview)>,
+    /// The generator left validated, while the kernel makes its parts: its source still standing
+    /// in the stead of the part made, with the preview held (docs/decisions/0078).
+    held_generator: Option<(JobId, tools::GeneratorEdit)>,
     /// The occurrences a stretch previewed draws otherwise, by path: the mesh, the transform.
     stretch_swaps: HashMap<EntityPath, (Id, DAffine3)>,
     /// The bodies of the open part a stretch previewed draws otherwise (docs/model/bodies.md): the mesh, the
@@ -208,6 +213,13 @@ pub struct Editor {
     /// the error's colour.
     blend_value_refused: bool,
     blend_shown: bool,
+    /// The slabs « Trancher » previews (docs/decisions/0078-generators-parts-made-from-a-source.md):
+    /// what the kernel was asked, its job while it runs, whether its result is shown.
+    slab_asked: Option<Vec<tools::SlabPreview>>,
+    pub(crate) slab_job: Option<JobId>,
+    slab_shown: bool,
+    /// The slabs computed for the gesture under way, with their meshes: shown again at once.
+    slab_known: Vec<(tools::SlabPreview, crate::scene::PartMesh)>,
     /// A draft refused as too steep (docs/tools/draft.md): the job seeking its steepest angle —
     /// of the preview, to say in the status bar; of an operation failed, to say in its toast
     /// (its title, and the detail it said first).
@@ -368,6 +380,7 @@ impl Editor {
             deep_guides: Vec::new(),
             tree: None,
             node_menu: None,
+            generator_edit: None,
             object_menu: None,
             tree_tap: false,
             navigator_hover: None,
@@ -375,6 +388,7 @@ impl Editor {
             stretch_meshed: None,
             preview_revision: 0,
             held: None,
+            held_generator: None,
             stretch_swaps: HashMap::new(),
             body_swaps: HashMap::new(),
             blend_asked: None,
@@ -385,6 +399,10 @@ impl Editor {
             blend_note: None,
             blend_value_refused: false,
             blend_shown: false,
+            slab_asked: None,
+            slab_job: None,
+            slab_shown: false,
+            slab_known: Vec::new(),
             steepest_job: None,
             steepest_failed: None,
             enter_waits: None,
@@ -941,6 +959,7 @@ impl Editor {
             previewed: &self.stretch_swaps,
             tool_line: tool.infer_line(),
             pilot_points: &self.pilot_points,
+            generator_edit: self.generator_edit.as_ref().filter(|e| kind == tools::generator_tool(&e.kind)),
         }
     }
 
@@ -1043,6 +1062,7 @@ impl Editor {
         // the preview again, which follows the option at once.
         self.update_preview_mesh();
         self.update_blend_preview();
+        self.update_slab_preview();
     }
 
     /// Reads `text` for the active tool's length option `key` (typed in its field of the bar,
@@ -1261,6 +1281,7 @@ impl Editor {
 
     pub fn set_tool(&mut self, kind: ToolKind) {
         self.note(journal::Event::Tool(kind), Some(journal::Step::Tool(kind)));
+        self.generator_edit = None;
         self.inside(|e| e.switch_tool(kind));
     }
 
@@ -1274,6 +1295,10 @@ impl Editor {
         }
         // Another tool gives up a paste carried.
         self.settle_carry(true);
+        // A generator edited only by the tool started on it ([`Editor::edit_generator`]).
+        if self.generator_edit.as_ref().is_some_and(|e| kind != tools::generator_tool(&e.kind)) {
+            self.generator_edit = None;
+        }
         let mut tool = tools::make(kind);
         // Its saved options, read at once: what its status says before any input.
         for option in tool.options(&self.cx_for(&*tool)) {
@@ -1456,6 +1481,10 @@ impl Editor {
                         self.hand_back(false);
                     }
                     self.rehover();
+                } else if self.generator_edit.is_some() {
+                    // The generator open left, as a node is, its changes given up (docs/decisions/0078).
+                    self.leave_generator(false);
+                    self.rehover();
                 } else if !self.stack.is_empty() {
                     // At its first step, a tool over another hands back (docs/tools/interaction.md#tool-stack).
                     self.pop_tool(false);
@@ -1554,6 +1583,7 @@ impl Editor {
         }
         self.update_preview_mesh();
         self.update_blend_preview();
+        self.update_slab_preview();
     }
 
     /// A drag as clicks, for a tool that asks for it (docs/tools/interaction.md, OpenCutList's SmartDraw): the press
@@ -1765,6 +1795,129 @@ impl Editor {
         self.blend_shown = true;
     }
 
+    /// The scene as the tool's preview `preview` and the generator open have it, whatever its
+    /// kind (docs/decisions/0078-generators-parts-made-from-a-source.md): what the tool shows
+    /// though hidden, or hides, picked and inferred on as drawn; the generator's source in the
+    /// stead of the part made it was opened on — left validated, until the kernel has made its
+    /// parts.
+    fn update_stand_in(&mut self, preview: &Preview) {
+        self.scene.set_veils(&preview.shows, &preview.hides);
+        let held = self.held_generator.as_ref().filter(|(j, _)| self.pending.as_ref().is_some_and(|p| p.job == *j)).map(|(_, e)| e);
+        let stand_in = self.generator_edit.as_ref().or(held).and_then(|e| {
+            let source = self.document().source_of(e.module, e.generator)?;
+            Some((e.source.clone(), source.shape().clone(), source.shown()))
+        });
+        if self.scene.set_stand_in(stand_in.as_ref().map(|(p, s, m)| (p, s.clone(), *m))) {
+            self.sync_scene();
+        }
+    }
+
+    /// Asks the kernel for the slabs « Trancher » previews, when they changed: shown at once when
+    /// known (both sides of a cut are asked together), else the job before dropped and the
+    /// slabs shown until then kept ([`Editor::slab_done`]).
+    pub(super) fn update_slab_preview(&mut self) {
+        let preview = self.preview();
+        self.update_stand_in(&preview);
+        let wanted = preview.slab;
+        if wanted == self.slab_asked {
+            return;
+        }
+        if let Some(j) = self.slab_job.take() {
+            self.kernel.cancel(j);
+        }
+        self.slab_asked = wanted.clone();
+        let Some(slabs) = wanted else {
+            if self.slab_shown {
+                self.scene.set_preview(Vec::new());
+                self.stretch_swaps.clear();
+                self.slab_shown = false;
+            }
+            self.slab_known.clear();
+            return;
+        };
+        if self.show_slabs(&slabs) {
+            return;
+        }
+        // Each slab and the other side's, for a cut's side changed to show at once.
+        let doc = self.document();
+        let mut job = skraft_model::kernel::Job::default();
+        for s in &slabs {
+            let Some((shape, names)) = slab_source(doc, s) else { return };
+            job.inputs.push(shape);
+            let solid = (job.inputs.len() - 1) as u32;
+            // Named as the operation names it: what it takes as it is must be the same.
+            for (lower, upper) in [(s.lower, s.upper), (s.upper, s.lower)] {
+                job.tasks.push(skraft_model::kernel::Task::Slab { solid, frame: s.frame, lower, upper, names: names.clone() });
+            }
+        }
+        let id = self.job_id();
+        self.kernel.submit(id, job);
+        self.slab_job = Some(id);
+    }
+
+    /// Shows the slabs `slabs` in their parts' stead, if all are known.
+    fn show_slabs(&mut self, slabs: &[tools::SlabPreview]) -> bool {
+        let found: Option<Vec<crate::scene::PartMesh>> =
+            slabs.iter().map(|s| self.slab_known.iter().find(|(k, _)| k == s).map(|(_, m)| m.clone())).collect();
+        let Some(found) = found else { return false };
+        self.stretch_swaps.clear();
+        let mut meshes = Vec::new();
+        for (i, (s, mut part)) in slabs.iter().zip(found).enumerate() {
+            let key = crate::scene::preview_key(i);
+            part.solid = key;
+            self.preview_revision += 1;
+            meshes.push(crate::scene::DefinitionMesh {
+                definition: key,
+                revision: self.preview_revision,
+                parts: vec![part],
+                faces: Default::default(),
+            });
+            self.stretch_swaps.insert(s.path.clone(), (key, s.world));
+        }
+        self.scene.set_preview(meshes);
+        self.slab_shown = true;
+        true
+    }
+
+    /// The kernel's slabs, both sides of each: known, and remembered for the operation to take
+    /// them as they are (docs/decisions/0078-generators-parts-made-from-a-source.md); those asked
+    /// now shown.
+    pub(super) fn slab_done(&mut self, job: Vec<tools::SlabPreview>, result: skraft_model::kernel::JobResult) {
+        let Ok(outputs) = result else { return };
+        let doc = self.document().clone();
+        let mut outputs = outputs.into_iter();
+        for s in &job {
+            for (lower, upper) in [(s.lower, s.upper), (s.upper, s.lower)] {
+                let (solid, display, faces) = match outputs.next() {
+                    Some(skraft_model::kernel::Output::Solid { solid, display }) => (solid, display, None),
+                    Some(skraft_model::kernel::Output::Recipe { solid, display, faces, .. }) => (solid, display, faces),
+                    _ => return,
+                };
+                let solid = Arc::new(solid);
+                // Not while an operation computes: its two passes must read the same.
+                if self.pending.is_none()
+                    && let Some((shape, names)) = slab_source(&doc, s)
+                {
+                    let of = skraft_model::SlabOf { source: &shape, frame: &s.frame, lower, upper, names: names.as_ref() };
+                    skraft_model::remember_slab(of, solid.clone(), display.clone(), faces);
+                }
+                let Ok(d) = display else { continue };
+                let key = tools::SlabPreview { lower, upper, ..s.clone() };
+                let mesh = crate::scene::PartMesh {
+                    solid: crate::scene::PREVIEW_KEY,
+                    mesh: Arc::new(d.mesh),
+                    snaps: Arc::new(d.snaps),
+                    bounds: d.bounds,
+                };
+                self.slab_known.retain(|(k, _)| *k != key);
+                self.slab_known.push((key, mesh));
+            }
+        }
+        if let Some(asked) = self.slab_asked.clone() {
+            self.show_slabs(&asked);
+        }
+    }
+
     /// The steepest angle of the draft previewed, found: the status bar says it.
     pub(super) fn steepest_done(&mut self, result: skraft_model::kernel::JobResult) {
         if let Some(angle) = steepest_of(result) {
@@ -1818,6 +1971,13 @@ impl Editor {
                     Operation::Blend { .. } | Operation::SetBlend { .. } | Operation::Draft { .. } | Operation::SetDraft { .. }
                 ) && self.blend_shown;
                 let held_blend = blending.then(|| self.blend_asked.clone()).flatten();
+                // A cut applied: the slabs previewed drawn until the parts are made.
+                let slicing = match &op {
+                    Operation::Generate { .. } => true,
+                    Operation::Batch(ops) => ops.iter().any(|o| matches!(o, Operation::Generate { .. })),
+                    _ => false,
+                } && self.slab_shown;
+                let held_slab = slicing.then(|| self.slab_asked.clone()).flatten();
                 // What a boolean or a drawing tool makes is not selected: the next shape is
                 // drawn straight away.
                 // What a drawing tool makes is offered the quick tools' card (docs/tools/quick-tools.md); a
@@ -1853,6 +2013,9 @@ impl Editor {
                 if let (Some(b), Some(p)) = (held_blend, self.pending.as_ref()) {
                     self.held = Some((p.job, Preview { blend: Some(b), ..Preview::default() }));
                 }
+                if let (Some(slab), Some(p)) = (held_slab, self.pending.as_ref()) {
+                    self.held = Some((p.job, Preview { slab: Some(slab), ..Preview::default() }));
+                }
             }
             Command::Select(ids) => {
                 // Let go right after an operation still computed (a tool picking again,
@@ -1887,6 +2050,17 @@ impl Editor {
                 self.clear_selection();
             }
             Command::Exit => self.exit(),
+            Command::LeaveGenerator(px) => {
+                let off = |px| self.context_bounds().is_none_or(|b| !b.hit_by(&self.camera.ray(px, self.size)));
+                if px.is_none_or(off) {
+                    self.leave_generator(true);
+                }
+            }
+            Command::PendGenerator(kind) => {
+                if let Some(e) = self.generator_edit.as_mut() {
+                    e.kind = kind;
+                }
+            }
             Command::LeaveNode(px) => self.leave_node(px),
             Command::ClickOff(px) => match self.context_bounds() {
                 Some(b) if !b.hit_by(&self.camera.ray(px, self.size)) => self.exit(),
@@ -2035,4 +2209,17 @@ fn steepest_of(result: skraft_model::kernel::JobResult) -> Option<f64> {
         skraft_model::kernel::Output::Steepest(angle) => angle,
         _ => None,
     }
+}
+
+/// What a slab previewed cuts — a generator's source, else the part its path places —, and how
+/// its faces are named.
+fn slab_source(
+    doc: &skraft_model::Document,
+    s: &tools::SlabPreview,
+) -> Option<(Arc<skraft_model::kernel::Solid>, Option<skraft_model::kernel::SlabNames>)> {
+    let part = match s.source {
+        Some((module, generator)) => doc.source_of(module, generator)?,
+        None => doc.resolve_part(&s.path).ok()?.1,
+    };
+    Some((part.shape().clone(), Some(skraft_model::slab_names(part, false))))
 }

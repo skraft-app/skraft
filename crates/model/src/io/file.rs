@@ -573,6 +573,25 @@ impl Document {
                             return Err(Error::File(FileError::BadLink(l.id)));
                         }
                     }
+                    // A generator: its parts made there (or, chained, in a source), its source a part's
+                    // content, its kind well formed (docs/decisions/0078).
+                    for g in a.generators() {
+                        let generated = |d: &crate::BodyDef| d.source == crate::BodySource::Generated;
+                        let made = |o: &crate::GeneratorOutput| match self.part(o.part) {
+                            Ok(p) => p.def(o.def).is_some_and(generated),
+                            Err(_) => self.generators().any(|(_, x)| x.id == o.part && x.source.def(o.def).is_some_and(generated)),
+                        };
+                        let source = &g.source;
+                        let sound = !source.bodies.is_empty() && source.all_bodies().all(|b| source.def(b.def).is_some());
+                        if g.id.0 >= self.next_id
+                            || !here.insert(g.id)
+                            || !sound
+                            || !g.outputs.iter().all(|o| made(o) && g.kind.keys().contains(&o.key))
+                            || g.kind.check().is_err()
+                        {
+                            return Err(Error::File(FileError::BadGenerator(g.id)));
+                        }
+                    }
                 }
             }
         }
