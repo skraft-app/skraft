@@ -79,7 +79,9 @@ As a round's ([Editing a node](rounds.md#editing-a-node)): its angle in the enti
 (`Operation::SetDraft`, `pull: None` keeping its own), « Modifier » or the node's menu
 starting its tool on it, its fixed face and faces loaded by name on its **children's result**
 and picked there again; Enter applies `SetDraft` with the picks and the pull, then closes the
-node. The navigator shows its angle after its name (« Dépouille#1 6° »).
+node. **Its faces all let go** (its fixed face kept or let go with them), Enter, or a click on
+nothing off its box, undoes the node (`Operation::DissolveNode`), every copy of it, in one undo
+step, as a round whose last edge is let go. The navigator shows its angle after its name (« Dépouille#1 6° »).
 
 Not yet: a free neutral plane (a plane not of the body's faces); a draft of a body with
 others' cutters in it reads that body's faces only (a groove made by another body is not in

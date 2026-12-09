@@ -405,6 +405,22 @@ impl DraftTool {
         Some(BlendPreview { op, path: target, body, world })
     }
 
+    /// What validating the node open applies. No face left to lean (the fixed face kept or let
+    /// go), its faces known: the user let go of them all, the node is undone (every copy, as a
+    /// round's: docs/tools/rounds.md); its faces not known (its children's result still to
+    /// come, names no longer matching), nothing.
+    fn node_validated(&self, cx: &Cx<'_>) -> Result<Option<Operation>, String> {
+        if !self.faces.is_empty() {
+            return Ok(self.operation(cx).map(|p| p.op));
+        }
+        let Some((target, body, now)) = Self::node(cx) else { return Ok(None) };
+        if Self::load(cx, &now).is_none_or(|(_, faces)| faces.is_empty()) {
+            return Ok(None);
+        }
+        cx.doc.check_dissolve_node(&target, body).map_err(|e| e.to_string())?;
+        Ok(Some(Operation::DissolveNode { target, body, scope: cx.part_scope }))
+    }
+
     /// The pull drawn: from the fixed face's middle into the solid, an arrow as long on screen
     /// whatever the zoom.
     fn pull_arrow(&self, cx: &Cx<'_>) -> Option<(DVec3, DVec3)> {
@@ -507,16 +523,25 @@ impl Tool for DraftTool {
                 }
             }
             ToolInput::Key { key: Key::Enter, .. } => {
-                let Some(p) = self.operation(cx) else { return Vec::new() };
                 // A node edited: applied, then closed — back in its parent, it selected, the
                 // selection tool on (where « Choisir les faces » was asked).
                 if self.loaded.is_some() {
                     if !self.changed {
                         return Vec::new();
                     }
+                    let op = match self.node_validated(cx) {
+                        Ok(Some(op)) => op,
+                        Ok(None) => return Vec::new(),
+                        Err(refused) => return vec![super::refuse(refused)],
+                    };
                     self.reset();
-                    return vec![Command::Apply(p.op), Command::Exit, Command::Start(ToolKind::Select)];
+                    // Undone, it is closed first: what it held is selected, not the node gone.
+                    if matches!(op, Operation::DissolveNode { .. }) {
+                        return vec![Command::Exit, Command::Start(ToolKind::Select), Command::Apply(op)];
+                    }
+                    return vec![Command::Apply(op), Command::Exit, Command::Start(ToolKind::Select)];
                 }
+                let Some(p) = self.operation(cx) else { return Vec::new() };
                 self.fixed = None;
                 self.faces.clear();
                 return vec![Command::Apply(p.op)];
@@ -615,10 +640,11 @@ impl Tool for DraftTool {
         Some(Steps { count: 2, index, text, names: Vec::new() })
     }
 
-    /// A node's faces wait for it once changed; new ones as soon as one is picked.
+    /// A node's faces wait for it once changed (all let go: to undo it); new ones as soon as
+    /// one is picked.
     fn awaits_validation(&self) -> bool {
         let picked = self.fixed.is_some() && !self.faces.is_empty();
-        if self.loaded.is_some() { self.changed && picked } else { picked }
+        if self.loaded.is_some() { self.changed } else { picked }
     }
 
     fn leave(&mut self) {
