@@ -1473,6 +1473,11 @@ naming:
   empty: "le nom est vide"
   gone: "il n'existe plus"
 
+# Generators: parts made from a source part (decision 0078).
+generator:
+  # The part a generator consumed, renamed: its name goes to the module made.
+  source_name: "%{name} (source)"
+
 # The status bar: the measurements box and the editor's messages.
 status:
   # A round or a chamfer open, another tool on (docs/tools/rounds.md).
@@ -2117,6 +2122,9 @@ operation:
   unlink: "Rompre le lien"
   remove_linked: "Retirer les usinages"
   set_clearance: "Régler l'empreinte"
+  # Generators (decision 0078).
+  slice: "Trancher"
+  detach: "Détacher"
   # Bodies grouped into a composition, a composition ungrouped (docs/model/bodies.md#body-groups).
   group: "$t(common.group)"
   ungroup: "$t(common.ungroup)"
@@ -2334,6 +2342,10 @@ error:
     link_conflict: "ses liens demandent deux positions différentes pour un même usinage"
     nothing_to_imprint: "la source ne partage de matière avec aucune de ces pièces"
     bad_clearance: "réglage de jeu invalide"
+    # Generators (decision 0078).
+    generated_body: "pièce produite : elle suit sa source. Modifiez la source, ou détachez la pièce"
+    bad_slice: "tranchage impossible : un plan manque, ou la pièce est déjà une source"
+    not_generated: "cette pièce n'a pas été produite par un générateur"
     not_at_path: "seule une opération sur des exemplaires s'applique en profondeur"
     turned_across: "un corps tourné ne s'étire que le long de son axe, sans couper un arc de son profil"
     bad_guide: "guide sans direction ou sans rayon"
@@ -2386,6 +2398,7 @@ error:
     bad_guide: "guide %{id} invalide"
     bad_behavior: "composant %{id} : plans de coupe ou axes bloqués invalides"
     bad_link: "lien %{id} invalide"
+    bad_generator: "générateur %{id} invalide"
     misfiled: "composant %{id} rangé sous %{key}"
     shape_out_of_step: "pièce %{id} : forme sans rapport avec ses corps"
     duplicate_occurrence: "exemplaire %{occurrence} en double dans %{module}"

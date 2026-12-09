@@ -316,10 +316,10 @@ impl Document {
     /// their shape or place applies to. Refused when it leaves none of them.
     pub(crate) fn editable(&self, part: Id, bodies: Vec<Id>) -> Result<Vec<Id>> {
         let p = self.part(part)?;
-        let kept: Vec<Id> =
-            bodies.iter().copied().filter(|id| p.body(*id).is_none_or(|b| p.def_of(b).source != BodySource::Linked)).collect();
+        let kept: Vec<Id> = bodies.iter().copied().filter(|id| p.body(*id).is_none_or(|b| !p.def_of(b).source.follows())).collect();
         if kept.is_empty() && !bodies.is_empty() {
-            return Err(Error::Invalid(Refusal::LinkedBody));
+            let generated = bodies.iter().any(|id| p.body(*id).is_some_and(|b| p.def_of(b).source == BodySource::Generated));
+            return Err(Error::Invalid(if generated { Refusal::GeneratedBody } else { Refusal::LinkedBody }));
         }
         Ok(kept)
     }
@@ -746,6 +746,13 @@ impl Document {
     /// places: their links go through it.
     pub(crate) fn links_gathered(&mut self, context: Id, entities: &[Id], made: Id) {
         self.reroute_links(&|at, rest| (at == context && entities.contains(&rest[0])).then(|| (1, vec![made, rest[0]])));
+    }
+
+    /// The occurrences `replaced` (each by its module and id) now places a module holding the
+    /// part they placed as its occurrence `source`: their links go through it to that part
+    /// (docs/decisions/0078-generators-parts-made-from-a-source.md).
+    pub(crate) fn links_into_module(&mut self, replaced: &[(Id, Id)], source: Id) {
+        self.reroute_links(&|at, rest| (rest.len() == 1 && replaced.contains(&(at, rest[0]))).then(|| (1, vec![rest[0], source])));
     }
 
     /// The occurrence `ungrouped` of `context`, an occurrence of `module`, replaced by copies

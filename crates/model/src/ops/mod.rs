@@ -149,6 +149,8 @@ impl Document {
         let mut doc = self.clone();
         let mut outcome = doc.apply_in_place(op, &mut recorder)?;
         outcome.welds = doc.weld(self, &mut recorder)?;
+        doc.settle_generated(self);
+        doc.update_generators(self, &mut recorder)?;
         doc.update_imprints(self, &mut recorder)?;
         outcome.links = doc.follow_links(self, &mut recorder)?;
         doc.drop_dead_links();
@@ -168,6 +170,8 @@ impl Document {
         let mut doc = self.clone();
         let mut outcome = doc.apply_in_place(op, &mut replayer)?;
         outcome.welds = doc.weld(self, &mut replayer)?;
+        doc.settle_generated(self);
+        doc.update_generators(self, &mut replayer)?;
         doc.update_imprints(self, &mut replayer)?;
         outcome.links = doc.follow_links(self, &mut replayer)?;
         doc.drop_dead_links();

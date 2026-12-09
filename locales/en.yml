@@ -1342,6 +1342,9 @@ naming:
   empty: "the name is empty"
   gone: "it no longer exists"
 
+generator:
+  source_name: "%{name} (source)"
+
 status:
   # A round or a chamfer open, another tool on (docs/tools/rounds.md).
   node_open: "%{name} open"
@@ -1936,6 +1939,8 @@ operation:
   unlink: "Break the Link"
   remove_linked: "Remove the Machinings"
   set_clearance: "Set the Imprint"
+  slice: "Slice"
+  detach: "Detach"
   group: "$t(common.group)"
   ungroup: "$t(common.ungroup)"
   add_guide: "Guide"
@@ -2136,6 +2141,9 @@ error:
     link_conflict: "its links ask for two different places for one machining"
     nothing_to_imprint: "the source shares no material with any of these parts"
     bad_clearance: "invalid clearance"
+    generated_body: "generated part: it follows its source. Change the source, or detach the part"
+    bad_slice: "cannot slice: a plane is missing, or the part is already a source"
+    not_generated: "this part was not made by a generator"
     not_at_path: "only an operation on instances applies at depth"
     turned_across: "a turned body only stretches along its axis, without cutting an arc of its profile"
     bad_guide: "guide without a direction or a radius"
@@ -2187,6 +2195,7 @@ error:
     bad_guide: "invalid guide %{id}"
     bad_behavior: "component %{id}: invalid cutting planes or locked axes"
     bad_link: "invalid link %{id}"
+    bad_generator: "invalid generator %{id}"
     misfiled: "component %{id} filed under %{key}"
     shape_out_of_step: "part %{id}: shape unrelated to its bodies"
     duplicate_occurrence: "instance %{occurrence} twice in %{module}"

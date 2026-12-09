@@ -395,6 +395,24 @@ fn samples() -> Vec<Sample> {
             h.apply(Operation::Delete { context: root, entities: vec![rail] }).unwrap();
             Operation::RemoveLinked { bodies: vec![(part_of(h, leg), body)] }
         },
+        // Generators (docs/decisions/0078-generators-parts-made-from-a-source.md): a board sliced
+        // in halves, or one of its halves detached.
+        |h| {
+            let a = board(h);
+            let slice = Slice {
+                frame: frame_across(DVec3::ZERO, DVec3::X),
+                cuts: vec![kernel::Bound::Extent { fraction: 0.5, offset: 0.0 }],
+                dropped: vec![],
+            };
+            Operation::Slice { targets: vec![(EntityPath::root(a), slice)], scope: Scope::This }
+        },
+        |h| {
+            let a = board(h);
+            let slice = Slice { frame: frame_across(DVec3::ZERO, DVec3::X), cuts: vec![kernel::Bound::At(40.0)], dropped: vec![] };
+            h.apply(Operation::Slice { targets: vec![(EntityPath::root(a), slice)], scope: Scope::This }).unwrap();
+            let half = h.document().generators().next().unwrap().1.outputs[0].part;
+            Operation::Detach { parts: vec![half] }
+        },
         // Stretching (docs/tools/stretch.md) and profiles (docs/tools/prism.md).
         |h| {
             let a = board(h);

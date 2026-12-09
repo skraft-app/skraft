@@ -573,6 +573,21 @@ impl Document {
                             return Err(Error::File(FileError::BadLink(l.id)));
                         }
                     }
+                    for g in a.generators() {
+                        let made = |part: Id, def: Option<Id>| {
+                            self.part(part)
+                                .is_ok_and(|p| def.is_none_or(|d| p.def(d).is_some_and(|d| d.source == crate::BodySource::Generated)))
+                        };
+                        let crate::GeneratorKind::Slice(s) = &g.kind;
+                        if g.id.0 >= self.next_id
+                            || !here.insert(g.id)
+                            || !made(g.source, None)
+                            || !g.outputs.iter().all(|o| made(o.part, Some(o.def)) && o.key < s.slabs())
+                            || s.check().is_err()
+                        {
+                            return Err(Error::File(FileError::BadGenerator(g.id)));
+                        }
+                    }
                 }
             }
         }

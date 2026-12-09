@@ -91,6 +91,13 @@ pub enum Operation {
     /// its walls there moved by `around` (cheeks) and `deep` (bottom); the pairs are those the
     /// kernel found sharing material (docs/decisions/0055-linked-bodies-through-imprints.md).
     Imprint { context: Id, pairs: Vec<crate::ImprintPair>, around: f64, deep: f64 },
+    /// « Trancher »: each part a path leads to, sliced by its slice, in that part's axes
+    /// (docs/decisions/0078-generators-parts-made-from-a-source.md): that occurrence
+    /// ([`Scope::This`]) or every occurrence of the part ([`Scope::All`]) becomes a module of the
+    /// part, hidden, and its slabs.
+    Slice { targets: Vec<(EntityPath, crate::Slice)>, scope: Scope },
+    /// « Détacher »: these parts, made by generators, keep their shape as a body of their own.
+    Detach { parts: Vec<Id> },
     /// A linked body's clearance: on its cheeks, on its bottom.
     SetClearance { part: Id, body: Id, around: f64, deep: f64 },
     /// « Replacer »: each source goes back on its seats, when they agree
@@ -760,6 +767,8 @@ impl Operation {
             Operation::AddBody { sign: Sign::Intersect, .. } => t!("operation.add_intersect"),
             Operation::Imprint { .. } => t!("operation.add_link"),
             Operation::SetClearance { .. } => t!("operation.set_clearance"),
+            Operation::Slice { .. } => t!("operation.slice"),
+            Operation::Detach { .. } => t!("operation.detach"),
             Operation::ReseatSources { .. } => t!("operation.reseat_sources"),
             Operation::SeparateReceivers { .. } => t!("operation.separate_receivers"),
             Operation::BringLinkedBody { .. } => t!("operation.bring_linked_body"),

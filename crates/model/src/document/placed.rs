@@ -6,7 +6,7 @@ use std::sync::Arc;
 use glam::DAffine3;
 use skraft_kernel::Solid;
 
-use crate::FastMap;
+use crate::{FastMap, FastSet};
 
 use super::{ComponentKind, Document, EntityPath, Family, Guide, Id, MAX_DEPTH, Occurrence, Source};
 
@@ -126,13 +126,18 @@ impl Document {
     /// nothing of an existing one. A hidden occurrence is left out, with all it holds, as
     /// OpenCutList leaves out what is hidden.
     pub fn listed(&self) -> Vec<Listed> {
-        fn walk(doc: &Document, module: Id, path: &mut Vec<Id>, mirrored: bool, out: &mut Vec<Listed>) {
+        fn walk(doc: &Document, sources: &FastSet<Id>, module: Id, path: &mut Vec<Id>, mirrored: bool, out: &mut Vec<Listed>) {
             let Ok(a) = doc.module(module) else { return };
             if path.len() > MAX_DEPTH {
                 return;
             }
             for o in a.occurrences.iter().filter(|o| !o.hidden) {
                 let Ok(c) = doc.component(o.component) else { continue };
+                // A generator's source is what its parts are made of, not one of them
+                // (docs/decisions/0078-generators-parts-made-from-a-source.md).
+                if sources.contains(&c.id) {
+                    continue;
+                }
                 let mirrored = mirrored ^ (o.transform.matrix3.determinant() < 0.0);
                 match (c.source, &c.kind) {
                     (Source::Existing, _) => {}
@@ -141,14 +146,15 @@ impl Document {
                     }
                     (Source::Made, ComponentKind::Module(_)) => {
                         path.push(o.id);
-                        walk(doc, c.id, path, mirrored, out);
+                        walk(doc, sources, c.id, path, mirrored, out);
                         path.pop();
                     }
                 }
             }
         }
         let mut out = Vec::new();
-        walk(self, self.root, &mut Vec::new(), false, &mut out);
+        let sources: FastSet<Id> = self.generators().map(|(_, g)| g.source).collect();
+        walk(self, &sources, self.root, &mut Vec::new(), false, &mut out);
         out
     }
 

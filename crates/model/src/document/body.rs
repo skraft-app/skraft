@@ -299,12 +299,21 @@ impl Body {
     }
 }
 
-/// Where a body's shape comes from: its own, or the imprint of another part, its solid then a
-/// cache (docs/decisions/0055-linked-bodies-through-imprints.md).
+/// Where a body's shape comes from: its own, the imprint of another part (docs/decisions/0055-linked-bodies-through-imprints.md),
+/// or what a generator made of its source (docs/decisions/0078-generators-parts-made-from-a-source.md),
+/// its solid then a cache.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum BodySource {
     #[default]
     Local,
     Linked,
+    Generated,
+}
+
+impl BodySource {
+    /// Does the body follow another part: never edited, stretched nor welded itself?
+    pub fn follows(self) -> bool {
+        self != BodySource::Local
+    }
 }

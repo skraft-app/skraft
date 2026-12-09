@@ -686,6 +686,8 @@ impl Document {
             Operation::ReseatSources { sources } => self.reseat_sources(sources),
             Operation::SeparateReceivers { sources } => self.separate_receivers(sources, solver),
             Operation::BringLinkedBody { source } => self.bring_linked_body(*source, solver),
+            Operation::Slice { targets, scope } => self.slice(targets, *scope),
+            Operation::Detach { parts } => self.detach(parts),
             Operation::Unlink { part, bodies } => self.unlink_bodies(*part, bodies),
             Operation::RemoveLinked { bodies } => self.remove_linked(bodies, solver),
             Operation::DeleteBodies { target, bodies, scope } => {
@@ -874,6 +876,12 @@ impl Document {
             }
             Operation::Stretch { context, occurrences, frame, axis, cuts, moves, scope, cutters } => {
                 let stretch = Stretch::new(*axis, cuts.clone(), moves.clone()).map_err(skraft_kernel::Error::from)?;
+                // A part a generator made follows its source: its source is stretched instead
+                // (docs/decisions/0078-generators-parts-made-from-a-source.md).
+                let module = self.module(self.context_of(context)?)?;
+                if occurrences.iter().any(|o| module.occurrence(*o).is_some_and(|o| self.holds_generated(o.component, 0))) {
+                    return Err(Error::Invalid(Refusal::GeneratedBody));
+                }
                 let stretched = self
                     .stretch_tree(context, occurrences, frame, &stretch, *scope, &mut |doc, part, s| doc.stretch_part(part, s, solver))?;
                 if let (Some(cutters), [o]) = (cutters, &occurrences[..]) {

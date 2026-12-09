@@ -8,6 +8,7 @@ mod booleans;
 mod compositions;
 mod drawing;
 mod file;
+mod generators;
 mod guides;
 mod history;
 mod library;

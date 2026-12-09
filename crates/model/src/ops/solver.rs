@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use glam::DAffine3;
 use skraft_kernel::names::{FaceMap, NodeOp, RecipeNames, TreeBody};
-use skraft_kernel::{Display, EARLIER, Job, Output, Primitive, Solid, Stretch, Task};
+use skraft_kernel::{Bound, Display, EARLIER, Job, Output, Primitive, Solid, Stretch, Task};
 
 use crate::{Error, Refusal, Result};
 
@@ -49,6 +49,8 @@ pub(crate) trait Solver {
         previous: Option<&Arc<Solid>>,
         clearance: &skraft_kernel::Clearance,
     ) -> Result<Arc<Solid>>;
+    /// What of `solid` lies between `lower` and `upper` along the Z of `frame` ([`Task::Slab`]).
+    fn slab(&mut self, solid: &Arc<Solid>, frame: &DAffine3, lower: Bound, upper: Bound) -> Result<Arc<Solid>>;
     /// A body node: `children` (their leaves `leaves[i]`) computed, then `op` ([`Task::Node`]).
     fn node(&mut self, leaves: &[Arc<Solid>], children: &[TreeBody], op: &NodeOp, picks: &[[f64; 3]]) -> Result<NodeOutcome>;
     /// Is `solid` what a node task of this job will give, its face map with it — a node above,
@@ -166,6 +168,11 @@ impl Solver for Recorder {
         self.task(Task::Imprint { source, receiver, placed: *placed, previous, clearance: *clearance })
     }
 
+    fn slab(&mut self, solid: &Arc<Solid>, frame: &DAffine3, lower: Bound, upper: Bound) -> Result<Arc<Solid>> {
+        let solid = self.input(solid);
+        self.task(Task::Slab { solid, frame: *frame, lower, upper })
+    }
+
     fn node(&mut self, leaves: &[Arc<Solid>], children: &[TreeBody], op: &NodeOp, picks: &[[f64; 3]]) -> Result<NodeOutcome> {
         let inputs: Vec<u32> = leaves.iter().map(|s| self.input(s)).collect();
         let mut children = children.to_vec();
@@ -255,6 +262,10 @@ impl Solver for Replayer {
     }
 
     fn transform(&mut self, _: &Arc<Solid>, _: &DAffine3) -> Result<Arc<Solid>> {
+        self.next()
+    }
+
+    fn slab(&mut self, _: &Arc<Solid>, _: &DAffine3, _: Bound, _: Bound) -> Result<Arc<Solid>> {
         self.next()
     }
 
