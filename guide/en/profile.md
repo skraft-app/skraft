@@ -41,7 +41,7 @@ Here, a shelf 400 by 150, 18 thick, seen from above.
 Each grip has a single gesture. It is taken by a click and dropped by another, or dragged;
 Escape cancels the gesture under way. Each gesture is then undone in one go.
 
-<!-- src: f346348079f2 -->
+<!-- src: cfbf80b5275a -->
 - **A corner** (square) moves alone: its two sides pivot to follow it. With Shift held, its two
   sides keep their direction and move with it: a rectangle stays a rectangle. The pointer says
   so: “Sides kept”.
@@ -50,7 +50,8 @@ Escape cancels the gesture under way. Each gesture is then undone in one go.
 - **The diamond** in the middle of a side sets its bulge: the side goes through the pointer.
   Brought back onto the side, it straightens it; it also snaps to the half circle. Its measure
   shows dashed: the chord and the bulge, or the radius from the arc's centre. The copy key,
-  short press, goes from one to the other.
+  short press, goes from one to the other. A double click on the diamond takes the last bulge
+  given again, in the measure shown (the bulge, or the radius) and on the same side.
 - **The round** inside a corner sets its fillet. Brought back onto the corner, it makes it
   sharp.
 - **A double-click on a straight side** adds a corner there.
@@ -84,7 +85,7 @@ values](values.md)).
 <!-- src: a48435575e3a -->
 On Mac, the copy key is Option; elsewhere, Ctrl.
 
-<!-- src: 27a8f8753836 -->
+<!-- src: c121be06c50a -->
 | Grip | Key | Effect |
 |---|---|---|
 | Corner | Shift held | Keep its sides' direction |
@@ -92,6 +93,7 @@ On Mac, the copy key is Option; elsewhere, Ctrl.
 | Corner | Delete | Remove the corner |
 | Straight side | double click | Add a corner |
 | Diamond | Option, short press | Measure and type the bulge or the radius |
+| Diamond | double click | Take the last bulge again |
 | Round | Shift held, double click | Take the last fillet radius again |
 | Round | Delete | Make the corner sharp |
 | All | Escape | Cancel the gesture under way; with none, close the profile |

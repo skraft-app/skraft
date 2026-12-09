@@ -25,11 +25,12 @@ The two holes now make a composition.
 <!-- src: 533fb05c8be1 -->
 ![The composition in the “Navigator”](../images/en/bodies-03-grouped.png)
 
-<!-- src: b9ab5237cd10 -->
+<!-- src: 977ec691447d -->
 “Group” is the same command everywhere: outside a part, it gathers the selected parts into a
 [module](modelling.md#grouping-the-parts-into-modules); on a sheet, the elements into a
 [composition](annotate.md#compositions). “Ungroup”, next to it, undoes what “Group” did: a
-selected composition gives its bodies back to the part, a module its parts.
+selected composition gives its bodies back to the part, a module its parts. Both are also on
+the right click, in the view, on what is selected ([A part's menu](view.md#a-parts-menu)).
 
 <!-- src: 9a6bd73f3c01 -->
 To take a single body out of a composition, open it with a double-click, then right-click the

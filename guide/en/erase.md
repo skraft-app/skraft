@@ -1,9 +1,10 @@
 <!-- src: f620cc43c3c1 -->
 # Erase
 
-<!-- src: 204df35e7fba -->
+<!-- src: 0b1b00c51cc7 -->
 “Erase” erases with a click the part, the module or the guide under the pointer, or everything
-the mouse passes over while dragging. With Shift held, it hides instead of erasing.
+the mouse passes over while dragging. With Shift held, it hides instead of erasing, or shows a
+hidden part again.
 
 <!-- src: cf5e5d7caea9 -->
 Where: the “Selection” group, on the left of the ribbon, in every tab. Shortcut: E.
@@ -51,10 +52,10 @@ selection, it is the Delete key, or “Erase” in the “Edit” menu ([Editing
 <!-- src: 033ee144f2c9 -->
 ## The keys
 
-<!-- src: 8d8ace08ad61 -->
+<!-- src: 56677e362367 -->
 | Step | Key | Effect |
 |---|---|---|
-| Any | Shift held | Hide instead of erasing |
+| Any | Shift held | Hide instead of erasing; show a hidden part again |
 | Any | drag | Erase everything passed over, on release |
 | Dragging | Escape | Give it up |
 | Any | Tab | Switch from “Context” to “Parts”, and back |
@@ -62,9 +63,12 @@ selection, it is the Delete key, or “Erase” in the “Edit” menu ([Editing
 <!-- src: af1b7967e28a -->
 ## Good to know
 
-<!-- src: 9a38a5914b47 -->
+<!-- src: 6d24c8a1f2fa -->
 - A hidden part stays in the model, but leaves the “Parts list” while it is hidden; it is
   brought back from the “Navigator” ([The view](view.md)).
+- With “Show Hidden Items”, hidden parts show see-through: with Shift held, a click shows one
+  again, which already looks, under the pointer, as it will come back. Dragging, the first part
+  touched decides for all: visible, the gesture hides; hidden, it shows again.
 - Erasing is undone as the rest: “Undo” (⌘Z).
 
 <!-- src: 77c43a270dc4 -->
