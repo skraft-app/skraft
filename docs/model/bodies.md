@@ -231,6 +231,15 @@ Link     { id, source: path, receiver: path, body, seat: T }
 - Not yet: a preview of the body while dragging, a clearance on the cheeks of a fully rounded end
   (refused by `offset_faces`).
 
+## Generated bodies
+
+A part a generator made holds a **generated body** (`BodySource::Generated`): what its
+generator computes from its source for that part, a slab of a top sliced. It follows, drawn
+dashed as a linked body, never moved, stretched, deleted nor its sign changed; rounds,
+chamfers and drafts take it, on the faces its generator names; « Détacher » makes it a plain
+body. Its row in the navigator is its generator, unfolded to the source's tree
+([Generators](generators.md)).
+
 ## Plane welding
 
 `crates/model/src/weld.rs`. After every operation, a planar face of a body it changed that

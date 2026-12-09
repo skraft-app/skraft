@@ -1,8 +1,8 @@
 # Generators: parts made from a source, kept with their parameters
 
-- Status: proposed (discussed on 2026-12-08 and 2026-12-09, questions / answers); « Trancher »
-  built on its branch with a part as the source, being revised as below
-- Design: [Data model](../model/data-model.md), [Bodies](../model/bodies.md), [Links](../model/bodies.md#links)
+- Status: accepted (2026-12-09; built: the frame and « Trancher », steps 1 and 2 of point 25;
+  discussed on 2026-12-08 and 2026-12-09, questions / answers)
+- Design: [Generators](../model/generators.md), [Slice](../tools/slice.md), [Data model](../model/data-model.md), [Bodies](../model/bodies.md), [Links](../model/bodies.md#links)
 - Builds on [0055](0055-linked-bodies-through-imprints.md) (a part's body following another
   part), [0045](0045-intersection-a-third-sign.md) (the intersection sign) and
   [0042](0042-body-nodes-operators.md) (the tree as history)

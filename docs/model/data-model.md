@@ -29,7 +29,8 @@ Component { id, name, named, kind, guides, behavior, props, source, description,
   description, url : what it is and where it comes from, optional (A part's box)
   kind     = Part     { defs, bodies, shape, failed, material, finish, coverings, faces }
                                                                     — a part (Bodies)
-           | Module { occurrences: Vec<Occurrence>, links: Vec<Link> } — a module
+           | Module { occurrences: Vec<Occurrence>, links: Vec<Link>, generators: Vec<Generator> }
+                                                                    — a module (Links, Generators)
 Occurrence { id, name, component: Id, transform: T, hidden, props }  — an occurrence
 ```
 
