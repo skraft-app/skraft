@@ -25,8 +25,8 @@ Où : onglet « Construire », groupe « Remodeler ». Pas de raccourci par déf
    ![Le bloc aux côtés dépouillés de 3°](../images/fr/draft-03-drafted.png)
 
 Toutes les faces choisies doivent être d'un même corps. Pendant le choix, la face fixe est
-en bleu soutenu, cernée d'un trait épais ; les faces à incliner en bleu plus clair, cernées
-d'un trait fin. Un clic sur la face fixe la relâche, avec ses faces : on en choisit une autre.
+en magenta, cernée d'un trait épais, comme la flèche qui part d'elle ; les faces à incliner en
+bleu, cernées d'un trait fin. Un clic sur la face fixe la relâche, avec ses faces : on en choisit une autre.
 
 La dépouille reste modifiable : on la retrouve en ouvrant la pièce, où son angle se change
 dans les infos sur l'entité, et « Modifier » en reprend le choix des faces. Un double-clic sur

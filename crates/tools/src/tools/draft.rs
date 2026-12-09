@@ -36,9 +36,9 @@ const ARROW_PX: f64 = 60.0;
 
 /// The faces to lean, in the colour of what is selected.
 const FACES: [f32; 4] = super::BLUE;
-/// The fixed face: the faces' blue, more opaque and outlined (an orange one read as a negative
-/// body's).
-const FIXED: [f32; 4] = super::BLUE;
+/// The fixed face and its pull: magenta, apart from the faces' blue (an orange one read as a
+/// negative body's).
+const FIXED: [f32; 4] = super::MAGENTA;
 
 /// What the angle option starts with, which its field's « × » puts back.
 pub fn option_default(key: &str) -> Option<f64> {
@@ -559,18 +559,20 @@ impl Tool for DraftTool {
         let mut preview = Preview::default();
         {
             let mut d = cx.drawer(&mut preview.drawing);
-            if let Some(f) = &self.fixed {
-                d.brush(Brush::new(translucent(FIXED, 0.4)).over()).fill_triangles(&f.triangles);
-                d.pen(Pen::new(FIXED).bold().over()).segments(f.outline.iter().copied());
-            }
             for f in &self.faces {
                 d.brush(Brush::new(translucent(FACES, 0.2)).over()).fill_triangles(&f.triangles);
                 d.pen(Pen::new(FACES).over()).segments(f.outline.iter().copied());
             }
+            // After the faces: its outline over theirs, along the edges they share.
+            if let Some(f) = &self.fixed {
+                d.brush(Brush::new(translucent(FIXED, 0.4)).over()).fill_triangles(&f.triangles);
+                d.pen(Pen::new(FIXED).bold().over()).segments(f.outline.iter().copied());
+            }
             if let Some(h) = &self.hover {
+                // The fixed face to pick (or picked) in its colour, a face to lean in theirs.
                 let fixed = self.fixed.as_ref().is_none_or(|f| f.same(h));
-                let alpha = if fixed { 0.25 } else { 0.15 };
-                d.brush(Brush::new(translucent(FACES, alpha)).over()).fill_triangles(&h.triangles);
+                let (colour, alpha) = if fixed { (FIXED, 0.25) } else { (FACES, 0.15) };
+                d.brush(Brush::new(translucent(colour, alpha)).over()).fill_triangles(&h.triangles);
             }
             // The pull, in the fixed face's colour, dashed where the solid hides it.
             if let Some((a, b)) = self.pull_arrow(cx) {

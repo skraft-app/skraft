@@ -41,9 +41,11 @@ inside the surface, by the display mesh's chord tolerance at most (a 1000th of t
 kernel takes the nearest face within twice that, 0.5 mm at least (`pick_reach`,
 `crates/kernel/src/node.rs`).
 
-**The colours**: the fixed face filled in blue at 40 %, outlined bold; the faces in the same
-blue at 20 %, outlined thin; the face under the cursor lit fainter. **Why** blue (decided
-2026-12-08): an orange fixed face read as a negative body's.
+**The colours**: the fixed face filled in magenta at 40 %, outlined bold, its pull in
+magenta too; the faces in blue at 20 %, outlined thin; the face under the cursor lit fainter,
+in magenta while it is the fixed face to pick. **Why** magenta (decided 2026-12-09): the fixed
+face apart from the faces at a glance, where one blue made them alike; not orange, which read
+as a negative body's.
 
 ## What it makes
 
