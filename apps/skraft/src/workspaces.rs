@@ -133,17 +133,7 @@ pub const WORKSPACES: &[Workspace] = &[
                             "tool.difference",
                             "tool.intersection",
                         ],
-                        &[
-                            "tool.stretch",
-                            "tool.reorient",
-                            "tool.slice",
-                            "tool.round",
-                            "tool.chamfer",
-                            "tool.draft",
-                            "tool.union",
-                            "tool.difference",
-                            "tool.intersection",
-                        ],
+                        &["tool.stretch", "tool.round", "tool.chamfer", "tool.union", "tool.difference"],
                     )
                     .breaks(&["tool.round", "tool.union"]),
                     group("appearance", || t!("ribbon.group.appearance"), &["tool.paint", "tool.sample"], &["tool.paint", "tool.sample"]),
