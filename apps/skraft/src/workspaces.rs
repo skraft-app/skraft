@@ -123,8 +123,8 @@ pub const WORKSPACES: &[Workspace] = &[
                         "reshape",
                         || t!("ribbon.group.reshape"),
                         &[
-                            "tool.stretch",
                             "tool.reorient",
+                            "tool.stretch",
                             "tool.slice",
                             "tool.round",
                             "tool.chamfer",
