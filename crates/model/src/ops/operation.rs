@@ -784,10 +784,12 @@ impl Operation {
                 // One slab kept: a trim (docs/tools/trim.md).
                 Some(crate::GeneratorKind::Slice(s)) if !s.dropped.is_empty() => t!("operation.trim"),
                 Some(crate::GeneratorKind::Slice(_)) | None => t!("operation.slice"),
+                Some(crate::GeneratorKind::Paneling(_)) => t!("operation.panel"),
             },
             Operation::Detach { .. } => t!("operation.detach"),
             Operation::SetGenerator { kind: crate::GeneratorKind::Slice(s), .. } if !s.dropped.is_empty() => t!("operation.set_trim"),
             Operation::SetGenerator { kind: crate::GeneratorKind::Slice(_), .. } => t!("operation.set_slice"),
+            Operation::SetGenerator { kind: crate::GeneratorKind::Paneling(_), .. } => t!("operation.set_panel"),
             Operation::ReseatSources { .. } => t!("operation.reseat_sources"),
             Operation::SeparateReceivers { .. } => t!("operation.separate_receivers"),
             Operation::BringLinkedBody { .. } => t!("operation.bring_linked_body"),

@@ -137,6 +137,13 @@ fn number(painter: &egui::Painter, square: Rect, name: &str, (fill, line, text):
 /// ✗ (Esc) and ✓ (Enter), OCL's red and green squares.
 /// ✗ and, with `enter`, ✓.
 fn buttons(ui: &mut egui::Ui, enter: bool, refused: Option<&str>, actions: &mut Vec<Action>) {
+    // The key clicked the last frame, given now: a field of the options focused then applies
+    // what was typed as it loses the focus, which egui tells the frame after the click — the
+    // tool takes the value first, then the key (the thickness typed, then ✓).
+    let deferred = egui::Id::unique("validation_key");
+    if let Some(Some(key)) = ui.data_mut(|d| d.remove_temp::<Option<Key>>(deferred)) {
+        actions.push(Action::ToolKey(key));
+    }
     let width = if enter { 2.0 * BUTTON + BUTTON_GAP } else { BUTTON };
     let (rect, _) = ui.allocate_exact_size(vec2(width, BUTTON), Sense::hover());
     let cancel = Rect::from_min_size(rect.min, vec2(BUTTON, BUTTON));
@@ -161,7 +168,8 @@ fn buttons(ui: &mut egui::Ui, enter: bool, refused: Option<&str>, actions: &mut 
         painter.rect(r, 4.0, ground, Stroke::new(2.0, hue), StrokeKind::Inside);
         motif(painter, Rect::from_center_size(r.center(), vec2(MOTIF, MOTIF)), key == Key::Enter, ink);
         if response.clicked() {
-            actions.push(Action::ToolKey(key));
+            ui.data_mut(|d| d.insert_temp(deferred, Some(key)));
+            ui.ctx().request_repaint();
         }
     }
 }

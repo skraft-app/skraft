@@ -131,4 +131,9 @@ pub struct Occurrence {
     /// Its typed properties (docs/model/properties.md).
     #[serde(default, skip_serializing_if = "Props::is_empty")]
     pub props: Props,
+    /// The key of its part's generator it places, for a part made for several keys (equal
+    /// panels sharing one part): it moves by that key's placement
+    /// (docs/decisions/0078-generators-parts-made-from-a-source.md). None: the part's first.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key: Option<crate::OutputKey>,
 }

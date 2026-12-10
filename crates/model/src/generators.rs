@@ -9,7 +9,8 @@ use std::sync::Arc;
 use glam::{DAffine3, DVec3};
 use serde::{Deserialize, Serialize};
 use skraft_i18n::t;
-use skraft_kernel::names::{FaceMap, InputNames};
+use skraft_kernel::names::{EdgeName, FaceMap, FaceTag, InputNames};
+use skraft_kernel::paneling::{Joint, PanelTask};
 use skraft_kernel::{Bound, SlabNames, Solid, Stretch};
 
 use crate::document::{
@@ -26,6 +27,20 @@ struct TwinGroup {
     key: (Id, Vec<i64>),
     occurrences: Vec<(Id, Id)>,
     first: usize,
+}
+
+/// A generator's source a stretch reaches through the parts it made (docs/decisions/0078-generators-parts-made-from-a-source.md):
+/// what a stretch's preview draws — the source stretched where it lies, the parts made hidden.
+#[derive(Clone, Debug)]
+pub struct SourceStretched {
+    pub generator: Id,
+    /// The source's axes to the world, at the first part made reached.
+    pub to_world: DAffine3,
+    /// The stretch in the source's axes, as the operation applies it.
+    pub stretch: Stretch,
+    /// The parts it made beside the parts the stretch reaches, those included, by their paths
+    /// from the model: all follow their source.
+    pub made: Vec<EntityPath>,
 }
 
 /// Parts made from a source, by `kind`.
@@ -60,12 +75,34 @@ impl PartialEq for Generator {
 /// One part a generator made: what of the source it is (`key`), and its generated body's
 /// definition, whose solid is that part of the source as last computed. `part` names the part
 /// made — or, a part made consumed by another generator (generators chained), that generator,
-/// whose source holds the definition now.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+/// whose source holds the definition now. Several keys may share one part (equal panels): each
+/// its own `placement`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct GeneratorOutput {
-    pub key: u32,
+    pub key: OutputKey,
     pub part: Id,
     pub def: Id,
+    /// Where the part's axes lie in the source's for this key, as last computed: the
+    /// occurrences standing for it move by its change (docs/decisions/0078-generators-parts-made-from-a-source.md).
+    #[serde(default = "identity", skip_serializing_if = "is_identity")]
+    pub placement: DAffine3,
+}
+
+fn identity() -> DAffine3 {
+    DAffine3::IDENTITY
+}
+
+fn is_identity(t: &DAffine3) -> bool {
+    *t == DAffine3::IDENTITY
+}
+
+/// What of the source a part made is, the kind's own: Slice's the rank of its slab in its cuts,
+/// Paneling's the name of the face it lines — never a position.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum OutputKey {
+    Rank(u32),
+    Face(FaceTag),
 }
 
 /// What a generator makes.
@@ -74,6 +111,66 @@ pub struct GeneratorOutput {
 pub enum GeneratorKind {
     /// « Trancher »: the slabs between planes across the source.
     Slice(Slice),
+    /// « Panneauter »: panels lining faces of the source.
+    Paneling(Paneling),
+}
+
+/// Panels lining faces of a part (« Panneauter », docs/tools/paneling.md): OpenCutList's
+/// paneling, its panels computed by the kernel ([`skraft_kernel::paneling`]), one part per face —
+/// equal panels sharing one, each placed by its key (docs/decisions/0078-generators-parts-made-from-a-source.md).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Paneling {
+    /// The faces lined, by their names in the source, in the order of the panels: with a flat
+    /// joint, the earlier runs through, the later butts against it.
+    pub faces: Vec<FaceTag>,
+    /// The panels' thickness (mm).
+    pub thickness: f64,
+    /// Outside the source (« Extérieure »); else inside it, its outside kept.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub outward: bool,
+    /// Every edge's joint but those in `joints`.
+    pub joint: Joint,
+    /// The edges whose joint is not `joint`, by name.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub joints: Vec<(EdgeName, Joint)>,
+    /// Equal panels share a part (« Réutiliser les pièces »), mirrored ones too when `mirrored`
+    /// (« Pose en miroir »).
+    pub reuse: bool,
+    pub mirrored: bool,
+}
+
+impl Paneling {
+    pub(crate) fn check(&self) -> Result<()> {
+        let unique = self.faces.iter().enumerate().all(|(i, f)| !self.faces[..i].contains(f));
+        if self.faces.is_empty() || !unique || !(self.thickness.is_finite() && self.thickness > 0.0) {
+            return Err(Error::Invalid(Refusal::BadGenerator));
+        }
+        Ok(())
+    }
+
+    /// What two panelings of one part must share to be twins (docs/model/twins.md): all of it,
+    /// in the part's names.
+    fn twin_key(&self) -> Vec<i64> {
+        let text = serde_json::to_string(self).unwrap_or_default();
+        let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+        for b in text.bytes() {
+            h = (h ^ b as u64).wrapping_mul(0x0000_0100_0000_01b3);
+        }
+        vec![h as i64]
+    }
+
+    /// The kernel's task for the panel of `key`, equal maybe to one of `candidates`.
+    fn task(&self, key: FaceTag, candidates: Vec<FaceTag>) -> PanelTask {
+        PanelTask {
+            faces: self.faces.clone(),
+            thickness: if self.outward { self.thickness } else { -self.thickness },
+            joint: self.joint,
+            joints: self.joints.clone(),
+            key,
+            candidates,
+            mirrored: self.mirrored,
+        }
+    }
 }
 
 /// The slabs of a part between parallel planes (« Trancher »): the planes across the Z of
@@ -157,9 +254,10 @@ impl Slice {
 
 impl GeneratorKind {
     /// The keys of the parts it makes, in order: each one a part of its own.
-    pub fn keys(&self) -> Vec<u32> {
+    pub fn keys(&self) -> Vec<OutputKey> {
         match self {
-            GeneratorKind::Slice(s) => s.kept().collect(),
+            GeneratorKind::Slice(s) => s.kept().map(OutputKey::Rank).collect(),
+            GeneratorKind::Paneling(p) => p.faces.iter().cloned().map(OutputKey::Face).collect(),
         }
     }
 
@@ -167,6 +265,7 @@ impl GeneratorKind {
     pub(crate) fn check(&self) -> Result<()> {
         match self {
             GeneratorKind::Slice(s) => s.check(),
+            GeneratorKind::Paneling(p) => p.check(),
         }
     }
 
@@ -175,6 +274,7 @@ impl GeneratorKind {
     fn twin_key(&self) -> Vec<i64> {
         match self {
             GeneratorKind::Slice(s) => s.twin_key(),
+            GeneratorKind::Paneling(p) => p.twin_key(),
         }
     }
 
@@ -182,6 +282,7 @@ impl GeneratorKind {
     fn module_name(&self) -> String {
         match self {
             GeneratorKind::Slice(_) => t!("generator.slice_name"),
+            GeneratorKind::Paneling(_) => t!("generator.paneling_name"),
         }
     }
 
@@ -189,10 +290,12 @@ impl GeneratorKind {
     /// What of `source` the part `key` is, its faces named after the source's (and its own:
     /// Slice's cuts) when the source's are, so that a node over it keeps its edges
     /// (docs/decisions/0078-generators-parts-made-from-a-source.md).
-    fn solid(&self, key: u32, source: &Part, solver: &mut dyn Solver) -> Result<(Arc<Solid>, Option<FaceMap>)> {
-        match self {
-            GeneratorKind::Slice(s) => {
-                let (lower, upper) = s.bounds(key);
+    fn solid(&self, key: &OutputKey, source: &Part, solver: &mut dyn Solver) -> Result<(Arc<Solid>, Option<FaceMap>)> {
+        match (self, key) {
+            // A paneling's panels are made together ([`Document::update_paneling`]).
+            (GeneratorKind::Paneling(_), _) | (_, OutputKey::Face(_)) => Err(Error::Invalid(Refusal::BadGenerator)),
+            (GeneratorKind::Slice(s), OutputKey::Rank(key)) => {
+                let (lower, upper) = s.bounds(*key);
                 let names = slab_names(source, solver.named_later(source.shape()));
                 solver.slab(source.shape(), &s.frame, lower, upper, Some(&names))
             }
@@ -217,7 +320,18 @@ impl Document {
 
     /// The generator that made `part`, and which of its outputs it is.
     pub fn generator_of(&self, part: Id) -> Option<(&Generator, GeneratorOutput)> {
-        self.generators.iter().find_map(|g| g.outputs.iter().find(|o| o.part == part).map(|o| (g, *o)))
+        self.generators.iter().find_map(|g| g.outputs.iter().find(|o| o.part == part).map(|o| (g, o.clone())))
+    }
+
+    /// Where the source of the generator that made the part `occurrence` places lies in that
+    /// part's axes, for the key it stands for: its placement undone — the identity for a part
+    /// made in its source's axes (a slab), a panel's own otherwise
+    /// (docs/decisions/0078-generators-parts-made-from-a-source.md).
+    pub fn source_in_part(&self, occurrence: &Occurrence) -> DAffine3 {
+        let Some((g, first)) = self.generator_of(occurrence.component) else { return DAffine3::IDENTITY };
+        let key = occurrence.key.as_ref().unwrap_or(&first.key);
+        let placement = g.outputs.iter().find(|o| o.part == occurrence.component && o.key == *key).map_or(first.placement, |o| o.placement);
+        placement.inverse()
     }
 
     /// The generator whose output `def` is a generated body definition of.
@@ -248,6 +362,11 @@ impl Document {
             if !moved && was.as_ref().is_some_and(|w| w.kind == g.kind && w.outputs == g.outputs) {
                 continue;
             }
+            if let GeneratorKind::Paneling(p) = &g.kind {
+                self.update_paneling(&g, was.as_ref(), p, solver)?;
+                reshaped.extend(self.generator(g.id).into_iter().flat_map(|g| g.outputs.iter().map(|o| o.part)));
+                continue;
+            }
             let source = g.source.clone();
             for o in &g.outputs {
                 // A part made new or changed by this operation, or whose source changed.
@@ -255,12 +374,162 @@ impl Document {
                 if (!fresh && !moved) || !self.makes(o) {
                     continue;
                 }
-                let solid = g.kind.solid(o.key, &source, solver)?;
+                let solid = g.kind.solid(&o.key, &source, solver)?;
                 self.set_output(o, solid, solver)?;
                 reshaped.insert(o.part);
             }
         }
         Ok(())
+    }
+
+    /// The panels of the paneling `p` of `g` made again, all together (each depends on the
+    /// others: their order, their joints), in order (docs/decisions/0078-generators-parts-made-from-a-source.md):
+    /// a key with a part of its own gets its solid, and — new (`was` had it not), as « Réutiliser
+    /// les pièces » asks — shares the part of an earlier panel it is equal to; a key sharing a
+    /// part is laid on it, or, no longer equal, gets a part of its own — computed in both passes
+    /// of the operation, kept only then. Each key's placement changed moves the occurrences it
+    /// stands for.
+    fn update_paneling(&mut self, g: &Generator, was: Option<&Generator>, p: &Paneling, solver: &mut dyn Solver) -> Result<()> {
+        let source = g.source.clone();
+        let names = slab_names(&source, solver.named_later(source.shape()));
+        let face = |k: &OutputKey| match k {
+            OutputKey::Face(f) => Some(f.clone()),
+            OutputKey::Rank(_) => None,
+        };
+        let mut outputs = g.outputs.clone();
+        for k in 0..outputs.len() {
+            let o = outputs[k].clone();
+            let Some(key) = face(&o.key) else { continue };
+            if !self.makes(&o) {
+                continue;
+            }
+            let chained = self.part(o.part).is_err();
+            let leader = (0..k).find(|&j| outputs[j].part == o.part);
+            let fresh = was.is_none_or(|w| !w.outputs.iter().any(|x| x.key == o.key));
+            let candidates: Vec<usize> = match leader {
+                Some(j) => vec![j],
+                None if fresh && p.reuse && !chained => (0..k).collect(),
+                None => Vec::new(),
+            };
+            let task = p.task(key, candidates.iter().filter_map(|&j| face(&outputs[j].key)).collect());
+            let (solid, faces, made) = solver.panel(source.shape(), &names, &task)?;
+            if chained {
+                self.set_output(&o, (solid, faces), solver)?;
+                continue;
+            }
+            let placement = match leader {
+                None => {
+                    self.set_output(&o, (solid, faces), solver)?;
+                    match made.equal.map(|(i, t)| (candidates[i], t)) {
+                        // New, equal to an earlier panel: its part, plain and new, goes.
+                        Some((j, t)) => {
+                            let to = outputs[j].clone();
+                            self.join_part(o.part, to.part, &o.key);
+                            outputs[k].part = to.part;
+                            outputs[k].def = to.def;
+                            t * to.placement
+                        }
+                        None => made.frame,
+                    }
+                }
+                Some(j) => {
+                    // The part it would get: computed in both passes, the same tasks.
+                    let own = self.member_part(o.part, o.def, (solid, faces), solver)?;
+                    match made.equal {
+                        Some((_, t)) => t * outputs[j].placement,
+                        None => {
+                            let id = self.split_part(o.part, own, &g.name, &o.key)?;
+                            outputs[k].part = id;
+                            made.frame
+                        }
+                    }
+                }
+            };
+            let first = (0..k).all(|j| outputs[j].part != outputs[k].part);
+            self.move_made(outputs[k].part, &o.key, first, &o.placement, &placement);
+            outputs[k].placement = placement;
+        }
+        self.generator_mut(g.id)?.outputs = outputs;
+        Ok(())
+    }
+
+    /// The occurrences of `part` standing for `key` (theirs, or none said when it is the part's
+    /// `first`) moved by the change of its placement `from` to `to`.
+    fn move_made(&mut self, part: Id, key: &OutputKey, first: bool, from: &DAffine3, to: &DAffine3) {
+        if from.abs_diff_eq(*to, 1e-12) {
+            return;
+        }
+        let change = from.inverse();
+        for c in self.components.values_mut() {
+            let ComponentKind::Module(m) = &c.kind else { continue };
+            let stands = |o: &Occurrence| o.component == part && (o.key.as_ref() == Some(key) || (first && o.key.is_none()));
+            if !m.occurrences().iter().any(stands) {
+                continue;
+            }
+            let c = Arc::make_mut(c);
+            let ComponentKind::Module(m) = &mut c.kind else { continue };
+            for o in m.occurrences_mut().iter_mut().filter(|o| stands(o)) {
+                o.transform = o.transform * change * *to;
+            }
+        }
+    }
+
+    /// The part `from`, made new for `key`, gone into the part `to` an earlier key made: its
+    /// occurrences place `to` for `key` now.
+    fn join_part(&mut self, from: Id, to: Id, key: &OutputKey) {
+        for c in self.components.values_mut() {
+            let ComponentKind::Module(m) = &c.kind else { continue };
+            if !m.occurrences().iter().any(|o| o.component == from) {
+                continue;
+            }
+            let c = Arc::make_mut(c);
+            let ComponentKind::Module(m) = &mut c.kind else { continue };
+            for o in m.occurrences_mut().iter_mut().filter(|o| o.component == from) {
+                o.component = to;
+                o.key = Some(key.clone());
+            }
+        }
+        self.components.remove(&from);
+    }
+
+    /// The part `part` would be with `made` for its generated body `def`: its content, that body
+    /// given the solid, computed again standing as a part of its own for the while.
+    fn member_part(&mut self, part: Id, def: Id, made: (Arc<Solid>, Option<FaceMap>), solver: &mut dyn Solver) -> Result<Part> {
+        let c = self.component(part)?.clone();
+        let ComponentKind::Part(mut content) = c.kind.clone() else { return Err(Error::NotAPart(part)) };
+        renew(&mut content.defs, def, made.0, made.1, solver)?;
+        let id = self.fresh_id();
+        self.components.insert(id, Arc::new(Component::standing(id, c.name.clone(), ComponentKind::Part(content))));
+        let done = self.recompute(id, None, solver);
+        let content = match self.components.remove(&id).map(|c| Arc::unwrap_or_clone(c).kind) {
+            Some(ComponentKind::Part(p)) => p,
+            _ => return Err(Error::NotFound(id)),
+        };
+        done?;
+        Ok(content)
+    }
+
+    /// A panel no longer equal to the one whose part `part` it shared: `own` a part of its own,
+    /// named after the generator's source (« Caisson#4 »), with what `part` is besides its bodies;
+    /// the occurrences standing for `key` place it now.
+    fn split_part(&mut self, part: Id, own: Part, name: &str, key: &OutputKey) -> Result<Id> {
+        let from = self.component(part)?.clone();
+        let base = crate::name_base(name).to_owned();
+        let name = numbered_name(&base, 1, |n| self.components.values().any(|c| c.name == n));
+        let id = self.piece_of(&from, &name, own)?;
+        for c in self.components.values_mut() {
+            let ComponentKind::Module(m) = &c.kind else { continue };
+            if !m.occurrences().iter().any(|o| o.component == part && o.key.as_ref() == Some(key)) {
+                continue;
+            }
+            let c = Arc::make_mut(c);
+            let ComponentKind::Module(m) = &mut c.kind else { continue };
+            for o in m.occurrences_mut().iter_mut().filter(|o| o.component == part && o.key.as_ref() == Some(key)) {
+                o.component = id;
+                o.key = None;
+            }
+        }
+        Ok(id)
     }
 
     /// Is the definition of `o` there: in the part it names, or in the source of the generator
@@ -310,10 +579,14 @@ impl Document {
     }
 
     /// The generator `path` leads into, by its id, with the rank in the path's compositions of
-    /// the generated body it goes through (under the nodes over it), and that body's placement in
-    /// the part's axes.
+    /// the generated body it goes through (under the nodes over it), and where the source lies
+    /// in the part's axes: that body's placement, and the part's own placement for the key its
+    /// occurrence stands for undone (a panel's axes are its own, [`Document::source_in_part`]) —
+    /// the source holding still while the part made moves with it.
     pub fn source_through(&self, path: &EntityPath) -> Option<(Id, usize, DAffine3)> {
         let (part, p, _) = self.resolve_part(path).ok()?;
+        let own =
+            self.resolve(&EntityPath::new(path.occurrences.clone(), path.entity)).map_or(DAffine3::IDENTITY, |o| self.source_in_part(o));
         let (mut bodies, mut placed) = (&p.bodies[..], DAffine3::IDENTITY);
         for (k, id) in path.composition.iter().enumerate() {
             let b = bodies.iter().find(|b| b.id == *id)?;
@@ -321,7 +594,7 @@ impl Document {
             let d = p.def_of(b);
             if d.source == BodySource::Generated {
                 let g = self.generators.iter().find(|g| g.outputs.iter().any(|o| o.part == part && o.def == d.id))?;
-                return Some((g.id, k, placed));
+                return Some((g.id, k, placed * own));
             }
             bodies = d.children();
         }
@@ -449,10 +722,10 @@ impl Document {
                 Ok(())
             };
             // One part made: the part makes it itself, or its copy for these twins.
-            if let [k] = kind.keys()[..] {
+            if let [k] = &kind.keys()[..] {
                 let made = if in_place { part } else { self.copy_component(part)? };
                 point(self, made)?;
-                self.generate_in_place(made, kind, k)?;
+                self.generate_in_place(made, kind, k.clone())?;
                 continue;
             }
             let module = self.generated_module(part, kind, in_place)?;
@@ -491,7 +764,7 @@ impl Document {
     /// it makes itself: its content the generator's source, its root a generated body — its id,
     /// name, occurrences, material and finish kept; the part count unchanged
     /// (docs/model/generators.md).
-    fn generate_in_place(&mut self, part: Id, kind: &GeneratorKind, key: u32) -> Result<()> {
+    fn generate_in_place(&mut self, part: Id, kind: &GeneratorKind, key: OutputKey) -> Result<()> {
         let consumed = self.component(part)?.clone();
         let ComponentKind::Part(content) = &consumed.kind else { return Err(Error::NotAPart(part)) };
         let id = self.fresh_id();
@@ -500,7 +773,7 @@ impl Document {
         let piece = Part { material: content.material, finish: content.finish, ..piece };
         let source = Arc::new(self.own_source(content, id));
         *self.part_mut(part)? = piece;
-        let outputs = vec![GeneratorOutput { key, part, def }];
+        let outputs = vec![GeneratorOutput { key, part, def, placement: DAffine3::IDENTITY }];
         self.generators.push(Generator { id, name: consumed.name.clone(), named: consumed.named, source, kind: kind.clone(), outputs });
         Ok(())
     }
@@ -546,11 +819,11 @@ impl Document {
 
     /// A part made for the key `key` of a generator whose source was `from`, named `base#n` (the
     /// first free; automatic when `from`'s name is), its generated body still empty.
-    fn new_output(&mut self, from: &Component, base: &str, key: u32) -> Result<GeneratorOutput> {
+    fn new_output(&mut self, from: &Component, base: &str, key: OutputKey) -> Result<GeneratorOutput> {
         let (def, piece) = self.generated_piece(from);
         let name = numbered_name(base, 1, |n| self.components.values().any(|c| c.name == n));
         let part = self.piece_of(from, &name, piece)?;
-        Ok(GeneratorOutput { key, part, def })
+        Ok(GeneratorOutput { key, part, def, placement: DAffine3::IDENTITY })
     }
 
     /// The content of a part made from a source that was `from`: its generated body alone, still
@@ -579,8 +852,12 @@ impl Document {
         // Beside the first part made placed somewhere; made of what it is.
         let made: Vec<Id> = g.outputs.iter().map(|o| o.part).collect();
         let first = made.iter().copied().find(|p| self.part(*p).is_ok() && self.occurrence_count(*p) > 0);
+        // Where that part stands for its first key: a part shared by several keys once only.
         let beside: Vec<(Id, DAffine3)> = match first {
-            Some(p) => self.placements_of(p),
+            Some(p) => {
+                let key = g.outputs.iter().find(|o| o.part == p).map(|o| o.key.clone());
+                self.placements_of(p).into_iter().filter(|(_, _, k)| k.is_none() || *k == key).map(|(m, t, _)| (m, t)).collect()
+            }
             None => vec![(self.root, DAffine3::IDENTITY)],
         };
         let from = match first.or(made.iter().copied().find(|p| self.part(*p).is_ok())) {
@@ -592,14 +869,24 @@ impl Document {
         let keys = kind.keys();
         // One part made before and after (« Couper », the other side kept): still that part.
         let renamed: Vec<GeneratorOutput> = match (&g.outputs[..], &keys[..]) {
-            ([o], [key]) => vec![GeneratorOutput { key: *key, ..*o }],
+            ([o], [key]) => vec![GeneratorOutput { key: key.clone(), ..o.clone() }],
             _ => g.outputs.clone(),
         };
-        let gone: Vec<Id> = renamed.iter().filter(|o| !keys.contains(&o.key)).map(|o| o.part).collect();
-        let mut outputs: Vec<GeneratorOutput> = renamed.iter().filter(|o| keys.contains(&o.key)).copied().collect();
+        let mut outputs: Vec<GeneratorOutput> = renamed.iter().filter(|o| keys.contains(&o.key)).cloned().collect();
+        // The keys gone, each with its part and whether it was that part's first: a part no key
+        // left makes leaves the modules, a part shared loses the occurrences standing for it.
+        let gone: Vec<(Id, OutputKey, bool)> = renamed
+            .iter()
+            .enumerate()
+            .filter(|(_, o)| !keys.contains(&o.key))
+            .map(|(i, o)| (o.part, o.key.clone(), renamed[..i].iter().all(|x| x.part != o.part)))
+            .collect();
+        // A new part placed where the first is, from where that one's key places it.
+        let first_placement = g.outputs.iter().find(|o| Some(o.part) == first).map_or(DAffine3::IDENTITY, |o| o.placement);
         let mut created = Vec::new();
         for key in keys.iter().filter(|k| !renamed.iter().any(|o| o.key == **k)) {
-            let out = self.new_output(&from, &base, *key)?;
+            let mut out = self.new_output(&from, &base, key.clone())?;
+            out.placement = first_placement;
             for (module, at) in &beside {
                 let o = Occurrence { transform: *at, ..self.placed(out.part) };
                 created.push(o.id);
@@ -607,16 +894,22 @@ impl Document {
             }
             outputs.push(out);
         }
-        outputs.sort_by_key(|o| o.key);
+        outputs.sort_by_key(|o| keys.iter().position(|k| *k == o.key));
         if !gone.is_empty() {
+            let kept: BTreeSet<Id> = outputs.iter().map(|o| o.part).collect();
+            let leaves = |o: &Occurrence| {
+                gone.iter().any(|(part, key, first)| {
+                    o.component == *part && (!kept.contains(part) || o.key.as_ref() == Some(key) || (*first && o.key.is_none()))
+                })
+            };
             let holders: Vec<Id> = self
                 .components
                 .iter()
-                .filter(|(_, c)| matches!(&c.kind, ComponentKind::Module(m) if m.occurrences().iter().any(|o| gone.contains(&o.component))))
+                .filter(|(_, c)| matches!(&c.kind, ComponentKind::Module(m) if m.occurrences().iter().any(leaves)))
                 .map(|(id, _)| *id)
                 .collect();
             for m in holders {
-                self.module_mut(m)?.occurrences_mut().retain(|o| !gone.contains(&o.component));
+                self.module_mut(m)?.occurrences_mut().retain(|o| !leaves(o));
             }
         }
         let g = self.generator_mut(generator)?;
@@ -625,14 +918,19 @@ impl Document {
         Ok(Outcome { created, ..Outcome::default() })
     }
 
-    /// Where `component` is placed: each module placing it, with each occurrence's placement.
-    fn placements_of(&self, component: Id) -> Vec<(Id, DAffine3)> {
+    /// Where `component` is placed: each module placing it, with each occurrence's placement and
+    /// the key it stands for, when it says.
+    fn placements_of(&self, component: Id) -> Vec<(Id, DAffine3, Option<OutputKey>)> {
         self.components
             .iter()
             .filter_map(|(id, c)| match &c.kind {
-                ComponentKind::Module(m) => {
-                    Some(m.occurrences().iter().filter(|o| o.component == component).map(|o| (*id, o.transform)).collect::<Vec<_>>())
-                }
+                ComponentKind::Module(m) => Some(
+                    m.occurrences()
+                        .iter()
+                        .filter(|o| o.component == component)
+                        .map(|o| (*id, o.transform, o.key.clone()))
+                        .collect::<Vec<_>>(),
+                ),
                 ComponentKind::Part(_) => None,
             })
             .flatten()
@@ -642,6 +940,7 @@ impl Document {
     /// An occurrence of `component` at the identity, of a fresh id.
     fn placed(&mut self, component: Id) -> Occurrence {
         Occurrence {
+            key: None,
             id: self.fresh_id(),
             name: String::new(),
             component,
@@ -666,8 +965,9 @@ impl Document {
     }
 
     /// The parts generators made under the occurrences `occs` (each placed in a stretch's frame),
-    /// by their paths of occurrences from there, each with the stretch `s` in its axes — its
-    /// source's: a stretch reaching them stretches their sources ([`Document::stretch_sources`]).
+    /// by their paths of occurrences from there, each with the stretch `s` in its source's axes
+    /// (its own undone by its key's placement): a stretch reaching them stretches their sources
+    /// ([`Document::stretch_sources`]).
     pub(crate) fn parts_made_reached(&self, occs: &[(Occurrence, DAffine3)], s: &Stretch) -> Vec<(Vec<Id>, Stretch)> {
         fn walk(d: &Document, occs: &[(Occurrence, DAffine3)], s: &Stretch, at: &mut Vec<Id>, out: &mut Vec<(Vec<Id>, Stretch)>) {
             if at.len() > crate::MAX_DEPTH {
@@ -675,8 +975,12 @@ impl Document {
             }
             for (o, t) in occs {
                 at.push(o.id);
-                if d.generator_of(o.component).is_some() {
-                    out.push((at.clone(), s.in_frame(t)));
+                if let Some((g, first)) = d.generator_of(o.component) {
+                    // In its source's axes: the part's own undone by its key's placement.
+                    let key = o.key.as_ref().unwrap_or(&first.key);
+                    let placement =
+                        g.outputs.iter().find(|x| x.part == o.component && x.key == *key).map_or(first.placement, |x| x.placement);
+                    out.push((at.clone(), s.in_frame(&(*t * placement.inverse()))));
                 } else if let Ok(m) = d.module(o.component) {
                     let inner: Vec<(Occurrence, DAffine3)> = m.occurrences().iter().map(|c| (c.clone(), *t * c.transform)).collect();
                     walk(d, &inner, s, at, out);
@@ -687,6 +991,54 @@ impl Document {
         let mut out = Vec::new();
         walk(self, occs, s, &mut Vec::new(), &mut out);
         out
+    }
+
+    /// The sources a stretch of the occurrences `occurrences` of the module `context` leads to
+    /// (`frame` its axes there) reaches through parts made, each once, as
+    /// [`Document::stretch_sources`] stretches them: what its preview draws.
+    pub fn sources_stretched(
+        &self,
+        context: &[Id],
+        occurrences: &[Id],
+        frame: &DAffine3,
+        axis: DVec3,
+        cuts: &[f64],
+        moves: &[f64],
+    ) -> Result<Vec<SourceStretched>> {
+        let stretch = Stretch::new(axis, cuts.to_vec(), moves.to_vec()).map_err(skraft_kernel::Error::from)?;
+        let occs = self.stretched_occurrences(context, occurrences, frame)?;
+        let mut out: Vec<SourceStretched> = Vec::new();
+        for (path, local) in self.parts_made_reached(&occs, &stretch) {
+            let Some((&entity, inner)) = path.split_last() else { continue };
+            let p = EntityPath::new(context.iter().chain(inner).copied().collect(), entity);
+            let Ok(o) = self.resolve(&p) else { continue };
+            let Some(generator) = self.generator_of(o.component).map(|(g, _)| g.id) else { continue };
+            match out.iter_mut().find(|s| s.generator == generator) {
+                Some(s) if !s.made.contains(&p) => s.made.push(p),
+                Some(_) => {}
+                None => {
+                    let to_world = self.transform_of(&p.occurrences)? * o.transform * self.source_in_part(o);
+                    // All its parts follow, not only those reached: each beside it.
+                    let parts: Vec<Id> = self.generator(generator).map(|g| g.outputs.iter().map(|o| o.part).collect()).unwrap_or_default();
+                    let mut made: Vec<EntityPath> = self
+                        .context_of(&p.occurrences)
+                        .and_then(|c| self.module(c))
+                        .map(|m| {
+                            m.occurrences()
+                                .iter()
+                                .filter(|o| parts.contains(&o.component))
+                                .map(|o| EntityPath::new(p.occurrences.clone(), o.id))
+                                .collect()
+                        })
+                        .unwrap_or_default();
+                    if !made.contains(&p) {
+                        made.push(p);
+                    }
+                    out.push(SourceStretched { generator, to_world, stretch: local, made });
+                }
+            }
+        }
+        Ok(out)
     }
 
     /// The sources of the generators of the parts made `made` (paths from the module `context`
@@ -802,6 +1154,18 @@ pub fn slab_names(p: &Part, later: bool) -> SlabNames {
         return SlabNames::Earlier;
     }
     SlabNames::Given(p.face_names().map_or(InputNames::Recipe(None), InputNames::Map))
+}
+
+/// The names of the faces of `p`'s shape, by record index, as a generator of it names them
+/// ([`slab_names`]): what a tool picks a source's faces by (« Panneauter »'s).
+pub fn source_face_tags(p: &Part) -> Vec<Vec<FaceTag>> {
+    let r = p.shape().record();
+    let names = match slab_names(p, false) {
+        SlabNames::Leaf { body, recipe } => InputNames::Map(skraft_kernel::names::leaf_map(r, recipe.as_ref(), body)),
+        SlabNames::Given(n) => n,
+        SlabNames::Earlier => InputNames::Recipe(None),
+    };
+    skraft_kernel::paneling::source_tags(r, &names)
 }
 
 /// The generated body's definition `def` of `defs` given `solid` and its names (held while that

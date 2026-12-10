@@ -147,6 +147,7 @@ page is in a part and every heading's French is its keys'.
 - [Réorienter](fr/reorient.md) · [Reorient](en/reorient.md)
 - [Trancher](fr/slice.md) · [Slice](en/slice.md)
 - [Rogner](fr/trim.md) · [Trim](en/trim.md)
+- [Panneauter](fr/paneling.md) · [Paneling](en/paneling.md)
 - [Arrondir](fr/round.md) · [Round](en/round.md)
 - [Chanfreiner](fr/chamfer.md) · [Chamfer](en/chamfer.md)
 - [Dépouiller](fr/draft.md) · [Draft](en/draft.md)

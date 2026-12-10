@@ -101,6 +101,7 @@ impl Document {
                 report.parts += 1;
                 let id = doc.fresh_id();
                 occurrences.push(Occurrence {
+                    key: None,
                     id,
                     name: String::new(),
                     component: part,
@@ -113,6 +114,7 @@ impl Document {
                 if let Some(Some(component)) = component_of.get(c.product) {
                     let id = doc.fresh_id();
                     occurrences.push(Occurrence {
+                        key: None,
                         id,
                         name: c.name.clone(),
                         component: *component,
@@ -141,6 +143,7 @@ impl Document {
             if let Some(Some(component)) = component_of.get(r.product) {
                 let id = doc.fresh_id();
                 top.push(Occurrence {
+                    key: None,
                     id,
                     name: r.name.clone(),
                     component: *component,

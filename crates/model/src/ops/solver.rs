@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use glam::DAffine3;
 use skraft_kernel::names::{FaceMap, NodeOp, RecipeNames, TreeBody};
+use skraft_kernel::paneling::{PanelMade, PanelTask};
 use skraft_kernel::{Bound, Display, EARLIER, Job, Output, Primitive, SlabNames, Solid, Stretch, Task};
 
 use crate::{Error, Refusal, Result};
@@ -59,6 +60,10 @@ pub(crate) trait Solver {
         upper: Bound,
         names: Option<&SlabNames>,
     ) -> Result<(Arc<Solid>, Option<FaceMap>)>;
+    /// A panel of `solid`, its faces named by `names` ([`Task::Panel`]): its solid in its own
+    /// axes, its face map, where it lies and which of its candidates it is equal to. Recorded,
+    /// its axes the identity and equal to none.
+    fn panel(&mut self, solid: &Arc<Solid>, names: &SlabNames, task: &PanelTask) -> Result<(Arc<Solid>, Option<FaceMap>, PanelMade)>;
     /// A body node: `children` (their leaves `leaves[i]`) computed, then `op` ([`Task::Node`]).
     fn node(&mut self, leaves: &[Arc<Solid>], children: &[TreeBody], op: &NodeOp, picks: &[[f64; 3]]) -> Result<NodeOutcome>;
     /// Is `solid` what a node task of this job will give, its face map with it — a node above,
@@ -266,6 +271,14 @@ impl Solver for Recorder {
         Ok((s, None))
     }
 
+    fn panel(&mut self, solid: &Arc<Solid>, names: &SlabNames, task: &PanelTask) -> Result<(Arc<Solid>, Option<FaceMap>, PanelMade)> {
+        let solid = self.input(solid);
+        let s = self.task(Task::Panel { solid, names: names.clone(), panel: Box::new(task.clone()) })?;
+        // Named, its face map comes with it: a node over it in this job names it so.
+        self.nodes.insert(Arc::as_ptr(&s));
+        Ok((s, None, PanelMade { frame: DAffine3::IDENTITY, equal: None }))
+    }
+
     fn node(&mut self, leaves: &[Arc<Solid>], children: &[TreeBody], op: &NodeOp, picks: &[[f64; 3]]) -> Result<NodeOutcome> {
         let inputs: Vec<u32> = leaves.iter().map(|s| self.input(s)).collect();
         let mut children = children.to_vec();
@@ -384,6 +397,18 @@ impl Solver for Replayer {
                 self.displays.push((solid.clone(), display));
                 self.made.insert(Arc::as_ptr(&solid));
                 Ok((solid, faces))
+            }
+            _ => Err(Error::Invalid(Refusal::OutOfStep)),
+        }
+    }
+
+    fn panel(&mut self, _: &Arc<Solid>, _: &SlabNames, _: &PanelTask) -> Result<(Arc<Solid>, Option<FaceMap>, PanelMade)> {
+        match self.outputs.next() {
+            Some(Output::Panel { solid, display, faces, made }) => {
+                let solid = Arc::new(solid);
+                self.displays.push((solid.clone(), display));
+                self.made.insert(Arc::as_ptr(&solid));
+                Ok((solid, faces, made))
             }
             _ => Err(Error::Invalid(Refusal::OutOfStep)),
         }

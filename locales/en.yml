@@ -1336,6 +1336,7 @@ node_menu:
   edit_draft: "Edit the draft"
   edit_slice: "Edit the slicing"
   edit_trim: "Edit the Trimming"
+  edit_paneling: "Edit the Paneling"
   edit_source: "Edit the source %{name}"
   edit_source_unnamed: "Edit the source"
   open: "Edit the body %{name}"
@@ -1351,6 +1352,7 @@ naming:
 
 generator:
   slice_name: "Slicing"
+  paneling_name: "Paneling"
 
 status:
   # A round or a chamfer open, another tool on (docs/tools/rounds.md).
@@ -1909,6 +1911,41 @@ tool:
       scope_tip: "What the trimming changes (%{alt_key}: toggle)"
       this_tip: "Only the copy trimmed: the others keep the whole part"
       all_tip: "Every copy of the part is trimmed"
+  paneling:
+    name: "Panel"
+    hint:
+      pick: "Click the part whose faces to line with panels · Shift: multiple selection"
+      faces: "Click or drag over the dots to take the faces to line, in the panels' order · %{copy_key}: every face of the same shape · click an edge between two faces taken: flat joint or miter · Shift on a dot: every edge in contact · type a thickness · Enter to panel · %{alt_key}: this part or all"
+      edit: "Click or drag over the dots to take or leave faces · %{copy_key}: every face of the same shape · click an edge: flat joint or miter · Shift on a dot: every edge in contact · type a thickness · click off the part or Enter to validate, Esc to give up"
+    step:
+      pick: "Select the part to panel"
+      faces: "Select the faces to extrude"
+    vcb: "Thickness"
+    say:
+      thickness: "The thickness must be positive"
+      no_face: "No face to panel"
+      no_source: "This part has no planar face to panel"
+    option:
+      thickness_tip: "The panels' thickness (or type 18x)"
+      direction: "Direction"
+      direction_tip: "Which side of the faces the panels go"
+      inward: "Inward"
+      inward_tip: "The panels inside the volume, its outside kept"
+      outward: "Outward"
+      outward_tip: "The panels outside the volume, its inside kept"
+      joint: "Joint"
+      joint_tip: "Every edge's joint, but those switched by a click"
+      flat: "Flat Joint"
+      flat_tip: "The first panel runs through, the next butts against it"
+      miter: "Miter Joint"
+      miter_tip: "Both panels cut along the bisector"
+      reuse: "Reuse Parts"
+      reuse_tip: "One part for the panels of the same shape"
+      mirrored: "Mirror Layout"
+      mirrored_tip: "Mirrored layout for the parts of the same shape facing each other"
+      scope_tip: "What the paneling changes (%{alt_key}: switch)"
+      this_tip: "Only the copy panelled: the others keep the volume"
+      all_tip: "Every copy of the part is panelled"
   copy_line:
     name: "Copy Along Line"
     hint:
@@ -2011,6 +2048,8 @@ operation:
   set_slice: "Edit the Slicing"
   trim: "Trim"
   set_trim: "Edit the Trimming"
+  panel: "Panel"
+  set_panel: "Edit the Paneling"
   group: "$t(common.group)"
   ungroup: "$t(common.ungroup)"
   add_guide: "Guide"

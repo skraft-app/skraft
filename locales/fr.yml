@@ -1468,6 +1468,7 @@ node_menu:
   edit_draft: "Modifier la dépouille"
   edit_slice: "Modifier le tranchage"
   edit_trim: "Modifier le rognage"
+  edit_paneling: "Modifier le panneautage"
   edit_source: "Éditer la source %{name}"
   # Its source's name automatic: not said (the part it was is gone).
   edit_source_unnamed: "Éditer la source"
@@ -1486,6 +1487,8 @@ naming:
 generator:
   # The module « Trancher » makes, numbered (« Tranchage#1 »).
   slice_name: "Tranchage"
+  # The module « Panneauter » makes, numbered (« Panneautage#1 »).
+  paneling_name: "Panneautage"
 
 # The status bar: the measurements box and the editor's messages.
 status:
@@ -2080,6 +2083,41 @@ tool:
       scope_tip: "Ce que le rognage modifie (%{alt_key} : basculer)"
       this_tip: "Seulement l'exemplaire rogné : les autres gardent la pièce entière"
       all_tip: "Tous les exemplaires de la pièce sont rognés"
+  paneling:
+    name: "Panneauter"
+    hint:
+      pick: "Cliquer la pièce dont doubler les faces de panneaux · Maj : sélection multiple"
+      faces: "Cliquer ou glisser sur les points pour prendre les faces à doubler, dans l'ordre des panneaux · %{copy_key} : toutes les faces de forme identique · cliquer une arête entre deux faces prises : joint plat ou coupe d'onglet · Maj sur un point : toutes les arêtes en contact · taper une épaisseur · Entrée pour panneauter · %{alt_key} : cette pièce ou toutes"
+      edit: "Cliquer ou glisser sur les points pour prendre ou laisser des faces · %{copy_key} : toutes les faces de forme identique · cliquer une arête : joint plat ou coupe d'onglet · Maj sur un point : toutes les arêtes en contact · taper une épaisseur · cliquer hors de la pièce ou Entrée pour valider, Échap pour abandonner"
+    step:
+      pick: "Sélectionner la pièce à panneauter"
+      faces: "Sélectionner les faces à extruder"
+    vcb: "Épaisseur"
+    say:
+      thickness: "L'épaisseur doit être positive"
+      no_face: "Aucune face à panneauter"
+      no_source: "Cette pièce n'a pas de face plane à panneauter"
+    option:
+      thickness_tip: "L'épaisseur des panneaux (ou taper 18x)"
+      direction: "Direction"
+      direction_tip: "De quel côté des faces vont les panneaux"
+      inward: "Intérieure"
+      inward_tip: "Les panneaux dans le volume, son extérieur conservé"
+      outward: "Extérieure"
+      outward_tip: "Les panneaux hors du volume, son intérieur conservé"
+      joint: "Assemblage"
+      joint_tip: "Le joint de chaque arête, sauf celles basculées d'un clic"
+      flat: "Joint plat"
+      flat_tip: "Le premier panneau passe, le suivant vient en butée"
+      miter: "Coupe d'onglet"
+      miter_tip: "Les deux panneaux coupés sur la bissectrice"
+      reuse: "Réutiliser les pièces"
+      reuse_tip: "Une seule pièce pour les panneaux de forme identique"
+      mirrored: "Pose en miroir"
+      mirrored_tip: "Pose en miroir pour les pièces de forme identique en vis-à-vis"
+      scope_tip: "Ce que le panneautage modifie (%{alt_key} : basculer)"
+      this_tip: "Seulement l'exemplaire panneauté : les autres gardent le volume"
+      all_tip: "Tous les exemplaires de la pièce sont panneautés"
   copy_line:
     name: "Copier en ligne"
     hint:
@@ -2198,6 +2236,8 @@ operation:
   set_slice: "Modifier le tranchage"
   trim: "Rogner"
   set_trim: "Modifier le rognage"
+  panel: "Panneauter"
+  set_panel: "Modifier le panneautage"
   # Bodies grouped into a composition, a composition ungrouped (docs/model/bodies.md#body-groups).
   group: "$t(common.group)"
   ungroup: "$t(common.ungroup)"

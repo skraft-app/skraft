@@ -201,6 +201,9 @@ pub struct Editor {
     held_generator: Option<(JobId, tools::GeneratorEdit)>,
     /// The occurrences a stretch previewed draws otherwise, by path: the mesh, the transform.
     stretch_swaps: HashMap<EntityPath, (Id, DAffine3)>,
+    /// The sources a stretch previewed reaches through parts made: each one's wireframe
+    /// stretched (world) and the parts made it reaches (docs/decisions/0078-generators-parts-made-from-a-source.md).
+    stretched_sources: Vec<(Vec<Vec<DVec3>>, Vec<EntityPath>)>,
     /// The bodies of the open part a stretch previewed draws otherwise (docs/model/bodies.md): the mesh, the
     /// placement in the part's axes.
     pub(super) body_swaps: HashMap<Id, (Id, DAffine3)>,
@@ -390,6 +393,7 @@ impl Editor {
             held: None,
             held_generator: None,
             stretch_swaps: HashMap::new(),
+            stretched_sources: Vec::new(),
             body_swaps: HashMap::new(),
             blend_asked: None,
             blend_job: None,
@@ -672,12 +676,12 @@ impl Editor {
     /// (docs/model/bodies.md#compositions); identity without one.
     fn axes_in_context(&self) -> DAffine3 {
         let doc = self.document();
+        // Its composition's placement in the part — a generator's source's through a part made.
         let composition = self
-            .open_part
+            .open_part_path()
             .filter(|_| !self.open_composition.is_empty())
-            .and_then(|id| doc.module(self.context_definition()).ok()?.occurrence(id).and_then(|o| doc.part(o.component).ok()))
-            .and_then(|p| p.composition_chain(&self.open_composition).ok())
-            .map_or(DAffine3::IDENTITY, |(_, t)| t);
+            .and_then(|p| doc.container_in_part(&p).ok())
+            .unwrap_or(DAffine3::IDENTITY);
         self.part_in_context() * composition
     }
 
@@ -1633,6 +1637,7 @@ impl Editor {
         let mut meshes = Vec::new();
         let mut swaps = HashMap::new();
         let mut body_swaps = HashMap::new();
+        let mut sources = Vec::new();
         if let Some(s) = wanted.as_ref().filter(|s| s.bodies.is_some()) {
             // Bodies of the open part, each from its recipe mesh, in its own axes (docs/model/bodies.md).
             let path = EntityPath::new(s.context.clone(), s.occurrences[0]).in_composition(self.open_composition.clone());
@@ -1680,6 +1685,11 @@ impl Editor {
         } else if let Some(s) = &wanted {
             let doc = self.document().clone();
             let scope = if s.all { Scope::All } else { Scope::This };
+            // The sources the parts made reached follow, stretched: drawn in wireframe.
+            for r in doc.sources_stretched(&s.context, &s.occurrences, &s.frame, s.axis, &s.cuts, &s.moves).unwrap_or_default() {
+                let Some(source) = doc.source_of(r.generator) else { continue };
+                sources.push((source_wire(source.shape(), &r.stretch, &r.to_world), r.made));
+            }
             if let Ok((sketch, stretched)) = doc.stretch_sketch(&s.context, &s.occurrences, &s.frame, s.axis, &s.cuts, &s.moves, scope) {
                 let mut keys = HashMap::new();
                 for sp in &stretched {
@@ -1716,6 +1726,7 @@ impl Editor {
         }
         self.scene.set_preview(meshes);
         self.stretch_swaps = swaps;
+        self.stretched_sources = sources;
         self.body_swaps = body_swaps;
         self.stretch_meshed = wanted;
     }
@@ -1804,10 +1815,12 @@ impl Editor {
         self.scene.set_veils(&preview.shows, &preview.hides);
         let held = self.held_generator.as_ref().filter(|(j, _)| self.pending.as_ref().is_some_and(|p| p.job == *j)).map(|(_, e)| e);
         let stand_in = self.generator_edit.as_ref().or(held).and_then(|e| {
-            let source = self.document().source_of(e.generator)?;
-            Some((e.source.clone(), source.shape().clone(), source.shown()))
+            let doc = self.document();
+            let source = doc.source_of(e.generator)?;
+            let offset = doc.resolve(&e.source).map_or(DAffine3::IDENTITY, |o| doc.source_in_part(o));
+            Some((e.source.clone(), source.shape().clone(), source.shown(), offset))
         });
-        if self.scene.set_stand_in(stand_in.as_ref().map(|(p, s, m)| (p, s.clone(), *m))) {
+        if self.scene.set_stand_in(stand_in.as_ref().map(|(p, s, m, t)| (p, s.clone(), *m, *t))) {
             self.sync_scene();
         }
     }
@@ -1964,7 +1977,13 @@ impl Editor {
                     self.clear_locks();
                 }
                 let stretching = matches!(op, Operation::Stretch { .. } | Operation::StretchBodies { .. });
-                let held = stretching.then(|| self.stretch_meshed.clone()).flatten();
+                // Built before the operation starts, while the sources stretched are still the
+                // tool's: drawn until the kernel has made the parts again, not their old size.
+                let held = stretching.then(|| self.stretch_meshed.clone()).flatten().map(|s| {
+                    let mut p = Preview { stretch: Some(s), ..Preview::default() };
+                    self.show_stretched_sources(&mut p);
+                    p
+                });
                 // A round applied: its preview drawn until the kernel gives the part its shape.
                 let blending = matches!(
                     op,
@@ -2009,7 +2028,7 @@ impl Editor {
                 if self.start(op, after, false).is_ok() {
                     self.selection.retain(|id| !hidden.contains(id));
                 }
-                self.held = held.zip(self.pending.as_ref()).map(|(s, p)| (p.job, Preview { stretch: Some(s), ..Preview::default() }));
+                self.held = held.zip(self.pending.as_ref()).map(|(held, p)| (p.job, held));
                 if let (Some(b), Some(p)) = (held_blend, self.pending.as_ref()) {
                     self.held = Some((p.job, Preview { blend: Some(b), ..Preview::default() }));
                 }
@@ -2112,6 +2131,23 @@ impl Editor {
         }
     }
 
+    /// A stretch reaching parts made: their sources stretched, in wireframe, the parts hidden
+    /// (docs/decisions/0078-generators-parts-made-from-a-source.md).
+    fn show_stretched_sources(&self, p: &mut Preview) {
+        if self.stretched_sources.is_empty() {
+            return;
+        }
+        let units = &self.document().settings().units;
+        let mut draw = crate::draw::Drawer::new(&self.camera, self.viewport_size(), units, &mut p.drawing);
+        draw.pen(crate::draw::Pen::new(STRETCHED_SOURCE));
+        for (wire, made) in &self.stretched_sources {
+            for line in wire {
+                draw.polyline(line);
+            }
+            p.hides_deep.extend(made.iter().cloned());
+        }
+    }
+
     /// What the tool shows; while a stretch, move or rotation it applied is computed, that
     /// alone.
     pub fn preview(&self) -> Preview {
@@ -2120,7 +2156,10 @@ impl Editor {
         {
             return held.clone();
         }
-        let p = self.tool.preview(&self.cx());
+        let mut p = self.tool.preview(&self.cx());
+        if p.stretch.is_some() {
+            self.show_stretched_sources(&mut p);
+        }
         // « Empreindre » asked: the parts it picked stay marked until its confirmation closes.
         match &self.imprint_shown {
             Some(s) if p.picked_solids.is_empty() && p.picked_tools.is_empty() => Preview {
@@ -2222,4 +2261,33 @@ fn slab_source(
         None => doc.resolve_part(&s.path).ok()?.1,
     };
     Some((part.shape().clone(), Some(skraft_model::slab_names(part, false))))
+}
+
+/// A stretched source's edges' ink (a wireframe, as « Panneauter » draws its source).
+const STRETCHED_SOURCE: [f32; 4] = [0.1, 0.1, 0.1, 1.0];
+
+/// The edges of `solid` (its axes), stretched by `s` there, in the world (`to_world`): each a
+/// polyline — a line its ends, an arc of a circle in chords, another curve its chord.
+fn source_wire(solid: &skraft_model::kernel::Solid, s: &skraft_model::kernel::Stretch, to_world: &DAffine3) -> Vec<Vec<DVec3>> {
+    use skraft_model::kernel::record::brep::Curve;
+    let r = solid.record();
+    let axis = s.axis();
+    let at = |p: DVec3| to_world.transform_point3(p + axis * s.move_at(p.dot(axis)));
+    r.edges
+        .iter()
+        .map(|e| {
+            let (a, b) =
+                (DVec3::from_array(r.vertices[e.vertices[0] as usize].point), DVec3::from_array(r.vertices[e.vertices[1] as usize].point));
+            let points: Vec<DVec3> = match (&e.curve, &e.nurbs) {
+                (Curve::Circle { frame, radius }, None) => {
+                    let (o, x, y) = (DVec3::from_array(frame.origin), DVec3::from_array(frame.x_axis), DVec3::from_array(frame.y_axis));
+                    let [t0, t1] = e.interval;
+                    let n = (((t1 - t0).abs() / std::f64::consts::TAU) * 48.0).ceil().max(2.0) as usize;
+                    (0..=n).map(|k| t0 + (t1 - t0) * k as f64 / n as f64).map(|t| o + (x * t.cos() + y * t.sin()) * *radius).collect()
+                }
+                _ => vec![a, b],
+            };
+            points.into_iter().map(at).collect()
+        })
+        .collect()
 }

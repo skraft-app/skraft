@@ -277,7 +277,9 @@ fn preview_bounds(points: impl Iterator<Item = DVec3>, chord: f64, loose: Option
 fn input<'a>(job: &'a Job, out: &'a [Output], i: u32) -> Result<&'a Solid> {
     let found = if i & EARLIER != 0 {
         match out.get((i & !EARLIER) as usize) {
-            Some(Output::Solid { solid, .. } | Output::Recipe { solid, .. } | Output::Node { solid, .. }) => Some(solid),
+            Some(Output::Solid { solid, .. } | Output::Recipe { solid, .. } | Output::Node { solid, .. } | Output::Panel { solid, .. }) => {
+                Some(solid)
+            }
             _ => None,
         }
     } else {
@@ -294,7 +296,7 @@ fn earlier_faces(out: &[Output], i: u32) -> Option<crate::names::FaceMap> {
     }
     match out.get((i & !EARLIER) as usize)? {
         Output::Node { faces, .. } if !faces.is_empty() => Some(faces.clone()),
-        Output::Recipe { faces: Some(faces), .. } if !faces.is_empty() => Some(faces.clone()),
+        Output::Recipe { faces: Some(faces), .. } | Output::Panel { faces: Some(faces), .. } if !faces.is_empty() => Some(faces.clone()),
         _ => None,
     }
 }
@@ -401,6 +403,20 @@ fn run_tasks(job: &Job, cx: &Context) -> JobResult {
                 let (shape, faces) = input(*i)?.slab_named(frame, *lower, *upper, &names)?;
                 let display = shape.display().map_err(|e| e.to_string());
                 Output::Recipe { solid: shape, display, failed: Vec::new(), faces }
+            }
+            Task::Panel { solid: i, names, panel } => {
+                let names = match names {
+                    crate::SlabNames::Given(n) => n.clone(),
+                    crate::SlabNames::Earlier => {
+                        earlier_faces(&out, *i).map_or(crate::names::InputNames::Recipe(None), crate::names::InputNames::Map)
+                    }
+                    crate::SlabNames::Leaf { body, recipe } => {
+                        crate::names::InputNames::Map(crate::names::leaf_map(input(*i)?.record(), recipe.as_ref(), *body))
+                    }
+                };
+                let (shape, faces, made) = input(*i)?.panel_named(&names, panel)?;
+                let display = shape.display().map_err(|e| e.to_string());
+                Output::Panel { solid: shape, display, faces, made }
             }
             Task::Contact { source, receiver, placed } => Output::Contact(input(*receiver)?.has_contact(input(*source)?, placed)?),
             Task::Node { children, op, picks } | Task::Steepest { children, op, picks } => {

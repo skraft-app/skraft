@@ -34,5 +34,5 @@ OCL comes back to the draw tool afterwards, handing it the text typed next
 ## Consequences
 
 - The card belongs to the history's revision and the context it was made at.
-- Not now: showing the card after a paste; OCL's Move along line and Paneling (which Skraft has
-  not).
+- Not now: showing the card after a paste; OCL's Move along line (which Skraft has not).
+  Paneling joined the card with « Panneauter » (2026-12-10).

@@ -82,6 +82,10 @@ pub enum Task {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         names: Option<crate::SlabNames>,
     },
+    /// A panel of `inputs[solid]` (« Panneauter », docs/tools/paneling.md): the paneling
+    /// computed on its faces by their names (`names`, as a slab's), the panel of `panel.key`
+    /// built in its own axes; an [`Output::Panel`].
+    Panel { solid: u32, names: crate::SlabNames, panel: Box<crate::paneling::PanelTask> },
     /// Do `inputs[source]`, placed by `placed`, and `inputs[receiver]` share material?
     Contact { source: u32, receiver: u32, placed: DAffine3 },
     /// A body node (docs/decisions/0042-body-nodes-operators.md): its `children` computed from
@@ -210,6 +214,14 @@ pub enum Output {
     /// The steepest angle (degrees, of the draft's sign, a tenth down) that builds, none when
     /// none does or the draft builds ([`Task::Steepest`]).
     Steepest(Option<f64>),
+    /// A panel ([`Task::Panel`]): its solid, display and face map, as a recipe's, and where it
+    /// lies in its source, which of its candidates it is equal to.
+    Panel {
+        solid: Solid,
+        display: Result<Display, String>,
+        faces: Option<crate::names::FaceMap>,
+        made: crate::paneling::PanelMade,
+    },
     /// Whether two solids share material ([`Task::Contact`]).
     Contact(bool),
     /// A STEP file read (boxed: far larger than the others).

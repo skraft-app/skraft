@@ -422,6 +422,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "clipper2-rust"
+version = "2.0.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a819bf1ac62433c3cafaa74a58450ddc961539fc17f6a380c7977c68f0660ca5"
+dependencies = [
+ "num-traits",
+]
+
+[[package]]
 name = "codespan-reporting"
 version = "0.13.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3423,6 +3432,7 @@ dependencies = [
 name = "skraft-kernel"
 version = "0.0.14"
 dependencies = [
+ "clipper2-rust",
  "flate2",
  "glam",
  "rmp-serde",

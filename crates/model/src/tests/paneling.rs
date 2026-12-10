@@ -1,0 +1,290 @@
+//! « Panneauter » (docs/tools/paneling.md, docs/decisions/0078-generators-parts-made-from-a-source.md):
+//! panels lining faces of a part, equal ones sharing a part, each placed by its key; they follow
+//! their source — its faces, its size — and part when they no longer are equal.
+
+use glam::{DAffine3, DVec3};
+use skraft_i18n::t;
+use skraft_kernel::Solid;
+use skraft_kernel::names::FaceTag;
+use skraft_kernel::paneling::Joint;
+
+use crate::*;
+
+const THICKNESS: f64 = 18.0;
+
+/// A carcass's volume, 600 wide (X), 400 deep (Y), 300 high (Z), drawn at the origin: its
+/// occurrence.
+fn carcass(h: &mut History) -> Id {
+    let root = h.document().root();
+    let primitive = Primitive::Box { origin: DVec3::ZERO, size: DVec3::new(600.0, 400.0, 300.0) };
+    h.apply(Operation::AddPrimitive { context: root, primitive, placement: DAffine3::IDENTITY, material: None }).unwrap().created[0]
+}
+
+/// The faces of the part `part` by their names, each with its outward normal: as the paneling
+/// names a source of one body (`slab_names`, a leaf named under its body's id).
+fn faces(h: &History, part: Id) -> Vec<(FaceTag, DVec3)> {
+    let p = h.document().part(part).unwrap();
+    let tags = source_face_tags(p);
+    let (mesh, records) = p.shape().panel_mesh().unwrap();
+    (0..mesh.faces.len())
+        .map(|f| {
+            let ring = &mesh.faces[f];
+            let n = (0..ring.len()).map(|i| mesh.points[ring[i]].cross(mesh.points[ring[(i + 1) % ring.len()]])).sum::<DVec3>().normalize();
+            (tags[records[f] as usize][0].clone(), n)
+        })
+        .collect()
+}
+
+/// The name of the face of `part` whose outward normal is `n`.
+fn face(all: &[(FaceTag, DVec3)], n: DVec3) -> FaceTag {
+    all.iter().find(|(_, m)| m.distance(n) < 1e-9).map(|(t, _)| t.clone()).expect("a face")
+}
+
+/// A carcass with no front: its sides first (they run through), its bottom and top between,
+/// its back last.
+fn open_carcass(h: &History, part: Id) -> Paneling {
+    let all = faces(h, part);
+    let faces = [DVec3::NEG_X, DVec3::X, DVec3::NEG_Z, DVec3::Z, DVec3::Y].map(|n| face(&all, n)).to_vec();
+    Paneling { faces, thickness: THICKNESS, outward: false, joint: Joint::Flat, joints: Vec::new(), reuse: true, mirrored: true }
+}
+
+fn panel(h: &mut History, occurrence: Id, p: Paneling) -> Result<Outcome> {
+    h.apply(Operation::Generate {
+        kept: Vec::new(),
+        removed: Vec::new(),
+        targets: vec![(EntityPath::root(occurrence), GeneratorKind::Paneling(p))],
+        scope: Scope::This,
+    })
+}
+
+/// The box of `solid`'s corners placed by `t`.
+fn placed_box(solid: &Solid, t: &DAffine3) -> (DVec3, DVec3) {
+    let r = solid.record();
+    r.vertices
+        .iter()
+        .map(|v| t.transform_point3(DVec3::from_array(v.point)))
+        .fold((DVec3::splat(f64::MAX), DVec3::splat(f64::MIN)), |(lo, hi), p| (lo.min(p), hi.max(p)))
+}
+
+/// Each occurrence of the module the model's occurrence `occurrence` places: its part and its
+/// box in the world.
+fn panels(h: &History, occurrence: Id) -> Vec<(Id, (DVec3, DVec3))> {
+    let d = h.document();
+    let module = d.resolve(&EntityPath::root(occurrence)).unwrap();
+    d.module(module.component)
+        .unwrap()
+        .occurrences()
+        .iter()
+        .map(|o| (o.component, placed_box(d.part(o.component).unwrap().shape(), &(module.transform * o.transform))))
+        .collect()
+}
+
+fn near(a: (DVec3, DVec3), lo: [f64; 3], hi: [f64; 3]) -> bool {
+    a.0.distance(DVec3::from_array(lo)) < 1e-6 && a.1.distance(DVec3::from_array(hi)) < 1e-6
+}
+
+/// The panel whose world box is `lo`–`hi`, by its part.
+fn at(all: &[(Id, (DVec3, DVec3))], lo: [f64; 3], hi: [f64; 3]) -> Id {
+    all.iter().find(|(_, b)| near(*b, lo, hi)).map(|(p, _)| *p).unwrap_or_else(|| panic!("no panel at {lo:?} {hi:?}: {all:?}"))
+}
+
+#[test]
+fn a_carcass_is_lined_by_its_panels_equal_ones_sharing_a_part() {
+    let mut h = History::new(Document::new());
+    let o = carcass(&mut h);
+    let part = h.document().resolve(&EntityPath::root(o)).unwrap().component;
+    let p = open_carcass(&h, part);
+    panel(&mut h, o, p).unwrap();
+    let d = h.document();
+    let module = d.resolve(&EntityPath::root(o)).unwrap().component;
+    assert!(d.component(module).unwrap().name.starts_with(&t!("generator.paneling_name")));
+    let all = panels(&h, o);
+    assert_eq!(all.len(), 5);
+    // The sides run through, the bottom and top between them, the back between all four.
+    let left = at(&all, [0.0, 0.0, 0.0], [18.0, 400.0, 300.0]);
+    let right = at(&all, [582.0, 0.0, 0.0], [600.0, 400.0, 300.0]);
+    let bottom = at(&all, [18.0, 0.0, 0.0], [582.0, 400.0, 18.0]);
+    let top = at(&all, [18.0, 0.0, 282.0], [582.0, 400.0, 300.0]);
+    let back = at(&all, [18.0, 382.0, 18.0], [582.0, 400.0, 282.0]);
+    // Equal panels share a part: the sides, mirrored; the bottom and top.
+    assert_eq!(left, right);
+    assert_eq!(bottom, top);
+    assert!(back != left && back != bottom && left != bottom);
+    let g = d.generator_of(left).unwrap().0;
+    assert_eq!(g.outputs.len(), 5);
+    // Each part made in its own axes: its thickness along blue.
+    for part in [left, bottom, back] {
+        let (lo, hi) = placed_box(d.part(part).unwrap().shape(), &DAffine3::IDENTITY);
+        assert!(((hi - lo).z - THICKNESS).abs() < 1e-6, "{lo} {hi}");
+    }
+}
+
+/// The path into the source of the generator of the module the model's occurrence `occurrence`
+/// places: through its first occurrence's part, by its generated body (its root).
+fn into_source(h: &History, occurrence: Id) -> EntityPath {
+    let d = h.document();
+    let module = d.resolve(&EntityPath::root(occurrence)).unwrap().component;
+    let first = &d.module(module).unwrap().occurrences()[0];
+    let p = d.part(first.component).unwrap();
+    EntityPath::new(vec![occurrence], first.id).in_composition(vec![p.bodies[0].id])
+}
+
+#[test]
+fn a_carcass_widened_moves_its_panels_with_it() {
+    let mut h = History::new(Document::new());
+    let o = carcass(&mut h);
+    let part = h.document().resolve(&EntityPath::root(o)).unwrap().component;
+    let p = open_carcass(&h, part);
+    panel(&mut h, o, p).unwrap();
+    // Stretched 100 wider across its middle: its source stretched, its faces kept.
+    h.apply(Operation::Stretch {
+        context: Vec::new(),
+        occurrences: vec![o],
+        frame: DAffine3::IDENTITY,
+        axis: DVec3::X,
+        cuts: vec![300.0],
+        moves: vec![0.0, 100.0],
+        scope: Scope::All,
+        cutters: None,
+    })
+    .unwrap();
+    let all = panels(&h, o);
+    let left = at(&all, [0.0, 0.0, 0.0], [18.0, 400.0, 300.0]);
+    let right = at(&all, [682.0, 0.0, 0.0], [700.0, 400.0, 300.0]);
+    let bottom = at(&all, [18.0, 0.0, 0.0], [682.0, 400.0, 18.0]);
+    let top = at(&all, [18.0, 0.0, 282.0], [682.0, 400.0, 300.0]);
+    at(&all, [18.0, 382.0, 18.0], [682.0, 400.0, 282.0]);
+    assert_eq!(left, right);
+    assert_eq!(bottom, top);
+}
+
+#[test]
+fn a_panel_no_longer_equal_gets_a_part_of_its_own() {
+    let mut h = History::new(Document::new());
+    let o = carcass(&mut h);
+    let part = h.document().resolve(&EntityPath::root(o)).unwrap().component;
+    let p = open_carcass(&h, part);
+    panel(&mut h, o, p).unwrap();
+    let before = h.document().components.len();
+    // The left side 100 higher: a block on the source's top, at its left.
+    let target = into_source(&h, o);
+    let primitive = Primitive::Box { origin: DVec3::new(0.0, 0.0, 300.0), size: DVec3::new(100.0, 400.0, 100.0) };
+    h.apply(Operation::AddBody { target, primitive, placement: DAffine3::IDENTITY, sign: Sign::Positive, scope: Scope::All }).unwrap();
+    let all = panels(&h, o);
+    let left = at(&all, [0.0, 0.0, 0.0], [18.0, 400.0, 400.0]);
+    let right = at(&all, [582.0, 0.0, 0.0], [600.0, 400.0, 300.0]);
+    assert_ne!(left, right, "the sides differ: each its own part");
+    // The top, shorter by the block, no longer the bottom's equal either.
+    let bottom = at(&all, [18.0, 0.0, 0.0], [582.0, 400.0, 18.0]);
+    let top = at(&all, [100.0, 0.0, 282.0], [582.0, 400.0, 300.0]);
+    assert_ne!(bottom, top);
+    assert_eq!(h.document().components.len(), before + 2);
+    // Undone in one step: shared again.
+    assert!(h.undo());
+    let all = panels(&h, o);
+    assert_eq!(at(&all, [0.0, 0.0, 0.0], [18.0, 400.0, 300.0]), at(&all, [582.0, 0.0, 0.0], [600.0, 400.0, 300.0]));
+}
+
+#[test]
+fn equal_panels_apart_when_reuse_is_off() {
+    let mut h = History::new(Document::new());
+    let o = carcass(&mut h);
+    let part = h.document().resolve(&EntityPath::root(o)).unwrap().component;
+    let p = Paneling { reuse: false, ..open_carcass(&h, part) };
+    panel(&mut h, o, p).unwrap();
+    let all = panels(&h, o);
+    let parts: std::collections::BTreeSet<Id> = all.iter().map(|(p, _)| *p).collect();
+    assert_eq!(parts.len(), 5);
+}
+
+/// One face lined: the part itself becomes its panel, placed where it lies, in its own axes.
+#[test]
+fn one_face_lined_makes_the_part_its_panel() {
+    let mut h = History::new(Document::new());
+    let o = carcass(&mut h);
+    let part = h.document().resolve(&EntityPath::root(o)).unwrap().component;
+    let all = faces(&h, part);
+    let p = Paneling { faces: vec![face(&all, DVec3::NEG_Z)], ..open_carcass(&h, part) };
+    panel(&mut h, o, p).unwrap();
+    let d = h.document();
+    let placed = d.resolve(&EntityPath::root(o)).unwrap();
+    assert_eq!(placed.component, part);
+    let b = placed_box(d.part(part).unwrap().shape(), &placed.transform);
+    assert!(near(b, [0.0, 0.0, 0.0], [600.0, 400.0, 18.0]), "{b:?}");
+}
+
+#[test]
+fn a_paneling_with_no_face_is_refused() {
+    let mut h = History::new(Document::new());
+    let o = carcass(&mut h);
+    let part = h.document().resolve(&EntityPath::root(o)).unwrap().component;
+    let p = Paneling { faces: Vec::new(), ..open_carcass(&h, part) };
+    assert!(matches!(panel(&mut h, o, p), Err(Error::Invalid(Refusal::BadGenerator))));
+}
+
+/// A paneling changed (« Modifier le panneautage »): a face added gets its panel, sharing the
+/// part of the one it is equal to; a face taken out takes out its panel only, not the part it
+/// shared.
+#[test]
+fn a_paneling_changed_adds_and_takes_out_its_panels() {
+    let mut h = History::new(Document::new());
+    let o = carcass(&mut h);
+    let part = h.document().resolve(&EntityPath::root(o)).unwrap().component;
+    let p = open_carcass(&h, part);
+    let all_faces = faces(&h, part);
+    panel(&mut h, o, p.clone()).unwrap();
+    let generator = {
+        let all = panels(&h, o);
+        h.document().generator_of(all[0].0).unwrap().0.id
+    };
+    // The front added, last: between all four, the back's equal.
+    let mut with_front = p.clone();
+    with_front.faces.push(face(&all_faces, DVec3::NEG_Y));
+    h.apply(Operation::SetGenerator { generator, kind: GeneratorKind::Paneling(with_front.clone()) }).unwrap();
+    let all = panels(&h, o);
+    assert_eq!(all.len(), 6);
+    let back = at(&all, [18.0, 382.0, 18.0], [582.0, 400.0, 282.0]);
+    let front = at(&all, [18.0, 0.0, 18.0], [582.0, 18.0, 282.0]);
+    assert_eq!(front, back);
+    // The top taken out: its occurrence goes, the bottom keeps the part they shared.
+    let mut without_top = with_front.clone();
+    without_top.faces.retain(|f| *f != face(&all_faces, DVec3::Z));
+    h.apply(Operation::SetGenerator { generator, kind: GeneratorKind::Paneling(without_top) }).unwrap();
+    let all = panels(&h, o);
+    assert_eq!(all.len(), 5);
+    let bottom = at(&all, [18.0, 0.0, 0.0], [582.0, 400.0, 18.0]);
+    assert!(h.document().part(bottom).is_ok());
+    assert!(all.iter().all(|(_, b)| !near(*b, [18.0, 0.0, 282.0], [582.0, 400.0, 300.0])));
+}
+
+/// A paneling saved and read back: its keys, its placements, the occurrences saying their key.
+#[test]
+fn a_paneling_is_read_back_as_saved() {
+    let mut h = History::new(Document::new());
+    let o = carcass(&mut h);
+    let part = h.document().resolve(&EntityPath::root(o)).unwrap().component;
+    let p = open_carcass(&h, part);
+    panel(&mut h, o, p).unwrap();
+    let d = Document::from_file(&h.document().to_file().unwrap()).unwrap();
+    assert_eq!(d.generators(), h.document().generators());
+    let module = |d: &Document| d.resolve(&EntityPath::root(o)).unwrap().component;
+    assert_eq!(d.module(module(&d)).unwrap().occurrences(), h.document().module(module(h.document())).unwrap().occurrences());
+}
+
+/// What a stretch's preview draws of a carcass panelled: its source once, where it lies, the
+/// stretch in its axes, and the five panels it reaches.
+#[test]
+fn a_stretch_reaching_panels_reaches_their_source_once() {
+    let mut h = History::new(Document::new());
+    let o = carcass(&mut h);
+    let part = h.document().resolve(&EntityPath::root(o)).unwrap().component;
+    let p = open_carcass(&h, part);
+    panel(&mut h, o, p).unwrap();
+    let d = h.document();
+    let reached = d.sources_stretched(&[], &[o], &DAffine3::IDENTITY, DVec3::X, &[300.0], &[0.0, 100.0]).unwrap();
+    assert_eq!(reached.len(), 1);
+    let r = &reached[0];
+    assert_eq!(r.made.len(), 5);
+    assert!(r.to_world.abs_diff_eq(DAffine3::IDENTITY, 1e-9), "{:?}", r.to_world);
+    assert!(r.stretch.axis().abs_diff_eq(DVec3::X, 1e-9) && (r.stretch.move_at(500.0) - 100.0).abs() < 1e-9);
+}

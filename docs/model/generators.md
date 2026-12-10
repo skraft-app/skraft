@@ -1,6 +1,6 @@
 ---
-status: built (one kind, « Trancher »)
-code: [crates/model/src/generators.rs, crates/kernel/src/slab.rs, crates/model/src/ops/solver.rs, crates/tools/src/editor/node_menu.rs, crates/tools/src/scene.rs]
+status: built (« Trancher », « Panneauter »)
+code: [crates/model/src/generators.rs, crates/kernel/src/slab.rs, crates/kernel/src/paneling/engine.rs, crates/model/src/ops/solver.rs, crates/tools/src/editor/node_menu.rs, crates/tools/src/scene.rs]
 ---
 
 # Generators
@@ -8,9 +8,10 @@ code: [crates/model/src/generators.rs, crates/kernel/src/slab.rs, crates/model/s
 A **generator** makes several parts from one shape, and keeps what it made them from and how:
 its **source** and its **parameters**. Changing either remakes the parts, which keep what is
 their own (machinings, rounds, names). « Trancher » is the first kind
-([Slice](../tools/slice.md)); the frame is the generators', any kind of them, a kind bringing
-only its parameters, the keys of the parts it makes, how it computes one, its tool and its
-texts. Why, and what it must carry next (OpenCutList's « Panneauter », SmartBuild, SmartJoin):
+([Slice](../tools/slice.md)), « Panneauter » the next ([Paneling](../tools/paneling.md)); the
+frame is the generators', any kind of them, a kind bringing only its parameters, the keys of
+the parts it makes, how it computes one, its tool and its texts. Why, and what it must carry
+next (OpenCutList's SmartBuild, SmartJoin):
 [0078](../decisions/0078-generators-parts-made-from-a-source.md).
 
 ## The model
@@ -18,8 +19,11 @@ texts. Why, and what it must carry next (OpenCutList's « Panneauter », SmartBu
 ```
 Document  { components, …, generators: Vec<Generator> }
 Generator { id, name, named, source: Arc<Part>, kind: GeneratorKind, outputs: Vec<GeneratorOutput> }
-  kind = Slice { frame, cuts: Vec<Bound>, dropped: Vec<u32> }
-GeneratorOutput { key, part, def }
+  kind = Slice    { frame, cuts: Vec<Bound>, dropped: Vec<u32> }
+       | Paneling { faces: Vec<FaceTag>, thickness, outward, joint, joints, reuse, mirrored }
+GeneratorOutput { key: OutputKey, part, def, placement }
+  key = Rank(u32) | Face(FaceTag)
+Occurrence { …, key: Option<OutputKey> }
 ```
 
 - **The parts made carry it together**: no module holds a generator; it lies in the document,
@@ -34,8 +38,13 @@ GeneratorOutput { key, part, def }
   (`BodySource::Generated`, its definition `def`): its solid the cache of what the generator
   computes for its `key`. Above it, the part keeps a tree of its own; the generated body is its
   past, the generator that body's.
-- **Keys are stable**: Slice's are the ranks of its slabs in its cuts, not their positions. A
-  slab `dropped` has no output (« Rogner », one side kept).
+- **Keys are stable**: Slice's are the ranks of its slabs in its cuts, not their positions — a
+  slab `dropped` has no output (« Rogner », one side kept); Paneling's the names of the source's
+  faces it lines.
+- **Several keys may share a part** (Paneling's equal panels): one part, one generated body
+  definition, each key its `placement` — where the part's axes lie in the source's for it. An
+  occurrence of a part made for several keys says the one it places (`Occurrence::key`; none:
+  the part's first).
 - **Chained**: an output's `part` may be another generator's id — the part made was consumed by
   that generator and now lies in its source (a top sliced, a slat sliced again).
 
@@ -75,6 +84,19 @@ source changed, in dependency order (an output that is another generator's sourc
 each output's solid computed (`GeneratorKind::solid`) and given to its generated body
 (`renew`), which recomputes the compositions and nodes holding it, innermost first.
 
+- **Paneling's panels are made together** (`Document::update_paneling`): they depend on one
+  another (their order, their joints). Each key is a kernel task (`Task::Panel`,
+  `crates/kernel/src/paneling/`) computing the whole paneling and building its key's panel in
+  its own axes, telling where they lie in the source (`PanelMade::frame`) and which of its
+  candidates it is equal to. A key new (not in the generator before) and asked to share
+  (`reuse`) has the earlier keys as candidates and, equal to one, shares its part — its own,
+  plain and new, gone; a key sharing a part has its first as its candidate and, no longer
+  equal, gets a part of its own (`split_part`): the part it would get is computed in both passes
+  of the operation (`member_part`), so they record the same tasks, and kept in the second only.
+  A face gone gives an empty panel.
+- **Each key's placement changed moves the occurrences standing for it** (`move_made`): by the
+  old placement undone and the new one; a stretch reaching a part made reaches its source in the
+  source's axes (its own undone by its placement).
 - **Slice's slab** is a kernel task (`Task::Slab`, `crates/kernel/src/slab.rs`): what of the
   source lies between two bounds along its frame's Z, each `Bound::Open`, `At(z)` or
   `Extent { fraction, offset }` — a share of the source's extent the kernel reads itself, so a
@@ -104,6 +126,12 @@ each output's solid computed (`GeneratorKind::solid`) and given to its generated
   are (`make_occurrences` passes them by) and stretches each generator's source once, by the
   stretch the first of its parts reached sees (`parts_made_reached`, `stretch_sources`); the
   parts follow, as the generator's planes decide.
+- **Its preview shows the source stretched**: in wireframe where it lies, once per generator
+  reached (`Document::sources_stretched`, the editor's `stretched_sources`), all the parts it
+  made beside those reached hidden (`Preview::hides_deep`), since they all follow: neither
+  drawn nor marked (the selection's mark would draw them as they were). They come
+  back once the kernel has made them again, the preview held until then: never their old size
+  in between.
 
 ## Reaching the source
 

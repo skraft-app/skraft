@@ -52,6 +52,7 @@ icon!(STRETCH, "stretch");
 icon!(REORIENT, "reorient");
 icon!(SLICE, "slice");
 icon!(TRIM, "trim");
+icon!(PANELING, "paneling");
 icon!(ROUND, "round");
 icon!(CHAMFER, "chamfer");
 icon!(DRAFT, "draft");
@@ -160,6 +161,7 @@ pub fn command(id: &str) -> Option<ImageSource<'static>> {
         "tool.reorient" => REORIENT,
         "tool.slice" => SLICE,
         "tool.trim" => TRIM,
+        "tool.paneling" => PANELING,
         "tool.round" => ROUND,
         "tool.chamfer" => CHAMFER,
         "tool.draft" => DRAFT,
@@ -273,6 +275,12 @@ pub fn option(name: &str) -> Option<ImageSource<'static>> {
         "drop_unused",
         "reference_face",
         "reference_points",
+        "paneling_inward",
+        "paneling_outward",
+        "joint_flat",
+        "joint_miter",
+        "reuse_parts",
+        "mirror_layout",
     )
 }
 

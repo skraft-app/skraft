@@ -70,7 +70,7 @@ fn into_source(h: &History, occurrence: Id) -> EntityPath {
     let (made, out) = g
         .outputs
         .iter()
-        .find_map(|out| d.module(module).unwrap().occurrences().iter().find(|o| o.component == out.part).map(|o| (o.id, *out)))
+        .find_map(|out| d.module(module).unwrap().occurrences().iter().find(|o| o.component == out.part).map(|o| (o.id, out.clone())))
         .unwrap();
     // Its generated body, under the nodes over it.
     let p = d.part(out.part).unwrap();
@@ -115,13 +115,13 @@ fn a_part_sliced_becomes_a_module_of_its_source_and_its_slabs() {
     assert!(close(g.source.shape().volume().unwrap(), LENGTH * SECTION));
     assert_eq!(d.module(module).unwrap().occurrences().len(), 2);
     // Two slabs, numbered after the part (automatic, as its name).
-    assert_eq!(g.outputs.iter().map(|o| o.key).collect::<Vec<_>>(), [0, 1]);
+    assert_eq!(g.outputs.iter().map(|o| o.key.clone()).collect::<Vec<_>>(), [OutputKey::Rank(0), OutputKey::Rank(1)]);
     let lengths = lengths(&h, &g);
     assert!(close(lengths[0], 300.0) && close(lengths[1], 700.0), "{lengths:?}");
     let names: Vec<String> = g.outputs.iter().map(|o| d.component(o.part).unwrap().name.clone()).collect();
     assert_eq!(names, [format!("{}#2", name_base(&name)), format!("{}#3", name_base(&name))]);
     assert!(g.outputs.iter().all(|o| !d.component(o.part).unwrap().named));
-    assert_eq!(d.generator_of(g.outputs[1].part).map(|(_, o)| o.key), Some(1));
+    assert_eq!(d.generator_of(g.outputs[1].part).map(|(_, o)| o.key), Some(OutputKey::Rank(1)));
     // A part named: its slabs too, from #1.
     let o2 = board(&mut h);
     let part2 = h.document().resolve(&EntityPath::root(o2)).unwrap().component;
@@ -270,7 +270,7 @@ fn a_generated_body_is_not_edited_but_what_is_added_to_its_part_stays() {
     let o = board(&mut h);
     slice(&mut h, o, along_x(vec![Bound::At(500.0)], vec![]), Scope::This).unwrap();
     let (module, g) = sliced(&h, o);
-    let piece = g.outputs[0];
+    let piece = g.outputs[0].clone();
     let occurrence = h.document().module(module).unwrap().occurrences()[0].id;
     let target = EntityPath::new(vec![o], occurrence);
     let body = h.document().part(piece.part).unwrap().bodies[0].id;
@@ -466,7 +466,7 @@ fn a_slicing_changed_keeps_the_slabs_still_there() {
     let third = |k: f64| Bound::Extent { fraction: k / 3.0, offset: 0.0 };
     slice(&mut h, o, along_x(vec![Bound::Extent { fraction: 0.5, offset: 0.0 }], vec![]), Scope::This).unwrap();
     let (module, g) = sliced(&h, o);
-    let first = g.outputs[0];
+    let first = g.outputs[0].clone();
     // Three slabs now: the first two keep their parts, a third is made beside them.
     let op = Operation::SetGenerator { generator: g.id, kind: GeneratorKind::Slice(along_x(vec![third(1.0), third(2.0)], vec![])) };
     let created = h.apply(op).unwrap().created;
@@ -535,7 +535,7 @@ fn a_round_on_a_part_made_follows_its_source() {
     let o = board(&mut h);
     slice(&mut h, o, along_x(vec![Bound::At(300.0)], vec![]), Scope::This).unwrap();
     let (module, g) = sliced(&h, o);
-    let first = g.outputs[0];
+    let first = g.outputs[0].clone();
     let slab = h.document().module(module).unwrap().occurrences().iter().find(|x| x.component == first.part).unwrap().id;
     let body = h.document().part(first.part).unwrap().bodies[0].id;
     // The top front edge of the first slab (along X at y = 0, z = 20), rounded 3.

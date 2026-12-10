@@ -1,0 +1,124 @@
+# Panneauter
+
+« Panneauter » double les faces d'une pièce de panneaux d'une épaisseur : un caisson dessiné
+comme un simple volume devient ses côtés, son dessus, son dessous et son fond. Les panneaux
+restent liés au volume d'origine, qui devient leur source : on peut encore changer les faces
+prises, l'épaisseur ou les assemblages, ou modifier la source, et les panneaux suivent.
+
+Où : onglet « Construire », menu ▾ du groupe « Remodeler ». Pas de raccourci par défaut. Il
+est aussi parmi les outils rapides, proposés après chaque création.
+
+## Pas à pas
+
+1. Cliquer le nom du groupe « Remodeler » pour ouvrir son menu, puis choisir « Panneauter ».
+   Sa punaise l'ajoute aux boutons du groupe.
+
+   ![« Panneauter » dans le menu du groupe « Remodeler » du ruban](../images/fr/paneling-01-tool.png)
+
+2. Cliquer la pièce à panneauter. Si une pièce est déjà sélectionnée, l'outil la prend et
+   passe à l'étape suivante. Ses arêtes s'affichent en filaire, et un point gris marque chaque
+   face plane ; la face sous le pointeur se teinte de magenta.
+
+   ![Le volume du caisson, un point sur chacune de ses faces](../images/fr/paneling-03-dots.png)
+
+3. Cliquer les points des faces à doubler, ou glisser d'un point à l'autre : ils passent au
+   magenta, et les panneaux s'affichent tels qu'ils seront. **L'ordre compte** : avec un joint
+   plat, le premier panneau passe, le suivant vient en butée contre lui. Ici le dessus, le
+   dessous, les deux côtés, puis le fond ; la face avant reste ouverte. Un point cliqué à
+   nouveau laisse sa face.
+
+   ![Le dessus et le dessous passent, les côtés entre eux, le fond entre les côtés](../images/fr/paneling-04-panels.png)
+
+4. Taper l'épaisseur si besoin : `19`, puis Entrée.
+5. Entrée, ou le ✓ de la barre d'étapes, panneaute.
+
+   ![Le caisson : cinq panneaux](../images/fr/paneling-05-made.png)
+
+Le volume est devenu un module "Panneautage#1" qui contient ses panneaux, chacun une pièce de
+la « Liste des pièces » : ici le dessus et le dessous, de même forme, sont deux exemplaires
+d'une même pièce, de même pour les côtés. Chaque panneau garde un corps "Source#1", en
+pointillés quand on ouvre la pièce, et un repère bleu, à droite de sa ligne dans le navigateur,
+rappelle qu'il suit sa source.
+
+Le panneautage reste modifiable : on ouvre un panneau par un double-clic, puis un double-clic
+sur son corps "Source#1" propose « Modifier le panneautage » ou « Éditer la source ». Le
+premier reprend « Panneauter » sur la source, ses points et ses panneaux affichés : on prend ou
+laisse des faces, on change l'épaisseur, la direction ou les assemblages ; un clic hors du
+cadre pointillé, ou Entrée, applique les changements, Échap les abandonne. Le second ouvre la
+source pour la modifier comme une pièce, avec tous les outils ; les panneaux suivent, avec
+leurs assemblages. Étirer un panneau, ou le module, étire de même la source : pendant le geste,
+la source étirée s'affiche en filaire. « Détacher », dans le menu du clic droit sur un panneau,
+le rend indépendant de sa source.
+
+## Taper les cotes
+
+([Taper des valeurs](values.md))
+
+- **L'épaisseur** (« Épaisseur ») : `19`, l'épaisseur des panneaux ; `19x` aussi. Elle se tape
+  dès que la pièce est prise, avant ou après les faces.
+
+## Les options
+
+Elles s'affichent dans les cartes de l'outil, sous le ruban, et se gardent d'une fois sur
+l'autre.
+
+![Les options de « Panneauter », numérotées comme ci-dessous](../images/fr/paneling-02-options.png)
+
+1. **« Sélection » : « Contexte »** : un clic prend la pièce sous le pointeur, au niveau du
+   contexte ouvert.
+2. **« Sélection » : « Pièces »** : un clic prend la pièce sous le pointeur, à toute
+   profondeur.
+3. **« Épaisseur »** : l'épaisseur des panneaux, 18 au départ.
+4. **« Direction » : « Intérieure »** : les panneaux dans le volume, son extérieur conservé.
+5. **« Direction » : « Extérieure »** : les panneaux hors du volume, son intérieur conservé.
+6. **« Assemblage » : « Joint plat »** : à chaque arête, le premier panneau pris passe, le
+   suivant vient en butée.
+7. **« Assemblage » : « Coupe d'onglet »** : à chaque arête, les deux panneaux sont coupés sur
+   la bissectrice. Changer d'assemblage remet les arêtes basculées d'un clic.
+8. **« Portée » : « Celui-ci »** : seul l'exemplaire panneauté change ; les autres gardent le
+   volume.
+9. **« Portée » : « Tous les exemplaires »** : tous les exemplaires de la pièce sont
+   panneautés.
+10. **« Réutiliser les pièces »** : les panneaux de forme identique sont des exemplaires d'une
+    même pièce.
+11. **« Pose en miroir »** : avec la précédente, les panneaux symétriques l'un de l'autre, les
+    côtés en vis-à-vis d'un caisson, sont aussi une même pièce, posée en miroir.
+
+## Les touches
+
+Sur Mac, la touche de copie est Option et l'autre touche Cmd ; ailleurs, Ctrl et Alt.
+
+| Étape | Touche | Effet |
+|---|---|---|
+| Choix de la pièce | clic | Prendre la pièce |
+| Choix de la pièce | Maj | Ajouter ou retirer une pièce de la sélection |
+| Faces | clic sur un point | Prendre la face, ou la laisser si elle est prise |
+| Faces | glisser sur les points | Prendre les faces dans l'ordre, ou les laisser si la première est prise |
+| Faces | touche de copie | Prendre toutes les faces de forme identique, allumées au survol |
+| Faces | clic sur une arête | Basculer son assemblage : joint plat ou coupe d'onglet |
+| Faces | Maj sur un point | Toutes les arêtes entre cette face et les faces prises, basculées d'un clic |
+| Faces | autre touche | Basculer la « Portée » |
+| Faces | Tab | Passer à l'autre « Direction » |
+| Faces | Entrée | Panneauter |
+| Faces | Échap | Laisser les faces, revenir au choix de la pièce |
+| Panneautage modifié | Entrée, clic hors du cadre | Appliquer les changements |
+| Panneautage modifié | Échap | Abandonner les changements |
+
+## Bon à savoir
+
+- « Cette pièce n'a pas de face plane à panneauter » : seules les faces planes portent un
+  point ; une face courbe, un cylindre ou un arrondi, n'en a pas, mais borde ses voisines.
+- « Aucune face à panneauter » : Entrée sans face prise.
+- « L'épaisseur doit être positive » : une épaisseur nulle ou négative tapée.
+- Les trous d'une face sont ignorés : son panneau est plein.
+- Une face courbe borde le panneau de sa voisine d'équerre, là où elle commence : le dessus
+  d'un plateau arrondi s'arrête au début de l'arrondi.
+- Des panneaux de même forme le restent tant que la source ne les rend pas différents ; si
+  elle change, ils se séparent en pièces distinctes.
+
+## Voir aussi
+
+- [Trancher](slice.md) : couper une pièce en morceaux, tous liés à leur source.
+- [Rogner](trim.md) : couper une pièce et n'en garder qu'un côté.
+- [Étirer](stretch.md) : allonger un panneau, et toute sa source avec lui.
+- [Le principe de modélisation](modelling.md) : les pièces et leurs corps.

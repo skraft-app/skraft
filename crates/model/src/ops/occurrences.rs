@@ -43,6 +43,7 @@ impl Document {
         ctx.occurrences_mut().insert(
             at,
             Occurrence {
+                key: None,
                 id,
                 name: String::new(),
                 component: module,

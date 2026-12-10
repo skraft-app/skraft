@@ -32,6 +32,7 @@ impl Document {
                 let name = fragment.component(fragment.root)?.name.clone();
                 let module = self.insert_component(&name, true, ComponentKind::Module(Module::new(top)));
                 Occurrence {
+                    key: None,
                     id: self.fresh_id(),
                     name: String::new(),
                     component: module,
@@ -95,6 +96,7 @@ impl Document {
         self.recompute(part, None, solver)?;
         let id = self.fresh_id();
         self.module_mut(context)?.occurrences_mut().push(Occurrence {
+            key: None,
             id,
             name: occurrence_name,
             component: part,

@@ -1,0 +1,281 @@
+//! The mesh of a source solid: its faces' outer loops over its record's vertices, each turning
+//! counter-clockwise about the face's outward normal, as the paneling reads them; a curved face
+//! cut in facets, as OpenCutList's SketchUp mesh has them (docs/tools/paneling.md).
+
+use std::collections::HashMap;
+
+use glam::DVec3;
+use solidcore_record::brep::{Brep as Record, Curve, Loop, Shell, Surface};
+
+use super::PanelMesh;
+use super::geom::TOLERANCE;
+use super::mesh::loop_normal;
+use crate::Mesh;
+
+/// Why a solid is no source the paneling reads (yet).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SourceError {
+    /// No face.
+    Empty,
+    /// A face that is not planar, by record index.
+    Curved(u32),
+    /// A face with an edge that is not straight, by record index.
+    CurvedEdge(u32),
+}
+
+fn planar(s: &Surface) -> bool {
+    matches!(s, Surface::Plane { .. } | Surface::PlaneThrough { .. })
+}
+
+fn straight(c: &Curve) -> bool {
+    match c {
+        Curve::Line { .. } => true,
+        Curve::Polyline { points } => points.len() == 2,
+        _ => false,
+    }
+}
+
+impl PanelMesh {
+    /// The mesh of `r`'s faces, and the record face of each: every face planar, every edge
+    /// straight; a face's holes left out (its outer loop only). The points are the record's
+    /// vertices, by their index.
+    pub fn from_record(r: &Record) -> Result<(PanelMesh, Vec<u32>), SourceError> {
+        let points: Vec<DVec3> = r.vertices.iter().map(|v| DVec3::from_array(v.point)).collect();
+        let mut faces = Vec::new();
+        let mut records = Vec::new();
+        for shell in &r.shells {
+            let Shell::Faces { faces: used, .. } = shell else { continue };
+            for of in used {
+                if records.contains(&of.face) {
+                    continue;
+                }
+                let face = &r.faces[of.face as usize];
+                if face.nurbs.is_some() || !planar(&face.surface) {
+                    return Err(SourceError::Curved(of.face));
+                }
+                // The loops as vertex rings, each run as stored: about the surface's natural normal.
+                let mut rings: Vec<Vec<usize>> = Vec::new();
+                for l in &face.loops {
+                    let Loop::Edges { edges } = l else { continue };
+                    let mut ring = Vec::with_capacity(edges.len());
+                    for e in edges {
+                        let edge = &r.edges[e.edge as usize];
+                        if edge.nurbs.is_some() || !straight(&edge.curve) {
+                            return Err(SourceError::CurvedEdge(of.face));
+                        }
+                        ring.push(if e.forward { edge.vertices[0] } else { edge.vertices[1] } as usize);
+                    }
+                    if ring.len() >= 3 {
+                        rings.push(ring);
+                    }
+                }
+                // The outer loop runs counter-clockwise about the natural normal, the holes
+                // clockwise: the largest positive one along any normal the loops agree on.
+                let natural = rings.iter().map(|ring| loop_normal(&points, ring)).fold(DVec3::ZERO, |a, n| a + n);
+                let Some(mut outer) = rings
+                    .into_iter()
+                    .filter(|ring| loop_normal(&points, ring).dot(natural) > 0.0)
+                    .max_by(|a, b| loop_normal(&points, a).length().total_cmp(&loop_normal(&points, b).length()))
+                else {
+                    continue;
+                };
+                // Used reversed by its shell, its outward normal is against the natural one.
+                if !of.forward {
+                    outer.reverse();
+                }
+                faces.push(outer);
+                records.push(of.face);
+            }
+        }
+        if faces.is_empty() {
+            return Err(SourceError::Empty);
+        }
+        Ok((PanelMesh { points, faces, ..Default::default() }, records))
+    }
+}
+
+/// Points merged within the tolerance, found by a grid of millimetre cells.
+struct Welder {
+    points: Vec<DVec3>,
+    grid: HashMap<(i64, i64, i64), Vec<usize>>,
+}
+
+impl Welder {
+    fn cell(p: DVec3) -> (i64, i64, i64) {
+        (p.x.floor() as i64, p.y.floor() as i64, p.z.floor() as i64)
+    }
+
+    fn weld(&mut self, p: DVec3) -> usize {
+        let (x, y, z) = Self::cell(p);
+        for dx in -1..=1 {
+            for dy in -1..=1 {
+                for dz in -1..=1 {
+                    if let Some(ids) = self.grid.get(&(x + dx, y + dy, z + dz))
+                        && let Some(&i) = ids.iter().find(|&&i| self.points[i].distance(p) < TOLERANCE)
+                    {
+                        return i;
+                    }
+                }
+            }
+        }
+        self.points.push(p);
+        let i = self.points.len() - 1;
+        self.grid.entry((x, y, z)).or_default().push(i);
+        i
+    }
+
+    /// The points lying strictly inside the segment `a`–`b`, from `a` on.
+    fn on_segment(&self, a: usize, b: usize) -> Vec<usize> {
+        let (pa, pb) = (self.points[a], self.points[b]);
+        let d = pb - pa;
+        let length = d.length();
+        if length < TOLERANCE {
+            return Vec::new();
+        }
+        let u = d / length;
+        let (lo, hi) = (pa.min(pb) - DVec3::splat(TOLERANCE), pa.max(pb) + DVec3::splat(TOLERANCE));
+        let (c0, c1) = (Self::cell(lo), Self::cell(hi));
+        let mut found: Vec<(f64, usize)> = Vec::new();
+        for x in c0.0..=c1.0 {
+            for y in c0.1..=c1.1 {
+                for z in c0.2..=c1.2 {
+                    for &i in self.grid.get(&(x, y, z)).into_iter().flatten() {
+                        if i == a || i == b {
+                            continue;
+                        }
+                        let v = self.points[i] - pa;
+                        let t = v.dot(u);
+                        if t > TOLERANCE && t < length - TOLERANCE && (v - u * t).length() < TOLERANCE {
+                            found.push((t, i));
+                        }
+                    }
+                }
+            }
+        }
+        found.sort_by(|x, y| x.0.total_cmp(&y.0));
+        found.into_iter().map(|(_, i)| i).collect()
+    }
+}
+
+impl PanelMesh {
+    /// The mesh of `r`'s faces, its curved faces cut in the facets of its display mesh
+    /// `display`, and the record face of each: a planar face's outer loop runs along its curved
+    /// edges as the display draws them; the points merged within the tolerance, and each edge
+    /// split where another point lies on it (the display's faces are meshed each on its own).
+    pub fn from_faceted(r: &Record, display: &Mesh) -> Result<(PanelMesh, Vec<u32>), SourceError> {
+        let mut welder = Welder { points: Vec::new(), grid: HashMap::new() };
+        let vertex_ids: Vec<usize> = r.vertices.iter().map(|v| welder.weld(DVec3::from_array(v.point))).collect();
+        let at = |p: &[f32; 3]| display.origin + DVec3::new(p[0] as f64, p[1] as f64, p[2] as f64);
+        let mut polylines: HashMap<u32, Vec<DVec3>> = HashMap::new();
+        for (k, line) in display.edges.iter().enumerate() {
+            if let Some(&id) = display.edge_ids.get(k) {
+                polylines.insert(id, line.iter().map(at).collect());
+            }
+        }
+        let mut faces: Vec<Vec<usize>> = Vec::new();
+        let mut facets: Vec<bool> = Vec::new();
+        let mut records: Vec<u32> = Vec::new();
+        for shell in &r.shells {
+            let Shell::Faces { faces: used, .. } = shell else { continue };
+            for of in used {
+                if records.contains(&of.face) {
+                    continue;
+                }
+                let face = &r.faces[of.face as usize];
+                if face.nurbs.is_none() && planar(&face.surface) {
+                    let mut rings: Vec<Vec<usize>> = Vec::new();
+                    for l in &face.loops {
+                        let Loop::Edges { edges } = l else { continue };
+                        let mut ring = Vec::new();
+                        for e in edges {
+                            let edge = &r.edges[e.edge as usize];
+                            let (start, end) =
+                                if e.forward { (edge.vertices[0], edge.vertices[1]) } else { (edge.vertices[1], edge.vertices[0]) };
+                            let from = DVec3::from_array(r.vertices[start as usize].point);
+                            ring.push(vertex_ids[start as usize]);
+                            if straight(&edge.curve) && edge.nurbs.is_none() {
+                                continue;
+                            }
+                            // A curved edge: its points between its ends, as the display draws it.
+                            if let Some(line) = polylines.get(&e.edge)
+                                && line.len() > 2
+                            {
+                                // Drawn from the edge's start to its end: run as the loop runs it.
+                                let mut line = line.clone();
+                                if !e.forward {
+                                    line.reverse();
+                                }
+                                if line[line.len() - 1].distance(from) + TOLERANCE < line[0].distance(from) {
+                                    line.reverse();
+                                }
+                                let closed = start == end;
+                                let inner = &line[1..line.len() - 1];
+                                ring.extend(inner.iter().map(|p| welder.weld(*p)));
+                                if closed && line[line.len() - 1].distance(line[0]) > TOLERANCE {
+                                    ring.push(welder.weld(line[line.len() - 1]));
+                                }
+                            }
+                        }
+                        ring.dedup();
+                        while ring.len() > 1 && ring.first() == ring.last() {
+                            ring.pop();
+                        }
+                        if ring.len() >= 3 {
+                            rings.push(ring);
+                        }
+                    }
+                    let natural = rings.iter().map(|ring| loop_normal(&welder.points, ring)).fold(DVec3::ZERO, |a, n| a + n);
+                    let Some(mut outer) = rings
+                        .into_iter()
+                        .filter(|ring| loop_normal(&welder.points, ring).dot(natural) > 0.0)
+                        .max_by(|a, b| loop_normal(&welder.points, a).length().total_cmp(&loop_normal(&welder.points, b).length()))
+                    else {
+                        continue;
+                    };
+                    if !of.forward {
+                        outer.reverse();
+                    }
+                    faces.push(outer);
+                    facets.push(false);
+                    records.push(of.face);
+                } else {
+                    // Its triangles, turned outward as the display's normals.
+                    for t in 0..display.tri_face.len() {
+                        if display.tri_face[t] != of.face {
+                            continue;
+                        }
+                        let corner = |k: usize| display.indices[3 * t + k] as usize;
+                        let mut ring: Vec<usize> = (0..3).map(|k| welder.weld(at(&display.positions[corner(k)]))).collect();
+                        if ring[0] == ring[1] || ring[1] == ring[2] || ring[0] == ring[2] {
+                            continue;
+                        }
+                        let outward: DVec3 = (0..3).map(|k| DVec3::from_array(display.normals[corner(k)].map(f64::from))).sum();
+                        if loop_normal(&welder.points, &ring).dot(outward) < 0.0 {
+                            ring.reverse();
+                        }
+                        faces.push(ring);
+                        facets.push(true);
+                        records.push(of.face);
+                    }
+                }
+            }
+        }
+        if !facets.contains(&false) {
+            return Err(SourceError::Empty);
+        }
+        // Conforming: each edge split where another point lies on it.
+        let faces = faces
+            .into_iter()
+            .map(|ring| {
+                let n = ring.len();
+                let mut split = Vec::with_capacity(n);
+                for i in 0..n {
+                    split.push(ring[i]);
+                    split.extend(welder.on_segment(ring[i], ring[(i + 1) % n]));
+                }
+                split
+            })
+            .collect();
+        Ok((PanelMesh { points: welder.points, faces, facets }, records))
+    }
+}

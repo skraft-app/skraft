@@ -10129,3 +10129,265 @@ fn cut_erases_the_parts_it_leaves_wholly_at_any_depth() {
     let (_, lengths) = sliced_lengths(&e);
     assert!(near_all(&lengths, &[300.0]), "{lengths:?}");
 }
+
+/// An editor looking at the model from the iso view (parallel), framing ±1 m: every face of a
+/// box at the origin shows its dot apart.
+fn iso_editor(doc: Document) -> Editor {
+    let mut e = top_editor(doc);
+    e.camera.set_standard_view(
+        StandardView::Iso,
+        glam::DMat3::IDENTITY,
+        Some((DVec3::splat(-1000.0), DVec3::splat(1000.0))),
+        crate::camera::ViewArea::full(e.viewport_size()),
+    );
+    e
+}
+
+/// A box 600 × 400 × 300 drawn at the origin, and its faces' centres by their outward normals.
+fn carcass_editor() -> (Editor, impl Fn(DVec3) -> DVec3) {
+    let mut e = top_editor(Document::new());
+    draw_box(&mut e, DVec3::ZERO, DVec3::new(600.0, 400.0, 0.0), "300");
+    let mut e2 = iso_editor(e.document().clone());
+    e2.select(e.selection().to_vec());
+    let centre = |n: DVec3| DVec3::new(300.0, 200.0, 150.0) + n * DVec3::new(300.0, 200.0, 150.0);
+    (e2, centre)
+}
+
+#[test]
+fn a_box_is_panelled_by_dragging_over_its_dots() {
+    let (mut e, centre) = carcass_editor();
+    e.set_tool(ToolKind::Paneling);
+    assert_eq!(e.tool_kind(), ToolKind::Paneling);
+    // The part taken from the selection: its dots shown, the faces step.
+    let preview = e.preview();
+    assert!(!preview.drawing.is_empty(), "{}", e.status());
+    // The part in wireframe: its faces hidden, its edges drawn.
+    assert_eq!(preview.hides.len(), 1);
+    assert!(!preview.hide_stand_in);
+    // A drag over the top's dot then the right side's: both taken, in that order.
+    let (top, right) = (px(&e, centre(DVec3::Z)), px(&e, centre(DVec3::X)));
+    e.input(ToolInput::Hover { px: top });
+    e.input(ToolInput::DragStart { px: top, mods: Modifiers::default() });
+    e.input(ToolInput::Drag { px: right });
+    e.input(ToolInput::DragEnd { px: right, mods: Modifiers::default() });
+    // A click on the front's dot takes it too; the thickness typed.
+    click(&mut e, centre(DVec3::NEG_Y));
+    e.input(ToolInput::Vcb("19".into()));
+    e.input(ToolInput::Key { key: Key::Enter, mods: Modifiers::default() });
+    let d = e.document();
+    let g = d.generators().last().unwrap_or_else(|| panic!("no generator: {}", e.status()));
+    let skraft_model::GeneratorKind::Paneling(p) = &g.kind else { panic!("{:?}", g.kind) };
+    assert_eq!(p.faces.len(), 3);
+    assert_eq!(p.thickness, 19.0);
+    assert_eq!(g.outputs.len(), 3);
+    // The top first: it runs through, 600 × 400.
+    let top_part = d.part(g.outputs[0].part).unwrap();
+    let (lo, hi) = top_part.shape().vertex_bounds().unwrap();
+    let size = hi - lo;
+    assert!((size.x - 600.0).abs() < 1e-6 && (size.y - 400.0).abs() < 1e-6 && (size.z - 19.0).abs() < 1e-6, "{size}");
+}
+
+#[test]
+fn a_dot_clicked_again_lets_its_face_go() {
+    let (mut e, centre) = carcass_editor();
+    e.set_tool(ToolKind::Paneling);
+    click(&mut e, centre(DVec3::Z));
+    click(&mut e, centre(DVec3::Z));
+    e.input(ToolInput::Key { key: Key::Enter, mods: Modifiers::default() });
+    assert!(e.document().generators().is_empty());
+}
+
+#[test]
+fn the_copy_modifier_lights_the_faces_alike_under_the_cursor() {
+    let (mut e, centre) = carcass_editor();
+    e.set_tool(ToolKind::Paneling);
+    let fills = |e: &Editor| e.preview().drawing.fills.len();
+    e.input(ToolInput::Hover { px: px(&e, centre(DVec3::Z)) });
+    let alone = fills(&e);
+    // Held: the bottom, alike, lit with the top (its shade and its dot).
+    e.set_copy(true);
+    assert!(fills(&e) > alone, "{} ≤ {alone}", fills(&e));
+    e.set_copy(false);
+    assert_eq!(fills(&e), alone);
+}
+
+#[test]
+fn the_panels_of_a_panel_stretched_stay_hidden_behind_their_source_while_computed() {
+    let (mut e, centre) = carcass_editor();
+    e.set_tool(ToolKind::Paneling);
+    for n in [DVec3::Z, DVec3::NEG_Z, DVec3::X, DVec3::NEG_X, DVec3::Y] {
+        click(&mut e, centre(n));
+    }
+    e.input(ToolInput::Key { key: Key::Enter, mods: Modifiers::default() });
+    let d = e.document().clone();
+    let made: Vec<Id> = d.generators().last().expect("panelled").outputs.iter().map(|o| o.part).collect();
+    // The top panel, in the module the paneling made.
+    let module = d.root_module().occurrences()[0].clone();
+    let top = d.module(module.component).unwrap().occurrences().iter().find(|o| o.component == made[0]).unwrap().id;
+    let (mut e, k) = deferred_editor(d);
+    // Its meshes, to pick on.
+    k.run_all();
+    e.poll();
+    e.set_tool(ToolKind::Stretch);
+    // Drawn, or marked (a mark draws its part too: the selection's).
+    let drawn = |e: &Editor| {
+        let v = e.view();
+        v.batches.iter().filter(|(def, _)| made.contains(def)).map(|(_, ps)| ps.len()).sum::<usize>()
+            + v.highlights.iter().filter(|h| made.contains(&h.definition)).count()
+    };
+    assert_eq!(drawn(&e), 5);
+    // The top panel alone taken, its grip on +X pulled 200 out: all five panels hidden — they
+    // all follow the source —, the source drawn stretched.
+    e.select_paths(vec![EntityPath::new(vec![module.id], top)]);
+    assert_eq!(drawn(&e), 6, "the five, the top selected");
+    e.set_tool(ToolKind::Stretch);
+    click(&mut e, DVec3::new(600.0, 200.0, 300.0));
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(800.0, 200.0, 300.0)) });
+    assert_eq!(drawn(&e), 0, "{}", e.status());
+    assert!(!e.view().drawing.lines.is_empty());
+    // Applied, while the kernel works: still so, never the panels at their old size.
+    e.input(ToolInput::Click { px: px(&e, DVec3::new(800.0, 200.0, 300.0)), mods: Modifiers::default() });
+    assert!(e.busy());
+    assert_eq!(drawn(&e), 0);
+    assert!(!e.view().drawing.lines.is_empty());
+    // Done: the panels made again, drawn at their new size straight away.
+    k.run_all();
+    assert!(e.poll());
+    assert!(!e.busy());
+    assert!(drawn(&e) >= 5);
+    let mut hi = f64::MIN;
+    for (def, ps) in e.view().batches.iter().filter(|(def, _)| made.contains(def)) {
+        let dm = e.scene().definition_mesh(*def).unwrap();
+        for p in ps {
+            for q in dm
+                .parts
+                .iter()
+                .flat_map(|m| m.mesh.positions.iter().map(|q| m.mesh.origin + DVec3::new(q[0] as f64, q[1] as f64, q[2] as f64)))
+            {
+                hi = hi.max(p.transform.transform_point3(q).x);
+            }
+        }
+    }
+    assert!((hi - 800.0).abs() < 1e-3, "{hi}");
+}
+
+#[test]
+fn a_paneling_is_edited_with_its_tool() {
+    let (mut e, centre) = carcass_editor();
+    e.set_tool(ToolKind::Paneling);
+    click(&mut e, centre(DVec3::Z));
+    e.input(ToolInput::Key { key: Key::Enter, mods: Modifiers::default() });
+    assert_eq!(e.document().generators().len(), 1, "{}", e.status());
+    // The top made: opened, then its generated body's menu, « Modifier le panneautage ».
+    e.set_tool(ToolKind::Select);
+    let at = px(&e, DVec3::new(300.0, 200.0, 295.0));
+    for _ in 0..3 {
+        if e.node_menu().is_some() {
+            break;
+        }
+        e.input(ToolInput::Hover { px: at });
+        e.input(ToolInput::DoubleClick { px: at, mods: Modifiers::default() });
+    }
+    assert!(e.node_menu().expect("its generated body's menu").generated);
+    e.pick_node_menu(true);
+    assert_eq!(e.tool_kind(), ToolKind::Paneling);
+    assert!(e.open_generator().is_some());
+    // The right side's dot: taken, pending; Enter applies it.
+    click(&mut e, centre(DVec3::X));
+    assert!(e.open_generator().is_some_and(|o| matches!(&o.kind, skraft_model::GeneratorKind::Paneling(p) if p.faces.len() == 2)));
+    e.input(ToolInput::Key { key: Key::Enter, mods: Modifiers::default() });
+    assert!(e.open_generator().is_none());
+    let g = e.document().generators().last().unwrap();
+    assert_eq!(g.outputs.len(), 2, "{}", e.status());
+}
+
+/// The top of a box panelled, its front too, then « Modifier le panneautage » opened from the
+/// top's panel: the editor with the generator open.
+fn open_paneling() -> Editor {
+    let (mut e, centre) = carcass_editor();
+    e.set_tool(ToolKind::Paneling);
+    click(&mut e, centre(DVec3::Z));
+    click(&mut e, centre(DVec3::NEG_Y));
+    e.input(ToolInput::Key { key: Key::Enter, mods: Modifiers::default() });
+    e.set_tool(ToolKind::Select);
+    let at = px(&e, DVec3::new(300.0, 200.0, 295.0));
+    for _ in 0..3 {
+        if e.node_menu().is_some() {
+            break;
+        }
+        e.input(ToolInput::Hover { px: at });
+        e.input(ToolInput::DoubleClick { px: at, mods: Modifiers::default() });
+    }
+    e
+}
+
+#[test]
+fn the_paneling_open_previews_its_panels_on_its_source() {
+    let mut e = open_paneling();
+    e.pick_node_menu(true);
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(300.0, 200.0, 295.0)) });
+    let p = e.preview();
+    // Its source, standing in the panel's stead, in wireframe too.
+    assert!(p.hide_stand_in);
+    // Every fill (the panels, the dots) within the box, where its source stands.
+    for f in &p.drawing.fills {
+        for c in &f.corners {
+            assert!(c.cmpge(DVec3::splat(-1.0)).all() && c.cmple(DVec3::new(601.0, 401.0, 301.0)).all(), "{c} {:?}", f.brush.color);
+        }
+    }
+    // The thickness changed in the bar: pending, applied once left.
+    e.set_tool_option("thickness", tools::OptionValue::Length(30.0));
+    assert!(e.open_generator().is_some_and(|o| matches!(&o.kind, skraft_model::GeneratorKind::Paneling(p) if p.thickness == 30.0)));
+    e.input(ToolInput::Key { key: Key::Enter, mods: Modifiers::default() });
+    let d = e.document();
+    let g = d.generators().last().unwrap();
+    let (lo, hi) = d.part(g.outputs[0].part).unwrap().shape().vertex_bounds().unwrap();
+    assert!(((hi - lo).z - 30.0).abs() < 1e-6, "{lo} {hi}");
+}
+
+#[test]
+fn the_source_opened_from_a_panel_stands_where_it_is() {
+    let mut e = open_paneling();
+    // « Éditer la source »: its bodies where the box is in the world, not in the panel's axes.
+    e.pick_node_menu(false);
+    let d = e.document();
+    let open = e.open_part_path().expect("the source open");
+    let (_, source, t) = d.resolve_container(&open).unwrap();
+    let b = crate::scene::transform_bounds(&t, source.shape().vertex_bounds().unwrap());
+    assert!(close(b.0, DVec3::ZERO) && close(b.1, DVec3::new(600.0, 400.0, 300.0)), "{b:?}");
+}
+
+/// A box whose axes are not the model's (its part's axes turned): panelled, its source opened
+/// from a panel stands where the box is, in the scene and for the tools.
+#[test]
+fn a_source_of_other_axes_opened_stands_where_it_is() {
+    let (mut e, centre) = carcass_editor();
+    let occurrence = e.selection()[0];
+    let part = e.document().module(e.document().root()).unwrap().occurrence(occurrence).unwrap().component;
+    // Its axes a quarter turn about Z and one about X, nothing moving in the world.
+    let axes = glam::DAffine3::from_rotation_z(std::f64::consts::FRAC_PI_2) * glam::DAffine3::from_rotation_x(std::f64::consts::FRAC_PI_2);
+    e.apply(Operation::ChangeAxes { component: part, axes }).unwrap();
+    e.select(vec![occurrence]);
+    e.set_tool(ToolKind::Paneling);
+    click(&mut e, centre(DVec3::Z));
+    click(&mut e, centre(DVec3::NEG_Y));
+    e.input(ToolInput::Key { key: Key::Enter, mods: Modifiers::default() });
+    assert_eq!(e.document().generators().len(), 1, "{}", e.status());
+    e.set_tool(ToolKind::Select);
+    let at = px(&e, DVec3::new(300.0, 200.0, 295.0));
+    for _ in 0..3 {
+        if e.node_menu().is_some() {
+            break;
+        }
+        e.input(ToolInput::Hover { px: at });
+        e.input(ToolInput::DoubleClick { px: at, mods: Modifiers::default() });
+    }
+    e.pick_node_menu(false);
+    let open = e.open_part_path().expect("the source open");
+    let d = e.document();
+    let (_, source, _) = d.resolve_container(&open).unwrap();
+    let local = source.shape().vertex_bounds().unwrap();
+    // For the tools: the open container's axes.
+    let b = crate::scene::transform_bounds(&e.axes_transform(), local);
+    assert!(close(b.0, DVec3::ZERO) && close(b.1, DVec3::new(600.0, 400.0, 300.0)), "axes {b:?}");
+}
