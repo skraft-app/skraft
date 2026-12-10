@@ -332,7 +332,7 @@ fn texture_box(ui: &mut egui::Ui, tex: &egui::TextureHandle, size: egui::Vec2) -
         .tip_ui(|ui| {
             ui.label(t!("panel.materials.texture_change_tip"));
             // The whole image, turned as on the parts.
-            let [w, h] = tex.size().map(|v| v.max(1) as f32);
+            let [w, h] = tex.resolution().map(|v| v.max(1) as f32);
             let scale = (THUMB_PREVIEW / w.max(h)).min(1.0);
             let (rect, _) = ui.allocate_exact_size(egui::vec2(w, h) * scale, egui::Sense::hover());
             materials::paint_texture(ui, tex, rect, false, 4.0);

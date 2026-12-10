@@ -171,7 +171,7 @@ fn job(ui: &egui::Ui, text: &str, font: egui::FontId) -> egui::text::LayoutJob {
         } else {
             font.clone()
         };
-        let background = if s.code { ui.visuals().code_bg_color } else { egui::Color32::TRANSPARENT };
+        let background = if s.code { ui.visuals().code.bg_color } else { egui::Color32::TRANSPARENT };
         job.append(&s.text, 0.0, egui::TextFormat { font_id, color, background, ..Default::default() });
     }
     job
