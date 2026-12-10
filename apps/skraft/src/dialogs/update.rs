@@ -121,6 +121,9 @@ fn fetch(url: &str) -> Result<Release, String> {
     // The system's certificates: those a proxy of the user's network may add are among them.
     let roots: Vec<_> =
         rustls_native_certs::load_native_certs().certs.iter().map(|c| Certificate::from_der(c.as_ref()).to_owned()).collect();
+    // ring, deprecated by rustls 0.23.48 for lacking post-quantum key exchange: kept, since
+    // this only fetches a public manifest, and aws-lc-rs would bring a C toolchain to the build.
+    #[allow(deprecated)]
     let tls = TlsConfig::builder()
         .root_certs(RootCerts::new_with_certs(&roots))
         .unversioned_rustls_crypto_provider(std::sync::Arc::new(rustls::crypto::ring::default_provider()))
