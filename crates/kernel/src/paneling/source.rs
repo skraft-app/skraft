@@ -204,6 +204,10 @@ impl PanelMesh {
         let mut faces: Vec<Vec<usize>> = Vec::new();
         let mut facets: Vec<bool> = Vec::new();
         let mut records: Vec<u32> = Vec::new();
+        // The chords of circular edges, as the loops run them (split below with their edges),
+        // each with its circle; another curve's are plain facets' edges.
+        let mut circles: Vec<super::Circle> = Vec::new();
+        let mut chords: HashMap<super::Edge, usize> = HashMap::new();
         for shell in &r.shells {
             let Shell::Faces { faces: used, .. } = shell else { continue };
             for of in used {
@@ -239,10 +243,18 @@ impl PanelMesh {
                                 }
                                 let closed = start == end;
                                 let inner = &line[1..line.len() - 1];
-                                ring.extend(inner.iter().map(|p| welder.weld(*p)));
+                                let mut chain = vec![vertex_ids[start as usize]];
+                                chain.extend(inner.iter().map(|p| welder.weld(*p)));
                                 if closed && line[line.len() - 1].distance(line[0]) > TOLERANCE {
-                                    ring.push(welder.weld(line[line.len() - 1]));
+                                    chain.push(welder.weld(line[line.len() - 1]));
                                 }
+                                chain.push(vertex_ids[end as usize]);
+                                if let Curve::Circle { frame, radius } = &edge.curve {
+                                    circles.push(super::Circle { centre: DVec3::from_array(frame.origin), radius: *radius });
+                                    let circle = circles.len() - 1;
+                                    chords.extend(chain.windows(2).map(|w| (super::mesh::edge_key(w[0], w[1]), circle)));
+                                }
+                                ring.extend(&chain[1..chain.len() - 1]);
                             }
                         }
                         ring.dedup();
@@ -294,18 +306,28 @@ impl PanelMesh {
         }
         // Conforming: each edge split where another point lies on it.
         let sorted = Sorted::new(welder.points);
+        let mut split_chords = Vec::new();
         let faces = faces
             .into_iter()
             .map(|ring| {
                 let n = ring.len();
                 let mut split = Vec::with_capacity(n);
                 for i in 0..n {
-                    split.push(ring[i]);
-                    split.extend(sorted.on_segment(ring[i], ring[(i + 1) % n]));
+                    let (a, b) = (ring[i], ring[(i + 1) % n]);
+                    let inner = sorted.on_segment(a, b);
+                    if let Some(&circle) = chords.get(&super::mesh::edge_key(a, b))
+                        && !inner.is_empty()
+                    {
+                        let chain: Vec<usize> = std::iter::once(a).chain(inner.iter().copied()).chain(std::iter::once(b)).collect();
+                        split_chords.extend(chain.windows(2).map(|w| (super::mesh::edge_key(w[0], w[1]), circle)));
+                    }
+                    split.push(a);
+                    split.extend(inner);
                 }
                 split
             })
             .collect();
-        Ok((PanelMesh { points: sorted.points, faces, facets }, records))
+        chords.extend(split_chords);
+        Ok((PanelMesh { points: sorted.points, faces, facets, circles, chords }, records))
     }
 }

@@ -47,6 +47,8 @@ pub(super) struct PanelDef {
     pub sides: Vec<Vec<DVec3>>,
     /// The planes the sides were made on, each with the face it comes from (`None`: a zone's).
     pub side_planes: Vec<(Plane, Option<usize>)>,
+    /// The plane bounding the panel along each edge of its face's loop, in its order.
+    pub edge_planes: Vec<Option<Plane>>,
 }
 
 pub(super) struct Worker<'a> {
@@ -56,6 +58,9 @@ pub(super) struct Worker<'a> {
     pub thickness: f64,
     pub joints: &'a HashMap<Edge, Joint>,
     pub default_joint: Joint,
+    /// How far out of its face each chord of a circular edge pushes its square plane: past the
+    /// arc's offset edge, which bounds the panel instead (docs/decisions/0079-paneling-exact-curved-edges.md).
+    pub pushes: &'a HashMap<Edge, f64>,
 }
 
 impl Worker<'_> {
@@ -120,7 +125,8 @@ impl Worker<'_> {
                 thickness,
                 Some(&mut section_at),
             );
-            panels.push(PanelDef { face: sfm, ground: gd_polygons, up: up_polygons, sides, side_planes });
+            let edge_planes = constraints.iter().map(|(plane, _)| *plane).collect();
+            panels.push(PanelDef { face: sfm, ground: gd_polygons, up: up_polygons, sides, side_planes, edge_planes });
             extruded.push(sfm);
         }
         panels
@@ -167,7 +173,12 @@ impl Worker<'_> {
     fn square(&self, sfm: usize, edge: Edge) -> Option<Plane> {
         let d = self.mesh.edge_direction_in(edge, sfm)?;
         let normal = d.cross(self.mesh.faces[sfm].normal);
-        valid(normal).then(|| Plane::new(self.mesh.points[edge.0], normal.normalize()))
+        if !valid(normal) {
+            return None;
+        }
+        let normal = normal.normalize();
+        let push = self.pushes.get(&edge).copied().unwrap_or(0.0);
+        Some(Plane::new(self.mesh.points[edge.0] + normal * push, normal))
     }
 
     /// The plane a neighbour bounds the panel of `sfm` by.
