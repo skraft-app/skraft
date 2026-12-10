@@ -380,7 +380,15 @@ fn placed_changes_skip_only_what_is_shared() {
 
 /// An occurrence of `component`, for the module's own tests.
 fn bare_occurrence(id: u64, component: Id) -> Occurrence {
-    Occurrence { id: Id(id), name: String::new(), component, transform: DAffine3::IDENTITY, hidden: false, props: Props::default() }
+    Occurrence {
+        key: None,
+        id: Id(id),
+        name: String::new(),
+        component,
+        transform: DAffine3::IDENTITY,
+        hidden: false,
+        props: Props::default(),
+    }
 }
 
 #[test]

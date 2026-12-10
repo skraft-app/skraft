@@ -159,6 +159,8 @@ struct StandIn {
     chain: Vec<Id>,
     solid: Arc<Solid>,
     material: Seen,
+    /// The source's axes in the part made's (its placement undone: a panel's own axes).
+    offset: DAffine3,
 }
 
 /// The key of the `i`-th mesh a tool previews.
@@ -392,8 +394,8 @@ impl DisplayScene {
         self.recipe = None;
         let shown = self.recipe_path.as_ref().and_then(|path| Some((doc.resolve_container(path).ok()?, path)));
         if let Some(((part, p, _), path)) = shown {
-            let within =
-                doc.part(part).ok().and_then(|q| q.composition_chain(&path.composition).ok()).map_or(DAffine3::IDENTITY, |(_, t)| t);
+            // Its composition's placement in the part — a generator's source's through a part made.
+            let within = doc.container_in_part(path).unwrap_or(DAffine3::IDENTITY);
             // One mesh per definition (its copies share it), keyed by it.
             for d in &p.defs {
                 self.define(&d.solid, Id(RECIPE_KEY | TOOL_KEY | d.id.0), &BTreeMap::new(), &mut seen);
@@ -437,7 +439,7 @@ impl DisplayScene {
         }
         // A generator open: its source in the stead of the part made it was opened on.
         if let Some(s) = self.stand_in.clone() {
-            let at = self.placements.values().flatten().find(|p| p.path == s.chain).map(|p| p.transform);
+            let at = self.placements.values().flatten().find(|p| p.path == s.chain).map(|p| p.transform * s.offset);
             if let Some(transform) = at {
                 let place = Placement { path: s.chain, transform, material: s.material, hidden: false, stand_in: true };
                 self.placements.entry(SOURCE_KEY).or_default().push(place);
@@ -738,11 +740,16 @@ impl DisplayScene {
         self.stand_in.as_ref().filter(|s| s.chain == chain).map(|s| &s.solid)
     }
 
-    pub fn set_stand_in(&mut self, s: Option<(&EntityPath, Arc<Solid>, Seen)>) -> bool {
-        let s = s.map(|(p, solid, material)| StandIn { chain: p.occurrences.iter().copied().chain([p.entity]).collect(), solid, material });
+    pub fn set_stand_in(&mut self, s: Option<(&EntityPath, Arc<Solid>, Seen, DAffine3)>) -> bool {
+        let s = s.map(|(p, solid, material, offset)| StandIn {
+            chain: p.occurrences.iter().copied().chain([p.entity]).collect(),
+            solid,
+            material,
+            offset,
+        });
         let same = match (&self.stand_in, &s) {
             (None, None) => true,
-            (Some(a), Some(b)) => a.chain == b.chain && Arc::ptr_eq(&a.solid, &b.solid) && a.material == b.material,
+            (Some(a), Some(b)) => a.chain == b.chain && Arc::ptr_eq(&a.solid, &b.solid) && a.material == b.material && a.offset == b.offset,
             _ => false,
         };
         self.stand_in = s;

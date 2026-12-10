@@ -355,7 +355,7 @@ impl Document {
                         paints.push((id, m));
                     }
                     report.hidden += usize::from(hidden);
-                    list.push(Occurrence { id, name, component, transform, hidden, props: Default::default() });
+                    list.push(Occurrence { key: None, id, name, component, transform, hidden, props: Default::default() });
                 }
                 let module = Module::new(list);
                 report.modules += 1;
@@ -371,6 +371,7 @@ impl Document {
         let mut top_paints = Vec::new();
         if let Some(p) = root_node.part.and_then(|p| part_ids[p]) {
             top.push(Occurrence {
+                key: None,
                 id: Id(0),
                 name: String::new(),
                 component: p,
@@ -385,6 +386,7 @@ impl Document {
                     top_paints.push(c.material.and_then(|m| items.item(&mut doc, skp, m, Laid::Instance)));
                     report.hidden += usize::from(c.hidden);
                     top.push(Occurrence {
+                        key: None,
                         id: Id(0),
                         name: c.name.clone(),
                         component,

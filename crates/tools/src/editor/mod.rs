@@ -672,12 +672,12 @@ impl Editor {
     /// (docs/model/bodies.md#compositions); identity without one.
     fn axes_in_context(&self) -> DAffine3 {
         let doc = self.document();
+        // Its composition's placement in the part — a generator's source's through a part made.
         let composition = self
-            .open_part
+            .open_part_path()
             .filter(|_| !self.open_composition.is_empty())
-            .and_then(|id| doc.module(self.context_definition()).ok()?.occurrence(id).and_then(|o| doc.part(o.component).ok()))
-            .and_then(|p| p.composition_chain(&self.open_composition).ok())
-            .map_or(DAffine3::IDENTITY, |(_, t)| t);
+            .and_then(|p| doc.container_in_part(&p).ok())
+            .unwrap_or(DAffine3::IDENTITY);
         self.part_in_context() * composition
     }
 
@@ -1804,10 +1804,12 @@ impl Editor {
         self.scene.set_veils(&preview.shows, &preview.hides);
         let held = self.held_generator.as_ref().filter(|(j, _)| self.pending.as_ref().is_some_and(|p| p.job == *j)).map(|(_, e)| e);
         let stand_in = self.generator_edit.as_ref().or(held).and_then(|e| {
-            let source = self.document().source_of(e.generator)?;
-            Some((e.source.clone(), source.shape().clone(), source.shown()))
+            let doc = self.document();
+            let source = doc.source_of(e.generator)?;
+            let offset = doc.resolve(&e.source).map_or(DAffine3::IDENTITY, |o| doc.source_in_part(o));
+            Some((e.source.clone(), source.shape().clone(), source.shown(), offset))
         });
-        if self.scene.set_stand_in(stand_in.as_ref().map(|(p, s, m)| (p, s.clone(), *m))) {
+        if self.scene.set_stand_in(stand_in.as_ref().map(|(p, s, m, t)| (p, s.clone(), *m, *t))) {
             self.sync_scene();
         }
     }

@@ -245,49 +245,7 @@ impl CutPlane {
 
     /// The parts the tool cuts: those the selection holds, at any depth.
     pub fn parts(&self, cx: &Cx<'_>) -> Vec<Sliced> {
-        let mut paths = Vec::new();
-        // The generator open: the part made it was opened on, its source standing there.
-        if let Some(e) = cx.generator_edit {
-            paths.push(e.source.clone());
-        } else if cx.open_part.is_some() || !self.picker.taken(cx) {
-            return Vec::new();
-        }
-        for p in self.picker.deep(cx).into_iter().filter(|_| cx.generator_edit.is_none()) {
-            if cx.doc.resolve(&p).is_ok_and(|o| cx.doc.part(o.component).is_ok()) {
-                paths.push(p);
-            } else if let Ok(o) = cx.doc.resolve(&p) {
-                let at: Vec<Id> = p.occurrences.iter().copied().chain([p.entity]).collect();
-                parts_under(cx, o.component, &at, 0, &mut paths);
-            }
-        }
-        if let Ok(m) = cx.doc.module(cx.context_def)
-            && cx.generator_edit.is_none()
-        {
-            for id in self.picker.selection(cx) {
-                let Some(o) = m.occurrence(id) else { continue };
-                if cx.doc.part(o.component).is_ok() {
-                    paths.push(EntityPath::new(cx.context.to_vec(), id));
-                } else {
-                    let at: Vec<Id> = cx.context.iter().copied().chain([id]).collect();
-                    parts_under(cx, o.component, &at, 0, &mut paths);
-                }
-            }
-        }
-        paths
-            .into_iter()
-            .filter_map(|path| {
-                let o = cx.doc.resolve(&path).ok()?;
-                // Its shape, or what stands in its stead (a generator open's source).
-                let shape = cx.placed_shape(&path.occurrences, o)?;
-                if shape.is_empty() {
-                    return None;
-                }
-                let (lo, hi) = cx.scene.bounds_of(shape).or_else(|| shape.vertex_bounds())?;
-                let to_world = cx.doc.transform_of(&path.occurrences).ok()? * o.transform;
-                let filled = super::handle::fills(shape, DAffine3::IDENTITY);
-                Some(Sliced { path, to_world, lo, hi, filled })
-            })
-            .collect()
+        picked(&self.picker, cx)
     }
 
     /// The selection's box in the axes chosen (the arrows' ends).
@@ -901,12 +859,65 @@ impl CutPlane {
     }
 }
 
+/// The parts `picker` holds, at any depth — in a generator open, its source standing in the
+/// part made it was opened on: what the tools reshaping parts take (« Trancher », « Rogner »,
+/// « Panneauter »).
+pub(super) fn picked(picker: &Picker, cx: &Cx<'_>) -> Vec<Sliced> {
+    let mut paths = Vec::new();
+    // The generator open: the part made it was opened on, its source standing there.
+    if let Some(e) = cx.generator_edit {
+        paths.push(e.source.clone());
+    } else if cx.open_part.is_some() || !picker.taken(cx) {
+        return Vec::new();
+    }
+    for p in picker.deep(cx).into_iter().filter(|_| cx.generator_edit.is_none()) {
+        if cx.doc.resolve(&p).is_ok_and(|o| cx.doc.part(o.component).is_ok()) {
+            paths.push(p);
+        } else if let Ok(o) = cx.doc.resolve(&p) {
+            let at: Vec<Id> = p.occurrences.iter().copied().chain([p.entity]).collect();
+            parts_under(cx, o.component, &at, 0, &mut paths);
+        }
+    }
+    if let Ok(m) = cx.doc.module(cx.context_def)
+        && cx.generator_edit.is_none()
+    {
+        for id in picker.selection(cx) {
+            let Some(o) = m.occurrence(id) else { continue };
+            if cx.doc.part(o.component).is_ok() {
+                paths.push(EntityPath::new(cx.context.to_vec(), id));
+            } else {
+                let at: Vec<Id> = cx.context.iter().copied().chain([id]).collect();
+                parts_under(cx, o.component, &at, 0, &mut paths);
+            }
+        }
+    }
+    paths
+        .into_iter()
+        .filter_map(|path| {
+            let o = cx.doc.resolve(&path).ok()?;
+            // Its shape, or what stands in its stead (a generator open's source).
+            let shape = cx.placed_shape(&path.occurrences, o)?;
+            if shape.is_empty() {
+                return None;
+            }
+            let (lo, hi) = cx.scene.bounds_of(shape).or_else(|| shape.vertex_bounds())?;
+            // A generator open's source: where it stands, in its own axes.
+            let to_world = match cx.generator_edit.filter(|e| e.source == path) {
+                Some(e) => e.source_world,
+                None => cx.doc.transform_of(&path.occurrences).ok()? * o.transform,
+            };
+            let filled = super::handle::fills(shape, DAffine3::IDENTITY);
+            Some(Sliced { path, to_world, lo, hi, filled })
+        })
+        .collect()
+}
+
 /// The generator open, and its slice as the document has it now
 /// (docs/decisions/0078-generators-parts-made-from-a-source.md).
 pub(super) fn opened(cx: &Cx<'_>) -> Option<(super::GeneratorEdit, Slice)> {
     let e = cx.generator_edit?;
     // Pending: what it will cut once validated.
-    let GeneratorKind::Slice(s) = &e.kind;
+    let GeneratorKind::Slice(s) = &e.kind else { return None };
     Some((e.clone(), s.clone()))
 }
 

@@ -18,6 +18,7 @@ mod materials;
 mod nodes;
 mod occurrences;
 mod operations;
+mod paneling;
 mod paste;
 mod profiles;
 mod props;

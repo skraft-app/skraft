@@ -158,6 +158,15 @@ impl Document {
         Ok((id, std::borrow::Cow::Owned(p.composition_as_part(def)), t * placed))
     }
 
+    /// Where what `path` leads into lies in the axes of the part it places: a composition's
+    /// placement there, a generator's source's through a part made (its placement undone,
+    /// docs/decisions/0078-generators-parts-made-from-a-source.md); the identity for the part.
+    pub fn container_in_part(&self, path: &EntityPath) -> Result<DAffine3> {
+        let (_, _, part) = self.resolve_part(path)?;
+        let (_, _, container) = self.resolve_container(path)?;
+        Ok(part.inverse() * container)
+    }
+
     /// Is the occurrence `id` of the module `context` a module's (can it be entered)?
     pub fn is_module_occurrence(&self, context: Id, id: Id) -> bool {
         self.module(context).ok().and_then(|a| a.occurrence(id)).is_some_and(|o| self.module(o.component).is_ok())

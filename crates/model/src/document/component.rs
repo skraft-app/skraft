@@ -525,6 +525,7 @@ impl Document {
                 .map(|o| {
                     let component = *components.get(&o.component).ok_or(Error::NotFound(o.component))?;
                     Ok(Occurrence {
+                        key: None,
                         id: doc.fresh_id(),
                         name: o.name.clone(),
                         props: o.props.clone(),

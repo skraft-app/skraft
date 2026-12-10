@@ -19,6 +19,7 @@ pub mod imprint;
 mod measure;
 mod mover;
 mod paint;
+mod paneling;
 mod parts_picked;
 mod pick;
 pub(crate) mod profile;
@@ -44,6 +45,7 @@ pub use flip::FlipTool;
 pub use measure::MeasureTool;
 pub use mover::MoveTool;
 pub use paint::PaintTool;
+pub use paneling::PanelingTool;
 pub use profile::ProfileTool;
 pub use reorient::ReorientTool;
 pub use rotate::RotateTool;
@@ -317,6 +319,9 @@ pub struct Preview {
     /// shows its source, not the parts it made (docs/decisions/0078-generators-parts-made-from-a-source.md).
     pub shows: Vec<EntityPath>,
     pub hides: Vec<EntityPath>,
+    /// The generator open's source, standing in the stead of a part made, not drawn as a solid:
+    /// the tool draws it its own way (« Panneauter »'s wireframe, OCL's faces hidden).
+    pub hide_stand_in: bool,
     /// The selected occurrences drawn as any others: the tool shows what it took its own way
     /// (the stretch tool's grips and cutters, whose colours the selection's would blur).
     pub hide_selection: bool,
@@ -644,13 +649,15 @@ pub enum ToolKind {
     Slice,
     /// Trims parts by a plane, one side kept (docs/tools/trim.md).
     Trim,
+    /// Lines faces of a part with panels that follow it (docs/tools/paneling.md).
+    Paneling,
     /// Saves an image of a frame of the view (docs/ui/capture.md).
     Capture,
 }
 
 impl ToolKind {
     /// Every tool.
-    pub const ALL: [ToolKind; 29] = [
+    pub const ALL: [ToolKind; 30] = [
         ToolKind::Select,
         ToolKind::Cuboid,
         ToolKind::Cylinder,
@@ -679,6 +686,7 @@ impl ToolKind {
         ToolKind::Imprint,
         ToolKind::Slice,
         ToolKind::Trim,
+        ToolKind::Paneling,
         ToolKind::Capture,
     ];
 
@@ -718,6 +726,7 @@ impl ToolKind {
             ToolKind::Imprint => "imprint",
             ToolKind::Slice => "slice",
             ToolKind::Trim => "trim",
+            ToolKind::Paneling => "paneling",
             ToolKind::Capture => "capture",
         }
     }
@@ -753,6 +762,7 @@ impl ToolKind {
             ToolKind::Imprint => t!("tool.imprint.name"),
             ToolKind::Slice => t!("tool.slice.name"),
             ToolKind::Trim => t!("tool.trim.name"),
+            ToolKind::Paneling => t!("tool.paneling.name"),
             ToolKind::Capture => t!("tool.capture.name"),
         }
     }
@@ -866,6 +876,7 @@ pub fn generator_tool(kind: &skraft_model::GeneratorKind) -> ToolKind {
     match kind {
         skraft_model::GeneratorKind::Slice(s) if !s.dropped.is_empty() => ToolKind::Trim,
         skraft_model::GeneratorKind::Slice(_) => ToolKind::Slice,
+        skraft_model::GeneratorKind::Paneling(_) => ToolKind::Paneling,
     }
 }
 
@@ -873,6 +884,7 @@ pub fn generator_tool(kind: &skraft_model::GeneratorKind) -> ToolKind {
 pub fn generator_edit_label(kind: &skraft_model::GeneratorKind) -> String {
     match generator_tool(kind) {
         ToolKind::Trim => t!("node_menu.edit_trim"),
+        ToolKind::Paneling => t!("node_menu.edit_paneling"),
         _ => t!("node_menu.edit_slice"),
     }
 }
@@ -1528,6 +1540,7 @@ pub enum Cursor {
     Imprint,
     Slice,
     Trim,
+    Paneling,
     Capture,
     /// The shape tools' height (OCL's `STATE_PULL`).
     Pull,
@@ -1982,6 +1995,7 @@ pub fn make(kind: ToolKind) -> Box<dyn Tool> {
         ToolKind::Imprint => Box::new(imprint::ImprintTool::default()),
         ToolKind::Slice => Box::new(SliceTool::default()),
         ToolKind::Trim => Box::new(TrimTool::default()),
+        ToolKind::Paneling => Box::new(PanelingTool::default()),
         ToolKind::Capture => Box::new(CaptureTool::default()),
         ToolKind::CopyLine => Box::new(CopyLineTool::default()),
         ToolKind::CopyGrid => Box::new(CopyGridTool::default()),

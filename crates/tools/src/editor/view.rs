@@ -484,7 +484,9 @@ impl Editor {
         let show_hidden = doc.settings().display.show_hidden;
         // A tool may show some hidden and hide some shown (a generator edited, its source).
         let shown_now = |p: &crate::scene::Placement| !preview.shows.is_empty() && preview.shows.contains(&p.entity_path());
-        let hidden_now = |p: &crate::scene::Placement| !p.stand_in && !preview.hides.is_empty() && preview.hides.contains(&p.entity_path());
+        let hidden_now = |p: &crate::scene::Placement| {
+            if p.stand_in { preview.hide_stand_in } else { !preview.hides.is_empty() && preview.hides.contains(&p.entity_path()) }
+        };
         let hidden = |p: &&crate::scene::Placement| {
             (hide_rest_of_model && outside(p))
                 || (p.hidden && !show_hidden && !shown_now(p))

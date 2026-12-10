@@ -95,7 +95,7 @@ impl Editor {
         let edit = crate::tools::GeneratorEdit {
             generator: g.id,
             source: skraft_model::EntityPath::new(self.context.clone(), id),
-            source_world: to_here * o.transform,
+            source_world: to_here * o.transform * doc.source_in_part(o),
             kind: g.kind.clone(),
         };
         // Its kind's tool.

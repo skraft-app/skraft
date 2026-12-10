@@ -400,6 +400,7 @@ impl Document {
                 let id = self.fresh_id();
                 let transform = *placement * DAffine3::from_translation(at);
                 self.module_mut(*context)?.occurrences_mut().push(Occurrence {
+                    key: None,
                     id,
                     name: String::new(),
                     component: part,
@@ -613,6 +614,7 @@ impl Document {
                 }
                 let id = self.fresh_id();
                 self.module_mut(*context)?.occurrences_mut().push(Occurrence {
+                    key: None,
                     id,
                     name: String::new(),
                     component: *component,
