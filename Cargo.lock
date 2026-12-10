@@ -3392,7 +3392,7 @@ dependencies = [
 name = "skraft-control"
 version = "0.0.14"
 dependencies = [
- "base64 0.22.1",
+ "base64 0.23.1",
  "dirs",
  "getrandom 0.4.4",
  "glam",
@@ -3494,7 +3494,7 @@ dependencies = [
 name = "skraft-model"
 version = "0.0.14"
 dependencies = [
- "base64 0.22.1",
+ "base64 0.23.1",
  "blake3",
  "flate2",
  "glam",

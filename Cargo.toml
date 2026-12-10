@@ -63,7 +63,7 @@ flate2 = { version = "1", default-features = false, features = ["rust_backend"] 
 # The content hashes naming its entries (B-reps, textures).
 blake3 = "1"
 # A texture's image inline in the document's one JSON (`Document::to_json`).
-base64 = "0.22"
+base64 = "0.23"
 # Decoding the textures' images for the viewport (PNG, JPEG; in Rust, the web too).
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 thiserror = "2"
