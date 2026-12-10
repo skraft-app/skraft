@@ -58,7 +58,10 @@ mod tests {
             output.textures_delta.clear();
             top = output.shapes.iter().find_map(|s| if let egui::Shape::Text(t) = &s.shape { Some(t.pos.y) } else { None }).unwrap();
         }
-        top
+        // Where it is drawn: the tessellator snaps a text to the pixel (egui's field does it
+        // already, a label not).
+        let ppp = ctx.pixels_per_point();
+        (top * ppp).round() / ppp
     }
 
     /// The navigator's rows under the search `text`: (depth, occurrence, body, dimmed).

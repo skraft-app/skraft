@@ -253,7 +253,7 @@ fn cards(ui: &mut egui::Ui, theme: &Theme, recent: &[String], looked: &Recent, a
         let seen = looked.seen.get(path);
         match seen.and_then(|s| s.texture.as_ref()) {
             Some(texture) => {
-                let size = texture.size_vec2();
+                let size = texture.resolution_vec2();
                 let fit = (picture.width() / size.x).min(picture.height() / size.y);
                 let shown = egui::Rect::from_center_size(picture.center(), size * fit);
                 let uv = egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1.0, 1.0));
