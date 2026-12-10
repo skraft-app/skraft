@@ -359,13 +359,21 @@ impl Document {
     /// part's axes, docs/model/generators.md). Its occurrences made alike are twins
     /// (docs/model/twins.md): one generator for them all, the change most of them take made to
     /// the part itself — under [`Scope::All`], or when nothing else places it —, each other one
-    /// to a copy. The parts `kept`, taken but not changed, keep their shape. Several parts made:
+    /// to a copy. The parts `kept`, taken but not changed, keep their shape; those `removed`
+    /// (wholly on the side a cut leaves) are erased from the modules holding them, before the
+    /// twins are counted. Several parts made:
     /// the part is consumed — its content the generator's source —, a module of what it is
     /// (« Tranchage#1 ») holding them taking its place where it changes, the part gone once
     /// nothing places it; one part made: the part makes it itself (« Couper »). Under
     /// [`Scope::This`], the modules on each path are made their own first (OpenCutList's make
     /// unique).
-    pub(crate) fn generate(&mut self, targets: &[(EntityPath, GeneratorKind)], kept: &[EntityPath], scope: Scope) -> Result<Outcome> {
+    pub(crate) fn generate(
+        &mut self,
+        targets: &[(EntityPath, GeneratorKind)],
+        kept: &[EntityPath],
+        removed: &[EntityPath],
+        scope: Scope,
+    ) -> Result<Outcome> {
         if targets.is_empty() {
             return Err(Error::Invalid(Refusal::BadGenerator));
         }
@@ -375,11 +383,21 @@ impl Document {
         }
         let ancestors = |path: &EntityPath| path.occurrences.split_last().map(|(last, rest)| EntityPath::new(rest.to_vec(), *last));
         if scope == Scope::This {
-            for path in targets.iter().map(|(p, _)| p).chain(kept) {
+            for path in targets.iter().map(|(p, _)| p).chain(kept).chain(removed) {
                 if let Some(up) = ancestors(path) {
                     self.separate(&up)?;
                 }
             }
+        }
+        // The parts the cut leaves wholly: out of the modules holding them (OpenCutList erases
+        // their instance), every occurrence of those modules under « all occurrences ».
+        let mut erased: Vec<(Id, Id)> = Vec::new();
+        for path in removed {
+            self.resolve_part(path)?;
+            erased.push((self.context_of(&path.occurrences)?, path.entity));
+        }
+        for (holder, occurrence) in erased {
+            self.module_mut(holder)?.occurrences_mut().retain(|o| o.id != occurrence);
         }
         // Each occurrence reached, by the module holding it, its part and its change; one reached
         // through a module placed elsewhere changed otherwise gets that module of its own

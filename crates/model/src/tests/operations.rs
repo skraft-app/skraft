@@ -404,13 +404,19 @@ fn samples() -> Vec<Sample> {
                 cuts: vec![kernel::Bound::Extent { fraction: 0.5, offset: 0.0 }],
                 dropped: vec![],
             };
-            Operation::Generate { kept: Vec::new(), targets: vec![(EntityPath::root(a), GeneratorKind::Slice(slice))], scope: Scope::This }
+            Operation::Generate {
+                kept: Vec::new(),
+                removed: Vec::new(),
+                targets: vec![(EntityPath::root(a), GeneratorKind::Slice(slice))],
+                scope: Scope::This,
+            }
         },
         |h| {
             let a = board(h);
             let slice = Slice { frame: frame_across(DVec3::ZERO, DVec3::X), cuts: vec![kernel::Bound::At(40.0)], dropped: vec![] };
             h.apply(Operation::Generate {
                 kept: Vec::new(),
+                removed: Vec::new(),
                 targets: vec![(EntityPath::root(a), GeneratorKind::Slice(slice))],
                 scope: Scope::This,
             })
@@ -423,6 +429,7 @@ fn samples() -> Vec<Sample> {
             let slice = Slice { frame: frame_across(DVec3::ZERO, DVec3::X), cuts: vec![kernel::Bound::At(40.0)], dropped: vec![] };
             h.apply(Operation::Generate {
                 kept: Vec::new(),
+                removed: Vec::new(),
                 targets: vec![(EntityPath::root(a), GeneratorKind::Slice(slice.clone()))],
                 scope: Scope::This,
             })

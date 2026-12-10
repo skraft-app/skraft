@@ -75,7 +75,8 @@ l'autre.
 3. **« Mode » : « Trancher »** : tous les morceaux sont gardés.
 4. **« Mode » : « Couper »** : un seul côté du plan est gardé ; après le plan, un clic choisit
    le côté. La pièce reste la même, raccourcie, sans module autour ; sa coupe reste modifiable
-   de la même façon.
+   de la même façon. Les pièces prises entièrement de l'autre côté du plan disparaissent, même
+   dans un module.
 5. **« Référence » : « Face »** : les plans sont parallèles à une face cliquée.
 6. **« Référence » : « 3 points »** : les plans sont parallèles au plan passant par trois points
    cliqués. Le tracé apparaît dès le premier point, puis le triangle ; le troisième point valide

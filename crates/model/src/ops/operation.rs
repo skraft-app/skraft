@@ -95,11 +95,14 @@ pub enum Operation {
     /// docs/model/generators.md): that occurrence ([`Scope::This`]) or every occurrence of the
     /// part ([`Scope::All`]) becomes a module of the parts it makes, or, one part made, the part
     /// makes it itself. Occurrences of one part made alike are twins, sharing one generator
-    /// (docs/model/twins.md); `kept`, parts taken but not changed, keep their shape.
+    /// (docs/model/twins.md); `kept`, parts taken but not changed, keep their shape; `removed`,
+    /// parts wholly on the side a cut leaves, are erased from the modules holding them.
     Generate {
         targets: Vec<(EntityPath, crate::GeneratorKind)>,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         kept: Vec<EntityPath>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        removed: Vec<EntityPath>,
         scope: Scope,
     },
     /// A generator changed (« Modifier le tranchage »): the generator `generator` makes its parts

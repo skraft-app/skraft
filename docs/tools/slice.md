@@ -33,8 +33,10 @@ validate them by three points —; the plane; then, cutting, the side kept.
   each end, its length written on it, centred on the plane drawn. A click slices, or, cutting,
   goes on to the side. Shift, cutting, takes the last distance again.
 - **The side** (« Couper »): always one, the side of the plane the cursor is on, shown by an
-  arrow from the plane; the part kept drawn as the kernel computes it, the rest hidden. A click
-  cuts.
+  arrow from the plane; the part kept drawn as the kernel computes it, the rest hidden. The
+  parts taken wholly on the side left, at any depth, are hidden too and erased with the cut
+  (`removed`, OCL's `_get_removed_part_defs`): out of the module holding them — this occurrence
+  of it, its modules made their own first, or all of them, by « Portée ». A click cuts.
 
 ## Spreading the planes
 

@@ -695,7 +695,7 @@ impl Document {
             Operation::ReseatSources { sources } => self.reseat_sources(sources),
             Operation::SeparateReceivers { sources } => self.separate_receivers(sources, solver),
             Operation::BringLinkedBody { source } => self.bring_linked_body(*source, solver),
-            Operation::Generate { targets, kept, scope } => self.generate(targets, kept, *scope),
+            Operation::Generate { targets, kept, removed, scope } => self.generate(targets, kept, removed, *scope),
             Operation::Detach { parts } => self.detach(parts),
             Operation::SetGenerator { generator, kind } => self.set_generator(*generator, kind),
             Operation::Unlink { part, bodies } => self.unlink_bodies(*part, bodies),

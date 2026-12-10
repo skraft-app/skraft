@@ -10073,3 +10073,32 @@ fn a_generator_left_shows_its_source_until_its_parts_are_made() {
     assert_eq!(new.len(), 4);
     assert!(new.iter().all(|p| drawn(&e, *p) == 1), "its new parts drawn");
 }
+
+#[test]
+fn cut_erases_the_parts_it_leaves_wholly_at_any_depth() {
+    use crate::tools::OptionValue;
+    let mut e = top_editor(Document::new());
+    let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(1000.0, 200.0, 0.0), "20");
+    let b = draw_box(&mut e, DVec3::new(1200.0, 0.0, 0.0), DVec3::new(2200.0, 200.0, 0.0), "20");
+    let root = e.document().root();
+    let m = e.apply(Operation::Group { context: root, entities: vec![a, b], name: None }).unwrap().unwrap().created[0];
+    e.select(vec![m]);
+    e.set_tool(ToolKind::Slice);
+    e.set_tool_option("slice_mode", OptionValue::Choice("cut".into()));
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(100.0, 100.0, 20.0)) });
+    e.input(ToolInput::Key { key: Key::Right, mods: Modifiers::default() });
+    e.input(ToolInput::Vcb("300".into()));
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(100.0, 100.0, 20.0)) });
+    // The board beyond, in the module, hidden by the preview: gone already (OCL's).
+    let far = EntityPath::new(vec![m], b);
+    assert!(e.preview().hides.contains(&far), "{:?} {}", e.preview().hides, e.status());
+    click(&mut e, DVec3::new(100.0, 100.0, 20.0));
+    while e.busy() {
+        e.poll();
+    }
+    let d = e.document();
+    let inside = d.module(d.resolve(&EntityPath::root(m)).unwrap().component).unwrap();
+    assert_eq!(inside.occurrences().len(), 1, "the far board erased, {}", e.status());
+    let (_, lengths) = sliced_lengths(&e);
+    assert!(near_all(&lengths, &[300.0]), "{lengths:?}");
+}
