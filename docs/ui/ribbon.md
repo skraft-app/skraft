@@ -68,8 +68,10 @@ Each tab a list of groups, each group a list of commands of the registry
   own groups.
 - The tab shown is remembered per workspace (preference). A shortcut runs its command whatever
   the tab (among the workspace's commands, [Workspaces](workspaces.md#commands-available)): the
-  ribbon does not switch tabs; a running tool whose button is not shown lights its group's label
-  instead.
+  ribbon does not switch tabs. A running tool out of sight lights what holds it, as a command
+  chosen (the selection's fill and ink): its group's label when it is in the group's menu only,
+  the tabs holding it when the tab shown does not (the fixed group's tools being in every tab,
+  they light none).
 
 ## The ribbon is data
 
