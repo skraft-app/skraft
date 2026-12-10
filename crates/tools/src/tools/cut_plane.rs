@@ -626,7 +626,6 @@ impl CutPlane {
     /// The options it shares: the reference, the axes, the scope (`scope`: its tip, the tips of
     /// its two choices; none in the generator open, whose generator is what changes).
     pub fn options(cx: &Cx<'_>, scope_tips: [String; 3]) -> Vec<ToolOption> {
-        let choice = |value: &'static str, label: String, tip: String| OptionChoice { value, label, tip, icon: None };
         let axes_value = match axes(cx) {
             Axes::Active => ACTIVE,
             Axes::Context => CONTEXT,
@@ -640,8 +639,18 @@ impl CutPlane {
                 tip: t!("tool.cut_plane.option.reference_tip"),
                 value: OptionValue::Choice(if by_points(cx) { POINTS } else { FACE }.into()),
                 choices: vec![
-                    choice(FACE, t!("tool.cut_plane.option.face"), t!("tool.cut_plane.option.face_tip")),
-                    choice(POINTS, t!("tool.cut_plane.option.points"), t!("tool.cut_plane.option.points_tip")),
+                    OptionChoice {
+                        value: FACE,
+                        label: t!("tool.cut_plane.option.face"),
+                        tip: t!("tool.cut_plane.option.face_tip"),
+                        icon: Some("reference_face"),
+                    },
+                    OptionChoice {
+                        value: POINTS,
+                        label: t!("tool.cut_plane.option.points"),
+                        tip: t!("tool.cut_plane.option.points_tip"),
+                        icon: Some("reference_points"),
+                    },
                 ],
                 saved: true,
                 icon: None,

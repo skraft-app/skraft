@@ -269,6 +269,8 @@ pub fn option(name: &str) -> Option<ImageSource<'static>> {
         "draw_in",
         "pick_material",
         "drop_unused",
+        "reference_face",
+        "reference_points",
     )
 }
 
