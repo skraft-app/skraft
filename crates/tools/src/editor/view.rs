@@ -484,6 +484,9 @@ impl Editor {
         let show_hidden = doc.settings().display.show_hidden;
         // A tool may show some hidden and hide some shown (a generator edited, its source).
         let shown_now = |p: &crate::scene::Placement| !preview.shows.is_empty() && preview.shows.contains(&p.entity_path());
+        // Hidden by the tool at any depth: the parts made a stretch reaches, following their source.
+        let hidden_deep: skraft_model::FastSet<Vec<Id>> =
+            preview.hides_deep.iter().map(|p| p.occurrences.iter().copied().chain([p.entity]).collect()).collect();
         let hidden_now = |p: &crate::scene::Placement| {
             if p.stand_in { preview.hide_stand_in } else { !preview.hides.is_empty() && preview.hides.contains(&p.entity_path()) }
         };
@@ -491,6 +494,7 @@ impl Editor {
             (hide_rest_of_model && outside(p))
                 || (p.hidden && !show_hidden && !shown_now(p))
                 || hidden_now(p)
+                || under_any(&hidden_deep, &p.path, 0)
                 || (hide_original && p.path.starts_with(&self.context) && p.path.get(depth).is_some_and(|id| selected.contains(id)))
                 || (hide_original && under_any(&drawing.deep, &p.path, depth))
                 || (recipe.is_some() && open.as_ref().is_some_and(|o| p.entity_path() == *o))
@@ -935,6 +939,16 @@ impl Editor {
                 mark(&mut gone, &p.occurrences, p.entity, Mark::Hover, DAffine3::IDENTITY);
             }
             v.highlights.retain(|h| !gone.iter().any(|g| g.definition == h.definition && g.transform.abs_diff_eq(h.transform, 1e-9)));
+        }
+        // Hidden by the tool (the parts made a stretch reaches, following their source): not
+        // marked either — a mark draws its part, as it was until the kernel makes it again.
+        if !hidden_deep.is_empty() {
+            let gone: Vec<(Id, DAffine3)> = self
+                .scene
+                .placements()
+                .flat_map(|(def, places)| places.iter().filter(|p| under_any(&hidden_deep, &p.path, 0)).map(move |p| (def, p.transform)))
+                .collect();
+            v.highlights.retain(|h| !gone.iter().any(|(def, t)| *def == h.definition && t.abs_diff_eq(h.transform, 1e-9)));
         }
         // The hidden, shown see-through: their marks too (hovered, selected), not drawn full.
         if show_hidden {

@@ -319,6 +319,10 @@ pub struct Preview {
     /// shows its source, not the parts it made (docs/decisions/0078-generators-parts-made-from-a-source.md).
     pub shows: Vec<EntityPath>,
     pub hides: Vec<EntityPath>,
+    /// Occurrences not drawn, by path (at any depth under them): the parts made a stretch
+    /// reaches, which follow their source, drawn stretched in wireframe
+    /// (docs/decisions/0078-generators-parts-made-from-a-source.md).
+    pub hides_deep: Vec<EntityPath>,
     /// The generator open's source, standing in the stead of a part made, not drawn as a solid:
     /// the tool draws it its own way (« Panneauter »'s wireframe, OCL's faces hidden).
     pub hide_stand_in: bool,

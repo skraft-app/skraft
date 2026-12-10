@@ -104,6 +104,12 @@ each output's solid computed (`GeneratorKind::solid`) and given to its generated
   are (`make_occurrences` passes them by) and stretches each generator's source once, by the
   stretch the first of its parts reached sees (`parts_made_reached`, `stretch_sources`); the
   parts follow, as the generator's planes decide.
+- **Its preview shows the source stretched**: in wireframe where it lies, once per generator
+  reached (`Document::sources_stretched`, the editor's `stretched_sources`), all the parts it
+  made beside those reached hidden (`Preview::hides_deep`), since they all follow: neither
+  drawn nor marked (the selection's mark would draw them as they were). They come
+  back once the kernel has made them again, the preview held until then: never their old size
+  in between.
 
 ## Reaching the source
 

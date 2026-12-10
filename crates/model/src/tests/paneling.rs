@@ -270,3 +270,21 @@ fn a_paneling_is_read_back_as_saved() {
     let module = |d: &Document| d.resolve(&EntityPath::root(o)).unwrap().component;
     assert_eq!(d.module(module(&d)).unwrap().occurrences(), h.document().module(module(h.document())).unwrap().occurrences());
 }
+
+/// What a stretch's preview draws of a carcass panelled: its source once, where it lies, the
+/// stretch in its axes, and the five panels it reaches.
+#[test]
+fn a_stretch_reaching_panels_reaches_their_source_once() {
+    let mut h = History::new(Document::new());
+    let o = carcass(&mut h);
+    let part = h.document().resolve(&EntityPath::root(o)).unwrap().component;
+    let p = open_carcass(&h, part);
+    panel(&mut h, o, p).unwrap();
+    let d = h.document();
+    let reached = d.sources_stretched(&[], &[o], &DAffine3::IDENTITY, DVec3::X, &[300.0], &[0.0, 100.0]).unwrap();
+    assert_eq!(reached.len(), 1);
+    let r = &reached[0];
+    assert_eq!(r.made.len(), 5);
+    assert!(r.to_world.abs_diff_eq(DAffine3::IDENTITY, 1e-9), "{:?}", r.to_world);
+    assert!(r.stretch.axis().abs_diff_eq(DVec3::X, 1e-9) && (r.stretch.move_at(500.0) - 100.0).abs() < 1e-9);
+}

@@ -44,7 +44,9 @@ pub use drawing::{
     text_fields,
 };
 pub use fast_hash::{FastBuild, FastHasher, FastMap, FastSet};
-pub use generators::{Generator, GeneratorKind, GeneratorOutput, OutputKey, Paneling, Slice, frame_across, slab_names, source_face_tags};
+pub use generators::{
+    Generator, GeneratorKind, GeneratorOutput, OutputKey, Paneling, Slice, SourceStretched, frame_across, slab_names, source_face_tags,
+};
 pub use history::History;
 pub use io::assets::{Asset, ImageKind};
 pub use io::export::{ExportFormat, ExportPlan};

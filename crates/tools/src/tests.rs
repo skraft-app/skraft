@@ -10212,6 +10212,66 @@ fn the_copy_modifier_lights_the_faces_alike_under_the_cursor() {
 }
 
 #[test]
+fn the_panels_of_a_panel_stretched_stay_hidden_behind_their_source_while_computed() {
+    let (mut e, centre) = carcass_editor();
+    e.set_tool(ToolKind::Paneling);
+    for n in [DVec3::Z, DVec3::NEG_Z, DVec3::X, DVec3::NEG_X, DVec3::Y] {
+        click(&mut e, centre(n));
+    }
+    e.input(ToolInput::Key { key: Key::Enter, mods: Modifiers::default() });
+    let d = e.document().clone();
+    let made: Vec<Id> = d.generators().last().expect("panelled").outputs.iter().map(|o| o.part).collect();
+    // The top panel, in the module the paneling made.
+    let module = d.root_module().occurrences()[0].clone();
+    let top = d.module(module.component).unwrap().occurrences().iter().find(|o| o.component == made[0]).unwrap().id;
+    let (mut e, k) = deferred_editor(d);
+    // Its meshes, to pick on.
+    k.run_all();
+    e.poll();
+    e.set_tool(ToolKind::Stretch);
+    // Drawn, or marked (a mark draws its part too: the selection's).
+    let drawn = |e: &Editor| {
+        let v = e.view();
+        v.batches.iter().filter(|(def, _)| made.contains(def)).map(|(_, ps)| ps.len()).sum::<usize>()
+            + v.highlights.iter().filter(|h| made.contains(&h.definition)).count()
+    };
+    assert_eq!(drawn(&e), 5);
+    // The top panel alone taken, its grip on +X pulled 200 out: all five panels hidden — they
+    // all follow the source —, the source drawn stretched.
+    e.select_paths(vec![EntityPath::new(vec![module.id], top)]);
+    assert_eq!(drawn(&e), 6, "the five, the top selected");
+    e.set_tool(ToolKind::Stretch);
+    click(&mut e, DVec3::new(600.0, 200.0, 300.0));
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(800.0, 200.0, 300.0)) });
+    assert_eq!(drawn(&e), 0, "{}", e.status());
+    assert!(!e.view().drawing.lines.is_empty());
+    // Applied, while the kernel works: still so, never the panels at their old size.
+    e.input(ToolInput::Click { px: px(&e, DVec3::new(800.0, 200.0, 300.0)), mods: Modifiers::default() });
+    assert!(e.busy());
+    assert_eq!(drawn(&e), 0);
+    assert!(!e.view().drawing.lines.is_empty());
+    // Done: the panels made again, drawn at their new size straight away.
+    k.run_all();
+    assert!(e.poll());
+    assert!(!e.busy());
+    assert!(drawn(&e) >= 5);
+    let mut hi = f64::MIN;
+    for (def, ps) in e.view().batches.iter().filter(|(def, _)| made.contains(def)) {
+        let dm = e.scene().definition_mesh(*def).unwrap();
+        for p in ps {
+            for q in dm
+                .parts
+                .iter()
+                .flat_map(|m| m.mesh.positions.iter().map(|q| m.mesh.origin + DVec3::new(q[0] as f64, q[1] as f64, q[2] as f64)))
+            {
+                hi = hi.max(p.transform.transform_point3(q).x);
+            }
+        }
+    }
+    assert!((hi - 800.0).abs() < 1e-3, "{hi}");
+}
+
+#[test]
 fn a_paneling_is_edited_with_its_tool() {
     let (mut e, centre) = carcass_editor();
     e.set_tool(ToolKind::Paneling);
