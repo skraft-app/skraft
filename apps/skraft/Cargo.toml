@@ -35,7 +35,7 @@ egui-wgpu.workspace = true
 egui_extras.workspace = true
 image.workspace = true
 # The app's cursors, SVG rasterised (src/kit/cursors.rs); egui_extras' own, for its SVG icons.
-resvg = { version = "0.45", default-features = false }
+resvg = { version = "0.50", default-features = false }
 wgpu.workspace = true
 log.workspace = true
 serde.workspace = true
@@ -78,7 +78,7 @@ libc = "0.2"
 
 [target.'cfg(windows)'.dependencies]
 # The system's decimal and list separators (src/system/separators.rs).
-windows-sys = { version = "0.61", features = ["Win32_Globalization"] }
+windows-sys = { version = "0.101", features = ["Win32_Globalization"] }
 
 [target.'cfg(windows)'.build-dependencies]
 # The executable's icon and version in the Explorer (build.rs).
@@ -86,7 +86,7 @@ winresource = "0.1"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 # The native menu bar (src/window/native_menu.rs): the same commands as the ☰ menu elsewhere.
-muda = { version = "0.21", default-features = false }
+muda = { version = "0.22", default-features = false }
 # The documents the system asks to open (src/system/opened.rs): an Apple Event handler.
 objc2 = "0.6"
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSLocale", "NSNotification", "NSString", "NSURL"] }

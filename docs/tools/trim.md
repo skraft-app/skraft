@@ -30,9 +30,9 @@ as [« Trancher »](slice.md#the-steps) has them —; then the side kept.
 
 ## What it makes
 
-`Operation::Generate`, one `Slice { frame, cuts: [At(d)], dropped: [k] }` per part crossed, in
-the part's axes, `dropped` the slab of the side left; `removed` the parts erased, `kept` the
-others taken (twins: [Twins](../model/twins.md)). « Portée » as « Trancher »'s. The history
+`Operation::Generate`, one `Slice { frame, cuts: [At(d)], dropped: [k], reuse: false }` per
+part crossed, in the part's axes, `dropped` the slab of the side left; `removed` the parts
+erased, `kept` the others taken (twins: [Twins](../model/twins.md)). « Portée » as « Trancher »'s. The history
 says « Rogner ».
 
 **Refused**: a plane crossing no part (« Le plan ne traverse aucune pièce »), three points

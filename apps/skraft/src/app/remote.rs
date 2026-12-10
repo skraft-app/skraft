@@ -305,8 +305,8 @@ impl SkraftApp {
             }
         }
         if let Some((image, askers)) = self.driving.screenshot_taken() {
-            let rgba: Vec<u8> = image.pixels.iter().flat_map(|c| c.to_srgba_unmultiplied()).collect();
-            let png = crate::system::driving::png(image.size[0] as u32, image.size[1] as u32, &rgba);
+            let rgba: Vec<u8> = image.pixels().iter().flat_map(|c| c.to_srgba_unmultiplied()).collect();
+            let png = crate::system::driving::png(image.width() as u32, image.height() as u32, &rgba);
             for a in askers {
                 a.answer(png.clone().map(Answer::Png).map_err(skraft_control::Error::Failed));
             }

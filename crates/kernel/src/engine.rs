@@ -461,6 +461,17 @@ fn run_tasks(job: &Job, cx: &Context) -> JobResult {
                 Output::Panel { solid: shape, display, faces, made }
             }
             Task::Contact { source, receiver, placed } => Output::Contact(input(*receiver)?.has_contact(input(*source)?, placed)?),
+            Task::Congruent { solid: i, candidates } => {
+                let solid = input(*i)?;
+                let mut found = None;
+                for (k, c) in candidates.iter().enumerate() {
+                    if let Some(t) = input(*c)?.congruent_to(solid) {
+                        found = Some((k as u32, t));
+                        break;
+                    }
+                }
+                Output::Congruent(found)
+            }
             Task::Node { children, op, picks } | Task::Steepest { children, op, picks } => {
                 // The leaves' solids (inputs, or earlier tasks' outputs), indexed afresh.
                 let mut children = children.clone();

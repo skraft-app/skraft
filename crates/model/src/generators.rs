@@ -183,6 +183,10 @@ pub struct Slice {
     /// The slabs left out (« couper »: one side kept).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub dropped: Vec<u32>,
+    /// Equal slabs share a part (« Réutiliser les pièces », OpenCutList's « réutiliser la
+    /// définition »): moved onto one another, never mirrored.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub reuse: bool,
 }
 
 impl Slice {
@@ -231,7 +235,14 @@ impl Slice {
         dropped.sort_by(f64::total_cmp);
         let round = |x: f64| (x * 1e6).round() as i64;
         let normal = n * sign;
-        [normal.x, normal.y, normal.z].into_iter().chain(cuts.into_iter().flatten()).chain([f64::NAN]).chain(dropped).map(round).collect()
+        let reuse = if self.reuse { 1.0 } else { 0.0 };
+        [normal.x, normal.y, normal.z, reuse]
+            .into_iter()
+            .chain(cuts.into_iter().flatten())
+            .chain([f64::NAN])
+            .chain(dropped)
+            .map(round)
+            .collect()
     }
 
     pub(crate) fn check(&self) -> Result<()> {
@@ -283,22 +294,6 @@ impl GeneratorKind {
         match self {
             GeneratorKind::Slice(_) => t!("generator.slice_name"),
             GeneratorKind::Paneling(_) => t!("generator.paneling_name"),
-        }
-    }
-
-    /// What of `source` (the source part's shape) the part `key` is.
-    /// What of `source` the part `key` is, its faces named after the source's (and its own:
-    /// Slice's cuts) when the source's are, so that a node over it keeps its edges
-    /// (docs/decisions/0078-generators-parts-made-from-a-source.md).
-    fn solid(&self, key: &OutputKey, source: &Part, solver: &mut dyn Solver) -> Result<(Arc<Solid>, Option<FaceMap>)> {
-        match (self, key) {
-            // A paneling's panels are made together ([`Document::update_paneling`]).
-            (GeneratorKind::Paneling(_), _) | (_, OutputKey::Face(_)) => Err(Error::Invalid(Refusal::BadGenerator)),
-            (GeneratorKind::Slice(s), OutputKey::Rank(key)) => {
-                let (lower, upper) = s.bounds(*key);
-                let names = slab_names(source, solver.named_later(source.shape()));
-                solver.slab(source.shape(), &s.frame, lower, upper, Some(&names))
-            }
         }
     }
 }
@@ -362,21 +357,151 @@ impl Document {
             if !moved && was.as_ref().is_some_and(|w| w.kind == g.kind && w.outputs == g.outputs) {
                 continue;
             }
-            if let GeneratorKind::Paneling(p) = &g.kind {
-                self.update_paneling(&g, was.as_ref(), p, solver)?;
-                reshaped.extend(self.generator(g.id).into_iter().flat_map(|g| g.outputs.iter().map(|o| o.part)));
+            match &g.kind {
+                GeneratorKind::Paneling(p) => self.update_paneling(&g, was.as_ref(), p, solver)?,
+                GeneratorKind::Slice(s) => self.update_slice(&g, was.as_ref(), moved, s, solver)?,
+            }
+            reshaped.extend(self.generator(g.id).into_iter().flat_map(|g| g.outputs.iter().map(|o| o.part)));
+        }
+        Ok(())
+    }
+
+    /// The slabs of the slicing `s` of `g` made again (docs/decisions/0078-generators-parts-made-from-a-source.md):
+    /// those new or changed by this operation, all of them when its source changed (`moved`).
+    /// With « Réutiliser les pièces », when the slicing is made or changed (not when only its
+    /// source is), a slab with a part of its own, untouched, shares the part of an earlier slab
+    /// equal to it, untouched and alike, moved onto it; its part goes. A slab sharing a part is
+    /// laid on it, or, no longer equal, gets a part of its own — as Paneling's
+    /// ([`Document::update_paneling`]). Then the parts are numbered again, as OpenCutList's
+    /// `_name_pieces`. The slabs only compared are computed too, but not given to their parts.
+    fn update_slice(&mut self, g: &Generator, was: Option<&Generator>, moved: bool, s: &Slice, solver: &mut dyn Solver) -> Result<()> {
+        let source = g.source.clone();
+        let names = slab_names(&source, solver.named_later(source.shape()));
+        // A part made new or changed by this operation, or whose source changed.
+        let changed = |o: &GeneratorOutput| moved || was.is_none_or(|w| !w.outputs.contains(o) || w.kind != g.kind);
+        let new = |o: &GeneratorOutput| was.is_none_or(|w| !w.outputs.iter().any(|x| x.key == o.key));
+        // Made or changed: equal slabs grouped, those there already too.
+        let regroup = s.reuse && was.is_none_or(|w| w.kind != g.kind);
+        let compared = regroup || (s.reuse && g.outputs.iter().any(new));
+        // What may share a part, read on the outputs as they were (both passes alike): a part
+        // its slab's alone, untouched; another's alike, untouched too.
+        let alone = |o: &GeneratorOutput| g.outputs.iter().filter(|x| x.part == o.part).count() == 1;
+        let fits: Vec<bool> = g.outputs.iter().map(|o| self.untouched(o)).collect();
+        let n = g.outputs.len();
+        let alike: Vec<Vec<bool>> =
+            (0..if compared { n } else { 0 }).map(|k| (0..k).map(|j| self.alike(g.outputs[k].part, g.outputs[j].part)).collect()).collect();
+        let mut outputs = g.outputs.clone();
+        let mut split = false;
+        let mut slabs: Vec<Option<Arc<Solid>>> = vec![None; outputs.len()];
+        for k in 0..outputs.len() {
+            let o = outputs[k].clone();
+            let OutputKey::Rank(rank) = o.key else { continue };
+            if !self.makes(&o) || !(changed(&o) || compared) {
                 continue;
             }
-            let source = g.source.clone();
-            for o in &g.outputs {
-                // A part made new or changed by this operation, or whose source changed.
-                let fresh = was.as_ref().is_none_or(|w| !w.outputs.contains(o) || w.kind != g.kind);
-                if (!fresh && !moved) || !self.makes(o) {
-                    continue;
+            let (lower, upper) = s.bounds(rank);
+            let (solid, faces) = solver.slab(source.shape(), &s.frame, lower, upper, Some(&names))?;
+            if self.part(o.part).is_err() {
+                // Chained: its part lies in another generator's source, shared with none.
+                if changed(&o) {
+                    self.set_output(&o, (solid, faces), solver)?;
                 }
-                let solid = g.kind.solid(&o.key, &source, solver)?;
-                self.set_output(o, solid, solver)?;
-                reshaped.insert(o.part);
+                continue;
+            }
+            slabs[k] = Some(solid.clone());
+            if !changed(&o) {
+                continue;
+            }
+            let leader = (0..k).find(|&j| outputs[j].part == o.part);
+            let candidates: Vec<usize> = match leader {
+                Some(j) => vec![j],
+                None if s.reuse && (new(&o) || regroup) && alone(&o) && fits[k] => {
+                    (0..k).filter(|&j| slabs[j].is_some() && fits[j] && alike[k][j]).collect()
+                }
+                None => Vec::new(),
+            };
+            let against: Vec<Arc<Solid>> = candidates.iter().filter_map(|&j| slabs[j].clone()).collect();
+            let equal = if against.is_empty() { None } else { solver.congruent(&solid, &against)? };
+            let placement = match leader {
+                None => {
+                    // Its part's axes are the source's but where it took another's place.
+                    let made = if o.placement.abs_diff_eq(DAffine3::IDENTITY, 1e-12) {
+                        solid
+                    } else {
+                        solver.transform(&solid, &o.placement.inverse())?
+                    };
+                    self.set_output(&o, (made, faces), solver)?;
+                    match equal.map(|(i, t)| (candidates[i], t)) {
+                        // New, equal to an earlier slab: its part, plain and new, goes.
+                        Some((j, t)) => {
+                            let to = outputs[j].clone();
+                            self.join_part(o.part, to.part, &o.key);
+                            outputs[k].part = to.part;
+                            outputs[k].def = to.def;
+                            t * to.placement
+                        }
+                        None => o.placement,
+                    }
+                }
+                Some(j) => {
+                    // The part it would get: computed in both passes, the same tasks.
+                    let own = self.member_part(o.part, o.def, (solid, faces), solver)?;
+                    match equal {
+                        Some((_, t)) => t * outputs[j].placement,
+                        None => {
+                            outputs[k].part = self.split_part(o.part, own, &g.name, &o.key)?;
+                            split = true;
+                            DAffine3::IDENTITY
+                        }
+                    }
+                }
+            };
+            let first = (0..k).all(|j| outputs[j].part != outputs[k].part);
+            self.move_made(outputs[k].part, &o.key, first, &o.placement, &placement);
+            outputs[k].placement = placement;
+        }
+        if (regroup || split) && outputs.len() > 1 {
+            let mut parts: Vec<Id> = Vec::new();
+            for o in &outputs {
+                if self.part(o.part).is_ok() && !parts.contains(&o.part) {
+                    parts.push(o.part);
+                }
+            }
+            self.renumber(&parts, crate::name_base(&g.name))?;
+        }
+        self.generator_mut(g.id)?.outputs = outputs;
+        Ok(())
+    }
+
+    /// Is the part of `o` its generated body alone, as made: no body added, no node over it, no
+    /// covering?
+    fn untouched(&self, o: &GeneratorOutput) -> bool {
+        self.part(o.part).is_ok_and(|p| {
+            p.is_plain() && p.bodies[0].def == o.def && p.coverings.is_empty() && p.def(o.def).is_some_and(|d| !d.is_composition())
+        })
+    }
+
+    /// Are the parts `a` and `b` alike besides their shapes: material, finish, properties,
+    /// description, link, their names given or not?
+    fn alike(&self, a: Id, b: Id) -> bool {
+        let (Ok(ca), Ok(cb)) = (self.component(a), self.component(b)) else { return false };
+        let (ComponentKind::Part(pa), ComponentKind::Part(pb)) = (&ca.kind, &cb.kind) else { return false };
+        (pa.material, pa.finish) == (pb.material, pb.finish)
+            && (&ca.props, ca.source, &ca.description, &ca.url, ca.named) == (&cb.props, cb.source, &cb.description, &cb.url, cb.named)
+    }
+
+    /// The parts `parts` named after `base` numbered again, in order (« Plateau#1 »,
+    /// « Plateau#2 »…), from the first number free for all of them — their own names free —, as
+    /// OpenCutList's `_name_pieces`: a part sliced again goes on with its numbering. A part
+    /// renamed otherwise keeps its name.
+    fn renumber(&mut self, parts: &[Id], base: &str) -> Result<()> {
+        let ours: Vec<Id> = parts.iter().copied().filter(|p| self.component(*p).is_ok_and(|c| crate::name_base(&c.name) == base)).collect();
+        let taken = |n: &str| self.components.values().any(|c| !ours.contains(&c.id) && c.name == n);
+        let start = (1u32..).find(|s| (0..ours.len() as u32).all(|i| !taken(&format!("{base}#{}", s + i)))).unwrap_or(1);
+        for (i, p) in ours.iter().enumerate() {
+            let name = format!("{base}#{}", start + i as u32);
+            if self.component(*p)?.name != name {
+                self.component_mut(*p)?.name = name;
             }
         }
         Ok(())

@@ -51,5 +51,6 @@ leaves its own generator: in the copy's source its generated body is frozen (`ow
 An occurrence reached through a module placed twice is one occurrence; reached with two
 changes, the module gets one of its own for the second (OpenCutList's parting ancestors).
 
-Not yet: OpenCutList's « réutiliser la définition », slabs of one part equal to each other
-sharing one part.
+Not to be mistaken for equal slabs of one part sharing one part (« Réutiliser les pièces »,
+[Slice](../tools/slice.md#equal-slabs)): twins are occurrences, equal slabs keys of one
+generator.

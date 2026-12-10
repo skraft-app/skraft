@@ -63,7 +63,7 @@ flate2 = { version = "1", default-features = false, features = ["rust_backend"] 
 # The content hashes naming its entries (B-reps, textures).
 blake3 = "1"
 # A texture's image inline in the document's one JSON (`Document::to_json`).
-base64 = "0.22"
+base64 = "0.23"
 # Decoding the textures' images for the viewport (PNG, JPEG; in Rust, the web too).
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 thiserror = "2"
@@ -71,20 +71,20 @@ thiserror = "2"
 rust-i18n = "4"
 log = "0.4"
 
-egui = "0.37"
+egui = "0.38"
 # `clipboard`: the system clipboard on the desktop (arboard), for text fields and the
 # token of copy and paste (docs/tools/copy-paste.md). `wgpu_no_default_features`, not `wgpu`:
 # egui-wgpu's default features bring wgpu's WebGL backend, of no use (docs/render/display.md,
 # WebGPU only on the web).
-eframe = { version = "0.37", default-features = false, features = ["wgpu_no_default_features", "persistence", "clipboard"] }
+eframe = { version = "0.38", default-features = false, features = ["wgpu_no_default_features", "persistence", "clipboard"] }
 # egui-wgpu's default features but `wgpu/webgl` (and `wgpu/default`, the `wgpu` entry's).
-egui-wgpu = { version = "0.37", default-features = false, features = ["fragile-send-sync-non-atomic-wasm", "macos-window-resize-jitter-fix"] }
-egui_extras = { version = "0.37", default-features = false, features = ["svg"] }
+egui-wgpu = { version = "0.38", default-features = false, features = ["fragile-send-sync-non-atomic-wasm", "macos-window-resize-jitter-fix"] }
+egui_extras = { version = "0.38", default-features = false, features = ["svg"] }
 rfd = "0.18"
 # A drawing written as a PDF (apps/skraft/src/pdf.rs, docs/ui/drawing.md#pdf).
 krilla = { version = "0.8.2", default-features = false, features = ["raster-images", "simple-text"] }
 bytemuck = { version = "1", features = ["derive"] }
-# The wgpu egui-wgpu 0.37 is built on. Its default features: Metal, DX12, Vulkan, GLES natively,
+# The wgpu egui-wgpu 0.38 is built on. Its default features: Metal, DX12, Vulkan, GLES natively,
 # WebGPU on the web — no WebGL (docs/render/display.md).
 wgpu = "30"
 pollster = "1"

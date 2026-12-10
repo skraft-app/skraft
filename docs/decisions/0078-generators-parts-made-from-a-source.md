@@ -1,7 +1,8 @@
 # Generators: parts made from a source, kept with their parameters
 
 - Status: accepted (2026-12-09; built: the frame, « Trancher » and « Panneauter », steps 1 to 3
-  of point 25; discussed on 2026-12-08, 2026-12-09 and 2026-12-10, questions / answers)
+  of point 25, equal slabs sharing a part (points 39, 40); discussed on 2026-12-08, 2026-12-09
+  and 2026-12-10, questions / answers)
 - Design: [Generators](../model/generators.md), [Slice](../tools/slice.md), [Trim](../tools/trim.md), [Paneling](../tools/paneling.md), [Data model](../model/data-model.md), [Bodies](../model/bodies.md), [Links](../model/bodies.md#links)
 - Builds on [0055](0055-linked-bodies-through-imprints.md) (a part's body following another
   part), [0045](0045-intersection-a-third-sign.md) (the intersection sign) and
@@ -242,6 +243,22 @@ its parameters, the keys of the parts it makes, how it computes one, its tool, i
     part a member would get is computed in both passes — no task for a plain part —, kept in
     the second only when it diverged.
 
+### Equal slabs (« Trancher »)
+
+39. **Equal slabs share a part** with « Réutiliser les pièces » (OCL's « réutiliser la
+    définition », on by default; « Trancher » only, « Rogner » making one part), as equal panels
+    do (points 20, 37, 38): equal by a **proper motion only, no mirror** (decided on 2026-12-10:
+    a slab that is its own mirror image is reached by a motion anyway; one that is not is
+    another part to make; OCL's). The kernel compares them (`Task::Congruent`,
+    `Solid::congruent_to`): their vertices and circles' centres, their edges, their faces'
+    kinds, their volumes; what it cannot tell apart surely is not equal.
+40. **Grouped when the slicing is made or changed, the slabs there already too**, never when
+    only its source changes (point 20); between parts **untouched** (the generated body alone,
+    no covering) and **alike** (material, finish, properties, notes), so that nothing the user
+    added is lost. The parts left are then **numbered again** from the first number free for
+    all, as OCL's `_name_pieces`. Decided on 2026-12-10, against new slabs only (Paneling's
+    rule): a cut changed to four equal slabs would have kept two parts.
+
 ### What the frame must carry next
 
 Not built, nor shaped in the model before it is (the format may change before 0.1.0): what the
@@ -327,7 +344,9 @@ another system.
 - `own_solid` and the links' cycle rule change: a generated body is material.
 - An output's key becomes the kind's (`OutputKey`), and an output carries its `frame`: no
   catch-up step, no build with generators having been sent to testers yet.
-- A part made placed for several keys (equal panels): each of its occurrences in a module says
+- `Slice.reuse` is an addition, off when absent (slicings made before it share no part): no
+  catch-up step.
+- A part made placed for several keys (equal panels, equal slabs): each of its occurrences in a module says
   the key it stands for, so that a frame recomputed moves it and a split takes it to its new
   part.
 - Each change of a source recomputes all its outputs (N intersections for Slice; Paneling's

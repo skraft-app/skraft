@@ -2068,6 +2068,7 @@ tool:
       scope_tip: "Ce que le tranchage modifie (%{alt_key} : basculer)"
       this_tip: "Seulement l'exemplaire tranché : les autres gardent la pièce entière"
       all_tip: "Tous les exemplaires de la pièce sont tranchés"
+      reuse_tip: "Une seule pièce pour les tranches de forme identique"
   trim:
     name: "Rogner"
     hint:

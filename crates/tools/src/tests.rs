@@ -10100,7 +10100,8 @@ fn a_generator_left_shows_its_source_until_its_parts_are_made() {
     assert_eq!(drawn(&e, crate::scene::SOURCE_KEY), 0);
     let new: Vec<Id> = e.document().generators().last().unwrap().outputs.iter().map(|o| o.part).collect();
     assert_eq!(new.len(), 4);
-    assert!(new.iter().all(|p| drawn(&e, *p) == 1), "its new parts drawn");
+    // Equal slabs sharing a part (« Réutiliser les pièces », on): drawn once for each.
+    assert!(new.iter().all(|p| drawn(&e, *p) == new.iter().filter(|q| *q == p).count()), "its new parts drawn");
 }
 
 #[test]

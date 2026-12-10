@@ -403,6 +403,7 @@ fn samples() -> Vec<Sample> {
                 frame: frame_across(DVec3::ZERO, DVec3::X),
                 cuts: vec![kernel::Bound::Extent { fraction: 0.5, offset: 0.0 }],
                 dropped: vec![],
+                reuse: true,
             };
             Operation::Generate {
                 kept: Vec::new(),
@@ -413,7 +414,8 @@ fn samples() -> Vec<Sample> {
         },
         |h| {
             let a = board(h);
-            let slice = Slice { frame: frame_across(DVec3::ZERO, DVec3::X), cuts: vec![kernel::Bound::At(40.0)], dropped: vec![] };
+            let slice =
+                Slice { frame: frame_across(DVec3::ZERO, DVec3::X), cuts: vec![kernel::Bound::At(40.0)], dropped: vec![], reuse: false };
             h.apply(Operation::Generate {
                 kept: Vec::new(),
                 removed: Vec::new(),
@@ -426,7 +428,8 @@ fn samples() -> Vec<Sample> {
         },
         |h| {
             let a = board(h);
-            let slice = Slice { frame: frame_across(DVec3::ZERO, DVec3::X), cuts: vec![kernel::Bound::At(40.0)], dropped: vec![] };
+            let slice =
+                Slice { frame: frame_across(DVec3::ZERO, DVec3::X), cuts: vec![kernel::Bound::At(40.0)], dropped: vec![], reuse: false };
             h.apply(Operation::Generate {
                 kept: Vec::new(),
                 removed: Vec::new(),

@@ -64,6 +64,9 @@ pub(crate) trait Solver {
     /// axes, its face map, where it lies and which of its candidates it is equal to. Recorded,
     /// its axes the identity and equal to none.
     fn panel(&mut self, solid: &Arc<Solid>, names: &SlabNames, task: &PanelTask) -> Result<(Arc<Solid>, Option<FaceMap>, PanelMade)>;
+    /// The first of `candidates` equal to `solid`, by its rank, and the motion taking it onto
+    /// `solid` ([`Task::Congruent`]). Recorded, none.
+    fn congruent(&mut self, solid: &Arc<Solid>, candidates: &[Arc<Solid>]) -> Result<Option<(usize, DAffine3)>>;
     /// A body node: `children` (their leaves `leaves[i]`) computed, then `op` ([`Task::Node`]).
     fn node(&mut self, leaves: &[Arc<Solid>], children: &[TreeBody], op: &NodeOp, picks: &[[f64; 3]]) -> Result<NodeOutcome>;
     /// Is `solid` what a node task of this job will give, its face map with it — a node above,
@@ -279,6 +282,13 @@ impl Solver for Recorder {
         Ok((s, None, PanelMade { frame: DAffine3::IDENTITY, equal: None }))
     }
 
+    fn congruent(&mut self, solid: &Arc<Solid>, candidates: &[Arc<Solid>]) -> Result<Option<(usize, DAffine3)>> {
+        let solid = self.input(solid);
+        let candidates = candidates.iter().map(|c| self.input(c)).collect();
+        self.job.tasks.push(Task::Congruent { solid, candidates });
+        Ok(None)
+    }
+
     fn node(&mut self, leaves: &[Arc<Solid>], children: &[TreeBody], op: &NodeOp, picks: &[[f64; 3]]) -> Result<NodeOutcome> {
         let inputs: Vec<u32> = leaves.iter().map(|s| self.input(s)).collect();
         let mut children = children.to_vec();
@@ -410,6 +420,13 @@ impl Solver for Replayer {
                 self.made.insert(Arc::as_ptr(&solid));
                 Ok((solid, faces, made))
             }
+            _ => Err(Error::Invalid(Refusal::OutOfStep)),
+        }
+    }
+
+    fn congruent(&mut self, _: &Arc<Solid>, _: &[Arc<Solid>]) -> Result<Option<(usize, DAffine3)>> {
+        match self.outputs.next() {
+            Some(Output::Congruent(found)) => Ok(found.map(|(k, t)| (k as usize, t))),
             _ => Err(Error::Invalid(Refusal::OutOfStep)),
         }
     }
