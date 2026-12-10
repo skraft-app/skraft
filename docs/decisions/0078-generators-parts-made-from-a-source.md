@@ -2,10 +2,13 @@
 
 - Status: accepted (2026-12-09; built: the frame and « Trancher », steps 1 and 2 of point 25;
   discussed on 2026-12-08 and 2026-12-09, questions / answers)
-- Design: [Generators](../model/generators.md), [Slice](../tools/slice.md), [Data model](../model/data-model.md), [Bodies](../model/bodies.md), [Links](../model/bodies.md#links)
+- Design: [Generators](../model/generators.md), [Slice](../tools/slice.md), [Trim](../tools/trim.md), [Data model](../model/data-model.md), [Bodies](../model/bodies.md), [Links](../model/bodies.md#links)
 - Builds on [0055](0055-linked-bodies-through-imprints.md) (a part's body following another
   part), [0045](0045-intersection-a-third-sign.md) (the intersection sign) and
   [0042](0042-body-nodes-operators.md) (the tree as history)
+- Revised on 2026-12-10: OCL's « cut » mode is a tool of its own, « Rogner », beside
+  « Trancher », over a cut plane they share ([Trim](../tools/trim.md)); the model is unchanged
+  (point 23 holds: a trim is a slice with a slab dropped).
 - Revised on 2026-12-09, after « Trancher » was tried: the source is no longer a hidden part
   but the generator's own bodies (the hidden part had to be kept out of the parts list, from
   being shown again, purged, copied with its module); a generator is edited open, as a node,
@@ -171,7 +174,8 @@ its parameters, the keys of the parts it makes, how it computes one, its tool, i
 ### Tools and order
 
 24. Tools named as OCL's: **« Trancher »** and **« Panneauter »**, their interaction ported
-    from OCL (states, picking, previews, keys).
+    from OCL (states, picking, previews, keys); OCL's « cut » mode of « Trancher » made
+    **« Rogner »** (revised 2026-12-10: two results of different kinds, two tools).
 25. Order: (1) the generator record and « Trancher »; (2) the source owned by the generator,
     the navigator, the names of the faces made, the modifiers on parts made, the stretch reaching
     the source; (3) « Panneauter » with flat joints (a panel as a profiled body: a prism, its

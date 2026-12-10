@@ -1,32 +1,26 @@
 //! Slice (« Trancher », docs/decisions/0078-generators-parts-made-from-a-source.md): parts cut
 //! by parallel planes into parts that follow them, after OpenCutList's
-//! `SmartReshapeSliceActionHandler`. The pick, the reference and the plane are the cut plane's
-//! ([`CutPlane`]); past them:
+//! `SmartReshapeSliceActionHandler` in its « slice » mode (its « cut » mode is « Rogner »,
+//! [`super::trim`]). The pick, the reference and the plane are the cut plane's ([`CutPlane`]);
+//! past them:
 //!
-//! - **Slice**: a click slices (« slice » mode) or goes on to the side to keep (« cut » mode,
-//!   Shift taking the last distance again). Every part crossed becomes a module of its source
-//!   and its slabs.
-//! - **Distribute** (« slice » mode): `5x` planes, `/5` pieces, spacings `600;` (the first pieces,
+//! - **Slice**: a click slices. Every part crossed becomes a module of its source and its slabs.
+//! - **Distribute**: `5x` planes, `/5` pieces, spacings `600;` (the first pieces,
 //!   `;300` the last), over the selection's extent from its end nearest the reference; Shift with
 //!   `+` / `−` one plane more or fewer. A click or Enter slices.
 //!
 //! Every plane is fixed in the parts' axes, but a distribution over one part: its shares of the
 //! part's extent follow the part (docs/decisions/0078).
 
-use glam::{DVec2, DVec3};
+use glam::DVec3;
 use skraft_i18n::t;
 use skraft_kernel::Bound;
-use skraft_model::{EntityPath, Operation, Slice, frame_across};
+use skraft_model::{Operation, Slice, frame_across};
 
 use super::cut_plane::{CutPlane, Measure, Reference, Rest, Sliced, Stage, THINNEST, opened, rest_planes, rest_reference};
 use super::handle::count_step;
-use super::{Command, Cursor, Cx, Key, OptionChoice, OptionValue, Preview, Steps, Tool, ToolInput, ToolKind, ToolOption, alt_key};
+use super::{Command, Cursor, Cx, Key, OptionValue, Preview, Steps, Tool, ToolInput, ToolKind, ToolOption, alt_key};
 use crate::vcb::{Repeat, Vcb, VcbKind, VcbValue};
-
-/// The mode (saved): every slab kept, or one side only.
-pub(super) const MODE: &str = "slice_mode";
-const SLICE: &str = "slice";
-const CUT: &str = "cut";
 
 /// The pieces' boundaries (each `fraction` of the length plus `offset`, from the start) dividing
 /// it in `pieces`, the `spacings` typed pinning the first pieces, then (after an empty slot) the
@@ -68,46 +62,20 @@ fn lengths(shares: &[(f64, f64)], length: f64) -> Vec<f64> {
 #[derive(Clone, Default)]
 pub struct SliceTool {
     plane: CutPlane,
-    /// Past the plane (« cut »): choosing the side to keep.
-    siding: bool,
-    /// The side kept (« cut »): along the normal, or against it.
-    side: Option<f64>,
     /// The planes spread (none: one plane at the cursor) and the spacings typed.
     number: u32,
     spacings: Vec<Option<f64>>,
-    /// The last cut's distance, which Shift takes again (OCL's `@@last_cut_distance`).
-    last_cut: f64,
-    /// The mode as last seen (the status bar has no view of it).
-    cut: bool,
-}
-
-fn cutting(cx: &Cx<'_>) -> bool {
-    cx.choice(MODE) == Some(CUT)
 }
 
 impl SliceTool {
     /// One plane following the cursor.
     fn placing(&self) -> bool {
-        self.plane.stage == Stage::Plane && !self.siding && self.number == 0
+        self.plane.stage == Stage::Plane && self.number == 0
     }
 
     /// The planes spread.
     fn distributing(&self) -> bool {
-        self.plane.stage == Stage::Plane && !self.siding && self.number > 0
-    }
-
-    /// The side to keep being chosen (« cut »).
-    fn side_step(&self) -> bool {
-        self.plane.stage == Stage::Plane && self.siding
-    }
-
-    /// The plane's distance under `px`; Shift (« cut ») the last distance again, on the
-    /// cursor's side.
-    fn aim(&mut self, cx: &Cx<'_>, px: DVec2) {
-        self.plane.aim_distance(cx, px);
-        if self.plane.reference.is_some() && cutting(cx) && cx.shift_down && self.last_cut.abs() > THINNEST {
-            self.plane.distance = self.last_cut.abs() * self.plane.distance.signum();
-        }
+        self.plane.stage == Stage::Plane && self.number > 0
     }
 
     /// The planes now, by their distances from the reference along its normal; the pieces'
@@ -143,8 +111,7 @@ impl SliceTool {
         Some(if a.abs() <= b.abs() { (a, r.normal, b - a) } else { (-b, -r.normal, b - a) })
     }
 
-    /// The operation slicing the parts the planes cross; the cut mode erasing the parts of the
-    /// context wholly on the side left.
+    /// The operation slicing the parts the planes cross.
     fn operation(&self, cx: &Cx<'_>) -> Result<Option<Operation>, String> {
         let Some(r) = &self.plane.reference else { return Ok(None) };
         let planes = self.planes(cx)?;
@@ -169,51 +136,25 @@ impl SliceTool {
             }
         } else {
             let frame = frame_across(r.point, r.normal);
-            let dropped = match (self.side_step(), self.side) {
-                (true, Some(s)) if s > 0.0 => vec![0],
-                (true, Some(_)) => vec![1],
-                _ => Vec::new(),
-            };
             for p in &crossed {
                 let cuts = vec![Bound::At(self.plane.distance)];
-                targets.push((p.path.clone(), Slice { frame: p.to_world.inverse() * frame, cuts, dropped: dropped.clone() }));
+                targets.push((p.path.clone(), Slice { frame: p.to_world.inverse() * frame, cuts, dropped: Vec::new() }));
             }
         }
-        let removed: Vec<EntityPath> = self.removed(&parts).into_iter().map(|p| p.path.clone()).collect();
-        Ok(CutPlane::generate(cx, &parts, targets, removed))
-    }
-
-    /// « cut », a side chosen: the parts taken wholly on the side left, at any depth — erased
-    /// (OCL's `_get_removed_part_defs`), hidden by the preview.
-    fn removed<'p>(&self, parts: &'p [Sliced]) -> Vec<&'p Sliced> {
-        let (true, Some(side), Some(r)) = (self.side_step(), self.side, &self.plane.reference) else { return Vec::new() };
-        let at = r.point + r.normal * self.plane.distance;
-        let z = at.dot(r.normal);
-        parts
-            .iter()
-            .filter(|p| !p.crossed(at, r.normal))
-            .filter(|p| {
-                let (a, b) = p.extent(r.normal);
-                if side > 0.0 { b <= z + THINNEST } else { a >= z - THINNEST }
-            })
-            .collect()
+        Ok(CutPlane::generate(cx, &parts, targets, Vec::new()))
     }
 
     /// Slices now: the tool starts again, the planes spread kept for the next (OCL's).
     fn commit(&mut self, cx: &Cx<'_>) -> Vec<Command> {
         match self.operation(cx) {
             Ok(Some(op)) => {
-                if self.side_step() {
-                    self.last_cut = self.plane.distance;
-                }
                 // In the generator open: pending, applied once it is left validated; at rest.
                 if let Operation::SetGenerator { kind, .. } = op {
-                    self.siding = false;
                     self.plane.at_rest();
                     return vec![Command::PendGenerator(kind)];
                 }
-                let (number, spacings, last_cut) = (self.number, self.spacings.clone(), self.last_cut);
-                *self = SliceTool { number, spacings, last_cut, ..SliceTool::default() };
+                let (number, spacings) = (self.number, self.spacings.clone());
+                *self = SliceTool { number, spacings, ..SliceTool::default() };
                 self.plane.picker.drop();
                 vec![Command::Apply(op), Command::Select(Vec::new())]
             }
@@ -222,18 +163,10 @@ impl SliceTool {
         }
     }
 
-    /// The plane placed (« cut »): on to the side, one always chosen — at first the one towards
-    /// the reference, what the distance measured.
-    fn enter_side(&mut self) {
-        self.siding = true;
-        self.side = Some(if self.plane.distance > THINNEST { -1.0 } else { 1.0 });
-    }
-
     /// What the generator open slices now, read into the tool's values: its distance, or its
-    /// pieces and spacings spread, the side it keeps; its reference.
+    /// pieces and spacings spread; its reference.
     fn read_open(&mut self, cx: &Cx<'_>) -> Option<Reference> {
         let (_, s) = opened(cx)?;
-        self.side = kept_side(&s);
         match &s.cuts[..] {
             [Bound::At(d)] => {
                 self.plane.distance = *d;
@@ -258,15 +191,14 @@ impl SliceTool {
     /// plane takes it again, on its source a new reference, elsewhere leaves it.
     fn input_rest(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
         let Some(r) = self.read_open(cx) else { return vec![] };
-        let apply = |tool: &mut Self, siding: bool| {
+        let apply = |tool: &mut Self| {
             tool.plane.reference = Some(r.clone());
             tool.plane.stage = Stage::Plane;
-            tool.siding = siding;
             tool.commit(cx)
         };
-        if let Some(by) = count_step(input).filter(|_| !cutting(cx)) {
+        if let Some(by) = count_step(input) {
             self.number = (self.number as i64 + by).max(1) as u32;
-            return apply(self, false);
+            return apply(self);
         }
         match self.plane.input_rest(input, cx, r.clone(), self.number == 0) {
             Rest::Done(out) => out,
@@ -282,24 +214,23 @@ impl SliceTool {
             Rest::Length(d) => {
                 self.plane.distance = d;
                 self.number = 0;
-                let siding = cutting(cx) && self.side.is_some();
-                apply(self, siding)
+                apply(self)
             }
             Rest::Other => match input {
-                ToolInput::Value(VcbValue::Counts(c)) if !cutting(cx) => {
+                ToolInput::Value(VcbValue::Counts(c)) => {
                     match c.first().copied().flatten() {
                         Some(Repeat::Times(n)) if n > 0 => self.number = n,
                         Some(Repeat::Divide(n)) if n >= 2 => self.number = n - 1,
                         Some(Repeat::Divide(n)) => return vec![super::refuse(t!("tool.slice.say.divisor", value = n))],
                         _ => return vec![],
                     }
-                    apply(self, false)
+                    apply(self)
                 }
-                ToolInput::Value(VcbValue::Spacings(sp)) if !cutting(cx) => {
+                ToolInput::Value(VcbValue::Spacings(sp)) => {
                     let typed = sp.iter().filter(|s| s.is_some_and(|v| v > 0.0)).count() as u32;
                     self.spacings = sp.clone();
                     self.number = self.number.max(typed).max(1);
-                    apply(self, false)
+                    apply(self)
                 }
                 _ => vec![],
             },
@@ -356,69 +287,41 @@ impl Tool for SliceTool {
             let picker = self.plane.picker.clone();
             self.reset();
             self.plane.picker = picker;
-            self.cut = cutting(cx);
             return self.plane.pick(input, cx);
         }
         self.plane.enter(input, cx);
-        self.cut = cutting(cx);
         if self.plane.stage == Stage::Rest {
             return self.input_rest(input, cx);
         }
         if let Some(out) = CutPlane::input_scope(input, cx) {
             return out;
         }
-        // Shift with + / −: one plane more or fewer (« slice »).
+        // Shift with + / −: one plane more or fewer.
         if let Some(by) = count_step(input)
-            && (self.placing() || self.distributing())
-            && !cutting(cx)
+            && self.plane.stage == Stage::Plane
         {
             self.number = (self.number as i64 + by).max(0) as u32;
             return vec![];
         }
-        if !self.side_step()
-            && let Some(out) = self.plane.input_arrows(input, cx)
-        {
+        if let Some(out) = self.plane.input_arrows(input, cx) {
             return out;
         }
         match input {
             _ if self.plane.stage == Stage::Reference => return self.plane.input_reference(input, cx),
-            ToolInput::Hover { px } if self.placing() => self.aim(cx, *px),
+            ToolInput::Hover { px } if self.placing() => self.plane.aim_distance(cx, *px),
             ToolInput::Click { px, .. } if self.placing() => {
-                self.aim(cx, *px);
-                if cutting(cx) {
-                    if self.operation(cx).ok().flatten().is_none() {
-                        return vec![super::refuse(t!("tool.cut_plane.say.nothing"))];
-                    }
-                    self.enter_side();
-                    return vec![];
-                }
+                self.plane.aim_distance(cx, *px);
                 return self.commit(cx);
             }
             ToolInput::Value(VcbValue::Lengths(l)) if self.placing() => {
                 self.plane.distance = l[0];
-                if cutting(cx) {
-                    self.enter_side();
-                    return vec![];
-                }
                 return self.commit(cx);
             }
-            ToolInput::Value(VcbValue::Counts(c)) if (self.placing() || self.distributing()) && !cutting(cx) => return self.count(c),
-            ToolInput::Value(VcbValue::Spacings(s)) if (self.placing() || self.distributing()) && !cutting(cx) => {
+            ToolInput::Value(VcbValue::Counts(c)) if self.plane.stage == Stage::Plane => return self.count(c),
+            ToolInput::Value(VcbValue::Spacings(s)) if self.plane.stage == Stage::Plane => {
                 let typed = s.iter().filter(|s| s.is_some_and(|v| v > 0.0)).count() as u32;
                 self.spacings = s.clone();
                 self.number = self.number.max(typed).max(1);
-            }
-            ToolInput::Hover { px } | ToolInput::Click { px, .. } if self.side_step() => {
-                let (Some(r), Some(plane)) = (&self.plane.reference, self.plane.plane_point()) else { return vec![] };
-                let p = cx.infer(*px, |_| true, None).map(|i| i.point).unwrap_or_else(|| cx.ray(*px).closest_on_line(plane, r.normal));
-                let d = (p - plane).dot(r.normal);
-                // Always one side: on the plane, the last one stays.
-                if d.abs() > THINNEST {
-                    self.side = Some(d.signum());
-                }
-                if let ToolInput::Click { .. } = input {
-                    return self.commit(cx);
-                }
             }
             ToolInput::Click { .. } | ToolInput::Key { key: Key::Enter, .. } if self.distributing() => return self.commit(cx),
             _ => {}
@@ -430,47 +333,13 @@ impl Tool for SliceTool {
         let mut p = Preview::default();
         let Some(parts) = self.plane.preview_start(cx, &mut p) else { return p };
         let rest = self.plane.stage == Stage::Rest;
-        // « cut », a side chosen: each part crossed drawn as the slab it keeps, which the kernel
-        // computes (OCL draws it in wireframe).
-        // At rest, cutting: the part kept as pending, computed as at the side's step.
-        if rest
-            && let Some((e, s)) = opened(cx)
-            && let Some(side) = kept_side(&s)
-        {
-            let cut = s.cuts.first().copied().unwrap_or(Bound::Open);
-            let (lower, upper) = if side > 0.0 { (cut, Bound::Open) } else { (Bound::Open, cut) };
-            let source = Some(e.generator);
-            p.slab = Some(vec![super::SlabPreview { path: e.source.clone(), source, world: e.source_world, frame: s.frame, lower, upper }]);
-        }
-        if let (true, Some(side), Some(r), Some(at)) = (self.side_step(), self.side, &self.plane.reference, self.plane.plane_point()) {
-            // As the operation slices: its frame, its bounds, so the slab computed here is the
-            // one it takes (docs/decisions/0078-generators-parts-made-from-a-source.md).
-            let frame = frame_across(r.point, r.normal);
-            let cut = Bound::At(self.plane.distance);
-            let (lower, upper) = if side > 0.0 { (cut, Bound::Open) } else { (Bound::Open, cut) };
-            let slabs: Vec<super::SlabPreview> = parts
-                .iter()
-                .filter(|s| s.crossed(at, r.normal))
-                .map(|s| super::SlabPreview {
-                    path: s.path.clone(),
-                    source: cx.generator_edit.map(|e| e.generator),
-                    world: s.to_world,
-                    frame: s.to_world.inverse() * frame,
-                    lower,
-                    upper,
-                })
-                .collect();
-            p.slab = (!slabs.is_empty()).then_some(slabs);
-            // The parts the cut leaves wholly: gone already (OCL hides them).
-            p.hides.extend(self.removed(&parts).into_iter().map(|s| s.path.clone()));
-        }
         let draw = &mut cx.drawer(&mut p.drawing);
-        // The reference: under the cursor, or chosen; none once the side is chosen, nor at rest.
+        // The reference: under the cursor, or chosen; none at rest.
         let shown = match self.plane.stage {
             Stage::Reference if self.plane.by_points => None,
             Stage::Reference => self.plane.hover.as_ref(),
-            Stage::Plane if !self.siding => self.plane.reference.as_ref(),
-            _ => None,
+            Stage::Plane => self.plane.reference.as_ref(),
+            Stage::Rest => None,
         };
         self.plane.draw_reference(cx, draw, &parts, shown);
         if self.plane.stage == Stage::Reference {
@@ -483,15 +352,8 @@ impl Tool for SliceTool {
         let rest_ref = if rest { rest_reference(cx) } else { None };
         let Some(r) = rest_ref.as_ref().or(self.plane.reference.as_ref()) else { return p };
         let Ok(planes) = self.planes(cx) else { return p };
-        let measure = if rest || self.distributing() {
-            Measure::Fixed
-        } else if self.placing() {
-            Measure::Live(Some(0))
-        } else {
-            Measure::None
-        };
-        let side = if self.side_step() { self.side } else { None };
-        CutPlane::draw_planes(cx, draw, &parts, r, &planes, measure, side);
+        let measure = if rest || self.distributing() { Measure::Fixed } else { Measure::Live(Some(0)) };
+        CutPlane::draw_planes(cx, draw, &parts, r, &planes, measure, None);
         p
     }
 
@@ -501,12 +363,8 @@ impl Tool for SliceTool {
         }
         if self.plane.stage == Stage::Rest {
             t!("tool.slice.hint.rest")
-        } else if self.siding {
-            t!("tool.slice.hint.side")
         } else if self.number > 0 {
             t!("tool.slice.hint.distribute", count = self.number + 1)
-        } else if self.cut {
-            t!("tool.slice.hint.cut", alt_key = alt_key())
         } else {
             t!("tool.slice.hint.slice", alt_key = alt_key())
         }
@@ -545,64 +403,38 @@ impl Tool for SliceTool {
     }
 
     fn takes_counts(&self) -> bool {
-        self.placing() || self.distributing() || self.plane.stage == Stage::Rest
+        matches!(self.plane.stage, Stage::Plane | Stage::Rest)
     }
 
     fn steps(&self) -> Option<Steps> {
-        // OCL's: the parts, the reference, the plane, then the side when cutting. In the
+        // OCL's: the parts, the reference, the plane. In the
         // generator open: no pick, the source is what it slices; at rest, at the plane
         // (docs/decisions/0078-generators-parts-made-from-a-source.md).
         let before = self.plane.steps_before();
         let (index, text) = match self.plane.step(t!("tool.slice.step.pick")) {
             Some(step) => step,
-            None if self.siding => (before + 1, t!("tool.slice.step.side")),
             None => (before, t!("tool.cut_plane.step.plane")),
         };
-        let count = before + 1 + usize::from(self.cut);
-        Some(Steps { count, index, text, names: Vec::new() })
+        Some(Steps { count: before + 1, index, text, names: Vec::new() })
     }
 
     fn options(&self, cx: &Cx<'_>) -> Vec<ToolOption> {
-        let choice = |value: &'static str, label: String, tip: String| OptionChoice { value, label, tip, icon: None };
-        let mode = ToolOption {
-            key: MODE,
-            label: t!("tool.slice.option.mode"),
-            tip: t!("tool.slice.option.mode_tip"),
-            value: OptionValue::Choice(if cutting(cx) { CUT } else { SLICE }.into()),
-            choices: vec![
-                choice(SLICE, t!("tool.slice.option.slice"), t!("tool.slice.option.slice_tip")),
-                choice(CUT, t!("tool.slice.option.cut"), t!("tool.slice.option.cut_tip")),
-            ],
-            saved: true,
-            icon: None,
-            swatch: None,
-        };
         let scope_tips =
             [t!("tool.slice.option.scope_tip", alt_key = alt_key()), t!("tool.slice.option.this_tip"), t!("tool.slice.option.all_tip")];
-        std::iter::once(mode).chain(CutPlane::options(cx, scope_tips)).collect()
+        CutPlane::options(cx, scope_tips)
     }
 
     fn set_option(&mut self, key: &str, value: &OptionValue) {
-        match (key, value) {
-            // Another mode: no planes spread, the reference kept (OCL's).
-            (MODE, OptionValue::Choice(v)) => {
-                self.cut = v == CUT;
-                (self.number, self.spacings, self.siding) = (0, Vec::new(), false);
-            }
-            // Another way to the reference: taken again.
-            (super::cut_plane::REFERENCE, OptionValue::Choice(v)) => {
-                self.plane.by_points = v == "points";
-                self.plane.reference_changed();
-                (self.siding, self.side) = (false, None);
-            }
-            _ => {}
+        // Another way to the reference: taken again.
+        if let (super::cut_plane::REFERENCE, OptionValue::Choice(v)) = (key, value) {
+            self.plane.by_points = v == "points";
+            self.plane.reference_changed();
         }
     }
 
     /// The options and the selection read at once: the steps bar shows the right step.
     fn started(&mut self, cx: &Cx<'_>) {
         self.plane.started(cx);
-        self.cut = cutting(cx);
         if self.plane.editing {
             self.read_open(cx);
         }
@@ -616,11 +448,9 @@ impl Tool for SliceTool {
         if self.plane.picker.back() {
             return;
         }
-        // From the side to the plane; from the planes spread to the spacings let go, then to
-        // one plane (in the generator open, back to rest).
-        if self.side_step() {
-            self.siding = false;
-        } else if self.distributing() && !self.plane.editing {
+        // From the planes spread to the spacings let go, then to one plane (in the generator
+        // open, back to rest).
+        if self.distributing() && !self.plane.editing {
             if self.spacings.is_empty() {
                 self.number = 0;
             } else {
@@ -632,28 +462,13 @@ impl Tool for SliceTool {
     }
 
     fn reset(&mut self) {
-        let (number, spacings, last_cut, editing) = (self.number, self.spacings.clone(), self.last_cut, self.plane.editing);
-        *self = SliceTool { number, spacings, last_cut, ..SliceTool::default() };
+        let (number, spacings, editing) = (self.number, self.spacings.clone(), self.plane.editing);
+        *self = SliceTool { number, spacings, ..SliceTool::default() };
         (self.plane.editing, self.plane.aimed) = (editing, editing);
         if editing {
             self.plane.at_rest();
         }
     }
-}
-
-/// The side a slice keeps, along its normal, when it cuts.
-fn kept_side(s: &Slice) -> Option<f64> {
-    match s.dropped[..] {
-        [0] => Some(1.0),
-        [_] => Some(-1.0),
-        _ => None,
-    }
-}
-
-/// The options of « Trancher » a generator open sets, as it slices: its mode.
-pub(super) fn options_of(s: &Slice) -> Vec<(&'static str, OptionValue)> {
-    let mode = if s.dropped.is_empty() { SLICE } else { CUT };
-    vec![(MODE, OptionValue::Choice(mode.into()))]
 }
 
 #[cfg(test)]

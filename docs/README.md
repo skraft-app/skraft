@@ -57,7 +57,7 @@ decision replaced. What is not built yet is not described here.
 [Copy, cut and paste](tools/copy-paste.md) · [Copy arrays](tools/copy-array.md) ·
 [Solid tools](tools/solid-tools.md) · [Rounds and chamfers](tools/rounds.md) ·
 [Drafts](tools/draft.md) ·
-[Reorient](tools/reorient.md) · [Slice](tools/slice.md) · [Flip](tools/flip.md) ·
+[Reorient](tools/reorient.md) · [Slice](tools/slice.md) · [Trim](tools/trim.md) · [Flip](tools/flip.md) ·
 [Quick tools](tools/quick-tools.md)
 
 **Interface** — [Application interface](ui/interface.md) · [Commands](ui/commands.md) ·

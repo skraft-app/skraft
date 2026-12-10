@@ -38,6 +38,8 @@ const FILL_IDLE: f32 = 0.1;
 /// The reference's colour (OCL's magenta), and the kept side's arrow length (pixels).
 const MAGENTA: [f32; 4] = [1.0, 0.0, 1.0, 1.0];
 const ARROW_PX: f64 = 75.0;
+/// How far the kept side's arrow stands off the fixed planes' measure, in the plane (pixels).
+const ARROW_OFF_PX: f64 = 24.0;
 /// The radius of the dots on a measure of fixed planes (the kit's « Round dot »).
 const DOT: f32 = 3.0;
 /// How far a reference's outline comes towards the eye (pixels).
@@ -873,7 +875,6 @@ impl CutPlane {
             for e in ends.windows(2) {
                 draw.length_always(at(e[0]), at(e[1]), color, None);
             }
-            return;
         }
         let [d] = planes[..] else { return };
         // The plane's centre, over the selection: the measure runs to it from the reference
@@ -892,8 +893,10 @@ impl CutPlane {
             draw.length_always(from, c, color, field);
         }
         if let Some(s) = side {
-            let len = draw.px(c, ARROW_PX);
-            draw.pen(Pen::new(color).width(SIDE).x_ray()).edge(c, c + r.normal * s * len, Ends::End);
+            // Beside the fixed measure, which runs along the normal through the centre.
+            let from = if measure == Measure::Fixed { c + u * draw.px(c, ARROW_OFF_PX) } else { c };
+            let len = draw.px(from, ARROW_PX);
+            draw.pen(Pen::new(color).width(SIDE).x_ray()).edge(from, from + r.normal * s * len, Ends::End);
         }
     }
 }

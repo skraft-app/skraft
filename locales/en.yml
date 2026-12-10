@@ -1335,6 +1335,7 @@ node_menu:
   edit_chamfer: "Edit the chamfer"
   edit_draft: "Edit the draft"
   edit_slice: "Edit the slicing"
+  edit_trim: "Edit the Trimming"
   edit_source: "Edit the source %{name}"
   edit_source_unnamed: "Edit the source"
   open: "Edit the body %{name}"
@@ -1880,28 +1881,34 @@ tool:
       pick: "Click a part or a module to slice · Shift: multiple selection · Drag: rectangle (→ inside, ← touched)"
       reference: "Click the reference face, anywhere in the model · ←↑→: slice across an axis from the selection's end"
       slice: "Click to slice the parts, or type a distance · 5x: 5 planes, /5: 5 pieces, 600;: spacings · Shift + / −: one plane more or fewer · ←↑→: change axis, ↓: back to the plane chosen · %{alt_key}: this part or all"
-      cut: "Click to place the cutting plane, or type a distance · Shift: the last measure again · ←↑→: change axis, ↓: back to the plane chosen · %{alt_key}: this part or all"
-      side: "Click the side of the part to keep"
       rest: "Click the plane to move it, or a face of the part for another reference · type a distance, 5x, /5 or spacings · Shift + / −: one plane more or fewer · ←↑→: from the end along an axis · click off the part or Esc to leave"
       distribute: "Click to slice the parts in %{count} pieces, or type spacings · Shift + / −: one plane more or fewer"
     step:
       pick: "Select the parts to slice"
-      side: "Choose the side to keep"
     vcb:
       spacings: "Spacings"
     say:
       overflow: "Cannot spread %{count} pieces over the selection"
       divisor: "The divisor %{value} is invalid"
     option:
-      mode: "Mode"
-      mode_tip: "Keep every piece, or one"
-      slice: "Slice"
-      slice_tip: "Slice the parts and keep every piece"
-      cut: "Cut"
-      cut_tip: "Cut the parts and keep one piece only"
       scope_tip: "What the slicing changes (%{alt_key}: toggle)"
       this_tip: "Only the copy sliced: the others keep the whole part"
       all_tip: "Every copy of the part is sliced"
+  trim:
+    name: "Trim"
+    hint:
+      pick: "Click a part or a module to trim · Shift: multiple selection · Drag: rectangle (→ inside, ← touched)"
+      reference: "Click the reference face, anywhere in the model · ←↑→: trim across an axis from the selection's end"
+      plane: "Click to place the cutting plane, or type a distance · Shift: the last measure again · ←↑→: change axis, ↓: back to the plane chosen · %{alt_key}: this part or all"
+      side: "Click the side of the part to keep"
+      rest: "Click the plane to move it, or a face of the part for another reference · type a distance · ←↑→: from the end along an axis · click off the part or Esc to leave"
+    step:
+      pick: "Select the parts to trim"
+      side: "Choose the side to keep"
+    option:
+      scope_tip: "What the trimming changes (%{alt_key}: toggle)"
+      this_tip: "Only the copy trimmed: the others keep the whole part"
+      all_tip: "Every copy of the part is trimmed"
   copy_line:
     name: "Copy Along Line"
     hint:
@@ -2002,6 +2009,8 @@ operation:
   slice: "Slice"
   detach: "Detach"
   set_slice: "Edit the Slicing"
+  trim: "Trim"
+  set_trim: "Edit the Trimming"
   group: "$t(common.group)"
   ungroup: "$t(common.ungroup)"
   add_guide: "Guide"

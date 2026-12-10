@@ -1467,6 +1467,7 @@ node_menu:
   edit_chamfer: "Modifier le chanfrein"
   edit_draft: "Modifier la dépouille"
   edit_slice: "Modifier le tranchage"
+  edit_trim: "Modifier le rognage"
   edit_source: "Éditer la source %{name}"
   # Its source's name automatic: not said (the part it was is gone).
   edit_source_unnamed: "Éditer la source"
@@ -2050,29 +2051,35 @@ tool:
       pick: "Cliquer une pièce ou un module à trancher · Maj : sélection multiple · Glisser : rectangle (→ contenu, ← touché)"
       reference: "Cliquer la face de référence, n'importe où dans le modèle · ←↑→ : trancher perpendiculairement à un axe depuis l'extrémité de la sélection"
       slice: "Cliquer pour trancher les pièces, ou taper une distance · 5x : 5 plans, /5 : 5 morceaux, 600; : espacements · Maj + / − : un plan de plus ou de moins · ←↑→ : changer d'axe, ↓ : revenir au plan choisi · %{alt_key} : cette pièce ou toutes"
-      cut: "Cliquer pour placer le plan de coupe, ou taper une distance · Maj : reprendre la dernière mesure · ←↑→ : changer d'axe, ↓ : revenir au plan choisi · %{alt_key} : cette pièce ou toutes"
-      side: "Cliquer du côté de la partie à conserver"
       # The generator open (decision 0078), at rest.
       rest: "Cliquer le plan pour le déplacer, ou une face de la pièce pour une autre référence · taper une distance, 5x, /5 ou des espacements · Maj + / − : un plan de plus ou de moins · ←↑→ : depuis le bout le long d'un axe · cliquer hors de la pièce ou Échap pour sortir"
       distribute: "Cliquer pour trancher les pièces en %{count} morceaux, ou taper des espacements · Maj + / − : un plan de plus ou de moins"
     step:
       pick: "Sélectionner les pièces à trancher"
-      side: "Choisir le côté à conserver"
     vcb:
       spacings: "Espacements"
     say:
       overflow: "Impossible de répartir %{count} morceaux sur la sélection"
       divisor: "Le diviseur %{value} est invalide"
     option:
-      mode: "Mode"
-      mode_tip: "Garder toutes les parties, ou une seule"
-      slice: "Trancher"
-      slice_tip: "Trancher les pièces et conserver toutes les parties"
-      cut: "Couper"
-      cut_tip: "Couper les pièces et ne conserver qu'une partie"
       scope_tip: "Ce que le tranchage modifie (%{alt_key} : basculer)"
       this_tip: "Seulement l'exemplaire tranché : les autres gardent la pièce entière"
       all_tip: "Tous les exemplaires de la pièce sont tranchés"
+  trim:
+    name: "Rogner"
+    hint:
+      pick: "Cliquer une pièce ou un module à rogner · Maj : sélection multiple · Glisser : rectangle (→ contenu, ← touché)"
+      reference: "Cliquer la face de référence, n'importe où dans le modèle · ←↑→ : rogner perpendiculairement à un axe depuis l'extrémité de la sélection"
+      plane: "Cliquer pour placer le plan de coupe, ou taper une distance · Maj : reprendre la dernière mesure · ←↑→ : changer d'axe, ↓ : revenir au plan choisi · %{alt_key} : cette pièce ou toutes"
+      side: "Cliquer du côté de la partie à conserver"
+      rest: "Cliquer le plan pour le déplacer, ou une face de la pièce pour une autre référence · taper une distance · ←↑→ : depuis le bout le long d'un axe · cliquer hors de la pièce ou Échap pour sortir"
+    step:
+      pick: "Sélectionner les pièces à rogner"
+      side: "Choisir le côté à conserver"
+    option:
+      scope_tip: "Ce que le rognage modifie (%{alt_key} : basculer)"
+      this_tip: "Seulement l'exemplaire rogné : les autres gardent la pièce entière"
+      all_tip: "Tous les exemplaires de la pièce sont rognés"
   copy_line:
     name: "Copier en ligne"
     hint:
@@ -2189,6 +2196,8 @@ operation:
   slice: "Trancher"
   detach: "Détacher"
   set_slice: "Modifier le tranchage"
+  trim: "Rogner"
+  set_trim: "Modifier le rognage"
   # Bodies grouped into a composition, a composition ungrouped (docs/model/bodies.md#body-groups).
   group: "$t(common.group)"
   ungroup: "$t(common.ungroup)"

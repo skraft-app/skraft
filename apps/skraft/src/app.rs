@@ -248,6 +248,7 @@ pub(crate) fn tool_of(id: &str) -> Option<ToolKind> {
         "tool.stretch" => ToolKind::Stretch,
         "tool.reorient" => ToolKind::Reorient,
         "tool.slice" => ToolKind::Slice,
+        "tool.trim" => ToolKind::Trim,
         "tool.round" => ToolKind::Round,
         "tool.chamfer" => ToolKind::Chamfer,
         "tool.draft" => ToolKind::Draft,
