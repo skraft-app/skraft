@@ -34,7 +34,10 @@ fn slice(h: &mut History, occurrence: Id, slice: Slice, scope: Scope) -> Result<
 fn sliced(h: &History, occurrence: Id) -> (Id, Generator) {
     let d = h.document();
     let module = d.resolve(&EntityPath::root(occurrence)).unwrap().component;
-    let g = d.module(module).unwrap().occurrences().iter().find_map(|o| d.generator_of(o.component)).unwrap().0;
+    // Not one chained into it (a part made cut in itself).
+    let chained = |g: &Generator| d.generators().iter().any(|x| x.outputs.iter().any(|o| o.part == g.id));
+    let made = d.module(module).unwrap().occurrences().iter().filter_map(|o| d.generator_of(o.component)).map(|(g, _)| g);
+    let g = made.clone().find(|g| !chained(g)).or(made.clone().next()).unwrap();
     (module, g.clone())
 }
 
@@ -149,16 +152,73 @@ fn shares_of_the_extent_follow_the_source() {
 }
 
 #[test]
-fn a_cut_keeps_the_slabs_not_dropped() {
+fn a_cut_is_made_in_the_part_itself() {
     let mut h = History::new(Document::new());
     let o = board(&mut h);
+    let root = h.document().root();
+    let part = h.document().resolve(&EntityPath::root(o)).unwrap().component;
+    let name = h.document().component(part).unwrap().name.clone();
     slice(&mut h, o, along_x(vec![Bound::At(250.0)], vec![1]), Scope::This).unwrap();
-    let g = sliced(&h, o).1;
+    // No module: the part, its id and its name kept, makes itself from its source.
+    let d = h.document();
+    assert_eq!(d.resolve(&EntityPath::root(o)).unwrap().component, part);
+    assert_eq!(d.component(part).unwrap().name, name);
+    assert_eq!(d.module(root).unwrap().occurrences().len(), 1);
+    let g = d.generator_of(part).unwrap().0.clone();
     assert_eq!(g.outputs.len(), 1);
     assert!(close(lengths(&h, &g)[0], 250.0));
+    assert!(Document::from_file(&d.to_file().unwrap()).is_ok());
+    // The other side kept: still that part.
+    h.apply(Operation::SetGenerator { generator: g.id, kind: GeneratorKind::Slice(along_x(vec![Bound::At(250.0)], vec![0])) }).unwrap();
+    let g = h.document().generator_of(part).unwrap().0.clone();
+    assert_eq!(g.outputs[0].part, part);
+    assert!(close(lengths(&h, &g)[0], 750.0));
     let other = board(&mut h);
     refused(slice(&mut h, other, along_x(vec![Bound::At(250.0)], vec![0, 1]), Scope::This), Refusal::BadGenerator);
     refused(slice(&mut h, other, along_x(vec![], vec![]), Scope::This), Refusal::BadGenerator);
+}
+
+#[test]
+fn a_cut_of_one_occurrence_leaves_the_others_whole() {
+    let mut h = History::new(Document::new());
+    let a = board(&mut h);
+    let root = h.document().root();
+    let b = h
+        .apply(Operation::Duplicate { context: root, entities: vec![a], transform: DAffine3::from_translation(DVec3::Y * 500.0) })
+        .unwrap()
+        .created[0];
+    let part = |h: &History, o: Id| h.document().resolve(&EntityPath::root(o)).unwrap().component;
+    let whole = part(&h, a);
+    slice(&mut h, a, along_x(vec![Bound::At(250.0)], vec![1]), Scope::This).unwrap();
+    assert_ne!(part(&h, a), whole, "a part of its own");
+    assert_eq!(part(&h, b), whole);
+    assert!(h.document().generator_of(whole).is_none());
+    assert!(close(volume(&h, part(&h, a)) / SECTION, 250.0));
+    // Every occurrence: the part cut where it is, both showing it.
+    slice(&mut h, b, along_x(vec![Bound::At(400.0)], vec![1]), Scope::All).unwrap();
+    assert_eq!(part(&h, b), whole);
+    assert!(close(volume(&h, whole) / SECTION, 400.0));
+}
+
+#[test]
+fn a_slab_cut_chains_its_generators() {
+    let mut h = History::new(Document::new());
+    let o = board(&mut h);
+    slice(&mut h, o, along_x(vec![Bound::Extent { fraction: 0.5, offset: 0.0 }], vec![]), Scope::This).unwrap();
+    let (module, first) = sliced(&h, o);
+    let half = h.document().module(module).unwrap().occurrences()[0].clone();
+    let half = (half.id, half.component);
+    // The first half cut across its width, in itself: its slab now made in the cut's source.
+    let across = Slice { frame: frame_across(DVec3::ZERO, DVec3::Y), cuts: vec![Bound::At(50.0)], dropped: vec![1] };
+    h.apply(Operation::Generate { targets: vec![(EntityPath::new(vec![o], half.0), GeneratorKind::Slice(across))], scope: Scope::This })
+        .unwrap();
+    let cut = h.document().generator_of(half.1).unwrap().0.clone();
+    assert_ne!(cut.id, first.id);
+    assert_eq!(h.document().generator(first.id).unwrap().outputs[0].part, cut.id);
+    assert!(close(volume(&h, half.1) / 20.0, 500.0 * 50.0));
+    // The board made longer: its half, then the strip cut from it, follow.
+    lengthen(&mut h, o, 400.0);
+    assert!(close(volume(&h, half.1) / 20.0, 700.0 * 50.0));
 }
 
 #[test]

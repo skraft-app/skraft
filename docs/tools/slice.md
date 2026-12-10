@@ -7,8 +7,9 @@ code: [crates/tools/src/tools/slice.rs, crates/kernel/src/slab.rs, crates/model/
 
 « Trancher » (the ribbon's « Remodeler » group, after « Réorienter ») cuts parts by parallel
 planes: every slab kept as a part (« Trancher » mode), or one side only (« Couper »). What it
-makes is a **generator** ([Generators](../model/generators.md)): each part cut becomes a module
-« Tranchage#n » holding the slabs, which follow their source and their planes. The interaction
+makes is a **generator** ([Generators](../model/generators.md)): each part sliced becomes a
+module « Tranchage#n » holding the slabs, each part cut stays itself, shortened; both follow
+their source and their planes. The interaction
 is OpenCutList's `SmartReshapeSliceActionHandler`'s, its states, picking, previews and keys
 (a ported tool copies its interaction); what OCL does not have is the history.
 
@@ -54,8 +55,10 @@ each plane.
 `Operation::Generate`, one `Slice { frame, cuts, dropped }` per part crossed, in the part's
 axes: `frame` its planes' frame (`frame_across`, Z along their normal), `cuts` its planes as
 bounds along Z (`At`, or `Extent` for a spreading), `dropped` the slabs not kept (cutting: the
-other side). **« Portée »** (the other modifier switches it, OCL's « make unique »): this
-occurrence only, the others keeping the whole part, or all of them. The slabs are kernel tasks
+other side). Cutting keeps one slab: the part makes it itself, no module, the part count
+unchanged ([Making and changing them](../model/generators.md#making-and-changing-them)).
+**« Portée »** (the other modifier switches it, OCL's « make unique »): this occurrence only,
+the others keeping the whole part (a part placed elsewhere too copied first), or all of them. The slabs are kernel tasks
 ([Recomputing](../model/generators.md#recomputing)); those the preview computed are taken as
 they are.
 

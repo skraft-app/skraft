@@ -325,6 +325,12 @@ impl Document {
                 self.separate(path)?;
             }
             let (part, _, _) = self.resolve_part(path)?;
+            // One part made: the part itself (« Couper »), no module, nothing replaced.
+            if let [key] = kind.keys()[..] {
+                self.generate_in_place(part, kind, key)?;
+                created.push(path.entity);
+                continue;
+            }
             let (module, generator) = self.generated_module(part, kind)?;
             // The occurrences of the part that become the module's: this one, or all of them.
             let holder = |d: &Document, path: &EntityPath| -> Result<Id> {
@@ -353,18 +359,41 @@ impl Document {
                     o.component = module;
                 }
             }
-            // A part made, consumed: its generator makes it into this one's source now.
-            for g in &mut self.generators {
-                for o in g.outputs.iter_mut().filter(|o| o.part == part) {
-                    o.part = generator;
-                }
-            }
+            self.consumed_by(part, generator);
             if self.occurrence_count(part) == 0 {
                 self.components.remove(&part);
             }
             created.push(path.entity);
         }
         Ok(Outcome { created, ..Outcome::default() })
+    }
+
+    /// A part made, consumed by the generator `generator`: its own generator makes it into that
+    /// one's source now (generators chained).
+    fn consumed_by(&mut self, part: Id, generator: Id) {
+        for g in &mut self.generators {
+            for o in g.outputs.iter_mut().filter(|o| o.part == part) {
+                o.part = generator;
+            }
+        }
+    }
+
+    /// The generator of kind `kind` making one part, its key `key`, from the part `part`, which
+    /// it makes itself: its content the generator's source, its root a generated body — its id,
+    /// name, occurrences, material and finish kept; the part count unchanged
+    /// (docs/model/generators.md).
+    fn generate_in_place(&mut self, part: Id, kind: &GeneratorKind, key: u32) -> Result<()> {
+        let consumed = self.component(part)?.clone();
+        let ComponentKind::Part(content) = &consumed.kind else { return Err(Error::NotAPart(part)) };
+        let id = self.fresh_id();
+        self.consumed_by(part, id);
+        let (def, piece) = self.generated_piece(&consumed);
+        let piece = Part { material: content.material, finish: content.finish, ..piece };
+        let source = Arc::new(content.clone());
+        *self.part_mut(part)? = piece;
+        let outputs = vec![GeneratorOutput { key, part, def }];
+        self.generators.push(Generator { id, name: consumed.name.clone(), named: consumed.named, source, kind: kind.clone(), outputs });
+        Ok(())
     }
 
     /// The generator of kind `kind` consuming the part `part`, added to the document, and the
@@ -392,16 +421,22 @@ impl Document {
     /// A part made for the key `key` of a generator whose source was `from`, named `base#n` (the
     /// first free; automatic when `from`'s name is), its generated body still empty.
     fn new_output(&mut self, from: &Component, base: &str, key: u32) -> Result<GeneratorOutput> {
+        let (def, piece) = self.generated_piece(from);
+        let name = numbered_name(base, 1, |n| self.components.values().any(|c| c.name == n));
+        let part = self.piece_of(from, &name, piece)?;
+        Ok(GeneratorOutput { key, part, def })
+    }
+
+    /// The content of a part made from a source that was `from`: its generated body alone, still
+    /// empty, and that body's definition.
+    fn generated_piece(&mut self, from: &Component) -> (Id, Part) {
         let (def, body) = (self.fresh_id(), self.fresh_id());
         // Named as the source was by the user (« Plateau »: its tip and its menu say so), else
         // automatically « Source#1 » (its nature's), an automatic name telling nothing
         // (docs/decisions/0078).
         let (name, named) = if from.named { (from.name.clone(), true) } else { (String::new(), false) };
         let generated = BodyDef { source: BodySource::Generated, name, named, ..BodyDef::new(def, Arc::new(Solid::empty())) };
-        let piece = Part::of_body(generated, Body::new(body, def, Sign::Positive, DAffine3::IDENTITY));
-        let name = numbered_name(base, 1, |n| self.components.values().any(|c| c.name == n));
-        let part = self.piece_of(from, &name, piece)?;
-        Ok(GeneratorOutput { key, part, def })
+        (def, Part::of_body(generated, Body::new(body, def, Sign::Positive, DAffine3::IDENTITY)))
     }
 
     /// A generator changed (« Modifier le tranchage »): the generator `generator` makes its parts
@@ -429,10 +464,15 @@ impl Document {
         let from = Component { name: g.name.clone(), named: g.named, ..from };
         let base = crate::name_base(&g.name).to_owned();
         let keys = kind.keys();
-        let gone: Vec<Id> = g.outputs.iter().filter(|o| !keys.contains(&o.key)).map(|o| o.part).collect();
-        let mut outputs: Vec<GeneratorOutput> = g.outputs.iter().filter(|o| keys.contains(&o.key)).copied().collect();
+        // One part made before and after (« Couper », the other side kept): still that part.
+        let renamed: Vec<GeneratorOutput> = match (&g.outputs[..], &keys[..]) {
+            ([o], [key]) => vec![GeneratorOutput { key: *key, ..*o }],
+            _ => g.outputs.clone(),
+        };
+        let gone: Vec<Id> = renamed.iter().filter(|o| !keys.contains(&o.key)).map(|o| o.part).collect();
+        let mut outputs: Vec<GeneratorOutput> = renamed.iter().filter(|o| keys.contains(&o.key)).copied().collect();
         let mut created = Vec::new();
-        for key in keys.iter().filter(|k| !g.outputs.iter().any(|o| o.key == **k)) {
+        for key in keys.iter().filter(|k| !renamed.iter().any(|o| o.key == **k)) {
             let out = self.new_output(&from, &base, *key)?;
             for (module, at) in &beside {
                 let o = Occurrence { transform: *at, ..self.placed(out.part) };

@@ -50,8 +50,14 @@ GeneratorOutput { key, part, def }
   made, numbered after the source (« Plateau#1 », « Plateau#2 », automatic when its name is).
   The part goes when no occurrence is left. The parts made take its material, finish and
   properties.
+- **A generator making one part makes it in the part itself** (`generate_in_place`; Slice's
+  « Couper »): no module, nothing replaced; the part keeps its id, name, occurrences, material
+  and finish, its content becoming the source, its root the generated body. With `Scope::This`
+  a part placed elsewhere too is copied for that occurrence first (`separate`).
 - **`Operation::SetGenerator { generator, kind }`** changes one, of its own kind: an
-  output whose key stays keeps its part (its machinings, rounds, name), a new key makes a part
+  output whose key stays keeps its part (its machinings, rounds, name) — and a generator
+  making one part before and after keeps it whatever its key (« Couper », the other side
+  kept) —, a new key makes a part
   placed beside the first part made, at each of its occurrences (`placements_of`, OpenCutList
   laying its pieces beside the part), a key gone takes its part out of the modules placing it.
 - **`Operation::Detach`** (« Détacher », the part made's right-click menu): the generated body
