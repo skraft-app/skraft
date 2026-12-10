@@ -127,10 +127,10 @@ impl NativeMenu {
     pub fn new(ctx: &egui::Context, views: &[CommandView], keymap: &Keymap) -> Result<Self, String> {
         let (sender, events) = sync_channel(64);
         let ctx = ctx.clone();
-        MenuEvent::set_event_handler(Some(move |e| {
+        MenuEvent::set_event_handler(Some(std::sync::Arc::new(move |e| {
             let _ = sender.try_send(e);
             ctx.request_repaint();
-        }));
+        })));
         let (bar, items) = build(views, keymap).map_err(|e| e.to_string())?;
         Ok(NativeMenu { _bar: bar, items, events, built_for: signature(views, keymap) })
     }
