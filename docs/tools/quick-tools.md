@@ -30,9 +30,9 @@ After OpenCutList's floating tools of the Smart Draw tool (`tool/smart_draw_tool
   elsewhere, OCL's), Esc, a change of tool or of active context, an undo, and when the tool it started
   hands back.
 - **The commands**: a fixed list of tools that make sense on a part just made — Copy along a
-  line, Copy along a grid, Distribute, Move, Rotate, Stretch, Paint (`quick::COMMANDS`). Pinned
-  by default (`quick::DEFAULT`): the three copy tools (OCL's, less Move along line and Paneling,
-  which Skraft has not).
+  line, Copy along a grid, Distribute, Panel, Move, Rotate, Stretch, Paint (`quick::COMMANDS`).
+  Pinned by default (`quick::DEFAULT`): the three copy tools and Panel (OCL's, less Move along
+  line, which Skraft has not).
 - **Choosing them, as the ribbon's pins** ([Workspaces and ribbon](../ui/ribbon.md)): a last ▾
   button opens the list of the commands, each row with a pin; right click on a button: Unpin.
   Order is the user's: a button dragged along the row ([View bar](../ui/view-bar.md);

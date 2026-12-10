@@ -12,10 +12,10 @@ use crate::kit::widgets::{IconButton, Look, PinEvent, PinItem, PinMenu, PinTexts
 
 /// The commands the card can show, in its order.
 pub const COMMANDS: &[&str] =
-    &["tool.copy_line", "tool.copy_grid", "tool.distribute", "tool.move", "tool.rotate", "tool.stretch", "tool.paint"];
+    &["tool.copy_line", "tool.copy_grid", "tool.distribute", "tool.paneling", "tool.move", "tool.rotate", "tool.stretch", "tool.paint"];
 
-/// Pinned by default: OCL's copy tools.
-pub const DEFAULT: &[&str] = &["tool.copy_line", "tool.copy_grid", "tool.distribute"];
+/// Pinned by default: OCL's copy tools and its paneling.
+pub const DEFAULT: &[&str] = &["tool.copy_line", "tool.copy_grid", "tool.distribute", "tool.paneling"];
 
 // A button's side and its icon's, and the card's frame: the view bar's, the floating bars of the
 // view all as thick (docs/tools/quick-tools.md).
@@ -135,9 +135,9 @@ mod tests {
         let mut pins = None;
         assert_eq!(pinned(&pins), DEFAULT);
         toggle(&mut pins, "tool.move");
-        assert_eq!(pinned(&pins), ["tool.copy_line", "tool.copy_grid", "tool.distribute", "tool.move"]);
+        assert_eq!(pinned(&pins), ["tool.copy_line", "tool.copy_grid", "tool.distribute", "tool.paneling", "tool.move"]);
         move_to(&mut pins, "tool.move", Some("tool.copy_line"));
-        assert_eq!(pinned(&pins), ["tool.move", "tool.copy_line", "tool.copy_grid", "tool.distribute"]);
+        assert_eq!(pinned(&pins), ["tool.move", "tool.copy_line", "tool.copy_grid", "tool.distribute", "tool.paneling"]);
         toggle(&mut pins, "tool.move");
         assert_eq!(pins, None, "the defaults again: nothing kept");
     }
