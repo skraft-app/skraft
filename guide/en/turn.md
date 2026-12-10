@@ -107,7 +107,7 @@ The profile's points snap to the axis and its origin, and to the points already 
 <!-- src: af1b7967e28a -->
 ## Good to know
 
-<!-- src: 3be1abcb35f7 -->
+<!-- src: d7f17e46ca0b -->
 - The profile's plane goes through the axis and the first point. Clicked in the void, that point
   is taken level with the start of the axis. A first point placed on the axis leaves the plane
   free until the first point that moves off it.
@@ -115,6 +115,8 @@ The profile's points snap to the axis and its origin, and to the points already 
 - “The half profile crosses the axis: cannot turn it”.
 - “At least three points are needed to close the outline”.
 - “The outline crosses itself: cannot close it”: two sides cut each other.
+- “The outline turns back on itself at a corner of no angle (an arc tangent to its neighbour):
+  cannot close it”.
 
 <!-- src: 77c43a270dc4 -->
 ## See also
