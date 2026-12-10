@@ -44,8 +44,19 @@ impl Solid {
     /// axes, its face map with it, and what [`PanelMade`] tells. Empty when the face is gone or
     /// gives no panel: an empty part, told (docs/model/bodies.md#empty-parts).
     pub fn panel_named(&self, names: &InputNames, task: &PanelTask) -> Result<(Solid, Option<FaceMap>, PanelMade)> {
+        self.panel_named_on(&self.panel_mesh(), names, task)
+    }
+
+    /// [`Solid::panel_named`] on this solid's [`Solid::panel_mesh`] made already: a job's panels
+    /// of one source share it (a curved source's facets cost the most of a panel's time).
+    pub fn panel_named_on(
+        &self,
+        source: &std::result::Result<(PanelMesh, Vec<u32>), super::SourceError>,
+        names: &InputNames,
+        task: &PanelTask,
+    ) -> Result<(Solid, Option<FaceMap>, PanelMade)> {
         let call = || "panel".to_string();
-        let (mesh, records) = self.panel_mesh().map_err(|e| Error::Kernel { call: call(), message: format!("{e:?}") })?;
+        let (mesh, records) = source.as_ref().map_err(|e| Error::Kernel { call: call(), message: format!("{e:?}") })?;
         let by_record = source_tags(self.record(), names);
         let tags: Vec<Vec<FaceTag>> = records.iter().map(|&r| by_record.get(r as usize).cloned().unwrap_or_default()).collect();
         let nothing = || Ok((Solid::empty(), None, PanelMade { frame: DAffine3::IDENTITY, equal: None }));
