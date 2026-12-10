@@ -10301,6 +10301,34 @@ fn a_paneling_is_edited_with_its_tool() {
     assert_eq!(g.outputs.len(), 2, "{}", e.status());
 }
 
+/// A cylinder's cap lined: its panel, along an arc, previewed as the kernel makes it, asked once
+/// and drawn when made; made, the exact disc (docs/decisions/0079-paneling-exact-curved-edges.md).
+#[test]
+fn a_cap_along_an_arc_is_previewed_as_the_kernel_makes_it() {
+    let mut e = iso_editor(Document::new());
+    let root = e.document().root();
+    let drum = Primitive::Cylinder { origin: DVec3::ZERO, radius: 300.0, height: 300.0 };
+    e.apply(Operation::AddPrimitive { context: root, primitive: drum, placement: glam::DAffine3::IDENTITY, material: None }).unwrap();
+    e.select(vec![drawn(&e)]);
+    e.set_tool(ToolKind::Paneling);
+    click(&mut e, DVec3::new(0.0, 0.0, 300.0));
+    let asked = e.preview().panels.expect("the cap asked of the kernel");
+    assert_eq!(asked.tasks.len(), 1);
+    while e.panel_job.is_some() {
+        e.poll();
+    }
+    assert_eq!(e.panel_known.len(), 1, "{}", e.status());
+    // Known: drawn, asked no more.
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(100.0, 0.0, 300.0)) });
+    assert!(e.panel_job.is_none());
+    e.input(ToolInput::Key { key: Key::Enter, mods: Modifiers::default() });
+    let g = e.document().generators().last().expect("a paneling").clone();
+    let part = e.document().part(g.outputs[0].part).unwrap();
+    let volume = part.shape().volume().unwrap();
+    let disc = std::f64::consts::PI * 300.0 * 300.0 * 18.0;
+    assert!((volume - disc).abs() < 1e-6 * disc, "{volume} against {disc}");
+}
+
 /// The top of a box panelled, its front too, then « Modifier le panneautage » opened from the
 /// top's panel: the editor with the generator open.
 fn open_paneling() -> Editor {

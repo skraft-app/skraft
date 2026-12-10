@@ -366,6 +366,8 @@ impl Editor {
                 if let Some(asked) = self.slab_asked.clone() {
                     self.slab_done(asked, result);
                 }
+            } else if let Some((_, tasks)) = self.panel_job.take_if(|(j, _)| *j == id) {
+                self.panel_done(tasks, result);
             } else if self.blend_job == Some(id) {
                 self.blend_job = None;
                 self.blend_done(result);

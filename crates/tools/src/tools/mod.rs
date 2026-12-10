@@ -315,6 +315,9 @@ pub struct Preview {
     /// The slabs « Trancher » keeps, drawn in their parts' stead: the editor has the kernel
     /// compute them (docs/decisions/0078-generators-parts-made-from-a-source.md).
     pub slab: Option<Vec<SlabPreview>>,
+    /// The panels « Panneauter » previews along an arc: the editor has the kernel make them
+    /// (docs/decisions/0079-paneling-exact-curved-edges.md), the tool draws them when known.
+    pub panels: Option<PanelsPreview>,
     /// Occurrences drawn though hidden, and occurrences not drawn, by path: a generator edited
     /// shows its source, not the parts it made (docs/decisions/0078-generators-parts-made-from-a-source.md).
     pub shows: Vec<EntityPath>,
@@ -391,6 +394,31 @@ pub struct SlabPreview {
     pub frame: DAffine3,
     pub lower: skraft_kernel::Bound,
     pub upper: skraft_kernel::Bound,
+}
+
+/// The panels the kernel makes for « Panneauter »'s preview: its source, how its faces are
+/// named, a task per panel (docs/decisions/0079-paneling-exact-curved-edges.md).
+#[derive(Clone, Debug)]
+pub struct PanelsPreview {
+    pub shape: std::sync::Arc<skraft_kernel::Solid>,
+    pub names: skraft_kernel::SlabNames,
+    pub tasks: Vec<skraft_kernel::paneling::PanelTask>,
+}
+
+impl PartialEq for PanelsPreview {
+    fn eq(&self, other: &Self) -> bool {
+        std::sync::Arc::ptr_eq(&self.shape, &other.shape) && self.names == other.names && self.tasks == other.tasks
+    }
+}
+
+/// A panel the kernel made for the preview: its task over its source, its mesh in its axes, its
+/// axes in the source's.
+#[derive(Clone, Debug)]
+pub struct KnownPanel {
+    pub shape: std::sync::Arc<skraft_kernel::Solid>,
+    pub task: skraft_kernel::paneling::PanelTask,
+    pub mesh: std::sync::Arc<skraft_kernel::Mesh>,
+    pub frame: DAffine3,
 }
 
 /// What the paint tool would paint, and with what (docs/render/look.md).
@@ -861,6 +889,8 @@ pub struct Cx<'a> {
     pub pilot_points: &'a [(DVec2, DVec3)],
     /// The generator « Trancher » edits (« Modifier le tranchage »), if it was started so.
     pub generator_edit: Option<&'a GeneratorEdit>,
+    /// The panels the kernel made for « Panneauter »'s preview ([`PanelsPreview`]).
+    pub panels: &'a [KnownPanel],
 }
 
 /// A generator open, edited by its kind's tool (docs/decisions/0078-generators-parts-made-from-a-source.md):

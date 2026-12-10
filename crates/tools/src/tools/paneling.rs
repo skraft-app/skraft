@@ -83,6 +83,9 @@ struct Source {
     /// Its edges, drawn as its wireframe: between faces of two of its faces (not a curved
     /// face's facets apart).
     edges: Vec<(DVec3, DVec3)>,
+    /// Its faces' names as the kernel reads them: its panels along an arc made there for the
+    /// preview (docs/decisions/0079-paneling-exact-curved-edges.md).
+    names: skraft_kernel::SlabNames,
 }
 
 /// The part the tool lines now: its path, where it lies, its shape, and the part whose faces
@@ -128,7 +131,8 @@ impl Source {
             .filter(|(_, fs)| fs.len() < 2 || fs.iter().any(|g| records[*g] != records[fs[0]]))
             .map(|((a, b), _)| (mesh.points[*a], mesh.points[*b]))
             .collect();
-        Some(Source { path, to_world, shape, mesh, tags, dots, normals, edges })
+        let names = skraft_model::slab_names(part, false);
+        Some(Source { path, to_world, shape, mesh, tags, dots, normals, edges, names })
     }
 
     fn ring(&self, f: usize) -> Vec<DVec3> {
@@ -780,18 +784,42 @@ impl PanelingTool {
         let draw = &mut cx.drawer(&mut p.drawing).with_frame(s.to_world);
         draw.pen(Pen::new(SOURCE_EDGE));
         draw.segments(s.edges.iter().copied());
-        // The panels, as they will be made.
-        draw.brush(Brush::new(PANEL_FILL));
+        // The panels, as they will be made: along an arc, as the kernel makes them, drawn once
+        // made (docs/decisions/0079-paneling-exact-curved-edges.md); the others at once.
+        let paneling = self.paneling();
+        let task = |panel: &Panel| Some(paneling.as_ref()?.task(s.name(panel.face)?, Vec::new()));
+        let mut tasks = Vec::new();
+        // Each panel's triangles and lines.
+        type Drawn = (Vec<DVec3>, Vec<(DVec3, DVec3)>);
+        let mut made: Vec<Drawn> = Vec::new();
         for panel in &self.made {
-            let tris: Vec<DVec3> = panel.triangles().into_iter().flatten().collect();
-            draw.fill_triangles(&tris);
+            if panel.cuts.is_empty() {
+                let tris: Vec<DVec3> = panel.triangles().into_iter().flatten().collect();
+                let lines = panel.faces.iter().flat_map(|(f, _)| (0..f.len()).map(|i| (f[i], f[(i + 1) % f.len()]))).collect();
+                made.push((tris, lines));
+                continue;
+            }
+            let Some(t) = task(panel) else { continue };
+            if let Some(k) = cx.panels.iter().find(|k| Arc::ptr_eq(&k.shape, &s.shape) && k.task == t) {
+                let m = &k.mesh;
+                let at = |p: &[f32; 3]| k.frame.transform_point3(m.origin + DVec3::new(p[0] as f64, p[1] as f64, p[2] as f64));
+                let tris = m.indices.iter().map(|&i| at(&m.positions[i as usize])).collect();
+                let lines = m.edges.iter().flat_map(|l| l.windows(2).map(|w| (at(&w[0]), at(&w[1]))).collect::<Vec<_>>()).collect();
+                made.push((tris, lines));
+            }
+            tasks.push(t);
+        }
+        if !tasks.is_empty() {
+            p.panels = Some(super::PanelsPreview { shape: s.shape.clone(), names: s.names.clone(), tasks });
+        }
+        draw.brush(Brush::new(PANEL_FILL));
+        for (tris, _) in &made {
+            draw.fill_triangles(tris);
         }
         // Their edges over them: the scene draws the tools' lines before their fills.
         draw.pen(Pen::new(PANEL_EDGE).over());
-        for panel in &self.made {
-            for (polygon, _) in &panel.faces {
-                draw.polygon(polygon);
-            }
+        for (_, lines) in &made {
+            draw.segments(lines.iter().copied());
         }
         // The face under the cursor, shaded; with the copy modifier, every face of its shape,
         // which a click takes with it (OCL).
