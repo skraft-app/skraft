@@ -21,8 +21,9 @@ use skraft_i18n::t;
 use solidcore_record::brep::Brep as Record;
 
 #[cfg(feature = "engine")]
-pub mod drawing;
+mod congruent;
 #[cfg(feature = "engine")]
+pub mod drawing;
 mod engine;
 mod export;
 mod imprint;
