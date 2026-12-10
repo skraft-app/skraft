@@ -863,6 +863,60 @@ fn a_round_s_edge_is_named_by_the_source_s_round() {
     }
 }
 
+/// Panels along arcs found equal only when they are: one laid on the other by the placement
+/// found, the same solid (its bounds there and its volume) — their polyhedra, loose along the
+/// arcs, may be equal while their arcs are not.
+#[cfg(feature = "engine")]
+#[test]
+fn panels_along_arcs_are_equal_only_with_their_arcs() {
+    use crate::profile::Corner;
+    let c = |x: f64, y: f64, fillet: f64, id: u32| Corner { p: glam::DVec2::new(x, y), bulge: 0.0, fillet, id };
+    let sources = [
+        vec![c(0.0, 0.0, 0.0, 1), c(600.0, 0.0, 0.0, 2), c(600.0, 400.0, 80.0, 3), c(0.0, 400.0, 0.0, 4)],
+        vec![c(0.0, 0.0, 80.0, 1), c(600.0, 0.0, 0.0, 2), c(600.0, 400.0, 80.0, 3), c(0.0, 400.0, 0.0, 4)],
+        vec![
+            c(0.0, 0.0, 0.0, 1),
+            c(600.0, 0.0, 0.0, 2),
+            c(600.0, 200.0, 0.0, 3),
+            c(300.0, 200.0, 50.0, 4),
+            c(300.0, 400.0, 0.0, 5),
+            c(0.0, 400.0, 0.0, 6),
+        ],
+    ];
+    let mut equal = 0;
+    for profile in &sources {
+        let source = crate::Solid::new_prism(DVec3::ZERO, profile, 300.0).expect("a prism");
+        let (mesh, _) = source.panel_mesh().unwrap();
+        let planar: Vec<usize> = (0..mesh.faces.len()).filter(|&f| !mesh.is_facet(f)).collect();
+        let mut caps_first = planar.clone();
+        caps_first.sort_by_key(|&f| super::mesh::loop_normal(&mesh.points, &mesh.faces[f]).z.abs() < 1e-6);
+        for (order, thickness) in [(&planar, -18.0), (&planar, 18.0), (&caps_first, -18.0), (&caps_first, 18.0)] {
+            let p = Paneling { faces: order.clone(), thickness, joint: Joint::Flat, joints: HashMap::new() };
+            let all = panels(&mesh, &p);
+            let curved: Vec<&Panel> = all.iter().filter(|q| !q.cuts.is_empty()).collect();
+            for a in &curved {
+                for b in &curved {
+                    if a.face == b.face {
+                        continue;
+                    }
+                    let Some(t) = a.congruent(b, true) else { continue };
+                    equal += 1;
+                    let (sa, sb) = (a.built().unwrap().solid, b.built().unwrap().solid);
+                    // Both in the source's space: b laid by t on a.
+                    let placed_b = sb.transformed(&(t * b.frame)).unwrap();
+                    let placed_a = sa.transformed(&a.frame).unwrap();
+                    let (la, ha) = placed_a.bounds().unwrap();
+                    let (lb, hb) = placed_b.bounds().unwrap();
+                    assert!(la.distance(lb) < 0.01 && ha.distance(hb) < 0.01, "{} onto {}: {la} {ha} against {lb} {hb}", b.face, a.face);
+                    let (va, vb) = (sa.volume().unwrap(), sb.volume().unwrap());
+                    assert!((va - vb).abs() < 1e-6 * va, "{} onto {}: {va} against {vb}", b.face, a.face);
+                }
+            }
+        }
+    }
+    assert!(equal > 0, "some equal");
+}
+
 /// A box's bottom and top, lined first, are equal: mirrored when a mirror may be used (OCL's
 /// « Pose en miroir », the placement nearest the identity), else turned half round; a side is
 /// not equal to them.

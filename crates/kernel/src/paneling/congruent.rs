@@ -10,7 +10,8 @@ use super::geom::{AREA_NIL, TOLERANCE};
 use super::{Panel, newell};
 
 /// A panel as an oriented solid: its corners and its faces' outer loops, turning about their
-/// outward normals.
+/// outward normals; then points of its arcs' edges, which must superpose too — its polyhedron
+/// is loose along them (docs/decisions/0079-paneling-exact-curved-edges.md).
 struct Shape {
     points: Vec<DVec3>,
     faces: Vec<Vec<u32>>,
@@ -19,7 +20,17 @@ struct Shape {
 impl Shape {
     fn of(panel: &Panel) -> Option<Shape> {
         let (poly, _) = panel.polyhedron().0.oriented().ok()?;
-        Some(Shape { faces: poly.faces.iter().map(|f| f.loops[0].clone()).collect(), points: poly.vertices })
+        let mut points = poly.vertices;
+        for c in &panel.cuts {
+            let u = (c.start - c.centre).normalize();
+            let v = c.axis.cross(u);
+            for h in [0.0, c.thickness] {
+                for a in [0.0, c.sweep / 2.0, c.sweep] {
+                    points.push(c.centre + (u * a.cos() + v * a.sin()) * c.radius_at(h) + c.axis * h);
+                }
+            }
+        }
+        Some(Shape { faces: poly.faces.iter().map(|f| f.loops[0].clone()).collect(), points })
     }
 
     fn mirrored(&self, m: &DAffine3) -> Shape {
