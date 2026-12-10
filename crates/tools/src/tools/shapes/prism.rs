@@ -767,7 +767,8 @@ impl PrismTool {
         if !profile::is_simple(&outline) {
             c.mids[k - 1] = None;
             self.state = State::Corners(c);
-            return vec![crate::tools::refuse(t!("tool.prism.say.crossed"))];
+            let why = if profile::is_folded(&outline) { t!("tool.prism.say.folded") } else { t!("tool.prism.say.crossed") };
+            return vec![crate::tools::refuse(why)];
         }
         self.state = State::Height { corners: c, f, profile: outline, end, h: 0.0 };
         self.cursor = None;

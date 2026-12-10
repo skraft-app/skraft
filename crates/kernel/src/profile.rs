@@ -451,6 +451,9 @@ pub fn is_simple(p: &[Corner]) -> bool {
     if n < 2 || signed_area2(p).abs() <= SAME * SAME {
         return false;
     }
+    if is_folded(p) {
+        return false;
+    }
     let s = sides(p);
     // The outline's size, for the tolerance of the crossings.
     let tol = SAME * (1.0 + bounds(p).map_or(0.0, |(lo, hi)| (hi - lo).max_element()));
@@ -468,13 +471,6 @@ pub fn is_simple(p: &[Corner]) -> bool {
             if i == 0 && j == n - 1 {
                 shared.push(x.a());
             }
-            for q in &shared {
-                // Folded back: leaving the corner the way it was come into.
-                let (into, out) = if *q == x.b() { (x.tangents().1, y.tangents().0) } else { (y.tangents().1, x.tangents().0) };
-                if into.dot(out) < -1.0 + 1e-9 {
-                    return false;
-                }
-            }
             let crossing = carriers_meet(x, y)
                 .into_iter()
                 .any(|q| x.holds(q, tol) && y.holds(q, tol) && shared.iter().all(|c| c.distance(q) > 1e3 * tol));
@@ -490,6 +486,15 @@ pub fn is_simple(p: &[Corner]) -> bool {
         }
     }
     true
+}
+
+/// Does `p` fold back at a corner — leave it the way it was come into, a corner of no angle
+/// (an arc tangent there to its neighbour, turning back along it)? Such an outline is not
+/// simple: the solid would end in an edge of no thickness.
+pub fn is_folded(p: &[Corner]) -> bool {
+    let s = sides(p);
+    let n = s.len();
+    (0..n).any(|k| s[(k + n - 1) % n].tangents().1.dot(s[k].tangents().0) < -1.0 + 1e-9)
 }
 
 /// Can the half profile `p` be turned about its Y axis (a revolution's, docs/tools/turned-bodies.md): a simple
@@ -1221,6 +1226,21 @@ mod tests {
         assert!(is_simple(&poly(&[(0.0, 0.0), (20.0, 0.0), (20.0, 5.0), (5.0, 5.0), (5.0, 20.0), (0.0, 20.0)])), "an L");
         assert!(!is_simple(&poly(&[(0.0, 0.0), (20.0, 0.0), (20.0, 10.0), (10.0, 0.0), (0.0, 10.0)])), "a corner on a side");
         assert!(!is_simple(&poly(&[(0.0, 0.0), (10.0, 0.0), (20.0, 0.0)])), "flat");
+    }
+
+    #[test]
+    fn folded_corners() {
+        // A 500 square, its bottom side hollowed to a half circle (sagitta 250): tangent to its
+        // neighbours at both ends, the outline turns back there.
+        let half = |h: f64| {
+            let mut p = poly(&[(0.0, 0.0), (500.0, 0.0), (500.0, 500.0), (0.0, 500.0)]);
+            p[0].bulge = bulge_through(v(0.0, 0.0), v(250.0, h), v(500.0, 0.0));
+            p
+        };
+        assert!(is_folded(&half(250.0)) && !is_simple(&half(250.0)), "a half circle");
+        assert!(!is_folded(&half(249.0)) && is_simple(&half(249.0)), "just short of it");
+        assert!(!is_folded(&half(260.0)) && !is_simple(&half(260.0)), "past it: crossing");
+        assert!(!is_folded(&poly(&[(0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0)])));
     }
 
     #[test]

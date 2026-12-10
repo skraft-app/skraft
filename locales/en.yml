@@ -1511,6 +1511,7 @@ tool:
       radius_too_small: "Radius too small for this side: at least %{min}"
       too_few: "At least three points are needed to close the outline"
       crossed: "The outline crosses itself: cannot close it"
+      folded: "The outline turns back on itself at a corner of no angle (an arc tangent to its neighbour): cannot close it"
       empty: "Empty prism: zero height"
       curved_face: "This face has edges neither straight nor arcs (ellipse, free curve): not supported"
       offset_crossed: "The offset would make the outline cross itself"
@@ -1753,6 +1754,7 @@ tool:
       fillet: "Fillet"
     say:
       crossed: "The outline would cross itself, or have no area: not applied"
+      folded: "A corner would have no angle, its arc tangent to the side next to it: not applied"
       no_fillet: "This corner cannot be rounded: its sides already run on there without an angle"
       radius_too_small: "Radius too small for this side: at least %{min}"
     kept: "Sides kept"

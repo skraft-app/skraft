@@ -90,6 +90,8 @@ Les points du profil s'accrochent à l'axe et à son origine, et aux points déj
 - « Le demi-profil traverse l'axe : impossible de le tourner ».
 - « Il faut au moins trois points pour fermer le contour ».
 - « Le contour se croise : impossible de le fermer » : deux côtés se coupent.
+- « Le contour revient sur lui-même en un coin sans angle (un arc tangent à son voisin) :
+  impossible de le fermer ».
 
 ## Voir aussi
 

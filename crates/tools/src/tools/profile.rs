@@ -527,7 +527,7 @@ impl ProfileTool {
             return vec![];
         };
         if !now.is_valid() {
-            return vec![super::refuse(t!("tool.profile.say.crossed"))];
+            return vec![super::refuse(if now.is_folded() { t!("tool.profile.say.folded") } else { t!("tool.profile.say.crossed") })];
         }
         self.done();
         vec![Command::Apply(Operation::SetProfile { target, body, profile: now, scope: cx.part_scope })]
