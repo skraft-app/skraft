@@ -78,7 +78,7 @@ impl TrimTool {
             .iter()
             .map(|p| {
                 let cuts = vec![Bound::At(self.plane.distance)];
-                (p.path.clone(), Slice { frame: p.to_world.inverse() * frame, cuts, dropped: dropped.clone() })
+                (p.path.clone(), Slice { frame: p.to_world.inverse() * frame, cuts, dropped: dropped.clone(), reuse: false })
             })
             .collect();
         let removed: Vec<EntityPath> = self.removed(&parts).into_iter().map(|p| p.path.clone()).collect();

@@ -22,7 +22,7 @@ fn board(h: &mut History) -> Id {
 
 /// The planes across the board's length.
 fn along_x(cuts: Vec<Bound>, dropped: Vec<u32>) -> Slice {
-    Slice { frame: frame_across(DVec3::ZERO, DVec3::X), cuts, dropped }
+    Slice { frame: frame_across(DVec3::ZERO, DVec3::X), cuts, dropped, reuse: false }
 }
 
 fn slice(h: &mut History, occurrence: Id, slice: Slice, scope: Scope) -> Result<Outcome> {
@@ -214,7 +214,7 @@ fn a_slab_cut_chains_its_generators() {
     let half = h.document().module(module).unwrap().occurrences()[0].clone();
     let half = (half.id, half.component);
     // The first half cut across its width, in itself: its slab now made in the cut's source.
-    let across = Slice { frame: frame_across(DVec3::ZERO, DVec3::Y), cuts: vec![Bound::At(50.0)], dropped: vec![1] };
+    let across = Slice { frame: frame_across(DVec3::ZERO, DVec3::Y), cuts: vec![Bound::At(50.0)], dropped: vec![1], reuse: false };
     h.apply(Operation::Generate {
         kept: Vec::new(),
         removed: Vec::new(),
@@ -315,7 +315,7 @@ fn generators_chain() {
     // The first half sliced again across its width: consumed, its generator makes it into the
     // second's source.
     let half = h.document().module(module).unwrap().occurrences()[0].id;
-    let across = Slice { frame: frame_across(DVec3::ZERO, DVec3::Y), cuts: vec![Bound::At(50.0)], dropped: vec![] };
+    let across = Slice { frame: frame_across(DVec3::ZERO, DVec3::Y), cuts: vec![Bound::At(50.0)], dropped: vec![], reuse: false };
     h.apply(Operation::Generate {
         kept: Vec::new(),
         removed: Vec::new(),
@@ -686,7 +686,7 @@ fn a_twin_turned_half_round_slices_alike() {
     let [a, b, _] = three_boards(&mut h, turn);
     // The same plane in the part, its normal the other way: the same slabs, the same side kept.
     let s = along_x(vec![Bound::At(300.0)], vec![1]);
-    let turned = Slice { frame: frame_across(DVec3::ZERO, -DVec3::X), cuts: vec![Bound::At(-300.0)], dropped: vec![0] };
+    let turned = Slice { frame: frame_across(DVec3::ZERO, -DVec3::X), cuts: vec![Bound::At(-300.0)], dropped: vec![0], reuse: false };
     generate(&mut h, &[(a, s), (b, turned)], &[], Scope::This);
     assert_eq!(part_at(&h, a), part_at(&h, b));
     assert_eq!(h.document().generators().len(), 1);
@@ -749,4 +749,168 @@ fn a_cut_erases_the_parts_it_leaves_wholly_from_their_module() {
         assert_eq!(held(copy), if scope == Scope::This { 2 } else { 1 }, "{scope:?}");
         assert!(Document::from_file(&d.to_file().unwrap()).is_ok());
     }
+}
+
+// « Réutiliser les pièces » (docs/tools/slice.md): equal slabs share a part.
+
+/// The planes across the board's length, equal slabs sharing a part.
+fn reused(cuts: Vec<Bound>) -> Slice {
+    Slice { reuse: true, ..along_x(cuts, vec![]) }
+}
+
+/// The slabs the module places, by where they start along X: the part each is, and its length.
+fn laid(h: &History, module: Id) -> Vec<(f64, Id, f64)> {
+    let d = h.document();
+    let mut out: Vec<(f64, Id, f64)> = d
+        .module(module)
+        .unwrap()
+        .occurrences()
+        .iter()
+        .map(|o| {
+            let (min, max) = d.part(o.component).unwrap().shape().bounds().unwrap();
+            let (a, b) = (o.transform.transform_point3(min), o.transform.transform_point3(max));
+            (a.x.min(b.x), o.component, (b.x - a.x).abs())
+        })
+        .collect();
+    out.sort_by(|a, b| a.0.total_cmp(&b.0));
+    out
+}
+
+fn parts(laid: &[(f64, Id, f64)]) -> usize {
+    let mut p: Vec<Id> = laid.iter().map(|l| l.1).collect();
+    p.sort_unstable();
+    p.dedup();
+    p.len()
+}
+
+fn quarters() -> Vec<Bound> {
+    [0.25, 0.5, 0.75].iter().map(|f| Bound::Extent { fraction: *f, offset: 0.0 }).collect()
+}
+
+fn near_all(laid: &[(f64, Id, f64)], starts: &[f64], lengths: &[f64]) -> bool {
+    laid.len() == starts.len() && laid.iter().zip(starts).zip(lengths).all(|((l, s), n)| (l.0 - s).abs() < 1e-6 && (l.2 - n).abs() < 1e-6)
+}
+
+#[test]
+fn equal_slabs_share_a_part() {
+    let mut h = History::new(Document::new());
+    let o = board(&mut h);
+    slice(&mut h, o, reused(quarters()), Scope::This).unwrap();
+    let (module, g) = sliced(&h, o);
+    let l = laid(&h, module);
+    assert_eq!(parts(&l), 1, "{l:?}");
+    assert!(near_all(&l, &[0.0, 250.0, 500.0, 750.0], &[250.0; 4]), "{l:?}");
+    // One part, each key its placement; the occurrences of the later ones say theirs.
+    assert!(g.outputs.iter().all(|x| x.part == g.outputs[0].part && x.def == g.outputs[0].def));
+    let d = h.document();
+    assert_eq!(d.module(module).unwrap().occurrences().iter().filter(|o| o.key.is_some()).count(), 3);
+    assert_eq!(d.components().filter(|c| matches!(c.kind, ComponentKind::Part(_))).count(), 1);
+    // Undone and done again: the same.
+    h.undo();
+    assert!(h.document().generators().is_empty());
+    h.redo();
+    assert_eq!(laid(&h, module), l);
+}
+
+#[test]
+fn only_equal_slabs_share() {
+    let mut h = History::new(Document::new());
+    let o = board(&mut h);
+    slice(&mut h, o, reused(vec![Bound::At(200.0), Bound::At(400.0), Bound::At(650.0)]), Scope::This).unwrap();
+    let l = laid(&h, sliced(&h, o).0);
+    assert_eq!(parts(&l), 3, "{l:?}");
+    assert_eq!(l[0].1, l[1].1);
+    assert!(near_all(&l, &[0.0, 200.0, 400.0, 650.0], &[200.0, 200.0, 250.0, 350.0]), "{l:?}");
+    // Without the option, a part each.
+    let o2 = board(&mut h);
+    slice(&mut h, o2, along_x(vec![Bound::At(500.0)], vec![]), Scope::This).unwrap();
+    assert_eq!(parts(&laid(&h, sliced(&h, o2).0)), 2);
+}
+
+#[test]
+fn a_shared_slab_no_longer_equal_gets_a_part_of_its_own() {
+    let mut h = History::new(Document::new());
+    let o = board(&mut h);
+    slice(&mut h, o, reused(vec![Bound::At(250.0), Bound::At(500.0), Bound::At(750.0)]), Scope::This).unwrap();
+    let module = sliced(&h, o).0;
+    assert_eq!(parts(&laid(&h, module)), 1);
+    lengthen(&mut h, o, 100.0);
+    let l = laid(&h, module);
+    assert_eq!(parts(&l), 2, "{l:?}");
+    assert!(near_all(&l, &[0.0, 250.0, 500.0, 750.0], &[250.0, 250.0, 250.0, 350.0]), "{l:?}");
+    // One step of undo: shared again.
+    h.undo();
+    assert_eq!(parts(&laid(&h, module)), 1);
+    h.redo();
+    assert_eq!(laid(&h, module), l);
+}
+
+#[test]
+fn shared_slabs_of_a_spreading_follow_their_source() {
+    let mut h = History::new(Document::new());
+    let o = board(&mut h);
+    slice(&mut h, o, reused(quarters()), Scope::This).unwrap();
+    let module = sliced(&h, o).0;
+    lengthen(&mut h, o, 200.0);
+    let l = laid(&h, module);
+    assert_eq!(parts(&l), 1, "{l:?}");
+    assert!(near_all(&l, &[0.0, 300.0, 600.0, 900.0], &[300.0; 4]), "{l:?}");
+}
+
+#[test]
+fn a_slab_added_to_a_slicing_shares_the_part_it_equals() {
+    let mut h = History::new(Document::new());
+    let o = board(&mut h);
+    slice(&mut h, o, reused(vec![Bound::At(250.0), Bound::At(500.0)]), Scope::This).unwrap();
+    let (module, g) = sliced(&h, o);
+    assert_eq!(parts(&laid(&h, module)), 2);
+    let kind = GeneratorKind::Slice(reused(vec![Bound::At(250.0), Bound::At(500.0), Bound::At(750.0)]));
+    h.apply(Operation::SetGenerator { generator: g.id, kind }).unwrap();
+    let l = laid(&h, module);
+    assert_eq!(l.len(), 4, "{l:?}");
+    // The new slab shares the part of the first, as the third, equal now, does.
+    assert_eq!(parts(&l), 1, "{l:?}");
+}
+
+#[test]
+fn a_slicing_changed_groups_the_slabs_there_already() {
+    let mut h = History::new(Document::new());
+    let o = board(&mut h);
+    slice(&mut h, o, reused(vec![Bound::At(300.0)]), Scope::This).unwrap();
+    let (module, g) = sliced(&h, o);
+    assert_eq!(parts(&laid(&h, module)), 2);
+    // In four: the two slabs there and the new ones, all equal, one part.
+    h.apply(Operation::SetGenerator { generator: g.id, kind: GeneratorKind::Slice(reused(quarters())) }).unwrap();
+    let l = laid(&h, module);
+    assert_eq!(l.len(), 4, "{l:?}");
+    assert_eq!(parts(&l), 1, "{l:?}");
+}
+
+#[test]
+fn a_slab_touched_keeps_its_part() {
+    let mut h = History::new(Document::new());
+    let o = board(&mut h);
+    slice(&mut h, o, reused(vec![Bound::At(300.0)]), Scope::This).unwrap();
+    let (module, g) = sliced(&h, o);
+    // The second slab given notes of its own: alike no more.
+    let second = g.outputs[1].part;
+    h.apply(Operation::SetComponentNotes { component: second, description: "Chant".into(), url: String::new() }).unwrap();
+    h.apply(Operation::SetGenerator { generator: g.id, kind: GeneratorKind::Slice(reused(quarters())) }).unwrap();
+    let l = laid(&h, module);
+    assert_eq!(parts(&l), 2, "{l:?}");
+    assert!(l.iter().any(|x| x.1 == second));
+}
+
+#[test]
+fn the_parts_left_are_numbered_again() {
+    let mut h = History::new(Document::new());
+    let o = board(&mut h);
+    let name = h.document().component(part_at(&h, o)).unwrap().name.clone();
+    let base = name_base(&name).to_owned();
+    slice(&mut h, o, reused(vec![Bound::At(200.0), Bound::At(400.0), Bound::At(650.0)]), Scope::This).unwrap();
+    let l = laid(&h, sliced(&h, o).0);
+    let d = h.document();
+    let names: Vec<String> = l.iter().map(|x| d.component(x.1).unwrap().name.clone()).collect();
+    // The part consumed gone: from #1, the shared part once.
+    assert_eq!(names, [format!("{base}#1"), format!("{base}#1"), format!("{base}#2"), format!("{base}#3")]);
 }

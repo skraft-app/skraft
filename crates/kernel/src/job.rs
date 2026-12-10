@@ -88,6 +88,10 @@ pub enum Task {
     Panel { solid: u32, names: crate::SlabNames, panel: Box<crate::paneling::PanelTask> },
     /// Do `inputs[source]`, placed by `placed`, and `inputs[receiver]` share material?
     Contact { source: u32, receiver: u32, placed: DAffine3 },
+    /// Which of `inputs[candidates]` is equal to `inputs[solid]` (« Réutiliser les pièces » of
+    /// « Trancher », docs/tools/slice.md), the first one, and the motion taking it onto it
+    /// ([`Solid::congruent_to`](crate::Solid::congruent_to)); an [`Output::Congruent`].
+    Congruent { solid: u32, candidates: Vec<u32> },
     /// A body node (docs/decisions/0042-body-nodes-operators.md): its `children` computed from
     /// their leaves in one session, then `op` applied to the edges its names match — or, with
     /// `picks` (points in the node's axes, the tool's), to the edges nearest them, named.
@@ -224,6 +228,9 @@ pub enum Output {
     },
     /// Whether two solids share material ([`Task::Contact`]).
     Contact(bool),
+    /// The first candidate equal to the solid, by its rank, and the motion taking it onto the
+    /// solid ([`Task::Congruent`]).
+    Congruent(Option<(u32, DAffine3)>),
     /// A STEP file read (boxed: far larger than the others).
     Step(Box<crate::StepImport>),
     /// A SketchUp file read (boxed: far larger than the others).

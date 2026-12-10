@@ -11,15 +11,21 @@
 //!
 //! Every plane is fixed in the parts' axes, but a distribution over one part: its shares of the
 //! part's extent follow the part (docs/decisions/0078).
+//!
+//! « Réutiliser les pièces » (on by default, OCL's « réutiliser la définition »): equal slabs
+//! share a part, never mirrored (docs/tools/slice.md).
 
 use glam::DVec3;
 use skraft_i18n::t;
 use skraft_kernel::Bound;
-use skraft_model::{Operation, Slice, frame_across};
+use skraft_model::{GeneratorKind, Operation, Slice, frame_across};
 
 use super::cut_plane::{CutPlane, Measure, Reference, Rest, Sliced, Stage, THINNEST, opened, rest_planes, rest_reference};
 use super::handle::count_step;
 use super::{Command, Cursor, Cx, Key, OptionValue, Preview, Steps, Tool, ToolInput, ToolKind, ToolOption, alt_key};
+
+/// The option sharing a part between equal slabs (saved, on when never set).
+const REUSE: &str = "reuse";
 use crate::vcb::{Repeat, Vcb, VcbKind, VcbValue};
 
 /// The pieces' boundaries (each `fraction` of the length plus `offset`, from the start) dividing
@@ -65,6 +71,8 @@ pub struct SliceTool {
     /// The planes spread (none: one plane at the cursor) and the spacings typed.
     number: u32,
     spacings: Vec<Option<f64>>,
+    /// « Réutiliser les pièces » switched in the generator open: pending at the next input.
+    pend: Option<bool>,
 }
 
 impl SliceTool {
@@ -111,6 +119,14 @@ impl SliceTool {
         Some(if a.abs() <= b.abs() { (a, r.normal, b - a) } else { (-b, -r.normal, b - a) })
     }
 
+    /// Do equal slabs share a part: the generator open's choice, else the saved one.
+    fn reuse(&self, cx: &Cx<'_>) -> bool {
+        match opened(cx) {
+            Some((_, s)) => s.reuse,
+            None => !matches!(cx.options.get(REUSE), Some(OptionValue::Toggle(false))),
+        }
+    }
+
     /// The operation slicing the parts the planes cross.
     fn operation(&self, cx: &Cx<'_>) -> Result<Option<Operation>, String> {
         let Some(r) = &self.plane.reference else { return Ok(None) };
@@ -121,6 +137,7 @@ impl SliceTool {
             return Ok(None);
         }
         let mut targets = Vec::new();
+        let reuse = self.reuse(cx);
         if self.distributing() {
             let (start, u, length) = self.spread_over(cx, r).ok_or_else(|| t!("tool.cut_plane.say.nothing"))?;
             let shares = shares(self.number + 1, &self.spacings);
@@ -132,13 +149,13 @@ impl SliceTool {
                 } else {
                     shares.iter().map(|(f, o)| Bound::At(start + f * length + o)).collect()
                 };
-                targets.push((p.path.clone(), Slice { frame: p.to_world.inverse() * frame, cuts, dropped: Vec::new() }));
+                targets.push((p.path.clone(), Slice { frame: p.to_world.inverse() * frame, cuts, dropped: Vec::new(), reuse }));
             }
         } else {
             let frame = frame_across(r.point, r.normal);
             for p in &crossed {
                 let cuts = vec![Bound::At(self.plane.distance)];
-                targets.push((p.path.clone(), Slice { frame: p.to_world.inverse() * frame, cuts, dropped: Vec::new() }));
+                targets.push((p.path.clone(), Slice { frame: p.to_world.inverse() * frame, cuts, dropped: Vec::new(), reuse }));
             }
         }
         Ok(CutPlane::generate(cx, &parts, targets, Vec::new()))
@@ -282,6 +299,15 @@ impl Tool for SliceTool {
     }
 
     fn input(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
+        // The option switched in the generator open (the bar's, which comes with no input of
+        // its own): pending first, as any change there.
+        if let Some(reuse) = self.pend.take()
+            && let Some((_, s)) = opened(cx)
+        {
+            let mut out = vec![Command::PendGenerator(GeneratorKind::Slice(Slice { reuse, ..s }))];
+            out.extend(self.input(input, cx));
+            return out;
+        }
         self.plane.picker.shift_released(cx);
         if self.plane.picking(cx) {
             let picker = self.plane.picker.clone();
@@ -421,10 +447,27 @@ impl Tool for SliceTool {
     fn options(&self, cx: &Cx<'_>) -> Vec<ToolOption> {
         let scope_tips =
             [t!("tool.slice.option.scope_tip", alt_key = alt_key()), t!("tool.slice.option.this_tip"), t!("tool.slice.option.all_tip")];
-        CutPlane::options(cx, scope_tips)
+        let mut options = CutPlane::options(cx, scope_tips);
+        options.push(ToolOption {
+            key: REUSE,
+            label: t!("tool.paneling.option.reuse"),
+            tip: t!("tool.slice.option.reuse_tip"),
+            value: OptionValue::Toggle(self.pend.unwrap_or_else(|| self.reuse(cx))),
+            choices: Vec::new(),
+            saved: cx.generator_edit.is_none(),
+            icon: Some("reuse_parts"),
+            swatch: None,
+        });
+        options
     }
 
     fn set_option(&mut self, key: &str, value: &OptionValue) {
+        if let (REUSE, OptionValue::Toggle(b)) = (key, value) {
+            if self.plane.editing {
+                self.pend = Some(*b);
+            }
+            return;
+        }
         // Another way to the reference: taken again.
         if let (super::cut_plane::REFERENCE, OptionValue::Choice(v)) = (key, value) {
             self.plane.by_points = v == "points";

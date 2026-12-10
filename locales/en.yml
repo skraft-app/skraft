@@ -1896,6 +1896,7 @@ tool:
       scope_tip: "What the slicing changes (%{alt_key}: toggle)"
       this_tip: "Only the copy sliced: the others keep the whole part"
       all_tip: "Every copy of the part is sliced"
+      reuse_tip: "One part for the slices of the same shape"
   trim:
     name: "Trim"
     hint:
