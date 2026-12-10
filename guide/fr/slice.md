@@ -31,10 +31,11 @@ Où : onglet « Construire », menu ▾ du groupe « Remodeler ». Pas de raccou
 
    ![Trois plans coupent la planche en quatre morceaux de 250](../images/fr/slice-05-four.png)
 
-![Les quatre morceaux, chacun une pièce](../images/fr/slice-06-sliced.png)
+![Les quatre morceaux, une même pièce posée quatre fois](../images/fr/slice-06-sliced.png)
 
-La planche est devenue un module "Tranchage#1" qui contient ses quatre morceaux, chacun une
-pièce de la « Liste des pièces ». Ce module est un module ordinaire : on peut le dégrouper,
+La planche est devenue un module "Tranchage#1" qui contient ses quatre morceaux. Égaux, ils
+sont une même pièce, "Pièce#1", posée quatre fois : elle compte pour quatre dans la « Liste
+des pièces » (l'option « Réutiliser les pièces », plus bas). Ce module est un module ordinaire : on peut le dégrouper,
 les morceaux restent liés à leur source. Chaque morceau garde un corps "Source#1", en pointillés quand
 on ouvre la pièce : c'est la part de la source qui lui revient. Un repère bleu, à droite de sa
 ligne dans le navigateur, le rappelle.
@@ -81,6 +82,8 @@ l'autre.
 8. **« Portée » : « Celui-ci »** : seul l'exemplaire tranché change ; les autres gardent la
    pièce entière.
 9. **« Portée » : « Tous les exemplaires »** : tous les exemplaires de la pièce sont tranchés.
+10. **« Réutiliser les pièces »** : les morceaux de forme identique sont des exemplaires d'une
+    même pièce. Activée de base.
 
 ## Les touches
 
@@ -115,6 +118,15 @@ Sur Mac, l'autre touche est Cmd ; ailleurs, Alt.
 - Les plans restent à leur place dans la pièce, à la distance tapée, sauf un partage en
   morceaux égaux d'une seule pièce (`/4`) : il suit la pièce quand elle s'allonge.
 - Un module se tranche comme ses pièces : chacune devient un tranchage.
+- Avec « Réutiliser les pièces », deux morceaux ne sont une même pièce que s'ils se superposent
+  en les déplaçant ou en les tournant, jamais par symétrie : un morceau et son reflet dans un
+  miroir sont deux pièces à fabriquer.
+- Les morceaux se regroupent quand on tranche et quand on modifie le tranchage : passer d'une
+  coupe à `/4` donne une seule pièce. Un morceau déjà retouché (un arrondi, un corps ajouté, un
+  revêtement, une autre matière, une description) garde sa propre pièce. Si la source change
+  et qu'un morceau ne ressemble plus aux autres, il prend sa propre pièce, et la garde.
+- Après le tranchage, les pièces sont renumérotées dans l'ordre ("Pièce#1", "Pièce#2"…) ; une
+  pièce qu'on a renommée garde son nom.
 - Des copies d'une même pièce tranchées au même endroit le restent : leurs morceaux sont les
   mêmes pièces. Une copie prise que le plan ne traverse pas garde sa forme.
 

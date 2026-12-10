@@ -57,7 +57,7 @@ each plane.
 
 ## What it makes
 
-`Operation::Generate`, one `Slice { frame, cuts, dropped }` per part crossed, in the part's
+`Operation::Generate`, one `Slice { frame, cuts, dropped, reuse }` per part crossed, in the part's
 axes: `frame` its planes' frame (`frame_across`, Z along their normal), `cuts` its planes as
 bounds along Z (`At`, or `Extent` for a spreading), `dropped` empty: every slab kept
 (« Rogner » drops one).
@@ -82,4 +82,21 @@ every slab, « Rogner » when it drops one. Esc steps back to the reference, the
 box or Enter applies the changes in one step ([In the editor](../model/generators.md#in-the-editor)).
 **« Éditer la source »** opens the source, its bodies edited as a composition's.
 
-Not yet: OCL's « réutiliser la définition », equal slabs of one part sharing one part.
+## Equal slabs
+
+**« Réutiliser les pièces »** (an option of the tool, on by default; OCL's « réutiliser la
+définition »): the slabs of one part equal to each other share **one part**, placed once for
+each — a board in `/4` gives one part four times in the parts list. Equal by a motion only,
+never mirrored (OCL's): a slab that is not its own mirror image is another part to make. The
+kernel compares them on their B-reps, curved faces included (`Solid::congruent_to`).
+
+- **When the slicing is made or changed** (« Modifier le tranchage »), the slabs there already
+  too: a cut changed to `/4` gives one part. Only parts **as made** share: a slab given a round,
+  a body, a covering, its own material, finish, properties or notes keeps its part.
+- **A change of the source** never groups them: a slab no longer equal to the others gets a part
+  of its own, and stays so.
+- **The parts left are numbered again**, in order, from the first number free for all
+  (« Plateau#1 », « Plateau#2 »…: OCL's), a part renamed otherwise keeping its name.
+
+Where the model keeps it: [Generators](../model/generators.md#recomputing),
+[0078](../decisions/0078-generators-parts-made-from-a-source.md) points 39 and 40.

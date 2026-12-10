@@ -19,7 +19,7 @@ next (OpenCutList's SmartBuild, SmartJoin):
 ```
 Document  { components, …, generators: Vec<Generator> }
 Generator { id, name, named, source: Arc<Part>, kind: GeneratorKind, outputs: Vec<GeneratorOutput> }
-  kind = Slice    { frame, cuts: Vec<Bound>, dropped: Vec<u32> }
+  kind = Slice    { frame, cuts: Vec<Bound>, dropped: Vec<u32>, reuse }
        | Paneling { faces: Vec<FaceTag>, thickness, outward, joint, joints, reuse, mirrored }
 GeneratorOutput { key: OutputKey, part, def, placement }
   key = Rank(u32) | Face(FaceTag)
@@ -41,14 +41,15 @@ Occurrence { …, key: Option<OutputKey> }
 - **Keys are stable**: Slice's are the ranks of its slabs in its cuts, not their positions — a
   slab `dropped` has no output (« Rogner », one side kept); Paneling's the names of the source's
   faces it lines.
-- **Several keys may share a part** (Paneling's equal panels): one part, one generated body
+- **Several keys may share a part** (equal panels, equal slabs): one part, one generated body
   definition, each key its `placement` — where the part's axes lie in the source's for it. An
   occurrence of a part made for several keys says the one it places (`Occurrence::key`; none:
   the part's first).
 - **Chained**: an output's `part` may be another generator's id — the part made was consumed by
   that generator and now lies in its source (a top sliced, a slat sliced again).
 
-`GeneratorKind` (`keys`, `check`, `module_name`, `solid`) is all a kind adds; the rest is shared.
+`GeneratorKind` (`keys`, `check`, `twin_key`, `module_name`) and its update
+(`update_slice`, `update_paneling`) are all a kind adds; the rest is shared.
 
 ## Making and changing them
 
@@ -100,7 +101,13 @@ each output's solid computed (`GeneratorKind::solid`) and given to its generated
 - **Slice's slab** is a kernel task (`Task::Slab`, `crates/kernel/src/slab.rs`): what of the
   source lies between two bounds along its frame's Z, each `Bound::Open`, `At(z)` or
   `Extent { fraction, offset }` — a share of the source's extent the kernel reads itself, so a
-  spreading over one part follows it when stretched.
+  spreading over one part follows it when stretched. The slabs are made in order
+  (`Document::update_slice`); with `reuse`, as Paneling's: when the slicing is made or changed, a
+  slab whose part is untouched and its own alone shares the part of an earlier one equal to it
+  (`Task::Congruent`, `Solid::congruent_to`, `crates/kernel/src/congruent.rs`: a proper motion
+  only), untouched and alike (`untouched`, `alike`), its part gone; a slab sharing a part,
+  no longer equal, gets one of its own (`split_part`); then the parts are numbered again
+  (`renumber`, OpenCutList's `_name_pieces`).
 - **The faces are named**: the slab is a named recipe, the source's faces keeping their names
   under `SLAB_SOURCE`, its two cuts the caps of a box under `SLAB_CUT`. The generated body keeps
   that face map (`kept_faces`), so a round, a chamfer or a draft over it finds its edges again

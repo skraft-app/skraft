@@ -1,5 +1,5 @@
 {
-  "summary": "A board sliced in four from its end, the slices following it (guide/fr/slice.md).",
+  "summary": "A board sliced in four from its end, the slices following it, one part shared by the four (guide/fr/slice.md).",
   "steps": [
     { "call": "view.camera", "params": { "perspective": true, "eye": [-1100, -1450, 1000], "target": [500, 100, 0] } },
     { "note": "A board: 1000 × 200, 20 thick.",
@@ -12,10 +12,11 @@
     { "call": "ui.key", "params": { "key": "Escape" }, "window": true },
     { "call": "tool.input", "params": { "inputs": [{ "tool": "slice" },
         { "option": { "key": "slice_reference", "value": { "choice": "face" } } },
-        { "option": { "key": "scope", "value": { "choice": "this" } } }] } },
+        { "option": { "key": "scope", "value": { "choice": "this" } } },
+        { "option": { "key": "reuse", "value": { "toggle": true } } }] } },
     { "shot": "slice-02-options", "around": "tool_card",
       "number": ["option:pick_scope:context", "option:pick_scope:parts", "option:slice_reference:face", "option:slice_reference:points",
-                 "option:axes:active", "option:axes:context", "option:axes:entity", "option:scope:this", "option:scope:all"] },
+                 "option:axes:active", "option:axes:context", "option:axes:entity", "option:scope:this", "option:scope:all", "option:reuse"] },
     { "note": "The board taken, then its end face hovered: the reference.",
       "call": "tool.input", "params": { "inputs": [{ "click": { "at": [500, 100, 20] } }, { "hover": { "at": [0, 100, 10] } }] } },
     { "shot": "slice-03-reference", "pointer": true },
