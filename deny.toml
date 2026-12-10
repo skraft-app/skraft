@@ -9,7 +9,7 @@
 [graph]
 all-features = true
 
-# `cargo deny check advisories`: run by hand, not in CI.
+# `cargo deny check advisories` (CI: .github/workflows/advisories.yml, weekly too).
 [advisories]
 ignore = [
   # ttf-parser and rustybuzz, unmaintained, come only through krilla (the drawings' PDF),

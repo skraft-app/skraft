@@ -139,7 +139,7 @@ The cutting solvers, `skraft-packing`, are a repository of their own
   changed catalog rebuild it.
 - Licences: GPL-3.0-or-later; the binaries linking skpwright (GPL-3.0-only, the SketchUp
   reader: the app, the kernel worker) are distributed under GPLv3. `deny.toml` lists the licences a dependency may have (checked by
-  `cargo deny` in CI), `scripts/third-party-licenses.sh` writes the notices shipped with the
+  `cargo deny` in CI, with the RustSec advisories, weekly too), `scripts/third-party-licenses.sh` writes the notices shipped with the
   installers.
 - Checks: a pull request runs `.github/workflows/checks.yml` on Linux (rustfmt, Clippy with its
   warnings denied, the tests). The workflows' actions are pinned by commit; Dependabot
