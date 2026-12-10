@@ -33,7 +33,8 @@ Où : onglet « Construire », menu ▾ du groupe « Remodeler ». Pas de raccou
 ![Les quatre morceaux, chacun une pièce](../images/fr/slice-06-sliced.png)
 
 La planche est devenue un module "Tranchage#1" qui contient ses quatre morceaux, chacun une
-pièce de la « Liste des pièces ». Chaque morceau garde un corps "Source#1", en pointillés quand
+pièce de la « Liste des pièces ». Ce module est un module ordinaire : on peut le dégrouper,
+les morceaux restent liés à leur source. Chaque morceau garde un corps "Source#1", en pointillés quand
 on ouvre la pièce : c'est la part de la source qui lui revient. Un repère bleu, à droite de sa
 ligne dans le navigateur, le rappelle.
 
@@ -73,7 +74,9 @@ l'autre.
    profondeur.
 3. **« Mode » : « Trancher »** : tous les morceaux sont gardés.
 4. **« Mode » : « Couper »** : un seul côté du plan est gardé ; après le plan, un clic choisit
-   le côté.
+   le côté. La pièce reste la même, raccourcie, sans module autour ; sa coupe reste modifiable
+   de la même façon. Les pièces prises entièrement de l'autre côté du plan disparaissent, même
+   dans un module.
 5. **« Référence » : « Face »** : les plans sont parallèles à une face cliquée.
 6. **« Référence » : « 3 points »** : les plans sont parallèles au plan passant par trois points
    cliqués. Le tracé apparaît dès le premier point, puis le triangle ; le troisième point valide
@@ -120,6 +123,8 @@ Sur Mac, l'autre touche est Cmd ; ailleurs, Alt.
 - Les plans restent à leur place dans la pièce, à la distance tapée, sauf un partage en
   morceaux égaux d'une seule pièce (`/4`) : il suit la pièce quand elle s'allonge.
 - Un module se tranche comme ses pièces : chacune devient un tranchage.
+- Des copies d'une même pièce tranchées au même endroit le restent : leurs morceaux sont les
+  mêmes pièces. Une copie prise que le plan ne traverse pas garde sa forme.
 
 ## Voir aussi
 

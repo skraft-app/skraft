@@ -7,8 +7,9 @@ code: [crates/tools/src/tools/slice.rs, crates/kernel/src/slab.rs, crates/model/
 
 « Trancher » (the ribbon's « Remodeler » group, after « Réorienter ») cuts parts by parallel
 planes: every slab kept as a part (« Trancher » mode), or one side only (« Couper »). What it
-makes is a **generator** ([Generators](../model/generators.md)): each part cut becomes a module
-« Tranchage#n » holding the slabs, which follow their source and their planes. The interaction
+makes is a **generator** ([Generators](../model/generators.md)): each part sliced becomes a
+module « Tranchage#n » holding the slabs, each part cut stays itself, shortened; both follow
+their source and their planes. The interaction
 is OpenCutList's `SmartReshapeSliceActionHandler`'s, its states, picking, previews and keys
 (a ported tool copies its interaction); what OCL does not have is the history.
 
@@ -32,8 +33,10 @@ validate them by three points —; the plane; then, cutting, the side kept.
   each end, its length written on it, centred on the plane drawn. A click slices, or, cutting,
   goes on to the side. Shift, cutting, takes the last distance again.
 - **The side** (« Couper »): always one, the side of the plane the cursor is on, shown by an
-  arrow from the plane; the part kept drawn as the kernel computes it, the rest hidden. A click
-  cuts.
+  arrow from the plane; the part kept drawn as the kernel computes it, the rest hidden. The
+  parts taken wholly on the side left, at any depth, are hidden too and erased with the cut
+  (`removed`, OCL's `_get_removed_part_defs`): out of the module holding them — this occurrence
+  of it, its modules made their own first, or all of them, by « Portée ». A click cuts.
 
 ## Spreading the planes
 
@@ -54,8 +57,12 @@ each plane.
 `Operation::Generate`, one `Slice { frame, cuts, dropped }` per part crossed, in the part's
 axes: `frame` its planes' frame (`frame_across`, Z along their normal), `cuts` its planes as
 bounds along Z (`At`, or `Extent` for a spreading), `dropped` the slabs not kept (cutting: the
-other side). **« Portée »** (the other modifier switches it, OCL's « make unique »): this
-occurrence only, the others keeping the whole part, or all of them. The slabs are kernel tasks
+other side). Cutting keeps one slab: the part makes it itself, no module, the part count
+unchanged ([Making and changing them](../model/generators.md#making-and-changing-them)).
+**« Portée »** (the other modifier switches it, OCL's « make unique »): this occurrence only,
+the others keeping the whole part (a part placed elsewhere too copied first), or all of them.
+Occurrences of one part sliced alike are **twins**: one generator for them, as OCL's twin
+groups; the parts taken that no plane crosses keep their shape ([Twins](../model/twins.md)). The slabs are kernel tasks
 ([Recomputing](../model/generators.md#recomputing)); those the preview computed are taken as
 they are.
 
@@ -72,4 +79,4 @@ source or the arrows). Esc steps back to the reference, then leaves it; a click 
 box or Enter applies the changes in one step ([In the editor](../model/generators.md#in-the-editor)).
 **« Éditer la source »** opens the source, its bodies edited as a composition's.
 
-Not yet: twins sharing their definitions (OCL's « réutiliser la définition »).
+Not yet: OCL's « réutiliser la définition », equal slabs of one part sharing one part.

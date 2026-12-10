@@ -85,6 +85,10 @@ pub struct Document {
     /// The sheets of its drawing (docs/ui/drawing.md): shared by the history's snapshots.
     #[serde(default, skip_serializing_if = "crate::drawing::Drawing::is_empty")]
     pub(crate) drawing: Arc<crate::drawing::Drawing>,
+    /// The generators (docs/model/generators.md): the parts they made carry them together, no
+    /// module holds them — one lives while one of its parts does.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) generators: Vec<crate::Generator>,
     /// While an operation runs in a composition a node computes (the composition itself or one
     /// under it), the part standing for that composition: its shape is not computed, the node computes
     /// the composition from its children afterwards (docs/model/bodies.md#body-nodes).
@@ -131,6 +135,7 @@ impl Document {
             prop_defs: BTreeMap::new(),
             assets: BTreeMap::new(),
             drawing: Arc::default(),
+            generators: Vec::new(),
             deferred: None,
         }
     }

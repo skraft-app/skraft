@@ -20,7 +20,8 @@ Document
 ├─ next_id
 ├─ settings   : display style and units, saved with the model
 ├─ materials  : Catalog — materials, coverings, finishes: Id → Material { name, color, props, spec } (spec: by family then type)
-└─ prop_defs  : key → PropDef — the properties' definitions (Properties)
+├─ prop_defs  : key → PropDef — the properties' definitions (Properties)
+└─ generators : Vec<Generator> — parts made from a source, carried by them (Generators)
 
 Component { id, name, named, kind, guides, behavior, props, source, description, url }
   guides   : construction lines and circles in the component's axes (Tape measure and guides)
@@ -29,8 +30,8 @@ Component { id, name, named, kind, guides, behavior, props, source, description,
   description, url : what it is and where it comes from, optional (A part's box)
   kind     = Part     { defs, bodies, shape, failed, material, finish, coverings, faces }
                                                                     — a part (Bodies)
-           | Module { occurrences: Vec<Occurrence>, links: Vec<Link>, generators: Vec<Generator> }
-                                                                    — a module (Links, Generators)
+           | Module { occurrences: Vec<Occurrence>, links: Vec<Link> }
+                                                                    — a module (Links)
 Occurrence { id, name, component: Id, transform: T, hidden, props }  — an occurrence
 ```
 

@@ -46,7 +46,7 @@ decision replaced. What is not built yet is not described here.
 
 ## Map
 
-**Model** — [Data model](model/data-model.md) · [Bodies](model/bodies.md) · [Generators](model/generators.md) ·
+**Model** — [Data model](model/data-model.md) · [Bodies](model/bodies.md) · [Generators](model/generators.md) · [Twins](model/twins.md) ·
 [Opening a part](model/opening-a-part.md) · [Properties](model/properties.md) · [The kernel](model/kernel.md) ·
 [Undo / redo](model/undo.md) · [Cutting solvers](model/packing.md)
 

@@ -373,9 +373,8 @@ pub struct LeftOut {
 #[derive(Clone, Debug, PartialEq)]
 pub struct SlabPreview {
     pub path: EntityPath,
-    /// The generator whose source is cut, by its module and id (a generator open), else the
-    /// part `path` places.
-    pub source: Option<(Id, Id)>,
+    /// The generator whose source is cut (a generator open), else the part `path` places.
+    pub source: Option<Id>,
     pub world: DAffine3,
     pub frame: DAffine3,
     pub lower: skraft_kernel::Bound,
@@ -843,11 +842,10 @@ pub struct Cx<'a> {
 }
 
 /// A generator open, edited by its kind's tool (docs/decisions/0078-generators-parts-made-from-a-source.md):
-/// the module holding it, its id, its source's occurrence path and axes to world, what it makes
-/// pending — applied once it is left validated.
+/// its id, its source's occurrence path and axes to world, what it makes pending — applied once
+/// it is left validated.
 #[derive(Clone, Debug, PartialEq)]
 pub struct GeneratorEdit {
-    pub module: Id,
     pub generator: Id,
     pub source: EntityPath,
     pub source_world: DAffine3,

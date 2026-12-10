@@ -48,7 +48,7 @@ impl Editor {
         // A generated body: its generator, or its source.
         if def.source == skraft_model::BodySource::Generated {
             let doc = self.document();
-            let Some((_, g)) = doc.generators().find(|(_, g)| g.outputs.iter().any(|o| o.def == def.id)) else { return };
+            let Some(g) = doc.generator_of_def(def.id) else { return };
             let (tool, edit) = (crate::tools::generator_tool(&g.kind), crate::tools::generator_edit_label(&g.kind));
             let (def, auto) = (g.name.clone(), !g.named);
             self.node_menu = Some(NodeMenu { node, at, tool, edit, own: String::new(), def, auto, generated: true });
@@ -89,15 +89,10 @@ impl Editor {
         let doc = self.document();
         let Ok(here) = doc.context_of(&self.context) else { return };
         let Some(o) = doc.module(here).ok().and_then(|m| m.occurrence(id)) else { return };
-        let Some((module, g)) =
-            doc.generators().find(|(_, g)| g.outputs.iter().any(|x| x.part == o.component)).map(|(m, g)| (m, g.clone()))
-        else {
-            return;
-        };
+        let Some(g) = doc.generator_of(o.component).map(|(g, _)| g.clone()) else { return };
         let Ok(to_here) = doc.transform_of(&self.context) else { return };
         // Its source drawn in the stead of the part made clicked, where that part is.
         let edit = crate::tools::GeneratorEdit {
-            module,
             generator: g.id,
             source: skraft_model::EntityPath::new(self.context.clone(), id),
             source_world: to_here * o.transform,
@@ -122,8 +117,7 @@ impl Editor {
     /// on, its source hidden again, the parts it made shown.
     pub fn leave_generator(&mut self, apply: bool) {
         let Some(e) = self.generator_edit.clone() else { return };
-        let now =
-            self.document().module(e.module).ok().and_then(|m| m.generators().iter().find(|g| g.id == e.generator)).map(|g| g.kind.clone());
+        let now = self.document().generator(e.generator).map(|g| g.kind.clone());
         let changed = apply && now.as_ref() != Some(&e.kind);
         // What its tool shows it will make (its source in the stead of the part made, the parts it
         // made hidden, what it previews of the new ones): held while the kernel makes them, the
@@ -131,11 +125,7 @@ impl Editor {
         let shown = changed.then(|| self.tool.preview(&self.cx()).outcome());
         self.generator_edit = None;
         if changed {
-            self.run(crate::tools::Command::Apply(skraft_model::Operation::SetGenerator {
-                module: e.module,
-                generator: e.generator,
-                kind: e.kind.clone(),
-            }));
+            self.run(crate::tools::Command::Apply(skraft_model::Operation::SetGenerator { generator: e.generator, kind: e.kind.clone() }));
             if let (Some(shown), Some(job)) = (shown, self.pending.as_ref().map(|p| p.job)) {
                 self.held = Some((job, shown));
                 self.held_generator = Some((job, e));

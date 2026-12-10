@@ -16,12 +16,16 @@ texts. Why, and what it must carry next (OpenCutList's « Panneauter », SmartBu
 ## The model
 
 ```
-Module    { occurrences, links, generators: Vec<Generator> }
+Document  { components, …, generators: Vec<Generator> }
 Generator { id, name, named, source: Arc<Part>, kind: GeneratorKind, outputs: Vec<GeneratorOutput> }
   kind = Slice { frame, cuts: Vec<Bound>, dropped: Vec<u32> }
 GeneratorOutput { key, part, def }
 ```
 
+- **The parts made carry it together**: no module holds a generator; it lies in the document,
+  lives while one of the parts it made does, and goes with the last (`settle_generated`, an
+  output chained to a generator gone going too). The module its gesture made is a plain one,
+  ungrouped or made unique without touching it.
 - **The source is the generator's own**: the content of the part it was made from — its body
   definitions and bodies, the whole tree with its machinings and nodes —, no part of the model.
   It is in no parts list, cutting diagram or export, has no occurrence to hide or purge: it lives
@@ -40,20 +44,29 @@ GeneratorOutput { key, part, def }
 ## Making and changing them
 
 - **`Operation::Generate { targets: Vec<(EntityPath, GeneratorKind)>, scope }`** makes a
-  generator on each part a path leads to. The part is **consumed**: its content becomes the
+  generator on each part a path leads to — one for the occurrences of a part made alike, its
+  twins ([Twins](twins.md)), the parts taken but not changed (`kept`) keeping their shape. The part is **consumed**: its content becomes the
   source, and a module **named after the kind**, automatic and numbered (« Tranchage#1 »), takes
   its place — that occurrence (`Scope::This`) or all of them (`Scope::All`) —, holding the parts
   made, numbered after the source (« Plateau#1 », « Plateau#2 », automatic when its name is).
   The part goes when no occurrence is left. The parts made take its material, finish and
   properties.
-- **`Operation::SetGenerator { module, generator, kind }`** changes one, of its own kind: an
-  output whose key stays keeps its part (its machinings, rounds, name), a new key makes a part
-  placed as the others are, a key gone takes its part out.
+- **A generator making one part makes it in the part itself** (`generate_in_place`; Slice's
+  « Couper »): no module, nothing replaced; the part keeps its id, name, occurrences, material
+  and finish, its content becoming the source, its root the generated body. With `Scope::This`
+  a part placed elsewhere too is copied for that occurrence first (`separate`).
+- **`Operation::SetGenerator { generator, kind }`** changes one, of its own kind: an
+  output whose key stays keeps its part (its machinings, rounds, name) — and a generator
+  making one part before and after keeps it whatever its key (« Couper », the other side
+  kept) —, a new key makes a part
+  placed beside the first part made, at each of its occurrences (`placements_of`, OpenCutList
+  laying its pieces beside the part), a key gone takes its part out of the modules placing it.
 - **`Operation::Detach`** (« Détacher », the part made's right-click menu): the generated body
   becomes a plain body, its link gone — OpenCutList's one-shot result.
-- **A module made unique** copies its generators (`copy_generators`: fresh ids, the parts made
-  copied, its occurrences pointed at them); a file read checks them (outputs made or chained,
-  the source sound, keys within the kind: `FileError::BadGenerator`).
+- **A module made unique** places the same parts made: they share their generator. Parts made
+  pasted keep their shape, not their generator. A file read checks the generators (an output
+  at least, each made or chained, the source sound, keys within the kind, ids apart from the
+  components': `FileError::BadGenerator`).
 
 ## Recomputing
 
@@ -133,6 +146,6 @@ profile, rounds), the selection kept on the source's bodies.
   ([The navigator](../ui/interface.md#navigator)); its tip names the source when the user named
   it (« Tranche de « Plateau » : elle suit sa source… »), else not.
 
-Not yet: new keys told rather than made when a source changes; twins sharing a part; what
+Not yet: new keys told rather than made when a source changes; what
 becomes of the links imprinting the part consumed or imprinted in it; whether the parts made
 keep following the source's material.

@@ -26,14 +26,24 @@ fn along_x(cuts: Vec<Bound>, dropped: Vec<u32>) -> Slice {
 }
 
 fn slice(h: &mut History, occurrence: Id, slice: Slice, scope: Scope) -> Result<Outcome> {
-    h.apply(Operation::Generate { targets: vec![(EntityPath::root(occurrence), GeneratorKind::Slice(slice))], scope })
+    h.apply(Operation::Generate {
+        kept: Vec::new(),
+        removed: Vec::new(),
+        targets: vec![(EntityPath::root(occurrence), GeneratorKind::Slice(slice))],
+        scope,
+    })
 }
 
-/// The module the occurrence `occurrence` of the model now places, and its generator.
+/// The module the occurrence `occurrence` of the model now places, and the generator of the
+/// parts it holds.
 fn sliced(h: &History, occurrence: Id) -> (Id, Generator) {
     let d = h.document();
     let module = d.resolve(&EntityPath::root(occurrence)).unwrap().component;
-    (module, d.module(module).unwrap().generators()[0].clone())
+    // Not one chained into it (a part made cut in itself).
+    let chained = |g: &Generator| d.generators().iter().any(|x| x.outputs.iter().any(|o| o.part == g.id));
+    let made = d.module(module).unwrap().occurrences().iter().filter_map(|o| d.generator_of(o.component)).map(|(g, _)| g);
+    let g = made.clone().find(|g| !chained(g)).or(made.clone().next()).unwrap();
+    (module, g.clone())
 }
 
 fn volume(h: &History, part: Id) -> f64 {
@@ -147,16 +157,78 @@ fn shares_of_the_extent_follow_the_source() {
 }
 
 #[test]
-fn a_cut_keeps_the_slabs_not_dropped() {
+fn a_cut_is_made_in_the_part_itself() {
     let mut h = History::new(Document::new());
     let o = board(&mut h);
+    let root = h.document().root();
+    let part = h.document().resolve(&EntityPath::root(o)).unwrap().component;
+    let name = h.document().component(part).unwrap().name.clone();
     slice(&mut h, o, along_x(vec![Bound::At(250.0)], vec![1]), Scope::This).unwrap();
-    let g = sliced(&h, o).1;
+    // No module: the part, its id and its name kept, makes itself from its source.
+    let d = h.document();
+    assert_eq!(d.resolve(&EntityPath::root(o)).unwrap().component, part);
+    assert_eq!(d.component(part).unwrap().name, name);
+    assert_eq!(d.module(root).unwrap().occurrences().len(), 1);
+    let g = d.generator_of(part).unwrap().0.clone();
     assert_eq!(g.outputs.len(), 1);
     assert!(close(lengths(&h, &g)[0], 250.0));
+    assert!(Document::from_file(&d.to_file().unwrap()).is_ok());
+    // The other side kept: still that part.
+    h.apply(Operation::SetGenerator { generator: g.id, kind: GeneratorKind::Slice(along_x(vec![Bound::At(250.0)], vec![0])) }).unwrap();
+    let g = h.document().generator_of(part).unwrap().0.clone();
+    assert_eq!(g.outputs[0].part, part);
+    assert!(close(lengths(&h, &g)[0], 750.0));
     let other = board(&mut h);
     refused(slice(&mut h, other, along_x(vec![Bound::At(250.0)], vec![0, 1]), Scope::This), Refusal::BadGenerator);
     refused(slice(&mut h, other, along_x(vec![], vec![]), Scope::This), Refusal::BadGenerator);
+}
+
+#[test]
+fn a_cut_of_one_occurrence_leaves_the_others_whole() {
+    let mut h = History::new(Document::new());
+    let a = board(&mut h);
+    let root = h.document().root();
+    let b = h
+        .apply(Operation::Duplicate { context: root, entities: vec![a], transform: DAffine3::from_translation(DVec3::Y * 500.0) })
+        .unwrap()
+        .created[0];
+    let part = |h: &History, o: Id| h.document().resolve(&EntityPath::root(o)).unwrap().component;
+    let whole = part(&h, a);
+    slice(&mut h, a, along_x(vec![Bound::At(250.0)], vec![1]), Scope::This).unwrap();
+    assert_ne!(part(&h, a), whole, "a part of its own");
+    assert_eq!(part(&h, b), whole);
+    assert!(h.document().generator_of(whole).is_none());
+    assert!(close(volume(&h, part(&h, a)) / SECTION, 250.0));
+    // Every occurrence: the part cut where it is, both showing it.
+    slice(&mut h, b, along_x(vec![Bound::At(400.0)], vec![1]), Scope::All).unwrap();
+    assert_eq!(part(&h, b), whole);
+    assert!(close(volume(&h, whole) / SECTION, 400.0));
+}
+
+#[test]
+fn a_slab_cut_chains_its_generators() {
+    let mut h = History::new(Document::new());
+    let o = board(&mut h);
+    slice(&mut h, o, along_x(vec![Bound::Extent { fraction: 0.5, offset: 0.0 }], vec![]), Scope::This).unwrap();
+    let (module, first) = sliced(&h, o);
+    let half = h.document().module(module).unwrap().occurrences()[0].clone();
+    let half = (half.id, half.component);
+    // The first half cut across its width, in itself: its slab now made in the cut's source.
+    let across = Slice { frame: frame_across(DVec3::ZERO, DVec3::Y), cuts: vec![Bound::At(50.0)], dropped: vec![1] };
+    h.apply(Operation::Generate {
+        kept: Vec::new(),
+        removed: Vec::new(),
+        targets: vec![(EntityPath::new(vec![o], half.0), GeneratorKind::Slice(across))],
+        scope: Scope::This,
+    })
+    .unwrap();
+    let cut = h.document().generator_of(half.1).unwrap().0.clone();
+    assert_ne!(cut.id, first.id);
+    assert_eq!(h.document().generator(first.id).unwrap().outputs[0].part, cut.id);
+    assert!(close(volume(&h, half.1) / 20.0, 500.0 * 50.0));
+    // The board made longer: its half, then the strip cut from it, follow.
+    lengthen(&mut h, o, 400.0);
+    assert!(close(volume(&h, half.1) / 20.0, 700.0 * 50.0));
 }
 
 #[test]
@@ -244,9 +316,14 @@ fn generators_chain() {
     // second's source.
     let half = h.document().module(module).unwrap().occurrences()[0].id;
     let across = Slice { frame: frame_across(DVec3::ZERO, DVec3::Y), cuts: vec![Bound::At(50.0)], dropped: vec![] };
-    h.apply(Operation::Generate { targets: vec![(EntityPath::new(vec![o], half), GeneratorKind::Slice(across))], scope: Scope::This })
-        .unwrap();
-    let inner = h.document().generators().find(|(_, x)| x.id != g.id).unwrap().1.clone();
+    h.apply(Operation::Generate {
+        kept: Vec::new(),
+        removed: Vec::new(),
+        targets: vec![(EntityPath::new(vec![o], half), GeneratorKind::Slice(across))],
+        scope: Scope::This,
+    })
+    .unwrap();
+    let inner = h.document().generators().iter().find(|x| x.id != g.id).unwrap().clone();
     assert_eq!(sliced(&h, o).1.outputs[0].part, inner.id);
     let area = |h: &History, part: Id| volume(h, part) / 20.0;
     assert!(close(area(&h, inner.outputs[0].part), 500.0 * 50.0));
@@ -262,7 +339,7 @@ fn a_file_keeps_its_generators() {
     let o = board(&mut h);
     slice(&mut h, o, along_x(vec![Bound::Extent { fraction: 0.5, offset: 0.0 }], vec![]), Scope::This).unwrap();
     let d = Document::from_file(&h.document().to_file().unwrap()).unwrap();
-    assert_eq!(d.generators().count(), 1);
+    assert_eq!(d.generators().len(), 1);
     let mut h = History::new(d);
     lengthen(&mut h, o, 400.0);
     let halves = lengths(&h, &sliced(&h, o).1);
@@ -305,21 +382,52 @@ fn a_stretch_reaching_parts_made_stretches_their_source() {
 }
 
 #[test]
-fn a_part_whose_generator_is_gone_is_a_part_of_its_own() {
+fn ungrouping_the_module_keeps_the_generator() {
     let mut h = History::new(Document::new());
     let o = board(&mut h);
     slice(&mut h, o, along_x(vec![Bound::At(300.0)], vec![]), Scope::This).unwrap();
     let (module, g) = sliced(&h, o);
-    // The module ungrouped, it is unused, its generator still there: then purged, its slabs
-    // keep their shape as their own.
+    // The module ungrouped then purged: the parts made carry their generator, at the root now.
     let root = h.document().root();
     h.apply(Operation::Ungroup { context: root, occurrence: o }).unwrap();
-    assert!(h.document().generator_of(g.outputs[0].part).is_some());
     h.apply(Operation::PurgeUnused).unwrap();
     let d = h.document();
-    assert!(d.module(module).is_err() && d.generators().next().is_none());
-    let p = d.part(g.outputs[0].part).unwrap();
-    assert!(p.defs.iter().all(|d| d.source == BodySource::Local));
+    assert!(d.module(module).is_err());
+    assert_eq!(d.generator(g.id).map(|x| x.outputs.len()), Some(2));
+    assert!(Document::from_file(&d.to_file().unwrap()).is_ok());
+    // Changed, its new part lies beside the first one, where it is.
+    let first = d.module(root).unwrap().occurrences().iter().find(|x| x.component == g.outputs[0].part).unwrap().transform;
+    let created = h
+        .apply(Operation::SetGenerator {
+            generator: g.id,
+            kind: GeneratorKind::Slice(along_x(vec![Bound::At(300.0), Bound::At(600.0)], vec![])),
+        })
+        .unwrap()
+        .created;
+    let d = h.document();
+    assert_eq!(created.len(), 1);
+    let new = d.module(root).unwrap().occurrence(created[0]).unwrap();
+    assert_eq!(new.transform, first);
+    assert!(close(volume(&h, new.component) / SECTION, 400.0));
+}
+
+#[test]
+fn a_generator_goes_with_its_last_part() {
+    let mut h = History::new(Document::new());
+    let o = board(&mut h);
+    slice(&mut h, o, along_x(vec![Bound::At(300.0)], vec![]), Scope::This).unwrap();
+    let (module, g) = sliced(&h, o);
+    let root = h.document().root();
+    h.apply(Operation::Ungroup { context: root, occurrence: o }).unwrap();
+    let slabs: Vec<Id> = h.document().module(root).unwrap().occurrences().iter().map(|x| x.id).collect();
+    h.apply(Operation::Delete { context: root, entities: slabs }).unwrap();
+    h.apply(Operation::PurgeUnused).unwrap();
+    let d = h.document();
+    assert!(d.module(module).is_err() && d.generators().is_empty());
+    assert!(Document::from_file(&d.to_file().unwrap()).is_ok());
+    // Undone, it is back with them.
+    h.undo();
+    assert_eq!(h.document().generator(g.id).map(|x| x.outputs.len()), Some(2));
 }
 
 #[test]
@@ -338,9 +446,14 @@ fn a_slab_previewed_is_taken_as_it_is() {
     let display = slab.display().map_err(|e| e.to_string());
     let of = SlabOf { source: &shape, frame: &s.frame, lower: Bound::At(300.0), upper: Bound::Open, names: Some(&given) };
     remember_slab(of, slab.clone(), display, faces);
-    let op = Operation::Generate { targets: vec![(EntityPath::root(o), GeneratorKind::Slice(s))], scope: Scope::This };
+    let op = Operation::Generate {
+        kept: Vec::new(),
+        removed: Vec::new(),
+        targets: vec![(EntityPath::root(o), GeneratorKind::Slice(s))],
+        scope: Scope::This,
+    };
     let Ok(Prepared::Done(applied)) = h.document().prepare(&op) else { panic!("the kernel asked again") };
-    let g = applied.document.generators().next().unwrap().1.clone();
+    let g = applied.document.generators()[0].clone();
     let made = applied.document.part(g.outputs[0].part).unwrap().shape().clone();
     assert!(std::sync::Arc::ptr_eq(&made, &slab));
     assert!(applied.displays.iter().any(|(s, _)| std::sync::Arc::ptr_eq(s, &slab)), "its display with it");
@@ -355,7 +468,7 @@ fn a_slicing_changed_keeps_the_slabs_still_there() {
     let (module, g) = sliced(&h, o);
     let first = g.outputs[0];
     // Three slabs now: the first two keep their parts, a third is made beside them.
-    let op = Operation::SetGenerator { module, generator: g.id, kind: GeneratorKind::Slice(along_x(vec![third(1.0), third(2.0)], vec![])) };
+    let op = Operation::SetGenerator { generator: g.id, kind: GeneratorKind::Slice(along_x(vec![third(1.0), third(2.0)], vec![])) };
     let created = h.apply(op).unwrap().created;
     let g = sliced(&h, o).1;
     assert_eq!(g.outputs.len(), 3);
@@ -365,7 +478,7 @@ fn a_slicing_changed_keeps_the_slabs_still_there() {
     assert_eq!(created.len(), 1);
     assert_eq!(h.document().module(module).unwrap().occurrences().len(), 3);
     // One cut, the first slab dropped: one part left, the others out of the module.
-    let op = Operation::SetGenerator { module, generator: g.id, kind: GeneratorKind::Slice(along_x(vec![Bound::At(400.0)], vec![0])) };
+    let op = Operation::SetGenerator { generator: g.id, kind: GeneratorKind::Slice(along_x(vec![Bound::At(400.0)], vec![0])) };
     h.apply(op).unwrap();
     let g2 = sliced(&h, o).1;
     assert_eq!(g2.outputs.iter().map(|o| o.part).collect::<Vec<_>>(), [g.outputs[1].part]);
@@ -391,12 +504,12 @@ fn a_part_made_gone_leaves_its_generator() {
     h.apply(Operation::PurgeUnused).unwrap();
     assert_eq!(sliced(&h, o).1.outputs.len(), 1, "its output dropped");
     let d = Document::from_file(&h.document().to_file().unwrap()).unwrap();
-    assert_eq!(d.generators().count(), 1);
+    assert_eq!(d.generators().len(), 1);
     lengthen(&mut h, o, 100.0);
 }
 
 #[test]
-fn a_module_made_unique_has_a_generator_of_its_own() {
+fn a_module_made_unique_shares_the_generator_of_its_parts() {
     let mut h = History::new(Document::new());
     let o = board(&mut h);
     slice(&mut h, o, along_x(vec![Bound::Extent { fraction: 0.5, offset: 0.0 }], vec![]), Scope::This).unwrap();
@@ -405,17 +518,15 @@ fn a_module_made_unique_has_a_generator_of_its_own() {
         .apply(Operation::Duplicate { context: root, entities: vec![o], transform: DAffine3::from_translation(DVec3::Y * 500.0) })
         .unwrap()
         .created[0];
-    // A copy: the same module, one generator.
-    assert_eq!(h.document().generators().count(), 1);
     h.apply(Operation::MakeUnique { context: root, occurrence: copy }).unwrap();
-    let (a, b) = (sliced(&h, o).1, sliced(&h, copy).1);
-    assert_ne!(a.id, b.id);
-    assert!(a.outputs.iter().zip(&b.outputs).all(|(x, y)| x.part != y.part), "parts of its own");
+    // A module of its own, placing the same parts made: one generator, carried by them.
+    let (a, b) = (sliced(&h, o), sliced(&h, copy));
+    assert_ne!(a.0, b.0);
+    assert_eq!(a.1.id, b.1.id);
+    assert_eq!(h.document().generators().len(), 1);
     assert!(Document::from_file(&h.document().to_file().unwrap()).is_ok());
-    // Each its own: the copy's source made longer, the first one's parts as they were.
     lengthen(&mut h, copy, 400.0);
-    assert!(close(lengths(&h, &sliced(&h, o).1)[0], 500.0));
-    assert!(close(lengths(&h, &sliced(&h, copy).1)[0], 700.0));
+    assert!(close(lengths(&h, &sliced(&h, o).1)[0], 700.0));
 }
 
 #[test]
@@ -482,4 +593,160 @@ fn a_generated_body_is_named_source_unless_its_source_was_named() {
     slice(&mut h, o, along_x(vec![Bound::At(300.0)], vec![]), Scope::This).unwrap();
     let given = ("Plateau".to_string(), true);
     assert_eq!(names(&h, o), [given.clone(), given]);
+}
+
+// Twins (docs/model/twins.md): occurrences of one part made alike share their generator.
+
+/// Three copies of the board, each 500 further along Y, the last ones placed by `turn` about
+/// their own origin: their occurrences.
+fn three_boards(h: &mut History, turn: DAffine3) -> [Id; 3] {
+    let a = board(h);
+    let root = h.document().root();
+    let copy = |h: &mut History, y: f64| {
+        let t = DAffine3::from_translation(DVec3::Y * y) * turn;
+        h.apply(Operation::Duplicate { context: root, entities: vec![a], transform: t }).unwrap().created[0]
+    };
+    let b = copy(h, 500.0);
+    let c = copy(h, 1000.0);
+    [a, b, c]
+}
+
+fn part_at(h: &History, o: Id) -> Id {
+    h.document().resolve(&EntityPath::root(o)).unwrap().component
+}
+
+fn generate(h: &mut History, targets: &[(Id, Slice)], kept: &[Id], scope: Scope) {
+    let targets = targets.iter().map(|(o, s)| (EntityPath::root(*o), GeneratorKind::Slice(s.clone()))).collect();
+    let kept = kept.iter().map(|o| EntityPath::root(*o)).collect();
+    h.apply(Operation::Generate { targets, kept, removed: Vec::new(), scope }).unwrap();
+}
+
+#[test]
+fn twins_sliced_alike_share_one_generator() {
+    let mut h = History::new(Document::new());
+    let [a, b, c] = three_boards(&mut h, DAffine3::IDENTITY);
+    let whole = part_at(&h, a);
+    let s = along_x(vec![Bound::At(300.0)], vec![]);
+    generate(&mut h, &[(a, s.clone()), (b, s.clone())], &[], Scope::This);
+    // One module, one generator for both; the third keeps the part.
+    assert_eq!(part_at(&h, a), part_at(&h, b));
+    assert_eq!(h.document().generators().len(), 1);
+    assert_eq!(part_at(&h, c), whole);
+    // Every occurrence: the third follows them.
+    let mut h = History::new(Document::new());
+    let [a, b, c] = three_boards(&mut h, DAffine3::IDENTITY);
+    let whole = part_at(&h, a);
+    generate(&mut h, &[(a, s.clone()), (b, s)], &[], Scope::All);
+    assert!(part_at(&h, a) == part_at(&h, b) && part_at(&h, b) == part_at(&h, c));
+    assert!(h.document().component(whole).is_err(), "the part consumed");
+}
+
+#[test]
+fn twins_sliced_otherwise_part() {
+    let mut h = History::new(Document::new());
+    let [a, b, c] = three_boards(&mut h, DAffine3::IDENTITY);
+    let one = along_x(vec![Bound::At(300.0)], vec![]);
+    let other = along_x(vec![Bound::At(600.0)], vec![]);
+    generate(&mut h, &[(a, one.clone()), (b, other.clone()), (c, one.clone())], &[], Scope::All);
+    // Two groups, two generators: the twins keep sharing theirs.
+    assert_eq!(h.document().generators().len(), 2);
+    assert_eq!(part_at(&h, a), part_at(&h, c));
+    assert_ne!(part_at(&h, a), part_at(&h, b));
+    let first = |h: &History, o: Id| lengths(h, &sliced(h, o).1)[0];
+    assert!(close(first(&h, a), 300.0) && close(first(&h, b), 600.0));
+}
+
+#[test]
+fn twins_cut_alike_share_one_part() {
+    let mut h = History::new(Document::new());
+    let [a, b, c] = three_boards(&mut h, DAffine3::IDENTITY);
+    let whole = part_at(&h, a);
+    let s = along_x(vec![Bound::At(300.0)], vec![1]);
+    generate(&mut h, &[(a, s.clone()), (b, s.clone())], &[], Scope::This);
+    // A copy of the part for both, cut; the third keeps the whole part.
+    assert_eq!(part_at(&h, a), part_at(&h, b));
+    assert_ne!(part_at(&h, a), whole);
+    assert_eq!(part_at(&h, c), whole);
+    assert_eq!(h.document().generators().len(), 1);
+    assert!(close(volume(&h, part_at(&h, a)) / SECTION, 300.0));
+    assert!(close(volume(&h, whole) / SECTION, LENGTH));
+    // Every occurrence: the part itself, the third too.
+    let mut h = History::new(Document::new());
+    let [a, b, c] = three_boards(&mut h, DAffine3::IDENTITY);
+    let whole = part_at(&h, a);
+    generate(&mut h, &[(a, s.clone()), (b, s)], &[], Scope::All);
+    assert!([a, b, c].iter().all(|o| part_at(&h, *o) == whole));
+    assert!(close(volume(&h, whole) / SECTION, 300.0));
+}
+
+#[test]
+fn a_twin_turned_half_round_slices_alike() {
+    let mut h = History::new(Document::new());
+    let turn = DAffine3::from_rotation_z(std::f64::consts::PI);
+    let [a, b, _] = three_boards(&mut h, turn);
+    // The same plane in the part, its normal the other way: the same slabs, the same side kept.
+    let s = along_x(vec![Bound::At(300.0)], vec![1]);
+    let turned = Slice { frame: frame_across(DVec3::ZERO, -DVec3::X), cuts: vec![Bound::At(-300.0)], dropped: vec![0] };
+    generate(&mut h, &[(a, s), (b, turned)], &[], Scope::This);
+    assert_eq!(part_at(&h, a), part_at(&h, b));
+    assert_eq!(h.document().generators().len(), 1);
+}
+
+#[test]
+fn a_part_taken_but_not_crossed_keeps_its_shape() {
+    let mut h = History::new(Document::new());
+    let [a, b, _] = three_boards(&mut h, DAffine3::IDENTITY);
+    let whole = part_at(&h, a);
+    // Every occurrence, yet one taken and not crossed: the part itself is not changed.
+    generate(&mut h, &[(a, along_x(vec![Bound::At(300.0)], vec![1]))], &[b], Scope::All);
+    assert_ne!(part_at(&h, a), whole);
+    assert_eq!(part_at(&h, b), whole);
+    assert!(close(volume(&h, whole) / SECTION, LENGTH));
+}
+
+#[test]
+fn twins_through_a_module_placed_twice_are_one_occurrence() {
+    let mut h = History::new(Document::new());
+    let inner = board(&mut h);
+    let root = h.document().root();
+    let m = h.apply(Operation::Group { context: root, entities: vec![inner], name: None }).unwrap().created[0];
+    let copy = h
+        .apply(Operation::Duplicate { context: root, entities: vec![m], transform: DAffine3::from_translation(DVec3::Y * 500.0) })
+        .unwrap()
+        .created[0];
+    let s = GeneratorKind::Slice(along_x(vec![Bound::At(300.0)], vec![]));
+    let targets = vec![(EntityPath::new(vec![m], inner), s.clone()), (EntityPath::new(vec![copy], inner), s)];
+    h.apply(Operation::Generate { targets, kept: Vec::new(), removed: Vec::new(), scope: Scope::All }).unwrap();
+    // The module still shared, its board sliced once.
+    let d = h.document();
+    assert_eq!(d.resolve(&EntityPath::root(m)).unwrap().component, d.resolve(&EntityPath::root(copy)).unwrap().component);
+    assert_eq!(d.generators().len(), 1);
+    assert!(Document::from_file(&d.to_file().unwrap()).is_ok());
+}
+
+#[test]
+fn a_cut_erases_the_parts_it_leaves_wholly_from_their_module() {
+    for scope in [Scope::This, Scope::All] {
+        let mut h = History::new(Document::new());
+        let inner = board(&mut h);
+        let root = h.document().root();
+        let primitive = Primitive::Box { origin: DVec3::new(1200.0, 0.0, 0.0), size: DVec3::new(LENGTH, 200.0, 20.0) };
+        let far =
+            h.apply(Operation::AddPrimitive { context: root, primitive, placement: DAffine3::IDENTITY, material: None }).unwrap().created
+                [0];
+        let m = h.apply(Operation::Group { context: root, entities: vec![inner, far], name: None }).unwrap().created[0];
+        let copy = h
+            .apply(Operation::Duplicate { context: root, entities: vec![m], transform: DAffine3::from_translation(DVec3::Y * 500.0) })
+            .unwrap()
+            .created[0];
+        let targets = vec![(EntityPath::new(vec![m], inner), GeneratorKind::Slice(along_x(vec![Bound::At(300.0)], vec![1])))];
+        let removed = vec![EntityPath::new(vec![m], far)];
+        h.apply(Operation::Generate { targets, kept: Vec::new(), removed, scope }).unwrap();
+        let d = h.document();
+        let held = |o: Id| d.module(d.resolve(&EntityPath::root(o)).unwrap().component).unwrap().occurrences().len();
+        // Out of this module; under « all occurrences », of the module's copy too.
+        assert_eq!(held(m), 1, "{scope:?}");
+        assert_eq!(held(copy), if scope == Scope::This { 2 } else { 1 }, "{scope:?}");
+        assert!(Document::from_file(&d.to_file().unwrap()).is_ok());
+    }
 }

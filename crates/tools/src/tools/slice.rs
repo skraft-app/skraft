@@ -459,31 +459,34 @@ impl SliceTool {
         }
         if let Some(e) = cx.generator_edit {
             let Some((_, slice)) = targets.into_iter().next() else { return Ok(None) };
-            return Ok(Some(Operation::SetGenerator { module: e.module, generator: e.generator, kind: GeneratorKind::Slice(slice) }));
+            return Ok(Some(Operation::SetGenerator { generator: e.generator, kind: GeneratorKind::Slice(slice) }));
         }
         let targets = targets.into_iter().map(|(p, s)| (p, GeneratorKind::Slice(s))).collect();
-        let slice = Operation::Generate { targets, scope: scope(cx) };
-        // « cut »: the parts of the context wholly on the side left are erased (OCL's).
-        let gone: Vec<Id> = match (self.state, self.side) {
-            (State::Side, Some(s)) => {
-                let z = r.point.dot(r.normal) + self.distance;
-                parts
-                    .iter()
-                    .filter(|p| p.path.occurrences == cx.context && !p.crossed(r.point + r.normal * self.distance, r.normal))
-                    .filter(|p| {
-                        let (a, b) = p.extent(r.normal);
-                        if s > 0.0 { b <= z + THINNEST } else { a >= z - THINNEST }
-                    })
-                    .map(|p| p.path.entity)
-                    .collect()
-            }
-            _ => Vec::new(),
-        };
-        Ok(Some(if gone.is_empty() {
-            slice
-        } else {
-            Operation::Batch(vec![slice, Operation::Delete { context: cx.context_def, entities: gone }])
-        }))
+        let removed: Vec<EntityPath> = self.removed(&parts).into_iter().map(|p| p.path.clone()).collect();
+        // The parts taken that no plane crosses, not erased: they keep their shape, and so their
+        // twins elsewhere (docs/model/twins.md).
+        let kept: Vec<EntityPath> = parts
+            .iter()
+            .filter(|p| !crossed.iter().any(|c| c.path == p.path) && !removed.contains(&p.path))
+            .map(|p| p.path.clone())
+            .collect();
+        Ok(Some(Operation::Generate { targets, kept, removed, scope: scope(cx) }))
+    }
+
+    /// « cut », a side chosen: the parts taken wholly on the side left, at any depth — erased
+    /// (OCL's `_get_removed_part_defs`), hidden by the preview.
+    fn removed<'p>(&self, parts: &'p [Sliced]) -> Vec<&'p Sliced> {
+        let (State::Side, Some(side), Some(r)) = (self.state, self.side, &self.reference) else { return Vec::new() };
+        let at = r.point + r.normal * self.distance;
+        let z = at.dot(r.normal);
+        parts
+            .iter()
+            .filter(|p| !p.crossed(at, r.normal))
+            .filter(|p| {
+                let (a, b) = p.extent(r.normal);
+                if side > 0.0 { b <= z + THINNEST } else { a >= z - THINNEST }
+            })
+            .collect()
     }
 
     /// Slices now: the tool starts again, the planes spread kept for the next (OCL's).
@@ -977,14 +980,9 @@ impl Tool for SliceTool {
         // A generator edited: its source shown, the parts it made not.
         if let Some(e) = cx.generator_edit {
             p.shows = vec![e.source.clone()];
-            let made: Vec<Id> = cx
-                .doc
-                .module(e.module)
-                .ok()
-                .and_then(|m| m.generators().iter().find(|g| g.id == e.generator))
-                .map(|g| g.outputs.iter().map(|o| o.part).collect())
-                .unwrap_or_default();
-            if let Ok(m) = cx.doc.module(e.module) {
+            // Those beside it: in the module it was opened in.
+            let made: Vec<Id> = cx.doc.generator(e.generator).map(|g| g.outputs.iter().map(|o| o.part).collect()).unwrap_or_default();
+            if let Ok(m) = cx.doc.context_of(&e.source.occurrences).and_then(|c| cx.doc.module(c)) {
                 p.hides = m
                     .occurrences()
                     .iter()
@@ -1035,7 +1033,7 @@ impl Tool for SliceTool {
         {
             let cut = s.cuts.first().copied().unwrap_or(Bound::Open);
             let (lower, upper) = if side > 0.0 { (cut, Bound::Open) } else { (Bound::Open, cut) };
-            let source = Some((e.module, e.generator));
+            let source = Some(e.generator);
             p.slab = Some(vec![super::SlabPreview { path: e.source.clone(), source, world: e.source_world, frame: s.frame, lower, upper }]);
         }
         if let (State::Side, Some(side), Some(r)) = (self.state, self.side, &self.reference) {
@@ -1050,7 +1048,7 @@ impl Tool for SliceTool {
                 .filter(|s| s.crossed(at, r.normal))
                 .map(|s| super::SlabPreview {
                     path: s.path.clone(),
-                    source: cx.generator_edit.map(|e| (e.module, e.generator)),
+                    source: cx.generator_edit.map(|e| e.generator),
                     world: s.to_world,
                     frame: s.to_world.inverse() * frame,
                     lower,
@@ -1058,6 +1056,8 @@ impl Tool for SliceTool {
                 })
                 .collect();
             p.slab = (!slabs.is_empty()).then_some(slabs);
+            // The parts the cut leaves wholly: gone already (OCL hides them).
+            p.hides.extend(self.removed(&parts).into_iter().map(|s| s.path.clone()));
         }
         let rest = if self.state == State::Rest { rest_reference(cx) } else { None };
         let Some(r) = rest.as_ref().or(self.reference.as_ref()) else { return p };
