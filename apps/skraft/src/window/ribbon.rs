@@ -452,17 +452,39 @@ impl WorkspaceRow {
 const TAB_GAP_BELOW: f32 = 4.0;
 
 /// `inset`: the card's inner margin, which the band spans to reach the card's edges.
-fn tab_row(ui: &mut egui::Ui, w: &Workspace, tab: &Tab, width: f32, seen: f32, inset: egui::Margin, actions: &mut Vec<Action>) {
+#[allow(clippy::too_many_arguments)]
+fn tab_row(
+    ui: &mut egui::Ui,
+    w: &Workspace,
+    tab: &Tab,
+    running: Option<&str>,
+    width: f32,
+    seen: f32,
+    inset: egui::Margin,
+    actions: &mut Vec<Action>,
+) {
     let labels: Vec<String> = w.tabs.iter().map(|t| (t.label)()).collect();
     let shown = w.tabs.iter().position(|t| t.id == tab.id);
     let ids: Vec<_> = w.tabs.iter().map(|t| egui::Id::unique(("ribbon_tab", t.id))).collect();
     // `ribbon_tab:build`, `ribbon_tab:compose`…: a script shows a tab by its name.
     let names: Vec<String> = w.tabs.iter().map(|t| format!("ribbon_tab:{}", t.id)).collect();
     let handles: Vec<&str> = names.iter().map(String::as_str).collect();
-    let strip = TabStrip::new(&labels, &ids, shown).width(width).seen(seen).inset(inset).corners(Corners::RoundRight).handles(&handles);
+    let lit = lit_tabs(w, tab, running);
+    let strip =
+        TabStrip::new(&labels, &ids, shown).width(width).seen(seen).inset(inset).corners(Corners::RoundRight).handles(&handles).lit(&lit);
     if let Some(k) = strip.show(ui) {
         actions.push(Action::Ribbon(Change::Tab(w.tabs[k].id)));
     }
+}
+
+/// The tabs lit by the `running` tool: those holding it in a group (its buttons or its menu),
+/// unless the tab shown or the fixed group holds it — it is then in sight already.
+fn lit_tabs(w: &Workspace, shown: &Tab, running: Option<&str>) -> Vec<bool> {
+    let holds = |t: &Tab, r: &str| t.groups.iter().any(|g| g.commands.contains(&r));
+    let Some(r) = running.filter(|r| !w.fixed.commands.contains(r) && !holds(shown, r)) else {
+        return vec![false; w.tabs.len()];
+    };
+    w.tabs.iter().map(|t| holds(t, r)).collect()
 }
 
 /// One group laid out: where it is, and how [`arrange`] placed it.
@@ -560,7 +582,8 @@ fn groups(ui: &mut egui::Ui, v: &View, width: f32, inset: egui::Margin, actions:
     ui.set_width(width);
     // What is seen of the groups' width, a strip scrolled sideways.
     let seen = v.seen.map_or(width, |s| s - v.cell_width() - GROUP_GAP);
-    tab_row(ui, w, tab, width, seen, inset, actions);
+    let running = v.views.iter().find(|c| c.id.starts_with("tool.") && c.checked == Some(true)).map(|c| c.id);
+    tab_row(ui, w, tab, running, width, seen, inset, actions);
     ui.add_space(TAB_GAP_BELOW);
 
     let labels = v.prefs.labels;
@@ -571,7 +594,6 @@ fn groups(ui: &mut egui::Ui, v: &View, width: f32, inset: egui::Margin, actions:
     }
 
     let (row, _) = ui.allocate_exact_size(vec2(width, button_h + LABEL_GAP + GROUP_LABEL_HEIGHT), Sense::hover());
-    let running = v.views.iter().find(|c| c.id.starts_with("tool.") && c.checked == Some(true)).map(|c| c.id);
     let mut x = row.left();
     let mut first = true;
     for (l, size) in laid.iter().zip(&sizes) {
@@ -732,7 +754,10 @@ fn group_label(ui: &mut egui::Ui, l: &Laid, rect: Rect, lit: bool) -> egui::Resp
     let response = ui.interact(rect, egui::Id::unique(("ribbon_label", &l.key)), Sense::click());
     crate::kit::handles::publish(|| format!("ribbon_label:{}", l.key), rect);
     let visuals = ui.style().interact(&response);
-    if response.hovered() {
+    // Lit as a command chosen: the selection's fill and ink.
+    if lit {
+        ui.painter().rect_filled(rect, visuals.corner_radius, ui.visuals().selection.bg_fill);
+    } else if response.hovered() {
         ui.painter().rect_filled(rect, visuals.corner_radius, visuals.weak_bg_fill);
     }
     let ink = if lit {
@@ -829,6 +854,25 @@ mod tests {
             for id in g.breaks {
                 assert!(g.commands[1..].contains(id), "{key}: {id} starts a section but is not in the group after its first");
             }
+        }
+    }
+
+    #[test]
+    fn a_running_tool_out_of_sight_lights_the_tabs_holding_it() {
+        let w = WORKSPACES.iter().find(|w| w.tabs.len() > 1).expect("a workspace with tabs");
+        for shown in w.tabs {
+            for (k, t) in w.tabs.iter().enumerate() {
+                for id in t.groups.iter().flat_map(|g| g.commands) {
+                    let lit = lit_tabs(w, shown, Some(id));
+                    let in_sight = w.fixed.commands.contains(id) || shown.groups.iter().any(|g| g.commands.contains(id));
+                    assert_eq!(lit[k], !in_sight, "{id} in {} with {} shown", t.id, shown.id);
+                    assert!(!lit.iter().zip(w.tabs).any(|(l, t)| *l && t.id == shown.id));
+                }
+            }
+            for id in w.fixed.commands {
+                assert!(!lit_tabs(w, shown, Some(id)).contains(&true), "{id}, of the fixed group, lights no tab");
+            }
+            assert!(!lit_tabs(w, shown, None).contains(&true));
         }
     }
 

@@ -9,6 +9,8 @@ Toutes les pages du guide renvoient aux zones de cette fenêtre. On les voit ici
    pièces » pour les compter, « Mise en plan » pour les feuilles à imprimer. À droite, les
    onglets « Construire », « Composer » et « Inspecter », et dans chacun les outils par
    groupes : « Dessiner », « Manipuler », « Remodeler »… Un outil allumé est l'outil en cours.
+   Quand il n'est pas en vue, ce qui le contient s'allume à sa place : le nom de son groupe
+   s'il n'est que dans le menu du groupe, le nom de son onglet si un autre onglet est affiché.
 2. **Les options de l'outil.** Ce que l'outil en cours permet de régler : pour le « Cuboïde », son
    « Décalage », son « Congé » et ses autres options. Elles changent avec l'outil.
 3. **« Infos sur l'entité ».** Ce qui est sélectionné : son nom, ses dimensions, sa matière, et

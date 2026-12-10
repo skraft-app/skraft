@@ -444,7 +444,8 @@ Elsewhere:
   under it shows, the line under the tabs and the shown one's outline drawing it alone; fading
   in, it leaves no trace (`TabsGround::Clear`) —, its height (`TAB_ROW_HEIGHT` by default),
   `tools` at its right end (a box's presets over what its tabs hold, laid over the band: they
-  take no room), its tabs `marked` with the warning sign. The open tab's shape (`open_tab`) is
+  take no room), its tabs `marked` with the warning sign, or `lit` as a command chosen (the
+  selection's fill and ink: the ribbon's tabs holding the running tool). The open tab's shape (`open_tab`) is
   the file tabs' too.
 - **`search::field`** and **`search::listed`**: a search line, and what it lets through as
   last listed; **`workspaces::common::cards::catalog`**: the cards listing definitions as

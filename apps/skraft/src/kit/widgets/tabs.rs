@@ -59,7 +59,8 @@ pub(crate) enum TabsGround {
 /// `inset` (the card's or the window's margin), its top `corners` following the card's, its band
 /// filled as `ground` says (faint by default). Its tabs aligned by `align` (centred by default); `tools` at its right end, if any (what applies
 /// to what its tabs hold: a modal box's presets); `marked` tabs with the warning sign: what they
-/// hold is to be corrected. Each published as its `handles`' name, if given.
+/// hold is to be corrected; `lit` tabs filled and inked as a command chosen (the selection's): what
+/// they hold is running (the ribbon's). Each published as its `handles`' name, if given.
 pub(crate) struct TabStrip<'a> {
     labels: &'a [String],
     ids: &'a [egui::Id],
@@ -76,6 +77,7 @@ pub(crate) struct TabStrip<'a> {
     corners: Corners,
     handles: &'a [&'a str],
     marked: &'a [bool],
+    lit: &'a [bool],
 }
 
 impl<'a> TabStrip<'a> {
@@ -94,6 +96,7 @@ impl<'a> TabStrip<'a> {
             corners: Corners::Square,
             handles: &[],
             marked: &[],
+            lit: &[],
         }
     }
 
@@ -152,6 +155,12 @@ impl<'a> TabStrip<'a> {
         self
     }
 
+    /// Each tab lit or not: when it is not the shown tab, the selection's fill and ink.
+    pub(crate) fn lit(mut self, lit: &'a [bool]) -> Self {
+        self.lit = lit;
+        self
+    }
+
     /// Draws it: the tab clicked, if any (not the shown one).
     pub(crate) fn show(self, ui: &mut egui::Ui) -> Option<usize> {
         let width = self.width.unwrap_or_else(|| ui.available_width());
@@ -167,7 +176,7 @@ impl<'a> TabStrip<'a> {
             TabsGround::Clear => Color32::TRANSPARENT,
         };
         let look = (self.corners, ground, self.height);
-        let clicked = strip(ui, self.labels, self.ids, self.shown, (width, seen), self.inset, look, self.handles, self.marked);
+        let clicked = strip(ui, self.labels, self.ids, self.shown, (width, seen), self.inset, look, self.handles, (self.marked, self.lit));
         if let Some((margin, tools)) = self.tools {
             let rows = (top - self.inset.topf())..=ui.cursor().top().max(top + self.height);
             let row = Rect::from_x_y_ranges(left..=left + width, rows).shrink2(vec2(margin, 0.0));
@@ -204,7 +213,8 @@ fn strip(
     // Its corners, what its band is filled with, its row's height.
     (corners, ground, height): (Corners, Color32, f32),
     handles: &[&str],
-    marked: &[bool],
+    // Each tab's warning sign, each tab lit.
+    (marked, lit): (&[bool], &[bool]),
 ) -> Option<usize> {
     let pad = TAB_PAD + if marked.is_empty() { 0.0 } else { TAB_MARK_ROOM };
     let (row, _) = ui.allocate_exact_size(vec2(width, height), Sense::hover());
@@ -269,10 +279,19 @@ fn strip(
             continue;
         }
         let response = ui.interact(seen_rect, ids[k], Sense::CLICK);
-        if let Some(fill) = crate::kit::widgets::veil(ui, &response) {
+        // Lit as a command chosen: the selection's fill and ink.
+        let lit = lit.get(k) == Some(&true);
+        let fill = if lit { Some(visuals.selection.bg_fill) } else { crate::kit::widgets::veil(ui, &response) };
+        if let Some(fill) = fill {
             painter.rect_filled(rect.shrink2(vec2(0.0, 2.0)), crate::kit::widgets::VEIL_RADIUS, fill);
         }
-        let ink = if response.hovered() { visuals.text_color() } else { visuals.weak_text_color() };
+        let ink = if lit {
+            visuals.selection.stroke.color
+        } else if response.hovered() {
+            visuals.text_color()
+        } else {
+            visuals.weak_text_color()
+        };
         painter.text(rect.center(), Align2::CENTER_CENTER, label, font.clone(), ink);
         if response.clicked() {
             clicked = Some(k);
