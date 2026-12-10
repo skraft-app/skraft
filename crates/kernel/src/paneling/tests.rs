@@ -563,65 +563,209 @@ fn closed(mesh: &PanelMesh) -> bool {
     runs.iter().all(|(&(a, b), &n)| n == 1 && runs.get(&(b, a)) == Some(&1))
 }
 
-/// A cylinder: its caps planar, its side cut in facets; closed. A cap lined inward is a disc of
-/// the thickness, its outline the facets' chords: its volume a cylinder's to a hundredth.
+/// Each planar face of `source` panelled in the mesh's order, `thickness` signed, every joint
+/// `joint`: each panel built exact, with its face's normal (docs/decisions/0079-paneling-exact-curved-edges.md).
+#[cfg(feature = "engine")]
+fn exact(source: &crate::Solid, thickness: f64, joint: Joint) -> Vec<(DVec3, Panel)> {
+    exact_in(source, thickness, joint, |_| 0)
+}
+
+/// [`exact`], the faces ordered by the rank `rank` gives their outward normal (the mesh's order
+/// among equals).
+#[cfg(feature = "engine")]
+fn exact_in(source: &crate::Solid, thickness: f64, joint: Joint, rank: impl Fn(DVec3) -> i32) -> Vec<(DVec3, Panel)> {
+    let (mesh, _) = source.panel_mesh().expect("a source");
+    assert!(closed(&mesh), "open or non-manifold");
+    let mut planar: Vec<usize> = (0..mesh.faces.len()).filter(|&f| !mesh.is_facet(f)).collect();
+    planar.sort_by_key(|&f| rank(super::mesh::loop_normal(&mesh.points, &mesh.faces[f]).normalize()));
+    let p = Paneling { faces: planar, thickness, joint, joints: HashMap::new() };
+    panels(&mesh, &p).into_iter().map(|q| (q.frame.matrix3.z_axis, q)).collect()
+}
+
+/// The panel whose face looks along `normal`, built exact.
+#[cfg(feature = "engine")]
+fn facing(panels: &[(DVec3, Panel)], normal: DVec3) -> crate::Solid {
+    let q = &panels.iter().find(|(n, _)| n.distance(normal) < 1e-9).expect("a panel facing so").1;
+    q.built().unwrap_or_else(|e| panic!("panel of face {}: {e}", q.face)).solid
+}
+
+#[cfg(feature = "engine")]
+fn close(volume: f64, expected: f64, what: &str) {
+    assert!((volume - expected).abs() < 1e-6 * expected, "{what}: {volume} against {expected}");
+}
+
+/// A cylinder's caps lined: discs of its radius exactly, flush with it whatever the direction
+/// or the joint (no straight edge to follow), each a cylinder's face and two levels.
 #[cfg(feature = "engine")]
 #[test]
-fn a_cylinder_s_side_is_cut_in_facets() {
-    let cylinder = crate::Solid::new_cylinder(DVec3::ZERO, 100.0, 300.0).expect("a cylinder");
-    let (mesh, records) = cylinder.panel_mesh().expect("a source");
-    assert_eq!(records.len(), mesh.faces.len());
-    assert_eq!((0..mesh.faces.len()).filter(|&f| !mesh.is_facet(f)).count(), 2);
-    assert!(closed(&mesh), "open or non-manifold");
-    let caps: Vec<usize> = (0..mesh.faces.len()).filter(|&f| !mesh.is_facet(f)).collect();
-    for thickness in [-18.0, 18.0] {
-        let p = Paneling { faces: caps.clone(), thickness, joint: Joint::Flat, joints: HashMap::new() };
-        let panels = panels(&mesh, &p);
-        assert_eq!(panels.len(), 2);
-        let (poly, _) = panels[0].polyhedron();
-        let (_, volume) = poly.oriented().expect("a solid");
-        // Bounded square by the side's facets: a disc of the cylinder's radius either way.
-        let expected = std::f64::consts::PI * 100.0 * 100.0 * 18.0;
-        assert!((volume - expected).abs() < 0.01 * expected, "{thickness}: {volume} against {expected}");
-        crate::Solid::from_polyhedron(&poly).expect("an exact solid");
+fn a_cylinder_s_caps_are_exact_discs() {
+    let cylinder = crate::Solid::new_cylinder(DVec3::ZERO, 300.0, 300.0).expect("a cylinder");
+    let disc = std::f64::consts::PI * 300.0 * 300.0 * 18.0;
+    for joint in [Joint::Flat, Joint::Mitre] {
+        for thickness in [-18.0, 18.0] {
+            let all = exact(&cylinder, thickness, joint);
+            assert_eq!(all.len(), 2);
+            for normal in [DVec3::Z, -DVec3::Z] {
+                let s = facing(&all, normal);
+                close(s.volume().unwrap(), disc, &format!("{joint:?} {thickness}"));
+                assert_eq!(s.record().faces.len(), 3, "{joint:?} {thickness}");
+            }
+        }
     }
 }
 
-/// A board with a rounded corner (a prism, one corner filleted): its planar faces lined, the
-/// caps' outlines following the round's facets, the sides stopping square where the round
-/// leaves them; every panel a solid, none overlapping.
+/// A box with four rounded vertical edges (600 × 400 × 300, r 80), its six planar faces lined,
+/// the top first, the sides, the bottom last: each panel's rounds offset as its straight edges
+/// (0079, point 2). The top runs through, flush with the source; the bottom butts against the
+/// sides, its outline the source's offset by the thickness, out (r 98) or in (r 62).
 #[cfg(feature = "engine")]
 #[test]
-fn a_rounded_corner_bounds_its_neighbours_by_its_facets() {
+fn rounds_are_offset_as_their_neighbours() {
     use crate::profile::Corner;
-    let corner = |x: f64, y: f64, fillet: f64, id: u32| Corner { p: glam::DVec2::new(x, y), bulge: 0.0, fillet, id };
-    let profile = vec![corner(0.0, 0.0, 0.0, 1), corner(600.0, 0.0, 0.0, 2), corner(600.0, 400.0, 80.0, 3), corner(0.0, 400.0, 0.0, 4)];
-    let prism = crate::Solid::new_prism(DVec3::ZERO, &profile, 300.0).expect("a prism");
-    let (mesh, _) = prism.panel_mesh().expect("a source");
-    assert!(closed(&mesh), "open or non-manifold");
-    let planar: Vec<usize> = (0..mesh.faces.len()).filter(|&f| !mesh.is_facet(f)).collect();
-    assert_eq!(planar.len(), 6, "two caps and four sides");
-    for joint in [Joint::Flat, Joint::Mitre] {
-        for thickness in [-18.0, 18.0] {
-            let p = Paneling { faces: planar.clone(), thickness, joint, joints: HashMap::new() };
-            let panels = panels(&mesh, &p);
-            assert_eq!(panels.len(), 6, "{joint:?} {thickness}");
-            let polys: Vec<Polyhedron> = panels.iter().map(|q| q.polyhedron().0).collect();
-            // The back (y = 400) stops square where the round leaves it, at x = 520.
-            let back = panels.iter().find(|q| q.frame.matrix3.z_axis.distance(DVec3::Y) < 1e-9).expect("the back");
-            let reach = back.faces.iter().flat_map(|(f, _)| f.iter()).map(|p| p.x).fold(f64::MIN, f64::max);
-            assert!((reach - 520.0).abs() < 1e-6, "{joint:?} {thickness}: the back reaches {reach}");
-            for poly in &polys {
-                poly.oriented().expect("a solid");
-                crate::Solid::from_polyhedron(poly).expect("an exact solid");
-            }
-            for i in 0..polys.len() {
-                for j in i + 1..polys.len() {
-                    let v = overlap(&polys[i], &polys[j], 4.0);
-                    assert!(v <= 50.0, "{joint:?} {thickness}: {i}/{j} overlap {v} mm³");
-                }
-            }
+    use std::f64::consts::PI;
+    let corner = |x: f64, y: f64, id: u32| Corner { p: glam::DVec2::new(x, y), bulge: 0.0, fillet: 80.0, id };
+    let profile = vec![corner(0.0, 0.0, 1), corner(600.0, 0.0, 2), corner(600.0, 400.0, 3), corner(0.0, 400.0, 4)];
+    let source = crate::Solid::new_prism(DVec3::ZERO, &profile, 300.0).expect("a prism");
+    // A rounded rectangle offset by d: its area.
+    let area = |d: f64| (600.0 + 2.0 * d) * (400.0 + 2.0 * d) - (4.0 - PI) * (80.0 + d).powi(2);
+    for thickness in [18.0, -18.0] {
+        let all = exact(&source, thickness, Joint::Flat);
+        assert_eq!(all.len(), 6);
+        let d = thickness;
+        // Which of top and bottom comes first is the mesh's order: the first one runs through,
+        // flush; the last butts, offset.
+        let (top, bottom) = (facing(&all, DVec3::Z), facing(&all, -DVec3::Z));
+        let (tv, bv) = (top.volume().unwrap(), bottom.volume().unwrap());
+        let (flush, offset) = (area(0.0) * 18.0, area(d) * 18.0);
+        let (first, last) = if (tv - flush).abs() < (bv - flush).abs() { (tv, bv) } else { (bv, tv) };
+        close(first, flush, &format!("{thickness}: the panel running through"));
+        close(last, offset, &format!("{thickness}: the panel butting"));
+        // Four sides, four rounds, two levels.
+        assert_eq!(top.record().faces.len(), 10, "{thickness}");
+        assert_eq!(bottom.record().faces.len(), 10, "{thickness}");
+    }
+}
+
+/// With mitres, the sides' offset goes from 0 on the face to the thickness across it: a round's
+/// edge is a cone following them, the bottom outward a rounded rectangle growing by d at height
+/// d (volume ∫ A(d) dd).
+#[cfg(feature = "engine")]
+#[test]
+fn a_mitre_makes_a_round_s_edge_a_cone() {
+    use crate::profile::Corner;
+    use std::f64::consts::PI;
+    let corner = |x: f64, y: f64, id: u32| Corner { p: glam::DVec2::new(x, y), bulge: 0.0, fillet: 80.0, id };
+    let profile = vec![corner(0.0, 0.0, 1), corner(600.0, 0.0, 2), corner(600.0, 400.0, 3), corner(0.0, 400.0, 4)];
+    let source = crate::Solid::new_prism(DVec3::ZERO, &profile, 300.0).expect("a prism");
+    let perimeter = 2.0 * (440.0 + 240.0) + 2.0 * PI * 80.0;
+    let a0 = 600.0 * 400.0 - (4.0 - PI) * 80.0 * 80.0;
+    let t: f64 = 18.0;
+    let outward = 18.0 * a0 + perimeter * t * t / 2.0 + PI * t.powi(3) / 3.0;
+    let inward = 18.0 * a0 - perimeter * t * t / 2.0 + PI * t.powi(3) / 3.0;
+    for (thickness, expected) in [(18.0, outward), (-18.0, inward)] {
+        let all = exact(&source, thickness, Joint::Mitre);
+        for normal in [DVec3::Z, -DVec3::Z] {
+            close(facing(&all, normal).volume().unwrap(), expected, &format!("{thickness} {normal}"));
         }
+    }
+}
+
+/// The rank of a face looking along `normal`: the caps (±Z) at `caps`, the others at 0.
+#[cfg(feature = "engine")]
+fn caps_at(caps: i32) -> impl Fn(DVec3) -> i32 {
+    move |n: DVec3| if n.z.abs() > 0.5 { caps } else { 0 }
+}
+
+/// An L-shaped board (600 × 400, its arms 200 wide) whose inner corner is rounded (r 50, a
+/// concave arc of the caps), lined inward: caps first, they run through, flush; sides first,
+/// they butt, inset by the thickness, their round grown to r 68; the sides looking along +X
+/// (x = 600 and the inner one, x = 300) last, the round between an inset side and a flush one
+/// keeps the source's, a step at its end.
+#[cfg(feature = "engine")]
+#[test]
+fn a_concave_round_is_offset_as_its_neighbours() {
+    use crate::profile::Corner;
+    use std::f64::consts::PI;
+    let c = |x: f64, y: f64, fillet: f64, id: u32| Corner { p: glam::DVec2::new(x, y), bulge: 0.0, fillet, id };
+    let profile = vec![
+        c(0.0, 0.0, 0.0, 1),
+        c(600.0, 0.0, 0.0, 2),
+        c(600.0, 200.0, 0.0, 3),
+        c(300.0, 200.0, 50.0, 4),
+        c(300.0, 400.0, 0.0, 5),
+        c(0.0, 400.0, 0.0, 6),
+    ];
+    let source = crate::Solid::new_prism(DVec3::ZERO, &profile, 300.0).expect("a prism");
+    let fillet = |r: f64| (1.0 - PI / 4.0) * r * r;
+    let flush = (600.0 * 200.0 + 300.0 * 200.0 + fillet(50.0)) * 18.0;
+    let inset = (564.0 * 164.0 + 264.0 * 200.0 + fillet(68.0)) * 18.0;
+    for (normal, ranked) in [(DVec3::Z, caps_at(-1)), (-DVec3::Z, caps_at(-1))] {
+        close(facing(&exact_in(&source, -18.0, Joint::Flat, ranked), normal).volume().unwrap(), flush, "caps first");
+    }
+    for normal in [DVec3::Z, -DVec3::Z] {
+        close(facing(&exact_in(&source, -18.0, Joint::Flat, caps_at(1)), normal).volume().unwrap(), inset, "sides first");
+    }
+    let x_last = |n: DVec3| {
+        if n.z.abs() > 0.5 {
+            1
+        } else if n.x > 0.5 {
+            2
+        } else {
+            0
+        }
+    };
+    let all = exact_in(&source, -18.0, Joint::Flat, x_last);
+    // Inset but along x = 600 and x = 300 (flush); the round at r 50 from B (300, 250) to
+    // A (350, 200), then a step down to the inset y = 182.
+    let stepped = (582.0 * 164.0 + 282.0 * 200.0 + 50.0 * 18.0 + fillet(50.0)) * 18.0;
+    for normal in [DVec3::Z, -DVec3::Z] {
+        close(facing(&all, normal).volume().unwrap(), stepped, "the sides along +X last");
+    }
+}
+
+/// The rounded box's bottom lined outward after its right side only: its right edge runs under
+/// that side's edge (+18), the others stop on the outline; its two right rounds, between them,
+/// keep the source's, a step at the right side's ends.
+#[cfg(feature = "engine")]
+#[test]
+fn a_round_between_disagreeing_neighbours_keeps_the_source_s() {
+    use crate::profile::Corner;
+    use std::f64::consts::PI;
+    let corner = |x: f64, y: f64, id: u32| Corner { p: glam::DVec2::new(x, y), bulge: 0.0, fillet: 80.0, id };
+    let profile = vec![corner(0.0, 0.0, 1), corner(600.0, 0.0, 2), corner(600.0, 400.0, 3), corner(0.0, 400.0, 4)];
+    let source = crate::Solid::new_prism(DVec3::ZERO, &profile, 300.0).expect("a prism");
+    let right_first = |n: DVec3| {
+        if n.x > 0.5 {
+            0
+        } else if n.z < -0.5 {
+            1
+        } else {
+            2
+        }
+    };
+    let all = exact_in(&source, 18.0, Joint::Flat, right_first);
+    let a0 = 600.0 * 400.0 - (4.0 - PI) * 80.0 * 80.0;
+    close(facing(&all, -DVec3::Z).volume().unwrap(), (a0 + 18.0 * 240.0) * 18.0, "the bottom");
+}
+
+/// A half cylinder (a D): the arc meets the straight edge at a right angle, no tangent. The flat
+/// side's panel and the caps build; a cap running through is the half disc exactly.
+#[cfg(feature = "engine")]
+#[test]
+fn a_half_cylinder_s_caps_are_exact() {
+    use crate::profile::Corner;
+    use std::f64::consts::PI;
+    let profile = vec![
+        Corner { p: glam::DVec2::new(300.0, 0.0), bulge: 1.0, fillet: 0.0, id: 1 },
+        Corner { p: glam::DVec2::new(-300.0, 0.0), bulge: 0.0, fillet: 0.0, id: 2 },
+    ];
+    let source = crate::Solid::new_prism(DVec3::ZERO, &profile, 300.0).expect("a prism");
+    let half = PI * 300.0 * 300.0 / 2.0 * 18.0;
+    for thickness in [-18.0, 18.0] {
+        let all = exact(&source, thickness, Joint::Flat);
+        assert_eq!(all.len(), 3, "two caps and the flat side");
+        let caps: Vec<f64> = [DVec3::Z, -DVec3::Z].iter().map(|&n| facing(&all, n).volume().unwrap()).collect();
+        assert!(caps.iter().any(|&v| (v - half).abs() < 1e-6 * half), "{thickness}: {caps:?} against {half}");
     }
 }
 
@@ -668,6 +812,109 @@ fn a_drawn_box_is_panelled_by_its_face_names() {
         assert!(map.iter().filter(|t| t[0].path.first() == Some(&PANEL_SOURCE)).count() == 4);
     }
     assert!((litres - 18.16).abs() < 0.01, "{litres}");
+}
+
+/// A rounded box's top made by the kernel task's way: each face named once, its rounds' edge
+/// faces by the source's rounds, one each, under the source's path as a straight edge's
+/// (docs/decisions/0079-paneling-exact-curved-edges.md).
+#[cfg(feature = "engine")]
+#[test]
+fn a_round_s_edge_is_named_by_the_source_s_round() {
+    use crate::names::InputNames;
+    use crate::profile::Corner;
+    let corner = |x: f64, y: f64, id: u32| Corner { p: glam::DVec2::new(x, y), bulge: 0.0, fillet: 80.0, id };
+    let profile = vec![corner(0.0, 0.0, 1), corner(600.0, 0.0, 2), corner(600.0, 400.0, 3), corner(0.0, 400.0, 4)];
+    let solid = crate::Solid::new_prism(DVec3::ZERO, &profile, 300.0).expect("a prism");
+    let names = InputNames::Recipe(None);
+    let tags = source_tags(solid.record(), &names);
+    let (mesh, records) = solid.panel_mesh().unwrap();
+    let planar: Vec<usize> = (0..mesh.faces.len()).filter(|&f| !mesh.is_facet(f)).collect();
+    let order: Vec<_> = planar.iter().map(|&f| tags[records[f] as usize][0].clone()).collect();
+    let top = planar.iter().position(|&f| super::mesh::loop_normal(&mesh.points, &mesh.faces[f]).normalize().z > 0.5).unwrap();
+    let rounds: Vec<_> = (0..mesh.faces.len()).filter(|&f| mesh.is_facet(f)).map(|f| tags[records[f] as usize][0].clone()).collect();
+    for thickness in [-18.0, 18.0] {
+        let task = PanelTask {
+            faces: order.clone(),
+            thickness,
+            joint: Joint::Flat,
+            joints: Vec::new(),
+            key: order[top].clone(),
+            candidates: Vec::new(),
+            mirrored: false,
+        };
+        let (panel, map, _) = solid.panel_named(&names, &task).expect("a panel");
+        let map = map.expect("a face map");
+        let r = panel.record();
+        assert_eq!(map.len(), r.faces.len());
+        assert!(map.iter().all(|t| t.len() == 1), "{thickness}: a face unnamed or twice: {map:?}");
+        let curved: Vec<_> = (0..r.faces.len()).filter(|&i| super::engine::plane_of(&r.faces[i].surface).is_none()).collect();
+        assert_eq!(curved.len(), 4, "{thickness}");
+        let mut seen = Vec::new();
+        for &i in &curved {
+            let t = &map[i][0];
+            assert_eq!(t.path.first(), Some(&PANEL_SOURCE), "{thickness}: {t:?}");
+            let source = rounds
+                .iter()
+                .find(|s| crate::names::under(&[PANEL_SOURCE], s) == *t)
+                .unwrap_or_else(|| panic!("{thickness}: {t:?} no round's"));
+            assert!(!seen.contains(source), "{thickness}: two edges named {source:?}");
+            seen.push(source.clone());
+        }
+    }
+}
+
+/// Panels along arcs found equal only when they are: one laid on the other by the placement
+/// found, the same solid (its bounds there and its volume) — their polyhedra, loose along the
+/// arcs, may be equal while their arcs are not.
+#[cfg(feature = "engine")]
+#[test]
+fn panels_along_arcs_are_equal_only_with_their_arcs() {
+    use crate::profile::Corner;
+    let c = |x: f64, y: f64, fillet: f64, id: u32| Corner { p: glam::DVec2::new(x, y), bulge: 0.0, fillet, id };
+    let sources = [
+        vec![c(0.0, 0.0, 0.0, 1), c(600.0, 0.0, 0.0, 2), c(600.0, 400.0, 80.0, 3), c(0.0, 400.0, 0.0, 4)],
+        vec![c(0.0, 0.0, 80.0, 1), c(600.0, 0.0, 0.0, 2), c(600.0, 400.0, 80.0, 3), c(0.0, 400.0, 0.0, 4)],
+        vec![
+            c(0.0, 0.0, 0.0, 1),
+            c(600.0, 0.0, 0.0, 2),
+            c(600.0, 200.0, 0.0, 3),
+            c(300.0, 200.0, 50.0, 4),
+            c(300.0, 400.0, 0.0, 5),
+            c(0.0, 400.0, 0.0, 6),
+        ],
+    ];
+    let mut equal = 0;
+    for profile in &sources {
+        let source = crate::Solid::new_prism(DVec3::ZERO, profile, 300.0).expect("a prism");
+        let (mesh, _) = source.panel_mesh().unwrap();
+        let planar: Vec<usize> = (0..mesh.faces.len()).filter(|&f| !mesh.is_facet(f)).collect();
+        let mut caps_first = planar.clone();
+        caps_first.sort_by_key(|&f| super::mesh::loop_normal(&mesh.points, &mesh.faces[f]).z.abs() < 1e-6);
+        for (order, thickness) in [(&planar, -18.0), (&planar, 18.0), (&caps_first, -18.0), (&caps_first, 18.0)] {
+            let p = Paneling { faces: order.clone(), thickness, joint: Joint::Flat, joints: HashMap::new() };
+            let all = panels(&mesh, &p);
+            let curved: Vec<&Panel> = all.iter().filter(|q| !q.cuts.is_empty()).collect();
+            for a in &curved {
+                for b in &curved {
+                    if a.face == b.face {
+                        continue;
+                    }
+                    let Some(t) = a.congruent(b, true) else { continue };
+                    equal += 1;
+                    let (sa, sb) = (a.built().unwrap().solid, b.built().unwrap().solid);
+                    // Both in the source's space: b laid by t on a.
+                    let placed_b = sb.transformed(&(t * b.frame)).unwrap();
+                    let placed_a = sa.transformed(&a.frame).unwrap();
+                    let (la, ha) = placed_a.bounds().unwrap();
+                    let (lb, hb) = placed_b.bounds().unwrap();
+                    assert!(la.distance(lb) < 0.01 && ha.distance(hb) < 0.01, "{} onto {}: {la} {ha} against {lb} {hb}", b.face, a.face);
+                    let (va, vb) = (sa.volume().unwrap(), sb.volume().unwrap());
+                    assert!((va - vb).abs() < 1e-6 * va, "{} onto {}: {va} against {vb}", b.face, a.face);
+                }
+            }
+        }
+    }
+    assert!(equal > 0, "some equal");
 }
 
 /// A box's bottom and top, lined first, are equal: mirrored when a mirror may be used (OCL's
@@ -772,5 +1019,46 @@ fn a_panel_s_triangles_lie_on_it() {
         let area: f64 = tris.iter().map(|[a, b, c]| (*b - *a).cross(*c - *a).length() / 2.0).sum();
         let faces: f64 = panel.faces.iter().map(|(f, _)| newell(f, &(0..f.len() as u32).collect::<Vec<_>>()).length() / 2.0).sum();
         assert!((area - faces).abs() < 1e-3 * faces, "face {}: {area} against {faces}", panel.face);
+    }
+}
+
+/// Timings of a curved source (ignored; run with `cargo nextest run --workspace
+/// bench_curved_source --run-ignored only --no-capture`): its mesh, its panels computed, their
+/// exact solids (their arcs cut) — a cylinder's facets, long and thin, once cost most of it.
+#[cfg(feature = "engine")]
+#[test]
+#[ignore]
+fn bench_curved_source() {
+    use crate::profile::Corner;
+    use std::time::Instant;
+    let ms = |t: Instant| t.elapsed().as_secs_f64() * 1e3;
+    let corner = |x: f64, y: f64, id: u32| Corner { p: glam::DVec2::new(x, y), bulge: 0.0, fillet: 80.0, id };
+    let profile = vec![corner(0.0, 0.0, 1), corner(600.0, 0.0, 2), corner(600.0, 400.0, 3), corner(0.0, 400.0, 4)];
+    let sources = [
+        ("box, 4 rounded corners", crate::Solid::new_prism(DVec3::ZERO, &profile, 300.0).expect("a prism")),
+        ("cylinder Ø 600", crate::Solid::new_cylinder(DVec3::ZERO, 300.0, 300.0).expect("a cylinder")),
+    ];
+    for (name, solid) in sources {
+        let t = Instant::now();
+        let display = solid.display().expect("a display");
+        let display_ms = ms(t);
+        let t = Instant::now();
+        let (mesh, _) = PanelMesh::from_faceted(solid.record(), &display.mesh).expect("a source");
+        let mesh_ms = ms(t);
+        let planar: Vec<usize> = (0..mesh.faces.len()).filter(|&f| !mesh.is_facet(f)).collect();
+        let facets = mesh.faces.len() - planar.len();
+        let p = Paneling { faces: planar, thickness: -18.0, joint: Joint::Flat, joints: HashMap::new() };
+        let t = Instant::now();
+        let all = panels(&mesh, &p);
+        let panels_ms = ms(t);
+        let t = Instant::now();
+        let mut faces = 0;
+        for q in &all {
+            faces += q.built().expect("a solid").solid.record().faces.len();
+        }
+        let solids_ms = ms(t);
+        eprintln!(
+            "{name:<24} {facets:>4} facets  display {display_ms:>7.1} ms  mesh {mesh_ms:>7.1} ms  panels {panels_ms:>6.1} ms  solids {solids_ms:>6.1} ms ({faces} faces)"
+        );
     }
 }

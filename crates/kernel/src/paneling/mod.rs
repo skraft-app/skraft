@@ -51,6 +51,17 @@ pub struct PanelMesh {
     pub faces: Vec<Vec<usize>>,
     /// Which faces are facets of a curved face (empty: none).
     pub facets: Vec<bool>,
+    /// The circles of the planar faces' circular edges (docs/decisions/0079-paneling-exact-curved-edges.md).
+    pub circles: Vec<Circle>,
+    /// Each edge of a planar face's loop along a circular edge (a chord of it), with its circle.
+    pub chords: HashMap<Edge, usize>,
+}
+
+/// The circle a circular edge of the source lies on (mm).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Circle {
+    pub centre: DVec3,
+    pub radius: f64,
 }
 
 impl PanelMesh {
@@ -120,23 +131,184 @@ pub struct Panel {
     /// The centroid of its front face's corners: the one outside the source (on the face it
     /// lines when inward, across when outward).
     pub front: DVec3,
+    /// What its face's arcs cut off it: its faces are loose along them
+    /// (docs/decisions/0079-paneling-exact-curved-edges.md).
+    pub cuts: Vec<ArcCut>,
+    /// What lies past a straight edge's side at the end of a concave run of arcs, cut off too:
+    /// each a box by its corners (bit 0: along the edge, 1: out of the face, 2: across the
+    /// thickness).
+    pub wedges: Vec<[DVec3; 8]>,
+}
+
+/// The cut an arc of a face's outline makes in that face's panel: what lies beyond its edge,
+/// offset as its neighbours are, between the rays from its centre through its ends, is taken off
+/// (docs/decisions/0079-paneling-exact-curved-edges.md).
+#[derive(Clone, Debug, PartialEq)]
+pub struct ArcCut {
+    /// The arc's centre, on the face's plane.
+    pub centre: DVec3,
+    /// The face's outward unit normal: the arc's axis.
+    pub axis: DVec3,
+    pub radius: f64,
+    /// Where it starts, as the face's loop runs.
+    pub start: DVec3,
+    /// Its angle about `axis` from `start` (positive: counter-clockwise, the arc convex).
+    pub sweep: f64,
+    /// Its edge's offset out of the face at the face's plane and at the thickness.
+    pub offset: [f64; 2],
+    /// The thickness, signed along `axis` (the panel between 0 and it).
+    pub thickness: f64,
+    /// A length past everything the panel may reach, from the centre.
+    pub reach: f64,
+    /// The face of the mesh across the arc (one of the curved face's facets): its edge's name.
+    pub across: Option<usize>,
+}
+
+impl ArcCut {
+    /// The same cut moved by the rigid `t`.
+    pub fn moved(&self, t: &DAffine3) -> ArcCut {
+        ArcCut {
+            centre: t.transform_point3(self.centre),
+            axis: t.transform_vector3(self.axis),
+            start: t.transform_point3(self.start),
+            ..self.clone()
+        }
+    }
+
+    /// Is `p` on its edge (a point of the cylinder or cone it makes)?
+    pub fn holds(&self, p: DVec3) -> bool {
+        let h = (p - self.centre).dot(self.axis);
+        let rho = (p - self.centre - self.axis * h).length();
+        (rho - self.radius_at(h)).abs() < geom::TOLERANCE
+    }
+
+    /// Its edge's distance from the axis at height `h` along it.
+    pub fn radius_at(&self, h: f64) -> f64 {
+        let (o0, o1) = (self.offset[0], self.offset[1]);
+        let o = if self.thickness == 0.0 { o0 } else { o0 + (o1 - o0) * h / self.thickness };
+        if self.sweep > 0.0 { self.radius + o } else { self.radius - o }
+    }
+}
+
+/// An arc of a face's loop: the ring indices of its ends (equal for a whole circle), its circle,
+/// its sweep about the face's normal.
+struct Arc {
+    from: usize,
+    to: usize,
+    circle: usize,
+    sweep: f64,
+}
+
+/// The arcs of face `f`'s loop, in its order: each run of chords along one circle.
+fn arcs_of(m: &mesh::Mesh, mesh: &PanelMesh, f: usize) -> Vec<Arc> {
+    let ring = &m.faces[f].ring;
+    let n = ring.len();
+    let circle_of = |i: usize| mesh.chords.get(&mesh::edge_key(ring[i % n], ring[(i + 1) % n])).copied();
+    let normal = m.faces[f].normal;
+    let sweep = |c: usize, from: usize, count: usize| {
+        let centre = mesh.circles[c].centre;
+        (0..count)
+            .map(|k| {
+                let (a, b) = (m.points[ring[(from + k) % n]] - centre, m.points[ring[(from + k + 1) % n]] - centre);
+                a.cross(b).dot(normal).atan2(a.dot(b))
+            })
+            .sum::<f64>()
+    };
+    // A whole loop along one circle: one arc, round.
+    if let Some(c) = circle_of(0)
+        && (1..n).all(|i| circle_of(i) == Some(c))
+    {
+        return vec![Arc { from: 0, to: 0, circle: c, sweep: sweep(c, 0, n) }];
+    }
+    // Else from an edge starting a run, once round.
+    let Some(first) = (0..n).find(|&i| circle_of(i).is_some() && circle_of(i + n - 1) != circle_of(i)) else { return Vec::new() };
+    let mut arcs = Vec::new();
+    let mut i = first;
+    while i < first + n {
+        let Some(c) = circle_of(i) else {
+            i += 1;
+            continue;
+        };
+        let mut count = 1;
+        while count < n && circle_of(i + count) == Some(c) {
+            count += 1;
+        }
+        arcs.push(Arc { from: i % n, to: (i + count) % n, circle: c, sweep: sweep(c, i, count) });
+        i += count;
+    }
+    arcs
 }
 
 /// The panels of `paneling` over `mesh`, in its order; a face giving no panel (nothing left of
-/// it) is left out.
+/// it) is left out. A panel along an arc of its face comes loose there (its chords pushed out of
+/// reach), with the cut that bounds it exactly.
 pub fn panels(mesh: &PanelMesh, paneling: &Paneling) -> Vec<Panel> {
     let m = mesh.mesh();
-    let worker = compute::Worker {
-        mesh: &m,
-        faces: paneling.faces.clone(),
-        thickness: paneling.thickness,
-        joints: &paneling.joints,
-        default_joint: paneling.joint,
+    let thickness = paneling.thickness;
+    // Past anything a panel reaches: the source's size and twice the thickness.
+    let (lo, hi) = m.points.iter().fold((DVec3::splat(f64::MAX), DVec3::splat(f64::MIN)), |(lo, hi), p| (lo.min(*p), hi.max(*p)));
+    let reach = if m.points.is_empty() { 1.0 } else { lo.distance(hi) } + 2.0 * thickness.abs() + 10.0;
+    let arcs: HashMap<usize, Vec<Arc>> = paneling.faces.iter().map(|&f| (f, arcs_of(&m, mesh, f))).collect();
+    // A convex arc's chords out of reach: its cut takes what lies beyond its edge. A concave
+    // one's hold the arc as they are (it bulges out of the face, away from them): moved only
+    // when its edge is offset, by that offset (its neighbours'), so that the first and last
+    // meet those neighbours' sides where its edge does — moved otherwise, nearly along them,
+    // they would meet them far off, the panel running past its cut. That offset is known once
+    // computed: a second pass then.
+    let chords_of = |f: usize, arc: &Arc| {
+        let ring = &m.faces[f].ring;
+        let n = ring.len();
+        let count = if arc.to > arc.from { arc.to - arc.from } else { arc.to + n - arc.from };
+        (0..count).map(|k| mesh::edge_key(ring[(arc.from + k) % n], ring[(arc.from + k + 1) % n])).collect::<Vec<Edge>>()
     };
-    worker
-        .run()
-        .into_iter()
-        .map(|p| {
+    let mut pushes: HashMap<Edge, f64> = HashMap::new();
+    for (&f, list) in &arcs {
+        for arc in list.iter().filter(|a| a.sweep > 0.0) {
+            pushes.extend(chords_of(f, arc).into_iter().map(|e| (e, reach)));
+        }
+    }
+    let run = |pushes: &HashMap<Edge, f64>| {
+        let worker = compute::Worker {
+            mesh: &m,
+            faces: paneling.faces.clone(),
+            thickness,
+            joints: &paneling.joints,
+            default_joint: paneling.joint,
+            pushes,
+        };
+        let defs = worker.run();
+        let cuts: Vec<(Vec<ArcCut>, Vec<[DVec3; 8]>)> =
+            defs.iter().map(|p| cuts_of(&m, mesh, p, arcs.get(&p.face).map(Vec::as_slice).unwrap_or(&[]), thickness, reach)).collect();
+        (defs, cuts)
+    };
+    let (mut defs, mut cuts) = run(&pushes);
+    let mut again = false;
+    for (p, (list, _)) in defs.iter().zip(&cuts) {
+        let concave = arcs.get(&p.face).into_iter().flatten().filter(|a| a.sweep < 0.0);
+        for (arc, cut) in concave.zip(list.iter().filter(|c| c.sweep < 0.0)) {
+            let out = cut.offset[0].max(cut.offset[1]);
+            if out != 0.0 {
+                // Each through the offset edge's points: its ends moved along their radii.
+                let normal = m.faces[p.face].normal;
+                let ring = &m.faces[p.face].ring;
+                let n = ring.len();
+                let count = if arc.to > arc.from { arc.to - arc.from } else { arc.to + n - arc.from };
+                for k in 0..count {
+                    let (a, b) = (m.points[ring[(arc.from + k) % n]], m.points[ring[(arc.from + k + 1) % n]]);
+                    let away = (b - a).normalize_or_zero().cross(normal);
+                    let push = -out / cut.radius * (a - cut.centre).dot(away);
+                    pushes.insert(mesh::edge_key(ring[(arc.from + k) % n], ring[(arc.from + k + 1) % n]), push);
+                }
+                again = true;
+            }
+        }
+    }
+    if again {
+        (defs, cuts) = run(&pushes);
+    }
+    defs.into_iter()
+        .zip(cuts)
+        .map(|(p, (cuts, wedges))| {
             let mut faces: Vec<(Vec<DVec3>, PanelFace)> = Vec::new();
             faces.extend(p.ground.iter().map(|g| (g.clone(), PanelFace::Ground)));
             faces.extend(p.up.iter().map(|u| (u.clone(), PanelFace::Up)));
@@ -144,12 +316,107 @@ pub fn panels(mesh: &PanelMesh, paneling: &Paneling) -> Vec<Panel> {
                 let source = p.side_planes.iter().find(|(plane, _)| side.iter().all(|q| geom::on_plane(*q, plane))).and_then(|(_, s)| *s);
                 faces.push((side.clone(), PanelFace::Side(source)));
             }
-            let level = if paneling.thickness > 0.0 { &p.up } else { &p.ground };
+            let level = if thickness > 0.0 { &p.up } else { &p.ground };
             let corners: Vec<DVec3> = level.iter().flatten().copied().collect();
             let front = corners.iter().copied().sum::<DVec3>() / corners.len().max(1) as f64;
-            Panel { face: p.face, faces, frame: frame_of(&m, p.face), front }
+            Panel { face: p.face, faces, frame: frame_of(&m, p.face), front, cuts, wedges }
         })
         .collect()
+}
+
+/// The cuts of panel `p`'s arcs: each run of arcs between two straight edges offset as those
+/// edges' sides are when they agree, else (or with none) not offset.
+fn cuts_of(
+    m: &mesh::Mesh,
+    mesh: &PanelMesh,
+    p: &compute::PanelDef,
+    arcs: &[Arc],
+    thickness: f64,
+    reach: f64,
+) -> (Vec<ArcCut>, Vec<[DVec3; 8]>) {
+    let face = &m.faces[p.face];
+    let (ring, normal) = (&face.ring, face.normal);
+    let n = ring.len();
+    let point = |i: usize| m.points[ring[i % n]];
+    // How far out of the face the side along loop edge `i` lies at its end `at` (its start when
+    // `start`), at the face's plane and at the thickness.
+    let offset = |i: usize, start: bool| -> Option<[f64; 2]> {
+        let plane = p.edge_planes.get(i % n).copied().flatten()?;
+        let (a, b) = (point(i), point(i + 1));
+        let out = (b - a).normalize_or_zero().cross(normal);
+        let along = out.dot(plane.normal);
+        if along.abs() < 1e-9 {
+            return None;
+        }
+        let at = if start { a } else { b };
+        let s = |h: f64| (plane.point - (at + normal * h)).dot(plane.normal) / along;
+        Some([s(0.0), s(thickness)])
+    };
+    let agree = |x: [f64; 2], y: [f64; 2]| (x[0] - y[0]).abs() < geom::TOLERANCE && (x[1] - y[1]).abs() < geom::TOLERANCE;
+    // Past the side along loop edge `i`, over that edge from its end `start` (else its end):
+    // the chords of a concave arc there, nearly along it, run the panel past it.
+    let wedge = |i: usize, start: bool| -> Option<[DVec3; 8]> {
+        let [s0, s1] = offset(i, start)?;
+        let (a, b) = (point(i), point(i + 1));
+        let out = (b - a).normalize_or_zero().cross(normal);
+        let (at, far) = if start { (a, b) } else { (b, a) };
+        let along = far - at;
+        let (h0, h1) = (thickness.min(0.0) - 1.0, thickness.max(0.0) + 1.0);
+        let s = |h: f64| if thickness == 0.0 { s0 } else { s0 + (s1 - s0) * h / thickness };
+        let beyond = s0.abs().max(s1.abs()) + reach;
+        let mut corners = [DVec3::ZERO; 8];
+        for (k, c) in corners.iter_mut().enumerate() {
+            let h = if k & 4 == 0 { h0 } else { h1 };
+            let w = if k & 2 == 0 { s(h) } else { beyond };
+            let u = if k & 1 == 0 { 0.0 } else { 1.0 };
+            *c = at + along * u + out * w + normal * h;
+        }
+        Some(corners)
+    };
+    let mut cuts = Vec::new();
+    let mut wedges = Vec::new();
+    let mut k = 0;
+    while k < arcs.len() {
+        // A run: arcs end to end.
+        let mut end = k;
+        while end + 1 < arcs.len() && arcs[end].to == arcs[end + 1].from {
+            end += 1;
+        }
+        let closed = arcs[k].from == arcs[end].to;
+        let run_offset = if closed {
+            [0.0, 0.0]
+        } else {
+            let before = offset(arcs[k].from + n - 1, false);
+            let after = offset(arcs[end].to, true);
+            match (before, after) {
+                (Some(x), Some(y)) if agree(x, y) => x,
+                _ => [0.0, 0.0],
+            }
+        };
+        if !closed && arcs[k..=end].iter().any(|a| a.sweep < 0.0) {
+            wedges.extend(wedge(arcs[k].from + n - 1, false));
+            wedges.extend(wedge(arcs[end].to, true));
+        }
+        for arc in &arcs[k..=end] {
+            let circle = mesh.circles[arc.circle];
+            // Its centre on the face's plane (the record's circle lies on it).
+            let centre = circle.centre - normal * (circle.centre - face.position).dot(normal);
+            let first = mesh::edge_key(ring[arc.from], ring[(arc.from + 1) % n]);
+            cuts.push(ArcCut {
+                centre,
+                axis: normal,
+                radius: circle.radius,
+                start: point(arc.from),
+                sweep: arc.sweep,
+                offset: run_offset,
+                thickness,
+                reach,
+                across: m.across(first, p.face),
+            });
+        }
+        k = end + 1;
+    }
+    (cuts, wedges)
 }
 
 /// The axes of the panel lining `face`: blue on its outward normal, red along its longest edge,

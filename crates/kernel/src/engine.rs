@@ -74,6 +74,44 @@ impl Solid {
         create("prism", |k| solidcore::prism::extrude::extrude_region(k, &frame, &region, 0.0, height))
     }
 
+    /// A planar region of lines and arcs (`segs`, its outer loop counter-clockwise in the plane,
+    /// `holes` clockwise
+    /// in it, through `origin` along `x_axis`, `y_axis`) extruded between levels `lo` and `hi` along
+    /// its normal: SolidCore's prism (a paneling's cut along an arc,
+    /// docs/decisions/0079-paneling-exact-curved-edges.md).
+    pub(crate) fn new_extruded_region(
+        origin: DVec3,
+        x_axis: DVec3,
+        y_axis: DVec3,
+        segs: Vec<solidcore::prism::profile::Seg2>,
+        holes: Vec<Vec<solidcore::prism::profile::Seg2>>,
+        lo: f64,
+        hi: f64,
+    ) -> Result<Self> {
+        use solidcore::prism::profile::{Loop2, Region2};
+        let region = Region2 { outer: Loop2 { segs }, holes: holes.into_iter().map(|segs| Loop2 { segs }).collect() };
+        let frame = solidcore::eval::Frame { origin: origin.to_array(), x_axis: x_axis.to_array(), y_axis: y_axis.to_array() };
+        create("prism", |k| solidcore::prism::extrude::extrude_region(k, &frame, &region, lo, hi))
+    }
+
+    /// The closed polygon `profile` (in a plane through the axis) turned `angle` radians
+    /// (0 < angle ≤ 2π) right-handed about the axis through `origin` along `axis`: SolidCore's
+    /// rotational sweep (a paneling's cut along an arc, docs/decisions/0079-paneling-exact-curved-edges.md).
+    pub(crate) fn new_turned(profile: &[DVec3], origin: DVec3, axis: DVec3, angle: f64) -> Result<Self> {
+        use solidcore_ops::sweep::Curve;
+        const CALL: &str = "turned";
+        let n = profile.len();
+        let curves: Vec<Curve> =
+            (0..n).map(|i| Curve::Line { start: profile[i].to_array(), end: profile[(i + 1) % n].to_array() }).collect();
+        guarded(CALL, || {
+            let kernel_error = |e: solidcore_ops::Error| Error::Kernel { call: CALL.into(), message: e.to_string() };
+            let body = solidcore_ops::sweep::revolve(&curves, origin.to_array(), axis.to_array(), angle.min(std::f64::consts::TAU), true)
+                .map_err(kernel_error)?;
+            let (record, _) = body.to_record().map_err(kernel_error)?;
+            Ok(Solid::from_record(record))
+        })
+    }
+
     /// The half profile `profile` (corners `(x, z)` in the XZ plane through `origin`, relative
     /// to it, `x` never negative, fillets made arcs) turned a whole turn about the Z axis
     /// through `origin`: SolidCore's rotational sweep. A profile that is not simple, or that
@@ -340,6 +378,8 @@ fn run_tasks(job: &Job, cx: &Context) -> JobResult {
         Output::Solid { solid: s, display }
     };
     let mut out = Vec::with_capacity(job.tasks.len());
+    // The paneling's mesh of each source, by its input: made once for all its panels.
+    let mut panel_meshes = std::collections::HashMap::new();
     for task in &job.tasks {
         if cx.cancelled() {
             return Err(Error::Cancelled);
@@ -414,7 +454,9 @@ fn run_tasks(job: &Job, cx: &Context) -> JobResult {
                         crate::names::InputNames::Map(crate::names::leaf_map(input(*i)?.record(), recipe.as_ref(), *body))
                     }
                 };
-                let (shape, faces, made) = input(*i)?.panel_named(&names, panel)?;
+                let source = input(*i)?;
+                let mesh = panel_meshes.entry(*i).or_insert_with(|| source.panel_mesh());
+                let (shape, faces, made) = source.panel_named_on(mesh, &names, panel)?;
                 let display = shape.display().map_err(|e| e.to_string());
                 Output::Panel { solid: shape, display, faces, made }
             }

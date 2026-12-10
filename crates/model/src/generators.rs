@@ -160,7 +160,7 @@ impl Paneling {
     }
 
     /// The kernel's task for the panel of `key`, equal maybe to one of `candidates`.
-    fn task(&self, key: FaceTag, candidates: Vec<FaceTag>) -> PanelTask {
+    pub fn task(&self, key: FaceTag, candidates: Vec<FaceTag>) -> PanelTask {
         PanelTask {
             faces: self.faces.clone(),
             thickness: if self.outward { self.thickness } else { -self.thickness },

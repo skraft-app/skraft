@@ -223,6 +223,11 @@ pub struct Editor {
     slab_shown: bool,
     /// The slabs computed for the gesture under way, with their meshes: shown again at once.
     slab_known: Vec<(tools::SlabPreview, crate::scene::PartMesh)>,
+    /// The panels « Panneauter » previews along an arc (docs/decisions/0079-paneling-exact-curved-edges.md):
+    /// what was asked, the job and the tasks it computes, those made (the tool draws them).
+    panel_asked: Option<tools::PanelsPreview>,
+    pub(crate) panel_job: Option<(JobId, Vec<skraft_model::kernel::paneling::PanelTask>)>,
+    pub(crate) panel_known: Vec<tools::KnownPanel>,
     /// A draft refused as too steep (docs/tools/draft.md): the job seeking its steepest angle —
     /// of the preview, to say in the status bar; of an operation failed, to say in its toast
     /// (its title, and the detail it said first).
@@ -407,6 +412,9 @@ impl Editor {
             slab_job: None,
             slab_shown: false,
             slab_known: Vec::new(),
+            panel_asked: None,
+            panel_job: None,
+            panel_known: Vec::new(),
             steepest_job: None,
             steepest_failed: None,
             enter_waits: None,
@@ -964,6 +972,7 @@ impl Editor {
             tool_line: tool.infer_line(),
             pilot_points: &self.pilot_points,
             generator_edit: self.generator_edit.as_ref().filter(|e| kind == tools::generator_tool(&e.kind)),
+            panels: &self.panel_known,
         }
     }
 
@@ -1829,6 +1838,7 @@ impl Editor {
     /// known (both sides of a cut are asked together), else the job before dropped and the
     /// slabs shown until then kept ([`Editor::slab_done`]).
     pub(super) fn update_slab_preview(&mut self) {
+        self.update_panel_preview();
         let preview = self.preview();
         self.update_stand_in(&preview);
         let wanted = preview.slab;
@@ -1866,6 +1876,51 @@ impl Editor {
         let id = self.job_id();
         self.kernel.submit(id, job);
         self.slab_job = Some(id);
+    }
+
+    /// Asks the kernel for the panels « Panneauter » previews along an arc that it has not made
+    /// yet, one job at a time; another source forgets those made.
+    pub(super) fn update_panel_preview(&mut self) {
+        let wanted = self.preview().panels;
+        if wanted != self.panel_asked {
+            if let Some((j, _)) = self.panel_job.take() {
+                self.kernel.cancel(j);
+            }
+            self.panel_asked = wanted.clone();
+        }
+        let Some(asked) = wanted else {
+            self.panel_known.clear();
+            return;
+        };
+        self.panel_known.retain(|k| Arc::ptr_eq(&k.shape, &asked.shape));
+        if self.panel_job.is_some() {
+            return;
+        }
+        let missing: Vec<_> = asked.tasks.iter().filter(|t| !self.panel_known.iter().any(|k| k.task == **t)).cloned().collect();
+        if missing.is_empty() {
+            return;
+        }
+        let mut job = skraft_model::kernel::Job::default();
+        job.inputs.push(asked.shape.clone());
+        for t in &missing {
+            job.tasks.push(skraft_model::kernel::Task::Panel { solid: 0, names: asked.names.clone(), panel: Box::new(t.clone()) });
+        }
+        let id = self.job_id();
+        self.kernel.submit(id, job);
+        self.panel_job = Some((id, missing));
+    }
+
+    /// The kernel's panels for the preview: kept for the tool to draw, the next asked.
+    pub(super) fn panel_done(&mut self, tasks: Vec<skraft_model::kernel::paneling::PanelTask>, result: skraft_model::kernel::JobResult) {
+        if let (Ok(outputs), Some(asked)) = (result, self.panel_asked.as_ref()) {
+            for (task, out) in tasks.into_iter().zip(outputs) {
+                if let skraft_model::kernel::Output::Panel { display: Ok(d), made, .. } = out {
+                    let mesh = Arc::new(d.mesh);
+                    self.panel_known.push(tools::KnownPanel { shape: asked.shape.clone(), task, mesh, frame: made.frame });
+                }
+            }
+        }
+        self.update_panel_preview();
     }
 
     /// Shows the slabs `slabs` in their parts' stead, if all are known.

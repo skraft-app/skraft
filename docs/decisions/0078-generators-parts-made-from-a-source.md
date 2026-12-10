@@ -22,6 +22,8 @@
   OpenCutList's algorithm ported, not by booleans nor as profiled prisms; planar faces only;
   equal panels sharing a part from the first step; holes left out as OCL's; the whole of OCL's
   tool at once (points 3, 20, 24, 25, 30–35).
+- Amended on 2026-12-10 by [0079](0079-paneling-exact-curved-edges.md): a panel's edges along a
+  circular arc are exact, offset as their neighbours (point 33 holds for other curves).
 
 ## Context
 
