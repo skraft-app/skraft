@@ -11,13 +11,16 @@
 #   --build   then `cargo build --workspace` in it, so it is ready
 #
 # The cache is cloned (copy-on-write on APFS: instant, no space until files differ), not
-# shared: each worktree builds on its own, in parallel with the others. Two traps:
+# shared: each worktree builds on its own, in parallel with the others. Three traps:
 #   - main's target/ is cloned only while nothing compiles there (else the cache is half
 #     written): the script waits for that build to end.
 #   - Cargo judges freshness by modification times, and the clone keeps main's: it must be made
 #     before any file of the worktree is edited (here, right after the checkout, whose files
 #     are all newer), else a file edited earlier than main's last build looks built already.
 #     Build scripts are touched all the same.
+#   - The cache is as fresh as main's last build: Cargo.lock or Cargo.toml changed since (a
+#     branch updating the dependencies merged without building main), the dependencies are
+#     compiled again, SolidCore included. The script warns; build main first to avoid it.
 # Then build and test with `--workspace`: `-p <crate>` unifies the dependencies' features
 # differently, and they (SolidCore included) are compiled again from scratch.
 set -euo pipefail
@@ -62,6 +65,18 @@ while compiling; do
   waited=true
   sleep 5
 done
+
+# 1b. Main's cache built before its dependencies last changed: no help for them (the app, built
+#     by every `cargo build --workspace`, dates that build).
+if [ -d "$main/target" ]; then
+  built="$main/target/debug/skraft"
+  if [ ! -e "$built" ] || [ "$main/Cargo.lock" -nt "$built" ] || [ "$main/Cargo.toml" -nt "$built" ]; then
+    echo "warning: main's build cache predates its Cargo.lock / Cargo.toml: the dependencies will be" >&2
+    echo "  compiled again in the new worktree, SolidCore included. To avoid it, give up (Ctrl-C) and" >&2
+    echo "  run \`cargo build --workspace\` in $main first. Going on in 10 s…" >&2
+    sleep 10
+  fi
+fi
 
 # 2. The worktree, on its branch.
 if git -C "$main" show-ref --verify --quiet "refs/heads/$branch"; then
