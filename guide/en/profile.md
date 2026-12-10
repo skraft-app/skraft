@@ -101,7 +101,7 @@ On Mac, the copy key is Option; elsewhere, Ctrl.
 <!-- src: af1b7967e28a -->
 ## Good to know
 
-<!-- src: 642e08f6c977 -->
+<!-- src: dcae8fc1a986 -->
 - A fillet too large for its sides is reduced, and its round then shows in another colour; the
   radius asked is kept and comes back when there is room again.
 - Two fillets sharing a side too short are reduced together, until they meet without a break.
@@ -109,6 +109,9 @@ On Mac, the copy key is Option; elsewhere, Ctrl.
   crossing it, and a corner lying on the axis slides along it.
 - The thickness is not set here: it is stretched with [Stretch](stretch.md).
 - “The outline would cross itself, or have no area: not applied”.
+- “A corner would have no angle, its arc tangent to the side next to it: not applied”: the bulge
+  reaches its limit, that of a half circle on the side (half the side) when its neighbours are
+  square to it. Just below, it goes through.
 - “This corner cannot be rounded: its sides already run on there without an angle”.
 - “Radius too small for this side: at least 200”: a radius typed with `r` must be at least half
   the side.

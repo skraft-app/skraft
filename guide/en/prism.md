@@ -155,12 +155,14 @@ click on it closes the outline. It also aligns on the placed points, along the a
 <!-- src: af1b7967e28a -->
 ## Good to know
 
-<!-- src: c31e722ce62f -->
+<!-- src: 3217cd1317b6 -->
 - The outline's plane is decided by the first points: that of the face aimed at, the ground, or
   the upright plane through the first two; from three points on, it is set. An arrow at the
   first point sets it straight away.
 - “At least three points are needed to close the outline”.
 - “The outline crosses itself: cannot close it”: two sides cut each other.
+- “The outline turns back on itself at a corner of no angle (an arc tangent to its neighbour):
+  cannot close it”.
 - “Radius too small for this side: at least 20”: a radius typed with `r` on a diamond must be at
   least half the side.
 - The rounds and the diamonds only show on sides long enough on screen: on a small outline, zoom

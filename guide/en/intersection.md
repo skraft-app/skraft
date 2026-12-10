@@ -6,8 +6,8 @@
 from a board and a disc, a profile cut out of a block. B becomes an intersection of A, found again
 by opening the part, and which can still be moved or deleted.
 
-<!-- src: d79a81e510f3 -->
-Where: the “Build” tab, “Reshape” group. No shortcut by default.
+<!-- src: 8a8b2ab63116 -->
+Where: the “Build” tab, the ▾ menu of the “Reshape” group. No shortcut by default.
 
 <!-- src: c1c2736dcbb4 -->
 ## Step by step
@@ -18,11 +18,12 @@ Here, a 300 × 300 board lying on a quarter of a disc 300 in radius.
 <!-- src: 2c85211d88b8 -->
 ![A board and a disc overlapping on a quarter](../images/en/intersection-01-parts.png)
 
-<!-- src: d3d42fe62ac1 -->
-1. Choose “Intersect”.
+<!-- src: 353fc44a4bdc -->
+1. Click the name of the “Reshape” group to open its menu, then choose “Intersect”. Its pin adds it
+   to the group's buttons.
 
-<!-- src: 8cec1ff36f96 -->
-   ![“Intersect” in the ribbon's “Reshape” group](../images/en/intersection-02-tool.png)
+<!-- src: 16bc8efd349a -->
+   ![“Intersect” in the menu of the ribbon's “Reshape” group](../images/en/intersection-02-tool.png)
 
 <!-- src: c799f4bd43b3 -->
 2. Click the part A, the board, then the part B, the disc: only what is in both is left.

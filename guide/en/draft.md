@@ -5,17 +5,18 @@
 “Draft” leans faces of a part by a small angle, keeping the outline of a fixed face: the sides
 of a mould, of a part to take out of a mould, of a tabletop that gets thinner towards the bottom.
 
-<!-- src: d79a81e510f3 -->
-Where: the “Build” tab, “Reshape” group. No shortcut by default.
+<!-- src: 8a8b2ab63116 -->
+Where: the “Build” tab, the ▾ menu of the “Reshape” group. No shortcut by default.
 
 <!-- src: c1c2736dcbb4 -->
 ## Step by step
 
-<!-- src: 345633bf38e9 -->
-1. Choose “Draft”.
+<!-- src: 2083205897d8 -->
+1. Click the name of the “Reshape” group to open its menu, then choose “Draft”. Its pin adds it
+   to the group's buttons.
 
-<!-- src: efdf72a638cb -->
-   ![“Draft” in the ribbon's “Reshape” group](../images/en/draft-01-tool.png)
+<!-- src: 03eeba340074 -->
+   ![“Draft” in the menu of the ribbon's “Reshape” group](../images/en/draft-01-tool.png)
 
 <!-- src: ba8660e47d11 -->
 2. Click the fixed face: a flat face, which keeps its outline. The slope starts from it, and an
@@ -34,10 +35,10 @@ Where: the “Build” tab, “Reshape” group. No shortcut by default.
 <!-- src: 60c1b027d7ef -->
    ![The block with its sides drafted by 3°](../images/en/draft-03-drafted.png)
 
-<!-- src: 3b26dcea97cd -->
-All the faces chosen must be of one body. While choosing, the fixed face is deep blue, outlined
-with a thick line; the faces to lean a lighter blue, outlined with a thin line. A click on the
-fixed face lets it go, with its faces: you then choose another.
+<!-- src: f9385c965c60 -->
+All the faces chosen must be of one body. While choosing, the fixed face is magenta, outlined
+with a thick line, as is the arrow starting from it; the faces to lean are blue, outlined with a
+thin line. A click on the fixed face lets it go, with its faces: you then choose another.
 
 <!-- src: 3fa6398d8b6d -->
 The draft stays editable: you find it again by opening the part, where its angle can be changed

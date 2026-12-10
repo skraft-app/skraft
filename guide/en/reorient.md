@@ -6,17 +6,18 @@ Each part has its own axes: its length follows its red axis, its width its green
 thickness its blue axis. That is what the “Parts list” reads, and for solid wood, it is the
 grain: it follows the length. “Reorient” changes these axes without moving the part.
 
-<!-- src: d79a81e510f3 -->
-Where: the “Build” tab, “Reshape” group. No shortcut by default.
+<!-- src: 8a8b2ab63116 -->
+Where: the “Build” tab, the ▾ menu of the “Reshape” group. No shortcut by default.
 
 <!-- src: c1c2736dcbb4 -->
 ## Step by step
 
-<!-- src: f70046414258 -->
-1. Choose “Reorient”.
+<!-- src: 62e79cd4c48c -->
+1. Click the name of the “Reshape” group to open its menu, then choose “Reorient”. Its pin adds it
+   to the group's buttons.
 
-<!-- src: d45824661bfc -->
-   ![“Reorient” in the ribbon's “Reshape” group](../images/en/reorient-01-tool.png)
+<!-- src: 7bd058dd5fad -->
+   ![“Reorient” in the menu of the ribbon's “Reshape” group](../images/en/reorient-01-tool.png)
 
 <!-- src: 9ba07c43b295 -->
 2. Choose the “Mode”, in the options (see below): here “Length ↔ Width”.
