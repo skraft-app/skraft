@@ -8,6 +8,7 @@ pub mod capture;
 mod copy_grid;
 mod copy_line;
 mod copying;
+mod cut_plane;
 mod distribute;
 mod draft;
 mod erase;
