@@ -337,7 +337,7 @@ pub(crate) fn quarters(rotation: f64) -> u8 {
 /// A texture's thumbnail `tex` in `rect`, its corners rounded by `radius`; `cover`: its middle
 /// filling `rect`, its proportions kept (else all of it, stretched to `rect`).
 pub(crate) fn paint_texture(ui: &egui::Ui, tex: &egui::TextureHandle, rect: egui::Rect, cover: bool, radius: f32) {
-    let [w, h] = tex.size().map(|v| v.max(1) as f32);
+    let [w, h] = tex.resolution().map(|v| v.max(1) as f32);
     let (du, dv) = if cover {
         let (image, room) = (w / h, rect.width() / rect.height().max(1.0));
         if image > room { ((1.0 - room / image) / 2.0, 0.0) } else { (0.0, (1.0 - image / room) / 2.0) }
@@ -402,7 +402,7 @@ pub(crate) fn thumbnail(ctx: &egui::Context, doc: &Document, id: &str, quarter: 
 
 /// `image` turned anticlockwise by `quarter` quarter turns (0 to 3): its pixels moved, none lost.
 fn turn(image: &egui::ColorImage, quarter: u8) -> egui::ColorImage {
-    let [w, h] = image.size;
+    let [w, h] = image.resolution();
     let size = if quarter % 2 == 1 { [h, w] } else { [w, h] };
     let mut pixels = Vec::with_capacity(w * h);
     for y in 0..size[1] {
@@ -414,10 +414,13 @@ fn turn(image: &egui::ColorImage, quarter: u8) -> egui::ColorImage {
                 2 => (w - 1 - x, h - 1 - y),
                 _ => (y, h - 1 - x),
             };
-            pixels.push(image.pixels[sy * w + sx]);
+            pixels.push(image.pixels()[sy * w + sx]);
         }
     }
-    egui::ColorImage { size, pixels, ..image.clone() }
+    // The source size turns with the pixels.
+    let source = image.source_size();
+    let source = if quarter % 2 == 1 { egui::vec2(source.y, source.x) } else { source };
+    egui::ColorImage::new(size, pixels).with_source_size(source)
 }
 
 #[cfg(test)]
@@ -453,10 +456,10 @@ mod tests {
             assert!(std::time::Instant::now() < end, "never decoded");
             std::thread::yield_now();
         };
-        assert_eq!(made.size()[0], 256);
+        assert_eq!(made.resolution()[0], 256);
         // A quarter turn: the same pixels, made at once, its sides swapped.
         let turned = thumbnail(&ctx, h.document(), &image, 1).expect("decoded already");
-        assert_eq!(turned.size(), [made.size()[1], made.size()[0]]);
+        assert_eq!(turned.resolution(), [made.resolution()[1], made.resolution()[0]]);
     }
 
     #[test]
@@ -465,10 +468,10 @@ mod tests {
         let (red, green) = (egui::Color32::RED, egui::Color32::GREEN);
         let image = egui::ColorImage::new([2, 1], vec![red, green]);
         // Anticlockwise: the right end goes up.
-        assert_eq!(turn(&image, 1).size, [1, 2]);
-        assert_eq!(turn(&image, 1).pixels, vec![green, red]);
-        assert_eq!(turn(&image, 2).pixels, vec![green, red]);
-        assert_eq!(turn(&image, 3).pixels, vec![red, green]);
-        assert_eq!(turn(&image, 0).pixels, image.pixels);
+        assert_eq!(turn(&image, 1).resolution(), [1, 2]);
+        assert_eq!(turn(&image, 1).pixels(), [green, red]);
+        assert_eq!(turn(&image, 2).pixels(), [green, red]);
+        assert_eq!(turn(&image, 3).pixels(), [red, green]);
+        assert_eq!(turn(&image, 0).pixels(), image.pixels());
     }
 }

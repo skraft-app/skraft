@@ -9,6 +9,16 @@
 [graph]
 all-features = true
 
+# `cargo deny check advisories`: run by hand, not in CI.
+[advisories]
+ignore = [
+  # ttf-parser and rustybuzz, unmaintained, come only through krilla (the drawings' PDF),
+  # which reads with them only the font the app embeds, never a user's file. Dropped once
+  # krilla moves to skrifa and harfrust.
+  { id = "RUSTSEC-2026-0192", reason = "ttf-parser through krilla, reads only the embedded font" },
+  { id = "RUSTSEC-2026-0206", reason = "rustybuzz through krilla, shapes only the embedded font" },
+]
+
 [licenses]
 confidence-threshold = 0.9
 allow = [

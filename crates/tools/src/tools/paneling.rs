@@ -52,7 +52,7 @@ const DOT_PICK: f64 = 18.0;
 const DRAG_PICK: f64 = 15.0;
 const EDGE_PX: f64 = 8.0;
 /// OCL's colours: a dot off, taken, under the cursor; the panels.
-const GREY: [f32; 4] = [0.55, 0.55, 0.55, 1.0];
+const GREY: [f32; 4] = [0.45, 0.45, 0.45, 1.0];
 const MAGENTA: [f32; 4] = [1.0, 0.0, 1.0, 1.0];
 const MAGENTA_DARK: [f32; 4] = [0.6, 0.0, 0.6, 1.0];
 const HOVER_FILL: [f32; 4] = [1.0, 0.0, 1.0, 0.25];
