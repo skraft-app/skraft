@@ -111,7 +111,18 @@ impl Source {
         let (mesh, records) = match PanelMesh::from_record(shape.record()) {
             Ok(m) => m,
             Err(SourceError::Curved(_) | SourceError::CurvedEdge(_)) => {
-                let (_, drawn) = cx.scene.part_at(&path)?;
+                // In the generator open, the source's own mesh, once it stands there: the part
+                // made it is opened on is drawn there until then.
+                let drawn = match cx.generator_edit {
+                    Some(_) => {
+                        let chain: Vec<_> = path.occurrences.iter().copied().chain([path.entity]).collect();
+                        if !cx.scene.stand_in_at(&chain).is_some_and(|s| Arc::ptr_eq(s, &shape)) {
+                            return None;
+                        }
+                        cx.scene.stand_in_part_at(&path)?.1
+                    }
+                    None => cx.scene.part_at(&path)?.1,
+                };
                 PanelMesh::from_faceted(shape.record(), &drawn.mesh).ok()?
             }
             Err(_) => return None,
@@ -262,6 +273,11 @@ impl PanelingTool {
                 .is_some_and(|(path, to_world, shape, _)| path == s.path && to_world == s.to_world && Arc::ptr_eq(&shape, &s.shape))
         });
         if same {
+            return;
+        }
+        // The generator open read once its source stands there (meshed): its faces then.
+        if self.source.is_none() && cx.generator_edit.is_some() {
+            self.read_open(cx);
             return;
         }
         self.source = Source::of(&self.picker, cx);

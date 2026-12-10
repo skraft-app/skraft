@@ -10329,6 +10329,61 @@ fn a_cap_along_an_arc_is_previewed_as_the_kernel_makes_it() {
     assert!((volume - disc).abs() < 1e-6 * disc, "{volume} against {disc}");
 }
 
+/// A cylinder's cap panelled, then « Modifier le panneautage » opened from its panel: the cap,
+/// along an arc, made by the kernel, drawn where its source stands, as the dots are.
+#[test]
+fn a_cap_along_an_arc_is_previewed_where_its_source_stands_when_open() {
+    // The drum's part placed away and turned: its axes not the model's.
+    let place = glam::DAffine3::from_translation(DVec3::new(1000.0, 500.0, 0.0)) * glam::DAffine3::from_rotation_z(0.7);
+    let mut e = iso_editor(Document::new());
+    let root = e.document().root();
+    let drum = Primitive::Cylinder { origin: DVec3::ZERO, radius: 300.0, height: 300.0 };
+    e.apply(Operation::AddPrimitive { context: root, primitive: drum, placement: place, material: None }).unwrap();
+    e.select(vec![drawn(&e)]);
+    let top = place.transform_point3(DVec3::new(0.0, 0.0, 300.0));
+    let on_top = place.transform_point3(DVec3::new(100.0, 50.0, 300.0));
+    e.set_tool(ToolKind::Paneling);
+    click(&mut e, top);
+    e.input(ToolInput::Key { key: Key::Enter, mods: Modifiers::default() });
+    e.set_tool(ToolKind::Select);
+    let at = px(&e, on_top);
+    for _ in 0..3 {
+        if e.node_menu().is_some() {
+            break;
+        }
+        e.input(ToolInput::Hover { px: at });
+        e.input(ToolInput::DoubleClick { px: at, mods: Modifiers::default() });
+    }
+    e.pick_node_menu(true);
+    assert!(e.open_generator().is_some());
+    e.input(ToolInput::Hover { px: px(&e, on_top) });
+    while e.panel_job.is_some() {
+        e.poll();
+    }
+    assert!(!e.panel_known.is_empty(), "{}", e.status());
+    let p = e.preview();
+    let c0 = place.transform_point3(DVec3::ZERO);
+    let inside = |c: DVec3| (c - c0).truncate().length() < 301.0 && c.z > -1.0 && c.z < 301.0;
+    let mut fills = 0;
+    // The panels' fills (see-through; the dots are opaque, turned to the eye).
+    for f in p.drawing.fills.iter().filter(|f| format!("{:?}", f.brush.color).contains("0.6]")) {
+        for c in &f.corners {
+            fills += 1;
+            assert!(inside(*c), "a fill at {c} {:?}", f.brush.color);
+        }
+    }
+    assert!(fills > 100, "the cap drawn: {fills}");
+    // Its source's wireframe where it stands too.
+    let mut lines = 0;
+    for l in p.drawing.lines.iter().filter(|l| format!("{:?}", l.pen.color).contains("0.1, 0.1, 0.1")) {
+        for c in [l.a, l.b] {
+            lines += 1;
+            assert!(inside(c), "a line of the source at {c}");
+        }
+    }
+    assert!(lines > 0, "the source drawn");
+}
+
 /// The top of a box panelled, its front too, then « Modifier le panneautage » opened from the
 /// top's panel: the editor with the generator open.
 fn open_paneling() -> Editor {

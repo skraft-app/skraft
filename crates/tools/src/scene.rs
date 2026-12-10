@@ -933,6 +933,18 @@ impl DisplayScene {
             .map(|(p, part)| (p.transform, part))
     }
 
+    /// The mesh of what stands at `path` in the stead of the part placed there (a generator
+    /// open's source, [`DisplayScene::set_stand_in`]) and its axes to world, once meshed —
+    /// never the part it replaces, which [`DisplayScene::part_at`] gives until it stands there.
+    pub fn stand_in_part_at(&self, path: &EntityPath) -> Option<(DAffine3, &PartMesh)> {
+        let chain: Vec<Id> = path.occurrences.iter().copied().chain([path.entity]).collect();
+        self.entries_under(&chain)
+            .iter()
+            .map(|i| self.entry(*i))
+            .find(|(p, _)| p.path == chain && p.stand_in)
+            .map(|(p, part)| (p.transform, part))
+    }
+
     /// World bounds of the parts drawn at the occurrence `path` names or below it (a
     /// module's: all its parts).
     pub fn bounds_under(&self, path: &EntityPath) -> Option<(DVec3, DVec3)> {
