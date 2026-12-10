@@ -27,6 +27,7 @@
 //! "only this one" the path is made the target's own first, and a change goes to a copy
 //! whenever the component shows elsewhere too.
 
+use crate::twins::Twins;
 use crate::{FastMap, FastSet};
 
 use glam::{DAffine3, DVec3};
@@ -84,21 +85,13 @@ fn add_span(spans: &mut [Option<(f64, f64)>], i: usize, (lo, hi): (f64, f64), sh
 
 /// Where the stretch of a whole tree is decided, then made.
 struct Walk<'a> {
-    scope: Scope,
     /// The document before the stretch: copies are made from it.
     before: &'a Document,
-    /// Per change, how many times the tree reaches it (through every occurrence above);
-    /// per component, its changes in the order met.
-    counts: FastMap<Key, usize>,
-    changes: FastMap<Id, Vec<Key>>,
-    /// Per component, how many times the whole document places it.
-    placed: FastMap<Id, usize>,
-    /// The components the tree reaches somewhere unchanged — within an occurrence it only
-    /// moves: none of their changes may be made in place (OCL counts moved instances among the
-    /// stretched ones, and makes a split unique when they are not all split alike).
-    kept: FastSet<Id>,
-    /// The component each change went to, and the first move (canonical) of the stretch it took.
-    made: FastMap<Key, (Id, f64)>,
+    /// Each change, reached through every occurrence above, and the component it went to with
+    /// the first move (canonical) of the stretch it took. A component reached somewhere
+    /// unchanged — within an occurrence it only moves — is kept (OCL counts moved instances
+    /// among the stretched ones, and makes a split unique when they are not all split alike).
+    twins: Twins<Key, (Id, f64)>,
     /// Several occurrences stretched: a refusal in a part names it, even at the top.
     several: bool,
     stretched: Vec<StretchedPart>,
@@ -346,20 +339,16 @@ impl Document {
         let at = self.context_of(context)?;
         let before = self.clone();
         let occs = before.stretched_occurrences(context, occurrences, frame)?;
+        let mut placed = FastMap::default();
+        before.count_placed(before.root, &mut placed);
         let mut walk = Walk {
-            scope,
             before: &before,
-            counts: FastMap::default(),
-            changes: FastMap::default(),
-            placed: FastMap::default(),
-            kept: FastSet::default(),
-            made: FastMap::default(),
+            twins: Twins::new(scope, placed),
             several: occs.len() > 1,
             stretched: Vec::new(),
             walked: FastSet::default(),
             anchored: FastMap::default(),
         };
-        before.count_placed(before.root, &mut walk.placed);
         walk.count_occurrences(&occs, stretch, 0);
         self.make_occurrences(&mut walk, at, &occs, stretch, frame, stretch_part, 0)?;
         self.move_unreached(&walk)?;
@@ -541,17 +530,12 @@ impl Document {
     ) -> Result<(Id, DVec3)> {
         let to_anchor = s.axis() * anchor;
         let (key, axis, first) = walk.before.signature(c, s, depth);
-        if let Some((id, made_first)) = walk.made.get(&key) {
+        if let Some((id, made_first)) = walk.twins.made(&key) {
             return Ok((*id, to_anchor + axis * (first - made_first)));
         }
-        let changes = walk.changes.get(&c).cloned().unwrap_or_default();
-        // The change most of the tree's occurrences take (the first met on a tie).
-        let main = changes.iter().max_by_key(|k| (walk.counts[*k], std::cmp::Reverse(changes.iter().position(|x| x == *k)))).cloned();
-        let reached: usize = changes.iter().map(|k| walk.counts[k]).sum();
-        let elsewhere = walk.placed.get(&c).copied().unwrap_or(0) > reached;
-        let in_place = main.as_ref() == Some(&key) && !walk.kept.contains(&c) && (walk.scope == Scope::All || !elsewhere);
+        let in_place = walk.twins.in_place(c, &key);
         let id = if in_place { c } else { self.copy_from(walk.before, c)? };
-        walk.made.insert(key, (id, first));
+        walk.twins.set_made(key, (id, first));
         if in_place && anchor.abs() > 1e-12 {
             walk.anchored.insert(c, to_anchor);
         }
@@ -654,11 +638,7 @@ impl Walk<'_> {
     /// time the tree reaches them.
     fn count(&mut self, c: Id, s: &Stretch, depth: usize) {
         let key = self.before.signature(c, s, depth).0;
-        *self.counts.entry(key.clone()).or_default() += 1;
-        let changes = self.changes.entry(c).or_default();
-        if !changes.contains(&key) {
-            changes.push(key);
-        }
+        self.twins.count(c, key);
         let Ok(a) = self.before.module(c) else { return };
         if depth > MAX_DEPTH {
             return;
@@ -683,7 +663,7 @@ impl Walk<'_> {
 
     /// Marks `c` and all it holds as reached unchanged.
     fn keep(&mut self, c: Id, depth: usize) {
-        if depth > MAX_DEPTH || !self.kept.insert(c) {
+        if depth > MAX_DEPTH || !self.twins.keep(c) {
             return;
         }
         let Ok(a) = self.before.module(c) else { return };
