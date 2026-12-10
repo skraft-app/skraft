@@ -139,6 +139,12 @@ impl BodyProfile {
         }
     }
 
+    /// Does its outline fold back at a corner (an arc tangent there to its neighbour, a corner of
+    /// no angle)? One reason it is not valid, told apart from a crossing.
+    pub fn is_folded(&self) -> bool {
+        profile::is_folded(&profile::cleaned(&self.profile)) || profile::is_folded(&self.outline())
+    }
+
     /// The profile stretched as its body is (docs/tools/stretch.md, in the body's axes), when it stays one.
     /// An extrusion: along Z, its caps follow their sections; along an axis in its plane, each
     /// corner moves with its section (its fillet's radius kept), an arc wholly in one section

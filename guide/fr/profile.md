@@ -88,6 +88,9 @@ Sur Mac, la touche de copie est Option ; ailleurs, Ctrl.
   l'axe sans le traverser, et un coin posé sur l'axe glisse le long de lui.
 - L'épaisseur ne se règle pas ici : elle s'étire avec [Étirer](stretch.md).
 - « Le contour se croiserait, ou n'aurait plus d'aire : non appliqué ».
+- « Un coin n'aurait plus d'angle, son arc tangent au côté voisin : non appliqué » : la
+  flèche atteint sa limite, celle d'un demi-cercle sur le côté (la moitié du côté) quand ses
+  voisins lui sont d'équerre. Juste en dessous, elle passe.
 - « Ce coin ne peut pas être arrondi : ses côtés s'y suivent déjà sans angle ».
 - « Rayon trop petit pour ce côté : au moins 200 » : un rayon tapé avec `r` doit valoir au moins
   la moitié du côté.

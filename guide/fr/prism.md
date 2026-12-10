@@ -130,6 +130,8 @@ et un clic dessus ferme le contour. Il s'aligne aussi sur les points posés, le 
   Une flèche au premier point le fixe d'emblée.
 - « Il faut au moins trois points pour fermer le contour ».
 - « Le contour se croise : impossible de le fermer » : deux côtés se coupent.
+- « Le contour revient sur lui-même en un coin sans angle (un arc tangent à son voisin) :
+  impossible de le fermer ».
 - « Rayon trop petit pour ce côté : au moins 20 » : un rayon tapé avec `r` sur un losange doit
   valoir au moins la moitié du côté.
 - Les ronds et les losanges n'apparaissent que sur les côtés assez longs à l'écran : sur un
