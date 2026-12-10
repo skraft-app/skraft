@@ -78,7 +78,7 @@ libc = "0.2"
 
 [target.'cfg(windows)'.dependencies]
 # The system's decimal and list separators (src/system/separators.rs).
-windows-sys = { version = "0.61", features = ["Win32_Globalization"] }
+windows-sys = { version = "0.101", features = ["Win32_Globalization"] }
 
 [target.'cfg(windows)'.build-dependencies]
 # The executable's icon and version in the Explorer (build.rs).
