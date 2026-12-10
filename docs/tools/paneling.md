@@ -36,7 +36,8 @@ The steps bar: the part; the faces.
   - **Shift** over a dot: the edges between that face and the faces taken, all switched by one
     click (« Sélectionner toutes les arêtes en contact »).
 - **The panels shown are what it makes**: computed at each change, drawn as the parts will be,
-  the source's faces hidden.
+  the source's faces hidden; a panel along an arc is asked of the kernel, as « Trancher »'s
+  slabs, and drawn once made.
 
 **The measurements box** takes the thickness (« Épaisseur »), a length, a trailing `x` allowed
 (`18x`, OCL's offset typed); a negative one refused. **Enter**, or the ✓ of the steps bar, makes
@@ -62,12 +63,22 @@ plane offset by the thickness when the neighbour was taken earlier, else the nei
 the faces meeting it at a vertex only bounding it too, reflex corners and joints that disagree
 settled as OCL's « corner yields ». A curved face of the source is cut in **facets**, as
 OCL's SketchUp mesh has them (the display mesh's, its points merged and its edges split where
-another point lies on them, `PanelMesh::from_faceted`): never lined, a facet bounds its
-neighbour **square**, by the plane through their edge square to the face — its own plane,
-nearly along the face where a round leaves it, would run the panel past the round —; one met
-at a vertex only bounds nothing. A face meeting a curved one square (a cylinder's cap) is
-bounded by the facets' planes, its outline their chords; a face a round leaves stops where
-the round starts. A face's holes are left out, as OCL's: its outer loop only.
+another point lies on them, `PanelMesh::from_faceted`, in linear time): never lined, a facet
+bounds its neighbour **square**, by the plane through their edge square to the face — its own
+plane, nearly along the face where a round leaves it, would run the panel past the round —;
+one met at a vertex only bounds nothing; a face a round leaves stops where the round starts.
+A face's holes are left out, as OCL's: its outer loop only.
+
+**Along a circular arc** of its face's outline, a panel's edge is **exact**, a cylinder or a
+cone, named by the curved face across it ([0079](../decisions/0079-paneling-exact-curved-edges.md)):
+the panel is computed loose there (a convex arc's chords pushed out of reach, a concave arc's
+through its offset edge's points), then each arc cuts off what lies beyond its edge, between
+the rays through its ends. The edge is **offset as its neighbours**: a run of arcs between two
+straight edges takes the offset of those edges' sides (the thickness where the panel runs under
+or over a neighbour's edge, none where it stops on the outline, inward where it butts inside),
+a cone with a mitre; two that disagree, or none (a cylinder's cap, made at once as a disc), keep
+the source's outline, a step on a ray at the end that overhangs. Ellipses and splines keep their
+facets' chords. Panels found equal are equal along their arcs too.
 
 Its **axes** are OCL's: blue on the face's outward normal, red along its longest outer edge; its
 thickness reads on blue in the parts list. **Its faces are named** by what they are — the face
