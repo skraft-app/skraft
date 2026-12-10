@@ -210,10 +210,7 @@ impl BodyRow<'_> {
         let def = self.part.def_of(self.body);
         match def.source {
             skraft_model::BodySource::Linked => icons::IMPRINT,
-            skraft_model::BodySource::Generated => {
-                let g = doc.generators().find(|(_, g)| g.outputs.iter().any(|o| o.def == def.id));
-                g.map_or(icons::PART, |(_, g)| generator_icon(&g.kind))
-            }
+            skraft_model::BodySource::Generated => doc.generator_of_def(def.id).map_or(icons::PART, |g| generator_icon(&g.kind)),
             skraft_model::BodySource::Local => nature_icon(def.nature()),
         }
     }
@@ -1223,9 +1220,8 @@ fn body_rows<'d>(
         }
         // A generated body: its generator, unfolded to its source's tree (docs/decisions/0078).
         let def = p.def_of(b);
-        let source = (def.source == skraft_model::BodySource::Generated)
-            .then(|| doc.generators().find(|(_, g)| g.outputs.iter().any(|o| o.def == def.id)).map(|(_, g)| &*g.source))
-            .flatten();
+        let source =
+            (def.source == skraft_model::BodySource::Generated).then(|| doc.generator_of_def(def.id).map(|g| &*g.source)).flatten();
         let (children, inner) = match source {
             Some(s) => (&s.bodies[..], s),
             None => (def.children(), p),

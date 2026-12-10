@@ -25,9 +25,6 @@ pub struct Module {
     /// (docs/decisions/0055-linked-bodies-through-imprints.md).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(super) links: Vec<crate::Link>,
-    /// The generators it holds (docs/decisions/0078-generators-parts-made-from-a-source.md).
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub(super) generators: Vec<crate::Generator>,
     #[serde(skip)]
     index: OnceLock<FastMap<Id, u32>>,
     /// Searches by scanning since the index was dropped.
@@ -42,7 +39,7 @@ const SCANS_BEFORE_INDEX: u32 = 4;
 
 impl Module {
     pub fn new(occurrences: Vec<Occurrence>) -> Self {
-        Module { occurrences, links: Vec::new(), generators: Vec::new(), index: OnceLock::new(), scans: AtomicU32::new(0) }
+        Module { occurrences, links: Vec::new(), index: OnceLock::new(), scans: AtomicU32::new(0) }
     }
 
     pub fn occurrences(&self) -> &[Occurrence] {
@@ -56,15 +53,6 @@ impl Module {
 
     pub(crate) fn links_mut(&mut self) -> &mut Vec<crate::Link> {
         &mut self.links
-    }
-
-    /// The generators it holds (docs/decisions/0078-generators-parts-made-from-a-source.md).
-    pub fn generators(&self) -> &[crate::Generator] {
-        &self.generators
-    }
-
-    pub(crate) fn generators_mut(&mut self) -> &mut Vec<crate::Generator> {
-        &mut self.generators
     }
 
     /// The list, to change: the index is dropped.
@@ -107,7 +95,6 @@ impl Clone for Module {
         Module {
             occurrences: self.occurrences.clone(),
             links: self.links.clone(),
-            generators: self.generators.clone(),
             index: self.index.clone(),
             scans: AtomicU32::new(self.scans.load(Ordering::Relaxed)),
         }
@@ -116,17 +103,13 @@ impl Clone for Module {
 
 impl PartialEq for Module {
     fn eq(&self, other: &Self) -> bool {
-        self.occurrences == other.occurrences && self.links == other.links && self.generators == other.generators
+        self.occurrences == other.occurrences && self.links == other.links
     }
 }
 
 impl std::fmt::Debug for Module {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Module")
-            .field("occurrences", &self.occurrences)
-            .field("links", &self.links)
-            .field("generators", &self.generators)
-            .finish()
+        f.debug_struct("Module").field("occurrences", &self.occurrences).field("links", &self.links).finish()
     }
 }
 

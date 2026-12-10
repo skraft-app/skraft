@@ -32,11 +32,11 @@ impl Document {
         // Through a part made, by its generated body: into its generator's source
         // (docs/decisions/0078-generators-parts-made-from-a-source.md).
         if let Some((target, _)) = inner.body_target_mut()
-            && let Some((module, generator, k, _)) = self.source_through(target)
+            && let Some((generator, k, _)) = self.source_through(target)
         {
             target.composition.drain(..=k);
             let path = target.clone();
-            return self.apply_in_source(&path, module, generator, &inner, solver);
+            return self.apply_in_source(&path, generator, &inner, solver);
         }
         if let Some((target, scope)) = inner.body_target_mut()
             && !target.composition.is_empty()
@@ -697,7 +697,7 @@ impl Document {
             Operation::BringLinkedBody { source } => self.bring_linked_body(*source, solver),
             Operation::Generate { targets, scope } => self.generate(targets, *scope),
             Operation::Detach { parts } => self.detach(parts),
-            Operation::SetGenerator { module, generator, kind } => self.set_generator(*module, *generator, kind),
+            Operation::SetGenerator { generator, kind } => self.set_generator(*generator, kind),
             Operation::Unlink { part, bodies } => self.unlink_bodies(*part, bodies),
             Operation::RemoveLinked { bodies } => self.remove_linked(bodies, solver),
             Operation::DeleteBodies { target, bodies, scope } => {

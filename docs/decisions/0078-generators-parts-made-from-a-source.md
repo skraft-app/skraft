@@ -11,6 +11,9 @@
   being shown again, purged, copied with its module); a generator is edited open, as a node,
   its changes applied when it is left; the module is named after the generator's kind. The
   earlier choices are under « Alternatives ».
+- Revised on 2026-12-10: a generator lies in the document, carried by the parts it made
+  together, no longer in the module its gesture made — ungrouping that module lost it, and a
+  module made unique copied it with its parts.
 
 ## Context
 
@@ -46,10 +49,11 @@ its parameters, the keys of the parts it makes, how it computes one, its tool, i
 
 1. **A generator owns its source**: the content of a part — its body definitions and its
    bodies, the whole tree with its machinings and nodes —, not a part of the model. It lies in
-   the module its gesture made (below), beside that module's links:
+   the document, **carried by the parts it made together**: no module holds it, it lives while
+   one of them does, and goes with the last:
 
    ```
-   Module    { occurrences, links, generators: Vec<Generator> }
+   Document  { components, …, generators: Vec<Generator> }
    Generator { id, kind, source: the content of a part, outputs: Vec<Output> }
      kind = Slice    { frame, cuts, dropped }
           | Paneling { faces (by name, in order), thickness, direction, joints by edge }
@@ -73,9 +77,10 @@ its parameters, the keys of the parts it makes, how it computes one, its tool, i
    operation's job (one step of undo, as `follow_links`). **Generators chain**: an output may be
    the source of another (a panel sliced into slats); a cycle is refused.
 6. **Two operations for every kind**: `Generate { targets: (path, kind), scope }` makes a
-   generator on each part a path leads to; `SetGenerator { module, generator, kind }` changes
-   one, of its own kind: an output whose key stays keeps its part (its machinings, its rounds,
-   its name), a new key makes a part placed in the module, a key gone takes its part out.
+   generator on each part a path leads to; `SetGenerator { generator, kind }` changes one, of
+   its own kind: an output whose key stays keeps its part (its machinings, its rounds, its
+   name), a new key makes a part placed beside the first part made, wherever it is placed
+   (OpenCutList lays its pieces beside the part), a key gone takes its part out.
 
 ### The source
 
@@ -91,8 +96,9 @@ its parameters, the keys of the parts it makes, how it computes one, its tool, i
 
 9. **A module named after the generator's kind**, automatic and numbered (« Tranchage#1 »,
    « Panneautage#1 »), takes the place of the part consumed — that occurrence ([`Scope::This`])
-   or all of them ([`Scope::All`]) —, holding the parts made; the generator lies in it, and the
-   module's copies share it. It is a plain module: moved as a whole, entered by a double-click.
+   or all of them ([`Scope::All`]) —, holding the parts made. It is a plain module: moved as a
+   whole, entered by a double-click, ungrouped or made unique without touching the generator,
+   which its parts carry.
 10. **The parts made are numbered after the source**, its name's base then `#n` with no space
     (« Plateau#1 », « Plateau#2 »), automatic when the source's name is. Their generated body
     takes the source's name when the user gave it (« Plateau »: its tip, « Tranche de
@@ -215,6 +221,10 @@ another system.
   edited. Owned by the generator, none of it arises.
 - **The generator stored on its source part**: one generator whatever copies of its module,
   but still a part to keep out of everything; owning the source does it better.
+- **The generator in the module its gesture made** (built first): the module, a plain one,
+  could be ungrouped — the generator then hung on a module placed nowhere, lost at the first
+  purge, its parts frozen without a word — and made unique, its generator and parts copied.
+  The parts are what the user keeps; the generator goes with them.
 - **The generator as a row of its own**, first in its module, beside the parts it made: easy to
   find, but the ancestor of those parts shown as their sibling, against the tree's rule that
   deeper is earlier.
@@ -238,7 +248,7 @@ another system.
 
 ## Consequences
 
-- File format: `generators` in modules and `BodySource::Generated` are additions (v1, [0010](0010-file-format-v1-until-release.md)).
+- File format: the document's `generators` and `BodySource::Generated` are additions (v1, [0010](0010-file-format-v1-until-release.md)).
 - `own_solid` and the links' cycle rule change: a generated body is material.
 - Each change of a source recomputes all its outputs (N intersections for Slice; Paneling's
   geometry, then each output's own tree from its base): to measure with a bench.

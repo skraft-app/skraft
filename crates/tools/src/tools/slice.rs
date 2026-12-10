@@ -459,7 +459,7 @@ impl SliceTool {
         }
         if let Some(e) = cx.generator_edit {
             let Some((_, slice)) = targets.into_iter().next() else { return Ok(None) };
-            return Ok(Some(Operation::SetGenerator { module: e.module, generator: e.generator, kind: GeneratorKind::Slice(slice) }));
+            return Ok(Some(Operation::SetGenerator { generator: e.generator, kind: GeneratorKind::Slice(slice) }));
         }
         let targets = targets.into_iter().map(|(p, s)| (p, GeneratorKind::Slice(s))).collect();
         let slice = Operation::Generate { targets, scope: scope(cx) };
@@ -977,14 +977,9 @@ impl Tool for SliceTool {
         // A generator edited: its source shown, the parts it made not.
         if let Some(e) = cx.generator_edit {
             p.shows = vec![e.source.clone()];
-            let made: Vec<Id> = cx
-                .doc
-                .module(e.module)
-                .ok()
-                .and_then(|m| m.generators().iter().find(|g| g.id == e.generator))
-                .map(|g| g.outputs.iter().map(|o| o.part).collect())
-                .unwrap_or_default();
-            if let Ok(m) = cx.doc.module(e.module) {
+            // Those beside it: in the module it was opened in.
+            let made: Vec<Id> = cx.doc.generator(e.generator).map(|g| g.outputs.iter().map(|o| o.part).collect()).unwrap_or_default();
+            if let Ok(m) = cx.doc.context_of(&e.source.occurrences).and_then(|c| cx.doc.module(c)) {
                 p.hides = m
                     .occurrences()
                     .iter()
@@ -1035,7 +1030,7 @@ impl Tool for SliceTool {
         {
             let cut = s.cuts.first().copied().unwrap_or(Bound::Open);
             let (lower, upper) = if side > 0.0 { (cut, Bound::Open) } else { (Bound::Open, cut) };
-            let source = Some((e.module, e.generator));
+            let source = Some(e.generator);
             p.slab = Some(vec![super::SlabPreview { path: e.source.clone(), source, world: e.source_world, frame: s.frame, lower, upper }]);
         }
         if let (State::Side, Some(side), Some(r)) = (self.state, self.side, &self.reference) {
@@ -1050,7 +1045,7 @@ impl Tool for SliceTool {
                 .filter(|s| s.crossed(at, r.normal))
                 .map(|s| super::SlabPreview {
                     path: s.path.clone(),
-                    source: cx.generator_edit.map(|e| (e.module, e.generator)),
+                    source: cx.generator_edit.map(|e| e.generator),
                     world: s.to_world,
                     frame: s.to_world.inverse() * frame,
                     lower,

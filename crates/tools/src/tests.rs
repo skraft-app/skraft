@@ -9648,7 +9648,7 @@ fn letting_go_of_a_draft_node_s_faces_undoes_it() {
 /// The generator a slice made, its slabs' lengths along X.
 fn sliced_lengths(e: &Editor) -> (skraft_model::Generator, Vec<f64>) {
     let d = e.document();
-    let g = d.generators().last().unwrap().1.clone();
+    let g = d.generators().last().unwrap().clone();
     let lengths = g
         .outputs
         .iter()
@@ -9723,15 +9723,15 @@ fn cut_keeps_the_side_clicked() {
     e.input(ToolInput::Hover { px: px(&e, DVec3::new(100.0, 100.0, 20.0)) });
     e.input(ToolInput::Key { key: Key::Right, mods: Modifiers::default() });
     e.input(ToolInput::Vcb("250".into()));
-    assert!(e.document().generators().next().is_none(), "the side first");
+    assert!(e.document().generators().is_empty(), "the side first");
     // The side under the cursor: its slab previewed, asked of the kernel.
     e.input(ToolInput::Hover { px: px(&e, DVec3::new(800.0, 100.0, 20.0)) });
     let slabs = e.preview().slab.expect("the slab kept previewed");
     assert_eq!((slabs.len(), slabs[0].lower, slabs[0].upper), (1, skraft_kernel::Bound::At(250.0), skraft_kernel::Bound::Open));
-    assert!(e.slab_job.is_some() || e.document().generators().next().is_none());
+    assert!(e.slab_job.is_some() || e.document().generators().is_empty());
     click(&mut e, DVec3::new(800.0, 100.0, 20.0));
     let notices: Vec<String> = e.take_notices().into_iter().map(|n| format!("{} {:?}", n.title, n.detail)).collect();
-    assert!(e.document().generators().next().is_some(), "{notices:?} {}", e.status());
+    assert!(!e.document().generators().is_empty(), "{notices:?} {}", e.status());
     let (g, lengths) = sliced_lengths(&e);
     assert!(near_all(&lengths, &[750.0]), "{lengths:?} {}", e.status());
     assert!(matches!(g.kind, skraft_model::GeneratorKind::Slice(ref s) if s.dropped == [0]));
@@ -9746,7 +9746,7 @@ fn slice_by_a_face_across_the_thickness() {
     click(&mut e, DVec3::new(500.0, 100.0, 20.0));
     e.input(ToolInput::Vcb("-5".into()));
     let d = e.document();
-    let g = d.generators().last().unwrap().1;
+    let g = d.generators().last().unwrap();
     let thick: Vec<f64> = g
         .outputs
         .iter()
@@ -9775,7 +9775,7 @@ fn slice_by_three_points_validated_on_the_third() {
     // Its normal (b − a) × (c − a) up: 5 below it.
     e.input(ToolInput::Vcb("-5".into()));
     let d = e.document();
-    let g = d.generators().last().unwrap().1;
+    let g = d.generators().last().unwrap();
     let mut thick: Vec<f64> = g
         .outputs
         .iter()
@@ -9897,7 +9897,7 @@ fn a_slicing_is_edited_from_its_menu() {
     assert!(e.node_menu().is_some_and(|m| m.generated));
     e.pick_node_menu(false);
     let open = e.open_part_path().expect("the source open");
-    assert!(e.document().source_through(&open).is_some_and(|(_, id, ..)| id == g.id), "{open:?}");
+    assert!(e.document().source_through(&open).is_some_and(|(id, ..)| id == g.id), "{open:?}");
 }
 
 #[test]
@@ -10045,7 +10045,7 @@ fn a_generator_left_shows_its_source_until_its_parts_are_made() {
     e.input(ToolInput::Vcb("30".into()));
     settle(&mut e);
     assert!(!e.busy());
-    let old: Vec<Id> = e.document().generators().last().unwrap().1.outputs.iter().map(|o| o.part).collect();
+    let old: Vec<Id> = e.document().generators().last().unwrap().outputs.iter().map(|o| o.part).collect();
     assert_eq!(old.len(), 2);
     e.set_tool(ToolKind::Select);
     // « Modifier le tranchage » from the first slab's generated body; its cuts changed.
@@ -10069,7 +10069,7 @@ fn a_generator_left_shows_its_source_until_its_parts_are_made() {
     settle(&mut e);
     assert!(!e.busy());
     assert_eq!(drawn(&e, crate::scene::SOURCE_KEY), 0);
-    let new: Vec<Id> = e.document().generators().last().unwrap().1.outputs.iter().map(|o| o.part).collect();
+    let new: Vec<Id> = e.document().generators().last().unwrap().outputs.iter().map(|o| o.part).collect();
     assert_eq!(new.len(), 4);
     assert!(new.iter().all(|p| drawn(&e, *p) == 1), "its new parts drawn");
 }

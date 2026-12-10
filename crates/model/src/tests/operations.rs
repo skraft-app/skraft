@@ -410,7 +410,7 @@ fn samples() -> Vec<Sample> {
             let a = board(h);
             let slice = Slice { frame: frame_across(DVec3::ZERO, DVec3::X), cuts: vec![kernel::Bound::At(40.0)], dropped: vec![] };
             h.apply(Operation::Generate { targets: vec![(EntityPath::root(a), GeneratorKind::Slice(slice))], scope: Scope::This }).unwrap();
-            let half = h.document().generators().next().unwrap().1.outputs[0].part;
+            let half = h.document().generators()[0].outputs[0].part;
             Operation::Detach { parts: vec![half] }
         },
         |h| {
@@ -418,12 +418,8 @@ fn samples() -> Vec<Sample> {
             let slice = Slice { frame: frame_across(DVec3::ZERO, DVec3::X), cuts: vec![kernel::Bound::At(40.0)], dropped: vec![] };
             h.apply(Operation::Generate { targets: vec![(EntityPath::root(a), GeneratorKind::Slice(slice.clone()))], scope: Scope::This })
                 .unwrap();
-            let (module, g) = h.document().generators().next().map(|(m, g)| (m, g.id)).unwrap();
-            Operation::SetGenerator {
-                module,
-                generator: g,
-                kind: GeneratorKind::Slice(Slice { cuts: vec![kernel::Bound::At(60.0)], ..slice }),
-            }
+            let g = h.document().generators()[0].id;
+            Operation::SetGenerator { generator: g, kind: GeneratorKind::Slice(Slice { cuts: vec![kernel::Bound::At(60.0)], ..slice }) }
         },
         // Stretching (docs/tools/stretch.md) and profiles (docs/tools/prism.md).
         |h| {

@@ -1804,7 +1804,7 @@ impl Editor {
         self.scene.set_veils(&preview.shows, &preview.hides);
         let held = self.held_generator.as_ref().filter(|(j, _)| self.pending.as_ref().is_some_and(|p| p.job == *j)).map(|(_, e)| e);
         let stand_in = self.generator_edit.as_ref().or(held).and_then(|e| {
-            let source = self.document().source_of(e.module, e.generator)?;
+            let source = self.document().source_of(e.generator)?;
             Some((e.source.clone(), source.shape().clone(), source.shown()))
         });
         if self.scene.set_stand_in(stand_in.as_ref().map(|(p, s, m)| (p, s.clone(), *m))) {
@@ -2218,7 +2218,7 @@ fn slab_source(
     s: &tools::SlabPreview,
 ) -> Option<(Arc<skraft_model::kernel::Solid>, Option<skraft_model::kernel::SlabNames>)> {
     let part = match s.source {
-        Some((module, generator)) => doc.source_of(module, generator)?,
+        Some(generator) => doc.source_of(generator)?,
         None => doc.resolve_part(&s.path).ok()?.1,
     };
     Some((part.shape().clone(), Some(skraft_model::slab_names(part, false))))

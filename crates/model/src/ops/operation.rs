@@ -96,10 +96,10 @@ pub enum Operation {
     /// ([`Scope::This`]) or every occurrence of the part ([`Scope::All`]) becomes a module of the
     /// part, hidden, and the parts it makes.
     Generate { targets: Vec<(EntityPath, crate::GeneratorKind)>, scope: Scope },
-    /// A generator changed (« Modifier le tranchage »): the generator `generator` of the module
-    /// `module` makes its parts by `kind` now, of its kind; the parts of the keys kept stay, new
-    /// ones are made, those gone leave.
-    SetGenerator { module: Id, generator: Id, kind: crate::GeneratorKind },
+    /// A generator changed (« Modifier le tranchage »): the generator `generator` makes its parts
+    /// by `kind` now, of its kind; the parts of the keys kept stay, new ones are made beside them,
+    /// those gone leave.
+    SetGenerator { generator: Id, kind: crate::GeneratorKind },
     /// « Détacher »: these parts, made by generators, keep their shape as a body of their own.
     Detach { parts: Vec<Id> },
     /// A linked body's clearance: on its cheeks, on its bottom.

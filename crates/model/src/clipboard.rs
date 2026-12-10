@@ -168,6 +168,8 @@ impl Document {
             cutting: Vec::new(),
             assets: self.assets.clone(),
             drawing: Arc::default(),
+            // The parts made pasted keep their shape, not their generator.
+            generators: Vec::new(),
             deferred: None,
         }
         .with_assets_pruned())
