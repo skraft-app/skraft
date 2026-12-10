@@ -32,6 +32,7 @@ pub mod names;
 #[cfg(feature = "engine")]
 mod node;
 pub mod orient;
+pub mod paneling;
 mod polyhedron;
 pub mod profile;
 mod shared;
@@ -63,6 +64,8 @@ pub use skp::{SkpChild, SkpDefinition, SkpImport, SkpMaterial, SkpNode, SkpPart,
 pub use skp_export::{SkpExport, SkpImage, SkpRelease, SkpUnit, SkpUnits};
 pub use slab::{Bound, SLAB_CUT, SLAB_SOURCE, SlabNames};
 pub use snaps::{Plane, SnapCurve, SnapEdge, Snaps};
+/// SolidCore's record (the B-rep as data), for what reads a solid's edges and faces.
+pub use solidcore_record as record;
 pub use step::{StepBody, StepExcluded, StepImport, StepInstance, StepProduct};
 pub use step_export::StepExport;
 pub use stretch::{MeshMoves, Stretch, StretchError};
