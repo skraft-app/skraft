@@ -51,6 +51,7 @@ icon!(CAPTURE, "capture");
 icon!(STRETCH, "stretch");
 icon!(REORIENT, "reorient");
 icon!(SLICE, "slice");
+icon!(TRIM, "trim");
 icon!(ROUND, "round");
 icon!(CHAMFER, "chamfer");
 icon!(DRAFT, "draft");
@@ -158,6 +159,7 @@ pub fn command(id: &str) -> Option<ImageSource<'static>> {
         "tool.stretch" => STRETCH,
         "tool.reorient" => REORIENT,
         "tool.slice" => SLICE,
+        "tool.trim" => TRIM,
         "tool.round" => ROUND,
         "tool.chamfer" => CHAMFER,
         "tool.draft" => DRAFT,
@@ -269,6 +271,8 @@ pub fn option(name: &str) -> Option<ImageSource<'static>> {
         "draw_in",
         "pick_material",
         "drop_unused",
+        "reference_face",
+        "reference_points",
     )
 }
 

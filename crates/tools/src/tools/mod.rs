@@ -8,6 +8,7 @@ pub mod capture;
 mod copy_grid;
 mod copy_line;
 mod copying;
+mod cut_plane;
 mod distribute;
 mod draft;
 mod erase;
@@ -29,6 +30,7 @@ mod select;
 mod shapes;
 mod slice;
 mod stretch;
+mod trim;
 
 pub use blend::{BlendPreview, BlendTool, SIZE_OPTION, option_default as blend_option_default};
 pub use boolean::BooleanTool;
@@ -51,6 +53,7 @@ pub use select::SelectTool;
 pub use shapes::{CuboidTool, CylinderTool, PrismTool, synced_with};
 pub use slice::SliceTool;
 pub use stretch::StretchTool;
+pub use trim::TrimTool;
 
 use std::collections::BTreeMap;
 
@@ -639,13 +642,15 @@ pub enum ToolKind {
     Imprint,
     /// Slices parts into parts that follow them (docs/decisions/0078-generators-parts-made-from-a-source.md).
     Slice,
+    /// Trims parts by a plane, one side kept (docs/tools/trim.md).
+    Trim,
     /// Saves an image of a frame of the view (docs/ui/capture.md).
     Capture,
 }
 
 impl ToolKind {
     /// Every tool.
-    pub const ALL: [ToolKind; 28] = [
+    pub const ALL: [ToolKind; 29] = [
         ToolKind::Select,
         ToolKind::Cuboid,
         ToolKind::Cylinder,
@@ -673,6 +678,7 @@ impl ToolKind {
         ToolKind::Reorient,
         ToolKind::Imprint,
         ToolKind::Slice,
+        ToolKind::Trim,
         ToolKind::Capture,
     ];
 
@@ -711,6 +717,7 @@ impl ToolKind {
             ToolKind::Reorient => "reorient",
             ToolKind::Imprint => "imprint",
             ToolKind::Slice => "slice",
+            ToolKind::Trim => "trim",
             ToolKind::Capture => "capture",
         }
     }
@@ -745,6 +752,7 @@ impl ToolKind {
             ToolKind::Reorient => t!("tool.reorient.name"),
             ToolKind::Imprint => t!("tool.imprint.name"),
             ToolKind::Slice => t!("tool.slice.name"),
+            ToolKind::Trim => t!("tool.trim.name"),
             ToolKind::Capture => t!("tool.capture.name"),
         }
     }
@@ -852,24 +860,20 @@ pub struct GeneratorEdit {
     pub kind: skraft_model::GeneratorKind,
 }
 
-/// The tool a generator of kind `kind` is made and edited with (docs/decisions/0078).
+/// The tool a generator of kind `kind` is made and edited with (docs/decisions/0078): a slice
+/// keeping one slab is a trim.
 pub fn generator_tool(kind: &skraft_model::GeneratorKind) -> ToolKind {
     match kind {
+        skraft_model::GeneratorKind::Slice(s) if !s.dropped.is_empty() => ToolKind::Trim,
         skraft_model::GeneratorKind::Slice(_) => ToolKind::Slice,
     }
 }
 
 /// The entry of a part's menu that opens its generator (« Modifier le tranchage »).
 pub fn generator_edit_label(kind: &skraft_model::GeneratorKind) -> String {
-    match kind {
-        skraft_model::GeneratorKind::Slice(_) => t!("node_menu.edit_slice"),
-    }
-}
-
-/// The options of its tool a generator open sets, as it makes its parts (Trancher's mode).
-pub(crate) fn generator_options(kind: &skraft_model::GeneratorKind) -> Vec<(&'static str, OptionValue)> {
-    match kind {
-        skraft_model::GeneratorKind::Slice(s) => slice::options_of(s),
+    match generator_tool(kind) {
+        ToolKind::Trim => t!("node_menu.edit_trim"),
+        _ => t!("node_menu.edit_slice"),
     }
 }
 
@@ -1523,6 +1527,7 @@ pub enum Cursor {
     Reorient,
     Imprint,
     Slice,
+    Trim,
     Capture,
     /// The shape tools' height (OCL's `STATE_PULL`).
     Pull,
@@ -1976,6 +1981,7 @@ pub fn make(kind: ToolKind) -> Box<dyn Tool> {
         ToolKind::Reorient => Box::new(ReorientTool::default()),
         ToolKind::Imprint => Box::new(imprint::ImprintTool::default()),
         ToolKind::Slice => Box::new(SliceTool::default()),
+        ToolKind::Trim => Box::new(TrimTool::default()),
         ToolKind::Capture => Box::new(CaptureTool::default()),
         ToolKind::CopyLine => Box::new(CopyLineTool::default()),
         ToolKind::CopyGrid => Box::new(CopyGridTool::default()),

@@ -57,7 +57,7 @@ Each tab a list of groups, each group a list of commands of the registry
 
 - **Build** « Construire »: Draw « Dessiner » (Cuboid, Cylinder, Prism, Turn), Manipulate
   « Manipuler » (Move, Rotate, Flip, the copy tools: in line, in a grid, distribute), Reshape
-  « Remodeler » (Reorient, Stretch, Slice; Round, Chamfer, Draft; Union, Difference,
+  « Remodeler » (Reorient, Stretch; Slice, Trim; Round, Chamfer, Draft; Union, Difference,
   Intersection; Stretch, Round, Chamfer, Union and Difference pinned), Appearance (Paint,
   « Prélever »);
 - **Compose** « Composer »: Components (Group, Ungroup, Make unique, Imprint) — the manipulating tools stay in Build only;

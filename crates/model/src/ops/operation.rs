@@ -781,9 +781,12 @@ impl Operation {
             Operation::Imprint { .. } => t!("operation.add_link"),
             Operation::SetClearance { .. } => t!("operation.set_clearance"),
             Operation::Generate { targets, .. } => match targets.first().map(|(_, k)| k) {
+                // One slab kept: a trim (docs/tools/trim.md).
+                Some(crate::GeneratorKind::Slice(s)) if !s.dropped.is_empty() => t!("operation.trim"),
                 Some(crate::GeneratorKind::Slice(_)) | None => t!("operation.slice"),
             },
             Operation::Detach { .. } => t!("operation.detach"),
+            Operation::SetGenerator { kind: crate::GeneratorKind::Slice(s), .. } if !s.dropped.is_empty() => t!("operation.set_trim"),
             Operation::SetGenerator { kind: crate::GeneratorKind::Slice(_), .. } => t!("operation.set_slice"),
             Operation::ReseatSources { .. } => t!("operation.reseat_sources"),
             Operation::SeparateReceivers { .. } => t!("operation.separate_receivers"),

@@ -1,22 +1,31 @@
 ---
 status: built
-code: [crates/tools/src/tools/slice.rs, crates/kernel/src/slab.rs, crates/model/src/generators.rs]
+code: [crates/tools/src/tools/slice.rs, crates/tools/src/tools/cut_plane.rs, crates/kernel/src/slab.rs, crates/model/src/generators.rs]
 ---
 
 # Slice
 
-« Trancher » (the ribbon's « Remodeler » group, after « Réorienter ») cuts parts by parallel
-planes: every slab kept as a part (« Trancher » mode), or one side only (« Couper »). What it
-makes is a **generator** ([Generators](../model/generators.md)): each part sliced becomes a
-module « Tranchage#n » holding the slabs, each part cut stays itself, shortened; both follow
-their source and their planes. The interaction
-is OpenCutList's `SmartReshapeSliceActionHandler`'s, its states, picking, previews and keys
-(a ported tool copies its interaction); what OCL does not have is the history.
+« Trancher » (the ribbon's « Remodeler » group, its section with « Rogner ») cuts parts by
+parallel planes, every slab kept as a part. What it makes is a **generator**
+([Generators](../model/generators.md)): each part sliced becomes a module « Tranchage#n »
+holding the slabs, which follow their source and their planes. The interaction is OpenCutList's
+`SmartReshapeSliceActionHandler`'s in its « slice » mode, its states, picking, previews and keys
+(a ported tool copies its interaction); what OCL does not have is the history. OCL's « cut »
+mode, one side kept, is a tool of its own, [« Rogner »](trim.md).
+
+**The cut plane** (`cut_plane.rs`, `CutPlane`) is what the two tools share: the pick, the
+reference, the plane, the generator open at rest and their drawings; each tool keeps the steps
+past the plane, its texts and what it makes, with no test of a mode. **Why** two tools and not
+OCL's mode: their results differ in kind — a module of slabs, the part counted again, against
+the part itself shortened — and so do their steps (a spreading here, a side there); switching
+from one to the other in one tool was odd, and opening a cut again offered to turn it into a
+slicing.
 
 ## The steps
 
 The steps bar, as OCL's: the parts; the reference — one step, or one per point and one to
-validate them by three points —; the plane; then, cutting, the side kept.
+validate them by three points —; the plane. The first three are the cut plane's, « Rogner »'s
+too.
 
 - **The parts**: as the copy tools pick ([Selection](selection.md)): the selection, else a click
   on a part or a module (every part under it); Shift adds, a drag selects in a rectangle.
@@ -30,17 +39,11 @@ validate them by three points —; the plane; then, cutting, the side kept.
     of the selection's box along that axis nearest the cursor; ↓ goes back to the plane picked.
 - **The plane**: parallel to the reference at the cursor's distance, inferred on the model, or
   the distance typed. The measure from the reference to the plane is drawn dotted, a dot at
-  each end, its length written on it, centred on the plane drawn. A click slices, or, cutting,
-  goes on to the side. Shift, cutting, takes the last distance again.
-- **The side** (« Couper »): always one, the side of the plane the cursor is on, shown by an
-  arrow from the plane; the part kept drawn as the kernel computes it, the rest hidden. The
-  parts taken wholly on the side left, at any depth, are hidden too and erased with the cut
-  (`removed`, OCL's `_get_removed_part_defs`): out of the module holding them — this occurrence
-  of it, its modules made their own first, or all of them, by « Portée ». A click cuts.
+  each end, its length written on it, centred on the plane drawn. A click slices.
 
 ## Spreading the planes
 
-In « Trancher » mode, the measurements box takes more than a distance, over the selection's
+The measurements box takes more than a distance, over the selection's
 extent from its end nearest the reference (OCL's `_set_distribution`):
 
 - **`5x`**: five planes, **`/5`**: five pieces;
@@ -56,9 +59,8 @@ each plane.
 
 `Operation::Generate`, one `Slice { frame, cuts, dropped }` per part crossed, in the part's
 axes: `frame` its planes' frame (`frame_across`, Z along their normal), `cuts` its planes as
-bounds along Z (`At`, or `Extent` for a spreading), `dropped` the slabs not kept (cutting: the
-other side). Cutting keeps one slab: the part makes it itself, no module, the part count
-unchanged ([Making and changing them](../model/generators.md#making-and-changing-them)).
+bounds along Z (`At`, or `Extent` for a spreading), `dropped` empty: every slab kept
+(« Rogner » drops one).
 **« Portée »** (the other modifier switches it, OCL's « make unique »): this occurrence only,
 the others keeping the whole part (a part placed elsewhere too copied first), or all of them.
 Occurrences of one part sliced alike are **twins**: one generator for them, as OCL's twin
@@ -74,8 +76,9 @@ the extent holds, a divisor below 2, three points making no plane.
 A double-click on a slab opens it; in it, a double-click on its generated body opens its menu:
 **« Modifier le tranchage »** opens the generator with « Trancher » at its last step (no pick
 step), its source in the stead of the slab, the other slabs hidden, its planes shown as they
-slice (the plane picked again, distances, spreadings, the side, the reference by a face of the
-source or the arrows). Esc steps back to the reference, then leaves it; a click off the grey
+slice (the plane picked again, distances, spreadings, the reference by a face of the source or
+the arrows). The tool is read from the generator (`generator_tool`): « Trancher » when it keeps
+every slab, « Rogner » when it drops one. Esc steps back to the reference, then leaves it; a click off the grey
 box or Enter applies the changes in one step ([In the editor](../model/generators.md#in-the-editor)).
 **« Éditer la source »** opens the source, its bodies edited as a composition's.
 

@@ -9715,11 +9715,9 @@ fn slice_spacings_pin_the_first_piece() {
 
 #[test]
 fn cut_keeps_the_side_clicked() {
-    use crate::tools::OptionValue;
     let mut e = top_editor(Document::new());
     draw_box(&mut e, DVec3::ZERO, DVec3::new(1000.0, 200.0, 0.0), "20");
-    e.set_tool(ToolKind::Slice);
-    e.set_tool_option("slice_mode", OptionValue::Choice("cut".into()));
+    e.set_tool(ToolKind::Trim);
     e.input(ToolInput::Hover { px: px(&e, DVec3::new(100.0, 100.0, 20.0)) });
     e.input(ToolInput::Key { key: Key::Right, mods: Modifiers::default() });
     e.input(ToolInput::Vcb("250".into()));
@@ -9735,6 +9733,39 @@ fn cut_keeps_the_side_clicked() {
     let (g, lengths) = sliced_lengths(&e);
     assert!(near_all(&lengths, &[750.0]), "{lengths:?} {}", e.status());
     assert!(matches!(g.kind, skraft_model::GeneratorKind::Slice(ref s) if s.dropped == [0]));
+}
+
+#[test]
+fn a_trimming_is_edited_with_its_own_tool() {
+    let mut e = top_editor(Document::new());
+    draw_box(&mut e, DVec3::ZERO, DVec3::new(1000.0, 200.0, 0.0), "20");
+    e.set_tool(ToolKind::Trim);
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(100.0, 100.0, 20.0)) });
+    e.input(ToolInput::Key { key: Key::Right, mods: Modifiers::default() });
+    e.input(ToolInput::Vcb("250".into()));
+    click(&mut e, DVec3::new(800.0, 100.0, 20.0));
+    assert_eq!(sliced_lengths(&e).1.len(), 1, "{}", e.status());
+    // The part trimmed stays itself: opened, then its generated body's menu, « Modifier le
+    // rognage », opens « Rogner », not « Trancher ».
+    e.set_tool(ToolKind::Select);
+    let at = px(&e, DVec3::new(800.0, 100.0, 20.0));
+    for _ in 0..2 {
+        e.input(ToolInput::Hover { px: at });
+        e.input(ToolInput::DoubleClick { px: at, mods: Modifiers::default() });
+    }
+    assert!(e.node_menu().expect("its generated body's menu").generated);
+    e.pick_node_menu(true);
+    assert_eq!(e.tool_kind(), ToolKind::Trim);
+    assert!(e.open_generator().is_some());
+    // Another distance typed: pending on the side kept, applied once left.
+    e.input(ToolInput::Vcb("400".into()));
+    assert!(e.open_generator().is_some_and(
+        |o| matches!(&o.kind, skraft_model::GeneratorKind::Slice(s) if s.cuts == [skraft_kernel::Bound::At(400.0)] && s.dropped == [0])
+    ));
+    click(&mut e, DVec3::new(800.0, 800.0, 0.0));
+    assert!(e.open_generator().is_none());
+    let (_, lengths) = sliced_lengths(&e);
+    assert!(near_all(&lengths, &[600.0]), "{lengths:?} {}", e.status());
 }
 
 #[test]
@@ -9790,11 +9821,9 @@ fn slice_by_three_points_validated_on_the_third() {
 
 #[test]
 fn cut_shows_both_sides_at_once_then_takes_the_slab_previewed() {
-    use crate::tools::OptionValue;
     let mut e = top_editor(Document::new());
     draw_box(&mut e, DVec3::ZERO, DVec3::new(1000.0, 200.0, 0.0), "20");
-    e.set_tool(ToolKind::Slice);
-    e.set_tool_option("slice_mode", OptionValue::Choice("cut".into()));
+    e.set_tool(ToolKind::Trim);
     e.input(ToolInput::Hover { px: px(&e, DVec3::new(100.0, 100.0, 20.0)) });
     e.input(ToolInput::Key { key: Key::Right, mods: Modifiers::default() });
     e.input(ToolInput::Vcb("250".into()));
@@ -10076,15 +10105,13 @@ fn a_generator_left_shows_its_source_until_its_parts_are_made() {
 
 #[test]
 fn cut_erases_the_parts_it_leaves_wholly_at_any_depth() {
-    use crate::tools::OptionValue;
     let mut e = top_editor(Document::new());
     let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(1000.0, 200.0, 0.0), "20");
     let b = draw_box(&mut e, DVec3::new(1200.0, 0.0, 0.0), DVec3::new(2200.0, 200.0, 0.0), "20");
     let root = e.document().root();
     let m = e.apply(Operation::Group { context: root, entities: vec![a, b], name: None }).unwrap().unwrap().created[0];
     e.select(vec![m]);
-    e.set_tool(ToolKind::Slice);
-    e.set_tool_option("slice_mode", OptionValue::Choice("cut".into()));
+    e.set_tool(ToolKind::Trim);
     e.input(ToolInput::Hover { px: px(&e, DVec3::new(100.0, 100.0, 20.0)) });
     e.input(ToolInput::Key { key: Key::Right, mods: Modifiers::default() });
     e.input(ToolInput::Vcb("300".into()));

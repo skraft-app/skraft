@@ -44,7 +44,7 @@ once (through every occurrence above). Then, for each component:
 
 - **Several parts made** (« Trancher »): one module of the parts made, placed at each twin's
   occurrence — made in place, at every occurrence of the part left too, the part consumed —;
-- **One part made** (« Couper »): the part makes it itself, or the copy the twins share.
+- **One part made** (« Rogner »): the part makes it itself, or the copy the twins share.
 
 The copies are made before the change in place, from the part as it was. A part made copied
 leaves its own generator: in the copy's source its generated body is frozen (`own_source`).

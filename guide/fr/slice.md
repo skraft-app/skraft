@@ -1,7 +1,8 @@
 # Trancher
 
-« Trancher » coupe des pièces par des plans parallèles : des lattes dans un plateau, un panneau
-en morceaux, ou un bout qu'on retire. Les morceaux restent liés à la pièce d'origine, qui
+« Trancher » coupe des pièces par des plans parallèles et garde tous les morceaux : des lattes
+dans un plateau, un panneau en morceaux. Pour ne garder qu'un côté, c'est [Rogner](trim.md). Les
+morceaux restent liés à la pièce d'origine, qui
 devient leur source : on peut encore déplacer les plans, ou modifier la source, et les morceaux
 suivent.
 
@@ -59,8 +60,6 @@ indépendant de sa source.
 - **Des espacements** (« Espacements ») : `600;` donne au premier morceau 600, `;300` au
   dernier 300, `600;;300` les deux ; les autres se partagent le reste.
 
-En mode « Couper », seule la distance se tape : on ne garde qu'un côté.
-
 ## Les options
 
 Elles s'affichent dans les cartes de l'outil, sous le ruban, et se gardent d'une fois sur
@@ -72,21 +71,16 @@ l'autre.
    au niveau du contexte ouvert.
 2. **« Sélection » : « Pièces »** : un clic prend la pièce sous le pointeur, à toute
    profondeur.
-3. **« Mode » : « Trancher »** : tous les morceaux sont gardés.
-4. **« Mode » : « Couper »** : un seul côté du plan est gardé ; après le plan, un clic choisit
-   le côté. La pièce reste la même, raccourcie, sans module autour ; sa coupe reste modifiable
-   de la même façon. Les pièces prises entièrement de l'autre côté du plan disparaissent, même
-   dans un module.
-5. **« Référence » : « Face »** : les plans sont parallèles à une face cliquée.
-6. **« Référence » : « 3 points »** : les plans sont parallèles au plan passant par trois points
+3. **« Référence » : « Face »** : les plans sont parallèles à une face cliquée.
+4. **« Référence » : « 3 points »** : les plans sont parallèles au plan passant par trois points
    cliqués. Le tracé apparaît dès le premier point, puis le triangle ; le troisième point valide
    le plan.
-7. **« Axes » : « Modèle »** : les flèches prennent les axes du modèle.
-8. **« Axes » : « Contexte »** : les axes du module ou de la pièce ouverte.
-9. **« Axes » : « Exemplaire »** : les axes propres de la pièce.
-10. **« Portée » : « Celui-ci »** : seul l'exemplaire tranché change ; les autres gardent la
-    pièce entière.
-11. **« Portée » : « Tous les exemplaires »** : tous les exemplaires de la pièce sont tranchés.
+5. **« Axes » : « Modèle »** : les flèches prennent les axes du modèle.
+6. **« Axes » : « Contexte »** : les axes du module ou de la pièce ouverte.
+7. **« Axes » : « Exemplaire »** : les axes propres de la pièce.
+8. **« Portée » : « Celui-ci »** : seul l'exemplaire tranché change ; les autres gardent la
+   pièce entière.
+9. **« Portée » : « Tous les exemplaires »** : tous les exemplaires de la pièce sont tranchés.
 
 ## Les touches
 
@@ -101,13 +95,11 @@ Sur Mac, l'autre touche est Cmd ; ailleurs, Alt.
 | Référence | → ← ↑ | Partir du bout de la sélection, le long de l'axe rouge, vert ou bleu |
 | Référence (« 3 points ») | → ← ↑, ↓ | Bloquer le point suivant sur un axe, le débloquer |
 | Référence (« 3 points ») | Échap | Retirer le dernier point |
-| Plan | clic | Trancher, ou (« Couper ») passer au choix du côté |
+| Plan | clic | Trancher |
 | Plan | → ← ↑, ↓ | Changer d'axe, revenir au plan choisi |
 | Plan | Maj + / − | Un plan de plus ou de moins |
-| Plan (« Couper ») | Maj | Reprendre la dernière distance |
 | Plan | autre touche | Basculer la « Portée » |
-| Toutes | Tab | Passer à l'autre « Mode » |
-| Côté (« Couper ») | clic | Garder le côté du pointeur |
+| Toutes | Tab | Passer à l'autre « Référence » |
 | Toutes | Échap | Revenir à l'étape précédente |
 | Tranchage modifié | Entrée, clic hors du cadre | Appliquer les changements |
 
@@ -128,6 +120,7 @@ Sur Mac, l'autre touche est Cmd ; ailleurs, Alt.
 
 ## Voir aussi
 
+- [Rogner](trim.md) : couper une pièce et n'en garder qu'un côté.
 - [Étirer](stretch.md) : allonger une pièce, ou la source d'un tranchage.
 - [Arrondir](round.md) : arrondir les arêtes d'un morceau.
 - [Le principe de modélisation](modelling.md) : les pièces et leurs corps.

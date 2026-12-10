@@ -98,17 +98,13 @@ impl Editor {
             source_world: to_here * o.transform,
             kind: g.kind.clone(),
         };
-        // Its kind's tool, its options as it makes its parts now.
+        // Its kind's tool.
         let tool = crate::tools::generator_tool(&g.kind);
-        let options = crate::tools::generator_options(&g.kind);
         self.note(super::journal::Event::Tool(tool), Some(super::journal::Step::Tool(tool)));
         self.generator_edit = Some(edit);
         // The parts made, selected, would be drawn by their marks: let go.
         self.clear_selection();
         self.inside(|e| e.switch_tool(tool));
-        for (key, value) in options {
-            self.set_tool_option(key, value);
-        }
         self.update_slab_preview();
     }
 
