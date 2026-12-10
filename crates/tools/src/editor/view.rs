@@ -735,7 +735,8 @@ impl Editor {
         // The selected occurrences' boxes (parts and modules), where the selection is drawn (moved with the ghost
         // when the original is hidden). None with the stretch and copy tools: they take the selection as
         // what it stretches and draws its own box (grips, cutters), which this one would only
-        // clutter — and leave behind, unstretched, while it previews.
+        // clutter — and leave behind, unstretched, while it previews. None with « Panneauter »
+        // either: the part it panels is drawn in wireframe, under its panels.
         let box_at = if matches!(
             self.tool_kind(),
             tools::ToolKind::Stretch
@@ -743,6 +744,7 @@ impl Editor {
                 | tools::ToolKind::CopyGrid
                 | tools::ToolKind::Distribute
                 | tools::ToolKind::Flip
+                | tools::ToolKind::Paneling
         ) || preview.away
             || left_out.selection
         {
