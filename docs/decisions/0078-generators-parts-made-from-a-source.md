@@ -1,8 +1,8 @@
 # Generators: parts made from a source, kept with their parameters
 
-- Status: accepted (2026-12-09; built: the frame and « Trancher », steps 1 and 2 of point 25;
-  discussed on 2026-12-08 and 2026-12-09, questions / answers)
-- Design: [Generators](../model/generators.md), [Slice](../tools/slice.md), [Trim](../tools/trim.md), [Data model](../model/data-model.md), [Bodies](../model/bodies.md), [Links](../model/bodies.md#links)
+- Status: accepted (2026-12-09; built: the frame, « Trancher » and « Panneauter », steps 1 to 3
+  of point 25; discussed on 2026-12-08, 2026-12-09 and 2026-12-10, questions / answers)
+- Design: [Generators](../model/generators.md), [Slice](../tools/slice.md), [Trim](../tools/trim.md), [Paneling](../tools/paneling.md), [Data model](../model/data-model.md), [Bodies](../model/bodies.md), [Links](../model/bodies.md#links)
 - Builds on [0055](0055-linked-bodies-through-imprints.md) (a part's body following another
   part), [0045](0045-intersection-a-third-sign.md) (the intersection sign) and
   [0042](0042-body-nodes-operators.md) (the tree as history)
@@ -17,6 +17,10 @@
 - Revised on 2026-12-10: a generator lies in the document, carried by the parts it made
   together, no longer in the module its gesture made — ungrouping that module lost it, and a
   module made unique copied it with its parts.
+- Revised on 2026-12-10, before « Panneauter » (questions / answers): the panels computed by
+  OpenCutList's algorithm ported, not by booleans nor as profiled prisms; planar faces only;
+  equal panels sharing a part from the first step; holes left out as OCL's; the whole of OCL's
+  tool at once (points 3, 20, 24, 25, 30–35).
 
 ## Context
 
@@ -59,18 +63,21 @@ its parameters, the keys of the parts it makes, how it computes one, its tool, i
    Document  { components, …, generators: Vec<Generator> }
    Generator { id, kind, source: the content of a part, outputs: Vec<Output> }
      kind = Slice    { frame, cuts, dropped }
-          | Paneling { faces (by name, in order), thickness, direction, joints by edge }
+          | Paneling { faces (by name, in order), thickness, direction, joint, joints by edge }
           | …        (later kinds)
-   Output    { key, part, def }
+   Output    { key, part, def, frame }
    ```
 
 2. **Each output is an ordinary part**, whose root holds a positive **generated body**
    (`BodySource::Generated`), its solid the cache of what the generator computes for its key.
    Above it, the part keeps a tree of its own (machinings, rounds, imprints): the generated body
    is its past, the generator that body's.
-3. **Outputs are keyed stably**: Paneling by the **name of the source's face** (a profile's side
-   by its corner's id, a box's caps and sides; a free B-rep's faces by record index, fragile),
-   Slice by the **rank of its slab** in its cuts, not by position.
+3. **Outputs are keyed stably**: Paneling by the **name of the source's face** — a face tag,
+   the source's body and its face's name there (a profile's side by its corner's id, its caps;
+   a free B-rep's faces by record index, fragile) —, Slice by the **rank of its slab** in its
+   cuts, not by position. A key is the kind's own (`OutputKey::Rank | Face`), not a number.
+   An output's `frame` is where the part's axes lie in the source's: Slice's the identity,
+   Paneling's the panel's (point 31).
 4. **The generator names the faces it makes**: those it keeps of the source by their names
    there, those it makes by what they are (Slice's lower and upper cuts; Paneling's inner,
    outer, joint with face X), so a round, a chamfer, a draft or an imprint placed above
@@ -154,9 +161,13 @@ its parameters, the keys of the parts it makes, how it computes one, its tool, i
     flagged as today ([Empty parts](../model/bodies.md#empty-parts)).
 19. **A new key** (a face split in two, a new slab) is **told, not created**: « 2 nouveaux
     panneaux possibles » with a button creating them; nothing appears without a click.
-20. **Twins** (congruent outputs, mirrored included, as OCL's « réutiliser la définition »)
-    share a part; when a change of the source makes them differ, they **split** into parts of
-    their own, as Stretch splits definitions, and are **never merged back** automatically.
+20. **Equal outputs** (congruent, mirrored included, as OCL's « Réutiliser les pièces » and
+    « Pose en miroir ») **share a part**: several keys, one part and one generated body
+    definition, each key its own `frame` (a mirrored one turning the hand of its occurrences);
+    the first key in order computes the solid. When a change of the source makes them differ,
+    they **split** into parts of their own, as Stretch splits definitions, and are **never
+    merged back** automatically. Not to be mistaken for [twins](../model/twins.md), occurrences
+    of one part changed alike, which share one generator.
 
 ### What « Trancher » stores
 
@@ -178,9 +189,56 @@ its parameters, the keys of the parts it makes, how it computes one, its tool, i
     **« Rogner »** (revised 2026-12-10: two results of different kinds, two tools).
 25. Order: (1) the generator record and « Trancher »; (2) the source owned by the generator,
     the navigator, the names of the faces made, the modifiers on parts made, the stretch reaching
-    the source; (3) « Panneauter » with flat joints (a panel as a profiled body: a prism, its
-    faces named); (4) mitres and twins; (5) « Extraire en pièce » (a generator of one output),
-    then other kinds.
+    the source; (3) « Panneauter », the whole of OCL's tool at once: joints flat and mitred, by
+    edge, inward and outward, equal panels sharing a part; (4) « Extraire en pièce » (a
+    generator of one output), then other kinds.
+
+### What « Panneauter » stores and computes
+
+30. **OpenCutList's algorithm, ported** (`CommonPanelingComputeWorker`): each panel lies between
+    its face's plane and that plane offset by the thickness, inward or outward, bounded by one
+    plane per edge of its face — the bisector for a mitre; for a flat joint, the neighbour's
+    plane offset by the thickness when the neighbour comes earlier in the order (this panel
+    butts against it), else the neighbour's plane (it runs through); faces meeting at a vertex
+    only bounding it too; reflex corners and joints that disagree settled as OCL's « corner
+    yields ». Its sections give a **polyhedron**, made an exact B-rep by the kernel
+    (`Solid::from_polyhedron`), as a kernel task. The same panels as OCL's, concave sources
+    included.
+31. **A panel's axes are OCL's**: blue on the face's outward normal, red along its longest outer
+    edge, the origin at its face's centroid; the solid computed in them, the part placed by the
+    output's `frame`. Its thickness reads on blue in the parts list.
+32. **Its faces are named** by what they are: the face it lines (`Inner` or `Outer`, by the
+    side of the source it lies on), the face across, and each edge face by the source's face
+    across that edge (`Edge(tag)`), so a round or an imprint above holds while the source
+    changes.
+33. **Planar faces only**: a dot on each planar face of the source, a panel on those picked; a
+    curved face takes no panel, cut in facets as OCL's mesh has them, each bounding its planar
+    neighbour square through their edge (its own plane, nearly along the face a round leaves,
+    would run the panel past the round): outlines along a curved face are its chords. Decided
+    on 2026-12-10, its tangent plane first thought of: a curved edge has no one tangent plane,
+    and a round's runs along the face it leaves.
+34. **Holes left out**, as OCL's: a face's outer loop only, the panel whole; its openings
+    machined afterwards. Keeping them (the hole's faces bounding an inner outline) is for later.
+35. **Stored**: the faces picked by their names, in the order picked (the order of the panels:
+    an earlier one runs through); the thickness; the direction; the default joint and the
+    edges toggled from it by name (an edge by its two faces); whether equal panels share a
+    part, and mirrored ones. A face the source no longer has gives no panel (an empty part,
+    point 18); an edge no longer there drops its toggle.
+
+36. **The kernel decides the panels' shapes and placements**, as the source is known only in
+    the operation's job: one task per key (`Task::Panel`) computes the whole paneling — cheap,
+    pure geometry — and builds its key's solid in its own axes, with its placement in the
+    source and, a key sharing another's part, the placement laying that part on it (none: it
+    diverged). Decided on 2026-12-10, against placements fixed when made: a carcass widened
+    would keep its right side where it was.
+37. **Each output keeps its placement**; the operation's second pass (the kernel's results
+    replayed) moves the occurrences it stands for by the change of it — each occurrence of a
+    part made for several keys saying which it stands for, one with none the part's first.
+38. **Equal panels are grouped when made**, in the second pass (the parts made then plain, the
+    grouping changes no task), and **split in the operation** that makes them differ (decided
+    on 2026-12-10, against telling and splitting at a click: a shape shown wrong meanwhile): the
+    part a member would get is computed in both passes — no task for a plain part —, kept in
+    the second only when it diverged.
 
 ### What the frame must carry next
 
@@ -245,6 +303,17 @@ another system.
   outputs placed or dug, but keys, the dependency graph, the generator open, pending changes,
   the menu, « Détacher » and the names of faces are the same; one frame with two sorts of
   source and of output.
+- **Paneling by booleans** (the source cut by a slab along each face, earlier panels taken
+  away, mitres cut by their bisectors): less code, but wrong on a concave source (the slab
+  takes other pieces of it), outward to do otherwise, panels unlike OCL's.
+- **A panel as a profiled body**, a prism its sides named (the first plan of point 25): only
+  square flat joints; mitres and slanted edges needed the polyhedron anyway.
+- **Curved faces as panels' sources** (cut in facets, each a face to line, as OCL's mesh
+  gives them): keys hanging on the chord tolerance. Faceted only to bound their neighbours.
+- **Exact curved outlines** (a panel with cylindrical faces along a round): another algorithm
+  than OCL's, for these cases only, its cost uncertain.
+- **A curved source refused** in the first step: simple and exact, but a part with a rounded
+  edge would be of no use.
 - **A dedicated « volume » component kind** as Paneling's source: a third kind everywhere; the
   source owned by its generator is no component at all.
 - **New outputs created at once**, **twins merged back**: rejected for doing things away from
@@ -254,6 +323,11 @@ another system.
 
 - File format: the document's `generators` and `BodySource::Generated` are additions (v1, [0010](0010-file-format-v1-until-release.md)).
 - `own_solid` and the links' cycle rule change: a generated body is material.
+- An output's key becomes the kind's (`OutputKey`), and an output carries its `frame`: no
+  catch-up step, no build with generators having been sent to testers yet.
+- A part made placed for several keys (equal panels): each of its occurrences in a module says
+  the key it stands for, so that a frame recomputed moves it and a split takes it to its new
+  part.
 - Each change of a source recomputes all its outputs (N intersections for Slice; Paneling's
   geometry, then each output's own tree from its base): to measure with a bench.
 - An operation on bodies reaches the source through the path of a generator, as it reaches a
@@ -263,8 +337,6 @@ another system.
   carried to its parts made); whether the parts made keep following the source's material once
   made.
 - Decided at their step, with what the previous one teaches:
-  - **Paneling's mitred panel**: a prism cut by half-spaces, which keeps named faces, is
-    favoured, not yet measured against a free shape named by the generator.
   - **A free B-rep source for Paneling**: accepted by default, with a warning in its entity info
     that its panels are keyed by face index, fragile when the source changes. « Trancher » does
     not depend on it: its keys come from its cuts.

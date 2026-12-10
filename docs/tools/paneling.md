@@ -1,0 +1,97 @@
+---
+status: built
+code: [crates/tools/src/tools/paneling.rs, crates/kernel/src/paneling/mod.rs, crates/kernel/src/paneling/compute.rs, crates/kernel/src/paneling/engine.rs, crates/model/src/generators.rs]
+---
+
+# Paneling
+
+« Panneauter » (the ribbon's « Remodeler » group, in the section of « Trancher » and
+« Rogner ») lines faces of a part with panels of a thickness: a carcass drawn as a volume becomes
+its sides, top, bottom and back. What it makes is a **generator**
+([Generators](../model/generators.md)): the part becomes a module « Panneautage#n » holding the
+panels, which follow their source, the faces picked, their order and their joints. The
+interaction is OpenCutList's `SmartReshapePanelingActionHandler`'s, its states, picking,
+previews and keys (a ported tool copies its interaction), and its panels are computed by
+OpenCutList's `CommonPanelingComputeWorker`, ported; what OCL does not have is the history. Why,
+and the choices made: [0078](../decisions/0078-generators-parts-made-from-a-source.md), points
+30–35.
+
+## The steps
+
+The steps bar: the part; the faces.
+
+- **The part**: the selection, else a click on a part (OCL: a closed solid). Its solid is the
+  source; a part with no planar face is refused.
+- **The faces**: a **dot** on each planar face of the source, at its centroid, drawn over
+  everything (25 px): grey when off, magenta when taken, darker under the cursor, the face
+  under the cursor shaded magenta. A press dragged over dots takes them, or lets them go
+  when the first dot was taken (a click is a drag over one dot); the dots crossed between two
+  moves of the cursor count (15 px). **The order taken is the order of the panels**: with a flat
+  joint, the earlier runs through, the later butts against it.
+  - **The copy modifier** (Option on macOS, Ctrl elsewhere, OCL's) held: the dot hovered and dragged
+    takes every face congruent to it, mirrored included (« Sélectionner toutes les faces de forme
+    identique »); hovered, they are all lit, shade and dot, before the click.
+  - **An edge** between two faces taken, hovered with no dot under the cursor, is drawn magenta;
+    a click switches its joint between flat and mitre.
+  - **Shift** over a dot: the edges between that face and the faces taken, all switched by one
+    click (« Sélectionner toutes les arêtes en contact »).
+- **The panels shown are what it makes**: computed at each change, drawn as the parts will be,
+  the source's faces hidden.
+
+**The measurements box** takes the thickness (« Épaisseur »), a length, a trailing `x` allowed
+(`18x`, OCL's offset typed); a negative one refused. **Enter**, or the ✓ of the steps bar, makes
+the panels; **Esc** lets the faces go and goes back to the part.
+
+## Options
+
+The tool's bar, saved with the tool, OCL's defaults:
+
+- **« Épaisseur »**: 18 mm.
+- **« Direction »**: « Intérieure » (the panels inside the volume, its outside kept) or
+  « Extérieure ».
+- **« Assemblage »**: « Joint plat » or « Coupe d'onglet », every edge's joint but those
+  switched; changing it lets the switched edges go.
+- **« Réutiliser les pièces »** (on): equal panels share a part; **« Pose en miroir »** (on,
+  with the other): mirrored ones too, placed mirrored.
+
+## The panels
+
+Each face taken gives a panel between its plane and that plane offset by the thickness, bounded
+by one plane per edge of its face — the bisector for a mitre; for a flat joint, the neighbour's
+plane offset by the thickness when the neighbour was taken earlier, else the neighbour's plane —,
+the faces meeting it at a vertex only bounding it too, reflex corners and joints that disagree
+settled as OCL's « corner yields ». A curved face of the source is cut in **facets**, as
+OCL's SketchUp mesh has them (the display mesh's, its points merged and its edges split where
+another point lies on them, `PanelMesh::from_faceted`): never lined, a facet bounds its
+neighbour **square**, by the plane through their edge square to the face — its own plane,
+nearly along the face where a round leaves it, would run the panel past the round —; one met
+at a vertex only bounds nothing. A face meeting a curved one square (a cylinder's cap) is
+bounded by the facets' planes, its outline their chords; a face a round leaves stops where
+the round starts. A face's holes are left out, as OCL's: its outer loop only.
+
+Its **axes** are OCL's: blue on the face's outward normal, red along its longest outer edge; its
+thickness reads on blue in the parts list. **Its faces are named** by what they are — the face
+lining the source, the face across, each edge face by the source's face across that edge —, so
+a round, a chamfer or a machining above holds when the source changes.
+
+## What it makes
+
+`Operation::Generate` with a `Paneling` kind: the faces by their names in order, the thickness,
+the direction, the joint and the edges switched, whether equal panels share a part. The part
+is consumed: its content becomes the source, the module « Panneautage#1 » takes its place,
+holding the panels « <source>#n ». **« Portée »** and the occurrences of one part panelled
+alike (twins) are the generators' ([Twins](../model/twins.md)).
+
+**Equal panels** share a part, each placed by its key's frame, mirrored when it is; a change of
+the source making them differ splits them, never merged back.
+
+**Refused**: no face taken, a thickness of 0 or less, a panel left with no area.
+
+## Editing the paneling
+
+As every generator: a double-click on a panel opens it; in it, a double-click on its generated
+body opens its menu: **« Modifier le panneautage »** opens the generator with « Panneauter » at
+its faces step, the source in the stead of the panel, the dots and the panels shown; faces,
+order, joints, thickness and direction changed there are pending until it is left (a click off
+the grey box or Enter applies them, Esc gives them up). **« Éditer la source »** opens the
+source: a carcass stretched, its panels follow with their joints.
