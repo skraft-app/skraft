@@ -462,7 +462,6 @@ impl SliceTool {
             return Ok(Some(Operation::SetGenerator { generator: e.generator, kind: GeneratorKind::Slice(slice) }));
         }
         let targets = targets.into_iter().map(|(p, s)| (p, GeneratorKind::Slice(s))).collect();
-        let slice = Operation::Generate { targets, scope: scope(cx) };
         // « cut »: the parts of the context wholly on the side left are erased (OCL's).
         let gone: Vec<Id> = match (self.state, self.side) {
             (State::Side, Some(s)) => {
@@ -479,6 +478,15 @@ impl SliceTool {
             }
             _ => Vec::new(),
         };
+        // The parts taken that no plane crosses, not erased: they keep their shape, and so their
+        // twins elsewhere (docs/model/twins.md).
+        let kept: Vec<EntityPath> = parts
+            .iter()
+            .filter(|p| !crossed.iter().any(|c| c.path == p.path))
+            .filter(|p| !(p.path.occurrences == cx.context && gone.contains(&p.path.entity)))
+            .map(|p| p.path.clone())
+            .collect();
+        let slice = Operation::Generate { targets, kept, scope: scope(cx) };
         Ok(Some(if gone.is_empty() {
             slice
         } else {

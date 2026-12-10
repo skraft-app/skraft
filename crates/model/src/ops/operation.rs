@@ -92,10 +92,16 @@ pub enum Operation {
     /// kernel found sharing material (docs/decisions/0055-linked-bodies-through-imprints.md).
     Imprint { context: Id, pairs: Vec<crate::ImprintPair>, around: f64, deep: f64 },
     /// A generator made on each part a path leads to, of its kind, in that part's axes (« Trancher »,
-    /// docs/decisions/0078-generators-parts-made-from-a-source.md): that occurrence
-    /// ([`Scope::This`]) or every occurrence of the part ([`Scope::All`]) becomes a module of the
-    /// part, hidden, and the parts it makes.
-    Generate { targets: Vec<(EntityPath, crate::GeneratorKind)>, scope: Scope },
+    /// docs/model/generators.md): that occurrence ([`Scope::This`]) or every occurrence of the
+    /// part ([`Scope::All`]) becomes a module of the parts it makes, or, one part made, the part
+    /// makes it itself. Occurrences of one part made alike are twins, sharing one generator
+    /// (docs/model/twins.md); `kept`, parts taken but not changed, keep their shape.
+    Generate {
+        targets: Vec<(EntityPath, crate::GeneratorKind)>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        kept: Vec<EntityPath>,
+        scope: Scope,
+    },
     /// A generator changed (« Modifier le tranchage »): the generator `generator` makes its parts
     /// by `kind` now, of its kind; the parts of the keys kept stay, new ones are made beside them,
     /// those gone leave.

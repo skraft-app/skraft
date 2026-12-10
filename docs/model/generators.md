@@ -44,7 +44,8 @@ GeneratorOutput { key, part, def }
 ## Making and changing them
 
 - **`Operation::Generate { targets: Vec<(EntityPath, GeneratorKind)>, scope }`** makes a
-  generator on each part a path leads to. The part is **consumed**: its content becomes the
+  generator on each part a path leads to — one for the occurrences of a part made alike, its
+  twins ([Twins](twins.md)), the parts taken but not changed (`kept`) keeping their shape. The part is **consumed**: its content becomes the
   source, and a module **named after the kind**, automatic and numbered (« Tranchage#1 »), takes
   its place — that occurrence (`Scope::This`) or all of them (`Scope::All`) —, holding the parts
   made, numbered after the source (« Plateau#1 », « Plateau#2 », automatic when its name is).
@@ -145,6 +146,6 @@ profile, rounds), the selection kept on the source's bodies.
   ([The navigator](../ui/interface.md#navigator)); its tip names the source when the user named
   it (« Tranche de « Plateau » : elle suit sa source… »), else not.
 
-Not yet: new keys told rather than made when a source changes; twins sharing a part; what
+Not yet: new keys told rather than made when a source changes; what
 becomes of the links imprinting the part consumed or imprinted in it; whether the parts made
 keep following the source's material.

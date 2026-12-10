@@ -122,6 +122,7 @@ piece's move. Wherever the cutters fall between the same pieces, and for a copy 
 round or mirrored stretched alike, it is one change: occurrences taking the same keep one
 component, the one made by a stretch differing by a move along the axis moved by that move (its
 placement); different changes make separate components ([Data model](../model/data-model.md)).
+Where each change goes is the rule Stretch shares with the generators ([Twins](../model/twins.md)):
 
 - Under « all occurrences », the change most of the tree's occurrences take is made in place
   (shown wherever the component is), the others go to copies — unless the tree also reaches the

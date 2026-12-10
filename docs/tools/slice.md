@@ -58,7 +58,9 @@ bounds along Z (`At`, or `Extent` for a spreading), `dropped` the slabs not kept
 other side). Cutting keeps one slab: the part makes it itself, no module, the part count
 unchanged ([Making and changing them](../model/generators.md#making-and-changing-them)).
 **« Portée »** (the other modifier switches it, OCL's « make unique »): this occurrence only,
-the others keeping the whole part (a part placed elsewhere too copied first), or all of them. The slabs are kernel tasks
+the others keeping the whole part (a part placed elsewhere too copied first), or all of them.
+Occurrences of one part sliced alike are **twins**: one generator for them, as OCL's twin
+groups; the parts taken that no plane crosses keep their shape ([Twins](../model/twins.md)). The slabs are kernel tasks
 ([Recomputing](../model/generators.md#recomputing)); those the preview computed are taken as
 they are.
 
@@ -75,4 +77,4 @@ source or the arrows). Esc steps back to the reference, then leaves it; a click 
 box or Enter applies the changes in one step ([In the editor](../model/generators.md#in-the-editor)).
 **« Éditer la source »** opens the source, its bodies edited as a composition's.
 
-Not yet: twins sharing their definitions (OCL's « réutiliser la définition »).
+Not yet: OCL's « réutiliser la définition », equal slabs of one part sharing one part.

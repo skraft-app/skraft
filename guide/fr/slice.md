@@ -122,6 +122,8 @@ Sur Mac, l'autre touche est Cmd ; ailleurs, Alt.
 - Les plans restent à leur place dans la pièce, à la distance tapée, sauf un partage en
   morceaux égaux d'une seule pièce (`/4`) : il suit la pièce quand elle s'allonge.
 - Un module se tranche comme ses pièces : chacune devient un tranchage.
+- Des copies d'une même pièce tranchées au même endroit le restent : leurs morceaux sont les
+  mêmes pièces. Une copie prise que le plan ne traverse pas garde sa forme.
 
 ## Voir aussi
 

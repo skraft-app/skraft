@@ -16,7 +16,17 @@ use crate::document::{
     Body, BodyDef, BodySource, Component, ComponentKind, Document, EntityPath, Id, Module, Occurrence, Part, Sign, numbered_name,
 };
 use crate::ops::{Outcome, Scope, Solver, is_rigid};
-use crate::{Error, Refusal, Result};
+use crate::twins::Twins;
+use crate::{Error, FastMap, Refusal, Result};
+
+/// Occurrences of one part changed alike by [`Document::generate`] (docs/model/twins.md): the
+/// part and the change's key, each occurrence by the module holding it, and the first target
+/// taking it.
+struct TwinGroup {
+    key: (Id, Vec<i64>),
+    occurrences: Vec<(Id, Id)>,
+    first: usize,
+}
 
 /// Parts made from a source, by `kind`.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -97,6 +107,36 @@ impl Slice {
         (lower, upper)
     }
 
+    /// What two slices of one part must share to be twins (docs/model/twins.md): the same
+    /// planes and slabs kept in the part's axes, whichever way their normal points (a copy
+    /// turned half round slices alike), to a millionth of a millimetre. A spreading's shares
+    /// are the part's own, wherever the frame's origin lies.
+    fn twin_key(&self) -> Vec<i64> {
+        let n = self.frame.matrix3.z_axis;
+        let d = n.dot(self.frame.translation);
+        let flip = [n.x, n.y, n.z].into_iter().find(|x| x.abs() > 1e-6).is_some_and(|x| x < 0.0);
+        let sign = if flip { -1.0 } else { 1.0 };
+        let mut cuts: Vec<[f64; 3]> = self
+            .cuts
+            .iter()
+            .map(|b| match *b {
+                Bound::At(z) => [0.0, sign * (d + z), 0.0],
+                Bound::Extent { fraction, offset } if flip => [1.0, 1.0 - fraction, -offset],
+                Bound::Extent { fraction, offset } => [1.0, fraction, offset],
+                Bound::Open => [2.0, 0.0, 0.0],
+            })
+            .collect();
+        let last = self.slabs() - 1;
+        let mut dropped: Vec<f64> = self.dropped.iter().map(|k| f64::from(if flip { last - k } else { *k })).collect();
+        if flip {
+            cuts.reverse();
+        }
+        dropped.sort_by(f64::total_cmp);
+        let round = |x: f64| (x * 1e6).round() as i64;
+        let normal = n * sign;
+        [normal.x, normal.y, normal.z].into_iter().chain(cuts.into_iter().flatten()).chain([f64::NAN]).chain(dropped).map(round).collect()
+    }
+
     pub(crate) fn check(&self) -> Result<()> {
         let finite = |b: &Bound| match *b {
             Bound::Open => false,
@@ -127,6 +167,14 @@ impl GeneratorKind {
     pub(crate) fn check(&self) -> Result<()> {
         match self {
             GeneratorKind::Slice(s) => s.check(),
+        }
+    }
+
+    /// What two generators of one part must share to be twins, making the same parts
+    /// (docs/model/twins.md).
+    fn twin_key(&self) -> Vec<i64> {
+        match self {
+            GeneratorKind::Slice(s) => s.twin_key(),
         }
     }
 
@@ -308,64 +356,107 @@ impl Document {
     }
 
     /// A generator made on each part `targets` leads to, of its kind (its parameters in that
-    /// part's axes, docs/decisions/0078-generators-parts-made-from-a-source.md): the part is
-    /// consumed — its content the generator's source, its material, finish and properties its
-    /// parts made's —, a module of what it is (« Tranchage#1 ») holding the parts made taking its
-    /// place: that occurrence with [`Scope::This`], every one with [`Scope::All`]. The part leaves
-    /// the model once nothing places it.
-    pub(crate) fn generate(&mut self, targets: &[(EntityPath, GeneratorKind)], scope: Scope) -> Result<Outcome> {
+    /// part's axes, docs/model/generators.md). Its occurrences made alike are twins
+    /// (docs/model/twins.md): one generator for them all, the change most of them take made to
+    /// the part itself — under [`Scope::All`], or when nothing else places it —, each other one
+    /// to a copy. The parts `kept`, taken but not changed, keep their shape. Several parts made:
+    /// the part is consumed — its content the generator's source —, a module of what it is
+    /// (« Tranchage#1 ») holding them taking its place where it changes, the part gone once
+    /// nothing places it; one part made: the part makes it itself (« Couper »). Under
+    /// [`Scope::This`], the modules on each path are made their own first (OpenCutList's make
+    /// unique).
+    pub(crate) fn generate(&mut self, targets: &[(EntityPath, GeneratorKind)], kept: &[EntityPath], scope: Scope) -> Result<Outcome> {
         if targets.is_empty() {
             return Err(Error::Invalid(Refusal::BadGenerator));
         }
-        let mut created = Vec::new();
         for (path, kind) in targets {
             kind.check()?;
             self.resolve_part(path)?;
-            if scope == Scope::This {
-                self.separate(path)?;
+        }
+        let ancestors = |path: &EntityPath| path.occurrences.split_last().map(|(last, rest)| EntityPath::new(rest.to_vec(), *last));
+        if scope == Scope::This {
+            for path in targets.iter().map(|(p, _)| p).chain(kept) {
+                if let Some(up) = ancestors(path) {
+                    self.separate(&up)?;
+                }
+            }
+        }
+        // Each occurrence reached, by the module holding it, its part and its change; one reached
+        // through a module placed elsewhere changed otherwise gets that module of its own
+        // (OpenCutList's parting ancestors).
+        let mut reached: Vec<(Id, Id, Id, Vec<i64>, usize)> = Vec::new();
+        for (i, (path, kind)) in targets.iter().enumerate() {
+            let key = kind.twin_key();
+            let mut at = (self.context_of(&path.occurrences)?, path.entity);
+            if reached.iter().any(|r| (r.0, r.1) == at && r.3 != key)
+                && let Some(up) = ancestors(path)
+            {
+                self.separate(&up)?;
+                at.0 = self.context_of(&path.occurrences)?;
             }
             let (part, _, _) = self.resolve_part(path)?;
-            // One part made: the part itself (« Couper »), no module, nothing replaced.
-            if let [key] = kind.keys()[..] {
-                self.generate_in_place(part, kind, key)?;
-                created.push(path.entity);
+            reached.push((at.0, at.1, part, key, i));
+        }
+        let mut placed = FastMap::default();
+        self.count_placed(self.root, &mut placed);
+        let mut twins: Twins<(Id, Vec<i64>), ()> = Twins::new(scope, placed);
+        for r in &reached {
+            twins.count(r.2, (r.2, r.3.clone()));
+        }
+        for path in kept {
+            if let Ok((part, _, _)) = self.resolve_part(path) {
+                twins.keep(part);
+            }
+        }
+        // The twin groups, in the order met: those to copies first, the part itself changed last.
+        let mut groups: Vec<TwinGroup> = Vec::new();
+        for (holder, occurrence, part, key, first) in reached {
+            let key = (part, key);
+            match groups.iter_mut().find(|g| g.key == key) {
+                Some(g) if !g.occurrences.contains(&(holder, occurrence)) => g.occurrences.push((holder, occurrence)),
+                Some(_) => {}
+                None => groups.push(TwinGroup { key, occurrences: vec![(holder, occurrence)], first }),
+            }
+        }
+        groups.sort_by_key(|g| twins.in_place(g.key.0, &g.key));
+        for TwinGroup { key, occurrences, first } in &groups {
+            let (part, kind) = (key.0, &targets[*first].1);
+            let in_place = twins.in_place(part, key);
+            let point = |d: &mut Document, to: Id| -> Result<()> {
+                for (holder, occurrence) in occurrences {
+                    if let Some(o) = d.module_mut(*holder)?.occurrence_mut(*occurrence) {
+                        o.component = to;
+                    }
+                }
+                Ok(())
+            };
+            // One part made: the part makes it itself, or its copy for these twins.
+            if let [k] = kind.keys()[..] {
+                let made = if in_place { part } else { self.copy_component(part)? };
+                point(self, made)?;
+                self.generate_in_place(made, kind, k)?;
                 continue;
             }
-            let (module, generator) = self.generated_module(part, kind)?;
-            // The occurrences of the part that become the module's: this one, or all of them.
-            let holder = |d: &Document, path: &EntityPath| -> Result<Id> {
-                let mut at = d.root;
-                for &i in &path.occurrences {
-                    at = d.module(at)?.occurrence(i).ok_or(Error::NotFound(i))?.component;
-                }
-                Ok(at)
-            };
-            let replaced: Vec<(Id, Id)> = match scope {
-                Scope::This => vec![(holder(self, path)?, path.entity)],
-                Scope::All => self
+            let module = self.generated_module(part, kind, in_place)?;
+            if in_place {
+                // Every occurrence of the part left: they follow the change most take.
+                let holders: Vec<Id> = self
                     .components
                     .iter()
-                    .filter_map(|(id, c)| match &c.kind {
-                        ComponentKind::Module(m) => {
-                            Some(m.occurrences().iter().filter(|o| o.component == part).map(|o| (*id, o.id)).collect::<Vec<_>>())
-                        }
-                        ComponentKind::Part(_) => None,
-                    })
-                    .flatten()
-                    .collect(),
-            };
-            for (at, occurrence) in &replaced {
-                if let Some(o) = self.module_mut(*at)?.occurrence_mut(*occurrence) {
-                    o.component = module;
+                    .filter(|(_, c)| matches!(&c.kind, ComponentKind::Module(m) if m.occurrences().iter().any(|o| o.component == part)))
+                    .map(|(id, _)| *id)
+                    .collect();
+                for h in holders {
+                    for o in self.module_mut(h)?.occurrences_mut().iter_mut().filter(|o| o.component == part) {
+                        o.component = module;
+                    }
                 }
-            }
-            self.consumed_by(part, generator);
-            if self.occurrence_count(part) == 0 {
                 self.components.remove(&part);
+            } else {
+                point(self, module)?;
             }
-            created.push(path.entity);
         }
-        Ok(Outcome { created, ..Outcome::default() })
+        Ok(Outcome { created: targets.iter().map(|(p, _)| p.entity).collect(), ..Outcome::default() })
     }
 
     /// A part made, consumed by the generator `generator`: its own generator makes it into that
@@ -389,19 +480,20 @@ impl Document {
         self.consumed_by(part, id);
         let (def, piece) = self.generated_piece(&consumed);
         let piece = Part { material: content.material, finish: content.finish, ..piece };
-        let source = Arc::new(content.clone());
+        let source = Arc::new(self.own_source(content, id));
         *self.part_mut(part)? = piece;
         let outputs = vec![GeneratorOutput { key, part, def }];
         self.generators.push(Generator { id, name: consumed.name.clone(), named: consumed.named, source, kind: kind.clone(), outputs });
         Ok(())
     }
 
-    /// The generator of kind `kind` consuming the part `part`, added to the document, and the
-    /// module made to place what it makes, by their ids: a part per key — its generated body
-    /// still empty, made by [`Document::update_generators`] —, named after the part
-    /// (« Plateau#1 », « Plateau#2 », automatic for a part named so); the module a plain one,
-    /// named after what it is (« Tranchage#1 »), which may be ungrouped without the generator.
-    fn generated_module(&mut self, part: Id, kind: &GeneratorKind) -> Result<(Id, Id)> {
+    /// The generator of kind `kind` made from the part `part` — `goes`: the part goes, a part
+    /// made going into this one's source —, added to the document, and the module made to place
+    /// what it makes: a part per key — its generated body still empty, made by
+    /// [`Document::update_generators`] —, named after the part (« Plateau#1 », « Plateau#2 »,
+    /// automatic for a part named so); the module a plain one, named after what it is
+    /// (« Tranchage#1 »), which may be ungrouped without the generator.
+    fn generated_module(&mut self, part: Id, kind: &GeneratorKind, goes: bool) -> Result<Id> {
         let consumed = self.component(part)?.clone();
         let ComponentKind::Part(content) = &consumed.kind else { return Err(Error::NotAPart(part)) };
         let base = crate::name_base(&consumed.name).to_owned();
@@ -413,9 +505,25 @@ impl Document {
             outputs.push(out);
         }
         let id = self.fresh_id();
-        let source = Arc::new(content.clone());
-        self.generators.push(Generator { id, name: consumed.name.clone(), named: consumed.named, source, kind: kind.clone(), outputs });
-        Ok((self.insert_component(&kind.module_name(), false, ComponentKind::Module(Module::new(occurrences))), id))
+        if goes {
+            self.consumed_by(part, id);
+        }
+        let source = Arc::new(self.own_source(content, id));
+        let name = (consumed.name.clone(), consumed.named);
+        self.generators.push(Generator { id, name: name.0, named: name.1, source, kind: kind.clone(), outputs });
+        Ok(self.insert_component(&kind.module_name(), false, ComponentKind::Module(Module::new(occurrences))))
+    }
+
+    /// `content`, a part's, as the source of the generator `generator`: a generated body no
+    /// generator makes there any more (the part made copied, or left to the occurrences not
+    /// changed) a body of its own, what it is, frozen.
+    fn own_source(&self, content: &Part, generator: Id) -> Part {
+        let made = |def: Id| self.generators.iter().any(|g| g.outputs.iter().any(|o| o.part == generator && o.def == def));
+        let mut p = content.clone();
+        for d in p.defs.iter_mut().filter(|d| d.source == BodySource::Generated && !made(d.id)) {
+            d.source = BodySource::Local;
+        }
+        p
     }
 
     /// A part made for the key `key` of a generator whose source was `from`, named `base#n` (the
