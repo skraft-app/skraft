@@ -774,3 +774,43 @@ fn a_panel_s_triangles_lie_on_it() {
         assert!((area - faces).abs() < 1e-3 * faces, "face {}: {area} against {faces}", panel.face);
     }
 }
+
+/// Timings of a curved source (ignored; run with `cargo nextest run --workspace
+/// bench_curved_source --run-ignored only --no-capture`): its mesh, its panels computed, their
+/// solids — a cylinder's facets, long and thin, once cost most of it.
+#[cfg(feature = "engine")]
+#[test]
+#[ignore]
+fn bench_curved_source() {
+    use crate::profile::Corner;
+    use std::time::Instant;
+    let ms = |t: Instant| t.elapsed().as_secs_f64() * 1e3;
+    let corner = |x: f64, y: f64, id: u32| Corner { p: glam::DVec2::new(x, y), bulge: 0.0, fillet: 80.0, id };
+    let profile = vec![corner(0.0, 0.0, 1), corner(600.0, 0.0, 2), corner(600.0, 400.0, 3), corner(0.0, 400.0, 4)];
+    let sources = [
+        ("box, 4 rounded corners", crate::Solid::new_prism(DVec3::ZERO, &profile, 300.0).expect("a prism")),
+        ("cylinder Ø 600", crate::Solid::new_cylinder(DVec3::ZERO, 300.0, 300.0).expect("a cylinder")),
+    ];
+    for (name, solid) in sources {
+        let t = Instant::now();
+        let display = solid.display().expect("a display");
+        let display_ms = ms(t);
+        let t = Instant::now();
+        let (mesh, _) = PanelMesh::from_faceted(solid.record(), &display.mesh).expect("a source");
+        let mesh_ms = ms(t);
+        let planar: Vec<usize> = (0..mesh.faces.len()).filter(|&f| !mesh.is_facet(f)).collect();
+        let facets = mesh.faces.len() - planar.len();
+        let p = Paneling { faces: planar, thickness: -18.0, joint: Joint::Flat, joints: HashMap::new() };
+        let t = Instant::now();
+        let all = panels(&mesh, &p);
+        let panels_ms = ms(t);
+        let t = Instant::now();
+        for q in &all {
+            crate::Solid::from_polyhedron(&q.polyhedron().0).expect("a solid");
+        }
+        let solids_ms = ms(t);
+        eprintln!(
+            "{name:<24} {facets:>4} facets  display {display_ms:>7.1} ms  mesh {mesh_ms:>7.1} ms  panels {panels_ms:>6.1} ms  solids {solids_ms:>6.1} ms"
+        );
+    }
+}

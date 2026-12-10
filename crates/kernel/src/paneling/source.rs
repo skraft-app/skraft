@@ -123,6 +123,25 @@ impl Welder {
         self.grid.entry((x, y, z)).or_default().push(i);
         i
     }
+}
+
+/// The welded points sorted along each axis: the points near a segment are searched along the
+/// axis it spans least (a facet's long side spans one axis, the grid's cells a millimetre: a box
+/// of cells, walked, cost the most of a curved source's time).
+struct Sorted {
+    points: Vec<DVec3>,
+    by: [Vec<(f64, usize)>; 3],
+}
+
+impl Sorted {
+    fn new(points: Vec<DVec3>) -> Self {
+        let by = std::array::from_fn(|k| {
+            let mut v: Vec<(f64, usize)> = points.iter().enumerate().map(|(i, p)| (p[k], i)).collect();
+            v.sort_by(|x, y| x.0.total_cmp(&y.0));
+            v
+        });
+        Sorted { points, by }
+    }
 
     /// The points lying strictly inside the segment `a`–`b`, from `a` on.
     fn on_segment(&self, a: usize, b: usize) -> Vec<usize> {
@@ -134,22 +153,32 @@ impl Welder {
         }
         let u = d / length;
         let (lo, hi) = (pa.min(pb) - DVec3::splat(TOLERANCE), pa.max(pb) + DVec3::splat(TOLERANCE));
-        let (c0, c1) = (Self::cell(lo), Self::cell(hi));
+        let span = hi - lo;
+        let k = if span.x <= span.y && span.x <= span.z {
+            0
+        } else if span.y <= span.z {
+            1
+        } else {
+            2
+        };
+        let by = &self.by[k];
+        let from = by.partition_point(|(v, _)| *v < lo[k]);
         let mut found: Vec<(f64, usize)> = Vec::new();
-        for x in c0.0..=c1.0 {
-            for y in c0.1..=c1.1 {
-                for z in c0.2..=c1.2 {
-                    for &i in self.grid.get(&(x, y, z)).into_iter().flatten() {
-                        if i == a || i == b {
-                            continue;
-                        }
-                        let v = self.points[i] - pa;
-                        let t = v.dot(u);
-                        if t > TOLERANCE && t < length - TOLERANCE && (v - u * t).length() < TOLERANCE {
-                            found.push((t, i));
-                        }
-                    }
-                }
+        for &(v, i) in &by[from..] {
+            if v > hi[k] {
+                break;
+            }
+            if i == a || i == b {
+                continue;
+            }
+            let p = self.points[i];
+            if p.cmplt(lo).any() || p.cmpgt(hi).any() {
+                continue;
+            }
+            let w = p - pa;
+            let t = w.dot(u);
+            if t > TOLERANCE && t < length - TOLERANCE && (w - u * t).length() < TOLERANCE {
+                found.push((t, i));
             }
         }
         found.sort_by(|x, y| x.0.total_cmp(&y.0));
@@ -264,6 +293,7 @@ impl PanelMesh {
             return Err(SourceError::Empty);
         }
         // Conforming: each edge split where another point lies on it.
+        let sorted = Sorted::new(welder.points);
         let faces = faces
             .into_iter()
             .map(|ring| {
@@ -271,11 +301,11 @@ impl PanelMesh {
                 let mut split = Vec::with_capacity(n);
                 for i in 0..n {
                     split.push(ring[i]);
-                    split.extend(welder.on_segment(ring[i], ring[(i + 1) % n]));
+                    split.extend(sorted.on_segment(ring[i], ring[(i + 1) % n]));
                 }
                 split
             })
             .collect();
-        Ok((PanelMesh { points: welder.points, faces, facets }, records))
+        Ok((PanelMesh { points: sorted.points, faces, facets }, records))
     }
 }
