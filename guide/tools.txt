@@ -19,6 +19,7 @@ tool.stretch       stretch
 tool.reorient      reorient
 tool.slice         slice          say: tool.cut_plane
 tool.trim          trim           say: tool.cut_plane
+tool.paneling      paneling
 tool.round         round
 tool.chamfer       chamfer
 tool.draft         draft
