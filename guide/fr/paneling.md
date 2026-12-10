@@ -111,8 +111,12 @@ Sur Mac, la touche de copie est Option et l'autre touche Cmd ; ailleurs, Ctrl et
 - « Aucune face à panneauter » : Entrée sans face prise.
 - « L'épaisseur doit être positive » : une épaisseur nulle ou négative tapée.
 - Les trous d'une face sont ignorés : son panneau est plein.
-- Une face courbe borde le panneau de sa voisine d'équerre, là où elle commence : le dessus
-  d'un plateau arrondi s'arrête au début de l'arrondi.
+- Une face courbe borde le panneau de sa voisine d'équerre, là où elle commence : un côté
+  s'arrête au début de l'arrondi.
+- Le long d'un arrondi ou d'un cercle, le chant du panneau est exactement courbe. Il suit ses
+  voisins : si le panneau passe sous les chants des côtés, son arrondi s'élargit de l'épaisseur,
+  s'il bute contre eux, il se resserre, sans marche au raccord. Le couvercle d'un cylindre est
+  un disque affleurant.
 - Des panneaux de même forme le restent tant que la source ne les rend pas différents ; si
   elle change, ils se séparent en pièces distinctes.
 
