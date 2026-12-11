@@ -444,7 +444,7 @@ fn run_tasks(job: &Job, cx: &Context) -> JobResult {
                 let display = shape.display().map_err(|e| e.to_string());
                 Output::Recipe { solid: shape, display, failed: Vec::new(), faces }
             }
-            Task::Panel { solid: i, names, panel } => {
+            Task::Panel { solid: i, names, panel } | Task::PanelMade { solid: i, names, panel } => {
                 let names = match names {
                     crate::SlabNames::Given(n) => n.clone(),
                     crate::SlabNames::Earlier => {
@@ -456,9 +456,13 @@ fn run_tasks(job: &Job, cx: &Context) -> JobResult {
                 };
                 let source = input(*i)?;
                 let mesh = panel_meshes.entry(*i).or_insert_with(|| source.panel_mesh());
-                let (shape, faces, made) = source.panel_named_on(mesh, &names, panel)?;
-                let display = shape.display().map_err(|e| e.to_string());
-                Output::Panel { solid: shape, display, faces, made }
+                if matches!(task, Task::PanelMade { .. }) {
+                    Output::PanelMade(source.panel_made_on(mesh, &names, panel)?)
+                } else {
+                    let (shape, faces, made) = source.panel_named_on(mesh, &names, panel)?;
+                    let display = shape.display().map_err(|e| e.to_string());
+                    Output::Panel { solid: shape, display, faces, made }
+                }
             }
             Task::Contact { source, receiver, placed } => Output::Contact(input(*receiver)?.has_contact(input(*source)?, placed)?),
             Task::Congruent { solid: i, candidates } => {

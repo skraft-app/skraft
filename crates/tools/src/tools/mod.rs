@@ -300,6 +300,9 @@ pub struct Preview {
     /// More lines for the inference's tooltip (the tape: the length of the edge hovered); with
     /// no inference, the tooltip by the cursor (the pipette: the material under it).
     pub tip: Option<String>,
+    /// The tooltip says why the tool refuses (a refusal, a panel the kernel cannot make): an
+    /// error's look.
+    pub tip_error: bool,
     /// The selection rectangle being dragged.
     pub marquee: Option<Marquee>,
     /// The occurrence a change is aimed at, when it reaches every occurrence of its part: the
@@ -891,6 +894,9 @@ pub struct Cx<'a> {
     pub generator_edit: Option<&'a GeneratorEdit>,
     /// The panels the kernel made for « Panneauter »'s preview ([`PanelsPreview`]).
     pub panels: &'a [KnownPanel],
+    /// The panels of that preview the kernel failed to make: their dots red, the paneling
+    /// refused while they are.
+    pub panels_failed: &'a [skraft_kernel::paneling::PanelTask],
 }
 
 /// A generator open, edited by its kind's tool (docs/decisions/0078-generators-parts-made-from-a-source.md):

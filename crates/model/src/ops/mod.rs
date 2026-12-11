@@ -37,7 +37,7 @@ pub use nodes::{NodeRaw, RawAsk};
 pub(crate) use occurrences::is_rigid;
 pub use operation::{BodiesTo, Boolean, MAX_ARRAY, Operation, Scope};
 pub(crate) use solver::{Recorder, Solver};
-pub use solver::{SlabOf, remember_slab};
+pub use solver::{SlabOf, remember_panel, remember_slab};
 
 use solver::Replayer;
 

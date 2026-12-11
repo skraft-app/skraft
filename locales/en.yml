@@ -1926,6 +1926,8 @@ tool:
       thickness: "The thickness must be positive"
       no_face: "No face to panel"
       no_source: "This part has no planar face to panel"
+      failed: "This panel cannot be computed with these settings"
+      refused: "A panel cannot be computed: change the thickness, the order of the faces or the joints"
     option:
       thickness_tip: "The panels' thickness (or type 18x)"
       direction: "Direction"

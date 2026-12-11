@@ -24,7 +24,7 @@ impl Shape {
         for c in &panel.cuts {
             let u = (c.start - c.centre).normalize();
             let v = c.axis.cross(u);
-            for h in [0.0, c.thickness] {
+            for h in c.heights {
                 for a in [0.0, c.sweep / 2.0, c.sweep] {
                     points.push(c.centre + (u * a.cos() + v * a.sin()) * c.radius_at(h) + c.axis * h);
                 }

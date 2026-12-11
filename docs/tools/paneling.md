@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/tools/src/tools/paneling.rs, crates/kernel/src/paneling/mod.rs, crates/kernel/src/paneling/compute.rs, crates/kernel/src/paneling/engine.rs, crates/model/src/generators.rs]
+code: [crates/tools/src/tools/paneling.rs, crates/kernel/src/paneling/mod.rs, crates/kernel/src/paneling/compute.rs, crates/kernel/src/paneling/engine.rs, crates/model/src/generators.rs, crates/model/src/ops/solver.rs]
 ---
 
 # Paneling
@@ -38,7 +38,12 @@ The steps bar: the part; the faces.
 - **The panels shown are what it makes**: computed at each change, drawn as the parts will be,
   the source's faces hidden; a panel along an arc is asked of the kernel, as « Trancher »'s
   slabs, and drawn once made, its face's dot carrying meanwhile a third of a ring turning
-  round it.
+  round it. Made, it is remembered and the paneling applied takes it as it is.
+- **A panel the kernel cannot make** (the settings giving it no solid): its dot and its face
+  turn red and its dot stops turning; over the dot, a tip in an error's look says « Ce panneau
+  ne peut pas être calculé avec ces réglages ». It is asked no more (a job of several failing,
+  the next are asked one at a time, to find which), and the paneling is refused while one is
+  red, at once, rather than computed into the same failure.
 
 **The measurements box** takes the thickness (« Épaisseur »), a length, a trailing `x` allowed
 (`18x`, OCL's offset typed); a negative one refused. **Enter**, or the ✓ of the steps bar, makes
@@ -68,17 +73,24 @@ another point lies on them, `PanelMesh::from_faceted`, in linear time): never li
 bounds its neighbour **square**, by the plane through their edge square to the face — its own
 plane, nearly along the face where a round leaves it, would run the panel past the round —;
 one met at a vertex only bounds nothing; a face a round leaves stops where the round starts.
+A **cylinder met at a corner**, its axis along the panel, bounds it exactly instead: the edge
+follows the cylinder, convex or concave, cut about its axis (a bowed front: the sides' edges a
+piece of its cylinder, [0079](../decisions/0079-paneling-exact-curved-edges.md) point 6).
 A face's holes are left out, as OCL's: its outer loop only.
 
 **Along a circular arc** of its face's outline, a panel's edge is **exact**, a cylinder or a
 cone, named by the curved face across it ([0079](../decisions/0079-paneling-exact-curved-edges.md)):
 the panel is computed loose there (a convex arc's chords pushed out of reach, a concave arc's
 all on the plane through its offset edge's ends; a corner along an arc judged by its tangent),
-then each arc cuts off what lies beyond its edge, between the rays through its ends. The edge is **offset as its neighbours**: a run of arcs between two
-straight edges takes the offset of those edges' sides (the thickness where the panel runs under
-or over a neighbour's edge, none where it stops on the outline, inward where it butts inside),
-a cone with a mitre; two that disagree, or none (a cylinder's cap, made at once as a disc), keep
-the source's outline, a step on a ray at the end that overhangs. Ellipses and splines keep their
+then each arc cuts off what lies beyond its edge, between the rays through its ends — a panel
+with square sides is its outline extruded instead, each arc in it, no boolean. The edge is
+**offset as its neighbours** it leaves tangent: a run of arcs between two straight edges takes
+the offset of those edges' sides (the thickness where the panel runs under or over a
+neighbour's edge, none where it stops on the outline, inward where it butts inside), a cone
+with a mitre; two that disagree, or none (a cylinder's cap, made at once as a disc), keep the
+source's outline, a step on a ray at the end that overhangs. A neighbour met at a **corner**
+gives nothing: its side bounds the panel, the arc keeps the source's outline, carried on over
+that neighbour where the panel runs over it. Ellipses and splines keep their
 facets' chords. Panels found equal are equal along their arcs too.
 
 Its **axes** are OCL's: blue on the face's outward normal, red along its longest outer edge; its
@@ -97,7 +109,8 @@ alike (twins) are the generators' ([Twins](../model/twins.md)).
 **Equal panels** share a part, each placed by its key's frame, mirrored when it is; a change of
 the source making them differ splits them, never merged back.
 
-**Refused**: no face taken, a thickness of 0 or less, a panel left with no area.
+**Refused**: no face taken, a thickness of 0 or less, a panel left with no area, a panel the
+kernel cannot make (its dot red).
 
 ## Editing the paneling
 

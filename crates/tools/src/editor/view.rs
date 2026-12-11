@@ -7,7 +7,7 @@ use skraft_model::{EntityPath, Id, Section, Seen};
 use super::Editor;
 use crate::draw::{BoxStyle, Color, Drawer, Pen, Stipple, ThemeColor};
 use crate::infer::InferKind;
-use crate::scene::{ContextIndex, transform_bounds};
+use crate::scene::ContextIndex;
 use crate::tools::{self, Marquee};
 
 /// How a highlighted solid is marked.
@@ -247,8 +247,7 @@ impl Editor {
             for (key, placement) in keys {
                 let Some(dm) = self.scene.definition_mesh(key) else { continue };
                 let rel = to_local * extra * u.transform * placement;
-                for b in dm.parts.iter().filter_map(|p| p.bounds) {
-                    let (lo, hi) = transform_bounds(&rel, b);
+                for (lo, hi) in dm.parts.iter().filter_map(|p| crate::scene::placed_bounds(&rel, p)) {
                     bounds = Some(bounds.map_or((lo, hi), |(l, h)| (l.min(lo), h.max(hi))));
                 }
             }

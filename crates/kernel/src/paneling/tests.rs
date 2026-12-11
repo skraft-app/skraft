@@ -769,6 +769,92 @@ fn a_half_cylinder_s_caps_are_exact() {
     }
 }
 
+/// A box whose front is bowed (an arc of the caps, 800 wide, 100 out or in, r 850, meeting the
+/// sides at a corner), lined: the bottom, the two sides, then the top. Inward, the top butts
+/// against the sides, its arc kept the source's (0079, point 2: offset as its neighbours only
+/// where tangent to them); outward, it runs over them, its bow carried on over them. The sides'
+/// edges along the bow follow it, a piece of its cylinder carried on across their thickness
+/// (point 5).
+#[cfg(feature = "engine")]
+#[test]
+fn a_bow_met_at_corners_keeps_the_source_s() {
+    use crate::profile::Corner;
+    let c = |x: f64, y: f64, bulge: f64, id: u32| Corner { p: glam::DVec2::new(x, y), bulge, fillet: 0.0, id };
+    // Out (convex, centre (400, 750)) or in (concave, centre (400, -750)).
+    for (bulge, side) in [(0.25, 1.0), (-0.25, -1.0)] {
+        let profile = vec![c(0.0, 0.0, bulge, 1), c(800.0, 0.0, 0.0, 2), c(800.0, 450.0, 0.0, 3), c(0.0, 450.0, 0.0, 4)];
+        let source = crate::Solid::new_prism(DVec3::ZERO, &profile, 500.0).expect("a prism");
+        let (mesh, _) = source.panel_mesh().expect("a source");
+        let facing = |normal: DVec3| {
+            (0..mesh.faces.len())
+                .find(|&f| !mesh.is_facet(f) && super::mesh::loop_normal(&mesh.points, &mesh.faces[f]).normalize().distance(normal) < 1e-9)
+                .expect("a face")
+        };
+        let faces = vec![facing(-DVec3::Z), facing(-DVec3::X), facing(DVec3::X), facing(DVec3::Z)];
+        let volume_of = |all: &[Panel], f: usize| {
+            let q = all.iter().find(|q| q.face == f).expect("a panel");
+            let solid = q.built().unwrap_or_else(|e| panic!("{bulge}: panel of face {f}: {e}")).solid;
+            // Two levels and four sides, one of them the bow's cylinder, whole.
+            assert_eq!(solid.record().faces.len(), 6, "{bulge}: panel of face {f}");
+            solid.volume().unwrap()
+        };
+        // The area between x = a and x = b, from the bow (r 850) to y = 450.
+        let r: f64 = 850.0;
+        let primitive = |u: f64| (u * (r * r - u * u).sqrt() + r * r * (u / r).asin()) / 2.0;
+        let area = |a: f64, b: f64| (450.0 - side * 750.0) * (b - a) + side * (primitive(b - 400.0) - primitive(a - 400.0));
+        let p = Paneling { faces: faces.clone(), thickness: -18.0, joint: Joint::Flat, joints: HashMap::new() };
+        let all = panels(&mesh, &p);
+        close(volume_of(&all, faces[0]), area(0.0, 800.0) * 18.0, &format!("{bulge}: the bottom, running through"));
+        close(volume_of(&all, faces[1]), area(0.0, 18.0) * 482.0, &format!("{bulge}: the left side, its edge on the bow"));
+        close(volume_of(&all, faces[2]), area(782.0, 800.0) * 482.0, &format!("{bulge}: the right side, its edge on the bow"));
+        close(volume_of(&all, faces[3]), area(18.0, 782.0) * 18.0, &format!("{bulge}: the top, between the sides"));
+        // Outward: the sides run under the top (518 long), the top over them.
+        let p = Paneling { thickness: 18.0, ..p };
+        let all = panels(&mesh, &p);
+        close(volume_of(&all, faces[0]), area(0.0, 800.0) * 18.0, &format!("{bulge}: outward, the bottom"));
+        close(volume_of(&all, faces[1]), area(-18.0, 0.0) * 518.0, &format!("{bulge}: outward, the left side"));
+        close(volume_of(&all, faces[2]), area(800.0, 818.0) * 518.0, &format!("{bulge}: outward, the right side"));
+        close(volume_of(&all, faces[3]), area(-18.0, 818.0) * 18.0, &format!("{bulge}: outward, the top"));
+    }
+}
+
+/// A pie (a 60° slice of a cylinder, r 421.6), its caps then its flanks lined, the flanks mitred
+/// where they meet on the axis: every panel builds, whatever the thickness and the direction.
+/// The caps' arc cut ends on rays along the flanks' planes, the panel's sides, where SolidCore's
+/// boolean fails by the case: a millimetre past them, else on them, else in turned axes (0079,
+/// point 2). Each cap is the slice exactly.
+#[cfg(feature = "engine")]
+#[test]
+fn a_pie_s_panels_build() {
+    use crate::profile::Corner;
+    let c = |x: f64, y: f64, bulge: f64, id: u32| Corner { p: glam::DVec2::new(x, y), bulge, fillet: 0.0, id };
+    let (r, h) = (421.61725619261597, 617.7420899244412);
+    let drum = crate::Solid::new_prism(DVec3::ZERO, &[c(r, 0.0, 1.0, 1), c(-r, 0.0, 1.0, 2)], h).expect("a drum");
+    let corner = (60f64.to_radians().cos() * 800.0, 60f64.to_radians().sin() * 800.0);
+    let wedge = crate::Solid::new_prism(DVec3::ZERO, &[c(0.0, 0.0, 0.0, 1), c(800.0, 0.0, 0.0, 2), c(corner.0, corner.1, 0.0, 3)], h)
+        .expect("a wedge");
+    let source = drum.boolean(&wedge, crate::BooleanOp::Intersection).expect("a pie");
+    let (mesh, _) = source.panel_mesh().expect("a source");
+    let normal = |f: usize| super::mesh::loop_normal(&mesh.points, &mesh.faces[f]).normalize();
+    let planar: Vec<usize> = (0..mesh.faces.len()).filter(|&f| !mesh.is_facet(f)).collect();
+    let cap = |z: f64| *planar.iter().find(|&&f| (normal(f).z - z).abs() < 1e-6).expect("a cap");
+    let flanks: Vec<usize> = planar.iter().copied().filter(|&f| normal(f).z.abs() < 0.5).collect();
+    assert_eq!(flanks.len(), 2);
+    let faces = vec![cap(1.0), cap(-1.0), flanks[0], flanks[1]];
+    let joints: HashMap<_, _> = mesh.edges_between(flanks[0], flanks[1]).into_iter().map(|e| (e, Joint::Mitre)).collect();
+    for t in [-18.0, -38.0, 18.0, 38.0] {
+        let p = Paneling { faces: faces.clone(), thickness: t, joint: Joint::Flat, joints: joints.clone() };
+        let all = panels(&mesh, &p);
+        assert_eq!(all.len(), 4, "{t}");
+        for q in &all {
+            let solid = q.built().unwrap_or_else(|e| panic!("{t}: panel of face {}: {e}", q.face)).solid;
+            if faces[..2].contains(&q.face) {
+                close(solid.volume().unwrap(), std::f64::consts::PI * r * r / 6.0 * t.abs(), &format!("{t}: a cap"));
+            }
+        }
+    }
+}
+
 /// Each panel of a drawn box made by the kernel task's way: the faces by name, the panel built
 /// in its axes; the volumes the corpus's, its faces named — the face lined, the face across, the
 /// sides by the source's faces.
@@ -1124,5 +1210,39 @@ fn a_concave_polygon_is_triangulated_within_it() {
     for t in &tris {
         let c = (t[0] + t[1] + t[2]) / 3.0;
         assert!(!(c.x > 300.0 && c.y > 200.0), "a triangle in the notch: {t:?}");
+    }
+}
+
+/// The pie's top, 1 mm thin, in any order with its flanks, inward and outward: it builds, its
+/// arc exact — a square sided panel is its outline extruded, no boolean (SolidCore's failed on
+/// such thin plates by the order, 0079 point 2); lined first, the slice exactly.
+#[cfg(feature = "engine")]
+#[test]
+fn a_pie_s_thin_top_builds_in_any_order() {
+    use crate::profile::Corner;
+    let c = |x: f64, y: f64, bulge: f64, id: u32| Corner { p: glam::DVec2::new(x, y), bulge, fillet: 0.0, id };
+    let (r, h) = (421.61725619261597, 617.7420899244412);
+    let drum = crate::Solid::new_prism(DVec3::ZERO, &[c(r, 0.0, 1.0, 1), c(-r, 0.0, 1.0, 2)], h).expect("a drum");
+    let corner = (60f64.to_radians().cos() * 800.0, 60f64.to_radians().sin() * 800.0);
+    let wedge = crate::Solid::new_prism(DVec3::ZERO, &[c(0.0, 0.0, 0.0, 1), c(800.0, 0.0, 0.0, 2), c(corner.0, corner.1, 0.0, 3)], h)
+        .expect("a wedge");
+    let source = drum.boolean(&wedge, crate::BooleanOp::Intersection).expect("a pie");
+    let (mesh, _) = source.panel_mesh().expect("a source");
+    let normal = |f: usize| super::mesh::loop_normal(&mesh.points, &mesh.faces[f]).normalize();
+    let planar: Vec<usize> = (0..mesh.faces.len()).filter(|&f| !mesh.is_facet(f)).collect();
+    let by = |n: DVec3| *planar.iter().find(|&&f| normal(f).distance(n) < 1e-6).expect("a face");
+    let (top, bottom, red) = (by(DVec3::Z), by(-DVec3::Z), by(-DVec3::Y));
+    let other = *planar.iter().find(|&&f| f != top && f != bottom && f != red).expect("the other flank");
+    let joints: HashMap<_, _> = mesh.edges_between(red, other).into_iter().map(|e| (e, Joint::Mitre)).collect();
+    let orders = [vec![red, top], vec![other, top], vec![top, other], vec![other, red, top, bottom], vec![top, bottom, red, other]];
+    for faces in orders {
+        for t in [-1.0, 1.0, -18.0, 18.0] {
+            let p = Paneling { faces: faces.clone(), thickness: t, joint: Joint::Flat, joints: joints.clone() };
+            let q = panels(&mesh, &p).into_iter().find(|q| q.face == top).expect("the top's panel");
+            let solid = q.built().unwrap_or_else(|e| panic!("{faces:?} {t}: {e}")).solid;
+            if faces[0] == top {
+                close(solid.volume().unwrap(), std::f64::consts::PI * r * r / 6.0 * t.abs(), &format!("{faces:?} {t}"));
+            }
+        }
     }
 }

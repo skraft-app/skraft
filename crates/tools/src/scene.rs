@@ -949,11 +949,11 @@ impl DisplayScene {
     /// module's: all its parts).
     pub fn bounds_under(&self, path: &EntityPath) -> Option<(DVec3, DVec3)> {
         let chain: Vec<Id> = path.occurrences.iter().copied().chain([path.entity]).collect();
-        self.entries_under(&chain).iter().map(|i| self.entry(*i)).filter(|(p, _)| !self.replaced(p)).fold(None, |out, (p, part)| match part
-            .bounds
-        {
-            Some(b) => Some(union(out, transform_bounds(&p.transform, b))),
-            None => out,
+        self.entries_under(&chain).iter().map(|i| self.entry(*i)).filter(|(p, _)| !self.replaced(p)).fold(None, |out, (p, part)| {
+            match placed_bounds(&p.transform, part) {
+                Some(b) => Some(union(out, b)),
+                None => out,
+            }
         })
     }
 
@@ -1233,6 +1233,21 @@ fn union(a: Option<(DVec3, DVec3)>, b: (DVec3, DVec3)) -> (DVec3, DVec3) {
         Some((lo, hi)) => (lo.min(b.0), hi.max(b.1)),
         None => b,
     }
+}
+
+/// The box of the part `m` placed by `t`: its box's corners moved when `t` keeps the axes (a
+/// quarter turn at most), else its mesh's points — its box turned would hold far more than it
+/// (a panel made in its own axes, laid at an angle).
+pub(crate) fn placed_bounds(t: &DAffine3, m: &PartMesh) -> Option<(DVec3, DVec3)> {
+    let b = m.bounds?;
+    let aligned = t.matrix3.to_cols_array().iter().all(|v| v.abs() < 1e-9 || (v.abs() - 1.0).abs() < 1e-9);
+    if aligned {
+        return Some(transform_bounds(t, b));
+    }
+    let mesh = &m.mesh;
+    let mut it = mesh.positions.iter().map(|p| t.transform_point3(mesh.origin + DVec3::new(p[0] as f64, p[1] as f64, p[2] as f64)));
+    let first = it.next()?;
+    Some(it.fold((first, first), |(lo, hi), p| (lo.min(p), hi.max(p))))
 }
 
 pub(crate) fn transform_bounds(t: &DAffine3, (lo, hi): (DVec3, DVec3)) -> (DVec3, DVec3) {

@@ -55,6 +55,11 @@ const EDGE_PX: f64 = 8.0;
 const GREY: [f32; 4] = [0.45, 0.45, 0.45, 1.0];
 const MAGENTA: [f32; 4] = [1.0, 0.0, 1.0, 1.0];
 const MAGENTA_DARK: [f32; 4] = [0.6, 0.0, 0.6, 1.0];
+/// A dot whose panel the kernel cannot make, under the cursor or not, and its face: an
+/// error's red, as pure as the magenta of a dot taken.
+const RED: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
+const RED_DARK: [f32; 4] = [0.6, 0.0, 0.0, 1.0];
+const RED_FILL: [f32; 4] = [1.0, 0.0, 0.0, 0.35];
 const HOVER_FILL: [f32; 4] = [1.0, 0.0, 1.0, 0.25];
 const PANEL_FILL: [f32; 4] = [0.93, 0.82, 0.62, 0.6];
 const PANEL_EDGE: [f32; 4] = [0.2, 0.15, 0.1, 1.0];
@@ -441,6 +446,16 @@ impl PanelingTool {
 
     /// The operation making the panels: a generator on the part (in the generator open, its
     /// changes pending).
+    /// The faces taken whose panel the kernel failed to make in the preview.
+    fn failed(&self, cx: &Cx<'_>) -> Vec<usize> {
+        let (Some(s), Some(paneling)) = (self.source.as_ref(), self.paneling()) else { return Vec::new() };
+        self.faces
+            .iter()
+            .copied()
+            .filter(|&f| s.name(f).is_some_and(|name| cx.panels_failed.contains(&paneling.task(name, Vec::new()))))
+            .collect()
+    }
+
     fn operation(&self, cx: &Cx<'_>) -> Option<Operation> {
         let s = self.source.as_ref()?;
         let p = self.paneling().filter(|p| !p.faces.is_empty())?;
@@ -484,6 +499,9 @@ impl PanelingTool {
                 if cx.generator_edit.is_some() {
                     let on_source = self.source.as_ref().is_some_and(|s| cx.scene.pick(&cx.ray(*px), |p| *p == s.path).is_some());
                     if !on_source {
+                        if !self.failed(cx).is_empty() {
+                            return vec![super::refuse(t!("tool.paneling.say.refused"))];
+                        }
                         return vec![Command::LeaveGenerator(Some(*px))];
                     }
                 }
@@ -526,6 +544,9 @@ impl PanelingTool {
                 out
             }
             ToolInput::Key { key: Key::Enter, .. } => {
+                if !self.failed(cx).is_empty() {
+                    return vec![super::refuse(t!("tool.paneling.say.refused"))];
+                }
                 if cx.generator_edit.is_some() {
                     return vec![Command::LeaveGenerator(None)];
                 }
@@ -829,7 +850,7 @@ impl PanelingTool {
                 let tris = m.indices.iter().map(|&i| at(&m.positions[i as usize])).collect();
                 let lines = m.edges.iter().flat_map(|l| l.windows(2).map(|w| (at(&w[0]), at(&w[1]))).collect::<Vec<_>>()).collect();
                 made.push((tris, lines));
-            } else {
+            } else if !cx.panels_failed.contains(&t) {
                 pending.push(panel.face);
             }
             tasks.push(t);
@@ -853,6 +874,13 @@ impl PanelingTool {
             Some(f) => vec![f],
             None => Vec::new(),
         };
+        // The faces whose panel the kernel cannot make, red.
+        let failed = self.failed(cx);
+        draw.brush(Brush::new(RED_FILL).over());
+        for &f in &failed {
+            let tris: Vec<DVec3> = skraft_kernel::paneling::triangles(&s.ring(f)).into_iter().flatten().collect();
+            draw.fill_triangles(&tris);
+        }
         draw.brush(Brush::new(HOVER_FILL).over());
         for &f in &hovered {
             // Triangulated: a concave face (an L) is no fan from a corner.
@@ -874,14 +902,21 @@ impl PanelingTool {
             }
         }
         // The dots, over everything: discs lying in their faces' planes (which face a dot is
-        // reads at once), 25 px across where they are.
+        // reads at once), 25 px across where they are; red, the panel the kernel cannot make,
+        // a tip by the cursor saying so over it.
+        if self.hover.is_some_and(|f| failed.contains(&f)) {
+            p.tip = Some(t!("tool.paneling.say.failed"));
+            p.tip_error = true;
+        }
         for (f, dot) in s.dots.iter().enumerate() {
             let Some(d) = dot else { continue };
             let taken = self.faces.contains(&f);
-            let fill = match (taken, hovered.contains(&f)) {
-                (_, true) => MAGENTA_DARK,
-                (true, false) => MAGENTA,
-                (false, false) => GREY,
+            let fill = match (failed.contains(&f), taken, hovered.contains(&f)) {
+                (true, _, true) => RED_DARK,
+                (true, _, false) => RED,
+                (false, _, true) => MAGENTA_DARK,
+                (false, true, false) => MAGENTA,
+                (false, false, false) => GREY,
             };
             // OCL's: a ring of its colour, a white one, its colour within.
             let radius = draw.px(*d, DOT as f64);

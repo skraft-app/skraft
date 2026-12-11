@@ -86,6 +86,10 @@ pub enum Task {
     /// computed on its faces by their names (`names`, as a slab's), the panel of `panel.key`
     /// built in its own axes; an [`Output::Panel`].
     Panel { solid: u32, names: crate::SlabNames, panel: Box<crate::paneling::PanelTask> },
+    /// What [`Task::Panel`] would tell of that panel besides its solid, the panel not built:
+    /// its solid known already (a preview's, docs/decisions/0078-generators-parts-made-from-a-source.md),
+    /// which of its candidates it is equal to is still to be found; an [`Output::PanelMade`].
+    PanelMade { solid: u32, names: crate::SlabNames, panel: Box<crate::paneling::PanelTask> },
     /// Do `inputs[source]`, placed by `placed`, and `inputs[receiver]` share material?
     Contact { source: u32, receiver: u32, placed: DAffine3 },
     /// Which of `inputs[candidates]` is equal to `inputs[solid]` (« Réutiliser les pièces » of
@@ -226,6 +230,8 @@ pub enum Output {
         faces: Option<crate::names::FaceMap>,
         made: crate::paneling::PanelMade,
     },
+    /// Where a panel lies and which of its candidates it is equal to ([`Task::PanelMade`]).
+    PanelMade(crate::paneling::PanelMade),
     /// Whether two solids share material ([`Task::Contact`]).
     Contact(bool),
     /// The first candidate equal to the solid, by its rank, and the motion taking it onto the

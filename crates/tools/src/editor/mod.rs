@@ -228,6 +228,10 @@ pub struct Editor {
     panel_asked: Option<tools::PanelsPreview>,
     pub(crate) panel_job: Option<(JobId, Vec<skraft_model::kernel::paneling::PanelTask>)>,
     pub(crate) panel_known: Vec<tools::KnownPanel>,
+    /// The panels of the preview the kernel failed to make: asked no more, their dots red.
+    pub(crate) panel_failed: Vec<skraft_model::kernel::paneling::PanelTask>,
+    /// A job of several panels failed: the next asked one at a time, to find which fails.
+    panel_alone: bool,
     /// A draft refused as too steep (docs/tools/draft.md): the job seeking its steepest angle —
     /// of the preview, to say in the status bar; of an operation failed, to say in its toast
     /// (its title, and the detail it said first).
@@ -415,6 +419,8 @@ impl Editor {
             panel_asked: None,
             panel_job: None,
             panel_known: Vec::new(),
+            panel_failed: Vec::new(),
+            panel_alone: false,
             steepest_job: None,
             steepest_failed: None,
             enter_waits: None,
@@ -973,6 +979,7 @@ impl Editor {
             pilot_points: &self.pilot_points,
             generator_edit: self.generator_edit.as_ref().filter(|e| kind == tools::generator_tool(&e.kind)),
             panels: &self.panel_known,
+            panels_failed: &self.panel_failed,
         }
     }
 
@@ -1897,15 +1904,30 @@ impl Editor {
         }
         let Some(asked) = wanted else {
             self.panel_known.clear();
+            self.panel_failed.clear();
+            self.panel_alone = false;
             return;
         };
+        if self.panel_known.iter().any(|k| !Arc::ptr_eq(&k.shape, &asked.shape)) {
+            self.panel_failed.clear();
+            self.panel_alone = false;
+        }
         self.panel_known.retain(|k| Arc::ptr_eq(&k.shape, &asked.shape));
+        self.panel_failed.retain(|t| asked.tasks.contains(t));
         if self.panel_job.is_some() {
             return;
         }
-        let missing: Vec<_> = asked.tasks.iter().filter(|t| !self.panel_known.iter().any(|k| k.task == **t)).cloned().collect();
+        let mut missing: Vec<_> = asked
+            .tasks
+            .iter()
+            .filter(|t| !self.panel_known.iter().any(|k| k.task == **t) && !self.panel_failed.contains(t))
+            .cloned()
+            .collect();
         if missing.is_empty() {
             return;
+        }
+        if self.panel_alone {
+            missing.truncate(1);
         }
         let mut job = skraft_model::kernel::Job::default();
         job.inputs.push(asked.shape.clone());
@@ -1917,11 +1939,28 @@ impl Editor {
         self.panel_job = Some((id, missing));
     }
 
-    /// The kernel's panels for the preview: kept for the tool to draw, the next asked.
+    /// The kernel's panels for the preview: kept for the tool to draw, and remembered for the
+    /// operation to take them as they are (docs/decisions/0078-generators-parts-made-from-a-source.md);
+    /// the next asked.
     pub(super) fn panel_done(&mut self, tasks: Vec<skraft_model::kernel::paneling::PanelTask>, result: skraft_model::kernel::JobResult) {
+        // Failed: that panel asked no more; one of several, each asked alone from now on.
+        if let Err(e) = &result
+            && !matches!(e, skraft_model::kernel::Error::Cancelled)
+        {
+            if let [task] = tasks.as_slice() {
+                self.panel_failed.push(task.clone());
+            } else {
+                self.panel_alone = true;
+            }
+        }
         if let (Ok(outputs), Some(asked)) = (result, self.panel_asked.as_ref()) {
             for (task, out) in tasks.into_iter().zip(outputs) {
-                if let skraft_model::kernel::Output::Panel { display: Ok(d), made, .. } = out {
+                let skraft_model::kernel::Output::Panel { solid, display, faces, made } = out else { continue };
+                // Not while an operation computes: its two passes must read the same.
+                if self.pending.is_none() {
+                    skraft_model::remember_panel(&asked.shape, &asked.names, &task, Arc::new(solid), display.clone(), faces, made.frame);
+                }
+                if let Ok(d) = display {
                     let mesh = Arc::new(d.mesh);
                     self.panel_known.push(tools::KnownPanel { shape: asked.shape.clone(), task, mesh, frame: made.frame });
                 }
@@ -2243,6 +2282,11 @@ impl Editor {
     /// More lines the active tool adds to the inference's tooltip, if any.
     pub fn inference_tip(&self) -> Option<String> {
         self.preview().tip
+    }
+
+    /// Does that tooltip say why the tool refuses (an error's look)?
+    pub fn inference_tip_error(&self) -> bool {
+        self.preview().tip_error
     }
 
     /// The selection rectangle being dragged, if any (the app draws it).

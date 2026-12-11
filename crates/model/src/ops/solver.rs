@@ -138,6 +138,60 @@ fn known_slab(source: &Solid, frame: &DAffine3, lower: Bound, upper: Bound, name
     KNOWN_SLABS.lock().ok()?.iter().find(|(k, ..)| *k == key).map(|(_, s, d, f)| (s.clone(), d.clone(), f.clone()))
 }
 
+/// Panels already computed (a preview of « Panneauter », docs/decisions/0078-generators-parts-made-from-a-source.md),
+/// with their displays, face maps and axes: a panel asked again of a solid the operation did not
+/// make is taken from here, built no more — which candidate it is equal to, depending on the
+/// operation, still asked of the kernel ([`Task::PanelMade`]) when it has candidates. Filled by
+/// the app between operations only, so the two passes of one operation read the same.
+type KnownPanel = (PanelKey, Arc<Solid>, std::result::Result<Display, String>, Option<FaceMap>, DAffine3);
+static KNOWN_PANELS: std::sync::Mutex<Vec<KnownPanel>> = std::sync::Mutex::new(Vec::new());
+/// How many panels are kept known: a preview's, of a few sources.
+const KNOWN_PANELS_MAX: usize = 64;
+
+/// A panel by what makes it: its source's fingerprint, how its faces are named, its task but
+/// for its candidates (they decide only which panel it is equal to).
+#[derive(Clone, Debug, PartialEq)]
+struct PanelKey(u64, SlabNames, PanelTask);
+
+/// The key of the panel `task` makes of `source`; none when its faces are named by a task of the
+/// same job (never known).
+fn panel_key(source: &Solid, names: &SlabNames, task: &PanelTask) -> Option<PanelKey> {
+    if *names == SlabNames::Earlier {
+        return None;
+    }
+    let task = PanelTask { candidates: Vec::new(), ..task.clone() };
+    Some(PanelKey(skraft_kernel::names::fingerprint(source.record()), names.clone(), task))
+}
+
+/// Remembers the panel `task` makes of `source`, its faces named by `names`: `panel`, its
+/// display, its face map, its axes (docs/decisions/0078-generators-parts-made-from-a-source.md).
+pub fn remember_panel(
+    source: &Solid,
+    names: &SlabNames,
+    task: &PanelTask,
+    panel: Arc<Solid>,
+    display: std::result::Result<Display, String>,
+    faces: Option<FaceMap>,
+    frame: DAffine3,
+) {
+    let Some(key) = panel_key(source, names, task) else { return };
+    let Ok(mut known) = KNOWN_PANELS.lock() else { return };
+    known.retain(|(k, ..)| *k != key);
+    if known.len() >= KNOWN_PANELS_MAX {
+        drop(known.remove(0));
+    }
+    known.push((key, panel, display, faces, frame));
+}
+
+/// A panel remembered: the solid, its display, its face map, its axes.
+type KnownMade = (Arc<Solid>, std::result::Result<Display, String>, Option<FaceMap>, DAffine3);
+
+/// The panel remembered for these, if any.
+fn known_panel(source: &Solid, names: &SlabNames, task: &PanelTask) -> Option<KnownMade> {
+    let key = panel_key(source, names, task)?;
+    KNOWN_PANELS.lock().ok()?.iter().find(|(k, ..)| *k == key).map(|(_, s, d, f, t)| (s.clone(), d.clone(), f.clone(), *t))
+}
+
 /// Records the calls into a job and answers with stand-ins (the operation only stores them,
 /// or hands them to a later call: they then name that task's output, [`EARLIER`]).
 #[derive(Default)]
@@ -275,6 +329,16 @@ impl Solver for Recorder {
     }
 
     fn panel(&mut self, solid: &Arc<Solid>, names: &SlabNames, task: &PanelTask) -> Result<(Arc<Solid>, Option<FaceMap>, PanelMade)> {
+        // A solid this operation made is a stand-in here: never known (the replay does the same).
+        let made = self.inputs.get(&Arc::as_ptr(solid)).is_some_and(|i| i & EARLIER != 0);
+        if !made && let Some((s, d, f, frame)) = known_panel(solid, names, task) {
+            self.displays.push((s.clone(), d));
+            if !task.candidates.is_empty() {
+                let solid = self.input(solid);
+                self.job.tasks.push(Task::PanelMade { solid, names: names.clone(), panel: Box::new(task.clone()) });
+            }
+            return Ok((s, f, PanelMade { frame, equal: None }));
+        }
         let solid = self.input(solid);
         let s = self.task(Task::Panel { solid, names: names.clone(), panel: Box::new(task.clone()) })?;
         // Named, its face map comes with it: a node over it in this job names it so.
@@ -412,7 +476,19 @@ impl Solver for Replayer {
         }
     }
 
-    fn panel(&mut self, _: &Arc<Solid>, _: &SlabNames, _: &PanelTask) -> Result<(Arc<Solid>, Option<FaceMap>, PanelMade)> {
+    fn panel(&mut self, solid: &Arc<Solid>, names: &SlabNames, task: &PanelTask) -> Result<(Arc<Solid>, Option<FaceMap>, PanelMade)> {
+        if !self.made.contains(&Arc::as_ptr(solid))
+            && let Some((s, d, f, frame)) = known_panel(solid, names, task)
+        {
+            self.displays.push((s.clone(), d));
+            if task.candidates.is_empty() {
+                return Ok((s, f, PanelMade { frame, equal: None }));
+            }
+            return match self.outputs.next() {
+                Some(Output::PanelMade(made)) => Ok((s, f, made)),
+                _ => Err(Error::Invalid(Refusal::OutOfStep)),
+            };
+        }
         match self.outputs.next() {
             Some(Output::Panel { solid, display, faces, made }) => {
                 let solid = Arc::new(solid);

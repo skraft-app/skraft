@@ -110,13 +110,24 @@ Sur Mac, la touche de copie est Option et l'autre touche Cmd ; ailleurs, Ctrl et
   point ; une face courbe, un cylindre ou un arrondi, n'en a pas, mais borde ses voisines.
 - « Aucune face à panneauter » : Entrée sans face prise.
 - « L'épaisseur doit être positive » : une épaisseur nulle ou négative tapée.
+- Un panneau que le calcul ne parvient pas à faire manque à l'aperçu et sa pastille passe au
+  rouge ; survolée, elle dit « Ce panneau ne peut pas être calculé avec ces réglages ». Tant
+  qu'une pastille est rouge, la validation est refusée : « Un panneau ne peut pas être calculé :
+  changer l'épaisseur, l'ordre des faces ou les joints ».
 - Les trous d'une face sont ignorés : son panneau est plein.
-- Une face courbe borde le panneau de sa voisine d'équerre, là où elle commence : un côté
-  s'arrête au début de l'arrondi.
+- Une face courbe qui prolonge sa voisine en douceur, un arrondi, la borde d'équerre, là où
+  elle commence : un côté s'arrête au début de l'arrondi.
+- Une face cintrée qui rencontre sa voisine en angle, la façade bombée d'un caisson ou le
+  flanc d'une part de cylindre, la borde exactement : le chant du panneau suit la courbe, qu'elle
+  soit bombée ou creuse.
+
+  ![Un caisson à façade bombée : le dessus et le dessous suivent la façade, le chant avant des côtés sa courbe](../images/fr/paneling-06-bow.png)
+
 - Le long d'un arrondi ou d'un cercle, le chant du panneau est exactement courbe. Il suit ses
   voisins : si le panneau passe sous les chants des côtés, son arrondi s'élargit de l'épaisseur,
-  s'il bute contre eux, il se resserre, sans marche au raccord. Le couvercle d'un cylindre est
-  un disque affleurant.
+  s'il bute contre eux, il se resserre, sans marche au raccord. Un arc qui rencontre un côté en
+  angle garde le contour de la pièce : le dessus d'un caisson bombé, fait après ses côtés, suit
+  la façade sans reculer. Le couvercle d'un cylindre est un disque affleurant.
 - Des panneaux de même forme le restent tant que la source ne les rend pas différents ; si
   elle change, ils se séparent en pièces distinctes.
 

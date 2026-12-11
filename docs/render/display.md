@@ -45,7 +45,10 @@ shows the bounding box of its content, in its own axes, dashed in the selection'
 (`Drawer::oriented_boxes` into `View.drawing`, [Drawing helpers](drawer.md)); it follows the
 move tool's ghost, and is not drawn with the stretch, copy along a line, copy as a grid and
 distribute tools (which draw their own boxes). The part open, else the module being edited,
-shows the same box in grey (`ThemeColor::ContextBox`), a little larger.
+shows the same box in grey (`ThemeColor::ContextBox`), a little larger. A part in it is bounded
+by its box's corners moved by its placement when that keeps the axes, else by its mesh's points
+(`placed_bounds`): its box turned would hold far more than it (a panel made in its own axes,
+laid at an angle). The bounds under an occurrence (zoom to it) are read alike.
 
 ## Scale
 
