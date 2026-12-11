@@ -335,6 +335,10 @@ const NAME_WIDTH: f32 = 120.0;
 const MINI_TOOLS: f32 = 3.0 * MINI_SIDE + 2.0 * MINI_GAP + 8.0;
 /// The room between a number and its column's right border (points).
 const CELL_PAD: f32 = 4.0;
+/// The room in a cell around its contents (`egui_extras`' cell margin): across only, the rows
+/// as high as asked, the borders on their edges ([`grid`]); none on the table's outer edges,
+/// whose borders reach the block's frame.
+const CELL_MARGIN: egui::Margin = egui::Margin::symmetric(4, 0);
 
 /// A group's title: its material and dimension (« CP Bouleau / 18 »), else what it gathers.
 fn title(g: &Group, units: &Units) -> (String, Option<String>) {
@@ -714,6 +718,8 @@ pub(super) fn text_table(ui: &mut egui::Ui, salt: &str, units: &Units, headers: 
         .id_salt(salt)
         .vscroll(false)
         .striped(false)
+        .cell_margin(CELL_MARGIN)
+        .edge_margin(false)
         .resizable(false)
         .cell_layout(Layout::left_to_right(Align::Center))
         .column(TableColumn::remainder().at_least(NAME_WIDTH).clip(true));
@@ -796,6 +802,8 @@ fn summary(
                 .id_salt("parts_list_summary")
                 .vscroll(false)
                 .striped(false)
+                .cell_margin(CELL_MARGIN)
+                .edge_margin(false)
                 .resizable(false)
                 .sense(Sense::click())
                 .cell_layout(Layout::left_to_right(Align::Center))
@@ -937,19 +945,18 @@ fn summary(
 
 /// A cell's borders, as OpenCutList's tables, rather than striped rows: a line under it but
 /// for the last row (`bottom`: the block's frame closes it) and, but for the last column, one
-/// at its right, in the outlines' colour, within `clip` (the list's view).
+/// at its right, in the outlines' colour, within `clip` (the list's view). Drawn on the cell's
+/// outer rect — its `Ui`'s, the table's cell margin around it (`egui_extras` ≥ 0.38) —, where
+/// it meets its neighbours' outer rects.
 fn grid(ui: &egui::Ui, clip: egui::Rect, last: bool, bottom: bool) {
-    let r = ui.max_rect();
-    let gap = ui.spacing().item_spacing / 2.0;
+    let r = ui.max_rect() + ui.visuals().table.cell_margin;
     let stroke = ui.visuals().widgets.noninteractive.bg_stroke;
     let painter = ui.ctx().layer_painter(ui.layer_id()).with_clip_rect(clip);
-    let (left, right) = (r.left() - gap.x, r.right() + gap.x);
-    let low = r.bottom() + gap.y;
     if !bottom {
-        painter.hline(left..=right, low, stroke);
+        painter.hline(r.x_range(), r.bottom(), stroke);
     }
     if !last {
-        painter.vline(right, (r.top() - gap.y)..=if bottom { r.bottom() } else { low }, stroke);
+        painter.vline(r.right(), r.y_range(), stroke);
     }
 }
 
@@ -1112,6 +1119,8 @@ fn block_table(
         .id_salt((handles, "block", block.map(|(k, _)| k)))
         .vscroll(false)
         .striped(false)
+        .cell_margin(CELL_MARGIN)
+        .edge_margin(false)
         .resizable(false)
         .sense(Sense::click())
         .cell_layout(Layout::left_to_right(Align::Center));
