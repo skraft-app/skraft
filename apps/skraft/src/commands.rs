@@ -134,6 +134,8 @@ pub const COMMANDS: &[Command] = &[
     c("drawing.save_template", || t!("menu.drawing.save_template"), M::File, None),
     // The presentation shown written as a PDF, a page per sheet (docs/ui/drawing.md#pdf).
     c("drawing.export_pdf", || ellipsis(t!("menu.drawing.export_pdf")), M::File, None),
+    // The same PDF handed to the system's printing, its dialog first (docs/io/printing.md).
+    c("drawing.print", || ellipsis(t!("menu.drawing.print")), M::File, Some("Cmd+P")),
     // The view picked on the sheet drawn in lines, rendered, or both.
     g("drawing.style_lines", || t!("menu.drawing.style_lines"), M::Edit, None),
     c("drawing.style_rendered", || t!("menu.drawing.style_rendered"), M::Edit, None),

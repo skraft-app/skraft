@@ -285,7 +285,7 @@ impl SkraftApp {
     /// as their materials' colours: meanwhile a window shows how far they are, « Annuler » (or
     /// Esc) giving up, as does leaving the document.
     pub(super) fn export_pdf_when_ready(&mut self, ctx: &egui::Context, frame: &eframe::Frame) {
-        let Some((doc, since)) = self.pdf_asked else { return };
+        let Some(super::PdfAsked { doc, since, print }) = self.pdf_asked else { return };
         let Some(d) = self.docs.active().filter(|d| d.id == doc) else {
             self.pdf_asked = None;
             return;
@@ -293,7 +293,7 @@ impl SkraftApp {
         let (ready, total) = self.viewport.textures_progress(ctx, d.editor.document());
         if ready >= total {
             self.pdf_asked = None;
-            self.export_pdf(frame);
+            self.export_pdf(frame, print);
             return;
         }
         ctx.request_repaint_after(std::time::Duration::from_millis(50));
@@ -302,7 +302,12 @@ impl SkraftApp {
             return;
         }
         let mut cancel = false;
-        let modal = crate::kit::widgets::ModalBox::question(egui::Id::unique("pdf_waiting"), 380.0, t!("loading.pdf")).show(ctx, |m| {
+        let modal = crate::kit::widgets::ModalBox::question(
+            egui::Id::unique("pdf_waiting"),
+            380.0,
+            if print { t!("loading.print") } else { t!("loading.pdf") },
+        )
+        .show(ctx, |m| {
             m.body(|ui| {
                 ui.horizontal(|ui| {
                     ui.label(t!("loading.textures"));
@@ -322,9 +327,10 @@ impl SkraftApp {
     }
 
     /// The presentation shown of the shown document written as a PDF (docs/ui/drawing.md#pdf),
-    /// then saved where the user says (a download on the web): named after the document, and
-    /// after the presentation when it has several.
-    pub(super) fn export_pdf(&mut self, frame: &eframe::Frame) {
+    /// then saved where the user says (a download on the web), or handed to the system's
+    /// printing if `print` (docs/io/printing.md): named after the document, and after the
+    /// presentation when it has several.
+    pub(super) fn export_pdf(&mut self, frame: &eframe::Frame, print: bool) {
         let theme = self.theme;
         let (viewport, docs) = (&mut self.viewport, &self.docs);
         let Some(d) = docs.active() else { return };
@@ -343,15 +349,27 @@ impl SkraftApp {
                     1 => format!("{stem}.pdf"),
                     _ => format!("{stem} - {}.pdf", presentation.name.replace(['/', '\\', ':'], "-")),
                 };
-                file::export_file(bytes, &name, "PDF", "pdf", &self.inbox, &self.ctx);
                 // What would go out as `{client}` is said (docs/ui/drawing.md#pdf).
                 let missing = crate::workspaces::drawing::pdf::missing_fields(&d.editor, presentation.id);
+                self.deliver_pdf(bytes, &name, print, frame);
                 if !missing.is_empty() {
                     let fields = missing.iter().map(|f| format!("{{{f}}}")).collect::<Vec<_>>().join(", ");
                     self.toasts.push(Note::new(crate::window::toasts::Level::Warning, t!("toast.pdf_missing_fields"), Some(fields)));
                 }
             }
             Err(e) => self.toasts.push(Note::error(t!("toast.pdf_failed"), e)),
+        }
+    }
+
+    /// A PDF the app made, `name`d: handed to the system's printing if `print`
+    /// (docs/io/printing.md), else saved where the user says (a download on the web).
+    pub(super) fn deliver_pdf(&mut self, bytes: Vec<u8>, name: &str, print: bool, frame: &eframe::Frame) {
+        if print {
+            if let Err(e) = crate::system::print::print_pdf(bytes, name, frame) {
+                self.toasts.push(Note::error(t!("toast.print_failed"), e));
+            }
+        } else {
+            file::export_file(bytes, name, "PDF", "pdf", &self.inbox, &self.ctx);
         }
     }
 

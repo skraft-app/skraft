@@ -110,9 +110,10 @@ pub struct SkraftApp {
     /// The ribbon's bottom when last drawn, kept across frames: a sheet is framed below it
     /// (the stage is drawn before the ribbon).
     ribbon_last_bottom: Option<f32>,
-    /// « Exporter en PDF » asked for, by which document and when: done at a next frame, where
-    /// the GPU is at hand, once its textures are ready (docs/ui/drawing.md#pdf).
-    pdf_asked: Option<(DocId, f64)>,
+    /// « Exporter en PDF » or « Imprimer » asked for, by which document and when: done at a
+    /// next frame, where the GPU is at hand, once its textures are ready
+    /// (docs/ui/drawing.md#pdf, docs/io/printing.md).
+    pdf_asked: Option<PdfAsked>,
     /// « Capturer »'s image being read back from the GPU, and the name its file is offered
     /// under (docs/ui/capture.md).
     shot: Option<(crate::workspaces::common::viewport::capture::Shot, String)>,
@@ -157,6 +158,16 @@ pub struct SkraftApp {
     /// copies were made (each names its token).
     clipboard: Option<Clipboard>,
     copies: u64,
+}
+
+/// A PDF of the shown presentation asked for (docs/ui/drawing.md#pdf).
+#[derive(Clone, Copy)]
+struct PdfAsked {
+    doc: DocId,
+    /// When (the context's time).
+    since: f64,
+    /// Handed to the system's printing rather than saved (docs/io/printing.md).
+    print: bool,
 }
 
 /// How long a load lasts before its window shows (seconds).

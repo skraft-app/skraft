@@ -205,8 +205,8 @@ pub const WORKSPACES: &[Workspace] = &[
                 group(
                     "presentation",
                     || t!("ribbon.group.presentation"),
-                    &["drawing.new_presentation", "drawing.new_sheet", "drawing.export_pdf"],
-                    &["drawing.new_presentation", "drawing.new_sheet", "drawing.export_pdf"],
+                    &["drawing.new_presentation", "drawing.new_sheet", "drawing.export_pdf", "drawing.print"],
+                    &["drawing.new_presentation", "drawing.new_sheet", "drawing.export_pdf", "drawing.print"],
                 ),
                 group(
                     "views",
