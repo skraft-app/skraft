@@ -33,7 +33,7 @@ SketchUp): the interaction is Skraft's.
 Each edge goes to the kernel as **a point inside it** (its middle, half way round a whole
 circle), in the part's axes (the open part's or group's, else the part's): a point at a
 vertex between two edges names neither, and is refused. A point on a curved edge's polyline
-lies off the curve: the kernel reaches as for a draft's faces ([Drafts](draft.md#picking-the-faces)).
+lies off the curve: the kernel reaches as for a taper's faces ([Tapers](taper.md#picking-the-faces)).
 
 ## One profile
 
@@ -68,7 +68,7 @@ Each change (an edge, the size) asks the kernel for the node alone (`Document::b
 stretch's swaps, `Editor::blend_done`); a refusal of the preview is said in the status bar,
 and the preview refused is **not validated** (`Editor::preview_refused`): ✓ dimmed, its tip
 why; Enter refused in a toast, the tool keeping what it took, to change. Refused for its value
-(a size too large, a draft too steep: `Editor::tool_value_refused`), the option's field is in
+(a size too large, a taper too steep: `Editor::tool_value_refused`), the option's field is in
 the error colour (`Field::bad`), why in its tip. **Enter while the preview is computed** (a
 value typed, then ✓ clicked: the field applies it in the same frame) waits for it
 (`Editor::enter_waits`), taken or refused as it comes; another tool chosen meanwhile gives it
@@ -81,13 +81,13 @@ kernel gives the part its new shape (`Editor::held`, as a stretch's).
   (a separator), the node's settings there for any node: `Operation::SetBlend`, every copy
   of the node changed; a size refused is not applied. The navigator shows it after the node's
   name (« Arrondi#1 r 5 »).
-- **Its menu**: Select's double click on a node (a round, a chamfer, a draft) opens a menu at
+- **Its menu**: Select's double click on a node (a round, a chamfer, a taper) opens a menu at
   the cursor (the kit's `drop_up`, « Choix possibles »): « Modifier l'arrondi » (« le
-  chanfrein », « la dépouille »), its tool on it, or « Éditer le corps <Arrondi#1> », the node
+  chanfrein », « l'effilement »), its tool on it, or « Éditer le corps <Arrondi#1> », the node
   opened to reach its children — its name written as the navigator writes it. A click
   elsewhere or Esc closes it (`Editor::node_menu`, `Command::NodeMenu`). **Why** a menu
   (decided 2026-12-08): the double click opened the node only; a double click on the node's
-  own edges or faces to start its tool was tried, hard to find and to hit (a draft's faces
+  own edges or faces to start its tool was tried, hard to find and to hit (a taper's faces
   cover nearly all the body), and it hid the children's.
 - **Its edges**: the entity info's « Modifier » (at the right, under its size) or the menu's
   first row opens the node and starts its tool (`Editor::edit_blend`). In a node opened, the tool picks the node's edges again rather than

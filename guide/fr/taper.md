@@ -1,16 +1,16 @@
-# Dépouiller
+# Effiler
 
-« Dépouiller » incline des faces d'une pièce d'un petit angle, en gardant le contour d'une face
+« Effiler » incline des faces d'une pièce d'un petit angle, en gardant le contour d'une face
 fixe : les côtés d'un moule, d'une pièce à démouler, d'un plateau qui s'affine vers le bas.
 
 Où : onglet « Construire », menu ▾ du groupe « Remodeler ». Pas de raccourci par défaut.
 
 ## Pas à pas
 
-1. Cliquer le nom du groupe « Remodeler » pour ouvrir son menu, puis choisir « Dépouiller ». Sa
+1. Cliquer le nom du groupe « Remodeler » pour ouvrir son menu, puis choisir « Effiler ». Sa
    punaise l'ajoute aux boutons du groupe.
 
-   ![« Dépouiller » dans le menu du groupe « Remodeler » du ruban](../images/fr/draft-01-tool.png)
+   ![« Effiler » dans le menu du groupe « Remodeler » du ruban](../images/fr/taper-01-tool.png)
 
 2. Cliquer la face fixe : une face plane, qui garde son contour. La pente part d'elle, et une
    flèche montre de quel côté. Un double-clic sur elle la prend avec toutes les faces qui la
@@ -18,22 +18,22 @@ Où : onglet « Construire », menu ▾ du groupe « Remodeler ». Pas de raccou
 3. Cliquer les faces à incliner, d'équerre avec la face fixe. Un double-clic sur l'une d'elles
    prend toutes les faces qui bordent la face fixe.
 
-   ![Le dessus du bloc, face fixe, et ses quatre côtés à incliner](../images/fr/draft-02-faces.png)
+   ![Le dessus du bloc, face fixe, et ses quatre côtés à incliner](../images/fr/taper-02-faces.png)
 
 4. Taper l'angle : `3`, puis Entrée. Le résultat s'affiche avant d'être appliqué.
-5. Entrée applique la dépouille.
+5. Entrée applique l'effilement.
 
-   ![Le bloc aux côtés dépouillés de 3°](../images/fr/draft-03-drafted.png)
+   ![Le bloc aux côtés effilés de 3°](../images/fr/taper-03-tapered.png)
 
 Toutes les faces choisies doivent être d'un même corps. Pendant le choix, la face fixe est
 en magenta, cernée d'un trait épais, comme la flèche qui part d'elle ; les faces à incliner en
 bleu, cernées d'un trait fin. Un clic sur la face fixe la relâche, avec ses faces : on en choisit une autre.
 
-La dépouille reste modifiable : on la retrouve en ouvrant la pièce, où son angle se change
+L'effilement reste modifiable : on le retrouve en ouvrant la pièce, où son angle se change
 dans les infos sur l'entité, et « Modifier » en reprend le choix des faces. Un double-clic sur
-elle propose aussi « Modifier la dépouille », ou « Éditer le corps » pour atteindre ce qu'elle
+lui propose aussi « Modifier l'effilement », ou « Éditer le corps » pour atteindre ce qu'il
 incline. Pendant la modification, un clic dans le vide hors du cadre pointillé valide et
-referme la dépouille.
+referme l'effilement.
 
 ## Taper les cotes
 
@@ -46,9 +46,9 @@ referme la dépouille.
 Elles s'affichent dans la carte de l'outil, sous le ruban, et se gardent d'une fois sur
 l'autre.
 
-![Les options de « Dépouiller », numérotées comme ci-dessous](../images/fr/draft-04-options.png)
+![Les options d'« Effiler », numérotées comme ci-dessous](../images/fr/taper-04-options.png)
 
-1. **« Angle »** : l'angle de la dépouille, en degrés. Son `×` remet 3°.
+1. **« Angle »** : l'angle de l'effilement, en degrés. Son `×` remet 3°.
 
 ## Les touches
 
@@ -59,7 +59,7 @@ l'autre.
 | Choix des faces | clic | Ajouter une face, ou retirer une face déjà choisie |
 | Choix des faces | double-clic | Prendre toutes les faces qui bordent la face fixe |
 | Choix des faces | clic sur la face fixe | La relâcher, avec ses faces, pour en choisir une autre |
-| Choix des faces | Entrée | Appliquer la dépouille |
+| Choix des faces | Entrée | Appliquer l'effilement |
 | Choix des faces | Échap | Retirer les faces choisies, puis la face fixe |
 
 ## Bon à savoir

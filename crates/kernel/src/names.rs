@@ -87,8 +87,8 @@ pub enum Blend {
 pub enum NodeOp {
     /// Edges rounded or chamfered.
     Blend(BlendOp),
-    /// Faces drafted about the plane of a fixed face.
-    Draft(DraftOp),
+    /// Faces tapered about the plane of a fixed face.
+    Taper(TaperOp),
 }
 
 /// A round or a chamfer: its kind, its size, the edges it takes.
@@ -99,10 +99,10 @@ pub struct BlendOp {
     pub edges: Vec<NodeEdges>,
 }
 
-/// A draft (docs/tools/draft.md): faces leaning by `angle` going away from the plane of a fixed
+/// A taper (docs/tools/taper.md): faces leaning by `angle` going away from the plane of a fixed
 /// face, which keeps its outline — inwards for a positive angle, outwards for a negative one.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct DraftOp {
+pub struct TaperOp {
     /// Degrees.
     pub angle: f64,
     /// The fixed face, its plane the neutral plane; none before it is picked.
@@ -111,27 +111,27 @@ pub struct DraftOp {
     /// The way the faces lean along, in the node's axes: off the fixed face into the body. Its
     /// plane's normal is taken on this side, as the face is computed again.
     pub pull: [f64; 3],
-    /// The faces drafted: every face carrying one of these names.
+    /// The faces tapered: every face carrying one of these names.
     pub faces: Vec<FaceTag>,
 }
 
 impl NodeOp {
-    /// A draft of `angle` degrees along `pull`, its faces to pick.
-    pub fn draft_of(angle: f64, pull: [f64; 3]) -> NodeOp {
-        NodeOp::Draft(DraftOp { angle, fixed: None, pull, faces: Vec::new() })
+    /// A taper of `angle` degrees along `pull`, its faces to pick.
+    pub fn taper_of(angle: f64, pull: [f64; 3]) -> NodeOp {
+        NodeOp::Taper(TaperOp { angle, fixed: None, pull, faces: Vec::new() })
     }
 
-    /// Its draft, when it is one.
-    pub fn draft(&self) -> Option<&DraftOp> {
+    /// Its taper, when it is one.
+    pub fn taper(&self) -> Option<&TaperOp> {
         match self {
-            NodeOp::Draft(d) => Some(d),
+            NodeOp::Taper(d) => Some(d),
             _ => None,
         }
     }
 
-    pub fn draft_mut(&mut self) -> Option<&mut DraftOp> {
+    pub fn taper_mut(&mut self) -> Option<&mut TaperOp> {
         match self {
-            NodeOp::Draft(d) => Some(d),
+            NodeOp::Taper(d) => Some(d),
             _ => None,
         }
     }
@@ -140,7 +140,7 @@ impl NodeOp {
     pub fn emptied(self) -> NodeOp {
         match self {
             NodeOp::Blend(b) => NodeOp::Blend(BlendOp { edges: Vec::new(), ..b }),
-            NodeOp::Draft(d) => NodeOp::Draft(DraftOp { fixed: None, faces: Vec::new(), ..d }),
+            NodeOp::Taper(d) => NodeOp::Taper(TaperOp { fixed: None, faces: Vec::new(), ..d }),
         }
     }
 
@@ -164,15 +164,15 @@ impl NodeOp {
         }
     }
 
-    /// The edges it takes by name: those of its children's result it names (none for a draft).
+    /// The edges it takes by name: those of its children's result it names (none for a taper).
     pub fn edges(&self) -> &[NodeEdges] {
         match self {
             NodeOp::Blend(b) => &b.edges,
-            NodeOp::Draft(_) => &[],
+            NodeOp::Taper(_) => &[],
         }
     }
 
-    /// The same, taking `edges` instead (a blend's; a draft as it is).
+    /// The same, taking `edges` instead (a blend's; a taper as it is).
     pub fn with_edges(self, edges: Vec<NodeEdges>) -> NodeOp {
         match self {
             NodeOp::Blend(b) => NodeOp::Blend(BlendOp { edges, ..b }),
@@ -184,7 +184,7 @@ impl NodeOp {
     pub fn tags_mut(&mut self) -> Vec<&mut FaceTag> {
         match self {
             NodeOp::Blend(b) => b.edges.iter_mut().flat_map(|e| e.name.faces.iter_mut()).collect(),
-            NodeOp::Draft(d) => d.fixed.iter_mut().chain(d.faces.iter_mut()).collect(),
+            NodeOp::Taper(d) => d.fixed.iter_mut().chain(d.faces.iter_mut()).collect(),
         }
     }
 }
@@ -300,16 +300,16 @@ pub enum NodeRefusal {
     TooLarge { size: Option<f64> },
     /// The kernel refused it otherwise.
     Kernel(String),
-    /// A draft's names that no longer match a face.
+    /// A taper's names that no longer match a face.
     LostFaces(Vec<FaceTag>),
-    /// A draft with no face to lean, or no fixed face.
+    /// A taper with no face to lean, or no fixed face.
     NoFace,
-    /// A draft's fixed face is not flat.
+    /// A taper's fixed face is not flat.
     NotFlat,
-    /// A face to draft does not run along the pull: leaning already (a cone's side), or not
+    /// A face to taper does not run along the pull: leaning already (a cone's side), or not
     /// square to the fixed face.
     Inclined,
-    /// A draft's angle is too steep: `angle` (degrees) the steepest that builds, when the
+    /// A taper's angle is too steep: `angle` (degrees) the steepest that builds, when the
     /// kernel says.
     TooSteep { angle: Option<f64> },
 }

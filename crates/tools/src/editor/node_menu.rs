@@ -1,6 +1,6 @@
 //! A body node's menu (docs/model/bodies.md#nodes): Select's double-click on a round, a chamfer
-//! or a draft lists its two ways in — its tool started on it (« Modifier la dépouille »), or
-//! the node opened to reach its children (« Éditer le corps <Dépouille#1> »); on a generated body
+//! or a taper lists its two ways in — its tool started on it (« Modifier l'effilement »), or
+//! the node opened to reach its children (« Éditer le corps <Effilement#1> »); on a generated body
 //! (docs/decisions/0078-generators-parts-made-from-a-source.md), its generator opened
 //! (« Modifier le tranchage ») or its source (« Éditer la source <Plateau> »). A row clicked does
 //! it; a click elsewhere in the view, or Esc, closes it.
@@ -57,7 +57,7 @@ impl Editor {
         let (tool, edit) = match def.op() {
             Some(NodeOp::Blend(b)) if b.kind == Blend::Round => (ToolKind::Round, t!("node_menu.edit_round")),
             Some(NodeOp::Blend(_)) => (ToolKind::Chamfer, t!("node_menu.edit_chamfer")),
-            Some(NodeOp::Draft(_)) => (ToolKind::Draft, t!("node_menu.edit_draft")),
+            Some(NodeOp::Taper(_)) => (ToolKind::Taper, t!("node_menu.edit_taper")),
             None => return,
         };
         let own = p.body(node).map(|b| b.name.clone()).unwrap_or_default();

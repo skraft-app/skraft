@@ -22,7 +22,7 @@ tool.trim          trim           say: tool.cut_plane
 tool.paneling      paneling
 tool.round         round
 tool.chamfer       chamfer
-tool.draft         draft
+tool.taper         taper
 tool.union         union         say: tool.boolean.say.validate_b
 tool.difference    difference    say: tool.boolean
 tool.intersection  intersection  say: tool.boolean

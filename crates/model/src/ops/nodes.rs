@@ -33,9 +33,9 @@ impl Document {
         self.make_node(target, bodies, NodeOp::blend_of(blend, size, Vec::new()), picks, scope, solver)
     }
 
-    /// Wraps `bodies` of the part `target` places in a new draft node ([`Operation::Draft`]).
+    /// Wraps `bodies` of the part `target` places in a new taper node ([`Operation::Taper`]).
     #[allow(clippy::too_many_arguments)]
-    pub(super) fn draft(
+    pub(super) fn taper(
         &mut self,
         target: &EntityPath,
         bodies: &[Id],
@@ -45,10 +45,10 @@ impl Document {
         scope: Scope,
         solver: &mut dyn Solver,
     ) -> Result<Outcome> {
-        if !draft_angle(angle) || !pull.is_finite() || pull == DVec3::ZERO {
+        if !taper_angle(angle) || !pull.is_finite() || pull == DVec3::ZERO {
             return Err(Error::Invalid(Refusal::NoBodies));
         }
-        self.make_node(target, bodies, NodeOp::draft_of(angle, pull.to_array()), picks, scope, solver)
+        self.make_node(target, bodies, NodeOp::taper_of(angle, pull.to_array()), picks, scope, solver)
     }
 
     /// Wraps `bodies` of the part `target` places in a new body node doing `op`, what it takes
@@ -63,7 +63,7 @@ impl Document {
         solver: &mut dyn Solver,
     ) -> Result<Outcome> {
         let (part, _, ids) = self.bodies_of(target, bodies, scope)?;
-        // A generated body rounded, chamfered, drafted as any: its generator names its faces
+        // A generated body rounded, chamfered, tapered as any: its generator names its faces
         // (docs/decisions/0078-generators-parts-made-from-a-source.md).
         let ids = self.editable_by_nodes(part, ids)?;
         if ids.is_empty() {
@@ -125,9 +125,9 @@ impl Document {
         self.set_node(target, body, &change, picks, scope, solver)
     }
 
-    /// Changes the draft node `body` ([`Operation::SetDraft`]).
+    /// Changes the taper node `body` ([`Operation::SetTaper`]).
     #[allow(clippy::too_many_arguments)]
-    pub(super) fn set_draft(
+    pub(super) fn set_taper(
         &mut self,
         target: &EntityPath,
         body: Id,
@@ -137,10 +137,10 @@ impl Document {
         scope: Scope,
         solver: &mut dyn Solver,
     ) -> Result<Outcome> {
-        if !draft_angle(angle) || pull.is_some_and(|p| !p.is_finite() || p == DVec3::ZERO) {
+        if !taper_angle(angle) || pull.is_some_and(|p| !p.is_finite() || p == DVec3::ZERO) {
             return Err(Error::Invalid(Refusal::NotANode));
         }
-        let change = |op: &mut NodeOp| match op.draft_mut() {
+        let change = |op: &mut NodeOp| match op.taper_mut() {
             Some(op) => {
                 op.angle = angle;
                 if let Some(pull) = pull {
@@ -205,8 +205,8 @@ impl Document {
     pub fn blend_job(&self, op: &Operation) -> Result<Job> {
         let (Operation::Blend { target, .. }
         | Operation::SetBlend { target, .. }
-        | Operation::Draft { target, .. }
-        | Operation::SetDraft { target, .. }) = op
+        | Operation::Taper { target, .. }
+        | Operation::SetTaper { target, .. }) = op
         else {
             return Err(Error::Invalid(Refusal::NotANode));
         };
@@ -218,16 +218,16 @@ impl Document {
                 composition_sign(&mut children);
                 (children, NodeOp::blend_of(*blend, *size, Vec::new()), picks, None)
             }
-            Operation::Draft { bodies, angle, pull, picks, .. } => {
+            Operation::Taper { bodies, angle, pull, picks, .. } => {
                 let mut children: Vec<Body> = p.bodies.iter().filter(|b| bodies.contains(&b.id)).cloned().collect();
                 composition_sign(&mut children);
-                (children, NodeOp::draft_of(*angle, pull.to_array()), picks, None)
+                (children, NodeOp::taper_of(*angle, pull.to_array()), picks, None)
             }
-            // A draft changed: its faces kept unless picked again.
-            Operation::SetDraft { body, angle, pull, picks, .. } => {
+            // A taper changed: its faces kept unless picked again.
+            Operation::SetTaper { body, angle, pull, picks, .. } => {
                 let b = p.body(*body).ok_or(Error::NotFound(*body))?;
                 let g = p.def(b.def).and_then(|d| d.composition.as_ref()).ok_or(Error::Invalid(Refusal::NotANode))?;
-                let mut op = g.op.as_ref().and_then(|o| o.draft()).ok_or(Error::Invalid(Refusal::NotANode))?.clone();
+                let mut op = g.op.as_ref().and_then(|o| o.taper()).ok_or(Error::Invalid(Refusal::NotANode))?.clone();
                 op.angle = *angle;
                 if let Some(pull) = pull {
                     op.pull = pull.to_array();
@@ -236,7 +236,7 @@ impl Document {
                     op.fixed = None;
                     op.faces.clear();
                 }
-                (g.children.clone(), NodeOp::Draft(op), picks, Some(g))
+                (g.children.clone(), NodeOp::Taper(op), picks, Some(g))
             }
             // A node changed: its children as they are, its edges kept unless picked again —
             // from their result cached, when it holds.
@@ -271,11 +271,11 @@ impl Document {
         Ok(recorder.job)
     }
 
-    /// The kernel job seeking the steepest angle the draft `op` ([`Operation::Draft`],
-    /// [`Operation::SetDraft`]) builds at, once refused as too steep: [`Document::blend_job`]'s,
-    /// its node's task a [`Task::Steepest`] (docs/tools/draft.md).
+    /// The kernel job seeking the steepest angle the taper `op` ([`Operation::Taper`],
+    /// [`Operation::SetTaper`]) builds at, once refused as too steep: [`Document::blend_job`]'s,
+    /// its node's task a [`Task::Steepest`] (docs/tools/taper.md).
     pub fn steepest_job(&self, op: &Operation) -> Result<Job> {
-        if !matches!(op, Operation::Draft { .. } | Operation::SetDraft { .. }) {
+        if !matches!(op, Operation::Taper { .. } | Operation::SetTaper { .. }) {
             return Err(Error::Invalid(Refusal::NotANode));
         }
         let mut job = self.blend_job(op)?;
@@ -391,7 +391,7 @@ pub(crate) fn note_refused(defs: &mut [BodyDef], inner: InnerRefusals) {
     }
 }
 
-/// Is `angle` (degrees) a draft's: not nought, below a right angle either way.
-fn draft_angle(angle: f64) -> bool {
+/// Is `angle` (degrees) a taper's: not nought, below a right angle either way.
+fn taper_angle(angle: f64) -> bool {
     angle.is_finite() && angle != 0.0 && angle.abs() < 89.0
 }

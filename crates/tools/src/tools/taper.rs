@@ -1,14 +1,14 @@
-//! « Dépouiller » (docs/tools/draft.md): faces of one body of the open part, or of a closed
+//! « Effiler » (docs/tools/taper.md): faces of one body of the open part, or of a closed
 //! part's shape, leaned by an angle about the plane of a fixed face. The fixed face is clicked
 //! first (flat), then the faces to lean (square to it; a double click takes them all round);
 //! the angle is typed; the kernel previews the result, Enter applies it — a body node wrapping
-//! that body, or the part's bodies (docs/decisions/0042-body-nodes-operators.md). A draft node
+//! that body, or the part's bodies (docs/decisions/0042-body-nodes-operators.md). A taper node
 //! opened has its faces picked again on its children's result.
 
 use glam::{DAffine3, DVec2, DVec3};
 use skraft_i18n::t;
 use skraft_model::kernel::Mesh;
-use skraft_model::kernel::names::DraftOp;
+use skraft_model::kernel::names::TaperOp;
 use skraft_model::{EntityPath, Id, Operation};
 
 use super::blend::BlendPreview;
@@ -21,7 +21,7 @@ use crate::vcb::{Vcb, VcbKind, VcbValue};
 /// The angle option (saved): degrees, positive leaning in.
 pub const ANGLE_OPTION: &str = "angle";
 
-/// The angle a draft starts with (degrees).
+/// The angle a taper starts with (degrees).
 const ANGLE: f64 = 3.0;
 
 /// The steepest angle typed (degrees), either way: the kernel's limit is a right angle.
@@ -184,9 +184,9 @@ fn ray_hit(m: &Mesh, t: &DAffine3, ray: &Ray) -> Option<(u32, DVec3, DVec3)> {
     best.map(|(d, f, n)| (f, ray.at(d), n))
 }
 
-/// The draft tool.
+/// The taper tool.
 #[derive(Default)]
-pub struct DraftTool {
+pub struct TaperTool {
     hover: Option<FacePick>,
     fixed: Option<FacePick>,
     faces: Vec<FacePick>,
@@ -201,13 +201,13 @@ pub struct DraftTool {
     raw_loaded: bool,
 }
 
-impl DraftTool {
+impl TaperTool {
     /// The angle saved, or the first one's.
     fn saved_angle(cx: &Cx<'_>) -> f64 {
         Some(cx.angle(ANGLE_OPTION)).filter(|a| *a != 0.0).unwrap_or(ANGLE)
     }
 
-    /// The angle the draft takes: the one typed or chosen (a node's own until then), else the
+    /// The angle the taper takes: the one typed or chosen (a node's own until then), else the
     /// option's.
     fn angle(&self, cx: &Cx<'_>) -> f64 {
         match Self::node(cx) {
@@ -216,13 +216,13 @@ impl DraftTool {
         }
     }
 
-    /// The draft node open (the composition open is one): the path to what holds it, its id,
-    /// its draft. The tool then picks its faces again rather than wrapping a body.
-    fn node(cx: &Cx<'_>) -> Option<(EntityPath, Id, DraftOp)> {
+    /// The taper node open (the composition open is one): the path to what holds it, its id,
+    /// its taper. The tool then picks its faces again rather than wrapping a body.
+    fn node(cx: &Cx<'_>) -> Option<(EntityPath, Id, TaperOp)> {
         let (&node, above) = cx.open_composition.split_last()?;
         let parent = cx.open_part_path()?.in_composition(above.to_vec());
         let (_, p, _) = cx.doc.resolve_container(&parent).ok()?;
-        let op = p.body(node).and_then(|b| p.def_of(b).op())?.draft()?.clone();
+        let op = p.body(node).and_then(|b| p.def_of(b).op())?.taper()?.clone();
         Some((parent, node, op))
     }
 
@@ -233,7 +233,7 @@ impl DraftTool {
     }
 
     /// The node's fixed face and faces as they are, on its children's result.
-    fn load(cx: &Cx<'_>, op: &DraftOp) -> Option<(FacePick, Vec<FacePick>)> {
+    fn load(cx: &Cx<'_>, op: &TaperOp) -> Option<(FacePick, Vec<FacePick>)> {
         let path = cx.open_part_path()?;
         let (raw, mesh, t) = Self::raw(cx)?;
         let pick = |face: u32, normal: DVec3| {
@@ -294,7 +294,7 @@ impl DraftTool {
     }
 
     /// The source's name, if `piece` is a linked body of the open part: its faces follow their
-    /// source, never drafted (docs/model/bodies.md#links).
+    /// source, never tapered (docs/model/bodies.md#links).
     fn linked(cx: &Cx<'_>, piece: Piece) -> Option<String> {
         match piece {
             Piece::Blank(id) | Piece::Tool(id) => cx.linked_body(id),
@@ -343,17 +343,17 @@ impl DraftTool {
     fn candidate(&self, cx: &Cx<'_>, px: DVec2) -> Result<Option<FacePick>, String> {
         let Some(p) = Self::face_at(cx, px) else { return Ok(None) };
         if let Some(source) = Self::linked(cx, p.piece) {
-            return Err(t!("tool.draft.linked_body", source = source));
+            return Err(t!("tool.taper.linked_body", source = source));
         }
         match &self.fixed {
-            None if p.flat.is_none() => Err(t!("tool.draft.not_flat")),
+            None if p.flat.is_none() => Err(t!("tool.taper.not_flat")),
             None => Ok(Some(p)),
             // The fixed face itself: clicked, let go, another to pick.
             Some(f) if p.same(f) => Ok(Some(p)),
             Some(f) if !p.same_owner(f) => Ok(None),
             Some(f) => match f.flat {
                 Some(n) if p.square_to(n) => Ok(Some(p)),
-                _ => Err(t!("tool.draft.not_square")),
+                _ => Err(t!("tool.taper.not_square")),
             },
         }
     }
@@ -388,7 +388,7 @@ impl DraftTool {
             // Its result previewed in the stead of its first child.
             let body = cx.scene.recipe().and_then(|r| r.bodies().next()).map(|b| b.body);
             let op =
-                Operation::SetDraft { target: parent, body: node, angle, pull: Some(pull), picks: picks_in(to_node), scope: cx.part_scope };
+                Operation::SetTaper { target: parent, body: node, angle, pull: Some(pull), picks: picks_in(to_node), scope: cx.part_scope };
             return Some(BlendPreview { op, path: cx.open_part_path()?, body, world: DAffine3::IDENTITY });
         }
         let (target, bodies, body, to_target, world) = match (fixed.piece, cx.open_part_path()) {
@@ -401,7 +401,7 @@ impl DraftTool {
             _ => return None,
         };
         let pull = -to_target.transform_vector3(out).normalize();
-        let op = Operation::Draft { target: target.clone(), bodies, angle, pull, picks: picks_in(to_target), scope: cx.part_scope };
+        let op = Operation::Taper { target: target.clone(), bodies, angle, pull, picks: picks_in(to_target), scope: cx.part_scope };
         Some(BlendPreview { op, path: target, body, world })
     }
 
@@ -437,9 +437,9 @@ fn translucent(c: [f32; 4], a: f32) -> [f32; 4] {
     [c[0], c[1], c[2], a]
 }
 
-impl Tool for DraftTool {
+impl Tool for TaperTool {
     fn kind(&self) -> ToolKind {
-        ToolKind::Draft
+        ToolKind::Taper
     }
 
     fn option_default(&self, key: &str) -> Option<f64> {
@@ -552,7 +552,7 @@ impl Tool for DraftTool {
     }
 
     fn cursor(&self, _: &Cx<'_>) -> Option<super::Cursor> {
-        Some(if self.refused.is_some() { super::Cursor::Refused } else { super::Cursor::Draft })
+        Some(if self.refused.is_some() { super::Cursor::Refused } else { super::Cursor::Taper })
     }
 
     fn preview(&self, cx: &Cx<'_>) -> Preview {
@@ -587,27 +587,27 @@ impl Tool for DraftTool {
 
     fn status(&self) -> String {
         match (&self.fixed, self.faces.is_empty()) {
-            (None, _) => t!("tool.draft.hint.fixed"),
-            (Some(_), true) => t!("tool.draft.hint.faces"),
-            (Some(_), false) => t!("tool.draft.hint.validate"),
+            (None, _) => t!("tool.taper.hint.fixed"),
+            (Some(_), true) => t!("tool.taper.hint.faces"),
+            (Some(_), false) => t!("tool.taper.hint.validate"),
         }
     }
 
     fn vcb(&self) -> Option<Vcb> {
-        Some(Vcb::new(t!("tool.draft.vcb"), VcbKind::Angle(self.angle.unwrap_or(ANGLE).to_radians())))
+        Some(Vcb::new(t!("tool.taper.vcb"), VcbKind::Angle(self.angle.unwrap_or(ANGLE).to_radians())))
     }
 
     fn busy(&self) -> bool {
         if self.loaded.is_some() { self.changed } else { self.fixed.is_some() }
     }
 
-    /// The angle, in the bar: the tool's (saved: the next draft takes it again), or on a node
+    /// The angle, in the bar: the tool's (saved: the next taper takes it again), or on a node
     /// open the node's own (not saved).
     fn options(&self, cx: &Cx<'_>) -> Vec<ToolOption> {
         vec![ToolOption {
             key: ANGLE_OPTION,
-            label: t!("tool.draft.vcb"),
-            tip: t!("tool.draft.option.angle_tip"),
+            label: t!("tool.taper.vcb"),
+            tip: t!("tool.taper.option.angle_tip"),
             value: OptionValue::Angle(self.angle(cx)),
             choices: Vec::new(),
             saved: Self::node(cx).is_none(),
@@ -637,8 +637,8 @@ impl Tool for DraftTool {
     /// The fixed face, then the faces to lean (OCL's steps bar of the solid actions).
     fn steps(&self) -> Option<Steps> {
         let (index, text) = match &self.fixed {
-            None => (0, t!("tool.draft.step.fixed")),
-            Some(_) => (1, t!("tool.draft.step.faces")),
+            None => (0, t!("tool.taper.step.fixed")),
+            Some(_) => (1, t!("tool.taper.step.faces")),
         };
         Some(Steps { count: 2, index, text, names: Vec::new() })
     }

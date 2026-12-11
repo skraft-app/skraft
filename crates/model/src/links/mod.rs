@@ -324,7 +324,7 @@ impl Document {
         Ok(kept)
     }
 
-    /// [`Document::editable`] for a node over bodies (a round, a chamfer, a draft): a generated
+    /// [`Document::editable`] for a node over bodies (a round, a chamfer, a taper): a generated
     /// body is taken, its generator naming its faces; a linked one is not.
     pub(crate) fn editable_by_nodes(&self, part: Id, bodies: Vec<Id>) -> Result<Vec<Id>> {
         let p = self.part(part)?;

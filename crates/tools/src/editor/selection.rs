@@ -271,7 +271,7 @@ impl Editor {
                 skraft_model::kernel::names::Blend::Round => ToolKind::Round,
                 skraft_model::kernel::names::Blend::Chamfer => ToolKind::Chamfer,
             },
-            skraft_model::kernel::names::NodeOp::Draft(_) => ToolKind::Draft,
+            skraft_model::kernel::names::NodeOp::Taper(_) => ToolKind::Taper,
         };
         if !open {
             self.enter(node);

@@ -10,7 +10,6 @@ mod copy_line;
 mod copying;
 mod cut_plane;
 mod distribute;
-mod draft;
 mod erase;
 mod face;
 mod flip;
@@ -31,6 +30,7 @@ mod select;
 mod shapes;
 mod slice;
 mod stretch;
+mod taper;
 mod trim;
 
 pub use blend::{BlendPreview, BlendTool, SIZE_OPTION, option_default as blend_option_default};
@@ -39,7 +39,6 @@ pub use capture::{CaptureFrame, CaptureRequest, CaptureTool};
 pub use copy_grid::CopyGridTool;
 pub use copy_line::CopyLineTool;
 pub use distribute::DistributeTool;
-pub use draft::{ANGLE_OPTION as DRAFT_ANGLE_OPTION, DraftTool, option_default as draft_option_default};
 pub use erase::EraseTool;
 pub use flip::FlipTool;
 pub use measure::MeasureTool;
@@ -55,6 +54,7 @@ pub use select::SelectTool;
 pub use shapes::{CuboidTool, CylinderTool, PrismTool, synced_with};
 pub use slice::SliceTool;
 pub use stretch::StretchTool;
+pub use taper::{ANGLE_OPTION as TAPER_ANGLE_OPTION, TaperTool, option_default as taper_option_default};
 pub use trim::TrimTool;
 
 use std::collections::BTreeMap;
@@ -169,7 +169,7 @@ pub enum Command {
     /// Edits the profile of the open part's body `Id` (its double-click, docs/model/bodies.md): the Profile
     /// tool on it.
     EditProfile(Id),
-    /// Opens the menu of the body node `Id` (a round, a chamfer, a draft) at the pixel: its
+    /// Opens the menu of the body node `Id` (a round, a chamfer, a taper) at the pixel: its
     /// tool on it, or the node opened (its double-click, docs/model/bodies.md#nodes).
     NodeMenu(Id, DVec2),
     /// Closes the open part, else leaves the active context for its parent.
@@ -185,7 +185,7 @@ pub enum Command {
     /// the selection.
     ClickOff(DVec2),
     /// A click on nothing, at this pixel, while a node's tool edits it (docs/tools/rounds.md,
-    /// docs/tools/draft.md): off the grey box, its change validated (as Enter), then the node
+    /// docs/tools/taper.md): off the grey box, its change validated (as Enter), then the node
     /// left for Select; inside, nothing.
     LeaveNode(DVec2),
     /// A message for the app's toasts (docs/ui/interface.md#toasts), after OpenCutList's
@@ -674,8 +674,8 @@ pub enum ToolKind {
     Round,
     /// Chamfers edges (docs/tools/rounds.md).
     Chamfer,
-    /// Drafts faces (docs/tools/draft.md).
-    Draft,
+    /// Tapers faces (docs/tools/taper.md).
+    Taper,
     /// Gives a part or a module new axes (docs/tools/reorient.md).
     Reorient,
     /// Imprints a part in the parts it goes into (docs/decisions/0055-linked-bodies-through-imprints.md).
@@ -716,7 +716,7 @@ impl ToolKind {
         ToolKind::Profile,
         ToolKind::Round,
         ToolKind::Chamfer,
-        ToolKind::Draft,
+        ToolKind::Taper,
         ToolKind::Reorient,
         ToolKind::Imprint,
         ToolKind::Slice,
@@ -756,7 +756,7 @@ impl ToolKind {
             ToolKind::Profile => "profile",
             ToolKind::Round => "round",
             ToolKind::Chamfer => "chamfer",
-            ToolKind::Draft => "draft",
+            ToolKind::Taper => "taper",
             ToolKind::Reorient => "reorient",
             ToolKind::Imprint => "imprint",
             ToolKind::Slice => "slice",
@@ -792,7 +792,7 @@ impl ToolKind {
             ToolKind::Profile => t!("tool.profile.name"),
             ToolKind::Round => t!("tool.round.name"),
             ToolKind::Chamfer => t!("tool.chamfer.name"),
-            ToolKind::Draft => t!("tool.draft.name"),
+            ToolKind::Taper => t!("tool.taper.name"),
             ToolKind::Reorient => t!("tool.reorient.name"),
             ToolKind::Imprint => t!("tool.imprint.name"),
             ToolKind::Slice => t!("tool.slice.name"),
@@ -1022,7 +1022,7 @@ impl Cx<'_> {
         part.body(id).filter(|b| part.def_of(b).source == skraft_model::BodySource::Generated).map(|b| b.id)
     }
 
-    /// Is the body `id` of the open part (or composition) a node (a round, a chamfer, a draft)?
+    /// Is the body `id` of the open part (or composition) a node (a round, a chamfer, a taper)?
     pub fn is_node(&self, id: Id) -> bool {
         let Some(path) = self.open_part_path() else { return false };
         let Ok((_, part, _)) = self.doc.resolve_container(&path) else { return false };
@@ -1575,7 +1575,7 @@ pub enum Cursor {
     Profile,
     Round,
     Chamfer,
-    Draft,
+    Taper,
     Reorient,
     Imprint,
     Slice,
@@ -1632,7 +1632,7 @@ impl Cursor {
         Cursor::Profile,
         Cursor::Round,
         Cursor::Chamfer,
-        Cursor::Draft,
+        Cursor::Taper,
         Cursor::Reorient,
         Cursor::Imprint,
         Cursor::Capture,
@@ -2043,7 +2043,7 @@ pub fn make(kind: ToolKind) -> Box<dyn Tool> {
         ToolKind::Profile => Box::new(ProfileTool::default()),
         ToolKind::Round => Box::new(BlendTool::new(skraft_model::kernel::names::Blend::Round)),
         ToolKind::Chamfer => Box::new(BlendTool::new(skraft_model::kernel::names::Blend::Chamfer)),
-        ToolKind::Draft => Box::new(DraftTool::default()),
+        ToolKind::Taper => Box::new(TaperTool::default()),
     }
 }
 

@@ -1,7 +1,6 @@
 //! The kernel's tests through its public API, as one test binary (each binary links the whole
 //! kernel, docs/tests.md). A test that needs the crate's inside belongs to its `src/`.
 
-mod draft;
 mod imprint;
 mod mesh_budget;
 mod node;
@@ -14,3 +13,4 @@ mod solidcore_quirks;
 mod step;
 mod stretch;
 mod stretch_fuzz;
+mod taper;

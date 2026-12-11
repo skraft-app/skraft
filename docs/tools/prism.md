@@ -36,7 +36,7 @@ lowest corner of the profile's box (arcs included), as a cuboid's. Built by Soli
 `prism::extrude::extrude_region` (a `Region2` of `Seg2::Line`s and `Seg2::Arc`s on the frame,
 swept from 0 to `height`; `Solid::new_prism`), the arcs that follow one another on one circle
 made one (`profile::merged_arcs`): a disc's two half circles are one side, as a drawn cylinder's
-— a draft, a round on it keep it whole once its radius changes. One outer loop only: no holes. The tool refuses a
+— a taper, a round on it keep it whole once its radius changes. One outer loop only: no holes. The tool refuses a
 profile that crosses itself before the kernel does.
 
 ## Arcs

@@ -110,7 +110,7 @@ each output's solid computed (`GeneratorKind::solid`) and given to its generated
   (`renumber`, OpenCutList's `_name_pieces`).
 - **The faces are named**: the slab is a named recipe, the source's faces keeping their names
   under `SLAB_SOURCE`, its two cuts the caps of a box under `SLAB_CUT`. The generated body keeps
-  that face map (`kept_faces`), so a round, a chamfer or a draft over it finds its edges again
+  that face map (`kept_faces`), so a round, a chamfer or a taper over it finds its edges again
   when the source changes. The source's faces are always named as a part of several bodies
   names them, under each body's id (`SlabNames`): `Leaf` for one leaf, named by the kernel on
   the solid itself; `Earlier` for a source computed in the same job, named by the map its
@@ -127,7 +127,7 @@ each output's solid computed (`GeneratorKind::solid`) and given to its generated
 
 - **Their generated body follows**: drawn with its edges dashed, as a linked body; never moved,
   stretched, its sign changed, deleted (`Refusal::GeneratedBody`) nor taken out of its part.
-  The modifiers — rounds, chamfers, drafts — take it as any body (`editable_by_nodes`), on the
+  The modifiers — rounds, chamfers, tapers — take it as any body (`editable_by_nodes`), on the
   names its generator gives its faces.
 - **Its name**: the source's when the user gave it (« Plateau »), else « Source#1 », automatic,
   its nature's (`Nature::Source`): an automatic name is the part consumed's, gone from the

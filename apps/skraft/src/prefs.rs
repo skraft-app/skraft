@@ -231,6 +231,20 @@ impl Preferences {
         skraft_model::TypeSpec::workshop(kind, crate::presets::imperial(units))
     }
 
+    /// « Dépouiller » is « Effiler » (docs/tools/taper.md): what the user set for it under its
+    /// former ids — its shortcut, its pin in a ribbon group, its angle — kept under the new ones.
+    fn taper_renamed(&mut self) {
+        if let Some(keys) = self.shortcuts.remove("tool.draft") {
+            self.shortcuts.entry("tool.taper".to_owned()).or_insert(keys);
+        }
+        for id in self.ribbon.pins.values_mut().flatten().filter(|id| *id == "tool.draft") {
+            *id = "tool.taper".to_owned();
+        }
+        if let Some(options) = self.tool_options.remove("draft") {
+            self.tool_options.entry("taper".to_owned()).or_insert(options);
+        }
+    }
+
     /// Reads the stored preferences: the defaults when there are none, and an error message
     /// when they cannot be read.
     pub fn load() -> (Preferences, Option<String>) {
@@ -246,6 +260,7 @@ impl Preferences {
                             p.shortcuts.entry(new.to_owned()).or_insert(keys);
                         }
                     }
+                    p.taper_renamed();
                     p.adopt_material_defaults();
                     p.panels.normalize();
                     // A panel new to a workspace's layout shown if the workspace shows it at first.
@@ -426,6 +441,19 @@ mod tests {
         // Old preferences: the ribbon's workspace, gone, is ignored.
         let p: Preferences = serde_json::from_str(r#"{"ribbon":{"workspace":"modelling","labels":true}}"#).unwrap();
         assert!(p.ribbon.labels);
+    }
+
+    #[test]
+    fn the_former_draft_tool_s_settings_follow_it() {
+        let mut p: Preferences = serde_json::from_str(
+            r#"{"shortcuts":{"tool.draft":"Shift+D"},"ribbon":{"pins":{"modelling/build/reshape":["tool.round","tool.draft"]}},"tool_options":{"draft":{}}}"#,
+        )
+        .unwrap();
+        p.taper_renamed();
+        assert_eq!(p.shortcuts.get("tool.taper").map(String::as_str), Some("Shift+D"));
+        assert!(!p.shortcuts.contains_key("tool.draft"));
+        assert_eq!(p.ribbon.pins["modelling/build/reshape"], ["tool.round", "tool.taper"]);
+        assert!(p.tool_options.contains_key("taper") && !p.tool_options.contains_key("draft"));
     }
 
     #[test]

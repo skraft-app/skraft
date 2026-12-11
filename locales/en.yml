@@ -991,7 +991,7 @@ panel:
     edit: "Edit"
     # A round's or a chamfer's edges, picked again (docs/tools/rounds.md).
     blend_edges_tip: "Open the node and pick its edges again on its children"
-    draft_faces_tip: "Open the node and pick its fixed face and faces again on its children"
+    taper_faces_tip: "Open the node and pick its fixed face and faces again on its children"
     title: "Entity Info"
     no_selection: "No selection"
     editing: "Editing “%{name}”"
@@ -1364,7 +1364,7 @@ node_menu:
   title: "Possible choices"
   edit_round: "Edit the round"
   edit_chamfer: "Edit the chamfer"
-  edit_draft: "Edit the draft"
+  edit_taper: "Edit the taper"
   edit_slice: "Edit the slicing"
   edit_trim: "Edit the Trimming"
   edit_paneling: "Edit the Paneling"
@@ -1747,12 +1747,12 @@ tool:
       size_tip: "The chamfers' distance, kept for the next ones"
     hint:
       pick: "Click the edges to chamfer, of a body of the open part or of a part · double-click: the whole tangent chain · type the distance"
-  # Leans faces about the plane of a fixed face (docs/tools/draft.md).
-  draft:
-    name: "Draft"
+  # Leans faces about the plane of a fixed face (docs/tools/taper.md).
+  taper:
+    name: "Taper"
     vcb: "Angle"
     option:
-      angle_tip: "The draft's angle, positive to narrow, negative to flare, kept for the next ones"
+      angle_tip: "The taper's angle, positive to narrow, negative to flare, kept for the next ones"
     step:
       fixed: "Pick the fixed face"
       faces: "Pick the faces to slope (double-click: all round)"
@@ -2147,8 +2147,8 @@ operation:
   chamfer: "Chamfer"
   set_round: "Edit Round"
   set_chamfer: "Edit Chamfer"
-  draft: "Draft"
-  set_draft: "Edit Draft"
+  taper: "Taper"
+  set_taper: "Edit Taper"
   hide: "$t(common.hide)"
   show: "$t(common.show)"
   show_all: "$t(common.show_all)"
@@ -2174,8 +2174,8 @@ default_name:
   # A body node rounding or chamfering edges of its children (docs/decisions/0042).
   round: "Round"
   chamfer: "Chamfer"
-  # A body node drafting faces of its children (docs/tools/draft.md).
-  draft: "Draft"
+  # A body node tapering faces of its children (docs/tools/taper.md).
+  taper: "Taper"
   source: "Source"
   material: "Material %{number}"
   covering: "Covering %{number}"
@@ -2316,14 +2316,14 @@ error:
     blend_too_large: "too large: %{size} mm at most"
     blend_no_room: "too large for these faces"
     blend_failed: "the kernel does not build it: %{error}"
-    draft_lost: "%{count} face no longer exists"
-    draft_lost_plural: "%{count} faces no longer exist"
-    draft_no_face: "no face to slope"
-    draft_not_flat: "the fixed face is not flat"
-    draft_inclined: "a face is not square to the fixed face"
+    taper_lost: "%{count} face no longer exists"
+    taper_lost_plural: "%{count} faces no longer exist"
+    taper_no_face: "no face to slope"
+    taper_not_flat: "the fixed face is not flat"
+    taper_inclined: "a face is not square to the fixed face"
     # The steepest angle that builds, in degrees.
-    draft_too_steep: "angle too steep: %{angle}° at most"
-    draft_closes: "angle too steep: the faces would meet"
+    taper_too_steep: "angle too steep: %{angle}° at most"
+    taper_closes: "angle too steep: the faces would meet"
   file:
     unreadable: "unreadable file: %{error}"
     not_skraft: "not a Skraft file (%{format})"

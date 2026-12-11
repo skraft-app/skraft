@@ -319,7 +319,7 @@ In `apps/skraft/src/kit/widgets.rs`:
   **`live_link`**, a web address (its « ↗ » opening it). Apart, `rename_field` and
   `start_rename` (a name edited in its row, as the row draws it), `cut_label`. A field whose text
   cannot be used is outlined in the error colour (`FieldLook::bad`; `Field::bad`, a tool
-option whose value the kernel refuses: a draft too steep, a round too large, why in its tip). Its frame and its tools are
+option whose value the kernel refuses: a taper too steep, a round too large, why in its tip). Its frame and its tools are
   no Tab stops, only what is typed ([Forms](#forms)); **`focus_ring`** outlines as a focused
   field what takes Tab without being typed in (a colour box, a texture's).
 - **A modal box's form** (`form.rs`): **`form`** and **`form_columns`**, its rows, sections and

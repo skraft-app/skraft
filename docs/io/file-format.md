@@ -190,6 +190,7 @@ The steps so far:
 | 2 | 2026-12-02 | A group's cutting settings name their common lengths alike for every type: `kerf` → `spacing`, `trim` → `margin` |
 | 3 | 2026-12-04 | A part's groups of bodies are compositions ([decision 0073](../decisions/0073-group-and-compositions.md)): a body definition's `group` → `composition` |
 | 4 | 2026-12-07 | Assemblies are modules ([decision 0074](../decisions/0074-modules.md)): every key `assembly` → `module` (a component's kind, a link's source), a property definition's `applies_to` value `assembly` → `module` |
+| 5 | 2026-12-11 | Draft is Taper ([Tapers](../tools/taper.md)): a body node's operation `{"draft": …}` → `{"taper": …}` |
  **Why:** a counter tells apart what the content cannot (a field keeping its name and
 changing its meaning); steps on the JSON keep the older shapes out of the model.
 

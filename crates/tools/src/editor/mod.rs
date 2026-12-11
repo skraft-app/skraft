@@ -65,7 +65,7 @@ pub struct Notice {
     /// A second button, after it.
     pub also: Option<NoticeAction>,
     /// The detail of the notice of the same title it follows up, whose toast it takes the
-    /// place of while that one shows (a draft too steep, then its steepest angle found).
+    /// place of while that one shows (a taper too steep, then its steepest angle found).
     pub replaces: Option<String>,
 }
 
@@ -215,7 +215,7 @@ pub struct Editor {
     blend_asked: Option<tools::BlendPreview>,
     pub(crate) blend_job: Option<JobId>,
     blend_note: Option<String>,
-    /// Is it refused for its value (a draft too steep, a round too large): the tool's field in
+    /// Is it refused for its value (a taper too steep, a round too large): the tool's field in
     /// the error's colour.
     blend_value_refused: bool,
     blend_shown: bool,
@@ -235,7 +235,7 @@ pub struct Editor {
     pub(crate) panel_failed: Vec<skraft_model::kernel::paneling::PanelTask>,
     /// A job of several panels failed: the next asked one at a time, to find which fails.
     panel_alone: bool,
-    /// A draft refused as too steep (docs/tools/draft.md): the job seeking its steepest angle —
+    /// A taper refused as too steep (docs/tools/taper.md): the job seeking its steepest angle —
     /// of the preview, to say in the status bar; of an operation failed, to say in its toast
     /// (its title, and the detail it said first).
     steepest_job: Option<JobId>,
@@ -758,7 +758,7 @@ impl Editor {
         !self.busy() && self.tool.awaits_validation()
     }
 
-    /// Why the kernel refuses the round, chamfer or draft the tool previews, when it does: its
+    /// Why the kernel refuses the round, chamfer or taper the tool previews, when it does: its
     /// validation is not taken (✓ dimmed, Enter refused).
     pub fn preview_refused(&self) -> Option<&str> {
         self.blend_asked.as_ref().and(self.blend_note.as_deref())
@@ -947,9 +947,9 @@ impl Editor {
         Some((node, def.name.clone(), def.op()?.clone()))
     }
 
-    /// Is the active tool a node's (« Arrondir », « Chanfreiner », « Dépouiller »)?
+    /// Is the active tool a node's (« Arrondir », « Chanfreiner », « Effiler »)?
     pub fn blending(&self) -> bool {
-        matches!(self.tool.kind(), ToolKind::Round | ToolKind::Chamfer | ToolKind::Draft)
+        matches!(self.tool.kind(), ToolKind::Round | ToolKind::Chamfer | ToolKind::Taper)
     }
 
     pub(crate) fn cx(&self) -> Cx<'_> {
@@ -1445,7 +1445,7 @@ impl Editor {
         if !matches!(input, ToolInput::Hover { .. }) {
             self.enter_waits = None;
         }
-        // Enter on a round, chamfer or draft whose preview is being computed (its value just
+        // Enter on a round, chamfer or taper whose preview is being computed (its value just
         // changed): it waits for it, to be taken or refused as it comes (`blend_done`).
         if let ToolInput::Key { key: Key::Enter, mods } = input {
             self.update_blend_preview();
@@ -1454,7 +1454,7 @@ impl Editor {
                 return;
             }
         }
-        // The round, chamfer or draft previewed refused by the kernel: not applied, the tool
+        // The round, chamfer or taper previewed refused by the kernel: not applied, the tool
         // keeping what it took, to change (docs/tools/rounds.md).
         if let ToolInput::Key { key: Key::Enter, .. } = input
             && let Some(why) = self.preview_refused()
@@ -2059,14 +2059,14 @@ impl Editor {
         }
     }
 
-    /// The steepest angle of the draft previewed, found: the status bar says it.
+    /// The steepest angle of the taper previewed, found: the status bar says it.
     pub(super) fn steepest_done(&mut self, result: skraft_model::kernel::JobResult) {
         if let Some(angle) = steepest_of(result) {
             self.blend_note = Some(skraft_model::blend_refusal(&NodeRefusal::TooSteep { angle: Some(angle) }));
         }
     }
 
-    /// The operation `op` failed with `e`: a draft too steep has its steepest angle sought, for
+    /// The operation `op` failed with `e`: a taper too steep has its steepest angle sought, for
     /// its toast to say when found ([`Editor::steepest_failed_done`]).
     pub(super) fn seek_steepest(&mut self, op: &Operation, e: &skraft_model::Error) {
         if !matches!(e, skraft_model::Error::Blend(NodeRefusal::TooSteep { angle: None })) {
@@ -2082,7 +2082,7 @@ impl Editor {
         }
     }
 
-    /// The steepest angle of a draft failed, found: its toast says it instead.
+    /// The steepest angle of a taper failed, found: its toast says it instead.
     pub(super) fn steepest_failed_done(&mut self, title: String, said: String, result: skraft_model::kernel::JobResult) {
         if let Some(angle) = steepest_of(result) {
             let detail = skraft_model::blend_refusal(&NodeRefusal::TooSteep { angle: Some(angle) });
@@ -2115,7 +2115,7 @@ impl Editor {
                 // A round applied: its preview drawn until the kernel gives the part its shape.
                 let blending = matches!(
                     op,
-                    Operation::Blend { .. } | Operation::SetBlend { .. } | Operation::Draft { .. } | Operation::SetDraft { .. }
+                    Operation::Blend { .. } | Operation::SetBlend { .. } | Operation::Taper { .. } | Operation::SetTaper { .. }
                 ) && self.blend_shown;
                 let held_blend = blending.then(|| self.blend_asked.clone()).flatten();
                 // A cut applied: the slabs previewed drawn until the parts are made.

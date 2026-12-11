@@ -1,5 +1,5 @@
 {
-  "summary": "A block's four sides drafted 3° from its top, kept as it is (guide/fr/draft.md).",
+  "summary": "A block's four sides tapered 3° from its top, kept as it is (guide/fr/taper.md).",
   "steps": [
     { "call": "view.camera", "params": { "perspective": true, "eye": [380, -520, 380], "target": [30, 20, 70] } },
     { "note": "A block, 300 × 200, 60 high.",
@@ -8,20 +8,20 @@
     { "call": "context.select", "params": { "ids": [] } },
     { "note": "The tool is in the group's menu: it is not pinned.",
       "call": "ui.click", "params": { "where": { "handle": "ribbon_label:modelling/build/reshape" } }, "window": true },
-    { "shot": "draft-01-tool", "around": ["ribbon_label:modelling/build/reshape", "pin_menu"], "mark": ["pin_menu:tool.draft"] },
+    { "shot": "taper-01-tool", "around": ["ribbon_label:modelling/build/reshape", "pin_menu"], "mark": ["pin_menu:tool.taper"] },
     { "call": "ui.key", "params": { "key": "Escape" }, "window": true },
-    { "call": "tool.input", "params": { "inputs": [{ "tool": "draft" }, { "option": { "key": "angle", "value": { "angle": 3.0 } } }] } },
-    { "shot": "draft-04-options", "around": "tool_card",
+    { "call": "tool.input", "params": { "inputs": [{ "tool": "taper" }, { "option": { "key": "angle", "value": { "angle": 3.0 } } }] } },
+    { "shot": "taper-04-options", "around": "tool_card",
       "number": ["option:angle"] },
     { "note": "The top double-clicked: fixed, with the four sides bordering it.",
       "call": "tool.input", "params": { "inputs": [{ "click": { "at": [150, 100, 60] } }, { "double_click": { "at": [150, 100, 60] } }, { "hover": { "at": [450, 100, 60] } }] } },
     { "call": "app.wait", "params": { "idle": true } },
-    { "shot": "draft-02-faces" },
+    { "shot": "taper-02-faces" },
     { "note": "The angle typed, Enter.",
       "call": "tool.input", "params": { "inputs": [{ "vcb": "3" }, { "key": { "name": "enter" } }, { "tool": "select" }] } },
     { "call": "app.wait", "params": { "idle": true } },
-    { "call": "model.geometry", "expect": { "/parts/0/volume": 3506457.0109853875, "/parts/0/bodies/0/nature": "draft" } },
+    { "call": "model.geometry", "expect": { "/parts/0/volume": 3506457.0109853875, "/parts/0/bodies/0/nature": "taper" } },
     { "call": "context.select", "params": { "ids": [] } },
-    { "shot": "draft-03-drafted" }
+    { "shot": "taper-03-tapered" }
   ]
 }

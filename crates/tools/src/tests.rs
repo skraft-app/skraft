@@ -8237,27 +8237,27 @@ fn standing_u(e: &mut Editor) -> Id {
     occ
 }
 
-/// The faces the draft tool's preview would lean (its fixed face's pick first, left out).
-fn draft_picks(e: &Editor) -> Vec<DVec3> {
+/// The faces the taper tool's preview would lean (its fixed face's pick first, left out).
+fn taper_picks(e: &Editor) -> Vec<DVec3> {
     match e.preview().blend.map(|b| b.op) {
-        Some(Operation::Draft { picks, .. }) => picks[1..].to_vec(),
+        Some(Operation::Taper { picks, .. }) => picks[1..].to_vec(),
         o => panic!("{o:?}"),
     }
 }
 
 /// A double-click on the fixed face takes it and all round it: only the faces bordering it,
-/// not the other arm's walls that only reach its plane (docs/tools/draft.md).
+/// not the other arm's walls that only reach its plane (docs/tools/taper.md).
 #[test]
 fn a_double_click_on_the_fixed_face_takes_the_faces_bordering_it() {
     let mut e = top_editor(Document::new());
     let a = standing_u(&mut e);
     e.enter(a);
-    e.set_tool(ToolKind::Draft);
+    e.set_tool(ToolKind::Taper);
     let top = px(&e, DVec3::new(20.0, -20.0, 60.0));
     e.input(ToolInput::Hover { px: top });
     e.input(ToolInput::Click { px: top, mods: Modifiers::default() });
     e.input(ToolInput::DoubleClick { px: top, mods: Modifiers::default() });
-    let picks = draft_picks(&e);
+    let picks = taper_picks(&e);
     // Its arm's outer and inner walls, the U's two faces; the other arm's walls (x = 60, 100)
     // only reach its plane.
     assert_eq!(picks.len(), 4, "{picks:?}");
@@ -9503,10 +9503,10 @@ fn shift_eraser_over_the_hidden_draws_them_whole_under_parts() {
     assert_eq!(drawn(&e), [(false, false)]);
 }
 
-/// A draft too steep fails at once, the faces said to close; its steepest angle, sought apart,
-/// takes that toast's place when found (docs/tools/draft.md).
+/// A taper too steep fails at once, the faces said to close; its steepest angle, sought apart,
+/// takes that toast's place when found (docs/tools/taper.md).
 #[test]
-fn a_draft_too_steep_fails_at_once_its_steepest_angle_said_after() {
+fn a_taper_too_steep_fails_at_once_its_steepest_angle_said_after() {
     use skraft_model::kernel::names::NodeRefusal;
     let mut e = top_editor(Document::new());
     let occ = draw_box(&mut e, DVec3::ZERO, DVec3::new(100.0, 60.0, 0.0), "40");
@@ -9518,7 +9518,7 @@ fn a_draft_too_steep_fails_at_once_its_steepest_angle_said_after() {
     let picks = [[50.0, 30.0, 40.0], [50.0, 0.0, 20.0], [100.0, 30.0, 20.0], [50.0, 60.0, 20.0], [0.0, 30.0, 20.0]];
     let picks = picks.iter().map(|p| DVec3::from_array(*p)).collect();
     e.take_notices();
-    let op = Operation::Draft { target, bodies, angle: 40.0, pull: DVec3::NEG_Z, picks, scope: Scope::All };
+    let op = Operation::Taper { target, bodies, angle: 40.0, pull: DVec3::NEG_Z, picks, scope: Scope::All };
     let closes = skraft_model::blend_refusal(&NodeRefusal::TooSteep { angle: None });
     assert!(e.apply(op).is_err());
     let first = e.take_notices();
@@ -9532,15 +9532,15 @@ fn a_draft_too_steep_fails_at_once_its_steepest_angle_said_after() {
     assert!(n.detail.as_deref().is_some_and(|d| d.contains("36,8")), "{n:?}");
 }
 
-/// The draft previewed refused (too steep): Enter does not apply it, the tool keeps its faces
+/// The taper previewed refused (too steep): Enter does not apply it, the tool keeps its faces
 /// to change the angle (docs/tools/rounds.md).
 #[test]
-fn a_draft_refused_in_preview_is_not_validated_its_faces_kept() {
+fn a_taper_refused_in_preview_is_not_validated_its_faces_kept() {
     let mut e = top_editor(Document::new());
     draw_box(&mut e, DVec3::ZERO, DVec3::new(100.0, 60.0, 0.0), "40");
     let before = e.document().to_json().unwrap();
     e.select(vec![]);
-    e.set_tool(ToolKind::Draft);
+    e.set_tool(ToolKind::Taper);
     let top = px(&e, DVec3::new(50.0, 30.0, 40.0));
     e.input(ToolInput::Hover { px: top });
     e.input(ToolInput::Click { px: top, mods: Modifiers::default() });
@@ -9551,13 +9551,13 @@ fn a_draft_refused_in_preview_is_not_validated_its_faces_kept() {
     }
     assert!(e.preview_refused().is_some(), "{}", e.status());
     assert!(e.tool_value_refused().is_some(), "its angle field red");
-    let picks = draft_picks(&e).len();
+    let picks = taper_picks(&e).len();
     e.input(ToolInput::Key { key: Key::Enter, mods: Modifiers::default() });
     while e.busy() {
         e.poll();
     }
     assert_eq!(e.document().to_json().unwrap(), before, "not applied");
-    assert_eq!(draft_picks(&e).len(), picks, "its faces kept");
+    assert_eq!(taper_picks(&e).len(), picks, "its faces kept");
     assert!(e.tool_awaits_validation());
 }
 
@@ -9569,7 +9569,7 @@ fn enter_given_with_a_value_waits_for_its_preview() {
     draw_box(&mut e, DVec3::ZERO, DVec3::new(100.0, 60.0, 0.0), "40");
     let before = e.document().to_json().unwrap();
     e.select(vec![]);
-    e.set_tool(ToolKind::Draft);
+    e.set_tool(ToolKind::Taper);
     let top = px(&e, DVec3::new(50.0, 30.0, 40.0));
     e.input(ToolInput::Hover { px: top });
     e.input(ToolInput::Click { px: top, mods: Modifiers::default() });
@@ -9577,14 +9577,14 @@ fn enter_given_with_a_value_waits_for_its_preview() {
     while e.busy() || e.blend_job.is_some() {
         e.poll();
     }
-    let picks = draft_picks(&e).len();
+    let picks = taper_picks(&e).len();
     e.input(ToolInput::Vcb("40".into()));
     e.input(ToolInput::Key { key: Key::Enter, mods: Modifiers::default() });
     while e.busy() || e.blend_job.is_some() {
         e.poll();
     }
     assert_eq!(e.document().to_json().unwrap(), before, "not applied");
-    assert_eq!(draft_picks(&e).len(), picks, "its faces kept");
+    assert_eq!(taper_picks(&e).len(), picks, "its faces kept");
     assert!(e.tool_value_refused().is_some(), "{}", e.status());
     // A right angle typed, Enter at once: applied once its preview came.
     e.input(ToolInput::Vcb("5".into()));
@@ -9595,17 +9595,17 @@ fn enter_given_with_a_value_waits_for_its_preview() {
     assert_ne!(e.document().to_json().unwrap(), before, "applied");
 }
 
-/// A draft node opened, its faces all let go (with its fixed face): ✓ is offered, and takes the
-/// node away, as a round's (docs/tools/draft.md#editing-a-node).
+/// A taper node opened, its faces all let go (with its fixed face): ✓ is offered, and takes the
+/// node away, as a round's (docs/tools/taper.md#editing-a-node).
 #[test]
-fn letting_go_of_a_draft_node_s_faces_undoes_it() {
+fn letting_go_of_a_taper_node_s_faces_undoes_it() {
     let mut e = top_editor(Document::new());
     let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(100.0, 60.0, 0.0), "40");
     let path = EntityPath::root(a);
     let volume = |e: &Editor| e.document().resolve_part(&path).unwrap().1.shape().volume().unwrap();
     let sharp = volume(&e);
     e.select(Vec::new());
-    e.set_tool(ToolKind::Draft);
+    e.set_tool(ToolKind::Taper);
     let top = px(&e, DVec3::new(50.0, 30.0, 40.0));
     e.input(ToolInput::Hover { px: top });
     e.input(ToolInput::Click { px: top, mods: Modifiers::default() });
@@ -9614,8 +9614,8 @@ fn letting_go_of_a_draft_node_s_faces_undoes_it() {
     while e.busy() || e.meshing() || e.blend_job.is_some() {
         e.poll();
     }
-    let drafted = volume(&e);
-    assert!(drafted < sharp, "{}", e.status());
+    let tapered = volume(&e);
+    assert!(tapered < sharp, "{}", e.status());
     e.set_tool(ToolKind::Select);
     e.enter(a);
     let node = e.document().resolve_part(&path).unwrap().1.bodies[0].id;
@@ -9623,7 +9623,7 @@ fn letting_go_of_a_draft_node_s_faces_undoes_it() {
     while e.busy() || e.meshing() {
         e.poll();
     }
-    assert_eq!(e.tool_kind(), ToolKind::Draft);
+    assert_eq!(e.tool_kind(), ToolKind::Taper);
     e.input(ToolInput::Hover { px: top });
     assert!(!e.tool_awaits_validation(), "its faces as they are");
     // Its fixed face let go, its faces with it: ✓ is offered, and takes the node away.
@@ -9642,7 +9642,7 @@ fn letting_go_of_a_draft_node_s_faces_undoes_it() {
     // One step to undo.
     e.undo();
     e.poll();
-    assert!((volume(&e) - drafted).abs() < 1e-2);
+    assert!((volume(&e) - tapered).abs() < 1e-2);
 }
 
 /// The generator a slice made, its slabs' lengths along X.

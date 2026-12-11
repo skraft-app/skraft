@@ -430,11 +430,11 @@ pub enum Operation {
         #[serde(default)]
         scope: Scope,
     },
-    /// Drafts faces of the bodies `bodies` of the part `target` places (docs/tools/draft.md): a
+    /// Tapers faces of the bodies `bodies` of the part `target` places (docs/tools/taper.md): a
     /// body node takes their place, as [`Operation::Blend`]'s does; `picks` (points in the
     /// part's axes, on its children's result) the first on the fixed face, the others on the
     /// faces to lean by `angle` degrees along `pull`, off the fixed face into the body.
-    Draft {
+    Taper {
         target: EntityPath,
         bodies: Vec<Id>,
         angle: f64,
@@ -443,9 +443,9 @@ pub enum Operation {
         #[serde(default)]
         scope: Scope,
     },
-    /// Changes the draft node `body` of the part `target` places: its angle, and with `picks`
+    /// Changes the taper node `body` of the part `target` places: its angle, and with `picks`
     /// (not empty) its fixed face and faces, taken again there (`pull` given with them).
-    SetDraft {
+    SetTaper {
         target: EntityPath,
         body: Id,
         angle: f64,
@@ -826,8 +826,8 @@ impl Operation {
             Operation::Blend { blend: Blend::Chamfer, .. } => t!("operation.chamfer"),
             Operation::SetBlend { blend: Blend::Round, .. } => t!("operation.set_round"),
             Operation::SetBlend { blend: Blend::Chamfer, .. } => t!("operation.set_chamfer"),
-            Operation::Draft { .. } => t!("operation.draft"),
-            Operation::SetDraft { .. } => t!("operation.set_draft"),
+            Operation::Taper { .. } => t!("operation.taper"),
+            Operation::SetTaper { .. } => t!("operation.set_taper"),
             Operation::At { op, .. } => op.label(),
             Operation::Batch(ops) => ops.first().map_or_else(|| t!("operation.batch"), |op| op.label()),
         }
@@ -869,8 +869,8 @@ impl Operation {
             | Operation::SetProfile { target, scope, .. }
             | Operation::Blend { target, scope, .. }
             | Operation::SetBlend { target, scope, .. }
-            | Operation::Draft { target, scope, .. }
-            | Operation::SetDraft { target, scope, .. }
+            | Operation::Taper { target, scope, .. }
+            | Operation::SetTaper { target, scope, .. }
             | Operation::PasteBodies { target, scope, .. }
             | Operation::PasteParts { target, scope, .. }
             | Operation::GroupBodies { target, scope, .. }

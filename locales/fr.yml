@@ -1080,7 +1080,7 @@ panel:
     edit: "Modifier"
     # A round's or a chamfer's edges, picked again (docs/tools/rounds.md).
     blend_edges_tip: "Ouvrir le nœud et choisir à nouveau ses arêtes sur ses enfants"
-    draft_faces_tip: "Ouvrir le nœud et choisir à nouveau sa face fixe et ses faces sur ses enfants"
+    taper_faces_tip: "Ouvrir le nœud et choisir à nouveau sa face fixe et ses faces sur ses enfants"
     title: "Infos sur l'entité"
     no_selection: "Aucune sélection"
     editing: "Édition de « %{name} »"
@@ -1497,7 +1497,7 @@ node_menu:
   title: "Choix possibles"
   edit_round: "Modifier l'arrondi"
   edit_chamfer: "Modifier le chanfrein"
-  edit_draft: "Modifier la dépouille"
+  edit_taper: "Modifier l'effilement"
   edit_slice: "Modifier le tranchage"
   edit_trim: "Modifier le rognage"
   edit_paneling: "Modifier le panneautage"
@@ -1910,12 +1910,12 @@ tool:
       size_tip: "La distance des chanfreins, gardée pour les suivants"
     hint:
       pick: "Cliquer les arêtes à chanfreiner, d'un corps de la pièce ouverte ou d'une pièce · double-clic : toute la chaîne tangente · taper la distance"
-  # Leans faces about the plane of a fixed face (docs/tools/draft.md).
-  draft:
-    name: "Dépouiller"
+  # Leans faces about the plane of a fixed face (docs/tools/taper.md).
+  taper:
+    name: "Effiler"
     vcb: "Angle"
     option:
-      angle_tip: "L'angle de la dépouille, positif pour resserrer, négatif pour évaser, gardé pour les suivantes"
+      angle_tip: "L'angle de l'effilement, positif pour resserrer, négatif pour évaser, gardé pour les suivantes"
     step:
       fixed: "Choisir la face fixe"
       faces: "Choisir les faces à incliner (double-clic : tout le tour)"
@@ -2338,8 +2338,8 @@ operation:
   chamfer: "Chanfreiner"
   set_round: "Modifier l'arrondi"
   set_chamfer: "Modifier le chanfrein"
-  draft: "Dépouiller"
-  set_draft: "Modifier la dépouille"
+  taper: "Effiler"
+  set_taper: "Modifier l'effilement"
   hide: "$t(common.hide)"
   show: "$t(common.show)"
   show_all: "$t(common.show_all)"
@@ -2373,8 +2373,8 @@ default_name:
   # A body node rounding or chamfering edges of its children (docs/decisions/0042).
   round: "Arrondi"
   chamfer: "Chanfrein"
-  # A body node drafting faces of its children (docs/tools/draft.md).
-  draft: "Dépouille"
+  # A body node tapering faces of its children (docs/tools/taper.md).
+  taper: "Effilement"
   # What a generator made of its source, in a part made (decision 0078): its source there.
   source: "Source"
   material: "Matériau %{number}"
@@ -2524,14 +2524,14 @@ error:
     blend_too_large: "trop grand : %{size} mm au plus"
     blend_no_room: "trop grand pour ces faces"
     blend_failed: "le noyau ne le construit pas : %{error}"
-    draft_lost: "%{count} face n'existe plus"
-    draft_lost_plural: "%{count} faces n'existent plus"
-    draft_no_face: "aucune face à incliner"
-    draft_not_flat: "la face fixe n'est pas plane"
-    draft_inclined: "une face n'est pas d'équerre avec la face fixe"
+    taper_lost: "%{count} face n'existe plus"
+    taper_lost_plural: "%{count} faces n'existent plus"
+    taper_no_face: "aucune face à incliner"
+    taper_not_flat: "la face fixe n'est pas plane"
+    taper_inclined: "une face n'est pas d'équerre avec la face fixe"
     # The steepest angle that builds, in degrees.
-    draft_too_steep: "angle trop grand : %{angle}° au plus"
-    draft_closes: "angle trop grand : les faces se rejoindraient"
+    taper_too_steep: "angle trop grand : %{angle}° au plus"
+    taper_closes: "angle trop grand : les faces se rejoindraient"
   # A file that cannot be opened.
   file:
     unreadable: "fichier illisible : %{error}"

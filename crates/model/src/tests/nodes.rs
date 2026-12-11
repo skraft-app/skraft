@@ -572,6 +572,26 @@ fn a_node_s_operation_is_written_by_its_kind_and_read_back() {
     assert_eq!(b.def_of(b.body(node).unwrap()).nature(), Nature::Round);
 }
 
+/// A taper node written as `taper`, and a file of revision 4, which named it `draft`, read
+/// through its step (docs/io/file-format.md#revisions).
+#[test]
+fn a_taper_node_is_written_as_such_and_an_older_draft_read_as_one() {
+    let mut h = History::new(Document::new());
+    let (target, part, board, drill) = drilled_board(&mut h);
+    let picks = vec![DVec3::new(100.0, 25.0, 18.0), DVec3::new(100.0, 0.0, 9.0)];
+    let op = Operation::Taper { target, bodies: vec![board, drill], angle: 3.0, pull: DVec3::NEG_Z, picks, scope: Scope::All };
+    let node = h.apply(op).unwrap().bodies[0];
+    let json = h.document().to_json().unwrap();
+    assert!(json.contains(r#""op":{"taper":{"angle":3.0"#), "{json}");
+    let older = json.replace(r#""op":{"taper":"#, r#""op":{"draft":"#);
+    let mut file: serde_json::Value = serde_json::from_str(&older).unwrap();
+    file["revision"] = 4.into();
+    let back = Document::from_json(&file.to_string()).unwrap();
+    assert_eq!(back.to_json().unwrap(), json);
+    let b = back.part(part).unwrap();
+    assert_eq!(b.def_of(b.body(node).unwrap()).nature(), Nature::Taper);
+}
+
 #[test]
 fn a_composition_flattened_under_a_node_keeps_its_edges() {
     let mut h = History::new(Document::new());

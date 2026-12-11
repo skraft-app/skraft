@@ -10,7 +10,7 @@ pub(crate) type Step = fn(&mut Value);
 
 /// The steps, in order: `STEPS[n]` brings revision `n` to `n + 1`. A step is added, never
 /// changed nor removed, each with a file of its revision in the tests.
-const STEPS: &[Step] = &[typed_catalog, spacing_and_margin, compositions, modules];
+const STEPS: &[Step] = &[typed_catalog, spacing_and_margin, compositions, modules, tapers];
 
 /// 0 → 1 (2026-11-30): the catalog's items typed by family then by type
 /// (docs/decisions/0064-material-standards-and-parts-list-groups.md). An item's `kind` becomes
@@ -99,6 +99,24 @@ fn modules(document: &mut Value) {
             map.values_mut().for_each(modules);
         }
         Value::Array(items) => items.iter_mut().for_each(modules),
+        _ => {}
+    }
+}
+
+/// 4 → 5 (2026-12-11): « Dépouiller » is « Effiler », Draft is Taper (docs/tools/taper.md): a
+/// body node's operation `{"draft": …}` becomes `{"taper": …}`, in every composition's `op`,
+/// wherever the part is.
+fn tapers(document: &mut Value) {
+    match document {
+        Value::Object(map) => {
+            if let Some(Value::Object(op)) = map.get_mut("op")
+                && let Some(v) = op.remove("draft")
+            {
+                op.insert("taper".to_owned(), v);
+            }
+            map.values_mut().for_each(tapers);
+        }
+        Value::Array(items) => items.iter_mut().for_each(tapers),
         _ => {}
     }
 }
@@ -192,6 +210,21 @@ mod tests {
         assert_eq!(document["components"]["1"]["kind"], json!({ "module": { "occurrences": [] } }));
         assert_eq!(document["links"][0]["source"], json!({ "module": 1, "occurrence": 2 }));
         assert_eq!(document["props"]["defs"][0]["applies_to"], json!(["part", "module"]));
+    }
+
+    #[test]
+    fn tapers_renamed() {
+        let draft = json!({ "angle": 3.0, "pull": [0.0, 0.0, -1.0], "faces": [] });
+        let mut document = json!({ "defs": [
+            { "id": 3, "composition": { "children": [], "op": { "draft": draft.clone() } } },
+            { "id": 4, "composition": { "children": [], "op": { "blend": { "kind": "round" } } } },
+            { "id": 5, "name": "draft" },
+        ] });
+        tapers(&mut document);
+        let defs = &document["defs"];
+        assert_eq!(defs[0]["composition"]["op"], json!({ "taper": draft }));
+        assert_eq!(defs[1]["composition"]["op"], json!({ "blend": { "kind": "round" } }));
+        assert_eq!(defs[2], json!({ "id": 5, "name": "draft" }));
     }
 
     #[test]

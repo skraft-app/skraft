@@ -178,7 +178,7 @@ fn nature_icon(nature: Nature) -> egui::ImageSource<'static> {
         Nature::Composition => icons::BODY_COMPOSITION,
         Nature::Round => icons::ROUND,
         Nature::Chamfer => icons::CHAMFER,
-        Nature::Draft => icons::DRAFT,
+        Nature::Taper => icons::TAPER,
         Nature::Source => icons::PART_SOURCE,
     }
 }
@@ -1581,7 +1581,7 @@ fn body_line(
         let color = if failed { ui.visuals().error_fg_color } else { tint };
         let back = band_color(ui.visuals());
         let (_, split) = occurrence_label(ui, &b.body.name, &b.label(), !def.named, color, selected, back);
-        // A body node's size or angle after its name (docs/tools/rounds.md, docs/tools/draft.md).
+        // A body node's size or angle after its name (docs/tools/rounds.md, docs/tools/taper.md).
         if let Some(op) = def.op() {
             let text = node_value(op, &editor.document().settings().units);
             ui.add_space(6.0);
@@ -1714,7 +1714,7 @@ fn body_row(
     }
 }
 
-/// A body node's size (a round's radius, a chamfer's distance) or angle (a draft's), as it shows
+/// A body node's size (a round's radius, a chamfer's distance) or angle (a taper's), as it shows
 /// after its name.
 pub(crate) fn node_value(op: &skraft_model::kernel::names::NodeOp, units: &skraft_model::Units) -> String {
     use skraft_model::kernel::names::{Blend, NodeOp};
@@ -1726,7 +1726,7 @@ pub(crate) fn node_value(op: &skraft_model::kernel::names::NodeOp, units: &skraf
                 Blend::Chamfer => t!("panel.navigator.chamfer_size", size = size),
             }
         }
-        NodeOp::Draft(d) => skraft_tools::vcb::format_angle(d.angle.to_radians()).replace(skraft_model::APPROX, ""),
+        NodeOp::Taper(d) => skraft_tools::vcb::format_angle(d.angle.to_radians()).replace(skraft_model::APPROX, ""),
     }
 }
 

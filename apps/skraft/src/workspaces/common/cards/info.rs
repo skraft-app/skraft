@@ -72,7 +72,7 @@ const INFO_LABELS: &[&str] = &[
     "panel.entity_info.copies",
     "tool.round.vcb",
     "tool.chamfer.vcb",
-    "tool.draft.vcb",
+    "tool.taper.vcb",
     "panel.entity_info.subject",
     "panel.entity_info.direction",
     "panel.entity_info.scale",
@@ -522,7 +522,7 @@ fn body_info(ui: &mut egui::Ui, editor: &Editor, part: Id, p: &skraft_model::Par
         ui.label(match def.nature() {
             Nature::Round => t!("default_name.round"),
             Nature::Chamfer => t!("default_name.chamfer"),
-            Nature::Draft => t!("default_name.draft"),
+            Nature::Taper => t!("default_name.taper"),
             _ if def.is_composition() => t!("panel.entity_info.type_composition"),
             _ => t!("panel.entity_info.type_body"),
         });
@@ -615,7 +615,7 @@ fn body_info(ui: &mut egui::Ui, editor: &Editor, part: Id, p: &skraft_model::Par
             ui.end_row();
         }
     });
-    // A body node's settings, under its dimensions, apart (docs/tools/rounds.md, docs/tools/draft.md).
+    // A body node's settings, under its dimensions, apart (docs/tools/rounds.md, docs/tools/taper.md).
     if def.op().is_some() {
         ui.separator();
         info_grid_salted(ui, "info_node").show(ui, |ui| node_settings(ui, editor, b, def, field, actions));
@@ -675,12 +675,12 @@ fn node_settings(
         // Its edges, picked again on its children (the node opened).
         edit_row(ui, field, &t!("panel.entity_info.blend_edges_tip"), b.id, actions);
     }
-    // A draft node's angle, edited here (docs/tools/draft.md).
-    if let Some(op) = def.op().and_then(|o| o.draft()) {
-        field_label(ui, t!("tool.draft.vcb"));
+    // A taper node's angle, edited here (docs/tools/taper.md).
+    if let Some(op) = def.op().and_then(|o| o.taper()) {
+        field_label(ui, t!("tool.taper.vcb"));
         let degrees = |a: f64| skraft_tools::vcb::format_angle(a.to_radians()).replace(skraft_model::APPROX, "");
         let shown = degrees(op.angle);
-        let start = degrees(skraft_tools::tools::draft_option_default(skraft_tools::tools::DRAFT_ANGLE_OPTION).unwrap_or(0.0));
+        let start = degrees(skraft_tools::tools::taper_option_default(skraft_tools::tools::TAPER_ANGLE_OPTION).unwrap_or(0.0));
         let f = Field {
             hint: None,
             tip: None,
@@ -691,11 +691,11 @@ fn node_settings(
             addon: None,
             blur_applies: true,
             empty_applies: false,
-            handle: Some("info:draft_angle".into()),
+            handle: Some("info:taper_angle".into()),
             // Its « × »: the angle the tool starts with.
             reset: Some(&start),
         };
-        let id = ui.make_persistent_id(("info_draft_angle", b.id));
+        let id = ui.make_persistent_id(("info_taper_angle", b.id));
         if let Some(text) = ui.vertical(|ui| framed_field(ui, id, &shown, &shown, f)).inner
             && let Ok(angle) = skraft_model::measure::angle(&text, op.angle)
             && angle != 0.0
@@ -703,11 +703,11 @@ fn node_settings(
             && let Some(target) = editor.open_part_path()
         {
             let scope = editor.part_scope();
-            actions.push(Action::Apply(Operation::SetDraft { target, body: b.id, angle, pull: None, picks: Vec::new(), scope }));
+            actions.push(Action::Apply(Operation::SetTaper { target, body: b.id, angle, pull: None, picks: Vec::new(), scope }));
         }
         ui.end_row();
         // Its fixed face and faces, picked again on its children (the node opened).
-        edit_row(ui, field, &t!("panel.entity_info.draft_faces_tip"), b.id, actions);
+        edit_row(ui, field, &t!("panel.entity_info.taper_faces_tip"), b.id, actions);
     }
 }
 
