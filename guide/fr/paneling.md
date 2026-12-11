@@ -2,7 +2,7 @@
 
 « Panneauter » double les faces d'une pièce de panneaux d'une épaisseur : un caisson dessiné
 comme un simple volume devient ses côtés, son dessus, son dessous et son fond. Les panneaux
-restent liés au volume d'origine, qui devient leur source : on peut encore changer les faces
+restent liés au volume d'origine, qui devient leur pièce source : on peut encore changer les faces
 prises, l'épaisseur ou les assemblages, ou modifier la source, et les panneaux suivent.
 
 Où : onglet « Construire », menu ▾ du groupe « Remodeler ». Pas de raccourci par défaut. Il
@@ -36,12 +36,15 @@ est aussi parmi les outils rapides, proposés après chaque création.
 
 Le volume est devenu un module "Panneautage#1" qui contient ses panneaux, chacun une pièce de
 la « Liste des pièces » : ici le dessus et le dessous, de même forme, sont deux exemplaires
-d'une même pièce, de même pour les côtés. Chaque panneau garde un corps "Source#1", en
+d'une même pièce, de même pour les côtés. Chaque panneau garde un corps "Panneau", en
 pointillés quand on ouvre la pièce, et un repère bleu, à droite de sa ligne dans le navigateur,
 rappelle qu'il suit sa source.
 
-Le panneautage reste modifiable : on ouvre un panneau par un double-clic, puis un double-clic
-sur son corps "Source#1" propose « Modifier le panneautage » ou « Éditer la source ». Le
+Le panneautage reste modifiable : le clic droit sur un panneau, dans le navigateur ou dans la
+vue, propose « Modifier le panneautage » ou « Éditer la pièce source » (sur le module, le
+premier seulement) ; de même, une fois le panneau ouvert, un double-clic sur son corps
+"Panneau". C'est aussi le chemin vers un panneau que sa source ne peut plus faire (sa face
+disparue) : vide dans la vue, il garde sa ligne dans le navigateur. Le
 premier reprend « Panneauter » sur la source, ses points et ses panneaux affichés : on prend ou
 laisse des faces, on change l'épaisseur, la direction ou les assemblages ; un clic hors du
 cadre pointillé, ou Entrée, applique les changements, Échap les abandonne. Le second ouvre la

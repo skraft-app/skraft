@@ -45,6 +45,10 @@ pub const SLAB_CUT: u64 = 2;
 pub enum SlabNames {
     Given(crate::names::InputNames),
     Earlier,
+    /// The solid is the one body `body` of a part, made earlier in the same job by a task naming
+    /// its faces (a generated body: a slab, a panel): named by that task's map, under the body's
+    /// id — as the part names them ([`SlabNames::Given`] once it has it).
+    EarlierBody(u64),
     /// The solid is the one body `body` of a part, of the recipe `recipe` (a profile's
     /// primitive): its faces named by the kernel as that body's, under its id — as a part of
     /// several bodies names them, so the names hold when it gets more.

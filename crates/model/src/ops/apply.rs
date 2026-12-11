@@ -598,6 +598,8 @@ impl Document {
                 if let Some(o) = self.module_mut(*context)?.occurrence_mut(*occurrence) {
                     o.component = copy;
                 }
+                // A part made: separated, still made, or detached (docs/model/generators.md).
+                self.made_unique(*context, *occurrence, o.component, copy)?;
                 Ok(Outcome::default())
             }
             Operation::PlaceOccurrence { context, component, transform } => {

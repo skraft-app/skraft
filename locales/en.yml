@@ -1252,8 +1252,8 @@ panel:
     link_overlap: "Overlaps %{parts} inside %{receivers}"
     linked: "Machining linked to %{source}: it follows its shape and place. To change it, edit %{source} or break the link (right-click)"
     # A part a generator made (decision 0078).
-    generated: "Slice of « %{source} »: it follows its source. Change the source, or detach the part (right click)"
-    generated_unnamed: "Slice: it follows its source. Change the source, or detach the part (right click)"
+    generated: "%{made} of « %{source} », following its source part. Change the source part, or detach the part (right click)"
+    generated_unnamed: "%{made}, following its source part. Change the source part, or detach the part (right click)"
     imprints_in: "Imprints its shape in: %{parts}"
     faces_tip: "Faces: %{names}"
     profile: "Profile"
@@ -1368,8 +1368,8 @@ node_menu:
   edit_slice: "Edit the slicing"
   edit_trim: "Edit the Trimming"
   edit_paneling: "Edit the Paneling"
-  edit_source: "Edit the source %{name}"
-  edit_source_unnamed: "Edit the source"
+  edit_source: "Edit the source part %{name}"
+  edit_source_unnamed: "Edit the source part"
   open: "Edit the body %{name}"
 naming:
   title_part: "Part Name"
@@ -1384,6 +1384,13 @@ naming:
 generator:
   slice_name: "Slicing"
   paneling_name: "Paneling"
+  # The generated body of a part « Trancher » makes, what it made of its source there (not
+  # numbered: one to a part).
+  slice_body: "Slice"
+  # The generated body of a part « Rogner » trims (a slicing with a side dropped).
+  trim_body: "Fragment"
+  # The generated body of a part « Panneauter » makes.
+  paneling_body: "Panel"
 
 status:
   # A round or a chamfer open, another tool on (docs/tools/rounds.md).
@@ -1951,7 +1958,7 @@ tool:
       edit: "Click or drag over the dots to take or leave faces · %{copy_key}: every face of the same shape · click an edge: flat joint or miter · Shift on a dot: every edge in contact · type a thickness · click off the part or Enter to validate, Esc to give up"
     step:
       pick: "Select the part to panel"
-      faces: "Select the faces to extrude"
+      faces: "Select the faces to line with panels"
     vcb: "Thickness"
     say:
       thickness: "The thickness must be positive"
@@ -2176,7 +2183,6 @@ default_name:
   chamfer: "Chamfer"
   # A body node tapering faces of its children (docs/tools/taper.md).
   taper: "Taper"
-  source: "Source"
   material: "Material %{number}"
   covering: "Covering %{number}"
   finish: "Finish %{number}"
@@ -2285,7 +2291,7 @@ error:
     link_conflict: "its links ask for two different places for one machining"
     nothing_to_imprint: "the source shares no material with any of these parts"
     bad_clearance: "invalid clearance"
-    generated_body: "generated part: it follows its source. Change the source, or detach the part"
+    generated_body: "generated part: it follows its source part. Change the source part, or detach the part"
     bad_generator: "impossible generator: its settings are wrong, or the part is already a source"
     not_generated: "this part was not made by a generator"
     not_at_path: "only an operation on instances applies at depth"

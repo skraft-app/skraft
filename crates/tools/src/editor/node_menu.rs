@@ -3,12 +3,14 @@
 //! the node opened to reach its children (« Éditer le corps <Effilement#1> »); on a generated body
 //! (docs/decisions/0078-generators-parts-made-from-a-source.md), its generator opened
 //! (« Modifier le tranchage ») or its source (« Éditer la source <Plateau> »). A row clicked does
-//! it; a click elsewhere in the view, or Esc, closes it.
+//! it; a click elsewhere in the view, or Esc, closes it. An object's menu offers the same two
+//! ways in, from a navigator row or the view, wherever the node or the part made lies
+//! ([`Editor::node_menu_at`], [`Editor::edit_node_at`], [`Editor::edit_generator_at`]).
 
 use glam::DVec2;
 use skraft_i18n::t;
-use skraft_model::Id;
 use skraft_model::kernel::names::{Blend, NodeOp};
+use skraft_model::{EntityPath, Generator, Id};
 
 use super::Editor;
 use crate::tools::{Key, Modifiers, ToolInput, ToolKind};
@@ -32,6 +34,8 @@ pub struct NodeMenu {
     /// A generated body's menu: its first row opens its generator, its second its source (named
     /// in `own`, `def`, `auto`).
     pub generated: bool,
+    /// That generator (a generated body's).
+    pub generator: Option<Id>,
 }
 
 impl Editor {
@@ -43,43 +47,164 @@ impl Editor {
     /// Select's double-click on the node `node` at `at`: its menu.
     pub(super) fn open_node_menu(&mut self, node: Id, at: DVec2) {
         let Some(path) = self.open_part_path() else { return };
-        let Ok((_, p, _)) = self.document().resolve_container(&path) else { return };
-        let Some(def) = p.body(node).map(|b| p.def_of(b)) else { return };
+        self.node_menu = self.node_menu_at(&path, node).map(|m| NodeMenu { at, ..m });
+    }
+
+    /// The menu of the body `node` of the part or composition `path` leads into, when it is a
+    /// node or a generated body (its `at` nowhere): its rows, as an object's menu lists them.
+    pub fn node_menu_at(&self, path: &EntityPath, node: Id) -> Option<NodeMenu> {
+        let (_, p, _) = self.document().resolve_container(path).ok()?;
+        let def = p.body(node).map(|b| p.def_of(b))?;
+        let at = DVec2::ZERO;
         // A generated body: its generator, or its source.
-        if def.source == skraft_model::BodySource::Generated {
-            let doc = self.document();
-            let Some(g) = doc.generator_of_def(def.id) else { return };
+        if def.is_generated() {
+            let g = self.document().generator_of_def(def.id)?;
             let (tool, edit) = (crate::tools::generator_tool(&g.kind), crate::tools::generator_edit_label(&g.kind));
             let (def, auto) = (g.name.clone(), !g.named);
-            self.node_menu = Some(NodeMenu { node, at, tool, edit, own: String::new(), def, auto, generated: true });
-            return;
+            let generator = Some(g.id);
+            return Some(NodeMenu { node, at, tool, edit, own: String::new(), def, auto, generated: true, generator });
         }
-        let (tool, edit) = match def.op() {
-            Some(NodeOp::Blend(b)) if b.kind == Blend::Round => (ToolKind::Round, t!("node_menu.edit_round")),
-            Some(NodeOp::Blend(_)) => (ToolKind::Chamfer, t!("node_menu.edit_chamfer")),
-            Some(NodeOp::Taper(_)) => (ToolKind::Taper, t!("node_menu.edit_taper")),
-            None => return,
+        let (tool, edit) = match def.op()? {
+            NodeOp::Blend(b) if b.kind == Blend::Round => (ToolKind::Round, t!("node_menu.edit_round")),
+            NodeOp::Blend(_) => (ToolKind::Chamfer, t!("node_menu.edit_chamfer")),
+            NodeOp::Taper(_) => (ToolKind::Taper, t!("node_menu.edit_taper")),
         };
         let own = p.body(node).map(|b| b.name.clone()).unwrap_or_default();
-        self.node_menu = Some(NodeMenu { node, at, tool, edit, own, def: def.name.clone(), auto: !def.named, generated: false });
+        Some(NodeMenu { node, at, tool, edit, own, def: def.name.clone(), auto: !def.named, generated: false, generator: None })
+    }
+
+    /// An object's menu on the node or generated body `node` of the part or composition `path`
+    /// leads into: its tool on it, or its generator opened (`edit`), else the node, or the
+    /// source, opened — as its menu's rows do, the part opened first wherever it lies.
+    pub fn edit_node_at(&mut self, path: &EntityPath, node: Id, edit: bool) {
+        let Some(menu) = self.node_menu_at(path, node) else { return };
+        self.node_menu = None;
+        if let (true, Some(g)) = (edit, menu.generator) {
+            self.edit_generator_for(g, &path.part_path());
+            return;
+        }
+        if self.generator_edit.is_some() {
+            self.leave_generator(false);
+        }
+        if !self.open_container(path, node) {
+            return;
+        }
+        match edit {
+            true => self.edit_blend(node),
+            // Opened as its menu's row opens it, Select on (another tool, a node's, may be).
+            false => {
+                self.enter(node);
+                if self.tool.kind() != ToolKind::Select {
+                    self.set_tool(ToolKind::Select);
+                }
+            }
+        }
+    }
+
+    /// The generator an object's menu on the occurrence `path` opens: that of the part made it
+    /// places, or, for a module, the one every occurrence in it stands for a key of
+    /// ([`skraft_model::Document::module_generator`]: the module « Trancher » made, its parts
+    /// sliced again or not, not one gathering parts of several).
+    pub fn generator_at(&self, path: &EntityPath) -> Option<&Generator> {
+        let doc = self.document();
+        let o = doc.resolve(path).ok()?;
+        if let Some((g, _)) = doc.generator_of(o.component) {
+            return Some(g);
+        }
+        doc.generator(doc.module_generator(o.component)?)
+    }
+
+    /// Where « Éditer la pièce source » enters from an object's menu on the occurrence `path` (a
+    /// part made, or the module of a generator's parts): the part made, and its generated body to
+    /// open. None when every part it made was consumed since (generators chained): its source
+    /// lies in another's, two sources deep, which a path does not reach yet.
+    pub fn source_entry_at(&self, path: &EntityPath) -> Option<(EntityPath, Id)> {
+        let g = self.generator_at(path)?.id;
+        self.source_entry(path, g)
+    }
+
+    fn source_entry(&self, path: &EntityPath, g: Id) -> Option<(EntityPath, Id)> {
+        let doc = self.document();
+        let o = doc.resolve(path).ok()?;
+        let inside = |id: Id| EntityPath::new(path.occurrences.iter().copied().chain([path.entity]).collect(), id);
+        let standing = |c: Id, g: Id| doc.standing_for(c).is_some_and(|(x, _)| x.id == g);
+        let Some((made, first)) = doc.standing_for(o.component).filter(|(x, _)| x.id == g) else {
+            // A module of the generator's parts: through a part made in it.
+            let inner =
+                doc.module(o.component).ok()?.occurrences().iter().find(|x| standing(x.component, g) && doc.part(x.component).is_ok())?.id;
+            return self.source_entry(&inside(inner), g);
+        };
+        let key = o.key.clone().unwrap_or(first.key.clone());
+        let out = made.outputs.iter().find(|x| x.part == first.part && x.key == key).unwrap_or(&first);
+        let p = doc.part(o.component).ok()?;
+        Some((path.clone(), p.bodies.iter().find(|b| b.def == out.def)?.id))
+    }
+
+    /// « Modifier le tranchage » from an object's menu on the occurrence `path` — a part made, or
+    /// the module holding the parts of one generator ([`Editor::generator_at`]) —, wherever it lies:
+    /// its context edited, any part, node or generator open left, then that generator open on the
+    /// part made (the module's first standing for it: a part made, or a module standing for a
+    /// part made consumed since).
+    pub fn edit_generator_at(&mut self, path: &EntityPath) {
+        let Some(g) = self.generator_at(path).map(|g| g.id) else { return };
+        let doc = self.document();
+        let Ok(o) = doc.resolve(path) else { return };
+        if doc.standing_for(o.component).is_some_and(|(x, _)| x.id == g) {
+            self.open_generator_on(path);
+            return;
+        }
+        let Some(inner) = doc
+            .module(o.component)
+            .ok()
+            .and_then(|m| m.occurrences().iter().find(|x| doc.standing_for(x.component).is_some_and(|(x, _)| x.id == g)).map(|x| x.id))
+        else {
+            return;
+        };
+        let mut inside = path.occurrences.clone();
+        inside.push(path.entity);
+        self.open_generator_on(&EntityPath::new(inside, inner));
     }
 
     /// A row of the menu clicked: its tool on the node (`edit`), else the node opened.
     pub fn pick_node_menu(&mut self, edit: bool) {
         let Some(menu) = self.node_menu.take() else { return };
-        match (edit, menu.generated) {
+        match (edit, menu.generator) {
             // Its generator opened: the part left, the generator open in its stead.
-            (true, true) => {
-                let Some(part) = self.open_part() else { return };
-                while self.open_part().is_some() {
-                    self.exit();
-                }
-                self.edit_generator(part);
+            (true, Some(g)) => {
+                let Some(part) = self.open_part_path() else { return };
+                self.edit_generator_for(g, &part.part_path());
             }
-            (true, false) => self.edit_blend(menu.node),
+            (true, None) => self.edit_blend(menu.node),
             // Its source opened, as a composition is (the node, or the generated body).
             (false, _) => self.enter(menu.node),
         }
+    }
+
+    /// The generator `generator` opened from the part `path` leads to, whose generated body it
+    /// made — on that part, or, its body in the source of another generator (generators chained:
+    /// a panel panelled again), on the deepest occurrence on the way standing for one of its keys
+    /// (the module standing where its part made was).
+    fn edit_generator_for(&mut self, generator: Id, path: &EntityPath) {
+        let doc = self.document();
+        let chain: Vec<Id> = path.occurrences.iter().copied().chain([path.entity]).collect();
+        let on = (1..=chain.len())
+            .rev()
+            .map(|n| EntityPath::new(chain[..n - 1].to_vec(), chain[n - 1]))
+            .find(|p| doc.resolve(p).is_ok_and(|o| doc.standing_for(o.component).is_some_and(|(g, _)| g.id == generator)));
+        if let Some(on) = on {
+            self.open_generator_on(&on);
+        }
+    }
+
+    /// The generator the occurrence `path` stands for a key of opened on it, wherever it lies:
+    /// its context edited, any part, node or generator open left.
+    fn open_generator_on(&mut self, path: &EntityPath) {
+        if self.generator_edit.is_some() {
+            self.leave_generator(false);
+        }
+        self.node_menu = None;
+        self.select_path(path);
+        self.edit_generator(path.entity);
     }
 
     /// « Modifier le tranchage » on the occurrence `id` of the active context — a part a generator
@@ -89,7 +214,7 @@ impl Editor {
         let doc = self.document();
         let Ok(here) = doc.context_of(&self.context) else { return };
         let Some(o) = doc.module(here).ok().and_then(|m| m.occurrence(id)) else { return };
-        let Some(g) = doc.generator_of(o.component).map(|(g, _)| g.clone()) else { return };
+        let Some(g) = doc.standing_for(o.component).map(|(g, _)| g.clone()) else { return };
         let Ok(to_here) = doc.transform_of(&self.context) else { return };
         // Its source drawn in the stead of the part made clicked, where that part is.
         let edit = crate::tools::GeneratorEdit {

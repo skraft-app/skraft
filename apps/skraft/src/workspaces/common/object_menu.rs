@@ -1,7 +1,9 @@
 //! An object's menu, from a navigator row's right click and from one on the object in the view
 //! (docs/ui/interface.md#object-menu): « Zoom sélection » (the navigator's), « Masquer » /
 //! « Afficher »; « Renommer » (the navigator's: the field its row opens, or two entries where the
-//! object has a name of its own); « Sortir de… » and the links' entries; then « Grouper » (from
+//! object has a name of its own); a node's or a generator's ways in (« Modifier le tranchage »,
+//! « Éditer la source »: docs/model/generators.md#in-the-editor); « Sortir de… » and the links'
+//! entries; then « Grouper » (from
 //! two things), « Aplatir », « Dégrouper », « Effacer ». Its commands act on the selection when
 //! the object is in it, else on the object alone, chosen first as a click would.
 
@@ -97,6 +99,13 @@ pub(crate) fn entries(ui: &mut egui::Ui, editor: &Editor, target: &MenuTarget, p
             parted.set(drawn.get());
         }
     };
+    // An entry whose label is laid out (a name in it, weak where automatic).
+    let laid_out = |ui: &mut egui::Ui, name: &str, entry: MenuEntry| {
+        let clicked = entry.handle(format!("{}:{name}", place.prefix())).show(ui);
+        chosen.set(chosen.get() | clicked);
+        drawn.set(drawn.get() + 1);
+        clicked
+    };
     let navigator = place == Place::Navigator;
     let facts = Facts::of(editor, target);
     let Some(facts) = facts else { return false };
@@ -127,6 +136,38 @@ pub(crate) fn entries(ui: &mut egui::Ui, editor: &Editor, target: &MenuTarget, p
         if entry(ui, name, label) {
             let frame = ui.ctx().cumulative_frame_nr();
             ui.data_mut(|d| d.insert_temp(rename_key(), RenameRequest { target: target.clone(), own, frame }));
+        }
+    }
+
+    // Its ways in: a node's (« Modifier l'arrondi », « Éditer le corps »), a generator's
+    // (« Modifier le tranchage », « Éditer la source »), wherever it lies — the only way to a
+    // generator whose part made is empty (docs/model/generators.md#in-the-editor).
+    match target {
+        MenuTarget::Occurrence(path) => {
+            if let Some(g) = editor.generator_at(path) {
+                separator(ui);
+                if entry(ui, "edit_generator", skraft_tools::generator_edit_label(&g.kind)) {
+                    actions.push(Action::EditGenerator(path.clone()));
+                }
+                // Its source too, through the generated body its part made has (chained: deeper).
+                if let Some((container, body)) = editor.source_entry_at(path)
+                    && let Some(menu) = editor.node_menu_at(&container, body)
+                    && laid_out(ui, "edit_source", crate::workspaces::common::viewport::node_menu::open_entry(ui, &menu))
+                {
+                    actions.push(Action::EditNode(container, body, false));
+                }
+            }
+        }
+        MenuTarget::Body(path, body) => {
+            if let Some(menu) = editor.node_menu_at(path, *body) {
+                separator(ui);
+                if entry(ui, "edit_node", menu.edit.clone()) {
+                    actions.push(Action::EditNode(path.clone(), *body, true));
+                }
+                if laid_out(ui, "open_node", crate::workspaces::common::viewport::node_menu::open_entry(ui, &menu)) {
+                    actions.push(Action::EditNode(path.clone(), *body, false));
+                }
+            }
         }
     }
 
@@ -168,7 +209,8 @@ pub(crate) fn entries(ui: &mut egui::Ui, editor: &Editor, target: &MenuTarget, p
         MenuTarget::Body(path, body) => {
             separator(ui);
             let with = facts.bodies.clone();
-            if !facts.linked {
+            // A generated body never leaves its part (docs/model/generators.md#the-parts-made).
+            if !facts.linked && !facts.generated {
                 let (label, to) = match path.composition.split_last() {
                     Some((_, up)) => (t!("menu.edit.move_out"), skraft_model::BodiesTo::Level(up.to_vec())),
                     None => (t!("menu.edit.move_out_of_part"), skraft_model::BodiesTo::NewPart(path.occurrences.clone())),
@@ -230,7 +272,7 @@ struct Facts {
     flattens: bool,
     /// « Dégrouper »: a module, a composition.
     ungroups: bool,
-    /// A part a generator made: « Détacher ».
+    /// A part a generator made: « Détacher »; a generated body: never out of its part.
     generated: bool,
 }
 
@@ -270,7 +312,7 @@ impl Facts {
                     off: None,
                     flattens: def.is_composition(),
                     ungroups: def.is_composition(),
-                    generated: false,
+                    generated: def.is_generated(),
                 })
             }
         }

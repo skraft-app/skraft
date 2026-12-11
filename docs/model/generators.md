@@ -46,7 +46,13 @@ Occurrence { …, key: Option<OutputKey> }
   occurrence of a part made for several keys says the one it places (`Occurrence::key`; none:
   the part's first).
 - **Chained**: an output's `part` may be another generator's id — the part made was consumed by
-  that generator and now lies in its source (a top sliced, a slat sliced again).
+  that generator and now lies in its source (a top sliced, a slat sliced again). The module that
+  generator's gesture made stands where the part made was: for the first generator it stands
+  for that key (`Document::standing_for`), so a module whose every part was consumed so still
+  belongs to its generator (`Document::module_generator`) — opened on one of those modules, the
+  source standing in the stead of all it holds (`Scene::replaced`, the others hidden with what
+  they hold, `show_generator_source`). « Éditer la pièce source » is not offered there: that
+  source lies two sources deep, which a path does not reach yet.
 
 `GeneratorKind` (`keys`, `check`, `twin_key`, `module_name`) and its update
 (`update_slice`, `update_paneling`) are all a kind adds; the rest is shared.
@@ -73,6 +79,10 @@ Occurrence { …, key: Option<OutputKey> }
   laying its pieces beside the part), a key gone takes its part out of the modules placing it.
 - **`Operation::Detach`** (« Détacher », the part made's right-click menu): the generated body
   becomes a plain body, its link gone — OpenCutList's one-shot result.
+- **A part made made unique** (« Rendre unique ») is separated, not detached, when it is shared
+  by several keys and no other occurrence stands for the key its occurrence does: the copy takes
+  that key, still made (`made_unique`), as a panel no longer equal gets a part of its own. Else
+  — a key is one part — the copy is detached.
 - **A module made unique** places the same parts made: they share their generator. Parts made
   pasted keep their shape, not their generator. A file read checks the generators (an output
   at least, each made or chained, the source sound, keys within the kind, ids apart from the
@@ -96,7 +106,15 @@ each output's solid computed (`GeneratorKind::solid`) and given to its generated
   of the operation (`member_part`), so they record the same tasks, and kept in the second only.
   A face gone gives an empty panel.
 - **Each key's placement changed moves the occurrences standing for it** (`move_made`): by the
-  old placement undone and the new one; a stretch reaching a part made reaches its source in the
+  old placement undone and the new one — for a key chained (its part consumed by another
+  generator), the occurrences of the modules placing that generator's parts
+  (`modules_of_generator`): a panel panelled again moves its panels with it. A key chained and
+  shared with an earlier one (equal panels, one part, panelled again) gets a copy of the
+  generator chained to it (`split_chained`: its parts and the modules standing for that key
+  copied), its source this key's panel: tried in both passes of the operation, which record the
+  same tasks, and undone once all is made when the second pass finds it equal after all
+  (`TriedSplit`, `undo_split`) — the copy's parts computed for nothing then; a stretch
+  reaching a part made reaches its source in the
   source's axes (its own undone by its placement).
 - **Slice's slab** is a kernel task (`Task::Slab`, `crates/kernel/src/slab.rs`): what of the
   source lies between two bounds along its frame's Z, each `Bound::Open`, `At(z)` or
@@ -113,8 +131,10 @@ each output's solid computed (`GeneratorKind::solid`) and given to its generated
   that face map (`kept_faces`), so a round, a chamfer or a taper over it finds its edges again
   when the source changes. The source's faces are always named as a part of several bodies
   names them, under each body's id (`SlabNames`): `Leaf` for one leaf, named by the kernel on
-  the solid itself; `Earlier` for a source computed in the same job, named by the map its
-  recipe gives; else `Given`. Whether a slab is named never hangs on a solid's content, which
+  the solid itself — never a generated body, whose names are its generator's (a panel panelled
+  again, a slab sliced again); `EarlierBody` for such a body remade in the same job, named by
+  the map its task gives under its id; `Earlier` for a source computed in the same job, named
+  by the map its recipe gives; else `Given`. Whether a slab is named never hangs on a solid's content, which
   differs between an operation's two passes ([The kernel](kernel.md)).
 - **What was previewed is taken as it is**: a slab the tool previewed is remembered
   (`remember_slab`, keyed by the source, the frame, the bounds and the names) and reused by the
@@ -129,9 +149,13 @@ each output's solid computed (`GeneratorKind::solid`) and given to its generated
   stretched, its sign changed, deleted (`Refusal::GeneratedBody`) nor taken out of its part.
   The modifiers — rounds, chamfers, tapers — take it as any body (`editable_by_nodes`), on the
   names its generator gives its faces.
-- **Its name**: the source's when the user gave it (« Plateau »), else « Source#1 », automatic,
-  its nature's (`Nature::Source`): an automatic name is the part consumed's, gone from the
-  model ([Automatic names](bodies.md#automatic-names)).
+- **Its name**: what its generator makes there (`GeneratorKind::body_name`) — « Tranche »,
+  « Fragment » for a slicing with a side dropped (« Rogner »), « Panneau » —, automatic and not
+  numbered, one to a part; the user may give it another. Settled by the document, which knows
+  the generators (`Document::settle_generated_names`), not by its part
+  ([Automatic names](bodies.md#automatic-names)): a slicing that drops a side or no longer
+  does renames it. *Why*: the body is not the source, which lies under it in the navigator,
+  named as the part consumed was; it is the share of it that part got.
 - **Stretched, they stretch their source**: a stretch reaching parts made leaves them where they
   are (`make_occurrences` passes them by) and stretches each generator's source once, by the
   stretch the first of its parts reached sees (`parts_made_reached`, `stretch_sources`); the
@@ -150,7 +174,7 @@ then its generated body, as it enters a composition (`EntityPath::composition`).
 `Document::source_through` walks that chain — under nodes too — to the generated body, and
 `apply_in_source` applies the operation to the source standing as a part of its own, then gives
 it back and remakes the parts; `resolve_container` gives the source at the part made's place.
-« Éditer la source » opens it so: every tool of bodies works there (a machining, a stretch, its
+« Éditer la pièce source » opens it so: every tool of bodies works there (a machining, a stretch, its
 profile, rounds), the selection kept on the source's bodies. Open so, the parts made in that
 module are hidden — the one it was opened through (its shape), the others too (the editor's
 `source_siblings`, in the preview's `hides`): neither drawn, picked nor inferred on, whatever
@@ -162,8 +186,18 @@ stretch reaching them hide them.
 
 - **The menu**: a double-click on a part made opens it as any part; in it, a double-click on
   its generated body opens a menu as a body node's (`NodeMenu::generated`): « Modifier le
-  tranchage » (its kind's words) and « Éditer la source <its name> » — the name said only when
-  the user gave it.
+  tranchage » (its kind's words) and « Éditer la pièce source <its name> » — the name said only
+  when the user gave it.
+- **The object's menu** (a right click, on a navigator row or in the view,
+  [Object menu](../tools/interaction.md#object-menu)) has the same two entries on a part made, wherever
+  it lies (`Editor::edit_generator_at`, `Editor::edit_node_at`): its context edited, any part,
+  node or generator open left. On a module whose parts one generator made all (the module
+  « Trancher » made, `Editor::generator_at`), « Modifier le tranchage » alone, open on its first
+  part; on a generated body, both, its own generator opened even deep in another's source
+  (`Editor::edit_generator_for`); a node's two ways in likewise (« Modifier l'arrondi »,
+  « Éditer le corps »). *Why*: the double-click needs the part made drawn — one whose key the
+  source can no longer make (a panel whose face is gone) is empty in the view, its row the only
+  way to its generator.
 - **The generator open** (`GeneratorEdit`, `Editor::edit_generator`): a state of the editor,
   not of a tool, as a node open. Only its kind's tool works in it, at its last step (Slice: its
   planes); its source shown, the parts it made hidden, the rest of the model faded, the grey box
@@ -186,8 +220,9 @@ stretch reaching them hide them.
   machinings, nodes). A click on one of the source's bodies opens the source with it selected.
   The generator has no row of its own: deeper in the tree is earlier in the history.
 - **A part made** has its generator's mark among its info marks, in the info ink
-  ([The navigator](../ui/interface.md#navigator)); its tip names the source when the user named
-  it (« Tranche de « Plateau » : elle suit sa source… »), else not.
+  ([The navigator](../ui/interface.md#navigator)); its tip says what it is, its generated body's
+  name, and names the source when the user named it (« Panneau de « Caisson », qui suit sa pièce
+  source… »), else not.
 
 Not yet: new keys told rather than made when a source changes; what
 becomes of the links imprinting the part consumed or imprinted in it; whether the parts made

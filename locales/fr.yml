@@ -1368,9 +1368,9 @@ panel:
     link_overlap: "Chevauche %{parts} dans %{receivers}"
     linked: "Usinage lié à %{source} : il suit sa forme et sa place. Pour le changer, modifiez %{source} ou rompez le lien (clic droit)"
     # A part a generator made (decision 0078).
-    generated: "Tranche de « %{source} » : elle suit sa source. Modifiez la source, ou détachez la pièce (clic droit)"
+    generated: "%{made} de « %{source} », qui suit sa pièce source. Modifiez la pièce source, ou détachez la pièce (clic droit)"
     # Its source's name automatic: not said (the part it was is gone).
-    generated_unnamed: "Tranche : elle suit sa source. Modifiez la source, ou détachez la pièce (clic droit)"
+    generated_unnamed: "%{made}, qui suit sa pièce source. Modifiez la pièce source, ou détachez la pièce (clic droit)"
     imprints_in: "Empreint sa forme dans : %{parts}"
     faces_tip: "Faces : %{names}"
     # Under a body with a profile (an extrusion, a revolution): its profile, a click editing it.
@@ -1501,9 +1501,9 @@ node_menu:
   edit_slice: "Modifier le tranchage"
   edit_trim: "Modifier le rognage"
   edit_paneling: "Modifier le panneautage"
-  edit_source: "Éditer la source %{name}"
+  edit_source: "Éditer la pièce source %{name}"
   # Its source's name automatic: not said (the part it was is gone).
-  edit_source_unnamed: "Éditer la source"
+  edit_source_unnamed: "Éditer la pièce source"
   open: "Éditer le corps %{name}"
 naming:
   title_part: "Nom de la pièce"
@@ -1521,6 +1521,13 @@ generator:
   slice_name: "Tranchage"
   # The module « Panneauter » makes, numbered (« Panneautage#1 »).
   paneling_name: "Panneautage"
+  # The generated body of a part « Trancher » makes, what it made of its source there (not
+  # numbered: one to a part).
+  slice_body: "Tranche"
+  # The generated body of a part « Rogner » trims (a slicing with a side dropped).
+  trim_body: "Fragment"
+  # The generated body of a part « Panneauter » makes.
+  paneling_body: "Panneau"
 
 # The status bar: the measurements box and the editor's messages.
 status:
@@ -2124,7 +2131,7 @@ tool:
       edit: "Cliquer ou glisser sur les points pour prendre ou laisser des faces · %{copy_key} : toutes les faces de forme identique · cliquer une arête : joint plat ou coupe d'onglet · Maj sur un point : toutes les arêtes en contact · taper une épaisseur · cliquer hors de la pièce ou Entrée pour valider, Échap pour abandonner"
     step:
       pick: "Sélectionner la pièce à panneauter"
-      faces: "Sélectionner les faces à extruder"
+      faces: "Sélectionner les faces à doubler de panneaux"
     vcb: "Épaisseur"
     say:
       thickness: "L'épaisseur doit être positive"
@@ -2375,8 +2382,6 @@ default_name:
   chamfer: "Chanfrein"
   # A body node tapering faces of its children (docs/tools/taper.md).
   taper: "Effilement"
-  # What a generator made of its source, in a part made (decision 0078): its source there.
-  source: "Source"
   material: "Matériau %{number}"
   covering: "Revêtement %{number}"
   finish: "Finition %{number}"
@@ -2493,7 +2498,7 @@ error:
     nothing_to_imprint: "la source ne partage de matière avec aucune de ces pièces"
     bad_clearance: "réglage de jeu invalide"
     # Generators (decision 0078).
-    generated_body: "pièce produite : elle suit sa source. Modifiez la source, ou détachez la pièce"
+    generated_body: "pièce produite : elle suit sa pièce source. Modifiez la pièce source, ou détachez la pièce"
     bad_generator: "générateur impossible : ses réglages ne vont pas, ou la pièce est déjà une source"
     not_generated: "cette pièce n'a pas été produite par un générateur"
     not_at_path: "seule une opération sur des exemplaires s'applique en profondeur"

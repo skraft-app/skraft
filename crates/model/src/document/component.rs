@@ -413,8 +413,10 @@ impl Document {
     }
 
     /// Settles the automatic names of the body definitions ([`Part::settle_names`]) of the
-    /// parts changed since `before` (all of them without it: a document read or imported).
+    /// parts changed since `before` (all of them without it: a document read or imported),
+    /// then those of the generated bodies, their generator's ([`Document::settle_generated_names`]).
     pub(crate) fn settle_names(&mut self, before: Option<&Document>) {
+        self.settle_generated_names();
         let parts: Vec<Id> = self
             .components
             .iter()
@@ -427,6 +429,40 @@ impl Document {
         for id in parts {
             if let Some(ComponentKind::Part(p)) = self.components.get_mut(&id).map(|c| &mut Arc::make_mut(c).kind) {
                 p.settle_names();
+            }
+        }
+    }
+
+    /// Names each generated body the user did not name after what its generator makes
+    /// (`GeneratorKind::body_name`, « Tranche »): in the part made, or, chained, in the source of
+    /// the generator that consumed it (docs/model/generators.md#the-parts-made).
+    fn settle_generated_names(&mut self) {
+        let mut renamed: Vec<(Id, Id, String)> = Vec::new();
+        for g in &self.generators {
+            let name = g.kind.body_name();
+            for out in &g.outputs {
+                let def = match self.components.get(&out.part).map(|c| &c.kind) {
+                    Some(ComponentKind::Part(p)) => p.def(out.def),
+                    _ => self.generator(out.part).and_then(|c| c.source.def(out.def)),
+                };
+                if def.is_some_and(|d| !d.named && d.name != name) {
+                    renamed.push((out.part, out.def, name.clone()));
+                }
+            }
+        }
+        for (holder, def, name) in renamed {
+            let part = match self.components.get_mut(&holder) {
+                Some(c) => match &mut Arc::make_mut(c).kind {
+                    ComponentKind::Part(p) => p,
+                    _ => continue,
+                },
+                None => match self.generators.iter_mut().find(|g| g.id == holder) {
+                    Some(g) => Arc::make_mut(&mut g.source),
+                    None => continue,
+                },
+            };
+            if let Some(d) = part.defs.iter_mut().find(|d| d.id == def) {
+                d.name = name;
             }
         }
     }

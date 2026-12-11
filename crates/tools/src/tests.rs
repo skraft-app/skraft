@@ -9948,6 +9948,129 @@ fn a_slicing_is_edited_from_its_menu() {
     assert_eq!(slabs_drawn(&e), 3);
 }
 
+/// An object's menu (a navigator row's, the view's) reaches a generator from wherever it is: on
+/// a part made or the module of its parts, « Modifier le tranchage » and « Éditer la source »
+/// (docs/model/generators.md#in-the-editor).
+#[test]
+fn a_generator_is_reached_from_an_object_s_menu() {
+    let mut e = top_editor(Document::new());
+    let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(1000.0, 200.0, 0.0), "20");
+    e.set_tool(ToolKind::Slice);
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(100.0, 100.0, 20.0)) });
+    e.input(ToolInput::Key { key: Key::Right, mods: Modifiers::default() });
+    e.input(ToolInput::Vcb("/2".into()));
+    e.input(ToolInput::Key { key: Key::Enter, mods: Modifiers::default() });
+    e.set_tool(ToolKind::Select);
+    let (g, _) = sliced_lengths(&e);
+    let module = EntityPath::root(a);
+    let slabs: Vec<Id> =
+        e.document().module(e.document().resolve(&module).unwrap().component).unwrap().occurrences().iter().map(|o| o.id).collect();
+    let slab = EntityPath::new(vec![a], slabs[1]);
+    assert_eq!(e.generator_at(&module).map(|x| x.id), Some(g.id));
+    assert_eq!(e.generator_at(&slab).map(|x| x.id), Some(g.id));
+    // On the slab, from the model: its module edited, the generator open on it.
+    e.edit_generator_at(&slab);
+    assert_eq!(e.open_generator().map(|o| (o.generator, o.source.clone())), Some((g.id, slab.clone())));
+    assert_eq!((e.tool_kind(), e.context()), (ToolKind::Slice, &[a][..]));
+    e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
+    e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
+    assert!(e.open_generator().is_none());
+    // On the module, a part open elsewhere: left, the generator open on its first slab.
+    e.select_model();
+    e.edit_generator_at(&module);
+    assert_eq!(e.open_generator().map(|o| o.source.entity), Some(slabs[0]));
+    // « Éditer la source » on the slab, the generator open: left, the source opened.
+    let (_, p, _) = e.document().resolve_part(&slab).unwrap();
+    let body = p.bodies.iter().find(|b| p.def_of(b).is_generated()).unwrap().id;
+    let menu = e.node_menu_at(&slab, body).expect("its generated body's rows");
+    assert!(menu.generated && menu.node == body);
+    e.edit_node_at(&slab, body, false);
+    assert!(e.open_generator().is_none());
+    let open = e.open_part_path().expect("the source open");
+    assert_eq!(open.part_path(), slab);
+    assert!(e.document().source_through(&open).is_some_and(|(id, ..)| id == g.id), "{open:?}");
+}
+
+/// Every panel of a paneling panelled again: its module holds modules only, standing where its
+/// panels were; its generator still reached from it — opened on one of them, its source
+/// entered through one of the second paneling's parts — and from its generated body deep in
+/// that second paneling's source (docs/model/generators.md#in-the-editor).
+#[test]
+fn a_generator_whose_parts_were_all_consumed_is_still_reached() {
+    use skraft_model::{GeneratorKind, Paneling, kernel::paneling::Joint};
+    let mut e = top_editor(Document::new());
+    let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(600.0, 400.0, 0.0), "300");
+    e.set_tool(ToolKind::Select);
+    let panel = |e: &mut Editor, path: EntityPath, faces: [usize; 2]| {
+        let d = e.document();
+        let part = d.resolve(&path).unwrap().component;
+        let tags = skraft_model::source_face_tags(d.part(part).unwrap());
+        let faces = faces.iter().map(|i| tags[*i][0].clone()).collect();
+        let p = Paneling { faces, thickness: 18.0, outward: false, joint: Joint::Flat, joints: Vec::new(), reuse: false, mirrored: false };
+        e.apply(Operation::Generate {
+            kept: Vec::new(),
+            removed: Vec::new(),
+            targets: vec![(path, GeneratorKind::Paneling(p))],
+            scope: Scope::All,
+        })
+        .unwrap();
+        e.poll();
+    };
+    panel(&mut e, EntityPath::root(a), [0, 2]);
+    let g1 = e.document().generators()[0].id;
+    let module = EntityPath::root(a);
+    let panels: Vec<Id> =
+        e.document().module(e.document().resolve(&module).unwrap().component).unwrap().occurrences().iter().map(|o| o.id).collect();
+    for p in &panels {
+        panel(&mut e, EntityPath::new(vec![a], *p), [0, 1]);
+    }
+    let d = e.document();
+    assert_eq!(d.generators().len(), 3);
+    let held = d.module(d.resolve(&module).unwrap().component).unwrap();
+    assert!(held.occurrences().iter().all(|o| d.module(o.component).is_ok()), "modules only");
+    // From its module: the first paneling.
+    assert_eq!(e.generator_at(&module).map(|g| g.id), Some(g1));
+    e.edit_generator_at(&module);
+    let open = e.open_generator().expect("open").clone();
+    assert_eq!(open.generator, g1);
+    assert!(panels.contains(&open.source.entity), "on a module standing for a panel: {open:?}");
+    assert!(!e.preview().hides_deep.is_empty() || panels.len() == 1, "the other module hidden with what it holds");
+    e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
+    e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
+    e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
+    e.select_model();
+    // « Éditer la pièce source » from its module: none — its source lies two sources deep.
+    assert!(e.source_entry_at(&module).is_none());
+    // From its generated body in the second paneling's source (its row in the navigator): the
+    // first paneling, not the second.
+    let d = e.document();
+    let inner = d.resolve(&EntityPath::new(vec![a], panels[0])).unwrap().component;
+    let made = d.module(inner).unwrap().occurrences()[0].clone();
+    let part = d.part(made.component).unwrap();
+    let through = part.bodies[0].id;
+    let g2 = d.generator_of(made.component).unwrap().0.clone();
+    let body = g2.source.bodies[0].id;
+    let container = EntityPath::new(vec![a, panels[0]], made.id).in_composition(vec![through]);
+    e.edit_node_at(&container, body, true);
+    assert_eq!(e.open_generator().map(|o| o.generator), Some(g1));
+}
+
+/// An object's menu on a node reaches it from wherever it is: its tool on it, or the node opened.
+#[test]
+fn a_node_is_reached_from_an_object_s_menu() {
+    let mut e = top_editor(Document::new());
+    let (a, node) = notched_round(&mut e);
+    e.set_tool(ToolKind::Select);
+    let path = EntityPath::root(a);
+    let menu = e.node_menu_at(&path, node).expect("its rows");
+    assert!(!menu.generated && menu.tool == ToolKind::Round);
+    e.edit_node_at(&path, node, true);
+    assert_eq!((e.tool_kind(), e.open_node().map(|n| n.0)), (ToolKind::Round, Some(node)));
+    e.select_model();
+    e.edit_node_at(&path, node, false);
+    assert_eq!((e.tool_kind(), e.open_node().map(|n| n.0)), (ToolKind::Select, Some(node)));
+}
+
 #[test]
 fn the_source_open_keeps_its_bodies_selected_after_a_change() {
     let mut e = top_editor(Document::new());

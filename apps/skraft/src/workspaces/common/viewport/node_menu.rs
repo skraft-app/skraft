@@ -23,31 +23,34 @@ pub fn show(ctx: &egui::Context, view: Rect, at: egui::Pos2, menu: &NodeMenu, ac
         if edit.show(ui) {
             actions.push(Action::NodeMenu(Some(true)));
         }
-        // The node's name as the navigator writes it (« Gauche <Effilement#1> »).
-        let size = egui::TextStyle::Body.resolve(ui.style()).size;
-        let ink = ui.visuals().text_color();
-        let weak = ink.lerp_to_gamma(ui.visuals().window_fill, weak_share(ui.visuals()));
-        // A generated body: its source opened, to change what it is made from (docs/decisions/0078).
-        // Its source named when the user named it — an automatic name is the part consumed's, gone.
-        let entry = match (menu.generated, menu.auto) {
-            (true, true) => MenuEntry::new(t!("node_menu.edit_source_unnamed")).icon(icons::PART_SOURCE),
-            (true, false) => {
-                let raw = t!("node_menu.edit_source", name = "%{name}");
-                MenuEntry::job(occurrence_name::within(&raw, &menu.own, &menu.def, false, NameInk { size, ink, weak }))
-                    .icon(icons::PART_SOURCE)
-            }
-            (false, _) => {
-                let raw = t!("node_menu.open", name = "%{name}");
-                MenuEntry::job(occurrence_name::within(&raw, &menu.own, &menu.def, menu.auto, NameInk { size, ink, weak }))
-                    .icon(icons::SOLID)
-            }
-        };
-        if entry.handle("node_menu:open").show(ui) {
+        let icon = if menu.generated { icons::PART_SOURCE } else { icons::SOLID };
+        if open_entry(ui, menu).icon(icon).handle("node_menu:open").show(ui) {
             actions.push(Action::NodeMenu(Some(false)));
         }
     });
     // A press off it (a panel, the ribbon): closed; one in the view closes it in the editor.
     if shown.pressed_off {
         actions.push(Action::NodeMenu(None));
+    }
+}
+
+/// The menu's second row, the node opened, without its icon (an object's menu shows none): the
+/// node named as the navigator writes it (« Éditer le corps Gauche <Effilement#1> »); for a
+/// generated body its source opened, to change what it is made from (docs/model/generators.md),
+/// named when the user named it — an automatic name is the part consumed's, gone.
+pub(crate) fn open_entry(ui: &egui::Ui, menu: &NodeMenu) -> MenuEntry {
+    let size = egui::TextStyle::Body.resolve(ui.style()).size;
+    let ink = ui.visuals().text_color();
+    let weak = ink.lerp_to_gamma(ui.visuals().window_fill, weak_share(ui.visuals()));
+    match (menu.generated, menu.auto) {
+        (true, true) => MenuEntry::new(t!("node_menu.edit_source_unnamed")),
+        (true, false) => {
+            let raw = t!("node_menu.edit_source", name = "%{name}");
+            MenuEntry::job(occurrence_name::within(&raw, &menu.own, &menu.def, false, NameInk { size, ink, weak }))
+        }
+        (false, _) => {
+            let raw = t!("node_menu.open", name = "%{name}");
+            MenuEntry::job(occurrence_name::within(&raw, &menu.own, &menu.def, menu.auto, NameInk { size, ink, weak }))
+        }
     }
 }

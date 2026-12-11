@@ -730,7 +730,8 @@ impl DisplayScene {
     /// is then neither drawn, picked, inferred on nor found by its path, whatever the tool
     /// shows: the stand-in, sharing its path, is (docs/decisions/0078).
     fn replaced(&self, p: &Placement) -> bool {
-        !p.stand_in && self.stand_in.as_ref().is_some_and(|s| s.chain == p.path)
+        // A module stands for a part made consumed since (generators chained): all it holds.
+        !p.stand_in && self.stand_in.as_ref().is_some_and(|s| p.path.starts_with(&s.chain))
     }
 
     /// The solid standing at the occurrence path `chain` (its occurrences, then its entity) in

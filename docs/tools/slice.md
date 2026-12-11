@@ -80,7 +80,7 @@ slice (the plane picked again, distances, spreadings, the reference by a face of
 the arrows). The tool is read from the generator (`generator_tool`): « Trancher » when it keeps
 every slab, « Rogner » when it drops one. Esc steps back to the reference, then leaves it; a click off the grey
 box or Enter applies the changes in one step ([In the editor](../model/generators.md#in-the-editor)).
-**« Éditer la source »** opens the source, its bodies edited as a composition's.
+**« Éditer la pièce source »** opens the source, its bodies edited as a composition's.
 
 ## Equal slabs
 

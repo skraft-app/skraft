@@ -568,7 +568,7 @@ fn a_round_on_a_part_made_follows_its_source() {
 }
 
 #[test]
-fn a_generated_body_is_named_source_unless_its_source_was_named() {
+fn a_generated_body_is_named_after_what_its_generator_makes() {
     let names = |h: &History, o: Id| -> Vec<(String, bool)> {
         let (_, g) = sliced(h, o);
         g.outputs
@@ -579,20 +579,42 @@ fn a_generated_body_is_named_source_unless_its_source_was_named() {
             })
             .collect()
     };
-    // Its source named automatically: « Source#1 », automatic.
+    // Named after what its generator makes, « Tranche », automatic and not numbered, its source
+    // named by the user or not.
+    let auto = (skraft_i18n::t!("generator.slice_body"), false);
     let mut h = History::new(Document::new());
     let o = board(&mut h);
     slice(&mut h, o, along_x(vec![Bound::At(300.0)], vec![]), Scope::This).unwrap();
-    let auto = (format!("{}#1", skraft_i18n::t!("default_name.source")), false);
-    assert_eq!(names(&h, o), [auto.clone(), auto]);
-    // Named by the user: its name, as given.
+    assert_eq!(names(&h, o), [auto.clone(), auto.clone()]);
     let mut h = History::new(Document::new());
     let o = board(&mut h);
     let part = h.document().root_module().occurrence(o).unwrap().component;
     h.apply(Operation::RenameComponent { component: part, name: "Plateau".into() }).unwrap();
     slice(&mut h, o, along_x(vec![Bound::At(300.0)], vec![]), Scope::This).unwrap();
-    let given = ("Plateau".to_string(), true);
-    assert_eq!(names(&h, o), [given.clone(), given]);
+    assert_eq!(names(&h, o), [auto.clone(), auto.clone()]);
+    // Named otherwise (an older file's « Source#1 », another language's): named so again when
+    // settled; one the user named keeps its name.
+    let mut doc = h.document().clone();
+    let (_, g) = sliced(&h, o);
+    let (first, second) = (&g.outputs[0], &g.outputs[1]);
+    fn def<'a>(doc: &'a mut Document, out: &crate::GeneratorOutput) -> &'a mut crate::BodyDef {
+        doc.part_mut(out.part).unwrap().defs.iter_mut().find(|d| d.id == out.def).unwrap()
+    }
+    def(&mut doc, first).name = "Source#1".into();
+    def(&mut doc, second).set_name(Some("Lame".into()));
+    doc.settle_names(None);
+    let named = |doc: &Document, out: &crate::GeneratorOutput| doc.part(out.part).unwrap().def(out.def).unwrap().name.clone();
+    assert_eq!(named(&doc, first), auto.0);
+    assert_eq!(named(&doc, second), "Lame");
+    // Trimmed (« Rogner », a side dropped): « Fragment ».
+    let mut h = History::new(Document::new());
+    let o = board(&mut h);
+    slice(&mut h, o, along_x(vec![Bound::At(300.0)], vec![1]), Scope::This).unwrap();
+    let d = h.document();
+    let part = d.resolve(&EntityPath::root(o)).unwrap().component;
+    let (g, _) = d.generator_of(part).unwrap();
+    let def = d.part(part).unwrap().def(g.outputs[0].def).unwrap();
+    assert_eq!((def.name.clone(), def.named), (skraft_i18n::t!("generator.trim_body"), false));
 }
 
 // Twins (docs/model/twins.md): occurrences of one part made alike share their generator.
@@ -913,4 +935,64 @@ fn the_parts_left_are_numbered_again() {
     let names: Vec<String> = l.iter().map(|x| d.component(x.1).unwrap().name.clone()).collect();
     // The part consumed gone: from #1, the shared part once.
     assert_eq!(names, [format!("{base}#1"), format!("{base}#1"), format!("{base}#2"), format!("{base}#3")]);
+}
+
+/// Equal slabs sharing a part, that part sliced again (chained), then the slabs no longer equal:
+/// the second slicing copied for the slab that changed, each slab cut as it is
+/// (docs/model/generators.md#recomputing).
+#[test]
+fn a_shared_slab_sliced_again_splits_when_no_longer_equal() {
+    let mut h = History::new(Document::new());
+    let o = board(&mut h);
+    let thirds = Slice { reuse: true, ..along_x(vec![Bound::At(LENGTH / 4.0), Bound::At(LENGTH / 2.0)], vec![]) };
+    slice(&mut h, o, thirds.clone(), Scope::This).unwrap();
+    let (module, g1) = sliced(&h, o);
+    let parts: std::collections::BTreeSet<Id> = g1.outputs.iter().map(|x| x.part).collect();
+    assert_eq!(parts.len(), 2, "the two first slabs share a part: {:?}", g1.outputs);
+    // That part cut in two across Y.
+    let d = h.document();
+    let shared = g1.outputs[0].part;
+    let at = d.module(module).unwrap().occurrences().iter().find(|x| x.component == shared).unwrap().id;
+    let across = Slice { frame: frame_across(DVec3::ZERO, DVec3::Y), cuts: vec![Bound::At(100.0)], dropped: vec![], reuse: false };
+    h.apply(Operation::Generate {
+        kept: Vec::new(),
+        removed: Vec::new(),
+        targets: vec![(EntityPath::new(vec![o], at), GeneratorKind::Slice(across))],
+        scope: Scope::All,
+    })
+    .unwrap();
+    assert_eq!(h.document().generators().len(), 2);
+    // The cuts moved: the first slab 200, the second 300 — no longer equal.
+    let g1 = h.document().generators().iter().find(|g| g.id == g1.id).unwrap().clone();
+    let moved = Slice { cuts: vec![Bound::At(200.0), Bound::At(500.0)], ..thirds };
+    h.apply(Operation::SetGenerator { generator: g1.id, kind: GeneratorKind::Slice(moved) }).unwrap();
+    let d = h.document();
+    assert_eq!(d.generators().len(), 3, "the second slicing copied for the slab that changed");
+    // Each pair of pieces as long as its slab: 200 and 300 along X.
+    let lengths: Vec<f64> = d
+        .module(module)
+        .unwrap()
+        .occurrences()
+        .iter()
+        .filter(|x| d.module(x.component).is_ok())
+        .map(|x| {
+            let t = d.transform_of(&[o, x.id]).unwrap();
+            let boxes: Vec<f64> = d
+                .module(x.component)
+                .unwrap()
+                .occurrences()
+                .iter()
+                .map(|y| {
+                    let r = d.part(y.component).unwrap().shape().record().clone();
+                    let xs = r.vertices.iter().map(|v| (t * y.transform).transform_point3(DVec3::from_array(v.point)).x);
+                    let (lo, hi) = xs.fold((f64::MAX, f64::MIN), |(lo, hi), x| (lo.min(x), hi.max(x)));
+                    hi - lo
+                })
+                .collect();
+            boxes[0]
+        })
+        .collect();
+    let mut lengths = lengths;
+    lengths.sort_by(f64::total_cmp);
+    assert!(lengths.len() == 2 && (lengths[0] - 200.0).abs() < 1e-6 && (lengths[1] - 300.0).abs() < 1e-6, "{lengths:?}");
 }

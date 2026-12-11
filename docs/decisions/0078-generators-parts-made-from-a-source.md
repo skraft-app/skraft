@@ -121,6 +121,9 @@ its parameters, the keys of the parts it makes, how it computes one, its tool, i
     as one more of the numbered parts made. Renamed as any body. Nor do the tip and the menu say
     an automatic name — the part consumed's, gone from the model —: « Tranche : elle suit sa
     source… », « Éditer la source ».
+    *Since 2026-12-11*: the generated body is named after what its generator makes
+    (« Tranche », « Fragment », « Panneau »), whatever the source's name, and the menu says
+    « Éditer la pièce source » ([Generators](../model/generators.md#the-parts-made)).
 
 ### In the navigator
 

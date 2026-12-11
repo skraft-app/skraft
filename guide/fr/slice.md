@@ -3,7 +3,7 @@
 « Trancher » coupe des pièces par des plans parallèles et garde tous les morceaux : des lattes
 dans un plateau, un panneau en morceaux. Pour ne garder qu'un côté, c'est [Rogner](trim.md). Les
 morceaux restent liés à la pièce d'origine, qui
-devient leur source : on peut encore déplacer les plans, ou modifier la source, et les morceaux
+devient leur pièce source : on peut encore déplacer les plans, ou modifier la source, et les morceaux
 suivent.
 
 Où : onglet « Construire », menu ▾ du groupe « Remodeler ». Pas de raccourci par défaut.
@@ -36,12 +36,13 @@ Où : onglet « Construire », menu ▾ du groupe « Remodeler ». Pas de raccou
 La planche est devenue un module "Tranchage#1" qui contient ses quatre morceaux. Égaux, ils
 sont une même pièce, "Pièce#1", posée quatre fois : elle compte pour quatre dans la « Liste
 des pièces » (l'option « Réutiliser les pièces », plus bas). Ce module est un module ordinaire : on peut le dégrouper,
-les morceaux restent liés à leur source. Chaque morceau garde un corps "Source#1", en pointillés quand
+les morceaux restent liés à leur source. Chaque morceau garde un corps "Tranche", en pointillés quand
 on ouvre la pièce : c'est la part de la source qui lui revient. Un repère bleu, à droite de sa
 ligne dans le navigateur, le rappelle.
 
-Le tranchage reste modifiable : on ouvre un morceau par un double-clic, puis un double-clic sur
-son corps "Source#1" propose « Modifier le tranchage » ou « Éditer la source ». Le premier
+Le tranchage reste modifiable : le clic droit sur un morceau, dans le navigateur ou dans la vue,
+propose « Modifier le tranchage » ou « Éditer la pièce source » (sur le module, le premier
+seulement) ; de même, une fois le morceau ouvert, un double-clic sur son corps "Tranche". Le premier
 reprend « Trancher » sur la source entière, ses plans affichés : on les déplace, on change leur
 nombre ou la face de référence ; un clic hors du cadre pointillé, ou Entrée, applique les
 changements, Échap les abandonne. Le second ouvre la source pour la modifier comme une pièce,

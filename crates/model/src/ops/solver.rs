@@ -156,7 +156,7 @@ struct PanelKey(u64, SlabNames, PanelTask);
 /// The key of the panel `task` makes of `source`; none when its faces are named by a task of the
 /// same job (never known).
 fn panel_key(source: &Solid, names: &SlabNames, task: &PanelTask) -> Option<PanelKey> {
-    if *names == SlabNames::Earlier {
+    if matches!(names, SlabNames::Earlier | SlabNames::EarlierBody(_)) {
         return None;
     }
     let task = PanelTask { candidates: Vec::new(), ..task.clone() };

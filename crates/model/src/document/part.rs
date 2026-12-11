@@ -81,7 +81,8 @@ impl Part {
     /// Settles the automatic names of its body definitions (docs/model/bodies.md#body-names): each its
     /// nature's, numbered from #1, unique in the part — one of another nature (an extrusion
     /// stretched askew is a free solid now), or taken by an earlier definition (a copy made
-    /// unique), or none yet, numbered anew. Whether one changed.
+    /// unique), or none yet, numbered anew. A generated body is left to its generator
+    /// ([`Document::settle_names`]). Whether one changed.
     pub(crate) fn settle_names(&mut self) -> bool {
         if self.names_settled() {
             return false;
@@ -89,7 +90,10 @@ impl Part {
         let mut taken: crate::FastSet<String> = self.defs.iter().filter(|d| d.named).map(|d| d.name.clone()).collect();
         let mut renamed = vec![false; self.defs.len()];
         for (i, d) in self.defs.iter().enumerate() {
-            if !d.named && !(name_base(&d.name) == d.nature().base() && d.name.contains('#') && taken.insert(d.name.clone())) {
+            if !d.named
+                && !d.is_generated()
+                && !(name_base(&d.name) == d.nature().base() && d.name.contains('#') && taken.insert(d.name.clone()))
+            {
                 renamed[i] = true;
             }
         }
@@ -108,6 +112,7 @@ impl Part {
         self.defs.len() <= 32
             && self.defs.iter().enumerate().all(|(i, d)| {
                 d.named
+                    || d.is_generated()
                     || (d.name.contains('#')
                         && name_base(&d.name) == d.nature().base()
                         && !self.defs[..i].iter().any(|e| e.name == d.name)
