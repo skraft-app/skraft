@@ -304,12 +304,13 @@ pub struct Table {
     pub fill: usize,
 }
 
-/// A cell of a [`Table`]: its text, its colours (none: the ink), and a chip's fill and outline
-/// behind it (a part's letter in its colour).
+/// A cell of a [`Table`]: its text, faint or bold, and a chip's fill and outline behind it (a
+/// part's letter in its colour).
 #[derive(Clone, Default)]
 pub struct TableCell {
     pub text: String,
     pub weak: bool,
+    pub strong: bool,
     pub chip: Option<(Color32, Color32)>,
 }
 
@@ -319,7 +320,12 @@ impl TableCell {
     }
 
     pub fn weak(text: impl Into<String>) -> TableCell {
-        TableCell { text: text.into(), weak: true, chip: None }
+        TableCell { text: text.into(), weak: true, ..TableCell::default() }
+    }
+
+    /// In the titles' bold (a total).
+    pub fn strong(text: impl Into<String>) -> TableCell {
+        TableCell { text: text.into(), strong: true, ..TableCell::default() }
     }
 }
 
@@ -409,7 +415,7 @@ impl Table {
                     c.rect(chip, fill, Stroke::new(0.8, outline));
                     c.galley(chip.center() - galley.size() / 2.0, galley, color, 0.0);
                 } else {
-                    cell_text(c, x, y, i, &cell.text, &font, color);
+                    cell_text(c, x, y, i, &cell.text, if cell.strong { &bold } else { &font }, color);
                 }
                 x += widths[i];
             }
@@ -423,6 +429,17 @@ impl Table {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+
+    /// A PDF's pages, counted by their dictionaries.
+    pub(crate) fn pages(bytes: &[u8]) -> usize {
+        let text = String::from_utf8_lossy(bytes);
+        text.match_indices("/Type")
+            .filter(|(i, _)| {
+                let rest = text[i + 5..].trim_start();
+                rest.starts_with("/Page") && !rest.starts_with("/Pages")
+            })
+            .count()
+    }
 
     /// A context whose fonts are the app's, ready to lay out.
     pub(crate) fn context() -> egui::Context {

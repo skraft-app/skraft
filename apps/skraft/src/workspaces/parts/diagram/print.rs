@@ -344,7 +344,7 @@ mod tests {
         if let Ok(dir) = std::env::var("SKRAFT_PRINT_SAMPLE") {
             std::fs::write(std::path::Path::new(&dir).join(name), &bytes).unwrap();
         }
-        bytes.windows(10).filter(|w| w == b"/Type /Page" || *w == *b"/Type/Page").count()
+        crate::kit::paper::tests::pages(&bytes)
     }
 
     #[test]
