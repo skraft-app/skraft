@@ -143,15 +143,54 @@ impl super::Panel {
             let solid = Solid::new_extruded_region(cut.centre, u, cut.axis.cross(u), disc, Vec::new(), lo, hi)?;
             return Ok(Built { solid, poly, kinds, cuts });
         }
-        let mut solid = Solid::from_polyhedron(&poly)?;
-        for cut in &cuts {
-            solid = solid.boolean(&cutter(cut)?, BooleanOp::Difference)?;
+        // SolidCore's boolean along an arc fails by the case, its rays on the panel's sides or
+        // a little past them, and by where the panel lies: each cut tried both ways, then the
+        // whole made again in axes turned about blue, a few fixed turns (a workaround, until
+        // the kernel's booleans hold there).
+        let mut first = None;
+        for turn in [0.0, -0.7, 0.4, 1.3] {
+            match self.cut_in(&poly, &cuts, &to_frame, turn) {
+                Ok(solid) => return Ok(Built { solid, poly, kinds, cuts }),
+                Err(e) => {
+                    first.get_or_insert(e);
+                }
+            }
+        }
+        Err(first.expect("a turn tried"))
+    }
+
+    /// The panel's polyhedron `poly` (in its axes, `to_frame` taking the source's there) less
+    /// its cuts and wedges, made in those axes turned by `turn` about blue, then turned back.
+    fn cut_in(&self, poly: &Polyhedron, cuts: &[ArcCut], to_frame: &DAffine3, turn: f64) -> Result<Solid> {
+        let t = DAffine3::from_rotation_z(turn);
+        let turned = Polyhedron {
+            vertices: poly.vertices.iter().map(|p| t.transform_point3(*p)).collect(),
+            faces: poly.faces.iter().map(|f| PolyFace { normal: t.transform_vector3(f.normal), loops: f.loops.clone() }).collect(),
+        };
+        let mut solid = Solid::from_polyhedron(&turned)?;
+        for cut in cuts {
+            let cut = cut.moved(&t);
+            // Its rays a little past the panel's sides, else on them.
+            let off = |cut: &ArcCut| -> Result<Solid> {
+                let s = solid.boolean(&cutter(cut)?, BooleanOp::Difference)?;
+                if s.record().faces.is_empty() {
+                    return Err(Error::Empty("panel".into()));
+                }
+                Ok(s)
+            };
+            solid = match off(&cut) {
+                Err(e) if cut.nudged != [0.0, 0.0] => off(&cut.unnudged()).map_err(|_| e)?,
+                r => r?,
+            };
         }
         for corners in &self.wedges {
-            let at: Vec<DVec3> = corners.iter().map(|c| to_frame.transform_point3(*c)).collect();
+            let at: Vec<DVec3> = corners.iter().map(|c| (t * *to_frame).transform_point3(*c)).collect();
             solid = solid.boolean(&boxed(&at)?, BooleanOp::Difference)?;
         }
-        Ok(Built { solid, poly, kinds, cuts })
+        if turn != 0.0 {
+            solid = solid.transformed(&t.inverse())?;
+        }
+        Ok(solid)
     }
 }
 

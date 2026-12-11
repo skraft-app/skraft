@@ -175,6 +175,10 @@ pub struct ArcCut {
     /// What the panel spans along `axis`, from the centre: an arc's between 0 and the
     /// thickness, a cylinder's along its whole edge.
     pub heights: [f64; 2],
+    /// The angles it goes on past its start and its end, its rays otherwise on the panel's
+    /// sides (a pie's flanks): taken off again should the boolean fail so
+    /// (docs/decisions/0079-paneling-exact-curved-edges.md).
+    pub nudged: [f64; 2],
     /// A length past everything the panel may reach, from the centre.
     pub reach: f64,
     /// The face of the mesh across the arc (one of the curved face's facets): its edge's name.
@@ -182,6 +186,18 @@ pub struct ArcCut {
 }
 
 impl ArcCut {
+    /// The same cut with its rays back on its arc's ends ([`ArcCut::nudged`] taken off).
+    pub fn unnudged(&self) -> ArcCut {
+        let turn = self.sweep.signum();
+        let back = glam::DQuat::from_axis_angle(self.axis.normalize(), turn * self.nudged[0]);
+        ArcCut {
+            start: self.centre + back * (self.start - self.centre),
+            sweep: self.sweep - turn * (self.nudged[0] + self.nudged[1]),
+            nudged: [0.0, 0.0],
+            ..self.clone()
+        }
+    }
+
     /// The same cut moved by the rigid `t`.
     pub fn moved(&self, t: &DAffine3) -> ArcCut {
         ArcCut {
@@ -492,6 +508,7 @@ fn chants_of(m: &mesh::Mesh, mesh: &PanelMesh, faces: &[usize], thickness: f64, 
                     offset: [0.0, 0.0],
                     thickness,
                     heights: [0.0, 0.0],
+                    nudged: [0.0, 0.0],
                     reach,
                     across: Some(across),
                 },
@@ -655,9 +672,26 @@ fn cuts_of(
                 ends.extend(push);
                 angle
             };
-            let back = extend(if j == 0 && !closed && !tangent_before { past(arc.from, arc.from + n - 1, false, arc.from) } else { None });
+            let mut back =
+                extend(if j == 0 && !closed && !tangent_before { past(arc.from, arc.from + n - 1, false, arc.from) } else { None });
             let to = if arc.to == 0 { n } else { arc.to };
-            let on = extend(if k + j == end && !closed && !tangent_after { past(arc.to, arc.to, true, to - 1) } else { None });
+            let mut on = extend(if k + j == end && !closed && !tangent_after { past(arc.to, arc.to, true, to - 1) } else { None });
+            // At a corner whose outline leaves the arc's end on the arc's side of its ray (a
+            // pie's flank, along it): the cut goes a millimetre past that ray, its side otherwise
+            // on the panel's — the boolean's weak case. Never where the outline goes on past
+            // the ray: the cut would notch the panel there.
+            let travel = |at: usize| normal.cross(point(at) - centre) * arc.sweep.signum();
+            let clear = |away: DVec3, beyond: DVec3| away.normalize_or_zero().dot(beyond.normalize_or_zero()) <= 1e-6;
+            let nudge = 1.0 / (circle.radius + arc.sweep.signum() * run_offset[0].max(run_offset[1])).max(1.0);
+            let mut nudged = [0.0, 0.0];
+            if back == 0.0 && j == 0 && !closed && !tangent_before && clear(point(arc.from + n - 1) - point(arc.from), -travel(arc.from)) {
+                back = nudge;
+                nudged[0] = nudge;
+            }
+            if on == 0.0 && k + j == end && !closed && !tangent_after && clear(point(arc.to + 1) - point(arc.to), travel(arc.to)) {
+                on = nudge;
+                nudged[1] = nudge;
+            }
             let turn = arc.sweep.signum();
             let rotation = glam::DQuat::from_axis_angle(normal, -turn * back);
             cuts.push(ArcCut {
@@ -669,6 +703,7 @@ fn cuts_of(
                 offset: run_offset,
                 thickness,
                 heights: [thickness.min(0.0), thickness.max(0.0)],
+                nudged,
                 reach,
                 across: m.across(first, p.face),
             });

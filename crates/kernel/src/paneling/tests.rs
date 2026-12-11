@@ -818,6 +818,43 @@ fn a_bow_met_at_corners_keeps_the_source_s() {
     }
 }
 
+/// A pie (a 60° slice of a cylinder, r 421.6), its caps then its flanks lined, the flanks mitred
+/// where they meet on the axis: every panel builds, whatever the thickness and the direction.
+/// The caps' arc cut ends on rays along the flanks' planes, the panel's sides, where SolidCore's
+/// boolean fails by the case: a millimetre past them, else on them, else in turned axes (0079,
+/// point 2). Each cap is the slice exactly.
+#[cfg(feature = "engine")]
+#[test]
+fn a_pie_s_panels_build() {
+    use crate::profile::Corner;
+    let c = |x: f64, y: f64, bulge: f64, id: u32| Corner { p: glam::DVec2::new(x, y), bulge, fillet: 0.0, id };
+    let (r, h) = (421.61725619261597, 617.7420899244412);
+    let drum = crate::Solid::new_prism(DVec3::ZERO, &[c(r, 0.0, 1.0, 1), c(-r, 0.0, 1.0, 2)], h).expect("a drum");
+    let corner = (60f64.to_radians().cos() * 800.0, 60f64.to_radians().sin() * 800.0);
+    let wedge = crate::Solid::new_prism(DVec3::ZERO, &[c(0.0, 0.0, 0.0, 1), c(800.0, 0.0, 0.0, 2), c(corner.0, corner.1, 0.0, 3)], h)
+        .expect("a wedge");
+    let source = drum.boolean(&wedge, crate::BooleanOp::Intersection).expect("a pie");
+    let (mesh, _) = source.panel_mesh().expect("a source");
+    let normal = |f: usize| super::mesh::loop_normal(&mesh.points, &mesh.faces[f]).normalize();
+    let planar: Vec<usize> = (0..mesh.faces.len()).filter(|&f| !mesh.is_facet(f)).collect();
+    let cap = |z: f64| *planar.iter().find(|&&f| (normal(f).z - z).abs() < 1e-6).expect("a cap");
+    let flanks: Vec<usize> = planar.iter().copied().filter(|&f| normal(f).z.abs() < 0.5).collect();
+    assert_eq!(flanks.len(), 2);
+    let faces = vec![cap(1.0), cap(-1.0), flanks[0], flanks[1]];
+    let joints: HashMap<_, _> = mesh.edges_between(flanks[0], flanks[1]).into_iter().map(|e| (e, Joint::Mitre)).collect();
+    for t in [-18.0, -38.0, 18.0, 38.0] {
+        let p = Paneling { faces: faces.clone(), thickness: t, joint: Joint::Flat, joints: joints.clone() };
+        let all = panels(&mesh, &p);
+        assert_eq!(all.len(), 4, "{t}");
+        for q in &all {
+            let solid = q.built().unwrap_or_else(|e| panic!("{t}: panel of face {}: {e}", q.face)).solid;
+            if faces[..2].contains(&q.face) {
+                close(solid.volume().unwrap(), std::f64::consts::PI * r * r / 6.0 * t.abs(), &format!("{t}: a cap"));
+            }
+        }
+    }
+}
+
 /// Each panel of a drawn box made by the kernel task's way: the faces by name, the panel built
 /// in its axes; the volumes the corpus's, its faces named — the face lined, the face across, the
 /// sides by the source's faces.
