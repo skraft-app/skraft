@@ -573,8 +573,9 @@ impl SheetState {
         }
     }
 
-    /// The levels open down to `path`, kept as far as they agree with it.
-    pub fn open_to(&mut self, path: &[Id]) {
+    /// The levels open moved to `path`: kept as far as they agree with it, the others left, then
+    /// its occurrences entered, down to the first hidden or locked (not entered).
+    pub fn open_to(&mut self, d: &Drawing, path: &[Id]) {
         let k = self.open.iter().zip(path).take_while(|(a, b)| a == b).count();
         if k < self.open.len() {
             self.open.truncate(k);
@@ -582,6 +583,12 @@ impl SheetState {
             self.amend = None;
             self.picks.clear();
             self.sketch = None;
+        }
+        for &id in &path[k..] {
+            if d.element(id).is_none_or(|el| el.hidden || el.locked) {
+                break;
+            }
+            self.enter(id);
         }
     }
 

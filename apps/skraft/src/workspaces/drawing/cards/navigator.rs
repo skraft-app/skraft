@@ -659,8 +659,9 @@ fn sheet_row(
 }
 
 /// A click on the row of element `id` under the occurrences `path`: its sheet shown, the levels
-/// open kept as far as they lead to it, what stands for it in the last one picked (Shift adds or
-/// takes it off) unless it is hidden or locked.
+/// open moved to it (entered down to it, as the active path follows), what stands for it in the
+/// last one open picked — itself, unless an occurrence on the way is hidden or locked — (Shift adds
+/// or takes it off) unless it is hidden or locked.
 fn pick(st: &mut SheetState, d: &Drawing, sheet: Id, path: &[Id], id: Id, toggle: bool) {
     st.info = InfoOn::Sheet;
     // The camera goes to the sheet, never to the element (docs/ui/drawing.md#framing).
@@ -670,7 +671,7 @@ fn pick(st: &mut SheetState, d: &Drawing, sheet: Id, path: &[Id], id: Id, toggle
         st.frame_sheet(sheet);
     }
     st.show_sheet(sheet);
-    st.open_to(path);
+    st.open_to(d, path);
     let top = path.get(st.open.len()).copied().unwrap_or(id);
     if d.element(top).is_none_or(|el| el.hidden || el.locked) {
         return;
@@ -902,13 +903,12 @@ mod tests {
     }
 
     #[test]
-    fn a_click_keeps_the_level_open_as_far_as_it_leads_to_the_row() {
+    fn a_click_moves_the_level_open_to_the_row() {
         let (h, s, i, r, inner) = drawing();
         let d = h.document().drawing();
         let mut st = SheetState::default();
         pick(&mut st, d, s, &[i], inner, false);
-        assert_eq!((st.open.as_slice(), st.selected.as_slice()), (&[][..], &[i][..]), "closed: what stands for it on the sheet");
-        st.enter(i);
+        assert_eq!((st.open.as_slice(), st.selected.as_slice()), (&[i][..], &[inner][..]), "closed: entered down to it, itself");
         pick(&mut st, d, s, &[i], inner, false);
         assert_eq!((st.open.as_slice(), st.selected.as_slice()), (&[i][..], &[inner][..]), "entered: itself");
         pick(&mut st, d, s, &[], r, false);

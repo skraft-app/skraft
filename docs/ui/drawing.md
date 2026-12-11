@@ -351,8 +351,9 @@ chevron, the active sheet and its presentation unfolding when another becomes ac
 - **An occurrence** unfolds on what its composition holds, one level after another. Its menu: « Modifier
   la composition », « Dégrouper », « Rendre unique », « Placer une copie ». Only the rows right in the
   level open have their buttons and names to edit, those of the occurrence entered lit; a click on
-  another row leaves the levels that do not lead to it and picks what stands for it in the last
-  one left open (the occurrence, on the sheet).
+  another row moves the levels open to it — those that do not lead to it left, the occurrences
+  leading to it entered — and picks it, as Modelling's navigator does; an occurrence on the way
+  hidden or locked is not entered, what stands for the row there picked if it can be.
 - **« Nouvelle présentation »**, last: a blank one (an A4 sheet), or one from a template.
 
 A double click (or F2 on the one element picked) renames in place a presentation, a sheet, a view

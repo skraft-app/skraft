@@ -33,8 +33,9 @@ active, il la cadre ; hors des feuilles, il cadre toute la table.
 ## Le navigateur
 
 Le « Navigateur » liste le document, ses présentations, leurs feuilles et ce qu'elles portent.
-Un clic sur une feuille la rend active ; sur un élément, le sélectionne. Un double clic, ou F2,
-renomme une présentation, une feuille ou une vue.
+Un clic sur une feuille la rend active ; sur un élément, le sélectionne, en entrant dans les
+compositions qui le contiennent. Un double clic, ou F2, renomme une présentation, une feuille ou
+une vue.
 
 - Une feuille se déplace en tirant sa ligne, vers une autre place ou une autre présentation ;
   avec la touche de copie (Option sur Mac, Ctrl ailleurs), c'est une copie qui y va.
