@@ -1212,3 +1212,37 @@ fn a_concave_polygon_is_triangulated_within_it() {
         assert!(!(c.x > 300.0 && c.y > 200.0), "a triangle in the notch: {t:?}");
     }
 }
+
+/// The pie's top, 1 mm thin, in any order with its flanks, inward and outward: it builds, its
+/// arc exact — a square sided panel is its outline extruded, no boolean (SolidCore's failed on
+/// such thin plates by the order, 0079 point 2); lined first, the slice exactly.
+#[cfg(feature = "engine")]
+#[test]
+fn a_pie_s_thin_top_builds_in_any_order() {
+    use crate::profile::Corner;
+    let c = |x: f64, y: f64, bulge: f64, id: u32| Corner { p: glam::DVec2::new(x, y), bulge, fillet: 0.0, id };
+    let (r, h) = (421.61725619261597, 617.7420899244412);
+    let drum = crate::Solid::new_prism(DVec3::ZERO, &[c(r, 0.0, 1.0, 1), c(-r, 0.0, 1.0, 2)], h).expect("a drum");
+    let corner = (60f64.to_radians().cos() * 800.0, 60f64.to_radians().sin() * 800.0);
+    let wedge = crate::Solid::new_prism(DVec3::ZERO, &[c(0.0, 0.0, 0.0, 1), c(800.0, 0.0, 0.0, 2), c(corner.0, corner.1, 0.0, 3)], h)
+        .expect("a wedge");
+    let source = drum.boolean(&wedge, crate::BooleanOp::Intersection).expect("a pie");
+    let (mesh, _) = source.panel_mesh().expect("a source");
+    let normal = |f: usize| super::mesh::loop_normal(&mesh.points, &mesh.faces[f]).normalize();
+    let planar: Vec<usize> = (0..mesh.faces.len()).filter(|&f| !mesh.is_facet(f)).collect();
+    let by = |n: DVec3| *planar.iter().find(|&&f| normal(f).distance(n) < 1e-6).expect("a face");
+    let (top, bottom, red) = (by(DVec3::Z), by(-DVec3::Z), by(-DVec3::Y));
+    let other = *planar.iter().find(|&&f| f != top && f != bottom && f != red).expect("the other flank");
+    let joints: HashMap<_, _> = mesh.edges_between(red, other).into_iter().map(|e| (e, Joint::Mitre)).collect();
+    let orders = [vec![red, top], vec![other, top], vec![top, other], vec![other, red, top, bottom], vec![top, bottom, red, other]];
+    for faces in orders {
+        for t in [-1.0, 1.0, -18.0, 18.0] {
+            let p = Paneling { faces: faces.clone(), thickness: t, joint: Joint::Flat, joints: joints.clone() };
+            let q = panels(&mesh, &p).into_iter().find(|q| q.face == top).expect("the top's panel");
+            let solid = q.built().unwrap_or_else(|e| panic!("{faces:?} {t}: {e}")).solid;
+            if faces[0] == top {
+                close(solid.volume().unwrap(), std::f64::consts::PI * r * r / 6.0 * t.abs(), &format!("{faces:?} {t}"));
+            }
+        }
+    }
+}
