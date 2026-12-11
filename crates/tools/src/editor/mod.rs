@@ -1210,9 +1210,16 @@ impl Editor {
     }
 
     /// The time now (seconds, the app's clock): a point hovered long enough becomes tracked.
-    /// Returns whether a point is being hovered towards that (the app should call again soon,
-    /// even without input).
+    /// Returns whether a point is being hovered towards that, or the tool's preview moves while
+    /// the kernel computes it (« Panneauter »'s dots turning): the app should call again soon,
+    /// even without input.
     pub fn tick(&mut self, now: f64) -> bool {
+        let tracking = self.track(now);
+        tracking || self.panel_job.is_some()
+    }
+
+    /// [`Editor::tick`]'s point hovered towards being tracked.
+    fn track(&mut self, now: f64) -> bool {
         self.now = now;
         let Some((p, since)) = self.dwell else { return false };
         if self.tracked.contains(&p) {

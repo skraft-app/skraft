@@ -65,6 +65,11 @@ const RING_INNER: f64 = 0.66;
 const WHITE: [f32; 4] = [1.0, 1.0, 1.0, 1.0];
 /// A dot's chords.
 const DISC_SEGMENTS: usize = 32;
+/// The ring turning round a dot whose panel the kernel computes: its radius (a share of the
+/// dot's), its turns a second, its chords.
+const SPIN_RADIUS: f64 = 1.4;
+const SPIN_TURNS: f64 = 1.5;
+const SPIN_SEGMENTS: usize = 12;
 
 /// The part lined, as the tool reads it.
 #[derive(Clone)]
@@ -805,6 +810,8 @@ impl PanelingTool {
         let paneling = self.paneling();
         let task = |panel: &Panel| Some(paneling.as_ref()?.task(s.name(panel.face)?, Vec::new()));
         let mut tasks = Vec::new();
+        // The faces whose panel the kernel makes still: their dots turn.
+        let mut pending: Vec<usize> = Vec::new();
         // Each panel's triangles and lines.
         type Drawn = (Vec<DVec3>, Vec<(DVec3, DVec3)>);
         let mut made: Vec<Drawn> = Vec::new();
@@ -822,6 +829,8 @@ impl PanelingTool {
                 let tris = m.indices.iter().map(|&i| at(&m.positions[i as usize])).collect();
                 let lines = m.edges.iter().flat_map(|l| l.windows(2).map(|w| (at(&w[0]), at(&w[1]))).collect::<Vec<_>>()).collect();
                 made.push((tris, lines));
+            } else {
+                pending.push(panel.face);
             }
             tasks.push(t);
         }
@@ -878,6 +887,18 @@ impl PanelingTool {
             let radius = draw.px(*d, DOT as f64);
             for (k, color) in [(1.0, fill), (RING_WHITE, WHITE), (RING_INNER, fill)] {
                 draw.brush(Brush::new(color).over()).fill_disc(*d, s.normals[f], radius * k, DISC_SEGMENTS);
+            }
+            // Its panel computed still: a third of a ring turning round it.
+            if pending.contains(&f) {
+                let n = s.normals[f];
+                let u = n.any_orthonormal_vector();
+                let v = n.cross(u);
+                let start = cx.now * SPIN_TURNS * std::f64::consts::TAU;
+                let at = |a: f64| *d + (u * a.cos() + v * a.sin()) * radius * SPIN_RADIUS;
+                let arc: Vec<DVec3> =
+                    (0..=SPIN_SEGMENTS).map(|k| at(start + std::f64::consts::TAU / 3.0 * k as f64 / SPIN_SEGMENTS as f64)).collect();
+                draw.pen(Pen::new(MAGENTA).width(3.0).over());
+                draw.segments(arc.windows(2).map(|w| (w[0], w[1])));
             }
         }
         p

@@ -10315,10 +10315,13 @@ fn a_cap_along_an_arc_is_previewed_as_the_kernel_makes_it() {
     click(&mut e, DVec3::new(0.0, 0.0, 300.0));
     let asked = e.preview().panels.expect("the cap asked of the kernel");
     assert_eq!(asked.tasks.len(), 1);
+    // Its dot turning meanwhile: the app is to call again.
+    assert!(e.tick(1.0), "the dot turns while the kernel computes");
     while e.panel_job.is_some() {
         e.poll();
     }
     assert_eq!(e.panel_known.len(), 1, "{}", e.status());
+    assert!(!e.tick(100.0), "made: nothing turns");
     // Known: drawn, asked no more.
     e.input(ToolInput::Hover { px: px(&e, DVec3::new(100.0, 0.0, 300.0)) });
     assert!(e.panel_job.is_none());
