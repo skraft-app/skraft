@@ -43,4 +43,5 @@ et « Mise en plan » y mènent le document affiché, comme le menu à gauche du
 Le raccourci affiché à droite d'une commande se change dans les « Préférences », onglet
 « Raccourcis » : cliquer la commande, puis taper le nouveau raccourci. Sa recherche trouve,
 comme la palette, une commande par son nom ou par son raccourci ; les espaces de travail n'ont
-pas de raccourci d'avance, on peut leur en donner un.
+pas de raccourci d'avance, on peut leur en donner un : il s'affiche alors à droite de
+l'espace dans son menu, à gauche du ruban.

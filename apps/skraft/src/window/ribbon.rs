@@ -382,7 +382,12 @@ fn workspace_cell(ui: &mut egui::Ui, v: &View, rect: Rect, inset: egui::Margin, 
     chevron(ui, pos2(full.center().x, line + GROUP_LABEL_HEIGHT / 2.0), chevron_ink);
     let response = response.tip(t!("ribbon.workspace.tip"));
     Popup::menu(&response).style(crate::kit::style::menu).show(|ui| {
-        let rows: Vec<_> = workspaces::listed().map(|w| WorkspaceRow::new(ui, w)).collect();
+        let rows: Vec<_> = workspaces::listed()
+            .map(|w| {
+                let shortcut = v.shortcuts.then(|| v.command(&format!("workspace.{}", w.id))?.shortcut.clone()).flatten();
+                WorkspaceRow::new(ui, w, shortcut)
+            })
+            .collect();
         let width = rows.iter().map(WorkspaceRow::width).fold(WORKSPACE_ROW_MIN_WIDTH, f32::max);
         for row in rows {
             let w = row.workspace;
@@ -396,29 +401,35 @@ fn workspace_cell(ui: &mut egui::Ui, v: &View, rect: Rect, inset: egui::Margin, 
     });
 }
 
-/// A row of the workspaces' menu: the icon, then the name over what it is for, smaller and weak.
+/// A row of the workspaces' menu: the icon, then the name over what it is for, smaller and weak;
+/// at its right end, the shortcut the user gave its command, weak as a menu's.
 const WORKSPACE_ROW_ICON: f32 = 22.0;
 const WORKSPACE_ROW_HEIGHT: f32 = 40.0;
 const WORKSPACE_ROW_PAD: f32 = 8.0;
 const WORKSPACE_ROW_MIN_WIDTH: f32 = 200.0;
+/// Between the texts and the shortcut.
+const WORKSPACE_ROW_SHORTCUT_GAP: f32 = 16.0;
 
 struct WorkspaceRow {
     workspace: &'static Workspace,
     name: std::sync::Arc<egui::Galley>,
     about: std::sync::Arc<egui::Galley>,
+    shortcut: Option<std::sync::Arc<egui::Galley>>,
 }
 
 impl WorkspaceRow {
-    fn new(ui: &egui::Ui, w: &'static Workspace) -> Self {
+    fn new(ui: &egui::Ui, w: &'static Workspace, shortcut: Option<String>) -> Self {
         let name = if w.under_way { t!("ribbon.workspace.under_way", name = (w.label)()) } else { (w.label)() };
         let name = ui.painter().layout_no_wrap(name, FontId::proportional(13.0), ui.visuals().text_color());
         let about = ui.painter().layout_no_wrap((w.about)(), FontId::proportional(11.0), ui.visuals().weak_text_color());
-        WorkspaceRow { workspace: w, name, about }
+        let shortcut = shortcut.map(|s| ui.painter().layout_no_wrap(s, FontId::proportional(12.0), ui.visuals().weak_text_color()));
+        WorkspaceRow { workspace: w, name, about, shortcut }
     }
 
     /// The row's width for its texts.
     fn width(&self) -> f32 {
-        3.0 * WORKSPACE_ROW_PAD + WORKSPACE_ROW_ICON + self.name.size().x.max(self.about.size().x)
+        let shortcut = self.shortcut.as_ref().map_or(0.0, |s| WORKSPACE_ROW_SHORTCUT_GAP + s.size().x);
+        3.0 * WORKSPACE_ROW_PAD + WORKSPACE_ROW_ICON + self.name.size().x.max(self.about.size().x) + shortcut
     }
 
     /// Drawn `width` wide, filled when `selected` (the workspace shown) or hovered.
@@ -441,6 +452,10 @@ impl WorkspaceRow {
         let about_at = pos2(x, top + self.name.size().y + gap);
         ui.painter().galley(pos2(x, top), self.name, ink);
         ui.painter().galley(about_at, self.about, ink);
+        if let Some(s) = self.shortcut {
+            let at = pos2(rect.right() - WORKSPACE_ROW_PAD - s.size().x, rect.center().y - s.size().y / 2.0);
+            ui.painter().galley(at, s, ink);
+        }
         response
     }
 }

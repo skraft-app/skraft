@@ -16,7 +16,8 @@ Decision record: [A workspace shapes the editor](../decisions/0047-workspaces-sh
 The cell at the ribbon's left end ([Workspaces and ribbon](ribbon.md#layout)) shows the
 workspace's icon and name; its menu lists the workspaces, each row its icon, its name (« (en
 cours) » after it when under way) and, under it, smaller and weak, what it is for
-(`Workspace::about`, `ribbon.workspace.about.*`); the shown one filled. Handles:
+(`Workspace::about`, `ribbon.workspace.about.*`), and at its right end, weak, the shortcut given
+to its command, if any (where the shortcuts are shown); the shown one filled. Handles:
 `ribbon_workspace`, `ribbon_workspace:<id>` (a row, the menu open).
 
 Each workspace is also a command, `workspace.<id>`, in the View menu after the tabs' commands:
