@@ -1958,7 +1958,7 @@ tool:
       edit: "Click or drag over the dots to take or leave faces · %{copy_key}: every face of the same shape · click an edge: flat joint or miter · Shift on a dot: every edge in contact · type a thickness · click off the part or Enter to validate, Esc to give up"
     step:
       pick: "Select the part to panel"
-      faces: "Select the faces to extrude"
+      faces: "Select the faces to line with panels"
     vcb: "Thickness"
     say:
       thickness: "The thickness must be positive"

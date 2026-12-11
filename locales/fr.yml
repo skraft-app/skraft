@@ -2131,7 +2131,7 @@ tool:
       edit: "Cliquer ou glisser sur les points pour prendre ou laisser des faces · %{copy_key} : toutes les faces de forme identique · cliquer une arête : joint plat ou coupe d'onglet · Maj sur un point : toutes les arêtes en contact · taper une épaisseur · cliquer hors de la pièce ou Entrée pour valider, Échap pour abandonner"
     step:
       pick: "Sélectionner la pièce à panneauter"
-      faces: "Sélectionner les faces à extruder"
+      faces: "Sélectionner les faces à doubler de panneaux"
     vcb: "Épaisseur"
     say:
       thickness: "L'épaisseur doit être positive"
