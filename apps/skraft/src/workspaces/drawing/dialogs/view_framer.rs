@@ -723,7 +723,7 @@ pub fn ui(
     // The bar.
     let (mut done, mut cancel) = (false, false);
     egui::Area::new(egui::Id::unique("view_framer_bar"))
-        .order(egui::Order::Foreground)
+        .order(crate::kit::depth::FURNITURE)
         .pivot(egui::Align2::CENTER_BOTTOM)
         .fixed_pos(room.center_bottom() - egui::vec2(0.0, 12.0))
         .show(ui.ctx(), |ui| {

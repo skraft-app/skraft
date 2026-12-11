@@ -242,8 +242,11 @@ impl Toasts {
         // Narrower in a narrow window (a phone's), its margins and a gap on either side.
         let width = crate::kit::style::fit_width(ctx, WIDTH, &egui::Frame::popup(&ctx.global_style()).inner_margin(MARGIN));
         let mut closed = Vec::new();
-        egui::Area::new(egui::Id::unique("toasts"))
-            .order(egui::Order::Foreground)
+        // Over a modal box too: its validation's message is read with it.
+        let id = egui::Id::unique("toasts");
+        crate::kit::depth::keep_on_top(ctx, crate::kit::depth::TRANSIENT, id);
+        egui::Area::new(id)
+            .order(crate::kit::depth::TRANSIENT)
             .pivot(egui::Align2::CENTER_BOTTOM)
             .fixed_pos(egui::pos2(center, bottom - GAP))
             .show(ctx, |ui| {

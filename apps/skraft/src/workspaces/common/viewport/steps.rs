@@ -31,7 +31,7 @@ pub fn bar(ctx: &egui::Context, center: f32, (left, right): (f32, f32), bottom: 
     let area = egui::Area::new(egui::Id::unique("steps_bar"))
         .pivot(Align2::CENTER_BOTTOM)
         .fixed_pos(pos2(center, bottom - GAP))
-        .order(egui::Order::Foreground)
+        .order(crate::kit::depth::FURNITURE)
         .show(ctx, |ui| {
             ui.vertical_centered(|ui| {
                 ui.spacing_mut().item_spacing.y = GAP;
@@ -57,7 +57,7 @@ pub fn validation(ctx: &egui::Context, center: f32, top: f32, refused: Option<&s
     egui::Area::new(egui::Id::unique("validation"))
         .pivot(Align2::CENTER_TOP)
         .fixed_pos(pos2(center, top))
-        .order(egui::Order::Foreground)
+        .order(crate::kit::depth::FURNITURE)
         .show(ctx, |ui| buttons(ui, true, refused, actions))
         .response
         .rect
@@ -70,7 +70,7 @@ pub fn step_back(ctx: &egui::Context, center: f32, top: f32, actions: &mut Vec<A
     egui::Area::new(egui::Id::unique("validation"))
         .pivot(Align2::CENTER_TOP)
         .fixed_pos(pos2(center, top))
-        .order(egui::Order::Foreground)
+        .order(crate::kit::depth::FURNITURE)
         .show(ctx, |ui| buttons(ui, false, None, actions));
 }
 

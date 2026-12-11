@@ -557,8 +557,8 @@ impl Viewport {
         );
         let card = egui::Rect::from_center_size(center, egui::Vec2::splat(side));
         let ctx = ui.ctx();
-        let frame_layer = egui::LayerId::new(egui::Order::Foreground, egui::Id::unique("loupe"));
-        let marks_layer = egui::LayerId::new(egui::Order::Foreground, egui::Id::unique("loupe_marks"));
+        let frame_layer = egui::LayerId::new(crate::kit::depth::TRANSIENT, egui::Id::unique("loupe"));
+        let marks_layer = egui::LayerId::new(crate::kit::depth::TRANSIENT, egui::Id::unique("loupe_marks"));
         let painter = ctx.layer_painter(frame_layer);
         let radius = 10.0;
         painter.add(
@@ -917,9 +917,7 @@ impl Viewport {
         let local = |p: egui::Pos2| DVec2::new((p.x - rect.min.x) as f64, (p.y - rect.min.y) as f64);
         let (pos, down) = ctx.input(|i| (i.pointer.latest_pos(), i.pointer.primary_down()));
         // Not over a card floating on the view; a tooltip following the pointer does not count.
-        let over = pos.filter(|p| {
-            rect.contains(*p) && ctx.layer_id_at(*p).is_none_or(|l| matches!(l.order, egui::Order::Background | egui::Order::Tooltip))
-        });
+        let over = pos.filter(|p| rect.contains(*p) && ctx.layer_id_at(*p).is_none_or(|l| crate::kit::depth::lets_through(l.order)));
         if !editor.carrying() {
             self.dragged_in = false;
             return;

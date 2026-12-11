@@ -458,9 +458,12 @@ impl SkraftApp {
         let mut run = None;
         let mut open = !escape;
         let top = self.ribbon_bottom.map_or(80.0, |b| (b - ctx.content_rect().top() + 8.0).max(80.0));
-        // A fixed id: the title changes with the language.
+        // A fixed id: the title changes with the language. A window: furniture kept over the
+        // cards and the steps bar (docs/ui/interface.md#depths).
+        let id = egui::Id::unique("command_palette");
+        crate::kit::depth::keep_on_top(ctx, crate::kit::depth::FURNITURE, id);
         let shown = egui::Window::new(t!("palette.title"))
-            .id(egui::Id::unique("command_palette"))
+            .id(id)
             .collapsible(false)
             .resizable(false)
             .title_bar(false)

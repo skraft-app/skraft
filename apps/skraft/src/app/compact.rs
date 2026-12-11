@@ -110,16 +110,15 @@ impl SkraftApp {
         match in_bar {
             _ if cards.is_empty() => {}
             Some(room) => {
-                egui::Area::new(egui::Id::unique("compact_cards_in_bar")).fixed_pos(room.min).order(egui::Order::Foreground).show(
-                    &ctx,
-                    |ui| {
-                        let mut style = ui.style().as_ref().clone();
-                        crate::kit::style::title_bar(&ctx, &mut style);
-                        ui.set_style(style);
-                        ui.allocate_space(room.size());
-                        self.card_tabs(ui, &cards, room);
-                    },
-                );
+                let id = egui::Id::unique("compact_cards_in_bar");
+                crate::kit::depth::keep_on_top(&ctx, crate::kit::depth::FURNITURE, id);
+                egui::Area::new(id).fixed_pos(room.min).order(crate::kit::depth::FURNITURE).show(&ctx, |ui| {
+                    let mut style = ui.style().as_ref().clone();
+                    crate::kit::style::title_bar(&ctx, &mut style);
+                    ui.set_style(style);
+                    ui.allocate_space(room.size());
+                    self.card_tabs(ui, &cards, room);
+                });
             }
             None => {
                 let panel = egui::Panel::bottom("compact_cards").exact_size(TABS_HEIGHT).resizable(false).show(ui, |ui| {
