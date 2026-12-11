@@ -110,6 +110,9 @@ Sur Mac, la touche de copie est Option et l'autre touche Cmd ; ailleurs, Ctrl et
   point ; une face courbe, un cylindre ou un arrondi, n'en a pas, mais borde ses voisines.
 - « Aucune face à panneauter » : Entrée sans face prise.
 - « L'épaisseur doit être positive » : une épaisseur nulle ou négative tapée.
+- « Un panneau ne peut pas être calculé avec ces réglages » : dans la barre d'état, quand
+  l'aperçu d'un panneau échoue ; il manque à l'aperçu. Une autre épaisseur, un autre ordre
+  des faces ou un autre joint peuvent le rendre calculable.
 - Les trous d'une face sont ignorés : son panneau est plein.
 - Une face courbe borde le panneau de sa voisine d'équerre, là où elle commence : un côté
   s'arrête au début de l'arrondi.

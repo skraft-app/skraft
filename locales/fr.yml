@@ -2098,6 +2098,7 @@ tool:
       thickness: "L'épaisseur doit être positive"
       no_face: "Aucune face à panneauter"
       no_source: "Cette pièce n'a pas de face plane à panneauter"
+      failed: "Un panneau ne peut pas être calculé avec ces réglages"
     option:
       thickness_tip: "L'épaisseur des panneaux (ou taper 18x)"
       direction: "Direction"

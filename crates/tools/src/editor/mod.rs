@@ -228,6 +228,10 @@ pub struct Editor {
     panel_asked: Option<tools::PanelsPreview>,
     pub(crate) panel_job: Option<(JobId, Vec<skraft_model::kernel::paneling::PanelTask>)>,
     pub(crate) panel_known: Vec<tools::KnownPanel>,
+    /// The panels of the preview the kernel failed to make: asked no more, the status says so.
+    pub(crate) panel_failed: Vec<skraft_model::kernel::paneling::PanelTask>,
+    /// A job of several panels failed: the next asked one at a time, to find which fails.
+    panel_alone: bool,
     /// A draft refused as too steep (docs/tools/draft.md): the job seeking its steepest angle —
     /// of the preview, to say in the status bar; of an operation failed, to say in its toast
     /// (its title, and the detail it said first).
@@ -415,6 +419,8 @@ impl Editor {
             panel_asked: None,
             panel_job: None,
             panel_known: Vec::new(),
+            panel_failed: Vec::new(),
+            panel_alone: false,
             steepest_job: None,
             steepest_failed: None,
             enter_waits: None,
@@ -805,6 +811,11 @@ impl Editor {
             // Why the round previewed is refused (« 25 mm au plus »).
             if let Some(note) = &self.blend_note {
                 s = format!("{s} · {note}");
+            }
+            // A panel of « Panneauter »'s preview the kernel failed to make: first, the hint
+            // after it may not fit.
+            if !self.panel_failed.is_empty() {
+                s = format!("{} · {s}", t!("tool.paneling.say.failed"));
             }
             // A node open, another tool on: how its edges are changed (docs/tools/rounds.md), first —
             // the tool's hint after it may not fit.
@@ -1897,15 +1908,30 @@ impl Editor {
         }
         let Some(asked) = wanted else {
             self.panel_known.clear();
+            self.panel_failed.clear();
+            self.panel_alone = false;
             return;
         };
+        if self.panel_known.iter().any(|k| !Arc::ptr_eq(&k.shape, &asked.shape)) {
+            self.panel_failed.clear();
+            self.panel_alone = false;
+        }
         self.panel_known.retain(|k| Arc::ptr_eq(&k.shape, &asked.shape));
+        self.panel_failed.retain(|t| asked.tasks.contains(t));
         if self.panel_job.is_some() {
             return;
         }
-        let missing: Vec<_> = asked.tasks.iter().filter(|t| !self.panel_known.iter().any(|k| k.task == **t)).cloned().collect();
+        let mut missing: Vec<_> = asked
+            .tasks
+            .iter()
+            .filter(|t| !self.panel_known.iter().any(|k| k.task == **t) && !self.panel_failed.contains(t))
+            .cloned()
+            .collect();
         if missing.is_empty() {
             return;
+        }
+        if self.panel_alone {
+            missing.truncate(1);
         }
         let mut job = skraft_model::kernel::Job::default();
         job.inputs.push(asked.shape.clone());
@@ -1921,6 +1947,16 @@ impl Editor {
     /// operation to take them as they are (docs/decisions/0078-generators-parts-made-from-a-source.md);
     /// the next asked.
     pub(super) fn panel_done(&mut self, tasks: Vec<skraft_model::kernel::paneling::PanelTask>, result: skraft_model::kernel::JobResult) {
+        // Failed: that panel asked no more; one of several, each asked alone from now on.
+        if let Err(e) = &result
+            && !matches!(e, skraft_model::kernel::Error::Cancelled)
+        {
+            if let [task] = tasks.as_slice() {
+                self.panel_failed.push(task.clone());
+            } else {
+                self.panel_alone = true;
+            }
+        }
         if let (Ok(outputs), Some(asked)) = (result, self.panel_asked.as_ref()) {
             for (task, out) in tasks.into_iter().zip(outputs) {
                 let skraft_model::kernel::Output::Panel { solid, display, faces, made } = out else { continue };
