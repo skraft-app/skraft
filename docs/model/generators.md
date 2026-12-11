@@ -151,7 +151,12 @@ then its generated body, as it enters a composition (`EntityPath::composition`).
 `apply_in_source` applies the operation to the source standing as a part of its own, then gives
 it back and remakes the parts; `resolve_container` gives the source at the part made's place.
 « Éditer la source » opens it so: every tool of bodies works there (a machining, a stretch, its
-profile, rounds), the selection kept on the source's bodies.
+profile, rounds), the selection kept on the source's bodies. Open so, the parts made in that
+module are hidden — the one it was opened through (its shape), the others too (the editor's
+`source_siblings`, in the preview's `hides`): neither drawn, picked nor inferred on, whatever
+« Masquer le reste du modèle » says. *Why*: together they fill the source's volume, faded over
+the bodies being edited, and tell nothing the source does not; as the generator open and a
+stretch reaching them hide them.
 
 ## In the editor
 
