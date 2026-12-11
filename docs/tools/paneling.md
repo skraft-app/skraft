@@ -37,7 +37,8 @@ The steps bar: the part; the faces.
     click (« Sélectionner toutes les arêtes en contact »).
 - **The panels shown are what it makes**: computed at each change, drawn as the parts will be,
   the source's faces hidden; a panel along an arc is asked of the kernel, as « Trancher »'s
-  slabs, and drawn once made.
+  slabs, and drawn once made, its face's dot carrying meanwhile a third of a ring turning
+  round it.
 
 **The measurements box** takes the thickness (« Épaisseur »), a length, a trailing `x` allowed
 (`18x`, OCL's offset typed); a negative one refused. **Enter**, or the ✓ of the steps bar, makes
@@ -72,8 +73,8 @@ A face's holes are left out, as OCL's: its outer loop only.
 **Along a circular arc** of its face's outline, a panel's edge is **exact**, a cylinder or a
 cone, named by the curved face across it ([0079](../decisions/0079-paneling-exact-curved-edges.md)):
 the panel is computed loose there (a convex arc's chords pushed out of reach, a concave arc's
-through its offset edge's points), then each arc cuts off what lies beyond its edge, between
-the rays through its ends. The edge is **offset as its neighbours**: a run of arcs between two
+all on the plane through its offset edge's ends; a corner along an arc judged by its tangent),
+then each arc cuts off what lies beyond its edge, between the rays through its ends. The edge is **offset as its neighbours**: a run of arcs between two
 straight edges takes the offset of those edges' sides (the thickness where the panel runs under
 or over a neighbour's edge, none where it stops on the outline, inward where it butts inside),
 a cone with a mitre; two that disagree, or none (a cylinder's cap, made at once as a disc), keep

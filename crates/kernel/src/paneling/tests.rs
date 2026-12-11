@@ -1034,9 +1034,19 @@ fn bench_curved_source() {
     let ms = |t: Instant| t.elapsed().as_secs_f64() * 1e3;
     let corner = |x: f64, y: f64, id: u32| Corner { p: glam::DVec2::new(x, y), bulge: 0.0, fillet: 80.0, id };
     let profile = vec![corner(0.0, 0.0, 1), corner(600.0, 0.0, 2), corner(600.0, 400.0, 3), corner(0.0, 400.0, 4)];
+    let l = |x: f64, y: f64, fillet: f64, id: u32| Corner { p: glam::DVec2::new(x, y), bulge: 0.0, fillet, id };
+    let l_profile = vec![
+        l(0.0, 0.0, 0.0, 1),
+        l(600.0, 0.0, 0.0, 2),
+        l(600.0, 200.0, 0.0, 3),
+        l(300.0, 200.0, 50.0, 4),
+        l(300.0, 400.0, 0.0, 5),
+        l(0.0, 400.0, 0.0, 6),
+    ];
     let sources = [
         ("box, 4 rounded corners", crate::Solid::new_prism(DVec3::ZERO, &profile, 300.0).expect("a prism")),
         ("cylinder Ø 600", crate::Solid::new_cylinder(DVec3::ZERO, 300.0, 300.0).expect("a cylinder")),
+        ("L, concave round", crate::Solid::new_prism(DVec3::ZERO, &l_profile, 300.0).expect("a prism")),
     ];
     for (name, solid) in sources {
         let t = Instant::now();
@@ -1060,5 +1070,59 @@ fn bench_curved_source() {
         eprintln!(
             "{name:<24} {facets:>4} facets  display {display_ms:>7.1} ms  mesh {mesh_ms:>7.1} ms  panels {panels_ms:>6.1} ms  solids {solids_ms:>6.1} ms ({faces} faces)"
         );
+    }
+}
+
+/// An L-shaped board whose inner corner is rounded (a concave arc of its caps), every planar
+/// face lined: each panel builds, the caps first or last, inward or outward, flat or mitred, and
+/// inward stays within the board. A side the round leaves tangent makes no reflex corner with
+/// the cap: by its first chord, a turn of a few degrees, it did, and its zone, along a plane
+/// nearly the side's, cut the side's panel to a sliver. With mitres, the round's chords tilt as
+/// its edge's offset does across the thickness: square, they met the neighbour far off, a cap
+/// running past the board.
+#[cfg(feature = "engine")]
+#[test]
+fn an_l_with_a_concave_round_makes_every_panel() {
+    use crate::profile::Corner;
+    let c = |x: f64, y: f64, fillet: f64, id: u32| Corner { p: glam::DVec2::new(x, y), bulge: 0.0, fillet, id };
+    let profile = vec![
+        c(0.0, 0.0, 0.0, 1),
+        c(600.0, 0.0, 0.0, 2),
+        c(600.0, 200.0, 0.0, 3),
+        c(300.0, 200.0, 50.0, 4),
+        c(300.0, 400.0, 0.0, 5),
+        c(0.0, 400.0, 0.0, 6),
+    ];
+    let source = crate::Solid::new_prism(DVec3::ZERO, &profile, 300.0).expect("a prism");
+    for caps in [-1, 1] {
+        for thickness in [-18.0, 18.0] {
+            for joint in [Joint::Flat, Joint::Mitre] {
+                let all = exact_in(&source, thickness, joint, caps_at(caps));
+                assert_eq!(all.len(), 8, "{caps} {thickness} {joint:?}");
+                for (n, q) in &all {
+                    let b = q.built().unwrap_or_else(|e| panic!("{caps} {thickness} {joint:?}: the panel along {n}: {e}"));
+                    assert!(b.solid.volume().unwrap() > 0.0);
+                    if thickness < 0.0 {
+                        let (lo, hi) = b.solid.transformed(&q.frame).unwrap().bounds().unwrap();
+                        let inside = lo.cmpge(DVec3::splat(-0.01)).all() && hi.cmple(DVec3::new(600.01, 400.01, 300.01)).all();
+                        assert!(inside, "{caps} {joint:?}: the panel along {n} runs past the board: {lo} {hi}");
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// A concave polygon (an L) as triangles: its area, none outside it — a fan from a corner ran
+/// across the L's notch (the hovered face's shade).
+#[test]
+fn a_concave_polygon_is_triangulated_within_it() {
+    let l = [(0.0, 0.0), (600.0, 0.0), (600.0, 200.0), (300.0, 200.0), (300.0, 400.0), (0.0, 400.0)].map(|(x, y)| DVec3::new(x, y, 300.0));
+    let tris = super::triangles(&l);
+    let area: f64 = tris.iter().map(|t| (t[1] - t[0]).cross(t[2] - t[0]).z / 2.0).sum();
+    assert!((area - 180_000.0).abs() < 1e-6, "{area}");
+    for t in &tris {
+        let c = (t[0] + t[1] + t[2]) / 3.0;
+        assert!(!(c.x > 300.0 && c.y > 200.0), "a triangle in the notch: {t:?}");
     }
 }

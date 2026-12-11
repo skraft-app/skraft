@@ -58,9 +58,13 @@ pub(super) struct Worker<'a> {
     pub thickness: f64,
     pub joints: &'a HashMap<Edge, Joint>,
     pub default_joint: Joint,
-    /// How far out of its face each chord of a circular edge pushes its square plane: past the
-    /// arc's offset edge, which bounds the panel instead (docs/decisions/0079-paneling-exact-curved-edges.md).
-    pub pushes: &'a HashMap<Edge, f64>,
+    /// The plane each chord of a circular edge bounds its face's panel by, in the stead of its
+    /// square one, its normal out of the face: the arc's cut bounds the panel exactly there
+    /// (docs/decisions/0079-paneling-exact-curved-edges.md).
+    pub planes: &'a HashMap<Edge, Plane>,
+    /// The centre of the circle each chord of a circular edge follows: a corner is reflex or not
+    /// by the arc's tangent there, not by its chord's turn.
+    pub centres: &'a HashMap<Edge, DVec3>,
 }
 
 impl Worker<'_> {
@@ -176,9 +180,10 @@ impl Worker<'_> {
         if !valid(normal) {
             return None;
         }
-        let normal = normal.normalize();
-        let push = self.pushes.get(&edge).copied().unwrap_or(0.0);
-        Some(Plane::new(self.mesh.points[edge.0] + normal * push, normal))
+        if let Some(p) = self.planes.get(&edge) {
+            return Some(*p);
+        }
+        Some(Plane::new(self.mesh.points[edge.0], normal.normalize()))
     }
 
     /// The plane a neighbour bounds the panel of `sfm` by.
@@ -348,10 +353,18 @@ impl Worker<'_> {
                 let vertex = ring[index];
                 let prev = (index + count - 1) % count;
                 let (Some(previous_edge), Some(next_edge)) = (edges[prev], edges[index]) else { continue };
-                // Reflex corner of the face outline?
-                let previous_direction = points[vertex] - points[ring[prev]];
-                let next_direction = points[ring[(index + 1) % count]] - points[vertex];
-                if previous_direction.cross(next_direction).dot(face.normal) >= 0.0 {
+                // Reflex corner of the face outline? Along an arc, by its tangent: a straight edge
+                // an arc leaves tangent makes no corner, whatever its first chord's turn.
+                let tangent = |edge: Edge, chord: DVec3| match self.centres.get(&edge) {
+                    Some(c) => {
+                        let t = face.normal.cross(points[vertex] - *c);
+                        if t.dot(chord) < 0.0 { -t } else { t }
+                    }
+                    None => chord,
+                };
+                let previous_direction = tangent(previous_edge, points[vertex] - points[ring[prev]]).normalize_or_zero();
+                let next_direction = tangent(next_edge, points[ring[(index + 1) % count]] - points[vertex]).normalize_or_zero();
+                if previous_direction.cross(next_direction).dot(face.normal) >= -1e-9 {
                     continue;
                 }
                 let (Some(q), Some(r)) = (self.mesh.across(previous_edge, sfm), self.mesh.across(next_edge, sfm)) else {
