@@ -37,7 +37,8 @@ The steps bar: the part; the faces.
     click (« Sélectionner toutes les arêtes en contact »).
 - **The panels shown are what it makes**: computed at each change, drawn as the parts will be,
   the source's faces hidden; a panel along an arc is asked of the kernel, as « Trancher »'s
-  slabs, and drawn once made.
+  slabs, and drawn once made, its face's dot carrying meanwhile a third of a ring turning
+  round it.
 
 **The measurements box** takes the thickness (« Épaisseur »), a length, a trailing `x` allowed
 (`18x`, OCL's offset typed); a negative one refused. **Enter**, or the ✓ of the steps bar, makes
