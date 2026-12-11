@@ -498,3 +498,81 @@ fn a_shared_panel_made_unique_keeps_its_generator() {
         assert!((w / v - 2.0).abs() < 1e-6, "{w} {v}");
     }
 }
+
+/// A part made shared by two equal panels, panelled again, then the two no longer equal (the top
+/// laid between them, one shortened): the second paneling copied for the one that changed, each
+/// side lined by panels of its own size (reported 2026-12-11: both by the last one's).
+#[test]
+fn a_shared_panel_panelled_again_splits_when_no_longer_equal() {
+    let mut h = History::new(Document::new());
+    let (o, module, p) = two_sides(&mut h, &[]);
+    let side = h.document().module(module).unwrap().occurrences()[0].clone();
+    let side_faces = faces(&h, side.component);
+    let edges = Paneling {
+        faces: vec![face(&side_faces, DVec3::Y), face(&side_faces, DVec3::NEG_Y)],
+        thickness: 10.0,
+        outward: false,
+        joint: Joint::Flat,
+        joints: Vec::new(),
+        reuse: false,
+        mirrored: true,
+    };
+    h.apply(Operation::Generate {
+        kept: Vec::new(),
+        removed: Vec::new(),
+        targets: vec![(EntityPath::new(vec![o], side.id), GeneratorKind::Paneling(edges))],
+        scope: Scope::All,
+    })
+    .unwrap();
+    assert_eq!(h.document().generators().len(), 2);
+    // Thicker, the sides still equal: the split tried undone, one second paneling, one module.
+    let g1 = h.document().generators()[0].id;
+    h.apply(Operation::SetGenerator { generator: g1, kind: GeneratorKind::Paneling(Paneling { thickness: 36.0, ..p.clone() }) }).unwrap();
+    let d = h.document();
+    assert_eq!(d.generators().len(), 2, "still one second paneling");
+    let held: std::collections::BTreeSet<Id> = d.module(module).unwrap().occurrences().iter().map(|x| x.component).collect();
+    assert_eq!(held.len(), 1, "one module for both sides: {held:?}");
+    // The top between the sides, after the left one: the right one shortened by it.
+    let g1 = h.document().generators()[0].clone();
+    let carcass_faces: Vec<(FaceTag, DVec3)> = {
+        let source = &g1.source;
+        let tags = source_face_tags(source);
+        let (mesh, records) = source.shape().panel_mesh().unwrap();
+        (0..mesh.faces.len())
+            .map(|f| {
+                let ring = &mesh.faces[f];
+                let n =
+                    (0..ring.len()).map(|i| mesh.points[ring[i]].cross(mesh.points[ring[(i + 1) % ring.len()]])).sum::<DVec3>().normalize();
+                (tags[records[f] as usize][0].clone(), n)
+            })
+            .collect()
+    };
+    let faces = vec![face(&carcass_faces, DVec3::NEG_X), face(&carcass_faces, DVec3::Z), face(&carcass_faces, DVec3::X)];
+    h.apply(Operation::SetGenerator { generator: g1.id, kind: GeneratorKind::Paneling(Paneling { faces, thickness: 36.0, ..p }) }).unwrap();
+    let d = h.document();
+    assert_eq!(d.generators().len(), 3, "the second paneling copied for the side that changed");
+    // Each side's edge panels, up to its top: the left's 300, the right's under the top, 264.
+    let holders: Vec<Occurrence> =
+        d.module(module).unwrap().occurrences().iter().filter(|x| d.module(x.component).is_ok()).cloned().collect();
+    assert_eq!(holders.len(), 2);
+    assert_ne!(holders[0].component, holders[1].component, "a module of its own for each side");
+    let heights: Vec<f64> = holders
+        .iter()
+        .map(|x| {
+            let t = d.transform_of(&[o, x.id]).unwrap();
+            d.module(x.component)
+                .unwrap()
+                .occurrences()
+                .iter()
+                .map(|y| {
+                    let (lo, hi) = placed_box(d.part(y.component).unwrap().shape(), &(t * y.transform));
+                    let _ = lo;
+                    hi.z
+                })
+                .fold(0.0, f64::max)
+        })
+        .collect();
+    let mut heights = heights;
+    heights.sort_by(f64::total_cmp);
+    assert!((heights[0] - 264.0).abs() < 1e-6 && (heights[1] - 300.0).abs() < 1e-6, "the sides' edges: {heights:?}");
+}

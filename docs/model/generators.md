@@ -108,7 +108,12 @@ each output's solid computed (`GeneratorKind::solid`) and given to its generated
 - **Each key's placement changed moves the occurrences standing for it** (`move_made`): by the
   old placement undone and the new one — for a key chained (its part consumed by another
   generator), the occurrences of the modules placing that generator's parts
-  (`modules_of_generator`): a panel panelled again moves its panels with it; a stretch
+  (`modules_of_generator`): a panel panelled again moves its panels with it. A key chained and
+  shared with an earlier one (equal panels, one part, panelled again) gets a copy of the
+  generator chained to it (`split_chained`: its parts and the modules standing for that key
+  copied), its source this key's panel: tried in both passes of the operation, which record the
+  same tasks, and undone once all is made when the second pass finds it equal after all
+  (`TriedSplit`, `undo_split`) — the copy's parts computed for nothing then; a stretch
   reaching a part made reaches its source in the
   source's axes (its own undone by its placement).
 - **Slice's slab** is a kernel task (`Task::Slab`, `crates/kernel/src/slab.rs`): what of the
