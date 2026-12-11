@@ -332,8 +332,9 @@ chevron, the active sheet and its presentation unfolding when another becomes ac
   read, and out of sight once the tree is long.
 - **A presentation**: a click makes its first sheet active (unless one of its sheets already
   is), frames that sheet and shows the presentation's settings in the entity info, the active
-  sheet's in full ink. Its **« + »** adds a sheet: blank, or from a template. Its menu:
-  « Enregistrer comme modèle », « Supprimer la présentation ».
+  sheet's in full ink, the others in the weak ink, and so are their sheets and what these hold.
+  Its **« + »** adds a sheet: blank, or from a template. Its menu: « Enregistrer comme modèle »,
+  « Supprimer la présentation ».
 - **A sheet**: a click makes it active and frames it, lit while nothing is picked on it. Its menu: « Supprimer la
   feuille ». Elements dragged onto it move there ([below](#moving-between-sheets)). **Dragged by its
   row, it changes place** (`MoveSheet`, one step undone at once): onto another sheet's row, before

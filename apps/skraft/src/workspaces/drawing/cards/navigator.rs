@@ -392,6 +392,9 @@ pub fn show(ui: &mut egui::Ui, editor: &Editor, st: &mut SheetState, title: &str
     }
     let mut clicked: Option<(ElementKey, Gesture)> = None;
     let mut lines: Vec<Option<Row<'_>>> = lines.drain(..).map(Some).collect();
+    // The sheets of the presentations not active: they and what they hold in the weak ink, as
+    // their presentation's row.
+    let asleep: FastSet<Id> = d.presentations.iter().filter(|p| active != Some(p.id)).flat_map(|p| p.sheets.iter().map(|s| s.id)).collect();
     area.show_rows(ui, height, n, |ui, range| {
         ui.set_min_width(ui.available_width());
         if let Some(k) = reveal {
@@ -411,8 +414,11 @@ pub fn show(ui: &mut egui::Ui, editor: &Editor, st: &mut SheetState, title: &str
             match row {
                 Row::Document => document_row(ui, height, st, title, actions),
                 Row::Presentation { p, fold } => presentation_row(ui, height, d, st, p, fold, active, salt, actions),
-                Row::Sheet { s, fold } => sheet_row(ui, height, d, st, s, fold, shown, salt, actions),
-                Row::Element(row) => element_row(ui, height, d, st, row, salt, (actions, &mut clicked)),
+                Row::Sheet { s, fold } => sheet_row(ui, height, d, st, (s, asleep.contains(&s.id)), fold, shown, salt, actions),
+                Row::Element(row) => {
+                    let dim = asleep.contains(&row.sheet);
+                    element_row(ui, height, d, st, (row, dim), salt, (actions, &mut clicked))
+                }
             }
             if on_path {
                 widgets::path_rail(ui, egui::Rangef::new(top, top + height));
@@ -586,15 +592,23 @@ fn sheet_row(
     height: f32,
     d: &Drawing,
     st: &mut SheetState,
-    s: &Sheet,
+    (s, dim): (&Sheet, bool),
     fold: Option<Fold>,
     shown: Option<Id>,
     salt: egui::Id,
     actions: &mut Vec<Action>,
 ) {
-    // Lit while it is what the entity info shows: nothing picked on it.
+    // Lit while it is what the entity info shows: nothing picked on it; `dim`, in a presentation
+    // not active: in the weak ink.
     let selected = shown == Some(s.id) && st.info == InfoOn::Sheet && st.selected.is_empty() && st.open.is_empty();
-    let tint = if selected { ui.visuals().selection.stroke.color } else { ui.visuals().text_color() };
+    let v = ui.visuals();
+    let tint = if selected {
+        v.selection.stroke.color
+    } else if dim {
+        v.weak_text_color()
+    } else {
+        v.text_color()
+    };
     let rename = ui.make_persistent_id(("drawing_navigator_rename", "sheet", s.id.0));
     let l = Line { depth: 1, fold, icon: icons::SHEET, name: &s.name, tint, selected, rename: Some(rename), alone: false };
     let (response, renamed, ()) = line(ui, height, l, (salt, &mut st.tree_open), |_, _| ());
@@ -687,7 +701,7 @@ fn element_row(
     height: f32,
     d: &Drawing,
     st: &mut SheetState,
-    row: ElementRow<'_>,
+    (row, dim): (ElementRow<'_>, bool),
     salt: egui::Id,
     (actions, clicked): (&mut Vec<Action>, &mut Option<(ElementKey, Gesture)>),
 ) {
@@ -698,12 +712,13 @@ fn element_row(
     let selected = editable && st.selected.contains(&el.id);
     let v = ui.visuals();
     let (on, weak) = (v.selection.stroke.color, v.weak_text_color());
-    // Entered: on the active path, its rail beside it, its name in full ink.
+    // Entered: on the active path, its rail beside it, its name in full ink; `dim`, on a sheet of a
+    // presentation not active: in the weak ink, as its sheet.
     let tint = if selected {
         on
     } else if el.hidden || row.hidden_above {
         widgets::hidden_color(v, false)
-    } else if editable || entered {
+    } else if (editable || entered) && !dim {
         v.text_color()
     } else {
         weak
