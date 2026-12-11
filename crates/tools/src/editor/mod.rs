@@ -522,15 +522,14 @@ impl Editor {
         self.tool.profile_body(&self.cx())
     }
 
-    /// Leaves the body open (its profile edited) for the part or composition holding it, the body
-    /// selected: was one open?
+    /// Leaves the body open (its profile edited) for the part or composition holding it, nothing
+    /// selected, as any level left: was one open?
     fn leave_body(&mut self) -> bool {
         if self.tool.kind() != ToolKind::Profile {
             return false;
         }
-        let body = self.profile_body();
         self.set_tool(ToolKind::Select);
-        self.set_selection(body.into_iter().collect());
+        self.clear_selection();
         self.listed_hover = None;
         true
     }

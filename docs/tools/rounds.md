@@ -99,8 +99,8 @@ kernel gives the part its new shape (`Editor::held`, as a stretch's).
   background when the node is opened, its edges picked once it comes (`Editor::update_node_raw`).
   Enter applies `SetBlend` with the picks, the node's edges named again — with the node's own
   size (shown in the bar and the measurements box, following the entity info's; typed
-  there, it changes the node's, not the tool's saved one) — then closes the node, selected,
-  the selection tool back. ✓ shows only once its edges or its size changed; Esc takes its edges
+  there, it changes the node's, not the tool's saved one) — then closes the node, nothing
+  selected, the selection tool back. ✓ shows only once its edges or its size changed; Esc takes its edges
   back as they are. **A click on nothing off the grey box** validates as Enter does, then leaves
   the node, Select on — unchanged or refused (said), it leaves all the same
   (`Command::LeaveNode`, as Select's click off: [Opening a part](../model/opening-a-part.md)). **Its last edge let go**, Enter undoes the node (`Operation::DissolveNode`):

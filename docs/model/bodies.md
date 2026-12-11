@@ -504,8 +504,8 @@ Decision record: [Body definitions may be groups: a CSG tree without history](..
   the part's own first; `in_composition`, `part_path`), the editor's `open_composition`
   (`Editor::open_composition`), `open_part_path` carrying it. A double-click on a composition body opens it
   (`Cx::composition_body_at`) — on a node, its menu instead: its tool, or the node opened
-  ([Editing a node](../tools/rounds.md#editing-a-node)); Échap, or a click off its box, goes back to its parent, the composition
-  selected; a composition no longer there (undone, ungrouped) closes. The entity info shows the body
+  ([Editing a node](../tools/rounds.md#editing-a-node)); Échap (nothing selected), or a click off its box, goes back to its parent,
+  nothing selected; a composition no longer there (undone, ungrouped) closes. The entity info shows the body
   selected in the composition, as in the part.
 - **Every operation on bodies takes it**: `Document::apply_in_group` puts the composition's
   definition in the part's place as a part of its own (`Part::composition_as_part`: its children
@@ -790,7 +790,7 @@ module, Esc (or a click off the level's grey box) one up:
 - **a body with a profile opens**: its profile edited (`Command::EditProfile`, the Profile
   tool on it). It is a level: the grey box is the body's (`Editor::context_bounds` →
   `body_bounds`), Esc at the tool's first step, `Editor::exit` or a click off the box leave it
-  for its part (or composition), the body selected (`Editor::leave_body`); another tool chosen
+  for its part (or composition), nothing selected (`Editor::leave_body`); another tool chosen
   leaves it too. The part's other bodies are faded, as what lies outside any context
   (`ViewPlacement::faded`), their bottom caps not drawn. A body without a profile does not
   open. No shortcut for a part of one body: two double-clicks reach its profile, as for any

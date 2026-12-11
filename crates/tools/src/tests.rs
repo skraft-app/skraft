@@ -1072,10 +1072,10 @@ fn modules_enter_fade_exit() {
     click(&mut e, DVec3::new(80.0, 225.0, 0.0));
     assert_eq!(e.context(), &[g]);
     assert!(e.selection().is_empty());
-    // A click off its box leaves, the module selected; a double-click there does nothing more.
+    // A click off its box leaves, nothing selected; a double-click there does nothing more.
     click(&mut e, DVec3::new(-800.0, -800.0, 0.0));
     assert!(e.context().is_empty());
-    assert_eq!(e.selection(), &[g]);
+    assert!(e.selection().is_empty());
     e.input(ToolInput::DoubleClick { px: px(&e, DVec3::new(-800.0, -800.0, 0.0)), mods: Modifiers::default() });
     assert!(e.context().is_empty());
     // Nested, a click off the inner box leaves one level only, even inside the outer one.
@@ -1085,11 +1085,11 @@ fn modules_enter_fade_exit() {
     e.enter(outer);
     e.enter(g);
     click(&mut e, DVec3::new(200.0, 50.0, 0.0));
-    assert_eq!((e.context(), e.selection()), (&[outer][..], &[g][..]));
+    assert_eq!((e.context(), e.selection()), (&[outer][..], &[][..]));
     click(&mut e, DVec3::new(200.0, 50.0, 0.0));
     assert_eq!((e.context(), e.selection()), (&[outer][..], &[][..]));
     click(&mut e, DVec3::new(-800.0, -800.0, 0.0));
-    assert_eq!((e.context(), e.selection()), (&[][..], &[outer][..]));
+    assert_eq!((e.context(), e.selection()), (&[][..], &[][..]));
     e.undo();
     // Undo back past the module: the context and selection stay valid.
     e.enter(g);
@@ -2053,9 +2053,9 @@ fn a_part_opens_with_its_axes_the_rest_faded() {
     let top = boxes_in(&v, ThemeColor::ContextBox).iter().flat_map(|b| b.corners().map(|c| c.z)).fold(f64::MIN, f64::max);
     assert!(top > 50.0 && top < 80.0, "{top}");
     assert!(related[0].transform.abs_diff_eq(e.document().resolve(&EntityPath::root(a)).unwrap().transform, 1e-9));
-    // A click on something else, off its box, closes it, the occurrence left selected.
+    // A click on something else, off its box, closes it, nothing selected.
     click(&mut e, DVec3::new(-650.0, 50.0, 50.0));
-    assert_eq!((e.open_part(), e.selection()), (None, &[b][..]));
+    assert_eq!((e.open_part(), e.selection()), (None, &[][..]));
     let _ = c;
     // A click on it keeps it open, so does a double-click.
     e.enter(b);
@@ -2080,10 +2080,10 @@ fn a_part_opens_with_its_axes_the_rest_faded() {
     // Every occurrence shows it (scope "all"): `a` is the same part.
     assert_eq!(e.document().resolve_part(&EntityPath::root(a)).unwrap().1.machinings().len(), 1);
 
-    // Esc closes it, the occurrence left selected; so does a click in the void.
+    // Esc closes it, nothing selected; so does a click in the void.
     e.enter(b);
     e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
-    assert_eq!((e.open_part(), e.selection()), (None, &[b][..]));
+    assert_eq!((e.open_part(), e.selection()), (None, &[][..]));
     e.enter(b);
     click(&mut e, DVec3::new(-800.0, -800.0, 0.0));
     assert_eq!(e.open_part(), None);
@@ -5684,13 +5684,13 @@ fn positive_bodies_are_drawn_picked_erased_and_their_profile_edited_in_the_open_
     assert_eq!(faded(&e), (2, 0));
     assert_eq!(e.tool_kind(), ToolKind::Select);
     assert_eq!(e.open_part(), Some(board));
-    assert_eq!(e.selection(), &[block]);
+    assert!(e.selection().is_empty());
     // A click off the body's box leaves it too, a click inside does not.
     e.input(ToolInput::DoubleClick { px: px(&e, DVec3::new(340.0, 100.0, 48.0)), mods: Modifiers::default() });
     assert_eq!(e.profile_body(), Some(block));
     click(&mut e, DVec3::new(100.0, 250.0, 18.0));
     assert_eq!((e.tool_kind(), e.open_part()), (ToolKind::Select, Some(board)));
-    assert_eq!(e.selection(), &[block]);
+    assert!(e.selection().is_empty());
     // Another tool chosen leaves it as well.
     e.input(ToolInput::DoubleClick { px: px(&e, DVec3::new(340.0, 100.0, 48.0)), mods: Modifiers::default() });
     e.set_tool(ToolKind::Move);
@@ -6669,10 +6669,11 @@ fn a_composition_opens_like_a_part_and_closes_onto_its_parent() {
     let (_, g, _) = e.document().resolve_container(&path).unwrap();
     assert_eq!(g.bodies.len(), 1);
     assert_eq!(e.document().resolve_part(&target).unwrap().1.bodies.len(), 2);
-    // Out of it: in the part, the composition selected; then out of the part.
+    // Out of it: in the part, nothing selected; then out of the part.
     e.exit();
     assert!(e.open_composition().is_empty() && e.open_part() == Some(board));
-    assert_eq!(e.selection(), [group]);
+    assert!(e.selection().is_empty());
+    let _ = group;
     e.exit();
     assert_eq!(e.open_part(), None);
     // Undone back to before the composition: the composition open is closed.
@@ -8019,10 +8020,10 @@ fn round_tool_picks_a_node_s_edges_again_in_it() {
     assert!(e.tool_awaits_validation());
     key(&mut e, Key::Enter);
     e.poll();
-    // Validated: the node closed and selected, the selection tool back, nothing waiting.
+    // Validated: the node closed, nothing selected, the selection tool back, nothing waiting.
     assert!(e.open_composition().is_empty());
     assert_eq!(e.tool_kind(), ToolKind::Select);
-    assert_eq!(e.selection(), &[node]);
+    assert!(e.selection().is_empty());
     assert!(!e.tool_awaits_validation());
     // The two rounds meet at the corner: a little less than both.
     let both = sharp - off * 300.0;
