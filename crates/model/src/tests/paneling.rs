@@ -458,3 +458,43 @@ fn a_panel_panelled_again_makes_panels_that_follow() {
     let high = boxes.iter().map(|b| b.1.z).fold(f64::MIN, f64::max);
     assert!(low.abs() < 1e-6 && (high - 400.0).abs() < 1e-6, "the side's panels off it: {boxes:?}");
 }
+
+/// The carcass's two sides, equal, one part placed mirrored: its occurrence, the module's, the
+/// generator.
+fn two_sides(h: &mut History, extra: &[DVec3]) -> (Id, Id, Paneling) {
+    let o = carcass(h);
+    let part = h.document().resolve(&EntityPath::root(o)).unwrap().component;
+    let all = faces(h, part);
+    let faces = [DVec3::NEG_X, DVec3::X].iter().chain(extra).map(|n| face(&all, *n)).collect();
+    let p = Paneling { faces, thickness: THICKNESS, outward: false, joint: Joint::Flat, joints: Vec::new(), reuse: true, mirrored: true };
+    panel(h, o, p.clone()).unwrap();
+    let module = h.document().resolve(&EntityPath::root(o)).unwrap().component;
+    (o, module, p)
+}
+
+/// « Rendre unique » on one of two equal panels sharing a part: separated, not detached — the
+/// copy made for its key by the generator, which still remakes both (docs/model/generators.md).
+#[test]
+fn a_shared_panel_made_unique_keeps_its_generator() {
+    let mut h = History::new(Document::new());
+    let (_, module, p) = two_sides(&mut h, &[]);
+    let occurrences = h.document().module(module).unwrap().occurrences().to_vec();
+    assert_eq!(occurrences[0].component, occurrences[1].component, "one part, shared");
+    h.apply(Operation::MakeUnique { context: module, occurrence: occurrences[1].id }).unwrap();
+    let d = h.document();
+    let copy = d.module(module).unwrap().occurrence(occurrences[1].id).unwrap().clone();
+    assert_ne!(copy.component, occurrences[0].component);
+    assert_eq!(copy.key, None);
+    let g = d.generators()[0].clone();
+    assert_eq!(g.outputs.iter().map(|o| o.part).collect::<Vec<_>>(), [occurrences[0].component, copy.component]);
+    let made = |d: &Document, part: Id| d.part(part).unwrap().defs.iter().any(|x| x.is_generated());
+    assert!(made(d, copy.component), "still made");
+    // Thicker: both follow.
+    let v = d.part(copy.component).unwrap().shape().volume().unwrap();
+    h.apply(Operation::SetGenerator { generator: g.id, kind: GeneratorKind::Paneling(Paneling { thickness: 36.0, ..p }) }).unwrap();
+    let d = h.document();
+    for part in [occurrences[0].component, copy.component] {
+        let w = d.part(part).unwrap().shape().volume().unwrap();
+        assert!((w / v - 2.0).abs() < 1e-6, "{w} {v}");
+    }
+}

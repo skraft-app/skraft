@@ -628,6 +628,34 @@ impl Document {
             .collect()
     }
 
+    /// « Rendre unique » on the occurrence `occurrence` of `context`, which placed the part made
+    /// `part` and places its copy `copy` now: the copy takes the key that occurrence stands for,
+    /// still made by the generator, when the part is shared by several keys and no other
+    /// occurrence stands for it — the part made separated, as a panel no longer equal is; else
+    /// (a key is one part) the copy is detached (docs/model/generators.md#the-parts-made).
+    pub(crate) fn made_unique(&mut self, context: Id, occurrence: Id, part: Id, copy: Id) -> Result<()> {
+        let Some((g, first)) = self.generator_of(part).map(|(g, f)| (g.clone(), f)) else { return Ok(()) };
+        let Some(key) = self.module(context)?.occurrence(occurrence).map(|o| o.key.clone().unwrap_or(first.key.clone())) else {
+            return Ok(());
+        };
+        let stands = |o: &Occurrence| o.component == part && o.key.as_ref().unwrap_or(&first.key) == &key;
+        let others = self.components.values().filter_map(|c| c.as_module()).flat_map(|m| m.occurrences()).any(stands);
+        let shared = g.outputs.iter().filter(|o| o.part == part).count() > 1;
+        if shared && !others {
+            if let Some(o) = self.generator_mut(g.id)?.outputs.iter_mut().find(|o| o.part == part && o.key == key) {
+                o.part = copy;
+            }
+        } else {
+            for d in self.part_mut(copy)?.defs.iter_mut().filter(|d| d.is_generated()) {
+                d.source = BodySource::Local;
+            }
+        }
+        if let Some(o) = self.module_mut(context)?.occurrence_mut(occurrence) {
+            o.key = None;
+        }
+        Ok(())
+    }
+
     /// The occurrences of `part` standing for `key` (theirs, or none said when it is the part's
     /// `first`) moved by the change of its placement `from` to `to`.
     fn move_made(&mut self, part: Id, key: &OutputKey, first: bool, from: &DAffine3, to: &DAffine3) {
