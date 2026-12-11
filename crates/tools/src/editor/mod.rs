@@ -870,6 +870,19 @@ impl Editor {
         self.pending.is_some() || !self.queue.is_empty()
     }
 
+    /// Is a preview being computed by the kernel — a round, a chamfer or a taper, slabs, panels,
+    /// a taper's steepest angle, a node's children — or an Enter waiting for one (applied once it
+    /// comes)? What is asked of the tool is not done yet.
+    pub fn previewing(&self) -> bool {
+        self.blend_job.is_some()
+            || self.slab_job.is_some()
+            || self.panel_job.is_some()
+            || self.steepest_job.is_some()
+            || self.steepest_failed.is_some()
+            || self.node_raw_job.is_some()
+            || self.enter_waits.is_some()
+    }
+
     /// The measurements box's label and the value it shows while nothing is typed, when the
     /// tool takes one.
     pub fn vcb(&self) -> Option<(String, String)> {

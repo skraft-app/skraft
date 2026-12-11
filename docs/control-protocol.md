@@ -89,7 +89,10 @@ screenshot's scale.
 
 Every editor method first takes in what the kernel finished (`Editor::poll`: a headless session
 has no frames), and *idle* waits for the meshes too (`Editor::meshing`): a pick or an inference
-after a change needs them. On a sheet, it waits for its views' lines and pictures as well.
+after a change needs them. It waits for the previews the kernel computes as well
+(`Editor::previewing`): a round, a chamfer or a taper given a size then Enter applies only once
+its preview has come — otherwise the next tool chosen applies it then, while its own inputs
+find the editor busy. On a sheet, it waits for its views' lines and pictures as well.
 Between inputs that depend on a change (a face of the box just drawn), `app.wait` with `idle` —
 the kernel computes in the background in the window.
 
