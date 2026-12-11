@@ -688,8 +688,8 @@ impl DisplayScene {
         (!snaps.edges.is_empty()).then_some((raw, snaps))
     }
 
-    /// The open body node's children's result and its mesh, once it is meshed: what a draft
-    /// node's faces are picked on (docs/tools/draft.md), in the node's axes.
+    /// The open body node's children's result and its mesh, once it is meshed: what a taper
+    /// node's faces are picked on (docs/tools/taper.md), in the node's axes.
     pub fn node_raw_mesh(&self) -> Option<(&skraft_model::RawCache, &PartMesh)> {
         let raw = self.node_raw.as_deref()?;
         let part = self.definitions.get(&NODE_RAW_KEY)?.parts.first()?;

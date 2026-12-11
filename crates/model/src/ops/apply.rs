@@ -956,11 +956,11 @@ impl Document {
             Operation::SetBlend { target, body, blend, size, picks, scope } => {
                 self.set_blend(target, *body, *blend, *size, picks, *scope, solver)
             }
-            Operation::Draft { target, bodies, angle, pull, picks, scope } => {
-                self.draft(target, bodies, *angle, *pull, picks, *scope, solver)
+            Operation::Taper { target, bodies, angle, pull, picks, scope } => {
+                self.taper(target, bodies, *angle, *pull, picks, *scope, solver)
             }
-            Operation::SetDraft { target, body, angle, pull, picks, scope } => {
-                self.set_draft(target, *body, *angle, *pull, picks, *scope, solver)
+            Operation::SetTaper { target, body, angle, pull, picks, scope } => {
+                self.set_taper(target, *body, *angle, *pull, picks, *scope, solver)
             }
             Operation::SetSource { component, source } => {
                 if *component == self.root {

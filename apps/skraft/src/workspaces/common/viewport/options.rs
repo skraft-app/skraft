@@ -211,7 +211,7 @@ pub fn tool_options(ui: &mut egui::Ui, editor: &Editor, actions: &mut Vec<Action
         // follow comes first: « Arrondir »'s profile), its toggles together after them.
         let listed = editor.tool_lists_choices();
         let units = &editor.document().settings().units;
-        // The value refused (a draft too steep, a round too large): its field red, why its tip.
+        // The value refused (a taper too steep, a round too large): its field red, why its tip.
         let refused = editor.tool_value_refused();
         for o in &options {
             // The « × » puts back what the option starts with (else 0).

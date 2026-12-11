@@ -55,7 +55,7 @@ icon!(TRIM, "trim");
 icon!(PANELING, "paneling");
 icon!(ROUND, "round");
 icon!(CHAMFER, "chamfer");
-icon!(DRAFT, "draft");
+icon!(TAPER, "taper");
 icon!(COPY_LINE, "copy_line");
 icon!(COPY_GRID, "copy_grid");
 icon!(DISTRIBUTE, "distribute");
@@ -165,7 +165,7 @@ pub fn command(id: &str) -> Option<ImageSource<'static>> {
         "tool.paneling" => PANELING,
         "tool.round" => ROUND,
         "tool.chamfer" => CHAMFER,
-        "tool.draft" => DRAFT,
+        "tool.taper" => TAPER,
         "tool.copy_line" => COPY_LINE,
         "tool.copy_grid" => COPY_GRID,
         "tool.distribute" => DISTRIBUTE,

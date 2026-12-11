@@ -1,7 +1,10 @@
 # A draft is an action tool making a body node
 
+> Renamed since: the tool is « Effiler » (Taper), its node « Effilement », `NodeOp::Taper`
+> ([Tapers](../tools/taper.md)); the decision below stands, under its former name.
+
 - Status: accepted (2026-12-08; built)
-- Design: [Drafts](../tools/draft.md)
+- Design: [Tapers](../tools/taper.md)
 - Extends [0042](0042-body-nodes-operators.md) (a second kind of node after the blend)
 
 ## Context

@@ -1,8 +1,8 @@
 <!-- src: 0d1cfee95d21 -->
-# Draft
+# Taper
 
 <!-- src: 45d67801a9c2 -->
-“Draft” leans faces of a part by a small angle, keeping the outline of a fixed face: the sides
+“Taper” leans faces of a part by a small angle, keeping the outline of a fixed face: the sides
 of a mould, of a part to take out of a mould, of a tabletop that gets thinner towards the bottom.
 
 <!-- src: 8a8b2ab63116 -->
@@ -12,11 +12,11 @@ Where: the “Build” tab, the ▾ menu of the “Reshape” group. No shortcut
 ## Step by step
 
 <!-- src: 2083205897d8 -->
-1. Click the name of the “Reshape” group to open its menu, then choose “Draft”. Its pin adds it
+1. Click the name of the “Reshape” group to open its menu, then choose “Taper”. Its pin adds it
    to the group's buttons.
 
 <!-- src: 03eeba340074 -->
-   ![“Draft” in the menu of the ribbon's “Reshape” group](../images/en/draft-01-tool.png)
+   ![“Taper” in the menu of the ribbon's “Reshape” group](../images/en/taper-01-tool.png)
 
 <!-- src: ba8660e47d11 -->
 2. Click the fixed face: a flat face, which keeps its outline. The slope starts from it, and an
@@ -26,14 +26,14 @@ Where: the “Build” tab, the ▾ menu of the “Reshape” group. No shortcut
    the faces bordering the fixed face.
 
 <!-- src: 66f0dc435ef9 -->
-   ![The block's top, the fixed face, and its four sides to lean](../images/en/draft-02-faces.png)
+   ![The block's top, the fixed face, and its four sides to lean](../images/en/taper-02-faces.png)
 
 <!-- src: 4ee1d70b1410 -->
 4. Type the angle: `3`, then Enter. The result shows before it is applied.
-5. Enter applies the draft.
+5. Enter applies the taper.
 
 <!-- src: 60c1b027d7ef -->
-   ![The block with its sides drafted by 3°](../images/en/draft-03-drafted.png)
+   ![The block with its sides tapered by 3°](../images/en/taper-03-tapered.png)
 
 <!-- src: f9385c965c60 -->
 All the faces chosen must be of one body. While choosing, the fixed face is magenta, outlined
@@ -41,10 +41,10 @@ with a thick line, as is the arrow starting from it; the faces to lean are blue,
 thin line. A click on the fixed face lets it go, with its faces: you then choose another.
 
 <!-- src: 3fa6398d8b6d -->
-The draft stays editable: you find it again by opening the part, where its angle can be changed
+The taper stays editable: you find it again by opening the part, where its angle can be changed
 in the entity info, and “Edit” takes the choice of the faces up again. A double click on it also
-offers “Edit the draft”, or “Edit the body” to reach what it leans. While editing, a click in
-the empty space outside the dotted frame confirms and closes the draft.
+offers “Edit the taper”, or “Edit the body” to reach what it leans. While editing, a click in
+the empty space outside the dotted frame confirms and closes the taper.
 
 <!-- src: 8638e33fd08a -->
 ## Typing dimensions
@@ -61,10 +61,10 @@ the empty space outside the dotted frame confirms and closes the draft.
 They show in the tool's card, under the ribbon, and are kept from one time to the next.
 
 <!-- src: a8284a1d8bd2 -->
-![“Draft”'s options, numbered as below](../images/en/draft-04-options.png)
+![“Taper”'s options, numbered as below](../images/en/taper-04-options.png)
 
 <!-- src: b49691e41669 -->
-1. **“Angle”**: the draft's angle, in degrees. Its `×` puts back 3°.
+1. **“Angle”**: the taper's angle, in degrees. Its `×` puts back 3°.
 
 <!-- src: 033ee144f2c9 -->
 ## The keys
@@ -77,7 +77,7 @@ They show in the tool's card, under the ribbon, and are kept from one time to th
 | Choosing the faces | click | Add a face, or remove a face already chosen |
 | Choosing the faces | double click | Take all the faces bordering the fixed face |
 | Choosing the faces | click on the fixed face | Let it go, with its faces, to choose another |
-| Choosing the faces | Enter | Apply the draft |
+| Choosing the faces | Enter | Apply the taper |
 | Choosing the faces | Escape | Remove the faces chosen, then the fixed face |
 
 <!-- src: af1b7967e28a -->

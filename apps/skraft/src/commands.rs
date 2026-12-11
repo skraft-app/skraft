@@ -209,7 +209,7 @@ pub const COMMANDS: &[Command] = &[
     c("tool.paneling", || t!("tool.paneling.name"), M::Solids, None),
     c("tool.round", || t!("tool.round.name"), M::Solids, None),
     c("tool.chamfer", || t!("tool.chamfer.name"), M::Solids, None),
-    c("tool.draft", || t!("tool.draft.name"), M::Solids, None),
+    c("tool.taper", || t!("tool.taper.name"), M::Solids, None),
     c("debug.crash_kernel", || t!("menu.debug.crash_kernel"), M::Debug, None),
     // Every widget of the kit in its states (docs/ui/interface.md#the-kits-gallery).
     c("debug.kit_gallery", || t!("menu.debug.kit_gallery"), M::Debug, None),

@@ -150,7 +150,7 @@ page is in a part and every heading's French is its keys'.
 - [Panneauter](fr/paneling.md) · [Paneling](en/paneling.md)
 - [Arrondir](fr/round.md) · [Round](en/round.md)
 - [Chanfreiner](fr/chamfer.md) · [Chamfer](en/chamfer.md)
-- [Dépouiller](fr/draft.md) · [Draft](en/draft.md)
+- [Effiler](fr/taper.md) · [Taper](en/taper.md)
 - [Unir](fr/union.md) · [Unite](en/union.md)
 - [Soustraire](fr/difference.md) · [Subtract](en/difference.md)
 - [Intersecter](fr/intersection.md) · [Intersect](en/intersection.md)

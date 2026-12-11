@@ -300,16 +300,16 @@ pub fn blend_refusal(r: &kernel::names::NodeRefusal) -> String {
         }
         R::TooLarge { size: None } => t!("error.model.blend_no_room"),
         R::Kernel(e) => t!("error.model.blend_failed", error = e),
-        R::LostFaces(names) => skraft_i18n::tp!("error.model.draft_lost", names.len()),
-        R::NoFace => t!("error.model.draft_no_face"),
-        R::NotFlat => t!("error.model.draft_not_flat"),
-        R::Inclined => t!("error.model.draft_inclined"),
+        R::LostFaces(names) => skraft_i18n::tp!("error.model.taper_lost", names.len()),
+        R::NoFace => t!("error.model.taper_no_face"),
+        R::NotFlat => t!("error.model.taper_not_flat"),
+        R::Inclined => t!("error.model.taper_inclined"),
         R::TooSteep { angle: Some(angle) } => {
             let angle = format!("{angle:.1}");
             let angle = angle.trim_end_matches('0').trim_end_matches('.');
-            t!("error.model.draft_too_steep", angle = skraft_i18n::number(angle))
+            t!("error.model.taper_too_steep", angle = skraft_i18n::number(angle))
         }
-        R::TooSteep { angle: None } => t!("error.model.draft_closes"),
+        R::TooSteep { angle: None } => t!("error.model.taper_closes"),
     }
 }
 

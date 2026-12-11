@@ -586,8 +586,8 @@ fn part(e: &Editor, pp: &PlacedPart, p: &GeometryParams, volumes: &mut HashMap<u
                             skraft_model::kernel::names::NodeOp::Blend(o) => {
                                 json!({ "blend": o.kind, "size": o.size, "edges": o.edges.len() })
                             }
-                            skraft_model::kernel::names::NodeOp::Draft(o) => {
-                                json!({ "draft": o.angle, "fixed": o.fixed.is_some(), "faces": o.faces.len() })
+                            skraft_model::kernel::names::NodeOp::Taper(o) => {
+                                json!({ "taper": o.angle, "fixed": o.fixed.is_some(), "faces": o.faces.len() })
                             }
                         };
                         node["refused"] = json!(part.refusal_of(b.id));

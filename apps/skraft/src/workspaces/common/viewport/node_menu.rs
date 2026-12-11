@@ -1,5 +1,5 @@
 //! A body node's menu (docs/model/bodies.md#nodes): after Select's double-click on a round, a
-//! chamfer or a draft, its two rows — its tool on it, the node opened — a [`drop_up`] whose
+//! chamfer or a taper, its two rows — its tool on it, the node opened — a [`drop_up`] whose
 //! bottom left corner is on the cursor. The editor keeps it ([`skraft_tools::NodeMenu`]); a
 //! press elsewhere than on it closes it.
 
@@ -23,7 +23,7 @@ pub fn show(ctx: &egui::Context, view: Rect, at: egui::Pos2, menu: &NodeMenu, ac
         if edit.show(ui) {
             actions.push(Action::NodeMenu(Some(true)));
         }
-        // The node's name as the navigator writes it (« Gauche <Dépouille#1> »).
+        // The node's name as the navigator writes it (« Gauche <Effilement#1> »).
         let size = egui::TextStyle::Body.resolve(ui.style()).size;
         let ink = ui.visuals().text_color();
         let weak = ink.lerp_to_gamma(ui.visuals().window_fill, weak_share(ui.visuals()));

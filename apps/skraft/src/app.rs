@@ -265,7 +265,7 @@ pub(crate) fn tool_of(id: &str) -> Option<ToolKind> {
         "tool.paneling" => ToolKind::Paneling,
         "tool.round" => ToolKind::Round,
         "tool.chamfer" => ToolKind::Chamfer,
-        "tool.draft" => ToolKind::Draft,
+        "tool.taper" => ToolKind::Taper,
         "tool.copy_line" => ToolKind::CopyLine,
         "tool.copy_grid" => ToolKind::CopyGrid,
         "tool.distribute" => ToolKind::Distribute,

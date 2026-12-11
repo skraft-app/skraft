@@ -109,7 +109,7 @@ impl Tool for SelectTool {
                 // On a linked body: its source, where it is changed (docs/model/bodies.md#links).
                 None if let Some(source) = cx.linked_source_at(*px) => vec![Command::SelectPath(source)],
                 // On a composition: opened (docs/model/bodies.md#compositions).
-                // On a node (a round, a chamfer, a draft): its menu, its tool or its children.
+                // On a node (a round, a chamfer, a taper): its menu, its tool or its children.
                 None if let Some(group) = cx.composition_body_at(*px) => match cx.is_node(group) {
                     true => vec![Command::NodeMenu(group, *px)],
                     false => vec![Command::Enter(group)],

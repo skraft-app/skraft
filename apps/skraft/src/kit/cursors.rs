@@ -65,7 +65,7 @@ fn source(cursor: Cursor) -> (Drawing, &'static str, [u32; 2]) {
         Cursor::Profile => badge!("profile", "profile"),
         Cursor::Round => badge!("round", "round"),
         Cursor::Chamfer => badge!("chamfer", "chamfer"),
-        Cursor::Draft => badge!("draft", "draft"),
+        Cursor::Taper => badge!("taper", "taper"),
         Cursor::Reorient => badge!("reorient", "reorient"),
         Cursor::Imprint => badge!("imprint", "imprint"),
         Cursor::Slice => badge!("slice", "slice"),

@@ -236,7 +236,7 @@ Link     { id, source: path, receiver: path, body, seat: T }
 A part a generator made holds a **generated body** (`BodySource::Generated`): what its
 generator computes from its source for that part, a slab of a top sliced. It follows, drawn
 dashed as a linked body, never moved, stretched, deleted nor its sign changed; rounds,
-chamfers and drafts take it, on the faces its generator names; « Détacher » makes it a plain
+chamfers and tapers take it, on the faces its generator names; « Détacher » makes it a plain
 body. Its row in the navigator is its generator, unfolded to the source's tree
 ([Generators](generators.md)).
 
@@ -542,20 +542,20 @@ its children's result, `(∪ positives) − (∪ negatives)`, then rounded or ch
 ([Rounds and chamfers](../tools/rounds.md)). It is a body as any composition is — a sign (a
 machining rounded: a negative node of positive children), a definition its copies share, its
 solid a cache, opened and edited as a composition, named « Arrondi#n » / « Chanfrein#n » /
-« Dépouille#n » —; the tree is its history: what is under it, its past; what is above, its
-future. A draft is one too ([Drafts](../tools/draft.md)).
+« Effilement#n » —; the tree is its history: what is under it, its past; what is above, its
+future. A taper is one too ([Tapers](../tools/taper.md)).
 
 ```
 BodyComposition { children, failed, op: Option<NodeOp>, refused: Option<NodeRefusal> }
-NodeOp    = Blend(BlendOp) | Draft(DraftOp)         (a shell to come)
+NodeOp    = Blend(BlendOp) | Taper(TaperOp)         (a shell to come)
 BlendOp   { kind: Round | Chamfer, size, edges: Vec<NodeEdges { name, near }> }
-DraftOp   { angle (degrees), fixed: Option<FaceTag>, pull: [f64; 3], faces: Vec<FaceTag> }
+TaperOp   { angle (degrees), fixed: Option<FaceTag>, pull: [f64; 3], faces: Vec<FaceTag> }
 ```
 
 `NodeOp` is an enum of the kinds of node (written `"op": {"blend": {"kind": "round", …}}`),
-what is blend-specific asks `NodeOp::blend()`, a draft's `NodeOp::draft()`, what is not (the
+what is blend-specific asks `NodeOp::blend()`, a taper's `NodeOp::taper()`, what is not (the
 names it holds, rewritten when bodies move under it: `tags_mut` — a blend's edges' faces, a
-draft's fixed face and faces) takes any; `emptied` is the same op taking nothing, what its
+taper's fixed face and faces) takes any; `emptied` is the same op taking nothing, what its
 children's result is computed with. The intersection is no node but a
 sign of bodies, the mirror no node but a placement (decided 2026-11-20).
 

@@ -1,4 +1,4 @@
-//! Drafts (docs/tools/draft.md): a body node leaning faces about the plane of a fixed face,
+//! Tapers (docs/tools/taper.md): a body node leaning faces about the plane of a fixed face,
 //! the faces picked by points and named, found again by their names, refusals.
 
 use std::sync::Arc;
@@ -23,7 +23,7 @@ struct Ran {
 }
 
 /// The node `op` over the leaf `p` alone, its faces `picks`.
-fn drafted(p: &Primitive, op: NodeOp, picks: Vec<[f64; 3]>) -> Ran {
+fn tapered(p: &Primitive, op: NodeOp, picks: Vec<[f64; 3]>) -> Ran {
     let solid = Arc::new(p.build().unwrap());
     let recipe = matches!(p, Primitive::Prism { .. }).then(|| p.clone());
     let children = vec![TreeBody {
@@ -48,11 +48,11 @@ fn prismatoid(bottom: f64, middle: f64, top: f64, h: f64) -> f64 {
 /// The board 100 × 60 × 40, its top fixed, its four sides leaning `angle` going down.
 fn all_round(angle: f64) -> Ran {
     let picks = vec![[50.0, 30.0, 40.0], [50.0, 0.0, 20.0], [100.0, 30.0, 20.0], [50.0, 60.0, 20.0], [0.0, 30.0, 20.0]];
-    drafted(&board(100.0, 60.0, 40.0), NodeOp::draft_of(angle, [0.0, 0.0, -1.0]), picks)
+    tapered(&board(100.0, 60.0, 40.0), NodeOp::taper_of(angle, [0.0, 0.0, -1.0]), picks)
 }
 
 #[test]
-fn a_board_drafted_all_round_from_its_top_is_a_frustum_named_by_its_recipe() {
+fn a_board_tapered_all_round_from_its_top_is_a_frustum_named_by_its_recipe() {
     let r = all_round(5.0);
     assert_eq!(r.refusal, None);
     let d = 40.0 * 5f64.to_radians().tan();
@@ -63,23 +63,23 @@ fn a_board_drafted_all_round_from_its_top_is_a_frustum_named_by_its_recipe() {
     // The top keeps its outline: its four corners are vertices still.
     let b = r.solid.bounds().unwrap();
     assert!((b.1 - b.0 - DVec3::new(100.0, 60.0, 40.0)).length() < 1e-6, "{b:?}");
-    let draft = r.op.draft().unwrap();
-    assert_eq!(draft.fixed.as_ref().map(|f| (&f.face, f.path.as_slice())), Some((&FaceName::Top, &[1u64][..])));
-    let mut sides: Vec<FaceName> = draft.faces.iter().map(|f| f.face.clone()).collect();
+    let taper = r.op.taper().unwrap();
+    assert_eq!(taper.fixed.as_ref().map(|f| (&f.face, f.path.as_slice())), Some((&FaceName::Top, &[1u64][..])));
+    let mut sides: Vec<FaceName> = taper.faces.iter().map(|f| f.face.clone()).collect();
     sides.sort();
     assert_eq!(sides, (1..=4).map(FaceName::Side).collect::<Vec<_>>());
     // Computed again by its names, no picks: the same solid.
-    let again = drafted(&board(100.0, 60.0, 40.0), r.op.clone(), Vec::new());
+    let again = tapered(&board(100.0, 60.0, 40.0), r.op.clone(), Vec::new());
     assert_eq!(again.refusal, None);
     assert_eq!(again.op, r.op);
     assert!((again.solid.volume().unwrap() - v).abs() < 1e-6);
 }
 
 #[test]
-fn two_sides_drafted_from_the_bottom_lean_in_going_up() {
+fn two_sides_tapered_from_the_bottom_lean_in_going_up() {
     // The bottom fixed (pull +Z): sides 1 and 2 lean in, the others stay upright.
     let picks = vec![[50.0, 30.0, 0.0], [50.0, 0.0, 20.0], [100.0, 30.0, 20.0]];
-    let r = drafted(&board(100.0, 60.0, 40.0), NodeOp::draft_of(3.0, [0.0, 0.0, 1.0]), picks);
+    let r = tapered(&board(100.0, 60.0, 40.0), NodeOp::taper_of(3.0, [0.0, 0.0, 1.0]), picks);
     assert_eq!(r.refusal, None);
     let d = 40.0 * 3f64.to_radians().tan();
     let area = |k: f64| (100.0 - k) * (60.0 - k);
@@ -100,9 +100,9 @@ fn a_negative_angle_leans_out() {
 }
 
 #[test]
-fn a_cylinder_drafted_from_its_base_is_a_cone_frustum() {
+fn a_cylinder_tapered_from_its_base_is_a_cone_frustum() {
     let c = Primitive::Cylinder { origin: DVec3::ZERO, radius: 20.0, height: 50.0 };
-    let r = drafted(&c, NodeOp::draft_of(10.0, [0.0, 0.0, 1.0]), vec![[5.0, 5.0, 0.0], [20.0, 0.0, 25.0]]);
+    let r = tapered(&c, NodeOp::taper_of(10.0, [0.0, 0.0, 1.0]), vec![[5.0, 5.0, 0.0], [20.0, 0.0, 25.0]]);
     assert_eq!(r.refusal, None);
     let top = 20.0 - 50.0 * 10f64.to_radians().tan();
     let expected = std::f64::consts::PI * 50.0 / 3.0 * (20.0 * 20.0 + 20.0 * top + top * top);
@@ -113,7 +113,7 @@ fn a_cylinder_drafted_from_its_base_is_a_cone_frustum() {
 #[test]
 fn a_cones_side_is_refused_as_inclined_already() {
     let c = Primitive::Cone { origin: DVec3::ZERO, base_radius: 20.0, top_radius: 10.0, height: 50.0 };
-    let r = drafted(&c, NodeOp::draft_of(5.0, [0.0, 0.0, 1.0]), vec![[5.0, 5.0, 0.0], [15.0, 0.0, 25.0]]);
+    let r = tapered(&c, NodeOp::taper_of(5.0, [0.0, 0.0, 1.0]), vec![[5.0, 5.0, 0.0], [15.0, 0.0, 25.0]]);
     assert_eq!(r.refusal, Some(NodeRefusal::Inclined));
 }
 
@@ -121,14 +121,14 @@ fn a_cones_side_is_refused_as_inclined_already() {
 fn a_face_not_square_to_the_fixed_one_is_refused() {
     // The top fixed, the bottom (parallel to it) asked to lean.
     let picks = vec![[50.0, 30.0, 40.0], [50.0, 30.0, 0.0]];
-    let r = drafted(&board(100.0, 60.0, 40.0), NodeOp::draft_of(5.0, [0.0, 0.0, -1.0]), picks);
+    let r = tapered(&board(100.0, 60.0, 40.0), NodeOp::taper_of(5.0, [0.0, 0.0, -1.0]), picks);
     assert_eq!(r.refusal, Some(NodeRefusal::Inclined));
 }
 
 #[test]
 fn a_curved_fixed_face_is_refused() {
     let c = Primitive::Cylinder { origin: DVec3::ZERO, radius: 20.0, height: 50.0 };
-    let r = drafted(&c, NodeOp::draft_of(5.0, [-1.0, 0.0, 0.0]), vec![[20.0, 0.0, 25.0], [5.0, 5.0, 50.0]]);
+    let r = tapered(&c, NodeOp::taper_of(5.0, [-1.0, 0.0, 0.0]), vec![[20.0, 0.0, 25.0], [5.0, 5.0, 50.0]]);
     assert_eq!(r.refusal, Some(NodeRefusal::NotFlat));
 }
 
@@ -153,21 +153,21 @@ fn steepest_of(p: &Primitive, op: NodeOp, picks: Vec<[f64; 3]>) -> Option<f64> {
 #[test]
 fn an_angle_closing_the_sides_is_refused_at_once_its_steepest_apart() {
     // 40 mm high: past atan(30 / 40) ≈ 36.9° the long sides meet. The node refuses without
-    // seeking how far it could go: a draft or so, not a dozen.
+    // seeking how far it could go: a taper or so, not a dozen.
     let r = all_round(40.0);
     assert_eq!(r.refusal, Some(NodeRefusal::TooSteep { angle: None }));
     // The steepest that builds, a tenth down, its own task's.
     let picks = vec![[50.0, 30.0, 40.0], [50.0, 0.0, 20.0], [100.0, 30.0, 20.0], [50.0, 60.0, 20.0], [0.0, 30.0, 20.0]];
-    let a = steepest_of(&board(100.0, 60.0, 40.0), NodeOp::draft_of(40.0, [0.0, 0.0, -1.0]), picks.clone());
+    let a = steepest_of(&board(100.0, 60.0, 40.0), NodeOp::taper_of(40.0, [0.0, 0.0, -1.0]), picks.clone());
     let steepest = (30f64 / 40.0).atan().to_degrees();
     assert!(a.is_some_and(|a| a <= steepest && a > steepest - 0.25), "{a:?} against {steepest}");
-    // A draft that builds: none to seek.
-    assert_eq!(steepest_of(&board(100.0, 60.0, 40.0), NodeOp::draft_of(5.0, [0.0, 0.0, -1.0]), picks), None);
+    // A taper that builds: none to seek.
+    assert_eq!(steepest_of(&board(100.0, 60.0, 40.0), NodeOp::taper_of(5.0, [0.0, 0.0, -1.0]), picks), None);
 }
 
 #[test]
 fn no_face_to_lean_is_refused() {
-    let r = drafted(&board(100.0, 60.0, 40.0), NodeOp::draft_of(5.0, [0.0, 0.0, -1.0]), vec![[50.0, 30.0, 40.0]]);
+    let r = tapered(&board(100.0, 60.0, 40.0), NodeOp::taper_of(5.0, [0.0, 0.0, -1.0]), vec![[50.0, 30.0, 40.0]]);
     assert_eq!(r.refusal, Some(NodeRefusal::NoFace));
 }
 
@@ -179,9 +179,9 @@ fn a_large_cylinders_sides_are_found_from_its_display_mesh() {
     profile::settle_ids(&mut p);
     let c = Primitive::Prism { origin: DVec3::ZERO, profile: p, height: 500.0 };
     let picks = vec![[46.5, 37.4, 500.0], [9.098, -149.165, 259.259], [-9.098, 149.165, 259.259]];
-    let r = drafted(&c, NodeOp::draft_of(8.0, [0.0, 0.0, -1.0]), picks);
+    let r = tapered(&c, NodeOp::taper_of(8.0, [0.0, 0.0, -1.0]), picks);
     assert_eq!(r.refusal, None);
-    let NodeOp::Draft(d) = &r.op else { panic!("{:?}", r.op) };
+    let NodeOp::Taper(d) = &r.op else { panic!("{:?}", r.op) };
     assert_eq!((d.fixed.as_ref().map(|f| &f.face), d.faces.len()), (Some(&FaceName::Top), 2));
 }
 
@@ -193,7 +193,7 @@ fn disc(r: f64) -> Vec<profile::Corner> {
 }
 
 /// The node `op` over the leaf built from `solid`, named by `recipe`.
-fn drafted_on(solid: &Primitive, recipe: &Primitive, op: NodeOp, picks: Vec<[f64; 3]>) -> Ran {
+fn tapered_on(solid: &Primitive, recipe: &Primitive, op: NodeOp, picks: Vec<[f64; 3]>) -> Ran {
     let children = vec![TreeBody {
         id: 1,
         negative: false,
@@ -212,16 +212,16 @@ fn drafted_on(solid: &Primitive, recipe: &Primitive, op: NodeOp, picks: Vec<[f64
 fn a_drawn_cylinders_side_stays_whole_once_its_radius_changes() {
     // Drawn: a cylinder primitive, named by its disc's prism; its base fixed, its side picked.
     let drawn = Primitive::Cylinder { origin: DVec3::ZERO, radius: 20.0, height: 50.0 };
-    let r = drafted_on(
+    let r = tapered_on(
         &drawn,
         &Primitive::Prism { origin: DVec3::ZERO, profile: disc(20.0), height: 50.0 },
-        NodeOp::draft_of(10.0, [0.0, 0.0, 1.0]),
+        NodeOp::taper_of(10.0, [0.0, 0.0, 1.0]),
         vec![[5.0, 5.0, 0.0], [20.0, 0.0, 25.0]],
     );
     assert_eq!(r.refusal, None);
-    // Its radius changed: the prism of its disc, its draft found again by name.
+    // Its radius changed: the prism of its disc, its taper found again by name.
     let wider = Primitive::Prism { origin: DVec3::ZERO, profile: disc(30.0), height: 50.0 };
-    let again = drafted_on(&wider, &wider, r.op.clone(), Vec::new());
+    let again = tapered_on(&wider, &wider, r.op.clone(), Vec::new());
     assert_eq!(again.refusal, None, "{:?}", r.op);
     let top = 30.0 - 50.0 * 10f64.to_radians().tan();
     let expected = std::f64::consts::PI * 50.0 / 3.0 * (30.0 * 30.0 + 30.0 * top + top * top);
