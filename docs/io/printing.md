@@ -1,11 +1,12 @@
 ---
 status: built
-code: [apps/skraft/src/system/print.rs, apps/skraft/src/kit/paper.rs, apps/skraft/src/workspaces/parts/diagram/print.rs, apps/skraft/src/workspaces/parts/diagram/draw.rs, apps/skraft/src/workspaces/parts/diagram.rs, apps/skraft/src/workspaces/parts/dialogs/print.rs, apps/skraft/src/app/dialogs.rs, apps/skraft/src/app/documents.rs, apps/skraft/src/workspaces/drawing/pdf.rs]
+code: [apps/skraft/src/system/print.rs, apps/skraft/src/kit/paper.rs, apps/skraft/src/workspaces/parts/diagram/print.rs, apps/skraft/src/workspaces/parts/table/print.rs, apps/skraft/src/workspaces/parts/table.rs, apps/skraft/src/workspaces/parts/diagram/draw.rs, apps/skraft/src/workspaces/parts/diagram.rs, apps/skraft/src/workspaces/parts/dialogs/print.rs, apps/skraft/src/app/dialogs.rs, apps/skraft/src/app/documents.rs, apps/skraft/src/workspaces/drawing/pdf.rs]
 ---
 
 # Printing
 
-What the app shows for paper — a drawing's presentation, a group's cutting diagram — is
+What the app shows for paper — a drawing's presentation, a group's cutting diagram, the parts
+list — is
 **printed through a PDF**: the same file « Exporter en PDF » writes, handed to the system's
 printing, whose dialog chooses the printer, the copies and the pages. Decision record:
 [Printing through a PDF, on one canvas](../decisions/0080-printing-through-pdf-one-canvas.md).
@@ -92,6 +93,29 @@ The pages (`diagram/print.rs`), 32 pt margins:
 The diagram's drawing (`diagram/draw.rs` and the bins' `paint`) is the screen's: `draw_bin`
 gives a bin's pieces and cuts their hover first, then paints it on egui's painter with what is
 lit; the print paints it with nothing lit.
+
+## The parts list
+
+The list's title bar has the same two icons (`parts_list:print`, « Imprimer la liste des
+pièces »; `parts_list:pdf`, « Exporter la liste des pièces en PDF », `print::buttons` for both
+bars). Its box is the diagram's, its choice apart (`ListChoice`, dictionary `print_list`): A4 —
+Letter in inches — **portrait** by default, and « Un groupe par page » (`print:per_group`).
+
+**What the screen shows** (`PartsListState::list_pdf`): the selection's parts when it holds some,
+the groups not hidden by their eye, their rows sorted as shown (`table/print.rs`):
+
+- every page headed by « Liste des pièces », the document's name and today's date, numbered at
+  its foot, as a diagram's;
+- the **summary** first: a row per group, its count, its total, mass and cost in the screen's
+  columns, a « Total » row in bold when there are masses or costs;
+- then **each group** under its title (« CP Bouleau / 18 »), its category's band before it in
+  colours; its table the screen's columns, a material's letters on their colours (outlined in
+  black and white), a mirrored row's name followed by « (miroir) » (the screen's icon has no
+  room on paper).
+
+**The groups follow one another**, a group kept whole on a page when it fits one, else broken
+across pages, its columns' headers again on each; with « Un groupe par page », the summary alone
+on the first page, each group starting a page of its own — to hand out by material or machine.
 
 ## Drawings
 
