@@ -52,6 +52,12 @@ struct ElementRow<'d> {
     fold: Option<Fold>,
 }
 
+/// Is the element of `row` an occurrence entered, on the way to the level `open` (the
+/// occurrences entered on the sheet shown)?
+fn entered(open: &[Id], row: &ElementRow<'_>) -> bool {
+    open.starts_with(&row.path) && open.get(row.path.len()) == Some(&row.el.id)
+}
+
 /// What an element's row selects: its sheet, the occurrences leading to it, itself.
 pub type ElementKey = (Id, Vec<Id>, Id);
 
@@ -393,11 +399,23 @@ pub fn show(ui: &mut egui::Ui, editor: &Editor, st: &mut SheetState, title: &str
         }
         for k in range {
             let Some(row) = lines[k].take() else { continue };
+            // On the active path (docs/ui/drawing.md#navigator): the document, the presentation
+            // active, the sheet shown, the occurrences entered on it; the rail beside them.
+            let on_path = match &row {
+                Row::Document => true,
+                Row::Presentation { p, .. } => active == Some(p.id),
+                Row::Sheet { s, .. } => shown == Some(s.id),
+                Row::Element(e) => shown == Some(e.sheet) && entered(&st.open, e),
+            };
+            let top = ui.cursor().top();
             match row {
                 Row::Document => document_row(ui, height, st, title, actions),
                 Row::Presentation { p, fold } => presentation_row(ui, height, d, st, p, fold, active, salt, actions),
                 Row::Sheet { s, fold } => sheet_row(ui, height, d, st, s, fold, shown, salt, actions),
                 Row::Element(row) => element_row(ui, height, d, st, row, salt, (actions, &mut clicked)),
+            }
+            if on_path {
+                widgets::path_rail(ui, egui::Rangef::new(top, top + height));
             }
         }
     });
@@ -676,15 +694,16 @@ fn element_row(
     let el = row.el;
     // Right in the level open: picked, hidden, locked and ordered here.
     let editable = row.path == st.open;
-    let entered = st.open.starts_with(&row.path) && st.open.get(row.path.len()) == Some(&el.id);
+    let entered = entered(&st.open, &row);
     let selected = editable && st.selected.contains(&el.id);
     let v = ui.visuals();
     let (on, weak) = (v.selection.stroke.color, v.weak_text_color());
-    let tint = if selected || entered {
+    // Entered: on the active path, its rail beside it, its name in full ink.
+    let tint = if selected {
         on
     } else if el.hidden || row.hidden_above {
         widgets::hidden_color(v, false)
-    } else if editable {
+    } else if editable || entered {
         v.text_color()
     } else {
         weak

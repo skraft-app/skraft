@@ -353,13 +353,20 @@ chevron, the active sheet and its presentation unfolding when another becomes ac
   under the next element (`SetElementState`, `MoveElement`).
 - **An occurrence** unfolds on what its composition holds, one level after another. Its menu: « Modifier
   la composition », « Dégrouper », « Rendre unique », « Placer une copie ». Only the rows right in the
-  level open have their buttons and names to edit, those of the occurrence entered lit; a click on
-  another row moves the levels open to it — those that do not lead to it left, the occurrences
+  level open have their buttons and names to edit, the occurrence entered in full ink, on the
+  path; a click on another row moves the levels open to it — those that do not lead to it left, the occurrences
   leading to it entered — and picks it, as Modelling's navigator does; an occurrence on the way
   hidden or locked is not entered, what stands for the row there picked if it can be.
 
 A double click (or F2 on the one element picked) renames in place a presentation, a sheet, a view
 or a composition (from an occurrence's row too).
+
+**The active path is marked as in Modelling's navigator**
+([Following the active path](interface.md#following-the-active-path)): the document, the active
+sheet's presentation, the sheet itself and the occurrences entered on it, the kit's `path_rail`
+beside them, their names in their ink. Every presentation and sheet stays listed, so the rail
+breaks over the rows between two steps (the other sheets, the elements above the occurrence
+entered).
 
 ### Moving between sheets
 
