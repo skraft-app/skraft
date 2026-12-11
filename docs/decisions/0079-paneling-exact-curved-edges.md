@@ -1,6 +1,9 @@
 # A panel's edges along a circular arc are exact
 
 - Status: accepted (2026-12-10; discussed on 2026-12-10 over a trial and a drawing)
+- Revised on 2026-12-11 (point 4): a concave arc's chords all on one plane, through its offset
+  ends — through the arc's points, they crossed its cut's cylinder nearly tangent, a boolean of
+  up to a second; a corner along an arc judged by its tangent, not its first chord.
 - Design: [Paneling](../tools/paneling.md)
 - Amends [0078](0078-generators-parts-made-from-a-source.md) point 33 (outlines along a curved
   face were its chords) and drops its alternative « Exact curved outlines »
@@ -44,13 +47,15 @@ order.
    or a loop of arcs only (a cylinder's cap), keeps the source's own outline, with no offset:
    a step at the end whose neighbour overhangs; a cap flush with its cylinder.
 4. **How it is made**: OCL's algorithm runs as before, a convex arc's chords pushed out of
-   reach (they bound nothing), a concave arc's through its offset edge's points (pushed further,
-   nearly along the neighbours, they would meet them far off); the polyhedron it gives is made
+   reach (they bound nothing), a concave arc's all on the plane through its offset edge's ends at
+   both levels (it holds the arc, meets the neighbours where the edge does, and crosses the
+   cut's cylinder at a clear angle); a corner along an arc reflex or not by the arc's tangent,
+   not by its first chord's turn; the polyhedron it gives is made
    a solid, then each arc cuts off what lies beyond its edge, between the two rays from its
    centre through its ends, by a boolean (`Difference`): a prism of that sector when the edge is
    square to the face (`extrude_region`), else the sector's profile turned about the arc's axis
-   (`revolve`, a cone). At a concave run's ends, what lies past the neighbour's side, over that
-   neighbour's edge, is cut off too. A face whose outline is one whole circle is the disc across
+   (`revolve`, a cone). At a concave run's end with a step, what lies past the neighbour's side,
+   over that neighbour's edge, is cut off too. A face whose outline is one whole circle is the disc across
    the thickness, at once. A step, where there is one, lies on a ray, named as a zone.
 5. **The tool's preview is the kernel's**: a panel along an arc is asked of the kernel
    (`Task::Panel`, as « Trancher » asks its slabs) and drawn once made; the others are drawn at

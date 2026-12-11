@@ -58,9 +58,10 @@ pub(super) struct Worker<'a> {
     pub thickness: f64,
     pub joints: &'a HashMap<Edge, Joint>,
     pub default_joint: Joint,
-    /// How far out of its face each chord of a circular edge pushes its square plane: past the
-    /// arc's offset edge, which bounds the panel instead (docs/decisions/0079-paneling-exact-curved-edges.md).
-    pub pushes: &'a HashMap<Edge, f64>,
+    /// The plane each chord of a circular edge bounds its face's panel by, in the stead of its
+    /// square one, its normal out of the face: the arc's cut bounds the panel exactly there
+    /// (docs/decisions/0079-paneling-exact-curved-edges.md).
+    pub planes: &'a HashMap<Edge, Plane>,
     /// The centre of the circle each chord of a circular edge follows: a corner is reflex or not
     /// by the arc's tangent there, not by its chord's turn.
     pub centres: &'a HashMap<Edge, DVec3>,
@@ -179,9 +180,10 @@ impl Worker<'_> {
         if !valid(normal) {
             return None;
         }
-        let normal = normal.normalize();
-        let push = self.pushes.get(&edge).copied().unwrap_or(0.0);
-        Some(Plane::new(self.mesh.points[edge.0] + normal * push, normal))
+        if let Some(p) = self.planes.get(&edge) {
+            return Some(*p);
+        }
+        Some(Plane::new(self.mesh.points[edge.0], normal.normalize()))
     }
 
     /// The plane a neighbour bounds the panel of `sfm` by.
