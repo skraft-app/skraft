@@ -110,6 +110,8 @@ impl SkraftApp {
             "debug.crash_kernel" | "debug.kit_gallery" => self.debug_menu,
             "view.next_tab" | "view.previous_tab" => self.docs.len() > 1,
             "view.home" => true,
+            // Listed by this build (an unfinished one in debug builds only).
+            id if let Some(w) = commands::workspace_of(id) => crate::workspaces::listed().any(|l| l.id == w),
             "app.quit" | "app.remote_control" | "app.updates" => !cfg!(target_arch = "wasm32"),
             _ if let Some(k) = commands::recent_slot(id) => self.recent_openable(k),
             _ => commands::find(id).is_some(),
@@ -149,6 +151,7 @@ impl SkraftApp {
             id if let Some(tool) = crate::workspaces::drawing::sheet::SheetTool::of(id) => {
                 return Some(self.docs.active()?.sheet.tool == tool);
             }
+            id if let Some(w) = commands::workspace_of(id) => return Some(self.docs.active()?.workspace.id == w),
             "app.journal" => return Some(self.journal_window.is_some()),
             "debug.kit_gallery" => return Some(self.kit_gallery.is_some()),
             #[cfg(not(target_arch = "wasm32"))]
@@ -228,6 +231,13 @@ impl SkraftApp {
             return self.open_recent(k);
         }
         if self.app_command(id) {
+            return Ok(());
+        }
+        if let Some(w) = commands::workspace_of(id) {
+            // Never without a document: not enabled then.
+            if let Err(e) = self.set_workspace(w) {
+                log::warn!("{e}");
+            }
             return Ok(());
         }
         self.document_command(id)

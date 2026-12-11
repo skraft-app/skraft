@@ -545,6 +545,8 @@ palette:
   title: "$t(common.command_palette)"
   hint: "Commande"
   none: "Aucune commande"
+  # The section of what a search typed as a key finds (« b », « ⌘Z »), before those found by name.
+  shortcut: "Raccourci %{shortcut}"
 
 # The journal window (menu Édition, the control channel's mark): what the shown document's
 # editor went through — inputs, tools, operations, kernel jobs — and the kernel's failures.

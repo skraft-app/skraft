@@ -19,6 +19,11 @@ cours) » after it when under way) and, under it, smaller and weak, what it is f
 (`Workspace::about`, `ribbon.workspace.about.*`); the shown one filled. Handles:
 `ribbon_workspace`, `ribbon_workspace:<id>` (a row, the menu open).
 
+Each workspace is also a command, `workspace.<id>`, in the View menu after the tabs' commands:
+its name and icon, ticked when shown, enabled with a document when this build lists it, no
+default shortcut. The shortcuts, the command palette, the native menu and the control channel's
+`app.run` reach it like any other command.
+
 ## What a workspace holds
 
 `workspace::Workspace`, in `workspace::WORKSPACES` (a `const` description, as the ribbon's):
@@ -61,7 +66,8 @@ extents frames — in the 3D view's rect. The viewport renders at that rect's si
 ## Commands available
 
 A command is **available** in a workspace when its ribbon has it, it is one of the workspace's
-own, or it is in the **common base**: every `file.*`, `app.*`, `view.*` and `debug.*` command,
+own, or it is in the **common base**: every `file.*`, `app.*`, `view.*`, `workspace.*` and
+`debug.*` command,
 undo and redo, cut, copy, paste, select all, erase and the Select tool (`workspace::COMMON`,
 `COMMON_PREFIXES`). Only those are reached, whatever the way:
 
