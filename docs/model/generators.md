@@ -46,7 +46,13 @@ Occurrence { …, key: Option<OutputKey> }
   occurrence of a part made for several keys says the one it places (`Occurrence::key`; none:
   the part's first).
 - **Chained**: an output's `part` may be another generator's id — the part made was consumed by
-  that generator and now lies in its source (a top sliced, a slat sliced again).
+  that generator and now lies in its source (a top sliced, a slat sliced again). The module that
+  generator's gesture made stands where the part made was: for the first generator it stands
+  for that key (`Document::standing_for`), so a module whose every part was consumed so still
+  belongs to its generator (`Document::module_generator`) — opened on one of those modules, the
+  source standing in the stead of all it holds (`Scene::replaced`, the others hidden with what
+  they hold, `show_generator_source`). « Éditer la pièce source » is not offered there: that
+  source lies two sources deep, which a path does not reach yet.
 
 `GeneratorKind` (`keys`, `check`, `twin_key`, `module_name`) and its update
 (`update_slice`, `update_paneling`) are all a kind adds; the rest is shared.
@@ -168,6 +174,16 @@ stretch reaching them hide them.
   its generated body opens a menu as a body node's (`NodeMenu::generated`): « Modifier le
   tranchage » (its kind's words) and « Éditer la pièce source <its name> » — the name said only
   when the user gave it.
+- **The object's menu** (a right click, on a navigator row or in the view,
+  [Object menu](../tools/interaction.md#object-menu)) has the same two entries on a part made, wherever
+  it lies (`Editor::edit_generator_at`, `Editor::edit_node_at`): its context edited, any part,
+  node or generator open left. On a module whose parts one generator made all (the module
+  « Trancher » made, `Editor::generator_at`), « Modifier le tranchage » alone, open on its first
+  part; on a generated body, both, its own generator opened even deep in another's source
+  (`Editor::edit_generator_for`); a node's two ways in likewise (« Modifier l'arrondi »,
+  « Éditer le corps »). *Why*: the double-click needs the part made drawn — one whose key the
+  source can no longer make (a panel whose face is gone) is empty in the view, its row the only
+  way to its generator.
 - **The generator open** (`GeneratorEdit`, `Editor::edit_generator`): a state of the editor,
   not of a tool, as a node open. Only its kind's tool works in it, at its last step (Slice: its
   planes); its source shown, the parts it made hidden, the rest of the model faded, the grey box

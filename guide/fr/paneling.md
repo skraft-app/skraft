@@ -40,8 +40,11 @@ d'une même pièce, de même pour les côtés. Chaque panneau garde un corps "Pa
 pointillés quand on ouvre la pièce, et un repère bleu, à droite de sa ligne dans le navigateur,
 rappelle qu'il suit sa source.
 
-Le panneautage reste modifiable : on ouvre un panneau par un double-clic, puis un double-clic
-sur son corps "Panneau" propose « Modifier le panneautage » ou « Éditer la pièce source ». Le
+Le panneautage reste modifiable : le clic droit sur un panneau, dans le navigateur ou dans la
+vue, propose « Modifier le panneautage » ou « Éditer la pièce source » (sur le module, le
+premier seulement) ; de même, une fois le panneau ouvert, un double-clic sur son corps
+"Panneau". C'est aussi le chemin vers un panneau que sa source ne peut plus faire (sa face
+disparue) : vide dans la vue, il garde sa ligne dans le navigateur. Le
 premier reprend « Panneauter » sur la source, ses points et ses panneaux affichés : on prend ou
 laisse des faces, on change l'épaisseur, la direction ou les assemblages ; un clic hors du
 cadre pointillé, ou Entrée, applique les changements, Échap les abandonne. Le second ouvre la

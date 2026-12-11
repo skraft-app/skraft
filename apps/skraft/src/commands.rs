@@ -473,6 +473,12 @@ pub enum Action {
     /// A row of a body node's menu clicked: its tool on it (`true`), the node opened; none: the
     /// menu closed (docs/model/bodies.md#nodes).
     NodeMenu(Option<bool>),
+    /// An object's menu on a node or a generated body of the part or composition the path leads
+    /// into: its tool on it, its generator opened (`true`), else it opened.
+    EditNode(EntityPath, Id, bool),
+    /// An object's menu on a part made, or the module of a generator's parts: its generator
+    /// opened (docs/model/generators.md#in-the-editor).
+    EditGenerator(EntityPath),
     /// The navigator's first row, the model, clicked: every module and part edited left,
     /// nothing selected.
     SelectModel,

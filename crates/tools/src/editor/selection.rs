@@ -235,7 +235,7 @@ impl Editor {
     }
 
     /// Opens the part and the composition `path` leads into, if it holds `body`: is it there?
-    fn open_container(&mut self, path: &EntityPath, body: Id) -> bool {
+    pub(super) fn open_container(&mut self, path: &EntityPath, body: Id) -> bool {
         let Ok((_, p, _)) = self.document().resolve_container(path) else { return false };
         if p.body(body).is_none() {
             return false;

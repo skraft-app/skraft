@@ -808,17 +808,7 @@ impl PanelingTool {
         p.hide_selection = true;
         // In the generator open: its source shown, the parts it made hidden.
         if let Some(e) = cx.generator_edit {
-            p.shows = vec![e.source.clone()];
-            let made: Vec<skraft_model::Id> =
-                cx.doc.generator(e.generator).map(|g| g.outputs.iter().map(|o| o.part).collect()).unwrap_or_default();
-            if let Ok(m) = cx.doc.context_of(&e.source.occurrences).and_then(|c| cx.doc.module(c)) {
-                p.hides = m
-                    .occurrences()
-                    .iter()
-                    .filter(|o| made.contains(&o.component))
-                    .map(|o| EntityPath::new(e.source.occurrences.clone(), o.id))
-                    .collect();
-            }
+            super::show_generator_source(cx, e, &mut p);
         }
         // The source in wireframe: its faces hidden (OCL's `_hide_drawings`), its edges drawn.
         p.hides.push(s.path.clone());

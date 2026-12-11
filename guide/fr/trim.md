@@ -34,8 +34,9 @@ La planche est toujours la même pièce, longue maintenant de 750, dans la « Li
 Elle garde un corps "Fragment", en pointillés quand on ouvre la pièce : c'est la part de la
 source qu'elle garde. Un repère bleu, à droite de sa ligne dans le navigateur, le rappelle.
 
-Le rognage reste modifiable : on ouvre la pièce par un double-clic, puis un double-clic sur son
-corps "Fragment" propose « Modifier le rognage » ou « Éditer la pièce source ». Le premier reprend
+Le rognage reste modifiable : le clic droit sur la pièce, dans le navigateur ou dans la vue,
+propose « Modifier le rognage » ou « Éditer la pièce source » ; de même, une fois la pièce
+ouverte, un double-clic sur son corps "Fragment". Le premier reprend
 « Rogner » sur la source entière, son plan affiché et une flèche vers le côté gardé : on tape
 une autre distance, on clique le plan pour le déplacer, ou une face de la source pour une autre
 référence ; un clic hors du cadre pointillé, ou Entrée, applique les changements, Échap les

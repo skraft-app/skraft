@@ -125,7 +125,10 @@ kit's `drop_up`, its top left corner on the cursor ([Application interface](../u
   chosen first as a click would.
 - **Its entries** (`object_menu::entries`, `Place::View`): « Masquer » while one of those it acts
   on shows, « Afficher » while one is hidden (both on a mix; occurrences only: a body has no
-  hidden flag); « Sortir de… » and the links' entries; « Grouper » from two things; « Aplatir »
+  hidden flag); a generator's or a node's ways in (« Modifier le tranchage », « Éditer la pièce
+  source », « Modifier l'arrondi », « Éditer le corps »:
+  [Generators](../model/generators.md#in-the-editor)); « Sortir de… » (never on a generated
+  body) and the links' entries; « Grouper » from two things; « Aplatir »
   on a part with a tree or a composition, « Dégrouper » on a module or a composition;
   « Effacer ». Separators only between groups that have entries.
 - **The navigator row's menu is the same** (`Place::Navigator`), with « Zoom sélection » first

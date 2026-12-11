@@ -40,8 +40,9 @@ les morceaux restent liés à leur source. Chaque morceau garde un corps "Tranch
 on ouvre la pièce : c'est la part de la source qui lui revient. Un repère bleu, à droite de sa
 ligne dans le navigateur, le rappelle.
 
-Le tranchage reste modifiable : on ouvre un morceau par un double-clic, puis un double-clic sur
-son corps "Tranche" propose « Modifier le tranchage » ou « Éditer la pièce source ». Le premier
+Le tranchage reste modifiable : le clic droit sur un morceau, dans le navigateur ou dans la vue,
+propose « Modifier le tranchage » ou « Éditer la pièce source » (sur le module, le premier
+seulement) ; de même, une fois le morceau ouvert, un double-clic sur son corps "Tranche". Le premier
 reprend « Trancher » sur la source entière, ses plans affichés : on les déplace, on change leur
 nombre ou la face de référence ; un clic hors du cadre pointillé, ou Entrée, applique les
 changements, Échap les abandonne. Le second ouvre la source pour la modifier comme une pièce,

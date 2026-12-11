@@ -920,6 +920,25 @@ pub fn generator_tool(kind: &skraft_model::GeneratorKind) -> ToolKind {
     }
 }
 
+/// The generator open `e` as its tool previews it (docs/model/generators.md#in-the-editor): its
+/// source shown, the parts it made beside it hidden — those in the module it was opened in, a
+/// part made, or a module standing for one consumed since (generators chained), hidden with
+/// all it holds.
+pub(crate) fn show_generator_source(cx: &Cx<'_>, e: &GeneratorEdit, p: &mut Preview) {
+    p.shows = vec![e.source.clone()];
+    let Ok(m) = cx.doc.context_of(&e.source.occurrences).and_then(|c| cx.doc.module(c)) else { return };
+    for o in m.occurrences() {
+        if !cx.doc.standing_for(o.component).is_some_and(|(g, _)| g.id == e.generator) {
+            continue;
+        }
+        let path = EntityPath::new(e.source.occurrences.clone(), o.id);
+        match cx.doc.part(o.component) {
+            Ok(_) => p.hides.push(path),
+            Err(_) => p.hides_deep.push(path),
+        }
+    }
+}
+
 /// The entry of a part's menu that opens its generator (« Modifier le tranchage »).
 pub fn generator_edit_label(kind: &skraft_model::GeneratorKind) -> String {
     match generator_tool(kind) {

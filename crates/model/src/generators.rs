@@ -334,10 +334,31 @@ impl Document {
     /// made in its source's axes (a slab), a panel's own otherwise
     /// (docs/decisions/0078-generators-parts-made-from-a-source.md).
     pub fn source_in_part(&self, occurrence: &Occurrence) -> DAffine3 {
-        let Some((g, first)) = self.generator_of(occurrence.component) else { return DAffine3::IDENTITY };
+        let Some((g, first)) = self.standing_for(occurrence.component) else { return DAffine3::IDENTITY };
         let key = occurrence.key.as_ref().unwrap_or(&first.key);
-        let placement = g.outputs.iter().find(|o| o.part == occurrence.component && o.key == *key).map_or(first.placement, |o| o.placement);
+        let placement = g.outputs.iter().find(|o| o.part == first.part && o.key == *key).map_or(first.placement, |o| o.placement);
         placement.inverse()
+    }
+
+    /// The generator whose key the component `component` stands for, and its first output it
+    /// stands for: a part made, its generator's; a module placing the parts of a generator
+    /// chained to another — the part it consumed was that other's, the module stands where it
+    /// stood —, that other's (docs/model/generators.md#making-and-changing-them).
+    pub fn standing_for(&self, component: Id) -> Option<(&Generator, GeneratorOutput)> {
+        if let Some(made) = self.generator_of(component) {
+            return Some(made);
+        }
+        self.generator_of(self.module_generator(component)?)
+    }
+
+    /// The generator every occurrence of the module `module` stands for a key of
+    /// ([`Document::standing_for`]): the module « Panneauter » made, though some of its panels
+    /// were panelled again since.
+    pub fn module_generator(&self, module: Id) -> Option<Id> {
+        let m = self.module(module).ok()?;
+        let mut stands = m.occurrences().iter().map(|o| self.standing_for(o.component).map(|(g, _)| g.id));
+        let first = stands.next()??;
+        stands.all(|g| g == Some(first)).then_some(first)
     }
 
     /// The generator whose output `def` is a generated body definition of.
