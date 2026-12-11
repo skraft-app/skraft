@@ -204,6 +204,9 @@ pub struct Editor {
     /// The sources a stretch previewed reaches through parts made: each one's wireframe
     /// stretched (world) and the parts made it reaches (docs/decisions/0078-generators-parts-made-from-a-source.md).
     stretched_sources: Vec<(Vec<Vec<DVec3>>, Vec<EntityPath>)>,
+    /// A generator's source open through a part made: the other parts it made in that module,
+    /// hidden — they fill the source's volume (docs/model/generators.md#in-the-editor).
+    source_siblings: Vec<EntityPath>,
     /// The bodies of the open part a stretch previewed draws otherwise (docs/model/bodies.md): the mesh, the
     /// placement in the part's axes.
     pub(super) body_swaps: HashMap<Id, (Id, DAffine3)>,
@@ -403,6 +406,7 @@ impl Editor {
             held_generator: None,
             stretch_swaps: HashMap::new(),
             stretched_sources: Vec::new(),
+            source_siblings: Vec::new(),
             body_swaps: HashMap::new(),
             blend_asked: None,
             blend_job: None,
@@ -614,6 +618,13 @@ impl Editor {
     /// meshes it lacks.
     pub(super) fn sync_scene(&mut self) {
         self.scene.set_recipe(self.open_part_path());
+        let siblings = self.source_siblings_now();
+        if siblings != self.source_siblings {
+            // Picked and inferred on as drawn at once, not at the tool's next input.
+            self.source_siblings = siblings;
+            let p = self.preview();
+            self.scene.set_veils(&p.shows, &p.hides);
+        }
         let active = self.context.iter().copied().chain(self.open_part).collect();
         let display = &self.history.document().settings().display;
         self.scene.set_active(active, display.hide_rest_of_model);
@@ -621,6 +632,22 @@ impl Editor {
         self.update_node_raw();
         self.scene.sync(self.history.document());
         self.request_meshes();
+    }
+
+    /// The parts made beside the one a generator's source is open through, in its module: its
+    /// generator's other parts there (docs/model/generators.md#in-the-editor); none when no
+    /// source is open.
+    fn source_siblings_now(&self) -> Vec<EntityPath> {
+        let Some(open) = self.open_part_path() else { return Vec::new() };
+        let doc = self.document();
+        let Some((generator, _, _)) = doc.source_through(&open) else { return Vec::new() };
+        let made: Vec<Id> = doc.generator(generator).map(|g| g.outputs.iter().map(|o| o.part).collect()).unwrap_or_default();
+        let Ok(m) = doc.module(self.context_definition()) else { return Vec::new() };
+        m.occurrences()
+            .iter()
+            .filter(|o| o.id != open.entity && made.contains(&o.component))
+            .map(|o| EntityPath::new(self.context.clone(), o.id))
+            .collect()
     }
 
     /// Gives the scene the open body node's children's result, where its edges lie, or asks
@@ -2252,6 +2279,12 @@ impl Editor {
     /// What the tool shows; while a stretch, move or rotation it applied is computed, that
     /// alone.
     pub fn preview(&self) -> Preview {
+        let mut p = self.tool_preview();
+        p.hides.extend(self.source_siblings.iter().cloned());
+        p
+    }
+
+    fn tool_preview(&self) -> Preview {
         if let Some((job, held)) = &self.held
             && self.pending.as_ref().is_some_and(|p| p.job == *job)
         {

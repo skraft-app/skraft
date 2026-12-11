@@ -427,6 +427,9 @@ impl Editor {
         // A body node on the way to the composition open (docs/tools/rounds.md): the part's shape is its
         // result, not drawn over its children shown raw; the bodies around the way, faded.
         let around_node = self.around_open_node();
+        // A generator's source open through a part made: that part's shape, all the source
+        // made there, not drawn over the source's bodies (docs/model/generators.md#in-the-editor).
+        let source_open = open.as_ref().is_some_and(|o| !o.composition.is_empty() && doc.source_through(o).is_some());
         // What a tool previews stretched (docs/tools/stretch.md): each occurrence it changes drawn from its
         // preview mesh, or where it moves (`stretch_swaps`).
         let swaps =
@@ -497,7 +500,7 @@ impl Editor {
                 || (hide_original && p.path.starts_with(&self.context) && p.path.get(depth).is_some_and(|id| selected.contains(id)))
                 || (hide_original && under_any(&drawing.deep, &p.path, depth))
                 || (recipe.is_some() && open.as_ref().is_some_and(|o| p.entity_path() == *o))
-                || (around_node.is_some() && open.as_ref().is_some_and(|o| p.entity_path() == o.part_path()))
+                || ((around_node.is_some() || source_open) && open.as_ref().is_some_and(|o| p.entity_path() == o.part_path()))
         };
         // What the eraser would take: the context's occurrences (and the solids under them)
         // or the open part's machinings, drawn as ghosts, in batches of their own.

@@ -103,7 +103,8 @@ its parameters, the keys of the parts it makes, how it computes one, its tool, i
    no part, the source is in no parts list, cutting diagram or export, has no occurrence to
    hide, show, erase or purge: it lives and goes with its generator.
 8. **The source is edited open**, as a composition is: « Éditer la source », every tool of bodies
-   working there (drawing a machining, stretching, its profile, rounds); the parts made follow.
+   working there (drawing a machining, stretching, its profile, rounds); the parts made follow,
+   hidden in that module while it is open (they fill its volume).
 
 ### Where outputs go
 

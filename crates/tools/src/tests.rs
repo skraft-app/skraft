@@ -9927,6 +9927,20 @@ fn a_slicing_is_edited_from_its_menu() {
     e.pick_node_menu(false);
     let open = e.open_part_path().expect("the source open");
     assert!(e.document().source_through(&open).is_some_and(|(id, ..)| id == g.id), "{open:?}");
+    // The other slabs, filling the source's volume: neither drawn nor picked, the rest of the
+    // model shown (docs/model/generators.md#in-the-editor).
+    assert!(!e.document().settings().display.hide_rest_of_model);
+    let made: Vec<Id> = sliced_lengths(&e).0.outputs.iter().map(|o| o.part).collect();
+    let slabs_drawn = |e: &Editor| e.view().batches.iter().filter(|(d, _)| made.contains(d)).map(|(_, ps)| ps.len()).sum::<usize>();
+    assert_eq!(slabs_drawn(&e), 0);
+    let ray = e.camera.ray(px(&e, DVec3::new(900.0, 100.0, 20.0)), e.viewport_size());
+    assert!(e.scene().pick(&ray, |_| true).is_none_or(|h| h.path.entity == open.entity));
+    // Left for the slab open: the two others back, the slab drawn as its bodies; then all three.
+    e.exit();
+    assert!(e.preview().hides.is_empty());
+    assert_eq!(slabs_drawn(&e), 2);
+    e.exit();
+    assert_eq!(slabs_drawn(&e), 3);
 }
 
 #[test]
