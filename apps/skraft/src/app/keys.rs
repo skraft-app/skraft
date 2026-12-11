@@ -213,13 +213,7 @@ impl Tap {
 }
 
 pub(super) fn interrupts_tap(e: &egui::Event) -> bool {
-    use egui::Key as K;
-    let modifier = |k: &K| {
-        matches!(
-            k,
-            K::ShiftLeft | K::ShiftRight | K::ControlLeft | K::ControlRight | K::AltLeft | K::AltRight | K::SuperLeft | K::SuperRight
-        )
-    };
+    let modifier = |k: &egui::Key| crate::commands::is_modifier_key(*k);
     match e {
         egui::Event::Key { key, physical_key, .. } => !(modifier(key) || physical_key.as_ref().is_some_and(modifier)),
         egui::Event::PointerButton { .. } | egui::Event::MouseWheel { .. } => true,
