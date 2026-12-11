@@ -376,6 +376,25 @@ export:
   nothing: "Aucun solide visible à exporter"
   export: "Exporter"
 
+# The box before a cutting diagram is printed or written as a PDF (docs/io/printing.md).
+print:
+  title: "Imprimer"
+  title_pdf: "Exporter en PDF"
+  print: "Imprimer"
+  pdf: "Exporter"
+  paper: "Papier"
+  paper_tip: "Le format des pages ; une imprimante d'un autre format les réduit ou les agrandit"
+  orientation: "Orientation"
+  landscape: "Paysage"
+  landscape_tip: "Les pages plus larges que hautes : les panneaux et barres au plus grand"
+  portrait: "Portrait"
+  portrait_tip: "Les pages plus hautes que larges : plus de place pour la liste des pièces"
+  look: "Couleurs"
+  colours: "Couleurs"
+  colours_tip: "Chaque pièce dans la couleur de sa lettre, comme à l'écran"
+  mono: "Noir et blanc"
+  mono_tip: "Les pièces en contours noirs, sans remplissage : économe en encre"
+
 material_box:
   # A material's box (docs/decisions/0069-resource-editors-in-modal-boxes.md): its family, its name.
   title: "%{family} · %{name}"
@@ -974,6 +993,9 @@ parts_list:
   summary: "Récapitulatif"
   diagram:
     again_tip: "Calculer le calepinage de nouveau, ses réglages d'abord"
+    print_tip: "Imprimer le calepinage"
+    pdf_tip: "Exporter le calepinage en PDF"
+    none: "Aucun calepinage affiché"
     open: "Calepinage"
     open_tip: "Le calepinage de ce groupe"
     close: "Fermer"

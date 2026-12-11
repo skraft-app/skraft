@@ -9,6 +9,7 @@ use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
 mod draw;
+mod print;
 
 use egui::{Sense, vec2};
 use skraft_i18n::t;
@@ -24,6 +25,7 @@ use skraft_tools::Editor;
 
 use super::table::{Cell, Sort};
 use crate::commands::Action;
+use crate::kit::paper::Canvas;
 use crate::kit::style::Tip;
 use draw::{Frame, Kerf, Look, mm};
 
@@ -215,6 +217,18 @@ pub fn tools(ui: &mut egui::Ui, group: &Group, actions: &mut Vec<Action>) -> boo
             actions.push(Action::OpenCutting(*material, *dim));
         }
     }
+    // Printed, or written as a PDF: its box first (docs/io/printing.md#cutting-diagrams).
+    use crate::workspaces::parts::dialogs::print::Output;
+    for (output, icon, tip, handle) in [
+        (Output::Print, crate::kit::icons::PRINT, t!("parts_list.diagram.print_tip"), "parts_list_diagram:print"),
+        (Output::Pdf, crate::kit::icons::EXPORT, t!("parts_list.diagram.pdf_tip"), "parts_list_diagram:pdf"),
+    ] {
+        let r = crate::kit::widgets::IconButton::new(icon, 18.0, 14.0).show(ui).tip(format!("{tip}…"));
+        crate::kit::handles::publish(|| handle.to_owned(), r.rect);
+        if r.clicked() {
+            actions.push(Action::PrintCutting(output));
+        }
+    }
     super::table::edit(ui, group, "parts_list_diagram:edit".to_owned(), None, actions);
     close
 }
@@ -258,44 +272,74 @@ pub fn show(
     };
     let currency = doc.settings().currency.symbol().to_owned();
     let ctx = Ctx { group: &ordered, units, settings: &settings, currency: &currency, lit: None };
-    match solved.as_ref() {
-        Solved::Sheets { instance, solution, rows } => {
-            let sheets = Sheets {
-                stock: &instance.stock,
-                items: &instance.items,
-                rows,
-                laid: solution.bins.iter().map(|s| (s.stock, s.placements())).collect(),
-                kept: Some(guillotine::kept_offcuts(instance, solution)),
-                unplaced: skraft_packing::unplaced(instance, solution),
-                saw: Some(solution.bins.iter().map(|s| s.layout.cuts()).collect()),
-                spacing: instance.spacing,
-                margin: instance.margin,
-            };
-            browse(ui, &sheets, ctx, sort, hovered, actions);
-        }
-        // Laid freely: no cut tree, so neither cuts nor offcuts (`skraft-packing`'s decision 0003).
-        Solved::Rectangle { instance, solution, rows } => {
-            let sheets = Sheets {
-                stock: &instance.stock,
-                items: &instance.items,
-                rows,
-                laid: solution.bins.iter().map(|s| (s.stock, s.layout.clone())).collect(),
-                kept: None,
-                saw: None,
-                unplaced: skraft_packing::unplaced(instance, solution),
-                spacing: instance.spacing,
-                margin: instance.margin,
-            };
-            browse(ui, &sheets, ctx, sort, hovered, actions);
-        }
-        Solved::Bars { instance, solution, rows } => {
-            let bars = Bars { instance, solution, rows, kept: linear::kept_offcuts(instance, solution) };
-            browse(ui, &bars, ctx, sort, hovered, actions);
-        }
-        Solved::Failed(e) => {
+    match bins_of(&solved) {
+        Ok(bins) => browse(ui, bins.as_ref(), ctx, sort, hovered, actions),
+        Err(e) => {
             ui.weak(t!("parts_list.diagram.failed", error = e));
         }
     }
+}
+
+/// A solution's bins as the diagram shows them, or why there is none.
+fn bins_of(solved: &Solved) -> Result<Box<dyn Bins + '_>, &str> {
+    Ok(match solved {
+        Solved::Sheets { instance, solution, rows } => Box::new(Sheets {
+            stock: &instance.stock,
+            items: &instance.items,
+            rows,
+            laid: solution.bins.iter().map(|s| (s.stock, s.placements())).collect(),
+            kept: Some(guillotine::kept_offcuts(instance, solution)),
+            unplaced: skraft_packing::unplaced(instance, solution),
+            saw: Some(solution.bins.iter().map(|s| s.layout.cuts()).collect()),
+            spacing: instance.spacing,
+            margin: instance.margin,
+        }),
+        // Laid freely: no cut tree, so neither cuts nor offcuts (`skraft-packing`'s decision 0003).
+        Solved::Rectangle { instance, solution, rows } => Box::new(Sheets {
+            stock: &instance.stock,
+            items: &instance.items,
+            rows,
+            laid: solution.bins.iter().map(|s| (s.stock, s.layout.clone())).collect(),
+            kept: None,
+            saw: None,
+            unplaced: skraft_packing::unplaced(instance, solution),
+            spacing: instance.spacing,
+            margin: instance.margin,
+        }),
+        Solved::Bars { instance, solution, rows } => {
+            Box::new(Bars { instance, solution, rows, kept: linear::kept_offcuts(instance, solution) })
+        }
+        Solved::Failed(e) => return Err(e),
+    })
+}
+
+/// The diagram of `group` printed (docs/io/printing.md#cutting-diagrams): its solution
+/// computed already, else `Err`. `document`, the document's name in the pages' heading.
+#[allow(clippy::too_many_arguments)]
+pub fn pdf(
+    egui_ctx: &egui::Context,
+    editor: &Editor,
+    group: &Group,
+    solutions: &mut Solutions,
+    defaults: &CuttingSettings,
+    document: &str,
+    page: egui::Vec2,
+    colours: bool,
+) -> Result<Vec<u8>, String> {
+    let doc = editor.document();
+    let units = &doc.settings().units;
+    let GroupKind::Material { material, dim, .. } = &group.kind else { return Err(t!("parts_list.diagram.not_cut")) };
+    let mut ordered = group.clone();
+    ordered.rows.sort_by_key(|r| r.number);
+    let settings = doc.cutting(*material, *dim).cloned().unwrap_or_else(|| defaults.clone());
+    let tolerance = skraft_model::cutlist::tolerance(units);
+    let inst = instance(doc, &ordered, &settings, tolerance).map_err(|_| t!("parts_list.diagram.not_cut"))?;
+    let solved = solutions.get(inst, egui_ctx).ok_or_else(|| t!("parts_list.diagram.computing"))?;
+    let bins = bins_of(&solved).map_err(|e| t!("parts_list.diagram.failed", error = e))?;
+    let currency = doc.settings().currency.symbol().to_owned();
+    let ctx = Ctx { group: &ordered, units, settings: &settings, currency: &currency, lit: None };
+    let heading = print::Heading { title: title(group, units), document: document.to_owned(), date: crate::system::dates::today() };
+    print::pdf(egui_ctx, bins.as_ref(), &ctx, &heading, page, colours)
 }
 
 /// What a diagram draws with: its group (its rows in their order), the settings it was
@@ -337,22 +381,102 @@ trait Bins {
     /// the cost.
     fn figures(&self, ctx: &Ctx) -> Vec<(String, String)>;
     /// Bin `k` small, on its ground: its pieces in their colours.
-    fn thumb(&self, painter: &egui::Painter, look: &Look, frame: &Frame, ctx: &Ctx, k: usize);
-    /// Bin `k` drawn on its ground, its pieces and cuts hovered and clicked; `set`, the
-    /// identical bins it stands for, `copy` each piece's occurrence (`copies`).
-    #[allow(clippy::too_many_arguments)]
-    fn draw(
-        &self,
-        ui: &mut egui::Ui,
-        painter: &egui::Painter,
-        look: &Look,
-        frame: &Frame,
-        ctx: &Ctx,
-        set: &[usize],
-        copy: &[Vec<usize>],
-        hovered: &mut Option<Vec<skraft_model::EntityPath>>,
-        actions: &mut Vec<Action>,
-    );
+    fn thumb(&self, c: &mut dyn Canvas, look: &Look, frame: &Frame, ctx: &Ctx, k: usize);
+    /// Bin `k`'s pieces in its order: where each is drawn, its group's row.
+    fn pieces_at(&self, frame: &Frame, k: usize) -> Vec<(egui::Rect, usize)>;
+    /// Bin `k`'s cuts as drawn, and whether a guillotine's (its first stage told apart); none
+    /// when laid freely.
+    fn cuts(&self, k: usize, settings: &CuttingSettings) -> Option<(Vec<Kerf>, bool)>;
+    /// The saw's kerf.
+    fn spacing(&self) -> i64;
+    /// Bin `k` drawn on its ground: what its margins leave, its offcuts kept, its pieces in their
+    /// colours (`lit.piece` and the row `ctx.lit` lit), its cuts (`lit.cut` lit).
+    fn paint(&self, c: &mut dyn Canvas, look: &Look, frame: &Frame, ctx: &Ctx, k: usize, lit: Lit);
+}
+
+/// What is lit on a bin drawn: the piece hovered (its index in the bin), the cut hovered.
+#[derive(Clone, Copy, Default)]
+struct Lit {
+    piece: Option<usize>,
+    cut: Option<usize>,
+}
+
+/// A cut's rectangle on a bin drawn.
+fn kerf_rect(frame: &Frame, c: &Kerf) -> egui::Rect {
+    if c.across_x { frame.rect(c.x, c.y, c.thickness, c.length) } else { frame.rect(c.x, c.y, c.length, c.thickness) }
+}
+
+/// Bin `set[0]` drawn on the screen (`set`, the identical bins it stands for; `copy`, each
+/// piece's occurrence, `copies`): its pieces and cuts hovered — lit, told in their tips, a
+/// piece's occurrences marked in the view — and a piece clicked, its part's box.
+#[allow(clippy::too_many_arguments)]
+fn draw_bin(
+    ui: &mut egui::Ui,
+    painter: &mut egui::Painter,
+    bins: &dyn Bins,
+    look: &Look,
+    frame: &Frame,
+    ctx: &Ctx,
+    set: &[usize],
+    copy: &[Vec<usize>],
+    hovered: &mut Option<Vec<skraft_model::EntityPath>>,
+    actions: &mut Vec<Action>,
+) {
+    let k = set[0];
+    let mut lit = Lit::default();
+    let pieces: Vec<(egui::Response, usize)> = bins
+        .pieces_at(frame, k)
+        .into_iter()
+        .enumerate()
+        .map(|(j, (r, row))| (ui.interact(r, ui.scope_id().with(("diagram_part", k, j)), Sense::click()), row))
+        .collect();
+    lit.piece = pieces.iter().position(|(r, _)| r.hovered());
+    let cuts = bins.cuts(k, ctx.settings);
+    // Easy to hover however thin.
+    let cut_hovers: Vec<egui::Response> = cuts
+        .iter()
+        .flat_map(|(kerfs, _)| kerfs.iter().enumerate())
+        .map(|(i, c)| ui.interact(draw::at_least(kerf_rect(frame, c), 7.0), ui.scope_id().with(("diagram_cut", k, i)), Sense::hover()))
+        .collect();
+    lit.cut = cut_hovers.iter().position(egui::Response::hovered);
+    bins.paint(painter, look, frame, ctx, k, lit);
+    for (j, (response, row)) in pieces.into_iter().enumerate() {
+        let row = &ctx.group.rows[row];
+        let response = response.on_hover_text(format!("{} · {}", row.letter(), row.name));
+        // Hovered: its occurrence marked in the view, on each identical bin.
+        if response.hovered() {
+            *hovered = Some(set.iter().filter_map(|s| row.paths.get(copy[*s][j]).cloned()).collect());
+        }
+        if response.clicked() {
+            actions.push(Action::EditComponent(row.component));
+        }
+    }
+    if let (Some((kerfs, firsts)), Some(i)) = (&cuts, lit.cut) {
+        let c = &kerfs[i];
+        let title = match c.stage {
+            0 => t!("parts_list.diagram.cut_trim"),
+            _ if !firsts => t!("parts_list.diagram.cut"),
+            1 => t!("parts_list.diagram.cut_first"),
+            s => t!("parts_list.diagram.cut_stage", stage = s),
+        };
+        // From the origin: the solver's own corner, the diagram mirrored to it.
+        let units = ctx.units;
+        let at = if c.across_x { c.x } else { c.y };
+        let mut more = format!("{} : {}", t!("parts_list.diagram.cut_at"), units.format(mm(at)));
+        if c.length > 0 {
+            more += &format!("\n{} : {}", t!("parts_list.diagram.cut_length"), units.format(mm(c.length)));
+        }
+        more += &format!("\n{} : {}", t!("parts_list.diagram.cut_kerf"), units.format(mm(bins.spacing())));
+        cut_hovers[i].clone().tip_more(&title, &more);
+    }
+}
+
+/// A bin's cuts drawn, `lit` lit, the first ones when `highlight` (`firsts`: a guillotine's).
+fn paint_kerfs(c: &mut dyn Canvas, look: &Look, frame: &Frame, kerfs: &[Kerf], firsts: bool, highlight: bool, lit: Option<usize>) {
+    for (i, k) in kerfs.iter().enumerate() {
+        let on = lit == Some(i) || (highlight && firsts && k.stage == 1);
+        draw::kerf(c, look, kerf_rect(frame, k), on.then(|| draw::kerf_color(look, k, firsts)));
+    }
 }
 
 /// The thumbnails' column, and under it the card too narrow for it: they go to a strip.
@@ -699,10 +823,10 @@ fn thumb(ui: &mut egui::Ui, bins: &dyn Bins, ctx: &Ctx, look: &Look, i: usize, s
     let tile = egui::Rect::from_min_size(rect.min, tile);
     if ui.is_rect_visible(rect) {
         let r = egui::Rect::from_center_size(tile.center(), picture);
-        let painter = ui.painter_at(tile);
+        let mut painter = ui.painter_at(tile);
         painter.rect_filled(r, 0.0, look.ground);
         let frame = Frame { rect: r, scale, length, width, origin: ctx.settings.origin };
-        bins.thumb(&painter, look, &frame, ctx, k);
+        bins.thumb(&mut painter, look, &frame, ctx, k);
         painter.rect_stroke(r, 0.0, egui::Stroke::new(1.0, look.weak), egui::StrokeKind::Outside);
         crate::kit::widgets::tile_outline(ui, tile, chosen, response.hovered());
         if set.len() > 1 {
@@ -745,13 +869,13 @@ fn detail(
     let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), above + size.y + under + beneath), Sense::hover());
     let rect = egui::Rect::from_min_size(egui::pos2(row.center().x - size.x / 2.0, row.top() + above), size);
     let frame = Frame { rect, scale, length, width, origin: ctx.settings.origin };
-    let painter = ui.painter_at(row);
+    let mut painter = ui.painter_at(row);
     painter.rect_filled(rect, 0.0, look.ground);
     painter.rect_stroke(rect, 0.0, egui::Stroke::new(1.0, look.ink), egui::StrokeKind::Outside);
-    bins.draw(ui, &painter, look, &frame, ctx, set, copy, hovered, actions);
-    draw::origin_mark(&painter, look, &frame);
+    draw_bin(ui, &mut painter, bins, look, &frame, ctx, set, copy, hovered, actions);
+    draw::origin_mark(&mut painter, look, &frame);
     let width_text = width.map(|w| dim(ctx.units, w));
-    draw::stock_size(&painter, look, &frame, &dim(ctx.units, length), width_text.as_deref());
+    draw::stock_size(&mut painter, look, &frame, &dim(ctx.units, length), width_text.as_deref());
     let area = rect;
     crate::kit::handles::publish(|| "parts_list_diagram_shown".to_owned(), area);
     // Under it, across the column: its name and count at the left, its efficiency at the right;
@@ -804,6 +928,16 @@ fn pieces(
     hovered: &mut Option<Vec<skraft_model::EntityPath>>,
     actions: &mut Vec<Action>,
 ) -> Option<RowKey> {
+    let (mut group, marks) = bin_group(bins, ctx, set, copy);
+    super::table::sort(&mut group.rows, *sort);
+    let marks = |r: &Row| marks.iter().find(|(k, _)| *k == r.key()).map(|(_, m)| m.clone()).unwrap_or_default();
+    super::table::pieces_block(ui, &group, &t!("parts_list.diagram.pieces"), ctx.units, sort, &marks, hovered, actions)
+}
+
+/// The parts of the bins `set` as a group of their own, a row per part, its quantity on one of
+/// them; and each row's pieces on them all.
+#[allow(clippy::type_complexity)]
+fn bin_group(bins: &dyn Bins, ctx: &Ctx, set: &[usize], copy: &[Vec<usize>]) -> (Group, Vec<(RowKey, Vec<skraft_model::EntityPath>)>) {
     let k = set[0];
     let mut group = ctx.group.clone();
     group.rows.clear();
@@ -823,9 +957,7 @@ fn pieces(
         }
         marks[i].1.extend(set.iter().filter_map(|s| row.paths.get(copy[*s][j]).cloned()));
     }
-    super::table::sort(&mut group.rows, *sort);
-    let marks = |r: &Row| marks.iter().find(|(k, _)| *k == r.key()).map(|(_, m)| m.clone()).unwrap_or_default();
-    super::table::pieces_block(ui, &group, &t!("parts_list.diagram.pieces"), ctx.units, sort, &marks, hovered, actions)
+    (group, marks)
 }
 
 /// « Calcul du calepinage » and its spinner, in the middle of the face.
@@ -987,110 +1119,62 @@ impl Bins for Sheets<'_> {
         out
     }
 
-    fn thumb(&self, painter: &egui::Painter, look: &Look, frame: &Frame, ctx: &Ctx, k: usize) {
+    fn thumb(&self, c: &mut dyn Canvas, look: &Look, frame: &Frame, ctx: &Ctx, k: usize) {
         for p in &self.laid[k].1 {
             let (l, w) = self.items[p.item].size(p.turned);
             let (fill, outline) = look.part(ctx.group.rows[self.rows[p.item]].number);
-            painter.rect(frame.rect(p.x, p.y, l, w), 0.0, fill, egui::Stroke::new(0.5, outline), egui::StrokeKind::Inside);
+            c.rect(frame.rect(p.x, p.y, l, w).shrink(0.25), fill, egui::Stroke::new(0.5, outline));
         }
     }
 
-    fn draw(
-        &self,
-        ui: &mut egui::Ui,
-        painter: &egui::Painter,
-        look: &Look,
-        frame: &Frame,
-        ctx: &Ctx,
-        set: &[usize],
-        copy: &[Vec<usize>],
-        hovered: &mut Option<Vec<skraft_model::EntityPath>>,
-        actions: &mut Vec<Action>,
-    ) {
-        let k = set[0];
+    fn pieces_at(&self, frame: &Frame, k: usize) -> Vec<(egui::Rect, usize)> {
+        let at = |p: &Placement| {
+            let (l, w) = self.items[p.item].size(p.turned);
+            (frame.rect(p.x, p.y, l, w), self.rows[p.item])
+        };
+        self.laid[k].1.iter().map(at).collect()
+    }
+
+    fn cuts(&self, k: usize, settings: &CuttingSettings) -> Option<(Vec<Kerf>, bool)> {
+        self.kerfs(k, settings).map(|kerfs| (kerfs, true))
+    }
+
+    fn spacing(&self) -> i64 {
+        self.spacing
+    }
+
+    fn paint(&self, c: &mut dyn Canvas, look: &Look, frame: &Frame, ctx: &Ctx, k: usize, lit: Lit) {
         let units = ctx.units;
         let origin = ctx.settings.origin;
         let cut = ctx.group.cut.unwrap_or([0.0, 0.0]);
-        draw::trim_frame(painter, look, frame, self.margin);
+        draw::trim_frame(c, look, frame, self.margin);
         // The kept offcuts, hatched, their sizes.
         for o in self.kept.iter().flatten().filter(|o| o.sheet == k) {
             let r = frame.rect(o.x, o.y, o.length, o.width);
-            draw::hatch(painter, r, look.weak);
+            draw::hatch(c, r, look.weak);
             let (l, w) = (dim(units, o.length), dim(units, o.width));
-            draw::dimensions(painter, look, r, [(&l, false), (&w, false)], None, look.weak, origin);
+            draw::dimensions(c, look, r, [(&l, false), (&w, false)], None, look.weak, origin);
         }
         // The parts in their letter's colour, their letter, their cutting dimensions.
         for (j, p) in self.laid[k].1.iter().enumerate() {
-            let item = &self.items[p.item];
-            let (l, w) = item.size(p.turned);
+            let (l, w) = self.items[p.item].size(p.turned);
             let r = frame.rect(p.x, p.y, l, w);
             let row = &ctx.group.rows[self.rows[p.item]];
-            let hover = ui.interact(r, ui.scope_id().with(("diagram_part", k, p.x, p.y)), Sense::click());
             let (fill, outline) = look.part(row.number);
-            let fill = if hover.hovered() || ctx.lit == Some(row.key()) { look.hover } else { fill };
-            painter.rect(r, 0.0, fill, egui::Stroke::new(1.0, outline), egui::StrokeKind::Inside);
-            let letter = row.letter();
-            let at = draw::label(painter, look, r, &letter);
+            let fill = if lit.piece == Some(j) || ctx.lit == Some(row.key()) { look.hover } else { fill };
+            c.rect(r.shrink(0.5), fill, egui::Stroke::new(1.0, outline));
+            let at = draw::label(c, look, r, &row.letter());
             // Along the screen's x, its length, or its width when turned.
             let (x_cut, y_cut) = if p.turned { (cut[1] != 0.0, cut[0] != 0.0) } else { (cut[0] != 0.0, cut[1] != 0.0) };
             let (x_text, y_text) = (dim(units, l), dim(units, w));
-            draw::dimensions(painter, look, r, [(&x_text, x_cut), (&y_text, y_cut)], Some(at), look.ink, origin);
+            draw::dimensions(c, look, r, [(&x_text, x_cut), (&y_text, y_cut)], Some(at), look.ink, origin);
             if p.turned {
-                draw::turned(painter, look, r, origin);
-            }
-            let hover = hover.on_hover_text(format!("{letter} · {}", row.name));
-            // Hovered: its occurrence marked in the view, on each identical sheet.
-            if hover.hovered() {
-                *hovered = Some(set.iter().filter_map(|s| row.paths.get(copy[*s][j]).cloned()).collect());
-            }
-            if hover.clicked() {
-                actions.push(Action::EditComponent(row.component));
+                draw::turned(c, look, r, origin);
             }
         }
         // The saw's cuts, over the parts: a guillotine solution's.
         if let Some(kerfs) = self.kerfs(k, ctx.settings) {
-            let highlight = ctx.settings.guillotine.highlight_first_cuts;
-            show_kerfs(ui, painter, look, frame, &kerfs, true, highlight, self.spacing, units, k);
-        }
-    }
-}
-
-/// A sheet's or a bar's cuts (`k`, which), at their kerf: lit when hovered, the first ones
-/// when `highlight` (`firsts`: a guillotine's, its first stage told apart), each told in its tip.
-#[allow(clippy::too_many_arguments)]
-fn show_kerfs(
-    ui: &mut egui::Ui,
-    painter: &egui::Painter,
-    look: &Look,
-    frame: &Frame,
-    kerfs: &[Kerf],
-    firsts: bool,
-    highlight: bool,
-    spacing: i64,
-    units: &Units,
-    k: usize,
-) {
-    for (i, c) in kerfs.iter().enumerate() {
-        let r = if c.across_x { frame.rect(c.x, c.y, c.thickness, c.length) } else { frame.rect(c.x, c.y, c.length, c.thickness) };
-        // Easy to hover however thin.
-        let hover = ui.interact(draw::at_least(r, 7.0), ui.scope_id().with(("diagram_cut", k, i)), Sense::hover());
-        let lit = hover.hovered() || (highlight && firsts && c.stage == 1);
-        draw::kerf(painter, look, r, lit.then(|| draw::kerf_color(look, c, firsts)));
-        if hover.hovered() {
-            let title = match c.stage {
-                0 => t!("parts_list.diagram.cut_trim"),
-                _ if !firsts => t!("parts_list.diagram.cut"),
-                1 => t!("parts_list.diagram.cut_first"),
-                s => t!("parts_list.diagram.cut_stage", stage = s),
-            };
-            // From the origin: the solver's own corner, the diagram mirrored to it.
-            let at = if c.across_x { c.x } else { c.y };
-            let mut more = format!("{} : {}", t!("parts_list.diagram.cut_at"), units.format(mm(at)));
-            if c.length > 0 {
-                more += &format!("\n{} : {}", t!("parts_list.diagram.cut_length"), units.format(mm(c.length)));
-            }
-            more += &format!("\n{} : {}", t!("parts_list.diagram.cut_kerf"), units.format(mm(spacing)));
-            hover.tip_more(&title, &more);
+            paint_kerfs(c, look, frame, &kerfs, true, ctx.settings.guillotine.highlight_first_cuts, lit.cut);
         }
     }
 }
@@ -1185,63 +1269,55 @@ impl Bins for Bars<'_> {
         out
     }
 
-    fn thumb(&self, painter: &egui::Painter, look: &Look, frame: &Frame, ctx: &Ctx, k: usize) {
+    fn thumb(&self, c: &mut dyn Canvas, look: &Look, frame: &Frame, ctx: &Ctx, k: usize) {
         for p in &self.solution.bins[k].layout {
             let r = frame.rect(p.offset, 0, self.instance.items[p.item].length, 0);
             let (fill, outline) = look.part(ctx.group.rows[self.rows[p.item]].number);
-            painter.rect(r, 0.0, fill, egui::Stroke::new(0.5, outline), egui::StrokeKind::Inside);
+            c.rect(r.shrink(0.25), fill, egui::Stroke::new(0.5, outline));
         }
     }
 
-    fn draw(
-        &self,
-        ui: &mut egui::Ui,
-        painter: &egui::Painter,
-        look: &Look,
-        frame: &Frame,
-        ctx: &Ctx,
-        set: &[usize],
-        copy: &[Vec<usize>],
-        hovered: &mut Option<Vec<skraft_model::EntityPath>>,
-        actions: &mut Vec<Action>,
-    ) {
-        let k = set[0];
+    fn pieces_at(&self, frame: &Frame, k: usize) -> Vec<(egui::Rect, usize)> {
+        let layout = &self.solution.bins[k].layout;
+        layout.iter().map(|p| (frame.rect(p.offset, 0, self.instance.items[p.item].length, 0), self.rows[p.item])).collect()
+    }
+
+    fn cuts(&self, k: usize, _settings: &CuttingSettings) -> Option<(Vec<Kerf>, bool)> {
+        Some((self.kerfs(k), false))
+    }
+
+    fn spacing(&self) -> i64 {
+        self.instance.spacing
+    }
+
+    fn paint(&self, c: &mut dyn Canvas, look: &Look, frame: &Frame, ctx: &Ctx, k: usize, lit: Lit) {
         let units = ctx.units;
         let cut = ctx.group.cut.unwrap_or([0.0, 0.0]);
         let rect = frame.rect;
-        draw::trim_frame(painter, look, frame, self.instance.margin);
+        draw::trim_frame(c, look, frame, self.instance.margin);
         // A length under its rectangle, when it fits.
-        let under = |r: egui::Rect, text: String, color: egui::Color32| {
-            let galley = painter.layout_no_wrap(text, egui::FontId::proportional(10.0), color);
+        let under = |c: &mut dyn Canvas, r: egui::Rect, text: String, color: egui::Color32| {
+            let galley = c.layout(text, egui::FontId::proportional(10.0), color);
             if galley.size().x <= r.width() {
-                painter.galley(egui::pos2(r.center().x - galley.size().x / 2.0, rect.bottom() + 2.0), galley, color);
+                c.galley(egui::pos2(r.center().x - galley.size().x / 2.0, rect.bottom() + 2.0), galley, color, 0.0);
             }
         };
         for o in self.kept.iter().filter(|o| o.bar == k) {
             let r = frame.rect(o.offset, 0, o.length, 0);
-            draw::hatch(painter, r, look.weak);
-            under(r, dim(units, o.length), look.weak);
+            draw::hatch(c, r, look.weak);
+            under(c, r, dim(units, o.length), look.weak);
         }
         for (j, p) in self.solution.bins[k].layout.iter().enumerate() {
             let length = self.instance.items[p.item].length;
             let r = frame.rect(p.offset, 0, length, 0);
             let row = &ctx.group.rows[self.rows[p.item]];
-            let hover = ui.interact(r, ui.scope_id().with(("diagram_piece", k, p.offset)), Sense::click());
             let (fill, outline) = look.part(row.number);
-            let fill = if hover.hovered() || ctx.lit == Some(row.key()) { look.hover } else { fill };
-            painter.rect(r, 0.0, fill, egui::Stroke::new(1.0, outline), egui::StrokeKind::Inside);
-            let letter = row.letter();
-            draw::label(painter, look, r, &letter);
-            under(r, dim(units, length), if cut[0] != 0.0 { look.error } else { look.ink });
-            let hover = hover.on_hover_text(format!("{letter} · {}", row.name));
-            if hover.hovered() {
-                *hovered = Some(set.iter().filter_map(|b| row.paths.get(copy[*b][j]).cloned()).collect());
-            }
-            if hover.clicked() {
-                actions.push(Action::EditComponent(row.component));
-            }
+            let fill = if lit.piece == Some(j) || ctx.lit == Some(row.key()) { look.hover } else { fill };
+            c.rect(r.shrink(0.5), fill, egui::Stroke::new(1.0, outline));
+            draw::label(c, look, r, &row.letter());
+            under(c, r, dim(units, length), if cut[0] != 0.0 { look.error } else { look.ink });
         }
-        show_kerfs(ui, painter, look, frame, &self.kerfs(k), false, false, self.instance.spacing, units, k);
+        paint_kerfs(c, look, frame, &self.kerfs(k), false, false, lit.cut);
     }
 }
 

@@ -429,6 +429,9 @@ pub enum Action {
     /// The cutting diagram's box of the group of this material at this standard dimension
     /// (decisions 0066, 0067): « Calepinage » on its block and in its diagram's title bar.
     OpenCutting(Id, skraft_model::StdDim),
+    /// The cutting diagram shown, printed or written as a PDF: its box first
+    /// (docs/io/printing.md#cutting-diagrams).
+    PrintCutting(crate::workspaces::parts::dialogs::print::Output),
     /// Export the document's materials (`.skraftmat`): one, or all (`None`); import some
     /// (docs/io/file-format.md).
     ExportMaterials(Option<Id>),

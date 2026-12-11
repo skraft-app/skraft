@@ -3390,6 +3390,7 @@ dependencies = [
  "skraft-theme",
  "skraft-tools",
  "sys-locale",
+ "ttf-parser",
  "ureq",
  "wasm-bindgen",
  "wasm-bindgen-futures",

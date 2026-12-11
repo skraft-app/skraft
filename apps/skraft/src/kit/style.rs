@@ -17,7 +17,7 @@ const PLEX_MONO: &[u8] = include_bytes!("../../assets/fonts/ibm-plex-mono/IBMPle
 /// The arrows and the technical symbols (U+2190–21FF, U+2300–23FF) of DejaVu Sans
 /// (Bitstream Vera licence: `assets/fonts/dejavu-sans/LICENSE`): the macOS key symbols
 /// (⌘ ⌥ ⌃ ⌫ ⌦ ⏎ ⇥) that Plex lacks.
-const KEY_SYMBOLS: &[u8] = include_bytes!("../../assets/fonts/dejavu-sans/DejaVuSans-KeySymbols.ttf");
+pub const KEY_SYMBOLS: &[u8] = include_bytes!("../../assets/fonts/dejavu-sans/DejaVuSans-KeySymbols.ttf");
 /// The family headings are written in.
 const SEMIBOLD: &str = "plex-sans-semibold";
 
