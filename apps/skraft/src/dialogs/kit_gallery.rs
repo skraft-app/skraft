@@ -931,9 +931,10 @@ fn fold_key(k: usize) -> egui::Id {
 }
 
 fn rows(ui: &mut egui::Ui, g: &mut KitGallery) {
-    entry(ui, "tree_line · start_rename · rename_field · info_mark", |ui| {
+    entry(ui, "tree_line · start_rename · rename_field · info_mark · path_rail", |ui| {
         block(ui, 4, |ui| {
-            // A module, its part, the part's two bodies (the band), the second hidden.
+            // A module, its part, the part's two bodies (the band), the second hidden; the module
+            // and the part on the path (the part open), their rail at the left edge.
             let lines = [(0, true, icons::BODY_COMPOSITION), (1, true, icons::PART), (2, false, icons::SOLID), (2, false, icons::SOLID)];
             let salt = window_id().with("tree");
             let KitGallery { folds, selected, names, .. } = g;
@@ -946,6 +947,7 @@ fn rows(ui: &mut egui::Ui, g: &mut KitGallery) {
                 let hidden = k == 3;
                 let is_selected = *selected == k;
                 let v = ui.visuals();
+                let on_path = k < 2;
                 let ink = if is_selected {
                     v.selection.stroke.color
                 } else if hidden {
@@ -959,6 +961,7 @@ fn rows(ui: &mut egui::Ui, g: &mut KitGallery) {
                 let rename = salt.with(("rename", k));
                 let renaming = ui.data(|d| d.get_temp::<egui::Id>(egui::Id::unique(RENAMING))) == Some(rename);
                 let name = names[k].clone();
+                let top = ui.cursor().top();
                 let (r, (_, renamed)) = tree_line(
                     ui,
                     line,
@@ -981,6 +984,9 @@ fn rows(ui: &mut egui::Ui, g: &mut KitGallery) {
                         }
                     },
                 );
+                if on_path {
+                    crate::kit::widgets::path_rail(ui, egui::Rangef::new(top, top + 22.0));
+                }
                 if r.clicked() {
                     *selected = k;
                 }

@@ -18,9 +18,9 @@ and [Compositions](bodies.md#compositions).
   (`Editor::open_part`). Esc (Select, nothing selected), a click off its grey box or a click in
   the navigator close it, the occurrence left selected; an undo that removes it closes it.
   While it is open nothing else is selectable.
-- **The navigator marks the level open**: the part's row while it is the level open (nothing
-  selected in it); a composition (or a body node) open in it, that composition's row, the part and the
-  compositions above it on the way marked only by their name in the accent's colour.
+- **The navigator marks it on the active path**, never as selected: its row, the compositions
+  open in it and those on the way, the path's rail beside them
+  ([Following the active path](../ui/interface.md#following-the-active-path)).
 - **What surrounds it is faded**, as outside any context; the part's **other occurrences** are
   marked `Related`: whatever is changed reaches them, under the scope ([Copies and propagation](data-model.md#copies-and-propagation)). A **grey dashed
   box**, a few pixels off its blank, says the part is open, as for a module entered.

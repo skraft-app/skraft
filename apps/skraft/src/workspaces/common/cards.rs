@@ -14,7 +14,7 @@ use crate::kit::icons;
 use crate::kit::style::Tip;
 use crate::kit::widgets::{
     Field, Fold, OPTION_HEIGHT, RENAMING, TreeLine, band_color, cut_label, framed_field, hidden_color, linked_badge, paint_drag_ghost,
-    rename_field, set_drag_ghost, start_rename, tree_line, tree_row, warning,
+    path_rail, rename_field, set_drag_ghost, start_rename, tree_line, tree_row, warning,
 };
 
 pub(crate) mod props;

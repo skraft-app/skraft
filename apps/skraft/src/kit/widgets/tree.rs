@@ -91,6 +91,22 @@ pub(crate) fn tree_row<R>(
     (response, inner)
 }
 
+/// The rail of a tree's path (the navigator's active path) beside a row spanning `y`: a bar in
+/// the accent at the card's left edge, across the row's height and half the spacing above and
+/// below, so that the rails of rows one under the other join. Painted after the row, over its
+/// background.
+pub(crate) fn path_rail(ui: &egui::Ui, y: egui::Rangef) {
+    let gap = ui.spacing().item_spacing.y / 2.0;
+    let left = ui.max_rect().left() - CARD_MARGIN;
+    let x = egui::Rangef::new(left, left + PATH_RAIL_WIDTH);
+    let rail = egui::Rect::from_x_y_ranges(x, egui::Rangef::new(y.min - gap, y.max + gap));
+    let clip = egui::Rect::from_x_y_ranges(x, ui.clip_rect().y_range());
+    ui.painter().with_clip_rect(clip).rect_filled(rail, 0.0, ui.visuals().selection.stroke.color);
+}
+
+/// The width of [`path_rail`]'s bar.
+const PATH_RAIL_WIDTH: f32 = 3.0;
+
 /// What a tree's line shows before its own widgets: its [`tree_row`]'s height and marks, its
 /// depth, its fold, its icon.
 pub(crate) struct TreeLine<'a> {
