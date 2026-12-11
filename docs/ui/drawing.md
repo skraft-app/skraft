@@ -417,9 +417,9 @@ what it shows, in a dashed grey box 2 mm around it. Everything the sheet does th
 composition, in its axes, turned or not (`Drawing::opened`): picking, moving, handles, the tools, a new
 view; what is snapped on stays the sheet's, its points and grid. Every occurrence of the composition
 shows the change as it is made. **To leave it**, one level at a time: a click off its box (inside,
-a click in the void only clears the selection), or Esc once nothing is picked; the occurrence left
-is then the one picked. Showing another sheet leaves it too. A composition left empty goes with its
-occurrences, as an empty module, as a step of its own.
+a click in the void only clears the selection), or Esc once nothing is picked; nothing is picked
+then, as when leaving a level in Modelling. Showing another sheet leaves it too. A composition
+left empty goes with its occurrences, as an empty module, as a step of its own.
 
 ### The compositions card
 

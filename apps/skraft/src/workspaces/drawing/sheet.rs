@@ -562,10 +562,11 @@ impl SheetState {
         self.sketch = None;
     }
 
-    /// One level up, the occurrence left picked.
+    /// One level up, nothing picked, as leaving a level in Modelling
+    /// (docs/model/opening-a-part.md#opening-and-closing).
     pub fn leave(&mut self) {
-        if let Some(id) = self.open.pop() {
-            self.selected = vec![id];
+        if self.open.pop().is_some() {
+            self.selected.clear();
             self.amend = None;
             self.picks.clear();
             self.sketch = None;
@@ -1292,7 +1293,7 @@ mod tests {
     }
 
     #[test]
-    fn levels_are_entered_and_left_the_occurrence_picked() {
+    fn levels_are_entered_and_left_nothing_picked() {
         let (e, sheet, i) = sheet_with_a_composition();
         let d = e.document().drawing();
         let mut st = SheetState { current: Some(sheet), ..Default::default() };
@@ -1302,7 +1303,7 @@ mod tests {
         let composition = d.element(i).unwrap().kind.occurrence().unwrap().composition;
         assert_eq!((st.container(d), st.selected.len()), (Some(Container::Composition(composition)), 0));
         st.leave();
-        assert_eq!((st.container(d), st.selected.as_slice()), (Some(Container::Sheet(sheet)), &[i][..]));
+        assert_eq!((st.container(d), st.selected.as_slice()), (Some(Container::Sheet(sheet)), &[][..]));
     }
 
     #[test]
