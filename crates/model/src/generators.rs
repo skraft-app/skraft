@@ -571,7 +571,14 @@ impl Document {
             let task = p.task(key, candidates.iter().filter_map(|&j| face(&outputs[j].key)).collect());
             let (solid, faces, made) = solver.panel(source.shape(), &names, &task)?;
             if chained {
+                // Its part lies in the source of the generator `o.part`: the modules placing that
+                // generator's parts stand where it stood, moved as it would be.
                 self.set_output(&o, (solid, faces), solver)?;
+                let first = (0..k).all(|j| outputs[j].part != o.part);
+                for module in self.modules_of_generator(o.part) {
+                    self.move_made(module, &o.key, first, &o.placement, &made.frame);
+                }
+                outputs[k].placement = made.frame;
                 continue;
             }
             let placement = match leader {
@@ -608,6 +615,17 @@ impl Document {
         }
         self.generator_mut(g.id)?.outputs = outputs;
         Ok(())
+    }
+
+    /// The modules placing parts the generator `generator` made: what stands, chained, for the
+    /// part it consumed (the module its gesture made, or a copy of it).
+    fn modules_of_generator(&self, generator: Id) -> Vec<Id> {
+        let made: BTreeSet<Id> = self.generator(generator).map(|g| g.outputs.iter().map(|o| o.part).collect()).unwrap_or_default();
+        self.components
+            .iter()
+            .filter(|(_, c)| matches!(&c.kind, ComponentKind::Module(m) if m.occurrences().iter().any(|o| made.contains(&o.component))))
+            .map(|(id, _)| *id)
+            .collect()
     }
 
     /// The occurrences of `part` standing for `key` (theirs, or none said when it is the part's
@@ -1294,14 +1312,22 @@ impl Document {
 /// How the shape of `p`, a generator's source, names its faces for a slab of it: always as a
 /// part of several bodies names them, each body's faces under its id, so the names hold when it
 /// gets more bodies or loses some — its one leaf unplaced named by the kernel on the solid
-/// itself; a shape computed in this job (`later`) by the map its task gives; else the part's
-/// map, else its faces by index. Never hanging on a solid's content, which differs between an
-/// operation's two passes (a stand-in, then the solid).
+/// itself, unless it keeps names of its own (a generated body: its generator's; a composition
+/// flattened), then named as a node is, computed in this job (`later`) by the map its task gives
+/// under its id; a shape computed in this job by the map its task gives; else the part's map,
+/// else its faces by index. Never hanging on a solid's content, which differs between an
+/// operation's two passes (a stand-in, then the solid): whether a leaf keeps names is read on
+/// its nature (generated) or the names it keeps, not whether they fit its solid.
 pub fn slab_names(p: &Part, later: bool) -> SlabNames {
     if p.is_plain() {
         let (b, d) = (&p.bodies[0], p.def_of(&p.bodies[0]));
-        if !d.is_composition() && d.face_map().is_none() {
+        // A generated body's names are its generator's, given with its solid: not yet while an
+        // operation records the job that remakes it, so read on its nature.
+        if !d.is_composition() && !d.is_generated() && d.kept_faces.is_empty() {
             return SlabNames::Leaf { body: b.id.0, recipe: d.profile.as_ref().map(|f| f.primitive()) };
+        }
+        if !d.is_composition() && later {
+            return SlabNames::EarlierBody(b.id.0);
         }
     }
     if later {
@@ -1317,7 +1343,7 @@ pub fn source_face_tags(p: &Part) -> Vec<Vec<FaceTag>> {
     let names = match slab_names(p, false) {
         SlabNames::Leaf { body, recipe } => InputNames::Map(skraft_kernel::names::leaf_map(r, recipe.as_ref(), body)),
         SlabNames::Given(n) => n,
-        SlabNames::Earlier => InputNames::Recipe(None),
+        SlabNames::Earlier | SlabNames::EarlierBody(_) => InputNames::Recipe(None),
     };
     skraft_kernel::paneling::source_tags(r, &names)
 }

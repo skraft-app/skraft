@@ -102,7 +102,10 @@ each output's solid computed (`GeneratorKind::solid`) and given to its generated
   of the operation (`member_part`), so they record the same tasks, and kept in the second only.
   A face gone gives an empty panel.
 - **Each key's placement changed moves the occurrences standing for it** (`move_made`): by the
-  old placement undone and the new one; a stretch reaching a part made reaches its source in the
+  old placement undone and the new one — for a key chained (its part consumed by another
+  generator), the occurrences of the modules placing that generator's parts
+  (`modules_of_generator`): a panel panelled again moves its panels with it; a stretch
+  reaching a part made reaches its source in the
   source's axes (its own undone by its placement).
 - **Slice's slab** is a kernel task (`Task::Slab`, `crates/kernel/src/slab.rs`): what of the
   source lies between two bounds along its frame's Z, each `Bound::Open`, `At(z)` or
@@ -119,8 +122,10 @@ each output's solid computed (`GeneratorKind::solid`) and given to its generated
   that face map (`kept_faces`), so a round, a chamfer or a taper over it finds its edges again
   when the source changes. The source's faces are always named as a part of several bodies
   names them, under each body's id (`SlabNames`): `Leaf` for one leaf, named by the kernel on
-  the solid itself; `Earlier` for a source computed in the same job, named by the map its
-  recipe gives; else `Given`. Whether a slab is named never hangs on a solid's content, which
+  the solid itself — never a generated body, whose names are its generator's (a panel panelled
+  again, a slab sliced again); `EarlierBody` for such a body remade in the same job, named by
+  the map its task gives under its id; `Earlier` for a source computed in the same job, named
+  by the map its recipe gives; else `Given`. Whether a slab is named never hangs on a solid's content, which
   differs between an operation's two passes ([The kernel](kernel.md)).
 - **What was previewed is taken as it is**: a slab the tool previewed is remembered
   (`remember_slab`, keyed by the source, the frame, the bounds and the names) and reused by the
