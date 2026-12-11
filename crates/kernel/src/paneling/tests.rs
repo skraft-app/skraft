@@ -769,6 +769,55 @@ fn a_half_cylinder_s_caps_are_exact() {
     }
 }
 
+/// A box whose front is bowed (an arc of the caps, 800 wide, 100 out or in, r 850, meeting the
+/// sides at a corner), lined: the bottom, the two sides, then the top. Inward, the top butts
+/// against the sides, its arc kept the source's (0079, point 2: offset as its neighbours only
+/// where tangent to them); outward, it runs over them, its bow carried on over them. The sides'
+/// edges along the bow follow it, a piece of its cylinder carried on across their thickness
+/// (point 5).
+#[cfg(feature = "engine")]
+#[test]
+fn a_bow_met_at_corners_keeps_the_source_s() {
+    use crate::profile::Corner;
+    let c = |x: f64, y: f64, bulge: f64, id: u32| Corner { p: glam::DVec2::new(x, y), bulge, fillet: 0.0, id };
+    // Out (convex, centre (400, 750)) or in (concave, centre (400, -750)).
+    for (bulge, side) in [(0.25, 1.0), (-0.25, -1.0)] {
+        let profile = vec![c(0.0, 0.0, bulge, 1), c(800.0, 0.0, 0.0, 2), c(800.0, 450.0, 0.0, 3), c(0.0, 450.0, 0.0, 4)];
+        let source = crate::Solid::new_prism(DVec3::ZERO, &profile, 500.0).expect("a prism");
+        let (mesh, _) = source.panel_mesh().expect("a source");
+        let facing = |normal: DVec3| {
+            (0..mesh.faces.len())
+                .find(|&f| !mesh.is_facet(f) && super::mesh::loop_normal(&mesh.points, &mesh.faces[f]).normalize().distance(normal) < 1e-9)
+                .expect("a face")
+        };
+        let faces = vec![facing(-DVec3::Z), facing(-DVec3::X), facing(DVec3::X), facing(DVec3::Z)];
+        let volume_of = |all: &[Panel], f: usize| {
+            let q = all.iter().find(|q| q.face == f).expect("a panel");
+            let solid = q.built().unwrap_or_else(|e| panic!("{bulge}: panel of face {f}: {e}")).solid;
+            // Two levels and four sides, one of them the bow's cylinder, whole.
+            assert_eq!(solid.record().faces.len(), 6, "{bulge}: panel of face {f}");
+            solid.volume().unwrap()
+        };
+        // The area between x = a and x = b, from the bow (r 850) to y = 450.
+        let r: f64 = 850.0;
+        let primitive = |u: f64| (u * (r * r - u * u).sqrt() + r * r * (u / r).asin()) / 2.0;
+        let area = |a: f64, b: f64| (450.0 - side * 750.0) * (b - a) + side * (primitive(b - 400.0) - primitive(a - 400.0));
+        let p = Paneling { faces: faces.clone(), thickness: -18.0, joint: Joint::Flat, joints: HashMap::new() };
+        let all = panels(&mesh, &p);
+        close(volume_of(&all, faces[0]), area(0.0, 800.0) * 18.0, &format!("{bulge}: the bottom, running through"));
+        close(volume_of(&all, faces[1]), area(0.0, 18.0) * 482.0, &format!("{bulge}: the left side, its edge on the bow"));
+        close(volume_of(&all, faces[2]), area(782.0, 800.0) * 482.0, &format!("{bulge}: the right side, its edge on the bow"));
+        close(volume_of(&all, faces[3]), area(18.0, 782.0) * 18.0, &format!("{bulge}: the top, between the sides"));
+        // Outward: the sides run under the top (518 long), the top over them.
+        let p = Paneling { thickness: 18.0, ..p };
+        let all = panels(&mesh, &p);
+        close(volume_of(&all, faces[0]), area(0.0, 800.0) * 18.0, &format!("{bulge}: outward, the bottom"));
+        close(volume_of(&all, faces[1]), area(-18.0, 0.0) * 518.0, &format!("{bulge}: outward, the left side"));
+        close(volume_of(&all, faces[2]), area(800.0, 818.0) * 518.0, &format!("{bulge}: outward, the right side"));
+        close(volume_of(&all, faces[3]), area(-18.0, 818.0) * 18.0, &format!("{bulge}: outward, the top"));
+    }
+}
+
 /// Each panel of a drawn box made by the kernel task's way: the faces by name, the panel built
 /// in its axes; the volumes the corpus's, its faces named — the face lined, the face across, the
 /// sides by the source's faces.

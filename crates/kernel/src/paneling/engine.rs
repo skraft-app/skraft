@@ -50,7 +50,7 @@ fn cutter(cut: &ArcCut) -> Result<Solid> {
     use solidcore::Point2;
     use solidcore::prism::profile::Seg2;
     let u = (cut.start - cut.centre).normalize();
-    let (h0, h1) = (cut.thickness.min(0.0) - 1.0, cut.thickness.max(0.0) + 1.0);
+    let (h0, h1) = (cut.heights[0] - 1.0, cut.heights[1] + 1.0);
     let (r0, r1) = (cut.radius_at(h0).max(0.0), cut.radius_at(h1).max(0.0));
     let far = 1.5 * (cut.radius + cut.reach);
     if (r0 - r1).abs() < super::geom::TOLERANCE * 1e-3 {

@@ -208,6 +208,8 @@ impl PanelMesh {
         // each with its circle; another curve's are plain facets' edges.
         let mut circles: Vec<super::Circle> = Vec::new();
         let mut chords: HashMap<super::Edge, usize> = HashMap::new();
+        let mut cylinders: Vec<super::Cylinder> = Vec::new();
+        let mut facet_cylinders: HashMap<usize, usize> = HashMap::new();
         for shell in &r.shells {
             let Shell::Faces { faces: used, .. } = shell else { continue };
             for of in used {
@@ -280,6 +282,15 @@ impl PanelMesh {
                     facets.push(false);
                     records.push(of.face);
                 } else {
+                    let cylinder = match &face.surface {
+                        // Its NURBS form, when it has one, is the same cylinder.
+                        Surface::Cylinder { frame, radius } => {
+                            let axis = DVec3::from_array(frame.x_axis).cross(DVec3::from_array(frame.y_axis)).normalize_or_zero();
+                            cylinders.push(super::Cylinder { point: DVec3::from_array(frame.origin), axis, radius: *radius });
+                            Some(cylinders.len() - 1)
+                        }
+                        _ => None,
+                    };
                     // Its triangles, turned outward as the display's normals.
                     for t in 0..display.tri_face.len() {
                         if display.tri_face[t] != of.face {
@@ -293,6 +304,9 @@ impl PanelMesh {
                         let outward: DVec3 = (0..3).map(|k| DVec3::from_array(display.normals[corner(k)].map(f64::from))).sum();
                         if loop_normal(&welder.points, &ring).dot(outward) < 0.0 {
                             ring.reverse();
+                        }
+                        if let Some(c) = cylinder {
+                            facet_cylinders.insert(faces.len(), c);
                         }
                         faces.push(ring);
                         facets.push(true);
@@ -328,6 +342,6 @@ impl PanelMesh {
             })
             .collect();
         chords.extend(split_chords);
-        Ok((PanelMesh { points: sorted.points, faces, facets, circles, chords }, records))
+        Ok((PanelMesh { points: sorted.points, faces, facets, circles, chords, cylinders, facet_cylinders }, records))
     }
 }
