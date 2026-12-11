@@ -205,12 +205,7 @@ impl SkraftApp {
     fn shortcut_settings(&mut self, ui: &mut egui::Ui) {
         let mac = self.mac();
         if let Some(id) = self.capturing {
-            let pressed = ui.input(|i| {
-                i.events.iter().find_map(|e| match e {
-                    egui::Event::Key { key, pressed: true, modifiers, .. } => Some((*key, *modifiers)),
-                    _ => None,
-                })
-            });
+            let pressed = ui.input(|i| crate::commands::captured_key(&i.events));
             match pressed {
                 Some((egui::Key::Escape, _)) => self.capturing = None,
                 Some((egui::Key::Backspace | egui::Key::Delete, m)) if !m.any() => {

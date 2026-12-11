@@ -237,6 +237,23 @@ pub struct Shortcut {
     pub alt: bool,
 }
 
+/// Is `key` a modifier key itself? egui sends them as key events of their own (Shift, Ctrl,
+/// Alt, Cmd, left or right): never a shortcut's key.
+pub fn is_modifier_key(key: egui::Key) -> bool {
+    use egui::Key as K;
+    matches!(key, K::ShiftLeft | K::ShiftRight | K::ControlLeft | K::ControlRight | K::AltLeft | K::AltRight | K::SuperLeft | K::SuperRight)
+}
+
+/// The key a shortcut being set takes among this frame's `events`, with its modifiers. The
+/// modifiers come as keys of their own before the key they go with: skipped, that key's event
+/// carries them.
+pub fn captured_key(events: &[egui::Event]) -> Option<(egui::Key, egui::Modifiers)> {
+    events.iter().find_map(|e| match e {
+        egui::Event::Key { key, pressed: true, modifiers, .. } if !is_modifier_key(*key) => Some((*key, *modifiers)),
+        _ => None,
+    })
+}
+
 impl Shortcut {
     /// Reads `Cmd+Shift+Z`, `Shift+Z`, `Space`, `Comma`… (egui's key names).
     pub fn parse(text: &str) -> Option<Shortcut> {
@@ -607,6 +624,17 @@ pub fn fixed_key(id: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_captured_shortcut_skips_its_modifier_keys() {
+        let key = |key, modifiers| egui::Event::Key { key, physical_key: Some(key), pressed: true, repeat: false, modifiers };
+        let cmd_shift = egui::Modifiers::COMMAND | egui::Modifiers::SHIFT;
+        let events =
+            [key(egui::Key::SuperLeft, egui::Modifiers::COMMAND), key(egui::Key::ShiftLeft, cmd_shift), key(egui::Key::D, cmd_shift)];
+        assert_eq!(captured_key(&events), Some((egui::Key::D, cmd_shift)));
+        // A modifier alone, the key still to come: nothing yet.
+        assert_eq!(captured_key(&events[..2]), None);
+    }
 
     #[test]
     fn ids_are_unique_and_defaults_parse_without_conflict() {
