@@ -846,8 +846,8 @@ impl PanelingTool {
         };
         draw.brush(Brush::new(HOVER_FILL).over());
         for &f in &hovered {
-            let ring = s.ring(f);
-            let tris: Vec<DVec3> = (1..ring.len() - 1).flat_map(|k| [ring[0], ring[k], ring[k + 1]]).collect();
+            // Triangulated: a concave face (an L) is no fan from a corner.
+            let tris: Vec<DVec3> = skraft_kernel::paneling::triangles(&s.ring(f)).into_iter().flatten().collect();
             draw.fill_triangles(&tris);
         }
         // The edges a click switches; those switched, dashed.

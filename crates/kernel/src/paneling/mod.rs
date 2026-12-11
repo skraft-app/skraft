@@ -471,45 +471,7 @@ impl Panel {
     /// Its faces as triangles, each turning as its polygon (a preview draws them; concave ones
     /// too).
     pub fn triangles(&self) -> Vec<[DVec3; 3]> {
-        let mut out = Vec::new();
-        for (polygon, _) in &self.faces {
-            let n = polygon.len();
-            if n < 3 {
-                continue;
-            }
-            if n == 3 {
-                out.push([polygon[0], polygon[1], polygon[2]]);
-                continue;
-            }
-            let ids: Vec<u32> = (0..n as u32).collect();
-            let normal = newell(polygon, &ids);
-            if normal.length() < 1e-12 {
-                continue;
-            }
-            let frame = geom::Frame::of(&geom::Plane::new(polygon[0], normal));
-            let path: clipper2_rust::PathD = polygon
-                .iter()
-                .map(|p| {
-                    let l = frame.local(*p);
-                    clipper2_rust::Point::new(l.x, l.y)
-                })
-                .collect();
-            let mut solution = clipper2_rust::PathsD::new();
-            if clipper2_rust::triangulate_d(&vec![path], 4, &mut solution, false) != clipper2_rust::TriangulateResult::Success {
-                continue;
-            }
-            for t in solution.iter().filter(|t| t.len() == 3) {
-                let p = |k: usize| frame.world(DVec3::new(t[k].x, t[k].y, 0.0));
-                // Turning as the polygon: about its normal.
-                let tri = [p(0), p(1), p(2)];
-                if (tri[1] - tri[0]).cross(tri[2] - tri[0]).dot(normal) < 0.0 {
-                    out.push([tri[0], tri[2], tri[1]]);
-                } else {
-                    out.push(tri);
-                }
-            }
-        }
-        out
+        self.faces.iter().flat_map(|(polygon, _)| triangles(polygon)).collect()
     }
 
     /// The panel as planar faces over shared vertices: its corners merged within SketchUp's
@@ -567,6 +529,47 @@ impl Panel {
         }
         (Polyhedron { vertices: corners, faces }, kinds)
     }
+}
+
+/// The planar polygon `polygon` (concave maybe) as triangles, each turning as it does: what a
+/// preview fills (a fan from a corner runs out of a concave one).
+pub fn triangles(polygon: &[DVec3]) -> Vec<[DVec3; 3]> {
+    let n = polygon.len();
+    if n < 3 {
+        return Vec::new();
+    }
+    if n == 3 {
+        return vec![[polygon[0], polygon[1], polygon[2]]];
+    }
+    let ids: Vec<u32> = (0..n as u32).collect();
+    let normal = newell(polygon, &ids);
+    if normal.length() < 1e-12 {
+        return Vec::new();
+    }
+    let frame = geom::Frame::of(&geom::Plane::new(polygon[0], normal));
+    let path: clipper2_rust::PathD = polygon
+        .iter()
+        .map(|p| {
+            let l = frame.local(*p);
+            clipper2_rust::Point::new(l.x, l.y)
+        })
+        .collect();
+    let mut solution = clipper2_rust::PathsD::new();
+    if clipper2_rust::triangulate_d(&vec![path], 4, &mut solution, false) != clipper2_rust::TriangulateResult::Success {
+        return Vec::new();
+    }
+    let mut out = Vec::new();
+    for t in solution.iter().filter(|t| t.len() == 3) {
+        let p = |k: usize| frame.world(DVec3::new(t[k].x, t[k].y, 0.0));
+        // Turning as the polygon: about its normal.
+        let tri = [p(0), p(1), p(2)];
+        if (tri[1] - tri[0]).cross(tri[2] - tri[0]).dot(normal) < 0.0 {
+            out.push([tri[0], tri[2], tri[1]]);
+        } else {
+            out.push(tri);
+        }
+    }
+    out
 }
 
 fn newell(points: &[DVec3], ring: &[u32]) -> DVec3 {

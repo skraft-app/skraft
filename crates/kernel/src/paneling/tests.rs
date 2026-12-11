@@ -1112,3 +1112,17 @@ fn an_l_with_a_concave_round_makes_every_panel() {
         }
     }
 }
+
+/// A concave polygon (an L) as triangles: its area, none outside it — a fan from a corner ran
+/// across the L's notch (the hovered face's shade).
+#[test]
+fn a_concave_polygon_is_triangulated_within_it() {
+    let l = [(0.0, 0.0), (600.0, 0.0), (600.0, 200.0), (300.0, 200.0), (300.0, 400.0), (0.0, 400.0)].map(|(x, y)| DVec3::new(x, y, 300.0));
+    let tris = super::triangles(&l);
+    let area: f64 = tris.iter().map(|t| (t[1] - t[0]).cross(t[2] - t[0]).z / 2.0).sum();
+    assert!((area - 180_000.0).abs() < 1e-6, "{area}");
+    for t in &tris {
+        let c = (t[0] + t[1] + t[2]) / 3.0;
+        assert!(!(c.x > 300.0 && c.y > 200.0), "a triangle in the notch: {t:?}");
+    }
+}
