@@ -132,6 +132,7 @@ menu:
     dim_chamfer: "Chamfer"
     save_template: "Save as Template"
     export_pdf: "Export as PDF"
+    print: "Print"
     style_lines: "Lines"
     style_rendered: "Rendered"
     style_hybrid: "Hybrid"
@@ -285,6 +286,7 @@ loading:
   open: "Opening “%{name}”"
   import: "Importing “%{name}”"
   pdf: "Exporting the PDF"
+  print: "Preparing to print"
   reading: "Reading the file"
   bodies: "Reading the bodies"
   previews: "Preview"
@@ -324,6 +326,25 @@ export:
   parts_plural: "%{count} parts"
   nothing: "No visible solid to export"
   export: "Export"
+
+# The box before a cutting diagram is printed or written as a PDF (docs/io/printing.md).
+print:
+  title: "Print"
+  title_pdf: "Export as PDF"
+  print: "Print"
+  pdf: "Export"
+  paper: "Paper"
+  paper_tip: "The pages' size; a printer of another size shrinks or enlarges them"
+  orientation: "Orientation"
+  landscape: "Landscape"
+  landscape_tip: "Pages wider than high: sheets and bars at their largest"
+  portrait: "Portrait"
+  portrait_tip: "Pages higher than wide: more room for the parts list"
+  look: "Colours"
+  colours: "Colours"
+  colours_tip: "Each part in its letter's colour, as on the screen"
+  mono: "Black and White"
+  mono_tip: "Parts outlined in black, not filled: sparing with ink"
 
 material_box:
   # A material's box (docs/decisions/0069-resource-editors-in-modal-boxes.md): its family, its name.
@@ -884,6 +905,9 @@ parts_list:
   summary: "Summary"
   diagram:
     again_tip: "Compute the diagram again, its settings first"
+    print_tip: "Print the cutting diagram"
+    pdf_tip: "Export the cutting diagram as PDF"
+    none: "No cutting diagram shown"
     open: "Cutting diagram"
     open_tip: "This group's cutting diagram"
     close: "Close"
@@ -1252,6 +1276,7 @@ toast:
   template_failed: "The template could not be saved"
   capture_failed: "The image could not be captured"
   pdf_failed: "The PDF could not be written"
+  print_failed: "Printing could not be started"
   texture_failed: "Texture not applied"
   texture_not_image: "a PNG or JPEG image is expected"
   written: "%{file} saved"

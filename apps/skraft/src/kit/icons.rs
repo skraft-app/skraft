@@ -120,6 +120,7 @@ icon!(CUTTING_RECTANGLE, "cutting_rectangle");
 icon!(TEXTURE, "texture");
 icon!(IMAGE, "image");
 icon!(EXPORT, "export");
+icon!(PRINT, "print");
 icon!(IMPORT, "import");
 icon!(OPEN, "open");
 // A link opened in the browser: a box, an arrow leaving it.
@@ -205,6 +206,7 @@ pub fn command(id: &str) -> Option<ImageSource<'static>> {
         "drawing.project_view" => VIEW_PROJECT,
         "drawing.frame_view" => VIEW_ISO,
         "drawing.export_pdf" => EXPORT,
+        "drawing.print" => PRINT,
         "drawing.tool_text" => SHEET_TEXT,
         "drawing.tool_rect" => SHEET_RECT,
         "drawing.tool_circle" => SHEET_CIRCLE,

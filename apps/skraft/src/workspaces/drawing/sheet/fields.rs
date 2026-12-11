@@ -52,7 +52,7 @@ impl Fields<'_> {
     pub(super) fn value(&self, key: &str, path: &[Id]) -> Option<String> {
         Some(match key {
             "document" => self.document.to_owned(),
-            "date" => today(),
+            "date" => crate::system::dates::today(),
             "sheet" => self.sheet.to_owned(),
             "sheet.number" => self.number.to_string(),
             "sheet.count" => self.count.to_string(),
@@ -63,13 +63,6 @@ impl Fields<'_> {
             }
         })
     }
-}
-
-/// Today's date, day/month/year (UTC).
-fn today() -> String {
-    let secs = web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
-    let (y, m, d) = crate::system::dates::civil_from_days((secs / 86_400) as i64);
-    format!("{d:02}/{m:02}/{y}")
 }
 
 /// What the texts' fields say on sheet `id`, which shows `placed`.

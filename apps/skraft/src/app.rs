@@ -75,6 +75,8 @@ pub struct SkraftApp {
     export: Option<crate::workspaces::common::dialogs::export::Dialog>,
     /// The cutting diagram's box open (decisions 0066, 0067).
     cutting: Option<crate::workspaces::parts::dialogs::cutting::Dialog>,
+    /// The box before the cutting diagram shown is printed (docs/io/printing.md).
+    print_cutting: Option<crate::workspaces::parts::dialogs::print::Dialog>,
     /// A material's box open (docs/decisions/0069-resource-editors-in-modal-boxes.md).
     material_box: Option<crate::workspaces::common::dialogs::material::Dialog>,
     component_box: Option<crate::workspaces::common::dialogs::component::Dialog>,
@@ -110,9 +112,10 @@ pub struct SkraftApp {
     /// The ribbon's bottom when last drawn, kept across frames: a sheet is framed below it
     /// (the stage is drawn before the ribbon).
     ribbon_last_bottom: Option<f32>,
-    /// « Exporter en PDF » asked for, by which document and when: done at a next frame, where
-    /// the GPU is at hand, once its textures are ready (docs/ui/drawing.md#pdf).
-    pdf_asked: Option<(DocId, f64)>,
+    /// « Exporter en PDF » or « Imprimer » asked for, by which document and when: done at a
+    /// next frame, where the GPU is at hand, once its textures are ready
+    /// (docs/ui/drawing.md#pdf, docs/io/printing.md).
+    pdf_asked: Option<PdfAsked>,
     /// « Capturer »'s image being read back from the GPU, and the name its file is offered
     /// under (docs/ui/capture.md).
     shot: Option<(crate::workspaces::common::viewport::capture::Shot, String)>,
@@ -157,6 +160,16 @@ pub struct SkraftApp {
     /// copies were made (each names its token).
     clipboard: Option<Clipboard>,
     copies: u64,
+}
+
+/// A PDF of the shown presentation asked for (docs/ui/drawing.md#pdf).
+#[derive(Clone, Copy)]
+struct PdfAsked {
+    doc: DocId,
+    /// When (the context's time).
+    since: f64,
+    /// Handed to the system's printing rather than saved (docs/io/printing.md).
+    print: bool,
 }
 
 /// How long a load lasts before its window shows (seconds).
@@ -355,6 +368,7 @@ impl SkraftApp {
             closing: None,
             naming: None,
             export: None,
+            print_cutting: None,
             cutting: None,
             material_box: None,
             component_box: None,
@@ -627,6 +641,7 @@ impl eframe::App for SkraftApp {
         self.naming_dialog(&ctx);
         self.export_dialog(&ctx);
         self.cutting_dialog(&ctx);
+        self.print_cutting_dialog(&ctx, frame);
         self.material_dialog(&ctx);
         self.component_dialog(&ctx);
         self.imprint_dialog(&ctx);

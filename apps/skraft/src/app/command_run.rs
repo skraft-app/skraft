@@ -98,7 +98,7 @@ impl SkraftApp {
             "view.zoom_selection" => d.workspace.stage != Stage::Sheet && e.anything_selected(),
             "edit.delete_guides" => e.document().component(e.guide_component()).is_ok_and(|c| !c.guides.is_empty()),
             "components.purge" => !e.library_disabled() && !e.unused_components().is_empty(),
-            "drawing.add_view" | "drawing.export_pdf" => d.sheet.shown(e.document().drawing()).is_some(),
+            "drawing.add_view" | "drawing.export_pdf" | "drawing.print" => d.sheet.shown(e.document().drawing()).is_some(),
             "drawing.project_view" => crate::workspaces::drawing::sheet::can_project(e, &d.sheet),
             "drawing.group" => !crate::workspaces::drawing::sheet::selection(e, &d.sheet).is_empty(),
             "drawing.ungroup" | "drawing.make_unique" | "drawing.edit_composition" => {
@@ -358,12 +358,14 @@ impl SkraftApp {
             doc.editor.standard_view(v);
             return Ok(());
         }
-        // The drawing as a PDF, at the next frame (the GPU draws the views' pictures).
-        if id == "drawing.export_pdf" {
+        // The drawing as a PDF, saved or printed, at the next frame (the GPU draws the views'
+        // pictures).
+        if id == "drawing.export_pdf" || id == "drawing.print" {
             if doc.sheet.shown(doc.editor.document().drawing()).is_none() {
                 return Err(Note::info(t!("drawing.no_sheet")));
             }
-            self.pdf_asked = Some((doc.id, self.ctx.input(|i| i.time)));
+            let print = id == "drawing.print";
+            self.pdf_asked = Some(super::PdfAsked { doc: doc.id, since: self.ctx.input(|i| i.time), print });
             return Ok(());
         }
         self.drawing_command(id)
@@ -607,6 +609,7 @@ impl SkraftApp {
                 return;
             }
             Action::OpenCutting(material, dim) => return self.open_cutting(material, dim),
+            Action::PrintCutting(output) => return self.open_print_cutting(output),
             Action::EditMaterial(m) => return self.open_material(m),
             Action::EditComponent(c) => return self.open_component(c),
             Action::NewMaterial(family) => return self.new_material(family),
@@ -626,6 +629,7 @@ impl SkraftApp {
             | Action::CardList(..)
             | Action::NavigatorByName(_)
             | Action::OpenCutting(..)
+            | Action::PrintCutting(_)
             | Action::EditMaterial(_)
             | Action::EditComponent(_)
             | Action::NewMaterial(_)

@@ -14,6 +14,13 @@ pub fn civil_from_days(days: i64) -> (i64, u32, u32) {
     (yoe + era * 400 + i64::from(m <= 2), m, d)
 }
 
+/// Today's date, day/month/year (UTC): a drawing's `{date}`, a printed page's.
+pub fn today() -> String {
+    let secs = web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+    let (y, m, d) = civil_from_days((secs / 86_400) as i64);
+    format!("{d:02}/{m:02}/{y}")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

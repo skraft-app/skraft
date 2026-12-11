@@ -2,12 +2,15 @@
 //! OpenCutList's `cutlist_packing_worker.rb` draws them: mirrored to the origin the group's
 //! settings choose, each part in its letter's colour, its letter in its middle and its
 //! dimensions along its edges on the origin's side, at their far ends; the saw's cuts at their
-//! kerf, lit and told when hovered.
+//! kerf, lit and told when hovered. Drawn on a [`Canvas`]: the screen's, or a printed page's
+//! (docs/io/printing.md).
 
-use egui::{Align2, Color32, FontId, Pos2, Rect, Stroke, StrokeKind, Vec2, pos2, vec2};
+use egui::{Align2, Color32, FontId, Pos2, Rect, Stroke, Vec2, pos2, vec2};
 use skraft_model::cutting::{FirstCuts, Origin};
 use skraft_packing::sheet::guillotine::SawCut;
 use skraft_theme::{Mode, part_colors, to_srgba8};
+
+use crate::kit::paper::{Canvas, ink_of};
 
 /// The solver's lengths (tenths of a millimetre) in mm.
 pub(super) fn mm(x: i64) -> f64 {
@@ -61,6 +64,8 @@ pub(super) struct Look {
     pub accent: Color32,
     pub hover: Color32,
     pub ground: Color32,
+    /// Printed in black and white: the parts not filled, outlined in the ink.
+    pub mono: bool,
 }
 
 /// A trim cut hovered: grey (OpenCutList's).
@@ -81,11 +86,32 @@ impl Look {
             accent: v.selection.stroke.color,
             hover: v.selection.bg_fill,
             ground: v.faint_bg_color,
+            mono: false,
+        }
+    }
+
+    /// On paper (docs/io/printing.md#cutting-diagrams): the light theme's colours on white, or
+    /// black and white.
+    pub fn paper(colours: bool) -> Look {
+        let ink = crate::kit::paper::Inks::PAPER;
+        Look {
+            mode: Mode::Light,
+            ink: ink.ink,
+            weak: ink.weak,
+            strong: Color32::BLACK,
+            error: Color32::from_rgb(0xd0, 0x20, 0x20),
+            accent: Color32::from_rgb(0x20, 0x60, 0xd0),
+            hover: Color32::TRANSPARENT,
+            ground: Color32::WHITE,
+            mono: !colours,
         }
     }
 
     /// A part's fill and outline, by its number in its group.
     pub fn part(&self, number: usize) -> (Color32, Color32) {
+        if self.mono {
+            return (Color32::WHITE, self.ink);
+        }
         let c = part_colors(number, self.mode);
         (color(c.fill), color(c.outline))
     }
@@ -152,7 +178,7 @@ fn overlap(a: Rect, b: Rect) -> bool {
 /// (in the error's colour), within `r`, kept clear of `label` (the part's letter). Dropped
 /// when they do not fit.
 pub(super) fn dimensions(
-    painter: &egui::Painter,
+    c: &mut dyn Canvas,
     look: &Look,
     r: Rect,
     texts: [(&str, bool); 2],
@@ -165,8 +191,8 @@ pub(super) fn dimensions(
     let y_font = FontId::proportional(fit(y_text, r.height() - 2.0 * PAD, r.width() - 2.0 * PAD, DIM_MAX, DIM_MIN));
     let x_color = if x_cut { look.error } else { ink };
     let y_color = if y_cut { look.error } else { ink };
-    let gx = painter.layout_no_wrap(x_text.to_owned(), x_font, x_color);
-    let gy = painter.layout_no_wrap(y_text.to_owned(), y_font, y_color);
+    let gx = c.layout(x_text.to_owned(), x_font, x_color);
+    let gy = c.layout(y_text.to_owned(), y_font, y_color);
     // Placed by their ink, not their line's box: as far from both edges of their corner.
     let (ix, iy) = (ink_of(&gx), ink_of(&gy));
     let (bx, by) = dim_spots(r, ix.size(), iy.size(), origin);
@@ -174,43 +200,27 @@ pub(super) fn dimensions(
     let show_x = within(bx, r) && clear(bx);
     let show_y = within(by, r) && clear(by) && !(show_x && overlap(bx, by));
     if show_x {
-        painter.galley(bx.min - ix.min.to_vec2(), gx, x_color);
+        c.galley(bx.min - ix.min.to_vec2(), gx, x_color, 0.0);
     }
     if show_y {
         // Turned a quarter, read upwards: a point (u, v) of the text goes to (v, −u) from where
         // it is drawn, its ink's start at the spot's bottom.
         let at = pos2(by.left() - iy.top(), by.bottom() + iy.left());
-        let shape = egui::epaint::TextShape::new(at, gy, y_color).with_angle(-std::f32::consts::FRAC_PI_2);
-        painter.add(shape);
+        c.galley(at, gy, y_color, -std::f32::consts::FRAC_PI_2);
     }
-}
-
-/// Where a text's glyphs are inked, from where it is drawn: its line's box less the room above
-/// and under the figures.
-fn ink_of(galley: &egui::Galley) -> Rect {
-    let mut ink = Rect::NOTHING;
-    for row in &galley.rows {
-        for g in &row.row.glyphs {
-            if !g.uv_rect.is_nothing() {
-                let min = row.pos + g.pos.to_vec2() + g.uv_rect.offset;
-                ink = ink.union(Rect::from_min_size(min, g.uv_rect.size));
-            }
-        }
-    }
-    if ink.is_positive() { ink } else { Rect::from_min_size(Pos2::ZERO, galley.size()) }
 }
 
 /// A part's letter in the middle of `r`: where it went.
-pub(super) fn label(painter: &egui::Painter, look: &Look, r: Rect, text: &str) -> Rect {
+pub(super) fn label(c: &mut dyn Canvas, look: &Look, r: Rect, text: &str) -> Rect {
     let size = fit(text, r.width() - 2.0 * PAD, r.height() / 2.0, LABEL_MAX, LABEL_MIN);
-    let galley = painter.layout_no_wrap(text.to_owned(), FontId::proportional(size), look.strong);
+    let galley = c.layout(text.to_owned(), FontId::proportional(size), look.strong);
     let at = Rect::from_center_size(r.center(), galley.size());
-    painter.galley(at.min, galley, look.strong);
+    c.galley(at.min, galley, look.strong, 0.0);
     at
 }
 
 /// A turned part's mark, in its corner on the origin's side.
-pub(super) fn turned(painter: &egui::Painter, look: &Look, r: Rect, origin: Origin) {
+pub(super) fn turned(c: &mut dyn Canvas, look: &Look, r: Rect, origin: Origin) {
     if r.width() < 24.0 || r.height() < 16.0 {
         return;
     }
@@ -222,17 +232,17 @@ pub(super) fn turned(painter: &egui::Painter, look: &Look, r: Rect, origin: Orig
         (true, false) => Align2::RIGHT_TOP,
         (true, true) => Align2::RIGHT_BOTTOM,
     };
-    painter.text(pos2(x, y), align, "↻", FontId::proportional(10.0), look.ink);
+    crate::kit::paper::text(c, pos2(x, y), align, "↻", FontId::proportional(10.0), look.ink);
 }
 
 /// What the trims leave of a stock, dashed (OpenCutList's `bin-trimming`): a sheet's frame
 /// within its margins, a bar's two ends.
-pub(super) fn trim_frame(painter: &egui::Painter, look: &Look, frame: &Frame, margin: i64) {
+pub(super) fn trim_frame(c: &mut dyn Canvas, look: &Look, frame: &Frame, margin: i64) {
     if margin <= 0 {
         return;
     }
     let stroke = Stroke::new(1.0, look.weak.gamma_multiply(0.7));
-    let dashed = |points: &[Pos2]| painter.extend(egui::Shape::dashed_line(points, stroke, 4.0, 4.0));
+    let mut dashed = |points: &[Pos2]| c.dashed(points, stroke, 4.0, 4.0);
     match frame.width {
         Some(width) => {
             let r = frame.rect(margin, margin, frame.length - 2 * margin, width - 2 * margin);
@@ -254,33 +264,33 @@ const STOCK_FONT: f32 = 11.0;
 /// A stock's size outside it, on the origin's sides, as OpenCutList's bins: its `length` along
 /// the edge across the screen's x, centred on it; a sheet's `width` turned a quarter, along the
 /// edge down it.
-pub(super) fn stock_size(painter: &egui::Painter, look: &Look, frame: &Frame, length: &str, width: Option<&str>) {
+pub(super) fn stock_size(c: &mut dyn Canvas, look: &Look, frame: &Frame, length: &str, width: Option<&str>) {
     let r = frame.rect;
     let font = FontId::proportional(STOCK_FONT);
-    let gl = painter.layout_no_wrap(length.to_owned(), font.clone(), look.ink);
+    let gl = c.layout(length.to_owned(), font.clone(), look.ink);
     let il = ink_of(&gl);
     // A bar's length over it: its pieces' are under it.
     let below = frame.width.is_some() && frame.origin.bottom();
     let top = if below { r.bottom() + STOCK_GAP } else { r.top() - STOCK_GAP - il.height() };
-    painter.galley(pos2(r.center().x - il.width() / 2.0, top) - il.min.to_vec2(), gl, look.ink);
+    c.galley(pos2(r.center().x - il.width() / 2.0, top) - il.min.to_vec2(), gl, look.ink, 0.0);
     if let Some(width) = width {
-        let gw = painter.layout_no_wrap(width.to_owned(), font, look.ink);
+        let gw = c.layout(width.to_owned(), font, look.ink);
         let iw = ink_of(&gw);
         // Turned a quarter, read upwards (see `dimensions`): its ink `iw.height()` across.
         let left = if frame.origin.right() { r.right() + STOCK_GAP } else { r.left() - STOCK_GAP - iw.height() };
         let spot = Rect::from_min_size(pos2(left, r.center().y - iw.width() / 2.0), vec2(iw.height(), iw.width()));
         let at = pos2(spot.left() - iw.top(), spot.bottom() + iw.left());
-        painter.add(egui::epaint::TextShape::new(at, gw, look.ink).with_angle(-std::f32::consts::FRAC_PI_2));
+        c.galley(at, gw, look.ink, -std::f32::consts::FRAC_PI_2);
     }
 }
 
 /// The origin: a small cross on its corner (OpenCutList's `bin-origin`).
-pub(super) fn origin_mark(painter: &egui::Painter, look: &Look, frame: &Frame) {
-    let c = frame.corner();
+pub(super) fn origin_mark(c: &mut dyn Canvas, look: &Look, frame: &Frame) {
+    let o = frame.corner();
     let half = 5.0;
     let stroke = Stroke::new(1.0, look.strong);
-    painter.line_segment([c - vec2(half, 0.0), c + vec2(half, 0.0)], stroke);
-    painter.line_segment([c - vec2(0.0, half), c + vec2(0.0, half)], stroke);
+    c.line(&[o - vec2(half, 0.0), o + vec2(half, 0.0)], stroke);
+    c.line(&[o - vec2(0.0, half), o + vec2(0.0, half)], stroke);
 }
 
 /// A saw's cut on a diagram, in the solver's lengths: where its kerf starts, how long, how thick;
@@ -346,16 +356,14 @@ pub(super) fn bar_kerfs(pieces: &[(i64, i64)], length: i64, margin: i64, spacing
 
 /// A cut at rest (in the ink) or lit (in `lit`, with its halo): drawn at its kerf, one point
 /// at least.
-pub(super) fn kerf(painter: &egui::Painter, look: &Look, r: Rect, lit: Option<Color32>) {
+pub(super) fn kerf(c: &mut dyn Canvas, look: &Look, r: Rect, lit: Option<Color32>) {
     let r = at_least(r, 1.0);
     match lit {
-        Some(c) => {
-            painter.rect_filled(r.expand(2.0), 0.0, c.gamma_multiply(0.5));
-            painter.rect_filled(r, 0.0, c);
+        Some(color) => {
+            c.rect(r.expand(2.0), color.gamma_multiply(0.5), Stroke::NONE);
+            c.rect(r, color, Stroke::NONE);
         }
-        None => {
-            painter.rect_filled(r, 0.0, look.ink);
-        }
+        None => c.rect(r, look.ink, Stroke::NONE),
     }
 }
 
@@ -376,18 +384,22 @@ pub(super) fn at_least(r: Rect, side: f32) -> Rect {
     Rect::from_center_size(r.center(), vec2(r.width().max(side), r.height().max(side)))
 }
 
-/// A kept offcut: hatched within `r`.
-pub(super) fn hatch(painter: &egui::Painter, r: Rect, ink: Color32) {
-    let p = painter.with_clip_rect(r.intersect(painter.clip_rect()));
+/// A kept offcut: hatched within `r`, its hatches cut at its sides.
+pub(super) fn hatch(c: &mut dyn Canvas, r: Rect, ink: Color32) {
     // Light, for its sizes to be read over it.
     let stroke = Stroke::new(1.0, ink.gamma_multiply(0.25));
     let step = 7.0;
-    let mut x = r.left() - r.height();
-    while x < r.right() {
-        p.line_segment([pos2(x, r.bottom()), pos2(x + r.height(), r.top())], stroke);
+    let h = r.height();
+    let mut x = r.left() - h;
+    while x < r.right() && h > 0.0 {
+        // From (x, bottom) up to (x + h, top), within the sides.
+        let (t0, t1) = (((r.left() - x) / h).max(0.0), ((r.right() - x) / h).min(1.0));
+        if t1 > t0 {
+            c.line(&[pos2(x + t0 * h, r.bottom() - t0 * h), pos2(x + t1 * h, r.bottom() - t1 * h)], stroke);
+        }
         x += step;
     }
-    p.rect_stroke(r, 0.0, Stroke::new(1.0, ink), StrokeKind::Inside);
+    c.rect(r.shrink(0.5), Color32::TRANSPARENT, Stroke::new(1.0, ink));
 }
 
 #[cfg(test)]

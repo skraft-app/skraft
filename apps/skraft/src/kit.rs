@@ -11,6 +11,7 @@ pub(crate) mod handles;
 pub(crate) mod icons;
 pub(crate) mod list_select;
 pub(crate) mod overlay;
+pub(crate) mod paper;
 pub(crate) mod search;
 pub(crate) mod style;
 pub(crate) mod touch;

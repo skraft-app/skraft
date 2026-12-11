@@ -48,7 +48,7 @@ fn sort_groups(out: &mut [Group]) {
 /// A group's columns, as OpenCutList's per type: a sheet's thickness and a profile's section are
 /// its title's; the cutting dimensions (with the allowances) before the part's, when it has
 /// allowances; a bought item counted alone.
-fn columns(g: &Group) -> Vec<Column> {
+pub(super) fn columns(g: &Group) -> Vec<Column> {
     let mut out = vec![Column::Number, Column::Name, Column::Quantity];
     let cut = g.cut.is_some();
     match g.category {
@@ -147,7 +147,7 @@ impl Column {
     }
 
     /// Its header: a length's says the unit when the document shows it.
-    fn header(self, units: &Units) -> String {
+    pub(super) fn header(self, units: &Units) -> String {
         match self {
             Column::Number | Column::Name | Column::Quantity => self.label(),
             _ if units.symbol => t!("parts_list.column.with_unit", name = self.label(), unit = units.length.symbol()),
@@ -155,7 +155,7 @@ impl Column {
         }
     }
 
-    fn numeric(self) -> bool {
+    pub(super) fn numeric(self) -> bool {
         self != Column::Name
     }
 
@@ -188,7 +188,7 @@ impl Column {
     }
 
     /// A row's cell, the group's allowances `cut` added for a cutting dimension.
-    fn cell(self, row: &Row, cut: Option<[f64; 2]>, units: &Units) -> String {
+    pub(super) fn cell(self, row: &Row, cut: Option<[f64; 2]>, units: &Units) -> String {
         match self.dim() {
             Some((k, with)) => {
                 row.dims.map_or_else(|| "—".to_owned(), |d| units.number(d[k] + if with { cut.map_or(0.0, |c| c[k]) } else { 0.0 }))
@@ -428,6 +428,21 @@ impl PartsListState {
             (self.slide, self.shown) = (None, None);
         }
         group
+    }
+
+    /// The diagram shown as a PDF of pages `page` large (docs/io/printing.md#cutting-diagrams):
+    /// `Err` while it is computed, or when there is none.
+    pub fn diagram_pdf(
+        &mut self,
+        ctx: &egui::Context,
+        editor: &Editor,
+        defaults: &skraft_model::cutting::CuttingSettings,
+        document: &str,
+        page: egui::Vec2,
+        colours: bool,
+    ) -> Result<Vec<u8>, String> {
+        let g = self.shown_group(editor).ok_or_else(|| t!("parts_list.diagram.none"))?;
+        super::diagram::pdf(ctx, editor, &g, &mut self.solutions, defaults, document, page, colours)
     }
 
     /// The title of the diagram's face (« Calepinage · CP Bouleau / 18 »).

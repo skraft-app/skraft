@@ -188,6 +188,8 @@ Its diagram **slides over the list** from the right in 0.2 s, as
 OpenCutList's slides, **its title bar over the card's** (`kit::widgets::card_slide`, decision
 0068: both drawn meanwhile, the card's frame and size kept): its title (« Calepinage · CP Bouleau
 / 18 »), then at the bar's right end the material's pencil (`parts_list_diagram:edit`, its box),
+the export's and the printer's icons (`parts_list_diagram:pdf`, `:print`: the diagram as a PDF
+or printed, its box first, [Printing](../io/printing.md#cutting-diagrams)),
 « Calepinage… » (`parts_list_diagram:again`: its box again, on
 the settings it was computed with) and « Fermer » (`parts_list_diagram:close`); closed, it slides out
 to the right and the list is where it was; the 3D view stays beside it. The diagram (`diagram.rs`) draws the solver's solution for the

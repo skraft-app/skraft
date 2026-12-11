@@ -453,6 +453,8 @@ Elsewhere:
 - **`overlay.rs`**: what is drawn over the 3D view and the sheet, dashes, the selection
   rectangle, the capture frame, grips, the markers of the points inferred ([Screen
   overlays](../render/drawer.md#screen-overlays)).
+- **`paper.rs`**: what is drawn for the screen and for paper alike — the `Canvas` egui's painter
+  and a PDF page implement, the printed table, the papers ([Printing](../io/printing.md#the-canvas)).
 
 *Why:* each screen had grown its own copy, and the copies drifted apart (the code cleanliness
 review of 2026-11-23 found five icon buttons, three menu rows, two selection rectangles).

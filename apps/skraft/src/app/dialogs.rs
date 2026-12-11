@@ -89,6 +89,59 @@ impl SkraftApp {
         }
     }
 
+    /// Opens the box before the cutting diagram shown is printed or written as a PDF
+    /// (docs/io/printing.md#cutting-diagrams), on the last choice.
+    pub(super) fn open_print_cutting(&mut self, output: crate::workspaces::parts::dialogs::print::Output) {
+        use crate::workspaces::parts::dialogs::print::{Choice, Dialog};
+        let Some(d) = self.docs.active_mut() else { return };
+        let choice = self.prefs.presets.last::<Choice>(&d.editor.document().settings().units);
+        let subject = d.parts_list.diagram_title(&d.editor);
+        self.print_cutting = Some(Dialog::new(d.id, output, choice, subject));
+    }
+
+    /// The print box of the cutting diagram: its PDF made at once from the solution shown, then
+    /// printed or saved.
+    pub(super) fn print_cutting_dialog(&mut self, ctx: &egui::Context, frame: &eframe::Frame) {
+        use crate::workspaces::parts::dialogs::print::{Answer, Choice, Output};
+        let Some(dialog) = &mut self.print_cutting else { return };
+        let Some(d) = self.docs.by_id_mut(dialog.doc) else {
+            self.print_cutting = None;
+            return;
+        };
+        let names = self.prefs.presets.names::<Choice>();
+        let output = dialog.output;
+        match dialog.show(ctx, &names) {
+            Answer::Open => {}
+            Answer::Cancel => self.print_cutting = None,
+            Answer::Run(choice) => {
+                self.prefs.presets.set_last(&choice);
+                self.print_cutting = None;
+                let units = d.editor.document().settings().units.clone();
+                let defaults = self.prefs.presets.mine::<skraft_model::cutting::CuttingSettings>(&units);
+                let document = d.name();
+                let stem =
+                    std::path::Path::new(&document).file_stem().map_or_else(|| document.clone(), |s| s.to_string_lossy().into_owned());
+                let title = d.parts_list.diagram_title(&d.editor);
+                let page = choice.paper.points(choice.landscape);
+                match d.parts_list.diagram_pdf(ctx, &d.editor, &defaults, &document, page, choice.colours) {
+                    Ok(bytes) => {
+                        let name = format!("{stem} - {}.pdf", title.replace(['/', '\\', ':'], "-"));
+                        self.deliver_pdf(bytes, &name, output == Output::Print, frame);
+                    }
+                    Err(e) => self.toasts.push(Note::error(t!("toast.pdf_failed"), e)),
+                }
+            }
+            Answer::Preset(event, choice) => {
+                let units = d.editor.document().settings().units.clone();
+                match self.prefs.presets.handle(event, &choice, &units) {
+                    crate::presets::Handled::Fill(choice) => dialog.choice = choice,
+                    crate::presets::Handled::Changed(said) => self.toasts.push(Note::success(said)),
+                    crate::presets::Handled::Refused(why) => self.toasts.push(Note::info(why)),
+                }
+            }
+        }
+    }
+
     /// Opens the cutting diagram's box of a group (decision 0067): on its settings, else the user's
     /// defaults.
     pub(super) fn open_cutting(&mut self, material: skraft_model::Id, dim: skraft_model::StdDim) {

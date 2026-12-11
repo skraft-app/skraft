@@ -155,6 +155,30 @@ aussitôt.
 
 ![Le calepinage des pièces de 18 : les vignettes à gauche, le panneau choisi en grand, ses pièces dessous](../images/fr/parts-07-diagram.png)
 
+## Imprimer le calepinage
+
+Dans la barre de titre du calepinage, l'icône d'imprimante (« Imprimer le calepinage ») et
+l'icône d'export (« Exporter le calepinage en PDF ») ouvrent d'abord une boîte de réglages :
+
+- « Papier » : A4, A3 ou Letter ;
+- « Orientation » : « Paysage », où les panneaux et les barres sont au plus grand, ou
+  « Portrait », qui laisse plus de place à la liste des pièces ;
+- « Couleurs » : « Couleurs », chaque pièce dans la couleur de sa lettre comme à l'écran, ou
+  « Noir et blanc », les pièces en simple contour, économe en encre.
+
+Par défaut, A4 paysage en couleurs (Letter quand le document est en pouces) ; la boîte reprend
+ensuite le dernier choix, et ses « Préréglages » en gardent d'autres. « Imprimer » ouvre la
+fenêtre d'impression du système ; « Exporter » demande où enregistrer le fichier PDF.
+
+![La boîte avant d'imprimer le calepinage](../images/fr/parts-09-print.png)
+
+Chaque page porte en tête le titre du calepinage, le nom du document et la date, et son numéro en
+bas. La première reprend le « Récapitulatif » : le rendement, puis le « Stock », le « Résultat »
+et les « Pièces non placées » s'il y en a. Viennent ensuite les panneaux ou les barres, dessinés
+comme à l'écran, les identiques une seule fois avec leur nombre, chacun suivi du tableau de ses
+« Pièces ». Un panneau occupe une page ; les barres se suivent tant qu'elles tiennent. Tous sont à
+la même échelle.
+
 ## Trier
 
 Un clic sur le titre d'une colonne trie les lignes de chaque groupe par elle, un second clic dans

@@ -34,9 +34,10 @@ over the app's values, it takes theirs.
 ## The presets
 
 `Preferences::presets` (`presets::Presets`): per **dictionary**, a kind of action's settings
-(`Preset::DICTIONARY`: `cutting`, `export`), a `Dictionary` — `mine`, the user's defaults;
+(`Preset::DICTIONARY`: `cutting`, `export`, `print`), a `Dictionary` — `mine`, the user's defaults;
 `named`, the named presets by name (the cutting diagram's: `cutting`,
-[Parts list](parts-list.md#a-groups-cutting-diagram); the export's: `export`, [Export](../io/export.md);
+[Parts list](parts-list.md#a-groups-cutting-diagram); the export's: `export`, [Export](../io/export.md); a diagram's print's: `print`,
+[Printing](../io/printing.md#cutting-diagrams);
 a material type's: `material.<kind>`, [Catalog cards](catalog.md)); `last`, the last run's settings when they are not the
 project's. A dictionary may be named at run time (`Dict`, `names_in`, `mine_in`, `handle_in`), its app
 values given by its caller: a material type's, OpenCutList's workshop values of that type
