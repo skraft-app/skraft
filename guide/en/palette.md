@@ -32,6 +32,15 @@ typed, in any order. Accents and capitals do not count: `panel` finds “Entity 
 <!-- src: 8f3c96484acc -->
 ![“panel” typed: the commands that show or hide the panels](../images/en/palette-02-search.png)
 
+<!-- src: 3eea49f3491d -->
+You can also type a shortcut to find its command: `e`, `⇧⌘Z`, or `shift+cmd+z` (the keys in any
+order, by their name or their symbol). The commands that have this shortcut come first, under
+“Shortcut”, then those whose name contains what is typed.
+
+<!-- src: 6ba32debb587 -->
+The workspaces are there too, under “View”: “Modeling”, “Parts list” and “Drawing” take the
+document shown there, as the menu on the left of the ribbon does.
+
 <!-- src: fdde4d8b0cfb -->
 ## Running a command
 
@@ -44,6 +53,8 @@ typed, in any order. Accents and capitals do not count: `panel` finds “Entity 
 <!-- src: 99a6c2a8418f -->
 ## Shortcuts
 
-<!-- src: 5345574b43a5 -->
+<!-- src: 359f6828a8a8 -->
 The shortcut shown on the right of a command is changed in the “Preferences”, “Shortcuts” tab:
-click the command, then type the new shortcut.
+click the command, then type the new shortcut. Its search finds, as the palette does, a command
+by its name or by its shortcut; the workspaces have no shortcut to begin with, you can give them
+one: it then shows on the right of the workspace in its menu, on the left of the ribbon.

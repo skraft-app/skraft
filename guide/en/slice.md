@@ -42,24 +42,27 @@ Where: the “Build” tab, the ▾ menu of the “Reshape” group. No shortcut
 <!-- src: 436277ac6b93 -->
    ![Three planes cut the board in four pieces of 250](../images/en/slice-05-four.png)
 
-<!-- src: 32369abb891d -->
-![The four pieces, each a part](../images/en/slice-06-sliced.png)
+<!-- src: 49ffc61fc012 -->
+![The four pieces, one part placed four times](../images/en/slice-06-sliced.png)
 
-<!-- src: 7878116a3d2a -->
-The board has become a module "Slicing#1" holding its four pieces, each a part of the “Parts
-list”. This module is an ordinary module: you can ungroup it, the pieces stay tied to their
-source. Each piece keeps a body "Source#1", dashed when the part is open: it is the share of the
-source that comes to it. A blue mark, on the right of its row in the navigator, recalls it.
+<!-- src: 43576ecf5428 -->
+The board has become a module "Slicing#1" holding its four pieces. Being equal, they are one
+part, "Part#1", placed four times: it counts for four in the “Parts list” (the “Reuse Parts”
+option, below). This module is an ordinary module: you can ungroup it, the pieces stay tied to
+their source. Each piece keeps a body "Source#1", dashed when the part is open: it is the share
+of the source that comes to it. A blue mark, on the right of its row in the navigator, recalls
+it.
 
-<!-- src: d33155698982 -->
+<!-- src: 6270ff9dbb0d -->
 The slicing can still be changed: open a piece with a double click, then a double click on its
-body "Source#1" offers “Edit the Slicing” or “Edit the source”. The first takes “Slice” up
+body "Source#1" offers “Edit the slicing” or “Edit the source”. The first takes “Slice” up
 again on the whole source, its planes shown: you move them, change their number or the
 reference face; a click outside the dashed frame, or Enter, applies the changes, Esc drops them.
 The second opens the source to change it as a part, with every tool: a machining, a stretch, a
-round; the pieces follow. Stretching a piece, or the module, stretches the source alike. A round
-or a chamfer laid on a piece holds when the source changes. “Detach”, in the right-click menu
-of a piece, makes it independent of its source.
+round; the pieces, hidden while it is open so as not to cover it, follow. Stretching a piece, or
+the module, stretches the source alike. A round or a chamfer laid on a piece holds when the
+source changes. “Detach”, in the right-click menu of a piece, makes it independent of its
+source.
 
 <!-- src: 8638e33fd08a -->
 ## Typing dimensions
@@ -83,7 +86,7 @@ They show in the tool's cards, under the ribbon, and are kept from one time to t
 <!-- src: ca91adf7135c -->
 ![The options of “Slice”, numbered as below](../images/en/slice-02-options.png)
 
-<!-- src: e9f7a2512648 -->
+<!-- src: b0d97476916f -->
 1. **“Selection”: “Context”**: a click takes the part or the module under the pointer, at the
    level of the context open.
 2. **“Selection”: “Parts”**: a click takes the part under the pointer, at any depth.
@@ -96,6 +99,7 @@ They show in the tool's cards, under the ribbon, and are kept from one time to t
 7. **“Axes”: “Instance”**: the part's own axes.
 8. **“Scope”: “This One”**: only the instance sliced changes; the others keep the whole part.
 9. **“Scope”: “All Instances”**: every instance of the part is sliced.
+10. **“Reuse Parts”**: the pieces of identical shape are instances of one part. On by default.
 
 <!-- src: 033ee144f2c9 -->
 ## The keys
@@ -124,7 +128,7 @@ On Mac, the other key is Cmd; elsewhere, Alt.
 <!-- src: af1b7967e28a -->
 ## Good to know
 
-<!-- src: 8144ddec688e -->
+<!-- src: c7a85f93c5d2 -->
 - “The plane crosses no part”: the plane passes beside the selection.
 - “Cannot spread 12 pieces over the selection”: the spacings typed exceed the selection's
   length.
@@ -135,6 +139,14 @@ On Mac, the other key is Cmd; elsewhere, Alt.
 - The planes stay in place in the part, at the distance typed, but for a split of one part in
   equal pieces (`/4`): it follows the part when it lengthens.
 - A module is sliced as its parts: each one becomes a slicing.
+- With “Reuse Parts”, two pieces are one part only if they overlap once moved or turned, never
+  by symmetry: a piece and its reflection in a mirror are two parts to make.
+- The pieces are grouped again when you slice and when you edit the slicing: going from one cut
+  to `/4` gives a single part. A piece already touched up (a round, a body added, a covering,
+  another material, a description) keeps its own part. If the source changes and a piece no
+  longer looks like the others, it takes its own part, and keeps it.
+- After the slicing, the parts are numbered again in order ("Part#1", "Part#2"…); a part you
+  renamed keeps its name.
 - Copies of one part sliced at the same place stay so: their pieces are the same parts. A copy
   taken that the plane does not cross keeps its shape.
 

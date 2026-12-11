@@ -180,6 +180,36 @@ shows at once.
 <!-- src: 080b25a68203 -->
 ![The cutting diagram of the 18 thick parts: the thumbnails on the left, the sheet chosen large, its parts under it](../images/en/parts-07-diagram.png)
 
+<!-- src: 378e285b97b7 -->
+## Printing the cutting diagram
+
+<!-- src: 97bfbd76f07a -->
+In the cutting diagram's title bar, the printer icon (“Print the cutting diagram”) and the export
+icon (“Export the cutting diagram as PDF”) first open a box of settings:
+
+<!-- src: b8b37953d7c9 -->
+- “Paper”: A4, A3 or Letter;
+- “Orientation”: “Landscape”, where the panels and the bars are at their largest, or
+  “Portrait”, which leaves more room for the list of the parts;
+- “Colours”: “Colours”, each part in the colour of its letter as on screen, or “Black and
+  White”, the parts as a mere outline, sparing the ink.
+
+<!-- src: cc87a255b2f4 -->
+By default, A4 landscape in colours (Letter when the document is in inches); the box then takes
+up the last choice again, and its “Presets” keep others. “Print” opens the system's print window;
+“Export” asks where to save the PDF file.
+
+<!-- src: d7ef2542b049 -->
+![The box before printing the cutting diagram](../images/en/parts-09-print.png)
+
+<!-- src: 4e26da32b520 -->
+Each page carries at its top the cutting diagram's title, the document's name and the date, and
+its number at the bottom. The first one takes up the “Summary”: the yield, then the “Stock”, the
+“Result” and the “Parts not placed” if there are any. Then come the panels or the bars, drawn as
+on screen, the identical ones once with their number, each followed by the table of its
+“Parts”. A panel takes a page; the bars follow one another as long as they fit. All are at the
+same scale.
+
 <!-- src: 1abdbc9323f3 -->
 ## Sorting
 
@@ -204,6 +234,29 @@ list. With nothing selected, the list counts the whole model.
 
 <!-- src: d77b22e23132 -->
 The other way, hovering a row with the pointer marks every copy of that part in the view.
+
+<!-- src: cce9cd385772 -->
+## Printing the list
+
+<!-- src: 00dc628a1f9c -->
+In the “Parts list” title bar, the printer icon (“Print the parts list”) and the export icon
+(“Export the parts list as PDF”) open the same box as for the cutting diagram, with its own
+settings: A4 portrait by default, and the “One Group per Page” box.
+
+<!-- src: e1949a277b60 -->
+![The box before printing the parts list](../images/en/parts-10-print-list.png)
+
+<!-- src: 4a18518e7bfd -->
+The list printed is the one on screen: only the parts of the selection when there is one,
+without the groups hidden by their eye, in the order of the sort. Each page carries at its top
+the title, the document's name and the date, and its number at the bottom. First comes the
+“Summary”, with the “Total” row when the materials have a mass or a price, then each group under
+its title, with the columns of the screen; a mirrored part is followed by “(mirrored)”.
+
+<!-- src: 4ad6d21d381b -->
+The groups follow one another; a group that fits on a page is not split. With “One Group per
+Page”, the summary is alone on the first page and each group starts its own: to give each one
+the list of its material or of its machine.
 
 <!-- src: fa64e792be21 -->
 ## Editing a part
