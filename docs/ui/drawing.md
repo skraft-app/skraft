@@ -326,7 +326,10 @@ workspace keeps its own place for it. The cards are placed as in Modelling: the 
 column. Rows, unfolded by their
 chevron, the active sheet and its presentation unfolding when another becomes active:
 
-- **The document**, first, at the left edge: a click shows its values in the entity info.
+- **The document**, first, at the left edge: a click shows its values in the entity info. Its
+  **« + »** adds a presentation: blank (an A4 sheet), or from a template — as a presentation's
+  adds a sheet. **Why:** a row « Nouvelle présentation » at the tree's end was one more line to
+  read, and out of sight once the tree is long.
 - **A presentation**: a click makes its first sheet active (unless one of its sheets already
   is), frames that sheet and shows the presentation's settings in the entity info, the active
   sheet's in full ink. Its **« + »** adds a sheet: blank, or from a template. Its menu:
@@ -354,7 +357,6 @@ chevron, the active sheet and its presentation unfolding when another becomes ac
   another row moves the levels open to it — those that do not lead to it left, the occurrences
   leading to it entered — and picks it, as Modelling's navigator does; an occurrence on the way
   hidden or locked is not entered, what stands for the row there picked if it can be.
-- **« Nouvelle présentation »**, last: a blank one (an A4 sheet), or one from a template.
 
 A double click (or F2 on the one element picked) renames in place a presentation, a sheet, a view
 or a composition (from an occurrence's row too).

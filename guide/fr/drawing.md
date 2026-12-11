@@ -44,8 +44,9 @@ une vue.
   il ne se sélectionne plus), et les flèches le passent au-dessus ou en dessous du suivant.
 - Le menu d'une présentation (clic droit) : « Enregistrer comme modèle » et « Supprimer la
   présentation » ; celui d'une feuille : « Supprimer la feuille ».
-- La dernière ligne, « Nouvelle présentation », en crée une vierge (« Présentation vierge ») ou
-  d'un [modèle](annotate.md#les-modèles-de-feuilles).
+- Le « + » au bout de la ligne du document crée une présentation : vierge (« Présentation
+  vierge ») ou d'un [modèle](annotate.md#les-modèles-de-feuilles). Celui d'une présentation lui
+  ajoute une feuille.
 
 ## Poser une vue
 

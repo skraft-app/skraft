@@ -34,8 +34,6 @@ enum Row<'d> {
         fold: Option<Fold>,
     },
     Element(ElementRow<'d>),
-    /// « Nouvelle présentation ».
-    Add,
 }
 
 /// An element in the tree.
@@ -189,7 +187,6 @@ fn rows<'d>(d: &'d Drawing, open: &FastSet<egui::Id>) -> Vec<Row<'d>> {
             }
         }
     }
-    out.push(Row::Add);
     out
 }
 
@@ -402,28 +399,10 @@ pub fn show(ui: &mut egui::Ui, editor: &Editor, st: &mut SheetState, title: &str
         for k in range {
             let Some(row) = lines[k].take() else { continue };
             match row {
-                Row::Document => document_row(ui, height, st, title),
+                Row::Document => document_row(ui, height, st, title, actions),
                 Row::Presentation { p, fold } => presentation_row(ui, height, d, st, p, fold, active, salt, actions),
                 Row::Sheet { s, fold } => sheet_row(ui, height, d, st, s, fold, shown, salt, actions),
                 Row::Element(row) => element_row(ui, height, d, st, row, salt, (actions, &mut clicked)),
-                Row::Add => {
-                    let tint = ui.visuals().weak_text_color();
-                    let name = t!("menu.drawing.new_presentation");
-                    let l = Line {
-                        depth: 0,
-                        fold: None,
-                        icon: icons::ADD,
-                        name: &name,
-                        strong: false,
-                        tint,
-                        selected: false,
-                        rename: None,
-                        alone: false,
-                    };
-                    let (response, _, ()) = line(ui, height, l, (salt, &mut st.tree_open), |_, _| ());
-                    crate::kit::handles::publish(|| "navigator:add".into(), response.rect);
-                    presentation_menu(&response, st, actions);
-                }
             }
         }
     });
@@ -443,14 +422,25 @@ pub fn show(ui: &mut egui::Ui, editor: &Editor, st: &mut SheetState, title: &str
 
 /// The root, at the list's left edge as the 3D navigator's model: a click shows the document's
 /// values in the entity info.
-fn document_row(ui: &mut egui::Ui, height: f32, st: &mut SheetState, title: &str) {
+fn document_row(ui: &mut egui::Ui, height: f32, st: &mut SheetState, title: &str, actions: &mut Vec<Action>) {
     let selected = st.info == InfoOn::Document && st.selected.is_empty() && st.open.is_empty();
     let tint = if selected { ui.visuals().selection.stroke.color } else { ui.visuals().text_color() };
-    let (response, ()) = widgets::tree_row(ui, height, selected, false, false, |ui| {
+    let weak = ui.visuals().weak_text_color();
+    let (response, add) = widgets::tree_row(ui, height, selected, false, false, |ui| {
         ui.add(egui::Image::new(icons::MODEL).fit_to_exact_size(egui::vec2(ICON, ICON)).tint(tint));
-        let font = crate::kit::style::semibold(egui::TextStyle::Body.resolve(ui.style()).size);
-        ui.add(egui::Label::new(egui::RichText::new(title).font(font).color(tint)).selectable(false).truncate());
+        // Its « + » at the right end, as a presentation's for a sheet: a new presentation.
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let add = small_button(ui, icons::ADD, weak, true, t!("menu.drawing.new_presentation"));
+            ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                let font = crate::kit::style::semibold(egui::TextStyle::Body.resolve(ui.style()).size);
+                ui.add(egui::Label::new(egui::RichText::new(title).font(font).color(tint)).selectable(false).truncate());
+            });
+            add
+        })
+        .inner
     });
+    crate::kit::handles::publish(|| "navigator:add".into(), add.rect);
+    presentation_menu(&add, st, actions);
     crate::kit::handles::publish(|| "navigator:document".into(), response.rect);
     if response.clicked() {
         st.open.clear();
@@ -459,7 +449,8 @@ fn document_row(ui: &mut egui::Ui, height: f32, st: &mut SheetState, title: &str
     }
 }
 
-/// The menu of « Nouvelle présentation »: a blank one, or one from each template.
+/// The menu of the document's « + », « Nouvelle présentation »: a blank one, or one from each
+/// template.
 fn presentation_menu(button: &egui::Response, st: &mut SheetState, actions: &mut Vec<Action>) {
     egui::Popup::menu(button).style(crate::kit::style::menu).show(|ui| {
         let blank = ui.add(crate::kit::style::menu_item(t!("drawing.blank_presentation"), None, false));
@@ -864,12 +855,12 @@ mod tests {
         let (h, s, i, r, inner) = drawing();
         let d = h.document().drawing();
         let p = d.presentations[0].id;
-        // All folded: the document, the presentation, « new ».
+        // All folded: the document, the presentation.
         let mut open = FastSet::default();
-        assert_eq!(rows(d, &open).len(), 3);
+        assert_eq!(rows(d, &open).len(), 2);
         assert_eq!(rows(d, &open)[0], Row::Document);
         open.insert(key("presentation", p));
-        assert_eq!(rows(d, &open).len(), 4, "its sheet");
+        assert_eq!(rows(d, &open).len(), 3, "its sheet");
         open.insert(key("sheet", s));
         assert_eq!(ids(&rows(d, &open)), vec![r, i], "the last drawn first");
         // The occurrence unfolded: what its composition holds under it, picking the occurrence.
