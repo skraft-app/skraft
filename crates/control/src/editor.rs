@@ -179,9 +179,10 @@ fn sign(e: &mut Editor, p: &SignParams) -> Answer {
     Answer::Json(state(e))
 }
 
-/// Is the editor idle: no kernel job, no mesh on its way, no load, no import?
+/// Is the editor idle: no kernel job — an operation or a preview, an Enter waiting for its
+/// preview —, no mesh on its way, no load, no import?
 pub fn idle(e: &Editor) -> bool {
-    !e.busy() && !e.meshing() && e.loading().is_none() && !e.is_importing()
+    !e.busy() && !e.previewing() && !e.meshing() && e.loading().is_none() && !e.is_importing()
 }
 
 /// The components library (docs/ui/components-library.md).
