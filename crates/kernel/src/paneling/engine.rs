@@ -155,7 +155,53 @@ impl super::Panel {
     }
 }
 
+/// A panel found: it, the source's faces by their names, what [`PanelMade`] tells of it.
+type Located = (super::Panel, Vec<Vec<FaceTag>>, PanelMade);
+
+/// The panel of `task.key` over `solid` (its paneling's mesh `source`), the source's faces by
+/// their names, and what [`PanelMade`] tells of it — its axes, the first candidate equal to it:
+/// none when the face is gone or gives no panel.
+fn located(
+    solid: &Solid,
+    source: &std::result::Result<(PanelMesh, Vec<u32>), super::SourceError>,
+    names: &InputNames,
+    task: &PanelTask,
+) -> Result<Option<Located>> {
+    let call = || "panel".to_string();
+    let (mesh, records) = source.as_ref().map_err(|e| Error::Kernel { call: call(), message: format!("{e:?}") })?;
+    let by_record = source_tags(solid.record(), names);
+    let tags: Vec<Vec<FaceTag>> = records.iter().map(|&r| by_record.get(r as usize).cloned().unwrap_or_default()).collect();
+    let Some(key) = (0..tags.len()).find(|&f| !mesh.is_facet(f) && tags[f].contains(&task.key)) else {
+        return Ok(None);
+    };
+    let paneling = mesh.paneling(&tags, task);
+    let mut all = panels(mesh, &paneling);
+    let Some(at) = all.iter().position(|p| p.face == key) else {
+        return Ok(None);
+    };
+    // The first candidate equal to it.
+    let panel = &all[at];
+    let equal = task.candidates.iter().enumerate().find_map(|(i, tag)| {
+        let face = (0..tags.len()).find(|&f| !mesh.is_facet(f) && tags[f].contains(tag))?;
+        let other = all.iter().find(|p| p.face == face)?;
+        panel.congruent(other, task.mirrored).map(|t| (i, t))
+    });
+    let made = PanelMade { frame: panel.frame, equal };
+    Ok(Some((all.swap_remove(at), tags, made)))
+}
+
 impl Solid {
+    /// What [`Solid::panel_named_on`] tells of the panel besides its solid, the panel not
+    /// built: its solid known already, which candidate it is equal to is still to be found.
+    pub fn panel_made_on(
+        &self,
+        source: &std::result::Result<(PanelMesh, Vec<u32>), super::SourceError>,
+        names: &InputNames,
+        task: &PanelTask,
+    ) -> Result<PanelMade> {
+        Ok(located(self, source, names, task)?.map_or(PanelMade { frame: DAffine3::IDENTITY, equal: None }, |(_, _, made)| made))
+    }
+
     /// Its mesh as the paneling reads it: its faces as they are when all are planar, else its
     /// curved faces cut in the facets of its display mesh.
     pub fn panel_mesh(&self) -> std::result::Result<(PanelMesh, Vec<u32>), super::SourceError> {
@@ -183,26 +229,9 @@ impl Solid {
         names: &InputNames,
         task: &PanelTask,
     ) -> Result<(Solid, Option<FaceMap>, PanelMade)> {
-        let call = || "panel".to_string();
-        let (mesh, records) = source.as_ref().map_err(|e| Error::Kernel { call: call(), message: format!("{e:?}") })?;
-        let by_record = source_tags(self.record(), names);
-        let tags: Vec<Vec<FaceTag>> = records.iter().map(|&r| by_record.get(r as usize).cloned().unwrap_or_default()).collect();
-        let nothing = || Ok((Solid::empty(), None, PanelMade { frame: DAffine3::IDENTITY, equal: None }));
-        let Some(key) = (0..tags.len()).find(|&f| !mesh.is_facet(f) && tags[f].contains(&task.key)) else {
-            return nothing();
+        let Some((panel, tags, made)) = located(self, source, names, task)? else {
+            return Ok((Solid::empty(), None, PanelMade { frame: DAffine3::IDENTITY, equal: None }));
         };
-        let paneling = mesh.paneling(&tags, task);
-        let all = panels(mesh, &paneling);
-        let Some(panel) = all.iter().find(|p| p.face == key) else {
-            return nothing();
-        };
-        // The first candidate equal to it.
-        let equal = task.candidates.iter().enumerate().find_map(|(i, tag)| {
-            let face = (0..tags.len()).find(|&f| !mesh.is_facet(f) && tags[f].contains(tag))?;
-            let other = all.iter().find(|p| p.face == face)?;
-            panel.congruent(other, task.mirrored).map(|t| (i, t))
-        });
-        let made = PanelMade { frame: panel.frame, equal };
         let Built { solid, poly, kinds, cuts } = panel.built()?;
         let r = solid.record();
         let mut zones = 0u32;

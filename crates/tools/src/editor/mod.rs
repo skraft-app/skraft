@@ -1917,11 +1917,18 @@ impl Editor {
         self.panel_job = Some((id, missing));
     }
 
-    /// The kernel's panels for the preview: kept for the tool to draw, the next asked.
+    /// The kernel's panels for the preview: kept for the tool to draw, and remembered for the
+    /// operation to take them as they are (docs/decisions/0078-generators-parts-made-from-a-source.md);
+    /// the next asked.
     pub(super) fn panel_done(&mut self, tasks: Vec<skraft_model::kernel::paneling::PanelTask>, result: skraft_model::kernel::JobResult) {
         if let (Ok(outputs), Some(asked)) = (result, self.panel_asked.as_ref()) {
             for (task, out) in tasks.into_iter().zip(outputs) {
-                if let skraft_model::kernel::Output::Panel { display: Ok(d), made, .. } = out {
+                let skraft_model::kernel::Output::Panel { solid, display, faces, made } = out else { continue };
+                // Not while an operation computes: its two passes must read the same.
+                if self.pending.is_none() {
+                    skraft_model::remember_panel(&asked.shape, &asked.names, &task, Arc::new(solid), display.clone(), faces, made.frame);
+                }
+                if let Ok(d) = display {
                     let mesh = Arc::new(d.mesh);
                     self.panel_known.push(tools::KnownPanel { shape: asked.shape.clone(), task, mesh, frame: made.frame });
                 }
