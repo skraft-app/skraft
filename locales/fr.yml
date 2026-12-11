@@ -1368,9 +1368,9 @@ panel:
     link_overlap: "Chevauche %{parts} dans %{receivers}"
     linked: "Usinage lié à %{source} : il suit sa forme et sa place. Pour le changer, modifiez %{source} ou rompez le lien (clic droit)"
     # A part a generator made (decision 0078).
-    generated: "Tranche de « %{source} » : elle suit sa source. Modifiez la source, ou détachez la pièce (clic droit)"
+    generated: "%{made} de « %{source} », qui suit sa pièce source. Modifiez la pièce source, ou détachez la pièce (clic droit)"
     # Its source's name automatic: not said (the part it was is gone).
-    generated_unnamed: "Tranche : elle suit sa source. Modifiez la source, ou détachez la pièce (clic droit)"
+    generated_unnamed: "%{made}, qui suit sa pièce source. Modifiez la pièce source, ou détachez la pièce (clic droit)"
     imprints_in: "Empreint sa forme dans : %{parts}"
     faces_tip: "Faces : %{names}"
     # Under a body with a profile (an extrusion, a revolution): its profile, a click editing it.
@@ -1501,9 +1501,9 @@ node_menu:
   edit_slice: "Modifier le tranchage"
   edit_trim: "Modifier le rognage"
   edit_paneling: "Modifier le panneautage"
-  edit_source: "Éditer la source %{name}"
+  edit_source: "Éditer la pièce source %{name}"
   # Its source's name automatic: not said (the part it was is gone).
-  edit_source_unnamed: "Éditer la source"
+  edit_source_unnamed: "Éditer la pièce source"
   open: "Éditer le corps %{name}"
 naming:
   title_part: "Nom de la pièce"
@@ -2498,7 +2498,7 @@ error:
     nothing_to_imprint: "la source ne partage de matière avec aucune de ces pièces"
     bad_clearance: "réglage de jeu invalide"
     # Generators (decision 0078).
-    generated_body: "pièce produite : elle suit sa source. Modifiez la source, ou détachez la pièce"
+    generated_body: "pièce produite : elle suit sa pièce source. Modifiez la pièce source, ou détachez la pièce"
     bad_generator: "générateur impossible : ses réglages ne vont pas, ou la pièce est déjà une source"
     not_generated: "cette pièce n'a pas été produite par un générateur"
     not_at_path: "seule une opération sur des exemplaires s'applique en profondeur"

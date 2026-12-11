@@ -533,13 +533,14 @@ fn occurrence_line(
         if let Some(parts) = &links.shapes {
             crate::kit::widgets::info_mark(ui, icons::LINKED, t!("panel.navigator.imprints_in", parts = parts));
         }
-        // A part a generator made: its tool's mark, its tip naming its source when the user
-        // named it — an automatic name is the part consumed's, gone
-        // (docs/decisions/0078-generators-parts-made-from-a-source.md).
+        // A part a generator made: its tool's mark, its tip saying what it is (« Panneau ») and
+        // naming its source when the user named it — an automatic name is the part consumed's,
+        // gone (docs/decisions/0078-generators-parts-made-from-a-source.md).
         if let Some((kind, source)) = generator {
+            let made = kind.body_name();
             let tip = match source {
-                Some(source) => t!("panel.navigator.generated", source = source),
-                None => t!("panel.navigator.generated_unnamed"),
+                Some(source) => t!("panel.navigator.generated", made = made, source = source),
+                None => t!("panel.navigator.generated_unnamed", made = made),
             };
             let r = crate::kit::widgets::info_mark(ui, generator_icon(&kind), tip);
             crate::kit::handles::publish(|| format!("navigator:generated:{}", o.id.0), r.rect);

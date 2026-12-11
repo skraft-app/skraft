@@ -3,7 +3,7 @@
 « Rogner » coupe des pièces par un plan et n'en garde qu'un côté : mettre une planche à
 longueur, retirer un bout, araser ce qui dépasse. La pièce reste la même, raccourcie : même
 nom, mêmes exemplaires, sans module autour. Sa coupe reste liée à la pièce d'origine, qui
-devient sa source : on peut encore déplacer le plan, ou modifier la source, et la pièce suit.
+devient sa pièce source : on peut encore déplacer le plan, ou modifier la source, et la pièce suit.
 
 Où : onglet « Construire », menu ▾ du groupe « Remodeler ». Pas de raccourci par défaut.
 
@@ -35,7 +35,7 @@ Elle garde un corps "Fragment", en pointillés quand on ouvre la pièce : c'est 
 source qu'elle garde. Un repère bleu, à droite de sa ligne dans le navigateur, le rappelle.
 
 Le rognage reste modifiable : on ouvre la pièce par un double-clic, puis un double-clic sur son
-corps "Fragment" propose « Modifier le rognage » ou « Éditer la source ». Le premier reprend
+corps "Fragment" propose « Modifier le rognage » ou « Éditer la pièce source ». Le premier reprend
 « Rogner » sur la source entière, son plan affiché et une flèche vers le côté gardé : on tape
 une autre distance, on clique le plan pour le déplacer, ou une face de la source pour une autre
 référence ; un clic hors du cadre pointillé, ou Entrée, applique les changements, Échap les

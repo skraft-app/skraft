@@ -118,5 +118,5 @@ As every generator: a double-click on a panel opens it; in it, a double-click on
 body opens its menu: **« Modifier le panneautage »** opens the generator with « Panneauter » at
 its faces step, the source in the stead of the panel, the dots and the panels shown; faces,
 order, joints, thickness and direction changed there are pending until it is left (a click off
-the grey box or Enter applies them, Esc gives them up). **« Éditer la source »** opens the
+the grey box or Enter applies them, Esc gives them up). **« Éditer la pièce source »** opens the
 source: a carcass stretched, its panels follow with their joints.

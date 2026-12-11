@@ -2,7 +2,7 @@
 
 « Panneauter » double les faces d'une pièce de panneaux d'une épaisseur : un caisson dessiné
 comme un simple volume devient ses côtés, son dessus, son dessous et son fond. Les panneaux
-restent liés au volume d'origine, qui devient leur source : on peut encore changer les faces
+restent liés au volume d'origine, qui devient leur pièce source : on peut encore changer les faces
 prises, l'épaisseur ou les assemblages, ou modifier la source, et les panneaux suivent.
 
 Où : onglet « Construire », menu ▾ du groupe « Remodeler ». Pas de raccourci par défaut. Il
@@ -41,7 +41,7 @@ pointillés quand on ouvre la pièce, et un repère bleu, à droite de sa ligne 
 rappelle qu'il suit sa source.
 
 Le panneautage reste modifiable : on ouvre un panneau par un double-clic, puis un double-clic
-sur son corps "Panneau" propose « Modifier le panneautage » ou « Éditer la source ». Le
+sur son corps "Panneau" propose « Modifier le panneautage » ou « Éditer la pièce source ». Le
 premier reprend « Panneauter » sur la source, ses points et ses panneaux affichés : on prend ou
 laisse des faces, on change l'épaisseur, la direction ou les assemblages ; un clic hors du
 cadre pointillé, ou Entrée, applique les changements, Échap les abandonne. Le second ouvre la

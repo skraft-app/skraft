@@ -3,7 +3,7 @@
 « Trancher » coupe des pièces par des plans parallèles et garde tous les morceaux : des lattes
 dans un plateau, un panneau en morceaux. Pour ne garder qu'un côté, c'est [Rogner](trim.md). Les
 morceaux restent liés à la pièce d'origine, qui
-devient leur source : on peut encore déplacer les plans, ou modifier la source, et les morceaux
+devient leur pièce source : on peut encore déplacer les plans, ou modifier la source, et les morceaux
 suivent.
 
 Où : onglet « Construire », menu ▾ du groupe « Remodeler ». Pas de raccourci par défaut.
@@ -41,7 +41,7 @@ on ouvre la pièce : c'est la part de la source qui lui revient. Un repère bleu
 ligne dans le navigateur, le rappelle.
 
 Le tranchage reste modifiable : on ouvre un morceau par un double-clic, puis un double-clic sur
-son corps "Tranche" propose « Modifier le tranchage » ou « Éditer la source ». Le premier
+son corps "Tranche" propose « Modifier le tranchage » ou « Éditer la pièce source ». Le premier
 reprend « Trancher » sur la source entière, ses plans affichés : on les déplace, on change leur
 nombre ou la face de référence ; un clic hors du cadre pointillé, ou Entrée, applique les
 changements, Échap les abandonne. Le second ouvre la source pour la modifier comme une pièce,

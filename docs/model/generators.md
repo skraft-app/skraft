@@ -154,7 +154,7 @@ then its generated body, as it enters a composition (`EntityPath::composition`).
 `Document::source_through` walks that chain — under nodes too — to the generated body, and
 `apply_in_source` applies the operation to the source standing as a part of its own, then gives
 it back and remakes the parts; `resolve_container` gives the source at the part made's place.
-« Éditer la source » opens it so: every tool of bodies works there (a machining, a stretch, its
+« Éditer la pièce source » opens it so: every tool of bodies works there (a machining, a stretch, its
 profile, rounds), the selection kept on the source's bodies. Open so, the parts made in that
 module are hidden — the one it was opened through (its shape), the others too (the editor's
 `source_siblings`, in the preview's `hides`): neither drawn, picked nor inferred on, whatever
@@ -166,8 +166,8 @@ stretch reaching them hide them.
 
 - **The menu**: a double-click on a part made opens it as any part; in it, a double-click on
   its generated body opens a menu as a body node's (`NodeMenu::generated`): « Modifier le
-  tranchage » (its kind's words) and « Éditer la source <its name> » — the name said only when
-  the user gave it.
+  tranchage » (its kind's words) and « Éditer la pièce source <its name> » — the name said only
+  when the user gave it.
 - **The generator open** (`GeneratorEdit`, `Editor::edit_generator`): a state of the editor,
   not of a tool, as a node open. Only its kind's tool works in it, at its last step (Slice: its
   planes); its source shown, the parts it made hidden, the rest of the model faded, the grey box
@@ -190,8 +190,9 @@ stretch reaching them hide them.
   machinings, nodes). A click on one of the source's bodies opens the source with it selected.
   The generator has no row of its own: deeper in the tree is earlier in the history.
 - **A part made** has its generator's mark among its info marks, in the info ink
-  ([The navigator](../ui/interface.md#navigator)); its tip names the source when the user named
-  it (« Tranche de « Plateau » : elle suit sa source… »), else not.
+  ([The navigator](../ui/interface.md#navigator)); its tip says what it is, its generated body's
+  name, and names the source when the user named it (« Panneau de « Caisson », qui suit sa pièce
+  source… »), else not.
 
 Not yet: new keys told rather than made when a source changes; what
 becomes of the links imprinting the part consumed or imprinted in it; whether the parts made
