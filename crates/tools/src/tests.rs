@@ -10333,6 +10333,37 @@ fn a_cap_along_an_arc_is_previewed_as_the_kernel_makes_it() {
     assert!((volume - disc).abs() < 1e-6 * disc, "{volume} against {disc}");
 }
 
+/// A cap's panel the kernel fails to make in the preview: asked no more (its dot stops turning),
+/// its dot red with a tip by the cursor saying so, the paneling refused while it is.
+#[test]
+fn a_panel_the_kernel_fails_on_is_marked_on_its_dot() {
+    let mut e = iso_editor(Document::new());
+    let root = e.document().root();
+    let drum = Primitive::Cylinder { origin: DVec3::ZERO, radius: 300.0, height: 300.0 };
+    e.apply(Operation::AddPrimitive { context: root, primitive: drum, placement: glam::DAffine3::IDENTITY, material: None }).unwrap();
+    e.select(vec![drawn(&e)]);
+    e.set_tool(ToolKind::Paneling);
+    let top = DVec3::new(0.0, 0.0, 300.0);
+    click(&mut e, top);
+    // The kernel's answer: a failure.
+    let (_, tasks) = e.panel_job.take().expect("the cap asked of the kernel");
+    e.panel_done(tasks.clone(), Err(skraft_model::kernel::Error::Empty("panel".into())));
+    assert_eq!(e.panel_failed, tasks);
+    assert!(e.panel_job.is_none(), "asked again");
+    assert!(!e.tick(100.0), "its dot turning still");
+    // Its dot red, turning no more.
+    assert!(!e.tick(200.0), "its dot turning");
+    // Its dot hovered: the tip says why.
+    e.input(ToolInput::Hover { px: px(&e, top) });
+    assert_eq!(e.preview().tip.as_deref(), Some(skraft_i18n::t!("tool.paneling.say.failed").as_str()));
+    assert!(e.preview().tip_error, "an error's look");
+    assert!(e.panel_job.is_none(), "asked again on hovering");
+    // Enter: refused, nothing made.
+    e.input(ToolInput::Key { key: Key::Enter, mods: Modifiers::default() });
+    assert!(e.document().generators().is_empty());
+    assert_eq!(e.tool_kind(), ToolKind::Paneling);
+}
+
 /// A cylinder's cap panelled, then « Modifier le panneautage » opened from its panel: the cap,
 /// along an arc, made by the kernel, drawn where its source stands, as the dots are.
 #[test]

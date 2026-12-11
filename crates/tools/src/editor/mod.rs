@@ -228,7 +228,7 @@ pub struct Editor {
     panel_asked: Option<tools::PanelsPreview>,
     pub(crate) panel_job: Option<(JobId, Vec<skraft_model::kernel::paneling::PanelTask>)>,
     pub(crate) panel_known: Vec<tools::KnownPanel>,
-    /// The panels of the preview the kernel failed to make: asked no more, the status says so.
+    /// The panels of the preview the kernel failed to make: asked no more, their dots red.
     pub(crate) panel_failed: Vec<skraft_model::kernel::paneling::PanelTask>,
     /// A job of several panels failed: the next asked one at a time, to find which fails.
     panel_alone: bool,
@@ -812,11 +812,6 @@ impl Editor {
             if let Some(note) = &self.blend_note {
                 s = format!("{s} · {note}");
             }
-            // A panel of « Panneauter »'s preview the kernel failed to make: first, the hint
-            // after it may not fit.
-            if !self.panel_failed.is_empty() {
-                s = format!("{} · {s}", t!("tool.paneling.say.failed"));
-            }
             // A node open, another tool on: how its edges are changed (docs/tools/rounds.md), first —
             // the tool's hint after it may not fit.
             if !self.blending()
@@ -984,6 +979,7 @@ impl Editor {
             pilot_points: &self.pilot_points,
             generator_edit: self.generator_edit.as_ref().filter(|e| kind == tools::generator_tool(&e.kind)),
             panels: &self.panel_known,
+            panels_failed: &self.panel_failed,
         }
     }
 

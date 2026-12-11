@@ -894,6 +894,9 @@ pub struct Cx<'a> {
     pub generator_edit: Option<&'a GeneratorEdit>,
     /// The panels the kernel made for « Panneauter »'s preview ([`PanelsPreview`]).
     pub panels: &'a [KnownPanel],
+    /// The panels of that preview the kernel failed to make: their dots red, the paneling
+    /// refused while they are.
+    pub panels_failed: &'a [skraft_kernel::paneling::PanelTask],
 }
 
 /// A generator open, edited by its kind's tool (docs/decisions/0078-generators-parts-made-from-a-source.md):
