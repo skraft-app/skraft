@@ -46,7 +46,8 @@ pub(crate) use size::{Offered, SizeEvent, SizeRow, SizeTexts, move_row, size_inp
 pub(crate) use tabs::{Corners, TAB_ROW_HEIGHT, TabStrip, TabsAlign, TabsGround, open_tab};
 pub(crate) use tile::{count_badge, tile_outline};
 pub(crate) use tree::{
-    Fold, RENAMING, Tick, TreeLine, band_color, hidden_color, paint_drag_ghost, set_drag_ghost, start_rename, tick, tree_line, tree_row,
+    Fold, RENAMING, Tick, TreeLine, band_color, hidden_color, paint_drag_ghost, path_rail, set_drag_ghost, start_rename, tick, tree_line,
+    tree_row,
 };
 
 /// How [`keycaps`] draws its keys.

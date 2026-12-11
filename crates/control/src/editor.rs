@@ -1036,10 +1036,10 @@ mod tests {
         assert!(bad(&mut e, json!({ "key": "measure", "value": { "choice": "side" } })).contains("not a choice"));
         assert!(bad(&mut e, json!({ "key": "measure", "value": { "toggle": true } })).contains("takes a value like"));
         assert!(bad(&mut e, json!({ "key": "colour", "value": { "toggle": true } })).contains("no option"));
-        // Closed: back to the model, the occurrence selected.
+        // Closed: back to the model, nothing selected.
         e.set_tool(ToolKind::Select);
         let s = json_of(&mut e, "context.close", json!({}));
-        assert_eq!((s["open_part"].clone(), s["selection"].clone()), (Value::Null, json!([occ])));
+        assert_eq!((s["open_part"].clone(), s["selection"].clone()), (Value::Null, json!([])));
     }
 
     #[test]

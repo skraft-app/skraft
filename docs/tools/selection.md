@@ -55,7 +55,9 @@ Decision records: [Tools pick first](../decisions/0031-tools-select-first.md),
 - **Esc**: `Tool::picks_first` — at the tool's first step (not busy), Esc lets the selection go
   and the tool picks again; while busy, one step back, the selection let go only when that step
   dropped the target (`Tool::dropped`). A quick tool hands back
-  ([Quick tools](quick-tools.md)).
+  ([Quick tools](quick-tools.md)). With Select, Esc lets the selection go, and with nothing
+  selected leaves the level open, whichever it is, nothing selected after
+  ([Opening and closing](../model/opening-a-part.md#opening-and-closing)).
 - **Let go after an operation** (a copy): `Command::Select([])` right after an operation still
   computed by the kernel (a body copied in an open part) turns its `After::Select` into `After::LetGo`:
   the selection kept until it lands (its ghost held), then cleared.

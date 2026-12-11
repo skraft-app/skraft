@@ -172,6 +172,15 @@ all of its items. The path gone up (or elsewhere), what was unfolded along it be
 share is folded (`ActivePath::fold_left`, the last path kept per document). The fold arrows
 stay, to look into a module or a part without entering it.
 
+The path's steps are marked (`ActivePath::holds`), from the model's row — its start always, its
+end too while nothing is entered — to its end: the kit's `path_rail` at the card's left edge,
+the rails of the steps, one row under the other, joined into one bar; their names keep their
+ink, the accent left to the selection. A step is never shown as selected: entering a module or
+opening a part leaves nothing selected, its row on the path only. Under a search the steps that show keep their
+marks, the rail broken between them.
+**Why:** a module entered had no mark, a part open only the selection's background, which said
+it was picked when nothing was.
+
 ### Folds
 
 - **A new row opens folded**: an undo gives the document's next id back, so the next copy takes
@@ -387,7 +396,8 @@ option whose value the kernel refuses: a taper too steep, a round too large, why
   Esc stay the box's.
 - **`tree_row`** and the drag ghost, the rows of the navigators and the lists; **`tree_line`**,
   a tree's line in its row (indents, fold, icon, what its right end holds, its name), the
-  navigator's and the sheets' alike.
+  navigator's and the sheets' alike; **`path_rail`**, the accent bar at the card's edge beside
+  the rows of a tree's path (the navigator's active path).
 - **`tick`**, the check box: egui's, the Preferences' look, with a third state (`Covered`,
   through a row above it: egui's indeterminate mark).
 - **`warning`**, the ⚠ before an error to correct.

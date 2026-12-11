@@ -326,11 +326,15 @@ workspace keeps its own place for it. The cards are placed as in Modelling: the 
 column. Rows, unfolded by their
 chevron, the active sheet and its presentation unfolding when another becomes active:
 
-- **The document**, first, at the left edge: a click shows its values in the entity info.
+- **The document**, first, at the left edge: a click shows its values in the entity info. Its
+  **« + »** adds a presentation: blank (an A4 sheet), or from a template — as a presentation's
+  adds a sheet. **Why:** a row « Nouvelle présentation » at the tree's end was one more line to
+  read, and out of sight once the tree is long.
 - **A presentation**: a click makes its first sheet active (unless one of its sheets already
   is), frames that sheet and shows the presentation's settings in the entity info, the active
-  sheet's in full ink. Its **« + »** adds a sheet: blank, or from a template. Its menu:
-  « Enregistrer comme modèle », « Supprimer la présentation ».
+  sheet's in full ink, the others in the weak ink, and so are their sheets and what these hold.
+  Its **« + »** adds a sheet: blank, or from a template. Its menu: « Enregistrer comme modèle »,
+  « Supprimer la présentation ».
 - **A sheet**: a click makes it active and frames it, lit while nothing is picked on it. Its menu: « Supprimer la
   feuille ». Elements dragged onto it move there ([below](#moving-between-sheets)). **Dragged by its
   row, it changes place** (`MoveSheet`, one step undone at once): onto another sheet's row, before
@@ -350,13 +354,20 @@ chevron, the active sheet and its presentation unfolding when another becomes ac
   under the next element (`SetElementState`, `MoveElement`).
 - **An occurrence** unfolds on what its composition holds, one level after another. Its menu: « Modifier
   la composition », « Dégrouper », « Rendre unique », « Placer une copie ». Only the rows right in the
-  level open have their buttons and names to edit, those of the occurrence entered lit; a click on
-  another row leaves the levels that do not lead to it and picks what stands for it in the last
-  one left open (the occurrence, on the sheet).
-- **« Nouvelle présentation »**, last: a blank one (an A4 sheet), or one from a template.
+  level open have their buttons and names to edit, the occurrence entered in full ink, on the
+  path; a click on another row moves the levels open to it — those that do not lead to it left, the occurrences
+  leading to it entered — and picks it, as Modelling's navigator does; an occurrence on the way
+  hidden or locked is not entered, what stands for the row there picked if it can be.
 
 A double click (or F2 on the one element picked) renames in place a presentation, a sheet, a view
 or a composition (from an occurrence's row too).
+
+**The active path is marked as in Modelling's navigator**
+([Following the active path](interface.md#following-the-active-path)): the document, the active
+sheet's presentation, the sheet itself and the occurrences entered on it, the kit's `path_rail`
+beside them, their names in their ink. Every presentation and sheet stays listed, so the rail
+breaks over the rows between two steps (the other sheets, the elements above the occurrence
+entered).
 
 ### Moving between sheets
 
@@ -417,9 +428,9 @@ what it shows, in a dashed grey box 2 mm around it. Everything the sheet does th
 composition, in its axes, turned or not (`Drawing::opened`): picking, moving, handles, the tools, a new
 view; what is snapped on stays the sheet's, its points and grid. Every occurrence of the composition
 shows the change as it is made. **To leave it**, one level at a time: a click off its box (inside,
-a click in the void only clears the selection), or Esc once nothing is picked; the occurrence left
-is then the one picked. Showing another sheet leaves it too. A composition left empty goes with its
-occurrences, as an empty module, as a step of its own.
+a click in the void only clears the selection), or Esc once nothing is picked; nothing is picked
+then, as when leaving a level in Modelling. Showing another sheet leaves it too. A composition
+left empty goes with its occurrences, as an empty module, as a step of its own.
 
 ### The compositions card
 

@@ -522,15 +522,14 @@ impl Editor {
         self.tool.profile_body(&self.cx())
     }
 
-    /// Leaves the body open (its profile edited) for the part or composition holding it, the body
-    /// selected: was one open?
+    /// Leaves the body open (its profile edited) for the part or composition holding it, nothing
+    /// selected, as any level left: was one open?
     fn leave_body(&mut self) -> bool {
         if self.tool.kind() != ToolKind::Profile {
             return false;
         }
-        let body = self.profile_body();
         self.set_tool(ToolKind::Select);
-        self.set_selection(body.into_iter().collect());
+        self.clear_selection();
         self.listed_hover = None;
         true
     }
@@ -1557,10 +1556,12 @@ impl Editor {
                     // The body open left for its part (docs/model/bodies.md#edit-levels).
                     self.exit();
                 } else if self.tool.kind() == ToolKind::Select {
-                    if self.selection.is_empty() && self.open_part.is_some() {
-                        self.exit();
-                    } else {
+                    // The selection let go first; nothing selected, the level open left, whichever
+                    // it is: a composition, the part, a module (docs/model/opening-a-part.md#opening-and-closing).
+                    if self.anything_selected() {
                         self.clear_selection();
+                    } else {
+                        self.exit();
                     }
                 }
                 return;

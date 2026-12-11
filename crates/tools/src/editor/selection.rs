@@ -319,24 +319,24 @@ impl Editor {
     }
 
     /// Leaves the body open, else closes the composition or part open, else goes back to the parent
-    /// context; what is left is selected.
+    /// context; nothing selected, as entering selects nothing
+    /// (docs/model/opening-a-part.md#opening-and-closing).
     pub fn exit(&mut self) {
         // A body open first (docs/model/bodies.md#edit-levels).
         if self.leave_body() {
             return;
         }
         let left = match self.open_composition.pop() {
-            // Out of the composition: back in its parent, the composition selected.
             Some(id) => Some(id),
             None => self.open_part.take().or_else(|| self.context.pop()),
         };
-        if let Some(id) = left {
+        if left.is_some() {
             self.tool.reset();
             // The profile's editing goes with the part (docs/tools/prism.md, step 3).
             if self.tool.kind() == ToolKind::Profile {
                 self.set_tool(ToolKind::Select);
             }
-            self.set_selection(vec![id]);
+            self.clear_selection();
             self.listed_hover = None;
             self.drop_empty_modules(false);
             self.sync_scene();

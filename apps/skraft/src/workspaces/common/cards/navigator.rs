@@ -83,15 +83,13 @@ impl Pickable {
         }
     }
 
-    /// Is it selected: an occurrence in the active context, or open with nothing selected in it;
-    /// a body of the part or composition open.
+    /// Is it selected: an occurrence in the active context (a part open is not: it is on the
+    /// active path); a body of the part or composition open.
     fn selected(&self, editor: &Editor) -> bool {
         match self {
             Pickable::Occurrence(p) => {
                 let here = editor.context() == p.occurrences.as_slice();
-                let open = editor.open_part() == Some(p.entity) && editor.open_composition().is_empty() && editor.selection().is_empty();
-                (here && ((editor.open_part().is_none() && editor.selection().contains(&p.entity)) || open))
-                    || editor.deep_selection().contains(p)
+                (here && editor.open_part().is_none() && editor.selection().contains(&p.entity)) || editor.deep_selection().contains(p)
             }
             Pickable::Body(p, id) => {
                 editor.open_part_path().as_ref() == Some(p) && editor.showing_machinings() && editor.selection().contains(id)
@@ -150,6 +148,8 @@ pub(super) struct NavigatorRow<'d> {
     pub(super) body: Option<BodyRow<'d>>,
     /// Shown under a search only for what it holds (it does not match): attenuated.
     pub(super) dim: bool,
+    /// A step of the active path, its end included: its name in the accent, the rail at its left.
+    pub(super) on_path: bool,
 }
 
 /// A body in the navigator, under its part (docs/model/bodies.md#compositions).
@@ -266,7 +266,9 @@ pub fn navigator(
     if doc.root_module().occurrences().is_empty() {
         area.show(ui, |ui| {
             ui.set_min_width(ui.available_width());
+            let top = ui.cursor().top();
             model_row(ui, editor, name, height, actions);
+            path_rail(ui, egui::Rangef::new(top, top + height));
         });
         actions.push(Action::HoverMachining(None));
         return;
@@ -293,6 +295,9 @@ pub fn navigator(
     } else {
         let walk = Walk { births: &state.births, editor, doc, by_name };
         flatten(walk, &mut state.open, doc.root(), &active.occurrences, &mut Vec::new(), &mut rows, false, 0);
+    }
+    for row in &mut rows {
+        row.on_path = active.holds(row);
     }
     if rows.is_empty() && matcher.is_active() {
         area.show(ui, |ui| {
@@ -339,7 +344,7 @@ pub fn navigator(
     let editing = editor.profile_body();
     // The components in error at any depth, each found once (definitions are shared).
     let mut errors = FastMap::default();
-    let cx = TreeCx { editor, doc, selection: &selection, height, salt, text, weak, on_selection, editing };
+    let cx = TreeCx { editor, doc, selection: &selection, height, salt, text, weak, on_selection };
     // Row 0 the model's, the tree's after it.
     area.show_rows(ui, height, rows.len() + 1, |ui, range| {
         ui.set_min_width(ui.available_width());
@@ -347,21 +352,23 @@ pub fn navigator(
             list_select::reveal(ui, range.start, k, height);
         }
         if range.start == 0 {
+            // The path's start, its end too while nothing is entered.
+            let top = ui.cursor().top();
             model_row(ui, editor, name, height, actions);
+            path_rail(ui, egui::Rangef::new(top, top + height));
         }
         for row in rows.drain(range.start.saturating_sub(1)..range.end.saturating_sub(1)) {
+            let top = ui.cursor().top();
+            let on_path = row.on_path;
             match &row.body {
-                Some(b) if b.profile => {
-                    profile_row(ui, editor, &row, height, editing, actions);
-                    continue;
-                }
-                Some(_) => {
-                    body_row(ui, editor, row, height, (salt, folds), actions, (&mut over_body, &mut clicked));
-                    continue;
-                }
-                None => {}
+                Some(b) if b.profile => profile_row(ui, editor, &row, height, editing, actions),
+                Some(_) => body_row(ui, editor, row, height, (salt, folds), actions, (&mut over_body, &mut clicked)),
+                None => occurrence_row(ui, cx, row, folds, &mut errors, (&mut over, &mut clicked), actions),
             }
-            occurrence_row(ui, cx, row, folds, &mut errors, (&mut over, &mut clicked), actions);
+            // The rail along the active path, over the row's background.
+            if on_path {
+                path_rail(ui, egui::Rangef::new(top, top + height));
+            }
         }
     });
     if let Some((key, gesture)) = clicked {
@@ -386,8 +393,6 @@ struct TreeCx<'a> {
     text: egui::Color32,
     weak: egui::Color32,
     on_selection: egui::Color32,
-    /// The body whose profile is edited.
-    editing: Option<Id>,
 }
 
 /// What a row's line gives back: its toggle clicked (an occurrence's eye, a body's sign), the
@@ -441,23 +446,18 @@ fn occurrence_links(editor: &Editor, doc: &Document, here: Id, o: &Occurrence) -
 }
 
 fn occurrence_look(ui: &egui::Ui, cx: TreeCx<'_>, row: &NavigatorRow<'_>, errors: &mut FastMap<Id, bool>) -> OccurrenceLook {
-    let TreeCx { editor, doc, selection, text, weak, on_selection, editing, .. } = cx;
+    let TreeCx { editor, doc, selection, text, weak, on_selection, .. } = cx;
     let o = row.occurrence;
-    // The part open: selected while none of its bodies is (a body selected is marked on
-    // its own row, not its part's).
-    // The part open: marked open when it is the level open, else (a composition open in it) only
-    // as on the way to it, its name in the accent's colour (docs/model/opening-a-part.md).
-    let open_here = editor.open_part() == Some(o.id) && editor.context() == row.path.as_slice();
+    // On the active path (a module entered, the part open): its rail only, never selected, opening
+    // a part leaving nothing selected (docs/ui/interface.md#following-the-active-path).
     // The source of the generator open, shown as open (docs/decisions/0078).
     let source_open = editor.open_generator().is_some_and(|g| g.source.occurrences == row.path && g.source.entity == o.id);
-    let open = (open_here && editor.open_composition().is_empty() && selection.is_empty() && editing.is_none()) || source_open;
-    let on_path = open_here && !editor.open_composition().is_empty();
-    let selected = (editor.context() == row.path.as_slice() && (selection.contains(&o.id) || open))
+    let selected = (editor.context() == row.path.as_slice() && selection.contains(&o.id))
         || source_open
         || editor.deep_selection().iter().any(|p| p.occurrences == row.path && p.entity == o.id);
     // Hidden, itself or by a module above: greyed.
     let greyed = o.hidden || row.hidden_above;
-    let tint = if selected || on_path {
+    let tint = if selected {
         on_selection
     } else if greyed {
         hidden_color(ui.visuals(), false)
@@ -794,7 +794,8 @@ fn paint_faces_mark(ui: &egui::Ui, doc: &Document, r: egui::Rect, m: Id) {
 }
 
 /// The model, the navigator's first row, at the list's left edge (no indent, no fold nor eye):
-/// a click chooses it (`Editor::model_chosen`), highlighted then, the entity info showing it.
+/// a click chooses it (`Editor::model_chosen`), highlighted then, the entity info showing it. The
+/// start of the active path, its end too while nothing is entered: the rail beside it.
 fn model_row(ui: &mut egui::Ui, editor: &Editor, name: &str, height: f32, actions: &mut Vec<Action>) {
     let selected = editor.model_chosen();
     let tint = if selected { ui.visuals().selection.stroke.color } else { ui.visuals().text_color() };
@@ -837,6 +838,22 @@ impl ActivePath {
         occurrences.extend(part);
         let compositions = if part.is_some() { editor.open_composition().to_vec() } else { Vec::new() };
         Self { occurrences, compositions, profile: editor.profile_body().filter(|_| part.is_some()) }
+    }
+
+    /// Is `row` a step of the path, its end included: a module entered or the part open, a
+    /// composition open in it or above the one open, the body whose profile is edited (and its
+    /// « Profil » row).
+    pub(super) fn holds(&self, row: &NavigatorRow<'_>) -> bool {
+        let n = row.path.len();
+        let at = self.occurrences.get(n) == Some(&row.occurrence.id) && self.occurrences.starts_with(&row.path);
+        let Some(b) = &row.body else { return at };
+        let k = b.group.len();
+        at && n + 1 == self.occurrences.len()
+            && self.compositions.starts_with(&b.group)
+            && match self.compositions.get(k) {
+                Some(&c) => c == b.body.id,
+                None => self.profile == Some(b.body.id),
+            }
     }
 
     /// `self` left for `now`: the rows unfolded along `self` beyond what both share, folded
@@ -993,6 +1010,7 @@ fn flatten<'d>(
                 hidden_above,
                 body: None,
                 dim: false,
+                on_path: false,
             });
             if open {
                 let open_composition =
@@ -1004,6 +1022,7 @@ fn flatten<'d>(
                     hidden_above,
                     body: Some(BodyRow { part, body, group, siblings, profile }),
                     dim: false,
+                    on_path: false,
                 };
                 let at = (path.as_slice(), o.id);
                 // The profile edited, in the composition open: its body unfolded.
@@ -1015,7 +1034,7 @@ fn flatten<'d>(
             continue;
         }
         if doc.module(o.component).is_err() {
-            out.push(NavigatorRow { path: path.clone(), occurrence: o, fold: None, hidden_above, body: None, dim: false });
+            out.push(NavigatorRow { path: path.clone(), occurrence: o, fold: None, hidden_above, body: None, dim: false, on_path: false });
             continue;
         }
         let key = births.occurrence_fold(path, o.id);
@@ -1025,7 +1044,15 @@ fn flatten<'d>(
         let to_source = editor.open_generator().map(|g| g.source.occurrences.as_slice()).unwrap_or_default();
         let along = along || (to_source.len() > path.len() && to_source.starts_with(path) && to_source[path.len()] == o.id);
         let open = unfold(folds, key, along);
-        out.push(NavigatorRow { path: path.clone(), occurrence: o, fold: Some(Fold { key, open }), hidden_above, body: None, dim: false });
+        out.push(NavigatorRow {
+            path: path.clone(),
+            occurrence: o,
+            fold: Some(Fold { key, open }),
+            hidden_above,
+            body: None,
+            dim: false,
+            on_path: false,
+        });
         if open {
             path.push(o.id);
             flatten(walk, folds, o.component, active, path, out, hidden_above || o.hidden, depth + 1);
@@ -1093,7 +1120,7 @@ impl<'d> Filtered<'_, 'd> {
             if !me && !below {
                 continue;
             }
-            out.push(NavigatorRow { path: path.clone(), occurrence: o, fold: None, hidden_above, body: None, dim: !me });
+            out.push(NavigatorRow { path: path.clone(), occurrence: o, fold: None, hidden_above, body: None, dim: !me, on_path: false });
             if !below {
                 continue;
             }
@@ -1131,7 +1158,7 @@ impl<'d> Filtered<'_, 'd> {
                 continue;
             }
             let body = Some(BodyRow { part: p, body: b, group: group.clone(), siblings: bodies, profile: false });
-            out.push(NavigatorRow { path: path.to_vec(), occurrence: o, fold: None, hidden_above, body, dim: !me });
+            out.push(NavigatorRow { path: path.to_vec(), occurrence: o, fold: None, hidden_above, body, dim: !me, on_path: false });
             if below {
                 group.push(b.id);
                 self.body_rows(p, children, group, path, o, hidden_above, out);
@@ -1257,16 +1284,11 @@ fn body_rows<'d>(
 fn profile_row(ui: &mut egui::Ui, editor: &Editor, row: &NavigatorRow, height: f32, editing: Option<Id>, actions: &mut Vec<Action>) {
     let Some(b) = &row.body else { return };
     let path = EntityPath::new(row.path.clone(), row.occurrence.id).in_composition(b.group.clone());
-    let selected = editor.open_part_path().as_ref() == Some(&path) && editing == Some(b.body.id);
+    let editing = editor.open_part_path().as_ref() == Some(&path) && editing == Some(b.body.id);
     let v = ui.visuals();
-    let tint = if selected {
-        v.selection.stroke.color
-    } else if row.occurrence.hidden || row.hidden_above {
-        hidden_color(v, true)
-    } else {
-        v.text_color()
-    };
-    let (response, ()) = tree_row(ui, height, selected, false, true, |ui| {
+    let tint = if row.occurrence.hidden || row.hidden_above { hidden_color(v, true) } else { v.text_color() };
+    // The profile edited: on the active path, not selected.
+    let (response, ()) = tree_row(ui, height, false, false, true, |ui| {
         // Under its body's icon: one level further, its fold's room left.
         let spacing = ui.spacing().item_spacing.x;
         ui.spacing_mut().item_spacing.x = 0.0;
@@ -1276,7 +1298,7 @@ fn profile_row(ui: &mut egui::Ui, editor: &Editor, row: &NavigatorRow, height: f
         let label = egui::RichText::new(t!("panel.navigator.profile")).color(tint);
         ui.add(egui::Label::new(label).selectable(false).truncate());
     });
-    if response.tip(t!("panel.navigator.profile_tip")).clicked() && !selected {
+    if response.tip(t!("panel.navigator.profile_tip")).clicked() && !editing {
         actions.push(Action::EditProfile(path, b.body.id));
     }
 }
@@ -1461,19 +1483,14 @@ fn body_look<'d>(ui: &egui::Ui, editor: &Editor, row: &NavigatorRow<'d>, b: &Bod
     let path = EntityPath::new(row.path.clone(), row.occurrence.id).in_composition(b.group.clone());
     let open = editor.open_part_path().as_ref() == Some(&path);
     let shown = open && editor.showing_machinings();
-    // A composition (a node) open: its row marked open, as a part's is, while nothing in it is
-    // selected; those on the way to it, their name in the accent's colour.
-    let inner: Vec<Id> = b.group.iter().copied().chain([b.body.id]).collect();
-    let open_path = editor.open_part_path().filter(|o| o.part_path() == path.part_path());
-    let is_open = open_path.as_ref().is_some_and(|o| o.composition == inner);
-    let on_path = open_path.as_ref().is_some_and(|o| o.composition.len() > inner.len() && o.composition.starts_with(&inner));
-    let open_mark = is_open && editor.selection().is_empty() && editor.profile_body().is_none();
-    let selected = (shown && editor.selection().contains(&b.body.id)) || open_mark;
+    // On the active path (a composition open, those on the way to it, the body profiled): its rail
+    // only, never selected, as a part open.
+    let selected = shown && editor.selection().contains(&b.body.id);
     let lit = shown && editor.hovered_machining() == Some(b.body.id);
     let greyed = row.occurrence.hidden || row.hidden_above;
     let v = ui.visuals();
     let weak = v.weak_text_color();
-    let tint = if selected || on_path {
+    let tint = if selected {
         v.selection.stroke.color
     } else if greyed {
         hidden_color(v, true)

@@ -33,8 +33,10 @@ active, il la cadre ; hors des feuilles, il cadre toute la table.
 ## Le navigateur
 
 Le « Navigateur » liste le document, ses présentations, leurs feuilles et ce qu'elles portent.
-Un clic sur une feuille la rend active ; sur un élément, le sélectionne. Un double clic, ou F2,
-renomme une présentation, une feuille ou une vue.
+Un clic sur une feuille la rend active ; sur un élément, le sélectionne, en entrant dans les
+compositions qui le contiennent. Comme en modélisation, un trait de couleur longe le bord gauche
+devant le chemin actif : le document, la présentation et la feuille actives, les compositions où
+l'on est entré. Un double clic, ou F2, renomme une présentation, une feuille ou une vue.
 
 - Une feuille se déplace en tirant sa ligne, vers une autre place ou une autre présentation ;
   avec la touche de copie (Option sur Mac, Ctrl ailleurs), c'est une copie qui y va.
@@ -43,8 +45,9 @@ renomme une présentation, une feuille ou une vue.
   il ne se sélectionne plus), et les flèches le passent au-dessus ou en dessous du suivant.
 - Le menu d'une présentation (clic droit) : « Enregistrer comme modèle » et « Supprimer la
   présentation » ; celui d'une feuille : « Supprimer la feuille ».
-- La dernière ligne, « Nouvelle présentation », en crée une vierge (« Présentation vierge ») ou
-  d'un [modèle](annotate.md#les-modèles-de-feuilles).
+- Le « + » au bout de la ligne du document crée une présentation : vierge (« Présentation
+  vierge ») ou d'un [modèle](annotate.md#les-modèles-de-feuilles). Celui d'une présentation lui
+  ajoute une feuille.
 
 ## Poser une vue
 

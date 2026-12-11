@@ -16,11 +16,16 @@ and [Compositions](bodies.md#compositions).
 - **Double-clicking a part's occurrence opens the part**, as double-clicking a module's
   enters it: the editor keeps the module context and adds the occurrence open in it
   (`Editor::open_part`). Esc (Select, nothing selected), a click off its grey box or a click in
-  the navigator close it, the occurrence left selected; an undo that removes it closes it.
-  While it is open nothing else is selectable.
-- **The navigator marks the level open**: the part's row while it is the level open (nothing
-  selected in it); a composition (or a body node) open in it, that composition's row, the part and the
-  compositions above it on the way marked only by their name in the accent's colour.
+  the navigator close it, nothing left selected (the navigator's click selects what it is on);
+  an undo that removes it closes it. While it is open nothing else is selectable.
+- **Esc works the same at every level**: it lets the selection go if there is one, else leaves
+  the level open — the profile edited, a composition, the part, a module entered.
+  **Why:** leaving a level selects nothing, as entering it does (`Editor::exit`,
+  `Editor::leave_body`): it was where the editing was, not a thing picked, and the navigator's
+  active path already says where it is.
+- **The navigator marks it on the active path**, never as selected: its row, the compositions
+  open in it and those on the way, the path's rail beside them
+  ([Following the active path](../ui/interface.md#following-the-active-path)).
 - **What surrounds it is faded**, as outside any context; the part's **other occurrences** are
   marked `Related`: whatever is changed reaches them, under the scope ([Copies and propagation](data-model.md#copies-and-propagation)). A **grey dashed
   box**, a few pixels off its blank, says the part is open, as for a module entered.
