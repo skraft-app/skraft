@@ -33,6 +33,11 @@ has its own page ([Control protocol](../control-protocol.md)).
   both of). The defaults: [Application interface](interface.md#shortcuts).
 - **Command palette**: Cmd/Ctrl+K, searches labels and ids (accents ignored), Enter runs. It
   holds every enabled command of the workspace, the debug ones with the debug menu.
+- **Search by key** (the palette and the *Shortcuts* tab, `commands::search`): a query that
+  reads as one shortcut (`commands::shortcut_query`: one key by its name or as shown, its
+  modifiers by their stored, macOS or shown names, in any order: `b`, `⇧⌘Z`, `maj+z`) lists
+  first the commands it is the shortcut of, under « Raccourci ⇧⌘Z », then those its words
+  find, under their menus.
 
 ## External driving
 

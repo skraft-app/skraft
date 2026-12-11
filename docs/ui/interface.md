@@ -772,8 +772,9 @@ shortcut, a click on the row again lets go); a shortcut typed equal to the defau
 A changed one has ↺ before its keys, putting the default back; one that another command of a
 same workspace has, ⚠, naming it in its tip. « Effacer » shows Delete hollow and dimmed, its row
 not clickable: the key is not a shortcut (above) and cannot be changed (`commands::fixed_key`).
-The list keeps one height whatever the search lets through, and a new search shows it from the
-top.
+The search finds a command by its label or by its shortcut, typed as keys: those it is the
+shortcut of first ([Search by key](commands.md#shortcuts-and-command-palette)). The list keeps
+one height whatever the search lets through, and a new search shows it from the top.
 
 ## About
 

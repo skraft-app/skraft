@@ -486,12 +486,16 @@ impl SkraftApp {
 
     /// The command palette (Cmd/Ctrl+K): type to filter, ↑↓ to pick, Entrée to run.
     pub(super) fn palette_window(&mut self, ctx: &egui::Context, views: &[CommandView], actions: &mut Vec<Action>) {
+        let mac = self.mac();
         let Some(p) = &mut self.palette else { return };
-        let found: Vec<&CommandView> = views
+        // The commands whose shortcut is typed first (« b », « ⌘Z »), then those found by words.
+        let shown: Vec<(&CommandView, &commands::Command)> = views
             .iter()
             .filter(|v| v.enabled && (v.menu != Menu::Debug || self.debug_menu))
-            .filter(|v| commands::find(v.id).is_some_and(|c| commands::matches(&p.query, c)))
+            .filter_map(|v| Some((v, commands::find(v.id)?)))
             .collect();
+        let found: Vec<(commands::Found, &CommandView)> =
+            commands::search(&p.query, mac, &self.keymap, shown, |&(_, c)| c).into_iter().map(|(f, (v, _))| (f, v)).collect();
         // ↑↓ taken before the query field sees them: they pick a row, never move its cursor.
         let (up, down, enter, escape) = ctx.input_mut(|i| {
             (
@@ -547,17 +551,17 @@ impl SkraftApp {
                 list.scroll_source(crate::kit::touch::scroll(ui.ctx())).show(ui, |ui| {
                     // In menu order, each menu's commands under its name.
                     let mut header = None;
-                    for (k, v) in found.iter().enumerate() {
-                        if k == 0 || found[k - 1].menu != v.menu {
+                    for (k, &(section, v)) in found.iter().enumerate() {
+                        let first = k == 0 || found[k - 1].0 != section;
+                        if first {
                             if k > 0 {
                                 ui.add_space(6.0);
                             }
-                            header = Some(palette_header(ui, v.menu));
+                            header = Some(palette_header(ui, &section.title(mac)));
                         }
                         let row = palette_row(ui, v, k == p.picked).tip(v.id);
                         if k == p.picked && (up || down) {
                             // A section's first row brings its name along.
-                            let first = k == 0 || found[k - 1].menu != v.menu;
                             let rect = match header {
                                 Some(h) if first => h.union(row.rect),
                                 _ => row.rect,
@@ -577,7 +581,7 @@ impl SkraftApp {
             crate::kit::handles::publish(|| "palette".into(), shown.response.rect);
         }
         if enter {
-            run = run.or_else(|| found.get(p.picked).map(|v| v.id));
+            run = run.or_else(|| found.get(p.picked).map(|(_, v)| v.id));
         }
         if let Some(id) = run {
             open = false;

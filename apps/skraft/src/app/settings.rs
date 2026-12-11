@@ -229,8 +229,14 @@ impl SkraftApp {
         let searched = self.shortcut_search.clone();
         crate::kit::search::field(ui, egui::Id::unique("prefs_shortcuts"), "prefs.shortcuts", &mut self.shortcut_search, |_, _| {});
         ui.add_space(crate::kit::search::GAP);
-        let found: Vec<&crate::commands::Command> =
-            COMMANDS.iter().filter(|c| c.menu != Menu::Debug && crate::commands::matches(&self.shortcut_search, c)).collect();
+        // The commands whose shortcut is typed first (« b », « ⌘Z »), then those found by words.
+        let found = crate::commands::search(
+            &self.shortcut_search,
+            mac,
+            &self.keymap,
+            COMMANDS.iter().filter(|c| c.menu != Menu::Debug).collect(),
+            |&c| c,
+        );
         // As high whatever the search lets through: the window does not jump as it is typed.
         let height = (ui.ctx().content_rect().height() * 0.5).clamp(160.0, 460.0);
         let mut act = None;
@@ -241,12 +247,12 @@ impl SkraftApp {
             list = list.vertical_scroll_offset(0.0);
         }
         list.scroll_source(crate::kit::touch::scroll(ui.ctx())).show(ui, |ui| {
-            for (k, c) in found.iter().enumerate() {
-                if k == 0 || found[k - 1].menu != c.menu {
+            for (k, &(section, c)) in found.iter().enumerate() {
+                if k == 0 || found[k - 1].0 != section {
                     if k > 0 {
                         ui.add_space(6.0);
                     }
-                    palette_header(ui, c.menu);
+                    palette_header(ui, &section.title(mac));
                 }
                 let current = self.keymap.get(c.id);
                 let row = ShortcutRow {
@@ -446,12 +452,14 @@ fn general_rows(ui: &mut egui::Ui, prefs: &mut Preferences) {
     ui.end_row();
 }
 
-pub(super) fn palette_header(ui: &mut egui::Ui, menu: Menu) -> egui::Rect {
+/// A section's title in the command palette and the Raccourcis tab: a menu's name, or the
+/// shortcut a search typed.
+pub(super) fn palette_header(ui: &mut egui::Ui, title: &str) -> egui::Rect {
     const PAD: f32 = 8.0;
     let mut font = egui::TextStyle::Small.resolve(ui.style());
     font.size = font.size.max(11.0);
     let weak = ui.visuals().weak_text_color();
-    let g = ui.painter().layout_no_wrap(menu.label().to_uppercase(), font, weak);
+    let g = ui.painter().layout_no_wrap(title.to_uppercase(), font, weak);
     let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), g.size().y + 8.0), egui::Sense::hover());
     ui.painter().galley(egui::pos2(rect.left() + PAD, rect.bottom() - g.size().y - 2.0), g, weak);
     rect

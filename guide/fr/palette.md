@@ -24,6 +24,10 @@ tous les mots tapés, dans n'importe quel ordre. Les accents et les majuscules n
 
 ![« panneau » tapé : les commandes qui montrent ou masquent les panneaux](../images/fr/palette-02-search.png)
 
+On peut aussi taper un raccourci pour retrouver sa commande : `e`, `⇧⌘Z`, ou `maj+cmd+z` (les
+touches dans n'importe quel ordre, par leur nom ou leur symbole). Les commandes qui ont ce
+raccourci viennent en tête, sous « Raccourci », puis celles dont le nom contient ce qui est tapé.
+
 ## Lancer
 
 - ↑ et ↓ choisissent une ligne, Entrée lance la commande choisie ; la première est choisie
@@ -34,4 +38,5 @@ tous les mots tapés, dans n'importe quel ordre. Les accents et les majuscules n
 ## Les raccourcis
 
 Le raccourci affiché à droite d'une commande se change dans les « Préférences », onglet
-« Raccourcis » : cliquer la commande, puis taper le nouveau raccourci.
+« Raccourcis » : cliquer la commande, puis taper le nouveau raccourci. Sa recherche trouve,
+comme la palette, une commande par son nom ou par son raccourci.

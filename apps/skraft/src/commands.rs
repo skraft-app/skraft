@@ -353,6 +353,75 @@ pub fn matches(query: &str, c: &Command) -> bool {
     fold(query).split_whitespace().all(|w| hay.contains(w))
 }
 
+/// The shortcut `query` reads as, if any: `B`, `⇧⌘Z`, `cmd+shift+z`, `Ctrl Maj Z`… — its
+/// modifiers by their stored, macOS or shown names, in any order; its key by its name or as
+/// shown (`Espace`, `←`). Ctrl is Cmd on macOS too, as the shortcuts store them.
+pub fn shortcut_query(query: &str, mac: bool) -> Option<Shortcut> {
+    let mut spaced = String::new();
+    for ch in query.chars() {
+        match ch {
+            '⌘' | '⇧' | '⌥' => spaced.extend([' ', ch, ' ']),
+            '+' => spaced.push(' '),
+            ch => spaced.push(ch),
+        }
+    }
+    let names = |list: &[String]| list.iter().map(|n| n.to_lowercase()).collect::<Vec<_>>();
+    let command = names(&["cmd".into(), "command".into(), "ctrl".into(), "control".into(), "⌘".into(), t!("key.ctrl"), t!("key.command")]);
+    let shift = names(&["shift".into(), "⇧".into(), t!("key.shift")]);
+    let alt = names(&["alt".into(), "option".into(), "⌥".into(), t!("key.alt"), t!("key.option")]);
+    let mut s = Shortcut { key: egui::Key::Space, command: false, shift: false, alt: false };
+    let mut key = None;
+    for word in spaced.split_whitespace().map(str::to_lowercase) {
+        if command.contains(&word) {
+            s.command = true;
+        } else if shift.contains(&word) {
+            s.shift = true;
+        } else if alt.contains(&word) {
+            s.alt = true;
+        } else if key.is_some() {
+            return None;
+        } else {
+            let shown = |k: egui::Key| Shortcut { key: k, command: false, shift: false, alt: false }.keys(mac).pop().unwrap_or_default();
+            key = Some(
+                *egui::Key::ALL
+                    .iter()
+                    .find(|&&k| [k.name().to_owned(), k.symbol_or_name().to_owned(), shown(k)].iter().any(|n| n.to_lowercase() == word))?,
+            );
+        }
+    }
+    s.key = key?;
+    Some(s)
+}
+
+/// Where a search (the command palette, the Raccourcis tab) shows what it found.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Found {
+    /// First, under the shortcut: the commands whose shortcut the query is.
+    Shortcut(Shortcut),
+    /// Then, under their menu's name, those found by words ([`matches`]).
+    Menu(Menu),
+}
+
+impl Found {
+    /// Its section's title.
+    pub fn title(self, mac: bool) -> String {
+        match self {
+            Found::Shortcut(s) => t!("palette.shortcut", shortcut = s.display(mac)),
+            Found::Menu(m) => m.label(),
+        }
+    }
+}
+
+/// What `query` finds among `items` (`command` names each one's), each once: first those whose
+/// shortcut in `keymap` it is, then those it finds by words, in their order.
+pub fn search<T>(query: &str, mac: bool, keymap: &Keymap, items: Vec<T>, command: impl Fn(&T) -> &Command) -> Vec<(Found, T)> {
+    let key = shortcut_query(query, mac);
+    let (by_key, rest): (Vec<T>, Vec<T>) = items.into_iter().partition(|i| key.is_some() && keymap.get(command(i).id) == key);
+    let mut found: Vec<(Found, T)> = by_key.into_iter().map(|i| (Found::Shortcut(key.expect("partitioned on it")), i)).collect();
+    found.extend(rest.into_iter().filter(|i| matches(query, command(i))).map(|i| (Found::Menu(command(&i).menu), i)));
+    found
+}
+
 /// What the interface asks the app to do (applied after drawing, so what draws only reads).
 pub enum Action {
     /// A command of the registry, by id.
@@ -602,5 +671,31 @@ mod tests {
         assert_eq!(find("etendu"), ["view.zoom_extents"]);
         assert!(find("coupe").contains(&"tool.section"));
         assert_eq!(find("tool cuboid"), ["tool.cuboid"]);
+    }
+
+    #[test]
+    fn a_query_reads_as_a_shortcut() {
+        let read = |q: &str, mac: bool| shortcut_query(q, mac).map(|s| s.text());
+        assert_eq!(read("b", true).as_deref(), Some("B"));
+        assert_eq!(read("⇧⌘Z", true).as_deref(), Some("Cmd+Shift+Z"));
+        assert_eq!(read("shift+cmd+z", false).as_deref(), Some("Cmd+Shift+Z"));
+        assert_eq!(read("Ctrl + Shift + Z", false).as_deref(), Some("Cmd+Shift+Z"));
+        assert_eq!(read("space", true).as_deref(), Some("Space"));
+        assert_eq!(shortcut_query("→", true).map(|s| s.key), Some(egui::Key::ArrowRight));
+        // Words, not a key: the search goes by labels only.
+        assert_eq!(read("cube", true), None);
+        assert_eq!(read("b c", true), None);
+        assert_eq!(read("", true), None);
+    }
+
+    #[test]
+    fn a_search_shows_the_shortcut_s_commands_first() {
+        let keymap = Keymap::new(&BTreeMap::new());
+        let found = search("e", true, &keymap, COMMANDS.iter().collect(), |&c| c);
+        assert_eq!(found[0].1.id, "tool.erase");
+        assert!(matches!(found[0].0, Found::Shortcut(_)));
+        // The others found by words, each once.
+        assert!(found[1..].iter().all(|(f, c)| matches!(f, Found::Menu(_)) && c.id != "tool.erase"));
+        assert!(found.len() > 1);
     }
 }

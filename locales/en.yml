@@ -489,6 +489,7 @@ palette:
   title: "$t(common.command_palette)"
   hint: "Command"
   none: "No command"
+  shortcut: "Shortcut %{shortcut}"
 
 journal:
   title: "Journal"
