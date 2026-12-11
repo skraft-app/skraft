@@ -273,7 +273,6 @@ struct Line<'a> {
     fold: Option<Fold>,
     icon: ImageSource<'static>,
     name: &'a str,
-    strong: bool,
     tint: egui::Color32,
     selected: bool,
     /// Its name edited under this key, when it can be.
@@ -306,11 +305,7 @@ fn line<R>(
         if renaming {
             return widgets::rename_field(ui, l.rename.expect("renaming"), l.name);
         }
-        let mut text = egui::RichText::new(l.name).color(l.tint);
-        if l.strong {
-            text = text.strong();
-        }
-        ui.add(egui::Label::new(text).truncate().selectable(false));
+        ui.add(egui::Label::new(egui::RichText::new(l.name).color(l.tint)).truncate().selectable(false));
         None
     };
     let (response, (extra, renamed)) = widgets::tree_line(ui, line, (salt, folds), buttons, label);
@@ -530,17 +525,7 @@ fn presentation_row(
     let rename = ui.make_persistent_id(("drawing_navigator_rename", "presentation", p.id.0));
     let selected = on && st.info == InfoOn::Presentation && st.selected.is_empty() && st.open.is_empty();
     let tint = if selected { ui.visuals().selection.stroke.color } else { tint };
-    let l = Line {
-        depth: 0,
-        fold: Some(fold),
-        icon: icons::DRAWING,
-        name: &p.name,
-        strong: on,
-        tint,
-        selected,
-        rename: Some(rename),
-        alone: false,
-    };
+    let l = Line { depth: 0, fold: Some(fold), icon: icons::DRAWING, name: &p.name, tint, selected, rename: Some(rename), alone: false };
     let weak = ui.visuals().weak_text_color();
     let (response, renamed, add) =
         line(ui, height, l, (salt, &mut st.tree_open), |ui, _| small_button(ui, icons::ADD, weak, true, t!("menu.drawing.new_sheet")));
@@ -593,7 +578,7 @@ fn sheet_row(
     let selected = shown == Some(s.id) && st.info == InfoOn::Sheet && st.selected.is_empty() && st.open.is_empty();
     let tint = if selected { ui.visuals().selection.stroke.color } else { ui.visuals().text_color() };
     let rename = ui.make_persistent_id(("drawing_navigator_rename", "sheet", s.id.0));
-    let l = Line { depth: 1, fold, icon: icons::SHEET, name: &s.name, strong: false, tint, selected, rename: Some(rename), alone: false };
+    let l = Line { depth: 1, fold, icon: icons::SHEET, name: &s.name, tint, selected, rename: Some(rename), alone: false };
     let (response, renamed, ()) = line(ui, height, l, (salt, &mut st.tree_open), |_, _| ());
     crate::kit::handles::publish(|| format!("navigator:sheet:{}", s.id.0), response.rect);
     // Dragged by its row, it goes elsewhere in the order.
@@ -713,7 +698,6 @@ fn element_row(
         fold: row.fold,
         icon: icon_of(el),
         name: &name,
-        strong: entered,
         tint,
         selected,
         rename,
