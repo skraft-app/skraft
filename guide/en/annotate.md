@@ -155,12 +155,12 @@ its elements back on the sheet.
 <!-- src: 440111251a7e -->
 ## Sheet templates
 
-<!-- src: 20adab8d3b4f -->
+<!-- src: 8ba75b97134f -->
 “Save as Template” (“File” menu, or the presentation's menu in the “Navigator”) keeps the
 presentation shown, its sheets and their compositions without the views, to start again from. A
 presentation's “+”, in the navigator, offers a “Blank sheet” or a sheet from a template, its
-sheets offered one by one when it has several; Skraft comes with one, “A4 with title block”.
-“New Presentation”, the last row of the “Navigator”, also starts from a whole template.
+sheets offered one by one when it has several; Skraft comes with one, “A4 with title block”. The
+“+” on the document's row, at the top of the “Navigator”, also starts from a whole template.
 
 <!-- src: 41a5214d9bc2 -->
 ![A blank sheet or one from a template](../images/en/annotate-06-templates.png)

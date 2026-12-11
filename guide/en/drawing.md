@@ -42,12 +42,14 @@ frames it; off the sheets, it frames the whole board.
 <!-- src: 2d937a7c4809 -->
 ## The navigator
 
-<!-- src: 24fe9d528b06 -->
+<!-- src: b884a33be284 -->
 The “Navigator” lists the document, its presentations, their sheets and what they hold. A click
-on a sheet makes it active; on an element, selects it. A double click, or F2, renames a
+on a sheet makes it active; on an element, selects it, entering the compositions that hold it. As
+in modeling, a coloured line runs down the left edge beside the active path: the document, the
+active presentation and sheet, the compositions you entered. A double click, or F2, renames a
 presentation, a sheet or a view.
 
-<!-- src: bf0a8e13caec -->
+<!-- src: e10bdec8189c -->
 - A sheet moves by dragging its row, to another place or another presentation; with the copy
   key (Option on Mac, Ctrl elsewhere), a copy goes there instead.
 - An element dragged onto another sheet's row goes there, at the same place on the paper.
@@ -55,8 +57,8 @@ presentation, a sheet or a view.
   longer be selected), and the arrows put it above or under the next one.
 - A presentation's menu (right click): “Save as Template” and “Delete Presentation”; a sheet's:
   “Delete Sheet”.
-- The last row, “New Presentation”, makes a blank one (“Blank presentation”) or one from a
-  [template](annotate.md#sheet-templates).
+- The “+” at the end of the document's row makes a presentation: blank (“Blank presentation”) or
+  from a [template](annotate.md#sheet-templates). A presentation's own “+” adds a sheet to it.
 
 <!-- src: 8a26da7f737f -->
 ## Placing a view
@@ -140,3 +142,10 @@ staying still; with Shift, they change its scale, to the nearest standard scale.
 <!-- src: 1d4d0a37a534 -->
 “Export as PDF” writes the presentation shown to a PDF file, one page per sheet, to scale:
 printed at 100 %, a 1:2 measures half the real thing.
+
+<!-- src: a03ad18923e3 -->
+“Print”, beside it (shortcut Cmd+P on Mac, Ctrl+P elsewhere, and in the File menu), sends that
+same PDF to the printer: the system's print window opens, with the preview and the choice of the
+printer, the number of copies and the pages. A sheet larger than the printer's paper is scaled
+down to fit; the others are printed at their size, so to scale. In the web browser, it is the
+browser's print window; on Linux, the PDF opens in the viewer, which prints it.
