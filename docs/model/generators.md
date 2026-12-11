@@ -129,9 +129,13 @@ each output's solid computed (`GeneratorKind::solid`) and given to its generated
   stretched, its sign changed, deleted (`Refusal::GeneratedBody`) nor taken out of its part.
   The modifiers — rounds, chamfers, tapers — take it as any body (`editable_by_nodes`), on the
   names its generator gives its faces.
-- **Its name**: the source's when the user gave it (« Plateau »), else « Source#1 », automatic,
-  its nature's (`Nature::Source`): an automatic name is the part consumed's, gone from the
-  model ([Automatic names](bodies.md#automatic-names)).
+- **Its name**: what its generator makes there (`GeneratorKind::body_name`) — « Tranche »,
+  « Fragment » for a slicing with a side dropped (« Rogner »), « Panneau » —, automatic and not
+  numbered, one to a part; the user may give it another. Settled by the document, which knows
+  the generators (`Document::settle_generated_names`), not by its part
+  ([Automatic names](bodies.md#automatic-names)): a slicing that drops a side or no longer
+  does renames it. *Why*: the body is not the source, which lies under it in the navigator,
+  named as the part consumed was; it is the share of it that part got.
 - **Stretched, they stretch their source**: a stretch reaching parts made leaves them where they
   are (`make_occurrences` passes them by) and stretches each generator's source once, by the
   stretch the first of its parts reached sees (`parts_made_reached`, `stretch_sources`); the

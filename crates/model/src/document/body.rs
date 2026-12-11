@@ -110,6 +110,11 @@ impl BodyDef {
         self.composition.as_ref().and_then(|g| g.op.as_ref())
     }
 
+    /// A generated body (docs/model/generators.md): its automatic name its generator's.
+    pub fn is_generated(&self) -> bool {
+        self.source == BodySource::Generated
+    }
+
     /// What it is, which its automatic name and its icon tell.
     pub fn nature(&self) -> Nature {
         use skraft_kernel::names::{Blend, NodeOp};
@@ -150,13 +155,15 @@ pub enum Nature {
     Chamfer,
     /// A body node tapering faces of its children's result.
     Taper,
-    /// What a generator made of its source, in a part made: its source standing there
-    /// (docs/decisions/0078-generators-parts-made-from-a-source.md).
+    /// What a generator made of its source, in a part made
+    /// (docs/decisions/0078-generators-parts-made-from-a-source.md): named by its generator's
+    /// kind (`GeneratorKind::body_name`), not by its nature.
     Source,
 }
 
 impl Nature {
-    /// The base of its automatic names: « Extrusion » of « Extrusion#2 ».
+    /// The base of its automatic names: « Extrusion » of « Extrusion#2 »; none for a generated
+    /// body, named by its generator ([`Document::settle_names`]).
     pub fn base(self) -> String {
         match self {
             Nature::Extrusion => t!("default_name.extrusion"),
@@ -166,7 +173,7 @@ impl Nature {
             Nature::Round => t!("default_name.round"),
             Nature::Chamfer => t!("default_name.chamfer"),
             Nature::Taper => t!("default_name.taper"),
-            Nature::Source => t!("default_name.source"),
+            Nature::Source => String::new(),
         }
     }
 }

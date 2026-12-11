@@ -568,7 +568,7 @@ fn a_round_on_a_part_made_follows_its_source() {
 }
 
 #[test]
-fn a_generated_body_is_named_source_unless_its_source_was_named() {
+fn a_generated_body_is_named_after_what_its_generator_makes() {
     let names = |h: &History, o: Id| -> Vec<(String, bool)> {
         let (_, g) = sliced(h, o);
         g.outputs
@@ -579,20 +579,42 @@ fn a_generated_body_is_named_source_unless_its_source_was_named() {
             })
             .collect()
     };
-    // Its source named automatically: « Source#1 », automatic.
+    // Named after what its generator makes, « Tranche », automatic and not numbered, its source
+    // named by the user or not.
+    let auto = (skraft_i18n::t!("generator.slice_body"), false);
     let mut h = History::new(Document::new());
     let o = board(&mut h);
     slice(&mut h, o, along_x(vec![Bound::At(300.0)], vec![]), Scope::This).unwrap();
-    let auto = (format!("{}#1", skraft_i18n::t!("default_name.source")), false);
-    assert_eq!(names(&h, o), [auto.clone(), auto]);
-    // Named by the user: its name, as given.
+    assert_eq!(names(&h, o), [auto.clone(), auto.clone()]);
     let mut h = History::new(Document::new());
     let o = board(&mut h);
     let part = h.document().root_module().occurrence(o).unwrap().component;
     h.apply(Operation::RenameComponent { component: part, name: "Plateau".into() }).unwrap();
     slice(&mut h, o, along_x(vec![Bound::At(300.0)], vec![]), Scope::This).unwrap();
-    let given = ("Plateau".to_string(), true);
-    assert_eq!(names(&h, o), [given.clone(), given]);
+    assert_eq!(names(&h, o), [auto.clone(), auto.clone()]);
+    // Named otherwise (an older file's « Source#1 », another language's): named so again when
+    // settled; one the user named keeps its name.
+    let mut doc = h.document().clone();
+    let (_, g) = sliced(&h, o);
+    let (first, second) = (&g.outputs[0], &g.outputs[1]);
+    fn def<'a>(doc: &'a mut Document, out: &crate::GeneratorOutput) -> &'a mut crate::BodyDef {
+        doc.part_mut(out.part).unwrap().defs.iter_mut().find(|d| d.id == out.def).unwrap()
+    }
+    def(&mut doc, first).name = "Source#1".into();
+    def(&mut doc, second).set_name(Some("Lame".into()));
+    doc.settle_names(None);
+    let named = |doc: &Document, out: &crate::GeneratorOutput| doc.part(out.part).unwrap().def(out.def).unwrap().name.clone();
+    assert_eq!(named(&doc, first), auto.0);
+    assert_eq!(named(&doc, second), "Lame");
+    // Trimmed (« Rogner », a side dropped): « Fragment ».
+    let mut h = History::new(Document::new());
+    let o = board(&mut h);
+    slice(&mut h, o, along_x(vec![Bound::At(300.0)], vec![1]), Scope::This).unwrap();
+    let d = h.document();
+    let part = d.resolve(&EntityPath::root(o)).unwrap().component;
+    let (g, _) = d.generator_of(part).unwrap();
+    let def = d.part(part).unwrap().def(g.outputs[0].def).unwrap();
+    assert_eq!((def.name.clone(), def.named), (skraft_i18n::t!("generator.trim_body"), false));
 }
 
 // Twins (docs/model/twins.md): occurrences of one part made alike share their generator.

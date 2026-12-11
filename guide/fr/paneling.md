@@ -36,12 +36,12 @@ est aussi parmi les outils rapides, proposés après chaque création.
 
 Le volume est devenu un module "Panneautage#1" qui contient ses panneaux, chacun une pièce de
 la « Liste des pièces » : ici le dessus et le dessous, de même forme, sont deux exemplaires
-d'une même pièce, de même pour les côtés. Chaque panneau garde un corps "Source#1", en
+d'une même pièce, de même pour les côtés. Chaque panneau garde un corps "Panneau", en
 pointillés quand on ouvre la pièce, et un repère bleu, à droite de sa ligne dans le navigateur,
 rappelle qu'il suit sa source.
 
 Le panneautage reste modifiable : on ouvre un panneau par un double-clic, puis un double-clic
-sur son corps "Source#1" propose « Modifier le panneautage » ou « Éditer la source ». Le
+sur son corps "Panneau" propose « Modifier le panneautage » ou « Éditer la source ». Le
 premier reprend « Panneauter » sur la source, ses points et ses panneaux affichés : on prend ou
 laisse des faces, on change l'épaisseur, la direction ou les assemblages ; un clic hors du
 cadre pointillé, ou Entrée, applique les changements, Échap les abandonne. Le second ouvre la

@@ -296,6 +296,17 @@ impl GeneratorKind {
             GeneratorKind::Paneling(_) => t!("generator.paneling_name"),
         }
     }
+
+    /// The automatic name of the generated body of each part it makes (« Tranche »): what it
+    /// made of its source there, one to a part, so not numbered (docs/model/generators.md); a
+    /// slicing with slabs dropped is « Rogner »'s (« Fragment »).
+    pub fn body_name(&self) -> String {
+        match self {
+            GeneratorKind::Slice(s) if !s.dropped.is_empty() => t!("generator.trim_body"),
+            GeneratorKind::Slice(_) => t!("generator.slice_body"),
+            GeneratorKind::Paneling(_) => t!("generator.paneling_body"),
+        }
+    }
 }
 
 impl Document {
@@ -894,7 +905,7 @@ impl Document {
         let ComponentKind::Part(content) = &consumed.kind else { return Err(Error::NotAPart(part)) };
         let id = self.fresh_id();
         self.consumed_by(part, id);
-        let (def, piece) = self.generated_piece(&consumed);
+        let (def, piece) = self.generated_piece(kind);
         let piece = Part { material: content.material, finish: content.finish, ..piece };
         let source = Arc::new(self.own_source(content, id));
         *self.part_mut(part)? = piece;
@@ -916,7 +927,7 @@ impl Document {
         let mut occurrences = Vec::new();
         let mut outputs = Vec::new();
         for key in kind.keys() {
-            let out = self.new_output(&consumed, &base, key)?;
+            let out = self.new_output(&consumed, kind, &base, key)?;
             occurrences.push(self.placed(out.part));
             outputs.push(out);
         }
@@ -942,24 +953,21 @@ impl Document {
         p
     }
 
-    /// A part made for the key `key` of a generator whose source was `from`, named `base#n` (the
-    /// first free; automatic when `from`'s name is), its generated body still empty.
-    fn new_output(&mut self, from: &Component, base: &str, key: OutputKey) -> Result<GeneratorOutput> {
-        let (def, piece) = self.generated_piece(from);
+    /// A part made for the key `key` of a generator of kind `kind` whose source was `from`, named
+    /// `base#n` (the first free; automatic when `from`'s name is), its generated body still empty.
+    fn new_output(&mut self, from: &Component, kind: &GeneratorKind, base: &str, key: OutputKey) -> Result<GeneratorOutput> {
+        let (def, piece) = self.generated_piece(kind);
         let name = numbered_name(base, 1, |n| self.components.values().any(|c| c.name == n));
         let part = self.piece_of(from, &name, piece)?;
         Ok(GeneratorOutput { key, part, def, placement: DAffine3::IDENTITY })
     }
 
-    /// The content of a part made from a source that was `from`: its generated body alone, still
-    /// empty, and that body's definition.
-    fn generated_piece(&mut self, from: &Component) -> (Id, Part) {
+    /// The content of a part a generator of kind `kind` makes: its generated body alone, still
+    /// empty, named after what the kind makes (« Tranche »), and that body's definition.
+    fn generated_piece(&mut self, kind: &GeneratorKind) -> (Id, Part) {
         let (def, body) = (self.fresh_id(), self.fresh_id());
-        // Named as the source was by the user (« Plateau »: its tip and its menu say so), else
-        // automatically « Source#1 » (its nature's), an automatic name telling nothing
-        // (docs/decisions/0078).
-        let (name, named) = if from.named { (from.name.clone(), true) } else { (String::new(), false) };
-        let generated = BodyDef { source: BodySource::Generated, name, named, ..BodyDef::new(def, Arc::new(Solid::empty())) };
+        let generated =
+            BodyDef { source: BodySource::Generated, name: kind.body_name(), named: false, ..BodyDef::new(def, Arc::new(Solid::empty())) };
         (def, Part::of_body(generated, Body::new(body, def, Sign::Positive, DAffine3::IDENTITY)))
     }
 
@@ -1010,7 +1018,7 @@ impl Document {
         let first_placement = g.outputs.iter().find(|o| Some(o.part) == first).map_or(DAffine3::IDENTITY, |o| o.placement);
         let mut created = Vec::new();
         for key in keys.iter().filter(|k| !renamed.iter().any(|o| o.key == **k)) {
-            let mut out = self.new_output(&from, &base, key.clone())?;
+            let mut out = self.new_output(&from, kind, &base, key.clone())?;
             out.placement = first_placement;
             for (module, at) in &beside {
                 let o = Occurrence { transform: *at, ..self.placed(out.part) };

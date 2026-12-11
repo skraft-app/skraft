@@ -31,11 +31,11 @@ Où : onglet « Construire », menu ▾ du groupe « Remodeler ». Pas de raccou
 ![La planche rognée à 750](../images/fr/trim-05-trimmed.png)
 
 La planche est toujours la même pièce, longue maintenant de 750, dans la « Liste des pièces ».
-Elle garde un corps "Source#1", en pointillés quand on ouvre la pièce : c'est la part de la
+Elle garde un corps "Fragment", en pointillés quand on ouvre la pièce : c'est la part de la
 source qu'elle garde. Un repère bleu, à droite de sa ligne dans le navigateur, le rappelle.
 
 Le rognage reste modifiable : on ouvre la pièce par un double-clic, puis un double-clic sur son
-corps "Source#1" propose « Modifier le rognage » ou « Éditer la source ». Le premier reprend
+corps "Fragment" propose « Modifier le rognage » ou « Éditer la source ». Le premier reprend
 « Rogner » sur la source entière, son plan affiché et une flèche vers le côté gardé : on tape
 une autre distance, on clique le plan pour le déplacer, ou une face de la source pour une autre
 référence ; un clic hors du cadre pointillé, ou Entrée, applique les changements, Échap les

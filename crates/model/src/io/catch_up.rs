@@ -10,7 +10,7 @@ pub(crate) type Step = fn(&mut Value);
 
 /// The steps, in order: `STEPS[n]` brings revision `n` to `n + 1`. A step is added, never
 /// changed nor removed, each with a file of its revision in the tests.
-const STEPS: &[Step] = &[typed_catalog, spacing_and_margin, compositions, modules, tapers];
+const STEPS: &[Step] = &[typed_catalog, spacing_and_margin, compositions, modules, tapers, generated_names];
 
 /// 0 → 1 (2026-11-30): the catalog's items typed by family then by type
 /// (docs/decisions/0064-material-standards-and-parts-list-groups.md). An item's `kind` becomes
@@ -121,6 +121,22 @@ fn tapers(document: &mut Value) {
     }
 }
 
+/// 5 → 6 (2026-12-11): a generated body is named after what its generator makes (« Tranche »,
+/// docs/model/generators.md#the-parts-made), no longer after its source as the user named it:
+/// a body definition whose `source` is `generated` loses its `named`, its name then settled.
+fn generated_names(document: &mut Value) {
+    match document {
+        Value::Object(map) => {
+            if map.get("source").and_then(Value::as_str) == Some("generated") {
+                map.remove("named");
+            }
+            map.values_mut().for_each(generated_names);
+        }
+        Value::Array(items) => items.iter_mut().for_each(generated_names),
+        _ => {}
+    }
+}
+
 /// The revision this build writes, and the newest it reads.
 pub const REVISION: u32 = STEPS.len() as u32;
 
@@ -225,6 +241,20 @@ mod tests {
         assert_eq!(defs[0]["composition"]["op"], json!({ "taper": draft }));
         assert_eq!(defs[1]["composition"]["op"], json!({ "blend": { "kind": "round" } }));
         assert_eq!(defs[2], json!({ "id": 5, "name": "draft" }));
+    }
+
+    #[test]
+    fn generated_names_unnamed() {
+        let mut document = json!({ "defs": [
+            { "id": 3, "name": "Plateau", "named": true, "source": "generated" },
+            { "id": 4, "name": "Pied", "named": true, "source": "linked" },
+            { "id": 5, "name": "Plateau", "named": true },
+        ] });
+        generated_names(&mut document);
+        let defs = &document["defs"];
+        assert_eq!(defs[0], json!({ "id": 3, "name": "Plateau", "source": "generated" }));
+        assert_eq!(defs[1]["named"], true);
+        assert_eq!(defs[2]["named"], true);
     }
 
     #[test]

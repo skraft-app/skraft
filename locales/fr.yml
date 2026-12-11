@@ -1521,6 +1521,13 @@ generator:
   slice_name: "Tranchage"
   # The module « Panneauter » makes, numbered (« Panneautage#1 »).
   paneling_name: "Panneautage"
+  # The generated body of a part « Trancher » makes, what it made of its source there (not
+  # numbered: one to a part).
+  slice_body: "Tranche"
+  # The generated body of a part « Rogner » trims (a slicing with a side dropped).
+  trim_body: "Fragment"
+  # The generated body of a part « Panneauter » makes.
+  paneling_body: "Panneau"
 
 # The status bar: the measurements box and the editor's messages.
 status:
@@ -2375,8 +2382,6 @@ default_name:
   chamfer: "Chanfrein"
   # A body node tapering faces of its children (docs/tools/taper.md).
   taper: "Effilement"
-  # What a generator made of its source, in a part made (decision 0078): its source there.
-  source: "Source"
   material: "Matériau %{number}"
   covering: "Revêtement %{number}"
   finish: "Finition %{number}"

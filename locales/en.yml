@@ -1384,6 +1384,13 @@ naming:
 generator:
   slice_name: "Slicing"
   paneling_name: "Paneling"
+  # The generated body of a part « Trancher » makes, what it made of its source there (not
+  # numbered: one to a part).
+  slice_body: "Slice"
+  # The generated body of a part « Rogner » trims (a slicing with a side dropped).
+  trim_body: "Fragment"
+  # The generated body of a part « Panneauter » makes.
+  paneling_body: "Panel"
 
 status:
   # A round or a chamfer open, another tool on (docs/tools/rounds.md).
@@ -2176,7 +2183,6 @@ default_name:
   chamfer: "Chamfer"
   # A body node tapering faces of its children (docs/tools/taper.md).
   taper: "Taper"
-  source: "Source"
   material: "Material %{number}"
   covering: "Covering %{number}"
   finish: "Finish %{number}"
