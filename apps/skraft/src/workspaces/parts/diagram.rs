@@ -180,6 +180,12 @@ pub fn part_colors(ui: &egui::Ui, number: usize) -> (egui::Color32, egui::Color3
     Look::of(ui).part(number)
 }
 
+/// A part's colours on paper (its fill, its outline), by its number in its group: the light
+/// theme's, or white outlined in the ink in black and white (docs/io/printing.md).
+pub fn paper_part_colors(number: usize, colours: bool) -> (egui::Color32, egui::Color32) {
+    Look::paper(colours).part(number)
+}
+
 /// The icon of the problem type `group` is cut by (its settings', else the user's defaults,
 /// its material's when they ask one it cannot take): the cutting box's type bar's.
 pub fn problem_icon(doc: &skraft_model::Document, group: &Group, defaults: &CuttingSettings) -> Option<egui::ImageSource<'static>> {
@@ -218,17 +224,8 @@ pub fn tools(ui: &mut egui::Ui, group: &Group, actions: &mut Vec<Action>) -> boo
         }
     }
     // Printed, or written as a PDF: its box first (docs/io/printing.md#cutting-diagrams).
-    use crate::workspaces::parts::dialogs::print::Output;
-    for (output, icon, tip, handle) in [
-        (Output::Print, crate::kit::icons::PRINT, t!("parts_list.diagram.print_tip"), "parts_list_diagram:print"),
-        (Output::Pdf, crate::kit::icons::EXPORT, t!("parts_list.diagram.pdf_tip"), "parts_list_diagram:pdf"),
-    ] {
-        let r = crate::kit::widgets::IconButton::new(icon, 18.0, 14.0).show(ui).tip(format!("{tip}…"));
-        crate::kit::handles::publish(|| handle.to_owned(), r.rect);
-        if r.clicked() {
-            actions.push(Action::PrintCutting(output));
-        }
-    }
+    let tips = [t!("parts_list.diagram.print_tip"), t!("parts_list.diagram.pdf_tip")];
+    crate::workspaces::parts::dialogs::print::buttons(ui, tips, "parts_list_diagram", Action::PrintCutting, actions);
     super::table::edit(ui, group, "parts_list_diagram:edit".to_owned(), None, actions);
     close
 }

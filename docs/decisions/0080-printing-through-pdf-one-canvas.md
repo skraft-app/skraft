@@ -1,6 +1,6 @@
 # Printing goes through a PDF, drawn on one canvas with the screen
 
-- Status: accepted (2026-12-11; built for drawings and cutting diagrams)
+- Status: accepted (2026-12-11; built for drawings, cutting diagrams and the parts list)
 - Design: [Printing](../io/printing.md)
 - Follows [0066](0066-cutting-plans-in-the-parts-list.md), which left a diagram's printing to
   a decision of its own

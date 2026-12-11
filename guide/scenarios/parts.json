@@ -67,7 +67,12 @@
     { "note": "The groups: the 18 thick parts together, the top off standard, « Ajouter » beside it.",
       "call": "app.wait", "params": { "idle": true }, "window": true },
     { "shot": "parts-05-groups", "around": "parts_list", "mark": ["parts_list_add:1"] },
-
+    { "note": "The list printed: the same box, its own settings, portrait, a group per page or not.",
+      "call": "ui.click", "params": { "where": { "handle": "parts_list:print" } }, "window": true },
+    { "call": "app.wait", "params": { "idle": true }, "window": true },
+    { "shot": "parts-10-print-list", "around": "modal", "mark": ["print.ok"] },
+    { "call": "ui.click", "params": { "where": { "handle": "print.cancel" } }, "window": true },
+    { "call": "app.wait", "params": { "idle": true }, "window": true },
     { "note": "The 18 thick parts' cutting plan: its settings first.",
       "call": "ui.click", "params": { "where": { "handle": "parts_list_diagram:0" } }, "window": true },
     { "shot": "parts-06-settings", "around": "modal", "mark": ["cutting.ok"] },

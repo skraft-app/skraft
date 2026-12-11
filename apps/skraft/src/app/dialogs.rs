@@ -89,41 +89,59 @@ impl SkraftApp {
         }
     }
 
-    /// Opens the box before the cutting diagram shown is printed or written as a PDF
-    /// (docs/io/printing.md#cutting-diagrams), on the last choice.
-    pub(super) fn open_print_cutting(&mut self, output: crate::workspaces::parts::dialogs::print::Output) {
-        use crate::workspaces::parts::dialogs::print::{Choice, Dialog};
+    /// Opens the box before the cutting diagram shown, or the parts list if `list`, is printed
+    /// or written as a PDF (docs/io/printing.md), on its last choice.
+    pub(super) fn open_print(&mut self, output: crate::workspaces::parts::dialogs::print::Output, list: bool) {
+        use crate::workspaces::parts::dialogs::print::{Choice, Dialog, ListChoice, Printed};
         let Some(d) = self.docs.active_mut() else { return };
-        let choice = self.prefs.presets.last::<Choice>(&d.editor.document().settings().units);
-        let subject = d.parts_list.diagram_title(&d.editor);
-        self.print_cutting = Some(Dialog::new(d.id, output, choice, subject));
+        let units = d.editor.document().settings().units.clone();
+        let (printed, subject) = if list {
+            (Printed::List(self.prefs.presets.last::<ListChoice>(&units)), t!("parts_list.title"))
+        } else {
+            (Printed::Diagram(self.prefs.presets.last::<Choice>(&units)), d.parts_list.diagram_title(&d.editor))
+        };
+        self.print_cutting = Some(Dialog::new(d.id, output, printed, subject));
     }
 
-    /// The print box of the cutting diagram: its PDF made at once from the solution shown, then
-    /// printed or saved.
+    /// The print box of the cutting diagram or the parts list: its PDF made at once from what is
+    /// shown (the diagram's solution cached), then printed or saved.
     pub(super) fn print_cutting_dialog(&mut self, ctx: &egui::Context, frame: &eframe::Frame) {
-        use crate::workspaces::parts::dialogs::print::{Answer, Choice, Output};
+        use crate::presets::Handled;
+        use crate::workspaces::parts::dialogs::print::{Answer, Choice, ListChoice, Output, Printed};
         let Some(dialog) = &mut self.print_cutting else { return };
         let Some(d) = self.docs.by_id_mut(dialog.doc) else {
             self.print_cutting = None;
             return;
         };
-        let names = self.prefs.presets.names::<Choice>();
+        let names = match dialog.printed {
+            Printed::Diagram(_) => self.prefs.presets.names::<Choice>(),
+            Printed::List(_) => self.prefs.presets.names::<ListChoice>(),
+        };
         let output = dialog.output;
+        let units = d.editor.document().settings().units.clone();
         match dialog.show(ctx, &names) {
             Answer::Open => {}
             Answer::Cancel => self.print_cutting = None,
-            Answer::Run(choice) => {
-                self.prefs.presets.set_last(&choice);
+            Answer::Run(printed) => {
                 self.print_cutting = None;
-                let units = d.editor.document().settings().units.clone();
-                let defaults = self.prefs.presets.mine::<skraft_model::cutting::CuttingSettings>(&units);
                 let document = d.name();
                 let stem =
                     std::path::Path::new(&document).file_stem().map_or_else(|| document.clone(), |s| s.to_string_lossy().into_owned());
-                let title = d.parts_list.diagram_title(&d.editor);
-                let page = choice.paper.points(choice.landscape);
-                match d.parts_list.diagram_pdf(ctx, &d.editor, &defaults, &document, page, choice.colours) {
+                let page = printed.page();
+                let (bytes, title) = match printed {
+                    Printed::Diagram(choice) => {
+                        self.prefs.presets.set_last(&choice);
+                        let defaults = self.prefs.presets.mine::<skraft_model::cutting::CuttingSettings>(&units);
+                        let title = d.parts_list.diagram_title(&d.editor);
+                        (d.parts_list.diagram_pdf(ctx, &d.editor, &defaults, &document, page, choice.colours), title)
+                    }
+                    Printed::List(choice) => {
+                        self.prefs.presets.set_last(&choice);
+                        let pdf = d.parts_list.list_pdf(ctx, &d.editor, &document, page, choice.colours, choice.per_group);
+                        (pdf, t!("parts_list.title"))
+                    }
+                };
+                match bytes {
                     Ok(bytes) => {
                         let name = format!("{stem} - {}.pdf", title.replace(['/', '\\', ':'], "-"));
                         self.deliver_pdf(bytes, &name, output == Output::Print, frame);
@@ -131,12 +149,23 @@ impl SkraftApp {
                     Err(e) => self.toasts.push(Note::error(t!("toast.pdf_failed"), e)),
                 }
             }
-            Answer::Preset(event, choice) => {
-                let units = d.editor.document().settings().units.clone();
-                match self.prefs.presets.handle(event, &choice, &units) {
-                    crate::presets::Handled::Fill(choice) => dialog.choice = choice,
-                    crate::presets::Handled::Changed(said) => self.toasts.push(Note::success(said)),
-                    crate::presets::Handled::Refused(why) => self.toasts.push(Note::info(why)),
+            Answer::Preset(event, printed) => {
+                let handled = match printed {
+                    Printed::Diagram(c) => match self.prefs.presets.handle(event, &c, &units) {
+                        Handled::Fill(c) => Handled::Fill(Printed::Diagram(c)),
+                        Handled::Changed(said) => Handled::Changed(said),
+                        Handled::Refused(why) => Handled::Refused(why),
+                    },
+                    Printed::List(c) => match self.prefs.presets.handle(event, &c, &units) {
+                        Handled::Fill(c) => Handled::Fill(Printed::List(c)),
+                        Handled::Changed(said) => Handled::Changed(said),
+                        Handled::Refused(why) => Handled::Refused(why),
+                    },
+                };
+                match handled {
+                    Handled::Fill(printed) => dialog.printed = printed,
+                    Handled::Changed(said) => self.toasts.push(Note::success(said)),
+                    Handled::Refused(why) => self.toasts.push(Note::info(why)),
                 }
             }
         }

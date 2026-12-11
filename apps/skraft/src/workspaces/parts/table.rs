@@ -21,6 +21,8 @@ use crate::kit::style::Tip;
 
 use skraft_model::cutlist::{Category, Group, GroupKind, Row, RowKey, Total, dim_key, groups, rows, tolerance};
 
+mod print;
+
 /// A group's key among its document's groups: what it gathers.
 fn group_key(g: &Group) -> egui::Id {
     egui::Id::unique("parts_list_group").with(format!("{:?}", g.kind))
@@ -428,6 +430,29 @@ impl PartsListState {
             (self.slide, self.shown) = (None, None);
         }
         group
+    }
+
+    /// The tools of the list's title bar, from its right end: the printer's and the export's icons
+    /// (docs/io/printing.md#the-parts-list).
+    pub fn list_tools(&self, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
+        let tips = [t!("parts_list.print_tip"), t!("parts_list.pdf_tip")];
+        super::dialogs::print::buttons(ui, tips, "parts_list", Action::PrintList, actions);
+    }
+
+    /// The list as shown — the selection's parts when it holds some, the groups not hidden, in
+    /// their order — as a PDF of pages `page` large (docs/io/printing.md#the-parts-list).
+    pub fn list_pdf(
+        &mut self,
+        ctx: &egui::Context,
+        editor: &Editor,
+        document: &str,
+        page: egui::Vec2,
+        colours: bool,
+        per_group: bool,
+    ) -> Result<Vec<u8>, String> {
+        let hidden = self.hidden.clone();
+        let shown: Vec<Group> = self.groups(editor).iter().filter(|g| !hidden.contains(&group_key(g))).cloned().collect();
+        print::pdf(ctx, editor, &shown, document, &crate::system::dates::today(), page, colours, per_group)
     }
 
     /// The diagram shown as a PDF of pages `page` large (docs/io/printing.md#cutting-diagrams):

@@ -122,7 +122,13 @@ impl SkraftApp {
                     let (head_rect, _) = ui.allocate_exact_size(egui::vec2(inner.x, header), egui::Sense::hover());
                     match face {
                         Face::Under => {
-                            card_title(ui, card, head_rect, &t!("parts_list.title"), false, true, |_| {});
+                            card_title(ui, card, head_rect, &t!("parts_list.title"), false, true, |ui| {
+                                // The risen card's chevron at the right end, before them.
+                                if sheet.is_some() {
+                                    ui.add_space(SHEET_CHEVRON);
+                                }
+                                list.list_tools(ui, actions);
+                            });
                             ui.add_space(2.0 * HEAD_PAD);
                             crate::workspaces::parts::table::list(ui, &d.editor, list, sheet.is_some(), &cutting, actions);
                         }

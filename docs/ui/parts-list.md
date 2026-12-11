@@ -324,8 +324,9 @@ info's « Modifier… » (`info:component_edit`) and the library (a double click
 At first no side panel is shown: the table over half the area, the view over the other half
 (the panels come back from the View menu or the preferences, in their places). The table is a
 card titled « Liste des pièces », its title bar the side panels' (`title_bar`;
-no chevron: it is neither folded nor moved), from the left column (or the area's edge) to the
-3D view; the view goes on
+no chevron: it is neither folded nor moved; at its right end the export's and the printer's
+icons, `parts_list:pdf` and `:print`, [Printing](../io/printing.md#the-parts-list)), from the
+left column (or the area's edge) to the 3D view; the view goes on
 to the area's right edge, the right column over it. For the ribbon the table counts as a column:
 the ribbon is centred between it and the right column when it fits there whole, the table then
 taking the area's whole height, as the columns; else the ribbon goes above them all, over the

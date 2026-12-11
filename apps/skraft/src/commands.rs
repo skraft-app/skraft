@@ -511,6 +511,9 @@ pub enum Action {
     /// The cutting diagram shown, printed or written as a PDF: its box first
     /// (docs/io/printing.md#cutting-diagrams).
     PrintCutting(crate::workspaces::parts::dialogs::print::Output),
+    /// The parts list as shown, printed or written as a PDF: its box first
+    /// (docs/io/printing.md#the-parts-list).
+    PrintList(crate::workspaces::parts::dialogs::print::Output),
     /// Export the document's materials (`.skraftmat`): one, or all (`None`); import some
     /// (docs/io/file-format.md).
     ExportMaterials(Option<Id>),

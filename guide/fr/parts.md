@@ -198,6 +198,25 @@ rappelle en tête de liste. Rien de sélectionné, la liste compte tout le modè
 Dans l'autre sens, passer le pointeur sur une ligne marque dans la vue tous les exemplaires de
 cette pièce.
 
+## Imprimer la liste
+
+Dans la barre de titre « Liste des pièces », l'icône d'imprimante (« Imprimer la liste des
+pièces ») et l'icône d'export (« Exporter la liste des pièces en PDF ») ouvrent la même boîte que
+pour le calepinage, avec ses propres réglages : A4 portrait par défaut, et la case « Un groupe par
+page ».
+
+![La boîte avant d'imprimer la liste des pièces](../images/fr/parts-10-print-list.png)
+
+La liste imprimée est celle de l'écran : seules les pièces de la sélection quand il y en a une,
+sans les groupes masqués par leur œil, dans l'ordre du tri. Chaque page porte en tête le titre,
+le nom du document et la date, et son numéro en bas. Viennent d'abord le « Récapitulatif », avec
+la ligne « Total » quand les matières ont une masse ou un prix, puis chaque groupe sous son titre,
+avec les colonnes de l'écran ; une pièce en miroir est suivie de « (miroir) ».
+
+Les groupes se suivent ; un groupe qui tient sur une page n'est pas coupé. Avec « Un groupe par
+page », le récapitulatif est seul sur la première page et chaque groupe commence la sienne : pour
+donner à chacun la liste de son matériau ou de sa machine.
+
 ## Modifier une pièce
 
 Un clic sur une ligne, ou sur le crayon au bout de son nom, ouvre la boîte de la pièce. Elle
