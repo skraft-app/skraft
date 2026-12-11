@@ -736,6 +736,8 @@ the GPU is at hand (`App::pdf_asked`), or once the document's textures are ready
 picture never prints a material's plain colour in their place: past 0.3 s a window shows how far
 they are, « Annuler » (or Esc) giving up the export, as does leaving the document. Once written, its toast offers « Ouvrir »: the system's
 application for PDFs opens it (`Act::Open`: `open`, `explorer`, `xdg-open`; desktop only).
+« Imprimer » (`drawing.print`, Cmd+P, beside it) makes the same PDF and hands it to the system's
+printing ([Printing](../io/printing.md)).
 
 - **A page per sheet** of the presentation, at its paper's size (points: 72 a
   25.4 mm), the sheet's millimetres (y up) turned into the page's (y down); its border, then what
@@ -785,7 +787,7 @@ Each change is one operation (`SetElement`, `SetSheet`, `SetPresentation`, `SetF
 The fixed group: Select and Erase (`edit.erase`). One tab, « Feuille ». Its group « Présentation »:
 « Nouvelle présentation » (`drawing.new_presentation`, blank; from a template, in the
 [navigator](#navigator)), « Nouvelle feuille » (`drawing.new_sheet`, on the paper of the sheet
-made last, shown) and « Exporter en PDF ». Its group « Vue »: « Nouvelle vue » (`drawing.add_view`: [the dialog](#choosing-what-a-view-shows), then
+made last, shown), « Exporter en PDF » and « Imprimer ». Its group « Vue »: « Nouvelle vue » (`drawing.add_view`: [the dialog](#choosing-what-a-view-shows), then
 a click places its front view, at the largest standard scale (10:1 to 1:5000) fitting half the
 paper), « Vue projetée » (`drawing.project_view`, checked while its tool runs); the groups « Dessiner »,
 « Organiser » (« Grouper », « Dégrouper », « Rendre unique »), « Coter » and

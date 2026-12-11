@@ -78,6 +78,12 @@
       "call": "ui.click", "params": { "where": { "handle": "parts_list_diagram_bin:0" } }, "window": true },
     { "call": "app.wait", "params": { "idle": true }, "window": true },
     { "shot": "parts-07-diagram", "around": "parts_list", "mark": ["parts_list_diagram_bin:0"] },
+    { "note": "Printed: its box first, the paper, its orientation, the colours.",
+      "call": "ui.click", "params": { "where": { "handle": "parts_list_diagram:print" } }, "window": true },
+    { "call": "app.wait", "params": { "idle": true }, "window": true },
+    { "shot": "parts-09-print", "around": "modal", "mark": ["print.ok"] },
+    { "call": "ui.click", "params": { "where": { "handle": "print.cancel" } }, "window": true },
+    { "call": "app.wait", "params": { "idle": true }, "window": true },
     { "call": "ui.click", "params": { "where": { "handle": "parts_list_diagram:close" } }, "window": true }
   ]
 }
