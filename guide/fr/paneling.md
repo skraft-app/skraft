@@ -120,6 +120,9 @@ Sur Mac, la touche de copie est Option et l'autre touche Cmd ; ailleurs, Ctrl et
 - Une face cintrée qui rencontre sa voisine en angle, la façade bombée d'un caisson ou le
   flanc d'une part de cylindre, la borde exactement : le chant du panneau suit la courbe, qu'elle
   soit bombée ou creuse.
+
+  ![Un caisson à façade bombée : le dessus et le dessous suivent la façade, le chant avant des côtés sa courbe](../images/fr/paneling-06-bow.png)
+
 - Le long d'un arrondi ou d'un cercle, le chant du panneau est exactement courbe. Il suit ses
   voisins : si le panneau passe sous les chants des côtés, son arrondi s'élargit de l'épaisseur,
   s'il bute contre eux, il se resserre, sans marche au raccord. Un arc qui rencontre un côté en
