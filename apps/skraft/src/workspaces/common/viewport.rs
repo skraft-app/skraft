@@ -2057,7 +2057,7 @@ fn paint_inference(
     let Some((point, kind)) = inference else {
         // A tool's tooltip of its own (the pipette's material).
         if let Some(tip) = editor.inference_tip() {
-            drawn.push(cursor_tip(painter, rect, cursor, footprint, tip, theme));
+            drawn.push(cursor_tip(painter, rect, cursor, footprint, tip, editor.inference_tip_error(), theme));
         }
         return drawn;
     };
@@ -2100,26 +2100,32 @@ fn paint_inference(
     if label.is_empty() {
         return drawn;
     }
-    drawn.push(cursor_tip(painter, rect, cursor, footprint, label, theme));
+    drawn.push(cursor_tip(painter, rect, cursor, footprint, label, editor.inference_tip_error(), theme));
     drawn
 }
 
-/// The tooltip `label` by the cursor, off its drawing (`footprint`, about the pointer); its
-/// frame (screen).
+/// The tooltip `label` by the cursor, off its drawing (`footprint`, about the pointer), in an
+/// error toast's colours when it says why the tool refuses (`error`); its frame (screen).
 fn cursor_tip(
     painter: &egui::Painter,
     view: egui::Rect,
     cursor: egui::Pos2,
     footprint: egui::Rect,
     label: String,
+    error: bool,
     theme: &Theme,
 ) -> egui::Rect {
     use egui::{Stroke, vec2};
     const PAD: egui::Vec2 = vec2(5.0, 2.0);
-    let text = color(theme.tooltip_text);
+    let (text, fill, border) = if error {
+        let style = painter.ctx().global_style();
+        crate::window::toasts::colors(&style.visuals, crate::window::toasts::Level::Error, style.visuals.dark_mode)
+    } else {
+        (color(theme.tooltip_text), color(theme.tooltip_fill), color(theme.tooltip_border))
+    };
     let galley = painter.layout_no_wrap(label, egui::FontId::proportional(12.0), text);
     let bg = tip_place(view, cursor, footprint, galley.size() + 2.0 * PAD);
-    painter.rect(bg, 3.0, color(theme.tooltip_fill), Stroke::new(1.0, color(theme.tooltip_border)), egui::StrokeKind::Inside);
+    painter.rect(bg, 3.0, fill, Stroke::new(1.0, border), egui::StrokeKind::Inside);
     painter.galley(bg.min + PAD, galley, text);
     bg
 }

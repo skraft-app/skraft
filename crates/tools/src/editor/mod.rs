@@ -2288,6 +2288,11 @@ impl Editor {
         self.preview().tip
     }
 
+    /// Does that tooltip say why the tool refuses (an error's look)?
+    pub fn inference_tip_error(&self) -> bool {
+        self.preview().tip_error
+    }
+
     /// The selection rectangle being dragged, if any (the app draws it).
     pub fn marquee(&self) -> Option<tools::Marquee> {
         self.preview().marquee

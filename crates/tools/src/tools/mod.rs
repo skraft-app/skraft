@@ -300,6 +300,9 @@ pub struct Preview {
     /// More lines for the inference's tooltip (the tape: the length of the edge hovered); with
     /// no inference, the tooltip by the cursor (the pipette: the material under it).
     pub tip: Option<String>,
+    /// The tooltip says why the tool refuses (a refusal, a panel the kernel cannot make): an
+    /// error's look.
+    pub tip_error: bool,
     /// The selection rectangle being dragged.
     pub marquee: Option<Marquee>,
     /// The occurrence a change is aimed at, when it reaches every occurrence of its part: the
