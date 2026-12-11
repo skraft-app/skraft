@@ -267,6 +267,7 @@ pub fn panels(mesh: &PanelMesh, paneling: &Paneling) -> Vec<Panel> {
             pushes.extend(chords_of(f, arc).into_iter().map(|e| (e, reach)));
         }
     }
+    let centres: HashMap<Edge, DVec3> = mesh.chords.iter().map(|(&e, &c)| (e, mesh.circles[c].centre)).collect();
     let run = |pushes: &HashMap<Edge, f64>| {
         let worker = compute::Worker {
             mesh: &m,
@@ -275,6 +276,7 @@ pub fn panels(mesh: &PanelMesh, paneling: &Paneling) -> Vec<Panel> {
             joints: &paneling.joints,
             default_joint: paneling.joint,
             pushes,
+            centres: &centres,
         };
         let defs = worker.run();
         let cuts: Vec<(Vec<ArcCut>, Vec<[DVec3; 8]>)> =
