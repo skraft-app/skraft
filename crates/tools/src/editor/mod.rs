@@ -1556,10 +1556,12 @@ impl Editor {
                     // The body open left for its part (docs/model/bodies.md#edit-levels).
                     self.exit();
                 } else if self.tool.kind() == ToolKind::Select {
-                    if self.selection.is_empty() && self.open_part.is_some() {
-                        self.exit();
-                    } else {
+                    // The selection let go first; nothing selected, the level open left, whichever
+                    // it is: a composition, the part, a module (docs/model/opening-a-part.md#opening-and-closing).
+                    if self.anything_selected() {
                         self.clear_selection();
+                    } else {
+                        self.exit();
                     }
                 }
                 return;

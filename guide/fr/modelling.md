@@ -91,7 +91,8 @@ se supprime après coup ; le supprimer rebouche la découpe. Peu importe l'ordre
 ont été dessinés : chaque usinage enlève de la matière à tous les bruts de la pièce.
 
 Pour refermer la pièce, cliquer à côté d'elle, ou taper Échap avec « Sélectionner » : un
-premier Échap lâche la sélection s'il y en a une, le suivant referme la pièce.
+premier Échap lâche la sélection s'il y en a une, le suivant referme la pièce. Échap fait de même
+à chaque niveau : un module où l'on est entré, une composition, un profil.
 
 ## 5. Les copies suivent
 

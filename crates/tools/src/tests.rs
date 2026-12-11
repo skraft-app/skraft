@@ -1072,6 +1072,10 @@ fn modules_enter_fade_exit() {
     click(&mut e, DVec3::new(80.0, 225.0, 0.0));
     assert_eq!(e.context(), &[g]);
     assert!(e.selection().is_empty());
+    // Esc, nothing selected, leaves it too, nothing selected.
+    e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
+    assert_eq!((e.context(), e.selection()), (&[][..], &[][..]));
+    e.enter(g);
     // A click off its box leaves, nothing selected; a double-click there does nothing more.
     click(&mut e, DVec3::new(-800.0, -800.0, 0.0));
     assert!(e.context().is_empty());

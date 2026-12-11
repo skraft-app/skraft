@@ -18,6 +18,8 @@ and [Compositions](bodies.md#compositions).
   (`Editor::open_part`). Esc (Select, nothing selected), a click off its grey box or a click in
   the navigator close it, nothing left selected (the navigator's click selects what it is on);
   an undo that removes it closes it. While it is open nothing else is selectable.
+- **Esc works the same at every level**: it lets the selection go if there is one, else leaves
+  the level open — the profile edited, a composition, the part, a module entered.
   **Why:** leaving a level selects nothing, as entering it does (`Editor::exit`,
   `Editor::leave_body`): it was where the editing was, not a thing picked, and the navigator's
   active path already says where it is.
