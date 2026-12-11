@@ -56,9 +56,9 @@ impl Stage {
     }
 }
 
-/// Available in every workspace: files, the app's own, the view and its navigation, the
-/// debug menu…
-pub const COMMON_PREFIXES: &[&str] = &["file.", "app.", "view.", "debug."];
+/// Available in every workspace: files, the app's own, the view and its navigation, going to
+/// another workspace, the debug menu…
+pub const COMMON_PREFIXES: &[&str] = &["file.", "app.", "view.", "workspace.", "debug."];
 /// …and the editing every workspace shares.
 pub const COMMON: &[&str] = &[
     "edit.undo",

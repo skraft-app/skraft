@@ -178,6 +178,10 @@ pub const COMMANDS: &[Command] = &[
     // Ctrl+Tab and Ctrl+Shift+Tab too, whatever these are given ([`crate::app`]).
     c("view.next_tab", || t!("menu.view.next_tab"), M::View, None),
     c("view.previous_tab", || t!("menu.view.previous_tab"), M::View, None),
+    // The shown document into each workspace (docs/ui/workspaces.md): its name, ticked when shown.
+    g("workspace.modelling", || t!("ribbon.workspace.modelling"), M::View, None),
+    c("workspace.parts", || t!("ribbon.workspace.parts"), M::View, None),
+    c("workspace.drawing", || t!("ribbon.workspace.drawing"), M::View, None),
     c("tool.select", || t!("tool.select.name"), M::Tools, Some("Space")),
     c("tool.erase", || t!("tool.erase.name"), M::Tools, Some("E")),
     c("tool.cuboid", || t!("tool.cuboid.name"), M::Tools, Some("R")),
@@ -351,6 +355,12 @@ pub fn matches(query: &str, c: &Command) -> bool {
     };
     let hay = fold(&format!("{} {}", (c.label)(), c.id));
     fold(query).split_whitespace().all(|w| hay.contains(w))
+}
+
+/// The workspace a `workspace.*` command shows.
+pub fn workspace_of(id: &str) -> Option<&'static str> {
+    let w = id.strip_prefix("workspace.")?;
+    crate::workspaces::WORKSPACES.iter().find(|ws| ws.id == w).map(|ws| ws.id)
 }
 
 /// The shortcut `query` reads as, if any: `B`, `⇧⌘Z`, `cmd+shift+z`, `Ctrl Maj Z`… — its
