@@ -117,27 +117,28 @@ pub(crate) fn drop_up<R>(
     title: Option<&str>,
     add: impl FnOnce(&mut egui::Ui) -> R,
 ) -> DropUp<R> {
-    let shown = egui::Area::new(egui::Id::unique(id)).fixed_pos(at).pivot(pivot).constrain_to(view).order(egui::Order::Foreground).show(
-        ctx,
-        |ui| {
-            crate::kit::style::menu(ui.style_mut());
-            // Its rows on one line each, the menu as wide as the longest.
-            ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
-            egui::Frame::menu(ui.style())
-                .show(ui, |ui| {
-                    if let Some(title) = title {
-                        let pad = ui.spacing().button_padding;
-                        ui.horizontal(|ui| {
-                            ui.add_space(pad.x);
-                            ui.label(crate::kit::style::caption(title));
-                        });
-                        ui.add_space(pad.y);
-                    }
-                    ui.with_layout(egui::Layout::top_down_justified(egui::Align::LEFT), add).inner
-                })
-                .inner
-        },
-    );
+    let shown =
+        egui::Area::new(egui::Id::unique(id)).fixed_pos(at).pivot(pivot).constrain_to(view).order(crate::kit::depth::TRANSIENT).show(
+            ctx,
+            |ui| {
+                crate::kit::style::menu(ui.style_mut());
+                // Its rows on one line each, the menu as wide as the longest.
+                ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+                egui::Frame::menu(ui.style())
+                    .show(ui, |ui| {
+                        if let Some(title) = title {
+                            let pad = ui.spacing().button_padding;
+                            ui.horizontal(|ui| {
+                                ui.add_space(pad.x);
+                                ui.label(crate::kit::style::caption(title));
+                            });
+                            ui.add_space(pad.y);
+                        }
+                        ui.with_layout(egui::Layout::top_down_justified(egui::Align::LEFT), add).inner
+                    })
+                    .inner
+            },
+        );
     // Above the cards the view floats (the quick tools'), however long these have been shown.
     ctx.move_to_top(shown.response.layer_id);
     let rect = shown.response.rect;

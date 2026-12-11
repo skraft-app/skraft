@@ -258,7 +258,7 @@ pub fn sketch_of(e: &Editor, id: Id, projection: Projection) -> Option<Sketch> {
 
 /// Is point `p` on the stage itself, no card over it?
 fn on_stage(ctx: &egui::Context, room: egui::Rect, p: egui::Pos2) -> bool {
-    room.contains(p) && ctx.layer_id_at(p).is_none_or(|l| matches!(l.order, egui::Order::Background | egui::Order::Tooltip))
+    room.contains(p) && ctx.layer_id_at(p).is_none_or(|l| crate::kit::depth::lets_through(l.order))
 }
 
 /// Sheet `id` made active, the camera staying where it is.

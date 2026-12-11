@@ -4,6 +4,7 @@
 //! protocol clicks.
 
 pub(crate) mod cursors;
+pub(crate) mod depth;
 #[cfg(test)]
 mod guard;
 pub(crate) mod handles;

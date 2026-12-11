@@ -97,8 +97,12 @@ impl SkraftApp {
         let d = self.docs.active_mut()?;
         // A group without settings of its own: the user's defaults (decision 0067).
         let cutting = self.prefs.presets.mine::<skraft_model::cutting::CuttingSettings>(&d.editor.document().settings().units);
-        let order = if sheet.is_some() { egui::Order::Foreground } else { egui::Order::Middle };
-        egui::Area::new(egui::Id::unique("stage_table")).fixed_pos(rect.min).order(order).constrain_to(area).show(ctx, |ui| {
+        let (order, table) = (crate::kit::depth::FURNITURE, egui::Id::unique("stage_table"));
+        // Risen from the bottom, over the docked cards and the steps bar.
+        if sheet.is_some() {
+            crate::kit::depth::keep_on_top(ctx, order, table);
+        }
+        egui::Area::new(table).fixed_pos(rect.min).order(order).constrain_to(area).show(ctx, |ui| {
             let frame = card_frame(ui.style());
             let inner = (rect.size() - frame.total_margin().sum()).max(egui::Vec2::ZERO);
             frame.show(ui, |ui| {
@@ -247,7 +251,7 @@ impl SkraftApp {
                     // where the card will be inserted.
                     let (_, x, width, placed, before) = target(p);
                     let accent = style.visuals.selection.bg_fill;
-                    let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Background, egui::Id::unique("panel_drop")));
+                    let painter = ctx.layer_painter(egui::LayerId::new(crate::kit::depth::MARKS, egui::Id::unique("panel_drop")));
                     let x_range = egui::Rangef::new(x, x + width);
                     match (before, placed.last()) {
                         (_, None) => {
@@ -291,220 +295,208 @@ impl SkraftApp {
         // The card's name: its command's, `card:view.navigator`.
         crate::kit::handles::publish(|| format!("card:{}", id.command()), rect);
         let docs = &mut self.docs;
-        egui::Area::new(egui::Id::unique(("panel", id)))
-            .fixed_pos(rect.min)
-            .order(if floating { egui::Order::Foreground } else { egui::Order::Middle })
-            .show(ctx, |ui| {
-                let frame = card_frame(ui.style());
-                let inner = rect.size() - frame.total_margin().sum();
-                frame.show(ui, |ui| {
-                    ui.set_min_size(inner);
-                    ui.set_max_size(inner);
-                    let (head_rect, _) = ui.allocate_exact_size(egui::vec2(inner.x, header), egui::Sense::hover());
-                    let head = ui.interact(head_rect, egui::Id::unique(("panel_head", id)), egui::Sense::click_and_drag());
-                    // No line above a card's tabs, whose band of the same colour goes on from the
-                    // title's.
-                    let band = card_title(ui, rect, head_rect, &panel_title(id), folded, !tabbed, |_| {});
-                    let stroke = ui.visuals().window_stroke;
-                    let color = ui.visuals().strong_text_color();
-                    if let Some(full) = edges.sheet {
-                        event = sheet_header(ui, &head, head_rect, full);
-                    } else {
-                        // The fold chevron at the right end: down when open, right when folded.
-                        let angle = if folded { -std::f32::consts::FRAC_PI_2 } else { 0.0 };
-                        crate::kit::icons::chevron(ui, egui::pos2(head_rect.right() - 8.0, head_rect.center().y), 14.0, color, angle);
-                    }
-                    if edges.sheet.is_none() {
-                        if head.dragged() {
-                            ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
-                        } else if head.hovered() {
-                            ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
-                        }
-                    }
-                    if edges.sheet.is_none()
-                        && head.clicked()
-                        && let Some(c) = self.prefs.layout_mut(workspace).card_mut(id)
-                    {
-                        c.folded = !c.folded;
-                    }
-                    if edges.sheet.is_none()
-                        && head.drag_started()
-                        && let Some(p) = head.interact_pointer_pos()
-                    {
-                        event = Some(CardEvent::Grabbed(PanelDrag { id, offset: p - rect.min, size: rect.size() }));
-                    }
-                    if edges.sheet.is_none() && head.drag_stopped() {
-                        event = Some(CardEvent::Dropped);
-                    }
-                    if folded {
-                        return;
-                    }
-                    // The body within the card's height, cut at its bottom: what does not fit in a
-                    // short card is hidden, the card never growing over what is under it (the
-                    // status bar). Cut across the whole card: a band of tabs reaches its edges.
-                    let body_rect = egui::Rect::from_min_max(ui.cursor().min, ui.max_rect().max);
-                    let clip =
-                        egui::Rect::from_x_y_ranges(rect.x_range(), head_rect.bottom()..=body_rect.bottom()).intersect(ui.clip_rect());
-                    let builder = egui::UiBuilder::new().id_salt("card_body").max_rect(body_rect).layout(*ui.layout());
-                    let mut body_ui = ui.new_child(builder);
-                    body_ui.set_clip_rect(clip);
-                    ui.advance_cursor_after_rect(body_rect);
-                    let ui = &mut body_ui;
-                    let Some(doc) = docs.iter_mut().nth(i) else { return };
-                    // The navigator's rows close under the title bar (their backgrounds have
-                    // their own room, `cards::navigator`); the other cards' content further down.
-                    let pad = if id == PanelId::Navigator { HEAD_PAD / 2.0 } else { 2.0 * HEAD_PAD };
-                    ui.add_space(pad);
-                    let body = (inner.y - header - pad - 2.0 * ui.spacing().item_spacing.y).max(0.0);
-                    // The bottom of the line under the title bar.
-                    let title_line = band.bottom() + stroke.width / 2.0;
-                    crate::kit::style::card_scroll_bar(ui);
-                    // Under a finger, dragged from the first touch on (docs/ui/touch.md#lists).
-                    let area = egui::ScrollArea::vertical()
-                        .auto_shrink(false)
-                        .max_height(body)
-                        .min_scrolled_height(body)
-                        .scroll_source(crate::kit::touch::scroll(ui.ctx()));
-                    match id {
-                        PanelId::EntityInfo => {
-                            // Salted by the document: a field focused in one is not another's.
-                            let doc_id = doc.id;
-                            let name = doc.name();
-                            // In « Mise en plan », the view picked or the sheet (docs/ui/drawing.md).
-                            let sheet = doc.workspace.stage == Stage::Sheet;
-                            area.id_salt("entity_info").show(ui, |ui| {
-                                ui.push_id(doc_id, |ui| {
-                                    if sheet {
-                                        crate::workspaces::drawing::cards::info::drawing_info(
-                                            ui,
-                                            &doc.editor,
-                                            &mut doc.sheet,
-                                            &name,
-                                            actions,
-                                        )
-                                    } else {
-                                        cards::info(ui, &doc.editor, &name, actions)
-                                    }
-                                })
-                            });
-                        }
-                        PanelId::Materials => {
-                            let (doc_id, list) = (doc.id, self.prefs.materials_list);
-                            let (editor, state) = (&doc.editor, &mut doc.materials);
-                            let look = crate::workspaces::common::cards::materials::Look {
-                                list,
-                                height: body,
-                                band_top: head_rect.bottom() + HEAD_PAD,
-                                margin: CARD_MARGIN,
-                            };
-                            ui.push_id(doc_id, |ui| {
-                                crate::workspaces::common::cards::materials::card(
-                                    ui,
-                                    editor,
-                                    state,
-                                    look,
-                                    actions,
-                                    area.id_salt("materials"),
-                                )
-                            });
-                        }
-                        // On a sheet, the drawing's compositions (docs/ui/drawing.md#the-compositions-card).
-                        PanelId::Library if doc.workspace.stage == Stage::Sheet => {
-                            let (doc_id, list) = (doc.id, self.prefs.compositions_list);
-                            let (editor, st) = (&doc.editor, &mut doc.sheet);
-                            ui.push_id(doc_id, |ui| {
-                                crate::workspaces::drawing::cards::library::compositions(
-                                    ui,
-                                    editor,
-                                    st,
-                                    list,
-                                    body,
-                                    actions,
-                                    area.id_salt("compositions"),
-                                )
-                            });
-                        }
-                        PanelId::Library => {
-                            let doc_id = doc.id;
-                            let (editor, state) = (&doc.editor, &mut doc.library);
-                            let look = crate::workspaces::common::cards::library::Look {
-                                doc: doc_id,
-                                thumbnails: &mut self.viewport.thumbnails,
-                                list: self.prefs.components_list,
-                                height: body,
-                                band_top: head_rect.bottom() + HEAD_PAD,
-                                margin: CARD_MARGIN,
-                            };
-                            ui.push_id(doc_id, |ui| {
-                                crate::workspaces::common::cards::library::components(
-                                    ui,
-                                    editor,
-                                    state,
-                                    look,
-                                    actions,
-                                    area.id_salt("components"),
-                                )
-                            });
-                        }
-                        // On a sheet, the drawing's tree (docs/ui/drawing.md#navigator).
-                        PanelId::Navigator if doc.workspace.stage == Stage::Sheet => {
-                            let (doc_id, name) = (doc.id, doc.name());
-                            let (editor, st) = (&doc.editor, &mut doc.sheet);
-                            ui.push_id(doc_id, |ui| {
-                                crate::workspaces::drawing::cards::navigator::show(
-                                    ui,
-                                    editor,
-                                    st,
-                                    &name,
-                                    actions,
-                                    area.id_salt("drawing_navigator"),
-                                )
-                            });
-                        }
-                        PanelId::Navigator => {
-                            *navigator_shown = true;
-                            // Salted by the document: its rows' clicks apart from another's.
-                            let (doc_id, name) = (doc.id, doc.name());
-                            let look = cards::NavigatorLook { name: &name, body, line: title_line, by_name: self.prefs.navigator_by_name };
-                            let (editor, state) = (&doc.editor, &mut doc.navigator);
-                            ui.push_id(doc_id, |ui| cards::navigator(ui, editor, state, look, actions, area.id_salt("navigator")));
-                        }
-                    }
-                });
-                let Some(side) = edges.side else { return };
-                // The edge facing the view widens or narrows the column (double click: its
-                // default width).
-                let (x, sign) = match side {
-                    Dock::Left => (rect.right(), 1.0),
-                    Dock::Right => (rect.left(), -1.0),
-                };
-                let grip = egui::Rect::from_x_y_ranges(x - 3.0..=x + 3.0, rect.y_range());
-                let edge = ui.interact(grip, egui::Id::unique(("panel_width", id)), egui::Sense::click_and_drag());
-                if edge.hovered() || edge.dragged() {
-                    ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
+        let area_id = egui::Id::unique(("panel", id));
+        // A floating card over the docked ones and the steps bar.
+        if floating {
+            crate::kit::depth::keep_on_top(ctx, crate::kit::depth::FURNITURE, area_id);
+        }
+        egui::Area::new(area_id).fixed_pos(rect.min).order(crate::kit::depth::FURNITURE).show(ctx, |ui| {
+            let frame = card_frame(ui.style());
+            let inner = rect.size() - frame.total_margin().sum();
+            frame.show(ui, |ui| {
+                ui.set_min_size(inner);
+                ui.set_max_size(inner);
+                let (head_rect, _) = ui.allocate_exact_size(egui::vec2(inner.x, header), egui::Sense::hover());
+                let head = ui.interact(head_rect, egui::Id::unique(("panel_head", id)), egui::Sense::click_and_drag());
+                // No line above a card's tabs, whose band of the same colour goes on from the
+                // title's.
+                let band = card_title(ui, rect, head_rect, &panel_title(id), folded, !tabbed, |_| {});
+                let stroke = ui.visuals().window_stroke;
+                let color = ui.visuals().strong_text_color();
+                if let Some(full) = edges.sheet {
+                    event = sheet_header(ui, &head, head_rect, full);
+                } else {
+                    // The fold chevron at the right end: down when open, right when folded.
+                    let angle = if folded { -std::f32::consts::FRAC_PI_2 } else { 0.0 };
+                    crate::kit::icons::chevron(ui, egui::pos2(head_rect.right() - 8.0, head_rect.center().y), 14.0, color, angle);
                 }
-                let column = self.prefs.layout_mut(workspace).column_mut(side);
-                if edge.dragged() {
-                    column.width = (rect.width() + sign * edge.drag_delta().x).clamp(dock::COLUMN_MIN_WIDTH, edges.max_width);
+                if edges.sheet.is_none() {
+                    if head.dragged() {
+                        ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+                    } else if head.hovered() {
+                        ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
+                    }
                 }
-                if edge.double_clicked() {
-                    column.width = dock::COLUMN_WIDTH;
-                }
-                // The bottom edge sets its height (the card filling the column takes the rest).
-                if !edges.bottom || folded {
-                    return;
-                }
-                let grip = egui::Rect::from_x_y_ranges(rect.x_range(), rect.bottom() - 3.0..=rect.bottom() + 3.0);
-                let edge = ui.interact(grip, egui::Id::unique(("panel_height", id)), egui::Sense::drag());
-                if edge.hovered() || edge.dragged() {
-                    ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeVertical);
-                }
-                if edge.dragged()
+                if edges.sheet.is_none()
+                    && head.clicked()
                     && let Some(c) = self.prefs.layout_mut(workspace).card_mut(id)
                 {
-                    c.height = (rect.height() + edge.drag_delta().y).max(edges.min_height);
+                    c.folded = !c.folded;
+                }
+                if edges.sheet.is_none()
+                    && head.drag_started()
+                    && let Some(p) = head.interact_pointer_pos()
+                {
+                    event = Some(CardEvent::Grabbed(PanelDrag { id, offset: p - rect.min, size: rect.size() }));
+                }
+                if edges.sheet.is_none() && head.drag_stopped() {
+                    event = Some(CardEvent::Dropped);
+                }
+                if folded {
+                    return;
+                }
+                // The body within the card's height, cut at its bottom: what does not fit in a
+                // short card is hidden, the card never growing over what is under it (the
+                // status bar). Cut across the whole card: a band of tabs reaches its edges.
+                let body_rect = egui::Rect::from_min_max(ui.cursor().min, ui.max_rect().max);
+                let clip = egui::Rect::from_x_y_ranges(rect.x_range(), head_rect.bottom()..=body_rect.bottom()).intersect(ui.clip_rect());
+                let builder = egui::UiBuilder::new().id_salt("card_body").max_rect(body_rect).layout(*ui.layout());
+                let mut body_ui = ui.new_child(builder);
+                body_ui.set_clip_rect(clip);
+                ui.advance_cursor_after_rect(body_rect);
+                let ui = &mut body_ui;
+                let Some(doc) = docs.iter_mut().nth(i) else { return };
+                // The navigator's rows close under the title bar (their backgrounds have
+                // their own room, `cards::navigator`); the other cards' content further down.
+                let pad = if id == PanelId::Navigator { HEAD_PAD / 2.0 } else { 2.0 * HEAD_PAD };
+                ui.add_space(pad);
+                let body = (inner.y - header - pad - 2.0 * ui.spacing().item_spacing.y).max(0.0);
+                // The bottom of the line under the title bar.
+                let title_line = band.bottom() + stroke.width / 2.0;
+                crate::kit::style::card_scroll_bar(ui);
+                // Under a finger, dragged from the first touch on (docs/ui/touch.md#lists).
+                let area = egui::ScrollArea::vertical()
+                    .auto_shrink(false)
+                    .max_height(body)
+                    .min_scrolled_height(body)
+                    .scroll_source(crate::kit::touch::scroll(ui.ctx()));
+                match id {
+                    PanelId::EntityInfo => {
+                        // Salted by the document: a field focused in one is not another's.
+                        let doc_id = doc.id;
+                        let name = doc.name();
+                        // In « Mise en plan », the view picked or the sheet (docs/ui/drawing.md).
+                        let sheet = doc.workspace.stage == Stage::Sheet;
+                        area.id_salt("entity_info").show(ui, |ui| {
+                            ui.push_id(doc_id, |ui| {
+                                if sheet {
+                                    crate::workspaces::drawing::cards::info::drawing_info(ui, &doc.editor, &mut doc.sheet, &name, actions)
+                                } else {
+                                    cards::info(ui, &doc.editor, &name, actions)
+                                }
+                            })
+                        });
+                    }
+                    PanelId::Materials => {
+                        let (doc_id, list) = (doc.id, self.prefs.materials_list);
+                        let (editor, state) = (&doc.editor, &mut doc.materials);
+                        let look = crate::workspaces::common::cards::materials::Look {
+                            list,
+                            height: body,
+                            band_top: head_rect.bottom() + HEAD_PAD,
+                            margin: CARD_MARGIN,
+                        };
+                        ui.push_id(doc_id, |ui| {
+                            crate::workspaces::common::cards::materials::card(ui, editor, state, look, actions, area.id_salt("materials"))
+                        });
+                    }
+                    // On a sheet, the drawing's compositions (docs/ui/drawing.md#the-compositions-card).
+                    PanelId::Library if doc.workspace.stage == Stage::Sheet => {
+                        let (doc_id, list) = (doc.id, self.prefs.compositions_list);
+                        let (editor, st) = (&doc.editor, &mut doc.sheet);
+                        ui.push_id(doc_id, |ui| {
+                            crate::workspaces::drawing::cards::library::compositions(
+                                ui,
+                                editor,
+                                st,
+                                list,
+                                body,
+                                actions,
+                                area.id_salt("compositions"),
+                            )
+                        });
+                    }
+                    PanelId::Library => {
+                        let doc_id = doc.id;
+                        let (editor, state) = (&doc.editor, &mut doc.library);
+                        let look = crate::workspaces::common::cards::library::Look {
+                            doc: doc_id,
+                            thumbnails: &mut self.viewport.thumbnails,
+                            list: self.prefs.components_list,
+                            height: body,
+                            band_top: head_rect.bottom() + HEAD_PAD,
+                            margin: CARD_MARGIN,
+                        };
+                        ui.push_id(doc_id, |ui| {
+                            crate::workspaces::common::cards::library::components(
+                                ui,
+                                editor,
+                                state,
+                                look,
+                                actions,
+                                area.id_salt("components"),
+                            )
+                        });
+                    }
+                    // On a sheet, the drawing's tree (docs/ui/drawing.md#navigator).
+                    PanelId::Navigator if doc.workspace.stage == Stage::Sheet => {
+                        let (doc_id, name) = (doc.id, doc.name());
+                        let (editor, st) = (&doc.editor, &mut doc.sheet);
+                        ui.push_id(doc_id, |ui| {
+                            crate::workspaces::drawing::cards::navigator::show(
+                                ui,
+                                editor,
+                                st,
+                                &name,
+                                actions,
+                                area.id_salt("drawing_navigator"),
+                            )
+                        });
+                    }
+                    PanelId::Navigator => {
+                        *navigator_shown = true;
+                        // Salted by the document: its rows' clicks apart from another's.
+                        let (doc_id, name) = (doc.id, doc.name());
+                        let look = cards::NavigatorLook { name: &name, body, line: title_line, by_name: self.prefs.navigator_by_name };
+                        let (editor, state) = (&doc.editor, &mut doc.navigator);
+                        ui.push_id(doc_id, |ui| cards::navigator(ui, editor, state, look, actions, area.id_salt("navigator")));
+                    }
                 }
             });
+            let Some(side) = edges.side else { return };
+            // The edge facing the view widens or narrows the column (double click: its
+            // default width).
+            let (x, sign) = match side {
+                Dock::Left => (rect.right(), 1.0),
+                Dock::Right => (rect.left(), -1.0),
+            };
+            let grip = egui::Rect::from_x_y_ranges(x - 3.0..=x + 3.0, rect.y_range());
+            let edge = ui.interact(grip, egui::Id::unique(("panel_width", id)), egui::Sense::click_and_drag());
+            if edge.hovered() || edge.dragged() {
+                ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
+            }
+            let column = self.prefs.layout_mut(workspace).column_mut(side);
+            if edge.dragged() {
+                column.width = (rect.width() + sign * edge.drag_delta().x).clamp(dock::COLUMN_MIN_WIDTH, edges.max_width);
+            }
+            if edge.double_clicked() {
+                column.width = dock::COLUMN_WIDTH;
+            }
+            // The bottom edge sets its height (the card filling the column takes the rest).
+            if !edges.bottom || folded {
+                return;
+            }
+            let grip = egui::Rect::from_x_y_ranges(rect.x_range(), rect.bottom() - 3.0..=rect.bottom() + 3.0);
+            let edge = ui.interact(grip, egui::Id::unique(("panel_height", id)), egui::Sense::drag());
+            if edge.hovered() || edge.dragged() {
+                ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeVertical);
+            }
+            if edge.dragged()
+                && let Some(c) = self.prefs.layout_mut(workspace).card_mut(id)
+            {
+                c.height = (rect.height() + edge.drag_delta().y).max(edges.min_height);
+            }
+        });
         event
     }
 
@@ -562,7 +554,7 @@ impl SkraftApp {
             self.keypad &= takes;
             if self.keypad {
                 let area = egui::Area::new(egui::Id::unique("vcb_keypad"))
-                    .order(egui::Order::Foreground)
+                    .order(crate::kit::depth::TRANSIENT)
                     .pivot(egui::Align2::RIGHT_BOTTOM)
                     .fixed_pos(r.rect.right_top() - egui::vec2(0.0, 8.0))
                     .constrain(true);
@@ -604,7 +596,7 @@ pub(super) fn drop_hint(ctx: &egui::Context) {
         return;
     }
     let rect = ctx.content_rect();
-    let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::unique("file_drop")));
+    let painter = ctx.layer_painter(egui::LayerId::new(crate::kit::depth::TIPS, egui::Id::unique("file_drop")));
     painter.rect_filled(rect, 0.0, egui::Color32::from_black_alpha(120));
     // On a plate of its own: what is under the veil would cross it.
     let text = painter.layout_no_wrap(t!("toast.drop_hint"), egui::FontId::proportional(20.0), egui::Color32::WHITE);

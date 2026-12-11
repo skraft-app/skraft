@@ -125,7 +125,7 @@ pub fn bar(
         let size = size.unwrap_or(vec2(BUTTON, BUTTON));
         let r = Rect::from_min_size(place.slot(target, size.y), size);
         let accent = ctx.global_style().visuals.selection.bg_fill;
-        let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Background, grab_id.with("drop")));
+        let painter = ctx.layer_painter(egui::LayerId::new(crate::kit::depth::MARKS, grab_id.with("drop")));
         painter.rect(r, 6.0, accent.gamma_multiply(0.25), egui::Stroke::new(1.5, accent), StrokeKind::Inside);
         ctx.set_cursor_icon(egui::CursorIcon::Grabbing);
     }

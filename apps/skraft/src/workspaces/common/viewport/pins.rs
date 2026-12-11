@@ -79,7 +79,7 @@ pub fn reorder(ui: &egui::Ui, key: egui::Id, vertical: bool, items: &[Item]) -> 
     let before = items.get(at).map(|it| it.id);
     let moves = at != from && at != from + 1;
     ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
-    let painter = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, key.with("drop")));
+    let painter = ui.ctx().layer_painter(egui::LayerId::new(crate::kit::depth::TIPS, key.with("drop")));
     let accent = ui.visuals().selection.stroke.color;
     if moves {
         // Between two buttons, or past the last one.

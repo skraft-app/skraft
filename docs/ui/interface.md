@@ -457,6 +457,28 @@ Elsewhere:
 *Why:* each screen had grown its own copy, and the copies drifted apart (the code cleanliness
 review of 2026-11-23 found five icon buttons, three menu rows, two selection rectangles).
 
+## Depths
+
+`kit/depth.rs` names the layer each kind of element is drawn on, by its role; no screen names an
+egui layer itself (`kit/guard.rs` checks it):
+
+| Role | egui layer | What |
+|---|---|---|
+| `MARKS` | `Background` | where a dragged card or pin would land |
+| `FURNITURE` | `Middle` | the cards, docked or floating, the windows (the Preferences, the command palette…), the steps bar and the validation, the view framer's bar |
+| `TRANSIENT` | `Foreground` | the modal boxes, the menus and popups, the keypad, the loupe, the toasts |
+| `TIPS` | `Tooltip` | the tips, a dragged row's ghost, the zoom label, a dropped file's mark |
+
+Within a layer egui stacks by recency: an area that shows again or is clicked goes to the top.
+`depth::keep_on_top`, called at each pass an area is shown, keeps it over those of its layer
+that are not kept so: a floating card, the bottom sheet and the windows over the docked cards
+and the steps bar; the toasts over a modal box (its validation's message is read with it).
+
+**Why:** the steps bar, the validation and the floating cards were on the modal boxes' layer;
+one showing again after a box opened (the tool changing state) came over it and its backdrop.
+On their own layer, under it, the furniture stays under any box, whatever shows last; the menus
+a box opens are still over it, egui stacking them by recency.
+
 ## Modal boxes
 
 Every modal box is a `kit::widgets::ModalBox`, drawn in parts, from its top (`ModalParts`):
@@ -631,7 +653,7 @@ gesture or a value refused (an error, as OCL's `notify_errors`), a warning (the 
 copy), what to do next (« Entrée pour valider »); the editor's refusals, a value typed or a
 command with nothing to act on; the drawing sheet's values refused, `Editor::refuse`) stack at
 the bottom center, above the status bar — and above the [steps bar](#steps-bar) when it shows
-—, the status bar keeping the tools' hints. **Why:** a refusal said in the status bar went
+—, over a modal box too ([Depths](#depths)), the status bar keeping the tools' hints. **Why:** a refusal said in the status bar went
 unseen, the eye on the cursor.
 
 - Four levels: info (neutral), success (green), warning (amber, an operation's

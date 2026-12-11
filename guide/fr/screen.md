@@ -36,5 +36,10 @@ Au centre, la **vue** montre le modèle en 3D, avec ses trois axes : rouge, vert
 verticale). Les panneaux des zones 3 à 5 se replient d'un clic sur leur titre et se déplacent
 en tirant ce titre.
 
+En bas au centre s'affichent les **messages** : une pièce créée, une opération refusée, un
+fichier enregistré. Un clic en ferme un ; la plupart s'en vont seuls. Une boîte de dialogue
+ouverte passe devant tout l'écran, qu'elle voile, sauf ces messages : ils restent lisibles
+par-dessus.
+
 En haut, la barre de titre porte aussi le menu « Fichier », annuler et rétablir, et un onglet
 par document ouvert. Le menu « Fichier » ouvre aussi ce guide : « Guide d'utilisation ».

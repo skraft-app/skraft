@@ -130,6 +130,10 @@ pub fn app_window<'a>(
     let shown = shown_at_pass(id);
     let opening = ctx.data(|d| d.get_temp::<u64>(shown)).is_none_or(|last| last + 1 != pass);
     ctx.data_mut(|d| d.insert_temp(shown, pass));
+    // egui's windows are furniture (`Order::Middle`), kept over the cards and the steps bar.
+    if *open {
+        super::depth::keep_on_top(ctx, super::depth::FURNITURE, id);
+    }
     let window = egui::Window::new(title)
         .id(id)
         .title_frame(window_title_frame(ctx))
@@ -152,7 +156,7 @@ pub fn app_window<'a>(
             if let Some(mut state) = egui::AreaState::load(ctx, id) {
                 state.pivot = pivot;
                 state.pivot_pos = Some(pos);
-                ctx.memory_mut(|m| m.areas_mut().set_state(egui::LayerId::new(egui::Order::Middle, id), state));
+                ctx.memory_mut(|m| m.areas_mut().set_state(egui::LayerId::new(super::depth::FURNITURE, id), state));
             }
             window.pivot(pivot).current_pos(pos)
         } else {

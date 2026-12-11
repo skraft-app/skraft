@@ -180,7 +180,7 @@ pub(crate) fn paint_drag_ghost(ctx: &egui::Context) {
         return;
     }
     let (Some(ghost), Some(at)) = (ctx.data(|d| d.get_temp::<RowGhost>(key)), ctx.input(|i| i.pointer.latest_pos())) else { return };
-    egui::Area::new(key).order(egui::Order::Tooltip).interactable(false).fixed_pos(at + egui::vec2(12.0, 10.0)).show(ctx, |ui| {
+    egui::Area::new(key).order(crate::kit::depth::TIPS).interactable(false).fixed_pos(at + egui::vec2(12.0, 10.0)).show(ctx, |ui| {
         ui.multiply_opacity(0.75);
         egui::Frame::popup(ui.style()).inner_margin(egui::Margin::symmetric(8, 3)).show(ui, |ui| {
             ui.set_max_width(240.0);

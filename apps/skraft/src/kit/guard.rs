@@ -1,7 +1,8 @@
 //! The guard of « built once » (docs/ui/interface.md#widgets): outside `kit/`, no button nor
 //! drop-down list is built from egui's own — a screen takes the kit's (`TextButton`,
 //! `IconButton`, `MenuEntry`, `ChoiceList`, `segmented`…), and a variant missing (a size, a lit
-//! state, a look) is added to the kit's widget.
+//! state, a look) is added to the kit's widget. Nor is an egui layer named in place: an
+//! element takes its role's, `kit::depth`.
 
 /// What builds a button from egui's own.
 const RAW: &[&str] = &[
@@ -50,6 +51,21 @@ fn no_button_is_built_outside_the_kit() {
         wrong.is_empty(),
         "Buttons and drop-down lists are the kit's (docs/ui/interface.md#widgets): take its widget, or add \
          the variant missing to it.\n{}",
+        wrong.join("\n")
+    );
+}
+
+#[test]
+fn no_layer_is_named_outside_the_kit() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut all = Vec::new();
+    files(&root, &root, &mut all);
+    let named = |s: &str| s.lines().filter(|l| !l.trim_start().starts_with("//")).filter(|l| l.contains("egui::Order::")).count();
+    let wrong: Vec<String> = all.iter().filter(|(_, s)| named(s) > 0).map(|(f, s)| format!("{f}: {} line(s)", named(s))).collect();
+    assert!(
+        wrong.is_empty(),
+        "An element's layer is its role's, `kit::depth` (docs/ui/interface.md#depths): FURNITURE, TRANSIENT…, \
+         never an `egui::Order` named in place.\n{}",
         wrong.join("\n")
     );
 }

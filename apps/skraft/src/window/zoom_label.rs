@@ -37,7 +37,7 @@ impl ZoomLabel {
         }
         let alpha = if age <= HOLD { 1.0 } else { (1.0 - (age - HOLD) / FADE) as f32 };
         egui::Area::new(egui::Id::unique("zoom_label"))
-            .order(egui::Order::Tooltip)
+            .order(crate::kit::depth::TIPS)
             .interactable(false)
             .pivot(egui::Align2::CENTER_CENTER)
             .fixed_pos(ctx.content_rect().center())
