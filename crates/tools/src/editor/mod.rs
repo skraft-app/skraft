@@ -192,6 +192,8 @@ pub struct Editor {
     /// The stretch the scene's preview mesh was made for, and the revisions handed out.
     stretch_meshed: Option<tools::StretchPreview>,
     preview_revision: u64,
+    /// The body the scene's ghost mesh was made for (docs/model/bodies.md#the-interface-of-bodies).
+    body_meshed: Option<tools::BodyGhost>,
     /// A stretch, move or rotation applied, drawn as previewed until the kernel's job gives
     /// the part its new shape (else it would show as it was for a frame or more): the
     /// stretch, or the selection's ghost (copies left behind: as a copy).
@@ -402,6 +404,7 @@ impl Editor {
             parts_hover: Vec::new(),
             stretch_meshed: None,
             preview_revision: 0,
+            body_meshed: None,
             held: None,
             held_generator: None,
             stretch_swaps: HashMap::new(),
@@ -1160,6 +1163,7 @@ impl Editor {
         self.update_preview_mesh();
         self.update_blend_preview();
         self.update_slab_preview();
+        self.update_body_ghost();
     }
 
     /// Reads `text` for the active tool's length option `key` (typed in its field of the bar,
@@ -1690,6 +1694,7 @@ impl Editor {
         self.update_preview_mesh();
         self.update_blend_preview();
         self.update_slab_preview();
+        self.update_body_ghost();
     }
 
     /// A drag as clicks, for a tool that asks for it (docs/tools/interaction.md, OpenCutList's SmartDraw): the press
@@ -1831,6 +1836,23 @@ impl Editor {
         self.stretched_sources = sources;
         self.body_swaps = body_swaps;
         self.stretch_meshed = wanted;
+    }
+
+    /// Meshes the body a drawing tool makes in an open part, when it changed: its ghost, drawn in
+    /// its sign's hue (docs/model/bodies.md#the-interface-of-bodies).
+    pub(super) fn update_body_ghost(&mut self) {
+        let wanted = self.preview().body;
+        if wanted == self.body_meshed {
+            return;
+        }
+        let key = crate::scene::BODY_GHOST_KEY;
+        let mesh = wanted.as_ref().and_then(tools::BodyGhost::mesh).map(|m| {
+            self.preview_revision += 1;
+            let part = crate::scene::PartMesh { solid: key, mesh: Arc::new(m), snaps: Arc::default(), bounds: None };
+            crate::scene::DefinitionMesh { definition: key, revision: self.preview_revision, parts: vec![part], faces: Default::default() }
+        });
+        self.scene.set_body_ghost(mesh);
+        self.body_meshed = wanted;
     }
 
     /// Asks the kernel for the round or chamfer the tool previews, when it changed: the job

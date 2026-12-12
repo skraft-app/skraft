@@ -68,8 +68,14 @@ en transparence et ses propres axes remplacent ceux du modèle.
 
 Dans une pièce ouverte, ce qu'on dessine ne crée pas une nouvelle pièce : la forme devient un
 **solide de la pièce**. Choisir « Cuboïde », cliquer le coin avant du montant au sol, puis le
-point à 18 de large et 80 de haut sur sa face avant, et taper `-60` : une hauteur négative
-enfonce la forme dans la pièce, sur 60.
+point à 18 de large et 80 de haut sur sa face avant. La hauteur suit alors le curseur :
+l'enfoncer dans le montant, puis taper `60`. Une hauteur tapée garde le sens du curseur ;
+`-60` irait de l'autre côté.
+
+Pendant le tracé, la forme apparaît déjà dans la couleur de ce qu'elle fera, dès sa base : en
+rouge, la couleur des usinages, puisqu'elle enlèvera de la matière.
+
+![Le cuboïde enfoncé dans le montant, en rouge : il enlèvera de la matière](../images/fr/shelf-08-pushing.png)
 
 ![Le montant ouvert : le cuboïde dessiné est un usinage](../images/fr/shelf-08-machining.png)
 
@@ -82,7 +88,8 @@ solides de trois sortes :
 
 Dans une pièce ouverte, le choix « Solide », dans les options de l'outil, dit ce que fera la
 forme dessinée : « Enlever » (le choix par défaut à chaque ouverture), « Ajouter » ou
-« Intersecter ».
+« Intersecter ». La forme en cours de tracé en prend la couleur : rouge pour « Enlever », celle
+de la pièce pour « Ajouter », le bleu-vert des intersections pour « Intersecter ».
 
 ![« Solide » dans les options du « Cuboïde » : « Enlever » est choisi](../images/fr/shelf-06-solid.png)
 

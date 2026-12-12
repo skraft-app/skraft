@@ -5719,6 +5719,46 @@ fn positive_bodies_are_drawn_picked_erased_and_their_profile_edited_in_the_open_
 }
 
 #[test]
+fn a_body_drawn_shows_as_the_ghost_of_its_sign() {
+    use skraft_model::Sign;
+    let key = crate::scene::BODY_GHOST_KEY;
+    // The ghost drawn: its look, and its mesh's triangles.
+    let ghost = |e: &Editor| {
+        let v = e.view();
+        let look = v.batches.iter().find(|(k, _)| *k == key).map(|(_, p)| (p[0].look, p[0].ghost));
+        let triangles = e.scene().definition_mesh(key).map_or(0, |m| m.parts[0].mesh.tri_face.len());
+        look.map(|l| (l, triangles))
+    };
+    let mut e = top_editor(Document::new());
+    let board = draw_box(&mut e, DVec3::ZERO, DVec3::new(400.0, 200.0, 0.0), "18");
+    // A new part: no ghost (docs/model/bodies.md#the-interface-of-bodies).
+    e.set_tool(ToolKind::Cuboid);
+    click(&mut e, DVec3::new(500.0, 0.0, 0.0));
+    hover(&mut e, DVec3::new(600.0, 100.0, 0.0));
+    assert_eq!(ghost(&e), None);
+    e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
+
+    e.enter(board);
+    e.set_tool(ToolKind::Cuboid);
+    // The base: flat, a machining's ghost.
+    click(&mut e, DVec3::new(300.0, 50.0, 18.0));
+    hover(&mut e, DVec3::new(380.0, 150.0, 18.0));
+    assert_eq!(ghost(&e), Some(((Look::Tool, true), 2)));
+    // Made: the ghost goes.
+    click(&mut e, DVec3::new(380.0, 150.0, 18.0));
+    e.input(ToolInput::Vcb("-10".into()));
+    assert_eq!(ghost(&e), None);
+    // « Ajouter »: a blank's ghost.
+    e.set_body_sign(Sign::Positive);
+    click(&mut e, DVec3::new(20.0, 20.0, 18.0));
+    click(&mut e, DVec3::new(100.0, 100.0, 18.0));
+    hover(&mut e, DVec3::new(100.0, 100.0, 50.0));
+    let g = ghost(&e).expect("pulled");
+    assert_eq!(g.0, (Look::Blank, true));
+    assert_eq!(g.1, 12, "a box: two triangles a face");
+}
+
+#[test]
 fn stretch_tool_stretches_the_bodies_selected_alone() {
     use glam::DAffine3;
     use skraft_model::{Scope, Sign};

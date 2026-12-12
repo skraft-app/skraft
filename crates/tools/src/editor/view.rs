@@ -685,6 +685,32 @@ impl Editor {
                 }
             }
         }
+        // The body a drawing tool makes in the open part: a ghost in its sign's hue, as it will
+        // show (docs/model/bodies.md#the-interface-of-bodies) — once meshed for it.
+        if let (Some(g), Some(o)) = (&preview.body, &open)
+            && self.body_meshed.as_ref() == Some(g)
+            && self.scene.definition_mesh(crate::scene::BODY_GHOST_KEY).is_some()
+        {
+            let look = match self.body_sign {
+                skraft_model::Sign::Positive => Look::Blank,
+                skraft_model::Sign::Negative => Look::Tool,
+                skraft_model::Sign::Intersect => Look::Intersect,
+            };
+            // A blank in the part's material, as its other blanks.
+            let material = match look {
+                Look::Blank => self
+                    .scene
+                    .placements()
+                    .filter(|(def, _)| self.scene.recipe().is_some_and(|r| r.part == *def))
+                    .flat_map(|(_, places)| places)
+                    .find(|p| p.entity_path() == o.part_path())
+                    .map(|p| p.material)
+                    .unwrap_or_default(),
+                _ => Seen::NONE,
+            };
+            let p = ViewPlacement { transform: g.placement, faded: false, material, look, ghost: true, faint_edges: false };
+            v.batches.push((crate::scene::BODY_GHOST_KEY, vec![p]));
+        }
         // While an open part's machinings show, the selection and hover are its machinings.
         let tool_at = |id: Id| {
             let r = recipe?;

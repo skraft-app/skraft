@@ -2,6 +2,7 @@
 //! input; it previews without touching the document and, when done, emits an `Operation`.
 
 mod blend;
+mod body_ghost;
 mod boolean;
 mod box_grips;
 pub mod capture;
@@ -36,6 +37,7 @@ mod taper;
 mod trim;
 
 pub use blend::{BlendPreview, BlendTool, SIZE_OPTION, option_default as blend_option_default};
+pub use body_ghost::BodyGhost;
 pub use boolean::BooleanTool;
 pub use capture::{CaptureFrame, CaptureRequest, CaptureTool};
 pub use copy_grid::CopyGridTool;
@@ -324,6 +326,9 @@ pub struct Preview {
     /// The panels « Panneauter » previews along an arc: the editor has the kernel make them
     /// (docs/decisions/0079-paneling-exact-curved-edges.md), the tool draws them when known.
     pub panels: Option<PanelsPreview>,
+    /// The body a drawing tool makes in an open part, drawn as the ghost it will show, in its
+    /// sign's hue (docs/model/bodies.md#the-interface-of-bodies): set through [`Cx::body_ghost`].
+    pub body: Option<BodyGhost>,
     /// Occurrences drawn though hidden, and occurrences not drawn, by path: a generator edited
     /// shows its source, not the parts it made (docs/decisions/0078-generators-parts-made-from-a-source.md).
     pub shows: Vec<EntityPath>,
@@ -925,6 +930,14 @@ impl Cx<'_> {
     /// The frame tools draw and infer in, to world: the open part's axes, else the context's.
     pub fn axes(&self) -> DAffine3 {
         self.context_transform * self.axes_in_context
+    }
+
+    /// The ghost of the body a drawing tool makes, its outline `outline` in the plane placed in
+    /// the axes by `plane`, pulled along that plane's Z over `span` (none: flat): only in an open
+    /// part, where what is drawn is a body (docs/model/bodies.md#the-interface-of-bodies) — not
+    /// for a new part.
+    pub fn body_ghost(&self, plane: DAffine3, outline: impl FnOnce() -> Vec<DVec2>, span: Option<(f64, f64)>) -> Option<BodyGhost> {
+        self.open_part.is_some().then(|| BodyGhost { placement: self.axes() * plane, outline: outline(), span })
     }
 
     /// The ray in the axes' coordinates.

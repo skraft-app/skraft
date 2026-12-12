@@ -168,6 +168,10 @@ pub fn preview_key(i: usize) -> Id {
     Id(PREVIEW_KEY.0 + i as u64)
 }
 
+/// The key of the mesh of the body a drawing tool makes in an open part, its ghost
+/// (docs/model/bodies.md#the-interface-of-bodies): among the preview keys, past them.
+pub const BODY_GHOST_KEY: Id = Id(PREVIEW_KEY.0 | (1 << 59));
+
 /// What a piece of geometry of the scene is, for inferences: an occurrence's shape, or — an
 /// open part's recipe shown — its blank or the tool of one of its machinings.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -258,6 +262,8 @@ pub struct DisplayScene {
     definitions: BTreeMap<Id, DefinitionMesh>,
     /// The meshes a tool previews, under [`preview_key`]s.
     preview: Vec<DefinitionMesh>,
+    /// The body a drawing tool makes, under [`BODY_GHOST_KEY`].
+    body_ghost: Option<DefinitionMesh>,
     placements: BTreeMap<Id, Vec<Placement>>,
     /// Solids of the document without a mesh, not handed out yet.
     missing: Vec<Arc<Solid>>,
@@ -820,10 +826,13 @@ impl DisplayScene {
 
     /// Parts, as the renderer uploads them (with the meshes a tool previews).
     pub fn definition_meshes(&self) -> impl Iterator<Item = &DefinitionMesh> {
-        self.definitions.values().chain(&self.preview)
+        self.definitions.values().chain(&self.preview).chain(&self.body_ghost)
     }
 
     pub fn definition_mesh(&self, def: Id) -> Option<&DefinitionMesh> {
+        if def == BODY_GHOST_KEY {
+            return self.body_ghost.as_ref();
+        }
         if def.0 >= PREVIEW_KEY.0 && def.0 < TOOL_KEY {
             return self.preview.iter().find(|m| m.definition == def);
         }
@@ -833,6 +842,11 @@ impl DisplayScene {
     /// The meshes a tool previews in parts' stead, under [`preview_key`]s (none: dropped).
     pub fn set_preview(&mut self, meshes: Vec<DefinitionMesh>) {
         self.preview = meshes;
+    }
+
+    /// The mesh of the body a drawing tool makes, under [`BODY_GHOST_KEY`] (none: dropped).
+    pub fn set_body_ghost(&mut self, mesh: Option<DefinitionMesh>) {
+        self.body_ghost = mesh;
     }
 
     /// Every occurrence of every part.

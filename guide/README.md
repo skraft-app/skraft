@@ -78,6 +78,7 @@ Traps met so far:
 - In an open part, `view.camera` is in the part's axes and its up is the part's blue axis:
   set the camera before opening it.
 - A typed height with no gesture goes along the face's normal: `-60` pushes into the part.
+  After a hover, it keeps the cursor's way: hovered into the part, `60` goes on in.
 - Wait for the kernel (`app.wait` `idle`) before Esc: Esc gives up a part still computed.
 - In the app, the kernel computes in the background: wait for it between two parts made (one
   `tool.input` each, then `app.wait`), or the second is lost. Headless, it computes at once.

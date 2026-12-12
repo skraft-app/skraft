@@ -1218,6 +1218,7 @@ impl Tool for PrismTool {
         // The module « Dessiner dans » draws in, at every step (docs/tools/draw-options.md).
         self.first.container_preview(cx, d);
         let mut inference = self.snap.clone();
+        let mut body = None;
         // A placed corner's grip.
         let corner = |d: &mut Drawer<'_>, p: DVec3, radius: f32| {
             d.grip(p, radius, Some(INK), None, PointShape::Round);
@@ -1265,6 +1266,20 @@ impl Tool for PrismTool {
                 // With an offset or a fillet, the outline drawn is dashed and the one made solid.
                 let dash = changed(cx, &c.outline(&f));
                 let k = c.along.len();
+                // The outline as it would close with the cursor (as placed, a grip held): its
+                // body's ghost, flat — turned, its half profile (no offset).
+                let mut closed = c.clone();
+                if let Some(cur) = self.cursor.filter(|cur| self.held.is_none() && cur.on_corner.is_none()) {
+                    closed.add(cur.p, c.n, None, self.reversed);
+                }
+                let g = if closed.plane_set() { closed.frame() } else { f };
+                let drawn = closed.outline(&g);
+                if drawn.len() >= 3 {
+                    let outline = if self.turning { Ok(resolved(&drawn, cx.length(FILLET))) } else { made(cx, &drawn) };
+                    if let Ok(o) = outline {
+                        body = super::body_ghost(cx, &g, &profile::rounded(&o), None);
+                    }
+                }
                 for i in 0..k - 1 {
                     side(d, side_points(&f, c.along[i], c.mids[i], c.along[i + 1]), color, dash);
                 }
@@ -1387,6 +1402,9 @@ impl Tool for PrismTool {
                 if dash && let Ok(o) = made(cx, profile) {
                     prism(d, &profile::rounded(&o), false);
                 }
+                if let Ok(o) = made(cx, profile) {
+                    body = super::body_ghost(cx, f, &profile::rounded(&o), (h.abs() >= MIN).then_some((z0, z1)));
+                }
                 let e = local2(f, *end);
                 d.length(f.at(e.extend(z0)), f.at(e.extend(z1)), BLUE, Some(0));
             }
@@ -1416,7 +1434,7 @@ impl Tool for PrismTool {
             }
             self.preview_axis(cx, d, &drawn);
         }
-        Preview { drawing, inference, ..Default::default() }
+        Preview { drawing, inference, body, ..Default::default() }
     }
 
     fn status(&self) -> String {

@@ -41,7 +41,8 @@ and [Compositions](bodies.md#compositions).
   (`Cx::axes`, `Cx::axes_in_context` = the occurrence's T). **Drawing in an open part adds a
   body** to it (`Operation::AddBody { sign }`, a machining unless the bar's « Solide » choice says
   « Ajouter », [Bodies](bodies.md#the-interface-of-bodies)): the shape drawn, in the part's
-  axes, cut (or joined) at once; the part stays open.
+  axes, cut (or joined) at once; the part stays open. While drawn, it shows as the ghost of
+  the body it becomes ([The interface of bodies](bodies.md#the-interface-of-bodies)).
 
 ## What is shown: its bodies
 
