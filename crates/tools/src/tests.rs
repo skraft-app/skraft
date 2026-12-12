@@ -10856,6 +10856,44 @@ fn an_undo_in_the_paneling_open_gives_up_its_changes_first() {
 }
 
 #[test]
+fn an_option_changed_from_the_bar_is_pending_at_once() {
+    let mut e = open_paneling();
+    e.pick_node_menu(true);
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(300.0, 200.0, 295.0)) });
+    // The cursor on the bar, off the view: no hover follows the option.
+    e.leave();
+    e.set_tool_option("thickness", tools::OptionValue::Length(30.0));
+    assert!(e.open_generator().is_some_and(|o| matches!(&o.kind, skraft_model::GeneratorKind::Paneling(p) if p.thickness == 30.0)));
+}
+
+#[test]
+fn a_slicing_open_shares_its_slabs_as_soon_as_asked() {
+    let mut e = top_editor(Document::new());
+    draw_box(&mut e, DVec3::ZERO, DVec3::new(1000.0, 200.0, 0.0), "20");
+    e.set_tool_option("reuse", tools::OptionValue::Toggle(false));
+    e.set_tool(ToolKind::Slice);
+    e.set_tool_option("reuse", tools::OptionValue::Toggle(false));
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(900.0, 100.0, 20.0)) });
+    e.input(ToolInput::Key { key: Key::Right, mods: Modifiers::default() });
+    e.input(ToolInput::Vcb("/2".into()));
+    e.input(ToolInput::Key { key: Key::Enter, mods: Modifiers::default() });
+    e.set_tool(ToolKind::Select);
+    let at = px(&e, DVec3::new(800.0, 100.0, 20.0));
+    for _ in 0..3 {
+        if e.node_menu().is_some() {
+            break;
+        }
+        e.input(ToolInput::Hover { px: at });
+        e.input(ToolInput::DoubleClick { px: at, mods: Modifiers::default() });
+    }
+    e.pick_node_menu(true);
+    assert!(e.open_generator().is_some_and(|o| matches!(&o.kind, skraft_model::GeneratorKind::Slice(s) if !s.reuse)));
+    e.leave();
+    e.set_tool_option("reuse", tools::OptionValue::Toggle(true));
+    assert!(e.open_generator().is_some_and(|o| matches!(&o.kind, skraft_model::GeneratorKind::Slice(s) if s.reuse)));
+}
+
+#[test]
 fn the_source_opened_from_a_panel_stands_where_it_is() {
     let mut e = open_paneling();
     // « Éditer la source »: its bodies where the box is in the world, not in the panel's axes.

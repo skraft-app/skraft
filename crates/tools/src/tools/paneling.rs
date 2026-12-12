@@ -249,8 +249,6 @@ pub struct PanelingTool {
     made: Vec<Panel>,
     /// Started in a generator open: its kind read on each input.
     editing: bool,
-    /// An option changed in the generator open: pending at the next input.
-    pend: bool,
 }
 
 impl Default for PanelingTool {
@@ -271,7 +269,6 @@ impl Default for PanelingTool {
             drag: None,
             made: Vec::new(),
             editing: false,
-            pend: false,
         }
     }
 }
@@ -619,15 +616,7 @@ impl Tool for PanelingTool {
     }
 
     fn input(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
-        // An option changed in the generator open (the bar's, which comes with no input of its
-        // own): pending first, as any change there.
-        let mut out = Vec::new();
-        if std::mem::take(&mut self.pend) && cx.generator_edit.is_some() {
-            self.refresh(cx);
-            out = self.changed(cx);
-        }
-        out.extend(self.input_now(input, cx));
-        out
+        self.input_now(input, cx)
     }
 
     fn preview(&self, cx: &Cx<'_>) -> Preview {
@@ -767,8 +756,16 @@ impl Tool for PanelingTool {
             (MIRRORED, OptionValue::Toggle(b)) => self.mirrored = *b,
             _ => return,
         }
-        self.pend = self.editing;
         self.compute();
+    }
+
+    /// An option changed in the generator open: its change pending at once.
+    fn option_changed(&mut self, _key: &str, _value: &OptionValue, cx: &Cx<'_>) -> Vec<Command> {
+        if cx.generator_edit.is_none() {
+            return Vec::new();
+        }
+        self.refresh(cx);
+        self.changed(cx)
     }
 
     fn started(&mut self, cx: &Cx<'_>) {

@@ -1716,6 +1716,13 @@ pub trait Tool {
     /// An option of the gesture changed (a saved one is stored by the editor, read in
     /// [`Cx::options`]).
     fn set_option(&mut self, _key: &str, _value: &OptionValue) {}
+    /// The option `key` changed to `value` by the user (the bar, a key, the measurements box),
+    /// after [`Tool::set_option`]: what follows from it at once, in the context it changed in —
+    /// a generator open's change pending (docs/model/generators.md#in-the-editor). Not when the
+    /// saved options are read as the tool starts.
+    fn option_changed(&mut self, _key: &str, _value: &OptionValue, _cx: &Cx<'_>) -> Vec<Command> {
+        Vec::new()
+    }
     /// Made the active tool, its saved options read: what it takes from where it starts.
     fn started(&mut self, _cx: &Cx<'_>) {}
     /// Does ↓ lock the normal of the face under the cursor now, rather than free the axis

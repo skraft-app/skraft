@@ -71,8 +71,6 @@ pub struct SliceTool {
     /// The planes spread (none: one plane at the cursor) and the spacings typed.
     number: u32,
     spacings: Vec<Option<f64>>,
-    /// « Réutiliser les pièces » switched in the generator open: pending at the next input.
-    pend: Option<bool>,
 }
 
 impl SliceTool {
@@ -299,15 +297,6 @@ impl Tool for SliceTool {
     }
 
     fn input(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
-        // The option switched in the generator open (the bar's, which comes with no input of
-        // its own): pending first, as any change there.
-        if let Some(reuse) = self.pend.take()
-            && let Some((_, s)) = opened(cx)
-        {
-            let mut out = vec![Command::PendGenerator(GeneratorKind::Slice(Slice { reuse, ..s }))];
-            out.extend(self.input(input, cx));
-            return out;
-        }
         self.plane.picker.shift_released(cx);
         if self.plane.picking(cx) {
             let picker = self.plane.picker.clone();
@@ -452,7 +441,7 @@ impl Tool for SliceTool {
             key: REUSE,
             label: t!("tool.paneling.option.reuse"),
             tip: t!("tool.slice.option.reuse_tip"),
-            value: OptionValue::Toggle(self.pend.unwrap_or_else(|| self.reuse(cx))),
+            value: OptionValue::Toggle(self.reuse(cx)),
             choices: Vec::new(),
             saved: cx.generator_edit.is_none(),
             icon: Some("reuse_parts"),
@@ -462,16 +451,20 @@ impl Tool for SliceTool {
     }
 
     fn set_option(&mut self, key: &str, value: &OptionValue) {
-        if let (REUSE, OptionValue::Toggle(b)) = (key, value) {
-            if self.plane.editing {
-                self.pend = Some(*b);
-            }
-            return;
-        }
         // Another way to the reference: taken again.
         if let (super::cut_plane::REFERENCE, OptionValue::Choice(v)) = (key, value) {
             self.plane.by_points = v == "points";
             self.plane.reference_changed();
+        }
+    }
+
+    /// « Réutiliser les pièces » switched in the generator open: its change pending at once.
+    fn option_changed(&mut self, key: &str, value: &OptionValue, cx: &Cx<'_>) -> Vec<Command> {
+        match (key, value, opened(cx)) {
+            (REUSE, OptionValue::Toggle(reuse), Some((_, s))) => {
+                vec![Command::PendGenerator(GeneratorKind::Slice(Slice { reuse: *reuse, ..s }))]
+            }
+            _ => Vec::new(),
         }
     }
 
