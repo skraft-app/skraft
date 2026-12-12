@@ -399,6 +399,13 @@ fn a_stretch_reaching_panels_reaches_their_source_once() {
     assert_eq!(r.made.len(), 5);
     assert!(r.to_world.abs_diff_eq(DAffine3::IDENTITY, 1e-9), "{:?}", r.to_world);
     assert!(r.stretch.axis().abs_diff_eq(DVec3::X, 1e-9) && (r.stretch.move_at(500.0) - 100.0).abs() < 1e-9);
+    // Its bottom lowered 100: the module's origin, at the bottom, goes down with it, the
+    // source's top stretched up 100 relative to it, drawn 100 lower — its top kept, its bottom
+    // at -100.
+    let reached = d.sources_stretched(&[], &[o], &DAffine3::IDENTITY, DVec3::Z, &[150.0], &[-100.0, 0.0]).unwrap();
+    let r = &reached[0];
+    let at = |z: f64| r.to_world.transform_point3(DVec3::new(0.0, 0.0, z) + DVec3::Z * r.stretch.move_at(z)).z;
+    assert!((at(0.0) + 100.0).abs() < 1e-9 && (at(300.0) - 300.0).abs() < 1e-9, "{} {}", at(0.0), at(300.0));
 }
 
 /// A panel of a paneling panelled again (chained): its source the panel, still made by the first
@@ -408,40 +415,7 @@ fn a_stretch_reaching_panels_reaches_their_source_once() {
 #[test]
 fn a_panel_panelled_again_makes_panels_that_follow() {
     let mut h = History::new(Document::new());
-    let o = carcass(&mut h);
-    let part = h.document().resolve(&EntityPath::root(o)).unwrap().component;
-    let all = faces(&h, part);
-    let first = Paneling {
-        faces: vec![face(&all, DVec3::NEG_X), face(&all, DVec3::Z)],
-        thickness: THICKNESS,
-        outward: false,
-        joint: Joint::Flat,
-        joints: Vec::new(),
-        reuse: true,
-        mirrored: true,
-    };
-    panel(&mut h, o, first.clone()).unwrap();
-    let d = h.document();
-    let module = d.resolve(&EntityPath::root(o)).unwrap().component;
-    let side = d.module(module).unwrap().occurrences()[0].clone();
-    // Two opposite edges of the side panel (its normals ±Y in its own axes).
-    let side_faces = faces(&h, side.component);
-    let again = Paneling {
-        faces: vec![face(&side_faces, DVec3::Y), face(&side_faces, DVec3::NEG_Y)],
-        thickness: 10.0,
-        outward: false,
-        joint: Joint::Flat,
-        joints: Vec::new(),
-        reuse: false,
-        mirrored: true,
-    };
-    h.apply(Operation::Generate {
-        kept: Vec::new(),
-        removed: Vec::new(),
-        targets: vec![(EntityPath::new(vec![o], side.id), GeneratorKind::Paneling(again.clone()))],
-        scope: Scope::This,
-    })
-    .unwrap();
+    let (o, first, again) = panelled_again(&mut h);
     let second = |h: &History| {
         h.document().generators().iter().find(|g| matches!(&*g.source.bodies, [b] if g.source.def_of(b).is_generated())).unwrap().clone()
     };
@@ -512,6 +486,112 @@ fn a_panel_panelled_again_makes_panels_that_follow() {
     let low = boxes.iter().map(|b| b.0.z).fold(f64::MAX, f64::min);
     let high = boxes.iter().map(|b| b.1.z).fold(f64::MIN, f64::max);
     assert!(low.abs() < 1e-6 && (high - 400.0).abs() < 1e-6, "the side's panels off it: {boxes:?}");
+}
+
+/// A carcass panelled on its left side and its top, its side panel panelled again on two
+/// opposite edges: its occurrence, the two panelings.
+fn panelled_again(h: &mut History) -> (Id, Paneling, Paneling) {
+    let o = carcass(h);
+    let part = h.document().resolve(&EntityPath::root(o)).unwrap().component;
+    let all = faces(h, part);
+    let first = Paneling {
+        faces: vec![face(&all, DVec3::NEG_X), face(&all, DVec3::Z)],
+        thickness: THICKNESS,
+        outward: false,
+        joint: Joint::Flat,
+        joints: Vec::new(),
+        reuse: true,
+        mirrored: true,
+    };
+    panel(h, o, first.clone()).unwrap();
+    let d = h.document();
+    let module = d.resolve(&EntityPath::root(o)).unwrap().component;
+    let side = d.module(module).unwrap().occurrences()[0].clone();
+    // Two opposite edges of the side panel (its normals ±Y in its own axes).
+    let side_faces = faces(h, side.component);
+    let again = Paneling {
+        faces: vec![face(&side_faces, DVec3::Y), face(&side_faces, DVec3::NEG_Y)],
+        thickness: 10.0,
+        outward: false,
+        joint: Joint::Flat,
+        joints: Vec::new(),
+        reuse: false,
+        mirrored: true,
+    };
+    h.apply(Operation::Generate {
+        kept: Vec::new(),
+        removed: Vec::new(),
+        targets: vec![(EntityPath::new(vec![o], side.id), GeneratorKind::Paneling(again.clone()))],
+        scope: Scope::This,
+    })
+    .unwrap();
+    (o, first, again)
+}
+
+/// The boxes, in the world, of the parts the module standing for the side panel of
+/// [`panelled_again`] places.
+fn side_panels(h: &History, o: Id) -> Vec<(DVec3, DVec3)> {
+    let d = h.document();
+    let m = d.resolve(&EntityPath::root(o)).unwrap().component;
+    let holder = d.module(m).unwrap().occurrences().iter().find(|x| d.module(x.component).is_ok()).unwrap().clone();
+    d.module(holder.component)
+        .unwrap()
+        .occurrences()
+        .iter()
+        .map(|x| {
+            let path = EntityPath::new(vec![o, holder.id], x.id);
+            let at = d.transform_of(&path.occurrences).unwrap() * x.transform;
+            placed_box(d.part(x.component).unwrap().shape(), &at)
+        })
+        .collect()
+}
+
+/// A carcass whose side panel is panelled again, stretched from below: the module standing for
+/// the side panel is not moved by the stretch, only with the side panel when its generator makes
+/// it again — the panels lining its edges from -100 to 300, not twice lower (reported
+/// 2026-12-12).
+#[test]
+fn a_panel_panelled_again_follows_a_stretch_once() {
+    let mut h = History::new(Document::new());
+    let (o, _, _) = panelled_again(&mut h);
+    h.apply(Operation::Stretch {
+        context: Vec::new(),
+        occurrences: vec![o],
+        frame: DAffine3::IDENTITY,
+        axis: DVec3::NEG_Z,
+        cuts: vec![-150.0],
+        moves: vec![0.0, 100.0],
+        scope: Scope::All,
+        cutters: None,
+    })
+    .unwrap();
+    let boxes = side_panels(&h, o);
+    let low = boxes.iter().map(|b| b.0.z).fold(f64::MAX, f64::min);
+    let high = boxes.iter().map(|b| b.1.z).fold(f64::MIN, f64::max);
+    assert!((low + 100.0).abs() < 1e-6 && (high - 300.0).abs() < 1e-6, "the side's panels off it: {boxes:?}");
+}
+
+/// A panelled carcass lying above a stretch's cut is only moved: its panels with it, once —
+/// their source unchanged, the module holding them carrying them.
+#[test]
+fn a_paneling_moved_whole_by_a_stretch_moves_once() {
+    let mut h = History::new(Document::new());
+    let (o, _, _) = panelled_again(&mut h);
+    h.apply(Operation::Stretch {
+        context: Vec::new(),
+        occurrences: vec![o],
+        frame: DAffine3::IDENTITY,
+        axis: DVec3::Z,
+        cuts: vec![-50.0],
+        moves: vec![0.0, 100.0],
+        scope: Scope::All,
+        cutters: None,
+    })
+    .unwrap();
+    let boxes = side_panels(&h, o);
+    let low = boxes.iter().map(|b| b.0.z).fold(f64::MAX, f64::min);
+    let high = boxes.iter().map(|b| b.1.z).fold(f64::MIN, f64::max);
+    assert!((low - 100.0).abs() < 1e-6 && (high - 400.0).abs() < 1e-6, "the side's panels off it: {boxes:?}");
 }
 
 /// The carcass's two sides, equal, one part placed mirrored: its occurrence, the module's, the
