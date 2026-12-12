@@ -10407,6 +10407,39 @@ fn paneling_again_on_another_part_computes_its_panels() {
     assert!(d.part(out.part).unwrap().shape().volume().unwrap() > 1.0);
 }
 
+/// « Panneauter » takes parts alone (a module has no faces to line): a module selected is not
+/// taken, its bar shows no selection's scope, a click takes the part under it at any depth; in a
+/// part open, a click is refused, its bodies not what it lines.
+#[test]
+fn paneling_takes_parts_alone() {
+    let mut e = top_editor(Document::new());
+    let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(600.0, 400.0, 0.0), "300");
+    let b = draw_box(&mut e, DVec3::new(-900.0, -900.0, 0.0), DVec3::new(-300.0, -500.0, 0.0), "300");
+    let root = e.document().root();
+    let m = e.apply(Operation::Group { context: root, entities: vec![a, b], name: None }).unwrap().unwrap().created[0];
+    let mut e = iso_editor(e.document().clone());
+    e.select(vec![m]);
+    e.set_tool(ToolKind::Paneling);
+    assert_eq!(e.tool_steps().map(|s| s.index), Some(0), "the module not taken");
+    assert!(e.tool_options().iter().all(|o| o.key != crate::tools::PICK_SCOPE), "no scope to choose");
+    // A click on the first box, in the module: that part taken, its faces step.
+    click(&mut e, DVec3::new(300.0, 200.0, 300.0));
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(300.0, 200.0, 300.0)) });
+    assert_eq!(e.tool_steps().map(|s| s.index), Some(1), "{}", e.status());
+    // In a part open: refused, told.
+    let mut e = iso_editor(e.document().clone());
+    e.set_tool(ToolKind::Select);
+    e.enter(m);
+    let inside = e.document().module(e.document().resolve(&EntityPath::root(m)).unwrap().component).unwrap().occurrences()[0].id;
+    e.enter(inside);
+    assert!(e.open_part().is_some());
+    e.set_tool(ToolKind::Paneling);
+    e.take_notices();
+    click(&mut e, DVec3::new(300.0, 200.0, 300.0));
+    let said: Vec<String> = e.take_notices().into_iter().map(|n| n.title).collect();
+    assert_eq!(said, [skraft_i18n::t!("tool.paneling.say.in_part")]);
+}
+
 #[test]
 fn a_dot_clicked_again_lets_its_face_go() {
     let (mut e, centre) = carcass_editor();

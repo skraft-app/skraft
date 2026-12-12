@@ -1754,6 +1754,11 @@ pub trait Tool {
     fn picks_parts(&self) -> bool {
         false
     }
+    /// Does the tool take parts alone, never a module, at any depth whatever the selection's
+    /// scope (« Panneauter »: a module has no faces to line)? Its bar then shows no scope.
+    fn parts_only(&self) -> bool {
+        false
+    }
     /// Does the tool pick what it acts on first (docs/tools/selection.md)? Esc at its
     /// first step then lets the selection go, the tool picking again.
     fn picks_first(&self) -> bool {

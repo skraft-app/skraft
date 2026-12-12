@@ -21,7 +21,7 @@
         { "option": { "key": "mirrored", "value": { "toggle": true } } },
         { "option": { "key": "scope", "value": { "choice": "this" } } }] } },
     { "shot": "paneling-02-options", "around": "tool_card",
-      "number": ["option:pick_scope:context", "option:pick_scope:parts", "option:thickness", "option:paneling_direction:inward", "option:paneling_direction:outward",
+      "number": ["option:thickness", "option:paneling_direction:inward", "option:paneling_direction:outward",
                  "option:paneling_joint:flat", "option:paneling_joint:miter", "option:scope:this", "option:scope:all",
                  "option:reuse", "option:mirrored"] },
     { "note": "The volume taken: a dot on each face, the top's under the cursor.",

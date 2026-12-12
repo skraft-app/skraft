@@ -1075,7 +1075,7 @@ impl Editor {
     /// (docs/tools/selection.md), for a tool that takes parts at any depth, no part open.
     pub fn tool_options(&self) -> Vec<ToolOption> {
         let mut options = self.tool.options(&self.cx());
-        if self.tool.picks_parts() && self.open_part.is_none() {
+        if self.tool.picks_parts() && !self.tool.parts_only() && self.open_part.is_none() {
             let parts = self.pick_parts();
             let choice = |value: &'static str, label: String, tip: String, icon: &'static str| tools::OptionChoice {
                 value,
@@ -1116,7 +1116,7 @@ impl Editor {
     /// Does a click of `tool` take parts at any depth now (it may be taken out of the editor for
     /// a call, Select standing in its stead)?
     fn picks_parts_with(&self, tool: &dyn Tool) -> bool {
-        self.pick_parts() && self.open_part.is_none() && tool.picks_parts()
+        (self.pick_parts() || tool.parts_only()) && self.open_part.is_none() && tool.picks_parts()
     }
 
     /// Sets an option of the active tool (a click in the bar): a setting is kept for the tool,

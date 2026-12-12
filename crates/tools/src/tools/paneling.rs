@@ -226,7 +226,7 @@ fn to_segment(p: DVec2, a: DVec2, b: DVec2) -> f64 {
     p.distance(a + d * t)
 }
 
-#[derive(Clone, Default)]
+#[derive(Clone)]
 pub struct PanelingTool {
     picker: Picker,
     source: Option<Source>,
@@ -251,6 +251,36 @@ pub struct PanelingTool {
     editing: bool,
     /// An option changed in the generator open: pending at the next input.
     pend: bool,
+}
+
+impl Default for PanelingTool {
+    fn default() -> Self {
+        PanelingTool {
+            // Parts alone: a module selected is not taken (it has no faces to line).
+            picker: Picker::keeping(parts_here),
+            source: None,
+            faces: Vec::new(),
+            joints: Vec::new(),
+            thickness: 0.0,
+            outward: false,
+            joint: None,
+            reuse: false,
+            mirrored: false,
+            hover: None,
+            hover_edges: Vec::new(),
+            drag: None,
+            made: Vec::new(),
+            editing: false,
+            pend: false,
+        }
+    }
+}
+
+/// The occurrences of the active context among `ids` that place a part (« Panneauter » takes
+/// parts alone, [`super::Tool::parts_only`]).
+fn parts_here(cx: &Cx<'_>, ids: Vec<skraft_model::Id>) -> Vec<skraft_model::Id> {
+    let Ok(m) = cx.doc.module(cx.context_def) else { return Vec::new() };
+    ids.into_iter().filter(|id| m.occurrence(*id).is_some_and(|o| cx.doc.part(o.component).is_ok())).collect()
 }
 
 impl PanelingTool {
@@ -624,6 +654,10 @@ impl Tool for PanelingTool {
         true
     }
 
+    fn parts_only(&self) -> bool {
+        true
+    }
+
     fn steps(&self) -> Option<Steps> {
         // OCL's: the solid, the faces; in the generator open, its faces only.
         if self.editing {
@@ -782,6 +816,16 @@ impl PanelingTool {
 
 impl PanelingTool {
     fn input_now(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
+        // A part open: its bodies are not what it lines, the part whole is (a generator consumes
+        // a part, docs/model/generators.md) — said, not taken.
+        if cx.generator_edit.is_none() && cx.open_part.is_some() {
+            return match input {
+                ToolInput::Click { .. } | ToolInput::DragStart { .. } | ToolInput::Key { key: Key::Enter, .. } => {
+                    vec![super::refuse(t!("tool.paneling.say.in_part"))]
+                }
+                _ => Vec::new(),
+            };
+        }
         if self.picking_now(cx) {
             let out = self.picker.input(input, cx).0;
             if !self.picking_now(cx) {
