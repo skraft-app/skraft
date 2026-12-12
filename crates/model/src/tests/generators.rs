@@ -637,6 +637,25 @@ fn a_round_on_a_part_made_follows_its_source() {
 }
 
 #[test]
+fn a_body_made_in_a_source_takes_an_automatic_name() {
+    let mut h = History::new(Document::new());
+    let o = board(&mut h);
+    slice(&mut h, o, along_x(vec![Bound::At(300.0)], vec![]), Scope::This).unwrap();
+    // A body added through « Éditer la pièce source »: named as in a part, numbered.
+    lengthen(&mut h, o, 400.0);
+    let unnamed = |d: &Document| -> Vec<String> {
+        d.generators().iter().flat_map(|g| g.source.defs.iter()).filter(|d| !d.name.contains('#')).map(|d| d.name.clone()).collect()
+    };
+    assert_eq!(unnamed(h.document()), Vec::<String>::new());
+    // One left without (an older file): named when read.
+    let mut doc = h.document().clone();
+    let g = doc.generators.iter_mut().next().unwrap();
+    std::sync::Arc::make_mut(&mut g.source).defs.iter_mut().for_each(|d| d.name.clear());
+    let read = Document::from_file(&doc.to_file().unwrap()).unwrap();
+    assert_eq!(unnamed(&read), Vec::<String>::new());
+}
+
+#[test]
 fn a_generated_body_is_named_after_what_its_generator_makes() {
     let names = |h: &History, o: Id| -> Vec<(String, bool)> {
         let (_, g) = sliced(h, o);

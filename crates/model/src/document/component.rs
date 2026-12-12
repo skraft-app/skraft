@@ -413,10 +413,19 @@ impl Document {
     }
 
     /// Settles the automatic names of the body definitions ([`Part::settle_names`]) of the
-    /// parts changed since `before` (all of them without it: a document read or imported),
-    /// then those of the generated bodies, their generator's ([`Document::settle_generated_names`]).
+    /// parts and generators' sources changed since `before` (all of them without it: a document
+    /// read or imported), then those of the generated bodies, their generator's
+    /// ([`Document::settle_generated_names`]).
     pub(crate) fn settle_names(&mut self, before: Option<&Document>) {
         self.settle_generated_names();
+        // A body made through « Éditer la pièce source » lands in the source (`apply_in_source`).
+        for g in &mut self.generators {
+            let changed =
+                before.is_none_or(|b| b.generators.iter().find(|x| x.id == g.id).is_none_or(|x| !Arc::ptr_eq(&x.source, &g.source)));
+            if changed && !g.source.names_settled() {
+                Arc::make_mut(&mut g.source).settle_names();
+            }
+        }
         let parts: Vec<Id> = self
             .components
             .iter()
