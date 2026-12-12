@@ -82,8 +82,10 @@ pub(crate) trait Solver {
 /// Slabs already computed (a preview of « Trancher », docs/decisions/0078-generators-parts-made-from-a-source.md),
 /// with their displays: a slab asked again of a solid the operation did not make is taken from
 /// here, with no kernel task. Filled by the app between operations only, so the two passes of
-/// one operation read the same.
-type KnownSlab = (SlabKey, Arc<Solid>, std::result::Result<Display, String>, Option<FaceMap>);
+/// one operation read the same. Each with its source: the key's fingerprint reads only the
+/// counts and the vertices, so a source of the same vertices but other curves (a bulge turned
+/// over keeps its ends) is told apart by its whole record ([`same_source`]).
+type KnownSlab = (SlabKey, Arc<Solid>, Arc<Solid>, std::result::Result<Display, String>, Option<FaceMap>);
 static KNOWN_SLABS: std::sync::Mutex<Vec<KnownSlab>> = std::sync::Mutex::new(Vec::new());
 /// How many slabs are kept known: a preview's both sides, of a few parts.
 const KNOWN_SLABS_MAX: usize = 32;
@@ -108,9 +110,14 @@ fn slab_key(solid: &Solid, frame: &DAffine3, lower: Bound, upper: Bound, names: 
     )
 }
 
+/// Is `known`, the source an entry was made of, `source`: the same, or an equal record.
+fn same_source(known: &Arc<Solid>, source: &Solid) -> bool {
+    std::ptr::eq(Arc::as_ptr(known), source) || **known == *source
+}
+
 /// What makes a slab: its source, its frame, its bounds, how its source's faces are named.
 pub struct SlabOf<'a> {
-    pub source: &'a Solid,
+    pub source: &'a Arc<Solid>,
     pub frame: &'a DAffine3,
     pub lower: Bound,
     pub upper: Bound,
@@ -122,11 +129,11 @@ pub struct SlabOf<'a> {
 pub fn remember_slab(of: SlabOf<'_>, slab: Arc<Solid>, display: std::result::Result<Display, String>, faces: Option<FaceMap>) {
     let key = slab_key(of.source, of.frame, of.lower, of.upper, of.names);
     let Ok(mut known) = KNOWN_SLABS.lock() else { return };
-    known.retain(|(k, ..)| *k != key);
+    known.retain(|(k, source, ..)| !(*k == key && same_source(source, of.source)));
     if known.len() >= KNOWN_SLABS_MAX {
         drop(known.remove(0));
     }
-    known.push((key, slab, display, faces));
+    known.push((key, of.source.clone(), slab, display, faces));
 }
 
 /// A slab remembered: the solid, its display, its face map.
@@ -135,15 +142,18 @@ type Known = (Arc<Solid>, std::result::Result<Display, String>, Option<FaceMap>)
 /// The slab remembered for these, if any.
 fn known_slab(source: &Solid, frame: &DAffine3, lower: Bound, upper: Bound, names: Option<&SlabNames>) -> Option<Known> {
     let key = slab_key(source, frame, lower, upper, names);
-    KNOWN_SLABS.lock().ok()?.iter().find(|(k, ..)| *k == key).map(|(_, s, d, f)| (s.clone(), d.clone(), f.clone()))
+    let known = KNOWN_SLABS.lock().ok()?;
+    let (.., s, d, f) = known.iter().find(|(k, of, ..)| *k == key && same_source(of, source))?;
+    Some((s.clone(), d.clone(), f.clone()))
 }
 
 /// Panels already computed (a preview of « Panneauter », docs/decisions/0078-generators-parts-made-from-a-source.md),
 /// with their displays, face maps and axes: a panel asked again of a solid the operation did not
 /// make is taken from here, built no more — which candidate it is equal to, depending on the
 /// operation, still asked of the kernel ([`Task::PanelMade`]) when it has candidates. Filled by
-/// the app between operations only, so the two passes of one operation read the same.
-type KnownPanel = (PanelKey, Arc<Solid>, std::result::Result<Display, String>, Option<FaceMap>, DAffine3);
+/// the app between operations only, so the two passes of one operation read the same. Each with
+/// its source, told apart by its whole record as a slab's ([`KnownSlab`]).
+type KnownPanel = (PanelKey, Arc<Solid>, Arc<Solid>, std::result::Result<Display, String>, Option<FaceMap>, DAffine3);
 static KNOWN_PANELS: std::sync::Mutex<Vec<KnownPanel>> = std::sync::Mutex::new(Vec::new());
 /// How many panels are kept known: a preview's, of a few sources.
 const KNOWN_PANELS_MAX: usize = 64;
@@ -166,7 +176,7 @@ fn panel_key(source: &Solid, names: &SlabNames, task: &PanelTask) -> Option<Pane
 /// Remembers the panel `task` makes of `source`, its faces named by `names`: `panel`, its
 /// display, its face map, its axes (docs/decisions/0078-generators-parts-made-from-a-source.md).
 pub fn remember_panel(
-    source: &Solid,
+    source: &Arc<Solid>,
     names: &SlabNames,
     task: &PanelTask,
     panel: Arc<Solid>,
@@ -176,11 +186,11 @@ pub fn remember_panel(
 ) {
     let Some(key) = panel_key(source, names, task) else { return };
     let Ok(mut known) = KNOWN_PANELS.lock() else { return };
-    known.retain(|(k, ..)| *k != key);
+    known.retain(|(k, of, ..)| !(*k == key && same_source(of, source)));
     if known.len() >= KNOWN_PANELS_MAX {
         drop(known.remove(0));
     }
-    known.push((key, panel, display, faces, frame));
+    known.push((key, source.clone(), panel, display, faces, frame));
 }
 
 /// A panel remembered: the solid, its display, its face map, its axes.
@@ -189,7 +199,9 @@ type KnownMade = (Arc<Solid>, std::result::Result<Display, String>, Option<FaceM
 /// The panel remembered for these, if any.
 fn known_panel(source: &Solid, names: &SlabNames, task: &PanelTask) -> Option<KnownMade> {
     let key = panel_key(source, names, task)?;
-    KNOWN_PANELS.lock().ok()?.iter().find(|(k, ..)| *k == key).map(|(_, s, d, f, t)| (s.clone(), d.clone(), f.clone(), *t))
+    let known = KNOWN_PANELS.lock().ok()?;
+    let (.., s, d, f, t) = known.iter().find(|(k, of, ..)| *k == key && same_source(of, source))?;
+    Some((s.clone(), d.clone(), f.clone(), *t))
 }
 
 /// Records the calls into a job and answers with stand-ins (the operation only stores them,
@@ -517,5 +529,57 @@ impl Solver for Replayer {
             }
             _ => Err(Error::Invalid(Refusal::OutOfStep)),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use glam::DVec3;
+    use skraft_kernel::names::InputNames;
+    use skraft_kernel::paneling::Joint;
+
+    use super::*;
+
+    /// A board's shape, and another of the same vertices but an edge's curve run otherwise (as a
+    /// bulge turned over keeps its ends): one fingerprint for both.
+    fn twin_shapes() -> (Arc<Solid>, Arc<Solid>) {
+        let primitive = Primitive::Box { origin: DVec3::ZERO, size: DVec3::new(1000.0, 200.0, 20.0) };
+        let shape = Arc::new(primitive.build().unwrap());
+        let mut record = shape.record().clone();
+        record.edges[0].interval[1] += 1.0;
+        let other = Arc::new(Solid::from_record(record));
+        let print = skraft_kernel::names::fingerprint;
+        assert_eq!(print(shape.record()), print(other.record()));
+        (shape, other)
+    }
+
+    #[test]
+    fn a_slab_remembered_is_taken_for_its_own_source_alone() {
+        let (shape, other) = twin_shapes();
+        let (frame, lower, upper) = (DAffine3::IDENTITY, Bound::At(300.0), Bound::Open);
+        let slab = Arc::new(Solid::empty());
+        remember_slab(SlabOf { source: &shape, frame: &frame, lower, upper, names: None }, slab, Err(String::new()), None);
+        assert!(known_slab(&shape, &frame, lower, upper, None).is_some());
+        assert!(known_slab(&other, &frame, lower, upper, None).is_none(), "another source of the same vertices");
+    }
+
+    #[test]
+    fn a_panel_remembered_is_taken_for_its_own_source_alone() {
+        let (shape, other) = twin_shapes();
+        let names = SlabNames::Given(InputNames::Recipe(None));
+        let tags = skraft_kernel::paneling::source_tags(shape.record(), &InputNames::Recipe(None));
+        let key = tags[0][0].clone();
+        let task = PanelTask {
+            faces: vec![key.clone()],
+            thickness: 18.0,
+            joint: Joint::Flat,
+            joints: Vec::new(),
+            key,
+            candidates: Vec::new(),
+            mirrored: false,
+        };
+        remember_panel(&shape, &names, &task, Arc::new(Solid::empty()), Err(String::new()), None, DAffine3::IDENTITY);
+        assert!(known_panel(&shape, &names, &task).is_some());
+        assert!(known_panel(&other, &names, &task).is_none(), "another source of the same vertices");
     }
 }

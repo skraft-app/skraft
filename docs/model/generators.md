@@ -141,7 +141,10 @@ each output's solid computed (`GeneratorKind::solid`) and given to its generated
   operation; not while an operation is pending. So is a panel previewed along an arc
   (`remember_panel`, keyed by the source, the names and its task but its candidates): which
   candidate it equals depends on the operation, so a panel with candidates still asks that of
-  the kernel (`Task::PanelMade`, the paneling computed, the panel not built).
+  the kernel (`Task::PanelMade`, the paneling computed, the panel not built). The key's
+  fingerprint reads the source's counts and vertices only: an entry keeps its source, and is
+  taken only for an equal record (`same_source`) — a source of the same vertices but other
+  curves (a bulge turned over keeps its ends) is another.
 
 ## The parts made
 
