@@ -1246,3 +1246,76 @@ fn a_pie_s_thin_top_builds_in_any_order() {
         }
     }
 }
+
+/// Timings of the jobs generators send (ignored; run with `cargo nextest run --workspace
+/// bench_generator_jobs --run-ignored only --no-capture`): a paneling's panels, one task each,
+/// the keys before as candidates (« Réutiliser les pièces »); a slicing's slabs, each compared
+/// with those before (docs/model/generators.md#recomputing).
+#[cfg(feature = "engine")]
+#[test]
+#[ignore]
+fn bench_generator_jobs() {
+    use std::sync::Arc;
+    use std::time::Instant;
+
+    use crate::names::InputNames;
+    use crate::profile::Corner;
+    use crate::{Bound, Job, SlabNames, Task};
+    let ms = |t: Instant| t.elapsed().as_secs_f64() * 1e3;
+    let polygon = |n: u32, fillet: f64| -> Vec<Corner> {
+        (0..n)
+            .map(|k| {
+                let a = std::f64::consts::TAU * f64::from(k) / f64::from(n);
+                Corner { p: glam::DVec2::new(400.0 * a.cos(), 400.0 * a.sin()), bulge: 0.0, fillet, id: k + 1 }
+            })
+            .collect()
+    };
+    let sources = [
+        ("box", drawn_box()),
+        ("prism, 24 sides", crate::Solid::new_prism(DVec3::ZERO, &polygon(24, 0.0), 300.0).expect("a prism")),
+        ("box, 4 rounded corners", crate::Solid::new_prism(DVec3::ZERO, &polygon(4, 80.0), 300.0).expect("a prism")),
+    ];
+    for (name, solid) in sources {
+        let names = InputNames::Recipe(None);
+        let tags = source_tags(solid.record(), &names);
+        let (mesh, records) = solid.panel_mesh().expect("a source");
+        let order: Vec<_> =
+            (0..mesh.faces.len()).filter(|&f| !mesh.is_facet(f)).filter_map(|f| tags[records[f] as usize].first().cloned()).collect();
+        let tasks = (0..order.len())
+            .map(|k| {
+                let panel = PanelTask {
+                    faces: order.clone(),
+                    thickness: -18.0,
+                    joint: Joint::Flat,
+                    joints: Vec::new(),
+                    key: order[k].clone(),
+                    candidates: order[..k].to_vec(),
+                    mirrored: true,
+                };
+                Task::Panel { solid: 0, names: SlabNames::Given(names.clone()), panel: Box::new(panel) }
+            })
+            .collect();
+        let job = Job { inputs: vec![Arc::new(solid)], tasks };
+        let t = Instant::now();
+        crate::run(&job).expect("the panels");
+        eprintln!("panels  {name:<24} {:>3} panels  {:>8.1} ms", order.len(), ms(t));
+    }
+    // A board sliced in n equal slabs: each slab, then each compared with those before.
+    for n in [8u32, 24] {
+        let board = crate::Solid::new_box(DVec3::ZERO, DVec3::new(2400.0, 200.0, 20.0)).expect("a board");
+        let frame = DAffine3::from_cols(DVec3::Y, DVec3::Z, DVec3::X, DVec3::ZERO);
+        let cut = |k: u32| if k == 0 || k == n { Bound::Open } else { Bound::At(2400.0 * f64::from(k) / f64::from(n)) };
+        let mut tasks: Vec<Task> = (0..n).map(|k| Task::Slab { solid: 0, frame, lower: cut(k), upper: cut(k + 1), names: None }).collect();
+        let slabs = Job { inputs: vec![Arc::new(board.clone())], tasks: tasks.clone() };
+        let t = Instant::now();
+        crate::run(&slabs).expect("the slabs");
+        eprintln!("slabs   board in {n:<17} {n:>3} slabs   {:>8.1} ms, made alone", ms(t));
+        for k in 1..n {
+            tasks.push(Task::Congruent { solid: crate::EARLIER | k, candidates: (0..k).map(|j| crate::EARLIER | j).collect() });
+        }
+        let job = Job { inputs: vec![Arc::new(board)], tasks };
+        let t = Instant::now();
+        crate::run(&job).expect("the slabs");
+        eprintln!("slabs   board in {n:<17} {n:>3} slabs   {:>8.1} ms", ms(t));
+    }
+}

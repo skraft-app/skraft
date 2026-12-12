@@ -44,7 +44,8 @@ pub struct PanelTask {
 /// What [`crate::Task::Panel`] tells besides its solid: where the panel's axes lie in the
 /// source's (OpenCutList's: blue on its face's outward normal, red along its longest edge), and
 /// the first of its candidates it is equal to, with the placement laying that one on it.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+/// By default its axes the source's and equal to none: what a stand-in or a face gone tells.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct PanelMade {
     pub frame: DAffine3,
     #[serde(default, skip_serializing_if = "Option::is_none")]

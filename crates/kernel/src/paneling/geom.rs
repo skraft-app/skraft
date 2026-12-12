@@ -27,6 +27,12 @@ pub(super) fn zone_radius(thickness: f64) -> f64 {
     10.0 * thickness.abs().max(25.0)
 }
 
+/// How far a cut turning about a cylinder goes past the angle `angle` it must reach (radians):
+/// a thousandth plus a twentieth of it, over the facets' chords.
+pub(super) fn past_angle(angle: f64) -> f64 {
+    1e-3 + 0.05 * angle
+}
+
 /// A plane by a point and a normal of any length (SketchUp's `[point, vector]`).
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Plane {

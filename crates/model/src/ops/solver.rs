@@ -380,7 +380,7 @@ impl Solver for Recorder {
         let s = self.task(Task::Panel { solid, names: names.clone(), panel: Box::new(task.clone()) })?;
         // Named, its face map comes with it: a node over it in this job names it so.
         self.nodes.insert(Arc::as_ptr(&s));
-        Ok((s, None, PanelMade { frame: DAffine3::IDENTITY, equal: None }))
+        Ok((s, None, PanelMade::default()))
     }
 
     fn congruent(&mut self, solid: &Arc<Solid>, candidates: &[Arc<Solid>]) -> Result<Option<(usize, DAffine3)>> {

@@ -326,22 +326,29 @@ fn input<'a>(job: &'a Job, out: &'a [Output], i: u32) -> Result<&'a Solid> {
     found.ok_or_else(|| Error::Convert { call: "job".into(), message: format!("no input {i:#x}") })
 }
 
-/// The face map of what the earlier task `i` (an [`EARLIER`] input) produced, when it gave one:
-/// a node's, or a recipe's named.
 /// How a slab's or a panel's source `solid` (the job's input `i`) names its faces, read now that
-/// the tasks before have run.
-fn slab_input_names(names: &crate::SlabNames, out: &[Output], i: u32, solid: &Solid) -> crate::names::InputNames {
+/// the tasks before have run. Named by an earlier task's map, a source it gave none is an empty
+/// one (a node whose bodies all went): any other, the job out of step — refused, not named by
+/// its faces' ranks, which a round over the slab would follow to other edges.
+fn slab_input_names(names: &crate::SlabNames, out: &[Output], i: u32, solid: &Solid) -> Result<crate::names::InputNames> {
     use crate::names::InputNames;
-    match names {
+    let earlier = || match earlier_faces(out, i) {
+        Some(m) => Ok(Some(m)),
+        None if solid.is_empty() => Ok(None),
+        None => Err(Error::Convert { call: "job".into(), message: format!("no face map from {i:#x}") }),
+    };
+    Ok(match names {
         crate::SlabNames::Given(n) => n.clone(),
-        crate::SlabNames::Earlier => earlier_faces(out, i).map_or(InputNames::Recipe(None), InputNames::Map),
-        crate::SlabNames::EarlierBody(body) => earlier_faces(out, i).map_or(InputNames::Recipe(None), |m| {
+        crate::SlabNames::Earlier => earlier()?.map_or(InputNames::Recipe(None), InputNames::Map),
+        crate::SlabNames::EarlierBody(body) => earlier()?.map_or(InputNames::Recipe(None), |m| {
             InputNames::Map(m.iter().map(|tags| tags.iter().map(|t| crate::names::under(&[*body], t)).collect()).collect())
         }),
         crate::SlabNames::Leaf { body, recipe } => InputNames::Map(crate::names::leaf_map(solid.record(), recipe.as_ref(), *body)),
-    }
+    })
 }
 
+/// The face map of what the earlier task `i` (an [`EARLIER`] input) produced, when it gave one:
+/// a node's, or a recipe's named.
 fn earlier_faces(out: &[Output], i: u32) -> Option<crate::names::FaceMap> {
     if i & EARLIER == 0 {
         return None;
@@ -445,13 +452,13 @@ fn run_tasks(job: &Job, cx: &Context) -> JobResult {
             // Named: its face map with it, as a recipe's.
             Task::Slab { solid: i, frame, lower, upper, names: Some(names) } => {
                 // Its solid made earlier in the job: named by the map that task gave.
-                let names = slab_input_names(names, &out, *i, input(*i)?);
+                let names = slab_input_names(names, &out, *i, input(*i)?)?;
                 let (shape, faces) = input(*i)?.slab_named(frame, *lower, *upper, &names)?;
                 let display = shape.display().map_err(|e| e.to_string());
                 Output::Recipe { solid: shape, display, failed: Vec::new(), faces }
             }
             Task::Panel { solid: i, names, panel } | Task::PanelMade { solid: i, names, panel } => {
-                let names = slab_input_names(names, &out, *i, input(*i)?);
+                let names = slab_input_names(names, &out, *i, input(*i)?)?;
                 let source = input(*i)?;
                 let mesh = panel_meshes.entry(*i).or_insert_with(|| source.panel_mesh());
                 if matches!(task, Task::PanelMade { .. }) {

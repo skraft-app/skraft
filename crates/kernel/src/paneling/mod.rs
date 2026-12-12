@@ -354,8 +354,9 @@ pub fn panels(mesh: &PanelMesh, paneling: &Paneling) -> Vec<Panel> {
     let (mut defs, mut cuts) = run(&planes);
     let mut again = false;
     for (p, (list, _, _)) in defs.iter().zip(&cuts) {
-        let concave = arcs.get(&p.face).into_iter().flatten().filter(|a| a.sweep < 0.0);
-        for (arc, cut) in concave.zip(list.iter().filter(|c| c.sweep < 0.0)) {
+        // Each arc's cut by its rank ([`cuts_of`]), the chants' after them.
+        let face_arcs = arcs.get(&p.face).map(Vec::as_slice).unwrap_or(&[]);
+        for (arc, cut) in face_arcs.iter().zip(list).filter(|(a, _)| a.sweep < 0.0) {
             if cut.offset != [0.0, 0.0]
                 && let Some(plane) = across(p.face, arc, cut.offset)
             {
@@ -487,7 +488,7 @@ fn chants_of(m: &mesh::Mesh, mesh: &PanelMesh, faces: &[usize], thickness: f64, 
                 d.dot(v).atan2(d.dot(u))
             });
             let (lo, hi) = angles.fold((f64::MAX, f64::MIN), |(lo, hi), x| (lo.min(x), hi.max(x)));
-            let margin = 1e-3 + 0.05 * (hi - lo);
+            let margin = geom::past_angle(hi - lo);
             // Turning about the axis from its first ray: outside the cylinder a positive sweep,
             // inside it a negative one, as an arc's cut.
             let (start, sweep) = if convex { (lo - margin, hi - lo + 2.0 * margin) } else { (hi + margin, -(hi - lo + 2.0 * margin)) };
@@ -523,7 +524,8 @@ fn chants_of(m: &mesh::Mesh, mesh: &PanelMesh, faces: &[usize], thickness: f64, 
 type Cuts = (Vec<ArcCut>, Vec<[DVec3; 8]>, Vec<(Edge, geom::Plane)>);
 
 /// The cuts of panel `p`'s arcs: each run of arcs between two straight edges offset as those
-/// edges' sides are when they agree, else (or with none) not offset.
+/// edges' sides are when they agree, else (or with none) not offset. One cut per arc, in the
+/// arcs' order: the cut of `arcs[i]` is the list's `i`-th.
 fn cuts_of(
     m: &mesh::Mesh,
     mesh: &PanelMesh,
@@ -665,7 +667,7 @@ fn cuts_of(
                     }
                     moved = Some((edge, plane));
                 }
-                Some((angle + 1e-3 + 0.05 * angle, moved))
+                Some((angle + geom::past_angle(angle), moved))
             };
             let mut extend = |e: Option<(f64, Option<(Edge, geom::Plane)>)>| {
                 let (angle, push) = e.unwrap_or((0.0, None));
