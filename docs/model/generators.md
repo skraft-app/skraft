@@ -55,7 +55,10 @@ Occurrence { …, key: Option<OutputKey> }
   (`Editor::source_entry_at`, [Reaching the source](#reaching-the-source)).
 
 `GeneratorKind` (`keys`, `check`, `twin_key`, `module_name`) and its update
-(`update_slice`, `update_paneling`) are all a kind adds; the rest is shared.
+(`update_slice`, `update_paneling`) are all a kind adds; the rest is shared. Its update computes
+each key's solid, the axes a part of its own gets for it and the earlier keys it may equal
+(`KeyMade`); what becomes of the key's part — its own, shared with an earlier key's, split from
+it, chained — is `Document::settle_key`'s, the same for every kind.
 
 ## Making and changing them
 

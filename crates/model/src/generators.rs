@@ -462,8 +462,8 @@ impl Document {
             (0..if compared { n } else { 0 }).map(|k| (0..k).map(|j| self.alike(g.outputs[k].part, g.outputs[j].part)).collect()).collect();
         let mut outputs = g.outputs.clone();
         let mut split = false;
+        // Each slab computed, chained or not (a key and its leader are both or neither).
         let mut slabs: Vec<Option<Arc<Solid>>> = vec![None; outputs.len()];
-        let mut chained: Vec<Option<Arc<Solid>>> = vec![None; outputs.len()];
         for k in 0..outputs.len() {
             let o = outputs[k].clone();
             let OutputKey::Rank(rank) = o.key else { continue };
@@ -472,37 +472,12 @@ impl Document {
             }
             let (lower, upper) = s.bounds(rank);
             let (solid, faces) = solver.slab(source.shape(), &s.frame, lower, upper, Some(&names))?;
-            if self.part(o.part).is_err() {
-                // Chained: its part lies in another generator's source. Alone, in its part's
-                // axes; shared with an earlier slab (equal ones, that part sliced again), split
-                // from it, tried (`make_chained`), in the source's axes.
-                chained[k] = Some(solid.clone());
-                if !changed(&o) {
-                    continue;
-                }
-                match (0..k).find(|&j| outputs[j].part == o.part) {
-                    Some(j) => {
-                        let against: Vec<Arc<Solid>> = chained[j].iter().cloned().collect();
-                        let equal = if against.is_empty() { None } else { solver.congruent(&solid, &against)? };
-                        let equal = equal.map(|(_, t)| t * outputs[j].placement);
-                        self.make_chained(g.id, &mut outputs, k, ((solid, faces), DAffine3::IDENTITY, equal), tried, solver)?;
-                    }
-                    None => {
-                        let made = if o.placement.abs_diff_eq(DAffine3::IDENTITY, 1e-12) {
-                            solid
-                        } else {
-                            solver.transform(&solid, &o.placement.inverse())?
-                        };
-                        self.set_output(&o, (made, faces), solver)?;
-                    }
-                }
-                continue;
-            }
             slabs[k] = Some(solid.clone());
             if !changed(&o) {
                 continue;
             }
-            let leader = (0..k).find(|&j| outputs[j].part == o.part);
+            let leader = leader_of(&outputs, k);
+            // A part of its own only (`fits`: not chained) is grouped with an earlier one.
             let candidates: Vec<usize> = match leader {
                 Some(j) => vec![j],
                 None if s.reuse && (new(&o) || regroup) && alone(&o) && fits[k] => {
@@ -512,43 +487,16 @@ impl Document {
             };
             let against: Vec<Arc<Solid>> = candidates.iter().filter_map(|&j| slabs[j].clone()).collect();
             let equal = if against.is_empty() { None } else { solver.congruent(&solid, &against)? };
-            let placement = match leader {
-                None => {
-                    // Its part's axes are the source's but where it took another's place.
-                    let made = if o.placement.abs_diff_eq(DAffine3::IDENTITY, 1e-12) {
-                        solid
-                    } else {
-                        solver.transform(&solid, &o.placement.inverse())?
-                    };
-                    self.set_output(&o, (made, faces), solver)?;
-                    match equal.map(|(i, t)| (candidates[i], t)) {
-                        // New, equal to an earlier slab: its part, plain and new, goes.
-                        Some((j, t)) => {
-                            let to = outputs[j].clone();
-                            self.join_part(o.part, to.part, &o.key);
-                            outputs[k].part = to.part;
-                            outputs[k].def = to.def;
-                            t * to.placement
-                        }
-                        None => o.placement,
-                    }
+            // A part of its own keeps its axes: the source's, but where it took another's place;
+            // one split from a shared part, the source's.
+            let (solid, frame) = match leader {
+                None if !o.placement.abs_diff_eq(DAffine3::IDENTITY, 1e-12) => {
+                    (solver.transform(&solid, &o.placement.inverse())?, o.placement)
                 }
-                Some(j) => {
-                    // The part it would get: computed in both passes, the same tasks.
-                    let own = self.member_part(o.part, o.def, (solid, faces), solver)?;
-                    match equal {
-                        Some((_, t)) => t * outputs[j].placement,
-                        None => {
-                            outputs[k].part = self.split_part(o.part, own, &g.name, &o.key)?;
-                            split = true;
-                            DAffine3::IDENTITY
-                        }
-                    }
-                }
+                None => (solid, o.placement),
+                Some(_) => (solid, DAffine3::IDENTITY),
             };
-            let first = (0..k).all(|j| outputs[j].part != outputs[k].part);
-            self.move_made(outputs[k].part, &o.key, first, &o.placement, &placement);
-            outputs[k].placement = placement;
+            split |= self.settle_key(g, &mut outputs, k, &candidates, KeyMade { solid, faces, frame, equal }, tried, solver)?;
         }
         if (regroup || split) && outputs.len() > 1 {
             let mut parts: Vec<Id> = Vec::new();
@@ -626,7 +574,7 @@ impl Document {
                 continue;
             }
             let chained = self.part(o.part).is_err();
-            let leader = (0..k).find(|&j| outputs[j].part == o.part);
+            let leader = leader_of(&outputs, k);
             let fresh = was.is_none_or(|w| !w.outputs.iter().any(|x| x.key == o.key));
             let candidates: Vec<usize> = match leader {
                 Some(j) => vec![j],
@@ -635,51 +583,79 @@ impl Document {
             };
             let task = p.task(key, candidates.iter().filter_map(|&j| face(&outputs[j].key)).collect());
             let (solid, faces, made) = solver.panel(source.shape(), &names, &task)?;
-            if chained {
-                // Its part lies in the source of the generator `o.part`. Shared with an earlier
-                // key: that generator copied for it, its source this panel, whether it is still
-                // equal or not — known in the operation's second pass only, both passes record
-                // the same tasks —; still equal after all, the split is undone once all is made
-                // (`undo_split`). The modules placing that generator's parts stand where it
-                // stood, moved as it would be.
-                let equal = leader.and_then(|j| made.equal.map(|(_, t)| t * outputs[j].placement));
-                self.make_chained(g.id, &mut outputs, k, ((solid, faces), made.frame, equal), tried, solver)?;
-                continue;
-            }
-            let placement = match leader {
-                None => {
-                    self.set_output(&o, (solid, faces), solver)?;
-                    match made.equal.map(|(i, t)| (candidates[i], t)) {
-                        // New, equal to an earlier panel: its part, plain and new, goes.
-                        Some((j, t)) => {
-                            let to = outputs[j].clone();
-                            self.join_part(o.part, to.part, &o.key);
-                            outputs[k].part = to.part;
-                            outputs[k].def = to.def;
-                            t * to.placement
-                        }
-                        None => made.frame,
-                    }
-                }
-                Some(j) => {
-                    // The part it would get: computed in both passes, the same tasks.
-                    let own = self.member_part(o.part, o.def, (solid, faces), solver)?;
-                    match made.equal {
-                        Some((_, t)) => t * outputs[j].placement,
-                        None => {
-                            let id = self.split_part(o.part, own, &g.name, &o.key)?;
-                            outputs[k].part = id;
-                            made.frame
-                        }
-                    }
-                }
-            };
-            let first = (0..k).all(|j| outputs[j].part != outputs[k].part);
-            self.move_made(outputs[k].part, &o.key, first, &o.placement, &placement);
-            outputs[k].placement = placement;
+            let made = KeyMade { solid, faces, frame: made.frame, equal: made.equal };
+            self.settle_key(g, &mut outputs, k, &candidates, made, tried, solver)?;
         }
         self.generator_mut(g.id)?.outputs = outputs;
         Ok(())
+    }
+
+    /// The key `k` of `outputs`, the generator `g`'s, given what its kind computed for it (`made`,
+    /// equal maybe to one of `candidates`, outputs before it): what every kind shares
+    /// (docs/model/generators.md#recomputing). Chained (its part consumed by another generator):
+    /// [`Document::make_chained`]. A part of its own gets the solid — and, new and equal to an
+    /// earlier key, shares that one's part instead, its own (plain and new) gone. Sharing a part
+    /// with an earlier key (its leader), it is laid on it, or, no longer equal, gets a part of its
+    /// own — computed in both passes of the operation, so they record the same tasks, kept in the
+    /// second only. Its placement changed moves the occurrences standing for it. Whether it split
+    /// from a shared part.
+    #[allow(clippy::too_many_arguments)]
+    fn settle_key(
+        &mut self,
+        g: &Generator,
+        outputs: &mut [GeneratorOutput],
+        k: usize,
+        candidates: &[usize],
+        made: KeyMade,
+        tried: &mut Vec<TriedSplit>,
+        solver: &mut dyn Solver,
+    ) -> Result<bool> {
+        let o = outputs[k].clone();
+        let leader = leader_of(outputs, k);
+        if self.part(o.part).is_err() {
+            // Its part lies in the source of the generator `o.part`. Shared with an earlier key:
+            // that generator copied for it, its source this key's solid, whether it is still
+            // equal or not — known in the operation's second pass only, both passes record the
+            // same tasks —; still equal after all, the split is undone once all is made
+            // (`undo_split`). The modules placing that generator's parts stand where it stood,
+            // moved as it would be.
+            let equal = leader.and_then(|j| made.equal.map(|(_, t)| t * outputs[j].placement));
+            self.make_chained(g.id, outputs, k, ((made.solid, made.faces), made.frame, equal), tried, solver)?;
+            return Ok(false);
+        }
+        let mut split = false;
+        let placement = match leader {
+            None => {
+                self.set_output(&o, (made.solid, made.faces), solver)?;
+                match made.equal.map(|(i, t)| (candidates[i], t)) {
+                    // New, equal to an earlier key: its part, plain and new, goes.
+                    Some((j, t)) => {
+                        let to = outputs[j].clone();
+                        self.join_part(o.part, to.part, &o.key);
+                        outputs[k].part = to.part;
+                        outputs[k].def = to.def;
+                        t * to.placement
+                    }
+                    None => made.frame,
+                }
+            }
+            Some(j) => {
+                // The part it would get: computed in both passes, the same tasks.
+                let own = self.member_part(o.part, o.def, (made.solid, made.faces), solver)?;
+                match made.equal {
+                    Some((_, t)) => t * outputs[j].placement,
+                    None => {
+                        outputs[k].part = self.split_part(o.part, own, &g.name, &o.key)?;
+                        split = true;
+                        made.frame
+                    }
+                }
+            }
+        };
+        let first = leader_of(outputs, k).is_none();
+        self.move_made(outputs[k].part, &o.key, first, &o.placement, &placement);
+        outputs[k].placement = placement;
+        Ok(split)
     }
 
     /// The modules placing parts the generator `generator` made: what stands, chained, for the
@@ -1576,6 +1552,22 @@ impl Document {
             }
         }
     }
+}
+
+/// What a kind computed for one key, for [`Document::settle_key`]: its solid and face map in
+/// the axes a part of its own gets for it, those axes in the source's (`frame`: a panel's own; a
+/// slab's the source's, or where its part took another's place), and which of the key's
+/// candidates it is equal to, moved onto it by.
+struct KeyMade {
+    solid: Arc<Solid>,
+    faces: Option<FaceMap>,
+    frame: DAffine3,
+    equal: Option<(usize, DAffine3)>,
+}
+
+/// The first output before `k` sharing its part (its leader), if any.
+fn leader_of(outputs: &[GeneratorOutput], k: usize) -> Option<usize> {
+    (0..k).find(|&j| outputs[j].part == outputs[k].part)
 }
 
 /// An occurrence a split took: its module, its id, then what it placed, for which key, where.
