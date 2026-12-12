@@ -265,6 +265,34 @@ impl Editor {
         self.update_slab_preview();
     }
 
+    /// The generator open checked against the document after a change (an undo, a redo): left,
+    /// its changes given up, when its generator, or the part made it was opened on standing for
+    /// it, is no longer there; else its source placed where that part is now — and, `give_up`,
+    /// its pending changes given up, its tool reading the generator as the document has it
+    /// (docs/model/generators.md#in-the-editor).
+    pub(super) fn settle_generator_edit(&mut self, give_up: bool) {
+        let Some(e) = &self.generator_edit else { return };
+        let doc = self.document();
+        let now = doc.generator(e.generator).and_then(|g| {
+            let o = doc.resolve(&e.source).ok().filter(|o| doc.standing_for(o.component).is_some_and(|(s, _)| s.id == g.id))?;
+            let world = doc.transform_of(&e.source.occurrences).ok()? * o.transform * doc.source_in_part(o);
+            Some((world, g.kind.clone()))
+        });
+        let Some((world, kind)) = now else {
+            self.leave_generator(false);
+            return;
+        };
+        let Some(e) = self.generator_edit.as_mut() else { return };
+        let changed = e.source_world != world || (give_up && e.kind != kind);
+        e.source_world = world;
+        if give_up {
+            e.kind = kind;
+        }
+        if changed {
+            self.update_slab_preview();
+        }
+    }
+
     /// The generator open, if any (docs/decisions/0078-generators-parts-made-from-a-source.md).
     pub fn open_generator(&self) -> Option<&crate::tools::GeneratorEdit> {
         self.generator_edit.as_ref()

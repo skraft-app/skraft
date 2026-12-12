@@ -141,7 +141,10 @@ each output's solid computed (`GeneratorKind::solid`) and given to its generated
   operation; not while an operation is pending. So is a panel previewed along an arc
   (`remember_panel`, keyed by the source, the names and its task but its candidates): which
   candidate it equals depends on the operation, so a panel with candidates still asks that of
-  the kernel (`Task::PanelMade`, the paneling computed, the panel not built).
+  the kernel (`Task::PanelMade`, the paneling computed, the panel not built). The key's
+  fingerprint reads the source's counts and vertices only: an entry keeps its source, and is
+  taken only for an equal record (`same_source`) — a source of the same vertices but other
+  curves (a bulge turned over keeps its ends) is another.
 
 ## The parts made
 
@@ -219,7 +222,9 @@ module holding the occurrence that stands for it.
   planes); its source shown, the parts it made hidden, the rest of the model faded, the grey box
   around the source. Changes are **pending**: a click off the grey box or Enter applies them in
   one step (`SetGenerator`) and leaves it; Esc, at the tool's first step, or another tool gives
-  them up.
+  them up. So does an undo or a redo (`Editor::settle_generator_edit`): the generator stays open
+  while the part made it was opened on still stands for it, its source where that part is now;
+  else it is left.
 - **The source stands in the stead of the part made** it was opened on, at the same path
   (`Scene::stand_in_at`, its solid under `SOURCE_KEY`): drawn, picked and inferred on; that part
   is left out wherever it is looked up by path (`Scene::replaced`: shown, inferred on, its mesh,

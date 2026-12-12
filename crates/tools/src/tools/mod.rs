@@ -361,7 +361,9 @@ impl Preview {
     /// stead of what it hides —, without its gestures (lines, grips, inference, hover, tip): what
     /// stays drawn while the kernel makes it (a generator left validated,
     /// docs/decisions/0078-generators-parts-made-from-a-source.md). A tool's new kind of
-    /// preview of its result joins here.
+    /// preview of its result joins here. Not `hide_stand_in`: what the tool draws in the
+    /// stand-in's stead (« Panneauter »'s panels) is its drawing, left out, so the stand-in is
+    /// drawn meanwhile.
     pub fn outcome(self) -> Preview {
         Preview {
             ghost: self.ghost,
@@ -371,6 +373,7 @@ impl Preview {
             slab: self.slab,
             shows: self.shows,
             hides: self.hides,
+            hides_deep: self.hides_deep,
             hide_selection: self.hide_selection,
             ..Preview::default()
         }

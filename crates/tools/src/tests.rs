@@ -9773,6 +9773,68 @@ fn a_trimming_is_edited_with_its_own_tool() {
     assert!(near_all(&lengths, &[600.0]), "{lengths:?} {}", e.status());
 }
 
+/// A part trimmed at 250 along X, its side past the cut kept, then its generator opened from
+/// the view where it lies (`at`, on its top): « Rogner » on it.
+fn open_trimming(e: &mut Editor, at: DVec3) {
+    e.set_tool(ToolKind::Select);
+    let px = px(e, at);
+    for _ in 0..2 {
+        e.input(ToolInput::Hover { px });
+        e.input(ToolInput::DoubleClick { px, mods: Modifiers::default() });
+    }
+    e.pick_node_menu(true);
+    assert!(e.open_generator().is_some(), "{}", e.status());
+}
+
+fn trim_at_250(e: &mut Editor) {
+    e.set_tool(ToolKind::Trim);
+    e.input(ToolInput::Hover { px: px(e, DVec3::new(100.0, 100.0, 20.0)) });
+    e.input(ToolInput::Key { key: Key::Right, mods: Modifiers::default() });
+    e.input(ToolInput::Vcb("250".into()));
+    click(e, DVec3::new(800.0, 100.0, 20.0));
+    assert_eq!(e.document().generators().len(), 1, "{}", e.status());
+}
+
+#[test]
+fn undoing_the_generator_open_leaves_it() {
+    let mut e = top_editor(Document::new());
+    draw_box(&mut e, DVec3::ZERO, DVec3::new(1000.0, 200.0, 0.0), "20");
+    trim_at_250(&mut e);
+    open_trimming(&mut e, DVec3::new(800.0, 100.0, 20.0));
+    e.input(ToolInput::Vcb("400".into()));
+    // The trim undone: its generator gone, left, its changes given up.
+    e.undo();
+    e.poll();
+    assert!(e.document().generators().is_empty());
+    assert!(e.open_generator().is_none());
+    assert_eq!(e.tool_kind(), ToolKind::Select);
+    // A click off then sets nothing: no error.
+    click(&mut e, DVec3::new(800.0, 800.0, 0.0));
+    let errors: Vec<String> =
+        e.take_notices().into_iter().filter(|n| n.kind == NoticeKind::Error).map(|n| format!("{} {:?}", n.title, n.detail)).collect();
+    assert!(errors.is_empty(), "{errors:?}");
+}
+
+#[test]
+fn an_undo_under_the_generator_open_keeps_it_where_its_part_is() {
+    use glam::DAffine3;
+    let mut e = top_editor(Document::new());
+    let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(1000.0, 200.0, 0.0), "20");
+    trim_at_250(&mut e);
+    let up = DVec3::new(0.0, 500.0, 0.0);
+    e.apply(Operation::Transform { context: e.document().root(), entities: vec![a], transform: DAffine3::from_translation(up) }).unwrap();
+    open_trimming(&mut e, DVec3::new(800.0, 600.0, 20.0));
+    let moved = e.open_generator().unwrap().source_world;
+    e.input(ToolInput::Vcb("400".into()));
+    // The move undone: still open, where its part made is now, its changes given up.
+    e.undo();
+    e.poll();
+    let open = e.open_generator().expect("still open");
+    assert!(open.source_world.translation.abs_diff_eq(moved.translation - up, 1e-9), "{:?}", open.source_world);
+    assert!(matches!(&open.kind, skraft_model::GeneratorKind::Slice(s) if s.cuts == [skraft_kernel::Bound::At(250.0)]), "{:?}", open.kind);
+    assert_eq!(e.tool_kind(), ToolKind::Trim);
+}
+
 #[test]
 fn slice_by_a_face_across_the_thickness() {
     let mut e = top_editor(Document::new());
@@ -10282,6 +10344,55 @@ fn a_generator_left_shows_its_source_until_its_parts_are_made() {
     assert_eq!(new.len(), 4);
     // Equal slabs sharing a part (« Réutiliser les pièces », on): drawn once for each.
     assert!(new.iter().all(|p| drawn(&e, *p) == new.iter().filter(|q| *q == p).count()), "its new parts drawn");
+}
+
+#[test]
+fn a_generator_left_keeps_the_parts_sliced_again_hidden_until_made() {
+    use skraft_kernel::Bound;
+    use skraft_model::{GeneratorKind, Slice, frame_across};
+    let (mut e, k) = deferred_editor(Document::new());
+    let cube = add_cube(&mut e, &k);
+    let settle = |e: &mut Editor| {
+        for _ in 0..8 {
+            k.run_all();
+            e.poll();
+        }
+    };
+    e.select(vec![cube]);
+    e.set_tool(ToolKind::Slice);
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(10.0, 50.0, 100.0)) });
+    e.input(ToolInput::Key { key: Key::Right, mods: Modifiers::default() });
+    e.input(ToolInput::Vcb("30".into()));
+    settle(&mut e);
+    // The second slab sliced again across Y: a module standing for its key (generators chained).
+    let first = e.document().generators().last().unwrap().clone();
+    let module = e.document().resolve(&EntityPath::root(cube)).unwrap().component;
+    let second = e.document().module(module).unwrap().occurrences().iter().find(|o| o.component == first.outputs[1].part).unwrap().id;
+    let across = Slice { frame: frame_across(DVec3::ZERO, DVec3::Y), cuts: vec![Bound::At(50.0)], dropped: Vec::new(), reuse: false };
+    let target = (EntityPath::new(vec![cube], second), GeneratorKind::Slice(across));
+    let _ = e.apply(Operation::Generate { targets: vec![target], kept: Vec::new(), removed: Vec::new(), scope: Scope::This });
+    settle(&mut e);
+    assert_eq!(e.document().generators().len(), 2, "{}", e.status());
+    let chained: Vec<Id> = e.document().generators().last().unwrap().outputs.iter().map(|o| o.part).collect();
+    e.set_tool(ToolKind::Select);
+    // « Modifier le tranchage » from the first slab; its cuts changed.
+    let at = px(&e, DVec3::new(15.0, 50.0, 100.0));
+    for _ in 0..3 {
+        e.input(ToolInput::Hover { px: at });
+        e.input(ToolInput::DoubleClick { px: at, mods: Modifiers::default() });
+    }
+    e.pick_node_menu(true);
+    assert!(e.open_generator().is_some_and(|o| o.generator == first.id));
+    let drawn = |e: &Editor, def: Id| e.view().batches.iter().find(|(k, _)| *k == def).map_or(0, |(_, ps)| ps.len());
+    assert!(chained.iter().all(|p| drawn(&e, *p) == 0), "open: the parts sliced again hidden with their source");
+    e.input(ToolInput::Vcb("40".into()));
+    settle(&mut e);
+    // Left validated, while the kernel makes its parts: still hidden.
+    e.input(ToolInput::Key { key: Key::Enter, mods: Modifiers::default() });
+    assert!(e.busy());
+    assert!(chained.iter().all(|p| drawn(&e, *p) == 0), "the parts sliced again shown while computed");
+    settle(&mut e);
+    assert!(!e.busy());
 }
 
 #[test]
