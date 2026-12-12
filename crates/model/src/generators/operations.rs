@@ -368,6 +368,8 @@ impl Document {
                 d.source = BodySource::Local;
             }
         }
+        // No key left for their occurrences to stand for.
+        self.change_occurrences(|o| parts.contains(&o.component) && o.key.is_some(), |o| o.key = None);
         Ok(Outcome::default())
     }
 

@@ -292,6 +292,21 @@ fn a_generated_body_is_not_edited_but_what_is_added_to_its_part_stays() {
 }
 
 #[test]
+fn a_shared_part_detached_leaves_no_key_on_its_occurrences() {
+    let mut h = History::new(Document::new());
+    let o = board(&mut h);
+    let halves = Slice { reuse: true, ..along_x(vec![Bound::Extent { fraction: 0.5, offset: 0.0 }], vec![]) };
+    slice(&mut h, o, halves, Scope::This).unwrap();
+    let (module, g) = sliced(&h, o);
+    // Equal halves: one part, its second occurrence standing for the second key.
+    assert_eq!(g.outputs[0].part, g.outputs[1].part);
+    let keys = |h: &History| h.document().module(module).unwrap().occurrences().iter().map(|x| x.key.clone()).collect::<Vec<_>>();
+    assert!(keys(&h).iter().any(Option::is_some));
+    h.apply(Operation::Detach { parts: vec![g.outputs[0].part] }).unwrap();
+    assert!(keys(&h).iter().all(Option::is_none), "{:?}", keys(&h));
+}
+
+#[test]
 fn a_part_detached_keeps_its_shape() {
     let mut h = History::new(Document::new());
     let o = board(&mut h);
