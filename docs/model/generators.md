@@ -127,8 +127,11 @@ each output's solid computed (`GeneratorKind::solid`) and given to its generated
   slab whose part is untouched and its own alone shares the part of an earlier one equal to it
   (`Task::Congruent`, `Solid::congruent_to`, `crates/kernel/src/congruent.rs`: a proper motion
   only), untouched and alike (`untouched`, `alike`), its part gone; a slab sharing a part,
-  no longer equal, gets one of its own (`split_part`); then the parts are numbered again
-  (`renumber`, OpenCutList's `_name_pieces`).
+  no longer equal, gets one of its own (`split_part`).
+- **The parts made are numbered again** (`renumber_made`, OpenCutList's `_name_pieces`) in the
+  order of their keys, from the first number free for all — the part consumed no longer holding
+  one —, a part renamed keeping its name: when the generator is made or changed, or a key split
+  from a shared part, whatever its kind. A generator making one part (« Rogner ») leaves its name.
 - **The faces are named**: the slab is a named recipe, the source's faces keeping their names
   under `SLAB_SOURCE`, its two cuts the caps of a box under `SLAB_CUT`. The generated body keeps
   that face map (`kept_faces`), so a round, a chamfer or a taper over it finds its edges again

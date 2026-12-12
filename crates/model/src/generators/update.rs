@@ -29,9 +29,13 @@ impl Document {
             if !moved && was.as_ref().is_some_and(|w| w.kind == g.kind && w.outputs == g.outputs) {
                 continue;
             }
-            match &g.kind {
+            let split = match &g.kind {
                 GeneratorKind::Paneling(p) => self.update_paneling(&g, was.as_ref(), p, &mut tried, solver)?,
                 GeneratorKind::Slice(s) => self.update_slice(&g, was.as_ref(), moved, s, &mut tried, solver)?,
+            };
+            // Made or changed, or a key split from a shared part: its parts numbered again.
+            if split || was.as_ref().is_none_or(|w| w.kind != g.kind) {
+                self.renumber_made(g.id)?;
             }
             reshaped.extend(self.generator(g.id).into_iter().flat_map(|g| g.outputs.iter().map(|o| o.part)));
             // A generator made by this update (a chained part split, `split_chained`): made too.
@@ -72,8 +76,8 @@ impl Document {
     /// source is), a slab with a part of its own, untouched, shares the part of an earlier slab
     /// equal to it, untouched and alike, moved onto it; its part goes. A slab sharing a part is
     /// laid on it, or, no longer equal, gets a part of its own — as Paneling's
-    /// ([`Document::update_paneling`]). Then the parts are numbered again, as OpenCutList's
-    /// `_name_pieces`. The slabs only compared are computed too, but not given to their parts.
+    /// ([`Document::update_paneling`]). The slabs only compared are computed too, but not given
+    /// to their parts. Whether a slab split from a shared part.
     fn update_slice(
         &mut self,
         g: &Generator,
@@ -82,7 +86,7 @@ impl Document {
         s: &Slice,
         tried: &mut Vec<TriedSplit>,
         solver: &mut dyn Solver,
-    ) -> Result<()> {
+    ) -> Result<bool> {
         let source = g.source.clone();
         let names = slab_names(&source, solver.named_later(source.shape()));
         // A part made new or changed by this operation, or whose source changed.
@@ -136,17 +140,27 @@ impl Document {
             };
             split |= self.settle_key(g, &mut outputs, k, &candidates, KeyMade { solid, faces, frame, equal }, tried, solver)?;
         }
-        if (regroup || split) && outputs.len() > 1 {
-            let mut parts: Vec<Id> = Vec::new();
-            for o in &outputs {
-                if self.part(o.part).is_ok() && !parts.contains(&o.part) {
-                    parts.push(o.part);
-                }
-            }
-            self.renumber(&parts, crate::name_base(&g.name))?;
-        }
         self.generator_mut(g.id)?.outputs = outputs;
-        Ok(())
+        Ok(split)
+    }
+
+    /// The parts the generator `generator` makes, several, numbered again in the order of its
+    /// keys after its name ([`Document::renumber`], OpenCutList's `_name_pieces`) — when it is
+    /// made or changed, or a key split from a shared part, whatever its kind; a part chained (consumed by another
+    /// generator) passed by. One part made (« Rogner ») keeps its name.
+    fn renumber_made(&mut self, generator: Id) -> Result<()> {
+        let g = self.generator(generator).ok_or(Error::NotFound(generator))?;
+        if g.outputs.len() < 2 {
+            return Ok(());
+        }
+        let base = crate::name_base(&g.name).to_owned();
+        let mut parts: Vec<Id> = Vec::new();
+        for o in &g.outputs {
+            if self.part(o.part).is_ok() && !parts.contains(&o.part) {
+                parts.push(o.part);
+            }
+        }
+        self.renumber(&parts, &base)
     }
 
     /// Is the part of `o` its generated body alone, as made: no body added, no node over it, no
@@ -189,7 +203,7 @@ impl Document {
     /// les pièces » asks — shares the part of an earlier panel it is equal to; a key sharing a
     /// part is laid on it, or, no longer equal, gets a part of its own — computed in both passes
     /// of the operation, kept only then. Each key's placement changed moves the occurrences it
-    /// stands for.
+    /// stands for. Whether a key split from a shared part.
     fn update_paneling(
         &mut self,
         g: &Generator,
@@ -197,7 +211,7 @@ impl Document {
         p: &Paneling,
         tried: &mut Vec<TriedSplit>,
         solver: &mut dyn Solver,
-    ) -> Result<()> {
+    ) -> Result<bool> {
         let source = g.source.clone();
         let names = slab_names(&source, solver.named_later(source.shape()));
         let face = |k: &OutputKey| match k {
@@ -205,6 +219,7 @@ impl Document {
             OutputKey::Rank(_) => None,
         };
         let mut outputs = g.outputs.clone();
+        let mut split = false;
         for k in 0..outputs.len() {
             let o = outputs[k].clone();
             let Some(key) = face(&o.key) else { continue };
@@ -222,10 +237,10 @@ impl Document {
             let task = p.task(key, candidates.iter().filter_map(|&j| face(&outputs[j].key)).collect());
             let (solid, faces, made) = solver.panel(source.shape(), &names, &task)?;
             let made = KeyMade { solid, faces, frame: made.frame, equal: made.equal };
-            self.settle_key(g, &mut outputs, k, &candidates, made, tried, solver)?;
+            split |= self.settle_key(g, &mut outputs, k, &candidates, made, tried, solver)?;
         }
         self.generator_mut(g.id)?.outputs = outputs;
-        Ok(())
+        Ok(split)
     }
 
     /// The key `k` of `outputs`, the generator `g`'s, given what its kind computed for it (`made`,

@@ -256,6 +256,21 @@ fn a_carcass_widened_moves_its_panels_with_it() {
 }
 
 #[test]
+fn the_parts_of_a_paneling_are_numbered_in_order() {
+    let mut h = History::new(Document::new());
+    let o = carcass(&mut h);
+    let part = h.document().resolve(&EntityPath::root(o)).unwrap().component;
+    let base = crate::name_base(&h.document().component(part).unwrap().name).to_owned();
+    let p = open_carcass(&h, part);
+    panel(&mut h, o, p).unwrap();
+    let d = h.document();
+    let names: Vec<String> = d.generators()[0].outputs.iter().map(|x| d.component(x.part).unwrap().name.clone()).collect();
+    // The sides share one part, the bottom and the top another: no number left out.
+    let n = |k: u32| format!("{base}#{k}");
+    assert_eq!(names, [n(1), n(1), n(2), n(2), n(3)]);
+}
+
+#[test]
 fn a_panel_no_longer_equal_gets_a_part_of_its_own() {
     let mut h = History::new(Document::new());
     let o = carcass(&mut h);

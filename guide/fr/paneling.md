@@ -129,6 +129,9 @@ Sur Mac, la touche de copie est Option et l'autre touche Cmd ; ailleurs, Ctrl et
   s'il bute contre eux, il se resserre, sans marche au raccord. Un arc qui rencontre un côté en
   angle garde le contour de la pièce : le dessus d'un caisson bombé, fait après ses côtés, suit
   la façade sans reculer. Le couvercle d'un cylindre est un disque affleurant.
+- Les pièces sont numérotées dans l'ordre des faces prises ("Pièce#1", "Pièce#2"…), et le sont
+  de nouveau quand on modifie le panneautage ou qu'un panneau prend sa propre pièce ; une pièce
+  qu'on a renommée garde son nom.
 - Des panneaux de même forme le restent tant que la source ne les rend pas différents ; si
   elle change, ils se séparent en pièces distinctes.
 
