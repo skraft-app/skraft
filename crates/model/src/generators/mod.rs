@@ -220,10 +220,10 @@ impl Slice {
         let round = |x: f64| (x * 1e6).round() as i64;
         let normal = n * sign;
         let reuse = if self.reuse { 1.0 } else { 0.0 };
-        [normal.x, normal.y, normal.z, reuse]
+        // The cuts counted first: where the slabs dropped start.
+        [normal.x, normal.y, normal.z, reuse, cuts.len() as f64]
             .into_iter()
             .chain(cuts.into_iter().flatten())
-            .chain([f64::NAN])
             .chain(dropped)
             .map(round)
             .collect()
