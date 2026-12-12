@@ -143,7 +143,7 @@ impl Document {
         }
         // Through a part made, by its generated body: its generator's source, in the part's axes
         // (docs/decisions/0078-generators-parts-made-from-a-source.md).
-        if let Some((generator, k, placed)) = self.source_through(path) {
+        if let Some((generator, k, placed)) = self.sources_through(path).pop() {
             let source = self.source_of(generator).ok_or(Error::NotFound(generator))?;
             let rest = &path.composition[k + 1..];
             if rest.is_empty() {

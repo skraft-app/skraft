@@ -15,8 +15,8 @@ est aussi parmi les outils rapides, proposés après chaque création.
 
    ![« Panneauter » dans le menu du groupe « Remodeler » du ruban](../images/fr/paneling-01-tool.png)
 
-2. Cliquer la pièce à panneauter. Si une pièce est déjà sélectionnée, l'outil la prend et
-   passe à l'étape suivante. Ses arêtes s'affichent en filaire, et un point gris marque chaque
+2. Cliquer la pièce à panneauter, à toute profondeur : l'outil prend une pièce, jamais un
+   module. Si une pièce est déjà sélectionnée, l'outil la prend et passe à l'étape suivante. Ses arêtes s'affichent en filaire, et un point gris marque chaque
    face plane ; la face sous le pointeur se teinte de magenta.
 
    ![Le volume du caisson, un point sur chacune de ses faces](../images/fr/paneling-03-dots.png)
@@ -67,25 +67,21 @@ l'autre.
 
 ![Les options de « Panneauter », numérotées comme ci-dessous](../images/fr/paneling-02-options.png)
 
-1. **« Sélection » : « Contexte »** : un clic prend la pièce sous le pointeur, au niveau du
-   contexte ouvert.
-2. **« Sélection » : « Pièces »** : un clic prend la pièce sous le pointeur, à toute
-   profondeur.
-3. **« Épaisseur »** : l'épaisseur des panneaux, 18 au départ.
-4. **« Direction » : « Intérieure »** : les panneaux dans le volume, son extérieur conservé.
-5. **« Direction » : « Extérieure »** : les panneaux hors du volume, son intérieur conservé.
-6. **« Assemblage » : « Joint plat »** : à chaque arête, le premier panneau pris passe, le
+1. **« Épaisseur »** : l'épaisseur des panneaux, 18 au départ.
+2. **« Direction » : « Intérieure »** : les panneaux dans le volume, son extérieur conservé.
+3. **« Direction » : « Extérieure »** : les panneaux hors du volume, son intérieur conservé.
+4. **« Assemblage » : « Joint plat »** : à chaque arête, le premier panneau pris passe, le
    suivant vient en butée.
-7. **« Assemblage » : « Coupe d'onglet »** : à chaque arête, les deux panneaux sont coupés sur
+5. **« Assemblage » : « Coupe d'onglet »** : à chaque arête, les deux panneaux sont coupés sur
    la bissectrice. Changer d'assemblage remet les arêtes basculées d'un clic.
-8. **« Portée » : « Celui-ci »** : seul l'exemplaire panneauté change ; les autres gardent le
+6. **« Portée » : « Celui-ci »** : seul l'exemplaire panneauté change ; les autres gardent le
    volume.
-9. **« Portée » : « Tous les exemplaires »** : tous les exemplaires de la pièce sont
+7. **« Portée » : « Tous les exemplaires »** : tous les exemplaires de la pièce sont
    panneautés.
-10. **« Réutiliser les pièces »** : les panneaux de forme identique sont des exemplaires d'une
-    même pièce.
-11. **« Pose en miroir »** : avec la précédente, les panneaux symétriques l'un de l'autre, les
-    côtés en vis-à-vis d'un caisson, sont aussi une même pièce, posée en miroir.
+8. **« Réutiliser les pièces »** : les panneaux de forme identique sont des exemplaires d'une
+   même pièce.
+9. **« Pose en miroir »** : avec la précédente, les panneaux symétriques l'un de l'autre, les
+   côtés en vis-à-vis d'un caisson, sont aussi une même pièce, posée en miroir.
 
 ## Les touches
 
@@ -109,6 +105,8 @@ Sur Mac, la touche de copie est Option et l'autre touche Cmd ; ailleurs, Ctrl et
 
 ## Bon à savoir
 
+- « Panneauter » prend une pièce entière : l'outil n'est pas disponible dans une pièce ouverte, dont
+  on ne prend que les corps.
 - « Cette pièce n'a pas de face plane à panneauter » : seules les faces planes portent un
   point ; une face courbe, un cylindre ou un arrondi, n'en a pas, mais borde ses voisines.
 - « Aucune face à panneauter » : Entrée sans face prise.

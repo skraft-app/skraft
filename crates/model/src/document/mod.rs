@@ -94,6 +94,12 @@ pub struct Document {
     /// the composition from its children afterwards (docs/model/bodies.md#body-nodes).
     #[serde(skip)]
     pub(crate) deferred: Option<Id>,
+    /// While an operation runs in a generator's source standing in the stead of a part
+    /// ([`Document::apply_in_source`]), that part and that generator, the innermost last: a
+    /// generated body in that source is the output of a generator whose part is that generator
+    /// (generators chained, docs/model/generators.md#reaching-the-source).
+    #[serde(skip)]
+    pub(crate) standing: Vec<(Id, Id)>,
 }
 
 impl Default for Document {
@@ -137,6 +143,7 @@ impl Document {
             drawing: Arc::default(),
             generators: Vec::new(),
             deferred: None,
+            standing: Vec::new(),
         }
     }
 

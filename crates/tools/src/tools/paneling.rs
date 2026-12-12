@@ -226,7 +226,7 @@ fn to_segment(p: DVec2, a: DVec2, b: DVec2) -> f64 {
     p.distance(a + d * t)
 }
 
-#[derive(Clone, Default)]
+#[derive(Clone)]
 pub struct PanelingTool {
     picker: Picker,
     source: Option<Source>,
@@ -251,6 +251,36 @@ pub struct PanelingTool {
     editing: bool,
     /// An option changed in the generator open: pending at the next input.
     pend: bool,
+}
+
+impl Default for PanelingTool {
+    fn default() -> Self {
+        PanelingTool {
+            // Parts alone: a module selected is not taken (it has no faces to line).
+            picker: Picker::keeping(parts_here),
+            source: None,
+            faces: Vec::new(),
+            joints: Vec::new(),
+            thickness: 0.0,
+            outward: false,
+            joint: None,
+            reuse: false,
+            mirrored: false,
+            hover: None,
+            hover_edges: Vec::new(),
+            drag: None,
+            made: Vec::new(),
+            editing: false,
+            pend: false,
+        }
+    }
+}
+
+/// The occurrences of the active context among `ids` that place a part (« Panneauter » takes
+/// parts alone, [`super::Tool::parts_only`]).
+fn parts_here(cx: &Cx<'_>, ids: Vec<skraft_model::Id>) -> Vec<skraft_model::Id> {
+    let Ok(m) = cx.doc.module(cx.context_def) else { return Vec::new() };
+    ids.into_iter().filter(|id| m.occurrence(*id).is_some_and(|o| cx.doc.part(o.component).is_ok())).collect()
 }
 
 impl PanelingTool {
@@ -291,6 +321,11 @@ impl PanelingTool {
             return;
         }
         self.source = Source::of(&self.picker, cx);
+        // Another part taken: the saved options read for it (the part taken by a click is known
+        // only at the next input, after the selection the click made).
+        if self.source.is_some() && cx.generator_edit.is_none() {
+            self.read_options(cx);
+        }
         self.faces = match &self.source {
             Some(s) => names.iter().filter_map(|n| s.face(n)).collect(),
             None => Vec::new(),
@@ -551,7 +586,8 @@ impl PanelingTool {
                     return vec![Command::LeaveGenerator(None)];
                 }
                 let Some(op) = self.operation(cx) else { return vec![super::refuse(t!("tool.paneling.say.no_face"))] };
-                *self = PanelingTool::default();
+                // Started again, its parameters kept (a default tool's thickness is none).
+                self.reset();
                 vec![Command::Apply(op), Command::Select(Vec::new())]
             }
             _ => Vec::new(),
@@ -615,6 +651,10 @@ impl Tool for PanelingTool {
     }
 
     fn picks_parts(&self) -> bool {
+        true
+    }
+
+    fn parts_only(&self) -> bool {
         true
     }
 

@@ -110,6 +110,8 @@ Sur Mac, l'autre touche est Cmd ; ailleurs, Alt.
 
 ## Bon à savoir
 
+- « Trancher » prend une pièce entière : l'outil n'est pas disponible dans une pièce ouverte, dont
+  on ne prend que les corps.
 - « Le plan ne traverse aucune pièce » : le plan passe à côté de la sélection.
 - « Impossible de répartir 12 morceaux sur la sélection » : les espacements tapés dépassent la
   longueur de la sélection.

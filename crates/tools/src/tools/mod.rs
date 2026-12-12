@@ -691,6 +691,13 @@ pub enum ToolKind {
 }
 
 impl ToolKind {
+    /// Does the tool consume whole parts (a generator's: « Trancher », « Rogner »,
+    /// « Panneauter », docs/model/generators.md)? It is then not offered in a part open, whose
+    /// bodies are what tools take there, and gives way to Select when a part opens.
+    pub fn whole_parts(self) -> bool {
+        matches!(self, ToolKind::Slice | ToolKind::Trim | ToolKind::Paneling)
+    }
+
     /// Every tool.
     pub const ALL: [ToolKind; 30] = [
         ToolKind::Select,
@@ -1752,6 +1759,11 @@ pub trait Tool {
     /// Does the tool take parts at any depth under « Parts » (docs/tools/selection.md)?
     /// Its bar then shows the selection's scope.
     fn picks_parts(&self) -> bool {
+        false
+    }
+    /// Does the tool take parts alone, never a module, at any depth whatever the selection's
+    /// scope (« Panneauter »: a module has no faces to line)? Its bar then shows no scope.
+    fn parts_only(&self) -> bool {
         false
     }
     /// Does the tool pick what it acts on first (docs/tools/selection.md)? Esc at its

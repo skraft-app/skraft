@@ -115,9 +115,10 @@ impl Editor {
     }
 
     /// Where « Éditer la pièce source » enters from an object's menu on the occurrence `path` (a
-    /// part made, or the module of a generator's parts): the part made, and its generated body to
-    /// open. None when every part it made was consumed since (generators chained): its source
-    /// lies in another's, two sources deep, which a path does not reach yet.
+    /// part made, or the module of a generator's parts): the container, and the generated body to
+    /// open in it — a part made's, or, its part consumed since (generators chained), the one in
+    /// the source of the generator that consumed it, reached through one of that one's parts
+    /// (docs/model/generators.md#reaching-the-source).
     pub fn source_entry_at(&self, path: &EntityPath) -> Option<(EntityPath, Id)> {
         let g = self.generator_at(path)?.id;
         self.source_entry(path, g)
@@ -129,15 +130,23 @@ impl Editor {
         let inside = |id: Id| EntityPath::new(path.occurrences.iter().copied().chain([path.entity]).collect(), id);
         let standing = |c: Id, g: Id| doc.standing_for(c).is_some_and(|(x, _)| x.id == g);
         let Some((made, first)) = doc.standing_for(o.component).filter(|(x, _)| x.id == g) else {
-            // A module of the generator's parts: through a part made in it.
-            let inner =
-                doc.module(o.component).ok()?.occurrences().iter().find(|x| standing(x.component, g) && doc.part(x.component).is_ok())?.id;
+            // A module of the generator's parts: through one standing for it.
+            let inner = doc.module(o.component).ok()?.occurrences().iter().find(|x| standing(x.component, g))?.id;
             return self.source_entry(&inside(inner), g);
         };
         let key = o.key.clone().unwrap_or(first.key.clone());
         let out = made.outputs.iter().find(|x| x.part == first.part && x.key == key).unwrap_or(&first);
-        let p = doc.part(o.component).ok()?;
-        Some((path.clone(), p.bodies.iter().find(|b| b.def == out.def)?.id))
+        if let Ok(p) = doc.part(o.component) {
+            return Some((path.clone(), p.bodies.iter().find(|b| b.def == out.def)?.id));
+        }
+        // A module standing for a part consumed by the generator `out.part`: its source holds
+        // the body, reached through one of that generator's parts.
+        let inner = doc.module(o.component).ok()?.occurrences().iter().find(|x| standing(x.component, out.part))?.id;
+        let (container, through) = self.source_entry(&inside(inner), out.part)?;
+        let body = doc.generator(out.part)?.source.bodies.iter().find(|b| b.def == out.def)?.id;
+        let mut composition = container.composition.clone();
+        composition.push(through);
+        Some((container.in_composition(composition), body))
     }
 
     /// « Modifier le tranchage » from an object's menu on the occurrence `path` — a part made, or

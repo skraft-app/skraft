@@ -20,8 +20,11 @@ and the choices made: [0078](../decisions/0078-generators-parts-made-from-a-sour
 
 The steps bar: the part; the faces.
 
-- **The part**: the selection, else a click on a part (OCL: a closed solid). Its solid is the
-  source; a part with no planar face is refused.
+- **The part**: the selection, else a click on a part (OCL: a closed solid), a part alone
+  (`Tool::parts_only`): a module selected is not taken, a click takes the part under it at
+  any depth whatever the selection's scope, the bar showing none. Its solid is the source; a
+  part with no planar face is refused. Not offered in a part open (`ToolKind::whole_parts`):
+  a generator consumes a whole part, never some of its bodies.
 - **The faces**: a **dot** on each planar face of the source, at its centroid, drawn over
   everything (25 px): grey when off, magenta when taken, darker under the cursor, the face
   under the cursor shaded magenta. A press dragged over dots takes them, or lets them go

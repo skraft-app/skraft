@@ -633,20 +633,45 @@ impl Editor {
         self.request_meshes();
     }
 
-    /// The parts made beside the one a generator's source is open through, in its module: its
-    /// generator's other parts there (docs/model/generators.md#in-the-editor); none when no
-    /// source is open.
+    /// The parts made beside the one a generator's source is open through: those of the
+    /// generator whose source is open, or of a generator chained to it (its parts panelled
+    /// again), in the module where it stands for its key — the open part's, or, the source two
+    /// sources deep, the one holding the module standing for it
+    /// (docs/model/generators.md#in-the-editor); none when no source is open.
     fn source_siblings_now(&self) -> Vec<EntityPath> {
         let Some(open) = self.open_part_path() else { return Vec::new() };
         let doc = self.document();
-        let Some((generator, _, _)) = doc.source_through(&open) else { return Vec::new() };
-        let made: Vec<Id> = doc.generator(generator).map(|g| g.outputs.iter().map(|o| o.part).collect()).unwrap_or_default();
-        let Ok(m) = doc.module(self.context_definition()) else { return Vec::new() };
-        m.occurrences()
-            .iter()
-            .filter(|o| o.id != open.entity && made.contains(&o.component))
-            .map(|o| EntityPath::new(self.context.clone(), o.id))
-            .collect()
+        let Some(&(generator, _, _)) = doc.sources_through(&open).last() else { return Vec::new() };
+        // That generator, and those its parts were consumed by, at any depth.
+        let mut from = vec![generator];
+        while let Some(more) = doc.generators().iter().map(|g| g.id).find(|id| {
+            !from.contains(id) && doc.generators().iter().any(|g| from.contains(&g.id) && g.outputs.iter().any(|o| o.part == *id))
+        }) {
+            from.push(more);
+        }
+        // Where it stands for its key: the deepest occurrence on the way standing for it.
+        let chain: Vec<Id> = open.occurrences.iter().copied().chain([open.entity]).collect();
+        let Some(n) = (1..=chain.len()).rev().find(|&n| {
+            doc.resolve(&EntityPath::new(chain[..n - 1].to_vec(), chain[n - 1]))
+                .is_ok_and(|o| doc.standing_for(o.component).is_some_and(|(g, _)| g.id == generator))
+        }) else {
+            return Vec::new();
+        };
+        let mut found = Vec::new();
+        let mut todo = vec![chain[..n - 1].to_vec()];
+        while let Some(context) = todo.pop() {
+            let Ok(m) = doc.context_of(&context).and_then(|c| doc.module(c)) else { continue };
+            for o in m.occurrences() {
+                let path = EntityPath::new(context.clone(), o.id);
+                if doc.module(o.component).is_ok() {
+                    todo.push(context.iter().copied().chain([o.id]).collect());
+                } else if path != open.part_path() && doc.generator_of(o.component).is_some_and(|(g, _)| from.contains(&g.id)) {
+                    found.push(path);
+                }
+            }
+        }
+        found.sort_by_key(|p| (p.occurrences.clone(), p.entity));
+        found
     }
 
     /// Gives the scene the open body node's children's result, where its edges lie, or asks
@@ -996,7 +1021,7 @@ impl Editor {
             selection: &self.selection,
             deep: &self.deep,
             deep_guides: &self.deep_guides,
-            parts: self.picks_parts_now(),
+            parts: self.picks_parts_with(tool),
             axis_lock: self.axis_lock,
             face_lock: self.face_lock,
             shift_down: self.shift,
@@ -1050,7 +1075,7 @@ impl Editor {
     /// (docs/tools/selection.md), for a tool that takes parts at any depth, no part open.
     pub fn tool_options(&self) -> Vec<ToolOption> {
         let mut options = self.tool.options(&self.cx());
-        if self.tool.picks_parts() && self.open_part.is_none() {
+        if self.tool.picks_parts() && !self.tool.parts_only() && self.open_part.is_none() {
             let parts = self.pick_parts();
             let choice = |value: &'static str, label: String, tip: String, icon: &'static str| tools::OptionChoice {
                 value,
@@ -1085,7 +1110,13 @@ impl Editor {
 
     /// Does a click of the active tool take parts at any depth now?
     fn picks_parts_now(&self) -> bool {
-        self.pick_parts() && self.open_part.is_none() && self.tool.picks_parts()
+        self.picks_parts_with(&*self.tool)
+    }
+
+    /// Does a click of `tool` take parts at any depth now (it may be taken out of the editor for
+    /// a call, Select standing in its stead)?
+    fn picks_parts_with(&self, tool: &dyn Tool) -> bool {
+        (self.pick_parts() || tool.parts_only()) && self.open_part.is_none() && tool.picks_parts()
     }
 
     /// Sets an option of the active tool (a click in the bar): a setting is kept for the tool,

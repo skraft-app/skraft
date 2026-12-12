@@ -10039,8 +10039,46 @@ fn a_generator_whose_parts_were_all_consumed_is_still_reached() {
     e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
     e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
     e.select_model();
-    // « Éditer la pièce source » from its module: none — its source lies two sources deep.
-    assert!(e.source_entry_at(&module).is_none());
+    // « Éditer la pièce source » from its module: its source entered, two sources deep, its
+    // bodies those of its source.
+    let (container, body) = e.source_entry_at(&module).expect("a way to its source");
+    e.edit_node_at(&container, body, false);
+    let open = e.open_part_path().expect("the source open");
+    assert_eq!(open.composition.len(), 2, "through the second paneling's source: {open:?}");
+    // What its panels were made into, both sides' second panelings' parts, hidden but the one
+    // it was opened through (hidden as its shape).
+    assert_eq!(e.preview().hides.len(), 3, "{:?}", e.preview().hides);
+    let (_, inside, _) = e.document().resolve_container(&open).expect("the source reached");
+    let source = e.document().source_of(g1).unwrap().clone();
+    assert_eq!(inside.bodies.iter().map(|b| b.id).collect::<Vec<_>>(), source.bodies.iter().map(|b| b.id).collect::<Vec<_>>());
+    // Where the first paneling's source lies: the box drawn, in the world.
+    let (_, _, t) = e.document().resolve_container(&open).unwrap();
+    let r = source.shape().record();
+    let (lo, hi) = r
+        .vertices
+        .iter()
+        .map(|v| t.transform_point3(DVec3::from_array(v.point)))
+        .fold((DVec3::splat(f64::MAX), DVec3::splat(f64::MIN)), |(lo, hi), p| (lo.min(p), hi.max(p)));
+    assert!(lo.distance(DVec3::ZERO) < 1e-6 && hi.distance(DVec3::new(600.0, 400.0, 300.0)) < 1e-6, "the source off: {lo} {hi}");
+    // An operation in it: applied to the first paneling's source, two sources deep — 100
+    // higher, in its axes.
+    let stretch = Operation::StretchBodies {
+        target: open.clone(),
+        bodies: vec![source.bodies[0].id],
+        frame: glam::DAffine3::IDENTITY,
+        axis: DVec3::Z,
+        cuts: vec![150.0],
+        moves: vec![0.0, 100.0],
+        scope: Scope::All,
+    };
+    e.apply(stretch).unwrap();
+    e.poll();
+    let now = e.document().source_of(g1).unwrap();
+    let top = now.shape().record().vertices.iter().map(|v| v.point[2]).fold(f64::MIN, f64::max);
+    assert!((top - 400.0).abs() < 1e-6, "the first paneling's source stretched: {top}");
+    e.undo();
+    e.poll();
+    e.select_model();
     // From its generated body in the second paneling's source (its row in the navigator): the
     // first paneling, not the second.
     let d = e.document();
@@ -10328,6 +10366,77 @@ fn a_box_is_panelled_by_dragging_over_its_dots() {
     let (lo, hi) = top_part.shape().vertex_bounds().unwrap();
     let size = hi - lo;
     assert!((size.x - 600.0).abs() < 1e-6 && (size.y - 400.0).abs() < 1e-6 && (size.z - 19.0).abs() < 1e-6, "{size}");
+}
+
+/// « Panneauter » started again after a paneling validated (reported 2026-12-12): another part
+/// taken, its faces taken, its panels computed and made as the first time.
+#[test]
+fn paneling_again_on_another_part_computes_its_panels() {
+    let mut e = top_editor(Document::new());
+    draw_box(&mut e, DVec3::ZERO, DVec3::new(600.0, 400.0, 0.0), "300");
+    draw_box(&mut e, DVec3::new(-900.0, -900.0, 0.0), DVec3::new(-300.0, -500.0, 0.0), "300");
+    let mut e = iso_editor(e.document().clone());
+    let first = e.document().root_module().occurrences()[0].id;
+    e.select(vec![first]);
+    let centre = |o: DVec3, n: DVec3| o + DVec3::new(300.0, 200.0, 150.0) + n * DVec3::new(300.0, 200.0, 150.0);
+    e.set_tool(ToolKind::Paneling);
+    let made_first = e.preview().drawing.fills.len();
+    click(&mut e, centre(DVec3::ZERO, DVec3::Z));
+    let with_top = e.preview().drawing.fills.len();
+    assert!(with_top > made_first, "{with_top} {made_first}");
+    e.input(ToolInput::Key { key: Key::Enter, mods: Modifiers::default() });
+    while e.busy() || e.previewing() {
+        e.poll();
+    }
+    assert_eq!(e.document().generators().len(), 1, "{}", e.status());
+    assert_eq!(e.tool_kind(), ToolKind::Paneling, "started again");
+    // The other box taken, its top's dot clicked: its panel previewed, then made.
+    let other = DVec3::new(-900.0, -900.0, 0.0);
+    click(&mut e, centre(other, DVec3::Z));
+    let taken = e.preview().drawing.fills.len();
+    click(&mut e, centre(other, DVec3::Z));
+    let with_top = e.preview().drawing.fills.len();
+    assert!(with_top > taken, "its panel not previewed: {with_top} {taken} {}", e.status());
+    e.input(ToolInput::Key { key: Key::Enter, mods: Modifiers::default() });
+    while e.busy() || e.previewing() {
+        e.poll();
+    }
+    let d = e.document();
+    assert_eq!(d.generators().len(), 2, "{}", e.status());
+    let out = &d.generators()[1].outputs[0];
+    assert!(d.part(out.part).unwrap().shape().volume().unwrap() > 1.0);
+}
+
+/// « Panneauter » takes parts alone (a module has no faces to line): a module selected is not
+/// taken, its bar shows no selection's scope, a click takes the part under it at any depth; a
+/// part opened, it gives way to Select, as « Trancher » and « Rogner » (whole parts all three).
+#[test]
+fn paneling_takes_parts_alone() {
+    let mut e = top_editor(Document::new());
+    let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(600.0, 400.0, 0.0), "300");
+    let b = draw_box(&mut e, DVec3::new(-900.0, -900.0, 0.0), DVec3::new(-300.0, -500.0, 0.0), "300");
+    let root = e.document().root();
+    let m = e.apply(Operation::Group { context: root, entities: vec![a, b], name: None }).unwrap().unwrap().created[0];
+    let mut e = iso_editor(e.document().clone());
+    e.select(vec![m]);
+    e.set_tool(ToolKind::Paneling);
+    assert_eq!(e.tool_steps().map(|s| s.index), Some(0), "the module not taken");
+    assert!(e.tool_options().iter().all(|o| o.key != crate::tools::PICK_SCOPE), "no scope to choose");
+    // A click on the first box, in the module: that part taken, its faces step.
+    click(&mut e, DVec3::new(300.0, 200.0, 300.0));
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(300.0, 200.0, 300.0)) });
+    assert_eq!(e.tool_steps().map(|s| s.index), Some(1), "{}", e.status());
+    // A part opened while it is on: Select instead, as for the two others.
+    for kind in [ToolKind::Paneling, ToolKind::Slice, ToolKind::Trim] {
+        let mut e = iso_editor(e.document().clone());
+        e.set_tool(ToolKind::Select);
+        e.enter(m);
+        e.set_tool(kind);
+        let inside = e.document().module(e.document().resolve(&EntityPath::root(m)).unwrap().component).unwrap().occurrences()[0].id;
+        e.enter(inside);
+        assert!(e.open_part().is_some());
+        assert_eq!(e.tool_kind(), ToolKind::Select, "{kind:?}");
+    }
 }
 
 #[test]

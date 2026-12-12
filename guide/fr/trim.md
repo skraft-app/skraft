@@ -96,6 +96,8 @@ Sur Mac, l'autre touche est Cmd ; ailleurs, Alt.
 
 ## Bon à savoir
 
+- « Rogner » prend une pièce entière : l'outil n'est pas disponible dans une pièce ouverte, dont
+  on ne prend que les corps.
 - « Le plan ne traverse aucune pièce » : le plan passe à côté de la sélection.
 - « Ce point ne forme pas de plan avec les précédents » : en « 3 points », le point est aligné
   avec les deux premiers.

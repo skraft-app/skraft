@@ -75,7 +75,8 @@ Decision records: [Tools pick first](../decisions/0031-tools-select-first.md),
   tool's picking phase, shared by all (saved once, not per tool), **Tab** toggling it as any
   choice: `PICK_SCOPE` (`context` / `parts`) saved under `SELECTION_SETTINGS`, added last to the
   tool's options by `Editor::tool_options` for a tool whose `Tool::picks_parts` (Select, Move,
-  Rotate, Erase, Paint painting occurrences, the copy tools, Distribute, the Stretch), no part
+  Rotate, Erase, Paint painting occurrences, the copy tools, Distribute, the Stretch) and not
+  `Tool::parts_only` (« Panneauter », which always takes parts at any depth), no part
   open, and drawn in the context card beside the tool's ([Context
   card](../ui/interface.md#context-card)), its icons two squares in a dashed frame (the
   context's children) or one square tinted beside a faint one on the diagonal (a part among others); changing it lets the selection go; `Cx::parts`.
