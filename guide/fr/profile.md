@@ -33,6 +33,9 @@ Chaque poignée a un seul geste. Elle se prend d'un clic et se pose d'un autre, 
 - **Un coin** (carré) se déplace seul : ses deux côtés pivotent pour le suivre. Avec Maj
   maintenue, ses deux côtés gardent leur direction et se décalent avec lui : un rectangle reste
   un rectangle. Le pointeur l'indique : « Côtés gardés ».
+  Posé sur un coin voisin, il fusionne avec lui : le pointeur s'y accroche et affiche
+  « Fusionner les coins ». Au clic, le coin déplacé disparaît avec le côté qui les reliait ;
+  le voisin reste à sa place et garde son congé.
 - **Un côté**, pris n'importe où le long de lui, se décale parallèlement à lui-même ; ses voisins
   s'allongent ou raccourcissent. Un côté cintré garde son bombé.
 - **Le losange** au milieu d'un côté règle son bombé : le côté passe par le pointeur. Ramené sur
@@ -72,6 +75,7 @@ Sur Mac, la touche de copie est Option ; ailleurs, Ctrl.
 | Coin | Maj maintenue | Garder la direction de ses côtés |
 | Coin | → ← ↑ | Bloquer le déplacement sur l'axe rouge, vert ou bleu |
 | Coin | Suppr | Retirer le coin |
+| Coin | posé sur un voisin | Fusionner les deux coins |
 | Côté droit | double-clic | Ajouter un coin |
 | Losange | Option, appui bref | Mesurer et taper la flèche ou le rayon |
 | Losange | double-clic | Reprendre le dernier bombé |
@@ -89,7 +93,10 @@ Sur Mac, la touche de copie est Option ; ailleurs, Ctrl.
 - Le profil d'une pièce tournée se modifie de la même façon. Un coin ou un côté s'arrête sur
   l'axe sans le traverser, et un coin posé sur l'axe glisse le long de lui.
 - L'épaisseur ne se règle pas ici : elle s'étire avec [Étirer](stretch.md).
-- « Le contour se croiserait, ou n'aurait plus d'aire : non appliqué ».
+- « Le contour se croiserait, ou n'aurait plus d'aire : non appliqué ». C'est aussi le cas
+  d'un coin posé sur un autre coin qui n'est pas son voisin.
+- « Il faut au moins trois coins, ou un côté cintré : non appliqué » : en retirant ou en
+  fusionnant un coin d'un triangle, par exemple.
 - « Un coin n'aurait plus d'angle, son arc tangent au côté voisin : non appliqué » : la
   flèche atteint sa limite, celle d'un demi-cercle sur le côté (la moitié du côté) quand ses
   voisins lui sont d'équerre. Juste en dessous, elle passe.

@@ -193,7 +193,12 @@ radii](../decisions/0076-profiles-as-corners-with-radii.md)):
   gesture: the editor hovers again) keeps its two sides' directions instead ([Sides keep
   their direction](#sides-keep-their-direction)), the cursor carrying « Côtés gardés »; on a
   corner, Shift then holds no inferred line (on a side it does, as elsewhere). Typed: a
-  distance along the move, or a point;
+  distance along the move, or a point. Dropped on a neighbour (alone, the cursor snaps to it
+  within 10 px, when nearer it than where the corner was), it merges into it, said at the
+  cursor (« Fusionner les coins ») before the drop: the corner goes with the side between
+  them, the neighbour keeps its place, its fillet and its sides' ids (the names downstream
+  nodes hold). On a corner that is not a neighbour, the outline pinches: refused, as any
+  crossing;
 - a side, taken anywhere along it, straight or bent, moves across itself, its neighbours
   extended; a bent side moves whole, its sagitta kept. A double-click on a straight side
   inserts a corner where it was clicked;
@@ -211,7 +216,8 @@ radii](../decisions/0076-profiles-as-corners-with-radii.md)):
   or an arc); over a bent side's diamond, makes the side straight (over a straight side's,
   nothing, the selection not erased).
 
-An outline that would cross itself is refused, said in a toast.
+An outline that would cross itself is refused, said in a toast; one left with fewer than three
+corners, all its sides straight (a corner deleted or merged), too, with a message of its own.
 
 ## The shape kept while editing
 
