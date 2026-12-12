@@ -42,7 +42,8 @@ Chaque poignée a un seul geste. Elle se prend d'un clic et se pose d'un autre, 
   donné, dans la mesure affichée (la flèche, ou le rayon) et du même côté.
 - **Le rond** à l'intérieur d'un coin règle son congé. Ramené sur le coin, il le rend vif.
 - **Un double-clic sur un côté droit** y ajoute un coin.
-- **Suppr** sur un coin le retire ; sur un rond, rend le coin vif.
+- **Suppr** sur un coin le retire ; sur un rond, rend le coin vif ; sur un losange, redresse
+  le côté.
 
 Les arrondis restent tangents quoi qu'on tire : un congé est un rayon porté par son coin, pas
 un arc posé une fois pour toutes. Une courbe en S, une doucine, est un zigzag de coins arrondis :
@@ -74,6 +75,7 @@ Sur Mac, la touche de copie est Option ; ailleurs, Ctrl.
 | Côté droit | double-clic | Ajouter un coin |
 | Losange | Option, appui bref | Mesurer et taper la flèche ou le rayon |
 | Losange | double-clic | Reprendre le dernier bombé |
+| Losange | Suppr | Redresser le côté |
 | Rond | Maj maintenue, double-clic | Reprendre le dernier rayon de congé |
 | Rond | Suppr | Rendre le coin vif |
 | Toutes | Échap | Annuler le geste en cours ; sans geste, refermer le profil |
