@@ -875,14 +875,26 @@ impl Document {
         let ComponentKind::Part(mut content) = c.kind.clone() else { return Err(Error::NotAPart(part)) };
         renew(&mut content.defs, def, made.0, made.1, solver)?;
         let id = self.fresh_id();
-        self.components.insert(id, Arc::new(Component::standing(id, c.name.clone(), ComponentKind::Part(content))));
-        let done = self.recompute(id, None, solver);
-        let content = match self.components.remove(&id).map(|c| Arc::unwrap_or_clone(c).kind) {
+        Ok(self.standing_part(id, c.name.clone(), content, |d, id| d.recompute(id, None, solver))?.0)
+    }
+
+    /// `content` standing in the document as a part of its own, of id `id` (a generator's, or
+    /// one fresh), named `name`, for the while: `f` on it, then taken back out, as `f` left it —
+    /// out even when `f` fails.
+    fn standing_part<R>(
+        &mut self,
+        id: Id,
+        name: String,
+        content: Part,
+        f: impl FnOnce(&mut Document, Id) -> Result<R>,
+    ) -> Result<(Part, R)> {
+        self.components.insert(id, Arc::new(Component::standing(id, name, ComponentKind::Part(content))));
+        let done = f(self, id);
+        let part = match self.components.remove(&id).map(|c| Arc::unwrap_or_clone(c).kind) {
             Some(ComponentKind::Part(p)) => p,
             _ => return Err(Error::NotFound(id)),
         };
-        done?;
-        Ok(content)
+        Ok((part, done?))
     }
 
     /// A panel no longer equal to the one whose part `part` it shared: `own` a part of its own,
@@ -928,30 +940,10 @@ impl Document {
         if self.generator(o.part).is_none() {
             return Ok(());
         }
-        self.with_source(o.part, solver, |p, solver| renew(&mut p.defs, o.def, solid, faces, solver))
-    }
-
-    /// `f` on the source of the generator `generator`, standing as a part of its own (its id the
-    /// generator's, for the while), then computed again and given back.
-    pub(crate) fn with_source<R>(
-        &mut self,
-        generator: Id,
-        solver: &mut dyn Solver,
-        f: impl FnOnce(&mut Part, &mut dyn Solver) -> Result<R>,
-    ) -> Result<R> {
-        let g = self.generator(generator).ok_or(Error::NotFound(generator))?;
-        let (mut part, name) = ((*g.source).clone(), g.name.clone());
-        let r = f(&mut part, solver)?;
-        let standing = Component::standing(generator, name, ComponentKind::Part(part));
-        self.components.insert(generator, Arc::new(standing));
-        let done = self.recompute(generator, None, solver);
-        let part = match self.components.remove(&generator).map(|c| Arc::unwrap_or_clone(c).kind) {
-            Some(ComponentKind::Part(p)) => p,
-            _ => return Err(Error::NotFound(generator)),
-        };
-        done?;
-        self.generator_mut(generator)?.source = Arc::new(part);
-        Ok(r)
+        self.on_source(o.part, |d, id| {
+            renew(&mut d.part_mut(id)?.defs, o.def, solid, faces, solver)?;
+            d.recompute(id, None, solver)
+        })
     }
 
     /// The generator `path` leads into, by its id, with the rank in the path's compositions of
@@ -1480,14 +1472,8 @@ impl Document {
     /// its own (its id the generator's) for the while, then given back.
     fn on_source<R>(&mut self, generator: Id, f: impl FnOnce(&mut Document, Id) -> Result<R>) -> Result<R> {
         let g = self.generator(generator).ok_or(Error::NotFound(generator))?;
-        let standing = Component::standing(generator, g.name.clone(), ComponentKind::Part((*g.source).clone()));
-        self.components.insert(generator, Arc::new(standing));
-        let done = f(self, generator);
-        let part = match self.components.remove(&generator).map(|c| Arc::unwrap_or_clone(c).kind) {
-            Some(ComponentKind::Part(p)) => p,
-            _ => return Err(Error::NotFound(generator)),
-        };
-        let r = done?;
+        let (name, source) = (g.name.clone(), (*g.source).clone());
+        let (part, r) = self.standing_part(generator, name, source, f)?;
         self.generator_mut(generator)?.source = Arc::new(part);
         Ok(r)
     }
