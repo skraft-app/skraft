@@ -678,6 +678,8 @@ impl Editor {
         self.clear_locks();
         if self.history.undo() {
             self.after_change();
+            // The generator open's pending changes go with the tool's.
+            self.settle_generator_edit(true);
         }
     }
 
@@ -694,6 +696,7 @@ impl Editor {
         self.clear_locks();
         if self.history.redo() {
             self.after_change();
+            self.settle_generator_edit(true);
         }
     }
 
@@ -806,6 +809,8 @@ impl Editor {
         self.deep.retain(|p| closed && p.occurrences.starts_with(context) && doc.resolve(p).is_ok());
         let shown = doc.settings().display.guides;
         self.deep_guides.retain(|g| closed && shown && g.occurrences.starts_with(context) && doc.resolve_guide(g).is_ok());
+        // The generator open no longer there left; else its source where its part made is now.
+        self.settle_generator_edit(false);
         self.sync_scene();
     }
 }

@@ -9773,6 +9773,68 @@ fn a_trimming_is_edited_with_its_own_tool() {
     assert!(near_all(&lengths, &[600.0]), "{lengths:?} {}", e.status());
 }
 
+/// A part trimmed at 250 along X, its side past the cut kept, then its generator opened from
+/// the view where it lies (`at`, on its top): « Rogner » on it.
+fn open_trimming(e: &mut Editor, at: DVec3) {
+    e.set_tool(ToolKind::Select);
+    let px = px(e, at);
+    for _ in 0..2 {
+        e.input(ToolInput::Hover { px });
+        e.input(ToolInput::DoubleClick { px, mods: Modifiers::default() });
+    }
+    e.pick_node_menu(true);
+    assert!(e.open_generator().is_some(), "{}", e.status());
+}
+
+fn trim_at_250(e: &mut Editor) {
+    e.set_tool(ToolKind::Trim);
+    e.input(ToolInput::Hover { px: px(e, DVec3::new(100.0, 100.0, 20.0)) });
+    e.input(ToolInput::Key { key: Key::Right, mods: Modifiers::default() });
+    e.input(ToolInput::Vcb("250".into()));
+    click(e, DVec3::new(800.0, 100.0, 20.0));
+    assert_eq!(e.document().generators().len(), 1, "{}", e.status());
+}
+
+#[test]
+fn undoing_the_generator_open_leaves_it() {
+    let mut e = top_editor(Document::new());
+    draw_box(&mut e, DVec3::ZERO, DVec3::new(1000.0, 200.0, 0.0), "20");
+    trim_at_250(&mut e);
+    open_trimming(&mut e, DVec3::new(800.0, 100.0, 20.0));
+    e.input(ToolInput::Vcb("400".into()));
+    // The trim undone: its generator gone, left, its changes given up.
+    e.undo();
+    e.poll();
+    assert!(e.document().generators().is_empty());
+    assert!(e.open_generator().is_none());
+    assert_eq!(e.tool_kind(), ToolKind::Select);
+    // A click off then sets nothing: no error.
+    click(&mut e, DVec3::new(800.0, 800.0, 0.0));
+    let errors: Vec<String> =
+        e.take_notices().into_iter().filter(|n| n.kind == NoticeKind::Error).map(|n| format!("{} {:?}", n.title, n.detail)).collect();
+    assert!(errors.is_empty(), "{errors:?}");
+}
+
+#[test]
+fn an_undo_under_the_generator_open_keeps_it_where_its_part_is() {
+    use glam::DAffine3;
+    let mut e = top_editor(Document::new());
+    let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(1000.0, 200.0, 0.0), "20");
+    trim_at_250(&mut e);
+    let up = DVec3::new(0.0, 500.0, 0.0);
+    e.apply(Operation::Transform { context: e.document().root(), entities: vec![a], transform: DAffine3::from_translation(up) }).unwrap();
+    open_trimming(&mut e, DVec3::new(800.0, 600.0, 20.0));
+    let moved = e.open_generator().unwrap().source_world;
+    e.input(ToolInput::Vcb("400".into()));
+    // The move undone: still open, where its part made is now, its changes given up.
+    e.undo();
+    e.poll();
+    let open = e.open_generator().expect("still open");
+    assert!(open.source_world.translation.abs_diff_eq(moved.translation - up, 1e-9), "{:?}", open.source_world);
+    assert!(matches!(&open.kind, skraft_model::GeneratorKind::Slice(s) if s.cuts == [skraft_kernel::Bound::At(250.0)]), "{:?}", open.kind);
+    assert_eq!(e.tool_kind(), ToolKind::Trim);
+}
+
 #[test]
 fn slice_by_a_face_across_the_thickness() {
     let mut e = top_editor(Document::new());
