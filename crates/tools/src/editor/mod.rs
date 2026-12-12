@@ -1021,7 +1021,7 @@ impl Editor {
             selection: &self.selection,
             deep: &self.deep,
             deep_guides: &self.deep_guides,
-            parts: self.picks_parts_now(),
+            parts: self.picks_parts_with(tool),
             axis_lock: self.axis_lock,
             face_lock: self.face_lock,
             shift_down: self.shift,
@@ -1110,7 +1110,13 @@ impl Editor {
 
     /// Does a click of the active tool take parts at any depth now?
     fn picks_parts_now(&self) -> bool {
-        self.pick_parts() && self.open_part.is_none() && self.tool.picks_parts()
+        self.picks_parts_with(&*self.tool)
+    }
+
+    /// Does a click of `tool` take parts at any depth now (it may be taken out of the editor for
+    /// a call, Select standing in its stead)?
+    fn picks_parts_with(&self, tool: &dyn Tool) -> bool {
+        self.pick_parts() && self.open_part.is_none() && tool.picks_parts()
     }
 
     /// Sets an option of the active tool (a click in the bar): a setting is kept for the tool,
