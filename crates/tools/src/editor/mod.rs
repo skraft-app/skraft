@@ -1147,6 +1147,13 @@ impl Editor {
             }
         }
         self.tool.set_option(key, &value);
+        // What follows from it at once: the tool reads the editor, taken out for the call.
+        let mut tool = std::mem::replace(&mut self.tool, tools::make(ToolKind::Select));
+        let commands = tool.option_changed(key, &value, &self.cx_for(&*tool));
+        self.tool = tool;
+        for c in commands {
+            self.run(c);
+        }
         self.rehover();
         // The cursor off the view (on the bar where the option changed): no hover computes
         // the preview again, which follows the option at once.

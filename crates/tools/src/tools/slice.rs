@@ -20,7 +20,8 @@ use skraft_i18n::t;
 use skraft_kernel::Bound;
 use skraft_model::{GeneratorKind, Operation, Slice, frame_across};
 
-use super::cut_plane::{CutPlane, Measure, Reference, Rest, Sliced, Stage, THINNEST, opened, rest_planes, rest_reference};
+use super::cut_plane::{CutPlane, CutTool, Measure, Reference, Rest, Stage, THINNEST, opened, rest_planes, rest_reference};
+use super::generator::TakenPart;
 use super::handle::count_step;
 use super::{Command, Cursor, Cx, Key, OptionValue, Preview, Steps, Tool, ToolInput, ToolKind, ToolOption, alt_key};
 
@@ -71,8 +72,6 @@ pub struct SliceTool {
     /// The planes spread (none: one plane at the cursor) and the spacings typed.
     number: u32,
     spacings: Vec<Option<f64>>,
-    /// « Réutiliser les pièces » switched in the generator open: pending at the next input.
-    pend: Option<bool>,
 }
 
 impl SliceTool {
@@ -132,7 +131,8 @@ impl SliceTool {
         let Some(r) = &self.plane.reference else { return Ok(None) };
         let planes = self.planes(cx)?;
         let parts = self.plane.parts(cx);
-        let crossed: Vec<&Sliced> = parts.iter().filter(|p| planes.iter().any(|d| p.crossed(r.point + r.normal * *d, r.normal))).collect();
+        let crossed: Vec<&TakenPart> =
+            parts.iter().filter(|p| planes.iter().any(|d| p.crossed(r.point + r.normal * *d, r.normal))).collect();
         if crossed.is_empty() {
             return Ok(None);
         }
@@ -204,6 +204,48 @@ impl SliceTool {
         rest_reference(cx)
     }
 
+    /// The spacings typed: as many planes spread as they pin, at least.
+    fn take_spacings(&mut self, spacings: &[Option<f64>]) {
+        let typed = spacings.iter().filter(|s| s.is_some_and(|v| v > 0.0)).count() as u32;
+        self.spacings = spacings.to_vec();
+        self.number = self.number.max(typed).max(1);
+    }
+
+    /// The pieces typed (`5x`, `/5`): the planes spread, none for `0x`; a divisor under 2
+    /// refused.
+    fn count(&mut self, c: &[Option<Repeat>]) -> Vec<Command> {
+        match c.first().copied().flatten() {
+            Some(Repeat::Times(n)) => self.number = n,
+            Some(Repeat::Divide(n)) if n >= 2 => self.number = n - 1,
+            Some(Repeat::Divide(n)) => return vec![super::refuse(t!("tool.slice.say.divisor", value = n))],
+            None => {}
+        }
+        vec![]
+    }
+}
+
+/// The spacings `shares` were made from ([`shares`] turned back): the first pieces pinned
+/// (boundaries at no share of the length), then the last ones (at all of it); empty when none.
+fn spacings_of(shares: &[(f64, f64)]) -> Vec<Option<f64>> {
+    let heads: Vec<f64> = shares.iter().take_while(|(f, _)| *f == 0.0).map(|(_, o)| *o).collect();
+    let tails: Vec<f64> = shares.iter().rev().take_while(|(f, _)| *f == 1.0).map(|(_, o)| -o).collect();
+    if heads.is_empty() && tails.is_empty() || heads.len() + tails.len() > shares.len() {
+        return Vec::new();
+    }
+    // Boundaries to pieces: the heads from the start, the tails (from the end) back in order.
+    let mut out: Vec<Option<f64>> = heads.iter().scan(0.0, |at, h| Some(Some(h - std::mem::replace(at, *h)))).collect();
+    out.push(None);
+    let mut last: Vec<Option<f64>> = tails.iter().scan(0.0, |at, t| Some(Some(t - std::mem::replace(at, *t)))).collect();
+    last.reverse();
+    out.extend(last);
+    out
+}
+
+impl CutTool for SliceTool {
+    fn plane(&mut self) -> &mut CutPlane {
+        &mut self.plane
+    }
+
     /// An input at rest in the generator open: a value typed applied at once; a click on its
     /// plane takes it again, on its source a new reference, elsewhere leaves it.
     fn input_rest(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
@@ -235,52 +277,24 @@ impl SliceTool {
             }
             Rest::Other => match input {
                 ToolInput::Value(VcbValue::Counts(c)) => {
-                    match c.first().copied().flatten() {
-                        Some(Repeat::Times(n)) if n > 0 => self.number = n,
-                        Some(Repeat::Divide(n)) if n >= 2 => self.number = n - 1,
-                        Some(Repeat::Divide(n)) => return vec![super::refuse(t!("tool.slice.say.divisor", value = n))],
-                        _ => return vec![],
+                    // `0x`: the generator keeps its planes.
+                    if matches!(c.first().copied().flatten(), None | Some(Repeat::Times(0))) {
+                        return vec![];
+                    }
+                    let refused = self.count(c);
+                    if !refused.is_empty() {
+                        return refused;
                     }
                     apply(self)
                 }
                 ToolInput::Value(VcbValue::Spacings(sp)) => {
-                    let typed = sp.iter().filter(|s| s.is_some_and(|v| v > 0.0)).count() as u32;
-                    self.spacings = sp.clone();
-                    self.number = self.number.max(typed).max(1);
+                    self.take_spacings(sp);
                     apply(self)
                 }
                 _ => vec![],
             },
         }
     }
-
-    /// The pieces typed (`5x`, `/5`): the planes spread, none for `0x`.
-    fn count(&mut self, c: &[Option<Repeat>]) -> Vec<Command> {
-        match c.first().copied().flatten() {
-            Some(Repeat::Times(n)) => self.number = n,
-            Some(Repeat::Divide(n)) if n >= 2 => self.number = n - 1,
-            Some(Repeat::Divide(n)) => return vec![super::refuse(t!("tool.slice.say.divisor", value = n))],
-            None => {}
-        }
-        vec![]
-    }
-}
-
-/// The spacings `shares` were made from ([`shares`] turned back): the first pieces pinned
-/// (boundaries at no share of the length), then the last ones (at all of it); empty when none.
-fn spacings_of(shares: &[(f64, f64)]) -> Vec<Option<f64>> {
-    let heads: Vec<f64> = shares.iter().take_while(|(f, _)| *f == 0.0).map(|(_, o)| *o).collect();
-    let tails: Vec<f64> = shares.iter().rev().take_while(|(f, _)| *f == 1.0).map(|(_, o)| -o).collect();
-    if heads.is_empty() && tails.is_empty() || heads.len() + tails.len() > shares.len() {
-        return Vec::new();
-    }
-    // Boundaries to pieces: the heads from the start, the tails (from the end) back in order.
-    let mut out: Vec<Option<f64>> = heads.iter().scan(0.0, |at, h| Some(Some(h - std::mem::replace(at, *h)))).collect();
-    out.push(None);
-    let mut last: Vec<Option<f64>> = tails.iter().scan(0.0, |at, t| Some(Some(t - std::mem::replace(at, *t)))).collect();
-    last.reverse();
-    out.extend(last);
-    out
 }
 
 impl Tool for SliceTool {
@@ -289,37 +303,11 @@ impl Tool for SliceTool {
     }
 
     fn cursor(&self, cx: &Cx<'_>) -> Option<Cursor> {
-        if self.plane.picking(cx) {
-            return Some(self.plane.picker.cursor(cx, Cursor::Slice));
-        }
-        match self.plane.stage {
-            Stage::Reference => None,
-            _ => Some(Cursor::Slice),
-        }
+        self.plane.cursor(cx, Cursor::Slice)
     }
 
     fn input(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
-        // The option switched in the generator open (the bar's, which comes with no input of
-        // its own): pending first, as any change there.
-        if let Some(reuse) = self.pend.take()
-            && let Some((_, s)) = opened(cx)
-        {
-            let mut out = vec![Command::PendGenerator(GeneratorKind::Slice(Slice { reuse, ..s }))];
-            out.extend(self.input(input, cx));
-            return out;
-        }
-        self.plane.picker.shift_released(cx);
-        if self.plane.picking(cx) {
-            let picker = self.plane.picker.clone();
-            self.reset();
-            self.plane.picker = picker;
-            return self.plane.pick(input, cx);
-        }
-        self.plane.enter(input, cx);
-        if self.plane.stage == Stage::Rest {
-            return self.input_rest(input, cx);
-        }
-        if let Some(out) = CutPlane::input_scope(input, cx) {
+        if let Some(out) = self.input_start(input, cx) {
             return out;
         }
         // Shift with + / −: one plane more or fewer.
@@ -344,11 +332,7 @@ impl Tool for SliceTool {
                 return self.commit(cx);
             }
             ToolInput::Value(VcbValue::Counts(c)) if self.plane.stage == Stage::Plane => return self.count(c),
-            ToolInput::Value(VcbValue::Spacings(s)) if self.plane.stage == Stage::Plane => {
-                let typed = s.iter().filter(|s| s.is_some_and(|v| v > 0.0)).count() as u32;
-                self.spacings = s.clone();
-                self.number = self.number.max(typed).max(1);
-            }
+            ToolInput::Value(VcbValue::Spacings(s)) if self.plane.stage == Stage::Plane => self.take_spacings(s),
             ToolInput::Click { .. } | ToolInput::Key { key: Key::Enter, .. } if self.distributing() => return self.commit(cx),
             _ => {}
         }
@@ -450,9 +434,9 @@ impl Tool for SliceTool {
         let mut options = CutPlane::options(cx, scope_tips);
         options.push(ToolOption {
             key: REUSE,
-            label: t!("tool.paneling.option.reuse"),
+            label: t!("tool.slice.option.reuse"),
             tip: t!("tool.slice.option.reuse_tip"),
-            value: OptionValue::Toggle(self.pend.unwrap_or_else(|| self.reuse(cx))),
+            value: OptionValue::Toggle(self.reuse(cx)),
             choices: Vec::new(),
             saved: cx.generator_edit.is_none(),
             icon: Some("reuse_parts"),
@@ -462,16 +446,17 @@ impl Tool for SliceTool {
     }
 
     fn set_option(&mut self, key: &str, value: &OptionValue) {
-        if let (REUSE, OptionValue::Toggle(b)) = (key, value) {
-            if self.plane.editing {
-                self.pend = Some(*b);
-            }
-            return;
-        }
         // Another way to the reference: taken again.
-        if let (super::cut_plane::REFERENCE, OptionValue::Choice(v)) = (key, value) {
-            self.plane.by_points = v == "points";
-            self.plane.reference_changed();
+        self.plane.set_option(key, value);
+    }
+
+    /// « Réutiliser les pièces » switched in the generator open: its change pending at once.
+    fn option_changed(&mut self, key: &str, value: &OptionValue, cx: &Cx<'_>) -> Vec<Command> {
+        match (key, value, opened(cx)) {
+            (REUSE, OptionValue::Toggle(reuse), Some((_, s))) => {
+                vec![Command::PendGenerator(GeneratorKind::Slice(Slice { reuse: *reuse, ..s }))]
+            }
+            _ => Vec::new(),
         }
     }
 

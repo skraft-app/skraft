@@ -26,13 +26,9 @@ use crate::scene::Hit;
 pub const TARGET: &str = "target";
 const PART: &str = "part";
 const FACE: &str = "face";
-/// The scope option's key and values.
-pub const SCOPE: &str = "scope";
-const ALL: &str = "all";
-const THIS: &str = "this";
-
+/// The scope chosen: every occurrence by default.
 fn scope(cx: &Cx<'_>) -> Scope {
-    if cx.choice(SCOPE) == Some(THIS) { Scope::This } else { Scope::All }
+    super::scope::scope(cx, Scope::All)
 }
 
 /// Where what the tool lays goes, on a part and on a face (none: not there): a material on the
@@ -237,25 +233,15 @@ impl Tool for PaintTool {
             None => Some(t!("tool.paint.option.all")),
         };
         if let (false, Some(all)) = (faces, all) {
-            let value = if scope(cx) == Scope::This { THIS } else { ALL };
-            out.push(ToolOption {
-                key: SCOPE,
+            let texts = super::scope::ScopeTexts {
                 label: t!("tool.paint.option.scope"),
                 tip: t!("tool.paint.option.scope_tip"),
-                value: OptionValue::Choice(value.into()),
-                choices: vec![
-                    OptionChoice { value: ALL, label: all, tip: t!("tool.paint.option.all_tip"), icon: Some("scope_all") },
-                    OptionChoice {
-                        value: THIS,
-                        label: t!("tool.paint.option.this"),
-                        tip: t!("tool.paint.option.this_tip"),
-                        icon: Some("scope_this"),
-                    },
-                ],
-                saved: true,
-                icon: None,
-                swatch: None,
-            });
+                all,
+                all_tip: t!("tool.paint.option.all_tip"),
+                this: t!("tool.paint.option.this"),
+                this_tip: t!("tool.paint.option.this_tip"),
+            };
+            out.push(super::scope::scope_option(cx, Scope::All, texts));
         }
         out
     }
