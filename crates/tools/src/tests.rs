@@ -10285,6 +10285,55 @@ fn a_generator_left_shows_its_source_until_its_parts_are_made() {
 }
 
 #[test]
+fn a_generator_left_keeps_the_parts_sliced_again_hidden_until_made() {
+    use skraft_kernel::Bound;
+    use skraft_model::{GeneratorKind, Slice, frame_across};
+    let (mut e, k) = deferred_editor(Document::new());
+    let cube = add_cube(&mut e, &k);
+    let settle = |e: &mut Editor| {
+        for _ in 0..8 {
+            k.run_all();
+            e.poll();
+        }
+    };
+    e.select(vec![cube]);
+    e.set_tool(ToolKind::Slice);
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(10.0, 50.0, 100.0)) });
+    e.input(ToolInput::Key { key: Key::Right, mods: Modifiers::default() });
+    e.input(ToolInput::Vcb("30".into()));
+    settle(&mut e);
+    // The second slab sliced again across Y: a module standing for its key (generators chained).
+    let first = e.document().generators().last().unwrap().clone();
+    let module = e.document().resolve(&EntityPath::root(cube)).unwrap().component;
+    let second = e.document().module(module).unwrap().occurrences().iter().find(|o| o.component == first.outputs[1].part).unwrap().id;
+    let across = Slice { frame: frame_across(DVec3::ZERO, DVec3::Y), cuts: vec![Bound::At(50.0)], dropped: Vec::new(), reuse: false };
+    let target = (EntityPath::new(vec![cube], second), GeneratorKind::Slice(across));
+    let _ = e.apply(Operation::Generate { targets: vec![target], kept: Vec::new(), removed: Vec::new(), scope: Scope::This });
+    settle(&mut e);
+    assert_eq!(e.document().generators().len(), 2, "{}", e.status());
+    let chained: Vec<Id> = e.document().generators().last().unwrap().outputs.iter().map(|o| o.part).collect();
+    e.set_tool(ToolKind::Select);
+    // « Modifier le tranchage » from the first slab; its cuts changed.
+    let at = px(&e, DVec3::new(15.0, 50.0, 100.0));
+    for _ in 0..3 {
+        e.input(ToolInput::Hover { px: at });
+        e.input(ToolInput::DoubleClick { px: at, mods: Modifiers::default() });
+    }
+    e.pick_node_menu(true);
+    assert!(e.open_generator().is_some_and(|o| o.generator == first.id));
+    let drawn = |e: &Editor, def: Id| e.view().batches.iter().find(|(k, _)| *k == def).map_or(0, |(_, ps)| ps.len());
+    assert!(chained.iter().all(|p| drawn(&e, *p) == 0), "open: the parts sliced again hidden with their source");
+    e.input(ToolInput::Vcb("40".into()));
+    settle(&mut e);
+    // Left validated, while the kernel makes its parts: still hidden.
+    e.input(ToolInput::Key { key: Key::Enter, mods: Modifiers::default() });
+    assert!(e.busy());
+    assert!(chained.iter().all(|p| drawn(&e, *p) == 0), "the parts sliced again shown while computed");
+    settle(&mut e);
+    assert!(!e.busy());
+}
+
+#[test]
 fn cut_erases_the_parts_it_leaves_wholly_at_any_depth() {
     let mut e = top_editor(Document::new());
     let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(1000.0, 200.0, 0.0), "20");
