@@ -10039,8 +10039,46 @@ fn a_generator_whose_parts_were_all_consumed_is_still_reached() {
     e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
     e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
     e.select_model();
-    // « Éditer la pièce source » from its module: none — its source lies two sources deep.
-    assert!(e.source_entry_at(&module).is_none());
+    // « Éditer la pièce source » from its module: its source entered, two sources deep, its
+    // bodies those of its source.
+    let (container, body) = e.source_entry_at(&module).expect("a way to its source");
+    e.edit_node_at(&container, body, false);
+    let open = e.open_part_path().expect("the source open");
+    assert_eq!(open.composition.len(), 2, "through the second paneling's source: {open:?}");
+    // What its panels were made into, both sides' second panelings' parts, hidden but the one
+    // it was opened through (hidden as its shape).
+    assert_eq!(e.preview().hides.len(), 3, "{:?}", e.preview().hides);
+    let (_, inside, _) = e.document().resolve_container(&open).expect("the source reached");
+    let source = e.document().source_of(g1).unwrap().clone();
+    assert_eq!(inside.bodies.iter().map(|b| b.id).collect::<Vec<_>>(), source.bodies.iter().map(|b| b.id).collect::<Vec<_>>());
+    // Where the first paneling's source lies: the box drawn, in the world.
+    let (_, _, t) = e.document().resolve_container(&open).unwrap();
+    let r = source.shape().record();
+    let (lo, hi) = r
+        .vertices
+        .iter()
+        .map(|v| t.transform_point3(DVec3::from_array(v.point)))
+        .fold((DVec3::splat(f64::MAX), DVec3::splat(f64::MIN)), |(lo, hi), p| (lo.min(p), hi.max(p)));
+    assert!(lo.distance(DVec3::ZERO) < 1e-6 && hi.distance(DVec3::new(600.0, 400.0, 300.0)) < 1e-6, "the source off: {lo} {hi}");
+    // An operation in it: applied to the first paneling's source, two sources deep — 100
+    // higher, in its axes.
+    let stretch = Operation::StretchBodies {
+        target: open.clone(),
+        bodies: vec![source.bodies[0].id],
+        frame: glam::DAffine3::IDENTITY,
+        axis: DVec3::Z,
+        cuts: vec![150.0],
+        moves: vec![0.0, 100.0],
+        scope: Scope::All,
+    };
+    e.apply(stretch).unwrap();
+    e.poll();
+    let now = e.document().source_of(g1).unwrap();
+    let top = now.shape().record().vertices.iter().map(|v| v.point[2]).fold(f64::MIN, f64::max);
+    assert!((top - 400.0).abs() < 1e-6, "the first paneling's source stretched: {top}");
+    e.undo();
+    e.poll();
+    e.select_model();
     // From its generated body in the second paneling's source (its row in the navigator): the
     // first paneling, not the second.
     let d = e.document();

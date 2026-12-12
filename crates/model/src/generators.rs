@@ -984,21 +984,63 @@ impl Document {
     /// occurrence stands for undone (a panel's axes are its own, [`Document::source_in_part`]) —
     /// the source holding still while the part made moves with it.
     pub fn source_through(&self, path: &EntityPath) -> Option<(Id, usize, DAffine3)> {
-        let (part, p, _) = self.resolve_part(path).ok()?;
-        let own =
-            self.resolve(&EntityPath::new(path.occurrences.clone(), path.entity)).map_or(DAffine3::IDENTITY, |o| self.source_in_part(o));
-        let (mut bodies, mut placed) = (&p.bodies[..], DAffine3::IDENTITY);
+        self.sources_through(path).into_iter().next()
+    }
+
+    /// Every generator `path` leads into, the outermost first ([`Document::source_through`]):
+    /// through a part made into its generator's source, then, a generated body there (generators
+    /// chained: a panel panelled again), into that one's generator's source, and so on — each
+    /// with the rank of the generated body it goes through and where its source lies in the
+    /// part's axes (docs/model/generators.md#reaching-the-source).
+    pub fn sources_through(&self, path: &EntityPath) -> Vec<(Id, usize, DAffine3)> {
+        let mut levels = Vec::new();
+        let Ok((part, p, _)) = self.resolve_part(path) else { return levels };
+        // What holds the bodies walked: the part, or the generator whose source stands in it.
+        let mut holder = self.standing.iter().rev().find(|(x, _)| *x == part).map_or(part, |(_, g)| *g);
+        let (mut content, mut placed) = (p, DAffine3::IDENTITY);
+        let mut bodies = &content.bodies[..];
         for (k, id) in path.composition.iter().enumerate() {
-            let b = bodies.iter().find(|b| b.id == *id)?;
+            let Some(b) = bodies.iter().find(|b| b.id == *id) else { break };
             placed *= b.placement;
-            let d = p.def_of(b);
-            if d.source == BodySource::Generated {
-                let g = self.generators.iter().find(|g| g.outputs.iter().any(|o| o.part == part && o.def == d.id))?;
-                return Some((g.id, k, placed * own));
+            let d = content.def_of(b);
+            if d.source != BodySource::Generated {
+                bodies = d.children();
+                continue;
             }
-            bodies = d.children();
+            let Some((g, out)) =
+                self.generators.iter().find_map(|g| g.outputs.iter().find(|o| o.part == holder && o.def == d.id).map(|o| (g, o)))
+            else {
+                break;
+            };
+            // Its source where the part made stands for its key: a part's own placement undone, by
+            // the key its occurrence stands for; a generator's, by the key the occurrence on the
+            // way standing for it does (the module where its part made was).
+            let own = match holder == part {
+                true => self
+                    .resolve(&EntityPath::new(path.occurrences.clone(), path.entity))
+                    .map_or(DAffine3::IDENTITY, |o| self.source_in_part(o)),
+                false => self.key_on_path(path, g, holder).unwrap_or(out.placement).inverse(),
+            };
+            placed *= own;
+            levels.push((g.id, k, placed));
+            content = &g.source;
+            holder = g.id;
+            bodies = &content.bodies[..];
         }
-        None
+        levels
+    }
+
+    /// The placement of the output of `g` whose part is the generator `holder`, for the key the
+    /// deepest occurrence on `path` standing for one of its keys stands for (the module standing
+    /// where the part made it consumed was); none when no occurrence on the way does.
+    fn key_on_path(&self, path: &EntityPath, g: &Generator, holder: Id) -> Option<DAffine3> {
+        let chain: Vec<Id> = path.occurrences.iter().copied().chain([path.entity]).collect();
+        (1..=chain.len()).rev().find_map(|n| {
+            let o = self.resolve(&EntityPath::new(chain[..n - 1].to_vec(), chain[n - 1])).ok()?;
+            let (x, first) = self.standing_for(o.component).filter(|(x, first)| x.id == g.id && first.part == holder)?;
+            let key = o.key.clone().unwrap_or(first.key.clone());
+            x.outputs.iter().find(|out| out.part == holder && out.key == key).map(|out| out.placement)
+        })
     }
 
     /// The source of the generator `generator`.
@@ -1021,7 +1063,9 @@ impl Document {
         let (part, _, _) = self.resolve_part(path)?;
         let source = self.source_of(generator).ok_or(Error::NotFound(generator))?.clone();
         let original = std::mem::replace(self.part_mut(part)?, source);
+        self.standing.push((part, generator));
         let done = self.apply_in_place(op, solver);
+        self.standing.pop();
         let edited = std::mem::replace(self.part_mut(part)?, original);
         let outcome = done?;
         self.generator_mut(generator)?.source = Arc::new(edited);

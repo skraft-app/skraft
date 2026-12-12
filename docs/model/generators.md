@@ -51,8 +51,8 @@ Occurrence { …, key: Option<OutputKey> }
   for that key (`Document::standing_for`), so a module whose every part was consumed so still
   belongs to its generator (`Document::module_generator`) — opened on one of those modules, the
   source standing in the stead of all it holds (`Scene::replaced`, the others hidden with what
-  they hold, `show_generator_source`). « Éditer la pièce source » is not offered there: that
-  source lies two sources deep, which a path does not reach yet.
+  they hold, `show_generator_source`); its source entered two sources deep
+  (`Editor::source_entry_at`, [Reaching the source](#reaching-the-source)).
 
 `GeneratorKind` (`keys`, `check`, `twin_key`, `module_name`) and its update
 (`update_slice`, `update_paneling`) are all a kind adds; the rest is shared.
@@ -181,6 +181,18 @@ module are hidden — the one it was opened through (its shape), the others too 
 « Masquer le reste du modèle » says. *Why*: together they fill the source's volume, faded over
 the bodies being edited, and tell nothing the source does not; as the generator open and a
 stretch reaching them hide them.
+
+**Sources within sources** (generators chained: a panel panelled again): the path goes on, a
+generated body in a source entering that one's generator's source, and so on
+(`Document::sources_through`, the outermost first). Each level's generator is the one whose
+output's part is what holds the body — the part, or the generator whose source it is — and its
+source lies where the part made stands for its key: a part's own placement undone at the first
+level, then the placement of the key the occurrence on the way standing for it stands for (the
+module where its part made was, `key_on_path`). `resolve_container` gives the deepest source;
+`apply_in_source` goes one level at a time, the source standing in the part's stead noted
+(`Document::standing`, while the operation runs) so the next level finds its generator. Open so,
+the parts hidden are those of the deepest generator and of the generators chained to it, in the
+module holding the occurrence that stands for it.
 
 ## In the editor
 

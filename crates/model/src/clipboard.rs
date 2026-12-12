@@ -171,6 +171,7 @@ impl Document {
             // The parts made pasted keep their shape, not their generator.
             generators: Vec::new(),
             deferred: None,
+            standing: Vec::new(),
         }
         .with_assets_pruned())
     }
