@@ -662,11 +662,7 @@ impl Document {
     /// part it consumed (the module its gesture made, or a copy of it).
     fn modules_of_generator(&self, generator: Id) -> Vec<Id> {
         let made: BTreeSet<Id> = self.generator(generator).map(|g| g.outputs.iter().map(|o| o.part).collect()).unwrap_or_default();
-        self.components
-            .iter()
-            .filter(|(_, c)| matches!(&c.kind, ComponentKind::Module(m) if m.occurrences().iter().any(|o| made.contains(&o.component))))
-            .map(|(id, _)| *id)
-            .collect()
+        self.modules_holding(|o| made.contains(&o.component))
     }
 
     /// The key `k` of `outputs` (the generator `generator`'s), chained: `made` for the generated
@@ -721,13 +717,8 @@ impl Document {
     fn split_chained(&mut self, generator: Id, key: &OutputKey, first: bool) -> Result<(Id, Vec<Taken>)> {
         let (copy, parts) = self.copy_generator(generator)?;
         let modules: BTreeSet<Id> = self.modules_of_generator(generator).into_iter().collect();
-        let stands = |o: &Occurrence| modules.contains(&o.component) && (o.key.as_ref() == Some(key) || (first && o.key.is_none()));
-        let holders: Vec<Id> = self
-            .components
-            .iter()
-            .filter(|(_, c)| matches!(&c.kind, ComponentKind::Module(m) if m.occurrences().iter().any(stands)))
-            .map(|(id, _)| *id)
-            .collect();
+        let stands = |o: &Occurrence| modules.contains(&o.component) && stands_for(o, key, first);
+        let holders = self.modules_holding(stands);
         let mut copies: BTreeMap<Id, Id> = BTreeMap::new();
         let mut taken: Vec<Taken> = Vec::new();
         for h in holders {
@@ -836,36 +827,33 @@ impl Document {
             return;
         }
         let change = from.inverse();
-        for c in self.components.values_mut() {
-            let ComponentKind::Module(m) = &c.kind else { continue };
-            let stands = |o: &Occurrence| o.component == part && (o.key.as_ref() == Some(key) || (first && o.key.is_none()));
-            if !m.occurrences().iter().any(stands) {
-                continue;
-            }
-            let c = Arc::make_mut(c);
-            let ComponentKind::Module(m) = &mut c.kind else { continue };
-            for o in m.occurrences_mut().iter_mut().filter(|o| stands(o)) {
-                o.transform = o.transform * change * *to;
-            }
-        }
+        self.change_occurrences(|o| o.component == part && stands_for(o, key, first), |o| o.transform = o.transform * change * *to);
     }
 
     /// The part `from`, made new for `key`, gone into the part `to` an earlier key made: its
     /// occurrences place `to` for `key` now.
     fn join_part(&mut self, from: Id, to: Id, key: &OutputKey) {
+        self.change_occurrences(|o| o.component == from, |o| (o.component, o.key) = (to, Some(key.clone())));
+        self.components.remove(&from);
+    }
+
+    /// The modules holding an occurrence `takes` takes.
+    fn modules_holding(&self, takes: impl Fn(&Occurrence) -> bool) -> Vec<Id> {
+        let holds = |c: &Component| matches!(&c.kind, ComponentKind::Module(m) if m.occurrences().iter().any(&takes));
+        self.components.iter().filter(|(_, c)| holds(c)).map(|(id, _)| *id).collect()
+    }
+
+    /// Every occurrence `takes` takes, in any module, changed by `change`; the modules holding
+    /// none left as they are (not copied).
+    fn change_occurrences(&mut self, takes: impl Fn(&Occurrence) -> bool, mut change: impl FnMut(&mut Occurrence)) {
         for c in self.components.values_mut() {
             let ComponentKind::Module(m) = &c.kind else { continue };
-            if !m.occurrences().iter().any(|o| o.component == from) {
+            if !m.occurrences().iter().any(&takes) {
                 continue;
             }
-            let c = Arc::make_mut(c);
-            let ComponentKind::Module(m) = &mut c.kind else { continue };
-            for o in m.occurrences_mut().iter_mut().filter(|o| o.component == from) {
-                o.component = to;
-                o.key = Some(key.clone());
-            }
+            let ComponentKind::Module(m) = &mut Arc::make_mut(c).kind else { continue };
+            m.occurrences_mut().iter_mut().filter(|o| takes(o)).for_each(&mut change);
         }
-        self.components.remove(&from);
     }
 
     /// The part `part` would be with `made` for its generated body `def`: its content, that body
@@ -905,18 +893,7 @@ impl Document {
         let base = crate::name_base(name).to_owned();
         let name = numbered_name(&base, 1, |n| self.components.values().any(|c| c.name == n));
         let id = self.piece_of(&from, &name, own)?;
-        for c in self.components.values_mut() {
-            let ComponentKind::Module(m) = &c.kind else { continue };
-            if !m.occurrences().iter().any(|o| o.component == part && o.key.as_ref() == Some(key)) {
-                continue;
-            }
-            let c = Arc::make_mut(c);
-            let ComponentKind::Module(m) = &mut c.kind else { continue };
-            for o in m.occurrences_mut().iter_mut().filter(|o| o.component == part && o.key.as_ref() == Some(key)) {
-                o.component = id;
-                o.key = None;
-            }
-        }
+        self.change_occurrences(|o| o.component == part && o.key.as_ref() == Some(key), |o| (o.component, o.key) = (id, None));
         Ok(id)
     }
 
@@ -1143,17 +1120,7 @@ impl Document {
             let module = self.generated_module(part, kind, in_place)?;
             if in_place {
                 // Every occurrence of the part left: they follow the change most take.
-                let holders: Vec<Id> = self
-                    .components
-                    .iter()
-                    .filter(|(_, c)| matches!(&c.kind, ComponentKind::Module(m) if m.occurrences().iter().any(|o| o.component == part)))
-                    .map(|(id, _)| *id)
-                    .collect();
-                for h in holders {
-                    for o in self.module_mut(h)?.occurrences_mut().iter_mut().filter(|o| o.component == part) {
-                        o.component = module;
-                    }
-                }
+                self.change_occurrences(|o| o.component == part, |o| o.component = module);
                 self.components.remove(&part);
             } else {
                 point(self, module)?;
@@ -1307,17 +1274,9 @@ impl Document {
         if !gone.is_empty() {
             let kept: BTreeSet<Id> = outputs.iter().map(|o| o.part).collect();
             let leaves = |o: &Occurrence| {
-                gone.iter().any(|(part, key, first)| {
-                    o.component == *part && (!kept.contains(part) || o.key.as_ref() == Some(key) || (*first && o.key.is_none()))
-                })
+                gone.iter().any(|(part, key, first)| o.component == *part && (!kept.contains(part) || stands_for(o, key, *first)))
             };
-            let holders: Vec<Id> = self
-                .components
-                .iter()
-                .filter(|(_, c)| matches!(&c.kind, ComponentKind::Module(m) if m.occurrences().iter().any(leaves)))
-                .map(|(id, _)| *id)
-                .collect();
-            for m in holders {
+            for m in self.modules_holding(leaves) {
                 self.module_mut(m)?.occurrences_mut().retain(|o| !leaves(o));
             }
         }
@@ -1549,6 +1508,12 @@ struct KeyMade {
     faces: Option<FaceMap>,
     frame: DAffine3,
     equal: Option<(usize, DAffine3)>,
+}
+
+/// Does the occurrence `o` stand for the key `key` of the part it places — it says so, or says
+/// none and `key` is that part's `first`?
+fn stands_for(o: &Occurrence, key: &OutputKey, first: bool) -> bool {
+    o.key.as_ref() == Some(key) || (first && o.key.is_none())
 }
 
 /// The first output before `k` sharing its part (its leader), if any.
