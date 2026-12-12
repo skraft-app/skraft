@@ -112,11 +112,37 @@ mod engine {
             }
         }
 
+        /// Its exact box in the axes of `frame` (the frame's axes in its own). Transforming it is
+        /// a round trip through the kernel, the most of a slab's time: its own box serves when
+        /// the frame's axes are its own but for their order and sense (a reference on its faces,
+        /// the common case), its vertices' when its faces are all planar; else it is transformed.
+        pub(crate) fn bounds_in(&self, frame: &DAffine3) -> Result<(DVec3, DVec3)> {
+            let to = frame.inverse();
+            let along_axes = [to.matrix3.x_axis, to.matrix3.y_axis, to.matrix3.z_axis].iter().all(|c| {
+                let a = c.abs();
+                let k = a.max_element();
+                (k - 1.0).abs() < 1e-12 && a.element_sum() - k < 1e-12
+            });
+            let span = |points: &mut dyn Iterator<Item = DVec3>| {
+                points.fold((DVec3::splat(f64::INFINITY), DVec3::splat(f64::NEG_INFINITY)), |(lo, hi), p| (lo.min(p), hi.max(p)))
+            };
+            if along_axes {
+                let (lo, hi) = self.bounds()?;
+                let corners = (0..8).map(|i| DVec3::new([lo.x, hi.x][i & 1], [lo.y, hi.y][(i >> 1) & 1], [lo.z, hi.z][(i >> 2) & 1]));
+                return Ok(span(&mut corners.map(|c| to.transform_point3(c))));
+            }
+            let r = self.record();
+            if self.planes().count() == r.faces.len() {
+                return Ok(span(&mut r.vertices.iter().map(|v| to.transform_point3(DVec3::from_array(v.point)))));
+            }
+            self.transformed(&to)?.bounds()
+        }
+
         fn slab_cut(&self, frame: &DAffine3, lower: Bound, upper: Bound) -> Result<Cut> {
             if self.is_empty() {
                 return Ok(Cut::Nothing);
             }
-            let (min, max) = self.transformed(&frame.inverse())?.bounds()?;
+            let (min, max) = self.bounds_in(frame)?;
             let margin = ((max - min).length() * 0.1).max(1.0);
             let lo = lower.resolve(min.z, max.z, min.z - margin).max(min.z - margin);
             let hi = upper.resolve(min.z, max.z, max.z + margin).min(max.z + margin);
@@ -191,6 +217,23 @@ mod tests {
         assert_eq!(cut, 1, "{faces:?}");
         assert!(faces.iter().flatten().all(|t| matches!(t.face, FaceName::Face(_) | FaceName::Bottom | FaceName::Top | FaceName::Side(_))));
         assert!(faces.iter().filter(|f| f.iter().any(|t| t.path.first() == Some(&super::SLAB_SOURCE))).count() >= 5);
+    }
+
+    /// Its box in a frame's axes read without transforming it, where that is exact, is the
+    /// transformed solid's: along its own axes reordered, a box turned askew, a cylinder askew
+    /// (transformed then).
+    #[test]
+    fn its_box_in_a_frame_is_the_transformed_solid_s() {
+        let askew = DAffine3::from_rotation_translation(
+            glam::DQuat::from_euler(glam::EulerRot::XYZ, 0.3, -0.7, 1.1),
+            DVec3::new(40.0, -25.0, 7.0),
+        );
+        let cylinder = Solid::new_cylinder(DVec3::ZERO, 150.0, 400.0).unwrap();
+        for (s, frame) in [(board(), along_x()), (board(), askew), (cylinder, askew)] {
+            let (lo, hi) = s.bounds_in(&frame).unwrap();
+            let (want_lo, want_hi) = s.transformed(&frame.inverse()).unwrap().bounds().unwrap();
+            assert!(lo.abs_diff_eq(want_lo, 1e-6) && hi.abs_diff_eq(want_hi, 1e-6), "{lo} {hi} against {want_lo} {want_hi}");
+        }
     }
 
     #[test]
