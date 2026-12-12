@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/model/src/document/body.rs, crates/model/src/document/part.rs, crates/model/src/ops/bodies.rs, crates/model/src/weld.rs, crates/model/src/stretch.rs, crates/model/src/clipboard.rs, crates/kernel/src/engine.rs, crates/tools/src/editor/mod.rs, crates/tools/src/editor/selection.rs, crates/tools/src/scene.rs, apps/skraft/src/workspaces/common/cards.rs, apps/skraft/src/workspaces/common/cards/]
+code: [crates/model/src/document/body.rs, crates/model/src/document/part.rs, crates/model/src/ops/bodies.rs, crates/model/src/weld.rs, crates/model/src/stretch.rs, crates/model/src/clipboard.rs, crates/kernel/src/engine.rs, crates/tools/src/editor/mod.rs, crates/tools/src/editor/selection.rs, crates/tools/src/scene.rs, crates/tools/src/tools/body_ghost.rs, apps/skraft/src/workspaces/common/cards.rs, apps/skraft/src/workspaces/common/cards/]
 ---
 
 # Bodies: a part as positive and negative solids
@@ -324,6 +324,17 @@ Decision record: [A part may be empty](../decisions/0025-empty-parts.md).
 - **Drawing in an open part** ([Opening a part](opening-a-part.md)): the drawing tools' bar has
   a « Solide » choice, « Enlever » (a machining, the subtraction's icon) / « Ajouter » (a
   positive body, the union's icon; the names in the tips), back to « Enlever » at each opening.
+- **The body drawn shows as it will** (Cuboid, Cylinder, Prism, Turn): from its base on, the
+  shape made (offset and fillets applied) fills as the ghost of its sign — a machining's red,
+  a blank's in the part's material, an intersection's hue —, flat while the base is drawn, the
+  volume once pulled; Turn's profile stays flat. Its faces only: its edges would be confused
+  with the lines the tool draws over them. A new part (no part open) keeps the tool's lines
+  alone. The tool gives the outline made (`Preview::body`, `Cx::body_ghost`, a
+  `BodyGhost`); the editor meshes it at each change, with no kernel (the outline triangulated,
+  `profile::triangulate`, extruded), under a key of its own (`BODY_GHOST_KEY`), and the view
+  draws it in the `Look` of the bar's sign, its batch faces only (`Batch::faces_only`).
+  **Why:** whether the shape takes material away or adds it reads at once, before the click
+  that makes it.
 - **Shown and picked**: the open part shows positive bodies as ghosts, negative ones as ghosts
   too, red, a little more opaque than the blanks (`Theme::machining_opacity`, the placement's
   tint weight added to the ghosts' opacity); one that failed stays opaque, in its own colour.

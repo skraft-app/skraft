@@ -24,7 +24,8 @@
 //! other, but its faces only after everything opaque: their fronts, blended at
 //! [`Style::ghost_opacity`], depth tested without writing depth. With
 //! [`Batch::faint_edges`], its edges and silhouettes are drawn so too, at
-//! [`Style::ghost_edge_opacity`] (what the eraser would take).
+//! [`Style::ghost_edge_opacity`] (what the eraser would take). With [`Batch::faces_only`], none
+//! of them: its faces alone (the body a drawing tool makes, docs/model/bodies.md).
 
 use std::hash::{Hash, Hasher};
 use std::ops::Range;
@@ -102,11 +103,14 @@ pub struct Batch {
     /// Edges and silhouettes dashed (a linked body, docs/model/bodies.md#links); not with
     /// `faint_edges`.
     pub dashed_edges: bool,
+    /// Its faces alone, no edge nor silhouette: what a tool draws the lines of itself (the body
+    /// a drawing tool makes, docs/model/bodies.md#the-interface-of-bodies).
+    pub faces_only: bool,
 }
 
 impl Batch {
     pub fn new(key: u64, placements: Vec<Placement>) -> Self {
-        Batch { key, placements, ghost: false, faint_edges: false, dashed_edges: false }
+        Batch { key, placements, ghost: false, faint_edges: false, dashed_edges: false, faces_only: false }
     }
 }
 
@@ -1979,7 +1983,7 @@ impl Renderer {
                             (false, true) => &self.edges_all,
                             (false, false) => &self.edges,
                         });
-                        let drawn = |b: &&Batch| !b.faint_edges && b.ghost == ghost && b.dashed_edges == dashed;
+                        let drawn = |b: &&Batch| !b.faces_only && !b.faint_edges && b.ghost == ghost && b.dashed_edges == dashed;
                         for (b, r) in frame.batches.iter().zip(&batch_ranges).filter(|(b, _)| drawn(b)) {
                             let Some(m) = self.meshes.get(&b.key) else { continue };
                             if let Some(e) = &m.edges {
@@ -2005,7 +2009,9 @@ impl Renderer {
                 pass.set_index_buffer(oi.slice(..), wgpu::IndexFormat::Uint32);
                 for dashed in [false, true] {
                     pass.set_pipeline(if dashed { &self.silhouettes_dashed } else { &self.silhouettes });
-                    for (b, r) in frame.batches.iter().zip(&batch_ranges).filter(|(b, _)| !b.faint_edges && b.dashed_edges == dashed) {
+                    for (b, r) in
+                        frame.batches.iter().zip(&batch_ranges).filter(|(b, _)| !b.faces_only && !b.faint_edges && b.dashed_edges == dashed)
+                    {
                         let Some(m) = self.meshes.get(&b.key) else { continue };
                         if let Some(s) = &m.silhouettes {
                             pass.set_bind_group(1, &s.group, &[]);
@@ -2059,7 +2065,7 @@ impl Renderer {
             if let Some(ei) = &self.segment_indices.buffer {
                 pass.set_index_buffer(ei.slice(..), wgpu::IndexFormat::Uint32);
                 pass.set_pipeline(&self.edges_faint);
-                for (b, r) in frame.batches.iter().zip(&batch_ranges).filter(|(b, _)| b.faint_edges) {
+                for (b, r) in frame.batches.iter().zip(&batch_ranges).filter(|(b, _)| b.faint_edges && !b.faces_only) {
                     let Some(m) = self.meshes.get(&b.key) else { continue };
                     if let Some(e) = &m.edges {
                         pass.set_bind_group(1, &e.group, &[]);
@@ -2072,7 +2078,7 @@ impl Renderer {
             {
                 pass.set_index_buffer(oi.slice(..), wgpu::IndexFormat::Uint32);
                 pass.set_pipeline(&self.silhouettes_faint);
-                for (b, r) in frame.batches.iter().zip(&batch_ranges).filter(|(b, _)| b.faint_edges) {
+                for (b, r) in frame.batches.iter().zip(&batch_ranges).filter(|(b, _)| b.faint_edges && !b.faces_only) {
                     let Some(m) = self.meshes.get(&b.key) else { continue };
                     if let Some(s) = &m.silhouettes {
                         pass.set_bind_group(1, &s.group, &[]);
@@ -2392,7 +2398,7 @@ fn fingerprint(frame: &Frame<'_>, size: [u32; 2], generation: u64) -> u64 {
     }
     frame.batches.len().hash(&mut h.0);
     for b in frame.batches {
-        (b.key, b.placements.len(), b.ghost, b.faint_edges, b.dashed_edges).hash(&mut h.0);
+        (b.key, b.placements.len(), b.ghost, b.faint_edges, b.dashed_edges, b.faces_only).hash(&mut h.0);
         for p in &b.placements {
             h.m(&p.transform);
             h.fs(&p.tint);

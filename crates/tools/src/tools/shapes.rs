@@ -606,6 +606,12 @@ fn ring(f: &Frame, p: &[Corner], z: f64) -> Vec<DVec3> {
     profile::sample(p, STEP).into_iter().map(|q| f.at(q.extend(z))).collect()
 }
 
+/// The ghost of the body made on the outline `p` in the plane of `f`, pulled over `span` (none:
+/// flat) — in an open part only (docs/model/bodies.md#the-interface-of-bodies).
+fn body_ghost(cx: &Cx<'_>, f: &Frame, p: &[Corner], span: Option<(f64, f64)>) -> Option<super::BodyGhost> {
+    cx.body_ghost(f.placement(), || profile::sample(p, STEP), span)
+}
+
 /// The offset option, first in the bar (as OCL's).
 fn offset_option(cx: &Cx<'_>) -> ToolOption {
     ToolOption {
@@ -1016,6 +1022,7 @@ impl Tool for CuboidTool {
             Some((lo, profile::rounded(&filleted(w, l, r).unwrap_or_else(|| rectangle(w, l)))))
         };
         let mut inference = self.snap.clone();
+        let mut body = None;
         match self.state {
             CuboidState::First => {
                 inference = self.first.inference();
@@ -1041,6 +1048,9 @@ impl Tool for CuboidTool {
                 if changed && let Some((o, outline)) = made(&g, v.x, v.y) {
                     d.pen(pen(color, false)).curve(&ring(&o, &outline, 0.0), true);
                 }
+                if v.x.abs() >= MIN && v.y.abs() >= MIN {
+                    body = made(&g, v.x, v.y).and_then(|(o, outline)| body_ghost(cx, &o, &outline, None));
+                }
                 d.length(c[0], c[1], RED, Some(0)).length(c[0], c[3], GREEN, Some(1));
                 // A square base: its diagonal; centred: the centre, and on to the cursor.
                 if (v.x.abs() - v.y.abs()).abs() <= 1e-9 * v.x.abs().max(1.0) && v.x.abs() >= MIN {
@@ -1064,6 +1074,10 @@ impl Tool for CuboidTool {
                     d.segments(bottom.into_iter().zip(top));
                 };
                 solid(d, &f, v.x, v.y, changed);
+                if v.x.abs() >= MIN && v.y.abs() >= MIN {
+                    let span = (h.abs() >= MIN).then_some((z0, z1));
+                    body = made(&f, v.x, v.y).and_then(|(o, outline)| body_ghost(cx, &o, &outline, span));
+                }
                 if changed && let Some((o, outline)) = made(&f, v.x, v.y) {
                     d.pen(pen(color, false)).curve(&ring(&o, &outline, z0), true).curve(&ring(&o, &outline, z1), true);
                     d.segments(outline.iter().map(|c| (o.at(c.p.extend(z0)), o.at(c.p.extend(z1)))));
@@ -1077,7 +1091,7 @@ impl Tool for CuboidTool {
                 }
             }
         }
-        Preview { drawing, inference, ..Default::default() }
+        Preview { drawing, inference, body, ..Default::default() }
     }
 
     fn status(&self) -> String {
@@ -1361,6 +1375,13 @@ impl Tool for CylinderTool {
         // The module « Dessiner dans » draws in, at every step (docs/tools/draw-options.md).
         self.first.container_preview(cx, d);
         let mut inference = self.snap.clone();
+        // The disc made, of radius `r` about `f.o`, pulled over `span`: its body's ghost.
+        let disc = |f: &Frame, r: f64, span| {
+            const N: usize = 64;
+            let circle = || (0..N).map(|i| DVec2::from_angle(i as f64 / N as f64 * std::f64::consts::TAU) * r).collect();
+            (r >= MIN).then(|| cx.body_ghost(f.placement(), circle, span)).flatten()
+        };
+        let mut body = None;
         match self.state {
             CylState::Center => {
                 inference = self.first.inference();
@@ -1383,6 +1404,7 @@ impl Tool for CylinderTool {
                 if off != 0.0 && rim.length() + off >= MIN {
                     ring(d, f, rim.length() + off, 0.0, color, false);
                 }
+                body = disc(&f, rim.length() + off, None);
                 d.mark(f.o);
                 // Measured across: the whole diameter, through the centre.
                 let (o, p) = (if self.diameter { f.at(-rim) } else { f.o }, f.at(rim));
@@ -1402,10 +1424,11 @@ impl Tool for CylinderTool {
                 if off != 0.0 && r + off >= MIN {
                     solid(d, r + off, false);
                 }
+                body = disc(&f, r + off, (h.abs() >= MIN).then_some((z0, z1)));
                 d.length(f.at(rim + DVec3::Z * z0), f.at(rim + DVec3::Z * z1), BLUE, Some(0));
             }
         }
-        Preview { drawing, inference, ..Default::default() }
+        Preview { drawing, inference, body, ..Default::default() }
     }
 
     fn status(&self) -> String {
