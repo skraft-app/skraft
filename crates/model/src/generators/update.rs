@@ -324,10 +324,9 @@ impl Document {
         let o = outputs[k].clone();
         let mut part = o.part;
         if (0..k).any(|i| outputs[i].part == o.part) {
-            let first = (0..k).all(|i| outputs[i].part != o.part);
             let (components, generators): (BTreeSet<Id>, BTreeSet<Id>) =
                 (self.components.keys().copied().collect(), self.generators.iter().map(|g| g.id).collect());
-            let (copy, taken) = self.split_chained(o.part, &o.key, first)?;
+            let (copy, taken) = self.split_chained(o.part, &o.key)?;
             tried.push(TriedSplit {
                 generator,
                 key: o.key.clone(),
@@ -350,14 +349,14 @@ impl Document {
     }
 
     /// The generator `generator`, whose source is a part made shared by several keys of another
-    /// generator, no longer equal for `key` (its `first` key or not): a copy of it made for that
-    /// key, its parts copied (`copy_generator`), and the modules placing them that stand for
+    /// generator, no longer equal for `key` — never that part's first key, so the occurrences
+    /// standing for it say so —: a copy of it made for that key, its parts copied (`copy_generator`), and the modules placing them that stand for
     /// `key` copied onto them (`copy_module_onto`); the copy, whose source is given that key's
     /// panel and whose parts are then made again (docs/model/generators.md#recomputing).
-    fn split_chained(&mut self, generator: Id, key: &OutputKey, first: bool) -> Result<(Id, Vec<Taken>)> {
+    fn split_chained(&mut self, generator: Id, key: &OutputKey) -> Result<(Id, Vec<Taken>)> {
         let (copy, parts) = self.copy_generator(generator)?;
         let modules: BTreeSet<Id> = self.modules_of_generator(generator).into_iter().collect();
-        let stands = |o: &Occurrence| modules.contains(&o.component) && stands_for(o, key, first);
+        let stands = |o: &Occurrence| modules.contains(&o.component) && o.key.as_ref() == Some(key);
         let holders = self.modules_holding(stands);
         let mut copies: BTreeMap<Id, Id> = BTreeMap::new();
         let mut taken: Vec<Taken> = Vec::new();
