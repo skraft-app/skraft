@@ -26,8 +26,7 @@ use crate::scene::Hit;
 pub const TARGET: &str = "target";
 const PART: &str = "part";
 const FACE: &str = "face";
-/// The scope option's key and values.
-
+/// The scope chosen: every occurrence by default.
 fn scope(cx: &Cx<'_>) -> Scope {
     super::scope::scope(cx, Scope::All)
 }

@@ -13,7 +13,6 @@ use skraft_model::{Boolean, EntityPath, Operation, Scope, Sign};
 use super::parts_picked::PartsPicked;
 use super::{Command, Cx, Key, OptionValue, Preview, Steps, Tool, ToolInput, ToolKind, ToolOption};
 
-/// The scope option's key and values.
 /// The targets kept, the result in a new part beside each (OCL's `keep_a`).
 pub const KEEP_TARGETS: &str = "keep_targets";
 /// The tools kept (OCL's `keep_b`).
@@ -27,6 +26,7 @@ pub const DROP_UNUSED: &str = "drop_unused";
 pub const SOLID_TOOLS: &[ToolKind] =
     &[ToolKind::Boolean(Boolean::Union), ToolKind::Boolean(Boolean::Difference), ToolKind::Boolean(Boolean::Intersection)];
 
+/// The scope chosen: every occurrence by default.
 fn scope(cx: &Cx<'_>) -> Scope {
     super::scope::scope(cx, Scope::All)
 }
