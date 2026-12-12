@@ -138,7 +138,9 @@ each output's solid computed (`GeneratorKind::solid`) and given to its generated
   differs between an operation's two passes ([The kernel](kernel.md)).
 - **What was previewed is taken as it is**: a slab the tool previewed is remembered
   (`remember_slab`, keyed by the source, the frame, the bounds and the names) and reused by the
-  operation; not while an operation is pending. So is a panel previewed along an arc
+  operation, whose second pass takes what its first did (`Previewed`, handed from
+  `Document::prepare` to `Document::commit`): what is remembered or forgotten between them —
+  another document's preview — changes nothing. So is a panel previewed along an arc
   (`remember_panel`, keyed by the source, the names and its task but its candidates): which
   candidate it equals depends on the operation, so a panel with candidates still asks that of
   the kernel (`Task::PanelMade`, the paneling computed, the panel not built). The key's

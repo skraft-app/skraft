@@ -176,7 +176,7 @@ fn machinings_paste_into_another_part() {
     let before = faces(h.document(), occ(h.document(), &target).component);
     let op =
         Operation::PasteBodies { target: target.clone(), fragment: fragment.clone(), transform: DAffine3::IDENTITY, scope: Scope::All };
-    let Prepared::Kernel(job) = h.document().prepare(&op).unwrap() else { panic!("needs the kernel") };
+    let Prepared::Kernel(job, _) = h.document().prepare(&op).unwrap() else { panic!("needs the kernel") };
     assert!(matches!(&job.tasks[..], [kernel::Task::Recipe { negatives: tools, .. }] if tools.len() == 1));
     let out = h.apply(op).unwrap();
     assert_eq!(out.machinings().len(), 2, "the machining and the guide");

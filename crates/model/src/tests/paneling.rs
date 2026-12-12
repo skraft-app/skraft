@@ -148,7 +148,7 @@ fn panels_previewed_are_taken_as_they_are() {
         targets: vec![(EntityPath::root(o), GeneratorKind::Paneling(p.clone()))],
         scope: Scope::This,
     };
-    let Ok(Prepared::Kernel(job)) = h.document().prepare(&op) else { panic!("which panels are equal, asked of the kernel") };
+    let Ok(Prepared::Kernel(job, _)) = h.document().prepare(&op) else { panic!("which panels are equal, asked of the kernel") };
     assert!(job.tasks.iter().all(|t| matches!(t, kernel::Task::PanelMade { .. })), "a panel built again: {:?}", job.tasks);
     // Made: the parts the preview's solids, equal ones sharing a part as ever.
     panel(&mut h, o, p.clone()).unwrap();
@@ -174,6 +174,46 @@ fn panels_previewed_are_taken_as_they_are() {
         scope: Scope::This,
     };
     assert!(matches!(h.document().prepare(&op), Ok(Prepared::Done(_))), "the kernel asked again");
+}
+
+/// The panels a preview made, forgotten between the operation's two passes (another document's
+/// previews): the second pass takes what the first did.
+#[test]
+fn panels_previewed_and_forgotten_between_the_passes_are_still_taken() {
+    let mut h = History::new(Document::new());
+    let o = carcass(&mut h);
+    let part = h.document().resolve(&EntityPath::root(o)).unwrap().component;
+    let shape = h.document().part(part).unwrap().shape().clone();
+    let p = open_carcass(&h, part);
+    let given = slab_names(h.document().part(part).unwrap(), false);
+    let kernel::SlabNames::Leaf { body, recipe } = &given else { panic!("a carcass, one body: {given:?}") };
+    let names = kernel::names::InputNames::Map(kernel::names::leaf_map(shape.record(), recipe.as_ref(), *body));
+    let mut remembered = Vec::new();
+    for key in &p.faces {
+        let task = p.task(key.clone(), Vec::new());
+        let (panel, faces, made) = shape.panel_named(&names, &task).unwrap();
+        let panel = std::sync::Arc::new(panel);
+        let display = panel.display().map_err(|e| e.to_string());
+        remember_panel(&shape, &given, &task, panel.clone(), display, faces, made.frame);
+        remembered.push(panel);
+    }
+    let op = Operation::Generate {
+        kept: Vec::new(),
+        removed: Vec::new(),
+        targets: vec![(EntityPath::root(o), GeneratorKind::Paneling(p.clone()))],
+        scope: Scope::This,
+    };
+    let Ok(Prepared::Kernel(job, previewed)) = h.document().prepare(&op) else { panic!("which panels are equal, asked of the kernel") };
+    let outputs = kernel::run(&job).unwrap();
+    for k in 0..80 {
+        let task = kernel::paneling::PanelTask { thickness: 1.0 + f64::from(k), ..p.task(p.faces[0].clone(), Vec::new()) };
+        let empty = std::sync::Arc::new(kernel::Solid::empty());
+        remember_panel(&shape, &given, &task, empty, Err(String::new()), None, DAffine3::IDENTITY);
+    }
+    let applied = h.document().commit(&op, outputs, previewed).expect("the second pass as the first");
+    let made: Vec<_> =
+        applied.document.generators()[0].outputs.iter().map(|o| applied.document.part(o.part).unwrap().shape().clone()).collect();
+    assert!(made.iter().all(|m| remembered.iter().any(|r| std::sync::Arc::ptr_eq(r, m))), "a panel built again");
 }
 
 /// The path into the source of the generator of the module the model's occurrence `occurrence`

@@ -31,7 +31,7 @@ fn machinings_are_copied_arrayed_moved_and_deleted() {
     // A copy is cut from the shape as it is: one tool in the recipe.
     let dx = |x: f64| DAffine3::from_translation(DVec3::X * x);
     let op = Operation::DuplicateBodies { target: target.clone(), bodies: vec![hole], transform: dx(40.0), scope: Scope::All };
-    let Prepared::Kernel(job) = h.document().prepare(&op).unwrap() else { panic!("needs the kernel") };
+    let Prepared::Kernel(job, _) = h.document().prepare(&op).unwrap() else { panic!("needs the kernel") };
     assert!(matches!(&job.tasks[..], [kernel::Task::Recipe { negatives: tools, .. }] if tools.len() == 1), "{:?}", job.tasks);
     let copy = h.apply(op).unwrap().machinings()[0];
     let p = h.document().part(part).unwrap();
@@ -52,7 +52,7 @@ fn machinings_are_copied_arrayed_moved_and_deleted() {
 
     // A move computes the part again from the blank: every tool in the recipe.
     let op = Operation::TransformBodies { target: target.clone(), bodies: vec![hole], transform: dx(-10.0), scope: Scope::All };
-    let Prepared::Kernel(job) = h.document().prepare(&op).unwrap() else { panic!("needs the kernel") };
+    let Prepared::Kernel(job, _) = h.document().prepare(&op).unwrap() else { panic!("needs the kernel") };
     assert!(matches!(&job.tasks[..], [kernel::Task::Recipe { negatives: tools, .. }] if tools.len() == 5));
     h.apply(op).unwrap();
     assert!(close(h.document().part(part).unwrap().machining(hole).unwrap().placement.translation, DVec3::new(10.0, 25.0, -5.0)));

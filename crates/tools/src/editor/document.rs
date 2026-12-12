@@ -61,6 +61,8 @@ pub(super) struct Pending {
     pub(super) restore: bool,
     /// The job sent (kept for the journal: a failure's repro) and when.
     pub(super) sent: Job,
+    /// What its first pass took from the slabs and panels previewed: its second takes the same.
+    pub(super) previewed: skraft_model::Previewed,
     pub(super) at: Instant,
     /// Who asked for it: the journal notes its outcome as theirs.
     pub(super) origin: super::journal::Origin,
@@ -84,7 +86,7 @@ impl Editor {
         match self.document().prepare(&op) {
             Err(e) => Err(self.fail(&op, e.to_string(), restore)),
             Ok(Prepared::Done(applied)) => Ok(Some(self.finish(op, *applied, after))),
-            Ok(Prepared::Kernel(job)) => {
+            Ok(Prepared::Kernel(job, previewed)) => {
                 let id = self.job_id();
                 self.pending = Some(Pending {
                     job: id,
@@ -92,6 +94,7 @@ impl Editor {
                     after,
                     restore,
                     sent: job.clone(),
+                    previewed,
                     at: Instant::now(),
                     origin: self.journal.origin().clone(),
                 });
@@ -344,7 +347,7 @@ impl Editor {
                 let now = self.journal.origin().clone();
                 self.journal.set_origin(p.origin.clone());
                 self.journal_job(&p, &result);
-                let applied = result.map_err(Into::into).and_then(|outputs| self.document().commit(&p.op, outputs));
+                let applied = result.map_err(Into::into).and_then(|outputs| self.document().commit(&p.op, outputs, p.previewed.clone()));
                 self.last = Some(match applied {
                     Ok(a) => Ok(self.finish(p.op, a, p.after)),
                     Err(e) => {

@@ -38,7 +38,7 @@ fn inserted(fragment: Document) -> Option<Document> {
     let op = Operation::Insert { context: doc.root(), fragment: std::sync::Arc::new(fragment), transform: glam::DAffine3::IDENTITY };
     match doc.prepare(&op) {
         Ok(Prepared::Done(a)) => Some(a.document),
-        Ok(Prepared::Kernel(_)) => unreachable!("an insert needs no kernel"),
+        Ok(Prepared::Kernel(..)) => unreachable!("an insert needs no kernel"),
         Err(e) => {
             eprintln!("insert: {e}");
             None

@@ -155,14 +155,14 @@ fn a_node_over_a_composition_takes_its_cache_and_face_map() {
         scope: Scope::All,
     };
     // Made: the node's task takes the composition as it is, not from its leaves.
-    let Prepared::Kernel(job) = h.document().prepare(&node).unwrap() else { panic!("a kernel job") };
+    let Prepared::Kernel(job, _) = h.document().prepare(&node).unwrap() else { panic!("a kernel job") };
     let [kernel::Task::Node { children, .. }, ..] = job.tasks.as_slice() else { panic!("{:?}", job.tasks) };
     assert!(matches!(children.as_slice(), [kernel::names::TreeBody { node: kernel::names::TreeNode::Mapped { .. }, .. }]), "{children:?}");
     let node = h.apply(node).unwrap().bodies[0];
     // Changed, its children as they were: from their result the node keeps (`Base`).
     let set =
         Operation::SetBlend { target: target.clone(), body: node, blend: Blend::Round, size: 4.0, picks: Vec::new(), scope: Scope::All };
-    let Prepared::Kernel(job) = h.document().prepare(&set).unwrap() else { panic!("a kernel job") };
+    let Prepared::Kernel(job, _) = h.document().prepare(&set).unwrap() else { panic!("a kernel job") };
     let [kernel::Task::Node { children, .. }, ..] = job.tasks.as_slice() else { panic!("{:?}", job.tasks) };
     assert!(matches!(children.as_slice(), [kernel::names::TreeBody { node: kernel::names::TreeNode::Base { .. }, .. }]), "{children:?}");
     h.apply(set).unwrap();
@@ -415,7 +415,7 @@ fn a_node_made_unique_renames_its_made_faces_names() {
 
 /// The children of the first node task `op`'s job runs.
 fn node_task(h: &History, op: &Operation) -> Vec<kernel::names::TreeBody> {
-    let Prepared::Kernel(job) = h.document().prepare(op).unwrap() else { panic!("a kernel job") };
+    let Prepared::Kernel(job, _) = h.document().prepare(op).unwrap() else { panic!("a kernel job") };
     job.tasks
         .iter()
         .find_map(|t| match t {
@@ -457,7 +457,7 @@ fn a_node_starts_from_its_childrens_result_while_it_holds() {
         node_task(&h, &add)
     );
     // The part standing for the node while the drill is added is not computed: no recipe.
-    let Prepared::Kernel(job) = h.document().prepare(&add).unwrap() else { panic!("a kernel job") };
+    let Prepared::Kernel(job, _) = h.document().prepare(&add).unwrap() else { panic!("a kernel job") };
     assert!(!job.tasks.iter().any(|t| matches!(t, kernel::Task::Recipe { .. })), "{:?}", job.tasks);
     let second = h.apply(add).unwrap().bodies[0];
     let p = h.document().part(part).unwrap();
