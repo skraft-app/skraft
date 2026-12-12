@@ -18,9 +18,8 @@ use skraft_i18n::t;
 use skraft_kernel::Solid;
 use skraft_kernel::names::{EdgeName, FaceTag};
 use skraft_kernel::paneling::{Joint, Panel, PanelMesh, PanelTask, SourceError, panels};
-use skraft_model::{EntityPath, GeneratorKind, Operation, Paneling, Scope, source_face_tags};
+use skraft_model::{EntityPath, GeneratorKind, Operation, Paneling, source_face_tags};
 
-use super::cut_plane::{SCOPE, scope};
 use super::generator::picked;
 use super::pick::Picker;
 use super::{
@@ -40,8 +39,6 @@ const FLAT: &str = "flat";
 const MITRE: &str = "miter";
 const REUSE: &str = "reuse";
 const MIRRORED: &str = "mirrored";
-const ALL: &str = "all";
-const THIS: &str = "this";
 
 /// OCL's default thickness (mm).
 const DEFAULT_THICKNESS: f64 = 18.0;
@@ -711,28 +708,15 @@ impl Tool for PanelingTool {
             toggle(REUSE, t!("tool.paneling.option.reuse"), t!("tool.paneling.option.reuse_tip"), self.reuse, "reuse_parts"),
             toggle(MIRRORED, t!("tool.paneling.option.mirrored"), t!("tool.paneling.option.mirrored_tip"), self.mirrored, "mirror_layout"),
         ];
-        if saved {
-            options.push(choice(
-                SCOPE,
-                t!("tool.boolean.option.scope"),
-                t!("tool.paneling.option.scope_tip", alt_key = alt_key()),
-                if scope(cx) == Scope::All { ALL } else { THIS },
-                vec![
-                    OptionChoice {
-                        value: THIS,
-                        label: t!("tool.boolean.option.this"),
-                        tip: t!("tool.paneling.option.this_tip"),
-                        icon: Some("scope_this"),
-                    },
-                    OptionChoice {
-                        value: ALL,
-                        label: t!("tool.boolean.option.all"),
-                        tip: t!("tool.paneling.option.all_tip"),
-                        icon: Some("scope_all"),
-                    },
-                ],
-            ));
-        }
+        let texts = super::scope::ScopeTexts {
+            label: t!("tool.boolean.option.scope"),
+            tip: t!("tool.paneling.option.scope_tip", alt_key = alt_key()),
+            all: t!("tool.boolean.option.all"),
+            all_tip: t!("tool.paneling.option.all_tip"),
+            this: t!("tool.boolean.option.this"),
+            this_tip: t!("tool.paneling.option.this_tip"),
+        };
+        options.extend(super::generator::scope_option(cx, texts));
         options
     }
 
@@ -815,11 +799,8 @@ impl PanelingTool {
             }
             return out;
         }
-        if cx.generator_edit.is_none()
-            && let ToolInput::Key { key: Key::Alt, .. } = input
-        {
-            let next = if scope(cx) == Scope::This { ALL } else { THIS };
-            return vec![Command::SetOption { key: SCOPE, value: OptionValue::Choice(next.into()) }];
+        if let Some(out) = super::generator::switch_scope(input, cx) {
+            return out;
         }
         self.refresh(cx);
         if self.source.is_none() {

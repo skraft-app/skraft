@@ -13,7 +13,7 @@
 use glam::{DVec2, DVec3};
 use skraft_i18n::t;
 use skraft_kernel::Bound;
-use skraft_model::{EntityPath, GeneratorKind, Operation, Scope, Slice};
+use skraft_model::{EntityPath, GeneratorKind, Operation, Slice};
 
 use super::face::{Face, plane_at};
 use super::generator::{TakenPart, picked};
@@ -26,10 +26,6 @@ use crate::draw::{Brush, Drawer, Ends, Pen};
 pub(super) const REFERENCE: &str = "slice_reference";
 const FACE: &str = "face";
 const POINTS: &str = "points";
-/// What it changes (saved, OCL's « make unique »): this occurrence, or the part everywhere.
-pub(super) const SCOPE: &str = "scope";
-const ALL: &str = "all";
-const THIS: &str = "this";
 
 /// How far past the selection a plane is drawn (pixels; OCL's `PX_INFLATE_VALUE`).
 const PLANE_PX: f64 = 50.0;
@@ -168,10 +164,6 @@ fn axes(cx: &Cx<'_>) -> Axes {
 
 pub(super) fn by_points(cx: &Cx<'_>) -> bool {
     cx.choice(REFERENCE) == Some(POINTS)
-}
-
-pub(super) fn scope(cx: &Cx<'_>) -> Scope {
-    if cx.choice(SCOPE) == Some(ALL) { Scope::All } else { Scope::This }
 }
 
 impl CutPlane {
@@ -346,13 +338,6 @@ impl CutPlane {
             _ => {}
         }
         vec![]
-    }
-
-    /// The other modifier tapped: this occurrence or every one (OCL's « make unique »).
-    pub fn input_scope(input: &ToolInput, cx: &Cx<'_>) -> Option<Vec<Command>> {
-        let ToolInput::Key { key: Key::Alt, .. } = input else { return None };
-        let next = if scope(cx) == Scope::This { ALL } else { THIS };
-        Some(vec![Command::SetOption { key: SCOPE, value: OptionValue::Choice(next.into()) }])
     }
 
     /// The arrows, at the reference or the plane: the next point locked on an axis through the
@@ -614,23 +599,16 @@ impl CutPlane {
                 icon: None,
                 swatch: None,
             },
-            ToolOption {
-                key: SCOPE,
-                label: t!("tool.boolean.option.scope"),
-                tip: scope_tip,
-                value: OptionValue::Choice(if scope(cx) == Scope::All { ALL } else { THIS }.into()),
-                choices: vec![
-                    OptionChoice { value: THIS, label: t!("tool.boolean.option.this"), tip: this_tip, icon: Some("scope_this") },
-                    OptionChoice { value: ALL, label: t!("tool.boolean.option.all"), tip: all_tip, icon: Some("scope_all") },
-                ],
-                saved: true,
-                icon: None,
-                swatch: None,
-            },
         ];
-        if cx.generator_edit.is_some() {
-            options.retain(|o| o.key != SCOPE);
-        }
+        let texts = super::scope::ScopeTexts {
+            label: t!("tool.boolean.option.scope"),
+            tip: scope_tip,
+            all: t!("tool.boolean.option.all"),
+            all_tip,
+            this: t!("tool.boolean.option.this"),
+            this_tip,
+        };
+        options.extend(super::generator::scope_option(cx, texts));
         options
     }
 
@@ -668,7 +646,7 @@ pub(super) trait CutTool: Tool {
         if self.plane().stage == Stage::Rest {
             return Some(self.input_rest(input, cx));
         }
-        CutPlane::input_scope(input, cx)
+        super::generator::switch_scope(input, cx)
     }
 }
 

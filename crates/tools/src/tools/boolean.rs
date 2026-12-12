@@ -11,12 +11,9 @@ use skraft_i18n::t;
 use skraft_model::{Boolean, EntityPath, Operation, Scope, Sign};
 
 use super::parts_picked::PartsPicked;
-use super::{Command, Cx, Key, OptionChoice, OptionValue, Preview, Steps, Tool, ToolInput, ToolKind, ToolOption};
+use super::{Command, Cx, Key, OptionValue, Preview, Steps, Tool, ToolInput, ToolKind, ToolOption};
 
 /// The scope option's key and values.
-pub const SCOPE: &str = "scope";
-const ALL: &str = "all";
-const THIS: &str = "this";
 /// The targets kept, the result in a new part beside each (OCL's `keep_a`).
 pub const KEEP_TARGETS: &str = "keep_targets";
 /// The tools kept (OCL's `keep_b`).
@@ -31,7 +28,7 @@ pub const SOLID_TOOLS: &[ToolKind] =
     &[ToolKind::Boolean(Boolean::Union), ToolKind::Boolean(Boolean::Difference), ToolKind::Boolean(Boolean::Intersection)];
 
 fn scope(cx: &Cx<'_>) -> Scope {
-    if cx.choice(SCOPE) == Some(THIS) { Scope::This } else { Scope::All }
+    super::scope::scope(cx, Scope::All)
 }
 
 pub struct BooleanTool {
@@ -186,25 +183,15 @@ impl Tool for BooleanTool {
             None => Some(t!("tool.boolean.option.all")),
         };
         if let Some(all) = all {
-            let value = if scope(cx) == Scope::This { THIS } else { ALL };
-            out.push(ToolOption {
-                key: SCOPE,
+            let texts = super::scope::ScopeTexts {
                 label: t!("tool.boolean.option.scope"),
                 tip: t!("tool.boolean.option.scope_tip"),
-                value: OptionValue::Choice(value.into()),
-                choices: vec![
-                    OptionChoice { value: ALL, label: all, tip: t!("tool.boolean.option.all_tip"), icon: Some("scope_all") },
-                    OptionChoice {
-                        value: THIS,
-                        label: t!("tool.boolean.option.this"),
-                        tip: t!("tool.boolean.option.this_tip"),
-                        icon: Some("scope_this"),
-                    },
-                ],
-                saved: true,
-                icon: None,
-                swatch: None,
-            });
+                all,
+                all_tip: t!("tool.boolean.option.all_tip"),
+                this: t!("tool.boolean.option.this"),
+                this_tip: t!("tool.boolean.option.this_tip"),
+            };
+            out.push(super::scope::scope_option(cx, Scope::All, texts));
         }
         let toggle = |key, label, tip, icon| ToolOption {
             key,

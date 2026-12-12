@@ -5,7 +5,7 @@
 
 use glam::{DAffine3, DVec3};
 use skraft_i18n::t;
-use skraft_model::{EntityPath, GeneratorKind, Id, Operation};
+use skraft_model::{EntityPath, GeneratorKind, Id, Operation, Scope};
 
 use super::pick::Picker;
 use super::{Cx, Preview, ToolKind};
@@ -84,6 +84,26 @@ impl TakenPart {
     }
 }
 
+/// The scope a generator is made in: this occurrence's part unless every occurrence is chosen
+/// (OpenCutList's slice makes its part unique by default).
+pub(super) fn scope(cx: &Cx<'_>) -> Scope {
+    super::scope::scope(cx, Scope::This)
+}
+
+/// The scope option of a generator tool, `texts` its words: none in a generator open, whose
+/// generator is what changes.
+pub(super) fn scope_option(cx: &Cx<'_>, texts: super::scope::ScopeTexts) -> Option<super::ToolOption> {
+    cx.generator_edit.is_none().then(|| super::scope::scope_option(cx, Scope::This, texts))
+}
+
+/// The other modifier tapped, out of a generator open: the scope switched.
+pub(super) fn switch_scope(input: &super::ToolInput, cx: &Cx<'_>) -> Option<Vec<super::Command>> {
+    if cx.generator_edit.is_some() {
+        return None;
+    }
+    super::scope::switch_scope(input, cx, Scope::This)
+}
+
 /// Still picking the parts (none taken, or not aimed at yet), out of a generator open.
 pub(super) fn picking(picker: &Picker, cx: &Cx<'_>) -> bool {
     cx.generator_edit.is_none() && (!picker.taken(cx) || !picker.aims())
@@ -117,7 +137,7 @@ pub(super) fn operation(
         let (_, kind) = targets.into_iter().next()?;
         return Some(Operation::SetGenerator { generator: e.generator, kind });
     }
-    Some(Operation::Generate { targets, kept, removed, scope: super::cut_plane::scope(cx) })
+    Some(Operation::Generate { targets, kept, removed, scope: scope(cx) })
 }
 
 /// The parts the module `module` holds at any depth, from the path `at` leading to it.

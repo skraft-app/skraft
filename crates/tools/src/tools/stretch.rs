@@ -72,9 +72,6 @@ const MEASURE: &str = "measure";
 const OVERALL: &str = "overall";
 const OFFSET: &str = "offset";
 /// What the stretch changes (saved, without an open part: the open part has its own).
-const SCOPE: &str = "scope";
-const ALL: &str = "all";
-const THIS: &str = "this";
 /// The axes stretched along (saved, OCL's): the model's, the context's, the occurrence's own.
 const AXES: &str = "axes";
 const ACTIVE: &str = "active";
@@ -533,13 +530,7 @@ fn translucent(c: [f32; 4], a: f32) -> [f32; 4] {
 
 /// The scope a stretch takes now: the open part's, else the tool's.
 fn scope(cx: &Cx<'_>) -> Scope {
-    if cx.open_part.is_some() {
-        cx.part_scope
-    } else if cx.choice(SCOPE) == Some(THIS) {
-        Scope::This
-    } else {
-        Scope::All
-    }
+    if cx.open_part.is_some() { cx.part_scope } else { super::scope::scope(cx, Scope::All) }
 }
 
 /// Does the inferred point tell a place along `dir` (OCL's `_stretch_ip_stable_along?`): a
@@ -1348,12 +1339,11 @@ impl StretchTool {
     fn input_state(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
         // The other modifier tapped: a separate part or not (OCL's "make unique"); not in an
         // open part, whose scope is the part's.
-        if let ToolInput::Key { key: Key::Alt, .. } = input
-            && cx.open_part.is_none()
+        if cx.open_part.is_none()
             && !matches!(self.state, State::Cutter { .. })
+            && let Some(out) = super::scope::switch_scope(input, cx, Scope::All)
         {
-            let next = if scope(cx) == Scope::This { ALL } else { THIS };
-            return vec![Command::SetOption { key: SCOPE, value: OptionValue::Choice(next.into()) }];
+            return out;
         }
         match (&self.state, input) {
             (State::Grips, _) => return self.input_grips(input, cx),
@@ -1611,19 +1601,15 @@ impl Tool for StretchTool {
                 Some(n) => t!("tool.boolean.option.all_count", count = n),
                 None => t!("tool.boolean.option.all"),
             };
-            options.push(ToolOption {
-                key: SCOPE,
+            let texts = super::scope::ScopeTexts {
                 label: t!("tool.boolean.option.scope"),
                 tip: t!("tool.stretch.option.scope_tip", alt_key = alt_key()),
-                value: OptionValue::Choice(if scope(cx) == Scope::This { THIS } else { ALL }.into()),
-                choices: vec![
-                    choice(ALL, all, t!("tool.boolean.option.all_tip"), "scope_all"),
-                    choice(THIS, t!("tool.boolean.option.this"), t!("tool.stretch.option.this_tip"), "scope_this"),
-                ],
-                saved: true,
-                icon: None,
-                swatch: None,
-            });
+                all,
+                all_tip: t!("tool.boolean.option.all_tip"),
+                this: t!("tool.boolean.option.this"),
+                this_tip: t!("tool.stretch.option.this_tip"),
+            };
+            options.push(super::scope::scope_option(cx, Scope::All, texts));
         }
         options
     }

@@ -26,6 +26,7 @@ pub(crate) mod profile;
 mod reorient;
 mod rotate;
 mod sample;
+mod scope;
 mod section;
 mod select;
 mod shapes;
