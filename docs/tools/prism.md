@@ -208,7 +208,8 @@ radii](../decisions/0076-profiles-as-corners-with-radii.md)):
   in) — the last of any profile of the document, kept for its session, as a fillet's radius
   (`Command::RememberBend`);
 - Delete over a corner takes it away (the outline must stay simple, at least three corners
-  or an arc).
+  or an arc); over a bent side's diamond, makes the side straight (over a straight side's,
+  nothing, the selection not erased).
 
 An outline that would cross itself is refused, said in a toast.
 

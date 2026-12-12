@@ -34,7 +34,8 @@
 //!   Typed: its height (sagitta), outwards for a straight side, negative the other way, or its
 //!   radius `40r`; the radius measured, the radius without `r` (the shorter arc).
 //!   A double-click takes the last bend set (in any profile of the document) by the measure
-//!   shown, sagitta or radius, on the side it was (outwards or in).
+//!   shown, sagitta or radius, on the side it was (outwards or in). Delete over a bent side's
+//!   diamond makes it straight again.
 //! - Delete over a corner takes it away.
 //!
 //! An outline that would cross itself is refused, said in the status bar.
@@ -659,6 +660,11 @@ impl ProfileTool {
                 sharp.profile[i].fillet = 0.0;
                 return self.apply(cx, sharp);
             }
+            (ToolInput::Key { key: Key::Delete, .. }, State::Over(Grip::Bulge(i))) if b.profile[i].bulge != 0.0 => {
+                let mut straight = b.clone();
+                straight.profile[i].bulge = 0.0;
+                return self.apply(cx, straight);
+            }
             (ToolInput::Value(VcbValue::Lengths(v)), State::Moving { grip: Grip::Fillet(i), base, .. }) => {
                 return self.set_fillet(cx, &base, i, v[0].abs());
             }
@@ -839,7 +845,8 @@ impl Tool for ProfileTool {
     }
 
     fn takes_delete(&self) -> bool {
-        matches!(self.state, State::Over(Grip::Corner(_) | Grip::Fillet(_)))
+        // A straight side's diamond too: nothing to take away, but not the selection erased.
+        matches!(self.state, State::Over(Grip::Corner(_) | Grip::Fillet(_) | Grip::Bulge(_)))
     }
 
     fn leave(&mut self) {
