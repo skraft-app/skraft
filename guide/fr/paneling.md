@@ -47,8 +47,8 @@ premier seulement) ; de même, une fois le panneau ouvert, un double-clic sur so
 disparue) : vide dans la vue, il garde sa ligne dans le navigateur. Le
 premier reprend « Panneauter » sur la source, ses points et ses panneaux affichés : on prend ou
 laisse des faces, on change l'épaisseur, la direction ou les assemblages ; un clic hors du
-cadre pointillé, ou Entrée, applique les changements, Échap les abandonne. Le second ouvre la
-source pour la modifier comme une pièce, avec tous les outils ; les panneaux, masqués pendant
+cadre pointillé, ou Entrée, applique les changements, Échap les abandonne, Annuler aussi (un
+second Annuler défait ce qui précédait). Le second ouvre la source pour la modifier comme une pièce, avec tous les outils ; les panneaux, masqués pendant
 qu'elle est ouverte, suivent, avec leurs assemblages. Étirer un panneau, ou le module, étire de même la source : pendant le geste,
 la source étirée s'affiche en filaire. « Détacher », dans le menu du clic droit sur un panneau,
 le rend indépendant de sa source.

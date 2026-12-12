@@ -9802,7 +9802,16 @@ fn undoing_the_generator_open_leaves_it() {
     trim_at_250(&mut e);
     open_trimming(&mut e, DVec3::new(800.0, 100.0, 20.0));
     e.input(ToolInput::Vcb("400".into()));
-    // The trim undone: its generator gone, left, its changes given up.
+    // First its changes pending given up, the history untouched: still open, as it is.
+    assert!(e.generator_pending() && e.can_undo());
+    e.undo();
+    e.poll();
+    assert_eq!(e.document().generators().len(), 1);
+    let open = e.open_generator().expect("still open");
+    assert!(matches!(&open.kind, skraft_model::GeneratorKind::Slice(s) if s.cuts == [skraft_kernel::Bound::At(250.0)]), "{:?}", open.kind);
+    assert!(!e.generator_pending());
+    assert_eq!(e.tool_kind(), ToolKind::Trim);
+    // Then the trim undone: its generator gone, left.
     e.undo();
     e.poll();
     assert!(e.document().generators().is_empty());
@@ -9825,8 +9834,7 @@ fn an_undo_under_the_generator_open_keeps_it_where_its_part_is() {
     e.apply(Operation::Transform { context: e.document().root(), entities: vec![a], transform: DAffine3::from_translation(up) }).unwrap();
     open_trimming(&mut e, DVec3::new(800.0, 600.0, 20.0));
     let moved = e.open_generator().unwrap().source_world;
-    e.input(ToolInput::Vcb("400".into()));
-    // The move undone: still open, where its part made is now, its changes given up.
+    // The move undone: still open, where its part made is now.
     e.undo();
     e.poll();
     let open = e.open_generator().expect("still open");
@@ -10823,6 +10831,28 @@ fn the_paneling_open_previews_its_panels_on_its_source() {
     let g = d.generators().last().unwrap();
     let (lo, hi) = d.part(g.outputs[0].part).unwrap().shape().vertex_bounds().unwrap();
     assert!(((hi - lo).z - 30.0).abs() < 1e-6, "{lo} {hi}");
+}
+
+#[test]
+fn an_undo_in_the_paneling_open_gives_up_its_changes_first() {
+    let mut e = open_paneling();
+    e.pick_node_menu(true);
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(300.0, 200.0, 295.0)) });
+    let thickness = |e: &Editor| match &e.open_generator().expect("open").kind {
+        skraft_model::GeneratorKind::Paneling(p) => p.thickness,
+        _ => panic!("a paneling"),
+    };
+    let was = thickness(&e);
+    let steps = e.history().undo_op().cloned();
+    e.set_tool_option("thickness", tools::OptionValue::Length(was + 12.0));
+    assert!(e.generator_pending());
+    // Undone: its changes given up, the history untouched, its tool on it as it is at once.
+    e.undo();
+    assert_eq!(thickness(&e), was);
+    assert!(!e.generator_pending());
+    assert_eq!(e.history().undo_op().cloned(), steps);
+    assert_eq!(e.tool_kind(), ToolKind::Paneling);
+    assert!(e.preview().hide_stand_in, "its source drawn its tool's way before any input");
 }
 
 #[test]

@@ -67,7 +67,7 @@ impl SkraftApp {
         let section = e.document().settings().display.section.is_some();
         match id {
             "drawing.frame_view" => crate::workspaces::drawing::sheet::selected_view(e, &d.sheet).is_some(),
-            "edit.undo" => e.history().can_undo(),
+            "edit.undo" => e.can_undo(),
             "edit.redo" => e.history().can_redo(),
             // « Pièces » too (docs/tools/selection.md): its selection at any depth.
             // On a sheet, the view picked (docs/ui/drawing.md).
@@ -183,7 +183,10 @@ impl SkraftApp {
     pub(super) fn label(&self, c: &commands::Command) -> String {
         let h = self.docs.active().map(|d| d.editor.history());
         let h = h.as_ref();
+        // The generator open's changes pending undone first: no step named.
+        let pending = self.docs.active().is_some_and(|d| d.editor.generator_pending());
         match c.id {
+            "edit.undo" if pending => (c.label)(),
             "edit.undo" => h.and_then(|h| h.undo_op()).map_or_else(|| (c.label)(), |o| t!("menu.edit.undo_op", op = o.label())),
             "edit.redo" => h.and_then(|h| h.redo_op()).map_or_else(|| (c.label)(), |o| t!("menu.edit.redo_op", op = o.label())),
             id if let Some(f) = commands::recent_slot(id).and_then(|k| self.prefs.recent_files.get(k)) => file_name(f).to_owned(),

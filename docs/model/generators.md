@@ -230,9 +230,11 @@ module holding the occurrence that stands for it.
   planes); its source shown, the parts it made hidden, the rest of the model faded, the grey box
   around the source. Changes are **pending**: a click off the grey box or Enter applies them in
   one step (`SetGenerator`) and leaves it; Esc, at the tool's first step, or another tool gives
-  them up. So does an undo or a redo (`Editor::settle_generator_edit`): the generator stays open
-  while the part made it was opened on still stands for it, its source where that part is now;
-  else it is left.
+  them up. So does an undo, and only that, while changes are pending (`generator_pending`, the
+  history untouched, its tool started again on it): a second undo undoes the last step. An undo
+  or a redo of a step (`Editor::settle_generator_edit`) gives up changes pending too, the
+  generator staying open while the part made it was opened on still stands for it, its source
+  where that part is now; else it is left.
 - **The source stands in the stead of the part made** it was opened on, at the same path
   (`Scene::stand_in_at`, its solid under `SOURCE_KEY`): drawn, picked and inferred on; that part
   is left out wherever it is looked up by path (`Scene::replaced`: shown, inferred on, its mesh,
