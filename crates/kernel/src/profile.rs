@@ -1194,12 +1194,46 @@ pub fn recognized(p: &[Corner]) -> Vec<Corner> {
     out
 }
 
+/// The simple polygon `points` (either way round, closing back to the first implicitly) cut
+/// into triangles, each counter-clockwise: the face of an outline [`sample`]d, for a preview
+/// (docs/model/bodies.md#the-interface-of-bodies). None for a polygon that crosses itself or
+/// has no area.
+pub fn triangulate(points: &[DVec2]) -> Vec<[DVec2; 3]> {
+    if points.len() < 3 {
+        return Vec::new();
+    }
+    let path: clipper2_rust::PathD = points.iter().map(|p| clipper2_rust::Point::new(p.x, p.y)).collect();
+    let mut solution = clipper2_rust::PathsD::new();
+    if clipper2_rust::triangulate_d(&vec![path], 6, &mut solution, false) != clipper2_rust::TriangulateResult::Success {
+        return Vec::new();
+    }
+    solution
+        .iter()
+        .filter(|t| t.len() == 3)
+        .map(|t| {
+            let [a, b, c] = [0, 1, 2].map(|k| DVec2::new(t[k].x, t[k].y));
+            if (b - a).perp_dot(c - a) < 0.0 { [a, c, b] } else { [a, b, c] }
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn v(x: f64, y: f64) -> DVec2 {
         DVec2::new(x, y)
+    }
+
+    #[test]
+    fn triangulate_covers_the_outline() {
+        let area = |ts: &[[DVec2; 3]]| ts.iter().map(|[a, b, c]| (*b - *a).perp_dot(*c - *a) / 2.0).sum::<f64>();
+        let l = [v(0.0, 0.0), v(20.0, 0.0), v(20.0, 5.0), v(5.0, 5.0), v(5.0, 20.0), v(0.0, 20.0)];
+        let ts = triangulate(&l);
+        assert!((area(&ts) - 175.0).abs() < 1e-6, "an L, counter-clockwise: {}", area(&ts));
+        let back: Vec<DVec2> = l.iter().rev().copied().collect();
+        assert!((area(&triangulate(&back)) - 175.0).abs() < 1e-6, "clockwise, its triangles turned");
+        assert!(triangulate(&[v(0.0, 0.0), v(10.0, 0.0)]).is_empty());
     }
 
     fn poly(ps: &[(f64, f64)]) -> Vec<Corner> {
