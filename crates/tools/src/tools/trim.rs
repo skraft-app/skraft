@@ -14,7 +14,7 @@ use skraft_i18n::t;
 use skraft_kernel::Bound;
 use skraft_model::{EntityPath, Operation, Slice, frame_across};
 
-use super::cut_plane::{CutPlane, Measure, Reference, Rest, Stage, THINNEST, opened, rest_planes, rest_reference};
+use super::cut_plane::{CutPlane, CutTool, Measure, Reference, Rest, Stage, THINNEST, opened, rest_planes, rest_reference};
 use super::generator::TakenPart;
 use super::{Command, Cursor, Cx, OptionValue, Preview, Steps, Tool, ToolInput, ToolKind, ToolOption, alt_key};
 use crate::vcb::{Vcb, VcbKind, VcbValue};
@@ -140,6 +140,12 @@ impl TrimTool {
         }
         rest_reference(cx)
     }
+}
+
+impl CutTool for TrimTool {
+    fn plane(&mut self) -> &mut CutPlane {
+        &mut self.plane
+    }
 
     /// An input at rest in the generator open: a distance typed applied at once; a click on its
     /// plane takes it again, on its source a new reference, elsewhere leaves it.
@@ -169,28 +175,11 @@ impl Tool for TrimTool {
     }
 
     fn cursor(&self, cx: &Cx<'_>) -> Option<Cursor> {
-        if self.plane.picking(cx) {
-            return Some(self.plane.picker.cursor(cx, Cursor::Trim));
-        }
-        match self.plane.stage {
-            Stage::Reference => None,
-            _ => Some(Cursor::Trim),
-        }
+        self.plane.cursor(cx, Cursor::Trim)
     }
 
     fn input(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
-        self.plane.picker.shift_released(cx);
-        if self.plane.picking(cx) {
-            let picker = self.plane.picker.clone();
-            self.reset();
-            self.plane.picker = picker;
-            return self.plane.pick(input, cx);
-        }
-        self.plane.enter(input, cx);
-        if self.plane.stage == Stage::Rest {
-            return self.input_rest(input, cx);
-        }
-        if let Some(out) = CutPlane::input_scope(input, cx) {
+        if let Some(out) = self.input_start(input, cx) {
             return out;
         }
         if !self.side_step()

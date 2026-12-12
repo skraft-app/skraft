@@ -19,7 +19,7 @@ use super::face::{Face, plane_at};
 use super::generator::{TakenPart, picked};
 use super::handle::{ACTIVE, AXES, Axes, CONTEXT, ENTITY, Target, dotted_box, draw_measure};
 use super::pick::Picker;
-use super::{Command, Cx, Key, OptionChoice, OptionValue, Preview, ToolInput, ToolOption, axis_ink};
+use super::{Command, Cursor, Cx, Key, OptionChoice, OptionValue, Preview, Tool, ToolInput, ToolOption, axis_ink};
 use crate::draw::{Brush, Drawer, Ends, Pen};
 
 /// How the reference is taken (saved): a face, or three points.
@@ -503,6 +503,15 @@ impl CutPlane {
         if self.editing { past } else { self.picker.busy() || past }
     }
 
+    /// The cursor of a cut tool whose own is `own`: the picker's while picking, none at the
+    /// reference (the face or the points under it say it).
+    pub fn cursor(&self, cx: &Cx<'_>, own: Cursor) -> Option<Cursor> {
+        if self.picking(cx) {
+            return Some(self.picker.cursor(cx, own));
+        }
+        (self.stage != Stage::Reference).then_some(own)
+    }
+
     pub fn leave(&mut self) {
         self.hover = None;
         self.point = None;
@@ -633,6 +642,33 @@ impl CutPlane {
         if editing {
             self.at_rest();
         }
+    }
+}
+
+/// A tool cutting parts by a plane (« Trancher », « Rogner »): its cut plane, what it does at
+/// rest in its generator open; the start of an input and its cursor the same for each.
+pub(super) trait CutTool: Tool {
+    fn plane(&mut self) -> &mut CutPlane;
+
+    /// An input at rest in its generator open.
+    fn input_rest(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command>;
+
+    /// The start of an input: while picking, the tool started again, its pick kept, and the
+    /// input the picker's; at rest in its generator open, [`CutTool::input_rest`]'s; the other
+    /// modifier, the scope switched. `None`: the tool's own.
+    fn input_start(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Option<Vec<Command>> {
+        self.plane().picker.shift_released(cx);
+        if self.plane().picking(cx) {
+            let picker = self.plane().picker.clone();
+            self.reset();
+            self.plane().picker = picker;
+            return Some(self.plane().pick(input, cx));
+        }
+        self.plane().enter(input, cx);
+        if self.plane().stage == Stage::Rest {
+            return Some(self.input_rest(input, cx));
+        }
+        CutPlane::input_scope(input, cx)
     }
 }
 

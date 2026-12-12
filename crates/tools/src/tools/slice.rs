@@ -20,7 +20,7 @@ use skraft_i18n::t;
 use skraft_kernel::Bound;
 use skraft_model::{GeneratorKind, Operation, Slice, frame_across};
 
-use super::cut_plane::{CutPlane, Measure, Reference, Rest, Stage, THINNEST, opened, rest_planes, rest_reference};
+use super::cut_plane::{CutPlane, CutTool, Measure, Reference, Rest, Stage, THINNEST, opened, rest_planes, rest_reference};
 use super::generator::TakenPart;
 use super::handle::count_step;
 use super::{Command, Cursor, Cx, Key, OptionValue, Preview, Steps, Tool, ToolInput, ToolKind, ToolOption, alt_key};
@@ -204,6 +204,40 @@ impl SliceTool {
         rest_reference(cx)
     }
 
+    /// The pieces typed (`5x`, `/5`): the planes spread, none for `0x`.
+    fn count(&mut self, c: &[Option<Repeat>]) -> Vec<Command> {
+        match c.first().copied().flatten() {
+            Some(Repeat::Times(n)) => self.number = n,
+            Some(Repeat::Divide(n)) if n >= 2 => self.number = n - 1,
+            Some(Repeat::Divide(n)) => return vec![super::refuse(t!("tool.slice.say.divisor", value = n))],
+            None => {}
+        }
+        vec![]
+    }
+}
+
+/// The spacings `shares` were made from ([`shares`] turned back): the first pieces pinned
+/// (boundaries at no share of the length), then the last ones (at all of it); empty when none.
+fn spacings_of(shares: &[(f64, f64)]) -> Vec<Option<f64>> {
+    let heads: Vec<f64> = shares.iter().take_while(|(f, _)| *f == 0.0).map(|(_, o)| *o).collect();
+    let tails: Vec<f64> = shares.iter().rev().take_while(|(f, _)| *f == 1.0).map(|(_, o)| -o).collect();
+    if heads.is_empty() && tails.is_empty() || heads.len() + tails.len() > shares.len() {
+        return Vec::new();
+    }
+    // Boundaries to pieces: the heads from the start, the tails (from the end) back in order.
+    let mut out: Vec<Option<f64>> = heads.iter().scan(0.0, |at, h| Some(Some(h - std::mem::replace(at, *h)))).collect();
+    out.push(None);
+    let mut last: Vec<Option<f64>> = tails.iter().scan(0.0, |at, t| Some(Some(t - std::mem::replace(at, *t)))).collect();
+    last.reverse();
+    out.extend(last);
+    out
+}
+
+impl CutTool for SliceTool {
+    fn plane(&mut self) -> &mut CutPlane {
+        &mut self.plane
+    }
+
     /// An input at rest in the generator open: a value typed applied at once; a click on its
     /// plane takes it again, on its source a new reference, elsewhere leaves it.
     fn input_rest(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
@@ -253,34 +287,6 @@ impl SliceTool {
             },
         }
     }
-
-    /// The pieces typed (`5x`, `/5`): the planes spread, none for `0x`.
-    fn count(&mut self, c: &[Option<Repeat>]) -> Vec<Command> {
-        match c.first().copied().flatten() {
-            Some(Repeat::Times(n)) => self.number = n,
-            Some(Repeat::Divide(n)) if n >= 2 => self.number = n - 1,
-            Some(Repeat::Divide(n)) => return vec![super::refuse(t!("tool.slice.say.divisor", value = n))],
-            None => {}
-        }
-        vec![]
-    }
-}
-
-/// The spacings `shares` were made from ([`shares`] turned back): the first pieces pinned
-/// (boundaries at no share of the length), then the last ones (at all of it); empty when none.
-fn spacings_of(shares: &[(f64, f64)]) -> Vec<Option<f64>> {
-    let heads: Vec<f64> = shares.iter().take_while(|(f, _)| *f == 0.0).map(|(_, o)| *o).collect();
-    let tails: Vec<f64> = shares.iter().rev().take_while(|(f, _)| *f == 1.0).map(|(_, o)| -o).collect();
-    if heads.is_empty() && tails.is_empty() || heads.len() + tails.len() > shares.len() {
-        return Vec::new();
-    }
-    // Boundaries to pieces: the heads from the start, the tails (from the end) back in order.
-    let mut out: Vec<Option<f64>> = heads.iter().scan(0.0, |at, h| Some(Some(h - std::mem::replace(at, *h)))).collect();
-    out.push(None);
-    let mut last: Vec<Option<f64>> = tails.iter().scan(0.0, |at, t| Some(Some(t - std::mem::replace(at, *t)))).collect();
-    last.reverse();
-    out.extend(last);
-    out
 }
 
 impl Tool for SliceTool {
@@ -289,28 +295,11 @@ impl Tool for SliceTool {
     }
 
     fn cursor(&self, cx: &Cx<'_>) -> Option<Cursor> {
-        if self.plane.picking(cx) {
-            return Some(self.plane.picker.cursor(cx, Cursor::Slice));
-        }
-        match self.plane.stage {
-            Stage::Reference => None,
-            _ => Some(Cursor::Slice),
-        }
+        self.plane.cursor(cx, Cursor::Slice)
     }
 
     fn input(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
-        self.plane.picker.shift_released(cx);
-        if self.plane.picking(cx) {
-            let picker = self.plane.picker.clone();
-            self.reset();
-            self.plane.picker = picker;
-            return self.plane.pick(input, cx);
-        }
-        self.plane.enter(input, cx);
-        if self.plane.stage == Stage::Rest {
-            return self.input_rest(input, cx);
-        }
-        if let Some(out) = CutPlane::input_scope(input, cx) {
+        if let Some(out) = self.input_start(input, cx) {
             return out;
         }
         // Shift with + / −: one plane more or fewer.
