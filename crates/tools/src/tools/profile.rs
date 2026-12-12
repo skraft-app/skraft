@@ -37,6 +37,8 @@
 //!   shown, sagitta or radius, on the side it was (outwards or in). Delete over a bent side's
 //!   diamond makes it straight again.
 //! - Delete over a corner takes it away.
+//! - A corner dropped on a neighbour (alone, it snaps to it within 10 px) merges into it: it
+//!   goes with the side between them, the neighbour keeping its place, fillet and sides' names.
 //!
 //! An outline that would cross itself is refused, said in the status bar.
 //!
@@ -261,6 +263,29 @@ fn bent_by_radius(cx: &Cx<'_>, base: &BodyProfile, now: &BodyProfile, i: usize, 
     Ok(bent(base, now, i, h))
 }
 
+/// The profile with its corner `i` merged into a neighbour it lies on (a side of no length
+/// between them): `i` goes with the side between, the neighbour keeps its place, its fillet and
+/// its sides' names; none when it lies on neither.
+fn merged(b: &BodyProfile, i: usize) -> Option<BodyProfile> {
+    let n = b.profile.len();
+    if n < 3 {
+        return None;
+    }
+    let (before, next) = ((i + n - 1) % n, (i + 1) % n);
+    let mut p = b.profile.clone();
+    if p[i].p.distance(p[next].p) <= MIN {
+        // The side leaving `i` goes: the one before runs on to the next corner.
+    } else if p[i].p.distance(p[before].p) <= MIN {
+        // The side coming into `i` goes: the corner before takes the side leaving `i`.
+        p[before].bulge = p[i].bulge;
+        p[before].id = p[i].id;
+    } else {
+        return None;
+    }
+    p.remove(i);
+    Some(BodyProfile { profile: p, ..b.clone() })
+}
+
 /// The profile without its corner `i`, the side before it running on straight to the next one.
 fn removed(b: &BodyProfile, i: usize) -> BodyProfile {
     let n = b.profile.len();
@@ -272,6 +297,22 @@ fn removed(b: &BodyProfile, i: usize) -> BodyProfile {
         c.bulge = 0.0;
     }
     BodyProfile { profile: p, ..b.clone() }
+}
+
+/// The neighbour of the corner `i` of `b` (axes) the cursor at `px` is on, within [`SNAP_PX`]
+/// and nearer it than where `i` was.
+fn neighbour_under(cx: &Cx<'_>, b: &BodyProfile, i: usize, px: DVec2) -> Option<DVec2> {
+    let (p, z) = (&b.profile, base_z(b));
+    let n = p.len();
+    let screen = |q: DVec2| cx.camera.project(cx.to_world(q.extend(z)), cx.size).map(|w| w.distance(px));
+    let own = screen(p[i].p)?;
+    [(i + n - 1) % n, (i + 1) % n]
+        .into_iter()
+        .filter(|&j| j != i)
+        .filter_map(|j| Some((p[j].p, screen(p[j].p)?)))
+        .filter(|&(_, d)| d <= SNAP_PX && d < own)
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .map(|(q, _)| q)
 }
 
 /// How far inside a sharp corner its fillet grip shows, at this zoom (axes).
@@ -477,6 +518,10 @@ impl ProfileTool {
                 let plane = (cx.to_world(DVec3::new(0.0, 0.0, z)), cx.axis(2));
                 // A corner: Shift keeps its sides, it holds no inferred line.
                 let lock = if matches!(grip, Grip::Corner(_)) { Cx { shift_lock: None, ..cx.clone() }.lock() } else { cx.lock() };
+                // A corner alone dropped on a neighbour: on it, merged when dropped.
+                if let Some(q) = self.lone(grip).and_then(|i| neighbour_under(cx, base, i, px)) {
+                    return Some((self.placed(grip, from, base, q)?, None));
+                }
                 let inf = cx.infer_from(px, |_| true, Some(plane), cx.to_world(from), lock)?;
                 let q = cx.to_axes(inf.point).truncate();
                 Some((self.placed(grip, from, base, q)?, Some(inf)))
@@ -527,6 +572,16 @@ impl ProfileTool {
             self.state = State::Idle;
             return vec![];
         };
+        // A corner dropped on a neighbour: merged into it.
+        let now = match self.state {
+            State::Moving { grip: Grip::Corner(i), .. } => merged(&now, i).unwrap_or(now),
+            _ => now,
+        };
+        // Fewer than three corners, all sides straight: no outline left (a corner deleted or
+        // merged).
+        if now.profile.len() < 3 && now.profile.iter().all(|c| c.bulge == 0.0) {
+            return vec![super::refuse(t!("tool.profile.say.too_few"))];
+        }
         if !now.is_valid() {
             return vec![super::refuse(if now.is_folded() { t!("tool.profile.say.folded") } else { t!("tool.profile.say.crossed") })];
         }
@@ -758,8 +813,11 @@ impl ProfileTool {
             d.grip(at, radius, Some(if hot { PICK } else { WHITE }), Some(stroke), shape);
         }
         self.lengths(cx, d, &b, inset);
-        let kept = self.keep && matches!(self.state, State::Moving { grip: Grip::Corner(_), .. });
-        let tip = kept.then(|| t!("tool.profile.kept"));
+        let tip = match &self.state {
+            State::Moving { grip: Grip::Corner(i), now, .. } if merged(now, *i).is_some() => Some(t!("tool.profile.merged")),
+            State::Moving { grip: Grip::Corner(_), .. } if self.keep => Some(t!("tool.profile.kept")),
+            _ => None,
+        };
         Preview { drawing, inference: self.snap.clone(), tip, hide_selection: true, ..Default::default() }
     }
 }
