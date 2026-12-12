@@ -1,8 +1,11 @@
-//! Equal solids (« Réutiliser les pièces » of « Trancher », docs/tools/slice.md): the proper
-//! motion — no mirror — taking one solid onto another, read on their records, as OpenCutList's
-//! `_reuse_piece_definitions` reads two pieces. Conservative: what it cannot tell apart surely
-//! is not equal (a solid without vertex nor circle, symmetric about every axis through its
-//! centre: a sphere).
+//! Equal parts (« Réutiliser les pièces », docs/model/generators.md#recomputing). What every
+//! kind shares: points laid one to one on others ([`superposes`]), and the motion kept among
+//! those that lay a part on another ([`Best`]). What each compares is its own: here, solids —
+//! a slicing's slabs, by their records, the proper motion (no mirror) taking one onto another,
+//! as OpenCutList's `_reuse_piece_definitions` reads two pieces; panels before they are built,
+//! by their polyhedra ([`crate::paneling`]). Conservative: what it cannot tell apart surely is
+//! not equal (a solid without vertex nor circle, symmetric about every axis through its centre:
+//! a sphere).
 
 use glam::{DAffine3, DMat3, DVec3};
 use solidcore_record::brep::{Curve, Surface};
@@ -107,12 +110,15 @@ fn frame(centre: DVec3, p: DVec3, q: DVec3) -> Option<DAffine3> {
     Some(DAffine3::from_mat3_translation(DMat3::from_cols(x, z.cross(x), z), centre))
 }
 
-/// Does `t` take every one of `from` onto one of `onto`, one to one?
-fn superposes(onto: &[DVec3], from: &[DVec3], t: &DAffine3) -> bool {
+/// Does `t` take every one of `from` onto one of `onto`, one to one, closer than `tolerance`?
+pub(crate) fn superposes(onto: &[DVec3], from: &[DVec3], t: &DAffine3, tolerance: f64) -> bool {
+    if onto.len() != from.len() {
+        return false;
+    }
     let mut left: Vec<DVec3> = onto.to_vec();
     from.iter().all(|p| {
         let p = t.transform_point3(*p);
-        match left.iter().position(|q| q.distance(p) < TOLERANCE) {
+        match left.iter().position(|q| q.distance(p) < tolerance) {
             Some(i) => {
                 left.swap_remove(i);
                 true
@@ -120,6 +126,41 @@ fn superposes(onto: &[DVec3], from: &[DVec3], t: &DAffine3) -> bool {
             None => false,
         }
     })
+}
+
+/// The motion kept among those laying a part on another, OpenCutList's: the highest `R`, a
+/// kind's own preference (a panel's front face kept outside; none for a slab), then the nearest
+/// a translation — of a symmetric part, several lay it.
+pub(crate) struct Best<R> {
+    best: Option<(DAffine3, R)>,
+}
+
+/// How near a translation `t` is: the trace of its rotation, 3 for none.
+fn straightness(t: &DAffine3) -> f64 {
+    t.matrix3.x_axis.x + t.matrix3.y_axis.y + t.matrix3.z_axis.z
+}
+
+impl<R: PartialOrd> Best<R> {
+    pub fn new() -> Self {
+        Best { best: None }
+    }
+
+    /// Would `t`, ranked `rank`, be kept over the motion kept so far? Asked before checking it
+    /// lays the part: the check costs more.
+    pub fn better(&self, t: &DAffine3, rank: &R) -> bool {
+        self.best.as_ref().is_none_or(|(b, r)| rank > r || (rank == r && straightness(t) > straightness(b) + 1e-9))
+    }
+
+    /// `t`, ranked `rank`, kept if better.
+    pub fn offer(&mut self, t: DAffine3, rank: R) {
+        if self.better(&t, &rank) {
+            self.best = Some((t, rank));
+        }
+    }
+
+    pub fn motion(self) -> Option<DAffine3> {
+        self.best.map(|(t, _)| t)
+    }
 }
 
 fn edges_superpose(onto: &[Edge], from: &[Edge], t: &DAffine3) -> bool {
@@ -153,21 +194,20 @@ impl Solid {
         let target = frame(onto.centre, p, q)?;
         let (dp, dq, pq) = (p.distance(onto.centre), q.distance(onto.centre), p.distance(q));
         let at = |d: f64| from.points.iter().copied().filter(move |x| (x.distance(from.centre) - d).abs() < TOLERANCE);
-        let mut best: Option<DAffine3> = None;
+        let mut best = Best::new();
         for p1 in at(dp) {
             for q1 in at(dq).filter(|q1| (q1.distance(p1) - pq).abs() < TOLERANCE) {
                 let Some(f) = frame(from.centre, p1, q1) else { continue };
                 let t = target * f.inverse();
-                let straighter = best.is_none_or(|b| {
-                    t.matrix3.x_axis.x + t.matrix3.y_axis.y + t.matrix3.z_axis.z
-                        > b.matrix3.x_axis.x + b.matrix3.y_axis.y + b.matrix3.z_axis.z + 1e-9
-                });
-                if straighter && superposes(&onto.points, &from.points, &t) && edges_superpose(&onto.edges, &from.edges, &t) {
-                    best = Some(t);
+                if best.better(&t, &())
+                    && superposes(&onto.points, &from.points, &t, TOLERANCE)
+                    && edges_superpose(&onto.edges, &from.edges, &t)
+                {
+                    best.offer(t, ());
                 }
             }
         }
-        let t = best?;
+        let t = best.motion()?;
         let (a, b) = (self.volume().ok()?, other.volume().ok()?);
         ((a - b).abs() <= VOLUME * a.abs().max(b.abs())).then_some(t)
     }

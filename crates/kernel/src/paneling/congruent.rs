@@ -8,6 +8,7 @@ use glam::{DAffine3, DMat3, DVec3};
 
 use super::geom::{AREA_NIL, TOLERANCE};
 use super::{Panel, newell};
+use crate::congruent::{Best, superposes};
 
 /// A panel as an oriented solid: its corners and its faces' outer loops, turning about their
 /// outward normals; then points of its arcs' edges, which must superpose too — its polyhedron
@@ -63,24 +64,6 @@ impl Shape {
     }
 }
 
-/// Does `t` take every point of `from` onto a point of `onto`, one to one?
-fn superposes(onto: &[DVec3], from: &[DVec3], t: &DAffine3) -> bool {
-    if onto.len() != from.len() {
-        return false;
-    }
-    let mut left: Vec<DVec3> = onto.to_vec();
-    from.iter().all(|p| {
-        let q = t.transform_point3(*p);
-        match left.iter().position(|o| o.distance(q) < TOLERANCE) {
-            Some(i) => {
-                left.swap_remove(i);
-                true
-            }
-            None => false,
-        }
-    })
-}
-
 impl Panel {
     /// The placement taking `other` onto this panel (both in the source's space), a mirrored
     /// one too when `mirrored`; none when they differ. Of the placements that fit, OCL's best:
@@ -102,7 +85,7 @@ impl Panel {
         if mirrored {
             variants.push((variants[0].0.mirrored(&reflection), reflection));
         }
-        let mut best: Option<(DAffine3, (bool, f64))> = None;
+        let mut best = Best::new();
         for (shape, pre) in &variants {
             for face in 0..shape.faces.len() {
                 let ring = &shape.faces[face];
@@ -117,18 +100,15 @@ impl Panel {
                     let Some(from) = shape.frame(face, k) else { continue };
                     let t = to_reference * from.inverse() * *pre;
                     let points: Vec<DVec3> = variants[0].0.points.clone();
-                    if !superposes(&a.points, &points, &t) {
+                    if !superposes(&a.points, &points, &t, TOLERANCE) {
                         continue;
                     }
+                    // The front face kept outside first.
                     let front = t.transform_point3(other.front).distance(self.front) < TOLERANCE;
-                    let m = t.matrix3;
-                    let score = (front, m.x_axis.x + m.y_axis.y + m.z_axis.z);
-                    if best.as_ref().is_none_or(|(_, s)| score > (s.0, s.1 + 1e-9)) {
-                        best = Some((t, score));
-                    }
+                    best.offer(t, front);
                 }
             }
         }
-        best.map(|(t, _)| t)
+        best.motion()
     }
 }

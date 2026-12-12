@@ -128,6 +128,14 @@ each output's solid computed (`GeneratorKind::solid`) and given to its generated
   (`Task::Congruent`, `Solid::congruent_to`, `crates/kernel/src/congruent.rs`: a proper motion
   only), untouched and alike (`untouched`, `alike`), its part gone; a slab sharing a part,
   no longer equal, gets one of its own (`split_part`).
+- **Equal parts** (« Réutiliser les pièces », `crates/kernel/src/congruent.rs`): a part laid on
+  another, its points one to one (`superposes`), the motion kept OpenCutList's (`Best`: a kind's
+  own preference, then the nearest a translation). What is compared is each kind's: a slab, an
+  exact solid, by its vertices, edges (circles by centre and radius), faces' kinds and volume, to
+  1e-5 mm, never mirrored (OCL's slice); a panel before it is built, by its polyhedron and points
+  of its arcs, to the paneling's 0.01 mm, mirrored when « Pose en miroir » asks, its front face
+  kept outside first. *Why*: a panel's exact solid costs up to hundreds of milliseconds along an
+  arc, its polyhedron a millisecond, and only the key's panel is built.
 - **The parts made are numbered again** (`renumber_made`, OpenCutList's `_name_pieces`) in the
   order of their keys, from the first number free for all — the part consumed no longer holding
   one —, a part renamed keeping its name: when the generator is made or changed, or a key split
