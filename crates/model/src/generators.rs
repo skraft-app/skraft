@@ -29,6 +29,16 @@ struct TwinGroup {
     first: usize,
 }
 
+/// An occurrence [`Document::generate`] reaches: the module holding it, its id, the part it
+/// places, the change's twin key there, and the rank of the target reaching it.
+struct Reached {
+    holder: Id,
+    occurrence: Id,
+    part: Id,
+    key: Vec<i64>,
+    target: usize,
+}
+
 /// A generator's source a stretch reaches through the parts it made (docs/decisions/0078-generators-parts-made-from-a-source.md):
 /// what a stretch's preview draws — the source stretched where it lies, the parts made hidden.
 #[derive(Clone, Debug)]
@@ -417,7 +427,7 @@ impl Document {
         for id in &t.components {
             self.components.remove(id);
         }
-        for (holder, occurrence, component, key, transform) in t.taken {
+        for Taken { holder, occurrence, component, key, transform } in t.taken {
             if let Some(o) = self.module_mut(holder)?.occurrence_mut(occurrence) {
                 (o.component, o.key, o.transform) = (component, key, transform * t.from.inverse() * placement);
             }
@@ -620,7 +630,7 @@ impl Document {
             // (`undo_split`). The modules placing that generator's parts stand where it stood,
             // moved as it would be.
             let equal = leader.and_then(|j| made.equal.map(|(_, t)| t * outputs[j].placement));
-            self.make_chained(g.id, outputs, k, ((made.solid, made.faces), made.frame, equal), tried, solver)?;
+            self.make_chained(g.id, outputs, k, made, equal, tried, solver)?;
             return Ok(false);
         }
         let mut split = false;
@@ -666,21 +676,23 @@ impl Document {
     }
 
     /// The key `k` of `outputs` (the generator `generator`'s), chained: `made` for the generated
-    /// body in the source of the generator its part is, placed by `placement`. Sharing that part
+    /// body in the source of the generator its part is, placed by its `frame`. Sharing that part
     /// with an earlier key, split from it whether it is still equal or not — known in
     /// the operation's second pass only (`equal`, where it then goes), both passes recording the
     /// same tasks —, the split undone once all is made when it is (`undo_split`). The modules
     /// placing the parts of the generator it is now stand where it stood, moved as it is.
-    #[allow(clippy::type_complexity)]
+    #[allow(clippy::too_many_arguments)]
     fn make_chained(
         &mut self,
         generator: Id,
         outputs: &mut [GeneratorOutput],
         k: usize,
-        (made, placement, equal): ((Arc<Solid>, Option<FaceMap>), DAffine3, Option<DAffine3>),
+        made: KeyMade,
+        equal: Option<DAffine3>,
         tried: &mut Vec<TriedSplit>,
         solver: &mut dyn Solver,
     ) -> Result<()> {
+        let placement = made.frame;
         let o = outputs[k].clone();
         let mut part = o.part;
         if (0..k).any(|i| outputs[i].part == o.part) {
@@ -700,7 +712,7 @@ impl Document {
             });
             part = copy;
         }
-        self.set_output(&GeneratorOutput { part, ..o.clone() }, made, solver)?;
+        self.set_output(&GeneratorOutput { part, ..o.clone() }, (made.solid, made.faces), solver)?;
         let first = (0..k).all(|i| outputs[i].part != part);
         for module in self.modules_of_generator(part) {
             self.move_made(module, &o.key, first, &o.placement, &placement);
@@ -733,7 +745,7 @@ impl Document {
                     }
                 };
                 if let Some(o) = self.module_mut(h)?.occurrence_mut(occurrence) {
-                    taken.push((h, occurrence, o.component, o.key.clone(), o.transform));
+                    taken.push(Taken { holder: h, occurrence, component: o.component, key: o.key.clone(), transform: o.transform });
                     (o.component, o.key) = (to, None);
                 }
             }
@@ -1064,24 +1076,24 @@ impl Document {
         // Each occurrence reached, by the module holding it, its part and its change; one reached
         // through a module placed elsewhere changed otherwise gets that module of its own
         // (OpenCutList's parting ancestors).
-        let mut reached: Vec<(Id, Id, Id, Vec<i64>, usize)> = Vec::new();
-        for (i, (path, kind)) in targets.iter().enumerate() {
+        let mut reached: Vec<Reached> = Vec::new();
+        for (target, (path, kind)) in targets.iter().enumerate() {
             let key = kind.twin_key();
-            let mut at = (self.context_of(&path.occurrences)?, path.entity);
-            if reached.iter().any(|r| (r.0, r.1) == at && r.3 != key)
+            let mut holder = self.context_of(&path.occurrences)?;
+            if reached.iter().any(|r| (r.holder, r.occurrence) == (holder, path.entity) && r.key != key)
                 && let Some(up) = ancestors(path)
             {
                 self.separate(&up)?;
-                at.0 = self.context_of(&path.occurrences)?;
+                holder = self.context_of(&path.occurrences)?;
             }
             let (part, _, _) = self.resolve_part(path)?;
-            reached.push((at.0, at.1, part, key, i));
+            reached.push(Reached { holder, occurrence: path.entity, part, key, target });
         }
         let mut placed = FastMap::default();
         self.count_placed(self.root, &mut placed);
         let mut twins: Twins<(Id, Vec<i64>), ()> = Twins::new(scope, placed);
         for r in &reached {
-            twins.count(r.2, (r.2, r.3.clone()));
+            twins.count(r.part, (r.part, r.key.clone()));
         }
         for path in kept {
             if let Ok((part, _, _)) = self.resolve_part(path) {
@@ -1090,12 +1102,12 @@ impl Document {
         }
         // The twin groups, in the order met: those to copies first, the part itself changed last.
         let mut groups: Vec<TwinGroup> = Vec::new();
-        for (holder, occurrence, part, key, first) in reached {
+        for Reached { holder, occurrence, part, key, target } in reached {
             let key = (part, key);
             match groups.iter_mut().find(|g| g.key == key) {
                 Some(g) if !g.occurrences.contains(&(holder, occurrence)) => g.occurrences.push((holder, occurrence)),
                 Some(_) => {}
-                None => groups.push(TwinGroup { key, occurrences: vec![(holder, occurrence)], first }),
+                None => groups.push(TwinGroup { key, occurrences: vec![(holder, occurrence)], first: target }),
             }
         }
         groups.sort_by_key(|g| twins.in_place(g.key.0, &g.key));
@@ -1521,8 +1533,15 @@ fn leader_of(outputs: &[GeneratorOutput], k: usize) -> Option<usize> {
     (0..k).find(|&j| outputs[j].part == outputs[k].part)
 }
 
-/// An occurrence a split took: its module, its id, then what it placed, for which key, where.
-type Taken = (Id, Id, Id, Option<OutputKey>, DAffine3);
+/// An occurrence a split took: where it is (its module, its id), then what it placed, for which
+/// key, where — what [`Document::undo_split`] gives it back.
+struct Taken {
+    holder: Id,
+    occurrence: Id,
+    component: Id,
+    key: Option<OutputKey>,
+    transform: DAffine3,
+}
 
 /// A split tried for the key `key` of the generator `generator`, chained to the generator
 /// `shared` its earlier key shares ([`Document::split_chained`]): what it made, the occurrences
