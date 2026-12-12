@@ -23,7 +23,7 @@ use super::{Command, Cursor, Cx, Key, OptionChoice, OptionValue, Preview, Tool, 
 use crate::draw::{Brush, Drawer, Ends, Pen};
 
 /// How the reference is taken (saved): a face, or three points.
-pub(super) const REFERENCE: &str = "slice_reference";
+const REFERENCE: &str = "slice_reference";
 const FACE: &str = "face";
 const POINTS: &str = "points";
 
@@ -610,6 +610,15 @@ impl CutPlane {
         };
         options.extend(super::generator::scope_option(cx, texts));
         options
+    }
+
+    /// The option `key` set to `value`, if it is the cut plane's (the way to the reference):
+    /// the reference taken again. Whether it was.
+    pub fn set_option(&mut self, key: &str, value: &OptionValue) -> bool {
+        let (REFERENCE, OptionValue::Choice(v)) = (key, value) else { return false };
+        self.by_points = v == POINTS;
+        self.reference_changed();
+        true
     }
 
     /// Another way to the reference chosen: taken again, the pick kept (in the generator open,

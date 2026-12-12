@@ -24,17 +24,47 @@ pub struct TrimTool {
     plane: CutPlane,
     /// Past the plane: choosing the side to keep.
     siding: bool,
-    /// The side kept: along the normal, or against it.
-    side: Option<f64>,
+    /// The side kept.
+    side: Option<Side>,
     /// The last trim's distance, which Shift takes again (OCL's `@@last_cut_distance`).
     last_cut: f64,
 }
 
-/// The side a slice keeps, along its normal: the slab not dropped.
-fn kept_side(s: &Slice) -> Option<f64> {
+/// The side of its plane a trim keeps: along the plane's normal (past the plane), or against it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Side {
+    Along,
+    Against,
+}
+
+impl Side {
+    /// The side `d` lies on, a distance along the normal.
+    fn of(d: f64) -> Side {
+        if d > 0.0 { Side::Along } else { Side::Against }
+    }
+
+    /// Its direction along the normal.
+    fn sign(self) -> f64 {
+        match self {
+            Side::Along => 1.0,
+            Side::Against => -1.0,
+        }
+    }
+
+    /// The slab of a slicing at one plane this side drops: the other.
+    fn dropped(self) -> u32 {
+        match self {
+            Side::Along => 0,
+            Side::Against => 1,
+        }
+    }
+}
+
+/// The side a slice keeps: the slab not dropped.
+fn kept_side(s: &Slice) -> Option<Side> {
     match s.dropped[..] {
-        [0] => Some(1.0),
-        [_] => Some(-1.0),
+        [0] => Some(Side::Along),
+        [_] => Some(Side::Against),
         _ => None,
     }
 }
@@ -74,7 +104,7 @@ impl TrimTool {
             return None;
         }
         let frame = frame_across(r.point, r.normal);
-        let dropped = if side > 0.0 { vec![0] } else { vec![1] };
+        let dropped = vec![side.dropped()];
         let targets = crossed
             .iter()
             .map(|p| {
@@ -98,7 +128,10 @@ impl TrimTool {
             .filter(|p| !p.crossed(at, r.normal))
             .filter(|p| {
                 let (a, b) = p.extent(r.normal);
-                if side > 0.0 { b <= z + THINNEST } else { a >= z - THINNEST }
+                match side {
+                    Side::Along => b <= z + THINNEST,
+                    Side::Against => a >= z - THINNEST,
+                }
             })
             .collect()
     }
@@ -126,7 +159,7 @@ impl TrimTool {
             return vec![super::refuse(t!("tool.cut_plane.say.nothing"))];
         }
         self.siding = true;
-        self.side = Some(if self.plane.distance > THINNEST { -1.0 } else { 1.0 });
+        self.side = Some(if self.plane.distance > THINNEST { Side::Against } else { Side::Along });
         vec![]
     }
 
@@ -207,7 +240,7 @@ impl Tool for TrimTool {
                 let d = (p - plane).dot(r.normal);
                 // Always one side: on the plane, the last one stays.
                 if d.abs() > THINNEST {
-                    self.side = Some(d.signum());
+                    self.side = Some(Side::of(d));
                 }
                 if let ToolInput::Click { .. } = input { self.commit(cx) } else { vec![] }
             }
@@ -222,7 +255,7 @@ impl Tool for TrimTool {
         // The part kept drawn as the kernel computes it (OCL draws it in wireframe): at rest, the
         // generator open's, pending.
         if rest && let Some((e, s)) = opened(cx) {
-            let (lower, upper) = bounds(s.cuts.first().copied().unwrap_or(Bound::Open), kept_side(&s).unwrap_or(1.0));
+            let (lower, upper) = bounds(s.cuts.first().copied().unwrap_or(Bound::Open), kept_side(&s).unwrap_or(Side::Along));
             let source = Some(e.generator);
             p.slab = Some(vec![super::SlabPreview { path: e.source.clone(), source, world: e.source_world, frame: s.frame, lower, upper }]);
         }
@@ -279,7 +312,7 @@ impl Tool for TrimTool {
             _ if self.side_step() => self.side,
             _ => None,
         };
-        CutPlane::draw_planes(cx, draw, &parts, &r, &planes, measure, side);
+        CutPlane::draw_planes(cx, draw, &parts, &r, &planes, measure, side.map(Side::sign));
         p
     }
 
@@ -342,9 +375,7 @@ impl Tool for TrimTool {
 
     fn set_option(&mut self, key: &str, value: &OptionValue) {
         // Another way to the reference: taken again.
-        if let (super::cut_plane::REFERENCE, OptionValue::Choice(v)) = (key, value) {
-            self.plane.by_points = v == "points";
-            self.plane.reference_changed();
+        if self.plane.set_option(key, value) {
             (self.siding, self.side) = (false, None);
         }
     }
@@ -384,6 +415,9 @@ impl Tool for TrimTool {
 }
 
 /// The bounds of the slab kept, the cut `cut`, on the side `side` of it.
-fn bounds(cut: Bound, side: f64) -> (Bound, Bound) {
-    if side > 0.0 { (cut, Bound::Open) } else { (Bound::Open, cut) }
+fn bounds(cut: Bound, side: Side) -> (Bound, Bound) {
+    match side {
+        Side::Along => (cut, Bound::Open),
+        Side::Against => (Bound::Open, cut),
+    }
 }
