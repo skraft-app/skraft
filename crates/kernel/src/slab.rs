@@ -224,16 +224,36 @@ mod tests {
     /// (transformed then).
     #[test]
     fn its_box_in_a_frame_is_the_transformed_solid_s() {
-        let askew = DAffine3::from_rotation_translation(
-            glam::DQuat::from_euler(glam::EulerRot::XYZ, 0.3, -0.7, 1.1),
-            DVec3::new(40.0, -25.0, 7.0),
-        );
+        let askew =
+            DAffine3::from_rotation_translation(glam::DQuat::from_euler(glam::EulerRot::XYZ, 0.3, -0.7, 1.1), DVec3::new(40.0, -25.0, 7.0));
         let cylinder = Solid::new_cylinder(DVec3::ZERO, 150.0, 400.0).unwrap();
         for (s, frame) in [(board(), along_x()), (board(), askew), (cylinder, askew)] {
             let (lo, hi) = s.bounds_in(&frame).unwrap();
             let (want_lo, want_hi) = s.transformed(&frame.inverse()).unwrap().bounds().unwrap();
             assert!(lo.abs_diff_eq(want_lo, 1e-6) && hi.abs_diff_eq(want_hi, 1e-6), "{lo} {hi} against {want_lo} {want_hi}");
         }
+    }
+
+    /// A slab named by the map of an earlier task of its job, which gave none: refused, not named
+    /// by its faces' ranks; an empty source has none to give.
+    #[test]
+    fn a_slab_named_by_a_map_never_given_is_refused() {
+        use crate::{EARLIER, Job, Primitive, SlabNames, Task};
+        let slab = |primitive: Primitive| Job {
+            inputs: Vec::new(),
+            tasks: vec![
+                Task::Primitive { primitive, placement: DAffine3::IDENTITY },
+                Task::Slab {
+                    solid: EARLIER,
+                    frame: along_x(),
+                    lower: Bound::At(300.0),
+                    upper: Bound::Open,
+                    names: Some(SlabNames::Earlier),
+                },
+            ],
+        };
+        let board = Primitive::Box { origin: DVec3::ZERO, size: DVec3::new(1000.0, 200.0, 20.0) };
+        assert!(crate::run(&slab(board)).is_err());
     }
 
     #[test]
