@@ -16,8 +16,7 @@ est aussi parmi les outils rapides, proposés après chaque création.
    ![« Panneauter » dans le menu du groupe « Remodeler » du ruban](../images/fr/paneling-01-tool.png)
 
 2. Cliquer la pièce à panneauter, à toute profondeur : l'outil prend une pièce, jamais un
-   module, ni les corps d'une pièce ouverte. Si une pièce est déjà sélectionnée, l'outil la
-   prend et passe à l'étape suivante. Ses arêtes s'affichent en filaire, et un point gris marque chaque
+   module. Si une pièce est déjà sélectionnée, l'outil la prend et passe à l'étape suivante. Ses arêtes s'affichent en filaire, et un point gris marque chaque
    face plane ; la face sous le pointeur se teinte de magenta.
 
    ![Le volume du caisson, un point sur chacune de ses faces](../images/fr/paneling-03-dots.png)
@@ -106,8 +105,8 @@ Sur Mac, la touche de copie est Option et l'autre touche Cmd ; ailleurs, Ctrl et
 
 ## Bon à savoir
 
-- « Panneauter prend une pièce entière, pas ses corps : sortir de la pièce ouverte » : un
-  panneautage remplace une pièce entière ; dans une pièce ouverte, l'outil ne prend rien.
+- « Panneauter » prend une pièce entière : l'outil n'est pas disponible dans une pièce ouverte, dont
+  on ne prend que les corps.
 - « Cette pièce n'a pas de face plane à panneauter » : seules les faces planes portent un
   point ; une face courbe, un cylindre ou un arrondi, n'en a pas, mais borde ses voisines.
 - « Aucune face à panneauter » : Entrée sans face prise.

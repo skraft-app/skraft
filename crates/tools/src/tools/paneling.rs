@@ -816,16 +816,6 @@ impl PanelingTool {
 
 impl PanelingTool {
     fn input_now(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
-        // A part open: its bodies are not what it lines, the part whole is (a generator consumes
-        // a part, docs/model/generators.md) — said, not taken.
-        if cx.generator_edit.is_none() && cx.open_part.is_some() {
-            return match input {
-                ToolInput::Click { .. } | ToolInput::DragStart { .. } | ToolInput::Key { key: Key::Enter, .. } => {
-                    vec![super::refuse(t!("tool.paneling.say.in_part"))]
-                }
-                _ => Vec::new(),
-            };
-        }
         if self.picking_now(cx) {
             let out = self.picker.input(input, cx).0;
             if !self.picking_now(cx) {

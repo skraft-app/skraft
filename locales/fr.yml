@@ -2134,8 +2134,6 @@ tool:
       faces: "Sélectionner les faces à doubler de panneaux"
     vcb: "Épaisseur"
     say:
-      # A part open: the tool lines a whole part (docs/model/generators.md).
-      in_part: "Panneauter prend une pièce entière, pas ses corps : sortir de la pièce ouverte"
       thickness: "L'épaisseur doit être positive"
       no_face: "Aucune face à panneauter"
       no_source: "Cette pièce n'a pas de face plane à panneauter"

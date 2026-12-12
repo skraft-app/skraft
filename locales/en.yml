@@ -1961,8 +1961,6 @@ tool:
       faces: "Select the faces to line with panels"
     vcb: "Thickness"
     say:
-      # A part open: the tool lines a whole part (docs/model/generators.md).
-      in_part: "Panel takes a whole part, not its bodies: leave the open part"
       thickness: "The thickness must be positive"
       no_face: "No face to panel"
       no_source: "This part has no planar face to panel"

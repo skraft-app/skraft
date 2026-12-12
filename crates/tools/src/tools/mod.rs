@@ -691,6 +691,13 @@ pub enum ToolKind {
 }
 
 impl ToolKind {
+    /// Does the tool consume whole parts (a generator's: « Trancher », « Rogner »,
+    /// « Panneauter », docs/model/generators.md)? It is then not offered in a part open, whose
+    /// bodies are what tools take there, and gives way to Select when a part opens.
+    pub fn whole_parts(self) -> bool {
+        matches!(self, ToolKind::Slice | ToolKind::Trim | ToolKind::Paneling)
+    }
+
     /// Every tool.
     pub const ALL: [ToolKind; 30] = [
         ToolKind::Select,

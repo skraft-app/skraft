@@ -10408,8 +10408,8 @@ fn paneling_again_on_another_part_computes_its_panels() {
 }
 
 /// « Panneauter » takes parts alone (a module has no faces to line): a module selected is not
-/// taken, its bar shows no selection's scope, a click takes the part under it at any depth; in a
-/// part open, a click is refused, its bodies not what it lines.
+/// taken, its bar shows no selection's scope, a click takes the part under it at any depth; a
+/// part opened, it gives way to Select, as « Trancher » and « Rogner » (whole parts all three).
 #[test]
 fn paneling_takes_parts_alone() {
     let mut e = top_editor(Document::new());
@@ -10426,18 +10426,17 @@ fn paneling_takes_parts_alone() {
     click(&mut e, DVec3::new(300.0, 200.0, 300.0));
     e.input(ToolInput::Hover { px: px(&e, DVec3::new(300.0, 200.0, 300.0)) });
     assert_eq!(e.tool_steps().map(|s| s.index), Some(1), "{}", e.status());
-    // In a part open: refused, told.
-    let mut e = iso_editor(e.document().clone());
-    e.set_tool(ToolKind::Select);
-    e.enter(m);
-    let inside = e.document().module(e.document().resolve(&EntityPath::root(m)).unwrap().component).unwrap().occurrences()[0].id;
-    e.enter(inside);
-    assert!(e.open_part().is_some());
-    e.set_tool(ToolKind::Paneling);
-    e.take_notices();
-    click(&mut e, DVec3::new(300.0, 200.0, 300.0));
-    let said: Vec<String> = e.take_notices().into_iter().map(|n| n.title).collect();
-    assert_eq!(said, [skraft_i18n::t!("tool.paneling.say.in_part")]);
+    // A part opened while it is on: Select instead, as for the two others.
+    for kind in [ToolKind::Paneling, ToolKind::Slice, ToolKind::Trim] {
+        let mut e = iso_editor(e.document().clone());
+        e.set_tool(ToolKind::Select);
+        e.enter(m);
+        e.set_tool(kind);
+        let inside = e.document().module(e.document().resolve(&EntityPath::root(m)).unwrap().component).unwrap().occurrences()[0].id;
+        e.enter(inside);
+        assert!(e.open_part().is_some());
+        assert_eq!(e.tool_kind(), ToolKind::Select, "{kind:?}");
+    }
 }
 
 #[test]
