@@ -1,6 +1,6 @@
 ---
 status: built (« Trancher », « Panneauter »)
-code: [crates/model/src/generators.rs, crates/kernel/src/slab.rs, crates/kernel/src/paneling/engine.rs, crates/model/src/ops/solver.rs, crates/tools/src/editor/node_menu.rs, crates/tools/src/scene.rs]
+code: [crates/model/src/generators/, crates/kernel/src/slab.rs, crates/kernel/src/paneling/engine.rs, crates/model/src/ops/solver.rs, crates/tools/src/editor/node_menu.rs, crates/tools/src/scene.rs]
 ---
 
 # Generators
