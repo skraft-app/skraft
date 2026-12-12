@@ -5251,6 +5251,17 @@ fn profile_diamond_takes_the_last_bend() {
     let s = side(&e, top.1, bottom.0);
     let Side::Arc { r, .. } = s else { panic!("{s:?}") };
     assert!((r - 400.0).abs() < 1e-6 && s.at(0.5).x > 0.0, "{s:?}");
+    // Delete over its diamond: straight again, the others kept.
+    e.input(ToolInput::Hover { px: px(&e, s.at(0.5).extend(0.0)) });
+    key(&mut e, Key::Delete);
+    assert!(matches!(side(&e, top.1, bottom.0), Side::Line { .. }), "{}", e.status());
+    assert!((sagitta(&side(&e, top.0, top.1)) - 50.0).abs() < 1e-6);
+    // Over a straight side's diamond: nothing, the board not erased.
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(150.0, 300.0, 0.0)) });
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(0.0, 150.0, 0.0)) });
+    key(&mut e, Key::Delete);
+    assert!(matches!(side(&e, top.1, bottom.0), Side::Line { .. }));
+    assert_eq!(blank_profile(&e, id).profile.len(), 4);
 }
 
 #[test]
