@@ -365,7 +365,7 @@ impl Solid {
         names: &InputNames,
         task: &PanelTask,
     ) -> Result<PanelMade> {
-        Ok(located(self, source, names, task)?.map_or(PanelMade { frame: DAffine3::IDENTITY, equal: None }, |(_, _, made)| made))
+        Ok(located(self, source, names, task)?.map_or(PanelMade::default(), |(_, _, made)| made))
     }
 
     /// Its mesh as the paneling reads it: its faces as they are when all are planar, else its
@@ -396,7 +396,7 @@ impl Solid {
         task: &PanelTask,
     ) -> Result<(Solid, Option<FaceMap>, PanelMade)> {
         let Some((panel, tags, made)) = located(self, source, names, task)? else {
-            return Ok((Solid::empty(), None, PanelMade { frame: DAffine3::IDENTITY, equal: None }));
+            return Ok((Solid::empty(), None, PanelMade::default()));
         };
         let Built { solid, poly, kinds, cuts } = panel.built()?;
         let r = solid.record();

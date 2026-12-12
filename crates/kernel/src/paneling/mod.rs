@@ -488,7 +488,7 @@ fn chants_of(m: &mesh::Mesh, mesh: &PanelMesh, faces: &[usize], thickness: f64, 
                 d.dot(v).atan2(d.dot(u))
             });
             let (lo, hi) = angles.fold((f64::MAX, f64::MIN), |(lo, hi), x| (lo.min(x), hi.max(x)));
-            let margin = 1e-3 + 0.05 * (hi - lo);
+            let margin = geom::past_angle(hi - lo);
             // Turning about the axis from its first ray: outside the cylinder a positive sweep,
             // inside it a negative one, as an arc's cut.
             let (start, sweep) = if convex { (lo - margin, hi - lo + 2.0 * margin) } else { (hi + margin, -(hi - lo + 2.0 * margin)) };
@@ -667,7 +667,7 @@ fn cuts_of(
                     }
                     moved = Some((edge, plane));
                 }
-                Some((angle + 1e-3 + 0.05 * angle, moved))
+                Some((angle + geom::past_angle(angle), moved))
             };
             let mut extend = |e: Option<(f64, Option<(Edge, geom::Plane)>)>| {
                 let (angle, push) = e.unwrap_or((0.0, None));
