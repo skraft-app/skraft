@@ -60,20 +60,20 @@ struct Key {
 
 /// The stretch within `lo..=hi` along its axis: the cutters outside dropped, with the moves of
 /// the sections they bounded.
-fn within(s: &Stretch, lo: f64, hi: f64) -> Stretch {
+pub(crate) fn within(s: &Stretch, lo: f64, hi: f64) -> Stretch {
     let (a, b) = (s.section(lo), s.section(hi));
     Stretch::new(s.axis(), s.cuts()[a..b].to_vec(), s.moves()[a..=b].to_vec()).unwrap_or_else(|_| s.clone())
 }
 
 /// The stretch `s` with every move less `m`: what it does relative to a section moving by `m`.
-fn relative(s: &Stretch, m: f64) -> Stretch {
+pub(crate) fn relative(s: &Stretch, m: f64) -> Stretch {
     Stretch::new(s.axis(), s.cuts().to_vec(), s.moves().iter().map(|x| x - m).collect()).unwrap_or_else(|_| s.clone())
 }
 
 /// The move of the anchor of something spanning `lo..=hi` along `s`'s axis, `0` its origin:
 /// the move of the section holding the end nearest the origin (OCL's `section_def` of a split
 /// container). The origin follows it.
-fn anchor_move(s: &Stretch, lo: f64, hi: f64) -> f64 {
+pub(crate) fn anchor_move(s: &Stretch, lo: f64, hi: f64) -> f64 {
     s.move_at(if lo.abs() <= hi.abs() { lo } else { hi })
 }
 
@@ -113,7 +113,7 @@ impl Document {
     /// The move of `component` as a whole by `s` (in its axes), spanning `lo..=hi` along its
     /// axis: a block's, as its origin's section (OCL checks a lock before the bounds); else
     /// when every section it reaches moves alike. `None`: it is stretched.
-    fn whole_move(&self, component: Id, s: &Stretch, lo: f64, hi: f64) -> Option<f64> {
+    pub(crate) fn whole_move(&self, component: Id, s: &Stretch, lo: f64, hi: f64) -> Option<f64> {
         if self.blocked(component, s) { Some(s.move_at(0.0)) } else { s.rigid_move(lo, hi) }
     }
 
@@ -575,8 +575,9 @@ impl Document {
         for (o, t) in occs {
             // A part a generator made follows its source, which is stretched instead
             // (docs/decisions/0078-generators-parts-made-from-a-source.md): neither moved nor
-            // stretched itself.
-            if walk.before.generator_of(o.component).is_some() {
+            // stretched itself; a module standing for one (generators chained) likewise, moved
+            // with it when its generator makes it again.
+            if walk.before.standing_for(o.component).is_some() {
                 walk.walked.insert((id, o.id));
                 continue;
             }

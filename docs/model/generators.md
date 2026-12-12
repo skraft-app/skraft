@@ -178,7 +178,13 @@ each output's solid computed (`GeneratorKind::solid`) and given to its generated
 - **Stretched, they stretch their source**: a stretch reaching parts made leaves them where they
   are (`make_occurrences` passes them by) and stretches each generator's source once, by the
   stretch the first of its parts reached sees (`parts_made_reached`, `stretch_sources`); the
-  parts follow, as the generator's planes decide.
+  parts follow, as the generator's planes decide. That stretch is the one the walk hands down
+  (`make_occurrences`): none within a module moved whole — it carries its parts, their source
+  unchanged —, relative to its origin's move within one stretched. A module standing for a
+  part made consumed by another generator (generators chained) counts as that part: passed
+  by, never moved, only the outermost source stretched — its generator makes the generated
+  body of the next source again, which carries that module where it goes. *Why*: stretching
+  the inner source, a generated body, or moving the module would move its panels twice.
 - **Its preview shows the source stretched**: in wireframe where it lies, once per generator
   reached (`Document::sources_stretched`, the editor's `stretched_sources`), all the parts it
   made beside those reached hidden (`Preview::hides_deep`), since they all follow: neither
