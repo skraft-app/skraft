@@ -187,14 +187,14 @@ fn prepare_gathers_kernel_calls_and_commit_replays_them() {
 
     // A boolean: both shapes cross, one task.
     let op = Operation::boolean(EntityPath::root(a), EntityPath::root(b), Boolean::Union, Scope::All);
-    let Prepared::Kernel(job) = doc.prepare(&op).unwrap() else { panic!("needs the kernel") };
+    let Prepared::Kernel(job, previewed) = doc.prepare(&op).unwrap() else { panic!("needs the kernel") };
     assert_eq!(job.inputs.len(), 2);
     assert_eq!(job.tasks.len(), 1);
     let outputs = kernel::run(&job).unwrap();
 
     // Out of step outputs are refused; the right ones give what `apply` gives.
-    assert!(doc.commit(&op, Vec::new()).is_err());
-    let applied = doc.commit(&op, outputs).unwrap();
+    assert!(doc.commit(&op, Vec::new(), previewed.clone()).is_err());
+    let applied = doc.commit(&op, outputs, previewed).unwrap();
     assert_eq!(applied.displays.len(), 1);
     assert!(applied.displays.iter().all(|(_, d)| d.is_ok()));
     let (direct, outcome) = doc.apply(&op).unwrap();

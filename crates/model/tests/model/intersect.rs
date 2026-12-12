@@ -39,7 +39,7 @@ fn an_intersection_keeps_what_lies_inside_it_and_each_limits() {
     // An intersection over the left half: the board's left half kept, added as the shape it was cut by.
     let left = add(&mut h, &target, DVec3::new(-10.0, -10.0, -10.0), DVec3::new(110.0, 70.0, 40.0), Sign::Intersect);
     assert!((volume(h.document(), part) - 100.0 * 50.0 * 18.0).abs() < 1e-2, "{}", volume(h.document(), part));
-    let Prepared::Kernel(job) = h
+    let Prepared::Kernel(job, _) = h
         .document()
         .prepare(&Operation::AddBody {
             target: target.clone(),

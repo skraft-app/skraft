@@ -2028,10 +2028,7 @@ impl Editor {
         if let (Ok(outputs), Some(asked)) = (result, self.panel_asked.as_ref()) {
             for (task, out) in tasks.into_iter().zip(outputs) {
                 let skraft_model::kernel::Output::Panel { solid, display, faces, made } = out else { continue };
-                // Not while an operation computes: its two passes must read the same.
-                if self.pending.is_none() {
-                    skraft_model::remember_panel(&asked.shape, &asked.names, &task, Arc::new(solid), display.clone(), faces, made.frame);
-                }
+                skraft_model::remember_panel(&asked.shape, &asked.names, &task, Arc::new(solid), display.clone(), faces, made.frame);
                 if let Ok(d) = display {
                     let mesh = Arc::new(d.mesh);
                     self.panel_known.push(tools::KnownPanel { shape: asked.shape.clone(), task, mesh, frame: made.frame });
@@ -2080,10 +2077,7 @@ impl Editor {
                     _ => return,
                 };
                 let solid = Arc::new(solid);
-                // Not while an operation computes: its two passes must read the same.
-                if self.pending.is_none()
-                    && let Some((shape, names)) = slab_source(&doc, s)
-                {
+                if let Some((shape, names)) = slab_source(&doc, s) {
                     let of = skraft_model::SlabOf { source: &shape, frame: &s.frame, lower, upper, names: names.as_ref() };
                     skraft_model::remember_slab(of, solid.clone(), display.clone(), faces);
                 }

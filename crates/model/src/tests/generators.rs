@@ -460,6 +460,41 @@ fn a_slab_previewed_is_taken_as_it_is() {
 }
 
 #[test]
+fn a_slab_previewed_and_forgotten_between_the_passes_is_still_taken() {
+    let mut h = History::new(Document::new());
+    let o = board(&mut h);
+    let part = h.document().resolve(&EntityPath::root(o)).unwrap().component;
+    let shape = h.document().part(part).unwrap().shape().clone();
+    let given = slab_names(h.document().part(part).unwrap(), false);
+    let s = along_x(vec![Bound::At(300.0)], vec![]);
+    // The slab past the cut previewed and remembered; the other one asked of the kernel.
+    let kernel::SlabNames::Leaf { body, recipe } = &given else { panic!("a board, one body: {given:?}") };
+    let names = kernel::names::InputNames::Map(kernel::names::leaf_map(shape.record(), recipe.as_ref(), *body));
+    let (slab, faces) = shape.slab_named(&s.frame, Bound::At(300.0), Bound::Open, &names).unwrap();
+    let slab = std::sync::Arc::new(slab);
+    let display = slab.display().map_err(|e| e.to_string());
+    let of = SlabOf { source: &shape, frame: &s.frame, lower: Bound::At(300.0), upper: Bound::Open, names: Some(&given) };
+    remember_slab(of, slab.clone(), display, faces);
+    let op = Operation::Generate {
+        kept: Vec::new(),
+        removed: Vec::new(),
+        targets: vec![(EntityPath::root(o), GeneratorKind::Slice(s.clone()))],
+        scope: Scope::This,
+    };
+    let Ok(Prepared::Kernel(job, previewed)) = h.document().prepare(&op) else { panic!("the first slab asked of the kernel") };
+    // Meanwhile, another document's previews: the slab remembered forgotten.
+    for k in 0..64 {
+        let at = Bound::At(f64::from(k));
+        let of = SlabOf { source: &shape, frame: &s.frame, lower: at, upper: Bound::Open, names: None };
+        remember_slab(of, std::sync::Arc::new(kernel::Solid::empty()), Err(String::new()), None);
+    }
+    let applied = h.document().commit(&op, kernel::run(&job).unwrap(), previewed).expect("the second pass as the first");
+    let g = applied.document.generators()[0].clone();
+    let made = applied.document.part(g.outputs[1].part).unwrap().shape().clone();
+    assert!(std::sync::Arc::ptr_eq(&made, &slab), "the slab previewed taken");
+}
+
+#[test]
 fn a_slicing_changed_keeps_the_slabs_still_there() {
     let mut h = History::new(Document::new());
     let o = board(&mut h);

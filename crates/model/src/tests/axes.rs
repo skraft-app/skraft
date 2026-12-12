@@ -52,7 +52,7 @@ fn nothing_moves_and_the_dimensions_turn_with_the_axes() {
     h.apply(Operation::Duplicate { context: root, entities: vec![occ], transform: mirror }).unwrap();
     let before = world(h.document());
     let op = Operation::ChangeAxes { component: part, axes: quarter() };
-    let Prepared::Kernel(job) = h.document().prepare(&op).unwrap() else { panic!("the shape is transformed") };
+    let Prepared::Kernel(job, _) = h.document().prepare(&op).unwrap() else { panic!("the shape is transformed") };
     assert!(matches!(&job.tasks[..], [kernel::Task::Transform { .. }]), "no boolean: {:?}", job.tasks);
     h.apply(op).unwrap();
     same_points(&before, &world(h.document()));

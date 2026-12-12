@@ -57,8 +57,8 @@ pub use links::imprints::{ImprintPair, ImprintPlan, ImprintProbe, ImprintRecipe}
 pub use links::overlaps::{LinkOverlap, LinkOverlaps, OverlapMemo, OverlapProbe};
 pub use links::{Followed, Link, LinkMap, LinkSource, LinkState, LinkStatus};
 pub use ops::{
-    Applied, BodiesTo, Boolean, MAX_ARRAY, NodeRaw, Operation, Outcome, Prepared, RawAsk, Scope, SlabOf, Warning, remember_panel,
-    remember_slab,
+    Applied, BodiesTo, Boolean, MAX_ARRAY, NodeRaw, Operation, Outcome, Prepared, Previewed, RawAsk, Scope, SlabOf, Warning,
+    remember_panel, remember_slab,
 };
 pub use paint::{Coat, compose};
 pub use profile::BodyProfile;

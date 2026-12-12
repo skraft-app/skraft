@@ -81,8 +81,9 @@ pub(crate) trait Solver {
 
 /// Slabs already computed (a preview of « Trancher », docs/decisions/0078-generators-parts-made-from-a-source.md),
 /// with their displays: a slab asked again of a solid the operation did not make is taken from
-/// here, with no kernel task. Filled by the app between operations only, so the two passes of
-/// one operation read the same. Each with its source: the key's fingerprint reads only the
+/// here, with no kernel task. Filled by the app's previews at any time: what an operation's first
+/// pass took from here is handed to its second ([`Previewed`]), so both read the same, whatever is
+/// remembered or forgotten meanwhile. Each with its source: the key's fingerprint reads only the
 /// counts and the vertices, so a source of the same vertices but other curves (a bulge turned
 /// over keeps its ends) is told apart by its whole record ([`same_source`]).
 type KnownSlab = (SlabKey, Arc<Solid>, Arc<Solid>, std::result::Result<Display, String>, Option<FaceMap>);
@@ -136,23 +137,31 @@ pub fn remember_slab(of: SlabOf<'_>, slab: Arc<Solid>, display: std::result::Res
     known.push((key, of.source.clone(), slab, display, faces));
 }
 
-/// A slab remembered: the solid, its display, its face map.
-type Known = (Arc<Solid>, std::result::Result<Display, String>, Option<FaceMap>);
+/// The slab of these among `entries`, if any.
+fn find_slab<'k>(
+    entries: &'k [KnownSlab],
+    source: &Solid,
+    frame: &DAffine3,
+    lower: Bound,
+    upper: Bound,
+    names: Option<&SlabNames>,
+) -> Option<&'k KnownSlab> {
+    let key = slab_key(source, frame, lower, upper, names);
+    entries.iter().find(|(k, of, ..)| *k == key && same_source(of, source))
+}
 
 /// The slab remembered for these, if any.
-fn known_slab(source: &Solid, frame: &DAffine3, lower: Bound, upper: Bound, names: Option<&SlabNames>) -> Option<Known> {
-    let key = slab_key(source, frame, lower, upper, names);
-    let known = KNOWN_SLABS.lock().ok()?;
-    let (.., s, d, f) = known.iter().find(|(k, of, ..)| *k == key && same_source(of, source))?;
-    Some((s.clone(), d.clone(), f.clone()))
+fn known_slab(source: &Solid, frame: &DAffine3, lower: Bound, upper: Bound, names: Option<&SlabNames>) -> Option<KnownSlab> {
+    find_slab(&KNOWN_SLABS.lock().ok()?, source, frame, lower, upper, names).cloned()
 }
 
 /// Panels already computed (a preview of « Panneauter », docs/decisions/0078-generators-parts-made-from-a-source.md),
 /// with their displays, face maps and axes: a panel asked again of a solid the operation did not
 /// make is taken from here, built no more — which candidate it is equal to, depending on the
 /// operation, still asked of the kernel ([`Task::PanelMade`]) when it has candidates. Filled by
-/// the app between operations only, so the two passes of one operation read the same. Each with
-/// its source, told apart by its whole record as a slab's ([`KnownSlab`]).
+/// the app's previews at any time, an operation's second pass reading what its first took
+/// ([`Previewed`]). Each with its source, told apart by its whole record as a slab's
+/// ([`KnownSlab`]).
 type KnownPanel = (PanelKey, Arc<Solid>, Arc<Solid>, std::result::Result<Display, String>, Option<FaceMap>, DAffine3);
 static KNOWN_PANELS: std::sync::Mutex<Vec<KnownPanel>> = std::sync::Mutex::new(Vec::new());
 /// How many panels are kept known: a preview's, of a few sources.
@@ -193,15 +202,25 @@ pub fn remember_panel(
     known.push((key, source.clone(), panel, display, faces, frame));
 }
 
-/// A panel remembered: the solid, its display, its face map, its axes.
-type KnownMade = (Arc<Solid>, std::result::Result<Display, String>, Option<FaceMap>, DAffine3);
+/// The panel of these among `entries`, if any.
+fn find_panel<'k>(entries: &'k [KnownPanel], source: &Solid, names: &SlabNames, task: &PanelTask) -> Option<&'k KnownPanel> {
+    let key = panel_key(source, names, task)?;
+    entries.iter().find(|(k, of, ..)| *k == key && same_source(of, source))
+}
 
 /// The panel remembered for these, if any.
-fn known_panel(source: &Solid, names: &SlabNames, task: &PanelTask) -> Option<KnownMade> {
-    let key = panel_key(source, names, task)?;
-    let known = KNOWN_PANELS.lock().ok()?;
-    let (.., s, d, f, t) = known.iter().find(|(k, of, ..)| *k == key && same_source(of, source))?;
-    Some((s.clone(), d.clone(), f.clone(), *t))
+fn known_panel(source: &Solid, names: &SlabNames, task: &PanelTask) -> Option<KnownPanel> {
+    find_panel(&KNOWN_PANELS.lock().ok()?, source, names, task).cloned()
+}
+
+/// The slabs and panels an operation's first pass took from those remembered
+/// ([`remember_slab`], [`remember_panel`]): its second pass ([`crate::Document::commit`]) takes
+/// them from here, never from what is remembered then — another document's preview may have
+/// remembered or forgotten some meanwhile, and the two passes must make the same calls.
+#[derive(Clone, Debug, Default)]
+pub struct Previewed {
+    slabs: Vec<KnownSlab>,
+    panels: Vec<KnownPanel>,
 }
 
 /// Records the calls into a job and answers with stand-ins (the operation only stores them,
@@ -218,6 +237,8 @@ pub(crate) struct Recorder {
     nodes: HashSet<*const Solid>,
     /// The solids known already (slabs previewed), with their displays: no task for them.
     pub(super) displays: Vec<(Arc<Solid>, std::result::Result<Display, String>)>,
+    /// What it took from the slabs and panels remembered, for the second pass.
+    pub(super) previewed: Previewed,
 }
 
 impl Recorder {
@@ -327,7 +348,9 @@ impl Solver for Recorder {
     ) -> Result<(Arc<Solid>, Option<FaceMap>)> {
         // A solid this operation made is a stand-in here: never known (the replay does the same).
         let made = self.inputs.get(&Arc::as_ptr(solid)).is_some_and(|i| i & EARLIER != 0);
-        if !made && let Some((s, d, f)) = known_slab(solid, frame, lower, upper, names) {
+        if !made && let Some(known) = known_slab(solid, frame, lower, upper, names) {
+            let (.., s, d, f) = known.clone();
+            self.previewed.slabs.push(known);
             self.displays.push((s.clone(), d));
             return Ok((s, f));
         }
@@ -343,7 +366,9 @@ impl Solver for Recorder {
     fn panel(&mut self, solid: &Arc<Solid>, names: &SlabNames, task: &PanelTask) -> Result<(Arc<Solid>, Option<FaceMap>, PanelMade)> {
         // A solid this operation made is a stand-in here: never known (the replay does the same).
         let made = self.inputs.get(&Arc::as_ptr(solid)).is_some_and(|i| i & EARLIER != 0);
-        if !made && let Some((s, d, f, frame)) = known_panel(solid, names, task) {
+        if !made && let Some(known) = known_panel(solid, names, task) {
+            let (.., s, d, f, frame) = known.clone();
+            self.previewed.panels.push(known);
             self.displays.push((s.clone(), d));
             if !task.candidates.is_empty() {
                 let solid = self.input(solid);
@@ -385,6 +410,8 @@ pub(super) struct Replayer {
     pub(super) displays: Vec<(Arc<Solid>, std::result::Result<Display, String>)>,
     /// The solids the kernel gave, by `Arc` address: what the operation made, never known.
     pub(super) made: HashSet<*const Solid>,
+    /// The slabs and panels the first pass took from those remembered: taken again from here.
+    pub(super) previewed: Previewed,
 }
 
 impl Replayer {
@@ -469,7 +496,7 @@ impl Solver for Replayer {
         names: Option<&SlabNames>,
     ) -> Result<(Arc<Solid>, Option<FaceMap>)> {
         if !self.made.contains(&Arc::as_ptr(solid))
-            && let Some((s, d, f)) = known_slab(solid, frame, lower, upper, names)
+            && let Some((.., s, d, f)) = find_slab(&self.previewed.slabs, solid, frame, lower, upper, names).cloned()
         {
             self.displays.push((s.clone(), d));
             return Ok((s, f));
@@ -490,7 +517,7 @@ impl Solver for Replayer {
 
     fn panel(&mut self, solid: &Arc<Solid>, names: &SlabNames, task: &PanelTask) -> Result<(Arc<Solid>, Option<FaceMap>, PanelMade)> {
         if !self.made.contains(&Arc::as_ptr(solid))
-            && let Some((s, d, f, frame)) = known_panel(solid, names, task)
+            && let Some((.., s, d, f, frame)) = find_panel(&self.previewed.panels, solid, names, task).cloned()
         {
             self.displays.push((s.clone(), d));
             if task.candidates.is_empty() {

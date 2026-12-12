@@ -55,7 +55,7 @@ fn a_stretch_stretches_the_blank_and_moves_or_stretches_the_machinings() {
 
     // The blank and the groove's tool are stretched, the holes only moved; then the recipe.
     let op = stretch_x(h.document(), &target, 100.0, 50.0, Scope::All);
-    let Prepared::Kernel(job) = h.document().prepare(&op).unwrap() else { panic!("needs the kernel") };
+    let Prepared::Kernel(job, _) = h.document().prepare(&op).unwrap() else { panic!("needs the kernel") };
     assert!(
         matches!(&job.tasks[..], [kernel::Task::Stretch { .. }, kernel::Task::Stretch { .. }, kernel::Task::Recipe { negatives: tools, .. }] if tools.len() == 3),
         "{:?}",
@@ -85,7 +85,7 @@ fn a_bare_part_is_stretched_without_a_recipe() {
     let board = add(&mut h, Primitive::Box { origin: DVec3::ZERO, size: DVec3::new(200.0, 50.0, 18.0) });
     let target = EntityPath::root(board);
     let op = stretch(h.document(), &target, DVec3::Y, vec![25.0], vec![-10.0, 10.0], Scope::All);
-    let Prepared::Kernel(job) = h.document().prepare(&op).unwrap() else { panic!("needs the kernel") };
+    let Prepared::Kernel(job, _) = h.document().prepare(&op).unwrap() else { panic!("needs the kernel") };
     assert!(matches!(&job.tasks[..], [kernel::Task::Stretch { .. }]), "{:?}", job.tasks);
     h.apply(op).unwrap();
     let (_, p, t) = h.document().resolve_part(&target).unwrap();

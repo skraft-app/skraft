@@ -29,7 +29,7 @@ fn a_positive_body_joins_the_part_and_every_negative_cuts_it() {
         sign: Sign::Positive,
         scope: Scope::All,
     };
-    let Prepared::Kernel(job) = h.document().prepare(&op).unwrap() else { panic!() };
+    let Prepared::Kernel(job, _) = h.document().prepare(&op).unwrap() else { panic!() };
     assert!(
         matches!(&job.tasks[..], [kernel::Task::Primitive { .. }, kernel::Task::Recipe { base: Some(_), positives, negatives, .. }] if positives.len() == 1 && negatives.len() == 1),
         "{:?}",
@@ -683,7 +683,7 @@ fn bodies_are_copied_along_placements_sharing_their_definition() {
         placements: vec![dx(40.0), dx(80.0)],
         scope: Scope::All,
     };
-    let Prepared::Kernel(job) = h.document().prepare(&op).unwrap() else { panic!("needs the kernel") };
+    let Prepared::Kernel(job, _) = h.document().prepare(&op).unwrap() else { panic!("needs the kernel") };
     assert!(matches!(&job.tasks[..], [kernel::Task::Recipe { negatives: tools, .. }] if tools.len() == 2), "{:?}", job.tasks);
     let created = h.apply(op).unwrap().machinings();
     let p = h.document().part(part).unwrap();
@@ -699,7 +699,7 @@ fn bodies_are_copied_along_placements_sharing_their_definition() {
         placements: vec![dx(150.0)],
         scope: Scope::All,
     };
-    let Prepared::Kernel(job) = h.document().prepare(&op).unwrap() else { panic!("needs the kernel") };
+    let Prepared::Kernel(job, _) = h.document().prepare(&op).unwrap() else { panic!("needs the kernel") };
     assert!(matches!(&job.tasks[..], [kernel::Task::Recipe { negatives: tools, .. }] if tools.len() == 4), "{:?}", job.tasks);
     let created = h.apply(op).unwrap().machinings();
     let p = h.document().part(part).unwrap();

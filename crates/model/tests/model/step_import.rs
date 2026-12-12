@@ -10,7 +10,7 @@ use skraft_model::{Document, MaterialKind, Operation, Outcome, Prepared, Source}
 fn apply(doc: &Document, op: &Operation) -> (Document, Outcome) {
     match doc.prepare(op).unwrap() {
         Prepared::Done(a) => (a.document, a.outcome),
-        Prepared::Kernel(_) => panic!("an insert needs no kernel"),
+        Prepared::Kernel(..) => panic!("an insert needs no kernel"),
     }
 }
 
