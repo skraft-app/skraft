@@ -17,7 +17,7 @@ use glam::{DAffine3, DVec2, DVec3};
 use skraft_i18n::t;
 use skraft_kernel::Solid;
 use skraft_kernel::names::{EdgeName, FaceTag};
-use skraft_kernel::paneling::{Joint, Panel, PanelMesh, PanelTask, SourceError, panels};
+use skraft_kernel::paneling::{Joint, Panel, PanelMesh, SourceError, panels};
 use skraft_model::{EntityPath, GeneratorKind, Operation, Paneling, source_face_tags};
 
 use super::generator::picked;
@@ -224,6 +224,31 @@ fn to_segment(p: DVec2, a: DVec2, b: DVec2) -> f64 {
     p.distance(a + d * t)
 }
 
+/// The paneling's parameters but its faces and the edges switched (theirs are the source's).
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Params {
+    thickness: f64,
+    outward: bool,
+    joint: Joint,
+    reuse: bool,
+    mirrored: bool,
+}
+
+impl Default for Params {
+    fn default() -> Self {
+        Params { thickness: 0.0, outward: false, joint: Joint::Flat, reuse: false, mirrored: false }
+    }
+}
+
+/// A drag over the dots: taking them or letting them go, those of their shape with them (the
+/// copy modifier), from where it last was.
+#[derive(Clone, Copy)]
+struct Drag {
+    taking: bool,
+    alike: bool,
+    from: DVec2,
+}
+
 #[derive(Clone)]
 pub struct PanelingTool {
     picker: Picker,
@@ -233,16 +258,11 @@ pub struct PanelingTool {
     /// The edges whose joint is not the option's, by name.
     joints: Vec<(EdgeName, Joint)>,
     /// The parameters now: the saved options, or the generator open's.
-    thickness: f64,
-    outward: bool,
-    joint: Option<Joint>,
-    reuse: bool,
-    mirrored: bool,
+    params: Params,
     /// The dot under the cursor, the edges it would switch.
     hover: Option<usize>,
     hover_edges: Vec<(usize, usize)>,
-    /// A drag over the dots: taking them (true) or letting them go, from where it last was.
-    drag: Option<(bool, DVec2, bool)>,
+    drag: Option<Drag>,
     /// The panels as they will be made.
     made: Vec<Panel>,
     /// Started in a generator open: its kind read on each input.
@@ -257,11 +277,7 @@ impl Default for PanelingTool {
             source: None,
             faces: Vec::new(),
             joints: Vec::new(),
-            thickness: 0.0,
-            outward: false,
-            joint: None,
-            reuse: false,
-            mirrored: false,
+            params: Params::default(),
             hover: None,
             hover_edges: Vec::new(),
             drag: None,
@@ -279,21 +295,19 @@ fn parts_here(cx: &Cx<'_>, ids: Vec<skraft_model::Id>) -> Vec<skraft_model::Id> 
 }
 
 impl PanelingTool {
-    fn joint(&self) -> Joint {
-        self.joint.unwrap_or(Joint::Flat)
-    }
-
     /// The options read: saved, else OCL's defaults.
     fn read_options(&mut self, cx: &Cx<'_>) {
         let toggle = |key: &str| match cx.options.get(key) {
             Some(OptionValue::Toggle(b)) => *b,
             _ => true,
         };
-        self.thickness = Some(cx.length(THICKNESS)).filter(|t| *t > 0.0).unwrap_or(DEFAULT_THICKNESS);
-        self.outward = cx.choice(DIRECTION) == Some(OUTWARD);
-        self.joint = Some(if cx.choice(JOINT) == Some(MITRE) { Joint::Mitre } else { Joint::Flat });
-        self.reuse = toggle(REUSE);
-        self.mirrored = toggle(MIRRORED);
+        self.params = Params {
+            thickness: Some(cx.length(THICKNESS)).filter(|t| *t > 0.0).unwrap_or(DEFAULT_THICKNESS),
+            outward: cx.choice(DIRECTION) == Some(OUTWARD),
+            joint: if cx.choice(JOINT) == Some(MITRE) { Joint::Mitre } else { Joint::Flat },
+            reuse: toggle(REUSE),
+            mirrored: toggle(MIRRORED),
+        };
     }
 
     /// The source read again when its shape is another (the part edited, the generator open's
@@ -335,8 +349,7 @@ impl PanelingTool {
         let Some(s) = &self.source else { return };
         self.faces = p.faces.iter().filter_map(|t| s.face(t)).collect();
         self.joints = p.joints.clone();
-        (self.thickness, self.outward, self.joint, self.reuse, self.mirrored) =
-            (p.thickness, p.outward, Some(p.joint), p.reuse, p.mirrored);
+        self.params = Params { thickness: p.thickness, outward: p.outward, joint: p.joint, reuse: p.reuse, mirrored: p.mirrored };
         self.compute();
     }
 
@@ -344,30 +357,16 @@ impl PanelingTool {
     fn paneling(&self) -> Option<Paneling> {
         let s = self.source.as_ref()?;
         let faces: Vec<FaceTag> = self.faces.iter().filter_map(|&f| s.name(f)).collect();
-        Some(Paneling {
-            faces,
-            thickness: self.thickness,
-            outward: self.outward,
-            joint: self.joint(),
-            joints: self.joints.clone(),
-            reuse: self.reuse,
-            mirrored: self.mirrored,
-        })
+        let Params { thickness, outward, joint, reuse, mirrored } = self.params;
+        Some(Paneling { faces, thickness, outward, joint, joints: self.joints.clone(), reuse, mirrored })
     }
 
     /// The panels made again, as the kernel will (docs/tools/paneling.md).
     fn compute(&mut self) {
         self.made = match (&self.source, self.paneling()) {
-            (Some(s), Some(p)) if !self.faces.is_empty() => {
-                let task = PanelTask {
-                    faces: p.faces.clone(),
-                    thickness: if p.outward { p.thickness } else { -p.thickness },
-                    joint: p.joint,
-                    joints: p.joints.clone(),
-                    key: p.faces[0].clone(),
-                    candidates: Vec::new(),
-                    mirrored: p.mirrored,
-                };
+            // Every panel, as the model's task asks for one: its key only picks the panel built.
+            (Some(s), Some(p)) if !p.faces.is_empty() => {
+                let task = p.task(p.faces[0].clone(), Vec::new());
                 panels(&s.mesh, &s.mesh.paneling(&s.tags, &task))
             }
             _ => Vec::new(),
@@ -443,7 +442,7 @@ impl PanelingTool {
             if let Some(i) = self.joints.iter().position(|(n, _)| *n == name) {
                 self.joints.remove(i);
             } else {
-                let other = if self.joint() == Joint::Flat { Joint::Mitre } else { Joint::Flat };
+                let other = if self.params.joint == Joint::Flat { Joint::Mitre } else { Joint::Flat };
                 self.joints.push((name, other));
             }
         }
@@ -474,8 +473,6 @@ impl PanelingTool {
             .collect()
     }
 
-    /// The operation making the panels: a generator on the part (in the generator open, its
-    /// changes pending).
     /// The faces taken whose panel the kernel failed to make in the preview.
     fn failed(&self, cx: &Cx<'_>) -> Vec<usize> {
         let (Some(s), Some(paneling)) = (self.source.as_ref(), self.paneling()) else { return Vec::new() };
@@ -486,6 +483,8 @@ impl PanelingTool {
             .collect()
     }
 
+    /// The operation making the panels: a generator on the part (in the generator open, its
+    /// changes pending).
     fn operation(&self, cx: &Cx<'_>) -> Option<Operation> {
         let s = self.source.as_ref()?;
         let p = self.paneling().filter(|p| !p.faces.is_empty())?;
@@ -534,21 +533,21 @@ impl PanelingTool {
                 let taking = !self.faces.contains(&f);
                 let alike = mods.copy || cx.copy_down;
                 self.take(f, taking, alike);
-                self.drag = Some((taking, *px, alike));
+                self.drag = Some(Drag { taking, alike, from: *px });
                 self.changed(cx)
             }
             ToolInput::Drag { px } => {
-                let Some((taking, from, alike)) = self.drag else { return Vec::new() };
-                for f in self.crossed(cx, from, *px) {
-                    self.take(f, taking, alike);
+                let Some(d) = self.drag else { return Vec::new() };
+                for f in self.crossed(cx, d.from, *px) {
+                    self.take(f, d.taking, d.alike);
                 }
-                self.drag = Some((taking, *px, alike));
+                self.drag = Some(Drag { from: *px, ..d });
                 self.changed(cx)
             }
             ToolInput::DragEnd { px, .. } => {
-                if let Some((taking, from, alike)) = self.drag.take() {
-                    for f in self.crossed(cx, from, *px) {
-                        self.take(f, taking, alike);
+                if let Some(d) = self.drag.take() {
+                    for f in self.crossed(cx, d.from, *px) {
+                        self.take(f, d.taking, d.alike);
                     }
                 }
                 self.changed(cx)
@@ -558,7 +557,7 @@ impl PanelingTool {
                 if t <= 0.0 {
                     return vec![super::refuse(t!("tool.paneling.say.thickness"))];
                 }
-                self.thickness = t;
+                self.params.thickness = t;
                 let mut out = self.changed(cx);
                 if cx.generator_edit.is_none() {
                     out.push(Command::SetOption { key: THICKNESS, value: OptionValue::Length(t) });
@@ -618,7 +617,7 @@ impl Tool for PanelingTool {
     }
 
     fn vcb(&self) -> Option<Vcb> {
-        self.source.is_some().then(|| Vcb::new(t!("tool.paneling.vcb"), VcbKind::Lengths(vec![self.thickness])))
+        self.source.is_some().then(|| Vcb::new(t!("tool.paneling.vcb"), VcbKind::Lengths(vec![self.params.thickness])))
     }
 
     fn busy(&self) -> bool {
@@ -679,7 +678,7 @@ impl Tool for PanelingTool {
                 key: THICKNESS,
                 label: t!("tool.paneling.vcb"),
                 tip: t!("tool.paneling.option.thickness_tip"),
-                value: OptionValue::Length(self.thickness),
+                value: OptionValue::Length(self.params.thickness),
                 choices: Vec::new(),
                 saved,
                 icon: None,
@@ -689,7 +688,7 @@ impl Tool for PanelingTool {
                 DIRECTION,
                 t!("tool.paneling.option.direction"),
                 t!("tool.paneling.option.direction_tip"),
-                if self.outward { OUTWARD } else { INWARD },
+                if self.params.outward { OUTWARD } else { INWARD },
                 vec![
                     c(INWARD, t!("tool.paneling.option.inward"), t!("tool.paneling.option.inward_tip"), "paneling_inward"),
                     c(OUTWARD, t!("tool.paneling.option.outward"), t!("tool.paneling.option.outward_tip"), "paneling_outward"),
@@ -699,14 +698,20 @@ impl Tool for PanelingTool {
                 JOINT,
                 t!("tool.paneling.option.joint"),
                 t!("tool.paneling.option.joint_tip"),
-                if self.joint() == Joint::Mitre { MITRE } else { FLAT },
+                if self.params.joint == Joint::Mitre { MITRE } else { FLAT },
                 vec![
                     c(FLAT, t!("tool.paneling.option.flat"), t!("tool.paneling.option.flat_tip"), "joint_flat"),
                     c(MITRE, t!("tool.paneling.option.miter"), t!("tool.paneling.option.miter_tip"), "joint_miter"),
                 ],
             ),
-            toggle(REUSE, t!("tool.paneling.option.reuse"), t!("tool.paneling.option.reuse_tip"), self.reuse, "reuse_parts"),
-            toggle(MIRRORED, t!("tool.paneling.option.mirrored"), t!("tool.paneling.option.mirrored_tip"), self.mirrored, "mirror_layout"),
+            toggle(REUSE, t!("tool.paneling.option.reuse"), t!("tool.paneling.option.reuse_tip"), self.params.reuse, "reuse_parts"),
+            toggle(
+                MIRRORED,
+                t!("tool.paneling.option.mirrored"),
+                t!("tool.paneling.option.mirrored_tip"),
+                self.params.mirrored,
+                "mirror_layout",
+            ),
         ];
         let texts = super::scope::ScopeTexts {
             label: t!("tool.boolean.option.scope"),
@@ -722,15 +727,15 @@ impl Tool for PanelingTool {
 
     fn set_option(&mut self, key: &str, value: &OptionValue) {
         match (key, value) {
-            (THICKNESS, OptionValue::Length(t)) if *t > 0.0 => self.thickness = *t,
-            (DIRECTION, OptionValue::Choice(v)) => self.outward = v == OUTWARD,
+            (THICKNESS, OptionValue::Length(t)) if *t > 0.0 => self.params.thickness = *t,
+            (DIRECTION, OptionValue::Choice(v)) => self.params.outward = v == OUTWARD,
             // Another joint: the edges switched go (OCL's).
             (JOINT, OptionValue::Choice(v)) => {
-                self.joint = Some(if v == MITRE { Joint::Mitre } else { Joint::Flat });
+                self.params.joint = if v == MITRE { Joint::Mitre } else { Joint::Flat };
                 self.joints.clear();
             }
-            (REUSE, OptionValue::Toggle(b)) => self.reuse = *b,
-            (MIRRORED, OptionValue::Toggle(b)) => self.mirrored = *b,
+            (REUSE, OptionValue::Toggle(b)) => self.params.reuse = *b,
+            (MIRRORED, OptionValue::Toggle(b)) => self.params.mirrored = *b,
             _ => return,
         }
         self.compute();
@@ -771,9 +776,8 @@ impl Tool for PanelingTool {
 
     fn reset(&mut self) {
         let editing = self.editing;
-        let keep = (self.thickness, self.outward, self.joint, self.reuse, self.mirrored);
-        *self = PanelingTool::default();
-        (self.thickness, self.outward, self.joint, self.reuse, self.mirrored) = keep;
+        let params = self.params;
+        *self = PanelingTool { params, ..PanelingTool::default() };
         self.editing = editing;
         if !editing {
             self.picker.drop();
