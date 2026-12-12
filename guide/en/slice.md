@@ -1,11 +1,11 @@
 <!-- src: 847b1f0e0419 -->
 # Slice
 
-<!-- src: 50c8a78fe61c -->
+<!-- src: c52169ae72b4 -->
 “Slice” cuts parts by parallel planes and keeps every piece: slats in a tabletop, a panel in
 pieces. To keep one side only, see [Trim](trim.md). The pieces stay tied to the original part,
-which becomes their source: you can still move the planes, or change the source, and the pieces
-follow.
+which becomes their source part: you can still move the planes, or change the source, and the
+pieces follow.
 
 <!-- src: 8a8b2ab63116 -->
 Where: the “Build” tab, the ▾ menu of the “Reshape” group. No shortcut by default.
@@ -45,24 +45,24 @@ Where: the “Build” tab, the ▾ menu of the “Reshape” group. No shortcut
 <!-- src: 49ffc61fc012 -->
 ![The four pieces, one part placed four times](../images/en/slice-06-sliced.png)
 
-<!-- src: 43576ecf5428 -->
+<!-- src: 26bc45258329 -->
 The board has become a module "Slicing#1" holding its four pieces. Being equal, they are one
 part, "Part#1", placed four times: it counts for four in the “Parts list” (the “Reuse Parts”
 option, below). This module is an ordinary module: you can ungroup it, the pieces stay tied to
-their source. Each piece keeps a body "Source#1", dashed when the part is open: it is the share
-of the source that comes to it. A blue mark, on the right of its row in the navigator, recalls
-it.
+their source. Each piece keeps a body "Slice", dashed when the part is open: it is the share of
+the source that comes to it. A blue mark, on the right of its row in the navigator, recalls it.
 
-<!-- src: 6270ff9dbb0d -->
-The slicing can still be changed: open a piece with a double click, then a double click on its
-body "Source#1" offers “Edit the slicing” or “Edit the source”. The first takes “Slice” up
-again on the whole source, its planes shown: you move them, change their number or the
-reference face; a click outside the dashed frame, or Enter, applies the changes, Esc drops them.
-The second opens the source to change it as a part, with every tool: a machining, a stretch, a
-round; the pieces, hidden while it is open so as not to cover it, follow. Stretching a piece, or
-the module, stretches the source alike. A round or a chamfer laid on a piece holds when the
-source changes. “Detach”, in the right-click menu of a piece, makes it independent of its
-source.
+<!-- src: 8b2ea3efbaae -->
+The slicing can still be changed: the right click on a piece, in the navigator or in the view,
+offers “Edit the Slicing” or “Edit the source part” (on the module, the first only); likewise,
+once the piece is open, a double click on its body "Slice". The first takes “Slice” up again on
+the whole source, its planes shown: you move them, change their number or the reference face; a
+click outside the dashed frame, or Enter, applies the changes, Esc drops them, Undo too (a
+second Undo undoes what came before). The second opens the source to change it as a part, with
+every tool: a machining, a stretch, a round; the pieces, hidden while it is open so as not to
+cover it, follow. Stretching a piece, or the module, stretches the source alike. A round or a
+chamfer laid on a piece holds when the source changes. “Detach”, in the right-click menu of a
+piece, makes it independent of its source.
 
 <!-- src: 8638e33fd08a -->
 ## Typing dimensions
@@ -128,7 +128,9 @@ On Mac, the other key is Cmd; elsewhere, Alt.
 <!-- src: af1b7967e28a -->
 ## Good to know
 
-<!-- src: c7a85f93c5d2 -->
+<!-- src: 2a21ad456610 -->
+- “Slice” takes a whole part: the tool is not available in an open part, of which only the
+  bodies are taken.
 - “The plane crosses no part”: the plane passes beside the selection.
 - “Cannot spread 12 pieces over the selection”: the spacings typed exceed the selection's
   length.

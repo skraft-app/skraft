@@ -87,11 +87,18 @@ We want a notch at the foot of each upright, at the front, to fit a plinth. Doub
 left upright: the part **opens**. The rest of the model fades, the upright shows see-through and
 its own axes replace the model's.
 
-<!-- src: cde031aad419 -->
+<!-- src: a058c9f3a136 -->
 In an open part, what you draw does not make a new part: the shape becomes a **solid of the
 part**. Choose “Cuboid”, click the front corner of the upright on the ground, then the point 18
-wide and 80 high on its front face, and type `-60`: a negative height pushes the shape into
-the part, 60 deep.
+wide and 80 high on its front face. The height then follows the cursor: push it into the
+upright, then type `60`. A typed height keeps the cursor's way; `-60` would go the other side.
+
+<!-- src: 99e7a4a8387f -->
+While you draw, the shape already shows in the colour of what it will do, from its base on: in
+red, the colour of machinings, since it will take material away.
+
+<!-- src: 71cbb1b1901f -->
+![The cuboid pushed into the upright, in red: it will take material away](../images/en/shelf-08-pushing.png)
 
 <!-- src: 2938a18d3c50 -->
 ![The open upright: the cuboid drawn is a machining](../images/en/shelf-08-machining.png)
@@ -105,9 +112,10 @@ solids:
 - a “Machining” takes some away: a notch, a hole, a groove;
 - an “Intersection” keeps only what is inside it.
 
-<!-- src: b925adcceb2d -->
+<!-- src: 89be5d6e0238 -->
 In an open part, the “Solid” choice, in the tool's options, says what the shape drawn will do:
-“Remove” (the default at each opening), “Add” or “Intersect”.
+“Remove” (the default at each opening), “Add” or “Intersect”. The shape being drawn takes its
+colour: red for “Remove”, the part's for “Add”, the blue-green of intersections for “Intersect”.
 
 <!-- src: a5440a15e4fd -->
 ![“Solid” in the “Cuboid” options: “Remove” is chosen](../images/en/shelf-06-solid.png)

@@ -1,11 +1,11 @@
 <!-- src: c4a73ee021ee -->
 # Trim
 
-<!-- src: 9191d9aef9f9 -->
+<!-- src: d1b4b2d18c5d -->
 “Trim” cuts parts by a plane and keeps one side only: cut a board to length, take an end off,
 trim what sticks out flush. The part stays the same, shortened: same name, same instances, no
-module around it. Its cut stays tied to the original part, which becomes its source: you can
-still move the plane, or change the source, and the part follows.
+module around it. Its cut stays tied to the original part, which becomes its source part: you
+can still move the plane, or change the source, and the part follows.
 
 <!-- src: 8a8b2ab63116 -->
 Where: the “Build” tab, the ▾ menu of the “Reshape” group. No shortcut by default.
@@ -41,19 +41,20 @@ Where: the “Build” tab, the ▾ menu of the “Reshape” group. No shortcut
 <!-- src: a997ca89454b -->
 ![The board trimmed to 750](../images/en/trim-05-trimmed.png)
 
-<!-- src: 15e8a69154c7 -->
+<!-- src: ac6fff91de91 -->
 The board is still the same part, now 750 long, in the “Parts list”. It keeps a body
-"Source#1", dashed when the part is open: it is the share of the source it keeps. A blue mark,
+"Fragment", dashed when the part is open: it is the share of the source it keeps. A blue mark,
 on the right of its row in the navigator, recalls it.
 
-<!-- src: 6b66fc33f402 -->
-The trimming can still be changed: open the part with a double click, then a double click on its
-body "Source#1" offers “Edit the Trimming” or “Edit the source”. The first takes “Trim” up again
-on the whole source, its plane shown with an arrow towards the side kept: type another distance,
-click the plane to move it, or a face of the source for another reference; a click outside the
-dashed frame, or Enter, applies the changes, Esc drops them. The second opens the source to
-change it as a part, with every tool; the trimmed part follows. “Detach”, in the right-click
-menu of the part, makes it independent of its source.
+<!-- src: 4fc91f1b4cca -->
+The trimming can still be changed: the right click on the part, in the navigator or in the view,
+offers “Edit the Trimming” or “Edit the source part”; likewise, once the part is open, a double
+click on its body "Fragment". The first takes “Trim” up again on the whole source, its plane
+shown with an arrow towards the side kept: type another distance, click the plane to move it, or
+a face of the source for another reference; a click outside the dashed frame, or Enter, applies
+the changes, Esc drops them, Undo too (a second Undo undoes what came before). The second opens
+the source to change it as a part, with every tool; the trimmed part follows. “Detach”, in the
+right-click menu of the part, makes it independent of its source.
 
 <!-- src: 8638e33fd08a -->
 ## Typing dimensions
@@ -115,7 +116,9 @@ On Mac, the other key is Cmd; elsewhere, Alt.
 <!-- src: af1b7967e28a -->
 ## Good to know
 
-<!-- src: b50efc163f80 -->
+<!-- src: be7aa8a11fe3 -->
+- “Trim” takes a whole part: the tool is not available in an open part, of which only the
+  bodies are taken.
 - “The plane crosses no part”: the plane passes beside the selection.
 - “This point makes no plane with the previous ones”: with “3 points”, the point is in line with
   the first two.

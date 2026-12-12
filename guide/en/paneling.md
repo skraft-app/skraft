@@ -1,11 +1,11 @@
 <!-- src: a19613cd38ae -->
 # Panel
 
-<!-- src: 7dce58a8ace0 -->
+<!-- src: 7b39ccb8bedf -->
 “Panel” lines the faces of a part with panels of a thickness: a carcass drawn as a mere volume
 becomes its sides, its top, its bottom and its back. The panels stay tied to the original volume,
-which becomes their source: you can still change the faces taken, the thickness or the joints,
-or change the source, and the panels follow.
+which becomes their source part: you can still change the faces taken, the thickness or the
+joints, or change the source, and the panels follow.
 
 <!-- src: 2e0e79c754b9 -->
 Where: the “Build” tab, the ▾ menu of the “Reshape” group. No shortcut by default. It is also
@@ -21,10 +21,10 @@ among the quick tools, offered after each creation.
 <!-- src: e2c95b594677 -->
    ![“Panel” in the menu of the ribbon's “Reshape” group](../images/en/paneling-01-tool.png)
 
-<!-- src: 901894b7d064 -->
-2. Click the part to panel. When a part is already selected, the tool takes it and goes on to
-   the next step. Its edges show as wireframe, and a grey dot marks each flat face; the face
-   under the pointer is tinted magenta.
+<!-- src: c61792d49cad -->
+2. Click the part to panel, at any depth: the tool takes a part, never a module. When a part is
+   already selected, the tool takes it and goes on to the next step. Its edges show as
+   wireframe, and a grey dot marks each flat face; the face under the pointer is tinted magenta.
 
 <!-- src: a8c1130245ec -->
    ![The carcass's volume, a dot on each of its faces](../images/en/paneling-03-dots.png)
@@ -45,20 +45,23 @@ among the quick tools, offered after each creation.
 <!-- src: 641fddc4f45d -->
    ![The carcass: five panels](../images/en/paneling-05-made.png)
 
-<!-- src: d4ba8233dafa -->
+<!-- src: 60adfb97cdab -->
 The volume has become a module "Paneling#1" holding its panels, each a part of the “Parts
 list”: here the top and the bottom, of the same shape, are two instances of one part, and so are
-the sides. Each panel keeps a body "Source#1", dashed when the part is open, and a blue mark, on
+the sides. Each panel keeps a body "Panel", dashed when the part is open, and a blue mark, on
 the right of its row in the navigator, recalls that it follows its source.
 
-<!-- src: 882c092e21ac -->
-The paneling can still be changed: open a panel with a double click, then a double click on its
-body "Source#1" offers “Edit the Paneling” or “Edit the source”. The first takes “Panel” up again
-on the source, its dots and its panels shown: you take or let go of faces, change the thickness,
-the direction or the joints; a click outside the dashed frame, or Enter, applies the changes, Esc
-drops them. The second opens the source to change it as a part, with every tool; the panels,
-hidden while it is open, follow, with their joints. Stretching a panel, or the module, stretches
-the source alike: during the gesture, the stretched source shows as wireframe. “Detach”, in the
+<!-- src: 0c68c8cd3d3a -->
+The paneling can still be changed: the right click on a panel, in the navigator or in the view,
+offers “Edit the Paneling” or “Edit the source part” (on the module, the first only); likewise,
+once the panel is open, a double click on its body "Panel". It is also the way to a panel its
+source can no longer make (its face gone): empty in the view, it keeps its row in the navigator.
+The first takes “Panel” up again on the source, its dots and its panels shown: you take or let
+go of faces, change the thickness, the direction or the joints; a click outside the dashed frame,
+or Enter, applies the changes, Esc drops them, Undo too (a second Undo undoes what came before).
+The second opens the source to change it as a part, with every tool; the panels, hidden while it
+is open, follow, with their joints. Stretching a panel, or the module, stretches the source
+alike: during the gesture, the stretched source shows as wireframe. “Detach”, in the
 right-click menu of a panel, makes it independent of its source.
 
 <!-- src: 8638e33fd08a -->
@@ -80,22 +83,19 @@ They show in the tool's cards, under the ribbon, and are kept from one time to t
 <!-- src: ac2544d35317 -->
 ![The options of “Panel”, numbered as below](../images/en/paneling-02-options.png)
 
-<!-- src: 2710a53a519a -->
-1. **“Selection”: “Context”**: a click takes the part under the pointer, at the level of the
-   context open.
-2. **“Selection”: “Parts”**: a click takes the part under the pointer, at any depth.
-3. **“Thickness”**: the panels' thickness, 18 to begin with.
-4. **“Direction”: “Inward”**: the panels inside the volume, its outside kept.
-5. **“Direction”: “Outward”**: the panels outside the volume, its inside kept.
-6. **“Joint”: “Flat Joint”**: at each edge, the first panel taken runs through, the next one
+<!-- src: 7647d9ed1348 -->
+1. **“Thickness”**: the panels' thickness, 18 to begin with.
+2. **“Direction”: “Inward”**: the panels inside the volume, its outside kept.
+3. **“Direction”: “Outward”**: the panels outside the volume, its inside kept.
+4. **“Joint”: “Flat Joint”**: at each edge, the first panel taken runs through, the next one
    butts against it.
-7. **“Joint”: “Miter Joint”**: at each edge, the two panels are cut on the bisector. Changing
+5. **“Joint”: “Miter Joint”**: at each edge, the two panels are cut on the bisector. Changing
    the joint puts back the edges toggled with a click.
-8. **“Scope”: “This One”**: only the instance panelled changes; the others keep the volume.
-9. **“Scope”: “All Instances”**: every instance of the part is panelled.
-10. **“Reuse Parts”**: the panels of identical shape are instances of one part.
-11. **“Mirror Layout”**: with the previous one, the panels that mirror each other, the facing
-    sides of a carcass, are one part too, laid mirrored.
+6. **“Scope”: “This One”**: only the instance panelled changes; the others keep the volume.
+7. **“Scope”: “All Instances”**: every instance of the part is panelled.
+8. **“Reuse Parts”**: the panels of identical shape are instances of one part.
+9. **“Mirror Layout”**: with the previous one, the panels that mirror each other, the facing
+   sides of a carcass, are one part too, laid mirrored.
 
 <!-- src: 033ee144f2c9 -->
 ## The keys
@@ -123,7 +123,9 @@ On Mac, the copy key is Option and the other key Cmd; elsewhere, Ctrl and Alt.
 <!-- src: af1b7967e28a -->
 ## Good to know
 
-<!-- src: f2643283760b -->
+<!-- src: 11cce962ef22 -->
+- “Panel” takes a whole part: the tool is not available in an open part, of which only the
+  bodies are taken.
 - “This part has no planar face to panel”: only the flat faces carry a dot; a curved face, a
   cylinder or a round, has none, but borders its neighbours.
 - “No face to panel”: Enter with no face taken.
@@ -142,12 +144,15 @@ On Mac, the copy key is Option and the other key Cmd; elsewhere, Ctrl and Alt.
 <!-- src: c70b72b65b13 -->
   ![A carcass with a bowed front: the top and the bottom follow the front, the sides' front edge its curve](../images/en/paneling-06-bow.png)
 
-<!-- src: 3b4daef9de90 -->
+<!-- src: 1130534165d3 -->
 - Along a round or a circle, the panel's edge is exactly curved. It follows its neighbours: if
   the panel runs under the sides' edges, its round widens by the thickness, if it butts against
   them, it tightens, with no step at the joint. An arc that meets a side at an angle keeps the
   part's outline: the top of a bowed carcass, made after its sides, follows the front without
   stepping back. The lid of a cylinder is a flush disc.
+- The parts are numbered in the order of the faces taken ("Part#1", "Part#2"…), and numbered
+  again when you edit the paneling or a panel takes its own part; a part you renamed keeps its
+  name.
 - Panels of the same shape stay so as long as the source does not make them different; if it
   changes, they split into separate parts.
 
