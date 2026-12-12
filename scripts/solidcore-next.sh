@@ -107,7 +107,7 @@ fi
 say "build: OK"
 
 # 3, 4. The tests.
-failures() { grep -E '^ +(FAIL|SIGSEGV|SIGABRT|TIMEOUT) ' "$1" | sed -E 's/^ +[A-Z]+ +\[[^]]*\] +(\([^)]*\) +)?/  /' | sort -u; }
+failures() { { grep -E '^ +(FAIL|SIGSEGV|SIGABRT|TIMEOUT) ' "$1" || true; } | sed -E 's/^ +[A-Z]+ +\[[^]]*\] +(\([^)]*\) +)?/  /' | sort -u; }
 cargo nextest run --workspace --no-fail-fast solidcore_quirks >"$out/quirks.log" 2>&1 || true
 fixed="$(failures "$out/quirks.log")"
 if [ -n "$fixed" ]; then
