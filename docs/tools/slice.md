@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/tools/src/tools/slice.rs, crates/tools/src/tools/cut_plane.rs, crates/kernel/src/slab.rs, crates/model/src/generators.rs]
+code: [crates/tools/src/tools/slice.rs, crates/tools/src/tools/cut_plane.rs, crates/kernel/src/slab.rs, crates/model/src/generators/]
 ---
 
 # Slice

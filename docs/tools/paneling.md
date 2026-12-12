@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/tools/src/tools/paneling.rs, crates/kernel/src/paneling/mod.rs, crates/kernel/src/paneling/compute.rs, crates/kernel/src/paneling/engine.rs, crates/model/src/generators.rs, crates/model/src/ops/solver.rs]
+code: [crates/tools/src/tools/paneling.rs, crates/kernel/src/paneling/mod.rs, crates/kernel/src/paneling/compute.rs, crates/kernel/src/paneling/engine.rs, crates/model/src/generators/, crates/model/src/ops/solver.rs]
 ---
 
 # Paneling
@@ -110,7 +110,9 @@ holding the panels « <source>#n ». **« Portée »** and the occurrences of on
 alike (twins) are the generators' ([Twins](../model/twins.md)).
 
 **Equal panels** share a part, each placed by its key's frame, mirrored when it is; a change of
-the source making them differ splits them, never merged back.
+the source making them differ splits them, never merged back. **The parts are numbered again**
+in the order of the faces taken (« <source>#1 », « <source>#2 »…), as « Trancher »'s: when the
+paneling is made or changed, or a panel splits ([Recomputing](../model/generators.md#recomputing)).
 
 **Refused**: no face taken, a thickness of 0 or less, a panel left with no area, a panel the
 kernel cannot make (its dot red).

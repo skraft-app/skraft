@@ -1,6 +1,6 @@
 ---
 status: built (Stretch, « Trancher »)
-code: [crates/model/src/twins.rs, crates/model/src/stretch.rs, crates/model/src/generators.rs]
+code: [crates/model/src/twins.rs, crates/model/src/stretch.rs, crates/model/src/generators/]
 ---
 
 # Twins

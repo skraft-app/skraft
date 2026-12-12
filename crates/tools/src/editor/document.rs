@@ -677,13 +677,27 @@ impl Editor {
             self.settle_carry(true);
             return;
         }
+        // The generator open's changes pending: given up first, the history untouched
+        // (docs/model/generators.md#in-the-editor); its tool started again on it as it is.
+        if self.generator_pending() {
+            self.settle_generator_edit(true);
+            let kind = self.tool.kind();
+            self.inside(|e| e.switch_tool(kind));
+            self.update_slab_preview();
+            return;
+        }
         self.tool.reset();
         self.clear_locks();
         if self.history.undo() {
             self.after_change();
-            // The generator open's pending changes go with the tool's.
             self.settle_generator_edit(true);
         }
+    }
+
+    /// Is there something to undo: a step of the history, or the generator open's changes
+    /// pending?
+    pub fn can_undo(&self) -> bool {
+        self.generator_pending() || self.history.can_undo()
     }
 
     pub fn redo(&mut self) {

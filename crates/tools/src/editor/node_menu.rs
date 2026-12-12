@@ -293,6 +293,12 @@ impl Editor {
         }
     }
 
+    /// Does the generator open hold changes not applied yet: what its tool made of it is no
+    /// longer the document's?
+    pub fn generator_pending(&self) -> bool {
+        self.generator_edit.as_ref().is_some_and(|e| self.document().generator(e.generator).is_some_and(|g| g.kind != e.kind))
+    }
+
     /// The generator open, if any (docs/decisions/0078-generators-parts-made-from-a-source.md).
     pub fn open_generator(&self) -> Option<&crate::tools::GeneratorEdit> {
         self.generator_edit.as_ref()

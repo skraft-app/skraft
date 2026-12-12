@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/tools/src/tools/trim.rs, crates/tools/src/tools/cut_plane.rs, crates/model/src/generators.rs]
+code: [crates/tools/src/tools/trim.rs, crates/tools/src/tools/cut_plane.rs, crates/model/src/generators/]
 ---
 
 # Trim

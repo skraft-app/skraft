@@ -40,7 +40,7 @@ ouverte, un double-clic sur son corps "Fragment". Le premier reprend
 « Rogner » sur la source entière, son plan affiché et une flèche vers le côté gardé : on tape
 une autre distance, on clique le plan pour le déplacer, ou une face de la source pour une autre
 référence ; un clic hors du cadre pointillé, ou Entrée, applique les changements, Échap les
-abandonne. Le second ouvre la source pour la modifier comme une pièce, avec tous les outils ;
+abandonne, Annuler aussi (un second Annuler défait ce qui précédait). Le second ouvre la source pour la modifier comme une pièce, avec tous les outils ;
 la pièce rognée suit. « Détacher », dans le menu du clic droit sur la pièce, la rend
 indépendante de sa source.
 

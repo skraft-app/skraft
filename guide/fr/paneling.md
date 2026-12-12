@@ -47,8 +47,8 @@ premier seulement) ; de même, une fois le panneau ouvert, un double-clic sur so
 disparue) : vide dans la vue, il garde sa ligne dans le navigateur. Le
 premier reprend « Panneauter » sur la source, ses points et ses panneaux affichés : on prend ou
 laisse des faces, on change l'épaisseur, la direction ou les assemblages ; un clic hors du
-cadre pointillé, ou Entrée, applique les changements, Échap les abandonne. Le second ouvre la
-source pour la modifier comme une pièce, avec tous les outils ; les panneaux, masqués pendant
+cadre pointillé, ou Entrée, applique les changements, Échap les abandonne, Annuler aussi (un
+second Annuler défait ce qui précédait). Le second ouvre la source pour la modifier comme une pièce, avec tous les outils ; les panneaux, masqués pendant
 qu'elle est ouverte, suivent, avec leurs assemblages. Étirer un panneau, ou le module, étire de même la source : pendant le geste,
 la source étirée s'affiche en filaire. « Détacher », dans le menu du clic droit sur un panneau,
 le rend indépendant de sa source.
@@ -129,6 +129,9 @@ Sur Mac, la touche de copie est Option et l'autre touche Cmd ; ailleurs, Ctrl et
   s'il bute contre eux, il se resserre, sans marche au raccord. Un arc qui rencontre un côté en
   angle garde le contour de la pièce : le dessus d'un caisson bombé, fait après ses côtés, suit
   la façade sans reculer. Le couvercle d'un cylindre est un disque affleurant.
+- Les pièces sont numérotées dans l'ordre des faces prises ("Pièce#1", "Pièce#2"…), et le sont
+  de nouveau quand on modifie le panneautage ou qu'un panneau prend sa propre pièce ; une pièce
+  qu'on a renommée garde son nom.
 - Des panneaux de même forme le restent tant que la source ne les rend pas différents ; si
   elle change, ils se séparent en pièces distinctes.
 

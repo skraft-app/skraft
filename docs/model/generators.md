@@ -1,6 +1,6 @@
 ---
 status: built (« Trancher », « Panneauter »)
-code: [crates/model/src/generators.rs, crates/kernel/src/slab.rs, crates/kernel/src/paneling/engine.rs, crates/model/src/ops/solver.rs, crates/tools/src/editor/node_menu.rs, crates/tools/src/scene.rs]
+code: [crates/model/src/generators/, crates/kernel/src/slab.rs, crates/kernel/src/paneling/engine.rs, crates/model/src/ops/solver.rs, crates/tools/src/editor/node_menu.rs, crates/tools/src/scene.rs]
 ---
 
 # Generators
@@ -55,7 +55,10 @@ Occurrence { …, key: Option<OutputKey> }
   (`Editor::source_entry_at`, [Reaching the source](#reaching-the-source)).
 
 `GeneratorKind` (`keys`, `check`, `twin_key`, `module_name`) and its update
-(`update_slice`, `update_paneling`) are all a kind adds; the rest is shared.
+(`update_slice`, `update_paneling`) are all a kind adds; the rest is shared. Its update computes
+each key's solid, the axes a part of its own gets for it and the earlier keys it may equal
+(`KeyMade`); what becomes of the key's part — its own, shared with an earlier key's, split from
+it, chained — is `Document::settle_key`'s, the same for every kind.
 
 ## Making and changing them
 
@@ -124,8 +127,11 @@ each output's solid computed (`GeneratorKind::solid`) and given to its generated
   slab whose part is untouched and its own alone shares the part of an earlier one equal to it
   (`Task::Congruent`, `Solid::congruent_to`, `crates/kernel/src/congruent.rs`: a proper motion
   only), untouched and alike (`untouched`, `alike`), its part gone; a slab sharing a part,
-  no longer equal, gets one of its own (`split_part`); then the parts are numbered again
-  (`renumber`, OpenCutList's `_name_pieces`).
+  no longer equal, gets one of its own (`split_part`).
+- **The parts made are numbered again** (`renumber_made`, OpenCutList's `_name_pieces`) in the
+  order of their keys, from the first number free for all — the part consumed no longer holding
+  one —, a part renamed keeping its name: when the generator is made or changed, or a key split
+  from a shared part, whatever its kind. A generator making one part (« Rogner ») leaves its name.
 - **The faces are named**: the slab is a named recipe, the source's faces keeping their names
   under `SLAB_SOURCE`, its two cuts the caps of a box under `SLAB_CUT`. The generated body keeps
   that face map (`kept_faces`), so a round, a chamfer or a taper over it finds its edges again
@@ -224,9 +230,11 @@ module holding the occurrence that stands for it.
   planes); its source shown, the parts it made hidden, the rest of the model faded, the grey box
   around the source. Changes are **pending**: a click off the grey box or Enter applies them in
   one step (`SetGenerator`) and leaves it; Esc, at the tool's first step, or another tool gives
-  them up. So does an undo or a redo (`Editor::settle_generator_edit`): the generator stays open
-  while the part made it was opened on still stands for it, its source where that part is now;
-  else it is left.
+  them up. So does an undo, and only that, while changes are pending (`generator_pending`, the
+  history untouched, its tool started again on it): a second undo undoes the last step. An undo
+  or a redo of a step (`Editor::settle_generator_edit`) gives up changes pending too, the
+  generator staying open while the part made it was opened on still stands for it, its source
+  where that part is now; else it is left.
 - **The source stands in the stead of the part made** it was opened on, at the same path
   (`Scene::stand_in_at`, its solid under `SOURCE_KEY`): drawn, picked and inferred on; that part
   is left out wherever it is looked up by path (`Scene::replaced`: shown, inferred on, its mesh,

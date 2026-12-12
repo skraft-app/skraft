@@ -114,12 +114,13 @@ fn a_part_sliced_becomes_a_module_of_its_source_and_its_slabs() {
     assert!(d.component(part).is_err());
     assert!(close(g.source.shape().volume().unwrap(), LENGTH * SECTION));
     assert_eq!(d.module(module).unwrap().occurrences().len(), 2);
-    // Two slabs, numbered after the part (automatic, as its name).
+    // Two slabs, numbered after the part (automatic, as its name), from #1: the part consumed
+    // no longer holds it.
     assert_eq!(g.outputs.iter().map(|o| o.key.clone()).collect::<Vec<_>>(), [OutputKey::Rank(0), OutputKey::Rank(1)]);
     let lengths = lengths(&h, &g);
     assert!(close(lengths[0], 300.0) && close(lengths[1], 700.0), "{lengths:?}");
     let names: Vec<String> = g.outputs.iter().map(|o| d.component(o.part).unwrap().name.clone()).collect();
-    assert_eq!(names, [format!("{}#2", name_base(&name)), format!("{}#3", name_base(&name))]);
+    assert_eq!(names, [format!("{}#1", name_base(&name)), format!("{}#2", name_base(&name))]);
     assert!(g.outputs.iter().all(|o| !d.component(o.part).unwrap().named));
     assert_eq!(d.generator_of(g.outputs[1].part).map(|(_, o)| o.key), Some(OutputKey::Rank(1)));
     // A part named: its slabs too, from #1.
@@ -289,6 +290,39 @@ fn a_generated_body_is_not_edited_but_what_is_added_to_its_part_stays() {
     let target = into_source(&h, o);
     h.apply(Operation::AddBody { target, primitive, placement: DAffine3::IDENTITY, sign: Sign::Positive, scope: Scope::All }).unwrap();
     assert!(close(volume(&h, piece.part), 500.0 * 200.0 * 25.0 - 2000.0), "{}", volume(&h, piece.part));
+}
+
+#[test]
+fn a_shared_part_detached_leaves_no_key_on_its_occurrences() {
+    let mut h = History::new(Document::new());
+    let o = board(&mut h);
+    let halves = Slice { reuse: true, ..along_x(vec![Bound::Extent { fraction: 0.5, offset: 0.0 }], vec![]) };
+    slice(&mut h, o, halves, Scope::This).unwrap();
+    let (module, g) = sliced(&h, o);
+    // Equal halves: one part, its second occurrence standing for the second key.
+    assert_eq!(g.outputs[0].part, g.outputs[1].part);
+    let keys = |h: &History| h.document().module(module).unwrap().occurrences().iter().map(|x| x.key.clone()).collect::<Vec<_>>();
+    assert!(keys(&h).iter().any(Option::is_some));
+    h.apply(Operation::Detach { parts: vec![g.outputs[0].part] }).unwrap();
+    assert!(keys(&h).iter().all(Option::is_none), "{:?}", keys(&h));
+}
+
+#[test]
+fn the_slabs_are_numbered_from_one_whether_shared_or_not() {
+    for reuse in [false, true] {
+        let mut h = History::new(Document::new());
+        let o = board(&mut h);
+        let part = h.document().resolve(&EntityPath::root(o)).unwrap().component;
+        let base = crate::name_base(&h.document().component(part).unwrap().name).to_owned();
+        let s = Slice { reuse, ..along_x(vec![Bound::At(300.0), Bound::At(600.0)], vec![]) };
+        slice(&mut h, o, s, Scope::This).unwrap();
+        let (_, g) = sliced(&h, o);
+        let d = h.document();
+        let names: Vec<String> = g.outputs.iter().map(|x| d.component(x.part).unwrap().name.clone()).collect();
+        // 300, 300, 400: the first two equal, sharing a part when asked.
+        let want: Vec<String> = if reuse { [1, 1, 2] } else { [1, 2, 3] }.iter().map(|k| format!("{base}#{k}")).collect();
+        assert_eq!(names, want, "reuse {reuse}");
+    }
 }
 
 #[test]
