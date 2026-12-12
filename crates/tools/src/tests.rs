@@ -10368,6 +10368,45 @@ fn a_box_is_panelled_by_dragging_over_its_dots() {
     assert!((size.x - 600.0).abs() < 1e-6 && (size.y - 400.0).abs() < 1e-6 && (size.z - 19.0).abs() < 1e-6, "{size}");
 }
 
+/// « Panneauter » started again after a paneling validated (reported 2026-12-12): another part
+/// taken, its faces taken, its panels computed and made as the first time.
+#[test]
+fn paneling_again_on_another_part_computes_its_panels() {
+    let mut e = top_editor(Document::new());
+    draw_box(&mut e, DVec3::ZERO, DVec3::new(600.0, 400.0, 0.0), "300");
+    draw_box(&mut e, DVec3::new(-900.0, -900.0, 0.0), DVec3::new(-300.0, -500.0, 0.0), "300");
+    let mut e = iso_editor(e.document().clone());
+    let first = e.document().root_module().occurrences()[0].id;
+    e.select(vec![first]);
+    let centre = |o: DVec3, n: DVec3| o + DVec3::new(300.0, 200.0, 150.0) + n * DVec3::new(300.0, 200.0, 150.0);
+    e.set_tool(ToolKind::Paneling);
+    let made_first = e.preview().drawing.fills.len();
+    click(&mut e, centre(DVec3::ZERO, DVec3::Z));
+    let with_top = e.preview().drawing.fills.len();
+    assert!(with_top > made_first, "{with_top} {made_first}");
+    e.input(ToolInput::Key { key: Key::Enter, mods: Modifiers::default() });
+    while e.busy() || e.previewing() {
+        e.poll();
+    }
+    assert_eq!(e.document().generators().len(), 1, "{}", e.status());
+    assert_eq!(e.tool_kind(), ToolKind::Paneling, "started again");
+    // The other box taken, its top's dot clicked: its panel previewed, then made.
+    let other = DVec3::new(-900.0, -900.0, 0.0);
+    click(&mut e, centre(other, DVec3::Z));
+    let taken = e.preview().drawing.fills.len();
+    click(&mut e, centre(other, DVec3::Z));
+    let with_top = e.preview().drawing.fills.len();
+    assert!(with_top > taken, "its panel not previewed: {with_top} {taken} {}", e.status());
+    e.input(ToolInput::Key { key: Key::Enter, mods: Modifiers::default() });
+    while e.busy() || e.previewing() {
+        e.poll();
+    }
+    let d = e.document();
+    assert_eq!(d.generators().len(), 2, "{}", e.status());
+    let out = &d.generators()[1].outputs[0];
+    assert!(d.part(out.part).unwrap().shape().volume().unwrap() > 1.0);
+}
+
 #[test]
 fn a_dot_clicked_again_lets_its_face_go() {
     let (mut e, centre) = carcass_editor();

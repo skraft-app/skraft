@@ -291,6 +291,11 @@ impl PanelingTool {
             return;
         }
         self.source = Source::of(&self.picker, cx);
+        // Another part taken: the saved options read for it (the part taken by a click is known
+        // only at the next input, after the selection the click made).
+        if self.source.is_some() && cx.generator_edit.is_none() {
+            self.read_options(cx);
+        }
         self.faces = match &self.source {
             Some(s) => names.iter().filter_map(|n| s.face(n)).collect(),
             None => Vec::new(),
@@ -551,7 +556,8 @@ impl PanelingTool {
                     return vec![Command::LeaveGenerator(None)];
                 }
                 let Some(op) = self.operation(cx) else { return vec![super::refuse(t!("tool.paneling.say.no_face"))] };
-                *self = PanelingTool::default();
+                // Started again, its parameters kept (a default tool's thickness is none).
+                self.reset();
                 vec![Command::Apply(op), Command::Select(Vec::new())]
             }
             _ => Vec::new(),
