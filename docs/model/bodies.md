@@ -780,8 +780,8 @@ Decision record: [Automatic names are stored, numbered from #1](../decisions/003
   « Composition#1 » in one part. A generated body is named by its generator instead, after
   what it makes, not numbered (« Tranche », « Panneau »:
   [Generators](generators.md#the-parts-made)).
-- **Settled after each operation** (`Document::settle_names`, the parts it changed; every part
-  of a file read or imported): `Part::settle_names` names anew, from the first number free,
+- **Settled after each operation** (`Document::settle_names`, the parts it changed and the
+  generators' sources, edited as parts; every one of a file read or imported): `Part::settle_names` names anew, from the first number free,
   a definition with no name yet, one whose nature changed (an extrusion stretched askew is a
   free solid now: « Solide#1 »), one whose name an earlier definition holds (a copy made
   unique, bodies pasted from another part). A name given is never touched.
