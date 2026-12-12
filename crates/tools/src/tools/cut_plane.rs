@@ -10,12 +10,13 @@
 //!   in the axes chosen), ↓ going back to the plane picked.
 //! - **Plane**: parallel to the reference at the cursor's distance, or the distance typed.
 
-use glam::{DAffine3, DVec2, DVec3};
+use glam::{DVec2, DVec3};
 use skraft_i18n::t;
 use skraft_kernel::Bound;
-use skraft_model::{EntityPath, GeneratorKind, Id, Operation, Scope, Slice};
+use skraft_model::{EntityPath, GeneratorKind, Operation, Scope, Slice};
 
 use super::face::{Face, plane_at};
+use super::generator::{TakenPart, picked};
 use super::handle::{ACTIVE, AXES, Axes, CONTEXT, ENTITY, Target, dotted_box, draw_measure};
 use super::pick::Picker;
 use super::{Command, Cx, Key, OptionChoice, OptionValue, Preview, ToolInput, ToolOption, axis_ink};
@@ -77,29 +78,8 @@ pub(super) enum Stage {
     Plane,
 }
 
-/// A part to cut: its path from the model, its axes to world, its box in them.
-#[derive(Clone, Debug)]
-pub(super) struct Sliced {
-    pub path: EntityPath,
-    pub to_world: DAffine3,
-    pub lo: DVec3,
-    pub hi: DVec3,
-    /// The part is that box exactly: its box is not drawn (over its edges).
-    pub filled: bool,
-}
-
-impl Sliced {
-    /// Its extent along the unit world direction `n`, from the origin.
-    pub fn extent(&self, n: DVec3) -> (f64, f64) {
-        let mut out = (f64::INFINITY, f64::NEG_INFINITY);
-        for i in 0..8 {
-            let c = DVec3::new([self.lo.x, self.hi.x][i & 1], [self.lo.y, self.hi.y][(i >> 1) & 1], [self.lo.z, self.hi.z][(i >> 2) & 1]);
-            let z = self.to_world.transform_point3(c).dot(n);
-            out = (out.0.min(z), out.1.max(z));
-        }
-        out
-    }
-
+/// What a plane does to a part taken.
+impl TakenPart {
     /// Does the plane through `p` normal to `n` cross it?
     pub fn crossed(&self, p: DVec3, n: DVec3) -> bool {
         let (a, b) = self.extent(n);
@@ -109,7 +89,7 @@ impl Sliced {
 }
 
 /// The extent of `parts` along the unit world direction `dir`.
-pub(super) fn span(parts: &[Sliced], dir: DVec3) -> (f64, f64) {
+pub(super) fn span(parts: &[TakenPart], dir: DVec3) -> (f64, f64) {
     parts.iter().map(|s| s.extent(dir)).fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), (x, y)| (a.min(x), b.max(y)))
 }
 
@@ -194,26 +174,10 @@ pub(super) fn scope(cx: &Cx<'_>) -> Scope {
     if cx.choice(SCOPE) == Some(ALL) { Scope::All } else { Scope::This }
 }
 
-/// The parts the module `module` holds at any depth, from the path `at` leading to it.
-fn parts_under(cx: &Cx<'_>, module: Id, at: &[Id], depth: usize, out: &mut Vec<EntityPath>) {
-    let Ok(m) = cx.doc.module(module) else { return };
-    if depth > skraft_model::MAX_DEPTH {
-        return;
-    }
-    for o in m.occurrences().iter().filter(|o| !o.hidden) {
-        if cx.doc.part(o.component).is_ok() {
-            out.push(EntityPath::new(at.to_vec(), o.id));
-        } else {
-            let at: Vec<Id> = at.iter().copied().chain([o.id]).collect();
-            parts_under(cx, o.component, &at, depth + 1, out);
-        }
-    }
-}
-
 impl CutPlane {
     /// Still picking the parts (none taken, or not aimed at yet), out of a generator open.
     pub fn picking(&self, cx: &Cx<'_>) -> bool {
-        cx.generator_edit.is_none() && (!self.picker.taken(cx) || !self.picker.aims())
+        super::generator::picking(&self.picker, cx)
     }
 
     /// An input while picking: to the picker.
@@ -244,7 +208,7 @@ impl CutPlane {
     }
 
     /// The parts the tool cuts: those the selection holds, at any depth.
-    pub fn parts(&self, cx: &Cx<'_>) -> Vec<Sliced> {
+    pub fn parts(&self, cx: &Cx<'_>) -> Vec<TakenPart> {
         picked(&self.picker, cx)
     }
 
@@ -436,11 +400,7 @@ impl CutPlane {
 
     /// The operation of the `targets` a tool made, with the parts it erases: in the generator
     /// open, its one generator set; else the parts generated, the others taken kept.
-    pub fn generate(cx: &Cx<'_>, parts: &[Sliced], targets: Vec<(EntityPath, Slice)>, removed: Vec<EntityPath>) -> Option<Operation> {
-        if let Some(e) = cx.generator_edit {
-            let (_, slice) = targets.into_iter().next()?;
-            return Some(Operation::SetGenerator { generator: e.generator, kind: GeneratorKind::Slice(slice) });
-        }
+    pub fn generate(cx: &Cx<'_>, parts: &[TakenPart], targets: Vec<(EntityPath, Slice)>, removed: Vec<EntityPath>) -> Option<Operation> {
         // The parts taken that no plane crosses, not erased: they keep their shape, and so their
         // twins elsewhere (docs/model/twins.md).
         let kept: Vec<EntityPath> = parts
@@ -449,7 +409,7 @@ impl CutPlane {
             .map(|p| p.path.clone())
             .collect();
         let targets = targets.into_iter().map(|(p, s)| (p, GeneratorKind::Slice(s))).collect();
-        Some(Operation::Generate { targets, kept, removed, scope: scope(cx) })
+        super::generator::operation(cx, targets, kept, removed)
     }
 
     /// At rest in the generator open: what it cuts read again on the next input.
@@ -695,22 +655,14 @@ impl CutPlane {
     /// The preview's start: the picker's while picking (then `None`); else the parts it cuts,
     /// their selection marks left to the tool's boxes, and in the generator open its source
     /// shown, the parts it made hidden.
-    pub fn preview_start(&self, cx: &Cx<'_>, p: &mut Preview) -> Option<Vec<Sliced>> {
-        if self.picking(cx) {
-            self.picker.preview(p);
-            return None;
-        }
+    pub fn preview_start(&self, cx: &Cx<'_>, p: &mut Preview) -> Option<Vec<TakenPart>> {
         // The parts taken: their boxes drawn by the tool, not their selection's marks (which
         // would draw over the reference's outline, as the stretch's).
-        p.hide_selection = true;
-        if let Some(e) = cx.generator_edit {
-            super::show_generator_source(cx, e, p);
-        }
-        Some(self.parts(cx))
+        super::generator::preview_start(&self.picker, cx, p).then(|| self.parts(cx))
     }
 
     /// The parts' boxes (out of the generator open) and the reference's outline `shown`.
-    pub fn draw_reference(&self, cx: &Cx<'_>, draw: &mut Drawer<'_>, parts: &[Sliced], shown: Option<&Reference>) {
+    pub fn draw_reference(&self, cx: &Cx<'_>, draw: &mut Drawer<'_>, parts: &[TakenPart], shown: Option<&Reference>) {
         if cx.generator_edit.is_none() {
             for s in parts {
                 if !s.filled {
@@ -778,7 +730,7 @@ impl CutPlane {
     pub fn draw_planes(
         cx: &Cx<'_>,
         draw: &mut Drawer<'_>,
-        parts: &[Sliced],
+        parts: &[TakenPart],
         r: &Reference,
         planes: &[f64],
         measure: Measure,
@@ -849,59 +801,6 @@ impl CutPlane {
     }
 }
 
-/// The parts `picker` holds, at any depth — in a generator open, its source standing in the
-/// part made it was opened on: what the tools reshaping parts take (« Trancher », « Rogner »,
-/// « Panneauter »).
-pub(super) fn picked(picker: &Picker, cx: &Cx<'_>) -> Vec<Sliced> {
-    let mut paths = Vec::new();
-    // The generator open: the part made it was opened on, its source standing there.
-    if let Some(e) = cx.generator_edit {
-        paths.push(e.source.clone());
-    } else if cx.open_part.is_some() || !picker.taken(cx) {
-        return Vec::new();
-    }
-    for p in picker.deep(cx).into_iter().filter(|_| cx.generator_edit.is_none()) {
-        if cx.doc.resolve(&p).is_ok_and(|o| cx.doc.part(o.component).is_ok()) {
-            paths.push(p);
-        } else if let Ok(o) = cx.doc.resolve(&p) {
-            let at: Vec<Id> = p.occurrences.iter().copied().chain([p.entity]).collect();
-            parts_under(cx, o.component, &at, 0, &mut paths);
-        }
-    }
-    if let Ok(m) = cx.doc.module(cx.context_def)
-        && cx.generator_edit.is_none()
-    {
-        for id in picker.selection(cx) {
-            let Some(o) = m.occurrence(id) else { continue };
-            if cx.doc.part(o.component).is_ok() {
-                paths.push(EntityPath::new(cx.context.to_vec(), id));
-            } else {
-                let at: Vec<Id> = cx.context.iter().copied().chain([id]).collect();
-                parts_under(cx, o.component, &at, 0, &mut paths);
-            }
-        }
-    }
-    paths
-        .into_iter()
-        .filter_map(|path| {
-            let o = cx.doc.resolve(&path).ok()?;
-            // Its shape, or what stands in its stead (a generator open's source).
-            let shape = cx.placed_shape(&path.occurrences, o)?;
-            if shape.is_empty() {
-                return None;
-            }
-            let (lo, hi) = cx.scene.bounds_of(shape).or_else(|| shape.vertex_bounds())?;
-            // A generator open's source: where it stands, in its own axes.
-            let to_world = match cx.generator_edit.filter(|e| e.source == path) {
-                Some(e) => e.source_world,
-                None => cx.doc.transform_of(&path.occurrences).ok()? * o.transform,
-            };
-            let filled = super::handle::fills(shape, DAffine3::IDENTITY);
-            Some(Sliced { path, to_world, lo, hi, filled })
-        })
-        .collect()
-}
-
 /// The generator open, and its slice as the document has it now
 /// (docs/decisions/0078-generators-parts-made-from-a-source.md).
 pub(super) fn opened(cx: &Cx<'_>) -> Option<(super::GeneratorEdit, Slice)> {
@@ -920,7 +819,7 @@ pub(super) fn rest_reference(cx: &Cx<'_>) -> Option<Reference> {
 
 /// The planes of the generator open, by their distances from its reference: a share of the
 /// extent read on the source's box.
-pub(super) fn rest_planes(cx: &Cx<'_>, parts: &[Sliced]) -> Vec<f64> {
+pub(super) fn rest_planes(cx: &Cx<'_>, parts: &[TakenPart]) -> Vec<f64> {
     let (Some((_, s)), Some(r), Some(part)) = (opened(cx), rest_reference(cx), parts.first()) else { return Vec::new() };
     let base = r.point.dot(r.normal);
     let (a, b) = part.extent(r.normal);

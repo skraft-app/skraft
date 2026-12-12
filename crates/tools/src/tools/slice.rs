@@ -20,7 +20,8 @@ use skraft_i18n::t;
 use skraft_kernel::Bound;
 use skraft_model::{GeneratorKind, Operation, Slice, frame_across};
 
-use super::cut_plane::{CutPlane, Measure, Reference, Rest, Sliced, Stage, THINNEST, opened, rest_planes, rest_reference};
+use super::cut_plane::{CutPlane, Measure, Reference, Rest, Stage, THINNEST, opened, rest_planes, rest_reference};
+use super::generator::TakenPart;
 use super::handle::count_step;
 use super::{Command, Cursor, Cx, Key, OptionValue, Preview, Steps, Tool, ToolInput, ToolKind, ToolOption, alt_key};
 
@@ -130,7 +131,8 @@ impl SliceTool {
         let Some(r) = &self.plane.reference else { return Ok(None) };
         let planes = self.planes(cx)?;
         let parts = self.plane.parts(cx);
-        let crossed: Vec<&Sliced> = parts.iter().filter(|p| planes.iter().any(|d| p.crossed(r.point + r.normal * *d, r.normal))).collect();
+        let crossed: Vec<&TakenPart> =
+            parts.iter().filter(|p| planes.iter().any(|d| p.crossed(r.point + r.normal * *d, r.normal))).collect();
         if crossed.is_empty() {
             return Ok(None);
         }

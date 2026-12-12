@@ -20,7 +20,8 @@ use skraft_kernel::names::{EdgeName, FaceTag};
 use skraft_kernel::paneling::{Joint, Panel, PanelMesh, PanelTask, SourceError, panels};
 use skraft_model::{EntityPath, GeneratorKind, Operation, Paneling, Scope, source_face_tags};
 
-use super::cut_plane::{SCOPE, picked, scope};
+use super::cut_plane::{SCOPE, scope};
+use super::generator::picked;
 use super::pick::Picker;
 use super::{
     Command, Cursor, Cx, Key, OptionChoice, OptionValue, Preview, Steps, Tool, ToolInput, ToolKind, ToolOption, alt_key, copy_key,
@@ -491,15 +492,7 @@ impl PanelingTool {
     fn operation(&self, cx: &Cx<'_>) -> Option<Operation> {
         let s = self.source.as_ref()?;
         let p = self.paneling().filter(|p| !p.faces.is_empty())?;
-        if let Some(e) = cx.generator_edit {
-            return Some(Operation::SetGenerator { generator: e.generator, kind: GeneratorKind::Paneling(p) });
-        }
-        Some(Operation::Generate {
-            targets: vec![(s.path.clone(), GeneratorKind::Paneling(p))],
-            kept: Vec::new(),
-            removed: Vec::new(),
-            scope: scope(cx),
-        })
+        super::generator::operation(cx, vec![(s.path.clone(), GeneratorKind::Paneling(p))], Vec::new(), Vec::new())
     }
 
     fn input_faces(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
@@ -807,7 +800,7 @@ impl Tool for PanelingTool {
 impl PanelingTool {
     /// Still picking the part, out of a generator open.
     fn picking_now(&self, cx: &Cx<'_>) -> bool {
-        cx.generator_edit.is_none() && (!self.picker.taken(cx) || !self.picker.aims())
+        super::generator::picking(&self.picker, cx)
     }
 }
 
@@ -837,16 +830,12 @@ impl PanelingTool {
 
     fn preview_now(&self, cx: &Cx<'_>) -> Preview {
         let mut p = Preview::default();
-        if self.picking_now(cx) {
-            self.picker.preview(&mut p);
+        // The part taken drawn its own way; in the generator open, its source shown, the parts
+        // it made hidden.
+        if !super::generator::preview_start(&self.picker, cx, &mut p) {
             return p;
         }
         let Some(s) = &self.source else { return p };
-        p.hide_selection = true;
-        // In the generator open: its source shown, the parts it made hidden.
-        if let Some(e) = cx.generator_edit {
-            super::show_generator_source(cx, e, &mut p);
-        }
         // The source in wireframe: its faces hidden (OCL's `_hide_drawings`), its edges drawn.
         p.hides.push(s.path.clone());
         p.hide_stand_in = cx.generator_edit.is_some();

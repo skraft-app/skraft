@@ -13,6 +13,7 @@ mod distribute;
 mod erase;
 mod face;
 mod flip;
+mod generator;
 pub(crate) mod handle;
 pub mod imprint;
 mod measure;
@@ -41,6 +42,7 @@ pub use copy_line::CopyLineTool;
 pub use distribute::DistributeTool;
 pub use erase::EraseTool;
 pub use flip::FlipTool;
+pub use generator::{GeneratorEdit, generator_edit_label, generator_tool};
 pub use measure::MeasureTool;
 pub use mover::MoveTool;
 pub use paint::PaintTool;
@@ -900,62 +902,13 @@ pub struct Cx<'a> {
     ///
     /// [`Editor::set_pilot_points`]: crate::Editor::set_pilot_points
     pub pilot_points: &'a [(DVec2, DVec3)],
-    /// The generator « Trancher » edits (« Modifier le tranchage »), if it was started so.
+    /// The generator open its kind's tool edits (« Modifier le tranchage »), if it was started so.
     pub generator_edit: Option<&'a GeneratorEdit>,
     /// The panels the kernel made for « Panneauter »'s preview ([`PanelsPreview`]).
     pub panels: &'a [KnownPanel],
     /// The panels of that preview the kernel failed to make: their dots red, the paneling
     /// refused while they are.
     pub panels_failed: &'a [skraft_kernel::paneling::PanelTask],
-}
-
-/// A generator open, edited by its kind's tool (docs/decisions/0078-generators-parts-made-from-a-source.md):
-/// its id, its source's occurrence path and axes to world, what it makes pending — applied once
-/// it is left validated.
-#[derive(Clone, Debug, PartialEq)]
-pub struct GeneratorEdit {
-    pub generator: Id,
-    pub source: EntityPath,
-    pub source_world: DAffine3,
-    pub kind: skraft_model::GeneratorKind,
-}
-
-/// The tool a generator of kind `kind` is made and edited with (docs/decisions/0078): a slice
-/// keeping one slab is a trim.
-pub fn generator_tool(kind: &skraft_model::GeneratorKind) -> ToolKind {
-    match kind {
-        skraft_model::GeneratorKind::Slice(s) if !s.dropped.is_empty() => ToolKind::Trim,
-        skraft_model::GeneratorKind::Slice(_) => ToolKind::Slice,
-        skraft_model::GeneratorKind::Paneling(_) => ToolKind::Paneling,
-    }
-}
-
-/// The generator open `e` as its tool previews it (docs/model/generators.md#in-the-editor): its
-/// source shown, the parts it made beside it hidden — those in the module it was opened in, a
-/// part made, or a module standing for one consumed since (generators chained), hidden with
-/// all it holds.
-pub(crate) fn show_generator_source(cx: &Cx<'_>, e: &GeneratorEdit, p: &mut Preview) {
-    p.shows = vec![e.source.clone()];
-    let Ok(m) = cx.doc.context_of(&e.source.occurrences).and_then(|c| cx.doc.module(c)) else { return };
-    for o in m.occurrences() {
-        if !cx.doc.standing_for(o.component).is_some_and(|(g, _)| g.id == e.generator) {
-            continue;
-        }
-        let path = EntityPath::new(e.source.occurrences.clone(), o.id);
-        match cx.doc.part(o.component) {
-            Ok(_) => p.hides.push(path),
-            Err(_) => p.hides_deep.push(path),
-        }
-    }
-}
-
-/// The entry of a part's menu that opens its generator (« Modifier le tranchage »).
-pub fn generator_edit_label(kind: &skraft_model::GeneratorKind) -> String {
-    match generator_tool(kind) {
-        ToolKind::Trim => t!("node_menu.edit_trim"),
-        ToolKind::Paneling => t!("node_menu.edit_paneling"),
-        _ => t!("node_menu.edit_slice"),
-    }
 }
 
 /// How near on screen, in pixels, a point inferred at a pilot's pixel must be to the world

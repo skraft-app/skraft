@@ -1,0 +1,190 @@
+//! What the tools making generators share (« Trancher », « Rogner », « Panneauter »,
+//! docs/model/generators.md#in-the-editor): the parts they take, whole; the operation making a
+//! generator, or changing the one open; the generator open — the state of the editor it is, its
+//! source shown in the stead of the parts it made. Each tool keeps its own gesture.
+
+use glam::{DAffine3, DVec3};
+use skraft_i18n::t;
+use skraft_model::{EntityPath, GeneratorKind, Id, Operation};
+
+use super::pick::Picker;
+use super::{Cx, Preview, ToolKind};
+
+/// A generator open, edited by its kind's tool (docs/decisions/0078-generators-parts-made-from-a-source.md):
+/// its id, its source's occurrence path and axes to world, what it makes pending — applied once
+/// it is left validated.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GeneratorEdit {
+    pub generator: Id,
+    pub source: EntityPath,
+    pub source_world: DAffine3,
+    pub kind: GeneratorKind,
+}
+
+/// The tool a generator of kind `kind` is made and edited with (docs/decisions/0078): a slice
+/// keeping one slab is a trim.
+pub fn generator_tool(kind: &GeneratorKind) -> ToolKind {
+    match kind {
+        GeneratorKind::Slice(s) if !s.dropped.is_empty() => ToolKind::Trim,
+        GeneratorKind::Slice(_) => ToolKind::Slice,
+        GeneratorKind::Paneling(_) => ToolKind::Paneling,
+    }
+}
+
+/// The generator open `e` as its tool previews it (docs/model/generators.md#in-the-editor): its
+/// source shown, the parts it made beside it hidden — those in the module it was opened in, a
+/// part made, or a module standing for one consumed since (generators chained), hidden with
+/// all it holds.
+fn show_generator_source(cx: &Cx<'_>, e: &GeneratorEdit, p: &mut Preview) {
+    p.shows = vec![e.source.clone()];
+    let Ok(m) = cx.doc.context_of(&e.source.occurrences).and_then(|c| cx.doc.module(c)) else { return };
+    for o in m.occurrences() {
+        if !cx.doc.standing_for(o.component).is_some_and(|(g, _)| g.id == e.generator) {
+            continue;
+        }
+        let path = EntityPath::new(e.source.occurrences.clone(), o.id);
+        match cx.doc.part(o.component) {
+            Ok(_) => p.hides.push(path),
+            Err(_) => p.hides_deep.push(path),
+        }
+    }
+}
+
+/// The entry of a part's menu that opens its generator (« Modifier le tranchage »).
+pub fn generator_edit_label(kind: &GeneratorKind) -> String {
+    match generator_tool(kind) {
+        ToolKind::Trim => t!("node_menu.edit_trim"),
+        ToolKind::Paneling => t!("node_menu.edit_paneling"),
+        _ => t!("node_menu.edit_slice"),
+    }
+}
+
+/// A part a generator tool takes, whole: its path from the model, its axes to world, its box
+/// in them.
+#[derive(Clone, Debug)]
+pub(super) struct TakenPart {
+    pub path: EntityPath,
+    pub to_world: DAffine3,
+    pub lo: DVec3,
+    pub hi: DVec3,
+    /// The part is that box exactly: its box is not drawn (over its edges).
+    pub filled: bool,
+}
+
+impl TakenPart {
+    /// Its extent along the unit world direction `n`, from the origin.
+    pub fn extent(&self, n: DVec3) -> (f64, f64) {
+        let mut out = (f64::INFINITY, f64::NEG_INFINITY);
+        for i in 0..8 {
+            let c = DVec3::new([self.lo.x, self.hi.x][i & 1], [self.lo.y, self.hi.y][(i >> 1) & 1], [self.lo.z, self.hi.z][(i >> 2) & 1]);
+            let z = self.to_world.transform_point3(c).dot(n);
+            out = (out.0.min(z), out.1.max(z));
+        }
+        out
+    }
+}
+
+/// Still picking the parts (none taken, or not aimed at yet), out of a generator open.
+pub(super) fn picking(picker: &Picker, cx: &Cx<'_>) -> bool {
+    cx.generator_edit.is_none() && (!picker.taken(cx) || !picker.aims())
+}
+
+/// The preview's start: the picker's while picking (then `false`); else the parts taken left to
+/// the tool's own drawing, not their selection's marks, and in a generator open its source
+/// shown, the parts it made hidden.
+pub(super) fn preview_start(picker: &Picker, cx: &Cx<'_>, p: &mut Preview) -> bool {
+    if picking(picker, cx) {
+        picker.preview(p);
+        return false;
+    }
+    p.hide_selection = true;
+    if let Some(e) = cx.generator_edit {
+        show_generator_source(cx, e, p);
+    }
+    true
+}
+
+/// The operation of the generators `targets` (each part's path and kind), the parts taken but
+/// not changed `kept` and those erased `removed`: in a generator open, its one generator set,
+/// pending; else the generators made, in the scope chosen.
+pub(super) fn operation(
+    cx: &Cx<'_>,
+    targets: Vec<(EntityPath, GeneratorKind)>,
+    kept: Vec<EntityPath>,
+    removed: Vec<EntityPath>,
+) -> Option<Operation> {
+    if let Some(e) = cx.generator_edit {
+        let (_, kind) = targets.into_iter().next()?;
+        return Some(Operation::SetGenerator { generator: e.generator, kind });
+    }
+    Some(Operation::Generate { targets, kept, removed, scope: super::cut_plane::scope(cx) })
+}
+
+/// The parts the module `module` holds at any depth, from the path `at` leading to it.
+fn parts_under(cx: &Cx<'_>, module: Id, at: &[Id], depth: usize, out: &mut Vec<EntityPath>) {
+    let Ok(m) = cx.doc.module(module) else { return };
+    if depth > skraft_model::MAX_DEPTH {
+        return;
+    }
+    for o in m.occurrences().iter().filter(|o| !o.hidden) {
+        if cx.doc.part(o.component).is_ok() {
+            out.push(EntityPath::new(at.to_vec(), o.id));
+        } else {
+            let at: Vec<Id> = at.iter().copied().chain([o.id]).collect();
+            parts_under(cx, o.component, &at, depth + 1, out);
+        }
+    }
+}
+
+/// The parts `picker` holds, at any depth — in a generator open, its source standing in the
+/// part made it was opened on: what the tools reshaping parts take (« Trancher », « Rogner »,
+/// « Panneauter »).
+pub(super) fn picked(picker: &Picker, cx: &Cx<'_>) -> Vec<TakenPart> {
+    let mut paths = Vec::new();
+    // The generator open: the part made it was opened on, its source standing there.
+    if let Some(e) = cx.generator_edit {
+        paths.push(e.source.clone());
+    } else if cx.open_part.is_some() || !picker.taken(cx) {
+        return Vec::new();
+    }
+    for p in picker.deep(cx).into_iter().filter(|_| cx.generator_edit.is_none()) {
+        if cx.doc.resolve(&p).is_ok_and(|o| cx.doc.part(o.component).is_ok()) {
+            paths.push(p);
+        } else if let Ok(o) = cx.doc.resolve(&p) {
+            let at: Vec<Id> = p.occurrences.iter().copied().chain([p.entity]).collect();
+            parts_under(cx, o.component, &at, 0, &mut paths);
+        }
+    }
+    if let Ok(m) = cx.doc.module(cx.context_def)
+        && cx.generator_edit.is_none()
+    {
+        for id in picker.selection(cx) {
+            let Some(o) = m.occurrence(id) else { continue };
+            if cx.doc.part(o.component).is_ok() {
+                paths.push(EntityPath::new(cx.context.to_vec(), id));
+            } else {
+                let at: Vec<Id> = cx.context.iter().copied().chain([id]).collect();
+                parts_under(cx, o.component, &at, 0, &mut paths);
+            }
+        }
+    }
+    paths
+        .into_iter()
+        .filter_map(|path| {
+            let o = cx.doc.resolve(&path).ok()?;
+            // Its shape, or what stands in its stead (a generator open's source).
+            let shape = cx.placed_shape(&path.occurrences, o)?;
+            if shape.is_empty() {
+                return None;
+            }
+            let (lo, hi) = cx.scene.bounds_of(shape).or_else(|| shape.vertex_bounds())?;
+            // A generator open's source: where it stands, in its own axes.
+            let to_world = match cx.generator_edit.filter(|e| e.source == path) {
+                Some(e) => e.source_world,
+                None => cx.doc.transform_of(&path.occurrences).ok()? * o.transform,
+            };
+            let filled = super::handle::fills(shape, DAffine3::IDENTITY);
+            Some(TakenPart { path, to_world, lo, hi, filled })
+        })
+        .collect()
+}

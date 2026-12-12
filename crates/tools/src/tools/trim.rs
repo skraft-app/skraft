@@ -14,7 +14,8 @@ use skraft_i18n::t;
 use skraft_kernel::Bound;
 use skraft_model::{EntityPath, Operation, Slice, frame_across};
 
-use super::cut_plane::{CutPlane, Measure, Reference, Rest, Sliced, Stage, THINNEST, opened, rest_planes, rest_reference};
+use super::cut_plane::{CutPlane, Measure, Reference, Rest, Stage, THINNEST, opened, rest_planes, rest_reference};
+use super::generator::TakenPart;
 use super::{Command, Cursor, Cx, OptionValue, Preview, Steps, Tool, ToolInput, ToolKind, ToolOption, alt_key};
 use crate::vcb::{Vcb, VcbKind, VcbValue};
 
@@ -58,7 +59,7 @@ impl TrimTool {
     }
 
     /// The parts the plane crosses.
-    fn crossed<'p>(&self, parts: &'p [Sliced]) -> Vec<&'p Sliced> {
+    fn crossed<'p>(&self, parts: &'p [TakenPart]) -> Vec<&'p TakenPart> {
         let (Some(r), Some(at)) = (&self.plane.reference, self.plane.plane_point()) else { return Vec::new() };
         parts.iter().filter(|p| p.crossed(at, r.normal)).collect()
     }
@@ -87,7 +88,7 @@ impl TrimTool {
 
     /// The side chosen: the parts taken wholly on the side left, at any depth — erased (OCL's
     /// `_get_removed_part_defs`), hidden by the preview.
-    fn removed<'p>(&self, parts: &'p [Sliced]) -> Vec<&'p Sliced> {
+    fn removed<'p>(&self, parts: &'p [TakenPart]) -> Vec<&'p TakenPart> {
         let (true, Some(side), Some(r), Some(at)) = (self.side_step(), self.side, &self.plane.reference, self.plane.plane_point()) else {
             return Vec::new();
         };
