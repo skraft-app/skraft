@@ -4949,6 +4949,45 @@ fn profile_corner_keeps_its_sides_directions_while_shift_is_held() {
 }
 
 #[test]
+fn profile_corner_dropped_on_a_neighbour_merges_into_it() {
+    let (mut e, id) = board_profile_editor();
+    let at = |e: &Editor, x: f64, y: f64| blank_profile(e, id).profile.iter().position(|c| c.p.distance(glam::DVec2::new(x, y)) < 1e-3);
+    let before = blank_profile(&e, id);
+    let (n, i, j) = (before.profile.len(), at(&e, 600.0, 300.0).unwrap(), at(&e, 600.0, 0.0).unwrap());
+    // The side between the two goes: its name is the one of the corner it leaves.
+    let gone = if (i + 1) % n == j { before.profile[i].id } else { before.profile[j].id };
+    // The far corner taken, the cursor a few pixels off its neighbour: on it, said at the cursor.
+    click(&mut e, DVec3::new(600.0, 300.0, 0.0));
+    let near = px(&e, DVec3::new(600.0, 0.0, 0.0)) + glam::DVec2::new(4.0, -3.0);
+    e.input(ToolInput::Hover { px: near });
+    assert!(e.preview().tip.is_some_and(|t| t.contains("Fusionner")), "{:?}", e.preview().tip);
+    e.input(ToolInput::Click { px: near, mods: Modifiers::default() });
+    // Dropped: merged, a triangle, the neighbour in place, the other names kept.
+    let b = blank_profile(&e, id);
+    assert_eq!(b.profile.len(), 3, "{b:?}");
+    assert!(at(&e, 600.0, 300.0).is_none() && at(&e, 600.0, 0.0).is_some(), "{b:?}");
+    let mut ids: Vec<u32> = b.profile.iter().map(|c| c.id).collect();
+    let mut kept: Vec<u32> = before.profile.iter().map(|c| c.id).filter(|&k| k != gone).collect();
+    ids.sort();
+    kept.sort();
+    assert_eq!(ids, kept);
+    let (_, part, _) = e.document().resolve_part(&EntityPath::root(id)).unwrap();
+    assert_eq!(part.shape().topology_counts(), (5, 9, 6));
+
+    // A triangle's corner on a neighbour: no outline left, refused, said.
+    click(&mut e, DVec3::new(0.0, 300.0, 0.0));
+    let near = px(&e, DVec3::new(0.0, 0.0, 0.0)) + glam::DVec2::new(3.0, 3.0);
+    e.input(ToolInput::Hover { px: near });
+    e.input(ToolInput::Click { px: near, mods: Modifiers::default() });
+    assert!(e.last_notice().contains("trois coins"), "{}", e.last_notice());
+    assert_eq!(blank_profile(&e, id), b);
+    key(&mut e, Key::Escape);
+    // One undo: the four corners again.
+    e.undo();
+    assert_eq!(blank_profile(&e, id), before);
+}
+
+#[test]
 fn profile_grips_say_how_they_move() {
     use crate::tools::PointShape;
     let (mut e, _) = board_profile_editor();

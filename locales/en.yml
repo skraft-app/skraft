@@ -1798,7 +1798,10 @@ tool:
       folded: "A corner would have no angle, its arc tangent to the side next to it: not applied"
       no_fillet: "This corner cannot be rounded: its sides already run on there without an angle"
       radius_too_small: "Radius too small for this side: at least %{min}"
+      too_few: "At least three corners are needed, or a bent side: not applied"
     kept: "Sides kept"
+    # A corner dropped on a neighbour merges into it (docs/tools/prism.md).
+    merged: "Merge the corners"
   stretch:
     name: "Stretch"
     hint:
