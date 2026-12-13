@@ -1325,7 +1325,6 @@ fn block_title(
             let r = crate::kit::widgets::TextButton::new(format!("{}…", t!("parts_list.diagram.open")))
                 .icon(crate::kit::icons::CUTTING_DIAGRAM)
                 .small()
-                .plain()
                 .show(ui)
                 .tip(t!("parts_list.diagram.open_tip"));
             crate::kit::handles::publish(|| format!("parts_list_diagram:{k}"), r.rect);

@@ -202,6 +202,7 @@ pub fn tools(ui: &mut egui::Ui, group: &Group, actions: &mut Vec<Action>) -> boo
     // Computed again: its box, on the settings it was computed with (decision 0067).
     if let GroupKind::Material { material, dim, .. } = &group.kind {
         let r = crate::kit::widgets::TextButton::new(format!("{}…", t!("parts_list.diagram.open")))
+            .icon(crate::kit::icons::CUTTING_DIAGRAM)
             .small()
             .show(ui)
             .tip(t!("parts_list.diagram.again_tip"));

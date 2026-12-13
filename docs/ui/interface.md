@@ -294,9 +294,6 @@ In `apps/skraft/src/kit/widgets.rs`:
   height and side margins its own, the same in a card and in a modal box. Its label painted by
   the kit, 1 pt above egui's place (`TEXT_RISE`: egui's sets the letters low, under the
   button's middle and its icon's), in its state's ink (on a band, the band's buttons').
-  **`.plain()`**: no frame at rest, a veil when hovered or pressed (an `IconButton`'s
-  `Look::Plain` with its label), egui's hover stroke and expansion taken out so that nothing
-  moves: a group's action in a band that holds others (the parts list's « Calepinage… »).
 - **`warning_flag`**: a warning and the action that clears it, one rounded zone
   (OpenCutList's « Épaisseur non standard | + »): the warning's icon and text in the warning's
   colour on a faint ground of it, a mini button high, then, after a thin line, the action's
