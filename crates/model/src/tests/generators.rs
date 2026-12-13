@@ -996,6 +996,34 @@ fn a_slicing_changed_groups_the_slabs_there_already() {
     assert_eq!(parts(&l), 1, "{l:?}");
 }
 
+/// Issue #51: in four equal slabs, then the first made shorter and the others spread over the
+/// rest — the slabs that leave the shared part, equal to each other, share one again.
+#[test]
+fn slabs_leaving_a_shared_part_share_one_again() {
+    for (cuts, first) in [
+        (vec![Bound::At(100.0), Bound::At(400.0), Bound::At(700.0)], true),
+        (vec![Bound::At(300.0), Bound::At(600.0), Bound::At(900.0)], false),
+    ] {
+        let mut h = History::new(Document::new());
+        let o = board(&mut h);
+        slice(&mut h, o, reused(quarters()), Scope::This).unwrap();
+        let (module, g) = sliced(&h, o);
+        assert_eq!(parts(&laid(&h, module)), 1);
+        h.apply(Operation::SetGenerator { generator: g.id, kind: GeneratorKind::Slice(reused(cuts)) }).unwrap();
+        let l = laid(&h, module);
+        assert_eq!(parts(&l), 2, "{l:?}");
+        let (odd, rest) = if first { (0, [1, 2, 3]) } else { (3, [0, 1, 2]) };
+        assert!(rest.iter().all(|&i| l[i].1 == l[rest[0]].1) && l[odd].1 != l[rest[0]].1, "{l:?}");
+        assert!(rest.iter().all(|&i| (l[i].2 - 300.0).abs() < 1e-6) && (l[odd].2 - 100.0).abs() < 1e-6, "{l:?}");
+        // Back to four equal slabs: one part again.
+        h.apply(Operation::SetGenerator { generator: g.id, kind: GeneratorKind::Slice(reused(quarters())) }).unwrap();
+        assert_eq!(parts(&laid(&h, module)), 1);
+        assert!(Document::from_file(&h.document().to_file().unwrap()).is_ok());
+        h.undo();
+        assert_eq!(laid(&h, module), l);
+    }
+}
+
 #[test]
 fn a_slab_touched_keeps_its_part() {
     let mut h = History::new(Document::new());

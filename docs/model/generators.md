@@ -127,8 +127,10 @@ each output's solid computed (`GeneratorKind::solid`) and given to its generated
   (`Document::update_slice`); with `reuse`, as Paneling's: when the slicing is made or changed, a
   slab whose part is untouched and its own alone shares the part of an earlier one equal to it
   (`Task::Congruent`, `Solid::congruent_to`, `crates/kernel/src/congruent.rs`: a proper motion
-  only), untouched and alike (`untouched`, `alike`), its part gone; a slab sharing a part,
-  no longer equal, gets one of its own (`split_part`).
+  only), untouched and alike (`untouched`, `alike`), its part gone — a part shared by several
+  slabs goes so with all of them; a slab sharing a part, no longer equal to its first, gets one
+  of its own (`split_part`), or, equal to an earlier slab of another part, goes into that one:
+  the slabs leaving a part together share one again.
 - **Equal parts** (« Réutiliser les pièces », `crates/kernel/src/congruent.rs`): a part laid on
   another, its points one to one (`superposes`), the motion kept OpenCutList's (`Best`: a kind's
   own preference, then the nearest a translation). What is compared is each kind's: a slab, an
