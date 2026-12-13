@@ -41,7 +41,7 @@ Here, a shelf 400 by 150, 18 thick, seen from above.
 Each grip has a single gesture. It is taken by a click and dropped by another, or dragged;
 Escape cancels the gesture under way. Each gesture is then undone in one go.
 
-<!-- src: c4b988f3d2ae -->
+<!-- src: 873cc604e5a2 -->
 - **A corner** (square) moves alone: its two sides pivot to follow it. With Shift held, its two
   sides keep their direction and move with it: a rectangle stays a rectangle. The pointer says
   so: “Sides kept”.
@@ -56,7 +56,8 @@ Escape cancels the gesture under way. Each gesture is then undone in one go.
   short press, goes from one to the other. A double click on the diamond takes the last bulge
   given again, in the measure shown (the bulge, or the radius) and on the same side.
 - **The round** inside a corner sets its fillet. Brought back onto the corner, it makes it
-  sharp.
+  sharp. Pulled towards a neighbouring fillet, it snaps to the radius where the two meet,
+  tangent: a green dot marks where they touch, and “Tangent to the next fillet” shows.
 - **A double-click on a straight side** adds a corner there.
 - **Delete** on a corner removes it; on a round, makes the corner sharp; on a diamond,
   straightens the side.
@@ -65,6 +66,26 @@ Escape cancels the gesture under way. Each gesture is then undone in one go.
 The roundings stay tangent whatever is pulled: a fillet is a radius carried by its corner, not
 an arc laid once and for all. An S curve, an ogee, is a zigzag of rounded corners: pulling one
 of its corners keeps it smooth.
+
+<!-- src: 5754bea605cc -->
+## Seeing the profile alone
+
+<!-- src: 4fafcdb45e2e -->
+The profile shows on the underside of the part, the part's other solids faded around it. To see
+it alone, flat:
+
+<!-- src: 20e2be533c38 -->
+- “Hide Rest of Part” (Shift+W), in the view bar's ▾, leaves only the outline and its grips:
+  neither the solid nor the part's other solids;
+- “Top”, in the “Standard Views”, faces the profile, however the part lies; with “Parallel
+  Projection”, you see it as a drawing.
+
+<!-- src: 08be6b87de22 -->
+![The profile alone, seen from the top](../images/en/profile-03-alone.png)
+
+<!-- src: 1b0aa42037b3 -->
+With “Hide Rest of Model” too, “Zoom Extents” frames the solid alone. The setting stays on for
+the next profiles; Shift+W again gives the rest back. See [The view](view.md#hiding-the-rest).
 
 <!-- src: 8638e33fd08a -->
 ## Typing dimensions
@@ -107,10 +128,12 @@ On Mac, the copy key is Option; elsewhere, Ctrl.
 <!-- src: af1b7967e28a -->
 ## Good to know
 
-<!-- src: e1d74b3147dc -->
-- A fillet too large for its sides is reduced, and its round then shows in another colour; the
-  radius asked is kept and comes back when there is room again.
-- Two fillets sharing a side too short are reduced together, until they meet without a break.
+<!-- src: 121db1b31c48 -->
+- A fillet too large for its sides is reduced, and its round becomes a half moon. On hover, its
+  dimension gives both radii, “300 · asked 400”, and the arc asked shows dashed. The radius asked
+  is kept and comes back when there is room again.
+- Two fillets sharing a side too short are reduced together, until they meet without a break. For
+  one to touch the other without reducing it, pull its round until it snaps.
 - A turned part's profile is edited the same way. A corner or a side stops on the axis without
   crossing it, and a corner lying on the axis slides along it.
 - The thickness is not set here: it is stretched with [Stretch](stretch.md).

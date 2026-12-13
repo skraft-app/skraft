@@ -44,9 +44,10 @@ The “Prism” draws straight sides only: you place the corners. The curves com
 drawing, from two grips that show on the part already placed, from the third point on, when the
 pointer comes near them:
 
-<!-- src: c3f0760dd3f1 -->
+<!-- src: 8ad89b933c6c -->
 - **the round**, inside a corner, sets its fillet: pulling it rounds the corner, bringing it back
-  onto the corner makes it sharp;
+  onto the corner makes it sharp; pulled towards a neighbouring fillet, it snaps where the two
+  meet, a green dot where they touch;
 - **the diamond**, in the middle of a side, sets its bulge: pulling it bends the side, bringing it
   back onto the side straightens it.
 
@@ -102,11 +103,12 @@ They show in the tool's card, under the ribbon.
 <!-- src: 52cbe36b19e8 -->
 ![The options of the “Prism”, numbered as below](../images/en/prism-04-options.png)
 
-<!-- src: 0eda6003f9b1 -->
+<!-- src: 79dbb617994d -->
 1. **“Offset”**: moves the outline made, not the thickness: positive outwards, negative inwards.
    The outline drawn stays dashed, the outline made shows in a solid line.
 2. **“Fillet”**: rounds every corner by a radius, after the offset. A corner rounded by its round
-   keeps its own radius. A fillet too large for its sides is reduced.
+   keeps its own radius. A fillet too large for its sides is reduced, and its round becomes a
+       half moon.
 3. **“Reversed”**: new points are added before the first one instead of after the last: the
    outline can grow at both ends.
 4. **“Centered Height”**: the thickness spreads as far on either side of the outline.

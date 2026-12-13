@@ -29,9 +29,10 @@ and a half.
 <!-- src: 6355fa63c77a -->
 ## Several values
 
-<!-- src: e717dde47e41 -->
+<!-- src: 44cb956eac87 -->
 When the tool expects several values (the two sides of a base, a base and its height), you
-separate them with a semicolon:
+separate them with a semicolon (on a system that writes `10.5`, the comma separates them too, and
+it is the one the measurements box and the status bar's hints show):
 
 <!-- src: ddd84cd67e26 -->
 - `600;400`: two values;
