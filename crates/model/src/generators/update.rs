@@ -119,14 +119,17 @@ impl Document {
                 continue;
             }
             let leader = leader_of(&outputs, k);
-            // A part of its own only (`fits`: not chained) is grouped with an earlier one.
-            let candidates: Vec<usize> = match leader {
-                Some(j) => vec![j],
-                None if s.reuse && (new(&o) || regroup) && alone(&o) && fits[k] => {
-                    (0..k).filter(|&j| slabs[j].is_some() && fits[j] && alike[k][j]).collect()
-                }
-                None => Vec::new(),
-            };
+            // Its first (the leader it had: the same in both passes), then, grouped again, the
+            // earlier slabs that may share with it — a part not chained (`fits`), new and alone,
+            // or any when the slicing is made or changed: a group whose first changed joins an
+            // earlier part, a slab leaving it one another left too (issue #51).
+            let first = leader_of(&g.outputs, k);
+            let grouped = s.reuse && fits[k] && (regroup || (new(&o) && alone(&o)));
+            let candidates: Vec<usize> = first
+                .into_iter()
+                .chain((0..k).filter(|&j| grouped && Some(j) != first && fits[j] && alike[k][j]))
+                .filter(|&j| slabs[j].is_some())
+                .collect();
             let against: Vec<Arc<Solid>> = candidates.iter().filter_map(|&j| slabs[j].clone()).collect();
             let equal = if against.is_empty() { None } else { solver.congruent(&solid, &against)? };
             // A part of its own keeps its axes: the source's, but where it took another's place;
@@ -246,12 +249,13 @@ impl Document {
     /// The key `k` of `outputs`, the generator `g`'s, given what its kind computed for it (`made`,
     /// equal maybe to one of `candidates`, outputs before it): what every kind shares
     /// (docs/model/generators.md#recomputing). Chained (its part consumed by another generator):
-    /// [`Document::make_chained`]. A part of its own gets the solid — and, new and equal to an
-    /// earlier key, shares that one's part instead, its own (plain and new) gone. Sharing a part
-    /// with an earlier key (its leader), it is laid on it, or, no longer equal, gets a part of its
-    /// own — computed in both passes of the operation, so they record the same tasks, kept in the
-    /// second only. Its placement changed moves the occurrences standing for it. Whether it split
-    /// from a shared part.
+    /// [`Document::make_chained`]. Equal to a candidate of its own part, it is laid on it. A part
+    /// of its own gets the solid — and, equal to an earlier key, shares that one's part instead,
+    /// its own (plain) gone, the keys sharing it following. Sharing a part with an earlier key
+    /// (its leader), no longer equal to it, it gets a part of its own — computed in both passes of
+    /// the operation, so they record the same tasks, kept in the second only —, or, equal to
+    /// another part, goes into that one. Its placement changed moves the occurrences standing for
+    /// it. Whether it split from a shared part.
     #[allow(clippy::too_many_arguments)]
     fn settle_key(
         &mut self,
@@ -277,29 +281,38 @@ impl Document {
             return Ok(false);
         }
         let mut split = false;
-        let placement = match leader {
-            None => {
+        let equal = made.equal.map(|(i, t)| (outputs[candidates[i]].clone(), t));
+        let placement = match (leader, equal) {
+            // Equal to a key of its own part: laid on it.
+            (_, Some((to, t))) if to.part == o.part => t * to.placement,
+            (None, equal) => {
                 self.set_output(&o, (made.solid, made.faces), solver)?;
-                match made.equal.map(|(i, t)| (candidates[i], t)) {
-                    // New, equal to an earlier key: its part, plain and new, goes.
-                    Some((j, t)) => {
-                        let to = outputs[j].clone();
+                match equal {
+                    // Equal to an earlier key: its part, plain, goes — the keys sharing it with it too.
+                    Some((to, t)) => {
                         self.join_part(o.part, to.part, &o.key);
-                        outputs[k].part = to.part;
-                        outputs[k].def = to.def;
+                        for x in outputs.iter_mut().filter(|x| x.part == o.part) {
+                            (x.part, x.def) = (to.part, to.def);
+                        }
                         t * to.placement
                     }
                     None => made.frame,
                 }
             }
-            Some(j) => {
+            (Some(_), equal) => {
                 // The part it would get: computed in both passes, the same tasks.
                 let own = self.member_part(o.part, o.def, (made.solid, made.faces), solver)?;
-                match made.equal {
-                    Some((_, t)) => t * outputs[j].placement,
+                let id = self.split_part(o.part, own, &g.name, &o.key)?;
+                split = true;
+                match equal {
+                    // Equal to another part: it goes into it.
+                    Some((to, t)) => {
+                        self.join_part(id, to.part, &o.key);
+                        (outputs[k].part, outputs[k].def) = (to.part, to.def);
+                        t * to.placement
+                    }
                     None => {
-                        outputs[k].part = self.split_part(o.part, own, &g.name, &o.key)?;
-                        split = true;
+                        outputs[k].part = id;
                         made.frame
                     }
                 }
@@ -456,10 +469,10 @@ impl Document {
         self.change_occurrences(|o| o.component == part && stands_for(o, key, first), |o| o.transform = o.transform * change * *to);
     }
 
-    /// The part `from`, made new for `key`, gone into the part `to` an earlier key made: its
-    /// occurrences place `to` for `key` now.
+    /// The part `from`, `key`'s, gone into the part `to` an earlier key made: its occurrences
+    /// place `to`, for `key` those standing for its first, the others for their own keys still.
     fn join_part(&mut self, from: Id, to: Id, key: &OutputKey) {
-        self.change_occurrences(|o| o.component == from, |o| (o.component, o.key) = (to, Some(key.clone())));
+        self.change_occurrences(|o| o.component == from, |o| (o.component, o.key) = (to, o.key.take().or_else(|| Some(key.clone()))));
         self.components.remove(&from);
     }
 
