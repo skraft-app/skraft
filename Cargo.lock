@@ -3458,6 +3458,8 @@ dependencies = [
  "web-sys",
  "web-time",
  "wgpu",
+ "windows",
+ "windows-numerics",
  "windows-sys 0.101.0",
  "winresource",
 ]

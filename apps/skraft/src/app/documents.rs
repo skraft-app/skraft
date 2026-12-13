@@ -367,7 +367,7 @@ impl SkraftApp {
     /// (docs/io/printing.md), else saved where the user says (a download on the web).
     pub(super) fn deliver_pdf(&mut self, bytes: Vec<u8>, name: &str, print: bool, frame: &eframe::Frame) {
         if print {
-            if let Err(e) = crate::system::print::print_pdf(bytes, name, frame) {
+            if let Err(e) = crate::system::print::print_pdf(bytes, name, frame, &self.inbox, &self.ctx) {
                 self.toasts.push(Note::error(t!("toast.print_failed"), e));
             }
         } else {

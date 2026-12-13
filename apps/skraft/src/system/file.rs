@@ -44,6 +44,9 @@ pub enum Outcome {
     Exported { path: String },
     /// Writing it failed (the message is ready to show).
     WriteFailed { error: String },
+    /// A print job failed once its dialog was closed (Windows, docs/io/printing.md).
+    #[cfg_attr(not(windows), allow(dead_code))]
+    PrintFailed { error: String },
     /// Document `doc` written to `path`, as it was at history `revision`.
     Saved { doc: DocId, path: String, revision: u64 },
     /// Writing document `doc` failed (the message is ready to show).
@@ -63,7 +66,7 @@ impl Inbox {
         self.0.lock().map(|mut v| std::mem::take(&mut *v)).unwrap_or_default()
     }
 
-    fn put(&self, outcome: Outcome) {
+    pub(crate) fn put(&self, outcome: Outcome) {
         if let Ok(mut v) = self.0.lock() {
             v.push(outcome);
         }
