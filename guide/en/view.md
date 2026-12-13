@@ -18,7 +18,7 @@ Rest of Model” and “Show Section Cut”. The last button ▾ adds others, to
 The standard views and the framings are also in the “Inspect” tab, “View” group, of the
 ribbon, with their shortcuts (⌘ on Mac, Ctrl elsewhere):
 
-<!-- src: f80bdd700fb2 -->
+<!-- src: b9003544df14 -->
 | Command | Shortcut |
 |---|---|
 | “Top” | ⌘1 |
@@ -29,6 +29,7 @@ ribbon, with their shortcuts (⌘ on Mac, Ctrl elsewhere):
 | “Iso” | ⌘6 |
 | “Zoom Extents” | Shift+Z |
 | “Hide Rest of Model” | W |
+| “Hide Rest of Part” | Shift+W |
 
 <!-- src: e83bad8aaa94 -->
 ![The view bar: “Standard Views” at the top](../images/en/view-01-bar.png)
@@ -54,6 +55,21 @@ that row if it is not selected already. With nothing selected, it is greyed out.
 
 <!-- src: db0c39891d4c -->
 ![The cylinder framed by “Zoom Selection”](../images/en/view-05-zoom-selection.png)
+
+<!-- src: 3e87ca769870 -->
+## Hiding the rest
+
+<!-- src: acf720c37a16 -->
+When you edit a part or a module, the rest of the model fades. “Hide Rest of Model” (W) makes it
+disappear.
+
+<!-- src: b165e7e1cfb3 -->
+In an open part, you go down one level more by opening a [composition](bodies.md) or a
+[profile](profile.md): the rest of the part fades in turn. “Hide Rest of Part” (Shift+W), in the
+view bar's ▾, makes it disappear. Around an open profile, only its outline is then left.
+
+<!-- src: 18f2531bb9fd -->
+Both settings are saved with the document. Together, “Zoom Extents” frames what is still shown.
 
 <!-- src: b099260c122a -->
 ## What the view shows
