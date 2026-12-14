@@ -349,6 +349,10 @@ print:
   mono_tip: "Parts outlined in black, not filled: sparing with ink"
   per_group: "One Group per Page"
   per_group_tip: "Each group starts a page: to hand out by material or by machine"
+  # On paper: a table going on from a page before, after its title; a group's count of parts.
+  continued: "(continued)"
+  parts: "%{count} part"
+  parts_plural: "%{count} parts"
 
 material_box:
   # A material's box (docs/decisions/0069-resource-editors-in-modal-boxes.md): its family, its name.
@@ -959,6 +963,8 @@ parts_list:
     left: "Left"
     result: "Result"
     unplaced: "Parts not placed"
+    unplaced_count: "%{count} not placed"
+    unplaced_count_plural: "%{count} not placed"
     reason: "Reason"
     too_large: "Larger than every format"
     out_of_stock: "Stock used up"
@@ -985,7 +991,6 @@ parts_list:
   suspect_tip: "Its thickness is larger than its width: check the part's axes (Reorient)"
   # A row of occurrences placed mirrored (OpenCutList's flipped part).
   mirrored_tip: "This part is mirrored compared to its definition"
-  mirrored_print: "%{name} (mirrored)"
   print_tip: "Print the parts list"
   pdf_tip: "Export the parts list as PDF"
   options_tip: "Parts list options"

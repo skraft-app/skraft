@@ -180,12 +180,6 @@ pub fn part_colors(ui: &egui::Ui, number: usize) -> (egui::Color32, egui::Color3
     Look::of(ui).part(number)
 }
 
-/// A part's colours on paper (its fill, its outline), by its number in its group: the light
-/// theme's, or white outlined in the ink in black and white (docs/io/printing.md).
-pub fn paper_part_colors(number: usize, colours: bool) -> (egui::Color32, egui::Color32) {
-    Look::paper(colours).part(number)
-}
-
 /// The title of the diagram of `group`, in its face's title bar (« Calepinage · CP Bouleau / 18 »).
 pub fn title(group: &Group, units: &Units, checked: usize) -> String {
     let GroupKind::Material { name, dim, .. } = &group.kind else { return String::new() };
@@ -328,8 +322,12 @@ pub fn pdf(
     let bins = bins_of(&solved).map_err(|e| t!("parts_list.diagram.failed", error = e))?;
     let currency = doc.settings().currency.symbol().to_owned();
     let ctx = Ctx { group: &ordered, units, settings: &settings, currency: &currency, lit: None };
-    let heading =
-        print::Heading { title: title(group, units, checked), document: document.to_owned(), date: crate::system::dates::today() };
+    let heading = print::Heading {
+        title: title(group, units, checked),
+        document: document.to_owned(),
+        date: crate::system::dates::today(),
+        unit: units.length.name(),
+    };
     print::pdf(egui_ctx, bins.as_ref(), &ctx, &heading, page, colours)
 }
 
@@ -1091,13 +1089,13 @@ impl Bins for Sheets<'_> {
             out.push((t!("parts_list.diagram.efficiency"), percent(parts_area / stock_area, 1)));
         }
         if let Some(kept) = &self.kept {
-            let kept_area: f64 = kept.iter().map(|o| area(o.length, o.width)).sum::<f64>() / 1e6;
+            let kept_area: f64 = kept.iter().map(|o| area(o.length, o.width)).fold(0.0, |a, b| a + b) / 1e6;
             out.push((t!("parts_list.diagram.kept"), format!("{} · {} m²", kept.len(), skraft_i18n::number(&format!("{kept_area:.2}")))));
         }
         // Counted as drawn: the origin's trims, the tree's cuts.
         if self.saw.is_some() {
             let kerfs: Vec<Kerf> = (0..self.count()).flat_map(|k| self.kerfs(k, ctx.settings).unwrap_or_default()).collect();
-            let metres = kerfs.iter().map(|c| mm(c.length)).sum::<f64>() / 1000.0;
+            let metres = kerfs.iter().map(|c| mm(c.length)).fold(0.0, |a, b| a + b) / 1000.0;
             out.push((t!("parts_list.diagram.cuts"), format!("{} · {} m", kerfs.len(), skraft_i18n::number(&format!("{metres:.2}")))));
         }
         // An offcut of the shelf is free; a format without a price, no cost at all.
@@ -1140,7 +1138,7 @@ impl Bins for Sheets<'_> {
         // The kept offcuts, hatched, their sizes.
         for o in self.kept.iter().flatten().filter(|o| o.sheet == k) {
             let r = frame.rect(o.x, o.y, o.length, o.width);
-            draw::hatch(c, r, look.weak);
+            draw::hatch(c, r, look.weak, look.line);
             let (l, w) = (dim(units, o.length), dim(units, o.width));
             draw::dimensions(c, look, r, [(&l, false), (&w, false)], None, look.weak, origin);
         }
@@ -1151,7 +1149,7 @@ impl Bins for Sheets<'_> {
             let row = &ctx.group.rows[self.rows[p.item]];
             let (fill, outline) = look.part(row.number);
             let fill = if lit.piece == Some(j) || ctx.lit == Some(row.key()) { look.hover } else { fill };
-            c.rect(r.shrink(0.5), fill, egui::Stroke::new(1.0, outline));
+            c.rect(r.shrink(look.line / 2.0), fill, egui::Stroke::new(look.line, outline));
             let at = draw::label(c, look, r, &row.letter());
             // Along the screen's x, its length, or its width when turned.
             let (x_cut, y_cut) = if p.turned { (cut[1] != 0.0, cut[0] != 0.0) } else { (cut[0] != 0.0, cut[1] != 0.0) };
@@ -1246,7 +1244,7 @@ impl Bins for Bars<'_> {
         if stock_length > 0.0 {
             out.push((t!("parts_list.diagram.efficiency"), percent(parts_length / stock_length, 1)));
         }
-        let kept_length: f64 = self.kept.iter().map(|o| mm(o.length)).sum::<f64>() / 1000.0;
+        let kept_length: f64 = self.kept.iter().map(|o| mm(o.length)).fold(0.0, |a, b| a + b) / 1000.0;
         out.push((t!("parts_list.diagram.kept"), format!("{} · {} m", self.kept.len(), skraft_i18n::number(&format!("{kept_length:.2}")))));
         let cuts: usize = (0..self.count()).map(|k| self.kerfs(k).len()).sum();
         out.push((t!("parts_list.diagram.cuts"), cuts.to_string()));
@@ -1286,14 +1284,14 @@ impl Bins for Bars<'_> {
         draw::trim_frame(c, look, frame, self.instance.margin);
         // A length under its rectangle, when it fits.
         let under = |c: &mut dyn Canvas, r: egui::Rect, text: String, color: egui::Color32| {
-            let galley = c.layout(text, egui::FontId::proportional(10.0), color);
+            let galley = c.layout(text, egui::FontId::proportional(10.0 * look.dims), color);
             if galley.size().x <= r.width() {
                 c.galley(egui::pos2(r.center().x - galley.size().x / 2.0, rect.bottom() + 2.0), galley, color, 0.0);
             }
         };
         for o in self.kept.iter().filter(|o| o.bar == k) {
             let r = frame.rect(o.offset, 0, o.length, 0);
-            draw::hatch(c, r, look.weak);
+            draw::hatch(c, r, look.weak, look.line);
             under(c, r, dim(units, o.length), look.weak);
         }
         for (j, p) in self.solution.bins[k].layout.iter().enumerate() {
@@ -1302,7 +1300,7 @@ impl Bins for Bars<'_> {
             let row = &ctx.group.rows[self.rows[p.item]];
             let (fill, outline) = look.part(row.number);
             let fill = if lit.piece == Some(j) || ctx.lit == Some(row.key()) { look.hover } else { fill };
-            c.rect(r.shrink(0.5), fill, egui::Stroke::new(1.0, outline));
+            c.rect(r.shrink(look.line / 2.0), fill, egui::Stroke::new(look.line, outline));
             draw::label(c, look, r, &row.letter());
             under(c, r, dim(units, length), if cut[0] != 0.0 { look.error } else { look.ink });
         }

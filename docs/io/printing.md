@@ -60,26 +60,67 @@ and shows its own preview; Skraft lays out the pages, the system sends them.
 ## The canvas
 
 What is printed is drawn once (`kit::paper`): a `Canvas` takes rectangles (a fill, an outline
-centred on their edges), polylines, dashed ones, and texts laid out in a font, turned about their
-top left; in points, y down. Two implement it:
+centred on their edges), discs, polylines, dashed ones, and texts laid out in a font, turned
+about their top left; in points, y down. Two implement it:
 
 - **egui's `Painter`**, for the screen;
 - **`PdfCanvas`**, a page of a `PdfDocument` (`krilla`): colours and their opacity as the PDF's,
-  each text row drawn as real text (selectable, searchable) at its glyphs' baseline, in runs of
-  one font — IBM Plex Sans at the weight egui laid it in (400, or 600 for the kit's semibold),
-  the key symbols' font for the characters Plex lacks (`↻`), as egui falls back. The fonts
-  are embedded, subset.
+  a disc as four cubic quarters, each text row drawn as real text (selectable, searchable) at
+  its glyphs' baseline, in runs of one font — IBM Plex Sans at the weight egui laid it in (400,
+  or 600 for the kit's semibold), the key symbols' font for the characters Plex lacks (`↻`), as
+  egui falls back. The fonts are embedded, subset.
 
 **Texts are laid out by egui's fonts on both** (`Canvas::layout`, the context's fonts for the
 PDF): what is placed by a text's ink (`paper::ink_of`, a diagram's dimensions) stands at the
 same spot on paper as on the screen.
 
-A **printed table** (`paper::Table`): headers, rows of cells (a text, faint or not, a chip — a
-part's letter on its colour), each column as wide as its widest text but one, `fill`, which
-takes what is left (a name); 9 pt text, 15 pt rows, a rule under the header and under each row.
-`draw` draws a slice of its rows: a long table goes on across pages.
-
 **Papers** (`Paper`): A4, A3, US Letter, landscape or portrait.
+
+## The page
+
+The parts list and the cutting diagrams share one page (`kit::paper`), made for the workshop:
+**black ink on white, nothing filled in grey** (`Inks::PAPER`), the parts' colours and the
+materials' chips the only colours.
+
+- **Margins of 5 mm** (`MARGIN`): about the least an office printer leaves unprinted (4 to
+  5 mm); the PDF is made before a printer is chosen, and the system's dialog shrinks a page its
+  printer cannot reach.
+- **A heading on the first page only** (`heading`), one line: the title at the left (« Liste des
+  pièces », « Calepinage · CP Bouleau / 18 »), the document in bold, the date and the document's
+  unit (« Millimètres ») at the right; no rule under it, the first table's frame is one.
+- **A foot on every page** (`footer`), small, in the bottom margin: the document, the title and
+  the date at the left, the page's number at the right (« 2 / 3 »).
+- **A thin vertical bar between a text's parts** (`runs`): the catalogs' « · » (`SEP`), drawn as
+  a bar on paper only (« Calepinage | CP Bouleau / 18 », « 10 | 2,46 m² »).
+- **Blocks laid from the top, page by page** (`Pages`): a block on a new page when it does not
+  fit what is left; a table kept whole on a page when it fits one, else broken across pages,
+  its first rows at least with its title.
+
+**Why** no grey fills: they spend a printer's ink and say nothing a rule does not. **Why** the
+heading on the first page only: the foot names every page.
+
+## Tables
+
+A **printed table** (`paper::Table`): a title row (18 pt) in its frame, its columns' headers, its
+rows (14 pt); framed in the ink (1 pt), its grid lighter (0.6 pt), a rule in the ink under the
+headers, and above a last row of totals. Its texts 8.5 pt, its headers 7.5 pt, each column
+aligned (a letter centred in bold, a name at the left, a number at the right) and as wide as its
+widest text but one, `fill`, which takes what is left (a name).
+
+- **Its title** (`Title`): a material's chip (`circle`, its colour outlined in the ink), its text
+  (bold from a byte on: a group's dimension), a note at its right end (« 38 pièces | 7,84 m² »),
+  a count in its corner, white on black (« × 2 »), in the error's colour for the parts not
+  placed.
+- **A cell** (`TableCell`): its text, faint or bold or bold from a byte on, a chip before it,
+  the screen's info marks at its right end (`Mark::Mirror`, the copy tools' mirror drawn in
+  lines), not words.
+- **Broken across pages**, each slice a whole table: its title followed by « (suite) » (its note
+  left out), its headers again (`draw`'s `continued`).
+- **Within a cell of another** (`Edges::Within`, a layout's parts): no outer lines but its last
+  row's rule, its grid meeting its host's.
+
+A **row of figures** (`figures`): framed cells, each its label small over its value, the first
+large (a diagram's efficiency).
 
 ## Cutting diagrams
 
@@ -94,21 +135,26 @@ preferences. Its button, « Imprimer » or « Exporter », makes the PDF at once
 shown (`diagram::pdf`: it is cached, never computed again), then prints it or asks where to save
 it (`Table - Calepinage · CP Bouleau - 18.pdf`).
 
-The pages (`diagram/print.rs`), 32 pt margins:
+The pages (`diagram/print.rs`), on [the page](#the-page):
 
-- **Every page headed** by the diagram's title (« Calepinage · CP Bouleau / 18 »), the document's
-  name and today's date, a rule under them; its number at its foot (« 2 / 4 »).
-- **The summary first**: the efficiency large and the sheets or bars used, then « Stock »,
-  « Résultat » and, when there are some, « Pièces non placées » (in the error's colour) — the
-  screen's summary as printed tables.
-- **Then each layout**, identical sheets or bars once with their count (« 2 · Panneau 2440 x
-  1220 · × 3 »), its efficiency at the right; its drawing centred, as on the screen
-  (`Bins::paint`: offcuts hatched, parts in their colours with their letter and dimensions, the
-  saw's cuts, the first cuts lit if the group's settings say so, the origin's cross, its size
-  outside it); then « Pièces », its parts in their letters' order, the list's columns.
-- **A sheet starts a page; bars follow one another** while a bar, its caption and its table's
-  first rows fit. **All at one scale**, the longest across the page's width, a sheet at most 62 %
-  of its height: their sizes compare, as on the screen.
+- **The figures first**, in a row of cells: the efficiency large, each stock used (how many, of
+  how many when counted: « 3 / 6 »), the offcuts kept, the cuts, the cost, the parts (« 38 | 1
+  non placée »); then, when there are some, **« Pièces non placées »**, a table in the error's
+  colour: each part's letter, name, count and why.
+- **Then each layout in its frame**, identical sheets or bars once: its title row its numbers
+  among all the bins (« 1 / 4 », « 1 … 3 / 6 » for three alike) and its name, its count in the
+  corner from two on (« × 3 »); its drawing in a cell and its parts in the next, their grid
+  against the frame — **beside the drawing on a landscape page, under it on a portrait one**;
+  its efficiency at the frame's foot (« Rendement 78,4 % »).
+- **A sheet on a page of its own**, the first under the figures when it fits there; **bars one
+  after the other** while they fit. **All at one scale**, as large as a page's frame leaves
+  room for (a portrait page keeping at most 40 % of its height for the parts): their sizes
+  compare, as on the screen.
+- **The drawing is the screen's** (`Bins::paint`: offcuts hatched, parts in their colours with
+  their letter and dimensions, placed by the origin, the saw's cuts, the first cuts lit if the
+  group's settings say so, the origin's cross, the stock's size outside it), finer on paper
+  (`Look::paper`): lines 0.5 pt, a cut 0.6 pt whatever its kerf, the dimensions at 80 % of the
+  screen's.
 - **Black and white** (`Look::paper(false)`): the parts white, outlined in the ink; the
   dimensions changed by an allowance stay red, grey on a black printer.
 
@@ -116,30 +162,34 @@ The diagram's drawing (`diagram/draw.rs` and the bins' `paint`) is the screen's:
 gives a bin's pieces and cuts their hover first, then paints it on egui's painter with what is
 lit; the print paints it with nothing lit.
 
+Known limit: a layout's frame is not broken across pages: a sheet with more parts than a
+landscape page's height holds runs past its foot.
+
 ## The parts list
 
 The list's title bar has the same two icons (`parts_list:print`, « Imprimer la liste des
 pièces »; `parts_list:pdf`, « Exporter la liste des pièces en PDF », `print::buttons` for both
 bars). Its box is the diagram's, its choice apart (`ListChoice`, dictionary `print_list`): A4 —
-Letter in inches — **portrait** by default, and « Un groupe par page » (`print:per_group`).
+Letter in inches — **portrait** by default, and « Un groupe par page » (`print:per_group`); no
+« Couleurs »: the list's letters have none on the screen, nor on paper.
 
 **What the screen shows** (`PartsListState::list_pdf`): the selection's parts when it holds some,
-the groups not hidden by their eye, their rows sorted as shown (`table/print.rs`):
+the groups not hidden by their eye, their rows sorted as shown (`table/print.rs`), on [the
+page](#the-page):
 
-- every page headed by « Liste des pièces », the document's name and today's date, numbered at
-  its foot, as a diagram's;
-- the **summary** first, unless hidden by its eye: a row per group (its title as the screen's,
-  the dimension in bold), its count, its total, mass and cost in the screen's
-  columns, a « Total » row in bold when there are masses or costs;
-- then **each group** under its title (« CP Bouleau / **18** », the material and the slash
-  regular, the dimension bold, as the screen's), its category's band before it in
-  colours; its table the screen's columns, a material's letters on their colours (outlined in
-  black and white), a mirrored row's name followed by « (miroir) » (the screen's icon has no
-  room on paper).
+- the **summary** first, unless hidden by its eye: « Récapitulatif » in its title row, a row per
+  group (its material's chip, its title as the screen's, the dimension in bold), its count, its
+  total, mass and cost in the screen's columns, a « Total » row in bold when there are masses or
+  costs;
+- then **each group**, its title row its material's chip and its title (« CP Bouleau / **18** »,
+  the material and the slash regular, the dimension bold, as the screen's), its count and total
+  at the right (« 38 pièces | 7,84 m² »); its table the screen's columns, the letters bare and
+  bold, a mirrored part's mark at its name's end, as the screen's.
 
 **The groups follow one another**, a group kept whole on a page when it fits one, else broken
-across pages, its columns' headers again on each; with « Un groupe par page », the summary alone
-on the first page, each group starting a page of its own — to hand out by material or machine.
+across pages, « (suite) » after its title and its columns' headers again on each; with « Un
+groupe par page », the summary alone on the first page, each group starting a page of its own —
+to hand out by material or machine.
 
 ## Drawings
 

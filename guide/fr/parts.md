@@ -178,12 +178,21 @@ fenêtre d'impression du système ; « Exporter » demande où enregistrer le fi
 
 ![La boîte avant d'imprimer le calepinage](../images/fr/parts-09-print.png)
 
-Chaque page porte en tête le titre du calepinage, le nom du document et la date, et son numéro en
-bas. La première reprend le « Récapitulatif » : le rendement, puis le « Stock », le « Résultat »
-et les « Pièces non placées » s'il y en a. Viennent ensuite les panneaux ou les barres, dessinés
-comme à l'écran, les identiques une seule fois avec leur nombre, chacun suivi du tableau de ses
-« Pièces ». Un panneau occupe une page ; les barres se suivent tant qu'elles tiennent. Tous sont à
-la même échelle.
+La première page porte en tête le titre du calepinage, le nom du document, la date et l'unité ;
+chaque page rappelle en bas le document et son numéro. La première page commence par une ligne
+de chiffres : le rendement, les formats utilisés, les chutes gardées, les coupes, le nombre de
+pièces. Les « Pièces non placées » suivent, s'il y en a, en rouge.
+
+Viennent ensuite les panneaux ou les barres, chacun dans un cadre, dessinés comme à l'écran :
+les cotes placées selon l'origine, les traits de scie, les premières coupes en rose si le
+calepinage les met en évidence. En haut du cadre, son numéro parmi tous (« 3 / 4 ») ; des
+panneaux identiques n'apparaissent qu'une fois, numérotés ensemble (« 1 … 2 / 4 ») avec leur
+nombre dans le coin (« × 2 »). À côté du dessin en paysage, dessous en portrait, le tableau de
+ses pièces ; en bas du cadre, son rendement. Un panneau occupe une page ; les barres se suivent
+tant qu'elles tiennent. Tous sont à la même échelle.
+
+Les pages sont faites pour l'atelier : encre noire sur fond blanc, sans aplat gris, des marges
+de 5 mm.
 
 ## Trier
 
@@ -275,20 +284,24 @@ pièces que la liste montre.
 
 Dans la barre de titre « Liste des pièces », l'icône d'imprimante (« Imprimer la liste des
 pièces ») et l'icône d'export (« Exporter la liste des pièces en PDF ») ouvrent la même boîte que
-pour le calepinage, avec ses propres réglages : A4 portrait par défaut, et la case « Un groupe par
-page ».
+pour le calepinage, avec ses propres réglages : A4 portrait par défaut, sans « Couleurs », et la
+case « Un groupe par page ».
 
 ![La boîte avant d'imprimer la liste des pièces](../images/fr/parts-10-print-list.png)
 
 La liste imprimée est celle de l'écran : seules les pièces de la sélection quand il y en a une,
-sans les groupes ni le récapitulatif masqués par leur œil, dans l'ordre du tri. Chaque page porte en tête le titre,
-le nom du document et la date, et son numéro en bas. Viennent d'abord le « Récapitulatif », avec
-la ligne « Total » quand les matières ont une masse ou un prix, puis chaque groupe sous son titre,
-avec les colonnes de l'écran ; une pièce en miroir est suivie de « (miroir) ».
+sans les groupes ni le récapitulatif masqués par leur œil, dans l'ordre du tri. La première page
+porte en tête le titre, le nom du document, la date et l'unité ; chaque page rappelle en bas le
+document et son numéro. Viennent d'abord le « Récapitulatif », avec la ligne « Total » quand les
+matières ont une masse ou un prix, puis chaque groupe dans un tableau encadré : en titre, la
+pastille de couleur du matériau, son nom et son épaisseur, et à droite son nombre de pièces et
+son total ; dessous, les colonnes de l'écran. Une pièce en miroir porte au bout de son nom la
+même icône qu'à l'écran.
 
-Les groupes se suivent ; un groupe qui tient sur une page n'est pas coupé. Avec « Un groupe par
-page », le récapitulatif est seul sur la première page et chaque groupe commence la sienne : pour
-donner à chacun la liste de son matériau ou de sa machine.
+Les groupes se suivent ; un groupe qui tient sur une page n'est pas coupé, sinon il continue sur
+la suivante, son titre suivi de « (suite) ». Avec « Un groupe par page », le récapitulatif est
+seul sur la première page et chaque groupe commence la sienne : pour donner à chacun la liste de
+son matériau ou de sa machine.
 
 ## Modifier une pièce
 

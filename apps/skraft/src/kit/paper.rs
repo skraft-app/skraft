@@ -19,6 +19,8 @@ pub trait Canvas {
     fn layout(&self, text: String, font: FontId, color: Color32) -> Arc<Galley>;
     /// A rectangle filled with `fill`, its outline `stroke` centred on its edges.
     fn rect(&mut self, r: Rect, fill: Color32, stroke: Stroke);
+    /// A disc filled with `fill`, its outline `stroke` centred on its edge.
+    fn circle(&mut self, center: Pos2, radius: f32, fill: Color32, stroke: Stroke);
     /// A polyline.
     fn line(&mut self, points: &[Pos2], stroke: Stroke);
     /// A polyline dashed, `dash` long, `gap` apart.
@@ -34,23 +36,6 @@ pub fn text(c: &mut dyn Canvas, pos: Pos2, align: egui::Align2, text: impl ToStr
     let r = align.anchor_size(pos, galley.size());
     c.galley(r.min, galley, color, 0.0);
     r
-}
-
-/// A text in the regular weight `regular`, then from its byte `from` in bold `bold` (a group's
-/// title, its dimension in bold): its two parts' galleys, to draw side by side.
-pub fn split_layout(c: &dyn Canvas, text: &str, from: usize, regular: &FontId, bold: &FontId, color: Color32) -> [Arc<Galley>; 2] {
-    let from = from.min(text.len());
-    [c.layout(text[..from].to_owned(), regular.clone(), color), c.layout(text[from..].to_owned(), bold.clone(), color)]
-}
-
-/// The two galleys of [`split_layout`] drawn side by side, the first's top left at `at`: their
-/// width.
-pub fn split_draw(c: &mut dyn Canvas, at: Pos2, parts: [Arc<Galley>; 2], color: Color32) -> f32 {
-    let [a, b] = parts;
-    let (wa, wb) = (a.size().x, b.size().x);
-    c.galley(at, a, color, 0.0);
-    c.galley(at + vec2(wa, 0.0), b, color, 0.0);
-    wa + wb
 }
 
 /// Where a text's glyphs are inked, from where it is drawn: its line's box less the room above
@@ -75,6 +60,10 @@ impl Canvas for egui::Painter {
 
     fn rect(&mut self, r: Rect, fill: Color32, stroke: Stroke) {
         egui::Painter::rect(self, r, 0.0, fill, stroke, egui::StrokeKind::Middle);
+    }
+
+    fn circle(&mut self, center: Pos2, radius: f32, fill: Color32, stroke: Stroke) {
+        egui::Painter::circle(self, center, radius, fill, stroke);
     }
 
     fn line(&mut self, points: &[Pos2], stroke: Stroke) {
@@ -261,6 +250,33 @@ impl Canvas for PdfCanvas<'_, '_> {
         self.surface.set_fill(Some(Fill::default()));
     }
 
+    fn circle(&mut self, center: Pos2, radius: f32, fill: Color32, stroke: Stroke) {
+        // Four cubic quarters, their handles at the usual 0.5523 of the radius.
+        let (x, y, r) = (center.x, center.y, radius);
+        let k = 0.552_284_8 * r;
+        let mut pb = PathBuilder::new();
+        pb.move_to(x + r, y);
+        pb.cubic_to(x + r, y + k, x + k, y + r, x, y + r);
+        pb.cubic_to(x - k, y + r, x - r, y + k, x - r, y);
+        pb.cubic_to(x - r, y - k, x - k, y - r, x, y - r);
+        pb.cubic_to(x + k, y - r, x + r, y - k, x + r, y);
+        pb.close();
+        let Some(path) = pb.finish() else { return };
+        if fill.a() > 0 {
+            let (paint, opacity) = paint(fill);
+            self.surface.set_stroke(None);
+            self.surface.set_fill(Some(Fill { paint, opacity, ..Fill::default() }));
+            self.surface.draw_path(&path);
+        }
+        if stroke.width > 0.0 && stroke.color.a() > 0 {
+            self.surface.set_fill(None);
+            self.surface.set_stroke(Some(Self::stroke(stroke, None)));
+            self.surface.draw_path(&path);
+            self.surface.set_stroke(None);
+        }
+        self.surface.set_fill(Some(Fill::default()));
+    }
+
     fn line(&mut self, points: &[Pos2], stroke: Stroke) {
         self.polyline(points, Self::stroke(stroke, None));
     }
@@ -310,19 +326,220 @@ impl Canvas for PdfCanvas<'_, '_> {
     }
 }
 
-/// A printed table: its headers, its rows of cells; laid by [`Table::layout`] across a width,
-/// drawn a slice of rows at a time ([`Table::draw`]) so that it breaks across pages.
-pub struct Table {
-    pub headers: Vec<String>,
-    pub rows: Vec<Vec<TableCell>>,
-    /// Each column's text aligned right (numbers), else left.
-    pub right: Vec<bool>,
-    /// The column taking what the others leave of the width (a name).
-    pub fill: usize,
+/// The ink of a printed page: black on white, no grey fill (docs/io/printing.md#the-page).
+#[derive(Clone, Copy)]
+pub struct Inks {
+    pub ink: Color32,
+    pub weak: Color32,
+    /// A table's grid, a separator's bar.
+    pub rule: Color32,
+    /// What went wrong (the parts not placed).
+    pub error: Color32,
 }
 
-/// A cell of a [`Table`]: its text, faint or bold or bold from a byte on, and a chip's fill and
-/// outline behind it (a part's letter in its colour).
+impl Inks {
+    pub const PAPER: Inks = Inks {
+        ink: Color32::from_rgb(0x1d, 0x1d, 0x1d),
+        weak: Color32::from_rgb(0x6e, 0x6e, 0x6e),
+        rule: Color32::from_rgb(0x8c, 0x8c, 0x8c),
+        error: Color32::from_rgb(0xc0, 0x39, 0x2b),
+    };
+}
+
+/// The room around a page, its heading's line, its foot's, the room between blocks (points).
+/// 5 mm: about the least a printer leaves unprinted at a sheet's edges (4 to 5 mm for most
+/// office printers); the PDF is made before a printer is chosen.
+pub const MARGIN: f32 = 5.0 * PT_PER_MM;
+pub const HEAD: f32 = 20.0;
+pub const FOOT: f32 = 12.0;
+pub const GAP: f32 = 9.0;
+
+/// What a page holds within its margins, its foot under it: under the heading on the first page.
+pub fn content(page: egui::Vec2, first: bool) -> Rect {
+    let top = MARGIN + if first { HEAD + GAP } else { 0.0 };
+    Rect::from_min_max(pos2(MARGIN, top), pos2(page.x - MARGIN, page.y - MARGIN - FOOT))
+}
+
+/// How the parts of a printed text are told apart in the catalogs (« Calepinage · CP Bouleau »):
+/// drawn on paper as a thin vertical bar ([`runs`]).
+pub const SEP: &str = " · ";
+
+/// A piece of a printed line, in its font and colour.
+#[derive(Clone)]
+pub struct Run {
+    pub text: String,
+    pub font: FontId,
+    pub color: Color32,
+}
+
+impl Run {
+    pub fn new(text: impl Into<String>, font: FontId, color: Color32) -> Run {
+        Run { text: text.into(), font, color }
+    }
+}
+
+/// What a line of runs is drawn as: texts, and the bars of their [`SEP`]s, `f32` its font's size.
+enum Piece {
+    Text(Arc<Galley>, Color32),
+    Bar(f32),
+}
+
+fn pieces(c: &dyn Canvas, runs: &[Run]) -> Vec<Piece> {
+    let mut out = Vec::new();
+    for run in runs {
+        for (i, part) in run.text.split(SEP).enumerate() {
+            if i > 0 {
+                out.push(Piece::Bar(run.font.size));
+            }
+            if !part.is_empty() {
+                out.push(Piece::Text(c.layout(part.to_owned(), run.font.clone(), run.color), run.color));
+            }
+        }
+    }
+    out
+}
+
+fn piece_width(p: &Piece) -> f32 {
+    match p {
+        Piece::Text(g, _) => g.size().x,
+        Piece::Bar(size) => size * 1.0 + 0.7,
+    }
+}
+
+/// The width of `runs` on one line.
+pub fn runs_width(c: &dyn Canvas, runs: &[Run]) -> f32 {
+    pieces(c, runs).iter().map(piece_width).sum()
+}
+
+/// `runs` side by side on one line, placed by their line's box at `pos` as [`text`]; each
+/// [`SEP`] in them a thin bar in `bar`'s colour: where they went.
+pub fn runs(c: &mut dyn Canvas, pos: Pos2, align: egui::Align2, runs: &[Run], bar: Color32) -> Rect {
+    let pieces = pieces(c, runs);
+    let width: f32 = pieces.iter().map(piece_width).sum();
+    let height = pieces.iter().map(|p| if let Piece::Text(g, _) = p { g.size().y } else { 0.0 }).fold(0.0, f32::max);
+    let r = align.anchor_size(pos, vec2(width, height));
+    let mut x = r.left();
+    for p in pieces {
+        let w = piece_width(&p);
+        match p {
+            Piece::Text(g, color) => {
+                let y = r.top() + (height - g.size().y);
+                c.galley(pos2(x, y), g, color, 0.0);
+            }
+            Piece::Bar(size) => {
+                let mid = pos2(x + w / 2.0, r.center().y + size * 0.05);
+                let half = size * 0.47;
+                c.line(&[mid - vec2(0.0, half), mid + vec2(0.0, half)], Stroke::new(0.7, bar));
+            }
+        }
+        x += w;
+    }
+    r
+}
+
+/// A page's heading, on the first page only: `title` at the left; `meta` (the document, the
+/// date, the unit) at the right, the first in bold.
+pub fn heading(c: &mut dyn Canvas, page: egui::Vec2, title: &str, meta: &[String]) {
+    let ink = Inks::PAPER;
+    let t = runs(c, pos2(MARGIN, MARGIN), egui::Align2::LEFT_TOP, &[Run::new(title, crate::kit::style::semibold(14.0), ink.ink)], ink.rule);
+    let mut parts = Vec::new();
+    for (i, m) in meta.iter().enumerate() {
+        if i == 0 {
+            parts.push(Run::new(m.clone(), crate::kit::style::semibold(8.5), ink.ink));
+        } else {
+            parts.push(Run::new(format!("{SEP}{m}"), FontId::proportional(8.5), ink.weak));
+        }
+    }
+    runs(c, pos2(page.x - MARGIN, t.bottom() - 2.0), egui::Align2::RIGHT_BOTTOM, &parts, ink.rule);
+}
+
+/// A page's foot, on every page: `parts` (the document, the title, the date) at the left, its
+/// number at the right (« 2 / 3 »).
+pub fn footer(c: &mut dyn Canvas, page: egui::Vec2, parts: &[String], n: usize, count: usize) {
+    let ink = Inks::PAPER;
+    let font = FontId::proportional(7.0);
+    let y = page.y - MARGIN;
+    runs(c, pos2(MARGIN, y), egui::Align2::LEFT_BOTTOM, &[Run::new(parts.join(SEP), font.clone(), ink.weak)], ink.rule);
+    text(c, pos2(page.x - MARGIN, y), egui::Align2::RIGHT_BOTTOM, format!("{n} / {count}"), font, ink.weak);
+}
+
+/// A mark at the end of a name, the screen's info marks drawn in ink.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mark {
+    /// The copy tools' mirror (a part placed mirrored).
+    Mirror,
+}
+
+const MARK: f32 = 9.0;
+
+/// `mark` within the square `r`, in `ink`: the screen's icon, as lines.
+pub fn mark(c: &mut dyn Canvas, mark: Mark, r: Rect, ink: Color32) {
+    match mark {
+        Mark::Mirror => {
+            // The icon's 24 units (assets/icons/options/mirror.svg): its axis dashed, a
+            // triangle on each side.
+            let at = |x: f32, y: f32| r.min + vec2(x, y) * (r.width() / 24.0);
+            let stroke = Stroke::new(1.6 * r.width() / 24.0, ink);
+            for (a, b) in [(3.0, 6.6), (10.2, 13.8), (17.4, 21.0)] {
+                c.line(&[at(12.0, a), at(12.0, b)], stroke);
+            }
+            c.line(&[at(3.0, 6.6), at(8.4, 12.0), at(3.0, 17.4), at(3.0, 6.6), at(8.4, 12.0)], stroke);
+            c.line(&[at(21.0, 6.6), at(15.6, 12.0), at(21.0, 17.4), at(21.0, 6.6), at(15.6, 12.0)], stroke);
+        }
+    }
+}
+
+/// A table's look on paper: its fonts, its rows' heights, the room in its cells, its lines.
+pub const TABLE_FONT: f32 = 8.5;
+const HEADER_FONT: f32 = 7.5;
+const TITLE_FONT: f32 = 10.0;
+pub const TABLE_ROW: f32 = 14.0;
+pub const TITLE_ROW: f32 = 18.0;
+const TABLE_PAD: f32 = 5.0;
+pub const FRAME: f32 = 1.0;
+pub const GRID: f32 = 0.6;
+/// A material's chip before a text: its diameter, the room after it.
+const CHIP: f32 = 8.0;
+const CHIP_GAP: f32 = 5.0;
+
+/// A printed table (docs/io/printing.md#tables): a title row in its frame, its columns'
+/// headers, its rows; framed in the ink, its grid lighter, nothing filled. Laid by
+/// [`Table::layout`] across a width, drawn a slice of rows at a time ([`Table::draw`]) so that
+/// it breaks across pages, its title and headers again on each.
+pub struct Table {
+    pub title: Option<Title>,
+    pub headers: Vec<String>,
+    pub rows: Vec<Vec<TableCell>>,
+    /// Each column's alignment: left (a name), centred (a letter), right (a number).
+    pub align: Vec<egui::Align>,
+    /// The column taking what the others leave of the width (a name).
+    pub fill: usize,
+    /// Its last row a total: a rule in the ink above it.
+    pub total: bool,
+}
+
+/// A table's title row: a material's chip, its text (bold from a byte on), a note at its right
+/// end, and a count in its corner, white on black (« × 2 »).
+#[derive(Clone, Default)]
+pub struct Title {
+    pub text: String,
+    pub strong_from: Option<usize>,
+    pub chip: Option<Color32>,
+    pub side: Option<String>,
+    pub badge: Option<String>,
+    /// In the error's colour (the parts not placed).
+    pub error: bool,
+}
+
+impl Title {
+    /// All bold (a summary's).
+    pub fn strong(text: impl Into<String>) -> Title {
+        Title { text: text.into(), strong_from: Some(0), ..Title::default() }
+    }
+}
+
+/// A cell of a [`Table`]: its text, faint or bold or bold from a byte on, a material's chip
+/// before it, marks at its right end.
 #[derive(Clone, Default)]
 pub struct TableCell {
     pub text: String,
@@ -330,7 +547,8 @@ pub struct TableCell {
     pub strong: bool,
     /// Its text bold from this byte on (a group's title, its dimension in bold).
     pub strong_from: Option<usize>,
-    pub chip: Option<(Color32, Color32)>,
+    pub chip: Option<Color32>,
+    pub marks: Vec<Mark>,
 }
 
 impl TableCell {
@@ -342,7 +560,7 @@ impl TableCell {
         TableCell { text: text.into(), weak: true, ..TableCell::default() }
     }
 
-    /// In the titles' bold (a total).
+    /// In bold (a part's letter, a total).
     pub fn strong(text: impl Into<String>) -> TableCell {
         TableCell { text: text.into(), strong: true, ..TableCell::default() }
     }
@@ -352,113 +570,306 @@ impl TableCell {
         TableCell { text: text.into(), strong_from: Some(from), ..TableCell::default() }
     }
 
-    /// Its text's width in `font`, `bold` from [`Self::strong_from`] on.
-    fn width(&self, c: &dyn Canvas, font: &FontId, bold: &FontId) -> f32 {
+    /// Its text as runs, in `color`.
+    fn runs(&self, color: Color32) -> Vec<Run> {
+        let font = FontId::proportional(TABLE_FONT);
+        let bold = crate::kit::style::semibold(TABLE_FONT);
         match self.strong_from {
-            Some(from) => split_layout(c, &self.text, from, font, bold, Color32::BLACK).iter().map(|g| g.size().x).sum(),
-            None => c.layout(self.text.clone(), font.clone(), Color32::BLACK).size().x,
+            Some(from) => {
+                let from = from.min(self.text.len());
+                vec![Run::new(&self.text[..from], font, color), Run::new(&self.text[from..], bold, color)]
+            }
+            None => vec![Run::new(self.text.clone(), if self.strong { bold } else { font }, color)],
         }
+    }
+
+    /// Its width: its chip, its text, its marks.
+    fn width(&self, c: &dyn Canvas) -> f32 {
+        let chip = if self.chip.is_some() { CHIP + CHIP_GAP } else { 0.0 };
+        let marks = self.marks.len() as f32 * (MARK + 4.0);
+        chip + runs_width(c, &self.runs(Color32::BLACK)) + marks
     }
 }
 
-/// A table's look on paper: its font size, its row height, the room in its cells.
-pub const TABLE_FONT: f32 = 9.0;
-pub const TABLE_ROW: f32 = 15.0;
-const TABLE_PAD: f32 = 5.0;
-
-/// The ink of a printed page.
-#[derive(Clone, Copy)]
-pub struct Inks {
-    pub ink: Color32,
-    pub weak: Color32,
-    pub rule: Color32,
-}
-
-impl Inks {
-    pub const PAPER: Inks = Inks {
-        ink: Color32::from_rgb(0x20, 0x20, 0x20),
-        weak: Color32::from_rgb(0x70, 0x70, 0x70),
-        rule: Color32::from_rgb(0xb0, 0xb0, 0xb0),
-    };
+/// Which of a table's outer lines are drawn: all in its frame, or none but its last row's rule
+/// within a cell of another table (a layout's parts, docs/io/printing.md#cutting-diagrams).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Edges {
+    Framed,
+    Within { bottom: bool },
 }
 
 impl Table {
     /// Its columns' widths across `width`: each as wide as its widest text, but [`Self::fill`],
     /// which takes what is left.
     pub fn layout(&self, c: &dyn Canvas, width: f32) -> Vec<f32> {
-        let font = FontId::proportional(TABLE_FONT);
-        let bold = crate::kit::style::semibold(TABLE_FONT);
-        let n = self.headers.len();
-        let mut widths: Vec<f32> = (0..n)
-            .map(|i| {
-                let header = c.layout(self.headers[i].clone(), bold.clone(), Color32::BLACK).size().x;
-                let cells = self.rows.iter().filter_map(|r| r.get(i)).map(|cell| cell.width(c, &font, &bold));
-                cells.fold(header, f32::max) + 2.0 * TABLE_PAD + 2.0
-            })
-            .collect();
-        if self.fill < n {
+        let mut widths = self.natural(c);
+        if self.fill < widths.len() {
             let others: f32 = widths.iter().enumerate().filter(|(i, _)| *i != self.fill).map(|(_, w)| w).sum();
             widths[self.fill] = (width - others).max(widths[self.fill].min(width / 2.0));
         }
         widths
     }
 
-    /// The height of its header and `rows` rows.
-    pub fn height(&self, rows: usize) -> f32 {
-        let header = if self.headers.iter().all(String::is_empty) { 0.0 } else { TABLE_ROW };
-        header + rows as f32 * TABLE_ROW
+    /// Its columns' widths, each as wide as its widest text.
+    pub fn natural(&self, c: &dyn Canvas) -> Vec<f32> {
+        let header = FontId::proportional(HEADER_FONT);
+        (0..self.headers.len())
+            .map(|i| {
+                let h = c.layout(self.headers[i].clone(), header.clone(), Color32::BLACK).size().x;
+                let cells = self.rows.iter().filter_map(|r| r.get(i)).map(|cell| cell.width(c));
+                cells.fold(h, f32::max) + 2.0 * TABLE_PAD + 2.0
+            })
+            .collect()
     }
 
-    /// Its header and rows `rows` at `at` (top left), columns `widths`: where it ends.
-    pub fn draw(&self, c: &mut dyn Canvas, at: Pos2, widths: &[f32], rows: std::ops::Range<usize>, inks: Inks) -> f32 {
+    fn has_headers(&self) -> bool {
+        !self.headers.iter().all(String::is_empty)
+    }
+
+    /// The height of its title, its headers and `rows` rows.
+    pub fn height(&self, rows: usize) -> f32 {
+        let title = if self.title.is_some() { TITLE_ROW } else { 0.0 };
+        let header = if self.has_headers() { TABLE_ROW } else { 0.0 };
+        title + header + rows as f32 * TABLE_ROW
+    }
+
+    /// Its title, headers and rows `rows` at `at` (top left), columns `widths`; `continued`, a
+    /// slice after the first (its title followed by « (suite) », without its note): where it
+    /// ends.
+    #[allow(clippy::too_many_arguments)]
+    pub fn draw(&self, c: &mut dyn Canvas, at: Pos2, widths: &[f32], rows: std::ops::Range<usize>, continued: bool, edges: Edges) -> f32 {
+        let ink = Inks::PAPER;
         let total: f32 = widths.iter().sum();
-        let font = FontId::proportional(TABLE_FONT);
-        let bold = crate::kit::style::semibold(TABLE_FONT);
-        let rule = Stroke::new(0.5, inks.rule);
+        let grid = Stroke::new(GRID, ink.rule);
         let mut y = at.y;
-        let cell_text = |c: &mut dyn Canvas, x: f32, y: f32, i: usize, text: &str, font: &FontId, color: Color32| {
-            let galley = c.layout(text.to_owned(), font.clone(), color);
-            let gx = if self.right.get(i).copied().unwrap_or(false) { x + widths[i] - TABLE_PAD - galley.size().x } else { x + TABLE_PAD };
-            let gy = y + (TABLE_ROW - galley.size().y) / 2.0;
-            c.galley(pos2(gx, gy), galley.clone(), color, 0.0);
-            Rect::from_min_size(pos2(gx, gy), galley.size())
-        };
-        if !self.headers.iter().all(String::is_empty) {
-            let mut x = at.x;
-            for (i, h) in self.headers.iter().enumerate() {
-                cell_text(c, x, y, i, h, &bold, inks.ink);
-                x += widths[i];
-            }
-            y += TABLE_ROW;
-            c.line(&[pos2(at.x, y), pos2(at.x + total, y)], Stroke::new(0.8, inks.ink));
+        if let Some(title) = &self.title {
+            title_row(c, Rect::from_min_size(at, vec2(total, TITLE_ROW)), title, continued);
+            y += TITLE_ROW;
+            c.line(&[pos2(at.x, y), pos2(at.x + total, y)], grid);
         }
-        for row in &self.rows[rows] {
+        let grid_top = y;
+        if self.has_headers() {
             let mut x = at.x;
-            for (i, cell) in row.iter().enumerate() {
-                let color = if cell.weak { inks.weak } else { inks.ink };
-                if let Some((fill, outline)) = cell.chip {
-                    let galley = c.layout(cell.text.clone(), font.clone(), color);
-                    let size = vec2((galley.size().x + 8.0).max(16.0), TABLE_ROW - 4.0);
-                    let chip = Rect::from_center_size(pos2(x + widths[i] / 2.0, y + TABLE_ROW / 2.0), size);
-                    c.rect(chip, fill, Stroke::new(0.8, outline));
-                    c.galley(chip.center() - galley.size() / 2.0, galley, color, 0.0);
-                } else if let Some(from) = cell.strong_from {
-                    // Its two weights side by side, from its left (a title's column).
-                    let parts = split_layout(c, &cell.text, from, &font, &bold, color);
-                    let gy = y + (TABLE_ROW - parts[0].size().y) / 2.0;
-                    split_draw(c, pos2(x + TABLE_PAD, gy), parts, color);
-                } else {
-                    cell_text(c, x, y, i, &cell.text, if cell.strong { &bold } else { &font }, color);
-                }
+            let font = FontId::proportional(HEADER_FONT);
+            for (i, h) in self.headers.iter().enumerate() {
+                let cell = TableCell { text: h.clone(), ..TableCell::default() };
+                let run = vec![Run::new(h.clone(), font.clone(), ink.ink)];
+                draw_cell(c, Rect::from_min_size(pos2(x, y), vec2(widths[i], TABLE_ROW)), self.align[i], &cell, &run);
                 x += widths[i];
             }
             y += TABLE_ROW;
-            c.line(&[pos2(at.x, y), pos2(at.x + total, y)], rule);
+            c.line(&[pos2(at.x, y), pos2(at.x + total, y)], Stroke::new(FRAME, ink.ink));
+        }
+        let last = self.rows.len().saturating_sub(1);
+        let end = rows.end;
+        for k in rows {
+            if self.total && k == last && k > 0 {
+                c.line(&[pos2(at.x, y), pos2(at.x + total, y)], Stroke::new(FRAME, ink.ink));
+            }
+            let mut x = at.x;
+            for (i, cell) in self.rows[k].iter().enumerate() {
+                let color = if cell.weak { ink.weak } else { ink.ink };
+                let runs = cell.runs(color);
+                draw_cell(c, Rect::from_min_size(pos2(x, y), vec2(widths[i], TABLE_ROW)), self.align[i], cell, &runs);
+                x += widths[i];
+            }
+            y += TABLE_ROW;
+            let rule = k + 1 < end || matches!(edges, Edges::Within { bottom: true });
+            if rule {
+                c.line(&[pos2(at.x, y), pos2(at.x + total, y)], grid);
+            }
+        }
+        let mut x = at.x;
+        for w in &widths[..widths.len().saturating_sub(1)] {
+            x += w;
+            c.line(&[pos2(x, grid_top), pos2(x, y)], grid);
+        }
+        if edges == Edges::Framed {
+            c.rect(Rect::from_min_max(at, pos2(at.x + total, y)), Color32::TRANSPARENT, Stroke::new(FRAME, ink.ink));
         }
         y
     }
 }
 
+/// A cell's chip, runs and marks within `r`, its runs aligned by `align`.
+fn draw_cell(c: &mut dyn Canvas, r: Rect, align: egui::Align, cell: &TableCell, runs: &[Run]) {
+    let ink = Inks::PAPER;
+    let mut left = r.left() + TABLE_PAD;
+    let mut right = r.right() - TABLE_PAD;
+    if let Some(chip) = cell.chip {
+        c.circle(pos2(left + CHIP / 2.0, r.center().y), CHIP / 2.0, chip, Stroke::new(GRID, ink.ink));
+        left += CHIP + CHIP_GAP;
+    }
+    for m in cell.marks.iter().rev() {
+        mark(c, *m, Rect::from_center_size(pos2(right - MARK / 2.0, r.center().y), vec2(MARK, MARK)), ink.ink);
+        right -= MARK + 4.0;
+    }
+    let (x, a) = match align {
+        egui::Align::Min => (left, egui::Align2::LEFT_CENTER),
+        egui::Align::Center => ((left + right) / 2.0, egui::Align2::CENTER_CENTER),
+        egui::Align::Max => (right, egui::Align2::RIGHT_CENTER),
+    };
+    self::runs(c, pos2(x, r.center().y), a, runs, ink.rule);
+}
+
+/// A title row within `r`: its chip, its text, « (suite) » when `continued`, else its note at
+/// the right; its count in its corner, white on black.
+fn title_row(c: &mut dyn Canvas, r: Rect, title: &Title, continued: bool) {
+    let ink = Inks::PAPER;
+    let color = if title.error { ink.error } else { ink.ink };
+    let mut left = r.left() + TABLE_PAD;
+    let mut right = r.right();
+    if let Some(chip) = title.chip {
+        c.circle(pos2(left + CHIP / 2.0, r.center().y), CHIP / 2.0, chip, Stroke::new(GRID, ink.ink));
+        left += CHIP + CHIP_GAP;
+    }
+    let (font, bold) = (FontId::proportional(TITLE_FONT), crate::kit::style::semibold(TITLE_FONT));
+    let mut parts = match title.strong_from {
+        Some(from) => {
+            let from = from.min(title.text.len());
+            vec![Run::new(&title.text[..from], font.clone(), color), Run::new(&title.text[from..], bold.clone(), color)]
+        }
+        None => vec![Run::new(title.text.clone(), font.clone(), color)],
+    };
+    if continued {
+        parts.push(Run::new(format!(" {}", skraft_i18n::t!("print.continued")), font.clone(), ink.weak));
+    }
+    runs(c, pos2(left, r.center().y), egui::Align2::LEFT_CENTER, &parts, ink.rule);
+    if let Some(badge) = &title.badge {
+        let g = c.layout(badge.clone(), bold, Color32::WHITE);
+        let w = (g.size().x + 14.0).max(34.0);
+        let b = Rect::from_min_max(pos2(right - w, r.top()), pos2(right, r.bottom()));
+        c.rect(b, ink.ink, Stroke::NONE);
+        c.galley(b.center() - g.size() / 2.0, g, Color32::WHITE, 0.0);
+        right -= w;
+    }
+    if let (Some(side), false) = (&title.side, continued) {
+        let side = [Run::new(side.clone(), FontId::proportional(8.0), ink.weak)];
+        runs(c, pos2(right - TABLE_PAD, r.center().y), egui::Align2::RIGHT_CENTER, &side, ink.rule);
+    }
+}
+
+/// The height of a row of [`figures`].
+pub const FIGURES_ROW: f32 = 34.0;
+
+/// A row of figures in their frame (a cutting diagram's summary): each cell its label small
+/// over its value, the first's large; across `width` at `at`: where it ends.
+pub fn figures(c: &mut dyn Canvas, at: Pos2, width: f32, cells: &[(String, String)]) -> f32 {
+    const HEIGHT: f32 = FIGURES_ROW;
+    let ink = Inks::PAPER;
+    let label = FontId::proportional(7.0);
+    let value = |i: usize| crate::kit::style::semibold(if i == 0 { 14.0 } else { 10.0 });
+    let natural: Vec<f32> = cells
+        .iter()
+        .enumerate()
+        .map(|(i, (l, v))| {
+            let lw = c.layout(l.clone(), label.clone(), Color32::BLACK).size().x;
+            let vw = runs_width(c, &[Run::new(v.clone(), value(i), Color32::BLACK)]);
+            lw.max(vw) + 2.0 * TABLE_PAD
+        })
+        .collect();
+    let sum: f32 = natural.iter().sum();
+    let extra = ((width - sum) / cells.len().max(1) as f32).max(0.0);
+    let mut x = at.x;
+    for (i, (l, v)) in cells.iter().enumerate() {
+        let w = natural[i] + extra;
+        text(c, pos2(x + TABLE_PAD, at.y + 3.0), egui::Align2::LEFT_TOP, l, label.clone(), ink.weak);
+        runs(c, pos2(x + TABLE_PAD, at.y + HEIGHT - 2.0), egui::Align2::LEFT_BOTTOM, &[Run::new(v.clone(), value(i), ink.ink)], ink.rule);
+        x += w;
+        if i + 1 < cells.len() {
+            c.line(&[pos2(x, at.y), pos2(x, at.y + HEIGHT)], Stroke::new(GRID, ink.rule));
+        }
+    }
+    c.rect(Rect::from_min_size(at, vec2(width, HEIGHT)), Color32::TRANSPARENT, Stroke::new(FRAME, ink.ink));
+    at.y + HEIGHT
+}
+
+/// Where each block of a printed document goes, page by page from the top: the first page under
+/// its heading, the others from their top margin.
+pub struct Pages<T> {
+    pub pages: Vec<Vec<(f32, T)>>,
+    y: f32,
+    size: egui::Vec2,
+}
+
+impl<T> Pages<T> {
+    pub fn new(size: egui::Vec2) -> Pages<T> {
+        Pages { pages: vec![Vec::new()], y: content(size, true).top(), size }
+    }
+
+    /// What the current page holds.
+    pub fn content(&self) -> Rect {
+        content(self.size, self.pages.len() == 1)
+    }
+
+    fn empty(&self) -> bool {
+        self.pages.last().is_none_or(Vec::is_empty)
+    }
+
+    /// The room left on the current page.
+    pub fn room(&self) -> f32 {
+        self.content().bottom() - self.y
+    }
+
+    /// A new page, unless the current one is still empty.
+    pub fn new_page(&mut self) {
+        if !self.empty() {
+            self.pages.push(Vec::new());
+        }
+        self.y = self.content().top();
+    }
+
+    /// A block `height` high, on a new page when it does not fit what is left of this one.
+    pub fn put(&mut self, height: f32, item: T) {
+        if height > self.room() && !self.empty() {
+            self.new_page();
+        }
+        self.pages.last_mut().expect("a page").push((self.y, item));
+        self.y += height + GAP;
+    }
+
+    /// `table`, broken across pages: kept whole on a page when `whole` and it fits one, else its
+    /// first rows at least with its title; `item` of each slice, its rows and whether it goes on.
+    pub fn put_table(&mut self, table: &Table, whole: bool, item: impl Fn(std::ops::Range<usize>, bool) -> T) {
+        let n = table.rows.len();
+        let fits_a_page = table.height(n) <= content(self.size, false).height();
+        let least = if whole && fits_a_page { n } else { n.min(3) };
+        if table.height(least) > self.room() && !self.empty() {
+            self.new_page();
+        }
+        let mut from = 0;
+        while from < n || (n == 0 && from == 0) {
+            let room = ((self.room() - table.height(0)) / TABLE_ROW).floor().max(0.0) as usize;
+            let mut fit = room.min(n - from);
+            if fit == 0 && n > 0 {
+                if self.empty() {
+                    // A page too short for a row: one anyway, never an endless break.
+                    fit = 1;
+                } else {
+                    self.new_page();
+                    continue;
+                }
+            }
+            self.pages.last_mut().expect("a page").push((self.y, item(from..from + fit, from > 0)));
+            self.y += table.height(fit);
+            from += fit;
+            if n == 0 {
+                break;
+            }
+            if from < n {
+                self.new_page();
+            }
+        }
+        self.y += GAP;
+    }
+
+    /// The pages, the empty ones dropped.
+    pub fn finish(mut self) -> Vec<Vec<(f32, T)>> {
+        self.pages.retain(|p| !p.is_empty());
+        self.pages
+    }
+}
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
@@ -504,15 +915,17 @@ pub(crate) mod tests {
         let ctx = context();
         let painter = egui::Painter::new(ctx.clone(), egui::LayerId::background(), Rect::EVERYTHING);
         let table = Table {
+            title: Some(Title::strong("CP Bouleau / 18")),
             headers: vec!["Nom".into(), "Qté".into(), "Longueur".into()],
             rows: vec![vec![TableCell::new("Côté"), TableCell::new("2"), TableCell::new("720")]; 3],
-            right: vec![false, true, true],
+            align: vec![egui::Align::Min, egui::Align::Max, egui::Align::Max],
             fill: 0,
+            total: false,
         };
         let widths = table.layout(&painter, 400.0);
         assert!((widths.iter().sum::<f32>() - 400.0).abs() < 0.01, "{widths:?}");
         assert!(widths[1] < widths[2], "a column as wide as its widest text");
-        assert_eq!(table.height(3), 4.0 * TABLE_ROW);
+        assert_eq!(table.height(3), TITLE_ROW + 4.0 * TABLE_ROW);
     }
 
     #[test]
