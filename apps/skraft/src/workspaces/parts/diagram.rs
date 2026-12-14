@@ -1085,13 +1085,13 @@ impl Bins for Sheets<'_> {
             out.push((t!("parts_list.diagram.efficiency"), percent(parts_area / stock_area, 1)));
         }
         if let Some(kept) = &self.kept {
-            let kept_area: f64 = kept.iter().map(|o| area(o.length, o.width)).sum::<f64>() / 1e6;
+            let kept_area: f64 = kept.iter().map(|o| area(o.length, o.width)).fold(0.0, |a, b| a + b) / 1e6;
             out.push((t!("parts_list.diagram.kept"), format!("{} · {} m²", kept.len(), skraft_i18n::number(&format!("{kept_area:.2}")))));
         }
         // Counted as drawn: the origin's trims, the tree's cuts.
         if self.saw.is_some() {
             let kerfs: Vec<Kerf> = (0..self.count()).flat_map(|k| self.kerfs(k, ctx.settings).unwrap_or_default()).collect();
-            let metres = kerfs.iter().map(|c| mm(c.length)).sum::<f64>() / 1000.0;
+            let metres = kerfs.iter().map(|c| mm(c.length)).fold(0.0, |a, b| a + b) / 1000.0;
             out.push((t!("parts_list.diagram.cuts"), format!("{} · {} m", kerfs.len(), skraft_i18n::number(&format!("{metres:.2}")))));
         }
         // An offcut of the shelf is free; a format without a price, no cost at all.
@@ -1240,7 +1240,7 @@ impl Bins for Bars<'_> {
         if stock_length > 0.0 {
             out.push((t!("parts_list.diagram.efficiency"), percent(parts_length / stock_length, 1)));
         }
-        let kept_length: f64 = self.kept.iter().map(|o| mm(o.length)).sum::<f64>() / 1000.0;
+        let kept_length: f64 = self.kept.iter().map(|o| mm(o.length)).fold(0.0, |a, b| a + b) / 1000.0;
         out.push((t!("parts_list.diagram.kept"), format!("{} · {} m", self.kept.len(), skraft_i18n::number(&format!("{kept_length:.2}")))));
         let cuts: usize = (0..self.count()).map(|k| self.kerfs(k).len()).sum();
         out.push((t!("parts_list.diagram.cuts"), cuts.to_string()));
