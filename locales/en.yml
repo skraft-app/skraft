@@ -2327,7 +2327,7 @@ error:
     bad_generator: "impossible generator: its settings are wrong, or the part is already a source"
     not_generated: "this part was not made by a generator"
     not_at_path: "only an operation on instances applies at depth"
-    turned_across: "a turned body only stretches along its axis, without cutting an arc of its profile"
+    turned_across: "a turned body only stretches along its axis, without cutting a half circle of its profile"
     bad_guide: "guide without a direction or a radius"
     nothing_stretched: "no instance to stretch"
     bad_behavior: "invalid cutting planes or locked axes"

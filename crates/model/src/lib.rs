@@ -157,7 +157,7 @@ pub enum Refusal {
     IntersectsRegrouped,
     /// A body or part flattened while it failed, or empty: its result is not what it should be.
     FlattenFailed,
-    /// A turned body stretched across its axis, or across an arc of its half profile (docs/tools/turned-bodies.md).
+    /// A turned body stretched across its axis, or across a half circle of its half profile (docs/tools/turned-bodies.md).
     TurnedAcross,
     /// Only an operation on occurrences of a context is applied at a path.
     NotAtPath,

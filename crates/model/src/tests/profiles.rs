@@ -117,11 +117,35 @@ fn a_profile_is_kept_set_and_stretched() {
     let b = profile_of(h.document(), &copy_path).unwrap();
     assert_eq!(skraft_kernel::profile::bounds(&b.profile).unwrap().1, glam::DVec2::new(700.0, 300.0));
 
+    // A top bent up by 40, stretched along X through its arc: the profile kept, the arc still
+    // a circle (docs/decisions/0084-stretch-keeps-profile-arcs-circular.md); built again from it.
+    let v = glam::DVec2::new;
+    let mut arched = polygon(&[v(0.0, 0.0), v(600.0, 0.0), v(600.0, 100.0), v(0.0, 100.0)]);
+    arched[2].bulge = skraft_kernel::profile::bulge_through(v(600.0, 100.0), v(300.0, 140.0), v(0.0, 100.0));
+    let body = h.document().resolve_part(&copy_path).unwrap().1.profiled().unwrap().id;
+    let profile = BodyProfile::extruded(arched, 0.0, 18.0);
+    h.apply(Operation::SetProfile { target: copy_path.clone(), body, profile, scope: Scope::All }).unwrap();
+    let op = stretch(h.document(), &copy_path, DVec3::X, vec![200.0], vec![0.0, 100.0], Scope::All);
+    h.apply(op).unwrap();
+    let b = profile_of(h.document(), &copy_path).unwrap();
+    assert_eq!(b.profile[2].p, v(700.0, 100.0));
+    assert!((b.profile[2].bulge.abs() * 350.0 - 40.0).abs() < 1e-9, "the sagitta kept");
+    assert!((world_bounds(h.document(), &copy_path).1.x - 800.0).abs() < 1e-6, "the solid built again, longer");
+    // Its top made a half circle, stretched through it: the profile lost.
+    let mut round = polygon(&[v(0.0, 0.0), v(200.0, 0.0), v(200.0, 100.0), v(0.0, 100.0)]);
+    round[2].bulge = 1.0;
+    let profile = BodyProfile::extruded(round, 0.0, 18.0);
+    let body = h.document().resolve_part(&copy_path).unwrap().1.profiled().unwrap().id;
+    h.apply(Operation::SetProfile { target: copy_path.clone(), body, profile, scope: Scope::All }).unwrap();
+    let op = stretch(h.document(), &copy_path, DVec3::X, vec![100.0], vec![0.0, 50.0], Scope::All);
+    h.apply(op).unwrap();
+    assert!(profile_of(h.document(), &copy_path).is_none());
+
     // A free part (a sphere) has no profile to set.
     let a = add(&mut h, Primitive::Sphere { center: DVec3::new(-500.0, 0.0, 0.0), radius: 20.0 });
     let common = EntityPath::root(a);
     assert!(profile_of(h.document(), &common).is_none());
-    let any = profile_of(h.document(), &copy_path).unwrap();
+    let any = profile_of(h.document(), &path).unwrap();
     let only = h.document().resolve_part(&common).unwrap().1.bodies[0].id;
     assert!(h.apply(Operation::SetProfile { target: common, body: only, profile: any, scope: Scope::All }).is_err());
 }

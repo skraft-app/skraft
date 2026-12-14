@@ -2534,7 +2534,7 @@ error:
     bad_generator: "générateur impossible : ses réglages ne vont pas, ou la pièce est déjà une source"
     not_generated: "cette pièce n'a pas été produite par un générateur"
     not_at_path: "seule une opération sur des exemplaires s'applique en profondeur"
-    turned_across: "un corps tourné ne s'étire que le long de son axe, sans couper un arc de son profil"
+    turned_across: "un corps tourné ne s'étire que le long de son axe, sans couper un demi-cercle de son profil"
     bad_guide: "guide sans direction ou sans rayon"
     nothing_stretched: "aucun exemplaire à étirer"
     bad_behavior: "plans de coupe ou axes bloqués invalides"

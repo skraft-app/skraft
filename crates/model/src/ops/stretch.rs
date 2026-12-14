@@ -72,10 +72,13 @@ impl Document {
     ) -> Result<(BodyDef, Vec<BodyDef>)> {
         let Some(g) = &def.composition else {
             let profile = def.profile.as_ref().and_then(|f| f.stretched(local));
-            // A turned body: along its axis only, rebuilt from its half profile (docs/tools/turned-bodies.md).
             let solid = match (&def.profile, &profile) {
+                // A turned body: along its axis only, rebuilt from its half profile (docs/tools/turned-bodies.md).
                 (Some(f), None) if f.is_turned() => return Err(Error::Invalid(Refusal::TurnedAcross)),
                 (_, Some(f)) if f.is_turned() => solver.primitive(&f.primitive())?,
+                // Its arcs across a cutter kept circles: rebuilt from the profile
+                // (docs/decisions/0084-stretch-keeps-profile-arcs-circular.md).
+                (Some(was), Some(f)) if was.arcs_across(local) => solver.primitive(&f.primitive())?,
                 _ => solver.stretch(&def.solid, local)?,
             };
             return Ok((BodyDef { solid, profile, ..def.clone() }, Vec::new()));

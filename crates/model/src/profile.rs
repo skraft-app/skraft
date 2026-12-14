@@ -55,6 +55,8 @@ pub enum Turn {
 
 /// Below this, a direction is across an axis; above 1 − this, along it.
 const SQUARE: f64 = 1e-9;
+/// How near a bulge of 1 an arc is a half circle.
+const HALF: f64 = 1e-9;
 
 impl BodyProfile {
     /// The profile of a primitive built at its own origin ([`Primitive::at_origin`]): a box's
@@ -147,10 +149,12 @@ impl BodyProfile {
 
     /// The profile stretched as its body is (docs/tools/stretch.md, in the body's axes), when it stays one.
     /// An extrusion: along Z, its caps follow their sections; along an axis in its plane, each
-    /// corner moves with its section (its fillet's radius kept), an arc wholly in one section
-    /// rigidly — a fillet's too. A revolution: along Z (its profile's Y), the same; across its
-    /// axis, never (it would not stay round). None across an arc, along an axis neither in its
-    /// plane nor along Z, or when the outline would not stay simple.
+    /// corner moves with its section, its fillet's radius kept, and an arc across a cutter stays
+    /// an arc of a circle, through its ends and its middle each moved with its section (its
+    /// sagitta kept along its chord, grown along itself). A revolution: along Z (its profile's
+    /// Y), the same; across its axis, never (it would not stay round). None across a half circle
+    /// or more, along an axis neither in its plane nor along Z, or when the outline would not
+    /// stay simple (docs/decisions/0084-stretch-keeps-profile-arcs-circular.md).
     pub fn stretched(&self, s: &Stretch) -> Option<BodyProfile> {
         let a = s.axis();
         match self.sweep {
@@ -169,28 +173,64 @@ impl BodyProfile {
     }
 
     /// The profile stretched along `u`, the stretch's axis in the profile's plane: each corner
-    /// moved with its section, an arc wholly in one section rigidly.
+    /// moved with its section; a free arc's middle with its own, the arc made again through its
+    /// ends and its middle; a half circle or more across a cutter refused.
     fn stretched_in_plane(&self, s: &Stretch, u: DVec2) -> Option<BodyProfile> {
-        let along = |p: DVec2| u.dot(p);
-        // An arc must lie in one section, whole.
-        for side in profile::sides(&self.outline()) {
-            if let Side::Arc { c, r, .. } = side {
-                let mut pts = vec![side.a(), side.b()];
-                // Its extremes along the axis, where they lie on it.
-                for k in 0..4 {
-                    let q = c + DVec2::from_angle(u.to_angle() + k as f64 * FRAC_PI_2) * r;
-                    if arc_holds(&side, q) {
-                        pts.push(q);
+        let moved = |p: DVec2| p + u * s.move_at(u.dot(p));
+        let n = self.profile.len();
+        let mut profile = Vec::with_capacity(n);
+        for (i, c) in self.profile.iter().enumerate() {
+            let next = self.profile[(i + 1) % n].p;
+            let side = Side::new(c.p, next, c.bulge);
+            let bulge = match side {
+                Side::Line { .. } => c.bulge,
+                Side::Arc { .. } if arc_across(&side, s, u).is_none() => c.bulge,
+                Side::Arc { .. } if c.bulge.abs() >= 1.0 - HALF => return None,
+                Side::Arc { c: o, r, start, sweep, .. } => {
+                    let middle = o + DVec2::from_angle(start + sweep / 2.0) * r;
+                    let b = profile::bulge_through(moved(c.p), moved(middle), moved(next));
+                    // Flattened through, or turned past a half circle: not an arc of it any more.
+                    if b * c.bulge <= 0.0 || b.abs() >= 1.0 - HALF {
+                        return None;
                     }
+                    b
                 }
-                let (lo, hi) = pts.iter().fold((f64::MAX, f64::MIN), |(l, h), p| (l.min(along(*p)), h.max(along(*p))));
-                s.rigid_move(lo, hi)?;
-            }
+            };
+            profile.push(Corner { p: moved(c.p), bulge, ..*c });
         }
-        let profile = self.profile.iter().map(|c| Corner { p: c.p + u * s.move_at(along(c.p)), ..*c }).collect();
         let b = BodyProfile { profile, ..self.clone() };
         b.is_valid().then_some(b)
     }
+
+    /// Does `s` cross an arc of its outline — a free one or a fillet's — so that its solid,
+    /// stretched, is built again from the profile rather than rewritten (the rewrite would
+    /// scale the arc into an ellipse, docs/decisions/0058-stretch-scales-curves-across-a-cutter.md)?
+    pub fn arcs_across(&self, s: &Stretch) -> bool {
+        let a = s.axis();
+        let u = match self.sweep {
+            Sweep::Extrusion { .. } if a.z.abs() <= SQUARE => a.truncate().normalize(),
+            Sweep::Revolution { .. } if a.z.abs() > 1.0 - SQUARE => DVec2::Y * a.z.signum(),
+            _ => return false,
+        };
+        profile::sides(&self.outline()).iter().any(|side| matches!(side, Side::Arc { .. }) && arc_across(side, s, u).is_some())
+    }
+}
+
+/// When `s` crosses the arc `side` (its extent along `u`, the axis in the profile's plane, over
+/// sections moving apart): its extent; none for a line, or an arc moving as one piece.
+fn arc_across(side: &Side, s: &Stretch, u: DVec2) -> Option<(f64, f64)> {
+    let Side::Arc { c, r, .. } = *side else { return None };
+    let along = |p: DVec2| u.dot(p);
+    let mut pts = vec![side.a(), side.b()];
+    // Its extremes along the axis, where they lie on it.
+    for k in 0..4 {
+        let q = c + DVec2::from_angle(u.to_angle() + k as f64 * FRAC_PI_2) * r;
+        if arc_holds(side, q) {
+            pts.push(q);
+        }
+    }
+    let (lo, hi) = pts.iter().fold((f64::MAX, f64::MIN), |(l, h), p| (l.min(along(*p)), h.max(along(*p))));
+    s.rigid_move(lo, hi).is_none().then_some((lo, hi))
 }
 
 /// Is `q` (on its circle) within the arc's sweep?
@@ -290,7 +330,50 @@ mod tests {
         let w = b.stretched(&s).unwrap();
         assert!(w.profile.iter().all(|c| (c.fillet - 20.0).abs() < 1e-9));
         assert!(near(profile::bounds(&w.outline()).unwrap().1, DVec2::new(710.0, 300.0)));
-        // Across a fillet: dropped (the kernel refuses it too).
-        assert!(b.stretched(&Stretch::new(DVec3::X, vec![600.0], vec![0.0, 100.0]).unwrap()).is_none());
+        // Across a fillet: kept, its radius too, the arc rebuilt from the profile.
+        let s = Stretch::new(DVec3::X, vec![600.0], vec![0.0, 100.0]).unwrap();
+        let w = b.stretched(&s).unwrap();
+        assert!(w.profile.iter().all(|c| (c.fillet - 20.0).abs() < 1e-9));
+        assert!(near(profile::bounds(&w.outline()).unwrap().1, DVec2::new(710.0, 300.0)));
+        assert!(b.arcs_across(&s) && !b.arcs_across(&Stretch::new(DVec3::X, vec![300.0], vec![0.0, 100.0]).unwrap()));
+    }
+
+    /// The middle of a side's arc and its sagitta.
+    fn sagitta(p: &[Corner], i: usize) -> f64 {
+        let (a, b) = (p[i].p, p[(i + 1) % p.len()].p);
+        p[i].bulge.abs() * a.distance(b) / 2.0
+    }
+
+    #[test]
+    fn free_arcs_stay_circles_across_a_cutter() {
+        let v = DVec2::new;
+        // A rail 600 × 100, its top bent up by 40 (the side from (600, 100) to (0, 100)).
+        let mut rail = profile::polygon(&[v(0.0, 0.0), v(600.0, 0.0), v(600.0, 100.0), v(0.0, 100.0)]);
+        rail[2].bulge = profile::bulge_through(v(600.0, 100.0), v(300.0, 140.0), v(0.0, 100.0));
+        let b = BodyProfile::extruded(rail, 0.0, 18.0);
+        assert!(b.is_valid() && (sagitta(&b.profile, 2) - 40.0).abs() < 1e-9);
+        // Along its chord: longer, its sagitta kept.
+        let s = Stretch::new(DVec3::X, vec![200.0], vec![0.0, 100.0]).unwrap();
+        let w = b.stretched(&s).unwrap();
+        assert!(b.arcs_across(&s));
+        assert_eq!(w.profile[2].p, v(700.0, 100.0));
+        assert!((sagitta(&w.profile, 2) - 40.0).abs() < 1e-9, "{}", sagitta(&w.profile, 2));
+        // Along its sagitta, the cutter through the arc: its ends stay, its middle rises.
+        let s = Stretch::new(DVec3::Y, vec![120.0], vec![0.0, 30.0]).unwrap();
+        let w = b.stretched(&s).unwrap();
+        assert_eq!(w.profile[2].p, v(600.0, 100.0));
+        assert!((sagitta(&w.profile, 2) - 70.0).abs() < 1e-9, "{}", sagitta(&w.profile, 2));
+        // Shortened along it past flat: not an arc of it any more.
+        assert!(b.stretched(&Stretch::new(DVec3::Y, vec![120.0], vec![0.0, -45.0]).unwrap()).is_none());
+        // Below the arc: the whole top moves, its shape kept.
+        let w = b.stretched(&Stretch::new(DVec3::Y, vec![50.0], vec![0.0, 30.0]).unwrap()).unwrap();
+        assert!((w.profile[2].bulge - b.profile[2].bulge).abs() < 1e-12);
+        // A slot's half circle end, across: dropped.
+        let mut slot = profile::polygon(&[v(0.0, 0.0), v(100.0, 0.0), v(100.0, 20.0), v(0.0, 20.0)]);
+        slot[1].bulge = 1.0;
+        let b = BodyProfile::extruded(slot, 0.0, 18.0);
+        assert!(b.is_valid());
+        assert!(b.stretched(&Stretch::new(DVec3::X, vec![105.0], vec![0.0, 10.0]).unwrap()).is_none());
+        assert!(b.stretched(&Stretch::new(DVec3::X, vec![50.0], vec![0.0, 10.0]).unwrap()).is_some());
     }
 }
