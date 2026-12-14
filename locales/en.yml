@@ -911,6 +911,10 @@ parts_list:
   search_only: "The search's parts only: clear it for the whole model"
   search_empty: "No part matches the search"
   row_edit_tip: "Edit the part “%{part}”"
+  row_check_tip: "Check the part “%{part}”"
+  row_uncheck_tip: "Uncheck the part “%{part}”"
+  group_check_tip: "Check all the group's parts"
+  group_uncheck_tip: "Uncheck the group's parts"
   summary: "Summary"
   diagram:
     again_tip: "Compute the diagram again, its settings first"

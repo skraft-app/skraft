@@ -274,6 +274,68 @@ impl Filter {
     }
 }
 
+/// The parts checked in the list (docs/ui/parts-list.md#checked-parts), OpenCutList's selection
+/// of parts: in one group at a time, for the session; unchecked when the selection or the search
+/// changes, a part gone from its group dropped.
+#[derive(Default)]
+struct Checked {
+    group: Option<egui::Id>,
+    rows: Vec<RowKey>,
+    /// A row checked hovered, this frame and the last: every row checked lit with it.
+    hot: bool,
+    lit: bool,
+}
+
+impl Checked {
+    fn has(&self, group: egui::Id, row: RowKey) -> bool {
+        self.group == Some(group) && self.rows.contains(&row)
+    }
+
+    /// How many rows of `group` are checked.
+    fn count(&self, group: egui::Id) -> usize {
+        if self.group == Some(group) { self.rows.len() } else { 0 }
+    }
+
+    /// Checks `row` of `g`, or unchecks it; another group's rows unchecked first.
+    fn toggle(&mut self, g: &Group, row: RowKey) {
+        let key = group_key(g);
+        if self.group != Some(key) {
+            self.rows.clear();
+            self.group = Some(key);
+        }
+        if self.rows.contains(&row) {
+            self.rows.retain(|r| *r != row);
+        } else {
+            self.rows.push(row);
+        }
+        if self.rows.is_empty() {
+            self.group = None;
+        }
+    }
+
+    /// Checks every row of `g`, or unchecks them when some are (OpenCutList's).
+    fn toggle_group(&mut self, g: &Group) {
+        let key = group_key(g);
+        if self.count(key) == 0 {
+            self.group = Some(key);
+            self.rows = g.rows.iter().map(Row::key).collect();
+        } else {
+            *self = Checked::default();
+        }
+    }
+
+    /// Keeps the rows still in their group among `groups`.
+    fn prune(&mut self, groups: &[Group]) {
+        match self.group.and_then(|k| groups.iter().find(|g| group_key(g) == k)) {
+            Some(g) => self.rows.retain(|r| g.rows.iter().any(|x| x.key() == *r)),
+            None => self.rows.clear(),
+        }
+        if self.rows.is_empty() {
+            self.group = None;
+        }
+    }
+}
+
 /// A document's parts list as shown: its sort strategy, its groups hidden,
 /// the block to scroll to, and its groups kept for the history's revision (built again while a
 /// shape is not known yet: the kernel is computing it).
@@ -294,6 +356,7 @@ pub struct PartsListState {
     filtered: bool,
     /// The search over the list, for the session (decision 0082).
     pub filter: Filter,
+    checked: Checked,
     /// The group whose cutting diagram slides over the list, and the solutions computed
     /// (docs/decisions/0066-cutting-plans-in-the-parts-list.md).
     slide: Option<egui::Id>,
@@ -364,6 +427,12 @@ impl PartsListState {
             } else {
                 whole
             };
+            // Another selection or search unchecks every part, as OpenCutList's « Générer ».
+            if self.groups.as_ref().is_some_and(|b| b.selected != selected || b.filter != self.filter) {
+                self.checked = Checked::default();
+            } else {
+                self.checked.prune(&groups);
+            }
             self.groups = Some(Built { revision, strategy, selected, filter: self.filter.clone(), groups });
         }
         self.groups.as_ref().map_or(&[], |b| &b.groups)
@@ -608,6 +677,8 @@ pub fn list(ui: &mut egui::Ui, editor: &Editor, state: &mut PartsListState, side
     crate::kit::search::field(ui, egui::Id::unique("parts_list_search"), "parts_list", &mut state.filter.text, |_, _| {});
     ui.add_space(GAP / 2.0);
     let groups = state.groups(editor).to_vec();
+    let mut checked = std::mem::take(&mut state.checked);
+    checked.lit = std::mem::take(&mut checked.hot);
     let (filtered, searched) = (state.filtered, state.filter.is_active());
     let mut opened = None;
     let mut hovered: Option<Vec<EntityPath>> = None;
@@ -616,6 +687,7 @@ pub fn list(ui: &mut egui::Ui, editor: &Editor, state: &mut PartsListState, side
         let empty = if searched { t!("parts_list.search_empty") } else { t!("parts_list.empty") };
         ui.centered_and_justified(|ui| ui.weak(empty));
         state.hidden = hidden;
+        state.checked = checked;
         return;
     }
     let dim_width_of = header_width(ui, &units);
@@ -683,6 +755,7 @@ pub fn list(ui: &mut egui::Ui, editor: &Editor, state: &mut PartsListState, side
                                     &dim_width,
                                     &|r| r.paths.clone(),
                                     &mut hovered,
+                                    Some(&mut checked),
                                     actions,
                                 );
                             });
@@ -696,6 +769,7 @@ pub fn list(ui: &mut egui::Ui, editor: &Editor, state: &mut PartsListState, side
                             &dim_width,
                             &|r| r.paths.clone(),
                             &mut hovered,
+                            Some(&mut checked),
                             actions,
                         );
                     }
@@ -718,6 +792,7 @@ pub fn list(ui: &mut egui::Ui, editor: &Editor, state: &mut PartsListState, side
         ui.add_space(GAP);
     });
     state.hidden = hidden;
+    state.checked = checked;
     state.scroll_to = scroll_to;
     state.flash = flash;
     actions.push(Action::HoverParts(hovered.unwrap_or_default()));
@@ -855,10 +930,10 @@ pub(super) fn pieces_block(
                 .scroll_source(crate::kit::touch::nested_scroll(ui.ctx()))
                 .show(ui, |ui| {
                     ui.set_width(least);
-                    lit = block_table(ui, g, handles, None, units, &dim_width, marks, hovered, actions);
+                    lit = block_table(ui, g, handles, None, units, &dim_width, marks, hovered, None, actions);
                 });
         } else {
-            lit = block_table(ui, g, handles, None, units, &dim_width, marks, hovered, actions);
+            lit = block_table(ui, g, handles, None, units, &dim_width, marks, hovered, None, actions);
         }
     };
     // No category's band: the diagram's group says it.
@@ -1339,7 +1414,9 @@ fn block_title(
 /// 0081: its headers sort nothing), a cutting dimension in bold; a row hovered marking
 /// `marks` of it in the view. Its handles `<handles>_header:…`, `<handles>_row:…`; `block`, the
 /// list's block it is, its headers' handles numbered, the first's (`Some((k, true))`) also
-/// published without. The component of the row hovered.
+/// published without. In the list, `checked`: each row's check box, a mini-tool at its name's
+/// right end, the group's in the name's header; a row checked hovered marks every row checked.
+/// The component of the row hovered.
 #[allow(clippy::too_many_arguments)]
 fn block_table(
     ui: &mut egui::Ui,
@@ -1350,9 +1427,11 @@ fn block_table(
     dim_width: &dyn Fn(Column) -> f32,
     marks: &dyn Fn(&Row) -> Vec<EntityPath>,
     hovered: &mut Option<Vec<EntityPath>>,
+    mut checked: Option<&mut Checked>,
     actions: &mut Vec<Action>,
 ) -> Option<RowKey> {
     let mut lit = None;
+    let gk = group_key(g);
     let columns = columns(g);
     let clip = ui.clip_rect();
     let last = columns.len() - 1;
@@ -1386,6 +1465,27 @@ fn block_table(
                         let label = egui::Label::new(egui::RichText::new(c.header(units)).strong()).selectable(false);
                         let response = ui.add(label);
                         let name = format!("{c:?}").to_lowercase();
+                        // The group's check box above its rows' (OpenCutList's).
+                        if c == Column::Name
+                            && let (Some(checked), Some((k, _))) = (checked.as_deref_mut(), block)
+                        {
+                            let count = checked.count(gk);
+                            let (icon, tip) = match count {
+                                0 => (crate::kit::icons::CHECK_BOX, t!("parts_list.group_check_tip")),
+                                n if n == g.rows.len() => (crate::kit::icons::CHECK_BOX_CHECKED, t!("parts_list.group_uncheck_tip")),
+                                _ => (crate::kit::icons::CHECK_BOX_MIXED, t!("parts_list.group_uncheck_tip")),
+                            };
+                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                let r = crate::kit::widgets::IconButton::new(icon, MINI_SIDE, 14.0)
+                                    .look(crate::kit::widgets::Look::Mini { hot: count > 0 })
+                                    .show(ui)
+                                    .tip(tip);
+                                crate::kit::handles::publish(|| format!("{handles}_check:{k}"), r.rect);
+                                if r.clicked() {
+                                    checked.toggle_group(g);
+                                }
+                            });
+                        }
                         match block {
                             Some((k, first)) => {
                                 crate::kit::handles::publish(|| format!("{handles}_header:{k}:{name}"), response.rect);
@@ -1403,6 +1503,12 @@ fn block_table(
             body.rows(ROW_HEIGHT, g.rows.len(), |mut row| {
                 let bottom = row.index() + 1 == g.rows.len();
                 let r = &g.rows[row.index()];
+                // Checked, the selection's fill; lit with the row checked hovered.
+                let on = checked.as_deref().is_some_and(|c| c.has(gk, r.key()));
+                row.set_selected(on);
+                if on && checked.as_deref().is_some_and(|c| c.lit && c.count(gk) > 1) {
+                    row.set_hovered(true);
+                }
                 for (i, c) in columns.iter().enumerate() {
                     let c = *c;
                     row.col(|ui| {
@@ -1434,6 +1540,25 @@ fn block_table(
                             // while the row is hovered, a click on it opening the box too.
                             let hot = row_hovered(ui, clip);
                             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                // Its check box last, OpenCutList's: a double click checks
+                                // or unchecks the whole group.
+                                if let Some(checked) = checked.as_deref_mut() {
+                                    let (icon, tip) = if on {
+                                        (crate::kit::icons::CHECK_BOX_CHECKED, t!("parts_list.row_uncheck_tip", part = r.name))
+                                    } else {
+                                        (crate::kit::icons::CHECK_BOX, t!("parts_list.row_check_tip", part = r.name))
+                                    };
+                                    let r_check = crate::kit::widgets::IconButton::new(icon, MINI_SIDE, 14.0)
+                                        .look(crate::kit::widgets::Look::Mini { hot: on })
+                                        .show(ui)
+                                        .tip(tip);
+                                    crate::kit::handles::publish(|| format!("{handles}_row_check:{}", row_handle(r)), r_check.rect);
+                                    if r_check.double_clicked() {
+                                        checked.toggle_group(g);
+                                    } else if r_check.clicked() {
+                                        checked.toggle(g, r.key());
+                                    }
+                                }
                                 let r_edit = crate::kit::widgets::IconButton::new(crate::kit::icons::EDIT, MINI_SIDE, 14.0)
                                     .look(crate::kit::widgets::Look::Mini { hot })
                                     .show(ui)
@@ -1477,7 +1602,16 @@ fn block_table(
                 }
                 // Hovered: its parts marked in the view, as the navigator's rows.
                 if response.hovered() {
-                    *hovered = Some(marks(r));
+                    // Checked, with others: theirs too, as OpenCutList's.
+                    let many = checked.as_deref().is_some_and(|c| on && c.count(gk) > 1);
+                    *hovered = Some(if many {
+                        g.rows.iter().filter(|x| checked.as_deref().is_some_and(|c| c.has(gk, x.key()))).flat_map(marks).collect()
+                    } else {
+                        marks(r)
+                    });
+                    if let Some(c) = checked.as_deref_mut() {
+                        c.hot |= many;
+                    }
                     lit = Some(r.key());
                 }
             });
@@ -1513,6 +1647,59 @@ mod tests {
         units.symbol = true;
         assert!(Column::Length.header(&units).ends_with("(in)"));
         assert_eq!(Column::Quantity.header(&units), Column::Quantity.label());
+    }
+
+    #[test]
+    fn parts_are_checked_in_one_group_and_dropped_when_they_leave_it() {
+        let row = |c: u64, mirrored: bool| Row {
+            component: Id(c),
+            material: None,
+            name: format!("p{c}"),
+            material_name: None,
+            article: false,
+            dims: Some([100.0, 50.0, 18.0]),
+            paths: vec![],
+            suspect: false,
+            mirrored,
+            number: 0,
+        };
+        let group = |thickness: f64, rows: Vec<Row>| Group {
+            kind: GroupKind::Material { material: Id(1), name: "CP".into(), dim: StdDim::Thickness(thickness), fit: Fit::Standard },
+            category: Category::Sheet,
+            cut: None,
+            rows,
+            total: None,
+            mass: None,
+            cost: None,
+        };
+        let a = group(18.0, vec![row(1, false), row(1, true), row(2, false)]);
+        let b = group(22.0, vec![row(3, false)]);
+        let (ka, kb) = (group_key(&a), group_key(&b));
+        let mut c = Checked::default();
+        // A row and its mirrored hand apart; clicked again, unchecked.
+        c.toggle(&a, row(1, true).key());
+        c.toggle(&a, row(2, false).key());
+        assert!(c.has(ka, row(1, true).key()) && !c.has(ka, row(1, false).key()));
+        assert_eq!(c.count(ka), 2);
+        c.toggle(&a, row(2, false).key());
+        assert_eq!(c.count(ka), 1);
+        // Another group's row unchecks the first's.
+        c.toggle(&b, row(3, false).key());
+        assert_eq!((c.count(ka), c.count(kb)), (0, 1));
+        // The header's: all, then none once some are.
+        c.toggle_group(&a);
+        assert_eq!((c.count(ka), c.count(kb)), (3, 0));
+        c.toggle(&a, row(2, false).key());
+        c.toggle_group(&a);
+        assert_eq!(c.count(ka), 0);
+        assert_eq!(c.group, None);
+        // A part leaving its group dropped; the group gone, none left.
+        c.toggle_group(&a);
+        c.prune(&[group(18.0, vec![row(1, false), row(2, false)]), b.clone()]);
+        assert_eq!(c.count(ka), 2);
+        assert!(!c.has(ka, row(1, true).key()));
+        c.prune(std::slice::from_ref(&b));
+        assert_eq!((c.count(ka), c.group), (0, None));
     }
 
     #[test]

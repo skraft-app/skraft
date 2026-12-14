@@ -78,6 +78,11 @@ icon!(MATERIALS, "materials");
 icon!(EYE, "eye");
 icon!(EYE_OFF, "eye_off");
 icon!(EDIT, "edit");
+// A parts list row's check box, a mini-tool (docs/ui/parts-list.md#checked-parts): empty,
+// checked, some of a group checked.
+icon!(CHECK_BOX, "check_box");
+icon!(CHECK_BOX_CHECKED, "check_box_checked");
+icon!(CHECK_BOX_MIXED, "check_box_mixed");
 // A part's material's type, before its swatch in a list (OpenCutList's type icons).
 icon!(KIND_GENERIC, "kind_generic");
 icon!(KIND_SOLID, "kind_solid");

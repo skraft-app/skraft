@@ -1000,6 +1000,10 @@ parts_list:
   search_only: "Pièces de la recherche seulement : l'effacer pour tout le modèle"
   search_empty: "Aucune pièce ne correspond à la recherche"
   row_edit_tip: "Modifier la pièce « %{part} »"
+  row_check_tip: "Cocher la pièce « %{part} »"
+  row_uncheck_tip: "Décocher la pièce « %{part} »"
+  group_check_tip: "Cocher toutes les pièces du groupe"
+  group_uncheck_tip: "Décocher les pièces du groupe"
   summary: "Récapitulatif"
   diagram:
     again_tip: "Calculer le calepinage de nouveau, ses réglages d'abord"

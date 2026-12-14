@@ -81,7 +81,8 @@ placed, in which material, of which size, how many.
   the name's right end, what the row is — mirrored (the info mark), its thickness larger than
   its width (a warning mark in the warning's colour: its axes to check, « Réorienter ») —, a
   short line, then a pencil (`parts_list_row_edit:<component>`) opens
-  [the part's box](#a-parts-box), as a click on the row does. No material column: the block says it. A block narrower than its columns
+  [the part's box](#a-parts-box), as a click on the row does, and last its check box
+  ([Checked parts](#checked-parts)). No material column: the block says it. A block narrower than its columns
   scrolls sideways on its own; on a phone or under a finger the whole list does, as wide as its
   widest block, the summary included ([Touch screens](touch.md#lists)).
 - **The summary first** (« Récapitulatif »), ruled as the blocks, each row its group's band
@@ -313,7 +314,7 @@ whatever the list's sort, where it is drawn on its colour on the diagrams (`diag
 ## Selection
 
 One way, OpenCutList's (decision 0069): **the 3D view's selection filters the list**, the list
-selects nothing.
+selects nothing in the view; it checks parts of its own ([Checked parts](#checked-parts)).
 
 - **Selected, the selection's parts only**: each row its occurrences selected — picked at any
   depth, itself or a module above it (a level of the tree drop-up), or under an occurrence
@@ -325,6 +326,26 @@ selects nothing.
   the row is hovered; **a row hovered marks its occurrences in the view**, as a navigator's row
   (`Editor::set_parts_hover`, `Action::HoverParts`).
 
+## Checked parts
+
+[Decision 0083](../decisions/0083-parts-list-checked-parts.md), OpenCutList's selection of parts
+(`selectionPartIds`): **parts checked in the list**, apart from the 3D selection
+(`PartsListState::checked`, `Checked`).
+
+- **A check box per row**, its last mini-tool, after the pencil (`parts_list_row_check:<component>`,
+  `:mirrored` after it), lit when checked (`Look::Mini { hot }`; icons `CHECK_BOX`,
+  `CHECK_BOX_CHECKED`); a click checks or unchecks its row, a double click the whole group. **The
+  group's**, at the right end of the « Nom » header (`parts_list_check:<k>`): empty, checked when
+  all are, a dash when some are (`CHECK_BOX_MIXED`); clicked, it checks every row, or unchecks
+  them when some are.
+- **One group at a time**: a row checked in another group unchecks the first's.
+- **A row checked**: the selection's fill (egui's selected row, its text in the selection's
+  colour); **hovered with others checked**, every row checked lit with it and all their
+  occurrences marked in the view.
+- **For the session**, per document, never in the file. **Another selection or search unchecks
+  every part**, as OpenCutList's « Générer »; a part leaving its group (its material changed,
+  gone) is dropped from the parts checked.
+- No shortcut: checking is the mouse's.
 
 ## Filtering
 
@@ -397,4 +418,5 @@ views in its menu).
 
 Handles ([Control protocol](../control-protocol.md)): `parts_list` (the card),
 `parts_list_header:<column>` (`name`, `material`, `length`, `width`, `thickness`, `quantity`),
-`parts_list_row:<component>` (`:mirrored` after it: its mirrored occurrences' row), `stage_split`.
+`parts_list_row:<component>` (`:mirrored` after it: its mirrored occurrences' row),
+`parts_list_row_check:<component>` and `parts_list_check:<k>` (the check boxes), `stage_split`.
