@@ -36,6 +36,23 @@ pub fn text(c: &mut dyn Canvas, pos: Pos2, align: egui::Align2, text: impl ToStr
     r
 }
 
+/// A text in the regular weight `regular`, then from its byte `from` in bold `bold` (a group's
+/// title, its dimension in bold): its two parts' galleys, to draw side by side.
+pub fn split_layout(c: &dyn Canvas, text: &str, from: usize, regular: &FontId, bold: &FontId, color: Color32) -> [Arc<Galley>; 2] {
+    let from = from.min(text.len());
+    [c.layout(text[..from].to_owned(), regular.clone(), color), c.layout(text[from..].to_owned(), bold.clone(), color)]
+}
+
+/// The two galleys of [`split_layout`] drawn side by side, the first's top left at `at`: their
+/// width.
+pub fn split_draw(c: &mut dyn Canvas, at: Pos2, parts: [Arc<Galley>; 2], color: Color32) -> f32 {
+    let [a, b] = parts;
+    let (wa, wb) = (a.size().x, b.size().x);
+    c.galley(at, a, color, 0.0);
+    c.galley(at + vec2(wa, 0.0), b, color, 0.0);
+    wa + wb
+}
+
 /// Where a text's glyphs are inked, from where it is drawn: its line's box less the room above
 /// and under the figures.
 pub fn ink_of(galley: &Galley) -> Rect {
@@ -304,13 +321,15 @@ pub struct Table {
     pub fill: usize,
 }
 
-/// A cell of a [`Table`]: its text, faint or bold, and a chip's fill and outline behind it (a
-/// part's letter in its colour).
+/// A cell of a [`Table`]: its text, faint or bold or bold from a byte on, and a chip's fill and
+/// outline behind it (a part's letter in its colour).
 #[derive(Clone, Default)]
 pub struct TableCell {
     pub text: String,
     pub weak: bool,
     pub strong: bool,
+    /// Its text bold from this byte on (a group's title, its dimension in bold).
+    pub strong_from: Option<usize>,
     pub chip: Option<(Color32, Color32)>,
 }
 
@@ -326,6 +345,19 @@ impl TableCell {
     /// In the titles' bold (a total).
     pub fn strong(text: impl Into<String>) -> TableCell {
         TableCell { text: text.into(), strong: true, ..TableCell::default() }
+    }
+
+    /// Regular, then bold from its byte `from` on (a group's title, its dimension in bold).
+    pub fn strong_from(text: impl Into<String>, from: usize) -> TableCell {
+        TableCell { text: text.into(), strong_from: Some(from), ..TableCell::default() }
+    }
+
+    /// Its text's width in `font`, `bold` from [`Self::strong_from`] on.
+    fn width(&self, c: &dyn Canvas, font: &FontId, bold: &FontId) -> f32 {
+        match self.strong_from {
+            Some(from) => split_layout(c, &self.text, from, font, bold, Color32::BLACK).iter().map(|g| g.size().x).sum(),
+            None => c.layout(self.text.clone(), font.clone(), Color32::BLACK).size().x,
+        }
     }
 }
 
@@ -360,11 +392,7 @@ impl Table {
         let mut widths: Vec<f32> = (0..n)
             .map(|i| {
                 let header = c.layout(self.headers[i].clone(), bold.clone(), Color32::BLACK).size().x;
-                let cells = self
-                    .rows
-                    .iter()
-                    .filter_map(|r| r.get(i))
-                    .map(|cell| c.layout(cell.text.clone(), font.clone(), Color32::BLACK).size().x);
+                let cells = self.rows.iter().filter_map(|r| r.get(i)).map(|cell| cell.width(c, &font, &bold));
                 cells.fold(header, f32::max) + 2.0 * TABLE_PAD + 2.0
             })
             .collect();
@@ -414,6 +442,11 @@ impl Table {
                     let chip = Rect::from_center_size(pos2(x + widths[i] / 2.0, y + TABLE_ROW / 2.0), size);
                     c.rect(chip, fill, Stroke::new(0.8, outline));
                     c.galley(chip.center() - galley.size() / 2.0, galley, color, 0.0);
+                } else if let Some(from) = cell.strong_from {
+                    // Its two weights side by side, from its left (a title's column).
+                    let parts = split_layout(c, &cell.text, from, &font, &bold, color);
+                    let gy = y + (TABLE_ROW - parts[0].size().y) / 2.0;
+                    split_draw(c, pos2(x + TABLE_PAD, gy), parts, color);
                 } else {
                     cell_text(c, x, y, i, &cell.text, if cell.strong { &bold } else { &font }, color);
                 }
