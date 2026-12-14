@@ -180,12 +180,6 @@ pub fn part_colors(ui: &egui::Ui, number: usize) -> (egui::Color32, egui::Color3
     Look::of(ui).part(number)
 }
 
-/// A part's colours on paper (its fill, its outline), by its number in its group: the light
-/// theme's, or white outlined in the ink in black and white (docs/io/printing.md).
-pub fn paper_part_colors(number: usize, colours: bool) -> (egui::Color32, egui::Color32) {
-    Look::paper(colours).part(number)
-}
-
 /// The title of the diagram of `group`, in its face's title bar (« Calepinage · CP Bouleau / 18 »).
 pub fn title(group: &Group, units: &Units, checked: usize) -> String {
     let GroupKind::Material { name, dim, .. } = &group.kind else { return String::new() };

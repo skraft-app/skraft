@@ -137,7 +137,7 @@ impl SkraftApp {
                     }
                     Printed::List(choice) => {
                         self.prefs.presets.set_last(&choice);
-                        let pdf = d.parts_list.list_pdf(ctx, &d.editor, &document, page, choice.colours, choice.per_group);
+                        let pdf = d.parts_list.list_pdf(ctx, &d.editor, &document, page, choice.per_group);
                         (pdf, t!("parts_list.title"))
                     }
                 };

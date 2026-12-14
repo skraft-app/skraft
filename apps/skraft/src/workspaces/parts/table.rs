@@ -631,13 +631,12 @@ impl PartsListState {
         editor: &Editor,
         document: &str,
         page: egui::Vec2,
-        colours: bool,
         per_group: bool,
     ) -> Result<Vec<u8>, String> {
         let hidden = self.hidden.clone();
         let shown: Vec<Group> = self.groups(editor).iter().filter(|g| !hidden.contains(&group_key(g))).cloned().collect();
         let summary = !hidden.contains(&summary_key());
-        print::pdf(ctx, editor, &shown, document, &crate::system::dates::today(), page, colours, per_group, summary)
+        print::pdf(ctx, editor, &shown, document, &crate::system::dates::today(), page, per_group, summary)
     }
 
     /// The diagram shown as a PDF of pages `page` large (docs/io/printing.md#cutting-diagrams):

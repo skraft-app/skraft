@@ -7,7 +7,7 @@
 use egui::{Color32, FontId, Rect, Stroke, Vec2, pos2, vec2};
 use skraft_i18n::t;
 use skraft_model::Units;
-use skraft_model::cutlist::{Group, GroupKind};
+use skraft_model::cutlist::Group;
 use skraft_tools::Editor;
 
 use super::{Column, band, columns, summary_columns, title, title_text, total_kind, total_value};
@@ -31,9 +31,9 @@ enum Item {
 }
 
 /// The groups `groups` (as the list shows them) on pages `page` large, as a PDF: `document`, the
-/// document's name, `date` today's, in the heading; `colours`, the letters on their colours and
-/// the groups' bands; `per_group`, each group on a page of its own; `summary`, the summary first
-/// (not when it is hidden).
+/// document's name, `date` today's, in the heading; `per_group`, each group on a page of its
+/// own; `summary`, the summary first (not when it is hidden). The letters bare, as the list's on
+/// the screen; each group's band before its title.
 #[allow(clippy::too_many_arguments)]
 pub fn pdf(
     egui_ctx: &egui::Context,
@@ -42,7 +42,6 @@ pub fn pdf(
     document: &str,
     date: &str,
     page: Vec2,
-    colours: bool,
     per_group: bool,
     summary: bool,
 ) -> Result<Vec<u8>, String> {
@@ -52,7 +51,7 @@ pub fn pdf(
     let units = editor.document().settings().units.clone();
     let content = Rect::from_min_max(pos2(MARGIN, MARGIN + HEAD), pos2(page.x - MARGIN, page.y - MARGIN - FOOT));
     let mut tables = vec![summary_table(editor, groups, &units)];
-    tables.extend(groups.iter().map(|g| group_table(g, &units, colours)));
+    tables.extend(groups.iter().map(|g| group_table(g, &units)));
 
     // Laid out page by page: a table under its title, broken across pages, the title kept with
     // its first rows.
@@ -103,7 +102,7 @@ pub fn pdf(
         }
         let (name, dim) = title(g, &units);
         let (heading, from) = title_text(&name, dim.as_deref());
-        put(&mut pages, &mut y, (heading, from, colours.then(|| band(g.category))), k + 1, true);
+        put(&mut pages, &mut y, (heading, from, Some(band(g.category))), k + 1, true);
     }
     pages.retain(|p| !p.is_empty());
 
@@ -198,10 +197,9 @@ fn summary_table(editor: &Editor, groups: &[Group], units: &Units) -> Table {
 }
 
 /// A group's table: its columns (the screen's, by its category), a row per part in the list's
-/// order, its letter on its colour (outlined only in black and white) for a material's.
-fn group_table(g: &Group, units: &Units, colours: bool) -> Table {
+/// order.
+fn group_table(g: &Group, units: &Units) -> Table {
     let cols = columns(g);
-    let chips = matches!(g.kind, GroupKind::Material { .. });
     Table {
         headers: cols.iter().map(|c| c.header(units)).collect(),
         rows: g
@@ -214,11 +212,7 @@ fn group_table(g: &Group, units: &Units, colours: bool) -> Table {
                         if *c == Column::Name && r.mirrored {
                             text = t!("parts_list.mirrored_print", name = text);
                         }
-                        let mut cell = TableCell::new(text);
-                        if *c == Column::Number && chips {
-                            cell.chip = Some(crate::workspaces::parts::diagram::paper_part_colors(r.number, colours));
-                        }
-                        cell
+                        TableCell::new(text)
                     })
                     .collect()
             })
@@ -265,7 +259,7 @@ mod tests {
         let editor = skraft_tools::Editor::new(skraft_model::Document::new(), Box::new(skraft_kernel::Inline::default()));
         let ctx = crate::kit::paper::tests::context();
         let page = crate::kit::paper::Paper::A4.points(false);
-        let bytes = super::pdf(&ctx, &editor, groups, "Buffet.skraft", "11/12/2026", page, true, per_group, summary).unwrap();
+        let bytes = super::pdf(&ctx, &editor, groups, "Buffet.skraft", "11/12/2026", page, per_group, summary).unwrap();
         assert!(bytes.starts_with(b"%PDF"));
         if let Ok(dir) = std::env::var("SKRAFT_PRINT_SAMPLE") {
             std::fs::write(std::path::Path::new(&dir).join(name), &bytes).unwrap();
@@ -290,7 +284,6 @@ mod tests {
                 "D",
                 "",
                 crate::kit::paper::Paper::A4.points(false),
-                true,
                 false,
                 true
             )

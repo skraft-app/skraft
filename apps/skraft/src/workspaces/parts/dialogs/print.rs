@@ -1,6 +1,6 @@
 //! The box before a cutting diagram or the parts list is printed or written as a PDF
-//! (docs/io/printing.md): the paper, its orientation, colours or black and white; for the list,
-//! a group per page. An action box (decision 0067): each its choice kept as the last run's in
+//! (docs/io/printing.md): the paper, its orientation; for a diagram, colours or black and
+//! white; for the list, a group per page. An action box (decision 0067): each its choice kept as the last run's in
 //! the preferences, and in its presets ([`Choice`], [`ListChoice`]).
 
 use serde::{Deserialize, Serialize};
@@ -39,26 +39,26 @@ impl Preset for Choice {
 }
 
 /// The paper and how the parts list is laid on it: a list's settings apart from a diagram's.
+/// No colours: the list's letters have none (docs/io/printing.md#the-parts-list).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ListChoice {
     pub paper: Paper,
     pub landscape: bool,
-    pub colours: bool,
     /// Each group on a page of its own.
     pub per_group: bool,
 }
 
 impl Default for ListChoice {
     fn default() -> ListChoice {
-        ListChoice { paper: Paper::A4, landscape: false, colours: true, per_group: false }
+        ListChoice { paper: Paper::A4, landscape: false, per_group: false }
     }
 }
 
 impl Preset for ListChoice {
     const DICTIONARY: &'static str = "print_list";
 
-    /// A4 portrait — US Letter in inches —, in colours, the groups one after the other.
+    /// A4 portrait — US Letter in inches —, the groups one after the other.
     fn origin(units: &skraft_model::Units) -> Self {
         ListChoice { paper: paper_for(units), ..ListChoice::default() }
     }
@@ -92,11 +92,11 @@ impl Printed {
         }
     }
 
-    /// Its paper, orientation and colours, as one's.
-    fn common(&mut self) -> (&mut Paper, &mut bool, &mut bool) {
+    /// Its paper, orientation and, a diagram's, colours, as one's.
+    fn common(&mut self) -> (&mut Paper, &mut bool, Option<&mut bool>) {
         match self {
-            Printed::Diagram(c) => (&mut c.paper, &mut c.landscape, &mut c.colours),
-            Printed::List(c) => (&mut c.paper, &mut c.landscape, &mut c.colours),
+            Printed::Diagram(c) => (&mut c.paper, &mut c.landscape, Some(&mut c.colours)),
+            Printed::List(c) => (&mut c.paper, &mut c.landscape, None),
         }
     }
 }
@@ -152,7 +152,7 @@ impl Dialog {
         }
     }
 
-    /// The paper, its orientation, the colours; for the list, a group per page.
+    /// The paper, its orientation; for a diagram, the colours; for the list, a group per page.
     fn body(&mut self, f: &mut crate::kit::widgets::Form) {
         let v = |label: String, help: String| FormValue { label, help, enabled: true };
         let (paper, landscape, colours) = self.printed.common();
@@ -165,9 +165,11 @@ impl Dialog {
         if let Some(i) = f.list(&t!("print.orientation"), &sides, usize::from(!*landscape), "print:orientation") {
             *landscape = i == 0;
         }
-        let looks = [v(t!("print.colours"), t!("print.colours_tip")), v(t!("print.mono"), t!("print.mono_tip"))];
-        if let Some(i) = f.list(&t!("print.look"), &looks, usize::from(!*colours), "print:look") {
-            *colours = i == 0;
+        if let Some(colours) = colours {
+            let looks = [v(t!("print.colours"), t!("print.colours_tip")), v(t!("print.mono"), t!("print.mono_tip"))];
+            if let Some(i) = f.list(&t!("print.look"), &looks, usize::from(!*colours), "print:look") {
+                *colours = i == 0;
+            }
         }
         if let Printed::List(c) = &mut self.printed {
             let (clicked, rect) = f.row(&t!("print.per_group"), false, |ui| {

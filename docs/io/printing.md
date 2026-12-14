@@ -109,7 +109,8 @@ lit; the print paints it with nothing lit.
 The list's title bar has the same two icons (`parts_list:print`, « Imprimer la liste des
 pièces »; `parts_list:pdf`, « Exporter la liste des pièces en PDF », `print::buttons` for both
 bars). Its box is the diagram's, its choice apart (`ListChoice`, dictionary `print_list`): A4 —
-Letter in inches — **portrait** by default, and « Un groupe par page » (`print:per_group`).
+Letter in inches — **portrait** by default, and « Un groupe par page » (`print:per_group`); no
+« Couleurs »: the list's letters have none on the screen, nor on paper.
 
 **What the screen shows** (`PartsListState::list_pdf`): the selection's parts when it holds some,
 the groups not hidden by their eye, their rows sorted as shown (`table/print.rs`):
@@ -120,10 +121,9 @@ the groups not hidden by their eye, their rows sorted as shown (`table/print.rs`
   the dimension in bold), its count, its total, mass and cost in the screen's
   columns, a « Total » row in bold when there are masses or costs;
 - then **each group** under its title (« CP Bouleau / **18** », the material and the slash
-  regular, the dimension bold, as the screen's), its category's band before it in
-  colours; its table the screen's columns, a material's letters on their colours (outlined in
-  black and white), a mirrored row's name followed by « (miroir) » (the screen's icon has no
-  room on paper).
+  regular, the dimension bold, as the screen's), its category's band before it; its table the
+  screen's columns, the letters bare, a mirrored row's name followed by « (miroir) » (the
+  screen's icon has no room on paper).
 
 **The groups follow one another**, a group kept whole on a page when it fits one, else broken
 across pages, its columns' headers again on each; with « Un groupe par page », the summary alone

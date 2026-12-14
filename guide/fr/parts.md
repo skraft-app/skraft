@@ -275,8 +275,8 @@ pièces que la liste montre.
 
 Dans la barre de titre « Liste des pièces », l'icône d'imprimante (« Imprimer la liste des
 pièces ») et l'icône d'export (« Exporter la liste des pièces en PDF ») ouvrent la même boîte que
-pour le calepinage, avec ses propres réglages : A4 portrait par défaut, et la case « Un groupe par
-page ».
+pour le calepinage, avec ses propres réglages : A4 portrait par défaut, sans « Couleurs », et la
+case « Un groupe par page ».
 
 ![La boîte avant d'imprimer la liste des pièces](../images/fr/parts-10-print-list.png)
 
