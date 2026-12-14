@@ -350,7 +350,9 @@ selects nothing in the view; it checks parts of its own ([Checked parts](#checke
   it shows. Every box acting on the parts checked says so with the same notice.
 - **A row checked**: the selection's fill (egui's selected row, its text in the selection's
   colour); **hovered with others checked**, every row checked lit with it and all their
-  occurrences marked in the view.
+  occurrences marked in the view; **clicked, or its pencil, with others checked**, one box for
+  all their parts ([A part's box](#a-parts-box), `Action::EditComponents`), the pencil's tip
+  saying how many (« Modifier les 2 pièces cochées »).
 - **For the session**, per document, never in the file. **Another selection or search unchecks
   every part**, as OpenCutList's « Générer »; a part leaving its group (its material changed,
   gone) is dropped from the parts checked.
@@ -399,6 +401,15 @@ info's « Modifier… » (`info:component_edit`) and the library (a double click
   its description and URL (optional, `Operation::SetComponentNotes`). A page « Propriétés » when it has some.
 - **Edited on a draft** as the material's box: « Valider » applies what was done in one step
   (`Operation::Batch`), « Annuler », Esc, nothing.
+- **Several parts at once** (`Dialog::edit_many`, the parts checked: [Checked parts](#checked-parts)):
+  « Propriétés · 2 pièces », the `notice` atop (« Ces modifications s'appliquent aux 2 pièces
+  cochées. »); no view, no name, no « Propriétés » page (each component's own); the material and
+  finish when all are parts. A value they share is shown, else « Plusieurs valeurs »: in the
+  lists' fields (`material_choice_mixed`, `Form::list_mixed`), as the empty description's or
+  URL's placeholder, « Symétrique » ticked half (egui's mixed mark; clicked, all, or none once all
+  are). A value picked or typed is set on each; a description or URL left as it opened keeps
+  each one's own (an empty field cannot clear them all). Two changes in a row are one only on
+  the same component.
 
 ## The stage
 

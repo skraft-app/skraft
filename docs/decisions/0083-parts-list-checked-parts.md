@@ -1,6 +1,6 @@
 # Parts are checked in the parts list, apart from the 3D selection
 
-- Status: accepted (2026-12-14; steps 1 and 2 built)
+- Status: accepted (2026-12-14; built)
 - Design: [Parts list](../ui/parts-list.md#checked-parts)
 - Follows [0069](0069-resource-editors-in-modal-boxes.md) (the 3D selection filters the list,
   which selects nothing) and [0082](0082-parts-list-filter.md) (the search)
@@ -32,7 +32,7 @@ selecting them in the view one by one.
      (built);
   3. a row checked clicked, or its pencil, opens one box for all the parts checked, a field
      whose values differ shown as such, « Valider » applying only the fields changed, in one
-     step.
+     step (built).
 
 ## Alternatives considered
 

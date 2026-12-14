@@ -570,7 +570,7 @@ the caller adds none (`add_space`).
   their own labels.
 - **What depends on a value** (`under`) comes right under it, shown for that value only, its
   label faint.
-- **A choice among values** is a list (`list`, their help in its note; `list_icons`, each value its icon, the chosen one's in the field: a material's types). A check box goes in the
+- **A choice among values** is a list (`list`, their help in its note; `list_icons`, each value its icon, the chosen one's in the field: a material's types; `list_mixed`, several things whose values differ: « Plusieurs valeurs » in the field, none marked). A check box goes in the
   fields' column (`row`). A list's menu is as wide as its field, its frame included
   (`style::menu_under`).
 - **What the values make** (`note`): a small faint line in the fields' column.

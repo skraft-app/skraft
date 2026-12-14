@@ -332,6 +332,12 @@ impl SkraftApp {
         self.component_box = crate::workspaces::common::dialogs::component::Dialog::edit(d.id, d.editor.document(), component);
     }
 
+    /// One box for several components at once (decision 0083).
+    pub(super) fn open_components(&mut self, components: &[skraft_model::Id]) {
+        let Some(d) = self.docs.active() else { return };
+        self.component_box = crate::workspaces::common::dialogs::component::Dialog::edit_many(d.id, d.editor.document(), components);
+    }
+
     /// A component's box: what its rows ask applied to its draft; « Valider » applies the
     /// draft's operations to the document in one step.
     pub(super) fn component_dialog(&mut self, ctx: &egui::Context) {

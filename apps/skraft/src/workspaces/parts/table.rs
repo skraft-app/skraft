@@ -1532,6 +1532,23 @@ fn block_table(
                 let r = &g.rows[row.index()];
                 // Checked, the selection's fill; lit with the row checked hovered.
                 let on = checked.as_deref().is_some_and(|c| c.has(gk, r.key()));
+                // Checked with others: its box edits them all (decision 0083).
+                let many: Option<Vec<skraft_model::Id>> = match checked.as_deref() {
+                    Some(c) if on && c.count(gk) > 1 => {
+                        let mut ids: Vec<skraft_model::Id> = Vec::new();
+                        for x in g.rows.iter().filter(|x| c.has(gk, x.key())) {
+                            if !ids.contains(&x.component) {
+                                ids.push(x.component);
+                            }
+                        }
+                        (ids.len() > 1).then_some(ids)
+                    }
+                    _ => None,
+                };
+                let edit = || match &many {
+                    Some(ids) => Action::EditComponents(ids.clone()),
+                    None => Action::EditComponent(r.component),
+                };
                 row.set_selected(on);
                 if on && checked.as_deref().is_some_and(|c| c.lit && c.count(gk) > 1) {
                     row.set_hovered(true);
@@ -1586,13 +1603,17 @@ fn block_table(
                                         checked.toggle(g, r.key());
                                     }
                                 }
+                                let tip = match &many {
+                                    Some(ids) => skraft_i18n::tp!("parts_list.row_edit_many_tip", ids.len()),
+                                    None => t!("parts_list.row_edit_tip", part = r.name),
+                                };
                                 let r_edit = crate::kit::widgets::IconButton::new(crate::kit::icons::EDIT, MINI_SIDE, 14.0)
                                     .look(crate::kit::widgets::Look::Mini { hot })
                                     .show(ui)
-                                    .tip(format!("{}…", t!("parts_list.row_edit_tip", part = r.name)));
+                                    .tip(format!("{tip}…"));
                                 crate::kit::handles::publish(|| format!("{handles}_row_edit:{}", row_handle(r)), r_edit.rect);
                                 if r_edit.clicked() {
-                                    actions.push(Action::EditComponent(r.component));
+                                    actions.push(edit());
                                 }
                                 // What it is, at the right end before the actions, a small
                                 // separator between (OpenCutList's): mirrored, and a warning
@@ -1621,11 +1642,11 @@ fn block_table(
                     });
                 }
                 // A click opens its box, as OpenCutList's (decision 0069): the 3D selection
-                // filters the list, the list selects nothing.
+                // filters the list, the list selects nothing; checked with others, theirs all.
                 let response = row.response().on_hover_cursor(egui::CursorIcon::PointingHand);
                 crate::kit::handles::publish(|| format!("{handles}_row:{}", row_handle(r)), response.rect);
                 if response.clicked() {
-                    actions.push(Action::EditComponent(r.component));
+                    actions.push(edit());
                 }
                 // Hovered: its parts marked in the view, as the navigator's rows.
                 if response.hovered() {

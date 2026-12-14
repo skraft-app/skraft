@@ -42,7 +42,22 @@ pub(crate) fn material_choice(
     keep: impl Fn(&skraft_model::Material) -> bool,
     none: String,
 ) -> Option<Option<Id>> {
-    item_choice(ui, doc, salt, current, width, keep, (none, true))
+    item_choice(ui, doc, salt, Some(current), width, keep, Some(none), String::new())
+}
+
+/// [`material_choice`] for several parts at once (decision 0083): their item when they share
+/// one (`current`), else the field shows `mixed` (« Plusieurs valeurs »), none marked; any item
+/// picked, « Aucune » too, is returned.
+pub(crate) fn material_choice_mixed(
+    ui: &mut egui::Ui,
+    doc: &Document,
+    salt: (&str, Id),
+    current: Option<Option<Id>>,
+    width: f32,
+    keep: impl Fn(&skraft_model::Material) -> bool,
+    (none, mixed): (String, String),
+) -> Option<Option<Id>> {
+    item_choice(ui, doc, salt, current, width, keep, Some(none), mixed)
 }
 
 /// An item to pick among those `keep` lets through, the field showing `title` (« Aucune »
@@ -55,7 +70,7 @@ pub(crate) fn material_choice_titled(
     width: f32,
     keep: impl Fn(&skraft_model::Material) -> bool,
 ) -> Option<Option<Id>> {
-    item_choice(ui, doc, salt, None, width, keep, (title, false))
+    item_choice(ui, doc, salt, None, width, keep, None, title)
 }
 
 /// A part's material's type icon, before its swatch in a list (OpenCutList's); none for a
@@ -71,17 +86,22 @@ pub(crate) fn kind_icon(kind: MaterialKind) -> Option<egui::ImageSource<'static>
     }
 }
 
-/// [`material_choice`]'s field and menu: `empty` the text shown for none, and whether it is
-/// offered.
+/// [`material_choice`]'s field and menu: `none` the text of « no item », offered when given;
+/// `current` the item chosen, none when there is not one (several parts' differing, or a title
+/// to pick from): the field then shows `unset`, nothing marked. The item picked, when another.
+#[allow(clippy::too_many_arguments)]
 fn item_choice(
     ui: &mut egui::Ui,
     doc: &Document,
     salt: (&str, Id),
-    current: Option<Id>,
+    current: Option<Option<Id>>,
     width: f32,
     keep: impl Fn(&skraft_model::Material) -> bool,
-    (empty, offer_none): (String, bool),
+    none: Option<String>,
+    unset: String,
 ) -> Option<Option<Id>> {
+    let empty = none.clone().unwrap_or_default();
+    let offer_none = none.is_some();
     let name = |m: Option<Id>| match m {
         Some(id) => doc.material(id).map_or("?".to_owned(), |m| m.name.clone()),
         None => empty.clone(),
@@ -98,10 +118,11 @@ fn item_choice(
     let icon_of = |item: Option<Id>| item.and_then(|id| doc.material(id).ok()).and_then(|m| kind_icon(m.kind()));
     // Laid out as the label beside it (`field_label`): level with it.
     ui.vertical(|ui| {
-        let mut picked = current;
-        let mut list = crate::kit::widgets::ChoiceList::new(salt, name(current)).width(width);
-        // The choice's swatch first, as its menu row shows it (not for a title: nothing chosen).
-        if offer_none {
+        let mut picked = None;
+        let shown = current.map_or_else(|| unset.clone(), name);
+        let mut list = crate::kit::widgets::ChoiceList::new(salt, shown).width(width);
+        // The choice's swatch first, as its menu row shows it (not when nothing is chosen).
+        if let Some(current) = current {
             if icons && let Some(icon) = icon_of(current) {
                 list = list.icon(icon);
             }
@@ -111,10 +132,10 @@ fn item_choice(
             // Each row its swatch where the menus' check boxes go: full width, the names lined up.
             let mut row = |list: &mut crate::kit::widgets::Choices<'_>, item: Option<Id>, label: &str| {
                 let lead = crate::kit::style::menu_mark(move |ui, r, _| swatch(ui, r, item));
-                let on = picked == item;
+                let on = current == Some(item);
                 let clicked = if icons { list.item_marks(on, icon_of(item), lead, label) } else { list.item_lead(on, lead, label) };
-                if clicked {
-                    picked = item;
+                if clicked && !on {
+                    picked = Some(item);
                 }
             };
             if offer_none {
@@ -127,7 +148,7 @@ fn item_choice(
                 row(list, Some(*id), &m.name);
             }
         });
-        (picked != current).then_some(picked)
+        picked
     })
     .inner
 }
