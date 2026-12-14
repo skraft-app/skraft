@@ -2,7 +2,7 @@
 //! panels lining faces of a part, equal ones sharing a part, each placed by its key; they follow
 //! their source — its faces, its size — and part when they no longer are equal.
 
-use glam::{DAffine3, DVec3};
+use glam::{DAffine3, DMat3, DVec3};
 use skraft_i18n::t;
 use skraft_kernel::Solid;
 use skraft_kernel::names::FaceTag;
@@ -929,10 +929,10 @@ fn a_panel_gone_empty_keeps_its_axes() {
 /// standing for both), then the carcass made 100 higher at its right through them: its source
 /// stays where it is — and the part with it, alone, as drawn at the model's root or grouped
 /// with another part (reported 2026-12-14: the source opened jumped; grouped, the whole module
-/// moved).
+/// moved). The part given other axes before (« Réorienter »): alike.
 #[test]
 fn a_source_changed_through_panelings_made_in_place_stays_where_it_is() {
-    for grouped in [false, true] {
+    for (grouped, turned) in [(false, false), (true, false), (false, true)] {
         let mut h = History::new(Document::new());
         let o = carcass(&mut h);
         let root = h.document().root();
@@ -974,6 +974,10 @@ fn a_source_changed_through_panelings_made_in_place_stays_where_it_is() {
         line(&mut h, DVec3::X);
         line(&mut h, DVec3::Z);
         assert!(h.document().generators().iter().all(|g| g.in_place));
+        if turned {
+            let part = h.document().resolve(&path).unwrap().component;
+            h.apply(Operation::ChangeAxes { component: part, axes: quarter() }).unwrap();
+        }
         // Where the first paneling's source lies in the world, through both; every occurrence.
         let source = |h: &History| {
             let d = h.document();
@@ -981,7 +985,7 @@ fn a_source_changed_through_panelings_made_in_place_stays_where_it_is() {
             let t = d.transform_of(&path.occurrences).unwrap() * x.transform;
             let (second, out) = d.generator_of(x.component).unwrap();
             let first = d.generators().iter().find(|g| g.outputs[0].part == second.id).unwrap();
-            placed_box(first.source.shape(), &(t * out.placement.inverse() * first.outputs[0].placement.inverse()))
+            placed_box(first.source.shape(), &(t * d.placement_of(&out).inverse() * d.placement_of(&first.outputs[0]).inverse()))
         };
         let others = |h: &History| -> Vec<DAffine3> {
             let d = h.document();
@@ -1005,4 +1009,135 @@ fn a_source_changed_through_panelings_made_in_place_stays_where_it_is() {
         assert!(near(source(&h), [0.0, 0.0, 0.0], [600.0, 400.0, 400.0]), "grouped {grouped}: {:?}", source(&h));
         assert!(others(&h).iter().zip(&kept).all(|(a, b)| a.abs_diff_eq(*b, 1e-9)), "grouped {grouped}: the rest moved");
     }
+}
+
+/// A quarter turn about Z: new axes for a part, red where green was.
+fn quarter() -> DAffine3 {
+    DAffine3::from_mat3(DMat3::from_cols(DVec3::Y, -DVec3::X, DVec3::Z))
+}
+
+/// The occurrences of `part` the module the model's occurrence `o` places: by id, its
+/// transform in the world.
+fn placed(h: &History, o: Id, part: Id) -> Vec<(Id, DAffine3)> {
+    let d = h.document();
+    let module = d.resolve(&EntityPath::root(o)).unwrap();
+    let m = d.module(module.component).unwrap();
+    m.occurrences().iter().filter(|x| x.component == part).map(|x| (x.id, module.transform * x.transform)).collect()
+}
+
+/// The box, in the world, of the source of the generator that made `part`, placed through its
+/// occurrence `occurrence` in the module the model's occurrence `o` places: as « Modifier le
+/// panneautage » draws it there.
+fn source_through(h: &History, o: Id, part: Id, occurrence: Id) -> (DVec3, DVec3) {
+    let d = h.document();
+    let module = d.resolve(&EntityPath::root(o)).unwrap();
+    let x = d.module(module.component).unwrap().occurrence(occurrence).unwrap();
+    let g = d.generator_of(part).unwrap().0;
+    placed_box(g.source.shape(), &(module.transform * x.transform * d.source_in_part(x)))
+}
+
+/// The box, in the world, of the source « Éditer la pièce source » opens through the generated
+/// body of `part`, placed by its occurrence `occurrence` in the module the model's occurrence
+/// `o` places ([`Document::source_through`]).
+fn source_entered(h: &History, o: Id, part: Id, occurrence: Id) -> (DVec3, DVec3) {
+    let d = h.document();
+    let module = d.resolve(&EntityPath::root(o)).unwrap();
+    let x = d.module(module.component).unwrap().occurrence(occurrence).unwrap();
+    let (g, out) = d.generator_of(part).unwrap();
+    let body = d.part(part).unwrap().bodies.iter().find(|b| b.def == out.def).unwrap().id;
+    let path = EntityPath::new(vec![o], occurrence).in_composition(vec![body]);
+    let (through, _, placed) = d.source_through(&path).expect("its source reached");
+    assert_eq!(through, g.id);
+    placed_box(g.source.shape(), &(module.transform * x.transform * placed))
+}
+
+/// The back of a carcass given other axes (« Réorienter »), a quarter turn: its paneling opened,
+/// or its source, draws that source where it is, through it; made thicker, the back thicker where it was, its
+/// axes as they were given — read from the part, which holds its generated body turned
+/// (docs/decisions/0085-generators-keep-their-frames.md; reported 2026-12-14: the preview turned).
+#[test]
+fn a_panel_given_other_axes_keeps_them_when_its_paneling_changes() {
+    let mut h = History::new(Document::new());
+    let o = carcass(&mut h);
+    let part = h.document().resolve(&EntityPath::root(o)).unwrap().component;
+    let p = open_carcass(&h, part);
+    panel(&mut h, o, p.clone()).unwrap();
+    let back = at(&panels(&h, o), [18.0, 382.0, 18.0], [582.0, 400.0, 282.0]);
+    h.apply(Operation::ChangeAxes { component: back, axes: quarter() }).unwrap();
+    at(&panels(&h, o), [18.0, 382.0, 18.0], [582.0, 400.0, 282.0]);
+    let [(occurrence, turned)] = placed(&h, o, back)[..] else { panic!("one back") };
+    let held = |h: &History| h.document().part(back).unwrap().bodies[0].placement;
+    let kept = held(&h);
+    assert!(!kept.abs_diff_eq(DAffine3::IDENTITY, 1e-9), "its generated body held turned");
+    assert!(near(source_through(&h, o, back, occurrence), [0.0, 0.0, 0.0], [600.0, 400.0, 300.0]));
+    assert!(near(source_entered(&h, o, back, occurrence), [0.0, 0.0, 0.0], [600.0, 400.0, 300.0]));
+    let g = h.document().generators()[0].id;
+    h.apply(Operation::SetGenerator { generator: g, kind: GeneratorKind::Paneling(Paneling { thickness: 36.0, ..p }) }).unwrap();
+    at(&panels(&h, o), [36.0, 364.0, 36.0], [564.0, 400.0, 264.0]);
+    let [(_, now)] = placed(&h, o, back)[..] else { panic!("one back") };
+    assert!(now.matrix3.abs_diff_eq(turned.matrix3, 1e-9), "its axes as given: {now:?} {turned:?}");
+    assert!(held(&h).abs_diff_eq(kept, 1e-9));
+    assert!(near(source_through(&h, o, back, occurrence), [0.0, 0.0, 0.0], [600.0, 400.0, 300.0]));
+    assert!(near(source_entered(&h, o, back, occurrence), [0.0, 0.0, 0.0], [600.0, 400.0, 300.0]));
+}
+
+/// The sides of a carcass, one part placed for both (the right mirrored), given other axes: each
+/// side draws the source where it is; made thicker, each side thicker in its place.
+#[test]
+fn a_shared_panel_given_other_axes_keeps_them_for_each_key() {
+    let mut h = History::new(Document::new());
+    let o = carcass(&mut h);
+    let part = h.document().resolve(&EntityPath::root(o)).unwrap().component;
+    let p = open_carcass(&h, part);
+    panel(&mut h, o, p.clone()).unwrap();
+    let sides = at(&panels(&h, o), [0.0, 0.0, 0.0], [18.0, 400.0, 300.0]);
+    h.apply(Operation::ChangeAxes { component: sides, axes: quarter() }).unwrap();
+    let both = placed(&h, o, sides);
+    assert_eq!(both.len(), 2);
+    for (occurrence, _) in &both {
+        assert!(near(source_through(&h, o, sides, *occurrence), [0.0, 0.0, 0.0], [600.0, 400.0, 300.0]));
+        assert!(near(source_entered(&h, o, sides, *occurrence), [0.0, 0.0, 0.0], [600.0, 400.0, 300.0]));
+    }
+    let g = h.document().generators()[0].id;
+    h.apply(Operation::SetGenerator { generator: g, kind: GeneratorKind::Paneling(Paneling { thickness: 36.0, ..p }) }).unwrap();
+    let all = panels(&h, o);
+    assert_eq!(at(&all, [0.0, 0.0, 0.0], [36.0, 400.0, 300.0]), sides);
+    assert_eq!(at(&all, [564.0, 0.0, 0.0], [600.0, 400.0, 300.0]), sides);
+    for ((occurrence, was), (_, now)) in both.iter().zip(placed(&h, o, sides)) {
+        assert!(now.matrix3.abs_diff_eq(was.matrix3, 1e-9));
+        assert!(near(source_through(&h, o, sides, *occurrence), [0.0, 0.0, 0.0], [600.0, 400.0, 300.0]));
+        assert!(near(source_entered(&h, o, sides, *occurrence), [0.0, 0.0, 0.0], [600.0, 400.0, 300.0]));
+    }
+}
+
+/// A block added to the sides' part, one part for both: the paneling made thicker, then the
+/// carcass stretched, each applied, the sides still sharing their part — the part a shared key
+/// would get computed in both passes of the operation alike, its content more than its panel
+/// (reported 2026-12-14: `OutOfStep`).
+#[test]
+fn a_shared_panel_holding_more_than_its_panel_follows_its_paneling() {
+    let mut h = History::new(Document::new());
+    let o = carcass(&mut h);
+    let part = h.document().resolve(&EntityPath::root(o)).unwrap().component;
+    let p = open_carcass(&h, part);
+    panel(&mut h, o, p.clone()).unwrap();
+    let sides = at(&panels(&h, o), [0.0, 0.0, 0.0], [18.0, 400.0, 300.0]);
+    let target = EntityPath::new(vec![o], placed(&h, o, sides)[0].0);
+    let primitive = Primitive::Box { origin: DVec3::ZERO, size: DVec3::new(10.0, 20.0, 30.0) };
+    h.apply(Operation::AddBody { target, primitive, placement: DAffine3::IDENTITY, sign: Sign::Positive, scope: Scope::All }).unwrap();
+    let g = h.document().generators()[0].id;
+    h.apply(Operation::SetGenerator { generator: g, kind: GeneratorKind::Paneling(Paneling { thickness: 36.0, ..p }) }).unwrap();
+    assert_eq!(placed(&h, o, sides).len(), 2, "still shared");
+    h.apply(Operation::Stretch {
+        context: Vec::new(),
+        occurrences: vec![o],
+        frame: DAffine3::IDENTITY,
+        axis: DVec3::Z,
+        cuts: vec![150.0],
+        moves: vec![0.0, 100.0],
+        scope: Scope::All,
+        cutters: None,
+    })
+    .unwrap();
+    assert_eq!(placed(&h, o, sides).len(), 2, "still shared");
 }

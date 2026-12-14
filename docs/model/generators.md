@@ -21,7 +21,7 @@ Document  { components, …, generators: Vec<Generator> }
 Generator { id, name, named, source: Arc<Part>, kind: GeneratorKind, outputs: Vec<GeneratorOutput>, in_place }
   kind = Slice    { frame, cuts: Vec<Bound>, dropped: Vec<u32>, reuse }
        | Paneling { faces: Vec<FaceTag>, thickness, outward, joint, joints, reuse, mirrored }
-GeneratorOutput { key: OutputKey, part, def, placement }
+GeneratorOutput { key: OutputKey, part, def, frame }
   key = Rank(u32) | Face(FaceTag)
 Occurrence { …, key: Option<OutputKey> }
 ```
@@ -41,10 +41,17 @@ Occurrence { …, key: Option<OutputKey> }
 - **Keys are stable**: Slice's are the ranks of its slabs in its cuts, not their positions — a
   slab `dropped` has no output (« Rogner », one side kept); Paneling's the names of the source's
   faces it lines.
+- **Each key keeps its frame**: where its generated body's own axes lie in the source's, those
+  its generator built its solid in (a panel's; a slab's, the source's or those of the part whose
+  place it took). **Where the part's axes lie** for it is read from the part
+  (`Document::placement_of`): the frame, the part's placement of its generated body undone —
+  through a composition holding it, and, chained, in the source of the generator its part is.
+  What gives a part other axes (« Réorienter ») brings its generated body into them as any body,
+  knowing nothing of generators; the part keeps that orientation relative to its key's frame
+  ([0085](../decisions/0085-generators-keep-their-frames.md)).
 - **Several keys may share a part** (equal panels, equal slabs): one part, one generated body
-  definition, each key its `placement` — where the part's axes lie in the source's for it. An
-  occurrence of a part made for several keys says the one it places (`Occurrence::key`; none:
-  the part's first).
+  definition, each key its frame. An occurrence of a part made for several keys says the one it
+  places (`Occurrence::key`; none: the part's first).
 - **Chained**: an output's `part` may be another generator's id — the part made was consumed by
   that generator and now lies in its source (a top sliced, a slat sliced again). The module that
   generator's gesture made stands where the part made was: for the first generator it stands
@@ -109,10 +116,13 @@ each output's solid computed (`GeneratorKind::solid`) and given to its generated
   (`reuse`) has the earlier keys as candidates and, equal to one, shares its part — its own,
   plain and new, gone; a key sharing a part has its first as its candidate and, no longer
   equal, gets a part of its own (`split_part`): the part it would get is computed in both passes
-  of the operation (`member_part`), so they record the same tasks, and kept in the second only.
-  A face gone gives an empty panel, its part keeping its axes (the kernel's are the source's then).
+  of the operation (`member_part`), so they record the same tasks — the first pass not knowing
+  whether it is still equal, the second computes it when it is too —, and kept in the second
+  only when it is not. A face gone gives an empty panel, its frame kept (the kernel's are the
+  source's axes then).
 - **Each key's placement changed moves the occurrences standing for it** (`move_made`): by the
-  old placement undone and the new one — for a key chained (its part consumed by another
+  placement read before undone (in the part it was made in) and the one read after (in the part
+  it is made in now) — for a key chained (its part consumed by another
   generator), the occurrences of the modules placing that generator's parts
   (`modules_of_generator`): a panel panelled again moves its panels with it; that generator
   made in place, its parts themselves, the change brought into their axes, their placement
@@ -128,11 +138,12 @@ each output's solid computed (`GeneratorKind::solid`) and given to its generated
 - **A part made whose axes turn keeps its bodies turned alike** (`turn_made`): its key's
   frame turned (a panel's face's longest edge another, after a thickness or a stretch), what
   the part holds besides its generated body is brought into the new axes by that turn alone,
-  about the part's origin (`Document::turn_axes`, what « Réorienter » does but asking the
-  kernel nothing, so both passes of the operation record the same tasks): it keeps its
-  orientation in the world and follows the panel's origin as before. For a part of its own,
-  its key first; not for a split part, nor for a chained one, nor for the bodies it imprints
-  elsewhere (their seats are not turned).
+  about the part's origin (`Document::turn_content`, what « Réorienter » does to a component's
+  content, asking the kernel nothing, so both passes of the operation record the same tasks),
+  its generated body held where it was: once its occurrences are moved by its key, it keeps its
+  orientation in the world and follows the panel's origin as before. For a part of its own, its
+  key first, its generated body not in a composition; not for a split part, nor for a chained
+  one, nor for the bodies it imprints elsewhere (their seats are not turned).
 - **Slice's slab** is a kernel task (`Task::Slab`, `crates/kernel/src/slab.rs`): what of the
   source lies between two bounds along its frame's Z, each `Bound::Open`, `At(z)` or
   `Extent { fraction, offset }` — a share of the source's extent the kernel reads itself, so a
@@ -233,9 +244,11 @@ stretch reaching them hide them.
 generated body in a source entering that one's generator's source, and so on
 (`Document::sources_through`, the outermost first). Each level's generator is the one whose
 output's part is what holds the body — the part, or the generator whose source it is — and its
-source lies where the part made stands for its key: a part's own placement undone at the first
-level, then the placement of the key the occurrence on the way standing for it stands for (the
-module where its part made was, `key_on_path`). `resolve_container` gives the deepest source;
+source lies where the part made stands for its key: the generated body placed as its holder
+places it, then the frame of its key undone — at the first level the key its occurrence stands
+for, then the key the occurrence on the way standing for it stands for (the module where its
+part made was, `key_on_path`); the frame, not the part's placement, which holds the generated
+body's placement already ([0085](../decisions/0085-generators-keep-their-frames.md)). `resolve_container` gives the deepest source;
 `apply_in_source` goes one level at a time, the source standing in the part's stead noted
 (`Document::standing`, while the operation runs) so the next level finds its generator. Open so,
 the parts hidden are those of the deepest generator and of the generators chained to it, in the
