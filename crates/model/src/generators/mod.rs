@@ -41,6 +41,10 @@ pub struct Generator {
     pub kind: GeneratorKind,
     /// The parts made, each by its key.
     pub outputs: Vec<GeneratorOutput>,
+    /// Made in the part it consumed (one part made, no module: `generate_in_place`): its parts
+    /// lie where that part was, in their own axes — no module stands for it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub in_place: bool,
 }
 
 /// Its source the same one, or equal (read back from a file): a source is compared by address
@@ -52,6 +56,7 @@ impl PartialEq for Generator {
             && self.named == o.named
             && self.kind == o.kind
             && self.outputs == o.outputs
+            && self.in_place == o.in_place
             && (Arc::ptr_eq(&self.source, &o.source) || self.source == o.source)
     }
 }

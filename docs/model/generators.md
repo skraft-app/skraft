@@ -18,7 +18,7 @@ next (OpenCutList's SmartBuild, SmartJoin):
 
 ```
 Document  { components, …, generators: Vec<Generator> }
-Generator { id, name, named, source: Arc<Part>, kind: GeneratorKind, outputs: Vec<GeneratorOutput> }
+Generator { id, name, named, source: Arc<Part>, kind: GeneratorKind, outputs: Vec<GeneratorOutput>, in_place }
   kind = Slice    { frame, cuts: Vec<Bound>, dropped: Vec<u32>, reuse }
        | Paneling { faces: Vec<FaceTag>, thickness, outward, joint, joints, reuse, mirrored }
 GeneratorOutput { key: OutputKey, part, def, placement }
@@ -73,7 +73,9 @@ it, chained — is `Document::settle_key`'s, the same for every kind.
 - **A generator making one part makes it in the part itself** (`generate_in_place`;
   « Rogner »): no module, nothing replaced; the part keeps its id, name, occurrences, material
   and finish, its content becoming the source, its root the generated body. With `Scope::This`
-  a part placed elsewhere too is copied for that occurrence first (`separate`).
+  a part placed elsewhere too is copied for that occurrence first (`separate`). It says so
+  (`Generator::in_place`): no module stands for it — one holding its part alone may be the
+  user's group —, which a part made consumed so moves by (below).
 - **`Operation::SetGenerator { generator, kind }`** changes one, of its own kind: an
   output whose key stays keeps its part (its machinings, rounds, name) — and a generator
   making one part before and after keeps it whatever its key (« Rogner », the other side
@@ -112,7 +114,10 @@ each output's solid computed (`GeneratorKind::solid`) and given to its generated
 - **Each key's placement changed moves the occurrences standing for it** (`move_made`): by the
   old placement undone and the new one — for a key chained (its part consumed by another
   generator), the occurrences of the modules placing that generator's parts
-  (`modules_of_generator`): a panel panelled again moves its panels with it. A key chained and
+  (`modules_of_generator`): a panel panelled again moves its panels with it; that generator
+  made in place, its parts themselves, the change brought into their axes, their placement
+  undone then done again (`move_in_place`, through the generators chained in place in turn): its
+  source stays where it is, as the source opened through them. A key chained and
   shared with an earlier one (equal panels, one part, panelled again) gets a copy of the
   generator chained to it (`split_chained`: its parts and the modules standing for that key
   copied), its source this key's panel: tried in both passes of the operation, which record the
