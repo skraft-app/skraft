@@ -179,7 +179,11 @@ pub const WORKSPACES: &[Workspace] = &[
         tabs: &[Tab {
             id: "list",
             label: || t!("ribbon.tab.list"),
-            groups: &[group("view", || t!("ribbon.group.view"), STANDARD_VIEWS, &["view.zoom_extents"]).breaks(&["view.top"])],
+            groups: &[
+                // A part's axes give its length, width and thickness in the table.
+                group("reshape", || t!("ribbon.group.reshape"), &["tool.reorient"], &["tool.reorient"]),
+                group("view", || t!("ribbon.group.view"), STANDARD_VIEWS, &["view.zoom_extents"]).breaks(&["view.top"]),
+            ],
         }],
     },
     Workspace {
