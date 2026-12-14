@@ -3,7 +3,9 @@
 « Réorienter » gives the part or module clicked new axes, after OpenCutList's SmartAxes. Nothing
 moves in the world ([decision 0054](../decisions/0054-changing-a-components-axes.md),
 [A part's axes](../model/data-model.md#a-parts-axes)). The change reaches every occurrence of the
-component; a module's parts keep their own axes.
+component; a module's parts keep their own axes. A part a generator made (a panel, a slab) keeps
+the axes given through its generator's changes, the generator reading them from the part
+([decision 0085](../decisions/0085-generators-keep-their-frames.md)).
 
 ## Modes
 

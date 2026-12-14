@@ -224,7 +224,7 @@ impl Document {
         let piece = Part { material: content.material, finish: content.finish, ..piece };
         let source = Arc::new(self.own_source(content, id));
         *self.part_mut(part)? = piece;
-        let outputs = vec![GeneratorOutput { key, part, def, placement: DAffine3::IDENTITY }];
+        let outputs = vec![GeneratorOutput { key, part, def, frame: DAffine3::IDENTITY }];
         let (name, named) = (consumed.name.clone(), consumed.named);
         self.generators.push(Generator { id, name, named, source, kind: kind.clone(), outputs, in_place: true });
         Ok(())
@@ -278,7 +278,7 @@ impl Document {
         let (def, piece) = self.generated_piece(kind);
         let name = numbered_name(base, 1, |n| self.components.values().any(|c| c.name == n));
         let part = self.piece_of(from, &name, piece)?;
-        Ok(GeneratorOutput { key, part, def, placement: DAffine3::IDENTITY })
+        Ok(GeneratorOutput { key, part, def, frame: DAffine3::IDENTITY })
     }
 
     /// The content of a part a generator of kind `kind` makes: its generated body alone, still
@@ -333,12 +333,13 @@ impl Document {
             .filter(|(_, o)| !keys.contains(&o.key))
             .map(|(i, o)| (o.part, o.key.clone(), renamed[..i].iter().all(|x| x.part != o.part)))
             .collect();
-        // A new part placed where the first is, from where that one's key places it.
-        let first_placement = g.outputs.iter().find(|o| Some(o.part) == first).map_or(DAffine3::IDENTITY, |o| o.placement);
+        // A new part placed where the first is, from where that one's key places it: its frame
+        // those axes, the part holding its generated body as it is made.
+        let first_placement = g.outputs.iter().find(|o| Some(o.part) == first).map_or(DAffine3::IDENTITY, |o| self.placement_of(o));
         let mut created = Vec::new();
         for key in keys.iter().filter(|k| !renamed.iter().any(|o| o.key == **k)) {
             let mut out = self.new_output(&from, kind, &base, key.clone())?;
-            out.placement = first_placement;
+            out.frame = first_placement;
             for (module, at) in &beside {
                 let o = Occurrence { transform: *at, ..self.placed(out.part) };
                 created.push(o.id);

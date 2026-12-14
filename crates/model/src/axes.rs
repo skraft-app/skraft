@@ -49,12 +49,9 @@ impl Document {
     }
 
     /// What [`Document::change_axes`] does but to its part's shape and the bodies it imprints
-    /// elsewhere, asking the kernel nothing: its occurrences, guides, behavior, bodies (or
-    /// occurrences), the seats in it and the drawing's views of it and dimensions on it brought
-    /// into the new axes. A part made turned with its key's axes (docs/model/generators.md) has
-    /// its shape computed again after.
-    pub(crate) fn turn_axes(&mut self, component: Id, axes: &DAffine3) -> Result<()> {
-        let into = axes.inverse();
+    /// elsewhere, asking the kernel nothing: its occurrences turned with the axes, and what it
+    /// holds brought into them ([`Document::turn_content`]).
+    fn turn_axes(&mut self, component: Id, axes: &DAffine3) -> Result<()> {
         let users: Vec<Id> = self
             .components
             .iter()
@@ -70,6 +67,17 @@ impl Document {
                 }
             }
         }
+        self.turn_content(component, axes)
+    }
+
+    /// What `component` holds brought into new axes, `axes` going from them to the current ones,
+    /// asking the kernel nothing: its guides, behavior, bodies (or occurrences), the seats in it
+    /// and the drawing's views of it and dimensions on it — not its occurrences. A part made
+    /// whose axes turn with its key's has the rest of what it holds turned so
+    /// (docs/model/generators.md#recomputing), its occurrences moved by its generator, its shape
+    /// computed again after.
+    pub(crate) fn turn_content(&mut self, component: Id, axes: &DAffine3) -> Result<()> {
+        let into = axes.inverse();
         let c = self.component_mut(component)?;
         for g in &mut c.guides {
             g.shape = g.shape.transformed(&into);

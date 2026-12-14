@@ -10,7 +10,8 @@ pub(crate) type Step = fn(&mut Value);
 
 /// The steps, in order: `STEPS[n]` brings revision `n` to `n + 1`. A step is added, never
 /// changed nor removed, each with a file of its revision in the tests.
-const STEPS: &[Step] = &[typed_catalog, spacing_and_margin, compositions, modules, tapers, generated_names, generators_in_place];
+const STEPS: &[Step] =
+    &[typed_catalog, spacing_and_margin, compositions, modules, tapers, generated_names, generators_in_place, generator_frames];
 
 /// 0 → 1 (2026-11-30): the catalog's items typed by family then by type
 /// (docs/decisions/0064-material-standards-and-parts-list-groups.md). An item's `kind` becomes
@@ -194,6 +195,23 @@ fn generators_in_place(document: &mut Value) {
     }
 }
 
+/// 7 → 8 (2026-12-14): a generator's output keeps its frame, where its generated body's own axes
+/// lie in the source, no longer where the part's do: those are read from the part
+/// (docs/decisions/0085-generators-keep-their-frames.md). The placement kept so far was that frame
+/// always — the generated body held in the part's axes, but in a part « Réorienter » turned since,
+/// whose placement it left behind —: `placement` → `frame`.
+fn generator_frames(document: &mut Value) {
+    let Some(generators) = document.get_mut("generators").and_then(Value::as_array_mut) else { return };
+    for g in generators {
+        let Some(outputs) = g.get_mut("outputs").and_then(Value::as_array_mut) else { continue };
+        for o in outputs.iter_mut().filter_map(Value::as_object_mut) {
+            if let Some(v) = o.remove("placement") {
+                o.insert("frame".to_owned(), v);
+            }
+        }
+    }
+}
+
 /// The revision this build writes, and the newest it reads.
 pub const REVISION: u32 = STEPS.len() as u32;
 
@@ -340,6 +358,17 @@ mod tests {
         generators_in_place(&mut document);
         let told: Vec<bool> = document["generators"].as_array().unwrap().iter().map(|g| g["in_place"] == true).collect();
         assert_eq!(told, [true, true, false, false, false, false]);
+    }
+
+    #[test]
+    fn generator_frames_renamed() {
+        let mut document = json!({ "generators": [
+            { "id": 6, "outputs": [{ "part": 4, "def": 7, "placement": [0, 1, 0, -1, 0, 0, 0, 0, 1, 5, 6, 7] }, { "part": 5, "def": 8 }] },
+        ] });
+        generator_frames(&mut document);
+        let outputs = &document["generators"][0]["outputs"];
+        assert_eq!(outputs[0], json!({ "part": 4, "def": 7, "frame": [0, 1, 0, -1, 0, 0, 0, 0, 1, 5, 6, 7] }));
+        assert_eq!(outputs[1], json!({ "part": 5, "def": 8 }));
     }
 
     #[test]

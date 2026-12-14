@@ -195,6 +195,7 @@ The steps so far:
 | 5 | 2026-12-11 | Draft is Taper ([Tapers](../tools/taper.md)): a body node's operation `{"draft": …}` → `{"taper": …}` |
 | 6 | 2026-12-11 | A generated body is named after what its generator makes ([Generators](../model/generators.md#the-parts-made)): a body definition whose `source` is `generated` loses its `named` |
 | 7 | 2026-12-14 | A generator made in the part it consumed says so ([Generators](../model/generators.md#making-and-changing-them)): `in_place` set on a generator whose parts no module but the root holds alone, nor, chained, modules standing for them |
+| 8 | 2026-12-14 | A generator keeps its frames, its parts' axes read from them ([decision 0085](../decisions/0085-generators-keep-their-frames.md)): an output's `placement` → `frame`, its value the same |
  **Why:** a counter tells apart what the content cannot (a field keeping its name and
 changing its meaning); steps on the JSON keep the older shapes out of the model.
 
