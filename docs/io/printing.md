@@ -1,6 +1,6 @@
 ---
 status: built
-code: [apps/skraft/src/system/print.rs, apps/skraft/src/system/print/windows.rs, apps/skraft/src/kit/paper.rs, apps/skraft/src/workspaces/parts/diagram/print.rs, apps/skraft/src/workspaces/parts/table/print.rs, apps/skraft/src/workspaces/parts/table.rs, apps/skraft/src/workspaces/parts/diagram/draw.rs, apps/skraft/src/workspaces/parts/diagram.rs, apps/skraft/src/workspaces/parts/dialogs/print.rs, apps/skraft/src/app/dialogs.rs, apps/skraft/src/app/documents.rs, apps/skraft/src/workspaces/drawing/pdf.rs]
+code: [apps/skraft/src/system/print.rs, apps/skraft/src/system/print/windows.rs, apps/skraft/src/system/print/windows/preview.rs, apps/skraft/src/kit/paper.rs, apps/skraft/src/workspaces/parts/diagram/print.rs, apps/skraft/src/workspaces/parts/table/print.rs, apps/skraft/src/workspaces/parts/table.rs, apps/skraft/src/workspaces/parts/diagram/draw.rs, apps/skraft/src/workspaces/parts/diagram.rs, apps/skraft/src/workspaces/parts/dialogs/print.rs, apps/skraft/src/app/dialogs.rs, apps/skraft/src/app/documents.rs, apps/skraft/src/workspaces/drawing/pdf.rs]
 ---
 
 # Printing
@@ -21,14 +21,24 @@ printing, whose dialog chooses the printer, the copies and the pages. Decision r
   (`PageScaleDownToFit`): a drawing printed on its paper keeps its scale. The document and its
   operation are kept until the next print (`LAST`): the sheet runs after the call returns, and
   the operation does not keep its document — freed, it crashes the app.
-- **Windows** (`print/windows.rs`): the system's print dialog (`PrintDlgEx`, modal over the
-  window): the default printer first, set to the first page's orientation and, when it is one,
-  its paper (A4, A3, Letter); the printer, the pages, the copies chosen there. Then, on a thread
-  of its own, the PDF read by `Windows.Data.Pdf` and each page asked for drawn by its renderer
+- **Windows** (`print/windows.rs`): every page is drawn by `Windows.Data.Pdf`'s renderer
   (`IPdfRendererNative`) into a Direct2D command list, placed on the paper (`placement`, as on
-  macOS: turned a quarter when the orientations differ, shrunk when larger, centred) and added
-  to a Direct2D print control: an XPS job, vectors and text, with the dialog's settings as its
-  print ticket. A failure there comes back through the inbox as a toast, its step named.
+  macOS: turned a quarter when the orientations differ, shrunk when larger, centred) — the
+  `Painter`, for the preview and the job alike; the job sends the pages to a Direct2D print
+  control, an XPS job of vectors and text. Two dialogs:
+  - **the modern one, with its preview** (`print/windows/preview.rs`), on Windows 10 and 11:
+    WinRT's `PrintManager` for the window (`IPrintManagerInterop`), its task set to the first
+    page's orientation and, when it is one, its paper (A4, A3, Letter), the paper and a set of
+    pages offered. Its document source, ours (`Source`, a COM object), is called by Windows from
+    threads of its own, its state behind a lock: `Paginate` gives the page count for the paper
+    shown, `MakePage` draws a preview page on a DXGI surface of the size asked, `MakeDocument`
+    sends the pages chosen. Each call is logged (`RUST_LOG=skraft=info`).
+  - **the classic one** (`PrintDlgEx`, modal over the window), where the modern one cannot open:
+    the default printer set as above; the printer, the pages, the copies chosen there; the
+    paper measured on the printer's context, the dialog's settings made a print ticket, the job
+    run on a thread of its own.
+
+  A failure after the dialog comes back through the inbox as a toast, its step named.
 - **Linux**: no print dialog common to the desktops: the PDF, written the same way, opened in
   the system's viewer (`app::open_file`), which prints.
 - **Web**: the PDF in a hidden frame of the page (`skraft-print`, out of sight but laid out),
@@ -40,7 +50,9 @@ the web); a failure is a toast (« L'impression n'a pas pu être lancée »).
 
 **Why** not the shell's « print » verb on Windows: it prints on the default printer without a
 dialog (issue #49). **Why** not the PDF opened in the viewer, as on Linux: a step more, and the
-viewer's own print path.
+viewer's own print path. **Why** the modern dialog first: the classic one has no preview, and
+Windows 11 may show it in the modern dialog's frame with « no preview » — only an app's own
+document source fills it.
 
 **Why** no print dialog of our own: the system's knows the printers, their papers and margins,
 and shows its own preview; Skraft lays out the pages, the system sends them.
