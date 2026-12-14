@@ -3605,16 +3605,20 @@ fn stretch_tool_stretches_a_module() {
     click(&mut e, DVec3::new(100.0, 10.0, 40.0));
     assert!(e.status().contains("Cliquer une poignée"), "{}", e.status());
     // Its grip at the end of the frame pulled 200: the rails drawn stretched (one mesh, both
-    // occurrences), the far leg drawn moved, the near one as it is.
+    // occurrences), the far leg drawn moved, the near one where it is — all in wireframe, the
+    // legs one mesh (docs/decisions/0084-stretch-keeps-profile-arcs-circular.md).
     click(&mut e, DVec3::new(600.0, 160.0, 18.0));
     e.input(ToolInput::Hover { px: px(&e, DVec3::new(800.0, 160.0, 18.0)) });
     let key = crate::scene::PREVIEW_KEY;
     let batch = |e: &Editor, def: Id| e.view().batches.iter().filter(|(k, _)| *k == def).flat_map(|(_, ps)| ps.clone()).collect::<Vec<_>>();
     assert_eq!(batch(&e, key).len(), 2);
-    assert!(batch(&e, rail_part).is_empty());
-    let mut legs: Vec<i64> = batch(&e, leg_part).iter().map(|p| p.transform.translation.x.round() as i64).collect();
+    assert!(batch(&e, rail_part).is_empty() && batch(&e, leg_part).is_empty(), "nothing shaded");
+    let legs_key = crate::scene::preview_key(1);
+    let mut legs: Vec<i64> = batch(&e, legs_key).iter().map(|p| p.transform.translation.x.round() as i64).collect();
     legs.sort();
     assert_eq!(legs, vec![0, 750]);
+    let wired = e.scene().definition_mesh(legs_key).unwrap();
+    assert!(wired.parts.iter().all(|p| p.mesh.indices.is_empty() && !p.mesh.edges.is_empty()), "the legs in wireframe");
     // Not inferred where it was: the far leg, moved; the near one, in place, still.
     e.input(ToolInput::Hover { px: px(&e, DVec3::new(550.0, 0.0, 0.0)) });
     assert!(e.inference().is_none(), "{:?}", e.inference());
@@ -11077,7 +11081,7 @@ fn a_panel_the_kernel_fails_on_is_marked_on_its_dot() {
     // Its dot hovered: the tip says why.
     e.input(ToolInput::Hover { px: px(&e, top) });
     assert_eq!(e.preview().tip.as_deref(), Some(skraft_i18n::t!("tool.paneling.say.failed").as_str()));
-    assert!(e.preview().tip_error, "an error's look");
+    assert_eq!(e.preview().tip_kind, crate::tools::TipKind::Error, "an error's look");
     assert!(e.panel_job.is_none(), "asked again on hovering");
     // Enter: refused, nothing made.
     e.input(ToolInput::Key { key: Key::Enter, mods: Modifiers::default() });
@@ -11411,4 +11415,129 @@ fn standard_views_face_the_profile_open() {
     assert_eq!(e.tool_kind(), ToolKind::Select);
     e.standard_view(crate::camera::StandardView::Top);
     assert!(e.camera.forward().dot(DVec3::NEG_Z) < 0.5, "{}", e.camera.forward());
+}
+
+#[test]
+fn stretch_tool_warns_of_a_profile_lost() {
+    // A disc stretched across: its two half circles cannot stay arcs of circles, the body turns
+    // into a free shape — warned of at the cursor when its grip is hovered, before the stretch;
+    // along its axis, nothing lost (docs/decisions/0084-stretch-keeps-profile-arcs-circular.md).
+    let doc = Document::new();
+    let root = doc.root();
+    let cylinder = Primitive::Cylinder { origin: DVec3::ZERO, radius: 50.0, height: 100.0 };
+    let (d, out) = doc
+        .apply(&Operation::AddPrimitive { context: root, primitive: cylinder, placement: glam::DAffine3::IDENTITY, material: None })
+        .unwrap();
+    let a = out.created[0];
+    let mut e = top_editor(d);
+    e.select(vec![a]);
+    e.set_tool(ToolKind::Stretch);
+    assert!(e.inference_tip().is_none());
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(50.0, 0.0, 50.0)) });
+    let tip = e.inference_tip();
+    assert!(tip.as_deref().is_some_and(|t| t.contains('1')), "{tip:?} · {}", e.status());
+    assert_eq!(e.inference_tip_kind(), crate::tools::TipKind::Warning);
+    // Its top grip: along its axis, kept.
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(0.0, 0.0, 100.0)) });
+    assert!(e.inference_tip().is_none(), "{:?}", e.inference_tip());
+    // Pulled: the warning was before; the tooltip is the inferences' again.
+    click(&mut e, DVec3::new(50.0, 0.0, 50.0));
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(100.0, 0.0, 50.0)) });
+    assert_ne!(e.inference_tip_kind(), crate::tools::TipKind::Warning);
+}
+
+#[test]
+fn an_arched_rail_s_preview_is_its_stretched_profile_in_wireframe() {
+    // A rail 600 × 100, its top bent up by 40, stretched 30 up through its arc: drawn in
+    // wireframe, no faces, its edges those of the profile the stretch builds (sagitta 70), none
+    // of its old outline's, nor B′'s ellipse (docs/decisions/0084-stretch-keeps-profile-arcs-circular.md).
+    use skraft_kernel::profile::{Side, bulge_through, polygon, sides};
+    use skraft_model::kernel::Stretch;
+    let v = glam::DVec2::new;
+    let wire = |profile: skraft_model::BodyProfile, s: &Stretch| {
+        let solid = profile.primitive().build().unwrap();
+        let to = profile.stretched(s).unwrap();
+        assert!(profile.arcs_across(s));
+        let rebuilt = [skraft_model::ProfileRebuild { placement: glam::DAffine3::IDENTITY, from: profile, to: to.clone() }];
+        let mesh = solid.mesh().unwrap();
+        (crate::scene::stretched_wire(&mesh, s, &s.section_spans(&solid), s.mesh_moves(&solid).as_ref(), &rebuilt), to)
+    };
+    let mut rail = polygon(&[v(0.0, 0.0), v(600.0, 0.0), v(600.0, 100.0), v(0.0, 100.0)]);
+    rail[2].bulge = bulge_through(v(600.0, 100.0), v(300.0, 140.0), v(0.0, 100.0));
+    let (m, to) =
+        wire(skraft_model::BodyProfile::extruded(rail, 0.0, 18.0), &Stretch::new(DVec3::Y, vec![120.0], vec![0.0, 30.0]).unwrap());
+    assert!(m.indices.is_empty() && m.tri_face.is_empty(), "no faces");
+    assert!(m.edge_ids.iter().all(|id| *id == u32::MAX), "the old outline's edges left out");
+    let Some(Side::Arc { c, r, .. }) = sides(&to.outline()).into_iter().find(|s| matches!(s, Side::Arc { .. })) else { panic!() };
+    let points: Vec<DVec3> = m.edges.iter().flatten().map(|p| m.origin + DVec3::from_array(p.map(f64::from))).collect();
+    for w in points.iter().filter(|w| w.y > 100.0 + 1e-3) {
+        assert!((w.truncate().distance(c) - r).abs() < 1e-3, "{w} off the arc");
+    }
+    let top = points.iter().map(|w| w.y).fold(f64::MIN, f64::max);
+    assert!((top - 170.0).abs() < 1e-3, "{top}");
+
+    // A board 600 × 300 rounded 20, pushed in 15 through its fillets at x = 590: they shrink to
+    // the 5 left (docs/decisions/0076-profiles-as-corners-with-radii.md); the wire draws them so.
+    let mut board = polygon(&[v(0.0, 0.0), v(600.0, 0.0), v(600.0, 300.0), v(0.0, 300.0)]);
+    for c in &mut board {
+        c.fillet = 20.0;
+    }
+    let s = Stretch::new(DVec3::X, vec![590.0], vec![0.0, -15.0]).unwrap();
+    let (m, to) = wire(skraft_model::BodyProfile::extruded(board, 0.0, 18.0), &s);
+    assert!(m.edge_ids.iter().all(|id| *id == u32::MAX));
+    let right = m.edges.iter().flatten().map(|p| m.origin.x + f64::from(p[0])).fold(f64::MIN, f64::max);
+    assert!((right - 585.0).abs() < 1e-3, "{right}");
+    assert!(m.edges.iter().flatten().all(|p| to.on_outline(m.origin + DVec3::from_array(p.map(f64::from)), 1e-3)), "on the new outline");
+}
+
+#[test]
+fn stretch_tool_stops_where_a_profile_would_be_lost() {
+    // A rail 600 × 100, its top bent up by 40: pushed in along X, its arc keeps its sagitta
+    // until its chord is twice it (80); the pull stops there, said at the cursor, and a length
+    // typed past it is refused, saying why (docs/decisions/0084-stretch-keeps-profile-arcs-circular.md).
+    use skraft_kernel::profile::{bulge_through, polygon};
+    let v = glam::DVec2::new;
+    let mut rail = polygon(&[v(0.0, 0.0), v(600.0, 0.0), v(600.0, 100.0), v(0.0, 100.0)]);
+    rail[2].bulge = bulge_through(v(600.0, 100.0), v(300.0, 140.0), v(0.0, 100.0));
+    let doc = Document::new();
+    let root = doc.root();
+    let prism = Primitive::Prism { origin: DVec3::ZERO, profile: rail, height: 18.0 };
+    let (d, out) = doc
+        .apply(&Operation::AddPrimitive { context: root, primitive: prism, placement: glam::DAffine3::IDENTITY, material: None })
+        .unwrap();
+    let a = out.created[0];
+    let mut e = top_editor(d);
+    e.select(vec![a]);
+    e.set_tool(ToolKind::Stretch);
+    click(&mut e, DVec3::new(600.0, 70.0, 9.0));
+    // Pulled far in: held at 80 overall.
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(-200.0, 70.0, 9.0)) });
+    assert_eq!(e.inference_tip_kind(), crate::tools::TipKind::Warning, "{:?}", e.inference_tip());
+    let tip = e.inference_tip().unwrap_or_default();
+    assert!(tip.contains("80"), "{tip}");
+    // Typed past it: refused, the part as it was.
+    e.take_notices();
+    e.input(ToolInput::Vcb("60".into()));
+    let said = e.take_notices().into_iter().map(|n| n.title).collect::<Vec<_>>().join("\n");
+    assert!(said.contains("80"), "{said}");
+    let (_, p, _) = e.document().resolve_part(&EntityPath::root(a)).unwrap();
+    assert!(p.profiled().is_some());
+    // Within it: done, the profile kept.
+    e.input(ToolInput::Vcb("200".into()));
+    let (_, p, _) = e.document().resolve_part(&EntityPath::root(a)).unwrap();
+    assert!(p.profiled().is_some_and(|b| p.profile_of(b).is_some()));
+    assert!((p.shape().bounds().unwrap().1.x - 200.0).abs() < 1e-6);
+    // Pushed to its stop and validated, then taken again: its arc at its limit, it stops at
+    // once, said so — no compression further, no profile lost in silence.
+    let right = |e: &Editor| e.document().resolve_part(&EntityPath::root(a)).unwrap().1.shape().bounds().unwrap().1.x;
+    for _ in 0..2 {
+        let x = right(&e);
+        click(&mut e, DVec3::new(x, 70.0, 9.0));
+        e.input(ToolInput::Hover { px: px(&e, DVec3::new(-200.0, 70.0, 9.0)) });
+        assert_eq!(e.inference_tip_kind(), crate::tools::TipKind::Warning, "{:?}", e.inference_tip());
+        click(&mut e, DVec3::new(-200.0, 70.0, 9.0));
+        let (_, p, _) = e.document().resolve_part(&EntityPath::root(a)).unwrap();
+        assert!(p.profiled().is_some_and(|b| p.profile_of(b).is_some()), "the profile kept");
+        assert!((right(&e) - 80.0).abs() < 0.01, "{}", right(&e));
+    }
 }

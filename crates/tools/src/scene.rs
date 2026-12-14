@@ -1498,6 +1498,62 @@ pub fn stretched_mesh(
     Mesh { positions, edges, ..cut }
 }
 
+/// `mesh` stretched as [`stretched_mesh`] does, in wireframe — a stretch's preview, one look
+/// whatever rule applies: no faces; its edges stretched, but those on the outlines of the bodies
+/// `rebuilt` are built again from their profiles, drawn from their stretched profiles instead —
+/// what the stretch makes, whatever its profile rules do to arcs and fillets
+/// (docs/decisions/0084-stretch-keeps-profile-arcs-circular.md).
+pub fn stretched_wire(
+    mesh: &Mesh,
+    stretch: &skraft_kernel::Stretch,
+    spans: &[Option<(f64, f64)>],
+    moves: Option<&skraft_kernel::MeshMoves>,
+    rebuilt: &[skraft_model::ProfileRebuild],
+) -> Mesh {
+    /// How far off an outline an edge's points still lie on it (mm).
+    const ON: f64 = 0.01;
+    let m = stretched_mesh(mesh, stretch, spans, moves);
+    let back: Vec<DAffine3> = rebuilt.iter().map(|r| r.placement.inverse()).collect();
+    let on_rebuilt = |poly: &[[f32; 3]]| {
+        !poly.is_empty()
+            && poly.iter().all(|p| {
+                let w = mesh.origin + DVec3::from_array(p.map(f64::from));
+                rebuilt.iter().zip(&back).any(|(r, b)| r.from.on_outline(b.transform_point3(w), ON))
+            })
+    };
+    let mut edges = Vec::new();
+    let mut edge_ids = Vec::new();
+    for (i, (before, after)) in mesh.edges.iter().zip(&m.edges).enumerate() {
+        if !on_rebuilt(before) {
+            edges.push(after.clone());
+            edge_ids.push(mesh.edge_ids.get(i).copied().unwrap_or(u32::MAX));
+        }
+    }
+    for r in rebuilt {
+        for poly in r.to.wire() {
+            edges.push(poly.iter().map(|p| (r.placement.transform_point3(*p) - m.origin).as_vec3().to_array()).collect());
+            edge_ids.push(u32::MAX);
+        }
+    }
+    Mesh { indices: Vec::new(), tri_face: Vec::new(), edges, edge_ids, ..m }
+}
+
+/// The definition `dm` in wireframe, under the key `key`: its edges, no faces — what a stretch's
+/// preview draws of a part or body it only moves (docs/decisions/0084-stretch-keeps-profile-arcs-circular.md).
+pub fn wire_definition(dm: &DefinitionMesh, key: Id, revision: u64) -> DefinitionMesh {
+    let parts = dm
+        .parts
+        .iter()
+        .map(|p| PartMesh {
+            solid: key,
+            mesh: Arc::new(Mesh { indices: Vec::new(), tri_face: Vec::new(), ..(*p.mesh).clone() }),
+            snaps: Arc::default(),
+            bounds: None,
+        })
+        .collect();
+    DefinitionMesh { definition: key, revision, parts, faces: dm.faces.clone() }
+}
+
 /// `mesh` with its triangles cut by the planes `a · p = x` for each `x` of `at` (the pieces
 /// fanned into triangles, keeping their face), those `cut` takes by index; its edges as they are.
 fn cut_at(mesh: &Mesh, a: DVec3, at: &[f64], cut: impl Fn(usize) -> bool) -> Mesh {

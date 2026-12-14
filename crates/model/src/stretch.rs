@@ -684,6 +684,15 @@ pub struct BodyStretch {
     pub changes: Vec<DefChange>,
 }
 
+/// A body a stretch builds again from its profile ([`Part::profile_rebuilds`](crate::Part::profile_rebuilds)):
+/// its placement, its profile and the stretched one.
+#[derive(Clone, Debug)]
+pub struct ProfileRebuild {
+    pub placement: DAffine3,
+    pub from: crate::BodyProfile,
+    pub to: crate::BodyProfile,
+}
+
 /// A change of a body definition: the stretch in its axes, the bodies reached taking it, and
 /// whether it is made to the definition in place (the bodies not reached show it too) or to a
 /// copy.
@@ -703,6 +712,38 @@ impl crate::Part {
     /// reached keeps the shape (only moved).
     pub fn body_stretch(&self, ids: Option<&[Id]>, stretch: &Stretch) -> BodyStretch {
         bodies_stretch(&self.defs, &self.bodies, ids, stretch)
+    }
+
+    /// The bodies `stretch` (in its axes) builds again from their profiles, an arc of it across a
+    /// cutter: each with its placement in the part's axes, its profile and the stretched one.
+    /// Its preview draws them so, in wireframe (docs/decisions/0084-stretch-keeps-profile-arcs-circular.md).
+    pub fn profile_rebuilds(&self, stretch: &Stretch) -> Vec<ProfileRebuild> {
+        let mut out = Vec::new();
+        for b in &self.bodies {
+            self.def_profile_rebuilds(self.def_of(b), &stretch.in_frame(&b.placement), b.placement, &mut out, 0);
+        }
+        out
+    }
+
+    /// [`Part::profile_rebuilds`](crate::Part::profile_rebuilds) of the definition `def`, stretched
+    /// by `local` (in its axes) and placed by `at`, added to `out`: a leaf's own, a composition's
+    /// children's.
+    pub fn def_profile_rebuilds(&self, def: &crate::BodyDef, local: &Stretch, at: DAffine3, out: &mut Vec<ProfileRebuild>, depth: usize) {
+        // A linked body is its source's: never stretched (docs/model/bodies.md#links).
+        if depth > MAX_DEPTH || def.source.follows() {
+            return;
+        }
+        if let Some(g) = &def.composition {
+            for c in &g.children {
+                if let Some(d) = self.def(c.def) {
+                    self.def_profile_rebuilds(d, &local.in_frame(&c.placement), at * c.placement, out, depth + 1);
+                }
+            }
+        } else if let Some(f) = def.profile.as_ref().filter(|f| f.arcs_across(local))
+            && let Some(to) = f.stretched(local)
+        {
+            out.push(ProfileRebuild { placement: at, from: f.clone(), to });
+        }
     }
 
     /// The bodies showing the change `c` once made: those it reaches, and, made in place, the

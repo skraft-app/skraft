@@ -103,6 +103,30 @@ s'affiche au bout de l'axe ; le cliquer le débloque.
 - « Bloqué : un corps tourné ne s'étire que le long de son axe ».
 - « Aucune matière n'est entièrement entre ces deux plans de coupe : la poignée n'a rien à
   déplacer ».
+- Pendant l'étirement, tout ce que l'outil touche s'affiche en traits, tel que l'étirement le
+  fera.
+- Un corps dessiné dans Skraft (« Cuboïde », « Cylindre », « Prisme ») garde son profil quand on
+  l'étire : « Profil » le modifie encore ensuite. Un côté cintré traversé par un plan de coupe
+  reste un arc de cercle : étiré le long de sa corde, il garde sa flèche ; le long de sa flèche,
+  il se bombe d'autant. Un congé garde son rayon.
+
+  ![Une étagère au côté cintré étirée à 520, en traits : l'arc s'allonge et garde sa flèche](../images/fr/stretch-06-arc.png)
+
+- Comprimer un côté cintré a une limite : sa corde ne peut pas devenir plus courte que deux fois
+  sa flèche, ni sa flèche s'aplatir. La poignée s'arrête là, et une bulle orange dit pourquoi :
+  « Au-delà de 60, 1 corps perdrait son profil » (« Au-delà de 60, 2 corps perdraient leur
+  profil »). Une longueur tapée au-delà est refusée.
+
+  ![La poignée arrêtée : au-delà, le côté cintré ne serait plus un arc](../images/fr/stretch-07-limit.png)
+
+- Un plan de coupe qui traverse un demi-cercle (le bout arrondi d'une rainure, un cylindre en
+  travers), ou un étirement de biais, fait perdre son profil au corps, quelle que soit la
+  longueur. La bulle orange le dit dès le survol de la poignée, avant d'étirer : « 1 corps
+  perdra son profil : il ne pourra plus être modifié avec l'outil Profil » (« 2 corps perdront
+  leur profil : ils ne pourront plus être modifiés avec l'outil Profil »). Le corps s'étire alors
+  comme une forme libre : ses arcs deviennent des ellipses.
+
+  ![La poignée rouge d'un cylindre survolée : la bulle prévient](../images/fr/stretch-08-warning.png)
 
 ## Voir aussi
 

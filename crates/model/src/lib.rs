@@ -57,7 +57,7 @@ pub use links::imprints::{ImprintPair, ImprintPlan, ImprintProbe, ImprintRecipe}
 pub use links::overlaps::{LinkOverlap, LinkOverlaps, OverlapMemo, OverlapProbe};
 pub use links::{Followed, Link, LinkMap, LinkSource, LinkState, LinkStatus};
 pub use ops::{
-    Applied, BodiesTo, Boolean, MAX_ARRAY, NodeRaw, Operation, Outcome, Prepared, Previewed, RawAsk, Scope, SlabOf, Warning,
+    Applied, BodiesTo, Boolean, MAX_ARRAY, NodeRaw, Operation, Outcome, Prepared, Previewed, ProfileRange, RawAsk, Scope, SlabOf, Warning,
     remember_panel, remember_slab,
 };
 pub use paint::{Coat, compose};
@@ -69,7 +69,7 @@ pub use skraft_kernel as kernel;
 pub use skraft_kernel::Primitive;
 pub use skraft_kernel::topo::ChamferSize;
 pub use stretch::StretchedPart;
-pub use stretch::{BodyStretch, DefChange};
+pub use stretch::{BodyStretch, DefChange, ProfileRebuild};
 pub use weld::{WELD, Weld};
 
 /// Why an operation (or a file) was refused. Shown to the user: each kind has its text in
@@ -157,7 +157,7 @@ pub enum Refusal {
     IntersectsRegrouped,
     /// A body or part flattened while it failed, or empty: its result is not what it should be.
     FlattenFailed,
-    /// A turned body stretched across its axis, or across an arc of its half profile (docs/tools/turned-bodies.md).
+    /// A turned body stretched across its axis, or across a half circle of its half profile (docs/tools/turned-bodies.md).
     TurnedAcross,
     /// Only an operation on occurrences of a context is applied at a path.
     NotAtPath,

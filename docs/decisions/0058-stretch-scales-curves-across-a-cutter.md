@@ -4,6 +4,8 @@
 - Design: [Stretch](../tools/stretch.md)
 - Amends [0009](0009-stretch-rewrites-brep-record.md): curved geometry across a cutter is no
   longer refused, it is scaled.
+- Amended by [0084](0084-stretch-keeps-profile-arcs-circular.md) (2026-12-14): a body with a
+  profile is stretched on its profile, its arcs kept circular; B′ scales what has none.
 
 ## Context
 
