@@ -229,9 +229,12 @@ Guide lines (axis colour), drawn by the editor with the other lines
 ([Drawing helpers](../render/drawer.md)); markers coloured by kind and a tooltip ("Endpoint",
 "Midpoint", "On red axis"…: [Texts and languages](../ui/texts.md)) painted by egui over the
 viewport (`camera.project`, `paint_inference`): no renderer work. A tool adds lines to it, or
-has one of its own with no inference (`Preview::tip`); one saying why it refuses — a round too
-large, a taper too steep, a panel the kernel cannot make — is drawn in an error toast's colours
-(`Preview::tip_error`), next to where the eye is, never in the status bar.
+has one of its own with no inference (`Preview::tip`). Its kind (`Preview::tip_kind`, a
+`TipKind`) gives its colours, a toast's of the same level: a note, the tooltip's own; a warning,
+amber — a stretch that will lose a profile, or held short of losing one
+([0084](../decisions/0084-stretch-keeps-profile-arcs-circular.md)); an error, red — why the tool
+refuses: a round too large, a taper too steep, a panel the kernel cannot make. Next to where the
+eye is, never in the status bar.
 
 A marker's shape tells what the point is, as SketchUp's — a disc a point, a square on a curve,
 an × where two cross —, its colour the kind or the line, outlined in white (SketchUp's: it

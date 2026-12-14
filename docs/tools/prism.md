@@ -166,11 +166,15 @@ height.
   rectangle; a disc as two half circles; the outline made, offset included, fillets as radii).
   Imports, booleans' results and shapes stretched askew are free (none).
 - **Stretching keeps it when it can** ([Stretch](stretch.md), in the body's axes;
-  `BodyProfile::stretched`): along Z, `z0` and `height` follow their sections; along any axis in
-  its plane, each corner moves with its section (its fillet's radius kept), an arc — a fillet's
-  too — whole in one section rigidly; an arc across a cutter (it would not stay an arc), or an
-  axis neither in its plane nor along Z, drops it — the body becomes free. (The kernel refuses
-  these stretches anyway, an edge across a cutter having to run along the axis: a safeguard.)
+  `BodyProfile::stretched`, [0084](../decisions/0084-stretch-keeps-profile-arcs-circular.md)):
+  along Z, `z0` and `height` follow their sections; along any axis in its plane, each corner
+  moves with its section, its fillet's radius kept, an arc whole in one section rigidly, and a
+  bent side across a cutter made again through its ends and its middle, each moved with its
+  section — an arc of a circle still, its sagitta kept along its chord, grown along itself; the
+  body is then built again from its profile. A half circle or more across a cutter, an arc
+  flattened or past a half circle, an outline folding, or an axis neither in its plane nor along
+  Z, drops it — the body becomes free. The Stretch tool warns of the first and last before the
+  stretch, and stops its pull short of the others.
 - **The other bodies stay where they are** in the part's axes, and so does the origin when the
   outline grows or shrinks.
 - **`Operation::SetProfile { target, body, profile, scope }`**: the body's definition gets the

@@ -83,7 +83,10 @@ profile at each end — drawn by the editor through the Drawer into `View::drawi
 
 Along the axis, the body is rebuilt from its stretched half profile (`stretch_bodies`), the
 cutters moving the half profile's heights (exact). **Across the axis it is refused**
-(`Refusal::TurnedAcross`: across the axis, or across an arc); the diameter is changed by the
+(`Refusal::TurnedAcross`: across the axis, or across a half circle of the half profile; an arc
+across a cutter along the axis stays a circle, as an extrusion's,
+[0084](../decisions/0084-stretch-keeps-profile-arcs-circular.md), and a compression stops short
+of losing it); the diameter is changed by the
 Profile tool only. The Stretch tool locks for good (`Target::fixed`, a padlock that does not
 unlock, said in a toast) the axes a turned body spans whole across its axis — any cutter
 would cut it —, without saving that lock in the part's cutters; a turned pin inside a longer
