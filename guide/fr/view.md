@@ -3,6 +3,34 @@
 La vue montre le modèle en 3D. On y tourne, on zoome et on se déplace à la souris ou au
 trackpad, selon le style de navigation choisi dans les « Préférences ».
 
+## Tourner, zoomer, se déplacer
+
+Avec le style de navigation par défaut, celui de SketchUp :
+
+| Geste | Effet |
+|---|---|
+| Glisser avec le bouton du milieu | Tourner autour du point visé (orbite) |
+| ⌥ + glisser avec le bouton du milieu (Ctrl hors du Mac) | Tourner librement (orbite libre) |
+| Maj + glisser avec le bouton du milieu | Se déplacer (panoramique) |
+| Molette | Zoomer vers le curseur |
+| Double-clic du bouton du milieu | Recentrer sur le point visé |
+| Deux doigts sur le trackpad | Orbite ; avec Maj, panoramique ; avec ⌥ (Alt), orbite libre |
+| Pincer sur le trackpad | Zoomer |
+
+L'orbite garde la verticale du modèle debout à l'écran. Elle n'a pas de butée : en continuant
+au-delà du dessus, on passe par-dessus le modèle et la vue se retrouve à l'envers.
+
+L'orbite libre fait tourner la vue autour de ses propres axes : elle penche, par exemple pour
+regarder bien en face une pièce posée de biais. On peut enfoncer ⌥ ou la relâcher en cours de
+geste pour passer de l'une à l'autre. Ensuite, l'orbite ordinaire redresse peu à peu la vue en
+tournant ; une vue standard la redresse d'un coup.
+
+![La vue penchée par l'orbite libre](../images/fr/view-08-free-orbit.png)
+
+Dans les « Préférences », onglet « Navigation », d'autres styles reprennent les habitudes de
+Fusion 360, SolidWorks, Onshape, Rhino ou Blender, et chaque geste se change. Celui d'Onshape
+tourne librement au bouton droit, et garde la verticale avec Alt (⌥).
+
 ## La barre de vue
 
 La barre de vue, contre le bord gauche de la vue, rassemble ses réglages ; on la passe au bord
