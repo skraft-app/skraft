@@ -1,10 +1,10 @@
 <!-- src: 05259b8253ff -->
 # Measure
 
-<!-- src: f5fd7e00c59a -->
+<!-- src: 9a54e952f974 -->
 “Measure” gives the distance between two points, and draws guides: construction lines or
-circles, dashed, which every tool then snaps to. A guide helps to place a part or a hole at an
-exact distance from an edge.
+circles, dashed, and guide points, as small crosses, which every tool then snaps to. A guide
+helps to place a part or a hole at an exact distance from an edge.
 
 <!-- src: a8c76229be0b -->
 Where: the “Inspect” tab, “Measure” group. Shortcut: T.
@@ -29,10 +29,12 @@ Where: the “Inspect” tab, “Measure” group. Shortcut: T.
 <!-- src: 8fb0108969f9 -->
 4. Click to put it down, or type the distance: `100`, then Enter.
 
-<!-- src: 5eb546604b3e -->
+<!-- src: c166b95f4c62 -->
 To measure, click a point elsewhere than on an edge: a corner, for instance. Bring the mouse onto
-the second point: the distance shows, and in the “Measurements” too. Clicking ends the measure,
-Escape starts it again.
+the second point: the distance shows, and in the “Measurements” too. Clicking ends the measure
+and puts a guide point down at the second point; typing a distance, `250` then Enter, puts it at
+that distance from the first, in the direction of the mouse. Escape ends the measure without
+putting anything down.
 
 <!-- src: 3ebbf96b5385 -->
 ![The measure from one corner of the tabletop to the other](../images/en/measure-03-length.png)
@@ -44,10 +46,11 @@ Escape starts it again.
 Values are written in the “Measurements”, without clicking anywhere, and Enter applies them
 ([Typing values](values.md)).
 
-<!-- src: 893dba60dc23 -->
+<!-- src: c17d2082f4eb -->
 - **A guide's offset** (“Offset”): `100`, on the side the mouse is.
 - **A centred circle's radius** (“Radius”): `40`.
-- **A measure** (“Length”): the value shows; typing a length changes nothing in the model.
+- **A guide point** (“Length”): `250`, from the first point towards the mouse, in “Auto” as in
+  “Line”.
 
 <!-- src: a6b0c2d92780 -->
 ## The options
@@ -58,27 +61,26 @@ The option shows in the tool's card, under the ribbon, and is kept from one time
 <!-- src: d6d3e5fa6096 -->
 ![The “Guide” option of “Measure”, numbered as below](../images/en/measure-04-options.png)
 
-<!-- src: 9913bd476450 -->
-1. **“Guide”: “None”**: measure only, wherever you start from.
-2. **“Guide”: “Auto”**: depending on what is clicked: parallel to an edge, concentric to an arc;
-   elsewhere, a measure. It is the default.
-3. **“Guide”: “Line”**: parallel to an edge, tangent to an arc, or through two points clicked
-   elsewhere.
-4. **“Guide”: “Circle”**: concentric to an arc, or centred on the point clicked elsewhere, the
+<!-- src: b7689f68e17f -->
+1. **“Guide”: “Auto”**: depending on what is clicked: parallel to an edge, concentric to an arc;
+   elsewhere, a measure and a guide point. It is the default.
+2. **“Guide”: “Line”**: parallel to an edge, tangent to an arc, or through two points clicked
+   elsewhere; a distance typed puts a guide point alone on it. Started from a vertex, the line
+   goes freely towards the mouse; Cmd goes to the parallels of its edges.
+3. **“Guide”: “Circle”**: concentric to an arc, or centred on the point clicked elsewhere, the
    mouse giving its radius.
 
 <!-- src: 033ee144f2c9 -->
 ## The keys
 
-<!-- src: ee1f0a7847f6 -->
-On Mac, the copy key is Option and the other key Cmd; elsewhere, Ctrl and Alt.
+<!-- src: 2fc9bd6626ae -->
+On Mac, Cmd; elsewhere, Alt.
 
-<!-- src: 08d5b134d929 -->
+<!-- src: 2ec2abc9b371 -->
 | Step | Key | Effect |
 |---|---|---|
 | Any | Tab | Go to the next “Guide”, even between the two clicks |
-| Any | Option, short press | Go to “None”, or back to the last one chosen |
-| Second click | Cmd, short press | Where several edges or guides cross, go to the next guide |
+| Second click | Cmd, short press | Where several edges or guides cross, or at a vertex, go to the next guide |
 | Second click | Escape | Back to the first click |
 | Second click | Enter | Apply the value typed |
 
@@ -89,7 +91,7 @@ take (tangent guide, parallel guide…), and Cmd goes to the next one.
 <!-- src: af1b7967e28a -->
 ## Good to know
 
-<!-- src: a557340975f3 -->
+<!-- src: 06bb348d2e79 -->
 - A guide is selected, moved and erased as a part is. “Delete Guides” (“Measure” group) erases
   them all at once, and “Guides”, in the view bar or the [“Command Palette”](palette.md), hides
   them without erasing them.
@@ -97,7 +99,10 @@ take (tangent guide, parallel guide…), and Cmd goes to the next one.
   plane of the first point.
 - “Point to the side to offset the guide to”: the value typed does not say on which side; bring
   the mouse to that side.
-- “The points coincide: no guide”: the second point of a guide through two points is the first.
+- “The points coincide: no guide”: the second point of a guide through two points, or of a guide
+  point, is the first.
+- “Point the direction to lay the guide point in”: the mouse is on the first point; move it in
+  the direction wanted.
 - “The circle would have no radius: no guide”: the offset brings the circle down to its centre.
 
 <!-- src: 77c43a270dc4 -->
