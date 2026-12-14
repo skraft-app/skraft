@@ -281,11 +281,16 @@ impl Document {
             return Ok(false);
         }
         let mut split = false;
+        // No panel (a face gone, a thickness through the source): its axes kept.
+        let frame = if made.solid.is_empty() { o.placement } else { made.frame };
         let equal = made.equal.map(|(i, t)| (outputs[candidates[i]].clone(), t));
         let placement = match (leader, equal) {
             // Equal to a key of its own part: laid on it.
             (_, Some((to, t))) if to.part == o.part => t * to.placement,
             (None, equal) => {
+                if equal.is_none() {
+                    self.turn_made(outputs, k, &frame)?;
+                }
                 self.set_output(&o, (made.solid, made.faces), solver)?;
                 match equal {
                     // Equal to an earlier key: its part, plain, goes — the keys sharing it with it too.
@@ -296,7 +301,7 @@ impl Document {
                         }
                         t * to.placement
                     }
-                    None => made.frame,
+                    None => frame,
                 }
             }
             (Some(_), equal) => {
@@ -313,15 +318,39 @@ impl Document {
                     }
                     None => {
                         outputs[k].part = id;
-                        made.frame
+                        frame
                     }
                 }
             }
         };
         let first = leader_of(outputs, k).is_none();
-        self.move_made(outputs[k].part, &o.key, first, &o.placement, &placement);
+        let from = outputs[k].placement;
+        self.move_made(outputs[k].part, &o.key, first, &from, &placement);
         outputs[k].placement = placement;
         Ok(split)
+    }
+
+    /// The part of the key `k` of `outputs`, its own and first, its axes turning with the key's
+    /// (`to`; red along its face's longest edge, docs/tools/paneling.md): what it holds besides its
+    /// generated body turned into the new axes, so that it keeps its orientation in the world
+    /// (`turn_axes`, its occurrences turned too, the placements of its keys with them); about the
+    /// part's origin, where it was: it follows the panel there as before. Its shape is computed
+    /// again with its generated body's new solid, already in those axes.
+    fn turn_made(&mut self, outputs: &mut [GeneratorOutput], k: usize, to: &DAffine3) -> Result<()> {
+        let o = outputs[k].clone();
+        let turn = o.placement.matrix3.inverse() * to.matrix3;
+        if turn.abs_diff_eq(glam::DMat3::IDENTITY, 1e-9) || turn.determinant() <= 0.0 {
+            return Ok(());
+        }
+        let Some(i) = self.part(o.part)?.bodies.iter().position(|b| b.def == o.def) else { return Ok(()) };
+        let kept = self.part(o.part)?.bodies[i].placement;
+        let axes = DAffine3::from_mat3(turn);
+        self.turn_axes(o.part, &axes)?;
+        self.part_mut(o.part)?.bodies[i].placement = kept;
+        for x in outputs.iter_mut().filter(|x| x.part == o.part) {
+            x.placement *= axes;
+        }
+        Ok(())
     }
 
     /// The modules placing parts the generator `generator` made: what stands, chained, for the

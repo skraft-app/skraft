@@ -108,7 +108,7 @@ each output's solid computed (`GeneratorKind::solid`) and given to its generated
   plain and new, gone; a key sharing a part has its first as its candidate and, no longer
   equal, gets a part of its own (`split_part`): the part it would get is computed in both passes
   of the operation (`member_part`), so they record the same tasks, and kept in the second only.
-  A face gone gives an empty panel.
+  A face gone gives an empty panel, its part keeping its axes (the kernel's are the source's then).
 - **Each key's placement changed moves the occurrences standing for it** (`move_made`): by the
   old placement undone and the new one — for a key chained (its part consumed by another
   generator), the occurrences of the modules placing that generator's parts
@@ -120,6 +120,14 @@ each output's solid computed (`GeneratorKind::solid`) and given to its generated
   (`TriedSplit`, `undo_split`) — the copy's parts computed for nothing then; a stretch
   reaching a part made reaches its source in the
   source's axes (its own undone by its placement).
+- **A part made whose axes turn keeps its bodies turned alike** (`turn_made`): its key's
+  frame turned (a panel's face's longest edge another, after a thickness or a stretch), what
+  the part holds besides its generated body is brought into the new axes by that turn alone,
+  about the part's origin (`Document::turn_axes`, what « Réorienter » does but asking the
+  kernel nothing, so both passes of the operation record the same tasks): it keeps its
+  orientation in the world and follows the panel's origin as before. For a part of its own,
+  its key first; not for a split part, nor for a chained one, nor for the bodies it imprints
+  elsewhere (their seats are not turned).
 - **Slice's slab** is a kernel task (`Task::Slab`, `crates/kernel/src/slab.rs`): what of the
   source lies between two bounds along its frame's Z, each `Bound::Open`, `At(z)` or
   `Extent { fraction, offset }` — a share of the source's extent the kernel reads itself, so a
