@@ -22,8 +22,9 @@ use windows::Win32::Graphics::Direct3D::{D3D_DRIVER_TYPE, D3D_DRIVER_TYPE_HARDWA
 use windows::Win32::Graphics::Direct3D11::{D3D11_CREATE_DEVICE_BGRA_SUPPORT, D3D11_SDK_VERSION, D3D11CreateDevice, ID3D11Device};
 use windows::Win32::Graphics::Dxgi::{IDXGIAdapter, IDXGIDevice};
 use windows::Win32::Graphics::Gdi::{
-    DEVMODEA, DEVMODEW, DM_ORIENTATION, DM_OUT_BUFFER, DM_PAPERLENGTH, DM_PAPERSIZE, DM_PAPERWIDTH, DMORIENT_LANDSCAPE, DMORIENT_PORTRAIT,
-    DMPAPER_A3, DMPAPER_A4, DMPAPER_LETTER, DeleteDC, GetDeviceCaps, HDC, LOGPIXELSX, LOGPIXELSY, PHYSICALHEIGHT, PHYSICALWIDTH,
+    CreateDCW, DEVMODEA, DEVMODEW, DM_ORIENTATION, DM_OUT_BUFFER, DM_PAPERLENGTH, DM_PAPERSIZE, DM_PAPERWIDTH, DMORIENT_LANDSCAPE,
+    DMORIENT_PORTRAIT, DMPAPER_A3, DMPAPER_A4, DMPAPER_LETTER, DeleteDC, GetDeviceCaps, HDC, LOGPIXELSX, LOGPIXELSY, PHYSICALHEIGHT,
+    PHYSICALWIDTH,
 };
 use windows::Win32::Graphics::Imaging::{CLSID_WICImagingFactory, IWICImagingFactory};
 use windows::Win32::Graphics::Printing::PrintTicket::{PTCloseProvider, PTConvertDevModeToPrintTicket, PTOpenProvider, kPTJobScope};
@@ -57,8 +58,9 @@ struct Choice {
     devmode: Vec<u8>,
     /// The pages asked for, 1-based and inclusive; `None`: all.
     ranges: Option<Vec<(u32, u32)>>,
-    /// The paper's size, as set (orientation included), in DIPs.
-    paper: [f32; 2],
+    /// The paper's size, as set (orientation included), in DIPs; `None` when the printer does
+    /// not say: each page then goes at its own size, the ticket's paper taking it.
+    paper: Option<[f32; 2]>,
 }
 
 pub fn print_pdf(pdf: Vec<u8>, name: &str, frame: &eframe::Frame, inbox: &Inbox, ctx: &egui::Context) -> Result<(), String> {
@@ -153,12 +155,10 @@ unsafe fn dialog(owner: HWND, count: u32, first: [f32; 2]) -> Result<Option<Choi
             .then(|| ranges[..(pd.nPageRanges as usize).min(RANGES)].iter().map(|r| (r.nFromPage, r.nToPage)).collect());
         // SAFETY: the handles the dialog gave back, alive until freed below.
         unsafe {
-            Ok(Some(Choice {
-                printer: device_name(pd.hDevNames)?,
-                devmode: global_bytes(pd.hDevMode)?,
-                ranges,
-                paper: paper_size(pd.hDC)?,
-            }))
+            let printer = device_name(pd.hDevNames)?;
+            let devmode = global_bytes(pd.hDevMode)?;
+            let paper = paper_size(pd.hDC, &printer, &devmode);
+            Ok(Some(Choice { printer, devmode, ranges, paper }))
         }
     });
     // SAFETY: the dialog's handles, ours to free.
@@ -257,15 +257,44 @@ unsafe fn global_bytes(h: HGLOBAL) -> Result<Vec<u8>, String> {
     }
 }
 
-/// The paper set on the printer's context, in DIPs.
-unsafe fn paper_size(dc: HDC) -> Result<[f32; 2], String> {
-    let caps = |i| unsafe { GetDeviceCaps(Some(dc), i) } as f32;
-    let (dpi_x, dpi_y) = (caps(LOGPIXELSX), caps(LOGPIXELSY));
-    let paper = [caps(PHYSICALWIDTH) / dpi_x * 96.0, caps(PHYSICALHEIGHT) / dpi_y * 96.0];
-    if dc.0.is_null() || !(paper[0] > 0.0 && paper[1] > 0.0) {
-        return Err("print dialog: no paper size".into());
+/// The paper chosen, in DIPs: measured on the context the dialog gave back, else on one made
+/// for the printer and its settings (some dialogs give none back, issue #49); `None` when
+/// neither says, logged.
+unsafe fn paper_size(dc: HDC, printer: &[u16], devmode: &[u8]) -> Option<[f32; 2]> {
+    let measure = |dc: HDC| {
+        if dc.0.is_null() {
+            return Err("no context".to_owned());
+        }
+        let caps = |i| unsafe { GetDeviceCaps(Some(dc), i) };
+        let found = [caps(PHYSICALWIDTH), caps(PHYSICALHEIGHT), caps(LOGPIXELSX), caps(LOGPIXELSY)];
+        let [w, h, dpi_x, dpi_y] = found;
+        if w > 0 && h > 0 && dpi_x > 0 && dpi_y > 0 {
+            Ok([w as f32 / dpi_x as f32 * 96.0, h as f32 / dpi_y as f32 * 96.0])
+        } else {
+            Err(format!("width, height, dpi: {found:?}"))
+        }
+    };
+    let given = measure(dc);
+    if let Ok(paper) = given {
+        return Some(paper);
     }
-    Ok(paper)
+    // SAFETY: the printer's name, NUL-terminated, and its settings, alive through the call;
+    // the context ours to delete.
+    let made = unsafe {
+        let own = CreateDCW(PCWSTR::null(), PCWSTR(printer.as_ptr()), PCWSTR::null(), Some(devmode.as_ptr() as *const DEVMODEW));
+        let made = measure(own);
+        if !own.0.is_null() {
+            let _ = DeleteDC(own);
+        }
+        made
+    };
+    match made {
+        Ok(paper) => Some(paper),
+        Err(e) => {
+            log::warn!("print: no paper size (dialog's context: {}; printer's: {e}): pages at their own size", given.unwrap_err());
+            None
+        }
+    }
 }
 
 /// The dialog's settings as an XPS print ticket.
@@ -334,7 +363,6 @@ unsafe fn print(pdf: &[u8], job: &str, choice: &Choice) -> Result<(), String> {
         };
         let control = device.CreatePrintControl(&wic, &target, Some(&properties)).map_err(at("print control"))?;
         let renderer = PdfCreateRenderer(&dxgi).map_err(at("PDF renderer"))?;
-        let paper = D2D_SIZE_F { width: choice.paper[0], height: choice.paper[1] };
         for index in super::page_indices(count, choice.ranges.as_deref()) {
             let page = doc.GetPage(index).map_err(at("page"))?;
             let size = page.Size().map_err(at("page size"))?;
@@ -348,7 +376,9 @@ unsafe fn print(pdf: &[u8], job: &str, choice: &Choice) -> Result<(), String> {
             ended.and_then(|()| drawn.Close()).map_err(at("drawing a page"))?;
             // …then turned, shrunk to fit and centred on the paper. A command list drawn into
             // another is played back: its content stays vector in the print.
-            let [m11, m12, m21, m22, m31, m32] = super::placement([size.Width, size.Height], choice.paper);
+            let page_size = [size.Width, size.Height];
+            let paper = choice.paper.unwrap_or(page_size);
+            let [m11, m12, m21, m22, m31, m32] = super::placement(page_size, paper);
             let sheet = context.CreateCommandList().map_err(at("command list"))?;
             context.SetTarget(&sheet);
             context.BeginDraw();
@@ -357,6 +387,7 @@ unsafe fn print(pdf: &[u8], job: &str, choice: &Choice) -> Result<(), String> {
             context.SetTransform(&windows_numerics::Matrix3x2::identity());
             context.EndDraw(None, None).and_then(|()| sheet.Close()).map_err(at("placing a page"))?;
             context.SetTarget(None::<&ID2D1Image>);
+            let paper = D2D_SIZE_F { width: paper[0], height: paper[1] };
             control.AddPage(&sheet, paper, None::<&IStream>, None, None).map_err(at("sending a page"))?;
         }
         control.Close().map_err(at("closing the print job"))
