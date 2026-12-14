@@ -192,6 +192,7 @@ fn a_file_keeps_how_it_was_seen_beside_the_document() {
         eye: DVec3::new(1.5, -2.25, 3.0),
         yaw: 0.5,
         pitch: -0.25,
+        roll: 0.125,
         projection: SeenProjection::Parallel { height: 420.0 },
         focus: 12.0,
         frame: glam::DMat3::IDENTITY,
@@ -207,6 +208,11 @@ fn a_file_keeps_how_it_was_seen_beside_the_document() {
     json["parts_sort"]["parts"][0]["key"] = "badges".into();
     entries.insert("view.json".into(), serde_json::to_vec(&json).unwrap());
     assert_eq!(Document::file_view(&rezip(&entries)), FileView { parts_sort: None, ..seen.clone() });
+    // A camera of a version without a roll has none.
+    let mut json: serde_json::Value = serde_json::from_slice(&unzip(&file)["view.json"]).unwrap();
+    json["camera"].as_object_mut().unwrap().remove("roll");
+    let read: FileView = serde_json::from_value(json).unwrap();
+    assert_eq!(read.camera, Some(SeenCamera { roll: 0.0, ..camera }));
     // The document reads as without it.
     assert_eq!(Document::from_file(&file).unwrap(), doc);
     // Unreadable or not a ZIP: the default, never an error.

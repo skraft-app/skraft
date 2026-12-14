@@ -370,7 +370,7 @@ impl Dialog {
         let (mods, events, pinch) = ui.input(|i| (i.modifiers, i.events.clone(), i.zoom_delta()));
         let nav_mods = Mods { shift: mods.shift, ctrl: mods.ctrl, alt: mods.alt, cmd: mac && mods.mac_cmd };
         let drag = |this: &mut Self, action: NavAction, d: egui::Vec2, rate: glam::DVec2| match action {
-            NavAction::Orbit => this.turn(glam::DVec2::new(f64::from(d.x), f64::from(d.y)) * rate),
+            NavAction::Orbit | NavAction::FreeOrbit => this.turn(glam::DVec2::new(f64::from(d.x), f64::from(d.y)) * rate),
             NavAction::Pan => this.pan += glam::DVec2::new(f64::from(d.x / rect.width()), f64::from(d.y / rect.height())),
             NavAction::ZoomDrag => this.zoom_by(-f64::from(d.y) / 20.0 * nav.zoom_rate()),
             _ => {}
@@ -398,7 +398,7 @@ impl Dialog {
             }
             match unit {
                 egui::MouseWheelUnit::Point => {
-                    let action = if modifiers.shift { nav.style.trackpad.shift_scroll } else { nav.style.trackpad.scroll };
+                    let action = nav.style.trackpad.resolve(modifiers.shift, modifiers.alt);
                     // As the 3D view's: a pan follows the fingers, an orbit goes against them.
                     match action {
                         NavAction::Pan => drag(self, NavAction::Pan, *delta, trackpad),

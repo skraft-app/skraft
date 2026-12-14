@@ -319,9 +319,10 @@ impl SkraftApp {
         // The page's command API asks for a frame when called (docs/control-protocol.md).
         #[cfg(target_arch = "wasm32")]
         crate::system::web::set_context(cc.egui_ctx.clone());
-        let (prefs, error) = Preferences::load();
-        // The texts name keys as the platform does (in the browser too).
+        // The texts name keys as the platform does (in the browser too), and the navigation
+        // presets take its keys: before the preferences are read.
         skraft_i18n::set_mac(cc.egui_ctx.os() == egui::os::OperatingSystem::Mac);
+        let (prefs, error) = Preferences::load();
         crate::system::separators::read();
         crate::system::language::apply(prefs.locale.as_deref());
         let docs = Docs::new(SharedKernel::new(kernel_service(&cc.egui_ctx)));

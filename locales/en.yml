@@ -697,6 +697,8 @@ prefs:
     trackpad:
       scroll: "Two fingers"
       shift_scroll: "%{shift} + two fingers"
+      # {alt}: ⌥ on macOS, the key's name elsewhere.
+      alt_scroll: "%{alt} + two fingers"
       pinch: "Pinch"
       orbit: "Orbit"
     speeds:
@@ -725,6 +727,7 @@ prefs:
       forward: "Button 5"
     action:
       orbit: "Orbit"
+      free_orbit: "Free orbit"
       pan: "Pan"
       zoom_drag: "Zoom"
       zoom_window: "Zoom Window"

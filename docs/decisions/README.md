@@ -92,3 +92,4 @@ state and link the records behind it.
 | 0083 | [Parts are checked in the parts list, apart from the 3D selection](0083-parts-list-checked-parts.md) | accepted (2026-12-14; built) |
 | 0084 | [Stretch keeps a profile's arcs circular, and never loses a profile in silence](0084-stretch-keeps-profile-arcs-circular.md) | accepted (2026-12-14; built) |
 | 0085 | [A generator keeps its frames, and reads its parts' axes from the parts](0085-generators-keep-their-frames.md) | accepted (2026-12-14; built) |
+| 0086 | [The orbit has no bound at the poles; a free orbit rolls the view, the orbit levels it again](0086-free-orbit-and-gravity.md) | accepted (2026-12-14; built) |

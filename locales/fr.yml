@@ -781,6 +781,8 @@ prefs:
       scroll: "Deux doigts"
       # {shift}: ⇧ on macOS, the key's name elsewhere.
       shift_scroll: "%{shift} + deux doigts"
+      # {alt}: ⌥ on macOS, the key's name elsewhere.
+      alt_scroll: "%{alt} + deux doigts"
       pinch: "Pincer"
       orbit: "Orbite"
     speeds:
@@ -809,6 +811,7 @@ prefs:
       forward: "Bouton 5"
     action:
       orbit: "Orbite"
+      free_orbit: "Orbite libre"
       pan: "Panoramique"
       zoom_drag: "Zoom"
       zoom_window: "Zoom fenêtre"
