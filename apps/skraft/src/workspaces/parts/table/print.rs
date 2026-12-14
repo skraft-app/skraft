@@ -10,8 +10,8 @@ use skraft_model::Units;
 use skraft_model::cutlist::{Group, GroupKind};
 use skraft_tools::Editor;
 
-use super::{Column, band, columns, summary_columns, title, total_kind, total_value};
-use crate::kit::paper::{Canvas, Inks, PdfDocument, TABLE_ROW, Table, TableCell, text};
+use super::{Column, band, columns, summary_columns, title, title_text, total_kind, total_value};
+use crate::kit::paper::{Canvas, Inks, PdfDocument, TABLE_ROW, Table, TableCell, split_draw, split_layout, text};
 
 /// The room around the page, its heading's and its foot's height (points), as a diagram's.
 const MARGIN: f32 = 32.0;
@@ -23,8 +23,9 @@ const GAP: f32 = 12.0;
 
 /// What a page shows, from its top.
 enum Item {
-    /// A title, the group's band before it when it has one.
-    Section(String, Option<Color32>),
+    /// A title, bold from its byte on (all of it for the summary's, its dimension for a
+    /// group's), the group's band before it when it has one.
+    Section(String, usize, Option<Color32>),
     /// Rows of a table.
     Table(usize, std::ops::Range<usize>),
 }
@@ -63,7 +64,7 @@ pub fn pdf(
         }
         *y = content.top();
     };
-    let put = |pages: &mut Vec<Vec<(f32, Item)>>, y: &mut f32, title: (String, Option<Color32>), i: usize, whole: bool| {
+    let put = |pages: &mut Vec<Vec<(f32, Item)>>, y: &mut f32, title: (String, usize, Option<Color32>), i: usize, whole: bool| {
         let table = &tables[i];
         let n = table.rows.len();
         // A group kept whole when it fits on a page; else its title with its first rows.
@@ -72,7 +73,7 @@ pub fn pdf(
         if *y + SECTION + table.height(least) > content.bottom() {
             new_page(pages, y);
         }
-        pages.last_mut().expect("a page").push((*y, Item::Section(title.0, title.1)));
+        pages.last_mut().expect("a page").push((*y, Item::Section(title.0, title.1, title.2)));
         *y += SECTION;
         let mut from = 0;
         while from < n {
@@ -94,15 +95,15 @@ pub fn pdf(
         *y += GAP;
     };
     if summary {
-        put(&mut pages, &mut y, (t!("parts_list.summary"), None), 0, true);
+        put(&mut pages, &mut y, (t!("parts_list.summary"), 0, None), 0, true);
     }
     for (k, g) in groups.iter().enumerate() {
         if per_group {
             new_page(&mut pages, &mut y);
         }
         let (name, dim) = title(g, &units);
-        let heading = dim.map_or(name.clone(), |d| t!("parts_list.group.title", material = name, dim = d));
-        put(&mut pages, &mut y, (heading, colours.then(|| band(g.category))), k + 1, true);
+        let (heading, from) = title_text(&name, dim.as_deref());
+        put(&mut pages, &mut y, (heading, from, colours.then(|| band(g.category))), k + 1, true);
     }
     pages.retain(|p| !p.is_empty());
 
@@ -113,13 +114,15 @@ pub fn pdf(
             head(c, document, date, page, n + 1, count);
             for (y, item) in items {
                 match item {
-                    Item::Section(title, band) => {
+                    Item::Section(title, from, band) => {
                         let mut x = content.left();
                         if let Some(color) = band {
                             c.rect(Rect::from_min_size(pos2(x, *y + 4.0), vec2(4.0, 14.0)), *color, Stroke::NONE);
                             x += 9.0;
                         }
-                        text(c, pos2(x, *y + 4.0), egui::Align2::LEFT_TOP, title, crate::kit::style::semibold(11.0), Inks::PAPER.ink);
+                        let (regular, bold) = (FontId::proportional(11.0), crate::kit::style::semibold(11.0));
+                        let parts = split_layout(c, title, *from, &regular, &bold, Inks::PAPER.ink);
+                        split_draw(c, pos2(x, *y + 4.0), parts, Inks::PAPER.ink);
                     }
                     Item::Table(i, rows) => {
                         let widths = tables[*i].layout(c, content.width());
@@ -164,8 +167,8 @@ fn summary_table(editor: &Editor, groups: &[Group], units: &Units) -> Table {
         .iter()
         .map(|g| {
             let (name, dim) = title(g, units);
-            let name = dim.map_or(name.clone(), |d| t!("parts_list.group.title", material = name, dim = d));
-            let mut cells = vec![TableCell::new(name), TableCell::new(g.quantity().to_string())];
+            let (name, from) = title_text(&name, dim.as_deref());
+            let mut cells = vec![TableCell::strong_from(name, from), TableCell::new(g.quantity().to_string())];
             cells.extend(kinds.iter().map(|(kind, _)| {
                 TableCell::new(g.total.filter(|t| total_kind(*t) == *kind).map_or(String::new(), |t| total_value(t, units).0))
             }));
