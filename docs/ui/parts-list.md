@@ -391,8 +391,9 @@ See [Workspaces](workspaces.md#stage).
 
 ## Ribbon
 
-The fixed group: Select. One tab, « Liste »: the View group (zoom extents pinned, the standard
-views in its menu).
+The fixed group: Select. One tab, « Liste »: the Reshape group with « Réorienter » alone (a part's
+axes give its length, width and thickness in the table, its suspect thickness pointing at it),
+then the View group (zoom extents pinned, the standard views in its menu).
 
 ## Driving
 
