@@ -1,6 +1,6 @@
 ---
 status: built
-code: [apps/skraft/src/system/print.rs, apps/skraft/src/kit/paper.rs, apps/skraft/src/workspaces/parts/diagram/print.rs, apps/skraft/src/workspaces/parts/table/print.rs, apps/skraft/src/workspaces/parts/table.rs, apps/skraft/src/workspaces/parts/diagram/draw.rs, apps/skraft/src/workspaces/parts/diagram.rs, apps/skraft/src/workspaces/parts/dialogs/print.rs, apps/skraft/src/app/dialogs.rs, apps/skraft/src/app/documents.rs, apps/skraft/src/workspaces/drawing/pdf.rs]
+code: [apps/skraft/src/system/print.rs, apps/skraft/src/system/print/windows.rs, apps/skraft/src/kit/paper.rs, apps/skraft/src/workspaces/parts/diagram/print.rs, apps/skraft/src/workspaces/parts/table/print.rs, apps/skraft/src/workspaces/parts/table.rs, apps/skraft/src/workspaces/parts/diagram/draw.rs, apps/skraft/src/workspaces/parts/diagram.rs, apps/skraft/src/workspaces/parts/dialogs/print.rs, apps/skraft/src/app/dialogs.rs, apps/skraft/src/app/documents.rs, apps/skraft/src/workspaces/drawing/pdf.rs]
 ---
 
 # Printing
@@ -21,8 +21,14 @@ printing, whose dialog chooses the printer, the copies and the pages. Decision r
   (`PageScaleDownToFit`): a drawing printed on its paper keeps its scale. The document and its
   operation are kept until the next print (`LAST`): the sheet runs after the call returns, and
   the operation does not keep its document — freed, it crashes the app.
-- **Windows**: the PDF written to `Skraft` in the temporary folder, then the shell's `print`
-  verb (`ShellExecuteW`), carried out by the application registered for PDFs; none: an error.
+- **Windows** (`print/windows.rs`): the system's print dialog (`PrintDlgEx`, modal over the
+  window): the default printer first, set to the first page's orientation and, when it is one,
+  its paper (A4, A3, Letter); the printer, the pages, the copies chosen there. Then, on a thread
+  of its own, the PDF read by `Windows.Data.Pdf` and each page asked for drawn by its renderer
+  (`IPdfRendererNative`) into a Direct2D command list, placed on the paper (`placement`, as on
+  macOS: turned a quarter when the orientations differ, shrunk when larger, centred) and added
+  to a Direct2D print control: an XPS job, vectors and text, with the dialog's settings as its
+  print ticket. A failure there comes back through the inbox as a toast, its step named.
 - **Linux**: no print dialog common to the desktops: the PDF, written the same way, opened in
   the system's viewer (`app::open_file`), which prints.
 - **Web**: the PDF in a hidden frame of the page (`skraft-print`, out of sight but laid out),
@@ -31,6 +37,10 @@ printing, whose dialog chooses the printer, the copies and the pages. Decision r
 
 `App::deliver_pdf` sends a PDF made by the app to the printer or, else, to a file (a download on
 the web); a failure is a toast (« L'impression n'a pas pu être lancée »).
+
+**Why** not the shell's « print » verb on Windows: it prints on the default printer without a
+dialog (issue #49). **Why** not the PDF opened in the viewer, as on Linux: a step more, and the
+viewer's own print path.
 
 **Why** no print dialog of our own: the system's knows the printers, their papers and margins,
 and shows its own preview; Skraft lays out the pages, the system sends them.

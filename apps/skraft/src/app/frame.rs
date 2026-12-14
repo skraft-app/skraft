@@ -88,6 +88,7 @@ impl SkraftApp {
                 self.toasts.push(Note::success(t!("toast.written", file = file_name(&path))).with_action(t!("toast.open"), Act::Open(path)))
             }
             file::Outcome::WriteFailed { error } => self.toasts.push(Note::error(t!("toast.write_failed"), error)),
+            file::Outcome::PrintFailed { error } => self.toasts.push(Note::error(t!("toast.print_failed"), error)),
             file::Outcome::Saved { doc, path, revision } => {
                 self.add_recent_file(&path);
                 if let Some(d) = self.docs.by_id_mut(doc) {
