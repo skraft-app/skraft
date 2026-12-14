@@ -527,6 +527,9 @@ pub enum Action {
     /// The box of this part or module, to edit it
     /// (docs/decisions/0069-resource-editors-in-modal-boxes.md).
     EditComponent(Id),
+    /// One box for these parts or modules at once, the parts checked in the parts list
+    /// (docs/decisions/0083-parts-list-checked-parts.md).
+    EditComponents(Vec<Id>),
     /// The box of a new item of this family, empty: it is made once validated.
     NewMaterial(skraft_model::Family),
     /// The cutting diagram's box of the group of this material at this standard dimension

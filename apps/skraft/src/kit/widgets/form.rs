@@ -179,6 +179,20 @@ impl Form<'_> {
         self.list_icons(label, values, &[], chosen, handle)
     }
 
+    /// [`Self::list`] for several things at once (decision 0083): their value when they share
+    /// one (`chosen`), else the field shows `mixed` (« Plusieurs valeurs ») and none is marked;
+    /// any value picked is returned.
+    pub(crate) fn list_mixed(
+        &mut self,
+        label: &str,
+        values: &[FormValue],
+        chosen: Option<usize>,
+        mixed: &str,
+        handle: &str,
+    ) -> Option<usize> {
+        self.pick_list(label, values, &[], chosen, mixed, handle)
+    }
+
     /// [`Self::list`], each value `icons`' icon before its label (a material's type), the value
     /// chosen's before it in the field; none given, none shown.
     pub(crate) fn list_icons(
@@ -189,21 +203,35 @@ impl Form<'_> {
         chosen: usize,
         handle: &str,
     ) -> Option<usize> {
+        self.pick_list(label, values, icons, Some(chosen), "", handle)
+    }
+
+    /// [`Self::list_icons`], `chosen` none: the values differ, `mixed` shown.
+    fn pick_list(
+        &mut self,
+        label: &str,
+        values: &[FormValue],
+        icons: &[egui::ImageSource<'static>],
+        chosen: Option<usize>,
+        mixed: &str,
+        handle: &str,
+    ) -> Option<usize> {
         let pick = |ui: &mut egui::Ui| {
             let mut picked = None;
-            let shown = values.get(chosen).map(|v| v.label.clone()).unwrap_or_default();
+            let shown = chosen.and_then(|c| values.get(c)).map_or_else(|| mixed.to_owned(), |v| v.label.clone());
             let mut field = ChoiceList::new(handle, shown).handle(handle).width(ui.available_width());
-            if let Some(icon) = icons.get(chosen) {
+            if let Some(icon) = chosen.and_then(|c| icons.get(c)) {
                 field = field.icon(icon.clone());
             }
             field.show(ui, |list| {
                 for (i, v) in values.iter().enumerate() {
+                    let on = chosen == Some(i);
                     let clicked = if icons.is_empty() {
-                        list.option(i == chosen, v.enabled, &v.label, &v.help)
+                        list.option(on, v.enabled, &v.label, &v.help)
                     } else {
-                        list.option_icon(i == chosen, v.enabled, icons.get(i).cloned(), &v.label, &v.help)
+                        list.option_icon(on, v.enabled, icons.get(i).cloned(), &v.label, &v.help)
                     };
-                    if clicked && i != chosen {
+                    if clicked && !on {
                         picked = Some(i);
                     }
                 }

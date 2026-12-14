@@ -204,6 +204,9 @@ pub(crate) struct ActionBox<'a> {
     command: bool,
     /// What is wrong, if anything; None: nothing can be.
     message: Option<Option<String>>,
+    /// Its action limited to some of what it could act on: a [`notice`](super::notice) atop
+    /// every tab.
+    scope: Option<Vec<(String, bool)>>,
 }
 
 impl<'a> ActionBox<'a> {
@@ -222,6 +225,7 @@ impl<'a> ActionBox<'a> {
             wrong: Vec::new(),
             command: false,
             message: None,
+            scope: None,
         }
     }
 
@@ -272,6 +276,13 @@ impl<'a> ActionBox<'a> {
         self
     }
 
+    /// Its action limited to some of what it could act on (the parts checked of a group,
+    /// decision 0083): said by a [`notice`](super::notice) atop every tab.
+    pub(crate) fn scope(mut self, notice: Option<Vec<(String, bool)>>) -> Self {
+        self.scope = notice;
+        self
+    }
+
     /// What is wrong in its settings, if anything, its place kept ([`ModalParts::message`](super::ModalParts::message)).
     pub(crate) fn message(mut self, text: Option<String>) -> Self {
         self.message = Some(text);
@@ -318,7 +329,13 @@ impl<'a> ActionBox<'a> {
                 tab = k;
                 ctx.data_mut(|d| d.insert_persisted(tab_id, k));
             }
-            m.body(|ui| body(ui, BoxPart::Tab(tab)));
+            m.body(|ui| {
+                if let Some(scope) = &self.scope {
+                    super::notice(ui, scope);
+                    ui.add_space(8.0);
+                }
+                body(ui, BoxPart::Tab(tab))
+            });
             if let Some(text) = &self.message {
                 m.message(text.as_deref());
             }

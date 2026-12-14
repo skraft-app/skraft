@@ -441,6 +441,13 @@ component_box:
   # A part's or a module's box (docs/decisions/0069-resource-editors-in-modal-boxes.md):
   # what it is, its name.
   title: "%{kind} · %{name}"
+  # Several parts at once, the parts checked (decision 0083).
+  title_many: "Propriétés · %{count} pièce"
+  title_many_plural: "Propriétés · %{count} pièces"
+  scope: "Ces modifications s'appliquent %{parts}."
+  scope_parts: "à la pièce cochée"
+  scope_parts_plural: "aux %{count} pièces cochées"
+  mixed: "Plusieurs valeurs"
   bad_name: "Le nom est vide ou déjà pris par un autre composant"
   view:
     iso: "Vue isométrique"
@@ -1000,6 +1007,12 @@ parts_list:
   search_only: "Pièces de la recherche seulement : l'effacer pour tout le modèle"
   search_empty: "Aucune pièce ne correspond à la recherche"
   row_edit_tip: "Modifier la pièce « %{part} »"
+  row_edit_many_tip: "Modifier la pièce cochée"
+  row_edit_many_tip_plural: "Modifier les %{count} pièces cochées"
+  row_check_tip: "Cocher la pièce « %{part} »"
+  row_uncheck_tip: "Décocher la pièce « %{part} »"
+  group_check_tip: "Cocher toutes les pièces du groupe"
+  group_uncheck_tip: "Décocher les pièces du groupe"
   summary: "Récapitulatif"
   diagram:
     again_tip: "Calculer le calepinage de nouveau, ses réglages d'abord"
@@ -1008,9 +1021,13 @@ parts_list:
     none: "Aucun calepinage affiché"
     open: "Calepinage"
     open_tip: "Le calepinage de ce groupe"
+    open_checked_tip: "Le calepinage de la pièce cochée de ce groupe"
+    open_checked_tip_plural: "Le calepinage des %{count} pièces cochées de ce groupe"
     close: "Fermer"
     close_tip: "Revenir à la liste des pièces"
     title: "Calepinage · %{group}"
+    title_checked: "Calepinage · %{group} · %{count} pièce cochée"
+    title_checked_plural: "Calepinage · %{group} · %{count} pièces cochées"
     computing: "Calcul du calepinage"
     no_stock: "Aucun format ni chute à débiter : donner des formats au matériau"
     pending: "Les dimensions des pièces sont en cours de calcul"
@@ -2747,6 +2764,10 @@ action_box:
 cutting:
   title: "Calepinage"
   bad_value: "Une valeur ne peut pas être lue"
+  # Some of the group's parts checked (decision 0083): the diagram theirs alone.
+  scope: "Ce calepinage se limite %{parts}."
+  scope_parts: "à la pièce cochée"
+  scope_parts_plural: "aux %{count} pièces cochées"
   tab:
     material: "Matériau"
     config: "Configuration"

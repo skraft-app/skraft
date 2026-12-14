@@ -63,12 +63,17 @@ struct Texts {
     offcuts: Vec<[String; 3]>,
 }
 
+/// Where the count of parts goes in the scope's notice, set in bold.
+const SCOPE_MARK: &str = "\u{1}";
+
 /// The box open on a group.
 pub struct Dialog {
     pub doc: DocId,
     pub material: Id,
     pub dim: StdDim,
     subject: String,
+    /// How many of the group's parts are checked: the diagram theirs alone (decision 0083).
+    checked: usize,
     stock: Stock,
     /// The types the group can take.
     problems: &'static [Problem],
@@ -93,7 +98,15 @@ pub enum Answer {
 impl Dialog {
     /// The box on the group of `material` at `dim`, on `settings` (the group's, else the user's
     /// defaults); `subject`, the group's name. None for a material no solver cuts.
-    pub fn new(doc: DocId, document: &Document, material: Id, dim: StdDim, subject: String, settings: CuttingSettings) -> Option<Dialog> {
+    pub fn new(
+        doc: DocId,
+        document: &Document,
+        material: Id,
+        dim: StdDim,
+        subject: String,
+        checked: usize,
+        settings: CuttingSettings,
+    ) -> Option<Dialog> {
         let m = document.material(material).ok()?;
         let Spec::Material { kind, .. } = &m.spec else { return None };
         let stock = match kind {
@@ -107,6 +120,7 @@ impl Dialog {
             material,
             dim,
             subject,
+            checked,
             stock,
             problems,
             settings: settings.clone(),
@@ -249,6 +263,10 @@ impl Dialog {
         let mut menu = std::mem::take(&mut self.menu);
         let (answer, event) = ActionBox::new(ID, t!("cutting.title"), t!("parts_list.diagram.open"))
             .subject(self.subject.clone())
+            .scope((self.checked > 0).then(|| {
+                let parts = skraft_i18n::tp!("cutting.scope_parts", self.checked);
+                crate::kit::widgets::notice_parts(&t!("cutting.scope", parts = SCOPE_MARK), SCOPE_MARK, &parts)
+            }))
             .guide("parts")
             .tabs(tabs)
             .command()
@@ -604,6 +622,7 @@ mod tests {
             material: Id(1),
             dim: StdDim::Thickness(18.0),
             subject: String::new(),
+            checked: 0,
             stock: Stock::Sheets(vec![[2500.0, 1250.0], [2440.0, 1220.0]]),
             problems: &[Problem::Guillotine, Problem::Rectangle, Problem::Bars],
             settings: CuttingSettings::default(),

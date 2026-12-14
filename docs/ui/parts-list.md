@@ -82,7 +82,8 @@ placed, in which material, of which size, how many.
   the name's right end, what the row is — mirrored (the info mark), its thickness larger than
   its width (a warning mark in the warning's colour: its axes to check, « Réorienter ») —, a
   short line, then a pencil (`parts_list_row_edit:<component>`) opens
-  [the part's box](#a-parts-box), as a click on the row does. No material column: the block says it. A block narrower than its columns
+  [the part's box](#a-parts-box), as a click on the row does, and last its check box
+  ([Checked parts](#checked-parts)). No material column: the block says it. A block narrower than its columns
   scrolls sideways on its own; on a phone or under a finger the whole list does, as wide as its
   widest block, the summary included ([Touch screens](touch.md#lists)).
 - **The summary first** (« Récapitulatif »), ruled as the blocks, each row its group's band
@@ -168,7 +169,9 @@ without stock, or one whose sizes the kernel is still computing.
 A sheet's or a profile's block has « Calepinage… » at its title's right end (handle
 `parts_list_diagram:<k>`), a mini button after the cutting diagram's
 icon (`icons::CUTTING_DIAGRAM`: parts apart, the same whatever the problem type, the box's type
-bar showing that). It opens **the diagram's box** first (`parts/dialogs/cutting.rs`, an action
+bar showing that); while some of the group's parts are checked, its icon `CUTTING_DIAGRAM_CHECKED`
+(a check in place of its third panel, OpenCutList's icon changing): the diagram is then theirs
+alone ([Checked parts](#checked-parts)). It opens **the diagram's box** first (`parts/dialogs/cutting.rs`, an action
 box of [Presets and action boxes](presets.md), decision 0067), on the group's settings, else the
 user's defaults (the `cutting` presets' « Mes valeurs par défaut », else the app's: a 3.2 mm spacing
 and a 10 mm margin, ⅛″ and ½″ in inches):
@@ -314,7 +317,7 @@ whatever the list's sort, where it is drawn on its colour on the diagrams (`diag
 ## Selection
 
 One way, OpenCutList's (decision 0069): **the 3D view's selection filters the list**, the list
-selects nothing.
+selects nothing in the view; it checks parts of its own ([Checked parts](#checked-parts)).
 
 - **Selected, the selection's parts only**: each row its occurrences selected — picked at any
   depth, itself or a module above it (a level of the tree drop-up), or under an occurrence
@@ -326,6 +329,34 @@ selects nothing.
   the row is hovered; **a row hovered marks its occurrences in the view**, as a navigator's row
   (`Editor::set_parts_hover`, `Action::HoverParts`).
 
+## Checked parts
+
+[Decision 0083](../decisions/0083-parts-list-checked-parts.md), OpenCutList's selection of parts
+(`selectionPartIds`): **parts checked in the list**, apart from the 3D selection
+(`PartsListState::checked`, `Checked`).
+
+- **A check box per row**, its last mini-tool, after the pencil (`parts_list_row_check:<component>`,
+  `:mirrored` after it), lit when checked (`Look::Mini { hot }`; icons `CHECK_BOX`,
+  `CHECK_BOX_CHECKED`); a click checks or unchecks its row, a double click the whole group. **The
+  group's**, at the right end of the « Nom » header (`parts_list_check:<k>`): empty, checked when
+  all are, a dash when some are (`CHECK_BOX_MIXED`); clicked, it checks every row, or unchecks
+  them when some are.
+- **One group at a time**: a row checked in another group unchecks the first's.
+- **The group's cutting diagram lays out the parts checked alone** (`PartsListState::shown_group`):
+  « Calepinage… » its checked icon and its tip saying so; its box a `notice` atop every tab
+  (`ActionBox::scope`, OpenCutList's info alert: « Ce calepinage se limite aux 2 pièces
+  cochées. »); the diagram's title, on screen and printed, how many (« Calepinage · CP / 18 ·
+  2 pièces cochées »). The list being under the diagram, the parts checked cannot change while
+  it shows. Every box acting on the parts checked says so with the same notice.
+- **A row checked**: the selection's fill (egui's selected row, its text in the selection's
+  colour); **hovered with others checked**, every row checked lit with it and all their
+  occurrences marked in the view; **clicked, or its pencil, with others checked**, one box for
+  all their parts ([A part's box](#a-parts-box), `Action::EditComponents`), the pencil's tip
+  saying how many (« Modifier les 2 pièces cochées »).
+- **For the session**, per document, never in the file. **Another selection or search unchecks
+  every part**, as OpenCutList's « Générer »; a part leaving its group (its material changed,
+  gone) is dropped from the parts checked.
+- No shortcut: checking is the mouse's.
 
 ## Filtering
 
@@ -370,6 +401,15 @@ info's « Modifier… » (`info:component_edit`) and the library (a double click
   its description and URL (optional, `Operation::SetComponentNotes`). A page « Propriétés » when it has some.
 - **Edited on a draft** as the material's box: « Valider » applies what was done in one step
   (`Operation::Batch`), « Annuler », Esc, nothing.
+- **Several parts at once** (`Dialog::edit_many`, the parts checked: [Checked parts](#checked-parts)):
+  « Propriétés · 2 pièces », the `notice` atop (« Ces modifications s'appliquent aux 2 pièces
+  cochées. »); no view, no name, no « Propriétés » page (each component's own); the material and
+  finish when all are parts. A value they share is shown, else « Plusieurs valeurs »: in the
+  lists' fields (`material_choice_mixed`, `Form::list_mixed`), as the empty description's or
+  URL's placeholder, « Symétrique » ticked half (egui's mixed mark; clicked, all, or none once all
+  are). A value picked or typed is set on each; a description or URL left as it opened keeps
+  each one's own (an empty field cannot clear them all). Two changes in a row are one only on
+  the same component.
 
 ## The stage
 
@@ -399,4 +439,5 @@ then the View group (zoom extents pinned, the standard views in its menu).
 
 Handles ([Control protocol](../control-protocol.md)): `parts_list` (the card),
 `parts_list_header:<column>` (`name`, `material`, `length`, `width`, `thickness`, `quantity`),
-`parts_list_row:<component>` (`:mirrored` after it: its mirrored occurrences' row), `stage_split`.
+`parts_list_row:<component>` (`:mirrored` after it: its mirrored occurrences' row),
+`parts_list_row_check:<component>` and `parts_list_check:<k>` (the check boxes), `stage_split`.

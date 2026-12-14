@@ -187,10 +187,15 @@ pub fn paper_part_colors(number: usize, colours: bool) -> (egui::Color32, egui::
 }
 
 /// The title of the diagram of `group`, in its face's title bar (« Calepinage · CP Bouleau / 18 »).
-pub fn title(group: &Group, units: &Units) -> String {
+pub fn title(group: &Group, units: &Units, checked: usize) -> String {
     let GroupKind::Material { name, dim, .. } = &group.kind else { return String::new() };
     let shown = super::table::dim_text(*dim, units).map_or(String::new(), |d| format!(" / {d}"));
-    t!("parts_list.diagram.title", group = format!("{name}{shown}"))
+    let group = format!("{name}{shown}");
+    if checked > 0 {
+        skraft_i18n::tp!("parts_list.diagram.title_checked", checked, group = group)
+    } else {
+        t!("parts_list.diagram.title", group = group)
+    }
 }
 
 /// The tools of the diagram's title bar, laid from its right end: « Fermer », then « Calepinage »
@@ -309,6 +314,7 @@ pub fn pdf(
     document: &str,
     page: egui::Vec2,
     colours: bool,
+    checked: usize,
 ) -> Result<Vec<u8>, String> {
     let doc = editor.document();
     let units = &doc.settings().units;
@@ -322,7 +328,8 @@ pub fn pdf(
     let bins = bins_of(&solved).map_err(|e| t!("parts_list.diagram.failed", error = e))?;
     let currency = doc.settings().currency.symbol().to_owned();
     let ctx = Ctx { group: &ordered, units, settings: &settings, currency: &currency, lit: None };
-    let heading = print::Heading { title: title(group, units), document: document.to_owned(), date: crate::system::dates::today() };
+    let heading =
+        print::Heading { title: title(group, units, checked), document: document.to_owned(), date: crate::system::dates::today() };
     print::pdf(egui_ctx, bins.as_ref(), &ctx, &heading, page, colours)
 }
 
@@ -511,7 +518,7 @@ fn browse(
     let copy = copies((0..bins.count()).map(|k| bins.items(k).into_iter()));
     // What is chosen, per group, kept while the diagram is computed again: 0 the summary, then
     // the bins; the summary when there are fewer.
-    let id = egui::Id::unique(("parts_list_diagram_bin", title(ctx.group, ctx.units)));
+    let id = egui::Id::unique(("parts_list_diagram_bin", title(ctx.group, ctx.units, 0)));
     let lit_id = id.with("lit");
     let mut chosen = ui.data(|d| d.get_temp::<usize>(id)).unwrap_or(0);
     if chosen > sets.len() {

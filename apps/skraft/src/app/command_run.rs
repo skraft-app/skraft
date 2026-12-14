@@ -633,6 +633,7 @@ impl SkraftApp {
             Action::PartsOptions => return self.open_parts_options(),
             Action::EditMaterial(m) => return self.open_material(m),
             Action::EditComponent(c) => return self.open_component(c),
+            Action::EditComponents(cs) => return self.open_components(&cs),
             Action::NewMaterial(family) => return self.new_material(family),
             _ => {}
         }
@@ -655,6 +656,7 @@ impl SkraftApp {
             | Action::PartsOptions
             | Action::EditMaterial(_)
             | Action::EditComponent(_)
+            | Action::EditComponents(_)
             | Action::NewMaterial(_)
             | Action::ForgetRecent(_)
             | Action::QuickMove(..)

@@ -392,6 +392,13 @@ component_box:
   # A part's or a module's box (docs/decisions/0069-resource-editors-in-modal-boxes.md):
   # what it is, its name.
   title: "%{kind} · %{name}"
+  # Several parts at once, the parts checked (decision 0083).
+  title_many: "Properties · %{count} part"
+  title_many_plural: "Properties · %{count} parts"
+  scope: "These changes apply to %{parts}."
+  scope_parts: "the checked part"
+  scope_parts_plural: "the %{count} checked parts"
+  mixed: "Several values"
   bad_name: "The name is empty or already another component's"
   view:
     iso: "Iso View"
@@ -911,6 +918,12 @@ parts_list:
   search_only: "The search's parts only: clear it for the whole model"
   search_empty: "No part matches the search"
   row_edit_tip: "Edit the part “%{part}”"
+  row_edit_many_tip: "Edit the checked part"
+  row_edit_many_tip_plural: "Edit the %{count} checked parts"
+  row_check_tip: "Check the part “%{part}”"
+  row_uncheck_tip: "Uncheck the part “%{part}”"
+  group_check_tip: "Check all the group's parts"
+  group_uncheck_tip: "Uncheck the group's parts"
   summary: "Summary"
   diagram:
     again_tip: "Compute the diagram again, its settings first"
@@ -919,9 +932,13 @@ parts_list:
     none: "No cutting diagram shown"
     open: "Cutting diagram"
     open_tip: "This group's cutting diagram"
+    open_checked_tip: "The cutting diagram of this group's checked part"
+    open_checked_tip_plural: "The cutting diagram of this group's %{count} checked parts"
     close: "Close"
     close_tip: "Back to the parts list"
     title: "Cutting diagram · %{group}"
+    title_checked: "Cutting diagram · %{group} · %{count} checked part"
+    title_checked_plural: "Cutting diagram · %{group} · %{count} checked parts"
     computing: "Computing the diagram"
     no_stock: "No format nor offcut to cut from: give the material formats"
     pending: "The parts' sizes are being computed"
@@ -2529,6 +2546,10 @@ action_box:
 cutting:
   title: "Cutting diagram"
   bad_value: "A value cannot be read"
+  # Some of the group's parts checked (decision 0083): the diagram theirs alone.
+  scope: "This cutting diagram is limited to %{parts}."
+  scope_parts: "the checked part"
+  scope_parts_plural: "the %{count} checked parts"
   tab:
     material: "Material"
     config: "Settings"

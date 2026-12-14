@@ -211,7 +211,9 @@ impl SkraftApp {
     /// defaults.
     pub(super) fn open_cutting(&mut self, material: skraft_model::Id, dim: skraft_model::StdDim) {
         use skraft_model::cutting::CuttingSettings;
-        let Some(d) = self.docs.active() else { return };
+        let Some(d) = self.docs.active_mut() else { return };
+        // Some of its parts checked: theirs alone (decision 0083).
+        let checked = d.parts_list.checked_in(&d.editor, material, dim);
         let doc = d.editor.document();
         let units = doc.settings().units.clone();
         let settings = doc.cutting(material, dim).cloned().unwrap_or_else(|| self.prefs.presets.mine::<CuttingSettings>(&units));
@@ -220,7 +222,7 @@ impl SkraftApp {
             Some(dim) => format!("{name} / {dim}"),
             None => name,
         };
-        self.cutting = crate::workspaces::parts::dialogs::cutting::Dialog::new(d.id, doc, material, dim, subject, settings);
+        self.cutting = crate::workspaces::parts::dialogs::cutting::Dialog::new(d.id, doc, material, dim, subject, checked, settings);
     }
 
     /// The cutting diagram's box: « Calepinage » keeps its settings as the group's and shows its
@@ -328,6 +330,12 @@ impl SkraftApp {
     pub(super) fn open_component(&mut self, component: skraft_model::Id) {
         let Some(d) = self.docs.active() else { return };
         self.component_box = crate::workspaces::common::dialogs::component::Dialog::edit(d.id, d.editor.document(), component);
+    }
+
+    /// One box for several components at once (decision 0083).
+    pub(super) fn open_components(&mut self, components: &[skraft_model::Id]) {
+        let Some(d) = self.docs.active() else { return };
+        self.component_box = crate::workspaces::common::dialogs::component::Dialog::edit_many(d.id, d.editor.document(), components);
     }
 
     /// A component's box: what its rows ask applied to its draft; « Valider » applies the
