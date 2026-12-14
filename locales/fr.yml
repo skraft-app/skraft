@@ -1897,11 +1897,9 @@ tool:
   measure:
     name: "Mesurer"
     hint:
-      first: "Cliquer un point pour mesurer et poser un point guide, ou une arête ou un arc pour tracer un guide parallèle ou concentrique · %{copy_key} : sans guide"
-      first_line: "Cliquer une arête pour un guide parallèle, un arc pour un guide tangent, ou un point pour un guide passant par deux points · %{copy_key} : sans guide"
-      first_circle: "Cliquer un arc pour un guide concentrique, ou un point pour un cercle centré dessus · %{copy_key} : sans guide"
-      first_measure_only: "Cliquer un point pour mesurer · %{copy_key} : tracer aussi des guides"
-      measure: "Cliquer pour finir la mesure · Échap : recommencer"
+      first: "Cliquer un point pour mesurer et poser un point guide, ou une arête ou un arc pour tracer un guide parallèle ou concentrique"
+      first_line: "Cliquer une arête pour un guide parallèle, un arc pour un guide tangent, ou un point pour un guide passant par deux points"
+      first_circle: "Cliquer un arc pour un guide concentrique, ou un point pour un cercle centré dessus"
       point: "Point guide : cliquer pour le poser, ou taper la distance · Échap : revenir"
       parallel: "Guide parallèle : cliquer pour le poser, ou taper le décalage · Échap : revenir"
       tangent: "Guide tangent : cliquer pour le poser, ou taper le décalage · Échap : revenir"
@@ -1915,9 +1913,7 @@ tool:
       radius: "Rayon"
     option:
       shape: "Guide"
-      shape_tip: "Le type de guide tracé en partant d'une arête, d'un arc ou d'un point (Tab pour changer, %{copy_key} : aucun ou le dernier choisi)"
-      none: "Aucun"
-      none_tip: "Mesurer seulement, d'où que l'on parte"
+      shape_tip: "Le type de guide tracé en partant d'une arête, d'un arc ou d'un point (Tab pour changer)"
       auto: "Auto"
       auto_tip: "Selon ce qui est cliqué : parallèle à une arête, concentrique à un arc ; ailleurs, une mesure et un point guide"
       line: "Ligne"

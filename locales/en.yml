@@ -1735,11 +1735,9 @@ tool:
   measure:
     name: "Measure"
     hint:
-      first: "Click a point to measure and lay a guide point, or an edge or an arc to draw a parallel or concentric guide · %{copy_key}: no guide"
-      first_line: "Click an edge for a parallel guide, an arc for a tangent guide, or a point for a guide through two points · %{copy_key}: no guide"
-      first_circle: "Click an arc for a concentric guide, or a point for a circle centered on it · %{copy_key}: no guide"
-      first_measure_only: "Click a point to measure · %{copy_key}: draw guides too"
-      measure: "Click to end the measurement · Esc: start over"
+      first: "Click a point to measure and lay a guide point, or an edge or an arc to draw a parallel or concentric guide"
+      first_line: "Click an edge for a parallel guide, an arc for a tangent guide, or a point for a guide through two points"
+      first_circle: "Click an arc for a concentric guide, or a point for a circle centered on it"
       point: "Guide point: click to lay it, or type the distance · Esc: back"
       parallel: "Parallel guide: click to place it, or type the offset · Esc: back"
       tangent: "Tangent guide: click to place it, or type the offset · Esc: back"
@@ -1753,9 +1751,7 @@ tool:
       radius: "Radius"
     option:
       shape: "Guide"
-      shape_tip: "The kind of guide drawn from an edge, an arc or a point (Tab to change, %{copy_key}: none or the last one chosen)"
-      none: "None"
-      none_tip: "Measure only, wherever you start from"
+      shape_tip: "The kind of guide drawn from an edge, an arc or a point (Tab to change)"
       auto: "Auto"
       auto_tip: "Depending on what is clicked: parallel to an edge, concentric to an arc; elsewhere, a measurement and a guide point"
       line: "Line"

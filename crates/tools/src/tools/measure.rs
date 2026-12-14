@@ -1,9 +1,9 @@
 //! The tape measure (docs/tools/tape-measure.md): click a point, the length to the point
-//! hovered shows on the segment and in the measurements box. Unless the option "Guide" is
-//! None, it draws a guide instead, of the kind it says: Auto — parallel to a straight edge,
-//! concentric to an arc, else a measure ending on a guide point; Line — parallel to a straight
-//! edge, tangent to an arc, else through two points (from a vertex too; a length typed: a guide
-//! point); Circle — concentric to an arc, else centred on the point clicked.
+//! hovered shows on the segment and in the measurements box. It draws a guide of the kind the
+//! option "Guide" says: Auto — parallel to a straight edge, concentric to an arc, else a
+//! measure ending on a guide point; Line — parallel to a straight edge, tangent to an arc, else
+//! through two points (from a vertex too; a length typed: a guide point); Circle — concentric
+//! to an arc, else centred on the point clicked.
 //! Where curves cross, each gives its guide, and the fallback one more: the other modifier
 //! turns them over after the first click.
 
@@ -12,14 +12,14 @@ use glam::{DVec2, DVec3};
 use skraft_i18n::t;
 use skraft_model::{GuideShape, Operation};
 
-use super::{ALONG, Command, Cx, INK, Key, OptionChoice, OptionValue, Preview, Tool, ToolInput, ToolKind, ToolOption, alt_key, copy_key};
+use super::{ALONG, Command, Cx, INK, Key, OptionChoice, OptionValue, Preview, Tool, ToolInput, ToolKind, ToolOption, alt_key};
 use crate::draw::{Drawer, Drawing, Ends, Pen};
 use crate::infer::{Curve, EdgeRef, InferKind, Inference};
 use crate::vcb::{self, Vcb, VcbKind, VcbValue};
 
-/// The saved choice: the kind of guide drawn (Auto unless set), or none.
+/// The saved choice: the kind of guide drawn (Auto unless set; a "none" saved before reads
+/// Auto).
 const SHAPE: &str = "guide";
-const NONE: &str = "none";
 const AUTO: &str = "auto";
 const LINE: &str = "line";
 const CIRCLE: &str = "circle";
@@ -32,8 +32,6 @@ const SIDE: f64 = 1e-3;
 /// The kind of guide the tape draws (the option "Guide").
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Shape {
-    /// No guide: a measure from anything.
-    None,
     /// What the edge clicked gives: a line from a straight edge, a circle from an arc; from
     /// anything else, a measure.
     Auto,
@@ -47,9 +45,8 @@ enum Shape {
 enum State {
     /// Waiting for the first click.
     Idle,
-    /// Measuring from a point (world); with `point`, the second click or a length typed lays a
-    /// guide point there.
-    Measure { from: DVec3, point: bool },
+    /// Measuring from a point (world): the second click or a length typed lays a guide point.
+    Measure { from: DVec3 },
     /// A guide parallel to a straight edge: the point clicked on it and its direction (world,
     /// unit); the plane it is offset in when the cursor points at nothing (and the
     /// perpendicular inferred lies in), see [`offset_plane`]. Tangent to an arc there: the
@@ -72,9 +69,6 @@ pub struct MeasureTool {
     hover: Option<Inference>,
     /// The option "Guide", as last read.
     shape: Shape,
-    /// The last kind of guide (not None) chosen while the tool runs, Auto at first: what the
-    /// copy modifier turns None back to.
-    last: Shape,
     /// The first click, kept to start over when an option changes in between.
     first: Option<Inference>,
     /// What the first click may start, each with the curve it refers to (see
@@ -93,7 +87,6 @@ impl Default for MeasureTool {
             state: State::Idle,
             hover: None,
             shape: Shape::Auto,
-            last: Shape::Auto,
             first: None,
             starts: Vec::new(),
             pick: 0,
@@ -110,7 +103,6 @@ fn shape_of(cx: &Cx<'_>) -> Shape {
 
 fn shape_value(shape: Shape) -> &'static str {
     match shape {
-        Shape::None => NONE,
         Shape::Auto => AUTO,
         Shape::Line => LINE,
         Shape::Circle => CIRCLE,
@@ -119,7 +111,6 @@ fn shape_value(shape: Shape) -> &'static str {
 
 fn shape_from(value: &str) -> Shape {
     match value {
-        NONE => Shape::None,
         LINE => Shape::Line,
         CIRCLE => Shape::Circle,
         _ => Shape::Auto,
@@ -127,19 +118,16 @@ fn shape_from(value: &str) -> Shape {
 }
 
 impl MeasureTool {
-    /// Takes the kind of guide `shape`, the last one when it is not None.
+    /// Takes the kind of guide `shape`.
     fn set_shape(&mut self, shape: Shape) {
         self.shape = shape;
-        if shape != Shape::None {
-            self.last = shape;
-        }
     }
 
     /// The point the cursor gives at `px`, lines inferred from the first point.
     fn infer(&self, cx: &Cx<'_>, px: DVec2) -> Option<Inference> {
         match self.state {
             State::Idle => cx.infer(px, |_| true, None),
-            State::Measure { from, .. } | State::Through { from } => cx.infer_from(px, |_| true, None, from, cx.lock()),
+            State::Measure { from } | State::Through { from } => cx.infer_from(px, |_| true, None, from, cx.lock()),
             State::Parallel { at, plane, .. } => cx.infer_from(px, |_| true, plane, at, cx.lock()),
             State::Concentric { at, center, normal, .. } => {
                 cx.infer_from(px, |_| true, Some((center, normal)), at, cx.lock()).map(|mut i| {
@@ -163,9 +151,6 @@ impl MeasureTool {
     /// in Line at a vertex, the line free to the cursor.
     fn starts(&self, cx: &Cx<'_>, inf: &Inference) -> (Vec<Start>, usize) {
         let at = inf.point;
-        if self.shape == Shape::None {
-            return (vec![(None, State::Measure { from: at, point: false })], 0);
-        }
         // On an edge, a guide or an axis as drawn: a guide offset from it.
         let on_edge = match inf.kind {
             InferKind::OnEdge | InferKind::OnGuide => true,
@@ -187,8 +172,7 @@ impl MeasureTool {
         };
         let mut starts: Vec<Start> = guides.into_iter().map(|(e, s)| (Some(e), s)).collect();
         let fallback = match self.shape {
-            Shape::None => State::Measure { from: at, point: false },
-            Shape::Auto => State::Measure { from: at, point: true },
+            Shape::Auto => State::Measure { from: at },
             Shape::Line => State::Through { from: at },
             // Centred on the point clicked, in the face clicked, else level.
             Shape::Circle => {
@@ -402,8 +386,7 @@ impl Tool for MeasureTool {
                 let Some(inf) = self.hover.clone() else { return vec![] };
                 match self.state {
                     State::Idle => self.begin(cx, inf),
-                    State::Measure { point: false, .. } => self.reset(),
-                    State::Measure { from, point: true } => {
+                    State::Measure { from } => {
                         if (inf.point - from).length() < MIN {
                             return vec![super::refuse(t!("tool.measure.say.no_line"))];
                         }
@@ -433,8 +416,8 @@ impl Tool for MeasureTool {
                     State::Parallel { .. } | State::Concentric { .. } => self.guide_at(d),
                     // From a point: a guide point at that length (a line through two points
                     // would lose it).
-                    State::Measure { from, point: true } | State::Through { from } => self.point_at(from, d),
-                    _ => return vec![],
+                    State::Measure { from } | State::Through { from } => self.point_at(from, d),
+                    State::Idle => return vec![],
                 };
                 return match shape {
                     Ok(shape) => self.add(cx, shape),
@@ -446,11 +429,6 @@ impl Tool for MeasureTool {
                 self.pick = (self.pick + 1) % self.starts.len();
                 self.state = self.starts[self.pick].1;
                 self.hover = self.px.and_then(|px| self.infer(cx, px));
-            }
-            // The copy modifier tapped: guides or not (SketchUp's Ctrl), back to the last kind.
-            ToolInput::Key { key: Key::Copy, .. } => {
-                let shape = if self.shape == Shape::None { self.last } else { Shape::None };
-                return vec![Command::SetOption { key: SHAPE, value: OptionValue::Choice(shape_value(shape).into()) }];
             }
             _ => {}
         }
@@ -478,12 +456,12 @@ impl Tool for MeasureTool {
         }
         match self.state {
             State::Idle => {}
-            State::Measure { from, .. } | State::Through { from } => {
+            State::Measure { from } | State::Through { from } => {
                 if let (State::Through { .. }, Some((shape, _, _))) = (self.state, self.guide_through(p)) {
                     d.pen(Pen::guide(INK)).guide(&shape);
                 }
                 // The guide point the second click lays.
-                if matches!(self.state, State::Measure { point: true, .. }) && (p - from).length() >= MIN {
+                if matches!(self.state, State::Measure { .. }) && (p - from).length() >= MIN {
                     d.pen(Pen::guide(INK)).guide(&GuideShape::Point { at: p });
                 }
                 let color = inference.as_ref().map_or(INK, |i| super::guide_color(i.kind));
@@ -510,13 +488,11 @@ impl Tool for MeasureTool {
     fn status(&self) -> String {
         let hint = match self.state {
             State::Idle => match self.shape {
-                Shape::None => t!("tool.measure.hint.first_measure_only", copy_key = copy_key()),
-                Shape::Auto => t!("tool.measure.hint.first", copy_key = copy_key()),
-                Shape::Line => t!("tool.measure.hint.first_line", copy_key = copy_key()),
-                Shape::Circle => t!("tool.measure.hint.first_circle", copy_key = copy_key()),
+                Shape::Auto => t!("tool.measure.hint.first"),
+                Shape::Line => t!("tool.measure.hint.first_line"),
+                Shape::Circle => t!("tool.measure.hint.first_circle"),
             },
-            State::Measure { point: false, .. } => t!("tool.measure.hint.measure"),
-            State::Measure { point: true, .. } => t!("tool.measure.hint.point"),
+            State::Measure { .. } => t!("tool.measure.hint.point"),
             State::Through { .. } => t!("tool.measure.hint.through"),
             State::Concentric { radius, .. } if radius < MIN => t!("tool.measure.hint.centered"),
             State::Concentric { .. } => t!("tool.measure.hint.concentric"),
@@ -558,10 +534,9 @@ impl Tool for MeasureTool {
         vec![ToolOption {
             key: SHAPE,
             label: t!("tool.measure.option.shape"),
-            tip: t!("tool.measure.option.shape_tip", copy_key = copy_key()),
+            tip: t!("tool.measure.option.shape_tip"),
             value: OptionValue::Choice(shape_value(shape_of(cx)).into()),
             choices: vec![
-                choice(NONE, t!("tool.measure.option.none"), t!("tool.measure.option.none_tip")),
                 choice(AUTO, t!("tool.measure.option.auto"), t!("tool.measure.option.auto_tip")),
                 choice(LINE, t!("tool.measure.option.line"), t!("tool.measure.option.line_tip")),
                 choice(CIRCLE, t!("tool.measure.option.circle"), t!("tool.measure.option.circle_tip")),

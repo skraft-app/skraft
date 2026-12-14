@@ -2540,9 +2540,9 @@ fn the_tape_measures_and_draws_guides() {
     e.set_tool(ToolKind::Select);
     e.set_tool(ToolKind::Measure);
     assert!(e.status().starts_with("Cliquer une arête pour un guide parallèle"), "{}", e.status());
-    e.set_tool_option("guide", OptionValue::Choice("none".into()));
+    e.set_tool_option("guide", OptionValue::Choice("auto".into()));
 
-    // No guide, from a corner to the opposite one: the length, and nothing added.
+    // From a corner to the opposite one: the length; Esc, nothing added.
     click(&mut e, DVec3::new(0.0, 0.0, 100.0));
     hover(&mut e, DVec3::new(300.0, 200.0, 100.0));
     // √(300² + 200²) = 360,56: rounded.
@@ -2550,10 +2550,9 @@ fn the_tape_measures_and_draws_guides() {
     assert_eq!(e.labels("").len(), 1, "the length written on the segment");
     let l = &e.labels("2*@")[0];
     assert_eq!((l.text.as_str(), l.result.as_deref(), l.active), ("2*@", Some("~ 721"), true), "typed: shown in it");
-    click(&mut e, DVec3::new(300.0, 200.0, 100.0));
-    assert!(e.vcb().is_none(), "the second click ends the measure");
+    e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
+    assert!(e.vcb().is_none(), "Esc ends the measure");
     assert!(guides(&e).is_empty());
-    e.set_tool_option("guide", OptionValue::Choice("auto".into()));
 
     // From an edge: a parallel guide through the point clicked next, the offset shown.
     click(&mut e, DVec3::new(300.0, 50.0, 100.0));
@@ -2609,17 +2608,12 @@ fn the_tape_measures_and_draws_guides() {
     e.undo();
     assert_eq!(guides(&e).len(), 2);
 
-    // The copy modifier sets no guide: an edge is then measured from.
+    // No "none" any more: one saved before reads Auto, and the copy modifier changes nothing.
+    e.set_tool_option("guide", OptionValue::Choice("none".into()));
+    let shape = |e: &Editor| e.tool_options().iter().find(|o| o.key == "guide").map(|o| o.value.clone());
+    assert_eq!(shape(&e), Some(OptionValue::Choice("auto".into())));
     e.input(ToolInput::Key { key: Key::Copy, mods: Modifiers::default() });
-    click(&mut e, DVec3::new(300.0, 50.0, 100.0));
-    assert_eq!(e.vcb().map(|v| v.0), Some("Longueur".into()));
-    e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
-    // Tapped again: back to the last kind chosen (Line here), an edge starts its guide.
-    e.set_tool_option("guide", OptionValue::Choice("line".into()));
-    e.input(ToolInput::Key { key: Key::Copy, mods: Modifiers::default() });
-    assert_eq!(e.tool_options().iter().find(|o| o.key == "guide").map(|o| o.value.clone()), Some(OptionValue::Choice("none".into())));
-    e.input(ToolInput::Key { key: Key::Copy, mods: Modifiers::default() });
-    assert_eq!(e.tool_options().iter().find(|o| o.key == "guide").map(|o| o.value.clone()), Some(OptionValue::Choice("line".into())));
+    assert_eq!(shape(&e), Some(OptionValue::Choice("auto".into())));
     click(&mut e, DVec3::new(300.0, 50.0, 100.0));
     assert_eq!(e.vcb().map(|v| v.0), Some("Décalage".into()), "{}", e.status());
 }
@@ -2751,14 +2745,6 @@ fn the_tape_lays_guide_points_from_a_point() {
     e.input(ToolInput::Key { key: Key::Alt, mods: Modifiers::default() });
     assert!(e.status().starts_with("Guide parallèle"), "{}", e.status());
     e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
-
-    // None: a measure only, a length typed does nothing.
-    e.set_tool_option("guide", OptionValue::Choice("none".into()));
-    click(&mut e, corner);
-    hover(&mut e, DVec3::new(0.0, 150.0, 100.0));
-    e.input(ToolInput::Vcb("50".into()));
-    click(&mut e, DVec3::new(0.0, 150.0, 100.0));
-    assert_eq!(guides(&e).len(), 3);
 
     // A guide point is inferred on, by every tool.
     e.set_tool(ToolKind::Cuboid);

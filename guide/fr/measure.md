@@ -24,7 +24,7 @@ Où : onglet « Inspecter », groupe « Mesurer ». Raccourci : T.
 Pour mesurer, cliquer un point ailleurs que sur une arête : un coin, par exemple. Amener la
 souris sur le second point : la distance s'affiche, et aussi dans les « Mesures ». Cliquer finit
 la mesure et pose un point guide au second point ; taper une distance, `250` puis Entrée, le
-pose à cette distance du premier, dans la direction de la souris. Échap reprend la mesure.
+pose à cette distance du premier, dans la direction de la souris. Échap termine la mesure sans rien poser.
 
 ![La mesure d'un coin à l'autre du plateau](../images/fr/measure-03-length.png)
 
@@ -36,7 +36,7 @@ Les valeurs s'écrivent dans les « Mesures », sans cliquer nulle part, et Entr
 - **Le décalage d'un guide** (« Décalage ») : `100`, du côté où est la souris.
 - **Le rayon d'un cercle centré** (« Rayon ») : `40`.
 - **Un point guide** (« Longueur ») : `250`, du premier point vers la souris, en « Auto » comme
-  en « Ligne ». En « Aucun », taper une longueur ne fait rien.
+  en « Ligne ».
 
 ## Les options
 
@@ -44,23 +44,21 @@ L'option s'affiche dans la carte de l'outil, sous le ruban, et se garde d'une fo
 
 ![L'option « Guide » de « Mesurer », numérotée comme ci-dessous](../images/fr/measure-04-options.png)
 
-1. **« Guide » : « Aucun »** : mesurer seulement, d'où que l'on parte.
-2. **« Guide » : « Auto »** : selon ce qui est cliqué : parallèle à une arête, concentrique à un
+1. **« Guide » : « Auto »** : selon ce qui est cliqué : parallèle à une arête, concentrique à un
    arc ; ailleurs, une mesure et un point guide. C'est le réglage par défaut.
-3. **« Guide » : « Ligne »** : parallèle à une arête, tangente à un arc, ou passant par deux
+2. **« Guide » : « Ligne »** : parallèle à une arête, tangente à un arc, ou passant par deux
    points cliqués ailleurs ; une distance tapée y pose un point guide seul. Partie d'un sommet,
    la ligne va librement vers la souris ; Cmd passe aux parallèles de ses arêtes.
-4. **« Guide » : « Cercle »** : concentrique à un arc, ou centré sur le point cliqué ailleurs, la
+3. **« Guide » : « Cercle »** : concentrique à un arc, ou centré sur le point cliqué ailleurs, la
    souris donnant son rayon.
 
 ## Les touches
 
-Sur Mac, la touche de copie est Option et l'autre touche Cmd ; ailleurs, Ctrl et Alt.
+Sur Mac, Cmd ; ailleurs, Alt.
 
 | Étape | Touche | Effet |
 |---|---|---|
 | Toutes | Tab | Passer au « Guide » suivant, même entre les deux clics |
-| Toutes | Option, appui bref | Passer à « Aucun », ou en revenir au dernier choisi |
 | Second clic | Cmd, appui bref | Là où plusieurs arêtes ou guides se croisent, ou à un sommet, passer au guide suivant |
 | Second clic | Échap | Revenir au premier clic |
 | Second clic | Entrée | Appliquer la valeur tapée |

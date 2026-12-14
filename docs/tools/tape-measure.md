@@ -66,10 +66,8 @@ occurrences, with no kernel.
 
 The first click takes the inferred point and starts a guide of the kind the saved choice
 **"Guide"** says (Tab turns it over, also between the two clicks — the first click is kept and
-starts again; a tap of the copy modifier, as SketchUp's Ctrl, sets None, and from None the last
-kind chosen while the tool runs, Auto at first):
+starts again):
 
-- **None**: no guide, a measure from anything (below);
 - **Auto** (the default): **on an edge** (`OnEdge`, not an endpoint nor a midpoint),
   **parallel** to a straight edge — the line through the point hovered, along the edge; the
   length shown is the distance between the two lines — or **concentric** to an arc or a circle
@@ -107,6 +105,10 @@ line, the cursor is within the line's aperture before the crossing's, so the lin
 last. At a vertex, the cursor always comes along one of its edges: the line free to the cursor
 is what a line from a corner is drawn for.
 
+**Why no "None"**: a measure alone is the tape in Auto from a point, Esc ending it; a kind that
+draws nothing had nothing more to give, and its toggle (the copy modifier, SketchUp's Ctrl) is
+gone with it. A "none" saved before reads Auto.
+
 ### The reference marked
 
 The curve the guide refers to is drawn in magenta as it is drawn itself, from the first click
@@ -132,12 +134,11 @@ circle shrunk to nothing adds nothing (said in a toast).
 
 ### Measuring
 
-**Anywhere else** in Auto, and from anything in None, it measures: the length from the first point
-to the point hovered, written on the dashed segment between them (`PreviewLabel`) and in the
-measurements box; the second click ends the measure — in Auto laying a guide point there, a
-length typed laying it that far (above). In None, a length typed does nothing (no scaling of
-the model, meaningless for cut-list parts). The second click on the point clicked lays no point
-(refused, said).
+**Anywhere else** in Auto, it measures: the length from the first point to the point hovered,
+written on the dashed segment between them (`PreviewLabel`) and in the measurements box; the
+second click lays a guide point there, a length typed lays it that far (above), Esc ends the
+measure with nothing laid. A length typed never scales the model (meaningless for cut-list
+parts). The second click on the point clicked lays no point (refused, said).
 
 **Why guide points:** from a point, a length typed had nothing to give — a line through two
 points loses it, a measure only shows it. A guide point keeps where that length ends, for the
