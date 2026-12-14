@@ -824,3 +824,73 @@ fn a_paneling_copy_stretched_alone_gets_its_own_generator() {
     assert_ne!(module(o), module(o2));
     assert_ne!(d.module_generator(module(o)), d.module_generator(module(o2)));
 }
+
+/// The world box of the body `body` of the part `path` leads to.
+fn body_box(h: &History, path: &EntityPath, body: Id) -> (DVec3, DVec3) {
+    let d = h.document();
+    let x = d.resolve(path).unwrap();
+    let p = d.part(x.component).unwrap();
+    let b = p.body(body).unwrap();
+    placed_box(&p.def_of(b).solid, &(d.transform_of(&path.occurrences).unwrap() * x.transform * b.placement))
+}
+
+/// A block 10 × 20 × 30 drawn at the origin of the part `path` leads to: its body.
+fn block(h: &mut History, path: &EntityPath) -> Id {
+    let primitive = Primitive::Box { origin: DVec3::ZERO, size: DVec3::new(10.0, 20.0, 30.0) };
+    let op = Operation::AddBody { target: path.clone(), primitive, placement: DAffine3::IDENTITY, sign: Sign::Positive, scope: Scope::All };
+    h.apply(op).unwrap().bodies[0]
+}
+
+/// A panel's axes turning (its face's longest edge another, the first paneling 500 thick: the
+/// side panel's edges 400 × 500 then): what its part holds besides its panel keeps its
+/// orientation in the world (docs/model/generators.md#recomputing).
+#[test]
+fn a_panel_whose_axes_turn_keeps_its_bodies_turned_alike() {
+    let mut h = History::new(Document::new());
+    let (o, first, _) = panelled_again(&mut h);
+    let d = h.document();
+    let m = d.resolve(&EntityPath::root(o)).unwrap().component;
+    let holder = d.module(m).unwrap().occurrences().iter().find(|x| d.module(x.component).is_ok()).unwrap().clone();
+    let path = EntityPath::new(vec![o, holder.id], d.module(holder.component).unwrap().occurrences()[0].id);
+    let body = block(&mut h, &path);
+    let (lo, hi) = body_box(&h, &path, body);
+    let g1 = h.document().generators().iter().find(|g| matches!(&*g.source.bodies, [b] if !g.source.def_of(b).is_generated())).unwrap().id;
+    h.apply(Operation::SetGenerator { generator: g1, kind: GeneratorKind::Paneling(Paneling { thickness: 500.0, ..first }) }).unwrap();
+    let (a, b) = body_box(&h, &path, body);
+    assert!((b - a).abs_diff_eq(hi - lo, 1e-6), "turned: {:?} for {:?}", b - a, hi - lo);
+    // Undone: as it was.
+    assert!(h.undo());
+    let (a, b) = body_box(&h, &path, body);
+    assert!(a.abs_diff_eq(lo, 1e-6) && b.abs_diff_eq(hi, 1e-6));
+}
+
+/// The carcass stretched 400 higher: its back face 600 × 700, its panel's red axis up then; the
+/// block in the back's part keeps its orientation.
+#[test]
+fn a_carcass_stretched_past_its_width_keeps_its_panels_bodies_turned_alike() {
+    let mut h = History::new(Document::new());
+    let o = carcass(&mut h);
+    let part = h.document().resolve(&EntityPath::root(o)).unwrap().component;
+    let p = open_carcass(&h, part);
+    panel(&mut h, o, p).unwrap();
+    let d = h.document();
+    let m = d.resolve(&EntityPath::root(o)).unwrap().component;
+    let back = at(&panels(&h, o), [18.0, 382.0, 18.0], [582.0, 400.0, 282.0]);
+    let path = EntityPath::new(vec![o], d.module(m).unwrap().occurrences().iter().find(|x| x.component == back).unwrap().id);
+    let body = block(&mut h, &path);
+    let (lo, hi) = body_box(&h, &path, body);
+    h.apply(Operation::Stretch {
+        context: Vec::new(),
+        occurrences: vec![o],
+        frame: DAffine3::IDENTITY,
+        axis: DVec3::Z,
+        cuts: vec![150.0],
+        moves: vec![0.0, 400.0],
+        scope: Scope::All,
+        cutters: None,
+    })
+    .unwrap();
+    at(&panels(&h, o), [0.0, 0.0, 0.0], [18.0, 400.0, 700.0]);
+    let (a, b) = body_box(&h, &path, body);
+    assert!((b - a).abs_diff_eq(hi - lo, 1e-6), "turned: {:?} for {:?}", b - a, hi - lo);
+}

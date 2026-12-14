@@ -28,6 +28,33 @@ impl Document {
             return Ok(());
         }
         let into = axes.inverse();
+        // Its shape and face names, taken before its bodies are brought into the new axes.
+        let shape = self.part(component).ok().map(|p| (p.shape().clone(), p.face_names()));
+        self.turn_axes(component, axes)?;
+        if let Some((shape, faces)) = shape {
+            let p = self.part_mut(component)?;
+            // Brought back to its body's own axes, it is that body again.
+            if p.is_plain() {
+                p.shape = None;
+            } else if !p.bodies.is_empty() {
+                p.shape = Some(solver.transform(&shape, &into)?);
+                // Its faces stay in the same order: their names hold.
+                p.set_face_names(faces);
+            }
+            // The bodies it imprints elsewhere are in its axes: they stay where they are, in the
+            // new ones.
+            self.map_source_axes(component, axes, solver)?;
+        }
+        Ok(())
+    }
+
+    /// What [`Document::change_axes`] does but to its part's shape and the bodies it imprints
+    /// elsewhere, asking the kernel nothing: its occurrences, guides, behavior, bodies (or
+    /// occurrences), the seats in it and the drawing's views of it and dimensions on it brought
+    /// into the new axes. A part made turned with its key's axes (docs/model/generators.md) has
+    /// its shape computed again after.
+    pub(crate) fn turn_axes(&mut self, component: Id, axes: &DAffine3) -> Result<()> {
+        let into = axes.inverse();
         let users: Vec<Id> = self
             .components
             .iter()
@@ -50,18 +77,8 @@ impl Document {
         c.behavior = turned_behavior(&c.behavior, &axes.matrix3);
         match &mut c.kind {
             ComponentKind::Part(p) => {
-                let shape = p.shape().clone();
-                // Its faces stay in the same order: their names hold.
-                let faces = p.face_names();
                 for b in &mut p.bodies {
                     b.placement = settled(into * b.placement);
-                }
-                // Brought back to its body's own axes, it is that body again.
-                if p.is_plain() {
-                    p.shape = None;
-                } else if !p.bodies.is_empty() {
-                    p.shape = Some(solver.transform(&shape, &into)?);
-                    p.set_face_names(faces);
                 }
             }
             ComponentKind::Module(a) => {
@@ -71,11 +88,9 @@ impl Document {
                 }
             }
         }
-        // Linked bodies moved with the rest: their seats are in these axes too. The bodies it
-        // imprints elsewhere are in its axes: they stay where they are, in the new ones.
+        // Linked bodies moved with the rest: their seats are in these axes too.
         if self.part(component).is_ok() {
             self.map_seats(component, None, &into);
-            self.map_source_axes(component, axes, solver)?;
         }
         let drawing = std::sync::Arc::make_mut(&mut self.drawing);
         for list in drawing.lists_mut() {
