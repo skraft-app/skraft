@@ -425,6 +425,20 @@ const CELL_PAD: f32 = 4.0;
 /// block's body having none, so that a row's hover and selection fills reach its frame.
 const CELL_MARGIN: egui::Margin = egui::Margin::symmetric(4, 0);
 
+/// A group's title's text in the catalog's order (« %{material} / %{dim} »), and where its
+/// dimension starts, after the slash: the part set in bold, on the screen and on paper. Without a
+/// dimension, its name alone, nothing bold.
+pub(super) fn title_text(name: &str, dim: Option<&str>) -> (String, usize) {
+    match dim {
+        Some(d) => {
+            let full = t!("parts_list.group.title", material = name, dim = d);
+            let at = full.rfind(d).unwrap_or(full.len());
+            (full, at)
+        }
+        None => (name.to_owned(), name.len()),
+    }
+}
+
 /// A group's title: its material and dimension (« CP Bouleau / 18 »), else what it gathers.
 fn title(g: &Group, units: &Units) -> (String, Option<String>) {
     match &g.kind {
@@ -1081,7 +1095,7 @@ fn summary(
                                     // title cut before it rather than over the tools.
                                     let off = matches!(g.kind, GroupKind::Material { fit: Fit::Off, .. });
                                     let (name, dim) = title(g, units);
-                                    let job = summary_title(ui, &name, dim.as_deref(), off, shown);
+                                    let job = group_title(ui, &name, dim.as_deref(), off, shown);
                                     let room = if off { 14.0 + ui.spacing().item_spacing.x } else { 0.0 };
                                     let width = (ui.available_width() - room).max(0.0);
                                     let r = ui
@@ -1178,25 +1192,21 @@ fn bold(ui: &egui::Ui, text: &str) -> egui::RichText {
     egui::RichText::new(text).font(crate::kit::style::semibold(size))
 }
 
-/// A summary row's title (« CP Bouleau / 25 »): off standard, the dimension in the warning's
-/// colour, as its block's title; faint while the group is hidden.
-fn summary_title(ui: &egui::Ui, name: &str, dim: Option<&str>, off: bool, shown: bool) -> egui::text::LayoutJob {
+/// A group's title (« CP Bouleau / 25 »), in a summary row and its block's title: the material
+/// and the slash in the regular weight, the dimension in bold — off standard, in the warning's
+/// colour; faint while the group is hidden. Without a dimension (no material, the bought
+/// items), its name alone, regular.
+fn group_title(ui: &egui::Ui, name: &str, dim: Option<&str>, off: bool, shown: bool) -> egui::text::LayoutJob {
     let v = ui.visuals();
     let (ink, warn) = if shown { (v.text_color(), v.warn_fg_color) } else { (v.weak_text_color(), v.warn_fg_color.gamma_multiply(0.5)) };
-    let font = egui::TextStyle::Body.resolve(ui.style());
-    let format = |color| egui::TextFormat { font_id: font.clone(), color, ..Default::default() };
+    let regular = egui::TextStyle::Body.resolve(ui.style());
+    let bold = crate::kit::style::semibold(regular.size);
+    let format = |font_id: &egui::FontId, color| egui::TextFormat { font_id: font_id.clone(), color, ..Default::default() };
+    let (full, at) = title_text(name, dim);
     let mut job = egui::text::LayoutJob::default();
-    match dim {
-        Some(d) => {
-            // The catalog's order, the dimension found in it with its slash, as the block's
-            // title colours them: « %{material} / %{dim} ».
-            let full = t!("parts_list.group.title", material = name, dim = d);
-            let at = full.rfind(d).unwrap_or(full.len());
-            let at = full[..at].rfind('/').unwrap_or(at);
-            job.append(&full[..at], 0.0, format(ink));
-            job.append(&full[at..], 0.0, format(if off { warn } else { ink }));
-        }
-        None => job.append(name, 0.0, format(ink)),
+    job.append(&full[..at], 0.0, format(&regular, ink));
+    if at < full.len() {
+        job.append(&full[at..], 0.0, format(&bold, if off { warn } else { ink }));
     }
     job
 }
@@ -1264,8 +1274,8 @@ fn warning(ui: &mut egui::Ui, tip: String) {
     mark.on_hover_text(tip);
 }
 
-/// A block's title: its eye first, its swatch, its material and dimension in bold (off
-/// standard: the dimension in the warning's colour, « non standard » and « Ajouter »); its count
+/// A block's title: its eye first, its swatch, its material and its dimension in bold
+/// ([`group_title`]; off standard: « non standard » and « Ajouter »); its count
 /// and total are the summary's.
 #[allow(clippy::too_many_arguments)]
 fn block_title(
@@ -1288,13 +1298,10 @@ fn block_title(
         swatch(ui, editor, g);
     }
     let (name, dim) = title(g, units);
-    let r = ui.add(egui::Label::new(bold(ui, &name)).selectable(false));
-    crate::kit::handles::publish(|| format!("parts_list_group:{k}"), r.rect);
     let off = matches!(g.kind, GroupKind::Material { fit: Fit::Off, .. });
-    if let Some(d) = &dim {
-        let text = bold(ui, &format!("/ {d}"));
-        ui.label(if off { text.color(ui.visuals().warn_fg_color) } else { text });
-    }
+    let job = group_title(ui, &name, dim.as_deref(), off, true);
+    let r = ui.add(egui::Label::new(job).selectable(false));
+    crate::kit::handles::publish(|| format!("parts_list_group:{k}"), r.rect);
     if let GroupKind::Material { material, dim: std, fit: Fit::Off, name } = &g.kind {
         let (flag, tip) = match std {
             StdDim::Section(_) => (

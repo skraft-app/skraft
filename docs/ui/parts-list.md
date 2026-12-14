@@ -56,9 +56,10 @@ placed, in which material, of which size, how many.
 - **A block per group**, as OpenCutList's cut list (one table per group, not one table of
   foldable rows): the kit's `band_block`, its left band the group's category's colour
   (OpenCutList's: solid wood green, sheet amber, profile pink, bought dark grey, generic and none
-  grey), square cornered. Its title, in the titles' bold: its eye first, its type's icon (as its summary row's,
+  grey), square cornered. Its title, at its rows' size: its eye first, its type's icon (as its summary row's,
   `kind_of`), the material's swatch (none for the bought items: their type's icon says them),
-  its name and dimension (« CP Bouleau / 18 »); its count and total are the summary's, not
+  its name and the slash in the regular weight, its dimension in the titles' bold
+  (« CP Bouleau / **18** », `group_title`), « Sans matériau » and the bought items' title regular; its count and total are the summary's, not
   repeated; « Calepinage… » at its right end for a sheet or a profile, a mini button after the
   cutting diagram's icon. Its title row closed by a
   line in the outline's colour (`band_block`).
@@ -93,7 +94,7 @@ placed, in which material, of which size, how many.
   without material; OpenCutList's « Type »), then « Matériau / Dimensions »: the material's
   swatch, the « Aucune » swatch without material, none for the bought items, the titles lined
   up, its
-  title (off standard, as its block's: the dimension in the warning's colour, then the warning
+  title (as its block's, `group_title`: the dimension in bold; off standard, the dimension in the warning's colour, then the warning
   mark alone, its text in its tip) and at the cell's right end its mini-tools, OpenCutList's —
   an arrow to its block (« Aller au groupe »), a pencil opening its material's box
   (`parts_list_edit:<k>`, « Modifier la matière « … » », none for the bought items nor « Sans matériau »),
