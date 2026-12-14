@@ -159,7 +159,7 @@ impl Editor {
         let doc = self.document();
         let Ok(o) = doc.resolve(path) else { return };
         if doc.standing_for(o.component).is_some_and(|(x, _)| x.id == g) {
-            self.open_generator_on(path);
+            self.open_generator_on(path, g);
             return;
         }
         let Some(inner) = doc
@@ -171,7 +171,7 @@ impl Editor {
         };
         let mut inside = path.occurrences.clone();
         inside.push(path.entity);
-        self.open_generator_on(&EntityPath::new(inside, inner));
+        self.open_generator_on(&EntityPath::new(inside, inner), g);
     }
 
     /// A row of the menu clicked: its tool on the node (`edit`), else the node opened.
@@ -194,26 +194,34 @@ impl Editor {
     /// a panel panelled again), on the deepest occurrence on the way standing for one of its keys
     /// (the module standing where its part made was).
     fn edit_generator_for(&mut self, generator: Id, path: &EntityPath) {
-        let doc = self.document();
         let chain: Vec<Id> = path.occurrences.iter().copied().chain([path.entity]).collect();
-        let on = (1..=chain.len())
-            .rev()
-            .map(|n| EntityPath::new(chain[..n - 1].to_vec(), chain[n - 1]))
-            .find(|p| doc.resolve(p).is_ok_and(|o| doc.standing_for(o.component).is_some_and(|(g, _)| g.id == generator)));
-        if let Some(on) = on {
-            self.open_generator_on(&on);
+        if let Some(n) = self.standing_on(&chain, generator) {
+            self.open_generator_on(&EntityPath::new(chain[..n - 1].to_vec(), chain[n - 1]), generator);
         }
     }
 
-    /// The generator the occurrence `path` stands for a key of opened on it, wherever it lies:
-    /// its context edited, any part, node or generator open left.
-    fn open_generator_on(&mut self, path: &EntityPath) {
+    /// How deep along the occurrences `chain` (from the model) one stands for a key of the
+    /// generator `generator`: the deepest standing for it directly (a part made, the module
+    /// standing where its part consumed since was), else the deepest through generators made in
+    /// place since ([`skraft_model::Document::source_for`]).
+    pub(super) fn standing_on(&self, chain: &[Id], generator: Id) -> Option<usize> {
+        let doc = self.document();
+        let at = |n: usize| doc.resolve(&EntityPath::new(chain[..n - 1].to_vec(), chain[n - 1])).ok();
+        let direct = |n: &usize| at(*n).is_some_and(|o| doc.standing_for(o.component).is_some_and(|(g, _)| g.id == generator));
+        let through = |n: &usize| at(*n).is_some_and(|o| doc.source_for(o, generator).is_some());
+        (1..=chain.len()).rev().find(direct).or_else(|| (1..=chain.len()).rev().find(through))
+    }
+
+    /// The generator `generator`, whose key the occurrence `path` stands for (directly, or
+    /// through generators made in place since: [`skraft_model::Document::source_for`]), opened
+    /// on it, wherever it lies: its context edited, any part, node or generator open left.
+    fn open_generator_on(&mut self, path: &EntityPath, generator: Id) {
         if self.generator_edit.is_some() {
             self.leave_generator(false);
         }
         self.node_menu = None;
         self.select_path(path);
-        self.edit_generator(path.entity);
+        self.edit_generator_of(path.entity, generator);
     }
 
     /// « Modifier le tranchage » on the occurrence `id` of the active context — a part a generator
@@ -223,13 +231,24 @@ impl Editor {
         let doc = self.document();
         let Ok(here) = doc.context_of(&self.context) else { return };
         let Some(o) = doc.module(here).ok().and_then(|m| m.occurrence(id)) else { return };
-        let Some(g) = doc.standing_for(o.component).map(|(g, _)| g.clone()) else { return };
+        let Some(g) = doc.standing_for(o.component).map(|(g, _)| g.id) else { return };
+        self.edit_generator_of(id, g);
+    }
+
+    /// The generator `generator` opened on the occurrence `id` of the active context, which
+    /// stands for one of its keys, directly or through generators made in place since.
+    fn edit_generator_of(&mut self, id: Id, generator: Id) {
+        let doc = self.document();
+        let Ok(here) = doc.context_of(&self.context) else { return };
+        let Some(o) = doc.module(here).ok().and_then(|m| m.occurrence(id)) else { return };
+        let Some(g) = doc.generator(generator).cloned() else { return };
+        let Some(source) = doc.source_for(o, generator) else { return };
         let Ok(to_here) = doc.transform_of(&self.context) else { return };
         // Its source drawn in the stead of the part made clicked, where that part is.
         let edit = crate::tools::GeneratorEdit {
             generator: g.id,
             source: skraft_model::EntityPath::new(self.context.clone(), id),
-            source_world: to_here * o.transform * doc.source_in_part(o),
+            source_world: to_here * o.transform * source,
             kind: g.kind.clone(),
         };
         // Its kind's tool.
@@ -274,8 +293,8 @@ impl Editor {
         let Some(e) = &self.generator_edit else { return };
         let doc = self.document();
         let now = doc.generator(e.generator).and_then(|g| {
-            let o = doc.resolve(&e.source).ok().filter(|o| doc.standing_for(o.component).is_some_and(|(s, _)| s.id == g.id))?;
-            let world = doc.transform_of(&e.source.occurrences).ok()? * o.transform * doc.source_in_part(o);
+            let o = doc.resolve(&e.source).ok()?;
+            let world = doc.transform_of(&e.source.occurrences).ok()? * o.transform * doc.source_for(o, g.id)?;
             Some((world, g.kind.clone()))
         });
         let Some((world, kind)) = now else {

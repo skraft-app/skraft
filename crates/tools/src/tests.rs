@@ -10493,6 +10493,70 @@ fn a_generator_is_reached_from_an_object_s_menu() {
     assert!(e.document().source_through(&open).is_some_and(|(id, ..)| id == g.id), "{open:?}");
 }
 
+/// A part panelled on one face, in place, its panel panelled again on one face, in place too:
+/// one part standing for both panelings. The first reached from its generated body in the
+/// second's source (a navigator row's menu, « Modifier le panneautage »): opened on that part,
+/// its source where the part was (reported 2026-12-14: nothing happened).
+#[test]
+fn a_paneling_chained_in_place_is_edited_from_its_body() {
+    use skraft_model::{GeneratorKind, Paneling, kernel::paneling::Joint};
+    let mut e = top_editor(Document::new());
+    let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(600.0, 400.0, 0.0), "300");
+    e.set_tool(ToolKind::Select);
+    let panel = |e: &mut Editor| {
+        let path = EntityPath::root(a);
+        let d = e.document();
+        let tags = skraft_model::source_face_tags(d.part(d.resolve(&path).unwrap().component).unwrap());
+        let p = Paneling {
+            faces: vec![tags[0][0].clone()],
+            thickness: 18.0,
+            outward: false,
+            joint: Joint::Flat,
+            joints: Vec::new(),
+            reuse: false,
+            mirrored: false,
+        };
+        e.apply(Operation::Generate {
+            kept: Vec::new(),
+            removed: Vec::new(),
+            targets: vec![(path, GeneratorKind::Paneling(p))],
+            scope: Scope::All,
+        })
+        .unwrap();
+        e.poll();
+    };
+    panel(&mut e);
+    panel(&mut e);
+    let d = e.document();
+    let [g1, g2] = [d.generators()[0].clone(), d.generators()[1].clone()];
+    let part = d.resolve(&EntityPath::root(a)).unwrap().component;
+    assert_eq!(d.generator_of(part).map(|(g, _)| g.id), Some(g2.id), "in place: the part the second's");
+    assert_eq!(g1.outputs[0].part, g2.id, "the first's panel in the second's source");
+    // Its generated body in the second's source, as the navigator lists it.
+    let made = d.part(part).unwrap().bodies.iter().find(|b| b.def == g2.outputs[0].def).unwrap().id;
+    let inside = EntityPath::root(a).in_composition(vec![made]);
+    let body = g2.source.bodies.iter().find(|b| b.def == g1.outputs[0].def).unwrap().id;
+    let menu = e.node_menu_at(&inside, body).expect("its menu");
+    assert_eq!(menu.generator, Some(g1.id));
+    e.edit_node_at(&inside, body, true);
+    let open = e.open_generator().expect("the first paneling open").clone();
+    assert_eq!(open.generator, g1.id);
+    assert_eq!(open.source, EntityPath::root(a));
+    assert_eq!(e.tool_kind(), ToolKind::Paneling);
+    // Its source drawn where the box was drawn.
+    let r = g1.source.shape().record();
+    let (lo, hi) = r
+        .vertices
+        .iter()
+        .map(|v| open.source_world.transform_point3(DVec3::from_array(v.point)))
+        .fold((DVec3::splat(f64::MAX), DVec3::splat(f64::MIN)), |(lo, hi), p| (lo.min(p), hi.max(p)));
+    assert!(lo.abs_diff_eq(DVec3::ZERO, 1e-6) && hi.abs_diff_eq(DVec3::new(600.0, 400.0, 300.0), 1e-6), "{lo} {hi}");
+    // The part made hidden, its source shown in its stead.
+    let preview = e.preview();
+    assert!(preview.shows.contains(&EntityPath::root(a)), "{:?}", preview.shows);
+    assert!(preview.hides.contains(&EntityPath::root(a)), "{:?}", preview.hides);
+}
+
 /// Every panel of a paneling panelled again: its module holds modules only, standing where its
 /// panels were; its generator still reached from it — opened on one of them, its source
 /// entered through one of the second paneling's parts — and from its generated body deep in

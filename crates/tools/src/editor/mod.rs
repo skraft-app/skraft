@@ -720,12 +720,7 @@ impl Editor {
         }
         // Where it stands for its key: the deepest occurrence on the way standing for it.
         let chain: Vec<Id> = open.occurrences.iter().copied().chain([open.entity]).collect();
-        let Some(n) = (1..=chain.len()).rev().find(|&n| {
-            doc.resolve(&EntityPath::new(chain[..n - 1].to_vec(), chain[n - 1]))
-                .is_ok_and(|o| doc.standing_for(o.component).is_some_and(|(g, _)| g.id == generator))
-        }) else {
-            return Vec::new();
-        };
+        let Some(n) = self.standing_on(&chain, generator) else { return Vec::new() };
         let mut found = Vec::new();
         let mut todo = vec![chain[..n - 1].to_vec()];
         while let Some(context) = todo.pop() {
@@ -2092,7 +2087,7 @@ impl Editor {
         let stand_in = self.generator_edit.as_ref().or(held).and_then(|e| {
             let doc = self.document();
             let source = doc.source_of(e.generator)?;
-            let offset = doc.resolve(&e.source).map_or(DAffine3::IDENTITY, |o| doc.source_in_part(o));
+            let offset = doc.resolve(&e.source).ok().and_then(|o| doc.source_for(o, e.generator)).unwrap_or(DAffine3::IDENTITY);
             Some((e.source.clone(), source.shape().clone(), source.shown(), offset))
         });
         if self.scene.set_stand_in(stand_in.as_ref().map(|(p, s, m, t)| (p, s.clone(), *m, *t))) {

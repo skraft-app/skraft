@@ -244,8 +244,11 @@ module holding the occurrence that stands for it.
   node or generator open left. On a module whose parts one generator made all (the module
   « Trancher » made, `Editor::generator_at`), « Modifier le tranchage » alone, open on its first
   part; on a generated body, both, its own generator opened even deep in another's source
-  (`Editor::edit_generator_for`); a node's two ways in likewise (« Modifier l'arrondi »,
-  « Éditer le corps »). *Why*: the double-click needs the part made drawn — one whose key the
+  (`Editor::edit_generator_for`): on the deepest occurrence on the way standing for one of its
+  keys, else, the generators chained in place (a panel panelled again on one face, one part
+  standing for both), on the one standing for it through them, its source placed by their
+  placements undone in turn (`Editor::standing_on`, `Document::source_for`); a node's two ways
+  in likewise (« Modifier l'arrondi », « Éditer le corps »). *Why*: the double-click needs the part made drawn — one whose key the
   source can no longer make (a panel whose face is gone) is empty in the view, its row the only
   way to its generator.
 - **The generator open** (`GeneratorEdit`, `Editor::edit_generator`): a state of the editor,
