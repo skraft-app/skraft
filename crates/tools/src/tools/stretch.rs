@@ -1196,8 +1196,8 @@ impl StretchTool {
         let keep = |w: &crate::scene::Owner<'_>| match (&target.bodies, w.piece) {
             // Bodies stretched: those only.
             (Some(ids), crate::scene::Piece::Blank(id) | crate::scene::Piece::Tool(id)) => !ids.contains(&id),
-            (Some(_), _) => !cx.previewed.contains_key(w.path),
-            (None, _) => !paths.contains(w.path) && !cx.previewed.contains_key(w.path),
+            (Some(_), _) => !cx.previewed.contains_key(w.path) || cx.in_place.contains(w.path),
+            (None, _) => !paths.contains(w.path) && (!cx.previewed.contains_key(w.path) || cx.in_place.contains(w.path)),
         };
         let inf = cx.infer(px, keep, None);
         // A feature or a face snapped to, even by the grip (the face around it, a hair off):

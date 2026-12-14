@@ -69,7 +69,7 @@ pub use skraft_kernel as kernel;
 pub use skraft_kernel::Primitive;
 pub use skraft_kernel::topo::ChamferSize;
 pub use stretch::StretchedPart;
-pub use stretch::{BodyStretch, DefChange};
+pub use stretch::{BodyStretch, DefChange, ProfileRebuild};
 pub use weld::{WELD, Weld};
 
 /// Why an operation (or a file) was refused. Shown to the user: each kind has its text in

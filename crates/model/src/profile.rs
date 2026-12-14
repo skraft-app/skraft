@@ -216,6 +216,76 @@ impl BodyProfile {
     }
 }
 
+impl BodyProfile {
+    /// Its edges as polylines, in the body's axes: an extrusion's outline at both levels and an
+    /// edge up from each of its corners and tangent points; a revolution's circle at each corner
+    /// of its half profile and its half profile at four quarter turns. What a stretch's preview
+    /// draws of a body it builds again from its profile
+    /// (docs/decisions/0084-stretch-keeps-profile-arcs-circular.md).
+    pub fn wire(&self) -> Vec<Vec<DVec3>> {
+        let outline = self.outline();
+        let sides = profile::sides(&outline);
+        let ring: Vec<DVec2> = sides.iter().flat_map(|s| side_points(s).into_iter().skip(1)).collect();
+        let closed = |pts: &[DVec2], at: &dyn Fn(DVec2) -> DVec3| -> Vec<DVec3> { pts.iter().chain(pts.first()).map(|p| at(*p)).collect() };
+        match self.sweep {
+            Sweep::Extrusion { z0, height } => {
+                let mut out: Vec<Vec<DVec3>> = [z0, z0 + height].iter().map(|z| closed(&ring, &|p| p.extend(*z))).collect();
+                out.extend(sides.iter().map(|s| vec![s.a().extend(z0), s.a().extend(z0 + height)]));
+                out
+            }
+            Sweep::Revolution { .. } => {
+                let turn = |q: DVec2, t: f64| DVec3::new(q.x * t.cos(), q.x * t.sin(), q.y);
+                let mut out: Vec<Vec<DVec3>> = sides
+                    .iter()
+                    .map(|s| s.a())
+                    .filter(|a| a.x > 1e-9)
+                    .map(|a| (0..=64).map(|i| turn(a, i as f64 * std::f64::consts::TAU / 64.0)).collect())
+                    .collect();
+                out.extend((0..4).map(|k| closed(&ring, &|q| turn(q, k as f64 * FRAC_PI_2))));
+                out
+            }
+        }
+    }
+
+    /// Does `p` (in the body's axes) lie on its outline's faces, `tol` off at most: on an
+    /// extrusion's sides between its levels, or on its caps' rims; on a revolution's surfaces.
+    pub fn on_outline(&self, p: DVec3, tol: f64) -> bool {
+        let q = match self.sweep {
+            Sweep::Extrusion { z0, height } if p.z < z0 - tol || p.z > z0 + height + tol => return false,
+            Sweep::Extrusion { .. } => p.truncate(),
+            Sweep::Revolution { .. } => DVec2::new(p.truncate().length(), p.z),
+        };
+        profile::sides(&self.outline()).iter().any(|s| side_distance(s, q) <= tol)
+    }
+}
+
+/// Points along `side`, its ends included: a line's ends, an arc every 5° at most, its middle
+/// among them (an arch's top).
+fn side_points(side: &Side) -> Vec<DVec2> {
+    match *side {
+        Side::Line { a, b } => vec![a, b],
+        Side::Arc { c, r, start, sweep, .. } => {
+            let n = (sweep.abs() / 10f64.to_radians()).ceil().max(1.0) as usize * 2;
+            (0..=n).map(|i| c + DVec2::from_angle(start + sweep * i as f64 / n as f64) * r).collect()
+        }
+    }
+}
+
+/// How far `q` is from `side`.
+fn side_distance(side: &Side, q: DVec2) -> f64 {
+    match *side {
+        Side::Line { a, b } => {
+            let d = b - a;
+            let t = if d.length_squared() > 0.0 { ((q - a).dot(d) / d.length_squared()).clamp(0.0, 1.0) } else { 0.0 };
+            q.distance(a + d * t)
+        }
+        Side::Arc { c, r, .. } => {
+            let on = c + (q - c).normalize_or_zero() * r;
+            if arc_holds(side, on) { q.distance(on) } else { q.distance(side.a()).min(q.distance(side.b())) }
+        }
+    }
+}
+
 /// When `s` crosses the arc `side` (its extent along `u`, the axis in the profile's plane, over
 /// sections moving apart): its extent; none for a line, or an arc moving as one piece.
 fn arc_across(side: &Side, s: &Stretch, u: DVec2) -> Option<(f64, f64)> {

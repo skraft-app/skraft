@@ -207,6 +207,9 @@ pub struct Editor {
     held_generator: Option<(JobId, tools::GeneratorEdit)>,
     /// The occurrences a stretch previewed draws otherwise, by path: the mesh, the transform.
     stretch_swaps: HashMap<EntityPath, (Id, DAffine3)>,
+    /// Those of them drawn where they are, only in wireframe (docs/decisions/0084-stretch-keeps-profile-arcs-circular.md):
+    /// still there to infer on.
+    stretch_in_place: std::collections::HashSet<EntityPath>,
     /// The sources a stretch previewed reaches through parts made: each one's wireframe
     /// stretched (world) and the parts made it reaches (docs/decisions/0078-generators-parts-made-from-a-source.md).
     stretched_sources: Vec<(Vec<Vec<DVec3>>, Vec<EntityPath>)>,
@@ -413,6 +416,7 @@ impl Editor {
             held: None,
             held_generator: None,
             stretch_swaps: HashMap::new(),
+            stretch_in_place: std::collections::HashSet::new(),
             stretched_sources: Vec::new(),
             source_siblings: Vec::new(),
             body_swaps: HashMap::new(),
@@ -1104,6 +1108,7 @@ impl Editor {
             material: self.paint_material(),
             family: self.paint_family(),
             previewed: &self.stretch_swaps,
+            in_place: &self.stretch_in_place,
             tool_line: tool.infer_line(),
             pilot_points: &self.pilot_points,
             generator_edit: self.generator_edit.as_ref().filter(|e| kind == tools::generator_tool(&e.kind)),
@@ -1806,6 +1811,7 @@ impl Editor {
         }
         let mut meshes = Vec::new();
         let mut swaps = HashMap::new();
+        let mut in_place = std::collections::HashSet::new();
         let mut body_swaps = HashMap::new();
         let mut sources = Vec::new();
         if let Some(s) = wanted.as_ref().filter(|s| s.bodies.is_some()) {
@@ -1819,9 +1825,25 @@ impl Editor {
                 // As the operation splits them: moved, or a definition changed — shown by the
                 // copies it reaches, and made in place, by those it does not (docs/model/bodies.md).
                 let plan = part.body_stretch(s.bodies.as_deref(), &stretch);
+                // Moved only: in wireframe too, the whole stretch one look
+                // (docs/decisions/0084-stretch-keeps-profile-arcs-circular.md).
+                let mut wired: HashMap<Id, Id> = HashMap::new();
                 for (id, t) in &plan.moved {
                     if let Some(rb) = r.body(*id) {
-                        body_swaps.insert(*id, (rb.key, *t));
+                        let key = match wired.get(&rb.key) {
+                            Some(k) => *k,
+                            None => match self.scene.definition_mesh(rb.key) {
+                                Some(dm) => {
+                                    let key = crate::scene::preview_key(meshes.len());
+                                    self.preview_revision += 1;
+                                    meshes.push(crate::scene::wire_definition(dm, key, self.preview_revision));
+                                    wired.insert(rb.key, key);
+                                    key
+                                }
+                                None => rb.key,
+                            },
+                        };
+                        body_swaps.insert(*id, (key, *t));
                     }
                 }
                 for c in &plan.changes {
@@ -1832,12 +1854,16 @@ impl Editor {
                     let key = crate::scene::preview_key(meshes.len());
                     let spans = local.section_spans(&def.solid);
                     let moves = local.mesh_moves(&def.solid);
+                    // In wireframe, those built again from their profiles drawn from them
+                    // (docs/decisions/0084-stretch-keeps-profile-arcs-circular.md).
+                    let mut rebuilt = Vec::new();
+                    part.def_profile_rebuilds(def, local, glam::DAffine3::IDENTITY, &mut rebuilt, 0);
                     let parts = dm
                         .parts
                         .iter()
                         .map(|p| crate::scene::PartMesh {
                             solid: key,
-                            mesh: Arc::new(crate::scene::stretched_mesh(&p.mesh, local, &spans, moves.as_ref())),
+                            mesh: Arc::new(crate::scene::stretched_wire(&p.mesh, local, &spans, moves.as_ref(), &rebuilt)),
                             snaps: Arc::default(),
                             bounds: None,
                         })
@@ -1867,12 +1893,14 @@ impl Editor {
                     let key = crate::scene::preview_key(meshes.len());
                     let spans = sp.stretch.section_spans(from.shape());
                     let moves = sp.stretch.mesh_moves(from.shape());
+                    // In wireframe, as the bodies above.
+                    let rebuilt = from.profile_rebuilds(&sp.stretch);
                     let parts = dm
                         .parts
                         .iter()
                         .map(|p| crate::scene::PartMesh {
                             solid: key,
-                            mesh: Arc::new(crate::scene::stretched_mesh(&p.mesh, &sp.stretch, &spans, moves.as_ref())),
+                            mesh: Arc::new(crate::scene::stretched_wire(&p.mesh, &sp.stretch, &spans, moves.as_ref(), &rebuilt)),
                             snaps: Arc::default(),
                             bounds: None,
                         })
@@ -1887,15 +1915,74 @@ impl Editor {
                 // The parts stretched are not in the sketch (meshed here): named as changed.
                 let touched: Vec<Id> = stretched.iter().map(|sp| sp.part).collect();
                 for (placed, part, t) in sketch.placed_changes(&doc, &touched) {
-                    let key = keys.get(&placed.part).copied().unwrap_or(placed.part);
-                    if key != part || !t.abs_diff_eq(placed.transform, 1e-9) {
-                        swaps.insert(placed.path, (key, placed.transform));
+                    let changed = keys.contains_key(&placed.part) || placed.part != part || !t.abs_diff_eq(placed.transform, 1e-9);
+                    if !changed {
+                        continue;
+                    }
+                    // Moved only: in wireframe too, the whole stretch one look
+                    // (docs/decisions/0084-stretch-keeps-profile-arcs-circular.md).
+                    let key = match keys.get(&placed.part) {
+                        Some(k) => *k,
+                        None => match self.scene.definition_mesh(placed.part).or_else(|| self.scene.definition_mesh(part)) {
+                            Some(dm) => {
+                                let key = crate::scene::preview_key(meshes.len());
+                                self.preview_revision += 1;
+                                meshes.push(crate::scene::wire_definition(dm, key, self.preview_revision));
+                                keys.insert(placed.part, key);
+                                key
+                            }
+                            None => placed.part,
+                        },
+                    };
+                    swaps.insert(placed.path, (key, placed.transform));
+                }
+                // The rest of what is stretched, where it was (a leg the cutters leave in place):
+                // in wireframe too.
+                let context = sketch.context_of(&s.context).and_then(|c| sketch.module(c));
+                if let (Ok(m), Ok(to_world)) = (context, sketch.transform_of(&s.context)) {
+                    // What is hidden stays so.
+                    for o in s.occurrences.iter().filter_map(|o| m.occurrence(*o)).filter(|o| !o.hidden) {
+                        let placed: Vec<(EntityPath, Id, DAffine3)> = match sketch.module(o.component) {
+                            Ok(_) => sketch
+                                .parts_below(o.component)
+                                .into_iter()
+                                .filter(|p| p.hidden_at.is_none())
+                                .map(|p| {
+                                    let mut occurrences = s.context.clone();
+                                    occurrences.push(o.id);
+                                    occurrences.extend(p.path.occurrences);
+                                    (EntityPath::new(occurrences, p.path.entity), p.part, to_world * o.transform * p.transform)
+                                })
+                                .collect(),
+                            Err(_) => vec![(EntityPath::new(s.context.clone(), o.id), o.component, to_world * o.transform)],
+                        };
+                        for (path, part, t) in placed {
+                            if swaps.contains_key(&path) {
+                                continue;
+                            }
+                            in_place.insert(path.clone());
+                            let key = match keys.get(&part) {
+                                Some(k) => *k,
+                                None => match self.scene.definition_mesh(part) {
+                                    Some(dm) => {
+                                        let key = crate::scene::preview_key(meshes.len());
+                                        self.preview_revision += 1;
+                                        meshes.push(crate::scene::wire_definition(dm, key, self.preview_revision));
+                                        keys.insert(part, key);
+                                        key
+                                    }
+                                    None => continue,
+                                },
+                            };
+                            swaps.insert(path, (key, t));
+                        }
                     }
                 }
             }
         }
         self.scene.set_preview(meshes);
         self.stretch_swaps = swaps;
+        self.stretch_in_place = in_place;
         self.stretched_sources = sources;
         self.body_swaps = body_swaps;
         self.stretch_meshed = wanted;
@@ -1934,6 +2021,7 @@ impl Editor {
         if self.blend_shown {
             self.scene.set_preview(Vec::new());
             self.stretch_swaps.clear();
+            self.stretch_in_place.clear();
             self.body_swaps.clear();
             self.blend_shown = false;
         }
@@ -2031,6 +2119,7 @@ impl Editor {
             if self.slab_shown {
                 self.scene.set_preview(Vec::new());
                 self.stretch_swaps.clear();
+                self.stretch_in_place.clear();
                 self.slab_shown = false;
             }
             self.slab_known.clear();
@@ -2136,6 +2225,7 @@ impl Editor {
             slabs.iter().map(|s| self.slab_known.iter().find(|(k, _)| k == s).map(|(_, m)| m.clone())).collect();
         let Some(found) = found else { return false };
         self.stretch_swaps.clear();
+        self.stretch_in_place.clear();
         let mut meshes = Vec::new();
         for (i, (s, mut part)) in slabs.iter().zip(found).enumerate() {
             let key = crate::scene::preview_key(i);

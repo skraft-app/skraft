@@ -915,6 +915,8 @@ pub struct Cx<'a> {
     /// The occurrences the tool's preview draws otherwise — stretched or moved (docs/tools/stretch.md) —
     /// by path: not where they are drawn, so not to infer on.
     pub previewed: &'a std::collections::HashMap<EntityPath, (Id, DAffine3)>,
+    /// Those of them drawn where they are, in wireframe only: still to infer on.
+    pub in_place: &'a std::collections::HashSet<EntityPath>,
     /// A line the tool draws itself and infers on ([`Tool::infer_line`]), in the axes.
     pub tool_line: Option<(DVec3, DVec3)>,
     /// The world points a pilot meant at pixels ([`Editor::set_pilot_points`]): what is
