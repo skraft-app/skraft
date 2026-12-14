@@ -244,8 +244,12 @@ impl IPrintPreviewPageCollection_Impl for Source_Impl {
         log::info!("print: paginate from page {page}: {count} pages on {} × {}", paper.Width, paper.Height);
         state.paper = Some([paper.Width, paper.Height]);
         let preview = state.preview.as_ref().ok_or_else(|| failed("pagination", "no preview target".into()))?;
-        // SAFETY: the target the dialog gave.
-        unsafe { preview.SetJobPageCount(FinalPageCount, count) }
+        // SAFETY: the target the dialog gave. The pages drawn for the former options (another
+        // paper) are dropped first, as Microsoft's sample does.
+        unsafe {
+            preview.InvalidatePreview()?;
+            preview.SetJobPageCount(FinalPageCount, count)
+        }
     }
 
     fn MakePage(&self, page: u32, width: f32, height: f32) -> windows::core::Result<()> {
@@ -260,8 +264,8 @@ impl IPrintPreviewPageCollection_Impl for Source_Impl {
     }
 }
 
-/// Page `page` (1-based) drawn on a surface of `size` pixels, the paper `paper` (DIPs; the
-/// page's own size when unknown) filling it, handed to the preview.
+/// Page `page` (1-based) drawn on the paper `paper` (DIPs; the page's own size when unknown),
+/// fitted into the `size` pixels the dialog offers, handed to the preview.
 unsafe fn preview_page(
     painter: &Painter,
     doc: &PdfDocument,
@@ -276,9 +280,14 @@ unsafe fn preview_page(
         let page_size = [page_size.Width, page_size.Height];
         let paper = paper.unwrap_or(page_size);
         let drawn = painter.drawn(&pdf_page)?;
+        // The paper fitted into the room the dialog offers, keeping its own proportions: the
+        // room may still have the former paper's (the target refuses a surface that does not
+        // match the paper).
+        let scale = (size[0] / paper[0]).min(size[1] / paper[1]);
+        let pixels = [((paper[0] * scale).round() as u32).max(1), ((paper[1] * scale).round() as u32).max(1)];
         let desc = D3D11_TEXTURE2D_DESC {
-            Width: (size[0].ceil() as u32).max(1),
-            Height: (size[1].ceil() as u32).max(1),
+            Width: pixels[0],
+            Height: pixels[1],
             MipLevels: 1,
             ArraySize: 1,
             Format: DXGI_FORMAT_B8G8R8A8_UNORM,
@@ -292,7 +301,7 @@ unsafe fn preview_page(
         painter.d3d().CreateTexture2D(&desc, None, Some(&mut texture)).map_err(at("preview texture"))?;
         let surface: IDXGISurface = texture.ok_or("preview texture: none")?.cast().map_err(at("preview surface"))?;
         // The paper's DIPs to the surface's pixels.
-        let dpi = 96.0 * size[0] / paper[0];
+        let dpi = 96.0 * scale;
         let properties = D2D1_BITMAP_PROPERTIES1 {
             pixelFormat: D2D1_PIXEL_FORMAT { format: DXGI_FORMAT_B8G8R8A8_UNORM, alphaMode: D2D1_ALPHA_MODE_PREMULTIPLIED },
             dpiX: dpi,
@@ -311,6 +320,8 @@ unsafe fn preview_page(
         context.SetTarget(None::<&ID2D1Image>);
         context.SetDpi(96.0, 96.0);
         ended.map_err(at("drawing the preview"))?;
-        preview.DrawPage(page, &surface, dpi, dpi).map_err(at("handing the preview"))
+        preview
+            .DrawPage(page, &surface, dpi, dpi)
+            .map_err(|e| format!("handing the preview ({} × {} px for {} × {} DIPs): {e}", pixels[0], pixels[1], paper[0], paper[1]))
     }
 }
