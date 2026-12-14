@@ -634,25 +634,6 @@ impl Editor {
                 };
                 push_to(out, key, p);
             }
-            // The machinings inside compositions: faint ghosts, with their composition (docs/model/bodies.md#compositions).
-            for tool in r.nested.iter().filter(|n| {
-                !(hide_original && selected.contains(&n.body)) && !body_swaps.is_some_and(|s| s.contains_key(&n.body)) && shown(n.body)
-            }) {
-                let look = match (tool.failed, tool.intersect) {
-                    (true, _) => Look::FailedTool,
-                    (false, true) => Look::Intersect,
-                    (false, false) => Look::Tool,
-                };
-                let p = ViewPlacement {
-                    transform: t * tool.placement,
-                    faded: faded(tool.body),
-                    material: Seen::NONE,
-                    look,
-                    ghost: true,
-                    faint_edges: true,
-                };
-                push_to(&mut tool_faint, tool.key, p);
-            }
             v.batches.extend(tools);
             v.batches.extend(tool_ghosts);
             v.batches.extend(tool_faint);
