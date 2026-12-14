@@ -1012,9 +1012,13 @@ parts_list:
     none: "Aucun calepinage affiché"
     open: "Calepinage"
     open_tip: "Le calepinage de ce groupe"
+    open_checked_tip: "Le calepinage de la pièce cochée de ce groupe"
+    open_checked_tip_plural: "Le calepinage des %{count} pièces cochées de ce groupe"
     close: "Fermer"
     close_tip: "Revenir à la liste des pièces"
     title: "Calepinage · %{group}"
+    title_checked: "Calepinage · %{group} · %{count} pièce cochée"
+    title_checked_plural: "Calepinage · %{group} · %{count} pièces cochées"
     computing: "Calcul du calepinage"
     no_stock: "Aucun format ni chute à débiter : donner des formats au matériau"
     pending: "Les dimensions des pièces sont en cours de calcul"
@@ -2751,6 +2755,10 @@ action_box:
 cutting:
   title: "Calepinage"
   bad_value: "Une valeur ne peut pas être lue"
+  # Some of the group's parts checked (decision 0083): the diagram theirs alone.
+  scope: "Ce calepinage se limite %{parts}."
+  scope_parts: "à la pièce cochée"
+  scope_parts_plural: "aux %{count} pièces cochées"
   tab:
     material: "Matériau"
     config: "Configuration"

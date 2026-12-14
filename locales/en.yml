@@ -923,9 +923,13 @@ parts_list:
     none: "No cutting diagram shown"
     open: "Cutting diagram"
     open_tip: "This group's cutting diagram"
+    open_checked_tip: "The cutting diagram of this group's checked part"
+    open_checked_tip_plural: "The cutting diagram of this group's %{count} checked parts"
     close: "Close"
     close_tip: "Back to the parts list"
     title: "Cutting diagram · %{group}"
+    title_checked: "Cutting diagram · %{group} · %{count} checked part"
+    title_checked_plural: "Cutting diagram · %{group} · %{count} checked parts"
     computing: "Computing the diagram"
     no_stock: "No format nor offcut to cut from: give the material formats"
     pending: "The parts' sizes are being computed"
@@ -2533,6 +2537,10 @@ action_box:
 cutting:
   title: "Cutting diagram"
   bad_value: "A value cannot be read"
+  # Some of the group's parts checked (decision 0083): the diagram theirs alone.
+  scope: "This cutting diagram is limited to %{parts}."
+  scope_parts: "the checked part"
+  scope_parts_plural: "the %{count} checked parts"
   tab:
     material: "Material"
     config: "Settings"

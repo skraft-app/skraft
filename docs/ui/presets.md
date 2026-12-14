@@ -84,7 +84,8 @@ acts on (« Calepinage · CP Bouleau / 18 »); at the title's right end the « P
 « Aide », a question mark before it (`<id>:help`: its page of the user guide on the web,
 `app::guide_page_url`); the
 setting commanding the others, if any (`command`, `BoxPart::Command`); its tabs when it has
-some, the ribbon's (`<id>:tab:<k>`; the tab shown comes back the next time, kept by egui;
+some, its `scope` atop each (a `notice`: its action limited to some of what it could act on, the
+parts checked of a group), the ribbon's (`<id>:tab:<k>`; the tab shown comes back the next time, kept by egui;
 those `wrong` marked); its settings; at its foot a side button if any (the kit's gallery has one,
 `<id>:side`), then « Annuler » and the action's button against the right edge (`<id>.cancel`,
 `<id>.ok`; greyed while its settings cannot run). Enter runs it, typed in a field too, Esc

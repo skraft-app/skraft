@@ -168,7 +168,9 @@ without stock, or one whose sizes the kernel is still computing.
 A sheet's or a profile's block has « Calepinage… » at its title's right end (handle
 `parts_list_diagram:<k>`), a mini button after the cutting diagram's
 icon (`icons::CUTTING_DIAGRAM`: parts apart, the same whatever the problem type, the box's type
-bar showing that). It opens **the diagram's box** first (`parts/dialogs/cutting.rs`, an action
+bar showing that); while some of the group's parts are checked, its icon `CUTTING_DIAGRAM_CHECKED`
+(a check in place of its third panel, OpenCutList's icon changing): the diagram is then theirs
+alone ([Checked parts](#checked-parts)). It opens **the diagram's box** first (`parts/dialogs/cutting.rs`, an action
 box of [Presets and action boxes](presets.md), decision 0067), on the group's settings, else the
 user's defaults (the `cutting` presets' « Mes valeurs par défaut », else the app's: a 3.2 mm spacing
 and a 10 mm margin, ⅛″ and ½″ in inches):
@@ -339,6 +341,12 @@ selects nothing in the view; it checks parts of its own ([Checked parts](#checke
   all are, a dash when some are (`CHECK_BOX_MIXED`); clicked, it checks every row, or unchecks
   them when some are.
 - **One group at a time**: a row checked in another group unchecks the first's.
+- **The group's cutting diagram lays out the parts checked alone** (`PartsListState::shown_group`):
+  « Calepinage… » its checked icon and its tip saying so; its box a `notice` atop every tab
+  (`ActionBox::scope`, OpenCutList's info alert: « Ce calepinage se limite aux 2 pièces
+  cochées. »); the diagram's title, on screen and printed, how many (« Calepinage · CP / 18 ·
+  2 pièces cochées »). The list being under the diagram, the parts checked cannot change while
+  it shows. Every box acting on the parts checked says so with the same notice.
 - **A row checked**: the selection's fill (egui's selected row, its text in the selection's
   colour); **hovered with others checked**, every row checked lit with it and all their
   occurrences marked in the view.

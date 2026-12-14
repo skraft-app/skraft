@@ -573,15 +573,26 @@ impl PartsListState {
         self.shown = None;
     }
 
-    /// The group whose diagram is drawn; None when it is gone (its parts changed): back to the
-    /// list.
+    /// The group whose diagram is drawn, its parts checked only when some are (decision 0083);
+    /// None when it is gone (its parts changed): back to the list.
     fn shown_group(&mut self, editor: &Editor) -> Option<Group> {
         let key = self.shown?;
         let group = self.groups(editor).iter().find(|g| group_key(g) == key).cloned();
         if group.is_none() {
             (self.slide, self.shown) = (None, None);
         }
-        group
+        group.map(|mut g| {
+            if self.checked.count(key) > 0 {
+                g.rows.retain(|r| self.checked.has(key, r.key()));
+            }
+            g
+        })
+    }
+
+    /// How many parts of the group of `material` at `dim` are checked: its diagram theirs alone
+    /// (decision 0083).
+    pub fn checked_in(&mut self, editor: &Editor, material: skraft_model::Id, dim: skraft_model::StdDim) -> usize {
+        self.group_of(editor, material, dim).map_or(0, |k| self.checked.count(k))
     }
 
     /// The tools of the list's title bar, from its right end: its options' (decision 0081), then
@@ -627,13 +638,16 @@ impl PartsListState {
         colours: bool,
     ) -> Result<Vec<u8>, String> {
         let g = self.shown_group(editor).ok_or_else(|| t!("parts_list.diagram.none"))?;
-        super::diagram::pdf(ctx, editor, &g, &mut self.solutions, defaults, document, page, colours)
+        let checked = self.shown.map_or(0, |k| self.checked.count(k));
+        super::diagram::pdf(ctx, editor, &g, &mut self.solutions, defaults, document, page, colours, checked)
     }
 
-    /// The title of the diagram's face (« Calepinage · CP Bouleau / 18 »).
+    /// The title of the diagram's face (« Calepinage · CP Bouleau / 18 »), and how many parts are
+    /// checked when it lays out theirs alone.
     pub fn diagram_title(&mut self, editor: &Editor) -> String {
         let units = &editor.document().settings().units;
-        self.shown_group(editor).map_or_else(String::new, |g| super::diagram::title(&g, units))
+        let checked = self.shown.map_or(0, |k| self.checked.count(k));
+        self.shown_group(editor).map_or_else(String::new, |g| super::diagram::title(&g, units, checked))
     }
 
     /// The tools of the diagram's title bar, from its right end; « Fermer » closes it (it then
@@ -731,13 +745,14 @@ pub fn list(ui: &mut egui::Ui, editor: &Editor, state: &mut PartsListState, side
             ui.add_space(GAP);
             let key = group_key(g);
             let dimmed = hidden.contains(&key);
+            let checked_here = checked.count(key);
             // The title's actions apart: both closures cannot hold `actions`.
             let mut added = Vec::new();
             let r = crate::kit::widgets::band_block(
                 ui,
                 Some(band(g.category)),
                 if dimmed { crate::kit::widgets::BlockLook::Dimmed } else { crate::kit::widgets::BlockLook::Plain },
-                |ui| block_title(ui, editor, g, k, &units, &mut hidden, &mut opened, &mut added),
+                |ui| block_title(ui, editor, g, k, &units, checked_here, &mut hidden, &mut opened, &mut added),
                 |ui| {
                     let least = least(g);
                     if ui.available_width() < least {
@@ -1349,6 +1364,7 @@ fn block_title(
     g: &Group,
     k: usize,
     units: &Units,
+    checked: usize,
     hidden: &mut FastSet<egui::Id>,
     opened: &mut Option<egui::Id>,
     actions: &mut Vec<Action>,
@@ -1394,14 +1410,18 @@ fn block_title(
             }
         }
     }
-    // A sheet's or a profile's group: its cutting diagram, at the title's right end.
+    // A sheet's or a profile's group: its cutting diagram, at the title's right end; its icon
+    // checked while some of its parts are, theirs alone (decision 0083).
     if matches!(g.category, Category::Sheet | Category::Profile) {
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            let r = crate::kit::widgets::TextButton::new(format!("{}…", t!("parts_list.diagram.open")))
-                .icon(crate::kit::icons::CUTTING_DIAGRAM)
-                .small()
-                .show(ui)
-                .tip(t!("parts_list.diagram.open_tip"));
+            let tip = if checked > 0 {
+                skraft_i18n::tp!("parts_list.diagram.open_checked_tip", checked)
+            } else {
+                t!("parts_list.diagram.open_tip")
+            };
+            let icon = if checked > 0 { crate::kit::icons::CUTTING_DIAGRAM_CHECKED } else { crate::kit::icons::CUTTING_DIAGRAM };
+            let r =
+                crate::kit::widgets::TextButton::new(format!("{}…", t!("parts_list.diagram.open"))).icon(icon).small().show(ui).tip(tip);
             crate::kit::handles::publish(|| format!("parts_list_diagram:{k}"), r.rect);
             if r.clicked() {
                 *opened = Some(group_key(g));

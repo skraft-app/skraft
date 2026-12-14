@@ -162,6 +162,37 @@ pub fn info_mark(ui: &mut egui::Ui, icon: egui::ImageSource<'static>, tip: Strin
     crate::kit::style::Tip::tip(mark, tip)
 }
 
+/// A notice across a box's body (OpenCutList's info alert): what it acts on is not all it could
+/// be (« Ce calepinage se limite aux 2 pièces cochées »). `parts` its text, the strong ones in
+/// semibold; centred, wrapped, on the selection's ground in its colour, as the rows checked.
+pub(crate) fn notice(ui: &mut egui::Ui, parts: &[(String, bool)]) {
+    let visuals = ui.visuals();
+    let (ground, ink) = (visuals.selection.bg_fill, visuals.selection.stroke.color);
+    let font = egui::TextStyle::Body.resolve(ui.style());
+    let mut job = egui::text::LayoutJob::default();
+    for (text, strong) in parts {
+        let font_id = if *strong { crate::kit::style::semibold(font.size) } else { font.clone() };
+        let format = egui::TextFormat { font_id, color: ink, ..Default::default() };
+        job.append(text, 0.0, format);
+    }
+    job.halign = egui::Align::Center;
+    egui::Frame::new().fill(ground).corner_radius(visuals.widgets.inactive.corner_radius).inner_margin(egui::Margin::same(10)).show(
+        ui,
+        |ui| {
+            ui.set_width(ui.available_width());
+            ui.vertical_centered(|ui| ui.add(egui::Label::new(job).selectable(false)));
+        },
+    );
+}
+
+/// `text` cut where `mark` stands, the mark's part `strong` in bold: a [`notice`]'s parts.
+pub(crate) fn notice_parts(text: &str, mark: &str, strong: &str) -> Vec<(String, bool)> {
+    match text.split_once(mark) {
+        Some((before, after)) => vec![(before.to_owned(), false), (strong.to_owned(), true), (after.to_owned(), false)],
+        None => vec![(text.to_owned(), false)],
+    }
+}
+
 /// A short vertical line between a row's [`info_mark`]s and its buttons (OpenCutList's), only
 /// when it has some.
 pub fn info_separator(ui: &mut egui::Ui) {

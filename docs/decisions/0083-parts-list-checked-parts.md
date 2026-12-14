@@ -1,6 +1,6 @@
 # Parts are checked in the parts list, apart from the 3D selection
 
-- Status: accepted (2026-12-14; step 1 built)
+- Status: accepted (2026-12-14; steps 1 and 2 built)
 - Design: [Parts list](../ui/parts-list.md#checked-parts)
 - Follows [0069](0069-resource-editors-in-modal-boxes.md) (the 3D selection filters the list,
   which selects nothing) and [0082](0082-parts-list-filter.md) (the search)
@@ -28,7 +28,8 @@ selecting them in the view one by one.
 - **What a row checked does**, in three steps, each merged alone:
   1. the boxes and their state; a row checked hovered lights and marks every row checked
      (built);
-  2. the group's cutting diagram of the parts checked only, its button and box saying so;
+  2. the group's cutting diagram of the parts checked only, its button and box saying so
+     (built);
   3. a row checked clicked, or its pencil, opens one box for all the parts checked, a field
      whose values differ shown as such, « Valider » applying only the fields changed, in one
      step.

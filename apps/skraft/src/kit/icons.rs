@@ -123,6 +123,8 @@ icon!(CUTTING_BARS, "cutting_bars");
 icon!(CUTTING_GUILLOTINE, "cutting_guillotine");
 icon!(CUTTING_RECTANGLE, "cutting_rectangle");
 icon!(CUTTING_DIAGRAM, "cutting_diagram");
+// Its button while some of the group's parts are checked: theirs alone (decision 0083).
+icon!(CUTTING_DIAGRAM_CHECKED, "cutting_diagram_checked");
 icon!(TEXTURE, "texture");
 icon!(IMAGE, "image");
 icon!(EXPORT, "export");

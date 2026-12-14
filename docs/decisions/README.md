@@ -89,4 +89,4 @@ state and link the records behind it.
 | 0080 | [Printing goes through a PDF, drawn on one canvas with the screen](0080-printing-through-pdf-one-canvas.md) | accepted (2026-12-11; built) |
 | 0081 | [The parts list is sorted by a strategy kept with the file](0081-parts-list-sort-strategy.md) | accepted (2026-12-13; built) |
 | 0082 | [The parts list is filtered by a search, its letters the whole model's](0082-parts-list-filter.md) | accepted (2026-12-13; built) |
-| 0083 | [Parts are checked in the parts list, apart from the 3D selection](0083-parts-list-checked-parts.md) | accepted (2026-12-14; step 1 built) |
+| 0083 | [Parts are checked in the parts list, apart from the 3D selection](0083-parts-list-checked-parts.md) | accepted (2026-12-14; steps 1 and 2 built) |

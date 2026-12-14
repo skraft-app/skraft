@@ -294,6 +294,10 @@ In `apps/skraft/src/kit/widgets.rs`:
   height and side margins its own, the same in a card and in a modal box. Its label painted by
   the kit, 1 pt above egui's place (`TEXT_RISE`: egui's sets the letters low, under the
   button's middle and its icon's), in its state's ink (on a band, the band's buttons').
+- **`notice`**: a box's body saying its action is limited to some of what it could act on
+  (OpenCutList's info alert: « Ce calepinage se limite aux 2 pièces cochées. »), across the
+  body, its text centred and wrapped, on the selection's ground in its colour as the rows checked,
+  a part in semibold (`notice_parts` cuts a catalog's text at a mark for it).
 - **`warning_flag`**: a warning and the action that clears it, one rounded zone
   (OpenCutList's « Épaisseur non standard | + »): the warning's icon and text in the warning's
   colour on a faint ground of it, a mini button high, then, after a thin line, the action's
@@ -402,8 +406,8 @@ option whose value the kernel refuses: a taper too steep, a round too large, why
   then drawn where its caller lays it out.
 - **An action's box and its presets** (`preset.rs`, [Presets and action boxes](presets.md)):
   **`ActionBox`**, the box asking an action's settings before it runs — title and subject, the
-  « Préréglages » menu and « Aide » at the title's right end, tabs, a side button, « Annuler » and
-  the action's —; **`PresetMenu`**, that menu (restore, save into, new, rename, delete), the
+  « Préréglages » menu and « Aide » at the title's right end, tabs, its `scope` (a `notice` atop
+  every tab), a side button, « Annuler » and the action's —; **`PresetMenu`**, that menu (restore, save into, new, rename, delete), the
   name or confirmation it needs asked in a box over the action's.
 - **`ModalBox`** (`modal.rs`), the frame of every modal box ([Modal boxes](#modal-boxes)):
   shown at once, its backdrop alone fading in (0.15 s; a form fading in showed its fields'
