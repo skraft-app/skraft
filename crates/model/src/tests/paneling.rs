@@ -894,3 +894,33 @@ fn a_carcass_stretched_past_its_width_keeps_its_panels_bodies_turned_alike() {
     let (a, b) = body_box(&h, &path, body);
     assert!((b - a).abs_diff_eq(hi - lo, 1e-6), "turned: {:?} for {:?}", b - a, hi - lo);
 }
+
+/// A thickness through the carcass (250 inward, its top and bottom meeting): the back gives no
+/// panel, its part keeps its axes — not the source's — and finds its place again at 18.
+#[test]
+fn a_panel_gone_empty_keeps_its_axes() {
+    let mut h = History::new(Document::new());
+    let o = carcass(&mut h);
+    let part = h.document().resolve(&EntityPath::root(o)).unwrap().component;
+    let p = open_carcass(&h, part);
+    panel(&mut h, o, p.clone()).unwrap();
+    let transforms = |h: &History| {
+        let d = h.document();
+        let m = d.resolve(&EntityPath::root(o)).unwrap().component;
+        d.module(m).unwrap().occurrences().iter().map(|x| (x.id, x.transform)).collect::<Vec<_>>()
+    };
+    let back = at(&panels(&h, o), [18.0, 382.0, 18.0], [582.0, 400.0, 282.0]);
+    let was = transforms(&h);
+    let g = h.document().generators()[0].id;
+    h.apply(Operation::SetGenerator { generator: g, kind: GeneratorKind::Paneling(Paneling { thickness: 250.0, ..p.clone() }) }).unwrap();
+    assert!(h.document().part(back).unwrap().shape().is_empty(), "the back panel empty");
+    let d = h.document();
+    let m = d.resolve(&EntityPath::root(o)).unwrap().component;
+    let occurrence = d.module(m).unwrap().occurrences().iter().find(|x| x.component == back).unwrap().clone();
+    let kept = was.iter().find(|(id, _)| *id == occurrence.id).unwrap().1;
+    assert!(occurrence.transform.abs_diff_eq(kept, 1e-9), "{:?}", occurrence.transform);
+    h.apply(Operation::SetGenerator { generator: g, kind: GeneratorKind::Paneling(p) }).unwrap();
+    for ((_, a), (_, b)) in transforms(&h).iter().zip(&was) {
+        assert!(a.abs_diff_eq(*b, 1e-9));
+    }
+}

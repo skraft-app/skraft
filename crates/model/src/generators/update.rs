@@ -281,13 +281,15 @@ impl Document {
             return Ok(false);
         }
         let mut split = false;
+        // No panel (a face gone, a thickness through the source): its axes kept.
+        let frame = if made.solid.is_empty() { o.placement } else { made.frame };
         let equal = made.equal.map(|(i, t)| (outputs[candidates[i]].clone(), t));
         let placement = match (leader, equal) {
             // Equal to a key of its own part: laid on it.
             (_, Some((to, t))) if to.part == o.part => t * to.placement,
             (None, equal) => {
                 if equal.is_none() {
-                    self.turn_made(outputs, k, &made.frame)?;
+                    self.turn_made(outputs, k, &frame)?;
                 }
                 self.set_output(&o, (made.solid, made.faces), solver)?;
                 match equal {
@@ -299,7 +301,7 @@ impl Document {
                         }
                         t * to.placement
                     }
-                    None => made.frame,
+                    None => frame,
                 }
             }
             (Some(_), equal) => {
@@ -316,7 +318,7 @@ impl Document {
                     }
                     None => {
                         outputs[k].part = id;
-                        made.frame
+                        frame
                     }
                 }
             }
