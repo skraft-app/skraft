@@ -285,8 +285,12 @@ impl Document {
         let frame = if made.solid.is_empty() { o.placement } else { made.frame };
         let equal = made.equal.map(|(i, t)| (outputs[candidates[i]].clone(), t));
         let placement = match (leader, equal) {
-            // Equal to a key of its own part: laid on it.
-            (_, Some((to, t))) if to.part == o.part => t * to.placement,
+            // Equal to a key of its own part: laid on it. The part it would get if it were not
+            // computed all the same: the first pass, not knowing, computed it (`member_part`).
+            (_, Some((to, t))) if to.part == o.part => {
+                self.member_part(o.part, o.def, (made.solid, made.faces), solver)?;
+                t * to.placement
+            }
             (None, equal) => {
                 if equal.is_none() {
                     self.turn_made(outputs, k, &frame)?;

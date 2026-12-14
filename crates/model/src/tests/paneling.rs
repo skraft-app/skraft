@@ -1006,3 +1006,44 @@ fn a_source_changed_through_panelings_made_in_place_stays_where_it_is() {
         assert!(others(&h).iter().zip(&kept).all(|(a, b)| a.abs_diff_eq(*b, 1e-9)), "grouped {grouped}: the rest moved");
     }
 }
+
+/// The occurrences of `part` the module the model's occurrence `o` places: by id, its
+/// transform in the world.
+fn placed(h: &History, o: Id, part: Id) -> Vec<(Id, DAffine3)> {
+    let d = h.document();
+    let module = d.resolve(&EntityPath::root(o)).unwrap();
+    let m = d.module(module.component).unwrap();
+    m.occurrences().iter().filter(|x| x.component == part).map(|x| (x.id, module.transform * x.transform)).collect()
+}
+
+/// A block added to the sides' part, one part for both: the paneling made thicker, then the
+/// carcass stretched, each applied, the sides still sharing their part — the part a shared key
+/// would get computed in both passes of the operation alike, its content more than its panel
+/// (reported 2026-12-14: `OutOfStep`).
+#[test]
+fn a_shared_panel_holding_more_than_its_panel_follows_its_paneling() {
+    let mut h = History::new(Document::new());
+    let o = carcass(&mut h);
+    let part = h.document().resolve(&EntityPath::root(o)).unwrap().component;
+    let p = open_carcass(&h, part);
+    panel(&mut h, o, p.clone()).unwrap();
+    let sides = at(&panels(&h, o), [0.0, 0.0, 0.0], [18.0, 400.0, 300.0]);
+    let target = EntityPath::new(vec![o], placed(&h, o, sides)[0].0);
+    let primitive = Primitive::Box { origin: DVec3::ZERO, size: DVec3::new(10.0, 20.0, 30.0) };
+    h.apply(Operation::AddBody { target, primitive, placement: DAffine3::IDENTITY, sign: Sign::Positive, scope: Scope::All }).unwrap();
+    let g = h.document().generators()[0].id;
+    h.apply(Operation::SetGenerator { generator: g, kind: GeneratorKind::Paneling(Paneling { thickness: 36.0, ..p }) }).unwrap();
+    assert_eq!(placed(&h, o, sides).len(), 2, "still shared");
+    h.apply(Operation::Stretch {
+        context: Vec::new(),
+        occurrences: vec![o],
+        frame: DAffine3::IDENTITY,
+        axis: DVec3::Z,
+        cuts: vec![150.0],
+        moves: vec![0.0, 100.0],
+        scope: Scope::All,
+        cutters: None,
+    })
+    .unwrap();
+    assert_eq!(placed(&h, o, sides).len(), 2, "still shared");
+}

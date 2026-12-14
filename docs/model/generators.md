@@ -109,8 +109,10 @@ each output's solid computed (`GeneratorKind::solid`) and given to its generated
   (`reuse`) has the earlier keys as candidates and, equal to one, shares its part — its own,
   plain and new, gone; a key sharing a part has its first as its candidate and, no longer
   equal, gets a part of its own (`split_part`): the part it would get is computed in both passes
-  of the operation (`member_part`), so they record the same tasks, and kept in the second only.
-  A face gone gives an empty panel, its part keeping its axes (the kernel's are the source's then).
+  of the operation (`member_part`), so they record the same tasks — the first pass not knowing
+  whether it is still equal, the second computes it when it is too —, and kept in the second
+  only when it is not. A face gone gives an empty panel, its part keeping its axes (the kernel's
+  are the source's then).
 - **Each key's placement changed moves the occurrences standing for it** (`move_made`): by the
   old placement undone and the new one — for a key chained (its part consumed by another
   generator), the occurrences of the modules placing that generator's parts
