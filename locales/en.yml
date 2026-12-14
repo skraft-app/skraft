@@ -1072,6 +1072,7 @@ panel:
     shape: "Shape"
     guide_line: "Line"
     guide_circle: "Circle · radius %{radius}"
+    guide_point: "Point"
     name: "Name"
     occurrence: "Instance"
     role: "Role"
@@ -1734,15 +1735,14 @@ tool:
   measure:
     name: "Measure"
     hint:
-      first: "Click a point to measure, or an edge or an arc to draw a parallel or concentric guide · %{copy_key}: no guide"
-      first_line: "Click an edge for a parallel guide, an arc for a tangent guide, or a point for a guide through two points · %{copy_key}: no guide"
-      first_circle: "Click an arc for a concentric guide, or a point for a circle centered on it · %{copy_key}: no guide"
-      first_measure_only: "Click a point to measure · %{copy_key}: draw guides too"
-      measure: "Click to end the measurement · Esc: start over"
+      first: "Click a point to measure and lay a guide point, or an edge or an arc to draw a parallel or concentric guide"
+      first_line: "Click an edge for a parallel guide, an arc for a tangent guide, or a point for a guide through two points"
+      first_circle: "Click an arc for a concentric guide, or a point for a circle centered on it"
+      point: "Guide point: click to lay it, or type the distance · Esc: back"
       parallel: "Parallel guide: click to place it, or type the offset · Esc: back"
       tangent: "Tangent guide: click to place it, or type the offset · Esc: back"
       concentric: "Concentric guide: click to place it, or type the offset · Esc: back"
-      through: "Guide through two points: click the second point · Esc: back"
+      through: "Guide through two points: click the second point, or type a distance for a guide point · Esc: back"
       centered: "Centered circle: click to place it, or type its radius · Esc: back"
       other: "%{alt_key}: other guide"
     vcb:
@@ -1751,13 +1751,11 @@ tool:
       radius: "Radius"
     option:
       shape: "Guide"
-      shape_tip: "The kind of guide drawn from an edge, an arc or a point (Tab to change, %{copy_key}: none or the last one chosen)"
-      none: "None"
-      none_tip: "Measure only, wherever you start from"
+      shape_tip: "The kind of guide drawn from an edge, an arc or a point (Tab to change)"
       auto: "Auto"
-      auto_tip: "Depending on what is clicked: parallel to an edge, concentric to an arc; elsewhere, a measurement"
+      auto_tip: "Depending on what is clicked: parallel to an edge, concentric to an arc; elsewhere, a measurement and a guide point"
       line: "Line"
-      line_tip: "Parallel to an edge, tangent to an arc, or through two points"
+      line_tip: "Parallel to an edge, tangent to an arc, or through two points (a distance typed: a guide point)"
       circle: "Circle"
       circle_tip: "Concentric to an arc, or centered on the point clicked"
     tip:
@@ -1766,6 +1764,7 @@ tool:
     say:
       no_side: "Point to the side to offset the guide to"
       no_line: "The points coincide: no guide"
+      no_direction: "Point the direction to lay the guide point in"
       no_radius: "The circle would have no radius: no guide"
   # Rounds edges of a body or a part (docs/tools/rounds.md).
   round:
@@ -2074,6 +2073,7 @@ infer:
   face: "Face"
   guide: "Guide"
   on_guide: "On guide"
+  guide_point: "Guide point"
   axis:
     red: "red"
     green: "green"

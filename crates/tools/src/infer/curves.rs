@@ -27,7 +27,7 @@ pub(super) fn kept_guides<'a>(scene: &'a DisplayScene, q: &Query<'_>) -> Vec<&'a
 pub(super) fn guide_arcs<'a>(guides: &'a [&SceneGuide]) -> impl Iterator<Item = (GuideShape, SnapCurve)> + 'a {
     guides.iter().filter_map(|g| match g.shape {
         GuideShape::Circle { center, normal, radius } => Some((g.shape, guide_arc(center, normal, radius))),
-        GuideShape::Line { .. } => None,
+        GuideShape::Line { .. } | GuideShape::Point { .. } => None,
     })
 }
 

@@ -1,5 +1,6 @@
 //! Drawing guides (docs/tools/tape-measure.md): an infinite line drawn across the whole
-//! view (to its vanishing point in perspective), a circle as a polyline. Both are handed to
+//! view (to its vanishing point in perspective), a circle as a polyline, a point as a small
+//! cross of [`POINT_ARM_PX`] arms. All are handed to
 //! the renderer as [`Stroke`]s it dashes on screen, dashes of [`DASH_PX`] anchored on the
 //! guide (a line's origin, a circle's first point), so they hold still as the view pans.
 
@@ -12,6 +13,8 @@ use crate::camera::Camera;
 
 /// A dash, and the gap after it, in pixels.
 pub const DASH_PX: f64 = 6.0;
+/// Each arm of a guide point's cross, in pixels: shorter than a dash, drawn whole.
+pub const POINT_ARM_PX: f64 = 4.0;
 /// Chords of a guide circle.
 const CIRCLE_SEGMENTS: usize = 128;
 /// How far past the view's sides a line is drawn, in pixels: its ends stay out of sight.
@@ -29,6 +32,9 @@ pub struct Stroke {
 
 /// The guide `shape` (world) as the renderer dashes it.
 pub fn strokes(camera: &Camera, size: DVec2, shape: &GuideShape) -> Vec<Stroke> {
+    if let GuideShape::Point { at } = *shape {
+        return point_cross(camera, size, at);
+    }
     let proj = camera.projector(size);
     let period = 2.0 * DASH_PX;
     let mut out = Vec::new();
@@ -54,6 +60,16 @@ pub fn strokes(camera: &Camera, size: DVec2, shape: &GuideShape) -> Vec<Stroke> 
     out
 }
 
+/// A guide point as drawn: four arms of a cross (×) from `at`, each one dash from its start.
+fn point_cross(camera: &Camera, size: DVec2, at: DVec3) -> Vec<Stroke> {
+    if !in_front(camera, at) {
+        return Vec::new();
+    }
+    let arm = camera.world_per_pixel(size, at) * POINT_ARM_PX * std::f64::consts::FRAC_1_SQRT_2;
+    let (r, u) = (camera.right() * arm, camera.up() * arm);
+    [r + u, r - u, -r + u, -r - u].into_iter().map(|d| Stroke { a: at, b: at + d, phase: 0.0 }).collect()
+}
+
 /// The part of the line `origin + t·dir`, `t` in `range` (ends may be infinite), a `size`
 /// viewport shows, kept off the eye as guides are (see [`Camera::visible_segment`]).
 pub fn visible_line(camera: &Camera, size: DVec2, origin: DVec3, dir: DVec3, range: (f64, f64)) -> Option<(DVec3, DVec3)> {
@@ -65,6 +81,13 @@ fn runs(camera: &Camera, size: DVec2, shape: &GuideShape) -> Vec<Vec<DVec3>> {
     match *shape {
         GuideShape::Line { origin, dir } => {
             visible_line(camera, size, origin, dir, (f64::NEG_INFINITY, f64::INFINITY)).map(|(a, b)| vec![a, b]).into_iter().collect()
+        }
+        GuideShape::Point { at } => {
+            if in_front(camera, at) {
+                vec![vec![at, at]]
+            } else {
+                Vec::new()
+            }
         }
         GuideShape::Circle { center, normal, radius } => {
             let points = circle(center, normal, radius);
@@ -120,7 +143,7 @@ pub fn distance(camera: &Camera, size: DVec2, shape: &GuideShape, px: DVec2) -> 
 pub fn in_rect(camera: &Camera, size: DVec2, shape: &GuideShape, rect: (DVec2, DVec2)) -> (bool, bool) {
     let runs = screen_runs(camera, size, shape);
     let inside = |p: DVec2| p.cmpge(rect.0).all() && p.cmple(rect.1).all();
-    let finite = matches!(shape, GuideShape::Circle { .. });
+    let finite = matches!(shape, GuideShape::Circle { .. } | GuideShape::Point { .. });
     let all = finite && !runs.is_empty() && runs.iter().flatten().all(|(_, s)| inside(*s));
     let any = runs.iter().any(|r| r.windows(2).any(|w| crate::segment::meets_rect(w[0].1, w[1].1, rect)));
     (all, any)

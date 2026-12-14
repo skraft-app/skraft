@@ -133,6 +133,8 @@ impl LineKind {
 pub enum InferKind {
     /// A vertex: the end of an edge.
     Endpoint,
+    /// A guide point.
+    GuidePoint,
     /// The middle of a straight edge or of an arc.
     Midpoint,
     /// A point at one or two thirds of a straight edge or of an arc.
@@ -180,7 +182,7 @@ impl InferKind {
     /// Its priority, best first (0); kinds of one rank are equals.
     const fn rank(self) -> usize {
         match self {
-            InferKind::Endpoint => 0,
+            InferKind::Endpoint | InferKind::GuidePoint => 0,
             InferKind::Midpoint | InferKind::TrackedMiddle | InferKind::BoxCorner | InferKind::Center | InferKind::Origin => 1,
             InferKind::Third
             | InferKind::OnEdgeAndLine(_)
@@ -249,6 +251,7 @@ impl InferKind {
     pub fn label(self) -> String {
         match self {
             InferKind::Endpoint => t!("infer.endpoint"),
+            InferKind::GuidePoint => t!("infer.guide_point"),
             InferKind::Midpoint => t!("infer.midpoint"),
             InferKind::Third => t!("infer.third"),
             InferKind::TrackedMiddle => t!("infer.tracked_middle"),

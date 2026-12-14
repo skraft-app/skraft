@@ -2542,7 +2542,7 @@ fn the_tape_measures_and_draws_guides() {
     assert!(e.status().starts_with("Cliquer une arête pour un guide parallèle"), "{}", e.status());
     e.set_tool_option("guide", OptionValue::Choice("auto".into()));
 
-    // From a corner to the opposite one: the length, and nothing added.
+    // From a corner to the opposite one: the length; Esc, nothing added.
     click(&mut e, DVec3::new(0.0, 0.0, 100.0));
     hover(&mut e, DVec3::new(300.0, 200.0, 100.0));
     // √(300² + 200²) = 360,56: rounded.
@@ -2550,8 +2550,8 @@ fn the_tape_measures_and_draws_guides() {
     assert_eq!(e.labels("").len(), 1, "the length written on the segment");
     let l = &e.labels("2*@")[0];
     assert_eq!((l.text.as_str(), l.result.as_deref(), l.active), ("2*@", Some("~ 721"), true), "typed: shown in it");
-    click(&mut e, DVec3::new(300.0, 200.0, 100.0));
-    assert!(e.vcb().is_none(), "the second click ends the measure");
+    e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
+    assert!(e.vcb().is_none(), "Esc ends the measure");
     assert!(guides(&e).is_empty());
 
     // From an edge: a parallel guide through the point clicked next, the offset shown.
@@ -2608,17 +2608,12 @@ fn the_tape_measures_and_draws_guides() {
     e.undo();
     assert_eq!(guides(&e).len(), 2);
 
-    // The copy modifier sets no guide: an edge is then measured from.
+    // No "none" any more: one saved before reads Auto, and the copy modifier changes nothing.
+    e.set_tool_option("guide", OptionValue::Choice("none".into()));
+    let shape = |e: &Editor| e.tool_options().iter().find(|o| o.key == "guide").map(|o| o.value.clone());
+    assert_eq!(shape(&e), Some(OptionValue::Choice("auto".into())));
     e.input(ToolInput::Key { key: Key::Copy, mods: Modifiers::default() });
-    click(&mut e, DVec3::new(300.0, 50.0, 100.0));
-    assert_eq!(e.vcb().map(|v| v.0), Some("Longueur".into()));
-    e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
-    // Tapped again: back to the last kind chosen (Line here), an edge starts its guide.
-    e.set_tool_option("guide", OptionValue::Choice("line".into()));
-    e.input(ToolInput::Key { key: Key::Copy, mods: Modifiers::default() });
-    assert_eq!(e.tool_options().iter().find(|o| o.key == "guide").map(|o| o.value.clone()), Some(OptionValue::Choice("none".into())));
-    e.input(ToolInput::Key { key: Key::Copy, mods: Modifiers::default() });
-    assert_eq!(e.tool_options().iter().find(|o| o.key == "guide").map(|o| o.value.clone()), Some(OptionValue::Choice("line".into())));
+    assert_eq!(shape(&e), Some(OptionValue::Choice("auto".into())));
     click(&mut e, DVec3::new(300.0, 50.0, 100.0));
     assert_eq!(e.vcb().map(|v| v.0), Some("Décalage".into()), "{}", e.status());
 }
@@ -2697,6 +2692,80 @@ fn the_tape_draws_the_kind_of_guide_chosen() {
     assert_eq!(e.vcb().map(|v| v.0), Some("Longueur".into()), "{}", e.status());
     tab(&mut e);
     assert_eq!(e.vcb().map(|v| v.0), Some("Longueur".into()), "line through two points");
+}
+
+#[test]
+fn the_tape_lays_guide_points_from_a_point() {
+    use skraft_model::GuideShape;
+    let mut e = top_editor(Document::new());
+    let root = e.document().root();
+    draw_box(&mut e, DVec3::ZERO, DVec3::new(300.0, 200.0, 0.0), "100");
+    e.select(vec![]);
+    let guides = |e: &Editor| e.document().component(root).unwrap().guides.iter().map(|g| g.shape).collect::<Vec<_>>();
+    let corner = DVec3::new(0.0, 0.0, 100.0);
+    e.set_tool(ToolKind::Measure);
+
+    // Auto, from a corner: the second click lays a guide point there, drawn as it is hovered.
+    click(&mut e, corner);
+    hover(&mut e, DVec3::new(300.0, 200.0, 100.0));
+    assert!(e.status().starts_with("Point guide"), "{}", e.status());
+    assert_eq!(e.preview().drawing.lines.iter().filter(|l| close(l.a, DVec3::new(300.0, 200.0, 100.0))).count(), 4, "its cross");
+    click(&mut e, DVec3::new(300.0, 200.0, 100.0));
+    let [GuideShape::Point { at }] = guides(&e)[..] else { panic!("{:?}", guides(&e)) };
+    assert!(close(at, DVec3::new(300.0, 200.0, 100.0)), "{at}");
+    assert!(!guides_in(&e.view(), ThemeColor::Guide).is_empty(), "drawn");
+    // A length typed: the point that far, towards the cursor.
+    click(&mut e, corner);
+    hover(&mut e, DVec3::new(120.0, 90.0, 100.0));
+    e.input(ToolInput::Vcb("120".into()));
+    let GuideShape::Point { at } = guides(&e)[1] else { panic!("{:?}", guides(&e)) };
+    assert!(close(at, DVec3::new(96.0, 72.0, 100.0)), "{at}");
+    // On the point clicked: refused.
+    click(&mut e, corner);
+    click(&mut e, corner);
+    assert_eq!(e.last_notice(), "Points confondus : pas de guide");
+    assert_eq!(guides(&e).len(), 2);
+    e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
+
+    // Line, from a corner: a length typed lays the point alone, no line.
+    e.set_tool_option("guide", OptionValue::Choice("line".into()));
+    click(&mut e, corner);
+    hover(&mut e, DVec3::new(160.0, 120.0, 100.0));
+    e.input(ToolInput::Vcb("80".into()));
+    assert_eq!(guides(&e).len(), 3);
+    let GuideShape::Point { at } = guides(&e)[2] else { panic!("{:?}", guides(&e)) };
+    assert!(close(at, DVec3::new(64.0, 48.0, 100.0)), "{at}");
+
+    // Line, from a vertex, even just come along one of its edges: the line free to the
+    // cursor; the other modifier turns to its edges' parallels.
+    hover(&mut e, DVec3::new(150.0, 0.0, 100.0));
+    click(&mut e, corner);
+    hover(&mut e, DVec3::new(160.0, 120.0, 100.0));
+    assert!(e.status().starts_with("Guide par deux points"), "{}", e.status());
+    e.input(ToolInput::Key { key: Key::Alt, mods: Modifiers::default() });
+    assert!(e.status().starts_with("Guide parallèle"), "{}", e.status());
+    e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
+
+    // A guide point is inferred on, by every tool.
+    e.set_tool(ToolKind::Cuboid);
+    hover(&mut e, DVec3::new(97.0, 73.0, 100.0));
+    assert_eq!(e.inference().map(|i| i.1), Some(InferKind::GuidePoint));
+
+    // Selected like any guide: a click near it, a window around it; moved, erased.
+    e.set_tool(ToolKind::Select);
+    let ids: Vec<_> = e.document().component(root).unwrap().guides.iter().map(|g| g.id).collect();
+    click(&mut e, DVec3::new(97.0, 73.0, 100.0));
+    assert_eq!(e.selection(), &[ids[1]]);
+    drag(&mut e, DVec3::new(44.0, 28.0, 100.0), DVec3::new(84.0, 60.0, 100.0), Modifiers::default());
+    assert_eq!(e.selection(), &[ids[2]]);
+    e.set_tool(ToolKind::Move);
+    click(&mut e, DVec3::new(64.0, 48.0, 100.0));
+    hover(&mut e, DVec3::new(64.0, 148.0, 100.0));
+    e.input(ToolInput::Vcb("100".into()));
+    let GuideShape::Point { at } = guides(&e)[2] else { panic!("{:?}", guides(&e)) };
+    assert!(close(at, DVec3::new(64.0, 148.0, 100.0)), "{at}");
+    e.input(ToolInput::Key { key: Key::Delete, mods: Modifiers::default() });
+    assert_eq!(guides(&e).len(), 2);
 }
 
 #[test]
@@ -2785,14 +2854,22 @@ fn the_tape_draws_a_tangent_from_the_end_of_an_arc_and_marks_its_reference() {
     e.set_tool(ToolKind::Measure);
     e.input(ToolInput::Key { key: Key::Tab, mods: Modifiers::default() });
 
-    // Along the arc to its end: the end gives the arc's tangent there, marked before the click.
+    // Along the arc to its end: a vertex starts the line free to the cursor, nothing marked;
+    // the other modifier turns to the arc's tangent there.
     let a = 225f64.to_radians();
     hover(&mut e, DVec3::new(300.0, 200.0, 50.0) + DVec3::new(a.cos(), a.sin(), 0.0) * 100.0);
     let end = DVec3::new(200.0, 200.0, 50.0);
     hover(&mut e, end);
     assert_eq!(e.inference().map(|i| i.1), Some(crate::InferKind::Endpoint));
-    assert!(magenta(&e), "the arc it would refer to");
+    assert!(!magenta(&e));
     click(&mut e, end);
+    assert!(e.status().starts_with("Guide par deux points"), "{}", e.status());
+    for _ in 0..4 {
+        e.input(ToolInput::Key { key: Key::Alt, mods: Modifiers::default() });
+        if e.status().starts_with("Guide tangent") {
+            break;
+        }
+    }
     assert!(e.status().starts_with("Guide tangent"), "{}", e.status());
     assert!(magenta(&e), "the arc referred to");
     e.input(ToolInput::Vcb("0".into()));

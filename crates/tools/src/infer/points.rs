@@ -58,9 +58,18 @@ pub(super) fn infer_points(scene: &DisplayScene, camera: &Camera, size: DVec2, p
         .iter()
         .filter_map(|g| match g.shape {
             GuideShape::Circle { center, normal, radius } => Some((center, normal, radius)),
-            GuideShape::Line { .. } => None,
+            GuideShape::Line { .. } | GuideShape::Point { .. } => None,
         })
         .collect();
+    // The guide points, unless hidden behind the model where the cursor is.
+    for g in &kept {
+        if let GuideShape::Point { at } = g.shape {
+            let depth = (at - ray.origin).dot(ray.dir);
+            if hit.as_ref().is_none_or(|h| h.t >= depth - camera.world_per_pixel(size, at) * 3.0) {
+                offer(at, InferKind::GuidePoint, None, None, Vec::new());
+            }
+        }
+    }
     let tol = |p: DVec3| camera.world_per_pixel(size, p) * CROSSING_PX;
     // The edges passing near the cursor, for their crossings.
     let mut near: Vec<NearEdge<'_>> = Vec::new();

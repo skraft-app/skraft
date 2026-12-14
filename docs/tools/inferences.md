@@ -56,7 +56,7 @@ record and left out (the mesher does not fill `seams`).
 `InferKind::rank`; at equal rank, the closest to the cursor on screen within `APERTURE_PX` =
 10 px, then the nearest to the eye:
 
-1. endpoint (`Endpoint`);
+1. endpoint, guide point (`Endpoint`, `GuidePoint`);
 2. midpoint / middle of the tracked points / centre / origin (`Midpoint`, `TrackedMiddle`,
    `Center`, `Origin`);
 3. third of an edge (`Third`) or constructed point: a line × an edge (`OnEdgeAndLine`), two lines of different origins
@@ -242,7 +242,8 @@ parts the marker from the edges it sits on), and violet is kept for the temporar
 gallery):
 
 - points, discs: endpoint and a corner of the box of what the tool takes (green), midpoint
-  (cyan), centre (pink, with a small cross), origin (orange); a third alone a
+  (cyan), centre (pink, with a small cross), origin (orange), a guide point (the guides'
+  colour); a third alone a
   (yellow) triangle;
 - on a curve, a square: on an edge (red), on a line or a guide (in its colour); on a face, a
   blue diamond;

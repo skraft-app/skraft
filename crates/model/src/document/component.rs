@@ -217,6 +217,8 @@ pub enum GuideShape {
     Line { origin: DVec3, dir: DVec3 },
     /// The whole circle of `radius` about `center`, in the plane of `normal` (unit).
     Circle { center: DVec3, normal: DVec3, radius: f64 },
+    /// A point.
+    Point { at: DVec3 },
 }
 
 impl GuideShape {
@@ -229,6 +231,7 @@ impl GuideShape {
             GuideShape::Circle { center, normal, radius } => {
                 GuideShape::Circle { center: t.transform_point3(center), normal: t.transform_vector3(normal).normalize_or_zero(), radius }
             }
+            GuideShape::Point { at } => GuideShape::Point { at: t.transform_point3(at) },
         }
     }
 
@@ -238,6 +241,7 @@ impl GuideShape {
         match *self {
             GuideShape::Line { origin, dir } => origin.is_finite() && unit(dir),
             GuideShape::Circle { center, normal, radius } => center.is_finite() && unit(normal) && radius.is_finite() && radius > 0.0,
+            GuideShape::Point { at } => at.is_finite(),
         }
     }
 }
