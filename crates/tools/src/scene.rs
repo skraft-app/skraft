@@ -225,11 +225,6 @@ pub struct RecipeMeshes {
     pub within: DAffine3,
     pub blanks: Vec<RecipeTool>,
     pub tools: Vec<RecipeTool>,
-    /// The machinings inside its positive compositions, at any depth through positive compositions but not
-    /// under a body node (docs/model/bodies.md#machinings-inside-compositions), placed in its axes;
-    /// `body` the composition of its own they lie in.
-    /// Drawn as faint ghosts, never picked: the composition is.
-    pub nested: Vec<RecipeTool>,
 }
 
 impl RecipeMeshes {
@@ -440,11 +435,7 @@ impl DisplayScene {
                 };
                 if b.sign == Sign::Positive { blanks.push(t) } else { tools.push(t) }
             }
-            let mut nested = Vec::new();
-            for b in p.bodies.iter().filter(|b| b.sign == Sign::Positive) {
-                nested_tools(&p, p.def_of(b), b.placement, b.id, &mut nested, 0);
-            }
-            self.recipe = Some(RecipeMeshes { part, within, blanks, tools, nested });
+            self.recipe = Some(RecipeMeshes { part, within, blanks, tools });
         }
         if let Some(raw) = self.node_raw.clone() {
             self.define(&raw.solid, NODE_RAW_KEY, &BTreeMap::new(), &mut seen);
@@ -1611,36 +1602,4 @@ fn cut_at(mesh: &Mesh, a: DVec3, at: &[f64], cut: impl Fn(usize) -> bool) -> Mes
         }
     }
     Mesh { positions, normals, indices, tri_face, ..mesh.clone() }
-}
-
-/// Adds to `out` the machinings and intersections among the children of `group` (a positive composition
-/// of `p` placed by `at`, lying in its own body `top`), and those inside their positive compositions in
-/// turn; a negative or intersection composition is one (its result), what it spares inside never shown
-/// in red. A body node shows nothing of its children: they are its past, seen by opening it
-/// (docs/model/bodies.md#machinings-inside-compositions).
-fn nested_tools(
-    p: &skraft_model::Part,
-    composition: &skraft_model::BodyDef,
-    at: DAffine3,
-    top: Id,
-    out: &mut Vec<RecipeTool>,
-    depth: usize,
-) {
-    if depth > skraft_model::MAX_DEPTH || composition.op().is_some() {
-        return;
-    }
-    for b in composition.children() {
-        let placement = at * b.placement;
-        match b.sign {
-            Sign::Negative | Sign::Intersect => out.push(RecipeTool {
-                body: top,
-                key: Id(RECIPE_KEY | TOOL_KEY | b.def.0),
-                placement,
-                failed: p.is_failed(b.id),
-                intersect: b.sign == Sign::Intersect,
-                linked: false,
-            }),
-            Sign::Positive => nested_tools(p, p.def_of(b), placement, top, out, depth + 1),
-        }
-    }
 }

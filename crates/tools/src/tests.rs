@@ -7122,7 +7122,7 @@ fn a_composition_opens_like_a_part_and_closes_onto_its_parent() {
 }
 
 #[test]
-fn machinings_inside_compositions_show_with_their_composition() {
+fn machinings_inside_compositions_are_not_drawn_at_the_level_above() {
     use skraft_model::{Scope, Sign};
     let mut e = top_editor(Document::new());
     let board = draw_box(&mut e, DVec3::ZERO, DVec3::new(200.0, 50.0, 0.0), "18");
@@ -7139,15 +7139,15 @@ fn machinings_inside_compositions_show_with_their_composition() {
     // The block and its drill: a positive composition; the counterbore: a negative one.
     e.select(vec![block, drill]);
     e.group_bodies();
-    let group = e.selection()[0];
     e.select(vec![a, b]);
     e.group_bodies();
-    let r = e.scene().recipe().unwrap();
-    // The drill shows, with its composition (not picked); nothing of the counterbore's inside.
-    assert_eq!(r.nested.len(), 1);
-    assert_eq!(r.nested[0].body, group);
-    assert!((r.nested[0].placement.translation - DVec3::new(65.0, 25.0, 20.0)).length() < 1e-9);
-    assert_eq!(r.bodies().count(), 3);
+    // The board, the block's composition and the counterbore, each as its result: nothing of their insides
+    // (docs/model/bodies.md#compositions), the drill no more than the counterbore's cylinders.
+    let v = e.view();
+    let mut looks: Vec<Look> = v.batches.iter().flat_map(|(_, p)| p.iter().map(|p| p.look)).filter(|l| *l != Look::Shape).collect();
+    looks.sort_by_key(|l| format!("{l:?}"));
+    assert_eq!(looks, [Look::Blank, Look::Blank, Look::Tool]);
+    assert_eq!(e.scene().recipe().unwrap().bodies().count(), 3);
 }
 
 #[test]
@@ -8880,47 +8880,6 @@ fn round_tool_keeps_a_node_s_edges_between_children_when_one_is_added() {
     e.poll();
     let (_, part, _) = e.document().resolve_part(&path).unwrap();
     assert_eq!(part.def_of(&part.bodies[0]).op().unwrap().edges().len(), 3, "{}", e.status());
-}
-
-#[test]
-fn a_node_shows_no_machining_of_its_children_over_its_result() {
-    use skraft_model::{Scope, Sign};
-    let mut e = top_editor(Document::new());
-    let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(200.0, 100.0, 0.0), "20");
-    let path = EntityPath::root(a);
-    let board = e.document().resolve_part(&path).unwrap().1.bodies[0].id;
-    let drill = |e: &mut Editor, x: f64| {
-        let op = Operation::AddBody {
-            target: path.clone(),
-            primitive: Primitive::Cylinder { origin: DVec3::new(x, 50.0, -5.0), radius: 4.0, height: 30.0 },
-            placement: glam::DAffine3::IDENTITY,
-            sign: Sign::Negative,
-            scope: Scope::All,
-        };
-        e.apply(op).unwrap().unwrap().bodies[0]
-    };
-    let inside = drill(&mut e, 50.0);
-    let beside = drill(&mut e, 150.0);
-    let round = Operation::Blend {
-        target: path.clone(),
-        bodies: vec![board, inside],
-        blend: skraft_model::kernel::names::Blend::Round,
-        size: 3.0,
-        picks: vec![DVec3::new(100.0, 0.0, 20.0)],
-        scope: Scope::All,
-    };
-    let node = e.apply(round).unwrap().unwrap().bodies[0];
-    e.enter(a);
-    // The node at the part's first level: its drill not drawn over its result.
-    assert!(e.scene().recipe().unwrap().nested.is_empty());
-    // In a plain composition, beside another drill: that one shows, the node's still does not.
-    e.select(vec![node, beside]);
-    e.group_bodies();
-    let group = e.selection()[0];
-    let r = e.scene().recipe().unwrap();
-    assert_eq!(r.nested.len(), 1);
-    assert_eq!(r.nested[0].body, group);
-    assert!((r.nested[0].placement.translation - DVec3::new(150.0, 50.0, -5.0)).length() < 1e-9);
 }
 
 #[test]

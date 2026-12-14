@@ -537,14 +537,12 @@ Decision record: [Body definitions may be groups: a CSG tree without history](..
 
 ### Machinings inside compositions
 
-In an open part (or group), a positive composition is drawn as its result and, over it, the
-machinings inside it — at any depth through positive compositions — as faint red ghosts
-(`RecipeMeshes::nested`, each with the composition of the open level it lies in: hidden with it
-while it is carried, never picked — the click takes the composition, a double-click opens it). A
-negative composition is one machining, drawn as its result: what it spares inside is not shown in
-red. A [body node](#body-nodes) is drawn as its result too, nothing of its children over it:
-they are its past, their faces no longer those of the result (a rounded rim), and show by
-opening it. X-ray needs nothing more (the ghosts are see-through already).
+In an open part (or group), a composition is drawn as its result alone, a ghost of its sign as any
+body of the level: nothing of what it holds over it, the machinings inside it shown by opening it.
+A [body node](#body-nodes) the same: its children are its past, their faces no longer those of the
+result (a rounded rim). **Why** (decided 2026-12-14): the machinings inside, once drawn over their
+composition as faint red ghosts, at any depth, blurred where each one lies in the tree; a machining
+shows at its own level only.
 
 ## Body nodes
 

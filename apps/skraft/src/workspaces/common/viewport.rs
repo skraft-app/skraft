@@ -215,7 +215,7 @@ fn open_part_texture(editor: &Editor) -> Option<(std::collections::HashSet<u64>,
     let path = editor.open_part_path()?.part_path();
     let (_, _, to_world) = editor.document().resolve_part(&path).ok()?;
     let origin = scene.definition_mesh(recipe.part).and_then(|d| d.parts.first()).map_or(glam::DVec3::ZERO, |p| p.mesh.origin);
-    let keys = recipe.blanks.iter().chain(&recipe.tools).chain(&recipe.nested).map(|b| b.key.0).collect();
+    let keys = recipe.blanks.iter().chain(&recipe.tools).map(|b| b.key.0).collect();
     Some((keys, DMat4::from_translation(-origin) * DMat4::from(to_world.inverse())))
 }
 
