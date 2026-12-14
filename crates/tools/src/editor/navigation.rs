@@ -24,6 +24,7 @@ impl Editor {
     /// so far is kept for « previous view ».
     pub fn nav_begin_about(&mut self, px: DVec2, pivot: Pivot) {
         self.view_changing();
+        self.upside_down = self.camera.upside_down();
         let target = self.camera.eye + self.camera.forward() * self.camera.focus;
         let aimed = || {
             let ray = self.camera.ray(px, self.size);
@@ -75,7 +76,7 @@ impl Editor {
 
     pub fn orbit(&mut self, delta: DVec2) {
         let p = self.pivot();
-        self.camera.orbit(delta, p);
+        self.camera.orbit(delta, p, self.upside_down);
     }
 
     pub fn pan(&mut self, delta: DVec2) {

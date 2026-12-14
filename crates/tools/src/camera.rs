@@ -72,9 +72,12 @@ pub enum StandardView {
     Iso,
 }
 
-/// Steepest pitch: looking straight down would lose "up".
+/// The top view's pitch, 0.01° short of the zenith. The orbit has no bound: past the zenith,
+/// the view is upside down (SketchUp).
 const MAX_PITCH: f64 = 89.99 * std::f64::consts::PI / 180.0;
 const DEFAULT_FOV: f64 = 35.0 * std::f64::consts::PI / 180.0;
+/// Radians of orbit per pixel dragged.
+const ORBIT_SPEED: f64 = 0.006;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Camera {
@@ -82,7 +85,7 @@ pub struct Camera {
     /// Heading of the forward direction around the frame's +Z (0 = its +X), radians.
     pub yaw: f64,
     /// Elevation of the forward direction above the frame's XY plane (positive looks up),
-    /// radians.
+    /// radians, in (-π, π]: past ±π/2 the camera has gone over a pole, upside down.
     pub pitch: f64,
     pub projection: Projection,
     /// Distance to what the camera looks at (orbit pivot, zoom target): sets the near plane.
@@ -140,6 +143,12 @@ fn level_right(yaw: f64) -> DVec3 {
     DVec3::new(sy, -cy, 0.0)
 }
 
+/// An angle brought into [-π, π).
+fn wrap(a: f64) -> f64 {
+    use std::f64::consts::{PI, TAU};
+    a - TAU * ((a + PI) / TAU).floor()
+}
+
 /// A frame's rotation part made orthonormal, keeping its Z, then its X, and its handedness (a
 /// mirrored frame stays left-handed). `None` when degenerate.
 pub fn orthonormal_frame(m: DMat3) -> Option<DMat3> {
@@ -170,7 +179,7 @@ impl Camera {
             return None;
         }
         let frame = orthonormal_frame(s.frame).filter(|f| f.is_finite())?;
-        Some(Camera { eye: s.eye, yaw: s.yaw, pitch: s.pitch.clamp(-MAX_PITCH, MAX_PITCH), projection, focus: s.focus, frame })
+        Some(Camera { eye: s.eye, yaw: s.yaw, pitch: wrap(s.pitch), projection, focus: s.focus, frame })
     }
 
     pub fn forward(&self) -> DVec3 {
@@ -184,6 +193,11 @@ impl Camera {
     pub fn up(&self) -> DVec3 {
         let f = level_forward(self.yaw, self.pitch);
         self.frame * level_right(self.yaw).cross(f)
+    }
+
+    /// Is the camera upside down: its up below the frame's XY plane (gone over a pole)?
+    pub fn upside_down(&self) -> bool {
+        self.pitch.cos() < 0.0
     }
 
     pub fn is_parallel(&self) -> bool {
@@ -246,17 +260,19 @@ impl Camera {
     }
 
     /// Orbits by a pointer drag of `delta` pixels around `pivot` (SketchUp: the point under
-    /// the cursor when the orbit began), keeping the frame's Z up. As in SketchUp, dragging right turns
-    /// the model to the right and dragging down tilts it towards the viewer (the camera rises).
-    /// Pitch is clamped short of the zenith, at the top (dragging down) as at the bottom.
-    pub fn orbit(&mut self, delta: DVec2, pivot: DVec3) {
-        const SPEED: f64 = 0.006;
+    /// the cursor when the orbit began), about the frame's Z. As in SketchUp, dragging right
+    /// turns the model to the right and dragging down tilts it towards the viewer (the camera
+    /// rises), with no bound: past the zenith the view is upside down. `upside_down`: the camera
+    /// was when the gesture began, and the drag turns the other way, so the model keeps turning
+    /// the way the hand goes (fixed for the gesture: no jump as it crosses the pole).
+    pub fn orbit(&mut self, delta: DVec2, pivot: DVec3, upside_down: bool) {
+        let turned = if upside_down { -1.0 } else { 1.0 };
         // The eye relative to the pivot, in the camera's frame…
         let rel = self.eye - pivot;
         let (r, u, f) = (rel.dot(self.right()), rel.dot(self.up()), rel.dot(self.forward()));
         // In a mirrored frame, turning its way shows as turning the other way.
-        self.yaw -= delta.x * SPEED * self.frame.determinant().signum();
-        self.pitch = (self.pitch - delta.y * SPEED).clamp(-MAX_PITCH, MAX_PITCH);
+        self.yaw -= delta.x * ORBIT_SPEED * self.frame.determinant().signum() * turned;
+        self.pitch = wrap(self.pitch - delta.y * ORBIT_SPEED);
         // …kept in the new frame: the pivot stays where it was on screen.
         self.eye = pivot + self.right() * r + self.up() * u + self.forward() * f;
         self.focus = (pivot - self.eye).dot(self.forward()).abs().max(1e-3);
@@ -574,7 +590,7 @@ mod tests {
         let mut c = Camera::default();
         let pivot = DVec3::new(100.0, 50.0, 0.0);
         let before = c.project(pivot, SIZE).unwrap();
-        c.orbit(DVec2::new(120.0, -45.0), pivot);
+        c.orbit(DVec2::new(120.0, -45.0), pivot, false);
         let after = c.project(pivot, SIZE).unwrap();
         assert!((before - after).length() < 1e-6, "{before} → {after}");
         assert!(c.up().z > 0.0);
@@ -586,8 +602,36 @@ mod tests {
         // SketchUp: drag the mouse down, the camera moves up and looks further down.
         let mut c = Camera::default();
         let (z, pitch) = (c.eye.z, c.pitch);
-        c.orbit(DVec2::new(0.0, 50.0), c.eye + c.forward() * c.focus);
+        c.orbit(DVec2::new(0.0, 50.0), c.eye + c.forward() * c.focus, false);
         assert!(c.eye.z > z && c.pitch < pitch, "eye z {z} → {}, pitch {pitch} → {}", c.eye.z, c.pitch);
+    }
+
+    /// A point nearer the camera than `pivot`, off it level with the frame: an orbit's
+    /// horizontal drag moves it across the view the way the hand goes.
+    fn moves_with_the_hand(c: &mut Camera, pivot: DVec3, upside_down: bool) -> bool {
+        let towards = (c.eye - pivot) * DVec3::new(1.0, 1.0, 0.0);
+        let near = pivot + towards.normalize() * 100.0;
+        let before = c.project(near, SIZE).unwrap();
+        c.orbit(DVec2::new(10.0, 0.0), pivot, upside_down);
+        c.project(near, SIZE).unwrap().x > before.x
+    }
+
+    #[test]
+    fn orbit_goes_over_the_pole_upside_down() {
+        // SketchUp: no bound at the zenith; past it the view is upside down, and the orbit
+        // turns the other way, the model still following the hand.
+        let mut c = Camera::default();
+        let pivot = c.eye + c.forward() * c.focus;
+        let before = c.project(pivot, SIZE).unwrap();
+        assert!(!c.upside_down() && moves_with_the_hand(&mut c.clone(), pivot, false));
+        c.orbit(DVec2::new(0.0, 300.0), pivot, false);
+        assert!(c.pitch < -std::f64::consts::FRAC_PI_2 && c.upside_down() && c.up().z < 0.0, "pitch {}", c.pitch);
+        assert!((c.project(pivot, SIZE).unwrap() - before).length() < 1e-6);
+        assert!(moves_with_the_hand(&mut c.clone(), pivot, true));
+        assert!(!moves_with_the_hand(&mut c.clone(), pivot, false), "the sign kept upright turns it against the hand");
+        // All the way round: back upright.
+        c.orbit(DVec2::new(0.0, std::f64::consts::TAU / ORBIT_SPEED - 300.0), pivot, false);
+        assert!(!c.upside_down() && (c.forward() - Camera::default().forward()).length() < 1e-9);
     }
 
     #[test]
@@ -707,7 +751,7 @@ mod tests {
             // A point between the eye and the pivot, in the middle of the view.
             let near = pivot - forward * c.focus * 0.5;
             let before = c.project(near, SIZE).unwrap();
-            c.orbit(DVec2::new(1.0, 0.0), pivot);
+            c.orbit(DVec2::new(1.0, 0.0), pivot, false);
             // A tiny drag, a tiny turn: no jump.
             assert!(c.forward().dot(forward) > 0.9999 && c.up().dot(up) > 0.9999);
             // The frame's Z stays up: the right direction stays in its XY plane.
@@ -750,8 +794,11 @@ mod tests {
         ] {
             assert_eq!(Camera::from_seen(&bad), None);
         }
-        let steep = Camera::from_seen(&SeenCamera { pitch: 3.0, ..good }).unwrap();
-        assert_eq!(steep.pitch, MAX_PITCH);
+        // Past the pole (upside down), kept; a turn more, brought back within one.
+        let over = Camera::from_seen(&SeenCamera { pitch: 3.0, ..good }).unwrap();
+        assert!(over.pitch == 3.0 && over.upside_down());
+        let round = Camera::from_seen(&SeenCamera { pitch: 3.0 + std::f64::consts::TAU, ..good }).unwrap();
+        assert!((round.pitch - 3.0).abs() < 1e-12);
     }
 
     #[test]

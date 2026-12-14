@@ -269,6 +269,9 @@ pub struct Editor {
     selection: Vec<Id>,
     tool: Box<dyn Tool>,
     pivot: Option<DVec3>,
+    /// The camera was upside down when the navigation began: the orbit turns the other way
+    /// till it ends ([`crate::camera::Camera::orbit`]).
+    upside_down: bool,
     /// The views gone through, for previous / next view (docs/ui/navigation-styles.md), and the one shown.
     views: Vec<Camera>,
     view_index: usize,
@@ -447,6 +450,7 @@ impl Editor {
             selection: Vec::new(),
             tool: tools::make(ToolKind::Select),
             pivot: None,
+            upside_down: false,
             views: Vec::new(),
             view_index: 0,
             message: None,
