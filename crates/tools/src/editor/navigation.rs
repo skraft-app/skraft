@@ -22,7 +22,10 @@ impl Editor {
 
     /// Starts an orbit or a pan at `px`, about `pivot` as the style has it: the camera's view
     /// so far is kept for « previous view ».
+    /// The tree drop-up closes: the key that opened it (the copy modifier) is also the free
+    /// orbit's, held before the button (docs/tools/selection.md#the-tree-drop-up).
     pub fn nav_begin_about(&mut self, px: DVec2, pivot: Pivot) {
+        self.close_tree();
         self.view_changing();
         self.upside_down = self.camera.upside_down();
         let target = self.camera.eye + self.camera.forward() * self.camera.focus;

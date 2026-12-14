@@ -155,6 +155,9 @@ pub enum NavAction { Orbit, FreeOrbit, Pan, ZoomDrag, ZoomWindow, Recentre, Zoom
 - **The copy modifier's short tap** (toggle, [Interaction](../tools/interaction.md)) does not count when the key was down during a
   navigation gesture. SolidWorks' Ctrl+middle pan on Windows does not toggle the copy, nor
   SketchUp's free orbit.
+- **A gesture beginning closes the tree drop-up** ([Selection](../tools/selection.md#the-tree-drop-up)):
+  the copy modifier held over a part of a module, before the button of SketchUp's free orbit,
+  has opened it.
 
 ## Interface
 
@@ -200,7 +203,7 @@ section, each section a semibold title and a thin line (`style::settings_section
   `free_orbit` (about the camera's axes), `set_orientation` (an orientation as yaw, pitch and
   roll, the smaller roll).
 - `crates/tools/src/editor/navigation.rs`: `Editor::nav_begin_about` (the pivot of the style,
-  the orbit's way upside down), `orbit`, `free_orbit`,
+  the orbit's way upside down, the tree drop-up closed), `orbit`, `free_orbit`,
   `zoom_window` (`Camera::zoom_window`), the views gone through (`view_changing`, called before
   any camera move: gesture, standard view, zoom extents, projection, recentre, a wheel or pinch
   burst; `previous_view`, `next_view`). The view a move ends on is recorded lazily, at the next

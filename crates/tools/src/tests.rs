@@ -7660,6 +7660,20 @@ fn the_copy_modifier_held_over_a_part_lists_its_path_to_choose_a_parent() {
     e.set_copy(false);
     e.input(ToolInput::Key { key: Key::Copy, mods: Modifiers::default() });
     assert!(!e.tool_copying());
+
+    // Held before a navigation's button (SketchUp's free orbit): the list closes as the view
+    // moves, and the release is no tap either.
+    e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
+    let at = px(&e, DVec3::new(50.0, 50.0, 50.0));
+    e.input(ToolInput::Hover { px: at });
+    e.set_copy(true);
+    assert!(e.tree().is_some());
+    e.nav_begin(at);
+    e.free_orbit(DVec2::new(30.0, 0.0));
+    assert!(e.tree().is_none());
+    e.set_copy(false);
+    e.input(ToolInput::Key { key: Key::Copy, mods: Modifiers::default() });
+    assert!(!e.tool_copying());
 }
 
 #[test]
