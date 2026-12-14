@@ -1,8 +1,9 @@
 //! The tape measure (docs/tools/tape-measure.md): click a point, the length to the point
 //! hovered shows on the segment and in the measurements box. Unless the option "Guide" is
 //! None, it draws a guide instead, of the kind it says: Auto — parallel to a straight edge,
-//! concentric to an arc, else a measure; Line — parallel to a straight edge, tangent to an arc,
-//! else through two points; Circle — concentric to an arc, else centred on the point clicked.
+//! concentric to an arc, else a measure ending on a guide point; Line — parallel to a straight
+//! edge, tangent to an arc, else through two points (a length typed: a guide point); Circle —
+//! concentric to an arc, else centred on the point clicked.
 //! Where curves cross, each gives its guide, and the fallback one more: the other modifier
 //! turns them over after the first click.
 
@@ -46,8 +47,9 @@ enum Shape {
 enum State {
     /// Waiting for the first click.
     Idle,
-    /// Measuring from a point (world).
-    Measure { from: DVec3 },
+    /// Measuring from a point (world); with `point`, the second click or a length typed lays a
+    /// guide point there.
+    Measure { from: DVec3, point: bool },
     /// A guide parallel to a straight edge: the point clicked on it and its direction (world,
     /// unit); the plane it is offset in when the cursor points at nothing (and the
     /// perpendicular inferred lies in), see [`offset_plane`]. Tangent to an arc there: the
@@ -137,7 +139,7 @@ impl MeasureTool {
     fn infer(&self, cx: &Cx<'_>, px: DVec2) -> Option<Inference> {
         match self.state {
             State::Idle => cx.infer(px, |_| true, None),
-            State::Measure { from } | State::Through { from } => cx.infer_from(px, |_| true, None, from, cx.lock()),
+            State::Measure { from, .. } | State::Through { from } => cx.infer_from(px, |_| true, None, from, cx.lock()),
             State::Parallel { at, plane, .. } => cx.infer_from(px, |_| true, plane, at, cx.lock()),
             State::Concentric { at, center, normal, .. } => {
                 cx.infer_from(px, |_| true, Some((center, normal)), at, cx.lock()).map(|mut i| {
@@ -161,7 +163,7 @@ impl MeasureTool {
     fn starts(&self, cx: &Cx<'_>, inf: &Inference) -> (Vec<Start>, usize) {
         let at = inf.point;
         if self.shape == Shape::None {
-            return (vec![(None, State::Measure { from: at })], 0);
+            return (vec![(None, State::Measure { from: at, point: false })], 0);
         }
         // On an edge, a guide or an axis as drawn: a guide offset from it.
         let on_edge = match inf.kind {
@@ -182,7 +184,8 @@ impl MeasureTool {
         };
         let mut starts: Vec<Start> = guides.into_iter().map(|(e, s)| (Some(e), s)).collect();
         let fallback = match self.shape {
-            Shape::None | Shape::Auto => State::Measure { from: at },
+            Shape::None => State::Measure { from: at, point: false },
+            Shape::Auto => State::Measure { from: at, point: true },
             Shape::Line => State::Through { from: at },
             // Centred on the point clicked, in the face clicked, else level.
             Shape::Circle => {
@@ -277,6 +280,13 @@ impl MeasureTool {
         }
     }
 
+    /// The guide point at the typed length `d` from the point clicked, towards the cursor (a
+    /// negative one, the other way).
+    fn point_at(&self, from: DVec3, d: f64) -> Result<GuideShape, String> {
+        let dir = self.hover.as_ref().and_then(|h| (h.point - from).try_normalize()).ok_or_else(|| t!("tool.measure.say.no_direction"))?;
+        Ok(GuideShape::Point { at: from + dir * d })
+    }
+
     /// The commands adding the guide `shape` (world) to the active context, back to the first
     /// click.
     fn add(&mut self, cx: &Cx<'_>, shape: GuideShape) -> Vec<Command> {
@@ -290,7 +300,7 @@ impl MeasureTool {
         let Some(p) = self.hover.as_ref().map(|h| h.point) else { return 0.0 };
         match self.state {
             State::Idle => 0.0,
-            State::Measure { from } | State::Through { from } => (p - from).length(),
+            State::Measure { from, .. } | State::Through { from } => (p - from).length(),
             _ => self.guide_through(p).map_or(0.0, |(_, off, _)| off.abs()),
         }
     }
@@ -389,7 +399,13 @@ impl Tool for MeasureTool {
                 let Some(inf) = self.hover.clone() else { return vec![] };
                 match self.state {
                     State::Idle => self.begin(cx, inf),
-                    State::Measure { .. } => self.reset(),
+                    State::Measure { point: false, .. } => self.reset(),
+                    State::Measure { from, point: true } => {
+                        if (inf.point - from).length() < MIN {
+                            return vec![super::refuse(t!("tool.measure.say.no_line"))];
+                        }
+                        return self.add(cx, GuideShape::Point { at: inf.point });
+                    }
                     State::Through { .. } => {
                         let Some((shape, _, _)) = self.guide_through(inf.point) else {
                             return vec![super::refuse(t!("tool.measure.say.no_line"))];
@@ -409,12 +425,18 @@ impl Tool for MeasureTool {
                 }
             }
             ToolInput::Value(VcbValue::Lengths(v)) => {
-                if let (State::Parallel { .. } | State::Concentric { .. }, Some(d)) = (self.state, v.first()) {
-                    return match self.guide_at(*d) {
-                        Ok(shape) => self.add(cx, shape),
-                        Err(e) => vec![super::refuse(e)],
-                    };
-                }
+                let Some(&d) = v.first() else { return vec![] };
+                let shape = match self.state {
+                    State::Parallel { .. } | State::Concentric { .. } => self.guide_at(d),
+                    // From a point: a guide point at that length (a line through two points
+                    // would lose it).
+                    State::Measure { from, point: true } | State::Through { from } => self.point_at(from, d),
+                    _ => return vec![],
+                };
+                return match shape {
+                    Ok(shape) => self.add(cx, shape),
+                    Err(e) => vec![super::refuse(e)],
+                };
             }
             // The other modifier tapped after the first click: the next guide it may start.
             ToolInput::Key { key: Key::Alt, .. } if self.state != State::Idle && self.starts.len() > 1 => {
@@ -453,9 +475,13 @@ impl Tool for MeasureTool {
         }
         match self.state {
             State::Idle => {}
-            State::Measure { from } | State::Through { from } => {
+            State::Measure { from, .. } | State::Through { from } => {
                 if let (State::Through { .. }, Some((shape, _, _))) = (self.state, self.guide_through(p)) {
                     d.pen(Pen::guide(INK)).guide(&shape);
+                }
+                // The guide point the second click lays.
+                if matches!(self.state, State::Measure { point: true, .. }) && (p - from).length() >= MIN {
+                    d.pen(Pen::guide(INK)).guide(&GuideShape::Point { at: p });
                 }
                 let color = inference.as_ref().map_or(INK, |i| super::guide_color(i.kind));
                 measure(d, from, p, color);
@@ -486,7 +512,8 @@ impl Tool for MeasureTool {
                 Shape::Line => t!("tool.measure.hint.first_line", copy_key = copy_key()),
                 Shape::Circle => t!("tool.measure.hint.first_circle", copy_key = copy_key()),
             },
-            State::Measure { .. } => t!("tool.measure.hint.measure"),
+            State::Measure { point: false, .. } => t!("tool.measure.hint.measure"),
+            State::Measure { point: true, .. } => t!("tool.measure.hint.point"),
             State::Through { .. } => t!("tool.measure.hint.through"),
             State::Concentric { radius, .. } if radius < MIN => t!("tool.measure.hint.centered"),
             State::Concentric { .. } => t!("tool.measure.hint.concentric"),

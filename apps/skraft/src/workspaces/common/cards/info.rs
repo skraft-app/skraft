@@ -484,6 +484,7 @@ fn guide_info(ui: &mut egui::Ui, doc: &Document, component: Id, g: &skraft_model
         ui.label(match g.shape {
             GuideShape::Line { .. } => t!("panel.entity_info.guide_line"),
             GuideShape::Circle { radius, .. } => t!("panel.entity_info.guide_circle", radius = units.format(radius)),
+            GuideShape::Point { .. } => t!("panel.entity_info.guide_point"),
         });
         ui.end_row();
     });

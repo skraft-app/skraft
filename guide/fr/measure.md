@@ -1,7 +1,8 @@
 # Mesurer
 
 « Mesurer » donne la distance entre deux points, et trace des guides : des lignes ou des cercles
-de construction, en pointillés, sur lesquels tous les outils s'accrochent ensuite. Un guide aide
+de construction, en pointillés, et des points guides, en petites croix, sur lesquels tous les
+outils s'accrochent ensuite. Un guide aide
 à placer une pièce ou un perçage à une distance précise d'une arête.
 
 Où : onglet « Inspecter », groupe « Mesurer ». Raccourci : T.
@@ -22,7 +23,8 @@ Où : onglet « Inspecter », groupe « Mesurer ». Raccourci : T.
 
 Pour mesurer, cliquer un point ailleurs que sur une arête : un coin, par exemple. Amener la
 souris sur le second point : la distance s'affiche, et aussi dans les « Mesures ». Cliquer finit
-la mesure, Échap la reprend.
+la mesure et pose un point guide au second point ; taper une distance, `250` puis Entrée, le
+pose à cette distance du premier, dans la direction de la souris. Échap reprend la mesure.
 
 ![La mesure d'un coin à l'autre du plateau](../images/fr/measure-03-length.png)
 
@@ -33,8 +35,8 @@ Les valeurs s'écrivent dans les « Mesures », sans cliquer nulle part, et Entr
 
 - **Le décalage d'un guide** (« Décalage ») : `100`, du côté où est la souris.
 - **Le rayon d'un cercle centré** (« Rayon ») : `40`.
-- **Une mesure** (« Longueur ») : la valeur s'affiche ; taper une longueur ne change rien au
-  modèle.
+- **Un point guide** (« Longueur ») : `250`, du premier point vers la souris, en « Auto » comme
+  en « Ligne ». En « Aucun », taper une longueur ne fait rien.
 
 ## Les options
 
@@ -44,9 +46,9 @@ L'option s'affiche dans la carte de l'outil, sous le ruban, et se garde d'une fo
 
 1. **« Guide » : « Aucun »** : mesurer seulement, d'où que l'on parte.
 2. **« Guide » : « Auto »** : selon ce qui est cliqué : parallèle à une arête, concentrique à un
-   arc ; ailleurs, une mesure. C'est le réglage par défaut.
+   arc ; ailleurs, une mesure et un point guide. C'est le réglage par défaut.
 3. **« Guide » : « Ligne »** : parallèle à une arête, tangente à un arc, ou passant par deux
-   points cliqués ailleurs.
+   points cliqués ailleurs ; une distance tapée y pose un point guide seul.
 4. **« Guide » : « Cercle »** : concentrique à un arc, ou centré sur le point cliqué ailleurs, la
    souris donnant son rayon.
 
@@ -74,8 +76,10 @@ celui que le clic prendra (guide tangent, guide parallèle…), et Cmd passe au 
   horizontal du premier point.
 - « Pointer le côté où décaler le guide » : la valeur tapée ne dit pas de quel côté ; amener la
   souris de ce côté.
-- « Points confondus : pas de guide » : le second point d'un guide par deux points est le
-  premier.
+- « Points confondus : pas de guide » : le second point d'un guide par deux points, ou d'un
+  point guide, est le premier.
+- « Pointer la direction où poser le point guide » : la souris est sur le premier point ; la
+  déplacer dans la direction voulue.
 - « Le cercle n'aurait plus de rayon : pas de guide » : le décalage ramène le cercle à son
   centre.
 

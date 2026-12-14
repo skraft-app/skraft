@@ -458,6 +458,7 @@ impl Document {
             match g.shape {
                 GuideShape::Line { origin, dir } if dir.dot(a).abs() < 1e-9 => out.push(s.move_at(a.dot(origin))),
                 GuideShape::Circle { center, normal, .. } if normal.cross(a).length() < 1e-9 => out.push(s.move_at(a.dot(center))),
+                GuideShape::Point { at } => out.push(s.move_at(a.dot(at))),
                 _ => {}
             }
         }
@@ -612,8 +613,8 @@ impl Document {
         Ok(copy)
     }
 
-    /// The guides of `component` follow their section: a line square to the axis or a circle
-    /// about it; a line along it stays, an oblique one has no section of its own.
+    /// The guides of `component` follow their section: a line square to the axis, a circle
+    /// about it or a point; a line along it stays, an oblique one has no section of its own.
     /// Only those of `only`, when given.
     pub(crate) fn stretch_guides(&mut self, component: Id, s: &Stretch, only: Option<&[Id]>) -> Result<()> {
         let a = s.axis();
@@ -624,6 +625,7 @@ impl Document {
             let at = match g.shape {
                 GuideShape::Line { origin, dir } if dir.dot(a).abs() < 1e-9 => Some(origin),
                 GuideShape::Circle { center, normal, .. } if normal.cross(a).length() < 1e-9 => Some(center),
+                GuideShape::Point { at } => Some(at),
                 _ => None,
             };
             if let Some(at) = at {
