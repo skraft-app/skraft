@@ -248,10 +248,17 @@ qu'une partie seulement du groupe est cochée.
 Les lignes cochées prennent la couleur de la sélection. Passer le pointeur sur l'une d'elles les
 éclaire toutes et marque dans la vue tous leurs exemplaires.
 
+Quand des pièces d'un groupe sont cochées, l'icône de son bouton « Calepinage » prend une coche :
+le calepinage ne place qu'elles. Un bandeau le rappelle en haut de chaque onglet de ses réglages
+(« Ce calepinage se limite aux 2 pièces cochées. »), et son titre dit combien, à l'écran comme à
+l'impression (« Calepinage · Matériau 1 / 18 · 2 pièces cochées »).
+
+![Les réglages du calepinage des pièces cochées : le bandeau au-dessus des réglages](../images/fr/parts-13-checked-cutting.png)
+
 Une nouvelle recherche ou une autre sélection dans la vue décoche tout : on coche parmi les
 pièces que la liste montre.
 
-![Les montants et les tablettes cochés : la case de l'en-tête « Nom » l'est aussi](../images/fr/parts-12-checked.png)
+![Les montants et les tablettes cochés : la case de l'en-tête « Nom » l'est aussi, l'icône du bouton « Calepinage » cochée](../images/fr/parts-12-checked.png)
 
 ## Imprimer la liste
 
