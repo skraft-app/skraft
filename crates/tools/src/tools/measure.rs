@@ -2,8 +2,8 @@
 //! hovered shows on the segment and in the measurements box. Unless the option "Guide" is
 //! None, it draws a guide instead, of the kind it says: Auto — parallel to a straight edge,
 //! concentric to an arc, else a measure ending on a guide point; Line — parallel to a straight
-//! edge, tangent to an arc, else through two points (a length typed: a guide point); Circle —
-//! concentric to an arc, else centred on the point clicked.
+//! edge, tangent to an arc, else through two points (from a vertex too; a length typed: a guide
+//! point); Circle — concentric to an arc, else centred on the point clicked.
 //! Where curves cross, each gives its guide, and the fallback one more: the other modifier
 //! turns them over after the first click.
 
@@ -159,7 +159,8 @@ impl MeasureTool {
     /// it does: a guide from the curve clicked, or one from each curve crossing there (ending
     /// there, at a vertex), then the fallback (a measure, a line through two points, a circle
     /// centred there). At a point, the guide from the edge last hovered when it is one of them
-    /// (`Cx::reference`), else — and always in Auto, which measures from a point — the fallback.
+    /// (`Cx::reference`), else the fallback — always in Auto, which measures from a point, and
+    /// in Line at a vertex, the line free to the cursor.
     fn starts(&self, cx: &Cx<'_>, inf: &Inference) -> (Vec<Start>, usize) {
         let at = inf.point;
         if self.shape == Shape::None {
@@ -177,7 +178,9 @@ impl MeasureTool {
             curves.into_iter().filter_map(|(e, c)| Some(((e, c), self.guide_from(cx, inf, e)?))).collect();
         let pick = if on_edge && !guides.is_empty() {
             0
-        } else if self.shape == Shape::Auto {
+        } else if self.shape == Shape::Auto || (self.shape == Shape::Line && inf.kind == InferKind::Endpoint) {
+            // Auto measures from a point; Line from a vertex runs free to the cursor, its edges'
+            // parallels a tap of the other modifier away.
             guides.len()
         } else {
             cx.reference.and_then(|r| guides.iter().position(|((e, _), _)| same_curve(*e, r))).unwrap_or(guides.len())

@@ -48,7 +48,8 @@ L'option s'affiche dans la carte de l'outil, sous le ruban, et se garde d'une fo
 2. **« Guide » : « Auto »** : selon ce qui est cliqué : parallèle à une arête, concentrique à un
    arc ; ailleurs, une mesure et un point guide. C'est le réglage par défaut.
 3. **« Guide » : « Ligne »** : parallèle à une arête, tangente à un arc, ou passant par deux
-   points cliqués ailleurs ; une distance tapée y pose un point guide seul.
+   points cliqués ailleurs ; une distance tapée y pose un point guide seul. Partie d'un sommet,
+   la ligne va librement vers la souris ; Cmd passe aux parallèles de ses arêtes.
 4. **« Guide » : « Cercle »** : concentrique à un arc, ou centré sur le point cliqué ailleurs, la
    souris donnant son rayon.
 
@@ -60,7 +61,7 @@ Sur Mac, la touche de copie est Option et l'autre touche Cmd ; ailleurs, Ctrl et
 |---|---|---|
 | Toutes | Tab | Passer au « Guide » suivant, même entre les deux clics |
 | Toutes | Option, appui bref | Passer à « Aucun », ou en revenir au dernier choisi |
-| Second clic | Cmd, appui bref | Là où plusieurs arêtes ou guides se croisent, passer au guide suivant |
+| Second clic | Cmd, appui bref | Là où plusieurs arêtes ou guides se croisent, ou à un sommet, passer au guide suivant |
 | Second clic | Échap | Revenir au premier clic |
 | Second clic | Entrée | Appliquer la valeur tapée |
 

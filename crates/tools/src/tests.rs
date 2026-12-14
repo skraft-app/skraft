@@ -2742,6 +2742,16 @@ fn the_tape_lays_guide_points_from_a_point() {
     let GuideShape::Point { at } = guides(&e)[2] else { panic!("{:?}", guides(&e)) };
     assert!(close(at, DVec3::new(64.0, 48.0, 100.0)), "{at}");
 
+    // Line, from a vertex, even just come along one of its edges: the line free to the
+    // cursor; the other modifier turns to its edges' parallels.
+    hover(&mut e, DVec3::new(150.0, 0.0, 100.0));
+    click(&mut e, corner);
+    hover(&mut e, DVec3::new(160.0, 120.0, 100.0));
+    assert!(e.status().starts_with("Guide par deux points"), "{}", e.status());
+    e.input(ToolInput::Key { key: Key::Alt, mods: Modifiers::default() });
+    assert!(e.status().starts_with("Guide parallèle"), "{}", e.status());
+    e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
+
     // None: a measure only, a length typed does nothing.
     e.set_tool_option("guide", OptionValue::Choice("none".into()));
     click(&mut e, corner);
@@ -2858,14 +2868,22 @@ fn the_tape_draws_a_tangent_from_the_end_of_an_arc_and_marks_its_reference() {
     e.set_tool(ToolKind::Measure);
     e.input(ToolInput::Key { key: Key::Tab, mods: Modifiers::default() });
 
-    // Along the arc to its end: the end gives the arc's tangent there, marked before the click.
+    // Along the arc to its end: a vertex starts the line free to the cursor, nothing marked;
+    // the other modifier turns to the arc's tangent there.
     let a = 225f64.to_radians();
     hover(&mut e, DVec3::new(300.0, 200.0, 50.0) + DVec3::new(a.cos(), a.sin(), 0.0) * 100.0);
     let end = DVec3::new(200.0, 200.0, 50.0);
     hover(&mut e, end);
     assert_eq!(e.inference().map(|i| i.1), Some(crate::InferKind::Endpoint));
-    assert!(magenta(&e), "the arc it would refer to");
+    assert!(!magenta(&e));
     click(&mut e, end);
+    assert!(e.status().starts_with("Guide par deux points"), "{}", e.status());
+    for _ in 0..4 {
+        e.input(ToolInput::Key { key: Key::Alt, mods: Modifiers::default() });
+        if e.status().starts_with("Guide tangent") {
+            break;
+        }
+    }
     assert!(e.status().starts_with("Guide tangent"), "{}", e.status());
     assert!(magenta(&e), "the arc referred to");
     e.input(ToolInput::Vcb("0".into()));

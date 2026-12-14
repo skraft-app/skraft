@@ -81,7 +81,9 @@ kind chosen while the tool runs, Auto at first):
 - **Line**: parallel to a straight edge; **tangent** to an arc — a line along its tangent at
   the point clicked, offset along its radius in its plane; anywhere else, the line **through
   the point clicked and the next one** (the length between them shown); a length typed lays
-  a guide point alone, as in Auto (the line, infinite, would lose the length);
+  a guide point alone, as in Auto (the line, infinite, would lose the length). From a vertex
+  too, the line runs free to the cursor; its edges' parallels are a tap of the other modifier
+  away (below);
 - **Circle**: concentric to an arc; anywhere else, **centred on the point clicked** — in the
   face clicked, else level —, the cursor giving the radius (shown and typed as "Radius"): the
   concentric case of a circle of radius zero, so a guide crossing two others (a fillet's
@@ -94,14 +96,16 @@ the point, set on `OnEdgeAndLine`, `OnGuideAndLine`, `OnTwoLines`, `OnGuideAndEd
 `OnTwoGuides`; not a reference for the next lines) **and at a vertex** (`Endpoint`: the edges
 ending there, `SnapCurve::ends`, looked for only at a vertex near the cursor — so the end of an
 arc gives its tangent), each gives its guide of the kind chosen, and the fallback above one
-more. The first click takes, in Line and Circle, the one from the edge last hovered
-(`Cx::reference`) when it is one of them, else the fallback; in Auto always the fallback (a
-point is measured from). The other modifier tapped (Command on macOS, Alt elsewhere) turns them
+more. The first click takes, in Circle — and in Line where curves cross —, the one from the
+edge last hovered (`Cx::reference`) when it is one of them, else the fallback; in Auto always
+the fallback (a point is measured from), and in Line at a vertex (the line free to the
+cursor). The other modifier tapped (Command on macOS, Alt elsewhere) turns them
 over, the status bar naming the guide ("Tangent guide", "Parallel guide"…).
 
 **Why:** the last edge hovered alone cannot choose: coming along a circle to where it crosses a
 line, the cursor is within the line's aperture before the crossing's, so the line is always
-last.
+last. At a vertex, the cursor always comes along one of its edges: the line free to the cursor
+is what a line from a corner is drawn for.
 
 ### The reference marked
 
