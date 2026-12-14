@@ -1,4 +1,5 @@
-//! « Imprimer » on Windows (docs/io/printing.md#printing-a-pdf): the system's print dialog
+//! « Imprimer » on Windows (docs/io/printing.md#printing-a-pdf): the modern print dialog with
+//! its preview (`preview.rs`); where it cannot open, the classic one
 //! (`PrintDlgEx`: printer, pages, copies, its settings), then the PDF's pages drawn by
 //! `Windows.Data.Pdf` into a Direct2D print job — vectors and real text, sent to the printer
 //! through XPS with the dialog's settings as its print ticket.
@@ -10,13 +11,14 @@
 use std::ffi::c_void;
 use std::sync::Arc;
 
-use windows::Data::Pdf::PdfDocument;
+use windows::Data::Pdf::{PdfDocument, PdfPage};
 use windows::Storage::Streams::IRandomAccessStream;
 use windows::Win32::Foundation::{GlobalFree, HGLOBAL, HMODULE, HWND};
 use windows::Win32::Graphics::Direct2D::Common::{D2D_SIZE_F, D2D1_COMPOSITE_MODE_SOURCE_OVER};
 use windows::Win32::Graphics::Direct2D::{
-    D2D1_COLOR_SPACE_SRGB, D2D1_DEVICE_CONTEXT_OPTIONS_NONE, D2D1_FACTORY_TYPE_SINGLE_THREADED, D2D1_INTERPOLATION_MODE_LINEAR,
-    D2D1_PRINT_CONTROL_PROPERTIES, D2D1_PRINT_FONT_SUBSET_MODE_DEFAULT, D2D1CreateFactory, ID2D1Factory1, ID2D1Image,
+    D2D1_COLOR_SPACE_SRGB, D2D1_DEVICE_CONTEXT_OPTIONS_NONE, D2D1_FACTORY_TYPE_MULTI_THREADED, D2D1_INTERPOLATION_MODE_LINEAR,
+    D2D1_PRINT_CONTROL_PROPERTIES, D2D1_PRINT_FONT_SUBSET_MODE_DEFAULT, D2D1CreateFactory, ID2D1CommandList, ID2D1Device,
+    ID2D1DeviceContext, ID2D1Factory1, ID2D1Image, ID2D1PrintControl,
 };
 use windows::Win32::Graphics::Direct3D::{D3D_DRIVER_TYPE, D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_WARP};
 use windows::Win32::Graphics::Direct3D11::{D3D11_CREATE_DEVICE_BGRA_SUPPORT, D3D11_SDK_VERSION, D3D11CreateDevice, ID3D11Device};
@@ -29,13 +31,15 @@ use windows::Win32::Graphics::Gdi::{
 use windows::Win32::Graphics::Imaging::{CLSID_WICImagingFactory, IWICImagingFactory};
 use windows::Win32::Graphics::Printing::PrintTicket::{PTCloseProvider, PTConvertDevModeToPrintTicket, PTOpenProvider, kPTJobScope};
 use windows::Win32::Graphics::Printing::{ClosePrinter, DocumentPropertiesW, GetDefaultPrinterW, OpenPrinterW, PRINTER_HANDLE};
-use windows::Win32::Storage::Xps::Printing::{IPrintDocumentPackageTargetFactory, PrintDocumentPackageTargetFactory};
+use windows::Win32::Storage::Xps::Printing::{
+    IPrintDocumentPackageTarget, IPrintDocumentPackageTargetFactory, PrintDocumentPackageTargetFactory,
+};
 use windows::Win32::System::Com::StructuredStorage::CreateStreamOnHGlobal;
 use windows::Win32::System::Com::{
     CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoUninitialize, IStream, STREAM_SEEK_SET,
 };
 use windows::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock};
-use windows::Win32::System::WinRT::Pdf::PdfCreateRenderer;
+use windows::Win32::System::WinRT::Pdf::{IPdfRendererNative, PdfCreateRenderer};
 use windows::Win32::System::WinRT::{BSOS_DEFAULT, CreateRandomAccessStreamOverStream};
 use windows::Win32::UI::Controls::Dialogs::{
     DEVNAMES, PD_NOCURRENTPAGE, PD_NOSELECTION, PD_PAGENUMS, PD_RESULT_PRINT, PD_RETURNDC, PD_USEDEVMODECOPIESANDCOLLATE, PRINTDLGEXW,
@@ -46,6 +50,8 @@ use windows::core::{HSTRING, IUnknown, Interface as _, PCWSTR, PWSTR};
 
 use crate::kit::paper::Paper;
 use crate::system::file::{Inbox, Outcome};
+
+mod preview;
 
 /// The page ranges the dialog may give back.
 const RANGES: usize = 32;
@@ -70,9 +76,15 @@ pub fn print_pdf(pdf: Vec<u8>, name: &str, frame: &eframe::Frame, inbox: &Inbox,
     // multithreaded apartment, where WinRT's calls are waited for, not on the UI thread.
     let read = pdf.clone();
     let (count, first) = std::thread::spawn(move || in_mta(|| pages(&read))).join().map_err(|_| "the PDF's reading panicked")??;
+    let job = name.strip_suffix(".pdf").unwrap_or(name).to_owned();
+    // The modern dialog, with its preview; else the classic one.
+    let modern = preview::Job { pdf: pdf.clone(), first, name: job.clone(), inbox: inbox.clone(), ctx: ctx.clone() };
+    match preview::show(owner, modern) {
+        Ok(()) => return Ok(()),
+        Err(e) => log::warn!("print: no modern print dialog ({e}): the classic one"),
+    }
     // SAFETY: on the UI thread, which owns `owner`.
     let Some(choice) = (unsafe { dialog(owner, count, first) })? else { return Ok(()) };
-    let job = name.strip_suffix(".pdf").unwrap_or(name).to_owned();
     let (inbox, ctx) = (inbox.clone(), ctx.clone());
     std::thread::spawn(move || {
         // SAFETY: a thread of its own, its COM objects created and released in it.
@@ -337,8 +349,7 @@ unsafe fn d3d_device() -> Result<ID3D11Device, String> {
         .ok_or_else(|| "Direct3D device: none".into())
 }
 
-/// The job: the chosen pages of `pdf`, each drawn by the PDF renderer into a command list,
-/// placed on the paper (`super::placement`), added to a Direct2D print control.
+/// The job: the chosen pages of `pdf` sent to the printer the dialog chose.
 unsafe fn print(pdf: &[u8], job: &str, choice: &Choice) -> Result<(), String> {
     let doc = load(pdf)?;
     let count = doc.PageCount().map_err(at("page count"))?;
@@ -349,47 +360,104 @@ unsafe fn print(pdf: &[u8], job: &str, choice: &Choice) -> Result<(), String> {
         let target = targets
             .CreateDocumentPackageTargetForPrintJob(PCWSTR(choice.printer.as_ptr()), &HSTRING::from(job), None::<&IStream>, &ticket)
             .map_err(at("print job"))?;
-        let dxgi: IDXGIDevice = d3d_device()?.cast().map_err(at("DXGI device"))?;
-        let d2d: ID2D1Factory1 = D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, None).map_err(at("Direct2D factory"))?;
-        let device = d2d.CreateDevice(&dxgi).map_err(at("Direct2D device"))?;
-        let context = device.CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE).map_err(at("Direct2D context"))?;
-        let wic: IWICImagingFactory = CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER).map_err(at("WIC factory"))?;
-        // What cannot stay vector (none of what Skraft draws, but a drawing's pictures) is
-        // rasterised at 300 dpi.
-        let properties = D2D1_PRINT_CONTROL_PROPERTIES {
-            fontSubset: D2D1_PRINT_FONT_SUBSET_MODE_DEFAULT,
-            rasterDPI: 300.0,
-            colorSpace: D2D1_COLOR_SPACE_SRGB,
-        };
-        let control = device.CreatePrintControl(&wic, &target, Some(&properties)).map_err(at("print control"))?;
-        let renderer = PdfCreateRenderer(&dxgi).map_err(at("PDF renderer"))?;
+        let painter = Painter::new()?;
+        let control = painter.print_control(&target)?;
         for index in super::page_indices(count, choice.ranges.as_deref()) {
             let page = doc.GetPage(index).map_err(at("page"))?;
             let size = page.Size().map_err(at("page size"))?;
-            // The page as the renderer draws it, at its own size…
+            let paper = choice.paper.unwrap_or([size.Width, size.Height]);
+            painter.send(&control, &page, paper)?;
+        }
+        control.Close().map_err(at("closing the print job"))
+    }
+}
+
+/// What draws the PDF's pages: Direct2D and `Windows.Data.Pdf`'s renderer on one Direct3D
+/// device (the graphics card's, else WARP). Its factory is multithreaded: the modern
+/// dialog calls the preview from threads of its own (`preview.rs`), one at a time.
+pub(super) struct Painter {
+    device: ID2D1Device,
+    d3d: ID3D11Device,
+    pub(super) context: ID2D1DeviceContext,
+    renderer: IPdfRendererNative,
+}
+
+impl Painter {
+    pub(super) unsafe fn new() -> Result<Self, String> {
+        unsafe {
+            let d3d = d3d_device()?;
+            let dxgi: IDXGIDevice = d3d.cast().map_err(at("DXGI device"))?;
+            let d2d: ID2D1Factory1 = D2D1CreateFactory(D2D1_FACTORY_TYPE_MULTI_THREADED, None).map_err(at("Direct2D factory"))?;
+            let device = d2d.CreateDevice(&dxgi).map_err(at("Direct2D device"))?;
+            let context = device.CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE).map_err(at("Direct2D context"))?;
+            let renderer = PdfCreateRenderer(&dxgi).map_err(at("PDF renderer"))?;
+            Ok(Self { device, d3d, context, renderer })
+        }
+    }
+
+    /// The Direct3D device, for the preview's surfaces.
+    pub(super) fn d3d(&self) -> &ID3D11Device {
+        &self.d3d
+    }
+
+    /// A Direct2D print control sending its pages to `target`.
+    pub(super) unsafe fn print_control(&self, target: &IPrintDocumentPackageTarget) -> Result<ID2D1PrintControl, String> {
+        unsafe {
+            let wic: IWICImagingFactory =
+                CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER).map_err(at("WIC factory"))?;
+            // What cannot stay vector (none of what Skraft draws, but a drawing's pictures) is
+            // rasterised at 300 dpi.
+            let properties = D2D1_PRINT_CONTROL_PROPERTIES {
+                fontSubset: D2D1_PRINT_FONT_SUBSET_MODE_DEFAULT,
+                rasterDPI: 300.0,
+                colorSpace: D2D1_COLOR_SPACE_SRGB,
+            };
+            self.device.CreatePrintControl(&wic, target, Some(&properties)).map_err(at("print control"))
+        }
+    }
+
+    /// `page` as the renderer draws it, at its own size (DIPs), in a command list.
+    pub(super) unsafe fn drawn(&self, page: &PdfPage) -> Result<ID2D1CommandList, String> {
+        unsafe {
+            let context = &self.context;
             let drawn = context.CreateCommandList().map_err(at("command list"))?;
             context.SetTarget(&drawn);
             context.BeginDraw();
-            let rendered = page.cast::<IUnknown>().and_then(|page| renderer.RenderPageToDeviceContext(&page, &context, None));
+            let rendered = page.cast::<IUnknown>().and_then(|page| self.renderer.RenderPageToDeviceContext(&page, context, None));
             let ended = context.EndDraw(None, None);
+            context.SetTarget(None::<&ID2D1Image>);
             rendered.map_err(at("drawing a page"))?;
             ended.and_then(|()| drawn.Close()).map_err(at("drawing a page"))?;
-            // …then turned, shrunk to fit and centred on the paper. A command list drawn into
-            // another is played back: its content stays vector in the print.
-            let page_size = [size.Width, size.Height];
-            let paper = choice.paper.unwrap_or(page_size);
-            let [m11, m12, m21, m22, m31, m32] = super::placement(page_size, paper);
-            let sheet = context.CreateCommandList().map_err(at("command list"))?;
-            context.SetTarget(&sheet);
-            context.BeginDraw();
-            context.SetTransform(&windows_numerics::Matrix3x2 { M11: m11, M12: m12, M21: m21, M22: m22, M31: m31, M32: m32 });
-            context.DrawImage(&drawn, None, None, D2D1_INTERPOLATION_MODE_LINEAR, D2D1_COMPOSITE_MODE_SOURCE_OVER);
-            context.SetTransform(&windows_numerics::Matrix3x2::identity());
-            context.EndDraw(None, None).and_then(|()| sheet.Close()).map_err(at("placing a page"))?;
-            context.SetTarget(None::<&ID2D1Image>);
-            let paper = D2D_SIZE_F { width: paper[0], height: paper[1] };
-            control.AddPage(&sheet, paper, None::<&IStream>, None, None).map_err(at("sending a page"))?;
+            Ok(drawn)
         }
-        control.Close().map_err(at("closing the print job"))
+    }
+
+    /// `drawn`, a page of size `page` (DIPs), placed on `paper` (`super::placement`: turned,
+    /// shrunk to fit, centred) into the context's target, between its `BeginDraw` and
+    /// `EndDraw`. A command list drawn into another is played back: it stays vector.
+    pub(super) unsafe fn place(&self, drawn: &ID2D1CommandList, page: [f32; 2], paper: [f32; 2]) {
+        let [m11, m12, m21, m22, m31, m32] = super::placement(page, paper);
+        unsafe {
+            self.context.SetTransform(&windows_numerics::Matrix3x2 { M11: m11, M12: m12, M21: m21, M22: m22, M31: m31, M32: m32 });
+            self.context.DrawImage(drawn, None, None, D2D1_INTERPOLATION_MODE_LINEAR, D2D1_COMPOSITE_MODE_SOURCE_OVER);
+            self.context.SetTransform(&windows_numerics::Matrix3x2::identity());
+        }
+    }
+
+    /// `page` sent to `control` on a sheet of `paper` (DIPs).
+    pub(super) unsafe fn send(&self, control: &ID2D1PrintControl, page: &PdfPage, paper: [f32; 2]) -> Result<(), String> {
+        unsafe {
+            let size = page.Size().map_err(at("page size"))?;
+            let drawn = self.drawn(page)?;
+            let sheet = self.context.CreateCommandList().map_err(at("command list"))?;
+            self.context.SetTarget(&sheet);
+            self.context.BeginDraw();
+            self.place(&drawn, [size.Width, size.Height], paper);
+            let ended = self.context.EndDraw(None, None).and_then(|()| sheet.Close());
+            self.context.SetTarget(None::<&ID2D1Image>);
+            ended.map_err(at("placing a page"))?;
+            let paper = D2D_SIZE_F { width: paper[0], height: paper[1] };
+            control.AddPage(&sheet, paper, None::<&IStream>, None, None).map_err(at("sending a page"))
+        }
     }
 }
