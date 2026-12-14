@@ -322,8 +322,12 @@ pub fn pdf(
     let bins = bins_of(&solved).map_err(|e| t!("parts_list.diagram.failed", error = e))?;
     let currency = doc.settings().currency.symbol().to_owned();
     let ctx = Ctx { group: &ordered, units, settings: &settings, currency: &currency, lit: None };
-    let heading =
-        print::Heading { title: title(group, units, checked), document: document.to_owned(), date: crate::system::dates::today() };
+    let heading = print::Heading {
+        title: title(group, units, checked),
+        document: document.to_owned(),
+        date: crate::system::dates::today(),
+        unit: units.length.name(),
+    };
     print::pdf(egui_ctx, bins.as_ref(), &ctx, &heading, page, colours)
 }
 
@@ -1134,7 +1138,7 @@ impl Bins for Sheets<'_> {
         // The kept offcuts, hatched, their sizes.
         for o in self.kept.iter().flatten().filter(|o| o.sheet == k) {
             let r = frame.rect(o.x, o.y, o.length, o.width);
-            draw::hatch(c, r, look.weak);
+            draw::hatch(c, r, look.weak, look.line);
             let (l, w) = (dim(units, o.length), dim(units, o.width));
             draw::dimensions(c, look, r, [(&l, false), (&w, false)], None, look.weak, origin);
         }
@@ -1145,7 +1149,7 @@ impl Bins for Sheets<'_> {
             let row = &ctx.group.rows[self.rows[p.item]];
             let (fill, outline) = look.part(row.number);
             let fill = if lit.piece == Some(j) || ctx.lit == Some(row.key()) { look.hover } else { fill };
-            c.rect(r.shrink(0.5), fill, egui::Stroke::new(1.0, outline));
+            c.rect(r.shrink(look.line / 2.0), fill, egui::Stroke::new(look.line, outline));
             let at = draw::label(c, look, r, &row.letter());
             // Along the screen's x, its length, or its width when turned.
             let (x_cut, y_cut) = if p.turned { (cut[1] != 0.0, cut[0] != 0.0) } else { (cut[0] != 0.0, cut[1] != 0.0) };
@@ -1280,14 +1284,14 @@ impl Bins for Bars<'_> {
         draw::trim_frame(c, look, frame, self.instance.margin);
         // A length under its rectangle, when it fits.
         let under = |c: &mut dyn Canvas, r: egui::Rect, text: String, color: egui::Color32| {
-            let galley = c.layout(text, egui::FontId::proportional(10.0), color);
+            let galley = c.layout(text, egui::FontId::proportional(10.0 * look.dims), color);
             if galley.size().x <= r.width() {
                 c.galley(egui::pos2(r.center().x - galley.size().x / 2.0, rect.bottom() + 2.0), galley, color, 0.0);
             }
         };
         for o in self.kept.iter().filter(|o| o.bar == k) {
             let r = frame.rect(o.offset, 0, o.length, 0);
-            draw::hatch(c, r, look.weak);
+            draw::hatch(c, r, look.weak, look.line);
             under(c, r, dim(units, o.length), look.weak);
         }
         for (j, p) in self.solution.bins[k].layout.iter().enumerate() {
@@ -1296,7 +1300,7 @@ impl Bins for Bars<'_> {
             let row = &ctx.group.rows[self.rows[p.item]];
             let (fill, outline) = look.part(row.number);
             let fill = if lit.piece == Some(j) || ctx.lit == Some(row.key()) { look.hover } else { fill };
-            c.rect(r.shrink(0.5), fill, egui::Stroke::new(1.0, outline));
+            c.rect(r.shrink(look.line / 2.0), fill, egui::Stroke::new(look.line, outline));
             draw::label(c, look, r, &row.letter());
             under(c, r, dim(units, length), if cut[0] != 0.0 { look.error } else { look.ink });
         }

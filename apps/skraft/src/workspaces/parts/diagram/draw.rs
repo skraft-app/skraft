@@ -66,6 +66,12 @@ pub(super) struct Look {
     pub ground: Color32,
     /// Printed in black and white: the parts not filled, outlined in the ink.
     pub mono: bool,
+    /// Its lines' width: the parts' outlines, the hatches, the origin's cross; a cut's, drawn
+    /// that thin on paper rather than at its kerf (`kerf`).
+    pub line: f32,
+    pub kerf: Option<f32>,
+    /// Its dimensions' size, as a share of the screen's.
+    pub dims: f32,
 }
 
 /// A trim cut hovered: grey (OpenCutList's).
@@ -87,6 +93,9 @@ impl Look {
             hover: v.selection.bg_fill,
             ground: v.faint_bg_color,
             mono: false,
+            line: 1.0,
+            kerf: None,
+            dims: 1.0,
         }
     }
 
@@ -104,6 +113,10 @@ impl Look {
             hover: Color32::TRANSPARENT,
             ground: Color32::WHITE,
             mono: !colours,
+            // Finer than the screen's pixels: a point is a third of a millimetre on paper.
+            line: 0.5,
+            kerf: Some(0.6),
+            dims: 0.8,
         }
     }
 
@@ -187,8 +200,8 @@ pub(super) fn dimensions(
     origin: Origin,
 ) {
     let [(x_text, x_cut), (y_text, y_cut)] = texts;
-    let x_font = FontId::proportional(fit(x_text, r.width() - 2.0 * PAD, r.height() - 2.0 * PAD, DIM_MAX, DIM_MIN));
-    let y_font = FontId::proportional(fit(y_text, r.height() - 2.0 * PAD, r.width() - 2.0 * PAD, DIM_MAX, DIM_MIN));
+    let x_font = FontId::proportional(fit(x_text, r.width() - 2.0 * PAD, r.height() - 2.0 * PAD, DIM_MAX * look.dims, DIM_MIN * look.dims));
+    let y_font = FontId::proportional(fit(y_text, r.height() - 2.0 * PAD, r.width() - 2.0 * PAD, DIM_MAX * look.dims, DIM_MIN * look.dims));
     let x_color = if x_cut { look.error } else { ink };
     let y_color = if y_cut { look.error } else { ink };
     let gx = c.layout(x_text.to_owned(), x_font, x_color);
@@ -241,7 +254,7 @@ pub(super) fn trim_frame(c: &mut dyn Canvas, look: &Look, frame: &Frame, margin:
     if margin <= 0 {
         return;
     }
-    let stroke = Stroke::new(1.0, look.weak.gamma_multiply(0.7));
+    let stroke = Stroke::new(look.line, look.weak.gamma_multiply(0.7));
     let mut dashed = |points: &[Pos2]| c.dashed(points, stroke, 4.0, 4.0);
     match frame.width {
         Some(width) => {
@@ -266,7 +279,7 @@ const STOCK_FONT: f32 = 11.0;
 /// edge down it.
 pub(super) fn stock_size(c: &mut dyn Canvas, look: &Look, frame: &Frame, length: &str, width: Option<&str>) {
     let r = frame.rect;
-    let font = FontId::proportional(STOCK_FONT);
+    let font = FontId::proportional(STOCK_FONT * look.dims);
     let gl = c.layout(length.to_owned(), font.clone(), look.ink);
     let il = ink_of(&gl);
     // A bar's length over it: its pieces' are under it.
@@ -288,7 +301,7 @@ pub(super) fn stock_size(c: &mut dyn Canvas, look: &Look, frame: &Frame, length:
 pub(super) fn origin_mark(c: &mut dyn Canvas, look: &Look, frame: &Frame) {
     let o = frame.corner();
     let half = 5.0;
-    let stroke = Stroke::new(1.0, look.strong);
+    let stroke = Stroke::new(look.line, look.strong);
     c.line(&[o - vec2(half, 0.0), o + vec2(half, 0.0)], stroke);
     c.line(&[o - vec2(0.0, half), o + vec2(0.0, half)], stroke);
 }
@@ -357,10 +370,15 @@ pub(super) fn bar_kerfs(pieces: &[(i64, i64)], length: i64, margin: i64, spacing
 /// A cut at rest (in the ink) or lit (in `lit`, with its halo): drawn at its kerf, one point
 /// at least.
 pub(super) fn kerf(c: &mut dyn Canvas, look: &Look, r: Rect, lit: Option<Color32>) {
-    let r = at_least(r, 1.0);
+    let r = match look.kerf {
+        // On paper, as thin across as `width`, about its middle.
+        Some(width) if r.width() < r.height() => Rect::from_center_size(r.center(), vec2(width, r.height())),
+        Some(width) => Rect::from_center_size(r.center(), vec2(r.width(), width)),
+        None => at_least(r, 1.0),
+    };
     match lit {
         Some(color) => {
-            c.rect(r.expand(2.0), color.gamma_multiply(0.5), Stroke::NONE);
+            c.rect(r.expand(2.0 * look.line), color.gamma_multiply(0.5), Stroke::NONE);
             c.rect(r, color, Stroke::NONE);
         }
         None => c.rect(r, look.ink, Stroke::NONE),
@@ -385,9 +403,9 @@ pub(super) fn at_least(r: Rect, side: f32) -> Rect {
 }
 
 /// A kept offcut: hatched within `r`, its hatches cut at its sides.
-pub(super) fn hatch(c: &mut dyn Canvas, r: Rect, ink: Color32) {
+pub(super) fn hatch(c: &mut dyn Canvas, r: Rect, ink: Color32, line: f32) {
     // Light, for its sizes to be read over it.
-    let stroke = Stroke::new(1.0, ink.gamma_multiply(0.25));
+    let stroke = Stroke::new(line, ink.gamma_multiply(0.25));
     let step = 7.0;
     let h = r.height();
     let mut x = r.left() - h;
@@ -399,7 +417,7 @@ pub(super) fn hatch(c: &mut dyn Canvas, r: Rect, ink: Color32) {
         }
         x += step;
     }
-    c.rect(r.shrink(0.5), Color32::TRANSPARENT, Stroke::new(1.0, ink));
+    c.rect(r.shrink(line / 2.0), Color32::TRANSPARENT, Stroke::new(line, ink));
 }
 
 #[cfg(test)]
