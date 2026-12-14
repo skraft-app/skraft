@@ -225,7 +225,8 @@ impl Document {
         let source = Arc::new(self.own_source(content, id));
         *self.part_mut(part)? = piece;
         let outputs = vec![GeneratorOutput { key, part, def, placement: DAffine3::IDENTITY }];
-        self.generators.push(Generator { id, name: consumed.name.clone(), named: consumed.named, source, kind: kind.clone(), outputs });
+        let (name, named) = (consumed.name.clone(), consumed.named);
+        self.generators.push(Generator { id, name, named, source, kind: kind.clone(), outputs, in_place: true });
         Ok(())
     }
 
@@ -255,7 +256,7 @@ impl Document {
         }
         let source = Arc::new(self.own_source(content, id));
         let name = (consumed.name.clone(), consumed.named);
-        self.generators.push(Generator { id, name: name.0, named: name.1, source, kind: kind.clone(), outputs });
+        self.generators.push(Generator { id, name: name.0, named: name.1, source, kind: kind.clone(), outputs, in_place: false });
         Ok(self.insert_component(&kind.module_name(), false, ComponentKind::Module(Module::new(occurrences))))
     }
 

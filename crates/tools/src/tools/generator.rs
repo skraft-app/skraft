@@ -39,7 +39,7 @@ fn show_generator_source(cx: &Cx<'_>, e: &GeneratorEdit, p: &mut Preview) {
     p.shows = vec![e.source.clone()];
     let Ok(m) = cx.doc.context_of(&e.source.occurrences).and_then(|c| cx.doc.module(c)) else { return };
     for o in m.occurrences() {
-        if !cx.doc.standing_for(o.component).is_some_and(|(g, _)| g.id == e.generator) {
+        if cx.doc.source_for(o, e.generator).is_none() {
             continue;
         }
         let path = EntityPath::new(e.source.occurrences.clone(), o.id);

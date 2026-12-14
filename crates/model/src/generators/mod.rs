@@ -41,6 +41,10 @@ pub struct Generator {
     pub kind: GeneratorKind,
     /// The parts made, each by its key.
     pub outputs: Vec<GeneratorOutput>,
+    /// Made in the part it consumed (one part made, no module: `generate_in_place`): its parts
+    /// lie where that part was, in their own axes — no module stands for it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub in_place: bool,
 }
 
 /// Its source the same one, or equal (read back from a file): a source is compared by address
@@ -52,6 +56,7 @@ impl PartialEq for Generator {
             && self.named == o.named
             && self.kind == o.kind
             && self.outputs == o.outputs
+            && self.in_place == o.in_place
             && (Arc::ptr_eq(&self.source, &o.source) || self.source == o.source)
     }
 }
@@ -318,10 +323,30 @@ impl Document {
     /// made in its source's axes (a slab), a panel's own otherwise
     /// (docs/decisions/0078-generators-parts-made-from-a-source.md).
     pub fn source_in_part(&self, occurrence: &Occurrence) -> DAffine3 {
-        let Some((g, first)) = self.standing_for(occurrence.component) else { return DAffine3::IDENTITY };
+        let Some((g, _)) = self.standing_for(occurrence.component) else { return DAffine3::IDENTITY };
+        self.source_for(occurrence, g.id).unwrap_or(DAffine3::IDENTITY)
+    }
+
+    /// Where the source of the generator `generator` lies in the axes of the part made (or the
+    /// module) `occurrence` places, when it stands for one of its keys: directly
+    /// ([`Document::standing_for`]), or through the generators made in place since on what it
+    /// made — a panel panelled again on one face, its part the same, the first generator's
+    /// generated body in the next one's source —, each placement undone in turn. Through a
+    /// generator whose parts a module holds too: that module stands for the earlier generator's
+    /// key, and is where to open it (docs/model/generators.md#in-the-editor).
+    pub fn source_for(&self, occurrence: &Occurrence, generator: Id) -> Option<DAffine3> {
+        let (g, first) = self.standing_for(occurrence.component)?;
         let key = occurrence.key.as_ref().unwrap_or(&first.key);
         let placement = g.outputs.iter().find(|o| o.part == first.part && o.key == *key).map_or(first.placement, |o| o.placement);
-        placement.inverse()
+        let mut at = placement.inverse();
+        let mut g = g.id;
+        while g != generator {
+            // Its part made consumed by `g`: its generated body in `g`'s source.
+            let (earlier, made) = self.generator_of(g)?;
+            at *= made.placement.inverse();
+            g = earlier.id;
+        }
+        Some(at)
     }
 
     /// The generator whose key the component `component` stands for, and its first output it

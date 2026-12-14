@@ -10,7 +10,7 @@ pub(crate) type Step = fn(&mut Value);
 
 /// The steps, in order: `STEPS[n]` brings revision `n` to `n + 1`. A step is added, never
 /// changed nor removed, each with a file of its revision in the tests.
-const STEPS: &[Step] = &[typed_catalog, spacing_and_margin, compositions, modules, tapers, generated_names];
+const STEPS: &[Step] = &[typed_catalog, spacing_and_margin, compositions, modules, tapers, generated_names, generators_in_place];
 
 /// 0 → 1 (2026-11-30): the catalog's items typed by family then by type
 /// (docs/decisions/0064-material-standards-and-parts-list-groups.md). An item's `kind` becomes
@@ -137,6 +137,63 @@ fn generated_names(document: &mut Value) {
     }
 }
 
+/// 6 → 7 (2026-12-14): a generator made in the part it consumed says so (`in_place`,
+/// docs/model/generators.md#making-and-changing-them), told from the document as it is: one
+/// whose parts no module holds alone but the model's root — a module holding only parts it made,
+/// or, a part made consumed by another generator since, modules standing for it in turn, is the
+/// one its gesture made. A part made in place grouped alone since reads as made in a module.
+fn generators_in_place(document: &mut Value) {
+    let root = document.get("root").and_then(Value::as_u64);
+    let modules: Vec<(u64, Vec<u64>)> = document
+        .get("components")
+        .and_then(Value::as_object)
+        .map(|components| {
+            components
+                .values()
+                .filter_map(|c| {
+                    let id = c.get("id")?.as_u64()?;
+                    let occurrences = c.get("kind")?.get("module")?.get("occurrences")?.as_array()?;
+                    Some((id, occurrences.iter().filter_map(|o| o.get("component")?.as_u64()).collect::<Vec<u64>>()))
+                })
+                .filter(|(id, held)| Some(*id) != root && !held.is_empty())
+                .collect()
+        })
+        .unwrap_or_default();
+    let Some(generators) = document.get_mut("generators").and_then(Value::as_array_mut) else { return };
+    let parts: Vec<(u64, Vec<u64>)> = generators
+        .iter()
+        .filter_map(|g| {
+            let outputs = g.get("outputs")?.as_array()?;
+            Some((g.get("id")?.as_u64()?, outputs.iter().filter_map(|o| o.get("part")?.as_u64()).collect()))
+        })
+        .collect();
+    // What stands for the parts the generator `g` made: those parts, and the modules holding
+    // only what stands for the parts of a generator chained to it.
+    fn standing(g: u64, parts: &[(u64, Vec<u64>)], modules: &[(u64, Vec<u64>)], depth: usize) -> Vec<u64> {
+        let Some((_, made)) = parts.iter().find(|(id, _)| *id == g) else { return Vec::new() };
+        let mut out = Vec::new();
+        for &p in made {
+            match parts.iter().any(|(id, _)| *id == p) {
+                false => out.push(p),
+                true if depth < 16 => {
+                    let inner = standing(p, parts, modules, depth + 1);
+                    out.extend(modules.iter().filter(|(_, held)| held.iter().all(|c| inner.contains(c))).map(|(id, _)| *id));
+                }
+                true => {}
+            }
+        }
+        out
+    }
+    for g in generators.iter_mut() {
+        let Some(id) = g.get("id").and_then(Value::as_u64) else { continue };
+        let made = standing(id, &parts, &modules, 0);
+        let in_module = modules.iter().any(|(_, held)| held.iter().all(|c| made.contains(c)));
+        if !in_module && let Some(map) = g.as_object_mut() {
+            map.insert("in_place".to_owned(), Value::Bool(true));
+        }
+    }
+}
+
 /// The revision this build writes, and the newest it reads.
 pub const REVISION: u32 = STEPS.len() as u32;
 
@@ -255,6 +312,34 @@ mod tests {
         assert_eq!(defs[0], json!({ "id": 3, "name": "Plateau", "source": "generated" }));
         assert_eq!(defs[1]["named"], true);
         assert_eq!(defs[2]["named"], true);
+    }
+
+    /// Two panelings made in place, the second on the first's panel (parts 4 at the root); a
+    /// slicing whose module 20 holds its slabs 21 and 22; a paneling whose panels were all
+    /// panelled again, its module 30 holding the modules 31 and 32 standing for them.
+    #[test]
+    fn generators_in_place_told() {
+        let module = |id: u64, held: &[u64]| json!({ "id": id, "kind": { "module": { "occurrences": held.iter().map(|c| json!({ "component": c })).collect::<Vec<_>>() } } });
+        let part = |id: u64| json!({ "id": id, "kind": { "part": {} } });
+        let generator =
+            |id: u64, parts: &[u64]| json!({ "id": id, "outputs": parts.iter().map(|p| json!({ "part": p })).collect::<Vec<_>>() });
+        let mut document = json!({
+            "root": 1,
+            "components": {
+                "1": module(1, &[4, 20, 30]), "4": part(4),
+                "20": module(20, &[21, 22]), "21": part(21), "22": part(22),
+                "30": module(30, &[31, 32]), "31": module(31, &[41, 42]), "32": module(32, &[43, 44]),
+                "41": part(41), "42": part(42), "43": part(43), "44": part(44),
+            },
+            "generators": [
+                generator(6, &[9]), generator(9, &[4]),
+                generator(10, &[21, 22]),
+                generator(11, &[12, 13]), generator(12, &[41, 42]), generator(13, &[43, 44]),
+            ],
+        });
+        generators_in_place(&mut document);
+        let told: Vec<bool> = document["generators"].as_array().unwrap().iter().map(|g| g["in_place"] == true).collect();
+        assert_eq!(told, [true, true, false, false, false, false]);
     }
 
     #[test]

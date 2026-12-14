@@ -398,11 +398,38 @@ impl Document {
         }
         self.set_output(&GeneratorOutput { part, ..o.clone() }, (made.solid, made.faces), solver)?;
         let first = (0..k).all(|i| outputs[i].part != part);
-        for module in self.modules_of_generator(part) {
-            self.move_made(module, &o.key, first, &o.placement, &placement);
+        if self.generator(part).is_some_and(|g| g.in_place) {
+            self.move_in_place(part, &(o.placement.inverse() * placement));
+        } else {
+            for module in self.modules_of_generator(part) {
+                self.move_made(module, &o.key, first, &o.placement, &placement);
+            }
         }
         (outputs[k].part, outputs[k].placement) = (part, placement);
         Ok(())
+    }
+
+    /// The generator `generator`, made in place (its parts where the part it consumed was, in
+    /// their own axes), its source's axes moved by `change` (in them): each part it made moved
+    /// alike, its occurrences standing for that key by the change brought into its axes — its
+    /// placement undone, then done again —, so that its source stays where it is; a part
+    /// consumed again, the generator it is in turn (made in place, likewise; else the modules
+    /// standing for it, as [`Document::make_chained`] moves them).
+    fn move_in_place(&mut self, generator: Id, change: &DAffine3) {
+        let Some(g) = self.generator(generator).cloned() else { return };
+        for (i, out) in g.outputs.iter().enumerate() {
+            let first = (0..i).all(|j| g.outputs[j].part != out.part);
+            let inner = out.placement.inverse() * *change * out.placement;
+            if self.part(out.part).is_ok() {
+                self.change_occurrences(|o| o.component == out.part && stands_for(o, &out.key, first), |o| o.transform *= inner);
+            } else if self.generator(out.part).is_some_and(|h| h.in_place) {
+                self.move_in_place(out.part, &inner);
+            } else {
+                for module in self.modules_of_generator(out.part) {
+                    self.move_made(module, &out.key, first, &DAffine3::IDENTITY, &inner);
+                }
+            }
+        }
     }
 
     /// The generator `generator`, whose source is a part made shared by several keys of another

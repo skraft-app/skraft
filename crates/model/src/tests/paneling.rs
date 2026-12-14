@@ -924,3 +924,85 @@ fn a_panel_gone_empty_keeps_its_axes() {
         assert!(a.abs_diff_eq(*b, 1e-9));
     }
 }
+
+/// A carcass's right side lined in place, its panel lined in place again on its top (one part
+/// standing for both), then the carcass made 100 higher at its right through them: its source
+/// stays where it is — and the part with it, alone, as drawn at the model's root or grouped
+/// with another part (reported 2026-12-14: the source opened jumped; grouped, the whole module
+/// moved).
+#[test]
+fn a_source_changed_through_panelings_made_in_place_stays_where_it_is() {
+    for grouped in [false, true] {
+        let mut h = History::new(Document::new());
+        let o = carcass(&mut h);
+        let root = h.document().root();
+        let mut path = EntityPath::root(o);
+        if grouped {
+            let primitive = Primitive::Box { origin: DVec3::new(1000.0, 0.0, 0.0), size: DVec3::splat(100.0) };
+            let other = h
+                .apply(Operation::AddPrimitive { context: root, primitive, placement: DAffine3::IDENTITY, material: None })
+                .unwrap()
+                .created[0];
+            let m = h.apply(Operation::Group { context: root, entities: vec![o, other], name: None }).unwrap().created[0];
+            let d = h.document();
+            let module = d.resolve(&EntityPath::root(m)).unwrap().component;
+            let inner = d
+                .module(module)
+                .unwrap()
+                .occurrences()
+                .iter()
+                .find(|x| d.part(x.component).unwrap().shape().volume().unwrap() > 1e6)
+                .unwrap()
+                .id;
+            path = EntityPath::new(vec![m], inner);
+        }
+        let line = |h: &mut History, n: DVec3| {
+            let part = h.document().resolve(&path).unwrap().component;
+            let all = faces(h, part);
+            let p = Paneling {
+                faces: vec![face(&all, n)],
+                thickness: THICKNESS,
+                outward: false,
+                joint: Joint::Flat,
+                joints: Vec::new(),
+                reuse: true,
+                mirrored: true,
+            };
+            let targets = vec![(path.clone(), GeneratorKind::Paneling(p))];
+            h.apply(Operation::Generate { kept: Vec::new(), removed: Vec::new(), targets, scope: Scope::This }).unwrap();
+        };
+        line(&mut h, DVec3::X);
+        line(&mut h, DVec3::Z);
+        assert!(h.document().generators().iter().all(|g| g.in_place));
+        // Where the first paneling's source lies in the world, through both; every occurrence.
+        let source = |h: &History| {
+            let d = h.document();
+            let x = d.resolve(&path).unwrap();
+            let t = d.transform_of(&path.occurrences).unwrap() * x.transform;
+            let (second, out) = d.generator_of(x.component).unwrap();
+            let first = d.generators().iter().find(|g| g.outputs[0].part == second.id).unwrap();
+            placed_box(first.source.shape(), &(t * out.placement.inverse() * first.outputs[0].placement.inverse()))
+        };
+        let others = |h: &History| -> Vec<DAffine3> {
+            let d = h.document();
+            let part = d.resolve(&path).unwrap().component;
+            d.components
+                .values()
+                .filter_map(|c| c.as_module())
+                .flat_map(|m| m.occurrences().iter().filter(|o| o.component != part).map(|o| o.transform).collect::<Vec<_>>())
+                .collect()
+        };
+        assert!(near(source(&h), [0.0, 0.0, 0.0], [600.0, 400.0, 300.0]), "{:?}", source(&h));
+        let kept = others(&h);
+        // A block on the source's top at its right: the right face 400 high, its middle 50 up.
+        let d = h.document();
+        let x = d.resolve(&path).unwrap();
+        let (second, out) = d.generator_of(x.component).unwrap();
+        let made = d.part(x.component).unwrap().bodies.iter().find(|b| b.def == out.def).unwrap().id;
+        let target = path.clone().in_composition(vec![made, second.source.bodies[0].id]);
+        let primitive = Primitive::Box { origin: DVec3::new(500.0, 0.0, 300.0), size: DVec3::new(100.0, 400.0, 100.0) };
+        h.apply(Operation::AddBody { target, primitive, placement: DAffine3::IDENTITY, sign: Sign::Positive, scope: Scope::All }).unwrap();
+        assert!(near(source(&h), [0.0, 0.0, 0.0], [600.0, 400.0, 400.0]), "grouped {grouped}: {:?}", source(&h));
+        assert!(others(&h).iter().zip(&kept).all(|(a, b)| a.abs_diff_eq(*b, 1e-9)), "grouped {grouped}: the rest moved");
+    }
+}
