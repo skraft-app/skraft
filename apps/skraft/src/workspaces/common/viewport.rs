@@ -438,7 +438,7 @@ impl Viewport {
         let mut shown = None;
         if response.hovered() {
             let navigating = match self.gesture.as_ref().map(|g| g.action) {
-                Some(Some(NavAction::Orbit | NavAction::Pan)) => Some(egui::CursorIcon::Grabbing),
+                Some(Some(NavAction::Orbit | NavAction::FreeOrbit | NavAction::Pan)) => Some(egui::CursorIcon::Grabbing),
                 Some(Some(NavAction::ZoomDrag | NavAction::ZoomWindow)) => Some(egui::CursorIcon::ZoomIn),
                 _ => None,
             };
@@ -663,6 +663,7 @@ impl Viewport {
                 let d = DVec2::new(d.x as f64, d.y as f64);
                 match action {
                     Some(NavAction::Orbit) => editor.orbit(d * mouse_orbit),
+                    Some(NavAction::FreeOrbit) => editor.free_orbit(d * mouse_orbit),
                     Some(NavAction::Pan) => editor.pan(d),
                     Some(NavAction::ZoomDrag) => editor.zoom(zoom_at(g.from), -d.y / ZOOM_DRAG_PX * zoom_steps),
                     _ => {}
@@ -795,9 +796,9 @@ impl Viewport {
                     }
                     self.last_trackpad = time;
                     let d = DVec2::new(-delta.x as f64, -delta.y as f64);
-                    let action = if modifiers.shift { style.trackpad.shift_scroll } else { style.trackpad.scroll };
-                    match action {
+                    match style.trackpad.resolve(modifiers.shift, modifiers.alt) {
                         NavAction::Pan => editor.pan(-d),
+                        NavAction::FreeOrbit => editor.free_orbit(d * trackpad_orbit),
                         _ => editor.orbit(d * trackpad_orbit),
                     }
                 }

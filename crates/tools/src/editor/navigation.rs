@@ -22,8 +22,12 @@ impl Editor {
 
     /// Starts an orbit or a pan at `px`, about `pivot` as the style has it: the camera's view
     /// so far is kept for « previous view ».
+    /// The tree drop-up closes: the key that opened it (the copy modifier) is also the free
+    /// orbit's, held before the button (docs/tools/selection.md#the-tree-drop-up).
     pub fn nav_begin_about(&mut self, px: DVec2, pivot: Pivot) {
+        self.close_tree();
         self.view_changing();
+        self.upside_down = self.camera.upside_down();
         let target = self.camera.eye + self.camera.forward() * self.camera.focus;
         let aimed = || {
             let ray = self.camera.ray(px, self.size);
@@ -73,9 +77,17 @@ impl Editor {
         self.pivot.unwrap_or_else(|| self.camera.eye + self.camera.forward() * self.camera.focus)
     }
 
+    /// Orbits about the frame's Z, the view levelled as it turns (SketchUp's gravity).
     pub fn orbit(&mut self, delta: DVec2) {
         let p = self.pivot();
-        self.camera.orbit(delta, p);
+        self.camera.orbit(delta, p, self.upside_down);
+    }
+
+    /// Orbits freely, about the camera's own axes: the view rolls (SketchUp's orbit with Ctrl,
+    /// ⌥ on macOS).
+    pub fn free_orbit(&mut self, delta: DVec2) {
+        let p = self.pivot();
+        self.camera.free_orbit(delta, p);
     }
 
     pub fn pan(&mut self, delta: DVec2) {

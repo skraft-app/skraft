@@ -33,6 +33,11 @@
     { "shot": "view-07-menu", "around": ["view:menu:show", "view:menu:delete"], "mark": ["view:menu:show"] },
     { "call": "ui.click", "params": { "where": { "handle": "view:menu:show" } }, "window": true },
     { "call": "model.geometry", "params": { "volume": false }, "expect": { "/parts/1/hidden": false }, "window": true },
-    { "call": "app.run", "params": { "id": "view.show_hidden" }, "window": true }
+    { "call": "app.run", "params": { "id": "view.show_hidden" }, "window": true },
+    { "note": "The free orbit: the middle button dragged with ⌥ (the guide's images are made on macOS; Ctrl elsewhere) rolls the view.",
+      "call": "view.camera", "params": { "view": "iso", "fit": true } },
+    { "call": "ui.drag", "params": { "from": { "at": [150, 100, 160] }, "to": { "at": [300, 100, 160] }, "steps": 12, "button": "middle", "mods": { "alt": true } }, "window": true },
+    { "call": "view.camera", "params": { "fit": true }, "window": true },
+    { "shot": "view-08-free-orbit" }
   ]
 }

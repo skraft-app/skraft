@@ -38,7 +38,8 @@ model.skraft
   model.skraft document.json`.
 - **`view.json`** (`FileView`): how the file was last seen, not part of the document — the
   workspace it was shown in ([Workspaces](../ui/workspaces.md#the-documents-workspace)), the 3D
-  camera, the drawing's active sheet and board camera ([Drawing](../ui/drawing.md)), and the
+  camera (its `roll` only when a free orbit left one, [Interaction](../tools/interaction.md#navigation);
+  without it, none), the drawing's active sheet and board camera ([Drawing](../ui/drawing.md)), and the
   parts list's sort strategy ([Parts list](../ui/parts-list.md#sorting)). Written
   at each save, beside the document, never in its history: changing it neither modifies the
   document nor is undone, so a view changed and closed without saving is not kept. Absent when

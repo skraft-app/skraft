@@ -688,7 +688,7 @@ fn bench_render_step() {
     let mut times = Vec::with_capacity(frames);
     let mut stats = None;
     for k in 0..frames + 3 {
-        e.camera.orbit(DVec2::new(6.0, 0.0), pivot);
+        e.camera.orbit(DVec2::new(6.0, 0.0), pivot, false);
         let aspect = size[0] as f64 / size[1] as f64;
         let frame = skraft_render::Frame {
             view: e.camera.view(),

@@ -107,9 +107,16 @@ pub struct SeenCamera {
     pub eye: DVec3,
     pub yaw: f64,
     pub pitch: f64,
+    /// Left by a free orbit; absent: none (a file of a version without it).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub roll: f64,
     pub projection: SeenProjection,
     pub focus: f64,
     pub frame: DMat3,
+}
+
+fn is_zero(v: &f64) -> bool {
+    *v == 0.0
 }
 
 /// A [`SeenCamera`]'s projection.

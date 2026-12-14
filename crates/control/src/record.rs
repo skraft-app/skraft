@@ -84,12 +84,13 @@ fn camera_code(c: &Camera) -> String {
     };
     let m = c.frame.to_cols_array().map(f).join(", ");
     format!(
-        "Camera {{ eye: DVec3::new({}, {}, {}), yaw: {}, pitch: {}, projection: {p}, focus: {}, frame: DMat3::from_cols_array(&[{m}]) }}",
+        "Camera {{ eye: DVec3::new({}, {}, {}), yaw: {}, pitch: {}, roll: {}, projection: {p}, focus: {}, frame: DMat3::from_cols_array(&[{m}]) }}",
         f(c.eye.x),
         f(c.eye.y),
         f(c.eye.z),
         f(c.yaw),
         f(c.pitch),
+        f(c.roll),
         f(c.focus)
     )
 }

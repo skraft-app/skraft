@@ -39,11 +39,14 @@ impl Preset {
         let none = Mods::NONE;
         let shift = Mods { shift: true, ..Mods::NONE };
         let ctrl = Mods { ctrl: true, ..Mods::NONE };
+        let alt = Mods { alt: true, ..Mods::NONE };
+        // SketchUp's key for the free orbit: ⌥ on macOS, Ctrl elsewhere.
+        let sketchup_free = if skraft_i18n::mac() { alt } else { ctrl };
         let drag = |b, mods, action| Binding { trigger: Trigger::Drag(b), mods, action };
         let double = |b, action| Binding { trigger: Trigger::DoubleClick(b), mods: none, action };
         let (mut bindings, pivot, wheel_reversed, trackpad) = match self {
             Preset::SketchUp => (
-                vec![drag(Middle, none, Orbit), drag(Middle, shift, Pan), double(Middle, Recentre)],
+                vec![drag(Middle, none, Orbit), drag(Middle, shift, Pan), drag(Middle, sketchup_free, FreeOrbit), double(Middle, Recentre)],
                 Pivot::Aimed,
                 false,
                 TrackpadBindings::default(),
@@ -52,7 +55,7 @@ impl Preset {
                 vec![drag(Middle, shift, Orbit), drag(Middle, none, Pan), double(Middle, ZoomExtents)],
                 Pivot::Aimed,
                 true,
-                TrackpadBindings { scroll: Pan, shift_scroll: Orbit },
+                TrackpadBindings { scroll: Pan, shift_scroll: Orbit, alt_scroll: FreeOrbit },
             ),
             Preset::SolidWorks => (
                 vec![drag(Middle, none, Orbit), drag(Middle, ctrl, Pan), drag(Middle, shift, ZoomDrag), double(Middle, ZoomExtents)],
@@ -61,10 +64,17 @@ impl Preset {
                 TrackpadBindings::default(),
             ),
             Preset::Onshape => (
-                vec![drag(Right, none, Orbit), drag(Middle, none, Pan), drag(Right, ctrl, Pan), double(Middle, ZoomExtents)],
+                // Free by default, constrained with Alt (⌥).
+                vec![
+                    drag(Right, none, FreeOrbit),
+                    drag(Right, alt, Orbit),
+                    drag(Middle, none, Pan),
+                    drag(Right, ctrl, Pan),
+                    double(Middle, ZoomExtents),
+                ],
                 Pivot::Aimed,
                 false,
-                TrackpadBindings::default(),
+                TrackpadBindings { scroll: FreeOrbit, shift_scroll: Pan, alt_scroll: Orbit },
             ),
             Preset::Rhino => (
                 vec![drag(Right, none, Orbit), drag(Right, shift, Pan), drag(Right, ctrl, ZoomDrag)],
@@ -151,7 +161,10 @@ impl Mods {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum NavAction {
+    /// About the frame's Z, the view kept level (SketchUp's gravity).
     Orbit,
+    /// About the camera's own axes: the view rolls (SketchUp's orbit with Ctrl, ⌥ on macOS).
+    FreeOrbit,
     Pan,
     /// Vertical motion zooms (up: closer).
     ZoomDrag,
@@ -166,7 +179,9 @@ pub enum NavAction {
 
 impl NavAction {
     /// The actions a drag does.
-    pub const DRAG: [NavAction; 4] = [NavAction::Orbit, NavAction::Pan, NavAction::ZoomDrag, NavAction::ZoomWindow];
+    pub const DRAG: [NavAction; 5] = [NavAction::Orbit, NavAction::FreeOrbit, NavAction::Pan, NavAction::ZoomDrag, NavAction::ZoomWindow];
+    /// The actions a trackpad's scroll does.
+    pub const SCROLL: [NavAction; 3] = [NavAction::Orbit, NavAction::FreeOrbit, NavAction::Pan];
     /// The actions a click or a double-click does.
     pub const CLICK: [NavAction; 4] = [NavAction::Recentre, NavAction::ZoomExtents, NavAction::PreviousView, NavAction::NextView];
 
@@ -205,18 +220,34 @@ impl Pivot {
     pub const ALL: [Pivot; 4] = [Pivot::Aimed, Pivot::SelectionOrAimed, Pivot::SelectionOrModel, Pivot::ScreenCentre];
 }
 
-/// The trackpad's two-finger scroll, without and with Shift: an orbit or a pan. The pinch
-/// always zooms.
+/// The trackpad's two-finger scroll, alone, with Shift and with Alt (⌥): an orbit, a free one
+/// or a pan ([`NavAction::SCROLL`]). The pinch always zooms.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(default)]
 pub struct TrackpadBindings {
     pub scroll: NavAction,
     pub shift_scroll: NavAction,
+    pub alt_scroll: NavAction,
 }
 
 impl Default for TrackpadBindings {
     fn default() -> Self {
-        TrackpadBindings { scroll: NavAction::Orbit, shift_scroll: NavAction::Pan }
+        TrackpadBindings { scroll: NavAction::Orbit, shift_scroll: NavAction::Pan, alt_scroll: NavAction::FreeOrbit }
+    }
+}
+
+impl TrackpadBindings {
+    /// What a scroll does with these modifiers: Shift first, then Alt.
+    pub fn resolve(&self, shift: bool, alt: bool) -> NavAction {
+        let action = if shift {
+            self.shift_scroll
+        } else if alt {
+            self.alt_scroll
+        } else {
+            self.scroll
+        };
+        // A stored one a scroll cannot do (an edited file): the orbit.
+        if NavAction::SCROLL.contains(&action) { action } else { NavAction::Orbit }
     }
 }
 
@@ -349,6 +380,7 @@ mod tests {
 
     const SHIFT: Mods = Mods { shift: true, ctrl: false, alt: false, cmd: false };
     const CTRL: Mods = Mods { shift: false, ctrl: true, alt: false, cmd: false };
+    const ALT: Mods = Mods { shift: false, ctrl: false, alt: true, cmd: false };
 
     #[test]
     fn every_preset_is_valid_and_resolves_its_table() {
@@ -365,6 +397,11 @@ mod tests {
         let s = Preset::SketchUp.style();
         assert_eq!(s.resolve(Trigger::Drag(Middle), Mods::NONE), Some(Orbit));
         assert_eq!(s.resolve(Trigger::Drag(Middle), SHIFT), Some(Pan));
+        // SketchUp's free orbit: ⌥ on macOS, Ctrl elsewhere.
+        let (free, other) = if skraft_i18n::mac() { (ALT, CTRL) } else { (CTRL, ALT) };
+        assert_eq!(s.resolve(Trigger::Drag(Middle), free), Some(FreeOrbit));
+        assert_eq!(s.resolve(Trigger::Drag(Middle), other), None);
+        assert_eq!(s.trackpad.resolve(false, true), FreeOrbit);
         assert_eq!(s.resolve(Trigger::DoubleClick(Middle), Mods::NONE), Some(Recentre));
         assert_eq!(s.resolve(Trigger::Drag(Right), Mods::NONE), None);
         assert!(!s.drags_with(Right));
@@ -376,7 +413,9 @@ mod tests {
         assert_eq!(s.resolve(Trigger::Drag(Middle), CTRL), Some(Pan));
         assert_eq!(s.resolve(Trigger::Drag(Middle), SHIFT), Some(ZoomDrag));
         let s = Preset::Onshape.style();
-        assert_eq!(s.resolve(Trigger::Drag(Right), Mods::NONE), Some(Orbit));
+        assert_eq!(s.resolve(Trigger::Drag(Right), Mods::NONE), Some(FreeOrbit));
+        assert_eq!(s.resolve(Trigger::Drag(Right), ALT), Some(Orbit));
+        assert_eq!((s.trackpad.resolve(false, false), s.trackpad.resolve(false, true)), (FreeOrbit, Orbit));
         assert_eq!(s.resolve(Trigger::Drag(Middle), Mods::NONE), Some(Pan));
         assert!(s.drags_with(Right));
         let s = Preset::Rhino.style();

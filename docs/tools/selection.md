@@ -188,7 +188,9 @@ macOS) pressed over a part of a module lists its path — the list's bottom righ
 the cursor —, the model's level first, the levels above the active context disabled; a row
 hovered is drawn hovered in the view, a row clicked selected (`select_paths`: the part, or a
 module); the key released closes it, and the tap it makes is swallowed (no copy, no mirror
-toggled). Over a part of the active context itself, no list: the key keeps its meaning. Once
+toggled). A navigation gesture beginning closes it too (`Editor::nav_begin_about`): the copy
+modifier is also SketchUp's free orbit's key, held before the middle button
+([Navigation styles](../ui/navigation-styles.md#priority-to-the-button)). Over a part of the active context itself, no list: the key keeps its meaning. Once
 picking is over the key keeps its other meanings (copy in Move / Rotate, mirror in the copy
 tools), as in OCL where the state decides. The status says it (« Option maintenu : élément
 parent », « Choisir un élément dans la liste »). It is drawn by the kit's `drop_up`, its rows

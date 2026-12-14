@@ -11,7 +11,8 @@ FreeCAD's « navigation styles » do. You start from a preset and can change eac
 keyboard and the tools' modifiers stay Skraft's own. A part's box's view moves by them too
 ([A part's box](parts-list.md#a-parts-box)), its left button turning it.
 
-Decision record: [Navigation styles: presets of other programs, each gesture editable](../decisions/0026-navigation-styles-presets.md)
+Decision records: [Navigation styles: presets of other programs, each gesture editable](../decisions/0026-navigation-styles-presets.md),
+[The orbit has no bound at the poles; a free orbit rolls the view](../decisions/0086-free-orbit-and-gravity.md)
 
 ## What a style covers, what it does not
 
@@ -41,7 +42,7 @@ pub struct NavStyle {
     pub preset: Preset,            // the style it was taken from
     pub custom: bool,              // edited since: the full style is stored
     pub bindings: Vec<Binding>,    // the mouse's gestures
-    pub trackpad: TrackpadBindings,// two-finger scroll, Shift+scroll → Orbit | Pan; pinch = zoom
+    pub trackpad: TrackpadBindings,// two fingers, with Shift, with ⌥ (Alt) → Orbit | FreeOrbit | Pan; pinch = zoom
     pub pivot: Pivot,              // Aimed | SelectionOrAimed | SelectionOrModel | ScreenCentre
     pub wheel_reversed: bool,      // forward = zoom out (Fusion, SolidWorks)
 }
@@ -50,7 +51,7 @@ pub struct Binding { pub trigger: Trigger, pub mods: Mods, pub action: NavAction
 pub enum Trigger { Drag(Button), Click(Button), DoubleClick(Button) }
 pub enum Button { Middle, Right, Back, Forward }      // never Primary
 pub struct Mods { pub shift: bool, pub ctrl: bool, pub alt: bool, pub cmd: bool }
-pub enum NavAction { Orbit, Pan, ZoomDrag, ZoomWindow, Recentre, ZoomExtents, PreviousView, NextView }
+pub enum NavAction { Orbit, FreeOrbit, Pan, ZoomDrag, ZoomWindow, Recentre, ZoomExtents, PreviousView, NextView }
 ```
 
 - **Presets are functions** (`Preset::style()`), not data in the file. While a style has not
@@ -58,7 +59,10 @@ pub enum NavAction { Orbit, Pan, ZoomDrag, ZoomWindow, Recentre, ZoomExtents, Pr
   later version therefore reaches everyone who has not edited it. Once edited, the full style is
   stored with `custom: true` and the preset it came from (« Personnalisé (Fusion 360) »,
   « Rétablir Fusion 360 »).
-- **Mods are physical keys**: a preset's Ctrl is Ctrl on every OS. Cmd/Ctrl+scroll stays egui's
+- **Mods are physical keys**: a preset's Ctrl is Ctrl on every OS. One exception, SketchUp's
+  free orbit: ⌥ on macOS, Ctrl elsewhere, as SketchUp has it (`Preset::style` reads
+  `skraft_i18n::mac`, the platform of the window, the browser's on the web, set before the
+  preferences are read). Cmd/Ctrl+scroll stays egui's
   zoom (`zoom_delta`, [Interaction](../tools/interaction.md)), outside the bindings.
 - **Resolution** (`NavStyle::resolve(trigger, mods) -> Option<NavAction>`): the binding whose
   trigger and modifiers match exactly, else nothing. A style has at most one binding per
@@ -66,22 +70,27 @@ pub enum NavAction { Orbit, Pan, ZoomDrag, ZoomWindow, Recentre, ZoomExtents, Pr
 - **Restrictions on a binding** (`NavStyle::error`, a binding refused is not applied):
   `Click(Right)` (reserved for a context menu, see below); `Click` on a button that also has a
   `DoubleClick` with the same modifiers (the first click would fire before the double-click could
-  be told apart); a drag action (`Orbit`, `Pan`, `ZoomDrag`, `ZoomWindow`) on a click or a click
+  be told apart); a drag action (`Orbit`, `FreeOrbit`, `Pan`, `ZoomDrag`, `ZoomWindow`) on a click or a click
   action (`Recentre`, `ZoomExtents`, `PreviousView`, `NextView`) on a drag; a second binding
   with the same trigger and modifiers (the first one applies). Every other combination is
   allowed.
 
 ## The presets
 
-| Preset | Orbit | Pan | Zoom drag | Middle double-click | Wheel forward | Pivot | Trackpad scroll / Shift+scroll |
-|---|---|---|---|---|---|---|---|
-| SketchUp (default) | Middle | Shift+middle | — | Recentre | closer | Aimed | Orbit / Pan |
-| Fusion 360 | Shift+middle | Middle | — | Zoom extents | farther | Aimed | Pan / Orbit |
-| SolidWorks | Middle | Ctrl+middle | Shift+middle | Zoom extents | farther | Selection or model | Orbit / Pan |
-| Onshape | Right | Middle, Ctrl+right | — | Zoom extents | closer | Aimed | Orbit / Pan |
-| Rhino | Right | Shift+right | Ctrl+right | — | closer | Screen centre | Orbit / Pan |
-| Blender | Middle | Shift+middle | Ctrl+middle | — | closer | Screen centre | Orbit / Pan |
+| Preset | Orbit | Free orbit | Pan | Zoom drag | Middle double-click | Wheel forward | Pivot | Trackpad: two fingers / Shift / ⌥ |
+|---|---|---|---|---|---|---|---|---|
+| SketchUp (default) | Middle | ⌥+middle (macOS), Ctrl+middle | Shift+middle | — | Recentre | closer | Aimed | Orbit / Pan / Free |
+| Fusion 360 | Shift+middle | — | Middle | — | Zoom extents | farther | Aimed | Pan / Orbit / Free |
+| SolidWorks | Middle | — | Ctrl+middle | Shift+middle | Zoom extents | farther | Selection or model | Orbit / Pan / Free |
+| Onshape | Alt+right | Right | Middle, Ctrl+right | — | Zoom extents | closer | Aimed | Free / Pan / Orbit |
+| Rhino | Right | — | Shift+right | Ctrl+right | — | closer | Screen centre | Orbit / Pan / Free |
+| Blender | Middle | — | Shift+middle | Ctrl+middle | — | closer | Screen centre | Orbit / Pan / Free |
 
+- **Orbit and free orbit** ([Interaction](../tools/interaction.md#navigation)): the orbit turns
+  about the Z of the last standard view's frame, with no bound at the poles, and levels the
+  view as it turns; the free orbit turns about the camera's own axes, so the view rolls.
+  Onshape's is free by default, the constrained one with Alt (⌥), as Onshape has it. On the
+  trackpad, ⌥ (Alt) with two fingers: Ctrl + scroll is the zoom.
 - In every preset, button 4 (back) = `Click` → previous view and button 5 (forward) = `Click`
   → next view. The pinch zooms in every preset.
 - The wheel's directions, the pivots and the trackpads of the programs other than SketchUp come
@@ -144,7 +153,11 @@ pub enum NavAction { Orbit, Pan, ZoomDrag, ZoomWindow, Recentre, ZoomExtents, Pr
 - After the gesture, a modifier pressed during it stays hidden from the tool until it is
   released. A Shift held to pan therefore does not lock an inference when the button goes up.
 - **The copy modifier's short tap** (toggle, [Interaction](../tools/interaction.md)) does not count when the key was down during a
-  navigation gesture. SolidWorks' Ctrl+middle pan on Windows does not toggle the copy.
+  navigation gesture. SolidWorks' Ctrl+middle pan on Windows does not toggle the copy, nor
+  SketchUp's free orbit.
+- **A gesture beginning closes the tree drop-up** ([Selection](../tools/selection.md#the-tree-drop-up)):
+  the copy modifier held over a part of a module, before the button of SketchUp's free orbit,
+  has opened it.
 
 ## Interface
 
@@ -170,11 +183,12 @@ section, each section a semibold title and a thin line (`style::settings_section
   widening the columns). « Ajouter un geste » adds one on that button (a drag, a click for the
   side buttons) with the first modifiers it does not have yet, so it applies at once. The
   framed editor ends the section.
-- **Trackpad**: « Deux doigts » and « ⇧ + deux doigts » (Orbite / Panoramique), « Pincer » (Zoom,
-  fixed), the trackpad's orbit inversions.
+- **Trackpad**: « Deux doigts », « ⇧ + deux doigts » and « ⌥ + deux doigts » (Orbite / Orbite
+  libre / Panoramique; Maj and Alt named off macOS), « Pincer » (Zoom, fixed), the trackpad's
+  orbit inversions.
 - **Vitesses**: orbit and zoom speeds, « Cible du zoom » (vers le curseur); then, under a line,
   « Valeurs par défaut ».
-- Any change switches the style to custom. Action names: « Orbite », « Panoramique », « Zoom »,
+- Any change switches the style to custom. Action names: « Orbite », « Orbite libre », « Panoramique », « Zoom »,
   « Zoom fenêtre », « Recentrer », « Zoom étendu », « Vue précédente », « Vue suivante ».
   Program names are not translated (i18n catalog, [Texts and languages](texts.md)).
 - Rows of combos rather than capturing a gesture by pressing it. **Why:** every button, the side
@@ -185,7 +199,11 @@ section, each section a semibold title and a thin line (`style::settings_section
 - `crates/tools/src/navigation.rs`: the types, `Preset::style()`, `NavStyle::resolve`,
   `drags_with`, `error` (the refused bindings), the stored form (`Stored`: the preset alone till
   edited). Tests: each preset resolves its table, the refused bindings, the stored form.
-- `crates/tools/src/editor/navigation.rs`: `Editor::nav_begin_about` (the pivot of the style),
+- `crates/tools/src/camera.rs`: `Camera::orbit` (about the frame's Z, levelling the roll),
+  `free_orbit` (about the camera's axes), `set_orientation` (an orientation as yaw, pitch and
+  roll, the smaller roll).
+- `crates/tools/src/editor/navigation.rs`: `Editor::nav_begin_about` (the pivot of the style,
+  the orbit's way upside down, the tree drop-up closed), `orbit`, `free_orbit`,
   `zoom_window` (`Camera::zoom_window`), the views gone through (`view_changing`, called before
   any camera move: gesture, standard view, zoom extents, projection, recentre, a wheel or pinch
   burst; `previous_view`, `next_view`). The view a move ends on is recorded lazily, at the next
