@@ -50,7 +50,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use glam::{DAffine3, DVec2, DVec3};
-use skraft_i18n::t;
+use skraft_i18n::{t, tp};
 use skraft_model::kernel::Solid;
 use skraft_model::{Behavior, EntityPath, Id, Operation, Scope};
 
@@ -586,6 +586,16 @@ struct Handle {
     from: Option<DVec3>,
 }
 
+/// A grip or interior handle hovered and the cutters of its axis (their ratios' bits): what the
+/// profiles a stretch would lose depend on.
+#[derive(Clone, Debug, PartialEq)]
+struct Warned {
+    k: usize,
+    side: f64,
+    handle: Option<usize>,
+    cutters: Vec<u64>,
+}
+
 /// What a click does among the grips, by the modifiers held (OCL's cutter states).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Mode {
@@ -606,6 +616,8 @@ enum State {
     /// a drag, ended by its release. Or the interior handle `handle` moved by `d` along the
     /// axis (`side` 1).
     /// `spans`: the matter wholly in each section, along the axis, before the stretch.
+    /// `lost`: how many bodies would lose their profile past each end of `range` (0: that end
+    /// is not the profiles', docs/decisions/0084-stretch-keeps-profile-arcs-circular.md).
     Stretch {
         target: Box<Target>,
         k: usize,
@@ -613,6 +625,7 @@ enum State {
         handle: Option<Handle>,
         d: f64,
         range: (f64, f64),
+        lost: (usize, usize),
         spans: Vec<Option<(f64, f64)>>,
         drag: bool,
     },
@@ -653,6 +666,14 @@ pub struct StretchTool {
     /// Shift was down when the stretch started: it holds the last measure only once released
     /// and pressed again.
     shift_ignored: bool,
+    /// The grip or handle hovered, and how many bodies its stretch turns into free shapes,
+    /// their profile lost (a cutter across a half circle, a stretch askew): warned of at the
+    /// cursor before the stretch starts (docs/decisions/0084-stretch-keeps-profile-arcs-circular.md).
+    /// Counted again when another grip, handle or set of cutters is hovered.
+    warned: Option<(Warned, usize)>,
+    /// The pull held at an end of its range by the profiles past it: how many bodies would lose
+    /// theirs, said at the cursor while it is held.
+    held: usize,
     /// The saved options, as the editor last gave them.
     centered: bool,
     overall: bool,
@@ -691,6 +712,8 @@ impl Default for StretchTool {
             last_overall: None,
             last_offset: None,
             shift_ignored: false,
+            warned: None,
+            held: 0,
             centered: false,
             overall: true,
             memo: RefCell::new(None),
@@ -942,7 +965,33 @@ impl StretchTool {
 
     /// The grips' hover: a grip, else an interior handle or a cutter of the active axis (or
     /// where one would be added), by the mode. Shift holds the interior handle hovered.
+    /// What is under the pointer among the grips (`hover_grips_at`), and the profiles its
+    /// stretch would lose, counted when it changes.
     fn hover_grips(&mut self, cx: &Cx<'_>, target: &Target, px: DVec2) {
+        self.hover_grips_at(cx, target, px);
+        let Some(w) = self.hovered(cx, target) else { return };
+        if self.warned.as_ref().is_some_and(|(seen, _)| *seen == w) {
+            return;
+        }
+        let (side, handle) = match self.over {
+            Over::Handle(h) => (1.0, Some(h)),
+            _ => (w.side, None),
+        };
+        let n = cx.doc.profiles_lost(&self.operation(cx, target, w.k, side, handle, 1.0));
+        self.warned = Some((w, n));
+    }
+
+    /// The grip or interior handle hovered, with the cutters of its axis.
+    fn hovered(&self, cx: &Cx<'_>, target: &Target) -> Option<Warned> {
+        let (k, side, handle) = match (self.over, self.active(cx, target)) {
+            (Over::Grip { k, side }, _) => (k, side, None),
+            (Over::Handle(h), Some(k)) => (k, 1.0, Some(h.index)),
+            _ => return None,
+        };
+        Some(Warned { k, side, handle, cutters: self.cutters[k].iter().map(|r| r.to_bits()).collect() })
+    }
+
+    fn hover_grips_at(&mut self, cx: &Cx<'_>, target: &Target, px: DVec2) {
         self.adding = None;
         self.snap = None;
         if let (true, Mode::Normal, Over::Handle(h), Some(k)) = (cx.shift_down, self.mode, self.over, self.active(cx, target)) {
@@ -999,14 +1048,17 @@ impl StretchTool {
         {
             return vec![super::refuse(t!("tool.stretch.say.interior_empty"))];
         }
-        let range = move_range(&spans, &shares);
+        // Stopped where a profile could no longer follow (docs/decisions/0084-stretch-keeps-profile-arcs-circular.md).
+        let probe = self.operation(cx, &target, k, side, handle, 1.0);
+        let skraft_model::ProfileRange { range, lost } = cx.doc.profile_range(&probe, move_range(&spans, &shares));
+        self.held = 0;
         if let Some(path) = target.single() {
             self.picked = Some(path);
         }
         self.over = Over::Nothing;
         self.snap = None;
         self.shift_ignored = cx.shift_down;
-        self.state = State::Stretch { target: Box::new(target), k, side, handle, d: 0.0, range, spans, drag };
+        self.state = State::Stretch { target: Box::new(target), k, side, handle, d: 0.0, range, lost, spans, drag };
         vec![]
     }
 
@@ -1096,9 +1148,12 @@ impl StretchTool {
 
     /// A move asked for (typed, or taken again), within the range, else said why not.
     fn finish_checked(&mut self, cx: &Cx<'_>, d: f64) -> Vec<Command> {
-        let State::Stretch { target, k, range, .. } = &self.state else { return vec![] };
+        let State::Stretch { target, k, range, lost, .. } = &self.state else { return vec![] };
         if d < range.0 - 1e-9 || d > range.1 + 1e-9 {
-            let say = if self.overall() {
+            let (end, n) = if d < range.0 { (range.0, lost.0) } else { (range.1, lost.1) };
+            let say = if n > 0 {
+                self.profile_limit(cx, target, *k, end, n)
+            } else if self.overall() {
                 let (value, min) = (self.measure(target, *k, d), self.measure(target, *k, range.0));
                 t!("tool.stretch.say.min_length", value = self.format(cx, value), min = self.format(cx, min))
             } else {
@@ -1126,7 +1181,7 @@ impl StretchTool {
             self.shift_ignored = false;
         }
         let shift = cx.shift_down && !self.shift_ignored;
-        let State::Stretch { target, k, side, handle, d, range, .. } = &mut self.state else { return };
+        let State::Stretch { target, k, side, handle, d, range, lost, .. } = &mut self.state else { return };
         let (k, side) = (*k, *side);
         let start = handle.map_or_else(|| target.grip(k, side), |h| h.at);
         let (o, dir) = (target.world(start), target.dir(k));
@@ -1165,6 +1220,23 @@ impl StretchTool {
             self.snap = None;
         }
         *d = moved.clamp(range.0, range.1);
+        // Held by the profiles past an end: said, no inference over it.
+        self.held = if moved < range.0 {
+            lost.0
+        } else if moved > range.1 {
+            lost.1
+        } else {
+            0
+        };
+        if self.held > 0 {
+            self.snap = None;
+        }
+    }
+
+    /// Why the stretch stops at the move `end`: past it, `n` bodies would lose their profile.
+    fn profile_limit(&self, cx: &Cx<'_>, target: &Target, k: usize, end: f64, n: usize) -> String {
+        let max = if self.overall() { self.measure(target, k, end) } else { end.abs() };
+        tp!("tool.stretch.say.profile_limit", n, max = self.format(cx, max))
     }
 
     /// What the measure shows for the move `d`: the overall dimension, or the offset.
@@ -1508,6 +1580,19 @@ impl Tool for StretchTool {
             }
         }
         p.inference = self.snap.clone();
+        if let State::Stretch { k, d, .. } = &self.state
+            && self.held > 0
+        {
+            p.tip = Some(self.profile_limit(cx, &target, *k, *d, self.held));
+            p.tip_kind = super::TipKind::Warning;
+        }
+        if let (State::Grips, Some((w, n))) = (&self.state, &self.warned)
+            && *n > 0
+            && self.hovered(cx, &target).as_ref() == Some(w)
+        {
+            p.tip = Some(tp!("tool.stretch.say.profile_dropped", *n));
+            p.tip_kind = super::TipKind::Warning;
+        }
         p.propagate = target.single().filter(|_| scope(cx) == Scope::All);
         p
     }

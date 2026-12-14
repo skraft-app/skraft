@@ -2450,8 +2450,8 @@ impl Editor {
     }
 
     /// Does that tooltip say why the tool refuses (an error's look)?
-    pub fn inference_tip_error(&self) -> bool {
-        self.preview().tip_error
+    pub fn inference_tip_kind(&self) -> crate::tools::TipKind {
+        self.preview().tip_kind
     }
 
     /// The selection rectangle being dragged, if any (the app draws it).

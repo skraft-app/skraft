@@ -2068,7 +2068,7 @@ fn paint_inference(
     let Some((point, kind)) = inference else {
         // A tool's tooltip of its own (the pipette's material).
         if let Some(tip) = editor.inference_tip() {
-            drawn.push(cursor_tip(painter, rect, cursor, footprint, tip, editor.inference_tip_error(), theme));
+            drawn.push(cursor_tip(painter, rect, cursor, footprint, tip, editor.inference_tip_kind(), theme));
         }
         return drawn;
     };
@@ -2111,28 +2111,32 @@ fn paint_inference(
     if label.is_empty() {
         return drawn;
     }
-    drawn.push(cursor_tip(painter, rect, cursor, footprint, label, editor.inference_tip_error(), theme));
+    drawn.push(cursor_tip(painter, rect, cursor, footprint, label, editor.inference_tip_kind(), theme));
     drawn
 }
 
-/// The tooltip `label` by the cursor, off its drawing (`footprint`, about the pointer), in an
-/// error toast's colours when it says why the tool refuses (`error`); its frame (screen).
+/// The tooltip `label` by the cursor, off its drawing (`footprint`, about the pointer), in the
+/// colours of a toast of its `kind` when it warns or says why the tool refuses; its frame
+/// (screen).
 fn cursor_tip(
     painter: &egui::Painter,
     view: egui::Rect,
     cursor: egui::Pos2,
     footprint: egui::Rect,
     label: String,
-    error: bool,
+    kind: skraft_tools::TipKind,
     theme: &Theme,
 ) -> egui::Rect {
+    use crate::window::toasts::Level;
     use egui::{Stroke, vec2};
+    use skraft_tools::TipKind;
     const PAD: egui::Vec2 = vec2(5.0, 2.0);
-    let (text, fill, border) = if error {
-        let style = painter.ctx().global_style();
-        crate::window::toasts::colors(&style.visuals, crate::window::toasts::Level::Error, style.visuals.dark_mode)
-    } else {
-        (color(theme.tooltip_text), color(theme.tooltip_fill), color(theme.tooltip_border))
+    let style = painter.ctx().global_style();
+    let toast = |level| crate::window::toasts::colors(&style.visuals, level, style.visuals.dark_mode);
+    let (text, fill, border) = match kind {
+        TipKind::Note => (color(theme.tooltip_text), color(theme.tooltip_fill), color(theme.tooltip_border)),
+        TipKind::Warning => toast(Level::Warning),
+        TipKind::Error => toast(Level::Error),
     };
     let galley = painter.layout_no_wrap(label, egui::FontId::proportional(12.0), text);
     let bg = tip_place(view, cursor, footprint, galley.size() + 2.0 * PAD);

@@ -247,6 +247,15 @@ pub enum Command {
     RememberCaptureFrame(DVec2),
 }
 
+/// What a tooltip by the cursor says, for its colours (a toast's of the same level).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum TipKind {
+    #[default]
+    Note,
+    Warning,
+    Error,
+}
+
 /// A length a tool writes by what it measures (a side being drawn): the side `a`–`b` (world),
 /// written at its middle, or slid along it or off it to keep clear of what matters (the app
 /// places it).
@@ -305,9 +314,9 @@ pub struct Preview {
     /// More lines for the inference's tooltip (the tape: the length of the edge hovered); with
     /// no inference, the tooltip by the cursor (the pipette: the material under it).
     pub tip: Option<String>,
-    /// The tooltip says why the tool refuses (a refusal, a panel the kernel cannot make): an
-    /// error's look.
-    pub tip_error: bool,
+    /// What the tooltip says, for its look: a note, a warning (a stretch losing a profile), or
+    /// why the tool refuses (a refusal, a panel the kernel cannot make).
+    pub tip_kind: TipKind,
     /// The selection rectangle being dragged.
     pub marquee: Option<Marquee>,
     /// The occurrence a change is aimed at, when it reaches every occurrence of its part: the

@@ -126,18 +126,29 @@ fn a_profile_is_kept_set_and_stretched() {
     let profile = BodyProfile::extruded(arched, 0.0, 18.0);
     h.apply(Operation::SetProfile { target: copy_path.clone(), body, profile, scope: Scope::All }).unwrap();
     let op = stretch(h.document(), &copy_path, DVec3::X, vec![200.0], vec![0.0, 100.0], Scope::All);
+    assert_eq!(h.document().profiles_lost(&op), 0);
     h.apply(op).unwrap();
     let b = profile_of(h.document(), &copy_path).unwrap();
     assert_eq!(b.profile[2].p, v(700.0, 100.0));
     assert!((b.profile[2].bulge.abs() * 350.0 - 40.0).abs() < 1e-9, "the sagitta kept");
     assert!((world_bounds(h.document(), &copy_path).1.x - 800.0).abs() < 1e-6, "the solid built again, longer");
-    // Its top made a half circle, stretched through it: the profile lost.
+    // Through its arc: pushed down, it would flatten past 40; pulled up, its sagitta would reach
+    // half its chord of 700 (a half circle) past 310 — the stretch stops at both
+    // (docs/decisions/0084-stretch-keeps-profile-arcs-circular.md).
+    let unit = stretch(h.document(), &copy_path, DVec3::Y, vec![120.0], vec![0.0, 1.0], Scope::All);
+    let r = h.document().profile_range(&unit, (-1000.0, f64::INFINITY));
+    assert!((r.range.0 + 40.0).abs() < 1e-2 && (r.range.1 - 310.0).abs() < 1e-2 && r.lost == (1, 1), "{r:?}");
+    // Within a range already shorter: as it was.
+    let r = h.document().profile_range(&unit, (-10.0, 50.0));
+    assert_eq!((r.range, r.lost), ((-10.0, 50.0), (0, 0)));
+    // Its top made a half circle, stretched through it: the profile lost, counted before.
     let mut round = polygon(&[v(0.0, 0.0), v(200.0, 0.0), v(200.0, 100.0), v(0.0, 100.0)]);
     round[2].bulge = 1.0;
     let profile = BodyProfile::extruded(round, 0.0, 18.0);
     let body = h.document().resolve_part(&copy_path).unwrap().1.profiled().unwrap().id;
     h.apply(Operation::SetProfile { target: copy_path.clone(), body, profile, scope: Scope::All }).unwrap();
     let op = stretch(h.document(), &copy_path, DVec3::X, vec![100.0], vec![0.0, 50.0], Scope::All);
+    assert_eq!(h.document().profiles_lost(&op), 1);
     h.apply(op).unwrap();
     assert!(profile_of(h.document(), &copy_path).is_none());
 

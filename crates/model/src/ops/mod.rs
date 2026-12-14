@@ -30,6 +30,7 @@ mod operation;
 mod paste;
 mod solver;
 mod stretch;
+pub use stretch::ProfileRange;
 
 pub(crate) use bodies::relocate;
 pub(crate) use nodes::{InnerRefusals, NodeOutcome, note_refused};

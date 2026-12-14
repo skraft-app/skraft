@@ -11077,7 +11077,7 @@ fn a_panel_the_kernel_fails_on_is_marked_on_its_dot() {
     // Its dot hovered: the tip says why.
     e.input(ToolInput::Hover { px: px(&e, top) });
     assert_eq!(e.preview().tip.as_deref(), Some(skraft_i18n::t!("tool.paneling.say.failed").as_str()));
-    assert!(e.preview().tip_error, "an error's look");
+    assert_eq!(e.preview().tip_kind, crate::tools::TipKind::Error, "an error's look");
     assert!(e.panel_job.is_none(), "asked again on hovering");
     // Enter: refused, nothing made.
     e.input(ToolInput::Key { key: Key::Enter, mods: Modifiers::default() });
@@ -11411,4 +11411,85 @@ fn standard_views_face_the_profile_open() {
     assert_eq!(e.tool_kind(), ToolKind::Select);
     e.standard_view(crate::camera::StandardView::Top);
     assert!(e.camera.forward().dot(DVec3::NEG_Z) < 0.5, "{}", e.camera.forward());
+}
+
+#[test]
+fn stretch_tool_warns_of_a_profile_lost() {
+    // A disc stretched across: its two half circles cannot stay arcs of circles, the body turns
+    // into a free shape — warned of at the cursor when its grip is hovered, before the stretch;
+    // along its axis, nothing lost (docs/decisions/0084-stretch-keeps-profile-arcs-circular.md).
+    let doc = Document::new();
+    let root = doc.root();
+    let cylinder = Primitive::Cylinder { origin: DVec3::ZERO, radius: 50.0, height: 100.0 };
+    let (d, out) = doc
+        .apply(&Operation::AddPrimitive { context: root, primitive: cylinder, placement: glam::DAffine3::IDENTITY, material: None })
+        .unwrap();
+    let a = out.created[0];
+    let mut e = top_editor(d);
+    e.select(vec![a]);
+    e.set_tool(ToolKind::Stretch);
+    assert!(e.inference_tip().is_none());
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(50.0, 0.0, 50.0)) });
+    let tip = e.inference_tip();
+    assert!(tip.as_deref().is_some_and(|t| t.contains('1')), "{tip:?} · {}", e.status());
+    assert_eq!(e.inference_tip_kind(), crate::tools::TipKind::Warning);
+    // Its top grip: along its axis, kept.
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(0.0, 0.0, 100.0)) });
+    assert!(e.inference_tip().is_none(), "{:?}", e.inference_tip());
+    // Pulled: the warning was before; the tooltip is the inferences' again.
+    click(&mut e, DVec3::new(50.0, 0.0, 50.0));
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(100.0, 0.0, 50.0)) });
+    assert_ne!(e.inference_tip_kind(), crate::tools::TipKind::Warning);
+}
+
+#[test]
+fn stretch_tool_stops_where_a_profile_would_be_lost() {
+    // A rail 600 × 100, its top bent up by 40: pushed in along X, its arc keeps its sagitta
+    // until its chord is twice it (80); the pull stops there, said at the cursor, and a length
+    // typed past it is refused, saying why (docs/decisions/0084-stretch-keeps-profile-arcs-circular.md).
+    use skraft_kernel::profile::{bulge_through, polygon};
+    let v = glam::DVec2::new;
+    let mut rail = polygon(&[v(0.0, 0.0), v(600.0, 0.0), v(600.0, 100.0), v(0.0, 100.0)]);
+    rail[2].bulge = bulge_through(v(600.0, 100.0), v(300.0, 140.0), v(0.0, 100.0));
+    let doc = Document::new();
+    let root = doc.root();
+    let prism = Primitive::Prism { origin: DVec3::ZERO, profile: rail, height: 18.0 };
+    let (d, out) = doc
+        .apply(&Operation::AddPrimitive { context: root, primitive: prism, placement: glam::DAffine3::IDENTITY, material: None })
+        .unwrap();
+    let a = out.created[0];
+    let mut e = top_editor(d);
+    e.select(vec![a]);
+    e.set_tool(ToolKind::Stretch);
+    click(&mut e, DVec3::new(600.0, 70.0, 9.0));
+    // Pulled far in: held at 80 overall.
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(-200.0, 70.0, 9.0)) });
+    assert_eq!(e.inference_tip_kind(), crate::tools::TipKind::Warning, "{:?}", e.inference_tip());
+    let tip = e.inference_tip().unwrap_or_default();
+    assert!(tip.contains("80"), "{tip}");
+    // Typed past it: refused, the part as it was.
+    e.take_notices();
+    e.input(ToolInput::Vcb("60".into()));
+    let said = e.take_notices().into_iter().map(|n| n.title).collect::<Vec<_>>().join("\n");
+    assert!(said.contains("80"), "{said}");
+    let (_, p, _) = e.document().resolve_part(&EntityPath::root(a)).unwrap();
+    assert!(p.profiled().is_some());
+    // Within it: done, the profile kept.
+    e.input(ToolInput::Vcb("200".into()));
+    let (_, p, _) = e.document().resolve_part(&EntityPath::root(a)).unwrap();
+    assert!(p.profiled().is_some_and(|b| p.profile_of(b).is_some()));
+    assert!((p.shape().bounds().unwrap().1.x - 200.0).abs() < 1e-6);
+    // Pushed to its stop and validated, then taken again: its arc at its limit, it stops at
+    // once, said so — no compression further, no profile lost in silence.
+    let right = |e: &Editor| e.document().resolve_part(&EntityPath::root(a)).unwrap().1.shape().bounds().unwrap().1.x;
+    for _ in 0..2 {
+        let x = right(&e);
+        click(&mut e, DVec3::new(x, 70.0, 9.0));
+        e.input(ToolInput::Hover { px: px(&e, DVec3::new(-200.0, 70.0, 9.0)) });
+        assert_eq!(e.inference_tip_kind(), crate::tools::TipKind::Warning, "{:?}", e.inference_tip());
+        click(&mut e, DVec3::new(-200.0, 70.0, 9.0));
+        let (_, p, _) = e.document().resolve_part(&EntityPath::root(a)).unwrap();
+        assert!(p.profiled().is_some_and(|b| p.profile_of(b).is_some()), "the profile kept");
+        assert!((right(&e) - 80.0).abs() < 0.01, "{}", right(&e));
+    }
 }
