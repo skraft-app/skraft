@@ -26,7 +26,9 @@
 //!   grip sits at its arc's middle, always shown; brought back onto the corner (10 px) it makes
 //!   it sharp again, as Delete over it does. A radius too big for the sides is kept, made
 //!   smaller ([`profile::fillet_effective`]) and drawn so. Dragged, it snaps within 10 px to the
-//!   radius meeting a neighbour's fillet, tangent ([`profile::fillet_meet`]). Shift held, or a
+//!   radius where it runs out of a side — meeting a neighbour's fillet, tangent, or reaching
+//!   the sharp corner at its other end — and to those where it touches a side where a guide
+//!   crosses it ([`profile::fillet_stops`]). Shift held, or a
 //!   double-click, takes the last radius set (in any profile of the document).
 //! - A side's middle (a diamond; a straight side's shows under the cursor) sets its bulge (the
 //!   arc through the cursor), snapping to the half circle and to straight within 10 px. Its
@@ -51,7 +53,7 @@
 
 use glam::{DAffine3, DVec2, DVec3};
 use skraft_i18n::t;
-use skraft_model::kernel::profile::{self, Corner, Side};
+use skraft_model::kernel::profile::{self, Corner, Mark, Side, Stop};
 use skraft_model::{BodyProfile, EntityPath, Id, Operation};
 
 use super::{
@@ -162,26 +164,103 @@ fn rounded_at(b: &BodyProfile, i: usize) -> bool {
     b.profile[i].fillet > 0.0 && profile::fillet_effective(&b.profile, i).is_some()
 }
 
-/// The radius `r` dragged on the fillet of the corner `i` of `p`, snapped to the one meeting a
-/// neighbour's fillet (`profile::fillet_meet`) when their arcs' middles are `near` each other
-/// on screen (within [`SNAP_PX`]): past it the two would share their side, both made smaller.
-/// The grip's place, not the cursor's, which lies off it next to an arc (the cursor is read
-/// along the corner's bisector).
-pub(crate) fn fillet_snapped(p: &[Corner], i: usize, r: f64, near: impl Fn(DVec2, DVec2) -> bool) -> f64 {
+/// The radius `r` dragged on the fillet of the corner `i` of `p`, snapped to one of its stops
+/// (`profile::fillet_stops`, the guides cut as `marks`) when their arcs' middles are `near`
+/// each other on screen (within [`SNAP_PX`]), the nearest: where it runs out of a side (a
+/// neighbour's fillet met, tangent, or the sharp corner at its other end), where it touches a
+/// side a guide crosses. The grip's place, not the cursor's, which lies off it next to an arc
+/// (the cursor is read along the corner's bisector).
+pub(crate) fn fillet_snapped(p: &[Corner], i: usize, r: f64, marks: &[Mark], near: impl Fn(DVec2, DVec2) -> Option<f64>) -> f64 {
     let Some(at) = profile::fillet_middle(p, i, r) else { return r };
-    profile::fillet_meet(p, i).map(|(m, _)| m).filter(|&m| profile::fillet_middle(p, i, m).is_some_and(|w| near(at, w))).unwrap_or(r)
+    profile::fillet_stops(p, i, marks)
+        .into_iter()
+        .filter_map(|(m, ..)| Some((m, near(at, profile::fillet_middle(p, i, m)?)?)))
+        .filter(|&(_, d)| d <= SNAP_PX)
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .map_or(r, |(m, _)| m)
 }
 
-/// Where the fillet of the corner `i` of `p` meets a neighbour's, tangent, when it does
-/// ([`fillet_snapped`]): marked as an endpoint is (docs/tools/inferences.md).
-pub(crate) fn fillet_met(p: &[Corner], i: usize) -> Option<DVec2> {
-    let (m, touch) = profile::fillet_meet(p, i)?;
-    (p[i].fillet > 0.0 && (p[i].fillet - m).abs() <= 1e-9 * m.max(1.0)).then_some(touch)
+/// The stop the fillet of the corner `i` of `p` is set at, when it is ([`fillet_snapped`]):
+/// where it touches its side, and why. Marked as the inferences mark their points
+/// (docs/tools/inferences.md), said in the tooltip ([`stop_marker`], [`stop_tip`]).
+pub(crate) fn fillet_met(p: &[Corner], i: usize, marks: &[Mark]) -> Option<(DVec2, Stop)> {
+    let r = p[i].fillet;
+    if r <= 0.0 {
+        return None;
+    }
+    profile::fillet_stops(p, i, marks).into_iter().find(|(m, ..)| (r - m).abs() <= 1e-9 * m.max(1.0)).map(|(_, at, stop)| (at, stop))
 }
 
-/// The colour of an endpoint's marker, the point where two fillets meet taking it.
-pub(crate) fn endpoint_ink() -> [f32; 4] {
-    skraft_theme::Theme::default().endpoint
+/// The marker of where a fillet touches its side at a stop: an endpoint's (a neighbour's
+/// fillet's end, a corner), the × of a crossing on an edge (a guide's).
+pub(crate) fn stop_marker(stop: Stop) -> PointMarker {
+    let theme = skraft_theme::Theme::default();
+    match stop {
+        Stop::Fillet | Stop::Corner => PointMarker::Point(theme.endpoint),
+        Stop::Mark => PointMarker::Cross(theme.on_edge),
+    }
+}
+
+/// What the tooltip says of a fillet set at a stop.
+pub(crate) fn stop_tip(stop: Stop) -> String {
+    match stop {
+        Stop::Fillet => t!("tool.profile.met"),
+        Stop::Corner => t!("tool.profile.met_corner"),
+        Stop::Mark => t!("tool.profile.met_guide"),
+    }
+}
+
+/// The guides of the scene on the plane through `o` along `u` and `v` (orthonormal, the
+/// axes' coordinates), in that plane's coordinates ([`Mark`]): a guide line or circle parallel
+/// to it, and a guide point, brought onto it (a guide drawn on an extrusion's cap crosses its
+/// profile's sides, seen from above); where a line or a circle across it pierces it.
+pub(crate) fn guide_marks(cx: &Cx<'_>, o: DVec3, u: DVec3, v: DVec3) -> Vec<Mark> {
+    use skraft_model::GuideShape;
+    const TOL: f64 = 1e-9;
+    let n = u.cross(v);
+    let local = |p: DVec3| DVec2::new((p - o).dot(u), (p - o).dot(v));
+    let off = |p: DVec3| (p - o).dot(n);
+    let mut out = Vec::new();
+    for g in cx.scene.guides() {
+        match g.shape {
+            GuideShape::Point { at } => {
+                out.push(Mark::Point(local(cx.to_axes(at))));
+            }
+            GuideShape::Line { origin, dir } => {
+                let a = cx.to_axes(origin);
+                let Some(d) = (cx.to_axes(origin + dir) - a).try_normalize() else { continue };
+                let across = d.dot(n);
+                if across.abs() <= TOL {
+                    out.push(Mark::Line { a: local(a), u: DVec2::new(d.dot(u), d.dot(v)) });
+                } else {
+                    out.push(Mark::Point(local(a - d * (off(a) / across))));
+                }
+            }
+            GuideShape::Circle { center, normal, radius } => {
+                let c = cx.to_axes(center);
+                let Some(m) = (cx.to_axes(center + normal) - c).try_normalize() else { continue };
+                let r = (cx.to_axes(center + normal.any_orthonormal_vector() * radius) - c).length();
+                if m.cross(n).length() <= TOL {
+                    out.push(Mark::Circle { c: local(c), r });
+                    continue;
+                }
+                // The line both planes share, the circle's points on it.
+                let along = m.cross(n).normalize();
+                let towards = m.cross(along);
+                let step = off(c) / towards.dot(n);
+                let foot = c - towards * step;
+                let h2 = r * r - step * step;
+                if h2 >= 0.0 {
+                    let h = h2.sqrt();
+                    out.push(Mark::Point(local(foot + along * h)));
+                    if h > 1e-6 {
+                        out.push(Mark::Point(local(foot - along * h)));
+                    }
+                }
+            }
+        }
+    }
+    out
 }
 
 /// The radius of the fillet of the corner `i` of `p` (laid by `at` where the drawer draws),
@@ -605,8 +684,8 @@ impl ProfileTool {
                 } else {
                     let d = (q - corner).dot(profile::fillet_bisector(p, i)?);
                     let screen = |m: DVec2| cx.camera.project(cx.to_world(m.extend(z)), cx.size);
-                    let near = |a: DVec2, b: DVec2| screen(a).zip(screen(b)).is_some_and(|(a, b)| a.distance(b) <= SNAP_PX);
-                    fillet_snapped(p, i, profile::fillet_through(p, i, d)?, near)
+                    let near = |a: DVec2, b: DVec2| screen(a).zip(screen(b)).map(|(a, b)| a.distance(b));
+                    fillet_snapped(p, i, profile::fillet_through(p, i, d)?, &self.marks(cx, z), near)
                 };
                 let mut b = base.clone();
                 b.profile[i].fillet = if r < MIN { 0.0 } else { r };
@@ -807,6 +886,11 @@ impl ProfileTool {
         vec![]
     }
 
+    /// The guides as the profile's plane, at height `z`, cuts them (`cx` in the body's axes).
+    fn marks(&self, cx: &Cx<'_>, z: f64) -> Vec<Mark> {
+        guide_marks(cx, DVec3::new(0.0, 0.0, z), DVec3::X, DVec3::Y)
+    }
+
     /// [`Tool::preview`], `cx` in the body's axes.
     fn preview_in(&self, cx: &Cx<'_>, part: BodyProfile) -> Preview {
         let (b, grip) = match &self.state {
@@ -875,14 +959,15 @@ impl ProfileTool {
         {
             asked(cx, d, &b.profile, i, None, |q| q.extend(z));
         }
-        // A fillet held where it meets a neighbour's: the point they touch at, marked.
-        if let Some(touch) = grip.and_then(|g| if let Grip::Fillet(i) = g { fillet_met(&b.profile, i) } else { None }) {
-            d.marker(touch.extend(z), PointMarker::Point(endpoint_ink()));
+        // A fillet held at a stop: where it touches its side, marked.
+        let met = grip.and_then(|g| if let Grip::Fillet(i) = g { fillet_met(&b.profile, i, &self.marks(cx, z)) } else { None });
+        if let Some((touch, stop)) = met {
+            d.marker(touch.extend(z), stop_marker(stop));
         }
         let tip = match &self.state {
             State::Moving { grip: Grip::Corner(i), now, .. } if merged(now, *i).is_some() => Some(t!("tool.profile.merged")),
             State::Moving { grip: Grip::Corner(_), .. } if self.keep => Some(t!("tool.profile.kept")),
-            State::Moving { grip: Grip::Fillet(i), now, .. } if fillet_met(&now.profile, *i).is_some() => Some(t!("tool.profile.met")),
+            State::Moving { grip: Grip::Fillet(_), .. } => met.map(|(_, stop)| stop_tip(stop)),
             _ => None,
         };
         Preview { drawing, inference: self.snap.clone(), tip, hide_selection: true, ..Default::default() }

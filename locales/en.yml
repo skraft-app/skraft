@@ -1927,6 +1927,10 @@ tool:
     asked: "%{made} · asked %{asked}"
     # A fillet dragged to where it meets a neighbour's fillet, tangent (docs/tools/prism.md).
     met: "Tangent to the next fillet"
+    # A fillet dragged to where it reaches the sharp corner at its side's other end (docs/tools/prism.md).
+    met_corner: "Up to the corner"
+    # A fillet dragged to where it touches its side on a guide crossing it (docs/tools/prism.md).
+    met_guide: "On the guide"
   stretch:
     name: "Stretch"
     hint:

@@ -1,5 +1,5 @@
 {
-  "summary": "A shelf's profile edited: the part opened, its body opened, its top side bent by its diamond, a corner rounded by its grip (guide/fr/profile.md).",
+  "summary": "A shelf's profile edited: the part opened, its body opened, its top side bent by its diamond, a corner rounded by its grip, another's grip snapping on a guide (guide/fr/profile.md).",
   "steps": [
     { "call": "tool.input", "params": { "inputs": [{ "tool": "prism" }] } },
     { "note": "Seen from above while drawing.",
@@ -33,6 +33,19 @@
     { "call": "app.wait", "params": { "idle": true } },
     { "call": "tool.input", "params": { "inputs": [{ "hover": { "at": [200, 60, 0] } }] } },
     { "shot": "profile-02-edited", "around": "view" },
+    { "note": "A guide point on the bottom side, 100 from the corner (400, 0): the tape from it.",
+      "call": "tool.input", "params": { "inputs": [
+        { "tool": "measure" }, { "click": { "at": [400, 0, 18] } }, { "click": { "at": [300, 0, 18] } }, { "tool": "profile" } ] } },
+    { "note": "The corner (400, 0)'s fillet grip, 18 px inside, taken and dragged near R100: it snaps where its fillet ends on the guide.",
+      "call": "tool.input", "params": { "inputs": [
+        { "hover": { "at": [400, 0, 0] } }, { "click": { "at": [400, 0, 0], "offset_px": [-12.73, -12.73] } },
+        { "hover": { "at": [370.12, 29.88, 0] } } ] } },
+    { "call": "tool.state", "language": "fr", "expect": { "/preview/tip": "Sur le guide" } },
+    { "call": "tool.state", "language": "en", "expect": { "/preview/tip": "On the guide" } },
+    { "shot": "profile-04-guide-snap", "around": "view" },
+    { "note": "Dropped: the corner left sharp, the guide taken away.",
+      "call": "tool.input", "params": { "inputs": [{ "key": { "name": "escape" } }] } },
+    { "call": "app.run", "params": { "id": "edit.delete_guides" }, "window": true },
     { "note": "The rest of the part hidden: the outline alone; the top view faces it, parallel.",
       "call": "app.run", "params": { "id": "view.hide_rest_of_part" }, "window": true },
     { "call": "view.camera", "params": { "perspective": false, "view": "top", "fit": true } },

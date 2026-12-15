@@ -10,6 +10,8 @@
   (point 3)
 - Amended 2026-12-13: the round grip snaps to where its fillet meets a neighbour's (point 3,
   issue #45); a fillet made smaller has a half moon grip, the radius asked written (point 3)
+- Amended 2026-12-15: the round grip also snaps where its fillet reaches a sharp corner and
+  where it ends on a guide crossing a side (point 3)
 
 ## Context
 
@@ -78,7 +80,8 @@ edited.
      hovered); dragged
      towards a neighbour's fillet, it snaps to the radius at which the two meet, tangent, the
      point they touch at marked (amended 2026-12-13: the room being shared, nothing showed
-     where they just touch);
+     where they just touch); likewise where it reaches the sharp corner at a side's other end,
+     and where it ends on a guide crossing a side, a red × there (amended 2026-12-15);
    - a **double-click on a straight side** inserts a corner there;
    - typed on a round grip: `12` the radius, `3f` the sagitta (R = f / (1 − cos(φ/2)));
      on a diamond: `5` the sagitta, `40r` the radius (the shorter arc), `-5` bends the other

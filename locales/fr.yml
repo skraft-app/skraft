@@ -2095,6 +2095,10 @@ tool:
     asked: "%{made} · demandé %{asked}"
     # A fillet dragged to where it meets a neighbour's fillet, tangent (docs/tools/prism.md).
     met: "Tangent au congé voisin"
+    # A fillet dragged to where it reaches the sharp corner at its side's other end (docs/tools/prism.md).
+    met_corner: "Jusqu'au coin"
+    # A fillet dragged to where it touches its side on a guide crossing it (docs/tools/prism.md).
+    met_guide: "Sur le guide"
   stretch:
     name: "Étirer"
     hint:

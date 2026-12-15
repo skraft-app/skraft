@@ -488,6 +488,8 @@ pub struct PreviewMarker {
 pub enum PointMarker {
     /// A point, in the colour (linear RGBA) of what it is on: a disc.
     Point([f32; 4]),
+    /// Where two things cross, in the colour (linear RGBA) of what it is on: an ×.
+    Cross([f32; 4]),
     /// A temporary point the cursor is aligned on (a tracked point's ring), with the dashed
     /// line of the tracked points to `to` (world).
     Tracked { to: Option<DVec3> },

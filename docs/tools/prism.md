@@ -123,8 +123,8 @@ height.
   - a **round** inside each corner between two placed sides sets its fillet's radius (the arc
     through the cursor's point on the bisector; back within 10 px of the corner, sharp again;
     held, its radius drawn and written as the Profile tool's, a half moon when made smaller;
-    snapping to where it meets a neighbour's fillet, as the Profile tool's, [Fillet
-    grip](#fillet-grip));
+    snapping where it meets a neighbour's fillet, reaches a sharp corner or ends on a guide,
+    as the Profile tool's, [Fillet grip](#fillet-grip));
   - a **diamond** in each placed side's middle bends it (the arc through the cursor), snapping
     to the chord (straight again) and to the half circle within 10 px.
 
@@ -340,14 +340,29 @@ fillet_effective}`; next to a bent side the radius through the cursor is found b
 not warned of: a shape apart from a colour, the pick colour first used having read as
 hovered. The pieces of the sides it cuts off run on to the sharp corner, dashed
 (`profile::fillet_stubs`). Where no fillet can round the corner, it is refused, said.
-Dragged towards a neighbour's fillet, it snaps to the radius at which the two meet, tangent,
-its grip within 10 px of that one's (the grip's place, not the cursor's, which lies off it
-next to a bent side): the point they touch at is marked as an endpoint, a green disc, and
-said at the cursor (« Tangent au congé voisin »). That neighbour is taken as it is made
-without this fillet (`profile::fillet_meet`). Past it the two share the side and are both
-made smaller; where the fillet runs out of its other side at a sharp corner first, there is
-no meeting and no snap. *Why:* the room is shared, whatever the order the fillets were set
-in, so nothing else shows the radius where they would just touch (issue #45).
+Dragged, it snaps to its **stops** (`profile::fillet_stops`), the nearest whose grip lies
+within 10 px of its own (the grip's place, not the cursor's, which lies off it next to a bent
+side), the point where the fillet then touches its side marked and said at the cursor:
+
+- where it **runs out of a side** (`profile::fillet_meet`), the side it runs out of first:
+  meeting a neighbour's fillet, tangent — that neighbour taken as it is made without this
+  fillet; a green disc, an endpoint, where they touch, « Tangent au congé voisin » — or
+  reaching the **sharp corner** at that side's other end — a green disc on that corner,
+  « Jusqu'au coin ». Past it the two share the side and are both made smaller, or the fillet
+  alone is;
+- where it touches a side **on a guide** crossing it (`profile::fillet_marks`): a red × (an
+  edge's crossing, [Inferences](inferences.md#crossings)), « Sur le guide ». Guide lines,
+  circles and points count, as the profile's plane cuts them (`profile::Mark`,
+  `tools::profile::guide_marks`): parallel to it, brought onto it, whatever their height;
+  across it, where they pierce it. Only a radius made as asked is offered (not one a
+  neighbour or a corner would make smaller).
+
+*Why:* the room is shared, whatever the order the fillets were set in, so nothing else shows
+the radius where they would just touch (issue #45); the corner is where a fillet stops
+growing, so dragged past it the radius asked would only be made smaller; a guide marks a
+place measured beforehand, the usual way to set where a fillet ends. A guide drawn on an
+extrusion's cap counts though the profile lies on its other end: seen from above, it crosses
+the sides.
 Shift held takes the last radius set, a double-click on the grip sets it — the last of any
 profile of the document, kept for its session, so that a fillet goes from one part to another
 (`Command::RememberFillet`, as the box's last height).
