@@ -266,7 +266,10 @@ Decision record: [Dashes laid on the segment](../decisions/0032-dashes-laid-on-t
     face in front of it; no depth written. Blended at its alpha when its pen is (an axis: a
     negative half takes the colour of what it covers), else mixed with the background first, as
     a scene line is. **Why**: at the same depth as an edge, a line lying on it lost to it here
-    and there, and its hidden part showed in dashes along it.
+    and there, and its hidden part showed in dashes along it. In the pass, drawn in order: **the
+    axes first**, then the editor's and the tool's lifted lines, which lie over them where they
+    run along one (a reference picked on an edge along an axis); the axes drawn last covered
+    them.
     An axis is cut where its depth doubles (`push_axis`): one quad from next to the eye to far away would round its far part
     by more than the lift.
   - An **edge whose two faces turn away** is not drawn: its closed solid hides it, however close

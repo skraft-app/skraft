@@ -442,6 +442,22 @@ impl Editor {
         let doc = self.document();
         let preview = self.preview();
         let left_out = preview.left_out;
+        // The axes, across the view, when shown (an open part always shows its axes, docs/model/opening-a-part.md):
+        // their negative halves fainter. Drawn first: the lifted lines of the editor and of the
+        // tool (x-ray), drawn after them in their pass, lie over them — a reference picked on an
+        // edge along an axis (docs/render/display.md#depth-of-lines).
+        if (doc.settings().display.axes || self.open_part.is_some()) && !left_out.axes {
+            let frame = self.axes_transform();
+            let d = &mut Drawer::new(&self.camera, self.size, &doc.settings().units, &mut v.drawing);
+            for (k, [r, g, b, _]) in [tools::RED, tools::GREEN, tools::BLUE].into_iter().enumerate() {
+                let dir = frame.matrix3.col(k);
+                for (range, alpha) in [((0.0, f64::INFINITY), 1.0), ((f64::NEG_INFINITY, 0.0), AXIS_NEGATIVE_ALPHA)] {
+                    if let Some((p, q)) = crate::guides::visible_line(&self.camera, self.size, frame.translation, dir, range) {
+                        d.pen(Pen::new([r, g, b, alpha]).lifted().blended()).line(p, q);
+                    }
+                }
+            }
+        }
         // Moved or turned without copying, the selection is only drawn where it goes: the
         // original stays in place only when a copy is left behind.
         let hide_original = (preview.ghost.is_some() || preview.away) && !self.tool_copying();
@@ -1090,20 +1106,6 @@ impl Editor {
             });
         }
         v.drawing.append(preview.drawing);
-        // The axes, across the view, when shown (an open part always shows its axes, docs/model/opening-a-part.md):
-        // their negative halves fainter.
-        if (doc.settings().display.axes || self.open_part.is_some()) && !left_out.axes {
-            let frame = self.axes_transform();
-            let d = &mut Drawer::new(&self.camera, self.size, &doc.settings().units, &mut v.drawing);
-            for (k, [r, g, b, _]) in [tools::RED, tools::GREEN, tools::BLUE].into_iter().enumerate() {
-                let dir = frame.matrix3.col(k);
-                for (range, alpha) in [((0.0, f64::INFINITY), 1.0), ((f64::NEG_INFINITY, 0.0), AXIS_NEGATIVE_ALPHA)] {
-                    if let Some((p, q)) = crate::guides::visible_line(&self.camera, self.size, frame.translation, dir, range) {
-                        d.pen(Pen::new([r, g, b, alpha]).lifted().blended()).line(p, q);
-                    }
-                }
-            }
-        }
         // Guides from tracked points, dashed over the scene (the tools draw those from their
         // start point).
         if let Some(i) = &preview.inference {

@@ -11584,6 +11584,22 @@ fn show_result_draws_the_level_open_whole() {
 }
 
 #[test]
+fn the_axes_lie_under_the_tools_lifted_lines() {
+    // In the lifted lines' pass, drawn in order with no depth written: the axes first, so that a
+    // line drawn x-ray along an axis — a base drawn from the origin, a reference picked on an
+    // edge — lies over it (docs/render/display.md#depth-of-lines).
+    let mut e = top_editor(Document::new());
+    e.set_tool(ToolKind::Cuboid);
+    click(&mut e, DVec3::ZERO);
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(200.0, 100.0, 0.0)) });
+    let v = e.view();
+    let lifted: Vec<bool> = v.drawing.lines.iter().filter(|l| l.pen.layer == crate::draw::Layer::Lifted).map(|l| l.pen.blended).collect();
+    let (axes, tool) = (lifted.iter().rposition(|b| *b), lifted.iter().position(|b| !*b));
+    assert!(axes.is_some() && tool.is_some(), "{lifted:?}");
+    assert!(axes < tool, "the axes drawn after the tool's lines: {lifted:?}");
+}
+
+#[test]
 fn standard_views_face_the_profile_open() {
     let (mut e, _) = turned_leg_editor();
     // The half profile lies on the ground; the turned body's Z, its axis, along Y.
