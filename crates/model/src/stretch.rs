@@ -60,20 +60,20 @@ struct Key {
 
 /// The stretch within `lo..=hi` along its axis: the cutters outside dropped, with the moves of
 /// the sections they bounded.
-fn within(s: &Stretch, lo: f64, hi: f64) -> Stretch {
+pub(crate) fn within(s: &Stretch, lo: f64, hi: f64) -> Stretch {
     let (a, b) = (s.section(lo), s.section(hi));
     Stretch::new(s.axis(), s.cuts()[a..b].to_vec(), s.moves()[a..=b].to_vec()).unwrap_or_else(|_| s.clone())
 }
 
 /// The stretch `s` with every move less `m`: what it does relative to a section moving by `m`.
-fn relative(s: &Stretch, m: f64) -> Stretch {
+pub(crate) fn relative(s: &Stretch, m: f64) -> Stretch {
     Stretch::new(s.axis(), s.cuts().to_vec(), s.moves().iter().map(|x| x - m).collect()).unwrap_or_else(|_| s.clone())
 }
 
 /// The move of the anchor of something spanning `lo..=hi` along `s`'s axis, `0` its origin:
 /// the move of the section holding the end nearest the origin (OCL's `section_def` of a split
 /// container). The origin follows it.
-fn anchor_move(s: &Stretch, lo: f64, hi: f64) -> f64 {
+pub(crate) fn anchor_move(s: &Stretch, lo: f64, hi: f64) -> f64 {
     s.move_at(if lo.abs() <= hi.abs() { lo } else { hi })
 }
 
@@ -113,7 +113,7 @@ impl Document {
     /// The move of `component` as a whole by `s` (in its axes), spanning `lo..=hi` along its
     /// axis: a block's, as its origin's section (OCL checks a lock before the bounds); else
     /// when every section it reaches moves alike. `None`: it is stretched.
-    fn whole_move(&self, component: Id, s: &Stretch, lo: f64, hi: f64) -> Option<f64> {
+    pub(crate) fn whole_move(&self, component: Id, s: &Stretch, lo: f64, hi: f64) -> Option<f64> {
         if self.blocked(component, s) { Some(s.move_at(0.0)) } else { s.rigid_move(lo, hi) }
     }
 
@@ -458,6 +458,7 @@ impl Document {
             match g.shape {
                 GuideShape::Line { origin, dir } if dir.dot(a).abs() < 1e-9 => out.push(s.move_at(a.dot(origin))),
                 GuideShape::Circle { center, normal, .. } if normal.cross(a).length() < 1e-9 => out.push(s.move_at(a.dot(center))),
+                GuideShape::Point { at } => out.push(s.move_at(a.dot(at))),
                 _ => {}
             }
         }
@@ -575,8 +576,9 @@ impl Document {
         for (o, t) in occs {
             // A part a generator made follows its source, which is stretched instead
             // (docs/decisions/0078-generators-parts-made-from-a-source.md): neither moved nor
-            // stretched itself.
-            if walk.before.generator_of(o.component).is_some() {
+            // stretched itself; a module standing for one (generators chained) likewise, moved
+            // with it when its generator makes it again.
+            if walk.before.standing_for(o.component).is_some() {
                 walk.walked.insert((id, o.id));
                 continue;
             }
@@ -611,8 +613,8 @@ impl Document {
         Ok(copy)
     }
 
-    /// The guides of `component` follow their section: a line square to the axis or a circle
-    /// about it; a line along it stays, an oblique one has no section of its own.
+    /// The guides of `component` follow their section: a line square to the axis, a circle
+    /// about it or a point; a line along it stays, an oblique one has no section of its own.
     /// Only those of `only`, when given.
     pub(crate) fn stretch_guides(&mut self, component: Id, s: &Stretch, only: Option<&[Id]>) -> Result<()> {
         let a = s.axis();
@@ -623,6 +625,7 @@ impl Document {
             let at = match g.shape {
                 GuideShape::Line { origin, dir } if dir.dot(a).abs() < 1e-9 => Some(origin),
                 GuideShape::Circle { center, normal, .. } if normal.cross(a).length() < 1e-9 => Some(center),
+                GuideShape::Point { at } => Some(at),
                 _ => None,
             };
             if let Some(at) = at {
@@ -683,6 +686,15 @@ pub struct BodyStretch {
     pub changes: Vec<DefChange>,
 }
 
+/// A body a stretch builds again from its profile ([`Part::profile_rebuilds`](crate::Part::profile_rebuilds)):
+/// its placement, its profile and the stretched one.
+#[derive(Clone, Debug)]
+pub struct ProfileRebuild {
+    pub placement: DAffine3,
+    pub from: crate::BodyProfile,
+    pub to: crate::BodyProfile,
+}
+
 /// A change of a body definition: the stretch in its axes, the bodies reached taking it, and
 /// whether it is made to the definition in place (the bodies not reached show it too) or to a
 /// copy.
@@ -702,6 +714,38 @@ impl crate::Part {
     /// reached keeps the shape (only moved).
     pub fn body_stretch(&self, ids: Option<&[Id]>, stretch: &Stretch) -> BodyStretch {
         bodies_stretch(&self.defs, &self.bodies, ids, stretch)
+    }
+
+    /// The bodies `stretch` (in its axes) builds again from their profiles, an arc of it across a
+    /// cutter: each with its placement in the part's axes, its profile and the stretched one.
+    /// Its preview draws them so, in wireframe (docs/decisions/0084-stretch-keeps-profile-arcs-circular.md).
+    pub fn profile_rebuilds(&self, stretch: &Stretch) -> Vec<ProfileRebuild> {
+        let mut out = Vec::new();
+        for b in &self.bodies {
+            self.def_profile_rebuilds(self.def_of(b), &stretch.in_frame(&b.placement), b.placement, &mut out, 0);
+        }
+        out
+    }
+
+    /// [`Part::profile_rebuilds`](crate::Part::profile_rebuilds) of the definition `def`, stretched
+    /// by `local` (in its axes) and placed by `at`, added to `out`: a leaf's own, a composition's
+    /// children's.
+    pub fn def_profile_rebuilds(&self, def: &crate::BodyDef, local: &Stretch, at: DAffine3, out: &mut Vec<ProfileRebuild>, depth: usize) {
+        // A linked body is its source's: never stretched (docs/model/bodies.md#links).
+        if depth > MAX_DEPTH || def.source.follows() {
+            return;
+        }
+        if let Some(g) = &def.composition {
+            for c in &g.children {
+                if let Some(d) = self.def(c.def) {
+                    self.def_profile_rebuilds(d, &local.in_frame(&c.placement), at * c.placement, out, depth + 1);
+                }
+            }
+        } else if let Some(f) = def.profile.as_ref().filter(|f| f.arcs_across(local))
+            && let Some(to) = f.stretched(local)
+        {
+            out.push(ProfileRebuild { placement: at, from: f.clone(), to });
+        }
     }
 
     /// The bodies showing the change `c` once made: those it reaches, and, made in place, the

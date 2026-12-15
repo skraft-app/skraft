@@ -16,7 +16,8 @@ bracket keep their length while the part grows. It is OpenCutList's Smart Reshap
 Decision records: [Stretch after OpenCutList's Smart Reshape](../decisions/0008-stretch-after-ocl-smart-reshape.md),
 [Stretch rewrites the B-rep record](../decisions/0009-stretch-rewrites-brep-record.md),
 [Cutters and locks as a typed Behavior](../decisions/0013-stretch-behavior-on-component.md),
-[What crosses a cutter curved is scaled along the axis](../decisions/0058-stretch-scales-curves-across-a-cutter.md).
+[What crosses a cutter curved is scaled along the axis](../decisions/0058-stretch-scales-curves-across-a-cutter.md),
+[Stretch keeps a profile's arcs circular](../decisions/0084-stretch-keeps-profile-arcs-circular.md).
 
 ## What it does
 
@@ -27,7 +28,10 @@ added, moved or removed by the user — split the target into **sections**: each
 translated by its share of the move, the matter crossing a cutter is lengthened or shortened.
 Options: **centred** (both ends move), **measure** as the overall dimension or as the offset;
 the length is typed (VCB, expressions, [Interaction](interaction.md)); compression stops 1 mm
-before two sections meet; double-click repeats the last measure. Interior handles stretch one
+before two sections meet, and where a body would lose its profile; double-click repeats the
+last measure. A body drawn in Skraft keeps its profile, its arcs across a cutter staying arcs of
+circles (« Where the stretch applies »); what would lose it is warned of at the grip, or stops
+the pull. Interior handles stretch one
 section and compress the others, the overall dimension kept; one whose section holds no matter
 wholly (two cutters across one arc, scaled by its ends) is refused: it would move nothing.
 
@@ -285,6 +289,15 @@ OCL's `STATE_STRETCH`:
   the grip, proportional to their rank; centred, from minus to plus the move. Compression stops
   1 mm before the matter wholly in two sections meets (`Stretch::section_spans`, OCL's section
   bounds).
+- **Profiles bound the pull** (`Document::profile_range`, [0084](../decisions/0084-stretch-keeps-profile-arcs-circular.md)):
+  past some length a body would lose its profile — an arc's chord shorter than twice its
+  sagitta, a sagitta flattened or grown to a half circle, an outline folding —; the range is cut
+  there when the stretch starts, by a bisection on the profiles alone (the sections' moves are
+  proportional to the pull). Held at that end, the pull says why at the cursor, in a warning's
+  look (`tool.stretch.say.profile_limit`, « Au-delà de ~ 60, 1 corps perdrait son profil »), no
+  inference over it; a length typed past it is refused with the same words. A profile lost one
+  way only bounds that way from no move at all: an arc left at its limit stops the next
+  stretch at once. One lost either way does not bound it: it is warned of (below).
 - **Cutters after the stretch** are set again as OCL does (`StretchDef#cutter_ratios`,
   `kept_cutters`): one in the middle of each gap between the matter of two sections that hold
   some, once moved — each stays between the same vertices, however hard the compression. A run
@@ -297,7 +310,14 @@ OCL's `STATE_STRETCH`:
 - **Options**: the measure — overall or offset — and centred (saved), the axes (above), and the
   scope like the booleans' when no part is open (an open part has its own).
 - **Refused at the click on a grip**: the operation for a 1 mm pull is prepared; a refusal
-  (something curved across a cutter) is said, the stretch does not start.
+  is said, the stretch does not start.
+- **Warned of at the hover of a grip** or of an interior handle, before the stretch: the bodies
+  whose profile the stretch loses whatever its length, either way — a cutter across a half
+  circle, a stretch askew (`Document::profiles_lost`) — in a warning's look by the cursor
+  (`Preview::tip_kind`, `tool.stretch.say.profile_dropped`: « 1 corps perdra son profil : il ne
+  pourra plus être modifié avec l'outil Profil »). Counted when another grip, handle or set of
+  cutters is hovered (`StretchTool::warned`); not during the pull, whose tooltip is the
+  inferences'. A turned body is not counted: its stretch is refused.
 - The session store of cutters is thread-local (`CUTTERS`): the tools run on one thread, and
   each test on its own (a shared one let tests see each other's cutters, part ids being alike).
 
@@ -312,7 +332,14 @@ On the part's recipe — its bodies ([Bodies](../model/bodies.md)) —, not on i
   it); its profile kept when it stays one ([Prism tool and profiled blanks](prism.md)), a turned
   body rebuilt from its half profile along its axis and refused across it
   (`Refusal::TurnedAcross`, [Turned bodies](turned-bodies.md)), a group's children stretched in
-  turn (`stretched_def`). Bodies of one definition stretched alike share the new shape; the
+  turn (`stretched_def`).
+- **A profile's arcs across a cutter stay circles** ([0084](../decisions/0084-stretch-keeps-profile-arcs-circular.md),
+  `BodyProfile::stretched`): a fillet keeps its radius, its corner moving with its section; a
+  bent side is made again through its ends and its middle, each moved with its section — its
+  sagitta kept along its chord, grown along itself. The body is then built again from its
+  profile (`BodyProfile::arcs_across`: its primitive), not rewritten by B′, which would scale
+  the arc into an ellipse. A half circle or more across a cutter, or a stretch askew, loses the
+  profile: the solid is rewritten by B′ and the body becomes free — warned of before. Bodies of one definition stretched alike share the new shape; the
   change most of them take is made in place, the others go to new definitions
   (`Part::body_stretch`, [Bodies](../model/bodies.md) « Body definitions »). If it cannot be
   stretched, the stretch is refused.
@@ -404,6 +431,18 @@ No kernel while dragging.
   scope, the axis, cuts and moves); the editor deforms the part's display mesh on the CPU
   (`scene::stretched_mesh`) and keeps it in the scene under a key of its own (`PREVIEW_KEY`, a
   new revision at each change: the app uploads it like any mesh).
+- **In wireframe**, everything the stretch reaches — the parts and bodies it stretches, those it
+  only moves, those of the target it leaves in place — so that the look does not change with
+  the rule at work ([0084](../decisions/0084-stretch-keeps-profile-arcs-circular.md)): no
+  faces, the edges only (`scene::stretched_wire`, `scene::wire_definition`). The edges of a body
+  built again from its profile (`Part::profile_rebuilds`) are drawn from its stretched profile
+  (`BodyProfile::wire`: an extrusion's outline at both levels and an edge up from each corner
+  and tangent point; a revolution's circles and four half profiles), those of the mesh lying on
+  its old outline left out (`BodyProfile::on_outline`): exact, whatever the profile's rules do
+  to its arcs and fillets. The rest are the mesh's edges, stretched by the map below. What is
+  left in place is still inferred on (`Cx::in_place`). **Why:** projecting the shaded mesh onto
+  the new arcs was wrong once a fillet shrank in a compression; shading only what B′ stretches
+  switched the look in the middle of a gesture.
 - The map is continuous along the axis: each section's move where it holds matter wholly, a
   linear blend in between — the B-rep's vertices all lie in that matter, the mesh's other points
   on what crosses a cutter, which any increasing map keeps. A scaled group's ends count as its

@@ -7,6 +7,70 @@ What changes in Skraft from one release to the next, for its users. The format f
 An entry is written when a version is tagged (`/changelog` in Claude Code, from
 `scripts/changelog.sh`); the release workflow publishes it as the GitHub Release's text.
 
+## [0.0.16] - 2026-12-14
+
+### Added
+- Parts list: check parts in a group, apart from the selection in the view; the group's **Cutting diagram** then lays out the checked parts alone, and clicking one of them edits them all in one properties box, **Several values** shown where they differ.
+- Parts list: a search field keeps the parts whose name or material holds the words typed; the summary, the totals, the print and the cutting diagrams follow it.
+- Parts list: groups and parts are sorted by a strategy set in **Options** (**Sort** tab), with presets; a part keeps its letter in a selection's or a search's list, and the column headers no longer sort.
+- **Hide Rest of Part** (Shift+W): around an open composition, hides the part's shape; around an open profile, every body, leaving the outline alone.
+- **Measure**: from a point, a second click lays a guide point, or a distance typed lays it that far towards the cursor. Every tool snaps to guide points, which are selected, moved and erased like the other guides.
+- **Reorient** in the parts list's ribbon, to fix a part's axes without going back to modelling.
+- **Profile** and **Prism**: a fillet's grip snaps to the radius at which it meets its neighbour's fillet.
+- **Profile** and **Prism**: a fillet made smaller than its radius has a half-moon grip, and shows both radii, such as « 300 · asked 400 », its asked arc dashed.
+
+### Changed
+- Files saved by this version no longer open in 0.0.15; older files open as before.
+- **Stretch** keeps a profile's arcs and fillets round across the stretch, so the body stays editable with **Profile**. Where the profile would be lost, hovering the grip warns of it, and the pull stops short of the length that would lose it. The preview is drawn in wireframe.
+- Printed parts list and cutting diagrams are made for the workshop: ink only, framed tables and layouts, 5 mm margins. The parts list prints its letters without colours and no longer offers **Colours**.
+- Parts list: each group shows its material type's icon, also in a column of the summary, whose rows carry their group's colour band; a click on a summary row lights up its group. The summary has its own eye, the groups' dimensions are bold, and **Without material** and **Items to buy** name the groups with no material and the bought items.
+- Parts list: the **Cutting diagram** button is framed with its icon, and a non-standard thickness warning sits next to its + button.
+- The material type icons are drawn again, as variations of one cube, and shown in the type lists.
+- **Profile**: the edited outline is drawn in the selection blue, and a hovered grip is filled with its own colour.
+- With a body open, the standard views face its profile: **Top** looks straight at the outline.
+- **Hide Rest of Model** around an open composition now leaves the rest of the part shown.
+- The machinings inside a composition are no longer drawn over it at the level above: open it to see them.
+- **Measure**: a **Line** guide from a vertex runs free to the cursor, the modifier switching to the edges' parallels; the **None** guide kind is gone, a measure alone being **Auto** ended with Esc.
+- Hints write lists with the system's list separator, as the measurements box does.
+
+### Fixed
+- Windows: **Print** opens the print dialog, with a preview, instead of printing straight away on the default printer.
+- A part made by **Panel**, **Slice** or **Trim** keeps the axes **Reorient** gave it when the panel or its source changes.
+- **Panel**: the part's other bodies stay in place when a panel's axes turn after a thickness or a stretch, and an empty panel keeps its place until it comes back.
+- **Panel**: **Edit the Paneling** works on a panel panelled again, and changing its source no longer makes the parts jump.
+- A shared panel with a hole or a block can be made thicker, and its carcass stretched, again.
+- **Slice** with **Reuse Parts**: changing a slicing makes the slabs of the same shape one part again.
+- **Stretch**: the scope is offered on a module placed twice, and a copy stretched with **This One** no longer stretches the others' panels and slabs.
+- **Profile** and **Prism**: a corner moved over a face seen askew stays under the cursor.
+- Cutting diagram: no offcut kept reads 0, not -0.
+
+## [0.0.15] - 2026-12-12
+
+### Added
+- **Slice**: cuts parts into slabs by parallel planes, at a distance, in a number of pieces or by a list of spacings; the slabs follow the part when it changes. **Reuse Parts**, on by default, makes the slabs of the same shape one part.
+- **Trim**: cuts parts by a plane and keeps the side you choose; it follows the part when it changes, like Slice.
+- **Panel**: lines the faces of a part with panels of a thickness, with flat joints or miters between them; panels follow curved faces and rounds, and the part when it changes. It is offered among the quick tools after a part is made.
+- A part made by Slice, Trim or Panel opens its tool again from a double-click or its object menu, and **Edit the source part** reaches the part it was made from, the parts made hidden meanwhile. Made unique with **This One**, a part made stays linked to its source.
+- **Print** for drawings, the cutting diagram and the parts list, through the system's print dialog; the cutting diagram and the parts list can also be written as a PDF.
+- Searches find a command by its shortcut, and each workspace is a command, so it can take a shortcut of its own, shown in the workspace switcher's menu.
+- Hovering a body's row in the navigator while its part is closed shows that body in the view, see-through, its edges plain where seen and dashed where hidden.
+- In an open part, the body being drawn is filled as it will be: red for a machining, the part's material for a blank.
+- **Prism**: a corner dropped on its neighbour merges into it, and Delete over a bent side's diamond makes it straight.
+
+### Changed
+- **Draft** is now **Taper**. Older files open as before, but a file saved by this version no longer opens in 0.0.14; shortcuts and pins set for Draft are kept.
+- **Taper**: the fixed face and its pull show in magenta, and letting go of all the faces of a taper removes it.
+- The navigator marks the path of the module or part you are in with a bar on the left, and leaving a level selects nothing. Esc leaves the open level at every level.
+- Drawing navigator: a click enters down to the element clicked, the document row's + adds a presentation, and inactive presentations are dimmed.
+- The ribbon lights the tab, or the group label, holding a running tool that is out of sight.
+- Messages stay above an open dialog box.
+- The **Reshape** group pins fewer tools by default, **Reorient** before **Stretch**; the others are in its menu.
+- **Prism**: a corner folded back on itself has a message of its own, apart from sides crossing.
+
+### Fixed
+- Setting a shortcut with a modifier, such as Shift+D or Cmd+D, no longer stores the modifier alone.
+- Drawings: lines drawn with the x-ray pen no longer show dashed here and there along the edges they lie on.
+
 ## [0.0.14] - 2026-12-09
 
 ### Added

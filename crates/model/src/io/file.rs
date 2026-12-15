@@ -87,6 +87,18 @@ pub struct FileView {
     /// The drawing's board; none: every sheet framed.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub board: Option<SeenBoard>,
+    /// The parts list's sort; none: the user's defaults
+    /// (docs/decisions/0081-parts-list-sort-strategy.md). One that does not read is left out
+    /// alone, the rest of the view kept.
+    #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "lenient")]
+    pub parts_sort: Option<crate::cutlist::PartsSort>,
+}
+
+/// `T` when the value reads as one, else none: a part of the view that does not read (a key a
+/// later version added) loses only itself.
+fn lenient<'de, D: serde::Deserializer<'de>, T: serde::de::DeserializeOwned>(d: D) -> std::result::Result<Option<T>, D::Error> {
+    let value = serde_json::Value::deserialize(d)?;
+    Ok(serde_json::from_value(value).ok())
 }
 
 /// The 3D camera as a file keeps it. The file is untrusted: the editor checks it when it takes it.
@@ -95,9 +107,16 @@ pub struct SeenCamera {
     pub eye: DVec3,
     pub yaw: f64,
     pub pitch: f64,
+    /// Left by a free orbit; absent: none (a file of a version without it).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub roll: f64,
     pub projection: SeenProjection,
     pub focus: f64,
     pub frame: DMat3,
+}
+
+fn is_zero(v: &f64) -> bool {
+    *v == 0.0
 }
 
 /// A [`SeenCamera`]'s projection.
@@ -224,6 +243,18 @@ fn readable(pretty: &[u8]) -> Vec<u8> {
     out
 }
 
+/// Entry `path` of `zip`, as it is, in a one-entry ZIP: a solid's (solids::SavedEntries). Only a
+/// deflated one, as a save makes them.
+fn raw_entry(zip: &mut zip::ZipArchive<Cursor<&[u8]>>, path: &str) -> Option<Arc<[u8]>> {
+    let entry = zip.by_name_raw(path.as_bytes()).ok()?;
+    if entry.compression() != zip::CompressionMethod::Deflated {
+        return None;
+    }
+    let mut one = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    one.raw_copy_file_rename(entry, "entry").ok()?;
+    Some(one.finish().ok()?.into_inner().into())
+}
+
 fn check_header(format: &str, version: u32, revision: u32) -> Result<()> {
     if format != FORMAT {
         return Err(Error::File(FileError::NotSkraft(format.to_owned())));
@@ -268,7 +299,7 @@ impl Document {
     }
 
     fn write(&self, content: Content, view: Option<&FileView>, thumbnail: Option<&[u8]>) -> Result<Vec<u8>> {
-        let scope = solids::writing(self.source_solids());
+        let scope = solids::writing(self.source_solids(), self.saved.clone());
         let document = readable(&serde_json::to_vec_pretty(self).map_err(file_err)?);
         let entries = scope.finish();
         let manifest = Manifest {
@@ -290,9 +321,11 @@ impl Document {
         if let Some(view) = view {
             put(VIEW, &serde_json::to_vec_pretty(view).map_err(file_err)?)?;
         }
+        // The solids' entries copied as they are, deflated once (solids::SavedEntries).
         for (dir, map) in [(BREPS, &entries.sources), (CACHE, &entries.caches)] {
-            for (name, json) in map {
-                put(&format!("{dir}{name}.json"), json)?;
+            for (name, entry) in map {
+                let mut one = zip::ZipArchive::new(Cursor::new(&entry[..])).map_err(file_err)?;
+                zip.raw_copy_file_rename(one.by_index_raw(0).map_err(file_err)?, format!("{dir}{name}.json")).map_err(file_err)?;
             }
         }
         // Stored as they are: a PNG or a JPEG is compressed already.
@@ -357,6 +390,8 @@ impl Document {
         let document = read(DOCUMENT)?;
         let mut solids = FastMap::default();
         let mut images = FastMap::default();
+        // The solids' entries, kept as they are for the next save (solids::SavedEntries).
+        let mut raw = Vec::new();
         for path in paths {
             if let Some(name) = path.strip_prefix(TEXTURES).and_then(|n| n.rsplit_once('.')).map(|(id, _)| id.to_owned()) {
                 images.insert(name, Arc::<[u8]>::from(read(&path)?));
@@ -365,7 +400,9 @@ impl Document {
             let name = [BREPS, CACHE].iter().find_map(|dir| path.strip_prefix(dir)).and_then(|n| n.strip_suffix(".json"));
             let Some(name) = name.map(str::to_owned) else { continue };
             let solid: Solid = serde_json::from_slice(&read(&path)?).map_err(|e| file_err(format!("{path}: {e}")))?;
-            solids.insert(name, Arc::new(solid));
+            let solid = Arc::new(solid);
+            raw.push((path, name.clone(), solid.clone()));
+            solids.insert(name, solid);
         }
         let scope = solids::reading(solids, images);
         let doc = if catch_up::behind(manifest.revision) {
@@ -379,7 +416,13 @@ impl Document {
             serde_json::from_slice::<Document>(&document).map_err(|e| file_err(format!("{DOCUMENT}: {e}")))
         };
         drop(scope);
-        Ok((doc?.settled()?, manifest.content))
+        let doc = doc?.settled()?;
+        for (path, name, solid) in raw {
+            if let Some(entry) = raw_entry(&mut zip, &path) {
+                doc.saved.keep(&solid, name, entry);
+            }
+        }
+        Ok((doc, manifest.content))
     }
 
     /// The document as one JSON, its B-reps inline: what a recording of the journal starts
@@ -607,6 +650,8 @@ pub(crate) mod solid {
     pub(crate) use super::solids::{de as deserialize, ser as serialize};
 }
 
+pub(crate) use solids::SavedEntries;
+
 /// `#[serde(with)]` for a field of an optional solid: [`solids`].
 pub(crate) mod solid_opt {
     use std::sync::Arc;
@@ -650,6 +695,11 @@ pub(crate) mod solids {
     use serde::de::{self, MapAccess, SeqAccess, Visitor};
     use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
+    use std::io::{Cursor, Write};
+    use std::sync::{Mutex, Weak};
+
+    use zip::write::SimpleFileOptions;
+
     use super::{Arc, BTreeMap, FastMap, FastSet, Solid};
 
     /// An entry's name: hexadecimal digits of the hash.
@@ -665,43 +715,112 @@ pub(crate) mod solids {
         static STATE: RefCell<Option<State>> = const { RefCell::new(None) };
     }
 
-    /// The entries of a file being written: the records' JSON by name.
+    /// The entries of a file being written: by name, each a one-entry ZIP holding the record's
+    /// JSON deflated ([`SavedEntries`]), copied as it is into the file.
     #[derive(Default)]
     pub(super) struct Entries {
         /// The solids the document is made of, by address; the others are caches.
         made_of: FastSet<*const Solid>,
-        /// The names given, by address: a solid shared, hashed once.
-        names: FastMap<*const Solid, String>,
-        pub(super) sources: BTreeMap<String, Vec<u8>>,
+        /// The document's entries already made.
+        saved: SavedEntries,
+        pub(super) sources: BTreeMap<String, Arc<[u8]>>,
         /// Only those not among the sources: a cache equal to a source is that source.
-        pub(super) caches: BTreeMap<String, Vec<u8>>,
+        pub(super) caches: BTreeMap<String, Arc<[u8]>>,
         /// The images, by their entries' names (`<id>.<ext>`).
         pub(super) images: BTreeMap<String, Arc<[u8]>>,
     }
 
     impl Entries {
         fn name(&mut self, solid: &Arc<Solid>) -> serde_json::Result<String> {
-            let at = Arc::as_ptr(solid);
-            if let Some(name) = self.names.get(&at) {
-                return Ok(name.clone());
-            }
-            let json = serde_json::to_vec(&**solid)?;
-            let name = blake3::hash(&json).to_hex()[..NAME_LEN].to_owned();
-            if self.made_of.contains(&at) {
+            let (name, entry) = self.saved.entry(solid)?;
+            if self.made_of.contains(&Arc::as_ptr(solid)) {
                 self.caches.remove(&name);
-                self.sources.insert(name.clone(), json);
+                self.sources.insert(name.clone(), entry);
             } else if !self.sources.contains_key(&name) {
-                self.caches.insert(name.clone(), json);
+                self.caches.insert(name.clone(), entry);
             }
-            self.names.insert(at, name.clone());
             Ok(name)
         }
     }
 
+    /// The entries of a document's solids, made when a file is written or kept when one is read
+    /// ([`crate::Document`]'s `saved`): by the solid's address, the solid — weakly, which keeps
+    /// its address its own while the entry lives — its entry's name and the entry, a one-entry
+    /// ZIP whose entry is its record's JSON deflated. A solid never changes behind its `Arc`:
+    /// a save serialises, hashes and deflates only the solids it has not met
+    /// (docs/io/file-format.md#saving-again). Shared by the document's clones (the history's
+    /// snapshots); never compared.
+    #[derive(Clone, Default)]
+    pub(crate) struct SavedEntries(Arc<Mutex<FastMap<usize, Saved>>>);
+
+    struct Saved {
+        solid: Weak<Solid>,
+        name: String,
+        entry: Arc<[u8]>,
+    }
+
+    impl PartialEq for SavedEntries {
+        fn eq(&self, _: &Self) -> bool {
+            true
+        }
+    }
+
+    impl fmt::Debug for SavedEntries {
+        fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            f.write_str("SavedEntries")
+        }
+    }
+
+    impl SavedEntries {
+        fn map(&self) -> std::sync::MutexGuard<'_, FastMap<usize, Saved>> {
+            self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+        }
+
+        /// How many it keeps.
+        #[cfg(test)]
+        pub(crate) fn len(&self) -> usize {
+            self.map().len()
+        }
+
+        /// Drops the entries of the solids gone.
+        fn prune(&self) {
+            self.map().retain(|_, s| s.solid.strong_count() > 0);
+        }
+
+        /// `solid`'s entry and its name: kept, else made.
+        fn entry(&self, solid: &Arc<Solid>) -> serde_json::Result<(String, Arc<[u8]>)> {
+            let at = Arc::as_ptr(solid) as usize;
+            if let Some(s) = self.map().get(&at).filter(|s| std::ptr::eq(s.solid.as_ptr(), Arc::as_ptr(solid))) {
+                return Ok((s.name.clone(), s.entry.clone()));
+            }
+            let json = serde_json::to_vec(&**solid)?;
+            let name = blake3::hash(&json).to_hex()[..NAME_LEN].to_owned();
+            let entry = deflated(&json).map_err(serde_json::Error::io)?;
+            self.keep(solid, name.clone(), entry.clone());
+            Ok((name, entry))
+        }
+
+        /// Keeps `entry`, named `name`, as `solid`'s.
+        pub(super) fn keep(&self, solid: &Arc<Solid>, name: String, entry: Arc<[u8]>) {
+            let saved = Saved { solid: Arc::downgrade(solid), name, entry };
+            self.map().insert(Arc::as_ptr(solid) as usize, saved);
+        }
+    }
+
+    /// A one-entry ZIP holding `json` deflated, as a file's entries are.
+    fn deflated(json: &[u8]) -> std::io::Result<Arc<[u8]>> {
+        let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        zip.start_file("entry", SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated))?;
+        zip.write_all(json)?;
+        Ok(zip.finish()?.into_inner().into())
+    }
+
     /// The solids written as entries until [`Writing::finish`]; `made_of`: those the
-    /// document is made of, by address.
-    pub(super) fn writing(made_of: FastSet<*const Solid>) -> Writing {
-        STATE.set(Some(State::Writing(Entries { made_of, ..Entries::default() })));
+    /// document is made of, by address; `saved`: its entries already made, those of the solids
+    /// gone dropped.
+    pub(super) fn writing(made_of: FastSet<*const Solid>, saved: SavedEntries) -> Writing {
+        saved.prune();
+        STATE.set(Some(State::Writing(Entries { made_of, saved, ..Entries::default() })));
         Writing
     }
 
@@ -855,5 +974,51 @@ mod tests {
         assert!(out.contains(r#""flags": [true, null]"#), "{out}");
         assert!(out.contains(r#""name": "a [1, 2] \"b\\\" [""#), "{out}");
         assert!(out.contains("\"none\": []"), "{out}");
+    }
+}
+
+/// What a save costs on real files (ignored; `BENCH_FILES`: their paths, `:` between them):
+/// `BENCH_FILES=… cargo nextest run --workspace --run-ignored only -E 'test(bench_save)'
+/// --no-capture`. Opened, then saved: with the entries the file gave, again, and with none
+/// kept (every solid serialised and deflated).
+#[cfg(test)]
+mod bench {
+    use std::time::Instant;
+
+    use super::*;
+
+    fn ms(t: Instant) -> f64 {
+        t.elapsed().as_secs_f64() * 1e3
+    }
+
+    #[test]
+    #[ignore]
+    fn bench_save() {
+        let Ok(files) = std::env::var("BENCH_FILES") else { return };
+        for path in files.split(':') {
+            let bytes = std::fs::read(path).unwrap();
+            let t = Instant::now();
+            let doc = Document::from_file(&bytes).unwrap();
+            let open = ms(t);
+            let t = Instant::now();
+            let first = doc.to_file().unwrap();
+            let first_ms = ms(t);
+            let t = Instant::now();
+            let again = doc.to_file().unwrap();
+            let again_ms = ms(t);
+            let mut cold = doc.clone();
+            cold.saved = Default::default();
+            let t = Instant::now();
+            let fresh = cold.to_file().unwrap();
+            let cold_ms = ms(t);
+            assert_eq!(again, fresh, "{path}: the entries kept give the same file");
+            let name = std::path::Path::new(path).file_name().unwrap().to_string_lossy();
+            eprintln!(
+                "{name}: {:.1} MB, open {open:.0} ms | save after opening {first_ms:.0} ms, again {again_ms:.0} ms, \
+                 none kept {cold_ms:.0} ms | same bytes as the file read: {}",
+                bytes.len() as f64 / 1e6,
+                first == bytes,
+            );
+        }
     }
 }

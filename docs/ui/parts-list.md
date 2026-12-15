@@ -49,45 +49,56 @@ placed, in which material, of which size, how many.
   a part's dimension matched to its material's standards (`MaterialSpec::standard`), within
   the document's precision (half its last decimal shown: 17.98 is 18 at no decimal): a sheet by
   its thickness, a profile by its section either way round, solid wood by the smallest rough
-  thickness covering the part's plus its thickness allowance; a generic material, one group. The
-  materials by name, each by its dimension; then the components bought (« Articles achetés »),
-  then the parts without material. A part whose size is not known yet goes by its material
-  alone.
+  thickness covering the part's plus its thickness allowance; a generic material, one group. In
+  the [sort strategy](#sorting)'s order; then the parts without material (« Sans matériau »),
+  then the components bought (« Articles à acheter »), last. A part whose size is not known yet
+  goes by its material alone.
 - **A block per group**, as OpenCutList's cut list (one table per group, not one table of
   foldable rows): the kit's `band_block`, its left band the group's category's colour
   (OpenCutList's: solid wood green, sheet amber, profile pink, bought dark grey, generic and none
-  grey), square cornered. Its title, in the titles' bold: its eye first, the material's swatch,
-  its name and dimension (« CP Bouleau / 18 »); its count and total are the summary's, not
-  repeated; « Calepinage… » at its right end for a sheet or a profile, with the icon of the
-  problem type the group is cut by (the box's type bar's). Its title row closed by a
+  grey), square cornered. Its title, at its rows' size: its eye first, its type's icon (as its summary row's,
+  `kind_of`), the material's swatch (none for the bought items: their type's icon says them),
+  its name and the slash in the regular weight, its dimension in the titles' bold
+  (« CP Bouleau / **18** », `group_title`), « Sans matériau » and the bought items' title regular; its count and total are the summary's, not
+  repeated; « Calepinage… » at its right end for a sheet or a profile, a mini button after the
+  cutting diagram's icon. Its title row closed by a
   line in the outline's colour (`band_block`).
-  **Off standard** (`Fit::Off`): the dimension in the warning's colour, « Épaisseur non
-  standard » / « Section non standard », « Ajouter », which adds the dimension to the material's
-  standards (`Operation::SetMaterialSpec`). A material declaring none (`Fit::Undeclared`) groups
+  **Off standard** (`Fit::Off`): the dimension in the warning's colour, then one zone
+  (`warning_flag`, OpenCutList's): « Épaisseur non standard » / « Section non standard » and,
+  after a thin line, its « + », which adds the dimension to the material's standards
+  (`Operation::SetMaterialSpec`; handle `parts_list_add:<k>`). A material declaring none (`Fit::Undeclared`) groups
   by the real dimension, unflagged.
 - **Its table ruled, not striped**: a line under each row but the last (the block's frame
   closes it) and between the columns, in the outlines' colour, numbers off the right border, the
-  letters of « N° » centred (`grid`); right under its title, no margin above nor below; its header row a little taller
+  letters of « N° » centred, in the text's ink — on their colours in a cutting diagram's list
+  only, where the colours are the diagram's (`grid`); right under its title, no margin above nor below; its header row a little taller
   than its rows, its titles centred but the name's. **Why:** rows of alternate grounds
   broke the reading (asked on 2026-12-01); OpenCutList's tables are ruled.
 - **Its columns, its category's** (`Group::columns`, OpenCutList's per type): name, quantity,
   then a sheet's length and width (its thickness in the title), solid wood's length, width and
   thickness, a profile's length (its section in the title), a generic material's or none's three,
   a bought item none. When the material has allowances, the cutting dimensions (« Long.
-  débit », « Larg. débit »: the part's plus its allowances, in bold) come before the part's. A
-  row whose thickness is larger than its width has a warning mark: its axes to check
-  (« Réorienter »). At the name's right end, a pencil (`parts_list_row_edit:<component>`) opens
-  [the part's box](#a-parts-box), as a click on the row does. No material column: the block says it. A block narrower than its columns
+  débit », « Larg. débit »: the part's plus its allowances, in bold) come before the part's. At
+  the name's right end, what the row is — mirrored (the info mark), its thickness larger than
+  its width (a warning mark in the warning's colour: its axes to check, « Réorienter ») —, a
+  short line, then a pencil (`parts_list_row_edit:<component>`) opens
+  [the part's box](#a-parts-box), as a click on the row does, and last its check box
+  ([Checked parts](#checked-parts)). No material column: the block says it. A block narrower than its columns
   scrolls sideways on its own; on a phone or under a finger the whole list does, as wide as its
   widest block, the summary included ([Touch screens](touch.md#lists)).
-- **The summary first** (« Récapitulatif »), ruled as the blocks, without a band, its title row dark
-  (`BlockLook::Strong`: the theme's dark, the title bar's, as OpenCutList's dark summary): a row
-  per group (« Matériau / Dimensions »), its marks — its material's type's icon
-  (`cards::kind_icon`, OpenCutList's), then the material's swatch, the « Aucune » swatch without
-  material, the bought mark for the bought items: the titles lined up —, its
-  title (a warning mark off standard) and at the cell's right end its mini-tools, OpenCutList's —
+- **The summary first** (« Récapitulatif »), ruled as the blocks, each row its group's band
+  (`row_band`, its block's colour) but the totals', its title row dark
+  (`BlockLook::Strong`: the theme's dark, the title bar's, as OpenCutList's dark summary), its eye
+  before its title (`parts_list_summary_hide`): hidden, its title alone (`BlockLook::StrongDimmed`),
+  and left out of the printed list. A row per group: its type in an untitled column of its own,
+  as wide as its icon (`kind_of`: its material's type's icon, the basket for the bought items, none
+  without material; OpenCutList's « Type »), then « Matériau / Dimensions »: the material's
+  swatch, the « Aucune » swatch without material, none for the bought items, the titles lined
+  up, its
+  title (as its block's, `group_title`: the dimension in bold; off standard, the dimension in the warning's colour, then the warning
+  mark alone, its text in its tip) and at the cell's right end its mini-tools, OpenCutList's —
   an arrow to its block (« Aller au groupe »), a pencil opening its material's box
-  (`parts_list_edit:<k>`, « Modifier la matière « … » », none for the bought items nor « Aucune »),
+  (`parts_list_edit:<k>`, « Modifier la matière « … » », none for the bought items nor « Sans matériau »),
   its eye — close together (16 pt, 2 pt apart), the kit's `Look::Mini`: fainter than the faint
   text, the strong text's hovered, and the arrow too while its row is hovered (what a click on the
   row does) —, its count (« Qté »), its total in its column (« Surface »,
@@ -98,25 +109,48 @@ placed, in which material, of which size, how many.
   the document's currency), each shown when a group has one: its stock's volume times its
   material's density and price at its standard (`share_of`, docs/decisions/0064); a last row
   « Total » sums the masses and the costs. A click on a row, but on a mini-tool, does as its
-  arrow, the default: the list scrolls to its block. Wider than the list, it scrolls sideways on
+  arrow, the default: the list scrolls to its block, shown again first when it is hidden, and
+  lights it a moment — the selection's outline and a faint fill, held 0.6 s then fading out in
+  0.9 s (`light_up`) — so that the eye finds it. Wider than the list, it scrolls sideways on
   its own, as a block (under a finger, with the whole list).
-- **Hidden** (the eye, in the summary or the block's title): the block dimmed, its title alone,
+- **Hidden** (the eye, in the summary or the block's title; the summary's own in its title): the block dimmed, its title alone,
   its row in the summary weak with a struck eye; per document, for the session
   (`PartsListState::hidden`). **Why:** OpenCutList's, a group set aside rather than folded; it
   will leave the group out of exports and prints.
-- **Sorted** within each group by a column's header: a click sorts by it (names and materials ascending, numbers
-  descending), a second click the other way; the chevron beside the header says which. Equal
-  rows by name; no material last. By name at first. Names and materials compare as the
-  navigator's names ([Sorting](interface.md#sorting), `NameKey`): case and accents ignored,
-  numbers as numbers (« Pièce#2 » before « Pièce#10 »).
-- **Kept** per document (`Doc::parts_list`: the sort, the groups hidden, the groups for the history's revision —
+- **Sorted** by the document's strategy ([Sorting](#sorting)); the headers sort nothing.
+- **Kept** per document (`Doc::parts_list`: the strategy, the groups hidden, the groups for the history's revision —
   built again while a shape is not known yet).
+
+## Sorting
+
+[Decision 0081](../decisions/0081-parts-list-sort-strategy.md), OpenCutList's sort strategy:
+
+- **Two strategies** (`cutlist::PartsSort`), each an ordered list of keys, each ascending or
+  descending: the groups' (« Type de la matière », « Nom de la matière », « Largeur standard »,
+  « Épaisseur standard ») and the parts' within each group (« Épaisseur », « Longueur »,
+  « Largeur », « Quantité », « Nom »). The first key decides, the next ones between equals;
+  equal on all, the model's order. By default OpenCutList's: the groups by type and name, the
+  widest and thickest first; the parts the thickest, longest, widest and most numerous first,
+  then by name. The parts without material, then the bought items, stay last.
+- **Lengths compared as shown**, rounded to the document's last decimal (`arrange`): a part
+  18.0004 thick is 18 thick, and the next key decides. Names compare as the navigator's
+  ([Sorting](interface.md#sorting), `NameKey`): case and accents ignored, numbers as numbers.
+- **The letters follow it** (`Row::number`, set by `arrange`): A the first row of its group, on
+  the list, its print and the cutting diagrams, whose lists of parts are in that order too.
+- **Kept beside the document** (`FileView::parts_sort`, its file's `view.json`): changing it
+  neither modifies the document nor is undone; written at the next save. A document without one
+  follows the user's defaults (« Mes valeurs par défaut »).
+- **Set in « Options »** (the gear at the list's title bar's right end, `parts_list:options`;
+  `parts/dialogs/options.rs`), an action box of [Presets and action boxes](presets.md): its
+  « Tri » tab, each strategy a section, its keys in a `sort_list` two thirds of the box's width,
+  centred, each key a box dragged into its place, its direction's button at its right end;
+  « Valider » sets the document's strategy, « Préréglages » keep it (`parts_sort`).
 
 ## The cut list and the diagrams' settings, in the model
 
 The rows and their groups — their standards, totals, masses and costs — are computed by the
 model (`skraft_model::cutlist`: `rows`, `groups`, in the order their first rows come), which
-the list shows, sorting the groups by name for display, and from which the cutting diagrams are
+the list shows, sorted by its strategy ([Sorting](#sorting)), and from which the cutting diagrams are
 built ([decision 0066](../decisions/0066-cutting-plans-in-the-parts-list.md)). A group's diagram
 settings (`skraft_model::cutting::CuttingSettings`: spacing, margin, stages, first cuts, offcuts
 to keep, the formats offered and their quantities, the offcuts on the shelf, and how the diagram is
@@ -133,9 +167,11 @@ without stock, or one whose sizes the kernel is still computing.
 ## A group's cutting diagram
 
 A sheet's or a profile's block has « Calepinage… » at its title's right end (handle
-`parts_list_diagram:<k>`), the icon of its problem type before the label (`diagram::problem_icon`:
-the group's settings', else the user's defaults', its material's first type when it cannot take
-that one, as the diagram's instance). It opens **the diagram's box** first (`parts/dialogs/cutting.rs`, an action
+`parts_list_diagram:<k>`), a mini button after the cutting diagram's
+icon (`icons::CUTTING_DIAGRAM`: parts apart, the same whatever the problem type, the box's type
+bar showing that); while some of the group's parts are checked, its icon `CUTTING_DIAGRAM_CHECKED`
+(a check in place of its third panel, OpenCutList's icon changing): the diagram is then theirs
+alone ([Checked parts](#checked-parts)). It opens **the diagram's box** first (`parts/dialogs/cutting.rs`, an action
 box of [Presets and action boxes](presets.md), decision 0067), on the group's settings, else the
 user's defaults (the `cutting` presets' « Mes valeurs par défaut », else the app's: a 3.2 mm spacing
 and a 10 mm margin, ⅛″ and ½″ in inches):
@@ -190,7 +226,7 @@ OpenCutList's slides, **its title bar over the card's** (`kit::widgets::card_sli
 / 18 »), then at the bar's right end the material's pencil (`parts_list_diagram:edit`, its box),
 the export's and the printer's icons (`parts_list_diagram:pdf`, `:print`: the diagram as a PDF
 or printed, its box first, [Printing](../io/printing.md#cutting-diagrams)),
-« Calepinage… » (`parts_list_diagram:again`: its box again, on
+« Calepinage… » (`parts_list_diagram:again`, after the cutting diagram's icon as the block's: its box again, on
 the settings it was computed with) and « Fermer » (`parts_list_diagram:close`); closed, it slides out
 to the right and the list is where it was; the 3D view stays beside it. The diagram (`diagram.rs`) draws the solver's solution for the
 group's instance with its settings (the document's, else the user's defaults), its rows in their
@@ -281,18 +317,65 @@ whatever the list's sort, where it is drawn on its colour on the diagrams (`diag
 ## Selection
 
 One way, OpenCutList's (decision 0069): **the 3D view's selection filters the list**, the list
-selects nothing.
+selects nothing in the view; it checks parts of its own ([Checked parts](#checked-parts)).
 
 - **Selected, the selection's parts only**: each row its occurrences selected — picked at any
   depth, itself or a module above it (a level of the tree drop-up), or under an occurrence
   selected in the context edited (`selected_path`, `leads_to`) —, its quantity theirs, the groups,
   totals and diagrams theirs; a line says so above the summary (« Pièces de la sélection
   seulement »). A selection holding no part (a guide): the whole model. Built again when the
-  selection changes (`selection_key`).
+  selection changes (`selection_key`). Each part keeps its whole model's letter (decision 0082).
 - **A row clicked opens [the part's box](#a-parts-box)**, as its pencil, the pencil lit while
   the row is hovered; **a row hovered marks its occurrences in the view**, as a navigator's row
   (`Editor::set_parts_hover`, `Action::HoverParts`).
 
+## Checked parts
+
+[Decision 0083](../decisions/0083-parts-list-checked-parts.md), OpenCutList's selection of parts
+(`selectionPartIds`): **parts checked in the list**, apart from the 3D selection
+(`PartsListState::checked`, `Checked`).
+
+- **A check box per row**, its last mini-tool, after the pencil (`parts_list_row_check:<component>`,
+  `:mirrored` after it), lit when checked (`Look::Mini { hot }`; icons `CHECK_BOX`,
+  `CHECK_BOX_CHECKED`); a click checks or unchecks its row, a double click the whole group. **The
+  group's**, at the right end of the « Nom » header (`parts_list_check:<k>`): empty, checked when
+  all are, a dash when some are (`CHECK_BOX_MIXED`); clicked, it checks every row, or unchecks
+  them when some are.
+- **One group at a time**: a row checked in another group unchecks the first's.
+- **The group's cutting diagram lays out the parts checked alone** (`PartsListState::shown_group`):
+  « Calepinage… » its checked icon and its tip saying so; its box a `notice` atop every tab
+  (`ActionBox::scope`, OpenCutList's info alert: « Ce calepinage se limite aux 2 pièces
+  cochées. »); the diagram's title, on screen and printed, how many (« Calepinage · CP / 18 ·
+  2 pièces cochées »). The list being under the diagram, the parts checked cannot change while
+  it shows. Every box acting on the parts checked says so with the same notice.
+- **A row checked**: the selection's fill (egui's selected row, its text in the selection's
+  colour); **hovered with others checked**, every row checked lit with it and all their
+  occurrences marked in the view; **clicked, or its pencil, with others checked**, one box for
+  all their parts ([A part's box](#a-parts-box), `Action::EditComponents`), the pencil's tip
+  saying how many (« Modifier les 2 pièces cochées »).
+- **For the session**, per document, never in the file. **Another selection or search unchecks
+  every part**, as OpenCutList's « Générer »; a part leaving its group (its material changed,
+  gone) is dropped from the parts checked.
+- No shortcut: checking is the mouse's.
+
+## Filtering
+
+[Decision 0082](../decisions/0082-parts-list-filter.md): **a search over the list**, the kit's
+`search::field` above it, not scrolled (handle `parts_list:search`; Escape or its ✕ clears it).
+
+- **What it keeps** (`Filter::keeps`, `search::Matcher::words`): the parts whose name or
+  material's name holds each word typed, case and accents ignored (« chene mont »: the oak
+  uprights); a group none of whose parts is left goes. Not by letter: one alone would find
+  every name holding it.
+- **It drives everything, as the selection does**: the summary, the totals, the print and the
+  cutting diagrams see the parts left; with a selection, both apply. A line says so above the
+  summary (« Pièces de la recherche seulement »); nothing left, « Aucune pièce ne correspond à
+  la recherche ».
+- **The letters are the whole model's** (`keep_letters`): the groups built and lettered over
+  every part first, the parts left then given theirs: a part keeps its letter whatever the
+  selection or the search leaves, on the list and its diagrams.
+- **For the session**, per document (`PartsListState::filter`), never in the file. A
+  structure (`Filter`): the text now, edges, badges and attributes with their features.
 ## A part's box
 
 A part's or a module's box ([decision 0069](../decisions/0069-resource-editors-in-modal-boxes.md),
@@ -318,6 +401,15 @@ info's « Modifier… » (`info:component_edit`) and the library (a double click
   its description and URL (optional, `Operation::SetComponentNotes`). A page « Propriétés » when it has some.
 - **Edited on a draft** as the material's box: « Valider » applies what was done in one step
   (`Operation::Batch`), « Annuler », Esc, nothing.
+- **Several parts at once** (`Dialog::edit_many`, the parts checked: [Checked parts](#checked-parts)):
+  « Propriétés · 2 pièces », the `notice` atop (« Ces modifications s'appliquent aux 2 pièces
+  cochées. »); no view, no name, no « Propriétés » page (each component's own); the material and
+  finish when all are parts. A value they share is shown, else « Plusieurs valeurs »: in the
+  lists' fields (`material_choice_mixed`, `Form::list_mixed`), as the empty description's or
+  URL's placeholder, « Symétrique » ticked half (egui's mixed mark; clicked, all, or none once all
+  are). A value picked or typed is set on each; a description or URL left as it opened keeps
+  each one's own (an empty field cannot clear them all). Two changes in a row are one only on
+  the same component.
 
 ## The stage
 
@@ -339,11 +431,13 @@ See [Workspaces](workspaces.md#stage).
 
 ## Ribbon
 
-The fixed group: Select. One tab, « Liste »: the View group (zoom extents pinned, the standard
-views in its menu).
+The fixed group: Select. One tab, « Liste »: the Reshape group with « Réorienter » alone (a part's
+axes give its length, width and thickness in the table, its suspect thickness pointing at it),
+then the View group (zoom extents pinned, the standard views in its menu).
 
 ## Driving
 
 Handles ([Control protocol](../control-protocol.md)): `parts_list` (the card),
 `parts_list_header:<column>` (`name`, `material`, `length`, `width`, `thickness`, `quantity`),
-`parts_list_row:<component>` (`:mirrored` after it: its mirrored occurrences' row), `stage_split`.
+`parts_list_row:<component>` (`:mirrored` after it: its mirrored occurrences' row),
+`parts_list_row_check:<component>` and `parts_list_check:<k>` (the check boxes), `stage_split`.

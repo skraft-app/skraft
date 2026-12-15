@@ -156,6 +156,8 @@ pub const COMMANDS: &[Command] = &[
     c("view.silhouettes", || t!("menu.view.silhouettes"), M::View, None),
     c("view.xray", || t!("menu.view.xray"), M::View, None),
     c("view.hide_rest_of_model", || t!("menu.view.hide_rest_of_model"), M::View, Some("W")),
+    c("view.hide_rest_of_part", || t!("menu.view.hide_rest_of_part"), M::View, Some("Shift+W")),
+    c("view.show_result", || t!("menu.view.show_result"), M::View, None),
     g("view.show_hidden", || t!("menu.view.show_hidden"), M::View, None),
     c("view.show_all", || t!("menu.view.show_all"), M::View, None),
     g("view.section", || t!("menu.view.section"), M::View, None),
@@ -211,6 +213,9 @@ pub const COMMANDS: &[Command] = &[
     c("tool.chamfer", || t!("tool.chamfer.name"), M::Solids, None),
     c("tool.taper", || t!("tool.taper.name"), M::Solids, None),
     c("debug.crash_kernel", || t!("menu.debug.crash_kernel"), M::Debug, None),
+    // The interface's thread panics: the app's death, as its users see it (crash box, or the
+    // web page's overlay).
+    c("debug.crash_app", || t!("menu.debug.crash_app"), M::Debug, None),
     // Every widget of the kit in its states (docs/ui/interface.md#the-kits-gallery).
     c("debug.kit_gallery", || t!("menu.debug.kit_gallery"), M::Debug, None),
 ];
@@ -526,6 +531,9 @@ pub enum Action {
     /// The box of this part or module, to edit it
     /// (docs/decisions/0069-resource-editors-in-modal-boxes.md).
     EditComponent(Id),
+    /// One box for these parts or modules at once, the parts checked in the parts list
+    /// (docs/decisions/0083-parts-list-checked-parts.md).
+    EditComponents(Vec<Id>),
     /// The box of a new item of this family, empty: it is made once validated.
     NewMaterial(skraft_model::Family),
     /// The cutting diagram's box of the group of this material at this standard dimension
@@ -537,6 +545,8 @@ pub enum Action {
     /// The parts list as shown, printed or written as a PDF: its box first
     /// (docs/io/printing.md#the-parts-list).
     PrintList(crate::workspaces::parts::dialogs::print::Output),
+    /// The parts list's options' box: its sort strategy (docs/decisions/0081-parts-list-sort-strategy.md).
+    PartsOptions,
     /// Export the document's materials (`.skraftmat`): one, or all (`None`); import some
     /// (docs/io/file-format.md).
     ExportMaterials(Option<Id>),
@@ -563,6 +573,10 @@ pub enum Action {
     EditProfile(EntityPath, Id),
     /// The occurrence hovered in the navigator, if any.
     HoverNavigator(Option<EntityPath>),
+    /// The body hovered in the navigator, its part closed, if any: the path of what holds it
+    /// (its part, a composition, a generator's source), its id, whether its « Profil » row is
+    /// (docs/render/look.md#a-body-hovered-in-the-navigator).
+    HoverNavigatorBody(Option<(EntityPath, Id, bool)>),
     /// The occurrences of the parts list's row hovered, if any (docs/ui/parts-list.md).
     HoverParts(Vec<EntityPath>),
     /// Hide the occurrences (true) or show them again, in one operation: the navigator's eye,
@@ -604,6 +618,9 @@ pub struct CommandView {
     pub waiting: bool,
     /// As shown on this platform.
     pub shortcut: Option<String>,
+    /// While disabled, why, when the selection is what it would act on but the model refuses
+    /// it (« Dégrouper » on a composition that spares material): said under its tip.
+    pub refusal: Option<String>,
 }
 
 impl CommandView {
@@ -614,6 +631,96 @@ impl CommandView {
             None => self.label.clone(),
         }
     }
+
+    /// Why it is disabled, if known: its tip's second line, as a sentence.
+    pub fn why_off(&self) -> Option<String> {
+        self.refusal.as_deref().filter(|_| !self.enabled).map(crate::kit::style::upper_first)
+    }
+}
+
+/// What command `id` does, in a sentence: said in a pin menu's note while its row is hovered
+/// (the ribbon's groups, the view bar's ▾). The standard views' button is `view.views`.
+pub fn about(id: &str) -> Option<String> {
+    Some(match id {
+        "tool.select" => t!("command_about.tool.select"),
+        "tool.erase" => t!("command_about.tool.erase"),
+        "edit.erase" => t!("command_about.edit.erase"),
+        "tool.cuboid" => t!("command_about.tool.cuboid"),
+        "tool.cylinder" => t!("command_about.tool.cylinder"),
+        "tool.prism" => t!("command_about.tool.prism"),
+        "tool.turn" => t!("command_about.tool.turn"),
+        "tool.move" => t!("command_about.tool.move"),
+        "tool.rotate" => t!("command_about.tool.rotate"),
+        "tool.flip" => t!("command_about.tool.flip"),
+        "tool.copy_line" => t!("command_about.tool.copy_line"),
+        "tool.copy_grid" => t!("command_about.tool.copy_grid"),
+        "tool.distribute" => t!("command_about.tool.distribute"),
+        "tool.reorient" => t!("command_about.tool.reorient"),
+        "tool.stretch" => t!("command_about.tool.stretch"),
+        "tool.slice" => t!("command_about.tool.slice"),
+        "tool.trim" => t!("command_about.tool.trim"),
+        "tool.paneling" => t!("command_about.tool.paneling"),
+        "tool.round" => t!("command_about.tool.round"),
+        "tool.chamfer" => t!("command_about.tool.chamfer"),
+        "tool.taper" => t!("command_about.tool.taper"),
+        "tool.union" => t!("command_about.tool.union"),
+        "tool.difference" => t!("command_about.tool.difference"),
+        "tool.intersection" => t!("command_about.tool.intersection"),
+        "tool.paint" => t!("command_about.tool.paint"),
+        "tool.sample" => t!("command_about.tool.sample"),
+        "edit.group" => t!("command_about.edit.group"),
+        "edit.ungroup" => t!("command_about.edit.ungroup"),
+        "edit.make_unique" => t!("command_about.edit.make_unique"),
+        "edit.imprint" => t!("command_about.edit.imprint"),
+        "tool.measure" => t!("command_about.tool.measure"),
+        "edit.delete_guides" => t!("command_about.edit.delete_guides"),
+        "tool.section" => t!("command_about.tool.section"),
+        "view.section_clear" => t!("command_about.view.section_clear"),
+        "view.section" => t!("command_about.view.section"),
+        "view.zoom_extents" => t!("command_about.view.zoom_extents"),
+        "view.zoom_selection" => t!("command_about.view.zoom_selection"),
+        "view.top" => t!("command_about.view.top"),
+        "view.front" => t!("command_about.view.front"),
+        "view.right" => t!("command_about.view.right"),
+        "view.back" => t!("command_about.view.back"),
+        "view.left" => t!("command_about.view.left"),
+        "view.iso" => t!("command_about.view.iso"),
+        "view.views" => t!("command_about.view.views"),
+        "tool.capture" => t!("command_about.tool.capture"),
+        "view.parallel" => t!("command_about.view.parallel"),
+        "view.xray" => t!("command_about.view.xray"),
+        "view.grid" => t!("command_about.view.grid"),
+        "view.axes" => t!("command_about.view.axes"),
+        "view.guides" => t!("command_about.view.guides"),
+        "view.silhouettes" => t!("command_about.view.silhouettes"),
+        "view.show_hidden" => t!("command_about.view.show_hidden"),
+        "view.hide_rest_of_model" => t!("command_about.view.hide_rest_of_model"),
+        "view.hide_rest_of_part" => t!("command_about.view.hide_rest_of_part"),
+        "view.show_result" => t!("command_about.view.show_result"),
+        "drawing.new_presentation" => t!("command_about.drawing.new_presentation"),
+        "drawing.new_sheet" => t!("command_about.drawing.new_sheet"),
+        "drawing.export_pdf" => t!("command_about.drawing.export_pdf"),
+        "drawing.print" => t!("command_about.drawing.print"),
+        "drawing.add_view" => t!("command_about.drawing.add_view"),
+        "drawing.project_view" => t!("command_about.drawing.project_view"),
+        "drawing.frame_view" => t!("command_about.drawing.frame_view"),
+        "drawing.tool_text" => t!("command_about.drawing.tool_text"),
+        "drawing.tool_rect" => t!("command_about.drawing.tool_rect"),
+        "drawing.tool_circle" => t!("command_about.drawing.tool_circle"),
+        "drawing.tool_line" => t!("command_about.drawing.tool_line"),
+        "drawing.group" => t!("command_about.drawing.group"),
+        "drawing.ungroup" => t!("command_about.drawing.ungroup"),
+        "drawing.make_unique" => t!("command_about.drawing.make_unique"),
+        "drawing.dim_linear" => t!("command_about.drawing.dim_linear"),
+        "drawing.dim_radius" => t!("command_about.drawing.dim_radius"),
+        "drawing.dim_diameter" => t!("command_about.drawing.dim_diameter"),
+        "drawing.dim_angle" => t!("command_about.drawing.dim_angle"),
+        "drawing.dim_chamfer" => t!("command_about.drawing.dim_chamfer"),
+        "drawing.style_lines" => t!("command_about.drawing.style_lines"),
+        "drawing.style_rendered" => t!("command_about.drawing.style_rendered"),
+        "drawing.style_hybrid" => t!("command_about.drawing.style_hybrid"),
+        _ => return None,
+    })
 }
 
 /// The delete key's name (Backspace works too).

@@ -187,6 +187,10 @@ pub struct Editor {
     chosen_material: Option<library::ChosenMaterial>,
     /// The occurrence hovered in the navigator (drawn hovered in the view).
     navigator_hover: Option<EntityPath>,
+    /// The body hovered in the navigator, its part closed — the path of what holds it (its
+    /// part, a composition, a generator's source), its id, whether its profile is —: drawn over
+    /// what it lies in.
+    navigator_body: Option<(EntityPath, Id, bool)>,
     /// The occurrences of the parts list's row hovered (drawn hovered in the view).
     parts_hover: Vec<EntityPath>,
     /// The stretch the scene's preview mesh was made for, and the revisions handed out.
@@ -203,6 +207,9 @@ pub struct Editor {
     held_generator: Option<(JobId, tools::GeneratorEdit)>,
     /// The occurrences a stretch previewed draws otherwise, by path: the mesh, the transform.
     stretch_swaps: HashMap<EntityPath, (Id, DAffine3)>,
+    /// Those of them drawn where they are, only in wireframe (docs/decisions/0084-stretch-keeps-profile-arcs-circular.md):
+    /// still there to infer on.
+    stretch_in_place: std::collections::HashSet<EntityPath>,
     /// The sources a stretch previewed reaches through parts made: each one's wireframe
     /// stretched (world) and the parts made it reaches (docs/decisions/0078-generators-parts-made-from-a-source.md).
     stretched_sources: Vec<(Vec<Vec<DVec3>>, Vec<EntityPath>)>,
@@ -262,6 +269,9 @@ pub struct Editor {
     selection: Vec<Id>,
     tool: Box<dyn Tool>,
     pivot: Option<DVec3>,
+    /// The camera was upside down when the navigation began: the orbit turns the other way
+    /// till it ends ([`crate::camera::Camera::orbit`]).
+    upside_down: bool,
     /// The views gone through, for previous / next view (docs/ui/navigation-styles.md), and the one shown.
     views: Vec<Camera>,
     view_index: usize,
@@ -401,6 +411,7 @@ impl Editor {
             object_menu: None,
             tree_tap: false,
             navigator_hover: None,
+            navigator_body: None,
             parts_hover: Vec::new(),
             stretch_meshed: None,
             preview_revision: 0,
@@ -408,6 +419,7 @@ impl Editor {
             held: None,
             held_generator: None,
             stretch_swaps: HashMap::new(),
+            stretch_in_place: std::collections::HashSet::new(),
             stretched_sources: Vec::new(),
             source_siblings: Vec::new(),
             body_swaps: HashMap::new(),
@@ -438,6 +450,7 @@ impl Editor {
             selection: Vec::new(),
             tool: tools::make(ToolKind::Select),
             pivot: None,
+            upside_down: false,
             views: Vec::new(),
             view_index: 0,
             message: None,
@@ -570,6 +583,40 @@ impl Editor {
         changed
     }
 
+    /// The body hovered in the navigator, its part closed (none: left) — the path of what holds
+    /// it, its id, whether its profile is —: drawn over what it lies in, its mesh asked of the
+    /// kernel when it has none; its profile, its lines alone (docs/render/look.md#a-body-hovered-in-the-navigator). Did it
+    /// change (the view to draw again)?
+    pub fn set_navigator_body_hover(&mut self, hovered: Option<(EntityPath, Id, bool)>) -> bool {
+        if self.navigator_body == hovered {
+            return false;
+        }
+        self.navigator_body = hovered;
+        self.scene.set_hovered_body(self.navigator_body_now().filter(|h| h.profile.is_none()).map(|h| h.solid));
+        self.request_meshes();
+        true
+    }
+
+    /// The body hovered in the navigator, as the document holds it now.
+    pub(super) fn navigator_body_now(&self) -> Option<HoveredBody> {
+        let (path, body, profiled) = self.navigator_body.as_ref()?;
+        let (_, p, t) = self.document().resolve_container(path).ok()?;
+        let b = p.body(*body)?;
+        let linked = p.def_of(b).source.follows();
+        // Its look as its part open would give it (docs/model/opening-a-part.md).
+        let look = match b.sign {
+            Sign::Positive if linked => view::Look::LinkedBlank,
+            Sign::Positive => view::Look::Blank,
+            _ if p.is_failed(b.id) => view::Look::FailedTool,
+            Sign::Intersect => view::Look::Intersect,
+            Sign::Negative if linked => view::Look::LinkedTool,
+            Sign::Negative => view::Look::Tool,
+        };
+        let chain = path.occurrences.iter().copied().chain([path.entity]).collect();
+        let profile = if *profiled { Some(p.profile_of(b)?.clone()) } else { None };
+        Some(HoveredBody { solid: p.def_of(b).solid.clone(), transform: t * b.placement, chain, look, profile })
+    }
+
     /// The occurrences of the parts list's row hovered, from the root (none: left): drawn
     /// hovered in the view. Did they change (the view to draw again)?
     pub fn set_parts_hover(&mut self, paths: Vec<EntityPath>) -> bool {
@@ -631,9 +678,32 @@ impl Editor {
         let display = &self.history.document().settings().display;
         self.scene.set_active(active, display.hide_rest_of_model);
         self.scene.set_xray(display.xray);
+        self.sync_rest_of_part();
         self.update_node_raw();
+        self.scene.set_hovered_body(self.navigator_body_now().filter(|h| h.profile.is_none()).map(|h| h.solid));
         self.scene.sync(self.history.document());
         self.request_meshes();
+    }
+
+    /// The level open in the part whose surroundings the scene hides, the rest of the part
+    /// hidden: a body (its profile edited), or a composition. It follows the active tool (a
+    /// body is open while the Profile tool edits it): brought up to date with the document and
+    /// whenever the tool changes.
+    pub(super) fn sync_rest_of_part(&mut self) {
+        let hidden = self.history.document().settings().display.hide_rest_of_part && self.open_part.is_some();
+        let level = match (self.profile_body(), self.open_composition.is_empty()) {
+            _ if !hidden => None,
+            (Some(_), _) => Some(crate::scene::Level::Profile),
+            (None, false) => Some(crate::scene::Level::Composition),
+            (None, true) => None,
+        };
+        self.scene.set_rest_of_part_hidden(level);
+    }
+
+    /// Is the rest of the part hidden around a body open (its profile edited): its outline
+    /// alone shown?
+    pub(super) fn profile_alone(&self) -> bool {
+        self.document().settings().display.hide_rest_of_part && self.profile_body().is_some()
     }
 
     /// The parts made beside the one a generator's source is open through: those of the
@@ -654,12 +724,7 @@ impl Editor {
         }
         // Where it stands for its key: the deepest occurrence on the way standing for it.
         let chain: Vec<Id> = open.occurrences.iter().copied().chain([open.entity]).collect();
-        let Some(n) = (1..=chain.len()).rev().find(|&n| {
-            doc.resolve(&EntityPath::new(chain[..n - 1].to_vec(), chain[n - 1]))
-                .is_ok_and(|o| doc.standing_for(o.component).is_some_and(|(g, _)| g.id == generator))
-        }) else {
-            return Vec::new();
-        };
+        let Some(n) = self.standing_on(&chain, generator) else { return Vec::new() };
         let mut found = Vec::new();
         let mut todo = vec![chain[..n - 1].to_vec()];
         while let Some(context) = todo.pop() {
@@ -1042,6 +1107,7 @@ impl Editor {
             material: self.paint_material(),
             family: self.paint_family(),
             previewed: &self.stretch_swaps,
+            in_place: &self.stretch_in_place,
             tool_line: tool.infer_line(),
             pilot_points: &self.pilot_points,
             generator_edit: self.generator_edit.as_ref().filter(|e| kind == tools::generator_tool(&e.kind)),
@@ -1429,6 +1495,7 @@ impl Editor {
         if self.drag_click.is_some() {
             self.drag_click = Some(DragClick::Dropped);
         }
+        self.sync_rest_of_part();
     }
 
     /// Feeds the active tool. Esc goes back one step of the tool; at its first step, it does
@@ -1743,6 +1810,7 @@ impl Editor {
         }
         let mut meshes = Vec::new();
         let mut swaps = HashMap::new();
+        let mut in_place = std::collections::HashSet::new();
         let mut body_swaps = HashMap::new();
         let mut sources = Vec::new();
         if let Some(s) = wanted.as_ref().filter(|s| s.bodies.is_some()) {
@@ -1756,9 +1824,25 @@ impl Editor {
                 // As the operation splits them: moved, or a definition changed — shown by the
                 // copies it reaches, and made in place, by those it does not (docs/model/bodies.md).
                 let plan = part.body_stretch(s.bodies.as_deref(), &stretch);
+                // Moved only: in wireframe too, the whole stretch one look
+                // (docs/decisions/0084-stretch-keeps-profile-arcs-circular.md).
+                let mut wired: HashMap<Id, Id> = HashMap::new();
                 for (id, t) in &plan.moved {
                     if let Some(rb) = r.body(*id) {
-                        body_swaps.insert(*id, (rb.key, *t));
+                        let key = match wired.get(&rb.key) {
+                            Some(k) => *k,
+                            None => match self.scene.definition_mesh(rb.key) {
+                                Some(dm) => {
+                                    let key = crate::scene::preview_key(meshes.len());
+                                    self.preview_revision += 1;
+                                    meshes.push(crate::scene::wire_definition(dm, key, self.preview_revision));
+                                    wired.insert(rb.key, key);
+                                    key
+                                }
+                                None => rb.key,
+                            },
+                        };
+                        body_swaps.insert(*id, (key, *t));
                     }
                 }
                 for c in &plan.changes {
@@ -1769,12 +1853,16 @@ impl Editor {
                     let key = crate::scene::preview_key(meshes.len());
                     let spans = local.section_spans(&def.solid);
                     let moves = local.mesh_moves(&def.solid);
+                    // In wireframe, those built again from their profiles drawn from them
+                    // (docs/decisions/0084-stretch-keeps-profile-arcs-circular.md).
+                    let mut rebuilt = Vec::new();
+                    part.def_profile_rebuilds(def, local, glam::DAffine3::IDENTITY, &mut rebuilt, 0);
                     let parts = dm
                         .parts
                         .iter()
                         .map(|p| crate::scene::PartMesh {
                             solid: key,
-                            mesh: Arc::new(crate::scene::stretched_mesh(&p.mesh, local, &spans, moves.as_ref())),
+                            mesh: Arc::new(crate::scene::stretched_wire(&p.mesh, local, &spans, moves.as_ref(), &rebuilt)),
                             snaps: Arc::default(),
                             bounds: None,
                         })
@@ -1804,12 +1892,14 @@ impl Editor {
                     let key = crate::scene::preview_key(meshes.len());
                     let spans = sp.stretch.section_spans(from.shape());
                     let moves = sp.stretch.mesh_moves(from.shape());
+                    // In wireframe, as the bodies above.
+                    let rebuilt = from.profile_rebuilds(&sp.stretch);
                     let parts = dm
                         .parts
                         .iter()
                         .map(|p| crate::scene::PartMesh {
                             solid: key,
-                            mesh: Arc::new(crate::scene::stretched_mesh(&p.mesh, &sp.stretch, &spans, moves.as_ref())),
+                            mesh: Arc::new(crate::scene::stretched_wire(&p.mesh, &sp.stretch, &spans, moves.as_ref(), &rebuilt)),
                             snaps: Arc::default(),
                             bounds: None,
                         })
@@ -1824,15 +1914,74 @@ impl Editor {
                 // The parts stretched are not in the sketch (meshed here): named as changed.
                 let touched: Vec<Id> = stretched.iter().map(|sp| sp.part).collect();
                 for (placed, part, t) in sketch.placed_changes(&doc, &touched) {
-                    let key = keys.get(&placed.part).copied().unwrap_or(placed.part);
-                    if key != part || !t.abs_diff_eq(placed.transform, 1e-9) {
-                        swaps.insert(placed.path, (key, placed.transform));
+                    let changed = keys.contains_key(&placed.part) || placed.part != part || !t.abs_diff_eq(placed.transform, 1e-9);
+                    if !changed {
+                        continue;
+                    }
+                    // Moved only: in wireframe too, the whole stretch one look
+                    // (docs/decisions/0084-stretch-keeps-profile-arcs-circular.md).
+                    let key = match keys.get(&placed.part) {
+                        Some(k) => *k,
+                        None => match self.scene.definition_mesh(placed.part).or_else(|| self.scene.definition_mesh(part)) {
+                            Some(dm) => {
+                                let key = crate::scene::preview_key(meshes.len());
+                                self.preview_revision += 1;
+                                meshes.push(crate::scene::wire_definition(dm, key, self.preview_revision));
+                                keys.insert(placed.part, key);
+                                key
+                            }
+                            None => placed.part,
+                        },
+                    };
+                    swaps.insert(placed.path, (key, placed.transform));
+                }
+                // The rest of what is stretched, where it was (a leg the cutters leave in place):
+                // in wireframe too.
+                let context = sketch.context_of(&s.context).and_then(|c| sketch.module(c));
+                if let (Ok(m), Ok(to_world)) = (context, sketch.transform_of(&s.context)) {
+                    // What is hidden stays so.
+                    for o in s.occurrences.iter().filter_map(|o| m.occurrence(*o)).filter(|o| !o.hidden) {
+                        let placed: Vec<(EntityPath, Id, DAffine3)> = match sketch.module(o.component) {
+                            Ok(_) => sketch
+                                .parts_below(o.component)
+                                .into_iter()
+                                .filter(|p| p.hidden_at.is_none())
+                                .map(|p| {
+                                    let mut occurrences = s.context.clone();
+                                    occurrences.push(o.id);
+                                    occurrences.extend(p.path.occurrences);
+                                    (EntityPath::new(occurrences, p.path.entity), p.part, to_world * o.transform * p.transform)
+                                })
+                                .collect(),
+                            Err(_) => vec![(EntityPath::new(s.context.clone(), o.id), o.component, to_world * o.transform)],
+                        };
+                        for (path, part, t) in placed {
+                            if swaps.contains_key(&path) {
+                                continue;
+                            }
+                            in_place.insert(path.clone());
+                            let key = match keys.get(&part) {
+                                Some(k) => *k,
+                                None => match self.scene.definition_mesh(part) {
+                                    Some(dm) => {
+                                        let key = crate::scene::preview_key(meshes.len());
+                                        self.preview_revision += 1;
+                                        meshes.push(crate::scene::wire_definition(dm, key, self.preview_revision));
+                                        keys.insert(part, key);
+                                        key
+                                    }
+                                    None => continue,
+                                },
+                            };
+                            swaps.insert(path, (key, t));
+                        }
                     }
                 }
             }
         }
         self.scene.set_preview(meshes);
         self.stretch_swaps = swaps;
+        self.stretch_in_place = in_place;
         self.stretched_sources = sources;
         self.body_swaps = body_swaps;
         self.stretch_meshed = wanted;
@@ -1871,6 +2020,7 @@ impl Editor {
         if self.blend_shown {
             self.scene.set_preview(Vec::new());
             self.stretch_swaps.clear();
+            self.stretch_in_place.clear();
             self.body_swaps.clear();
             self.blend_shown = false;
         }
@@ -1941,7 +2091,7 @@ impl Editor {
         let stand_in = self.generator_edit.as_ref().or(held).and_then(|e| {
             let doc = self.document();
             let source = doc.source_of(e.generator)?;
-            let offset = doc.resolve(&e.source).map_or(DAffine3::IDENTITY, |o| doc.source_in_part(o));
+            let offset = doc.resolve(&e.source).ok().and_then(|o| doc.source_for(o, e.generator)).unwrap_or(DAffine3::IDENTITY);
             Some((e.source.clone(), source.shape().clone(), source.shown(), offset))
         });
         if self.scene.set_stand_in(stand_in.as_ref().map(|(p, s, m, t)| (p, s.clone(), *m, *t))) {
@@ -1968,6 +2118,7 @@ impl Editor {
             if self.slab_shown {
                 self.scene.set_preview(Vec::new());
                 self.stretch_swaps.clear();
+                self.stretch_in_place.clear();
                 self.slab_shown = false;
             }
             self.slab_known.clear();
@@ -2073,6 +2224,7 @@ impl Editor {
             slabs.iter().map(|s| self.slab_known.iter().find(|(k, _)| k == s).map(|(_, m)| m.clone())).collect();
         let Some(found) = found else { return false };
         self.stretch_swaps.clear();
+        self.stretch_in_place.clear();
         let mut meshes = Vec::new();
         for (i, (s, mut part)) in slabs.iter().zip(found).enumerate() {
             let key = crate::scene::preview_key(i);
@@ -2263,6 +2415,7 @@ impl Editor {
                 self.set_tool(ToolKind::Profile);
                 self.tool = Box::new(tools::profile::ProfileTool::of_body(body));
                 self.clear_selection();
+                self.sync_rest_of_part();
             }
             Command::Exit => self.exit(),
             Command::LeaveGenerator(px) => {
@@ -2386,8 +2539,8 @@ impl Editor {
     }
 
     /// Does that tooltip say why the tool refuses (an error's look)?
-    pub fn inference_tip_error(&self) -> bool {
-        self.preview().tip_error
+    pub fn inference_tip_kind(&self) -> crate::tools::TipKind {
+        self.preview().tip_kind
     }
 
     /// The selection rectangle being dragged, if any (the app draws it).
@@ -2497,4 +2650,17 @@ fn source_wire(solid: &skraft_model::kernel::Solid, s: &skraft_model::kernel::St
             points.into_iter().map(at).collect()
         })
         .collect()
+}
+
+/// The body hovered in the navigator, its part closed ([`Editor::set_navigator_body_hover`]).
+pub(super) struct HoveredBody {
+    pub(super) solid: Arc<Solid>,
+    /// Its axes to the world's.
+    pub(super) transform: DAffine3,
+    /// Its part's occurrence, root first.
+    pub(super) chain: Vec<Id>,
+    /// What it is: its fill's colour.
+    pub(super) look: view::Look,
+    /// Its profile, when that is what is hovered: its lines alone.
+    pub(super) profile: Option<skraft_model::BodyProfile>,
 }

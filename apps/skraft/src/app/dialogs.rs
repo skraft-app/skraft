@@ -137,7 +137,7 @@ impl SkraftApp {
                     }
                     Printed::List(choice) => {
                         self.prefs.presets.set_last(&choice);
-                        let pdf = d.parts_list.list_pdf(ctx, &d.editor, &document, page, choice.colours, choice.per_group);
+                        let pdf = d.parts_list.list_pdf(ctx, &d.editor, &document, page, choice.per_group);
                         (pdf, t!("parts_list.title"))
                     }
                 };
@@ -171,11 +171,49 @@ impl SkraftApp {
         }
     }
 
+    /// Opens the parts list's options' box on the shown document's sort strategy (decision 0081).
+    pub(super) fn open_parts_options(&mut self) {
+        let Some(d) = self.docs.active() else { return };
+        self.parts_options = Some(crate::workspaces::parts::dialogs::options::Dialog::new(d.id, d.parts_list.strategy()));
+    }
+
+    /// The parts list's options' box: what it validates is the document's strategy, kept beside
+    /// it — not modified nor undone (decision 0081).
+    pub(super) fn parts_options_dialog(&mut self, ctx: &egui::Context) {
+        use crate::presets::Handled;
+        use crate::workspaces::parts::dialogs::options::Answer;
+        use skraft_model::cutlist::PartsSort;
+        let Some(dialog) = &mut self.parts_options else { return };
+        let Some(d) = self.docs.by_id_mut(dialog.doc) else {
+            self.parts_options = None;
+            return;
+        };
+        let names = self.prefs.presets.names::<PartsSort>();
+        match dialog.show(ctx, &names) {
+            Answer::Open => {}
+            Answer::Cancel => self.parts_options = None,
+            Answer::Run(sort) => {
+                d.parts_list.strategy = Some(sort);
+                self.parts_options = None;
+            }
+            Answer::Preset(event, sort) => {
+                let units = d.editor.document().settings().units.clone();
+                match self.prefs.presets.handle(event, &sort, &units) {
+                    Handled::Fill(sort) => dialog.sort = sort.complete(),
+                    Handled::Changed(said) => self.toasts.push(Note::success(said)),
+                    Handled::Refused(why) => self.toasts.push(Note::info(why)),
+                }
+            }
+        }
+    }
+
     /// Opens the cutting diagram's box of a group (decision 0067): on its settings, else the user's
     /// defaults.
     pub(super) fn open_cutting(&mut self, material: skraft_model::Id, dim: skraft_model::StdDim) {
         use skraft_model::cutting::CuttingSettings;
-        let Some(d) = self.docs.active() else { return };
+        let Some(d) = self.docs.active_mut() else { return };
+        // Some of its parts checked: theirs alone (decision 0083).
+        let checked = d.parts_list.checked_in(&d.editor, material, dim);
         let doc = d.editor.document();
         let units = doc.settings().units.clone();
         let settings = doc.cutting(material, dim).cloned().unwrap_or_else(|| self.prefs.presets.mine::<CuttingSettings>(&units));
@@ -184,7 +222,7 @@ impl SkraftApp {
             Some(dim) => format!("{name} / {dim}"),
             None => name,
         };
-        self.cutting = crate::workspaces::parts::dialogs::cutting::Dialog::new(d.id, doc, material, dim, subject, settings);
+        self.cutting = crate::workspaces::parts::dialogs::cutting::Dialog::new(d.id, doc, material, dim, subject, checked, settings);
     }
 
     /// The cutting diagram's box: « Calepinage » keeps its settings as the group's and shows its
@@ -292,6 +330,12 @@ impl SkraftApp {
     pub(super) fn open_component(&mut self, component: skraft_model::Id) {
         let Some(d) = self.docs.active() else { return };
         self.component_box = crate::workspaces::common::dialogs::component::Dialog::edit(d.id, d.editor.document(), component);
+    }
+
+    /// One box for several components at once (decision 0083).
+    pub(super) fn open_components(&mut self, components: &[skraft_model::Id]) {
+        let Some(d) = self.docs.active() else { return };
+        self.component_box = crate::workspaces::common::dialogs::component::Dialog::edit_many(d.id, d.editor.document(), components);
     }
 
     /// A component's box: what its rows ask applied to its draft; « Valider » applies the

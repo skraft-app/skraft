@@ -737,7 +737,8 @@ fn command_button(
     if labels {
         text_lines(ui, &c.label, pos2(rect.center().x, rect.top() + ICON + 7.0), rect.width() - 4.0, 2, ink);
     }
-    let response = response.tip(tip(c, v.shortcuts));
+    // Disabled, why under it, when the model refuses what is selected.
+    let response = response.tip_more(&tip(c, v.shortcuts), &c.why_off().unwrap_or_default());
     if response.clicked() {
         actions.push(Action::Command(id));
     }
@@ -862,6 +863,8 @@ mod tests {
             for id in g.commands {
                 assert!(commands::find(id).is_some(), "{key}: {id} is not a command");
                 assert!(icons::command(id).is_some(), "{key}: {id} has no icon");
+                // Its menu's note says what it does.
+                assert!(commands::about(id).is_some(), "{key}: {id} says not what it does");
             }
             for id in g.pinned {
                 assert!(g.commands.contains(id), "{key}: {id} pinned but not in the group");

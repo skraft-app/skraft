@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/tools/src/editor/mod.rs, crates/tools/src/editor/view.rs, crates/tools/src/scene.rs, crates/tools/src/tools/mod.rs, crates/render/src/lib.rs]
+code: [crates/tools/src/editor/mod.rs, crates/tools/src/editor/view.rs, crates/tools/src/scene.rs, crates/tools/src/tools/mod.rs, crates/render/src/lib.rs, apps/skraft/src/workspaces/common/viewport.rs]
 ---
 
 # Opening a part: its axes and its machinings
@@ -62,10 +62,42 @@ and [Compositions](bodies.md#compositions).
   any other, then, after everything opaque, its front faces blended at the theme's
   `ghost_opacity`, depth tested without writing depth (no cap in a section); the tools take two
   palette entries the viewport adds after the materials.
+
+## The combined result
+
+The document setting `display.show_result` (command `view.show_result`, « Voir le résultat
+combiné », in the view bar's level group, [View bar](../ui/view-bar.md#the-levels-group); off by
+default) draws, at the part's or a composition's level, **what its bodies make instead of its
+bodies**, without leaving the level: drawing adds bodies to it, a click picks them, the tools
+move and erase them as ever. **Why:** the ghosts are what picking a body needs, but they hide
+the piece they make; the user wanted the piece seen while its bodies are being worked.
+
+- **The result**: the part's shape at the part's level, in its material; a composition's own
+  solid in a composition open (its definition's, `Part::shape` of the level as
+  `Document::resolve_container` gives it), in its sign's hue — a composition of machinings
+  shows its cutter, opaque. The scene meshes it under `RESULT_KEY` (most often a solid it
+  meshed already) and the view places it where the level is; X-ray draws it see-through. Not
+  around a body open (its profile edited): the profile alone, as before.
+- **No body drawn over it**: neither the blanks' edges nor the machinings' ghosts, nor the
+  profiled bodies' outlines. Some still are, while a tool shows them: a body stretched or
+  about to be erased; and a machining that failed, opaque, its error in sight.
+- **A body hovered or selected** shows over the result as a body hovered in the navigator
+  ([Rendering and look](../render/look.md#a-body-hovered-in-the-navigator)): its faces
+  see-through over everything (`ViewPlacement::over`), its edges in the hover's or the
+  selection's ink, plain where seen, dashed where hidden, a profiled body's profile with them
+  (as its part open draws it, in the same pen); its own marks are dropped. **Why:**
+  marks drawn on the body's mesh lay on the result's faces and edges and fought them on the
+  depth buffer (faces flickering, edges black and blue by turns); marking the result's faces
+  that come from the body (their face names) was tried and dropped: it showed what the body
+  made, not the body pointed at.
+- **The body a drawing tool makes** shows over everything too: inside the material, its ghost
+  would be hidden.
+- **Picking and inferences** stay on the bodies (`recipe_places`), as without the result.
 - **Inferences see what is drawn**: the bodies stand in for the open occurrence's shape
   (`DisplayScene::inferable`, `pick_inferable`), with their snaps — a tool's axis, the centre
-  of its end, its edges out of the blank. Each piece says what it is (`Piece`: shape, blank,
-  tool of a machining, guide); a tool's filter sees it (`Owner`), so a move or a rotation
+  of its end, its edges out of the blank; around a composition open, the bodies of the levels
+  above too ([Edit levels](bodies.md#edit-levels)). Each piece says what it is (`Piece`: shape,
+  blank, tool of a machining, a body around, guide); a tool's filter sees it (`Owner`), so a move or a rotation
   leaves the bodies it moves out (`Cx::is_moving`). Picking for the other tools (paint,
   booleans, section, navigation) stays on the shapes.
 
@@ -90,3 +122,17 @@ and [Compositions](bodies.md#compositions).
   [Selecting in a list](../ui/interface.md#selecting-in-a-list)). The entity info shows what is
   selected, a body too ([Bodies](bodies.md)).
 - Not yet: marquee selection of bodies (the marquee takes occurrences).
+
+## Tools taking whole parts
+
+The tools whose steps take whole parts (`ToolKind::whole_parts`) are not offered in a part
+open: the generators' (« Trancher », « Rogner », « Panneauter »,
+[Generators](generators.md#in-the-editor)), the solid tools (« Unir », « Soustraire »,
+« Intersecter », [Solid tools](../tools/solid-tools.md)) and « Empreindre »
+([Links](bodies.md#links)). Their commands are greyed; one on when a part opens gives way to
+Select (`Editor::enter`).
+
+**Why:** in a part open the tools take its bodies, and nothing outside it is selectable; these
+would take the open part's shape or the faded parts around it. Their own « Portée » would also
+stand beside the part open's (the context card). Combining bodies is what their signs do
+([Bodies](bodies.md)).

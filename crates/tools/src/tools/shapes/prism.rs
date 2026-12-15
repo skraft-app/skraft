@@ -17,7 +17,7 @@
 //! - Sides: lines only, as OCL's (docs/decisions/0076-profiles-as-corners-with-radii.md): a
 //!   click places a corner, always. Once the plane is set, the part placed has the Profile
 //!   tool's grips: a round inside each corner between two placed sides (its fillet's radius,
-//!   [`DrawGrip::Round`]) and a diamond in each placed side's middle (its sagitta,
+//!   [`DrawGrip::Round`], snapping to where it meets a neighbour's fillet) and a diamond in each placed side's middle (its sagitta,
 //!   [`DrawGrip::Bend`]), shown when set or near the cursor; taken by a click (dropped by
 //!   another) or a drag, typed while held (a radius; a sagitta, or a radius with `r`), Esc
 //!   giving the gesture back. A diamond held draws its measure dashed (the chord and the
@@ -49,6 +49,7 @@
 //! reversed (no offset).
 
 use super::*;
+use crate::tools::profile::{asked, endpoint_ink, fillet_met, fillet_snapped, reduced};
 use crate::tools::{Lock, PointMarker, PointShape};
 use crate::vcb::PointRef;
 use skraft_model::{GuideShape, Operation};
@@ -679,10 +680,16 @@ impl PrismTool {
         }
         let q = cx.to_axes(inf.point);
         let (mut p, n, snap) = match (k, c.locked) {
-            // A plane locked: the point brought onto it.
-            (_, Some(n)) => (Frame::new(a, n, None).flatten(q), n, Some(inf)),
+            // A plane locked: the point brought onto it ([`Cx::onto_plane`]).
+            (_, Some(n)) => {
+                let (p, snap) = cx.onto_plane(px, inf, a, n);
+                (p, n, snap)
+            }
             // Set (an arc drawn already): brought onto it.
-            _ if c.plane_set() => (Frame::new(a, c.n, None).flatten(q), c.n, Some(inf)),
+            _ if c.plane_set() => {
+                let (p, snap) = cx.onto_plane(px, inf, a, c.n);
+                (p, c.n, snap)
+            }
             // One corner: the box's second corner's plane through it.
             // One corner, the cursor's point on the plane's normal through it (up the blue axis
             // from the ground): no plane through both from the box's rule, which would bring it
@@ -804,9 +811,11 @@ impl PrismTool {
             Err(e) => return vec![crate::tools::refuse(offset_refused(e))],
         };
         self.state = State::First;
+        // The plane drawn on, the primitive's XY: where its profile lies (docs/tools/prism.md).
         let (primitive, placement) = if f.aligned() {
             // In the axes: the corners as clicked, no rounding through a frame.
-            (Primitive::Prism { origin: f.o + DVec3::Z * z0, profile: outline, height: z1 - z0 }, DAffine3::IDENTITY)
+            let origin = DVec3::new(f.o.x, f.o.y, z0);
+            (Primitive::Prism { origin, profile: outline, height: z1 - z0 }, DAffine3::from_translation(DVec3::Z * f.o.z))
         } else {
             (Primitive::Prism { origin: DVec3::new(0.0, 0.0, z0), profile: outline, height: z1 - z0 }, f.placement())
         };
@@ -933,7 +942,13 @@ impl PrismTool {
             DrawGrip::Round(i) => {
                 let p = held.base.drawn(&f, cx.length(FILLET));
                 let bisector = profile::fillet_bisector(&p, i)?;
-                let r = if near(c.along[i]) { 0.0 } else { profile::fillet_through(&p, i, (local2(&f, q) - p[i].p).dot(bisector))? };
+                let r = if near(c.along[i]) {
+                    0.0
+                } else {
+                    let r = profile::fillet_through(&p, i, (local2(&f, q) - p[i].p).dot(bisector))?;
+                    let screen = |m: DVec2| cx.camera.project(cx.to_world(at3(&f, m)), cx.size);
+                    fillet_snapped(&p, i, r, |a, b| screen(a).zip(screen(b)).is_some_and(|(a, b)| a.distance(b) <= SNAP_PX))
+                };
                 c.fillets[i] = Some(if r < MIN { 0.0 } else { r });
             }
             DrawGrip::Bend(i) => {
@@ -1293,6 +1308,12 @@ impl Tool for PrismTool {
                 {
                     d.pen(pen(color, false)).curve(&ring(&f, &profile::rounded(&o), 0.0), true);
                 }
+                // A round held: its radius, the one asked too when made smaller, as the Profile
+                // tool's.
+                if let Some(DrawGrip::Round(i)) = self.held.as_ref().map(|h| h.grip) {
+                    let f = c.frame();
+                    asked(cx, d, &c.drawn(&f, cx.length(FILLET)), i, Some(0), |q| at3(&f, q));
+                }
                 // A diamond held: its measure dashed, the chord and the sagitta, or the radius
                 // from the centre.
                 if let Some(DrawGrip::Bend(i)) = self.held.as_ref().map(|h| h.grip) {
@@ -1315,6 +1336,7 @@ impl Tool for PrismTool {
                     }
                 }
                 // The grips of the part placed: set, under the cursor, held, or near it.
+                let p = c.drawn(&c.frame(), cx.length(FILLET));
                 for (g, at, set) in self.grips(cx, c) {
                     let hot = self.over == Some(g) || self.held.as_ref().is_some_and(|h| h.grip == g);
                     let near = self
@@ -1324,11 +1346,16 @@ impl Tool for PrismTool {
                         continue;
                     }
                     let (radius, shape) = match g {
+                        // Made smaller than asked: a half moon.
+                        DrawGrip::Round(i) if reduced(&p, i) => (4.0, PointShape::Half),
                         DrawGrip::Round(_) => (4.0, PointShape::Round),
                         DrawGrip::Bend(_) => (5.0, PointShape::Diamond),
                     };
                     let radius = if hot { radius + 2.0 } else { radius };
-                    d.grip(at, radius, Some(if hot { crate::tools::PICK } else { crate::tools::WHITE }), Some(MAGENTA), shape);
+                    // Hovered, filled with its own colour, as the Profile tool's; a half moon keeps
+                    // its white.
+                    let fill = if hot && shape != PointShape::Half { MAGENTA } else { crate::tools::WHITE };
+                    d.grip(at, radius, Some(fill), Some(MAGENTA), shape);
                 }
                 if let Some(cur) = self.cursor.filter(|_| self.held.is_none()) {
                     let a = c.anchor(self.reversed);
@@ -1434,7 +1461,19 @@ impl Tool for PrismTool {
             }
             self.preview_axis(cx, d, &drawn);
         }
-        Preview { drawing, inference, body, ..Default::default() }
+        // A fillet held where it meets a neighbour's: the point they touch at marked, said.
+        let met = match (&self.state, self.held.as_ref().map(|h| h.grip)) {
+            (State::Corners(c), Some(DrawGrip::Round(i))) if c.plane_set() => {
+                let f = c.frame();
+                fillet_met(&c.drawn(&f, cx.length(FILLET)), i).map(|t| at3(&f, t))
+            }
+            _ => None,
+        };
+        if let Some(touch) = met {
+            cx.axes_drawer(&mut drawing).marker(touch, PointMarker::Point(endpoint_ink()));
+        }
+        let tip = met.map(|_| t!("tool.profile.met"));
+        Preview { drawing, inference, body, tip, ..Default::default() }
     }
 
     fn status(&self) -> String {

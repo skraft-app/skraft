@@ -247,6 +247,15 @@ pub enum Command {
     RememberCaptureFrame(DVec2),
 }
 
+/// What a tooltip by the cursor says, for its colours (a toast's of the same level).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum TipKind {
+    #[default]
+    Note,
+    Warning,
+    Error,
+}
+
 /// A length a tool writes by what it measures (a side being drawn): the side `a`–`b` (world),
 /// written at its middle, or slid along it or off it to keep clear of what matters (the app
 /// places it).
@@ -305,9 +314,9 @@ pub struct Preview {
     /// More lines for the inference's tooltip (the tape: the length of the edge hovered); with
     /// no inference, the tooltip by the cursor (the pipette: the material under it).
     pub tip: Option<String>,
-    /// The tooltip says why the tool refuses (a refusal, a panel the kernel cannot make): an
-    /// error's look.
-    pub tip_error: bool,
+    /// What the tooltip says, for its look: a note, a warning (a stretch losing a profile), or
+    /// why the tool refuses (a refusal, a panel the kernel cannot make).
+    pub tip_kind: TipKind,
     /// The selection rectangle being dragged.
     pub marquee: Option<Marquee>,
     /// The occurrence a change is aimed at, when it reaches every occurrence of its part: the
@@ -488,6 +497,11 @@ pub enum PointMarker {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum PointShape {
     Round,
+    /// A half moon, a disc its lower half filled with its ring's colour: a value made other
+    /// than the one recorded (a fillet made smaller than its radius,
+    /// docs/tools/prism.md#fillet-grip). Hovered, it grows but keeps its white: the pick
+    /// colour next to the ring's magenta would not tell the halves apart.
+    Half,
     /// A square on the screen, its radius half its side (a corner kept on its sides' lines).
     Square,
     /// A rectangle along the world direction `along` as the screen shows it, its radius half
@@ -702,11 +716,12 @@ pub enum ToolKind {
 }
 
 impl ToolKind {
-    /// Does the tool consume whole parts (a generator's: « Trancher », « Rogner »,
-    /// « Panneauter », docs/model/generators.md)? It is then not offered in a part open, whose
-    /// bodies are what tools take there, and gives way to Select when a part opens.
+    /// Does the tool take whole parts (a generator's: « Trancher », « Rogner », « Panneauter »;
+    /// the solid tools; « Empreindre »)? It is then not offered in a part open, whose bodies are
+    /// what tools take there, and gives way to Select when a part opens
+    /// (docs/model/opening-a-part.md#tools-taking-whole-parts).
     pub fn whole_parts(self) -> bool {
-        matches!(self, ToolKind::Slice | ToolKind::Trim | ToolKind::Paneling)
+        matches!(self, ToolKind::Slice | ToolKind::Trim | ToolKind::Paneling | ToolKind::Boolean(_) | ToolKind::Imprint)
     }
 
     /// Every tool.
@@ -901,6 +916,8 @@ pub struct Cx<'a> {
     /// The occurrences the tool's preview draws otherwise — stretched or moved (docs/tools/stretch.md) —
     /// by path: not where they are drawn, so not to infer on.
     pub previewed: &'a std::collections::HashMap<EntityPath, (Id, DAffine3)>,
+    /// Those of them drawn where they are, in wireframe only: still to infer on.
+    pub in_place: &'a std::collections::HashSet<EntityPath>,
     /// A line the tool draws itself and infers on ([`Tool::infer_line`]), in the axes.
     pub tool_line: Option<(DVec3, DVec3)>,
     /// The world points a pilot meant at pixels ([`Editor::set_pilot_points`]): what is
@@ -1294,6 +1311,8 @@ impl Cx<'_> {
             Piece::Tool(id) | Piece::Blank(id) => moving.contains(&id),
             Piece::Shape => self.selectable(o.path).is_some_and(|id| moving.contains(&id)),
             Piece::Guide(id) => moving.contains(&id) && o.path.occurrences == self.guide_path(),
+            // Around the composition open: never moved from inside it.
+            Piece::Around(_) => false,
         }
     }
 
@@ -1387,6 +1406,20 @@ impl Cx<'_> {
         self.query(px, &keep, plane, Some(from), false, lock, &[], &[])
     }
 
+    /// `inf`, inferred under `px`, on the plane through `o` of normal `n` (axes' coordinates):
+    /// a feature brought along the normal onto it; a point of a face or of the fallback plane
+    /// replaced by where the cursor's ray meets the plane — brought along the normal, a face's
+    /// point off the plane would leave the cursor (docs/tools/inferences.md). The inference
+    /// is kept for a feature only.
+    pub fn onto_plane(&self, px: DVec2, inf: Inference, o: DVec3, n: DVec3) -> (DVec3, Option<Inference>) {
+        let q = self.to_axes(inf.point);
+        let flat = q - n * (q - o).dot(n);
+        if inf.kind.is_feature() {
+            return (flat, Some(inf));
+        }
+        (self.axes_ray(px).hit_plane(o, n).unwrap_or(flat), None)
+    }
+
     /// The same, with `points` the tool placed itself (world) as endpoints, their axes
     /// inferred (the Prism's corners).
     pub fn infer_from_points(
@@ -1472,9 +1505,13 @@ impl Cx<'_> {
         }
     }
 
-    /// How many occurrences of the part `path` names the scene shows (through copies of
-    /// modules too).
+    /// How many occurrences of the part or module `path` names the scene shows (through
+    /// copies of modules too).
     pub fn copies_shown(&self, path: &EntityPath) -> usize {
+        let Ok(o) = self.doc.resolve(path) else { return 0 };
+        if self.doc.module(o.component).is_ok() {
+            return self.doc.counts_in_model().get(&o.component).map_or(0, |n| *n as usize);
+        }
         let Ok((part, _, _)) = self.doc.resolve_part(path) else { return 0 };
         self.scene.placements().find(|(p, _)| *p == part).map_or(0, |(_, places)| places.len())
     }
@@ -1674,6 +1711,11 @@ pub trait Tool {
     fn busy(&self) -> bool;
     /// The body of the part (or composition) open whose profile the tool edits, if any.
     fn profile_body(&self, _cx: &Cx<'_>) -> Option<Id> {
+        None
+    }
+    /// The frame that profile is edited in, in the axes of the part (or composition) open:
+    /// its XY the profile's plane.
+    fn profile_frame(&self, _cx: &Cx<'_>) -> Option<DAffine3> {
         None
     }
     /// The options the bar shows (docs/ui/interface.md), labels as they read now.
@@ -2068,6 +2110,12 @@ pub fn alt_key() -> String {
     if skraft_i18n::mac() { t!("key.command") } else { t!("key.alt") }
 }
 
+/// The list separator for hints (`600;400`, or `600,400` on a system writing `12.5`): the one
+/// the measurements box shows its lists with (`skraft_model::measure::join`).
+pub fn list_separator() -> String {
+    skraft_i18n::list_separator().to_string()
+}
+
 /// `hint`, said to be copying when it is.
 fn with_copying(hint: String, copying: bool) -> String {
     if copying { format!("{hint} {}", t!("tool.copying")) } else { hint }
@@ -2085,6 +2133,8 @@ pub const BLUE: [f32; 4] = skraft_theme::AXIS_Z;
 pub const MAGENTA: [f32; 4] = skraft_theme::FREE_LINE;
 /// The highlight colour of picked things.
 pub const PICK: [f32; 4] = skraft_theme::PICK;
+/// What is selected or picked, as the view marks it: the outline a tool edits.
+pub const SELECTION: [f32; 4] = skraft_theme::SELECTION;
 // The same in either mode.
 pub const WHITE: [f32; 4] = [1.0, 1.0, 1.0, 1.0];
 pub const BLACK: [f32; 4] = [0.0, 0.0, 0.0, 1.0];

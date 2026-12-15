@@ -42,12 +42,29 @@ Decision record: [A tool stack](../decisions/0036-tool-stack.md)
 ## Navigation
 
 SketchUp's navigation: middle button = orbit around the point aimed at, Shift+middle = pan,
-wheel = zoom towards the cursor, middle double-click = recentre; trackpad: two fingers =
-orbit, Shift+two fingers = pan, pinch = zoom. Z stays vertical (the Z of the last standard
-view's frame, below). This is the default **navigation style**: the mouse's and the
-trackpad's gestures can take another program's habits ([Navigation styles](../ui/navigation-styles.md)).
+⌥+middle (Ctrl+middle off macOS) = free orbit, wheel = zoom towards the cursor, middle
+double-click = recentre; trackpad: two fingers = orbit, Shift+two fingers = pan, ⌥ (Alt)+two
+fingers = free orbit, pinch = zoom. This is the default **navigation style**: the mouse's and
+the trackpad's gestures can take another program's habits ([Navigation styles](../ui/navigation-styles.md)).
 Perspective projection by default, switch to parallel, standard views (top, front, right,
 back, left, iso) and zoom extents.
+
+- **The orbit** turns about the Z of the last standard view's frame (below), which stays
+  vertical on screen, with **no bound at the poles**: past the zenith or the nadir the view is
+  upside down (SketchUp). Upside down, a horizontal drag turns the other way, so the model
+  keeps following the hand; the way is fixed when the gesture begins (`Editor::upside_down`):
+  no jump as the pole is crossed, the turn looking reversed till the next gesture (Shapr3D's
+  habit).
+- **The free orbit** (SketchUp's orbit with its « gravity » suspended) turns the camera about
+  its own up and right, about the same pivot: the view rolls (`Camera::free_orbit`). The key
+  pressed or released during a gesture switches between the two.
+- **Gravity**: the camera keeps the roll a free orbit left (`Camera::roll`, kept in
+  `view.json`); the orbit brings it back to 0 by as much as it turns, a standard view at once.
+  An orientation reached by a free orbit is written as yaw, pitch and roll of the two ways, past
+  the pole or not, the one with the smaller roll (`Camera::set_orientation`): the orbit levels
+  it the short way.
+
+Decision record: [The orbit has no bound at the poles; a free orbit rolls the view](../decisions/0086-free-orbit-and-gravity.md)
 
 ## Standard views in the active frame
 
@@ -55,8 +72,8 @@ Standard views are taken in the active frame: the open part's axes, else the ent
 context's, as the axes drawn ([Data model](../model/data-model.md); `Editor::axes_transform`,
 made orthonormal, its scale dropped). The frame's Z is up on screen; a mirrored frame is seen
 as it is drawn (the top view of a left-handed part has its red axis to the left). The camera
-keeps **the frame of its last standard view** (`Camera::frame`; yaw and pitch are measured in
-it): **the orbit keeps that frame's Z up**, the part closed as well, until the next standard
+keeps **the frame of its last standard view** (`Camera::frame`; yaw, pitch and roll are measured in
+it): **the orbit keeps that frame's Z up** (levelling a roll left by a free orbit), the part closed as well, until the next standard
 view (Cmd+1…6 at the model's level brings world Z back). In a mirrored frame the orbit turns
 its yaw the other way, so the model turns the same way on screen. The framing is unchanged
 (the scene's bounds).
@@ -82,7 +99,11 @@ drag.
   `display.hide_rest_of_model` (command `view.hide_rest_of_model`, « Masquer le reste du
   modèle », off by default): while a module is entered or a part open, what lies outside it
   (its parts, its guides, the open part's other occurrences and their `Related` marks) is
-  neither drawn, picked nor inferred on, and zoom extents frames the context alone.
+  neither drawn, picked nor inferred on, and zoom extents frames the context alone. Inside the
+  open part, outside a composition or a body open in it, the rest of the part is faded too
+  (around a composition, its bodies as pale ghosts, inferred on) — or
+  hidden, with `display.hide_rest_of_part` (« Masquer le reste de la pièce »,
+  [Edit levels](../model/bodies.md#edit-levels)).
 - The selection scope « Parts » (parts at any depth) and the tools' picking phase:
   [Select first, and a selection scope](selection.md).
 

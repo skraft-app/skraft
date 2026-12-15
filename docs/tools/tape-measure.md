@@ -6,7 +6,7 @@ code: [crates/tools/src/tools/measure.rs, crates/model/src/document/component.rs
 # Tape measure and guides
 
 The tape measure (after SketchUp's Tape Measure tool) measures lengths and draws construction
-guides — infinite lines and whole circles — that every tool then infers on. Guides are
+guides — infinite lines, whole circles and points — that every tool then infers on. Guides are
 document entities of the active context: saved, undone, selected, moved and erased like
 occurrences, with no kernel.
 
@@ -15,7 +15,7 @@ occurrences, with no kernel.
 - **Guides are document entities**: `Component::guides`, a list of `Guide { id, shape }` in the
   component's own axes, saved with the file ([File format](../io/file-format.md)) and undone like
   everything else (snapshots, [Undo / redo](../model/undo.md)). `GuideShape` is an infinite
-  `Line { origin, dir }` or a whole `Circle { center, normal, radius }`.
+  `Line { origin, dir }`, a whole `Circle { center, normal, radius }` or a `Point { at }`.
 - **They belong to the active context**: the open part when one is ([Opening a part](../model/opening-a-part.md)),
   else the module being edited (the model at the top). A part's guide shows in each of its
   occurrences and moves with them; changing a part's guides ignores the scope
@@ -35,7 +35,8 @@ occurrences, with no kernel.
   sides (a few pixels past them), kept off the eye in perspective, and an end running off to
   infinity stops within a quarter of a pixel of its vanishing point; seen end on in parallel
   (within 1 mrad: the standard views stop short of the zenith), it is not drawn. A circle is a
-  polyline.
+  polyline. A point is a small cross (×) facing the eye, arms of 4 pixels
+  (`guides::POINT_ARM_PX`, shorter than a dash: drawn whole).
 - The renderer dashes them **on screen** (`render::Lay::Screen`): dashes and gaps of 6 points
   (`guides::DASH_PX`), the pattern anchored on the line's origin (when in front of the eye;
   else its first point drawn) and running on along a circle's chords, so it holds still as the
@@ -43,7 +44,8 @@ occurrences, with no kernel.
   model units instead ([Display](../render/display.md#dashes)), they hold still but shrink with
   the perspective; guides look better as long on screen everywhere. Decision record:
   [Dashes laid on the segment](../decisions/0032-dashes-laid-on-the-segment.md).
-- An infinite line is never inside a selection rectangle: only a crossing one takes it.
+- An infinite line is never inside a selection rectangle: only a crossing one takes it. A point
+  is inside one or not.
 - The axes are drawn the same way, across the view (their negative halves faded).
 - Those of the active context in the theme's `guide`, the others (outside it, or in another
   occurrence of the open part) faded as their parts are (`ThemeColor::FadedGuide`, blended).
@@ -64,19 +66,22 @@ occurrences, with no kernel.
 
 The first click takes the inferred point and starts a guide of the kind the saved choice
 **"Guide"** says (Tab turns it over, also between the two clicks — the first click is kept and
-starts again; a tap of the copy modifier, as SketchUp's Ctrl, sets None, and from None the last
-kind chosen while the tool runs, Auto at first):
+starts again):
 
-- **None**: no guide, a measure from anything (below);
 - **Auto** (the default): **on an edge** (`OnEdge`, not an endpoint nor a midpoint),
   **parallel** to a straight edge — the line through the point hovered, along the edge; the
   length shown is the distance between the two lines — or **concentric** to an arc or a circle
   — the circle in its plane through the point hovered (projected on that plane); the length
-  shown is the difference of the radii; anywhere else, a measure (below);
+  shown is the difference of the radii; anywhere else, a measure (below) ending on a **guide
+  point**: the second click lays one where it is (drawn there as it is hovered), a length
+  typed lays it that far from the point clicked, towards the cursor (a negative one, the other
+  way; the cursor on the point clicked gives no way: refused, said);
 - **Line**: parallel to a straight edge; **tangent** to an arc — a line along its tangent at
   the point clicked, offset along its radius in its plane; anywhere else, the line **through
-  the point clicked and the next one** (the length between them shown, a length typed doing
-  nothing);
+  the point clicked and the next one** (the length between them shown); a length typed lays
+  a guide point alone, as in Auto (the line, infinite, would lose the length). From a vertex
+  too, the line runs free to the cursor; its edges' parallels are a tap of the other modifier
+  away (below);
 - **Circle**: concentric to an arc; anywhere else, **centred on the point clicked** — in the
   face clicked, else level —, the cursor giving the radius (shown and typed as "Radius"): the
   concentric case of a circle of radius zero, so a guide crossing two others (a fillet's
@@ -89,14 +94,20 @@ the point, set on `OnEdgeAndLine`, `OnGuideAndLine`, `OnTwoLines`, `OnGuideAndEd
 `OnTwoGuides`; not a reference for the next lines) **and at a vertex** (`Endpoint`: the edges
 ending there, `SnapCurve::ends`, looked for only at a vertex near the cursor — so the end of an
 arc gives its tangent), each gives its guide of the kind chosen, and the fallback above one
-more. The first click takes, in Line and Circle, the one from the edge last hovered
-(`Cx::reference`) when it is one of them, else the fallback; in Auto always the fallback (a
-point is measured from). The other modifier tapped (Command on macOS, Alt elsewhere) turns them
+more. The first click takes, in Circle — and in Line where curves cross —, the one from the
+edge last hovered (`Cx::reference`) when it is one of them, else the fallback; in Auto always
+the fallback (a point is measured from), and in Line at a vertex (the line free to the
+cursor). The other modifier tapped (Command on macOS, Alt elsewhere) turns them
 over, the status bar naming the guide ("Tangent guide", "Parallel guide"…).
 
 **Why:** the last edge hovered alone cannot choose: coming along a circle to where it crosses a
 line, the cursor is within the line's aperture before the crossing's, so the line is always
-last.
+last. At a vertex, the cursor always comes along one of its edges: the line free to the cursor
+is what a line from a corner is drawn for.
+
+**Why no "None"**: a measure alone is the tape in Auto from a point, Esc ending it; a kind that
+draws nothing had nothing more to give, and its toggle (the copy modifier, SketchUp's Ctrl) is
+gone with it. A "none" saved before reads Auto.
 
 ### The reference marked
 
@@ -123,10 +134,15 @@ circle shrunk to nothing adds nothing (said in a toast).
 
 ### Measuring
 
-**Anywhere else** in Auto, and from anything in None, it measures: the length from the first point
-to the point hovered, written on the dashed segment between them (`PreviewLabel`) and in the
-measurements box; the second click ends the measure. A length typed then does nothing (no
-scaling of the model, meaningless for cut-list parts).
+**Anywhere else** in Auto, it measures: the length from the first point to the point hovered,
+written on the dashed segment between them (`PreviewLabel`) and in the measurements box; the
+second click lays a guide point there, a length typed lays it that far (above), Esc ends the
+measure with nothing laid. A length typed never scales the model (meaningless for cut-list
+parts). The second click on the point clicked lays no point (refused, said).
+
+**Why guide points:** from a point, a length typed had nothing to give — a line through two
+points loses it, a measure only shows it. A guide point keeps where that length ends, for the
+next tool to snap on (SketchUp's tape lays construction points likewise).
 
 Lines are inferred from the first point (axes, parallel and perpendicular to the edge clicked,
 tangent and radial to the arc), so that a guide is offset square to its edge. Esc goes back to
@@ -154,6 +170,8 @@ the first click. `EdgeRef::Arc` carries the arc's centre and radius for this.
   (`LineKind::ModelAxis`, "On red axis") — crossings with edges, guides and the tool's lines;
   not inferred where hidden; an edge to refer to, so the tape draws a guide from an axis as
   from an edge.
+- A guide point is a point (`InferKind::GuidePoint`, "Point guide", ranked with the vertices,
+  tracked like them), not inferred when hidden behind the model where the cursor is.
 - A guide is an `Owner` with `Piece::Guide(id)` (its path: the component's occurrences, then
   its id): the guides being moved are left out (`Cx::is_moving`).
 
@@ -180,3 +198,5 @@ the first click. `EdgeRef::Arc` carries the arc's centre and radius for this.
   shown or not.
 - Edit › "Delete guides" (`edit.delete_guides`) erases those of the active context, shown or
   not. The entity info of one guide says its shape (a circle's radius).
+- Stretch moves a guide point with its section, as a line square to the axis
+  ([Stretch](stretch.md)).

@@ -141,6 +141,27 @@ pub fn recipe_key(def: Id) -> Id {
     Id(RECIPE_KEY | TOOL_KEY | def.0)
 }
 
+/// Around the composition `path` opens: the bodies of each level above it but those on the way,
+/// in the part's axes (docs/model/bodies.md#edit-levels). None for the part itself, nor through a
+/// generator's source (its levels are not the part's).
+fn around_bodies(doc: &Document, path: &EntityPath) -> Vec<AroundBody> {
+    if path.composition.is_empty() || doc.source_through(path).is_some() {
+        return Vec::new();
+    }
+    let mut out = Vec::new();
+    for (level, &next) in path.composition.iter().enumerate() {
+        let at = path.part_path().in_composition(path.composition[..level].to_vec());
+        let (Ok((_, p, _)), Ok(within)) = (doc.resolve_container(&at), doc.container_in_part(&at)) else { return Vec::new() };
+        out.extend(p.bodies.iter().filter(|b| b.id != next).map(|b| AroundBody {
+            body: b.id,
+            key: recipe_key(b.def),
+            placement: within * b.placement,
+            sign: b.sign,
+        }));
+    }
+    out
+}
+
 /// The key of the mesh of the open body node's children's result, never placed: its edges are
 /// what the node's are picked on (docs/tools/rounds.md).
 const NODE_RAW_KEY: Id = Id(RECIPE_KEY);
@@ -172,6 +193,10 @@ pub fn preview_key(i: usize) -> Id {
 /// (docs/model/bodies.md#the-interface-of-bodies): among the preview keys, past them.
 pub const BODY_GHOST_KEY: Id = Id(PREVIEW_KEY.0 | (1 << 59));
 
+/// The key of the mesh of the body hovered in the navigator, its part closed: its lines drawn
+/// over everything (docs/render/look.md#a-body-hovered-in-the-navigator).
+pub const HOVERED_BODY_KEY: Id = Id(1 << 58);
+
 /// What a piece of geometry of the scene is, for inferences: an occurrence's shape, or — an
 /// open part's recipe shown — its blank or the tool of one of its machinings.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -185,6 +210,9 @@ pub enum Piece {
     /// A guide (docs/tools/tape-measure.md); its owner's path names its component's occurrences then the
     /// guide's id.
     Guide(Id),
+    /// A body of a level above the composition open, around it (docs/model/bodies.md#edit-levels):
+    /// inferred on, never picked nor edited.
+    Around(Id),
 }
 
 /// Whose geometry an inference is asked to consider (a tool's filter).
@@ -221,12 +249,26 @@ pub struct RecipeMeshes {
     pub within: DAffine3,
     pub blanks: Vec<RecipeTool>,
     pub tools: Vec<RecipeTool>,
-    /// The machinings inside its positive compositions, at any depth through positive compositions but not
-    /// under a body node (docs/model/bodies.md#machinings-inside-compositions), placed in its axes;
-    /// `body` the composition of its own they lie in.
-    /// Drawn as faint ghosts, never picked: the composition is.
-    pub nested: Vec<RecipeTool>,
+    /// Around a composition open: the bodies of each level above it but those on the way, in
+    /// the part's axes (docs/model/bodies.md#edit-levels).
+    pub around: Vec<AroundBody>,
 }
+
+/// A body of a level above the composition open ([`RecipeMeshes::around`]).
+#[derive(Clone, Debug, PartialEq)]
+pub struct AroundBody {
+    pub body: Id,
+    /// The mesh of its solid.
+    pub key: Id,
+    /// Its solid in the part's axes.
+    pub placement: DAffine3,
+    pub sign: Sign,
+}
+
+/// The key of the mesh of the result of what is open — the part's shape, a composition's
+/// solid —, in the composition's axes: drawn under its bodies when the result is shown
+/// (docs/model/opening-a-part.md).
+pub const RESULT_KEY: Id = Id(1 << 57);
 
 impl RecipeMeshes {
     /// Every body: the positive ones, then the negative ones.
@@ -243,6 +285,15 @@ impl RecipeMeshes {
     pub fn is_ghost(&self, id: Id) -> bool {
         self.blanks.iter().any(|b| b.body == id) || self.tools.iter().any(|b| b.body == id && !b.failed)
     }
+}
+
+/// A level open inside a part, below the part itself.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Level {
+    /// A composition of bodies: its bodies, the recipe shown.
+    Composition,
+    /// A body, its profile edited: its outline alone, no body of the recipe.
+    Profile,
 }
 
 /// A guide placed in the world (docs/tools/tape-measure.md): drawn and inferred on.
@@ -276,6 +327,10 @@ pub struct DisplayScene {
     /// While the rest of the model is hidden, `active`: only what lies under it is picked,
     /// inferred on and framed (empty: everything).
     shown_under: Vec<Id>,
+    /// The level open in the part whose surroundings are hidden, the rest of the part hidden
+    /// (docs/model/bodies.md#edit-levels): the recipe's pieces are inferred on, and framed with
+    /// the rest of the model hidden, around a composition only.
+    rest_of_part_hidden: Option<Level>,
     /// The occurrences hidden are shown (picked, inferred on and framed).
     show_hidden: bool,
     /// Occurrences (their chains) a tool shows though hidden, and those it hides: picked and
@@ -284,6 +339,9 @@ pub struct DisplayScene {
     veiled: Vec<Vec<Id>>,
     /// The source of the generator open, in the stead of a part made.
     stand_in: Option<StandIn>,
+    /// The solid of the body hovered in the navigator, its part closed, under
+    /// [`HOVERED_BODY_KEY`].
+    hovered_body: Option<Arc<Solid>>,
     /// The open occurrence whose recipe is shown, its meshes, and their placements in the
     /// world (the blank's, then each tool's).
     recipe_path: Option<EntityPath>,
@@ -402,9 +460,15 @@ impl DisplayScene {
         if let Some(((part, p, _), path)) = shown {
             // Its composition's placement in the part — a generator's source's through a part made.
             let within = doc.container_in_part(path).unwrap_or(DAffine3::IDENTITY);
+            let around = around_bodies(doc, path);
             // One mesh per definition (its copies share it), keyed by it.
             for d in &p.defs {
                 self.define(&d.solid, Id(RECIPE_KEY | TOOL_KEY | d.id.0), &BTreeMap::new(), &mut seen);
+            }
+            // Its result: most often a solid meshed already (the part's, the composition's
+            // definition's).
+            if !p.bodies.is_empty() {
+                self.define(p.shape(), RESULT_KEY, &BTreeMap::new(), &mut seen);
             }
             let (mut blanks, mut tools) = (Vec::new(), Vec::with_capacity(p.bodies.len()));
             for b in &p.bodies {
@@ -420,17 +484,16 @@ impl DisplayScene {
                 };
                 if b.sign == Sign::Positive { blanks.push(t) } else { tools.push(t) }
             }
-            let mut nested = Vec::new();
-            for b in p.bodies.iter().filter(|b| b.sign == Sign::Positive) {
-                nested_tools(&p, p.def_of(b), b.placement, b.id, &mut nested, 0);
-            }
-            self.recipe = Some(RecipeMeshes { part, within, blanks, tools, nested });
+            self.recipe = Some(RecipeMeshes { part, within, blanks, tools, around });
         }
         if let Some(raw) = self.node_raw.clone() {
             self.define(&raw.solid, NODE_RAW_KEY, &BTreeMap::new(), &mut seen);
         }
         if let Some(s) = self.stand_in.clone() {
             self.define(&s.solid, SOURCE_KEY, &BTreeMap::new(), &mut seen);
+        }
+        if let Some(s) = self.hovered_body.clone() {
+            self.define(&s, HOVERED_BODY_KEY, &BTreeMap::new(), &mut seen);
         }
         // Keep what the document shows, and what something else holds (undo, a job).
         self.solids.retain(|key, c| seen.contains(key) || Arc::strong_count(&c.solid) > 1);
@@ -476,6 +539,11 @@ impl DisplayScene {
                 for t in &r.tools {
                     let place = Placement { transform: open.transform * r.within * t.placement, material: Seen::NONE, ..open.clone() };
                     self.recipe_places.push((place, t.key, Piece::Tool(t.body)));
+                }
+                for a in &r.around {
+                    let material = if a.sign == Sign::Positive { open.material } else { Seen::NONE };
+                    let place = Placement { transform: open.transform * a.placement, material, ..open.clone() };
+                    self.recipe_places.push((place, a.key, Piece::Around(a.body)));
                 }
             }
         }
@@ -542,10 +610,17 @@ impl DisplayScene {
         self.recipe_places.first().map(|(p, _, _)| p.path.as_slice())
     }
 
-    /// The recipe's pieces placed, with their meshes.
+    /// The recipe's pieces placed, with their meshes: none around a profile open, the rest of
+    /// the part hidden; the bodies around a composition open, unless the rest of the part is
+    /// hidden.
     fn recipe_pieces(&self) -> impl Iterator<Item = (&Placement, &PartMesh, Piece)> {
+        let hidden = self.rest_of_part_hidden;
         self.recipe_places
             .iter()
+            .filter(move |(_, _, piece)| match piece {
+                Piece::Around(_) => hidden.is_none(),
+                _ => hidden != Some(Level::Profile),
+            })
             .filter_map(|(p, key, piece)| self.definitions.get(key).and_then(|d| d.parts.first()).map(|m| (p, m, *piece)))
     }
 
@@ -711,6 +786,12 @@ impl DisplayScene {
         self.active = chain;
     }
 
+    /// The level open in the part whose surroundings are hidden; `None`: the rest of the part
+    /// shown.
+    pub fn set_rest_of_part_hidden(&mut self, level: Option<Level>) {
+        self.rest_of_part_hidden = level;
+    }
+
     /// Is `p` shown: neither in the rest of the model, hidden, nor hidden by the user (but
     /// with the hidden shown)?
     pub fn is_shown(&self, p: &Placement) -> bool {
@@ -761,6 +842,36 @@ impl DisplayScene {
         };
         self.stand_in = s;
         !same
+    }
+
+    /// The solid of the body hovered in the navigator, its part closed (none: left), meshed
+    /// under [`HOVERED_BODY_KEY`] at once — its mesh asked of the kernel when it has none, its
+    /// box drawn until then. Did it change?
+    pub fn set_hovered_body(&mut self, solid: Option<Arc<Solid>>) -> bool {
+        let same = match (&self.hovered_body, &solid) {
+            (None, None) => true,
+            (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+            _ => false,
+        };
+        if same {
+            return false;
+        }
+        if let Some(old) = self.hovered_body.take()
+            && let Some(keys) = self.users.get_mut(&(Arc::as_ptr(&old) as usize))
+        {
+            keys.retain(|k| *k != HOVERED_BODY_KEY);
+        }
+        self.definitions.remove(&HOVERED_BODY_KEY);
+        if let Some(s) = &solid {
+            self.define(s, HOVERED_BODY_KEY, &BTreeMap::new(), &mut FastSet::default());
+        }
+        self.hovered_body = solid;
+        true
+    }
+
+    /// The solid of the body hovered in the navigator, as meshed ([`DisplayScene::set_hovered_body`]).
+    pub fn hovered_body(&self) -> Option<&Arc<Solid>> {
+        self.hovered_body.as_ref()
     }
 
     /// The occurrences a tool shows though hidden, and those it hides (their paths): picked and
@@ -930,6 +1041,20 @@ impl DisplayScene {
         self.bounds
     }
 
+    /// World bounds of what zoom extents frames: everything drawn, but a composition's bodies
+    /// alone while the rest of the model and the rest of the part are both hidden (a profile
+    /// open: the editor frames its body). [`DisplayScene::bounds`] stays the whole part's,
+    /// which the projection's depth needs.
+    pub fn framed_bounds(&self) -> Option<(DVec3, DVec3)> {
+        if self.rest_of_part_hidden == Some(Level::Composition) && !self.shown_under.is_empty() {
+            let kept = self.recipe_pieces().filter_map(|(p, m, _)| placed_bounds(&p.transform, m)).reduce(|a, b| union(Some(a), b));
+            if kept.is_some() {
+                return kept;
+            }
+        }
+        self.bounds
+    }
+
     /// Every part drawn, once per occurrence: its placement and its mesh.
     pub fn parts(&self) -> impl Iterator<Item = (&Placement, &PartMesh)> {
         self.placements.iter().flat_map(move |(def, places)| {
@@ -987,7 +1112,7 @@ impl DisplayScene {
     pub fn see_through(&self, piece: Piece) -> bool {
         match (piece, &self.recipe) {
             _ if self.xray => true,
-            (Piece::Blank(_), Some(_)) => true,
+            (Piece::Blank(_) | Piece::Around(_), Some(_)) => true,
             (Piece::Tool(id), Some(r)) => r.tools.iter().any(|t| t.body == id && !t.failed),
             _ => false,
         }
@@ -1422,6 +1547,62 @@ pub fn stretched_mesh(
     Mesh { positions, edges, ..cut }
 }
 
+/// `mesh` stretched as [`stretched_mesh`] does, in wireframe — a stretch's preview, one look
+/// whatever rule applies: no faces; its edges stretched, but those on the outlines of the bodies
+/// `rebuilt` are built again from their profiles, drawn from their stretched profiles instead —
+/// what the stretch makes, whatever its profile rules do to arcs and fillets
+/// (docs/decisions/0084-stretch-keeps-profile-arcs-circular.md).
+pub fn stretched_wire(
+    mesh: &Mesh,
+    stretch: &skraft_kernel::Stretch,
+    spans: &[Option<(f64, f64)>],
+    moves: Option<&skraft_kernel::MeshMoves>,
+    rebuilt: &[skraft_model::ProfileRebuild],
+) -> Mesh {
+    /// How far off an outline an edge's points still lie on it (mm).
+    const ON: f64 = 0.01;
+    let m = stretched_mesh(mesh, stretch, spans, moves);
+    let back: Vec<DAffine3> = rebuilt.iter().map(|r| r.placement.inverse()).collect();
+    let on_rebuilt = |poly: &[[f32; 3]]| {
+        !poly.is_empty()
+            && poly.iter().all(|p| {
+                let w = mesh.origin + DVec3::from_array(p.map(f64::from));
+                rebuilt.iter().zip(&back).any(|(r, b)| r.from.on_outline(b.transform_point3(w), ON))
+            })
+    };
+    let mut edges = Vec::new();
+    let mut edge_ids = Vec::new();
+    for (i, (before, after)) in mesh.edges.iter().zip(&m.edges).enumerate() {
+        if !on_rebuilt(before) {
+            edges.push(after.clone());
+            edge_ids.push(mesh.edge_ids.get(i).copied().unwrap_or(u32::MAX));
+        }
+    }
+    for r in rebuilt {
+        for poly in r.to.wire() {
+            edges.push(poly.iter().map(|p| (r.placement.transform_point3(*p) - m.origin).as_vec3().to_array()).collect());
+            edge_ids.push(u32::MAX);
+        }
+    }
+    Mesh { indices: Vec::new(), tri_face: Vec::new(), edges, edge_ids, ..m }
+}
+
+/// The definition `dm` in wireframe, under the key `key`: its edges, no faces — what a stretch's
+/// preview draws of a part or body it only moves (docs/decisions/0084-stretch-keeps-profile-arcs-circular.md).
+pub fn wire_definition(dm: &DefinitionMesh, key: Id, revision: u64) -> DefinitionMesh {
+    let parts = dm
+        .parts
+        .iter()
+        .map(|p| PartMesh {
+            solid: key,
+            mesh: Arc::new(Mesh { indices: Vec::new(), tri_face: Vec::new(), ..(*p.mesh).clone() }),
+            snaps: Arc::default(),
+            bounds: None,
+        })
+        .collect();
+    DefinitionMesh { definition: key, revision, parts, faces: dm.faces.clone() }
+}
+
 /// `mesh` with its triangles cut by the planes `a · p = x` for each `x` of `at` (the pieces
 /// fanned into triangles, keeping their face), those `cut` takes by index; its edges as they are.
 fn cut_at(mesh: &Mesh, a: DVec3, at: &[f64], cut: impl Fn(usize) -> bool) -> Mesh {
@@ -1479,36 +1660,4 @@ fn cut_at(mesh: &Mesh, a: DVec3, at: &[f64], cut: impl Fn(usize) -> bool) -> Mes
         }
     }
     Mesh { positions, normals, indices, tri_face, ..mesh.clone() }
-}
-
-/// Adds to `out` the machinings and intersections among the children of `group` (a positive composition
-/// of `p` placed by `at`, lying in its own body `top`), and those inside their positive compositions in
-/// turn; a negative or intersection composition is one (its result), what it spares inside never shown
-/// in red. A body node shows nothing of its children: they are its past, seen by opening it
-/// (docs/model/bodies.md#machinings-inside-compositions).
-fn nested_tools(
-    p: &skraft_model::Part,
-    composition: &skraft_model::BodyDef,
-    at: DAffine3,
-    top: Id,
-    out: &mut Vec<RecipeTool>,
-    depth: usize,
-) {
-    if depth > skraft_model::MAX_DEPTH || composition.op().is_some() {
-        return;
-    }
-    for b in composition.children() {
-        let placement = at * b.placement;
-        match b.sign {
-            Sign::Negative | Sign::Intersect => out.push(RecipeTool {
-                body: top,
-                key: Id(RECIPE_KEY | TOOL_KEY | b.def.0),
-                placement,
-                failed: p.is_failed(b.id),
-                intersect: b.sign == Sign::Intersect,
-                linked: false,
-            }),
-            Sign::Positive => nested_tools(p, p.def_of(b), placement, top, out, depth + 1),
-        }
-    }
 }

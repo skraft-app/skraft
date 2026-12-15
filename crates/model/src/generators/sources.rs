@@ -5,9 +5,9 @@ use super::*;
 impl Document {
     /// The generator `path` leads into, by its id, with the rank in the path's compositions of
     /// the generated body it goes through (under the nodes over it), and where the source lies
-    /// in the part's axes: that body's placement, and the part's own placement for the key its
-    /// occurrence stands for undone (a panel's axes are its own, [`Document::source_in_part`]) —
-    /// the source holding still while the part made moves with it.
+    /// in the part's axes: that body's placement, then the frame of the key its occurrence stands
+    /// for undone (the axes its generator built it in, docs/decisions/0085-generators-keep-their-frames.md)
+    /// — the source holding still while the part made moves with it.
     pub fn source_through(&self, path: &EntityPath) -> Option<(Id, usize, DAffine3)> {
         self.sources_through(path).into_iter().next()
     }
@@ -37,15 +37,18 @@ impl Document {
             else {
                 break;
             };
-            // Its source where the part made stands for its key: a part's own placement undone, by
-            // the key its occurrence stands for; a generator's, by the key the occurrence on the
-            // way standing for it does (the module where its part made was).
+            // Its source where the part made stands for its key: the generated body placed (above),
+            // then its frame undone — in a part, that of the key its occurrence stands for; in a
+            // generator's source, that of the key the occurrence on the way standing for it does
+            // (the module where its part made was).
             let own = match holder == part {
-                true => self
-                    .resolve(&EntityPath::new(path.occurrences.clone(), path.entity))
-                    .map_or(DAffine3::IDENTITY, |o| self.source_in_part(o)),
-                false => self.key_on_path(path, g, holder).unwrap_or(out.placement).inverse(),
+                true => self.resolve(&EntityPath::new(path.occurrences.clone(), path.entity)).ok().and_then(|o| {
+                    let key = o.key.as_ref().unwrap_or(&out.key);
+                    g.outputs.iter().find(|x| x.part == holder && x.key == *key).map(|x| x.frame)
+                }),
+                false => self.key_on_path(path, g, holder),
             };
+            let own = own.unwrap_or(out.frame).inverse();
             placed *= own;
             levels.push((g.id, k, placed));
             content = &g.source;
@@ -55,7 +58,7 @@ impl Document {
         levels
     }
 
-    /// The placement of the output of `g` whose part is the generator `holder`, for the key the
+    /// The frame of the output of `g` whose part is the generator `holder`, for the key the
     /// deepest occurrence on `path` standing for one of its keys stands for (the module standing
     /// where the part made it consumed was); none when no occurrence on the way does.
     fn key_on_path(&self, path: &EntityPath, g: &Generator, holder: Id) -> Option<DAffine3> {
@@ -64,7 +67,7 @@ impl Document {
             let o = self.resolve(&EntityPath::new(chain[..n - 1].to_vec(), chain[n - 1])).ok()?;
             let (x, first) = self.standing_for(o.component).filter(|(x, first)| x.id == g.id && first.part == holder)?;
             let key = o.key.clone().unwrap_or(first.key.clone());
-            x.outputs.iter().find(|out| out.part == holder && out.key == key).map(|out| out.placement)
+            x.outputs.iter().find(|out| out.part == holder && out.key == key).map(|out| out.frame)
         })
     }
 

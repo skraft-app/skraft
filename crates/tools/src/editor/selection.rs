@@ -316,7 +316,7 @@ impl Editor {
         self.clear_selection();
         self.listed_hover = None;
         self.sync_scene();
-        // A tool consuming whole parts has nothing to take among bodies: Select instead.
+        // A tool taking whole parts has nothing to take among bodies: Select instead.
         if self.open_part.is_some() && self.tool.kind().whole_parts() {
             self.set_tool(ToolKind::Select);
         }
@@ -492,14 +492,22 @@ impl Editor {
     }
 
     /// Can the selection be ungrouped: a module among it, here or at any depth, or, in an
-    /// open part, a composition?
+    /// open part, a composition, none the model refuses ([`Self::ungroup_refusal`])?
     pub fn can_ungroup(&self) -> bool {
         if self.open_part.is_none() {
             return !self.selected_modules().is_empty() || !self.deep_modules().is_empty();
         }
         let Some((target, bodies)) = self.selected_bodies() else { return false };
         let Ok((_, p, _)) = self.document().resolve_container(&target) else { return false };
-        bodies.iter().any(|id| p.body(*id).is_some_and(|b| p.def_of(b).is_composition()))
+        bodies.iter().any(|id| p.body(*id).is_some_and(|b| p.def_of(b).is_composition())) && self.ungroup_refusal().is_none()
+    }
+
+    /// Why the compositions selected in the open part cannot be ungrouped, if so: said on the
+    /// greyed command (a negative composition sparing material, docs/model/bodies.md).
+    pub fn ungroup_refusal(&self) -> Option<String> {
+        self.open_part?;
+        let (target, bodies) = self.selected_bodies()?;
+        self.document().check_ungroup_bodies(&target, &bodies).err().map(|e| e.to_string())
     }
 
     /// « Dégrouper », by what is selected: the modules put in their context; in an open part,

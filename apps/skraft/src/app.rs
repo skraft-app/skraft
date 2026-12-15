@@ -77,6 +77,8 @@ pub struct SkraftApp {
     cutting: Option<crate::workspaces::parts::dialogs::cutting::Dialog>,
     /// The box before the cutting diagram shown is printed (docs/io/printing.md).
     print_cutting: Option<crate::workspaces::parts::dialogs::print::Dialog>,
+    /// The parts list's options' box open (decision 0081).
+    parts_options: Option<crate::workspaces::parts::dialogs::options::Dialog>,
     /// A material's box open (docs/decisions/0069-resource-editors-in-modal-boxes.md).
     material_box: Option<crate::workspaces::common::dialogs::material::Dialog>,
     component_box: Option<crate::workspaces::common::dialogs::component::Dialog>,
@@ -85,6 +87,9 @@ pub struct SkraftApp {
     /// A coat to delete that sequences lay, waiting for its confirmation: its document, its id,
     /// how many sequences (decision 0057).
     deleting_coat: Option<(u64, skraft_model::Id, usize)>,
+    /// The modified documents saved automatically, offered back after an app gone
+    /// (docs/io/autosave.md).
+    autosave: autosave::Autosave,
     prefs: Preferences,
     /// The preferences as last stored: they are written again when they differ.
     stored_prefs: Preferences,
@@ -317,9 +322,15 @@ impl SkraftApp {
         // The page's command API asks for a frame when called (docs/control-protocol.md).
         #[cfg(target_arch = "wasm32")]
         crate::system::web::set_context(cc.egui_ctx.clone());
-        let (prefs, error) = Preferences::load();
-        // The texts name keys as the platform does (in the browser too).
+        // A GPU the browser takes away shows the page's overlay (docs/ui/loading.md#when-the-app-dies).
+        #[cfg(target_arch = "wasm32")]
+        if let Some(state) = &cc.wgpu_render_state {
+            crate::system::web_crash::watch_gpu(state);
+        }
+        // The texts name keys as the platform does (in the browser too), and the navigation
+        // presets take its keys: before the preferences are read.
         skraft_i18n::set_mac(cc.egui_ctx.os() == egui::os::OperatingSystem::Mac);
+        let (prefs, error) = Preferences::load();
         crate::system::separators::read();
         crate::system::language::apply(prefs.locale.as_deref());
         let docs = Docs::new(SharedKernel::new(kernel_service(&cc.egui_ctx)));
@@ -369,11 +380,13 @@ impl SkraftApp {
             naming: None,
             export: None,
             print_cutting: None,
+            parts_options: None,
             cutting: None,
             material_box: None,
             component_box: None,
             imprint: None,
             deleting_coat: None,
+            autosave: autosave::Autosave::start(&cc.egui_ctx),
             quit_ok: false,
             #[cfg(target_arch = "wasm32")]
             unsaved: Default::default(),
@@ -500,8 +513,10 @@ const ZOOM_MIN: f32 = 0.2;
 const ZOOM_MAX: f32 = 5.0;
 
 impl eframe::App for SkraftApp {
-    /// The control channel stops with the app: its token and discovery files go.
+    /// The app quits: its autosaves go (its documents answered for), the control channel stops,
+    /// its token and discovery files go.
     fn on_exit(&mut self) {
+        self.autosave.close();
         #[cfg(not(target_arch = "wasm32"))]
         {
             let _ = self.remote.set(false);
@@ -642,6 +657,7 @@ impl eframe::App for SkraftApp {
         self.export_dialog(&ctx);
         self.cutting_dialog(&ctx);
         self.print_cutting_dialog(&ctx, frame);
+        self.parts_options_dialog(&ctx);
         self.material_dialog(&ctx);
         self.component_dialog(&ctx);
         self.imprint_dialog(&ctx);
@@ -656,6 +672,7 @@ impl eframe::App for SkraftApp {
         // What the frame's actions made the editors say: shown at the next frame.
         self.take_notices(&ctx);
         self.follow_documents();
+        self.autosave_documents(&ctx);
         self.store_preferences(&ctx);
         // Last: every widget has said its cursor (docs/ui/cursors.md).
         crate::kit::cursors::apply(&ctx);
@@ -813,6 +830,7 @@ mod tests {
     }
 }
 
+mod autosave;
 mod command_run;
 mod compact;
 mod dialogs;

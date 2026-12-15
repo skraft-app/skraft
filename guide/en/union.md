@@ -75,9 +75,11 @@ They show in the tool's card, under the ribbon, and are kept from one time to th
 <!-- src: af1b7967e28a -->
 ## Good to know
 
-<!-- src: dba44d1b4c08 -->
+<!-- src: d6ef5b849e26 -->
 - “Confirm (Enter) to apply the operation”: several parts B are chosen; Enter makes the union.
 - The current selection does not count: the tool always has you choose A, then B.
+- The tool takes whole parts: it is not available in an open part, where only bodies are
+  taken.
 
 <!-- src: 77c43a270dc4 -->
 ## See also

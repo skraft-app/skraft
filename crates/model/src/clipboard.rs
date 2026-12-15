@@ -172,6 +172,7 @@ impl Document {
             generators: Vec::new(),
             deferred: None,
             standing: Vec::new(),
+            saved: Default::default(),
         }
         .with_assets_pruned())
     }

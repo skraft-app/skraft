@@ -44,3 +44,10 @@ independent, “Break the Link” in the menu of its row in the “Navigator” 
 <!-- src: 3a66363b15b9 -->
 To hollow a shape once and for all, with no link, use [Subtract](difference.md) with “Keep B”
 instead.
+
+<!-- src: af1b7967e28a -->
+## Good to know
+
+<!-- src: e5b575163152 -->
+- “Imprint” takes whole parts: the tool is not available in an open part, where only bodies
+  are taken.

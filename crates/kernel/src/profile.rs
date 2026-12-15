@@ -984,6 +984,15 @@ pub fn fillet_middle(p: &[Corner], i: usize, r: f64) -> Option<DVec2> {
     Some(fillet_cut(&a, &b, r)?.middle(r))
 }
 
+/// The arc of a fillet of radius `r` on the corner `i`, tangent to its sides' carriers, however
+/// much of them it takes (a radius asked too big for them, drawn as it would be); none for a
+/// corner no fillet of that radius rounds.
+pub fn fillet_arc(p: &[Corner], i: usize, r: f64) -> Option<Side> {
+    let (a, b) = corner_sides(p, i)?;
+    let cut = fillet_cut(&a, &b, r)?;
+    Some(Side::new(cut.from, cut.to, bulge_of(cut.sweep)))
+}
+
 /// The radius of the fillet on the corner `i` whose middle lies `d` from the corner along its
 /// bisector (inside): the corner's formula between two lines, found by halving next to an arc
 /// (as large as the corner takes, when `d` is past it).
@@ -1013,16 +1022,42 @@ pub fn fillet_bisector(p: &[Corner], i: usize) -> Option<DVec2> {
     (b.tangents().0 - a.tangents().1).try_normalize()
 }
 
-/// The largest fillet the corner `i` between two straight sides takes, its neighbours' fillets
-/// kept (what is left of each side once the fillet at its other end has taken its share).
-pub fn fillet_max(p: &[Corner], i: usize) -> Option<f64> {
+/// The radius at which the fillet of the corner `i` meets a neighbour's fillet, tangent to it,
+/// and the point where they touch,
+/// that neighbour made as it is without this one: the largest that fits in what the fillets at
+/// its sides' other ends leave of them, where the side it runs out of first ends in a fillet;
+/// none where it runs out of a side at a sharp corner first, or where the corner takes no
+/// larger fillet. Past it the two share the side, both made smaller
+/// (docs/decisions/0076-profiles-as-corners-with-radii.md): the grip snaps to it.
+pub fn fillet_meet(p: &[Corner], i: usize) -> Option<(f64, DVec2)> {
     let n = p.len();
-    let (_, _, tan_i) = fillet_frame(p, i)?;
-    let used = |k: usize| fillet_frame(p, k).map_or(0.0, |(_, _, t)| t * p[k].fillet);
+    let (a, b) = corner_sides(p, i)?;
     let (before, next) = ((i + n - 1) % n, (i + 1) % n);
-    let room_in = p[i].p.distance(p[before].p) - used(before);
-    let room_out = p[i].p.distance(p[next].p) - used(next);
-    Some((room_in.min(room_out) / tan_i).max(0.0))
+    let mut alone = p.to_vec();
+    alone[i].fillet = 0.0;
+    let cuts = fillet_cuts(&alone);
+    let (used_in, used_out) = (cuts[before].map(|c| c.1.take_out), cuts[next].map(|c| c.1.take_in));
+    if used_in.is_none() && used_out.is_none() {
+        return None;
+    }
+    let (room_in, room_out) = (1.0 - used_in.unwrap_or(0.0), 1.0 - used_out.unwrap_or(0.0));
+    let fits = |r: f64| fillet_cut(&a, &b, r).is_some_and(|c| c.take_in <= room_in && c.take_out <= room_out);
+    let mut hi = 1.0;
+    while fits(hi) && hi < 1e12 {
+        hi *= 2.0;
+    }
+    let r = largest(hi, fits)?;
+    // Stopped by the room on a side ending in a fillet, not by a sharp corner or the corner's
+    // own limit (inside an arc).
+    let cut = fillet_cut(&a, &b, r)?;
+    let at = |take: f64, room: f64| (take - room).abs() < 1e-6;
+    if used_in.is_some() && at(cut.take_in, room_in) {
+        Some((r, cut.from))
+    } else if used_out.is_some() && at(cut.take_out, room_out) {
+        Some((r, cut.to))
+    } else {
+        None
+    }
 }
 
 /// `p` with a fillet of radius `r` on every corner a fillet can round (0: none), the others
@@ -1199,22 +1234,58 @@ pub fn recognized(p: &[Corner]) -> Vec<Corner> {
 /// (docs/model/bodies.md#the-interface-of-bodies). None for a polygon that crosses itself or
 /// has no area.
 pub fn triangulate(points: &[DVec2]) -> Vec<[DVec2; 3]> {
-    if points.len() < 3 {
+    triangle_indices(points).into_iter().map(|t| t.map(|i| points[i])).collect()
+}
+
+/// [`triangulate`]'s triangles as indices into `points`, each counter-clockwise: a constrained
+/// Delaunay triangulation (`spade`, SolidCore's mesher's own), its triangles inside the outline
+/// kept. None for fewer than three points, a point not finite, two equal points (the outline
+/// touching itself) or sides that cross.
+pub fn triangle_indices(points: &[DVec2]) -> Vec<[usize; 3]> {
+    use spade::{ConstrainedDelaunayTriangulation, Point2, Triangulation};
+    let n = points.len();
+    if n < 3 || points.iter().any(|p| !p.is_finite()) {
         return Vec::new();
     }
-    let path: clipper2_rust::PathD = points.iter().map(|p| clipper2_rust::Point::new(p.x, p.y)).collect();
-    let mut solution = clipper2_rust::PathsD::new();
-    if clipper2_rust::triangulate_d(&vec![path], 6, &mut solution, false) != clipper2_rust::TriangulateResult::Success {
+    // A coordinate as tiny as 1e-47 (a point on an axis, computed) is refused by `spade`: rounded
+    // to 0, as SolidCore's mesher does.
+    let vertices: Vec<Point2<f64>> = points.iter().map(|p| spade::mitigate_underflow(Point2::new(p.x, p.y))).collect();
+    let sides: Vec<[usize; 2]> = (0..n).map(|i| [i, (i + 1) % n]).collect();
+    let mut crossed = false;
+    let Ok(cdt) = ConstrainedDelaunayTriangulation::<Point2<f64>>::try_bulk_load_cdt(vertices, sides, |_| crossed = true) else {
+        return Vec::new();
+    };
+    // A point dropped as another's double shifts the indices: the outline touches itself.
+    if crossed || cdt.num_vertices() != n || cdt.num_constraints() != n {
         return Vec::new();
     }
-    solution
-        .iter()
-        .filter(|t| t.len() == 3)
-        .map(|t| {
-            let [a, b, c] = [0, 1, 2].map(|k| DVec2::new(t[k].x, t[k].y));
-            if (b - a).perp_dot(c - a) < 0.0 { [a, c, b] } else { [a, b, c] }
-        })
-        .collect()
+    // Inside or out, by the sides crossed from the hull: a flood over the faces, each step
+    // across a side switching it.
+    let mut inside: Vec<Option<bool>> = vec![None; cdt.num_all_faces()];
+    let mut stack = Vec::new();
+    for edge in cdt.convex_hull() {
+        let face = edge.rev().face();
+        if let Some(face) = face.as_inner() {
+            let state = edge.is_constraint_edge();
+            if inside[face.fix().index()].is_none() {
+                inside[face.fix().index()] = Some(state);
+                stack.push(face.fix());
+            }
+        }
+    }
+    while let Some(fixed) = stack.pop() {
+        let face = cdt.face(fixed);
+        let state = inside[fixed.index()].unwrap_or(false);
+        for edge in face.adjacent_edges() {
+            if let Some(next) = edge.rev().face().as_inner()
+                && inside[next.fix().index()].is_none()
+            {
+                inside[next.fix().index()] = Some(state != edge.is_constraint_edge());
+                stack.push(next.fix());
+            }
+        }
+    }
+    cdt.inner_faces().filter(|f| inside[f.fix().index()] == Some(true)).map(|f| f.vertices().map(|v| v.fix().index())).collect()
 }
 
 #[cfg(test)]
@@ -1234,6 +1305,33 @@ mod tests {
         let back: Vec<DVec2> = l.iter().rev().copied().collect();
         assert!((area(&triangulate(&back)) - 175.0).abs() < 1e-6, "clockwise, its triangles turned");
         assert!(triangulate(&[v(0.0, 0.0), v(10.0, 0.0)]).is_empty());
+    }
+
+    /// A comb (many notches), points along a side (kept, as a facet split's), a sliver: filled
+    /// exactly; an outline that crosses or touches itself, or has no area: nothing.
+    #[test]
+    fn triangulate_fills_only_simple_outlines() {
+        let area = |ts: &[[DVec2; 3]]| ts.iter().map(|[a, b, c]| (*b - *a).perp_dot(*c - *a) / 2.0).sum::<f64>();
+        let mut comb = vec![v(0.0, 0.0), v(100.0, 0.0)];
+        for k in (0..10).rev() {
+            let x = 10.0 * k as f64;
+            comb.extend([v(x + 10.0, 50.0), v(x + 5.0, 50.0), v(x + 5.0, 10.0), v(x, 10.0)]);
+        }
+        let ts = triangulate(&comb);
+        assert!((area(&ts) - (100.0 * 10.0 + 10.0 * 5.0 * 40.0)).abs() < 1e-6, "{}", area(&ts));
+        assert!(ts.iter().all(|[a, b, c]| (*b - *a).perp_dot(*c - *a) > 0.0), "counter-clockwise");
+        let split = [v(0.0, 0.0), v(5.0, 0.0), v(10.0, 0.0), v(10.0, 10.0), v(10.0, 20.0), v(0.0, 20.0)];
+        assert!((area(&triangulate(&split)) - 200.0).abs() < 1e-9);
+        let sliver = [v(0.0, 0.0), v(1000.0, 0.0), v(1000.0, 1e-3)];
+        assert!((area(&triangulate(&sliver)) - 0.5).abs() < 1e-9);
+        let bow = [v(0.0, 0.0), v(10.0, 10.0), v(10.0, 0.0), v(0.0, 10.0)];
+        assert!(triangulate(&bow).is_empty(), "crossing");
+        let touching = [v(0.0, 0.0), v(10.0, 0.0), v(5.0, 5.0), v(10.0, 10.0), v(0.0, 10.0), v(5.0, 5.0)];
+        assert!(triangulate(&touching).is_empty(), "touching at a point");
+        assert!(triangulate(&[v(0.0, 0.0), v(5.0, 0.0), v(10.0, 0.0)]).is_empty(), "no area");
+        assert!(triangulate(&[v(0.0, 0.0), v(f64::NAN, 0.0), v(0.0, 1.0)]).is_empty());
+        let tiny = [v(0.0, 0.0), v(10.0, -8.758115402030107e-47), v(10.0, 10.0), v(0.0, 10.0)];
+        assert!((area(&triangulate(&tiny)) - 100.0).abs() < 1e-9, "a coordinate next to 0 (a panel's, met)");
     }
 
     fn poly(ps: &[(f64, f64)]) -> Vec<Corner> {
@@ -1533,6 +1631,46 @@ mod tests {
     }
 
     #[test]
+    fn a_fillet_meets_its_neighbours() {
+        let square = poly(&[(0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0)]);
+        // No fillet around: nothing to meet.
+        assert!(fillet_meet(&square, 2).is_none());
+        // R3 on the corner before: met at 7, the other side ending at a sharp corner further.
+        let mut p = square.clone();
+        p[1].fillet = 3.0;
+        assert!((fillet_meet(&p, 2).unwrap().0 - 7.0).abs() < 1e-9);
+        // Where they touch: the end of the R3 fillet, 3 up the side from (10, 0).
+        assert!(fillet_meet(&p, 2).unwrap().1.distance(v(10.0, 3.0)) < 1e-9);
+        // Its own radius does not count, nor whether it already pushes the neighbour.
+        p[2].fillet = 9.0;
+        assert!((fillet_meet(&p, 2).unwrap().0 - 7.0).abs() < 1e-9);
+        // Set there, neither is made smaller: the side used up, the two tangent.
+        p[2].fillet = 7.0;
+        assert!((fillet_effective(&p, 1).unwrap() - 3.0).abs() < 1e-9 && (fillet_effective(&p, 2).unwrap() - 7.0).abs() < 1e-9);
+        assert_eq!(rounded(&p).len(), 5);
+        // A side to a sharp corner runs out first: no meeting.
+        let mut thin = poly(&[(0.0, 0.0), (30.0, 0.0), (30.0, 4.0), (0.0, 4.0)]);
+        thin[0].fillet = 2.0;
+        assert!(fillet_meet(&thin, 1).is_none());
+        // The neighbour as it is made (25 asked, 20 made on its short side), not as asked.
+        let mut wide = poly(&[(0.0, 0.0), (30.0, 0.0), (30.0, 20.0), (0.0, 20.0)]);
+        wide[3].fillet = 25.0;
+        assert!((fillet_meet(&wide, 2).unwrap().0 - 10.0).abs() < 1e-9);
+        // Next to a bent side: met where the arc is used up, both made as asked.
+        let mut bent = square.clone();
+        bent[1].bulge = 0.2;
+        bent[1].fillet = 2.0;
+        let (m, touch) = fillet_meet(&bent, 2).unwrap();
+        bent[2].fillet = m;
+        assert!((fillet_effective(&bent, 1).unwrap() - 2.0).abs() < 1e-9);
+        let arcs: Vec<Side> = sides(&rounded(&bent)).into_iter().filter(|s| matches!(s, Side::Arc { .. })).collect();
+        assert!(arcs.iter().any(|s| s.a().distance(touch) < 1e-6 || s.b().distance(touch) < 1e-6), "{touch}");
+        assert!((fillet_effective(&bent, 2).unwrap() - m).abs() < 1e-6 * m, "{m}");
+        bent[2].fillet = m * 1.01;
+        assert!(fillet_effective(&bent, 1).unwrap() < 2.0 - 1e-6, "past it, the neighbour is pushed");
+    }
+
+    #[test]
     fn a_reduction_does_not_depend_on_where_the_outline_starts() {
         let mut p = poly(&[(0.0, 0.0), (30.0, 0.0), (30.0, 4.0), (0.0, 4.0)]);
         p[1].fillet = 5.0;
@@ -1817,12 +1955,6 @@ mod tests {
         one[2].fillet = 2.0;
         let arc = sides(&rounded(&one)).into_iter().find(|s| matches!(s, Side::Arc { .. })).unwrap();
         assert!(arc.at(0.5).distance(m) < 1e-9);
-        // The room: 10 alone, 5 with the neighbours at 5.
-        assert!((fillet_max(&square, 2).unwrap() - 10.0).abs() < 1e-12);
-        let mut all = square.clone();
-        all[1].fillet = 5.0;
-        all[3].fillet = 5.0;
-        assert!((fillet_max(&all, 2).unwrap() - 5.0).abs() < 1e-12);
         // Not a corner a fillet rounds: where an arc runs on tangent.
         let tomb = [Corner::new(v(0.0, 0.0)), Corner::new(v(10.0, 0.0)), Corner::arc(v(10.0, 10.0), 1.0), Corner::new(v(0.0, 10.0))];
         assert!(fillet_middle(&tomb, 2, 1.0).is_none() && fillet_middle(&tomb, 1, 1.0).is_some());

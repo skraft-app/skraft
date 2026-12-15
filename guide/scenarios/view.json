@@ -1,5 +1,5 @@
 {
-  "summary": "The view: its bar, the standard views, a part hidden, seen see-through and shown again from its menu (guide/fr/view.md).",
+  "summary": "The view: its bar, the standard views, a part hidden, seen see-through and shown again from its menu, a part open seen as its combined result (guide/fr/view.md).",
   "steps": [
     { "note": "A block and a cylinder standing on it.",
       "call": "tool.input", "params": { "inputs": [{ "tool": "cuboid" }, { "click": { "at": [0, 0, 0] } }, { "vcb": "300;200" }, { "vcb": "40" }, { "tool": "select" }] } },
@@ -33,6 +33,34 @@
     { "shot": "view-07-menu", "around": ["view:menu:show", "view:menu:delete"], "mark": ["view:menu:show"] },
     { "call": "ui.click", "params": { "where": { "handle": "view:menu:show" } }, "window": true },
     { "call": "model.geometry", "params": { "volume": false }, "expect": { "/parts/1/hidden": false }, "window": true },
-    { "call": "app.run", "params": { "id": "view.show_hidden" }, "window": true }
+    { "call": "app.run", "params": { "id": "view.show_hidden" }, "window": true },
+    { "note": "The free orbit: the middle button dragged with ⌥ (the guide's images are made on macOS; Ctrl elsewhere) rolls the view.",
+      "call": "view.camera", "params": { "view": "iso", "fit": true } },
+    { "call": "ui.drag", "params": { "from": { "at": [150, 100, 160] }, "to": { "at": [300, 100, 160] }, "steps": 12, "button": "middle", "mods": { "alt": true } }, "window": true },
+    { "call": "view.camera", "params": { "fit": true }, "window": true },
+    { "shot": "view-08-free-orbit" },
+    { "note": "A board beside, 300 × 200, 20 thick, opened: a pocket and a groove drawn in it, as machinings.",
+      "call": "view.camera", "params": { "view": "top", "perspective": false, "eye": [650, 99.99, 1000], "target": [650, 100, 0], "height": 500 } },
+    { "call": "tool.input", "params": { "inputs": [{ "tool": "cuboid" }, { "click": { "at": [500, 0, 0] } }, { "vcb": "300;200" }, { "vcb": "20" }, { "tool": "select" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "call": "tool.input", "params": { "inputs": [{ "click": { "at": [650, 100, 20] } }, { "double_click": { "at": [650, 100, 20] } }] } },
+    { "call": "tool.input", "params": { "inputs": [{ "tool": "cuboid" }, { "click": { "at": [530, 40, 20] } }, { "click": { "at": [650, 160, 20] } }, { "vcb": "-8" }, { "tool": "select" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "call": "tool.input", "params": { "inputs": [{ "tool": "cuboid" }, { "click": { "at": [700, 30, 20] } }, { "click": { "at": [730, 170, 20] } }, { "vcb": "-10" }, { "tool": "select" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "note": "Both cut into the board, from its top face down.",
+      "call": "model.document", "expect": { "/file/document/components/12/kind/part/bodies/1/placement/11": 12.0, "/file/document/components/12/kind/part/bodies/2/placement/11": 10.0 } },
+    { "note": "The rest of the model hidden, the board framed: its bodies, see-through.",
+      "call": "app.run", "params": { "id": "view.hide_rest_of_model" }, "window": true },
+    { "call": "view.camera", "params": { "view": "iso", "perspective": true, "fit": true } },
+    { "call": "tool.input", "params": { "inputs": [{ "hover": { "at": [1000, 1000, 0] } }] } },
+    { "shot": "view-09-bodies", "around": "view" },
+    { "note": "« Voir le résultat combiné »: the board as it is made, the pocket under the pointer over it.",
+      "call": "app.run", "params": { "id": "view.show_result" }, "window": true },
+    { "call": "tool.input", "params": { "inputs": [{ "hover": { "at": [590, 100, 12] } }] } },
+    { "shot": "view-10-combined", "around": "view" },
+    { "note": "The bar's foot in a part open: the level's group, « Voir le résultat combiné » lit.",
+      "call": "tool.input", "params": { "inputs": [{ "hover": { "at": [1000, 1000, 0] } }] } },
+    { "shot": "view-11-bar-level", "around": ["view_bar:grip", "view_bar:more"], "mark": ["view_bar:view.show_result"] }
   ]
 }

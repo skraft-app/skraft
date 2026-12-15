@@ -821,6 +821,7 @@ fn camera(e: &mut Editor, p: &CameraParams) -> Outcome {
             e.camera.eye = eye;
             e.camera.yaw = local.y.atan2(local.x);
             e.camera.pitch = local.z.clamp(-1.0, 1.0).asin().clamp(-MAX_PITCH, MAX_PITCH);
+            e.camera.roll = 0.0;
             e.camera.focus = length;
         }
         (None, None) => {}
@@ -851,6 +852,7 @@ fn camera_json(e: &Editor) -> Value {
         "focus": c.focus,
         "yaw_deg": c.yaw.to_degrees(),
         "pitch_deg": c.pitch.to_degrees(),
+        "roll_deg": c.roll.to_degrees(),
         "frame": { "x_axis": v3(frame.x_axis), "y_axis": v3(frame.y_axis), "z_axis": v3(frame.z_axis) },
         "projection": match c.projection {
             Projection::Perspective { fov_y } => json!({ "perspective": true, "fov_deg": fov_y.to_degrees() }),

@@ -56,7 +56,7 @@ record and left out (the mesher does not fill `seams`).
 `InferKind::rank`; at equal rank, the closest to the cursor on screen within `APERTURE_PX` =
 10 px, then the nearest to the eye:
 
-1. endpoint (`Endpoint`);
+1. endpoint, guide point (`Endpoint`, `GuidePoint`);
 2. midpoint / middle of the tracked points / centre / origin (`Midpoint`, `TrackedMiddle`,
    `Center`, `Origin`);
 3. third of an edge (`Third`) or constructed point: a line × an edge (`OnEdgeAndLine`), two lines of different origins
@@ -75,7 +75,10 @@ record and left out (the mesher does not fill `seams`).
 A lock comes before everything: the point stays on its line. Points of ranks 1–2, thirds and
 the crossings of fixed things can be tracked (`InferKind::is_trackable`), but for the middle of
 the tracked points; ranks 1–6 are features a tool takes as they are, even off its
-working plane (`is_feature`).
+working plane (`is_feature`). A tool working on a plane brings a feature onto it along its
+normal, but takes a point of a face or of the fallback plane where the cursor's ray meets its
+plane (`Cx::onto_plane`): brought along the normal, a face's point off the plane would leave
+the cursor (a corner slid along a face seen askew).
 
 **Why the edge before a point's lines:** an edge that runs through the start point or a
 tracked point is what the cursor follows; near that point, its axes pass within the aperture
@@ -226,9 +229,12 @@ Guide lines (axis colour), drawn by the editor with the other lines
 ([Drawing helpers](../render/drawer.md)); markers coloured by kind and a tooltip ("Endpoint",
 "Midpoint", "On red axis"…: [Texts and languages](../ui/texts.md)) painted by egui over the
 viewport (`camera.project`, `paint_inference`): no renderer work. A tool adds lines to it, or
-has one of its own with no inference (`Preview::tip`); one saying why it refuses — a round too
-large, a taper too steep, a panel the kernel cannot make — is drawn in an error toast's colours
-(`Preview::tip_error`), next to where the eye is, never in the status bar.
+has one of its own with no inference (`Preview::tip`). Its kind (`Preview::tip_kind`, a
+`TipKind`) gives its colours, a toast's of the same level: a note, the tooltip's own; a warning,
+amber — a stretch that will lose a profile, or held short of losing one
+([0084](../decisions/0084-stretch-keeps-profile-arcs-circular.md)); an error, red — why the tool
+refuses: a round too large, a taper too steep, a panel the kernel cannot make. Next to where the
+eye is, never in the status bar.
 
 A marker's shape tells what the point is, as SketchUp's — a disc a point, a square on a curve,
 an × where two cross —, its colour the kind or the line, outlined in white (SketchUp's: it
@@ -236,7 +242,8 @@ parts the marker from the edges it sits on), and violet is kept for the temporar
 gallery):
 
 - points, discs: endpoint and a corner of the box of what the tool takes (green), midpoint
-  (cyan), centre (pink, with a small cross), origin (orange); a third alone a
+  (cyan), centre (pink, with a small cross), origin (orange), a guide point (the guides'
+  colour); a third alone a
   (yellow) triangle;
 - on a curve, a square: on an edge (red), on a line or a guide (in its colour); on a face, a
   blue diamond;
@@ -250,7 +257,9 @@ gallery):
 
 A tool marks the points of its own with the same markers (`Drawer::marker`, a `PointMarker`):
 the Prism's corner it aligns on is ringed as a tracked point, with the dashed line to the
-cursor; « Tournage »'s axis origin is a point, a disc in the axis's colour. What a click takes and moves is a grip
+cursor; « Tournage »'s axis origin is a point, a disc in the axis's colour; where a fillet's
+round grip snaps to meet a neighbour's fillet, the point they touch at is an endpoint, a green
+disc ([Fillet grip](prism.md#fillet-grip)). What a click takes and moves is a grip
 instead ([Drawing helpers](../render/drawer.md#screen-overlays)).
 
 ## Lines seen through the model

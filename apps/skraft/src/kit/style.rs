@@ -574,6 +574,13 @@ fn apply(s: &mut egui::Style, t: &UiTokens) {
     w.hovered.corner_radius = CornerRadius::same(t.radius_sm.saturating_sub(1));
 }
 
+/// `text` with its first letter capital: a model's refusal (« un usinage… ») said as a
+/// sentence of its own.
+pub fn upper_first(text: &str) -> String {
+    let mut chars = text.chars();
+    chars.next().map(|c| c.to_uppercase().chain(chars).collect()).unwrap_or_default()
+}
+
 /// Tips (tooltips) centred under their widget (above it when there is no room below), where
 /// egui puts them at its left: `.tip(text)` in place of egui's `.on_hover_text(text)`,
 /// `.tip_ui(add)` of its `.on_hover_ui(add)` (docs/ui/interface.md#tips).
@@ -583,6 +590,9 @@ pub trait Tip {
     /// empty).
     fn tip_more(self, text: &str, more: &str) -> Self;
     fn tip_ui(self, add: impl FnOnce(&mut egui::Ui)) -> Self;
+    /// A disabled widget's tip, saying why it is (egui shows none on one otherwise): beside
+    /// it, a menu's row not hiding the next ones.
+    fn tip_off(self, text: &str) -> Self;
 }
 
 impl Tip for egui::Response {
@@ -611,7 +621,23 @@ impl Tip for egui::Response {
     fn tip_ui(self, add: impl FnOnce(&mut egui::Ui)) -> Self {
         let mut tip = egui::Tooltip::for_enabled(&self);
         tip.popup = tip.popup.align(egui::RectAlign::BOTTOM);
-        tip.show(add);
+        if let Some(shown) = tip.show(add) {
+            crate::kit::handles::publish(|| "tip".into(), shown.response.rect);
+        }
+        self
+    }
+
+    fn tip_off(self, text: &str) -> Self {
+        describe_for_accessibility(&self, text);
+        let mut tip = egui::Tooltip::for_disabled(&self);
+        tip.popup = tip.popup.align(egui::RectAlign::RIGHT_START);
+        let shown = tip.show(|ui| {
+            ui.set_max_width(ui.spacing().tooltip_width);
+            ui.label(text);
+        });
+        if let Some(shown) = shown {
+            crate::kit::handles::publish(|| "tip".into(), shown.response.rect);
+        }
         self
     }
 }

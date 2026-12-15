@@ -54,7 +54,7 @@ impl Document {
     /// the shared generator's modules again, where that key's placement puts them, the key made
     /// by that generator again.
     fn undo_split(&mut self, t: TriedSplit) -> Result<()> {
-        let Some(placement) = t.equal else { return Ok(()) };
+        let Some((frame, placement)) = t.equal else { return Ok(()) };
         self.generators.retain(|g| !t.generators.contains(&g.id));
         for id in &t.components {
             self.components.remove(id);
@@ -65,7 +65,7 @@ impl Document {
             }
         }
         if let Some(o) = self.generator_mut(t.generator)?.outputs.iter_mut().find(|o| o.key == t.key) {
-            (o.part, o.placement) = (t.shared, placement);
+            (o.part, o.frame) = (t.shared, frame);
         }
         Ok(())
     }
@@ -119,23 +119,24 @@ impl Document {
                 continue;
             }
             let leader = leader_of(&outputs, k);
-            // A part of its own only (`fits`: not chained) is grouped with an earlier one.
-            let candidates: Vec<usize> = match leader {
-                Some(j) => vec![j],
-                None if s.reuse && (new(&o) || regroup) && alone(&o) && fits[k] => {
-                    (0..k).filter(|&j| slabs[j].is_some() && fits[j] && alike[k][j]).collect()
-                }
-                None => Vec::new(),
-            };
+            // Its first (the leader it had: the same in both passes), then, grouped again, the
+            // earlier slabs that may share with it — a part not chained (`fits`), new and alone,
+            // or any when the slicing is made or changed: a group whose first changed joins an
+            // earlier part, a slab leaving it one another left too (issue #51).
+            let first = leader_of(&g.outputs, k);
+            let grouped = s.reuse && fits[k] && (regroup || (new(&o) && alone(&o)));
+            let candidates: Vec<usize> = first
+                .into_iter()
+                .chain((0..k).filter(|&j| grouped && Some(j) != first && fits[j] && alike[k][j]))
+                .filter(|&j| slabs[j].is_some())
+                .collect();
             let against: Vec<Arc<Solid>> = candidates.iter().filter_map(|&j| slabs[j].clone()).collect();
             let equal = if against.is_empty() { None } else { solver.congruent(&solid, &against)? };
-            // A part of its own keeps its axes: the source's, but where it took another's place;
-            // one split from a shared part, the source's.
+            // A part of its own keeps its frame: the source's axes, but where it took another's
+            // place; one split from a shared part, the source's.
             let (solid, frame) = match leader {
-                None if !o.placement.abs_diff_eq(DAffine3::IDENTITY, 1e-12) => {
-                    (solver.transform(&solid, &o.placement.inverse())?, o.placement)
-                }
-                None => (solid, o.placement),
+                None if !o.frame.abs_diff_eq(DAffine3::IDENTITY, 1e-12) => (solver.transform(&solid, &o.frame.inverse())?, o.frame),
+                None => (solid, o.frame),
                 Some(_) => (solid, DAffine3::IDENTITY),
             };
             split |= self.settle_key(g, &mut outputs, k, &candidates, KeyMade { solid, faces, frame, equal }, tried, solver)?;
@@ -246,12 +247,13 @@ impl Document {
     /// The key `k` of `outputs`, the generator `g`'s, given what its kind computed for it (`made`,
     /// equal maybe to one of `candidates`, outputs before it): what every kind shares
     /// (docs/model/generators.md#recomputing). Chained (its part consumed by another generator):
-    /// [`Document::make_chained`]. A part of its own gets the solid — and, new and equal to an
-    /// earlier key, shares that one's part instead, its own (plain and new) gone. Sharing a part
-    /// with an earlier key (its leader), it is laid on it, or, no longer equal, gets a part of its
-    /// own — computed in both passes of the operation, so they record the same tasks, kept in the
-    /// second only. Its placement changed moves the occurrences standing for it. Whether it split
-    /// from a shared part.
+    /// [`Document::make_chained`]. Equal to a candidate of its own part, it is laid on it. A part
+    /// of its own gets the solid — and, equal to an earlier key, shares that one's part instead,
+    /// its own (plain) gone, the keys sharing it following. Sharing a part with an earlier key
+    /// (its leader), no longer equal to it, it gets a part of its own — computed in both passes of
+    /// the operation, so they record the same tasks, kept in the second only —, or, equal to
+    /// another part, goes into that one. Its placement changed moves the occurrences standing for
+    /// it. Whether it split from a shared part.
     #[allow(clippy::too_many_arguments)]
     fn settle_key(
         &mut self,
@@ -272,43 +274,84 @@ impl Document {
             // same tasks —; still equal after all, the split is undone once all is made
             // (`undo_split`). The modules placing that generator's parts stand where it stood,
             // moved as it would be.
-            let equal = leader.and_then(|j| made.equal.map(|(_, t)| t * outputs[j].placement));
+            let equal = leader.and_then(|j| made.equal.map(|(_, t)| (t * outputs[j].frame, t * self.placement_of(&outputs[j]))));
             self.make_chained(g.id, outputs, k, made, equal, tried, solver)?;
             return Ok(false);
         }
         let mut split = false;
-        let placement = match leader {
-            None => {
+        // Where the part's axes lay for its key: the occurrences standing for it move from there.
+        let from = self.placement_of(&o);
+        // No panel (a face gone, a thickness through the source): its frame kept.
+        let frame = if made.solid.is_empty() { o.frame } else { made.frame };
+        let equal = made.equal.map(|(i, t)| (outputs[candidates[i]].clone(), t));
+        let frame = match (leader, equal) {
+            // Equal to a key of its own part: laid on it. The part it would get if it were not
+            // computed all the same: the first pass, not knowing, computed it (`member_part`).
+            (_, Some((to, t))) if to.part == o.part => {
+                self.member_part(o.part, o.def, (made.solid, made.faces), solver)?;
+                t * to.frame
+            }
+            (None, equal) => {
+                if equal.is_none() {
+                    self.turn_made(&o, &from, &frame)?;
+                }
                 self.set_output(&o, (made.solid, made.faces), solver)?;
-                match made.equal.map(|(i, t)| (candidates[i], t)) {
-                    // New, equal to an earlier key: its part, plain and new, goes.
-                    Some((j, t)) => {
-                        let to = outputs[j].clone();
+                match equal {
+                    // Equal to an earlier key: its part, plain, goes — the keys sharing it with it too.
+                    Some((to, t)) => {
                         self.join_part(o.part, to.part, &o.key);
-                        outputs[k].part = to.part;
-                        outputs[k].def = to.def;
-                        t * to.placement
+                        for x in outputs.iter_mut().filter(|x| x.part == o.part) {
+                            (x.part, x.def) = (to.part, to.def);
+                        }
+                        t * to.frame
                     }
-                    None => made.frame,
+                    None => frame,
                 }
             }
-            Some(j) => {
+            (Some(_), equal) => {
                 // The part it would get: computed in both passes, the same tasks.
                 let own = self.member_part(o.part, o.def, (made.solid, made.faces), solver)?;
-                match made.equal {
-                    Some((_, t)) => t * outputs[j].placement,
+                let id = self.split_part(o.part, own, &g.name, &o.key)?;
+                split = true;
+                match equal {
+                    // Equal to another part: it goes into it.
+                    Some((to, t)) => {
+                        self.join_part(id, to.part, &o.key);
+                        (outputs[k].part, outputs[k].def) = (to.part, to.def);
+                        t * to.frame
+                    }
                     None => {
-                        outputs[k].part = self.split_part(o.part, own, &g.name, &o.key)?;
-                        split = true;
-                        made.frame
+                        outputs[k].part = id;
+                        frame
                     }
                 }
             }
         };
+        outputs[k].frame = frame;
+        // Where they lie now: in the part it is made in now, by where it holds its generated body.
+        let placement = self.placement_of(&outputs[k]);
         let first = leader_of(outputs, k).is_none();
-        self.move_made(outputs[k].part, &o.key, first, &o.placement, &placement);
-        outputs[k].placement = placement;
+        self.move_made(outputs[k].part, &o.key, first, &from, &placement);
         Ok(split)
+    }
+
+    /// The part of the output `o`, its own and its key first, its axes turning with its key's
+    /// frame (`to`; red along its face's longest edge, docs/tools/paneling.md) from where they lay
+    /// (`from`): what it holds besides its generated body turned into the new axes by that turn,
+    /// about the part's origin (`turn_content`), so that it keeps its orientation in the world
+    /// once its occurrences are moved by its key ([`Document::settle_key`]) and follows the panel
+    /// there as before. Its generated body stays where the part holds it, its new solid in the new
+    /// frame; the part's shape is computed again after.
+    fn turn_made(&mut self, o: &GeneratorOutput, from: &DAffine3, to: &DAffine3) -> Result<()> {
+        let Some(i) = self.part(o.part)?.bodies.iter().position(|b| b.def == o.def) else { return Ok(()) };
+        let kept = self.part(o.part)?.bodies[i].placement;
+        let turn = from.matrix3.inverse() * (*to * kept.inverse()).matrix3;
+        if turn.abs_diff_eq(glam::DMat3::IDENTITY, 1e-9) || turn.determinant() <= 0.0 {
+            return Ok(());
+        }
+        self.turn_content(o.part, &DAffine3::from_mat3(turn))?;
+        self.part_mut(o.part)?.bodies[i].placement = kept;
+        Ok(())
     }
 
     /// The modules placing parts the generator `generator` made: what stands, chained, for the
@@ -331,12 +374,12 @@ impl Document {
         outputs: &mut [GeneratorOutput],
         k: usize,
         made: KeyMade,
-        equal: Option<DAffine3>,
+        equal: Option<(DAffine3, DAffine3)>,
         tried: &mut Vec<TriedSplit>,
         solver: &mut dyn Solver,
     ) -> Result<()> {
-        let placement = made.frame;
         let o = outputs[k].clone();
+        let from = self.placement_of(&o);
         let mut part = o.part;
         if (0..k).any(|i| outputs[i].part == o.part) {
             let (components, generators): (BTreeSet<Id>, BTreeSet<Id>) =
@@ -346,7 +389,7 @@ impl Document {
                 generator,
                 key: o.key.clone(),
                 shared: o.part,
-                from: o.placement,
+                from,
                 equal,
                 taken,
                 components: self.components.keys().copied().filter(|id| !components.contains(id)).collect(),
@@ -355,12 +398,41 @@ impl Document {
             part = copy;
         }
         self.set_output(&GeneratorOutput { part, ..o.clone() }, (made.solid, made.faces), solver)?;
+        (outputs[k].part, outputs[k].frame) = (part, made.frame);
+        let placement = self.placement_of(&outputs[k]);
         let first = (0..k).all(|i| outputs[i].part != part);
-        for module in self.modules_of_generator(part) {
-            self.move_made(module, &o.key, first, &o.placement, &placement);
+        if self.generator(part).is_some_and(|g| g.in_place) {
+            self.move_in_place(part, &(from.inverse() * placement));
+        } else {
+            for module in self.modules_of_generator(part) {
+                self.move_made(module, &o.key, first, &from, &placement);
+            }
         }
-        (outputs[k].part, outputs[k].placement) = (part, placement);
         Ok(())
+    }
+
+    /// The generator `generator`, made in place (its parts where the part it consumed was, in
+    /// their own axes), its source's axes moved by `change` (in them): each part it made moved
+    /// alike, its occurrences standing for that key by the change brought into its axes — its
+    /// placement undone, then done again —, so that its source stays where it is; a part
+    /// consumed again, the generator it is in turn (made in place, likewise; else the modules
+    /// standing for it, as [`Document::make_chained`] moves them).
+    fn move_in_place(&mut self, generator: Id, change: &DAffine3) {
+        let Some(g) = self.generator(generator).cloned() else { return };
+        for (i, out) in g.outputs.iter().enumerate() {
+            let first = (0..i).all(|j| g.outputs[j].part != out.part);
+            let at = self.placement_of(out);
+            let inner = at.inverse() * *change * at;
+            if self.part(out.part).is_ok() {
+                self.change_occurrences(|o| o.component == out.part && stands_for(o, &out.key, first), |o| o.transform *= inner);
+            } else if self.generator(out.part).is_some_and(|h| h.in_place) {
+                self.move_in_place(out.part, &inner);
+            } else {
+                for module in self.modules_of_generator(out.part) {
+                    self.move_made(module, &out.key, first, &DAffine3::IDENTITY, &inner);
+                }
+            }
+        }
     }
 
     /// The generator `generator`, whose source is a part made shared by several keys of another
@@ -397,7 +469,7 @@ impl Document {
 
     /// A copy of the generator `generator`: its source, its kind, its outputs, each part copied
     /// (a chained one's generator copied in turn); with the copies of the parts by the originals.
-    fn copy_generator(&mut self, generator: Id) -> Result<(Id, BTreeMap<Id, Id>)> {
+    pub(super) fn copy_generator(&mut self, generator: Id) -> Result<(Id, BTreeMap<Id, Id>)> {
         let g = self.generator(generator).cloned().ok_or(Error::NotFound(generator))?;
         let id = self.fresh_id();
         let mut parts: BTreeMap<Id, Id> = BTreeMap::new();
@@ -421,7 +493,7 @@ impl Document {
 
     /// A copy of the module `module` placing, in place of the parts of `parts`, their copies —
     /// and, in place of a module holding some at any depth, its copy so made.
-    fn copy_module_onto(&mut self, module: Id, parts: &BTreeMap<Id, Id>) -> Result<Id> {
+    pub(super) fn copy_module_onto(&mut self, module: Id, parts: &BTreeMap<Id, Id>) -> Result<Id> {
         let copy = self.copy_component(module)?;
         let occurrences: Vec<(Id, Id)> = self.module(copy)?.occurrences().iter().map(|o| (o.id, o.component)).collect();
         for (occurrence, component) in occurrences {
@@ -438,7 +510,7 @@ impl Document {
     }
 
     /// Does the module `module` place one of `parts`, at any depth?
-    fn holds_any(&self, module: Id, parts: &BTreeMap<Id, Id>) -> bool {
+    pub(super) fn holds_any(&self, module: Id, parts: &BTreeMap<Id, Id>) -> bool {
         self.module(module).is_ok_and(|m| {
             m.occurrences()
                 .iter()
@@ -456,10 +528,10 @@ impl Document {
         self.change_occurrences(|o| o.component == part && stands_for(o, key, first), |o| o.transform = o.transform * change * *to);
     }
 
-    /// The part `from`, made new for `key`, gone into the part `to` an earlier key made: its
-    /// occurrences place `to` for `key` now.
+    /// The part `from`, `key`'s, gone into the part `to` an earlier key made: its occurrences
+    /// place `to`, for `key` those standing for its first, the others for their own keys still.
     fn join_part(&mut self, from: Id, to: Id, key: &OutputKey) {
-        self.change_occurrences(|o| o.component == from, |o| (o.component, o.key) = (to, Some(key.clone())));
+        self.change_occurrences(|o| o.component == from, |o| (o.component, o.key) = (to, o.key.take().or_else(|| Some(key.clone()))));
         self.components.remove(&from);
     }
 
@@ -541,13 +613,13 @@ struct Taken {
 /// A split tried for the key `key` of the generator `generator`, chained to the generator
 /// `shared` its earlier key shares ([`Document::split_chained`]): what it made, the occurrences
 /// it took, the key's placement `from` before; `equal`: the key found equal to the earlier one
-/// after all (the second pass), placed so.
+/// after all (the second pass), its frame and placement then.
 struct TriedSplit {
     generator: Id,
     key: OutputKey,
     shared: Id,
     from: DAffine3,
-    equal: Option<DAffine3>,
+    equal: Option<(DAffine3, DAffine3)>,
     taken: Vec<Taken>,
     components: Vec<Id>,
     generators: Vec<Id>,

@@ -1,6 +1,6 @@
 ---
 status: built
-code: [apps/skraft/src/system/images.rs, web/image-worker.js, crates/render/src/lib.rs, crates/kernel/src/engine.rs, crates/kernel/src/job.rs, crates/tools/src/editor/loading.rs, apps/skraft/src/app.rs, apps/skraft/src/app/, crates/tools/src/bench.rs, web/index.html, scripts/build-web.sh]
+code: [apps/skraft/src/system/images.rs, web/image-worker.js, crates/render/src/lib.rs, crates/kernel/src/engine.rs, crates/kernel/src/job.rs, crates/tools/src/editor/loading.rs, apps/skraft/src/app.rs, apps/skraft/src/app/, crates/tools/src/bench.rs, web/index.html, scripts/build-web.sh, apps/skraft/src/system/crash.rs, apps/skraft/src/system/web_crash.rs]
 ---
 
 # Loading a model
@@ -8,7 +8,8 @@ code: [apps/skraft/src/system/images.rs, web/image-worker.js, crates/render/src/
 How a big file is opened or imported: shown at once, then refined, under a window that says how
 far it is and can stop it. A big file (`Cruise_Assembly.step`: 583 bodies, ~20 s of meshing on
 one thread) is the case it is built for. This page covers the kernel's thread pool, the preview
-and final meshes, the progress reported, the loading window and cancelling.
+and final meshes, the progress reported, the loading window and cancelling; then the web app's
+loading, and what the app says when it dies.
 
 ## Thread pool
 
@@ -82,6 +83,47 @@ theme's colours; the screen is put back if it was already gone, and it keeps hid
 Safari reads its bars from ([Safe areas](touch.md#safe-areas)). A download that fails shows the
 browser's own words there, smaller. `?webgpu=off` in the page's address hides `navigator.gpu`,
 and `?webgpu=noadapter` makes it give no adapter, to try both.
+
+## When the app dies
+
+The kernel's panics are not the app's death: its thread or its worker turns them into errors and
+is started again ([Kernel](../model/kernel.md)). The interface's are.
+
+- **Desktop** (`system/crash.rs`): the main thread's panic, or a window that cannot open, is
+  appended to `crash.log` in the user's local data folder (`%LOCALAPPDATA%\Skraft`,
+  `~/Library/Application Support/Skraft`, `~/.local/share/Skraft`; started over beyond 1 MB),
+  and shown in a dialog naming that file — and, when its session of autosaves holds documents,
+  saying they will be offered back at the next launch, the report kept with them
+  ([Autosave and recovery](../io/autosave.md#the-crashs-report)); then the app ends.
+- **Web** (`system/web_crash.rs`, `web/index.html`): the page outlives its app, whose canvas
+  stays frozen — eframe unhooks the page's events at a panic. Three deaths are caught: a
+  **panic** (a hook chained after eframe's, which calls the page's `skraftCrashed`), a **trap**
+  without a panic (memory exhausted, the call stack overflowed: a `WebAssembly.RuntimeError`
+  reaching the page's `error` or `unhandledrejection`; the workers' are theirs), and the **GPU
+  lost** (the device's lost callback, not for a device the app destroys: a driver reset, the
+  GPU's memory exhausted). The page then lays an overlay over the canvas, in plain HTML since
+  egui is gone: « Skraft s'est arrêté » (« La carte graphique ne répond plus » for the GPU), what
+  happened, then what to do, by what its session of autosaves holds
+  ([Autosave and recovery](../io/autosave.md#the-crashs-report), its report kept there: its
+  `skraftStore.crashed`): documents, « rechargez la page, Skraft vous proposera de les
+  récupérer »; none, « Rechargez la page pour repartir »; no autosave in that browser, what was
+  not saved is lost. Then the report folded under « Détails », and **Copier le rapport** (the clipboard, else
+  the report selected), **Signaler** (a GitHub issue prefilled with the report, which the user
+  completes and sends: no account, no sending by the app) and **Recharger**. The first death
+  only (an abort follows a panic), and the page no longer asks before it is left
+  ([File tabs](file-tabs.md)): staying gives nothing back. The report — version (and a dev
+  build's branch and commit), date, user agent, GPU (`GPUAdapter.info`, asked at load: wgpu
+  leaves its own empty in a browser), what died and the call stack — is also kept in
+  `localStorage` (`skraft.crashes`, the last five).
+  Nothing is looked up once the app has died: its texts (`crash.web.*`, set again with the
+  language, `system::language::apply`) and the report's context are handed to the page
+  beforehand, the system's language from the start.
+
+**Debug › Crash the interface** (`debug.crash_app`, no document needed) panics on the interface's
+thread, to see either.
+
+**Why:** a frozen page that still asks before it is left told the user nothing and the developers
+less — the message was in the console only, which a user does not open.
 
 ## Measured
 

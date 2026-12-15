@@ -28,6 +28,30 @@ impl Document {
             return Ok(());
         }
         let into = axes.inverse();
+        // Its shape and face names, taken before its bodies are brought into the new axes.
+        let shape = self.part(component).ok().map(|p| (p.shape().clone(), p.face_names()));
+        self.turn_axes(component, axes)?;
+        if let Some((shape, faces)) = shape {
+            let p = self.part_mut(component)?;
+            // Brought back to its body's own axes, it is that body again.
+            if p.is_plain() {
+                p.shape = None;
+            } else if !p.bodies.is_empty() {
+                p.shape = Some(solver.transform(&shape, &into)?);
+                // Its faces stay in the same order: their names hold.
+                p.set_face_names(faces);
+            }
+            // The bodies it imprints elsewhere are in its axes: they stay where they are, in the
+            // new ones.
+            self.map_source_axes(component, axes, solver)?;
+        }
+        Ok(())
+    }
+
+    /// What [`Document::change_axes`] does but to its part's shape and the bodies it imprints
+    /// elsewhere, asking the kernel nothing: its occurrences turned with the axes, and what it
+    /// holds brought into them ([`Document::turn_content`]).
+    fn turn_axes(&mut self, component: Id, axes: &DAffine3) -> Result<()> {
         let users: Vec<Id> = self
             .components
             .iter()
@@ -43,6 +67,17 @@ impl Document {
                 }
             }
         }
+        self.turn_content(component, axes)
+    }
+
+    /// What `component` holds brought into new axes, `axes` going from them to the current ones,
+    /// asking the kernel nothing: its guides, behavior, bodies (or occurrences), the seats in it
+    /// and the drawing's views of it and dimensions on it — not its occurrences. A part made
+    /// whose axes turn with its key's has the rest of what it holds turned so
+    /// (docs/model/generators.md#recomputing), its occurrences moved by its generator, its shape
+    /// computed again after.
+    pub(crate) fn turn_content(&mut self, component: Id, axes: &DAffine3) -> Result<()> {
+        let into = axes.inverse();
         let c = self.component_mut(component)?;
         for g in &mut c.guides {
             g.shape = g.shape.transformed(&into);
@@ -50,18 +85,8 @@ impl Document {
         c.behavior = turned_behavior(&c.behavior, &axes.matrix3);
         match &mut c.kind {
             ComponentKind::Part(p) => {
-                let shape = p.shape().clone();
-                // Its faces stay in the same order: their names hold.
-                let faces = p.face_names();
                 for b in &mut p.bodies {
                     b.placement = settled(into * b.placement);
-                }
-                // Brought back to its body's own axes, it is that body again.
-                if p.is_plain() {
-                    p.shape = None;
-                } else if !p.bodies.is_empty() {
-                    p.shape = Some(solver.transform(&shape, &into)?);
-                    p.set_face_names(faces);
                 }
             }
             ComponentKind::Module(a) => {
@@ -71,11 +96,9 @@ impl Document {
                 }
             }
         }
-        // Linked bodies moved with the rest: their seats are in these axes too. The bodies it
-        // imprints elsewhere are in its axes: they stay where they are, in the new ones.
+        // Linked bodies moved with the rest: their seats are in these axes too.
         if self.part(component).is_ok() {
             self.map_seats(component, None, &into);
-            self.map_source_axes(component, axes, solver)?;
         }
         let drawing = std::sync::Arc::make_mut(&mut self.drawing);
         for list in drawing.lists_mut() {
@@ -176,26 +199,42 @@ pub(crate) struct Born {
 /// blue axis is its height is turned in its plane, built in those axes and stays a plain part, at
 /// no cost, its origin at its low corner as any part drawn; the others are given new axes once
 /// made, about their origin, so that their profile stays the outline drawn (a tall box's
-/// rectangle, as a tall prism's or cylinder's).
+/// rectangle, as a tall prism's or cylinder's). The primitive given keeps its own XY plane, the
+/// one it was drawn on ([`crate::BodyProfile::drawn`]).
 pub(crate) fn oriented(primitive: &Primitive) -> Born {
     let (local, at) = primitive.at_origin();
-    let here = DAffine3::from_translation(at);
     let Some(m) = drawn_axes(&local).filter(|m| !m.abs_diff_eq(DMat3::IDENTITY, 1e-12)) else {
         return Born { primitive: primitive.clone(), placed: DAffine3::IDENTITY, axes: None };
     };
+    // Moved to its origin across its plane only, along Z where it lies.
+    let lift = DVec3::Z * at.z;
+    let here = DAffine3::from_translation(at - lift);
     let a = DAffine3::from_mat3(m);
     let into = a.inverse();
     let flat = m.z_axis.abs_diff_eq(DVec3::Z, 1e-12);
     match &local {
         Primitive::Box { size, .. } if flat => {
             let turned = into.transform_vector3(*size);
-            Born { primitive: Primitive::Box { origin: turned.min(DVec3::ZERO), size: turned.abs() }, placed: here * a, axes: None }
+            Born { primitive: Primitive::Box { origin: turned.min(DVec3::ZERO) + lift, size: turned.abs() }, placed: here * a, axes: None }
         }
         Primitive::Prism { profile, height, .. } if flat => {
             let corners = profile.iter().map(|c| profile::Corner { p: into.transform_point3(c.p.extend(0.0)).truncate(), ..*c }).collect();
-            Born { primitive: Primitive::Prism { origin: DVec3::ZERO, profile: corners, height: *height }, placed: here * a, axes: None }
+            Born { primitive: Primitive::Prism { origin: lift, profile: corners, height: *height }, placed: here * a, axes: None }
         }
-        _ => Born { primitive: local, placed: here, axes: Some(a) },
+        Primitive::Box { origin, size } => {
+            Born { primitive: Primitive::Box { origin: *origin + lift, size: *size }, placed: here, axes: Some(a) }
+        }
+        Primitive::Prism { origin, profile, height } => Born {
+            primitive: Primitive::Prism { origin: *origin + lift, profile: profile.clone(), height: *height },
+            placed: here,
+            axes: Some(a),
+        },
+        Primitive::Cylinder { origin, radius, height } => Born {
+            primitive: Primitive::Cylinder { origin: *origin + lift, radius: *radius, height: *height },
+            placed: here,
+            axes: Some(a),
+        },
+        _ => Born { primitive: local, placed: DAffine3::from_translation(at), axes: Some(a) },
     }
 }
 

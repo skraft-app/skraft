@@ -907,7 +907,7 @@ impl PanelingTool {
         // a tip by the cursor saying so over it.
         if self.hover.is_some_and(|f| failed.contains(&f)) {
             p.tip = Some(t!("tool.paneling.say.failed"));
-            p.tip_error = true;
+            p.tip_kind = super::TipKind::Error;
         }
         for (f, dot) in s.dots.iter().enumerate() {
             let Some(d) = dot else { continue };

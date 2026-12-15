@@ -9,8 +9,9 @@ pub fn is_toggle(v: &CommandView) -> bool {
     v.checked.is_some() && v.id.starts_with("view.")
 }
 
-/// A menu item: a check box for a toggle, else a button with its shortcut; no hover text.
-/// `column` when the menu has check boxes: the label after their column. True when clicked.
+/// A menu item: a check box for a toggle, else a button with its shortcut; no hover text but,
+/// disabled, why when it is known (`CommandView::why_off`). `column` when the menu has check
+/// boxes: the label after their column. True when clicked.
 pub fn command_item(ui: &mut egui::Ui, v: &CommandView, column: bool) -> bool {
     let mut button = if is_toggle(v) {
         crate::kit::style::menu_item(&v.label, v.checked, column)
@@ -20,8 +21,11 @@ pub fn command_item(ui: &mut egui::Ui, v: &CommandView, column: bool) -> bool {
     if let Some(s) = &v.shortcut {
         button = button.shortcut_text(s);
     }
-    let r = ui.add_enabled(v.enabled, button);
+    let mut r = ui.add_enabled(v.enabled, button);
     crate::kit::handles::publish_enabled(|| format!("menu:{}", v.id), r.rect, v.enabled);
+    if let Some(why) = v.why_off() {
+        r = r.tip_off(&why);
+    }
     r.clicked()
 }
 
@@ -37,11 +41,20 @@ pub(crate) struct MenuEntry {
     enabled: bool,
     handle: Option<String>,
     tip: Option<String>,
+    /// While disabled, why: beside it.
+    off_tip: Option<String>,
 }
 
 impl MenuEntry {
     pub(crate) fn new(label: impl Into<String>) -> Self {
-        MenuEntry { label: label.into(), job: None, icon: None, shortcut: None, enabled: true, handle: None, tip: None }
+        MenuEntry { label: label.into(), job: None, icon: None, shortcut: None, enabled: true, handle: None, tip: None, off_tip: None }
+    }
+
+    /// Disabled when there is a reason, said beside it (« Dégrouper » refused by the model).
+    pub(crate) fn refused(mut self, why: Option<String>) -> Self {
+        self.enabled &= why.is_none();
+        self.off_tip = why.as_deref().map(crate::kit::style::upper_first);
+        self
     }
 
     /// An entry whose label is laid out already (the tree drop-up's names, their inks and
@@ -99,6 +112,10 @@ impl MenuEntry {
         if let Some(handle) = self.handle {
             crate::kit::handles::publish_enabled(|| handle, r.rect, self.enabled);
         }
+        let r = match self.off_tip.filter(|_| !self.enabled) {
+            Some(why) => r.tip_off(&why),
+            None => r,
+        };
         match self.tip {
             Some(tip) => r.tip(tip),
             None => r,
@@ -168,6 +185,10 @@ pub(crate) struct PinItem<'a> {
     pub(crate) runs: bool,
     /// It starts a section: a line above it.
     pub(crate) separated: bool,
+    /// What it does, said in the note's stead while it is hovered.
+    pub(crate) about: Option<String>,
+    /// While disabled, where it acts: said after `about`.
+    pub(crate) off_tip: Option<&'a str>,
 }
 
 impl<'a> PinItem<'a> {
@@ -183,6 +204,8 @@ impl<'a> PinItem<'a> {
             pinned,
             runs: true,
             separated: false,
+            about: crate::commands::about(c.id),
+            off_tip: None,
         }
     }
 }
@@ -227,11 +250,27 @@ pub(crate) fn pin_menu<'a>(response: &egui::Response, menu: &PinMenu, items: imp
 /// A pin menu's content, in a menu opened otherwise (a submenu).
 pub(crate) fn pin_list(ui: &mut egui::Ui, items: &[PinItem], checks: bool, texts: &PinTexts) -> Option<PinEvent> {
     let mut event = None;
+    // The rows one width, the widest one's as drawn the frame before (a menu's first frame is
+    // a sizing pass, not shown), at least `PIN_ROW_WIDTH`: the pins in one column.
+    let key = ui.scope_id().with("pin_row_width");
+    let width = ui.ctx().data(|d| d.get_temp::<f32>(key)).unwrap_or(PIN_ROW_WIDTH).max(PIN_ROW_WIDTH);
+    let mut widest = PIN_ROW_WIDTH;
+    // The row hovered says what it does in the note's place (disabled, where it acts), not in
+    // a tip over the next rows.
+    let mut said: Option<String> = None;
     for item in items {
         if item.separated {
             ui.separator();
         }
-        let (run, pin) = pin_row(ui, item, checks, texts);
+        let (run, pin) = pin_row(ui, item, checks, texts, width);
+        widest = widest.max(run.rect.width());
+        if run.contains_pointer() {
+            let off = item.off_tip.filter(|_| !item.enabled);
+            said = match (&item.about, off) {
+                (Some(a), Some(o)) => Some(format!("{a}\n{o}")),
+                (a, o) => a.clone().or(o.map(str::to_owned)),
+            };
+        }
         if run.clicked() && item.runs {
             event = Some(PinEvent::Run(item.id));
             ui.close();
@@ -240,11 +279,28 @@ pub(crate) fn pin_list(ui: &mut egui::Ui, items: &[PinItem], checks: bool, texts
             event = Some(PinEvent::Pin(item.id));
         }
     }
+    ui.ctx().data_mut(|d| d.insert_temp(key, widest));
     // The note wraps within the rows' width: the rows set the menu's, never the note.
     let width = ui.min_rect().width();
     ui.separator();
     ui.set_max_width(width);
-    ui.add(egui::Label::new(crate::kit::style::caption((texts.note)())).wrap());
+    // As tall as the longest it may say: a menu opened upwards hangs from its foot, and would
+    // jump as the rows are hovered.
+    let tallest = items
+        .iter()
+        .flat_map(|i| [i.about.clone(), i.about.as_ref().zip(i.off_tip).map(|(a, o)| format!("{a}\n{o}"))])
+        .flatten()
+        .chain([(texts.note)()])
+        .map(|text| {
+            let text = egui::WidgetText::from(crate::kit::style::caption(text));
+            text.into_galley(ui, Some(egui::TextWrapMode::Wrap), width, egui::TextStyle::Small).size().y
+        })
+        .fold(0.0, f32::max);
+    let note = said.unwrap_or_else(texts.note);
+    ui.allocate_ui_with_layout(egui::vec2(width, tallest), egui::Layout::top_down(egui::Align::Min), |ui| {
+        ui.set_min_height(tallest);
+        ui.add(egui::Label::new(crate::kit::style::caption(note)).wrap());
+    });
     // The whole list, pins and note included, for an image framing the menu.
     crate::kit::handles::publish(|| "pin_menu".into(), ui.min_rect());
     event
@@ -266,13 +322,13 @@ pub(crate) fn unpin_menu(response: &egui::Response, texts: &PinTexts, more: Opti
     unpin
 }
 
-/// The least width of a pin row's button, the same in every pin menu: the pins line up in a
-/// column the longest label still fits before.
+/// The least width of a pin row's button, the same in every pin menu; a menu's rows all take
+/// the widest one's, so that the pins line up in a column.
 const PIN_ROW_WIDTH: f32 = 240.0;
 
 /// A row and its pin, side by side: the row's response (no tip: it would say its label again),
 /// and whether the pin was clicked.
-fn pin_row(ui: &mut egui::Ui, row: &PinItem, checks: bool, texts: &PinTexts) -> (egui::Response, bool) {
+fn pin_row(ui: &mut egui::Ui, row: &PinItem, checks: bool, texts: &PinTexts, width: f32) -> (egui::Response, bool) {
     ui.horizontal(|ui| {
         let ink = ui.visuals().text_color();
         let image = row.icon.clone().map(|icon| egui::Image::new(icon).fit_to_exact_size(egui::vec2(16.0, 16.0)).tint(ink));
@@ -286,7 +342,7 @@ fn pin_row(ui: &mut egui::Ui, row: &PinItem, checks: bool, texts: &PinTexts) -> 
         // Lit when checked, but a check box tells a toggle's state.
         let selected = !checks && row.checked == Some(true);
         // Always a shortcut, if empty: it pushes the label to the left (else centred).
-        let button = button.selected(selected).min_size(egui::vec2(PIN_ROW_WIDTH, 22.0)).shortcut_text(row.shortcut.unwrap_or(""));
+        let button = button.selected(selected).min_size(egui::vec2(width, 22.0)).shortcut_text(row.shortcut.unwrap_or(""));
         let run = ui.add_enabled(row.enabled, button);
         crate::kit::handles::publish_enabled(|| format!("pin_menu:{}", row.id), run.rect, row.enabled);
         // Pinned: a filled pin in the accent; unpinned: a faint outline.

@@ -4,7 +4,8 @@ Chaque pièce a ses propres axes : sa longueur suit son axe rouge, sa largeur so
 épaisseur son axe bleu. C'est ce que lit la « Liste des pièces », et pour du bois massif, c'est
 le sens du fil : il suit la longueur. « Réorienter » change ces axes sans bouger la pièce.
 
-Où : onglet « Construire », menu ▾ du groupe « Remodeler ». Pas de raccourci par défaut.
+Où : onglet « Construire », menu ▾ du groupe « Remodeler » ; dans la « Liste des pièces »,
+onglet « Liste », groupe « Remodeler ». Pas de raccourci par défaut.
 
 ## Pas à pas
 

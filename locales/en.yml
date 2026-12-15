@@ -36,6 +36,8 @@ common:
   guides: "Guides"
   silhouettes: "Silhouettes"
   hide_rest_of_model: "Hide Rest of Model"
+  hide_rest_of_part: "Hide Rest of Part"
+  show_result: "Show Combined Result"
   hide: "Hide"
   show: "Show"
   show_all: "Show All"
@@ -145,6 +147,8 @@ menu:
     silhouettes: "$t(common.silhouettes)"
     xray: "X-Ray"
     hide_rest_of_model: "$t(common.hide_rest_of_model)"
+    hide_rest_of_part: "$t(common.hide_rest_of_part)"
+    show_result: "$t(common.show_result)"
     show_hidden: "Show Hidden Items"
     show_all: "$t(common.show_all)"
     section: "Show Section Cut"
@@ -172,6 +176,7 @@ menu:
   debug:
     title: "Debug"
     crash_kernel: "Crash the Kernel"
+    crash_app: "Crash the Interface"
     kit_gallery: "Kit Gallery"
 
 toolbar:
@@ -230,6 +235,88 @@ quick_tools:
   pin: "Show in Quick Tools"
   unpin: "Remove from Quick Tools"
   menu_note: "The pin shows the tool among the quick tools, offered after each creation, or removes it."
+command_about:
+  tool:
+    select: "Pick parts and modules in the view, to act on them next."
+    erase: "Erase what is under the pointer with a click, or all the mouse passes over while dragging. Shift: hide instead of erasing."
+    cuboid: "Draw a rectangular part: its base on the ground or on a face, then its height."
+    cylinder: "Draw a round part: the centre of its base, its radius, then its height."
+    prism: "Draw a part from a free outline, traced point by point, then given its thickness."
+    turn: "Draw a part of revolution: its axis, then half its profile, turned a full turn."
+    move: "Move a part or a module from one point to another, or place a copy of it."
+    rotate: "Turn a part or a module about an axis, or place a turned copy of it."
+    flip: "Flip a part or a module in place, as in a mirror."
+    copy_line: "Line up copies along a direction, at regular intervals."
+    copy_grid: "Lay copies in rows and columns, in a plane."
+    distribute: "Space copies evenly between two points."
+    reorient: "Change a part's axes without moving it: its length, width and thickness in the parts list."
+    stretch: "Lengthen or shorten a part along one of its axes, without distorting what must keep its size."
+    slice: "Cut parts with parallel planes and keep every piece."
+    trim: "Cut parts with a plane and keep one side only."
+    paneling: "Line a part's faces with panels of a thickness: a volume becomes a carcass."
+    round: "Break a part's edges into a quarter circle."
+    chamfer: "Cut a part's edges at a slant, the same distance on each face."
+    taper: "Tilt faces of a part by a small angle, keeping the outline of one face fixed."
+    union: "Make one part of several: part B becomes a blank of A."
+    difference: "Take a part away from another: part B becomes a machining of A."
+    intersection: "Keep of part A only what is also in part B."
+    paint: "Lay the material chosen in the « Materials » panel on parts."
+    sample: "Take the material of a part or a face, then paint it elsewhere."
+    measure: "Measure the distance between two points, and draw guide lines and points."
+    section: "Cut the view with a plane to see inside parts; the parts do not change."
+    capture: "Save a picture of the view, at the size wanted."
+  edit:
+    erase: "Erase the selection."
+    group: "Gather the selection: parts into a module, bodies into a composition."
+    ungroup: "Undo a module or a composition: what it gathered goes back in its place."
+    make_unique: "Separate the selected copy: it becomes a part of its own, which changes alone."
+    imprint: "Carve into a part the shape of another going through it, keeping the link: the imprint follows."
+    delete_guides: "Erase every guide at once."
+  view:
+    section_clear: "Remove the section plane: the view is whole again."
+    section: "Show or hide the section plane placed, without losing it."
+    zoom_extents: "Fit the whole model in the view."
+    zoom_selection: "Fit the selection in the view."
+    top: "Look at the model from the top."
+    front: "Look at the model from the front."
+    right: "Look at the model from the right."
+    back: "Look at the model from the back."
+    left: "Look at the model from the left."
+    iso: "Look at the model in an isometric view, at a slant and from above."
+    views: "Look at the model from the top, front, right, back, left, or in an isometric view."
+    parallel: "Perspective view, or parallel projection: lengths do not shrink with depth."
+    xray: "Parts drawn see-through: every edge shows, even behind faces."
+    grid: "The grid on the ground."
+    axes: "The model's red, green and blue axes."
+    guides: "The guide lines and points: they are snapped to only while shown."
+    silhouettes: "The outline of curved faces."
+    show_hidden: "Hidden items drawn faded, to find and select them."
+    hide_rest_of_model: "Hide, rather than fade, what lies around the open part or the edited module."
+    hide_rest_of_part: "Hide, rather than fade, the rest of the part around the open composition or profile."
+    show_result: "See the result the bodies make once combined, drawn solid in their place. The bodies stay selectable."
+  drawing:
+    new_presentation: "Create a presentation, with an A4 landscape sheet."
+    new_sheet: "Add a sheet to the presentation shown, of its last one's size."
+    export_pdf: "Write the presentation shown to a PDF file, one page per sheet."
+    print: "Print the presentation shown."
+    add_view: "Place on the sheet a view of the whole model or of chosen parts."
+    project_view: "Place a view projected from the selected view, aligned on it."
+    frame_view: "Show what the view sees behind its frame, to frame or turn it."
+    tool_text: "Write a text on the sheet."
+    tool_rect: "Draw a rectangle on the sheet."
+    tool_circle: "Draw a circle on the sheet."
+    tool_line: "Draw a line on the sheet."
+    group: "Gather sheet items into a composition, to place again elsewhere."
+    ungroup: "Put a composition's items back on the sheet."
+    make_unique: "Give a copy its own copy of the composition, to change alone."
+    dim_linear: "Dimension a length between two points of a view."
+    dim_radius: "Dimension the radius of an arc or a circle of a view."
+    dim_diameter: "Dimension the diameter of a circle of a view."
+    dim_angle: "Dimension the angle between two edges of a view."
+    dim_chamfer: "Dimension a chamfer of a view."
+    style_lines: "The selected view in lines: the edges alone, hidden ones dashed."
+    style_rendered: "The selected view rendered: a picture of the parts, as in the 3D view."
+    style_hybrid: "The selected view as hybrid: the picture, its edges over it."
 view_bar:
   views: "Standard Views"
   choose: "Choose View Bar Commands"
@@ -237,6 +324,9 @@ view_bar:
   unpin: "Remove from View Bar"
   menu_note: "The pin shows the command in the view bar, or removes it."
   grip: "Drag to dock the bar on the left or the right"
+  in_level: "Acts in an open part or an edited module."
+  in_part_level: "Acts in a composition or a profile open in a part."
+  in_part: "Acts in an open part or composition."
 titlebar:
   modified: "Modified since last saved"
   search: "Command"
@@ -347,6 +437,10 @@ print:
   mono_tip: "Parts outlined in black, not filled: sparing with ink"
   per_group: "One Group per Page"
   per_group_tip: "Each group starts a page: to hand out by material or by machine"
+  # On paper: a table going on from a page before, after its title; a group's count of parts.
+  continued: "(continued)"
+  parts: "%{count} part"
+  parts_plural: "%{count} parts"
 
 material_box:
   # A material's box (docs/decisions/0069-resource-editors-in-modal-boxes.md): its family, its name.
@@ -390,6 +484,13 @@ component_box:
   # A part's or a module's box (docs/decisions/0069-resource-editors-in-modal-boxes.md):
   # what it is, its name.
   title: "%{kind} · %{name}"
+  # Several parts at once, the parts checked (decision 0083).
+  title_many: "Properties · %{count} part"
+  title_many_plural: "Properties · %{count} parts"
+  scope: "These changes apply to %{parts}."
+  scope_parts: "the checked part"
+  scope_parts_plural: "the %{count} checked parts"
+  mixed: "Several values"
   bad_name: "The name is empty or already another component's"
   view:
     iso: "Iso View"
@@ -651,6 +752,10 @@ prefs:
     silhouettes_tip: "The outline of curved faces"
     hide_rest_of_model: "$t(common.hide_rest_of_model)"
     hide_rest_of_model_tip: "While editing a part or a module, the rest of the model is hidden rather than faded"
+    hide_rest_of_part: "$t(common.hide_rest_of_part)"
+    hide_rest_of_part_tip: "While editing a profile or a composition, the rest of the part is hidden rather than faded"
+    show_result: "$t(common.show_result)"
+    show_result_tip: "While editing the bodies of a part or a composition, their combined result is drawn solid in their place"
     units: "Units"
     lengths: "Lengths"
     decimals: "Decimals"
@@ -682,6 +787,8 @@ prefs:
     trackpad:
       scroll: "Two fingers"
       shift_scroll: "%{shift} + two fingers"
+      # {alt}: ⌥ on macOS, the key's name elsewhere.
+      alt_scroll: "%{alt} + two fingers"
       pinch: "Pinch"
       orbit: "Orbit"
     speeds:
@@ -710,6 +817,7 @@ prefs:
       forward: "Button 5"
     action:
       orbit: "Orbit"
+      free_orbit: "Free orbit"
       pan: "Pan"
       zoom_drag: "Zoom"
       zoom_window: "Zoom Window"
@@ -904,7 +1012,15 @@ parts_list:
   empty: "No part in the model"
   # The 3D selection filters the list, as OpenCutList's (decision 0069).
   selection_only: "The selection's parts only: nothing selected, the whole model"
+  search_only: "The search's parts only: clear it for the whole model"
+  search_empty: "No part matches the search"
   row_edit_tip: "Edit the part “%{part}”"
+  row_edit_many_tip: "Edit the checked part"
+  row_edit_many_tip_plural: "Edit the %{count} checked parts"
+  row_check_tip: "Check the part “%{part}”"
+  row_uncheck_tip: "Uncheck the part “%{part}”"
+  group_check_tip: "Check all the group's parts"
+  group_uncheck_tip: "Uncheck the group's parts"
   summary: "Summary"
   diagram:
     again_tip: "Compute the diagram again, its settings first"
@@ -913,9 +1029,13 @@ parts_list:
     none: "No cutting diagram shown"
     open: "Cutting diagram"
     open_tip: "This group's cutting diagram"
+    open_checked_tip: "The cutting diagram of this group's checked part"
+    open_checked_tip_plural: "The cutting diagram of this group's %{count} checked parts"
     close: "Close"
     close_tip: "Back to the parts list"
     title: "Cutting diagram · %{group}"
+    title_checked: "Cutting diagram · %{group} · %{count} checked part"
+    title_checked_plural: "Cutting diagram · %{group} · %{count} checked parts"
     computing: "Computing the diagram"
     no_stock: "No format nor offcut to cut from: give the material formats"
     pending: "The parts' sizes are being computed"
@@ -936,6 +1056,8 @@ parts_list:
     left: "Left"
     result: "Result"
     unplaced: "Parts not placed"
+    unplaced_count: "%{count} not placed"
+    unplaced_count_plural: "%{count} not placed"
     reason: "Reason"
     too_large: "Larger than every format"
     out_of_stock: "Stock used up"
@@ -962,9 +1084,9 @@ parts_list:
   suspect_tip: "Its thickness is larger than its width: check the part's axes (Reorient)"
   # A row of occurrences placed mirrored (OpenCutList's flipped part).
   mirrored_tip: "This part is mirrored compared to its definition"
-  mirrored_print: "%{name} (mirrored)"
   print_tip: "Print the parts list"
   pdf_tip: "Export the parts list as PDF"
+  options_tip: "Parts list options"
   group:
     title: "%{material} / %{dim}"
     hide_tip: "Hide the group"
@@ -972,10 +1094,10 @@ parts_list:
     edit_tip: "Edit the material “%{material}”"
     show_tip: "Show the group"
     off_tip: "Non-standard dimension"
-    bought: "Bought items"
+    bought: "Items to buy"
+    no_material: "Without material"
     off_thickness: "Non-standard thickness"
     off_section: "Non-standard section"
-    add: "Add"
     add_thickness_tip: "Add the thickness %{dim} to the standards of “%{material}”"
     add_section_tip: "Add the section %{dim} to the standards of “%{material}”"
 
@@ -1043,6 +1165,7 @@ panel:
     shape: "Shape"
     guide_line: "Line"
     guide_circle: "Circle · radius %{radius}"
+    guide_point: "Point"
     name: "Name"
     occurrence: "Instance"
     role: "Role"
@@ -1502,7 +1625,7 @@ tool:
     name: "Cuboid"
     hint:
       first: "Click the first corner of the base · arrows: red, green, blue plane · ↓: the face's plane · hold %{copy_key}: the face's center, + Shift: whole face · %{alt_key}: from a corner"
-      base: "Click the opposite corner, or type length;width (;height) · arrows: lock the plane · %{copy_key}: centered · Esc: back"
+      base: "Click the opposite corner, or type length%{list}width (%{list}height) · arrows: lock the plane · %{copy_key}: centered · Esc: back"
     vcb:
       dimensions: "$t(common.dimensions)"
       height: "$t(common.height)"
@@ -1518,8 +1641,8 @@ tool:
     name: "Cylinder"
     hint:
       center: "Click the center of the base · arrows: red, green, blue plane · ↓: the face's plane · hold %{copy_key}: the face's center, + Shift: whole disk · %{alt_key}: from a corner"
-      radius: "Click the radius, or type radius (;height)"
-      diameter: "Click the edge, or type diameter (;height)"
+      radius: "Click the radius, or type radius (%{list}height)"
+      diameter: "Click the edge, or type diameter (%{list}height)"
     vcb:
       radius: "Radius"
       diameter: "Diameter"
@@ -1705,15 +1828,14 @@ tool:
   measure:
     name: "Measure"
     hint:
-      first: "Click a point to measure, or an edge or an arc to draw a parallel or concentric guide · %{copy_key}: no guide"
-      first_line: "Click an edge for a parallel guide, an arc for a tangent guide, or a point for a guide through two points · %{copy_key}: no guide"
-      first_circle: "Click an arc for a concentric guide, or a point for a circle centered on it · %{copy_key}: no guide"
-      first_measure_only: "Click a point to measure · %{copy_key}: draw guides too"
-      measure: "Click to end the measurement · Esc: start over"
+      first: "Click a point to measure and lay a guide point, or an edge or an arc to draw a parallel or concentric guide"
+      first_line: "Click an edge for a parallel guide, an arc for a tangent guide, or a point for a guide through two points"
+      first_circle: "Click an arc for a concentric guide, or a point for a circle centered on it"
+      point: "Guide point: click to lay it, or type the distance · Esc: back"
       parallel: "Parallel guide: click to place it, or type the offset · Esc: back"
       tangent: "Tangent guide: click to place it, or type the offset · Esc: back"
       concentric: "Concentric guide: click to place it, or type the offset · Esc: back"
-      through: "Guide through two points: click the second point · Esc: back"
+      through: "Guide through two points: click the second point, or type a distance for a guide point · Esc: back"
       centered: "Centered circle: click to place it, or type its radius · Esc: back"
       other: "%{alt_key}: other guide"
     vcb:
@@ -1722,13 +1844,11 @@ tool:
       radius: "Radius"
     option:
       shape: "Guide"
-      shape_tip: "The kind of guide drawn from an edge, an arc or a point (Tab to change, %{copy_key}: none or the last one chosen)"
-      none: "None"
-      none_tip: "Measure only, wherever you start from"
+      shape_tip: "The kind of guide drawn from an edge, an arc or a point (Tab to change)"
       auto: "Auto"
-      auto_tip: "Depending on what is clicked: parallel to an edge, concentric to an arc; elsewhere, a measurement"
+      auto_tip: "Depending on what is clicked: parallel to an edge, concentric to an arc; elsewhere, a measurement and a guide point"
       line: "Line"
-      line_tip: "Parallel to an edge, tangent to an arc, or through two points"
+      line_tip: "Parallel to an edge, tangent to an arc, or through two points (a distance typed: a guide point)"
       circle: "Circle"
       circle_tip: "Concentric to an arc, or centered on the point clicked"
     tip:
@@ -1737,6 +1857,7 @@ tool:
     say:
       no_side: "Point to the side to offset the guide to"
       no_line: "The points coincide: no guide"
+      no_direction: "Point the direction to lay the guide point in"
       no_radius: "The circle would have no radius: no guide"
   # Rounds edges of a body or a part (docs/tools/rounds.md).
   round:
@@ -1798,7 +1919,14 @@ tool:
       folded: "A corner would have no angle, its arc tangent to the side next to it: not applied"
       no_fillet: "This corner cannot be rounded: its sides already run on there without an angle"
       radius_too_small: "Radius too small for this side: at least %{min}"
+      too_few: "At least three corners are needed, or a bent side: not applied"
     kept: "Sides kept"
+    # A corner dropped on a neighbour merges into it (docs/tools/prism.md).
+    merged: "Merge the corners"
+    # A fillet made smaller than its radius: the radius made, then the one asked (docs/tools/prism.md).
+    asked: "%{made} · asked %{asked}"
+    # A fillet dragged to where it meets a neighbour's fillet, tangent (docs/tools/prism.md).
+    met: "Tangent to the next fillet"
   stretch:
     name: "Stretch"
     hint:
@@ -1819,6 +1947,10 @@ tool:
     say:
       turned: "Locked: a turned body only stretches along its axis"
       interior_empty: "No material lies wholly between these two cutting planes: the handle has nothing to move"
+      profile_dropped: "%{count} body will lose its profile: it will no longer be editable with the Profile tool"
+      profile_limit: "Beyond %{max}, %{count} body would lose its profile"
+      profile_limit_plural: "Beyond %{max}, %{count} bodies would lose their profile"
+      profile_dropped_plural: "%{count} bodies will lose their profile: they will no longer be editable with the Profile tool"
       invalid_length: "Invalid length: %{value}"
       min_length: "%{value} is less than the minimum length of %{min}"
       max_compression: "%{value} exceeds the maximum compression of %{max}"
@@ -1920,7 +2052,7 @@ tool:
     hint:
       pick: "Click a part or a module to slice · Shift: multiple selection · Drag: rectangle (→ inside, ← touched)"
       reference: "Click the reference face, anywhere in the model · ←↑→: slice across an axis from the selection's end"
-      slice: "Click to slice the parts, or type a distance · 5x: 5 planes, /5: 5 pieces, 600;: spacings · Shift + / −: one plane more or fewer · ←↑→: change axis, ↓: back to the plane chosen · %{alt_key}: this part or all"
+      slice: "Click to slice the parts, or type a distance · 5x: 5 planes, /5: 5 pieces, 600%{list}: spacings · Shift + / −: one plane more or fewer · ←↑→: change axis, ↓: back to the plane chosen · %{alt_key}: this part or all"
       rest: "Click the plane to move it, or a face of the part for another reference · type a distance, 5x, /5 or spacings · Shift + / −: one plane more or fewer · ←↑→: from the end along an axis · click off the part or Esc to leave"
       distribute: "Click to slice the parts in %{count} pieces, or type spacings · Shift + / −: one plane more or fewer"
     step:
@@ -2000,8 +2132,8 @@ tool:
     name: "Copy on Grid"
     hint:
       pick: "Click the part or module to copy · Shift: multiple selection · Drag: rectangle (→ inside, ← touching)"
-      place: "Click to place the copies, or type two distances (x;y) · 3x;/4: number of copies per side · Shift + / −: one copy more or less per side · arrows: lock the plane's normal · %{copy_key}: mirrored copy"
-      again: "Type two distances (x;y) or two numbers (3x;/4) to redo the copies · or click another part or module to copy"
+      place: "Click to place the copies, or type two distances (x%{list}y) · 3x%{list}/4: number of copies per side · Shift + / −: one copy more or less per side · arrows: lock the plane's normal · %{copy_key}: mirrored copy"
+      again: "Type two distances (x%{list}y) or two numbers (3x%{list}/4) to redo the copies · or click another part or module to copy"
     vcb:
       size: "Dimensions"
   distribute:
@@ -2009,8 +2141,8 @@ tool:
     hint:
       pick: "Click the part or module to distribute · Shift: multiple selection · Drag: rectangle (→ inside, ← touching)"
       start: "Click the first measuring point · double-click: repeat the last distribution"
-      end: "Click the second measuring point, or type a distance · 5x: 5 parts, /5: 5 intervals · Shift + / −: one part more or less · 30;50: spacings · arrows: lock an axis · hold %{copy_key}: up to the next obstacle"
-      again: "Type a number (5x, /5), spacings (30;50) or a distance to redo the distribution · or click another part or module to distribute"
+      end: "Click the second measuring point, or type a distance · 5x: 5 parts, /5: 5 intervals · Shift + / −: one part more or less · 30%{list}50: spacings · arrows: lock an axis · hold %{copy_key}: up to the next obstacle"
+      again: "Type a number (5x, /5), spacings (30%{list}50) or a distance to redo the distribution · or click another part or module to distribute"
     vcb:
       distance: "Distance"
     say:
@@ -2034,6 +2166,7 @@ infer:
   face: "Face"
   guide: "Guide"
   on_guide: "On guide"
+  guide_point: "Guide point"
   axis:
     red: "red"
     green: "green"
@@ -2190,10 +2323,44 @@ default_name:
   loose_faces: "%{name} (faces)"
   step_color: "Color %{hex}"
 
+recovery:
+  title: "Recover Unsaved Work"
+  crashed: "Skraft stopped on an error:"
+  unsaved: "These documents were not saved:"
+  closed: "Skraft closed before these documents were saved:"
+  ask: "Recover them?"
+  recover: "Recover"
+  ignore: "Ignore"
+  report: "Report the Error"
+  report_hint: "Copies the report and opens a prefilled issue on GitHub, for you to complete and send"
+  issue_title: "Crash: %{error}"
+  issue_intro: "What I was doing when it happened:"
+  just_now: "just now"
+  minutes_ago: "%{n} min ago"
+  hours_ago: "%{n} h ago"
+  days_ago: "%{n} d ago"
+
 crash:
   title: "Skraft Quit Unexpectedly"
   message: "Skraft ran into an error and must close.\n\n%{error}"
   message_logged: "Skraft ran into an error and must close.\n\n%{error}\n\nThe details are in %{path}"
+  recoverable: "Your modified documents were saved automatically: at the next launch, Skraft will offer to recover them."
+  web:
+    title: "Skraft Stopped"
+    message: "An error stopped the app."
+    gpu_title: "The Graphics Card No Longer Responds"
+    gpu_message: "The browser took the graphics card away from Skraft (a driver reset, its memory exhausted)."
+    then_saved: "Your modified documents were saved automatically: reload the page, Skraft will offer to recover them (the very last seconds of work may be missing)."
+    then_reload: "Reload the page to start again."
+    then_lost: "What was not saved in this page is lost: reload it to start again."
+    details: "Details"
+    copy: "Copy the Report"
+    copied: "Report Copied"
+    report: "Report"
+    report_hint: "Opens a prefilled issue on GitHub, for you to complete and send"
+    reload: "Reload"
+    issue_title: "Crash (web): %{error}"
+    issue_intro: "What I was doing when it happened:"
 
 # What an operation done has to say (shown as a notice).
 # Typed properties (docs/model/properties.md): a yes/no value as shown and typed.
@@ -2282,7 +2449,8 @@ error:
     bad_material_spec: "a standard dimension must be positive, an allowance cannot be negative"
     finish_texture: "a finish has no texture, only a colour"
     no_bodies: "no bodies given"
-    ungroup_negative: "a compound machining that spares material cannot be ungrouped"
+    # Ungrouping a negative composition holding a negative (`parent − (A − B)`): B would cut too.
+    ungroup_negative: "this machining holds a machining, which spares material: ungrouped, both would remove it and the shape would change"
     flatten_failed: "a failed or empty shape cannot be flattened: correct it first"
     # Grouping several intersections, or ungrouping an intersection group of several bodies: the shape would change.
     intersects_regrouped: "intersections are not grouped or ungrouped together: each one limits the part, the shape would change"
@@ -2296,7 +2464,7 @@ error:
     bad_generator: "impossible generator: its settings are wrong, or the part is already a source"
     not_generated: "this part was not made by a generator"
     not_at_path: "only an operation on instances applies at depth"
-    turned_across: "a turned body only stretches along its axis, without cutting an arc of its profile"
+    turned_across: "a turned body only stretches along its axis, without cutting a half circle of its profile"
     bad_guide: "guide without a direction or a radius"
     nothing_stretched: "no instance to stretch"
     bad_behavior: "invalid cutting planes or locked axes"
@@ -2393,6 +2561,28 @@ error:
     unreadable: "unreadable preferences: %{error}"
     no_config_dir: "no configuration folder"
     no_browser_storage: "browser storage unavailable"
+
+parts_options:
+  title: "Options"
+  ok: "Apply"
+  tab_sort: "Sort"
+  groups: "Sort of the groups"
+  groups_note: "The properties break ties between the groups in this order; drag them to change it"
+  parts: "Sort of the parts"
+  parts_note: "The properties break ties between each group's parts in this order, and give their letters; drag them to change it"
+  ascending_tip: "Ascending: click to sort in descending order"
+  descending_tip: "Descending: click to sort in ascending order"
+  group_key:
+    type: "Material type"
+    name: "Material name"
+    width: "Standard width"
+    thickness: "Standard thickness"
+  part_key:
+    thickness: "Thickness"
+    length: "Length"
+    width: "Width"
+    quantity: "Quantity"
+    name: "Name"
 
 gallery:
   title: "$t(menu.debug.kit_gallery)"
@@ -2493,6 +2683,10 @@ action_box:
 cutting:
   title: "Cutting diagram"
   bad_value: "A value cannot be read"
+  # Some of the group's parts checked (decision 0083): the diagram theirs alone.
+  scope: "This cutting diagram is limited to %{parts}."
+  scope_parts: "the checked part"
+  scope_parts_plural: "the %{count} checked parts"
   tab:
     material: "Material"
     config: "Settings"

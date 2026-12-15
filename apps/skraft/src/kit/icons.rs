@@ -78,6 +78,11 @@ icon!(MATERIALS, "materials");
 icon!(EYE, "eye");
 icon!(EYE_OFF, "eye_off");
 icon!(EDIT, "edit");
+// A parts list row's check box, a mini-tool (docs/ui/parts-list.md#checked-parts): empty,
+// checked, some of a group checked.
+icon!(CHECK_BOX, "check_box");
+icon!(CHECK_BOX_CHECKED, "check_box_checked");
+icon!(CHECK_BOX_MIXED, "check_box_mixed");
 // A part's material's type, before its swatch in a list (OpenCutList's type icons).
 icon!(KIND_GENERIC, "kind_generic");
 icon!(KIND_SOLID, "kind_solid");
@@ -117,6 +122,9 @@ icon!(MINUS, "minus");
 icon!(CUTTING_BARS, "cutting_bars");
 icon!(CUTTING_GUILLOTINE, "cutting_guillotine");
 icon!(CUTTING_RECTANGLE, "cutting_rectangle");
+icon!(CUTTING_DIAGRAM, "cutting_diagram");
+// Its button while some of the group's parts are checked: theirs alone (decision 0083).
+icon!(CUTTING_DIAGRAM_CHECKED, "cutting_diagram_checked");
 icon!(TEXTURE, "texture");
 icon!(IMAGE, "image");
 icon!(EXPORT, "export");
@@ -132,7 +140,11 @@ icon!(CHEVRON_DOWN, "chevron_down");
 icon!(TILES, "tiles");
 icon!(LIST, "list");
 icon!(SORT_NAME, "sort_name");
+icon!(SORT_ASCENDING, "sort_ascending");
+icon!(SORT_DESCENDING, "sort_descending");
 icon!(HIDE_REST, "hide_rest");
+icon!(HIDE_REST_PART, "hide_rest_part");
+icon!(SHOW_RESULT, "show_result");
 icon!(BOUGHT, "bought");
 icon!(EXISTING, "existing");
 icon!(HELP, "help");
@@ -195,6 +207,8 @@ pub fn command(id: &str) -> Option<ImageSource<'static>> {
         "view.silhouettes" => SILHOUETTES,
         "view.xray" => XRAY,
         "view.hide_rest_of_model" => HIDE_REST,
+        "view.hide_rest_of_part" => HIDE_REST_PART,
+        "view.show_result" => SHOW_RESULT,
         "view.show_hidden" => EYE,
         "view.materials" => MATERIALS,
         "view.section" => SECTION,

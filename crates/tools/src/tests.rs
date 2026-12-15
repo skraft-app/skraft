@@ -584,6 +584,57 @@ fn the_height_takes_the_last_one_the_next_face_or_both_sides() {
     assert!(close(lo, DVec3::new(-800.0, 500.0, -20.0)) && close(hi, DVec3::new(-700.0, 600.0, 20.0)), "{lo} {hi}");
 }
 
+/// The corners of the profile of the part `id`'s body, in the world, on the plane it lies on.
+fn profile_in_world(e: &Editor, id: Id) -> Vec<DVec3> {
+    let doc = e.document();
+    let part = doc.part(doc.resolve(&EntityPath::root(id)).unwrap().component).unwrap();
+    let body = &part.bodies[0];
+    let profile = part.profile_of(body).unwrap();
+    let t = doc.transform_of(&[id]).unwrap() * body.placement;
+    profile.profile.iter().map(|c| t.transform_point3(c.p.extend(profile.plane().unwrap()))).collect()
+}
+
+#[test]
+fn a_shape_keeps_its_profile_on_the_plane_it_was_drawn_on() {
+    // Whichever way it is pulled, and on any plane (docs/tools/prism.md).
+    let mut e = top_editor(Document::new());
+    let on = |pts: Vec<DVec3>, f: &dyn Fn(DVec3) -> f64, at: f64| pts.iter().all(|p| (f(*p) - at).abs() < 1e-6);
+    // A cylinder pulled down from the ground: its disc on the ground, on its top.
+    e.set_tool(ToolKind::Cylinder);
+    click(&mut e, DVec3::new(100.0, 100.0, 0.0));
+    e.input(ToolInput::Vcb("50".into()));
+    e.input(ToolInput::Vcb("-30".into()));
+    let pts = profile_in_world(&e, drawn(&e));
+    assert!(on(pts.clone(), &|p| p.z, 0.0), "{pts:?}");
+    // A board, then a block drawn on its top, pulled down into it: on the board's top.
+    let board = draw_box(&mut e, DVec3::new(300.0, 0.0, 0.0), DVec3::new(700.0, 300.0, 0.0), "18");
+    assert!(on(profile_in_world(&e, board), &|p| p.z, 0.0));
+    e.set_tool(ToolKind::Cuboid);
+    click(&mut e, DVec3::new(350.0, 50.0, 18.0));
+    click(&mut e, DVec3::new(450.0, 150.0, 18.0));
+    e.input(ToolInput::Vcb("-10".into()));
+    let block = drawn(&e);
+    let (lo, hi) = bounds_of(&e, &EntityPath::root(block));
+    assert!((lo.z - 8.0).abs() < 1e-6 && (hi.z - 18.0).abs() < 1e-6, "{lo} {hi}");
+    assert!(on(profile_in_world(&e, block), &|p| p.z, 18.0));
+    // Centred: in its middle.
+    e.set_tool(ToolKind::Select);
+    e.set_tool_option("pull_centered", OptionValue::Toggle(true));
+    let mid = draw_box(&mut e, DVec3::new(-800.0, 500.0, 0.0), DVec3::new(-700.0, 600.0, 0.0), "40");
+    assert!(on(profile_in_world(&e, mid), &|p| p.z, 0.0));
+    e.set_tool_option("pull_centered", OptionValue::Toggle(false));
+    // On the board's front face, pulled into it: on that face.
+    e.set_tool(ToolKind::Cuboid);
+    click(&mut e, DVec3::new(400.0, 0.0, 4.0));
+    click(&mut e, DVec3::new(500.0, 0.0, 14.0));
+    e.input(ToolInput::Vcb("-20".into()));
+    let slot = drawn(&e);
+    let (lo, hi) = bounds_of(&e, &EntityPath::root(slot));
+    assert!(lo.y.abs() < 1e-6 && (hi.y - 20.0).abs() < 1e-6, "{lo} {hi}");
+    let pts = profile_in_world(&e, slot);
+    assert!(on(pts.clone(), &|p| p.y, 0.0), "{pts:?}");
+}
+
 #[test]
 fn the_height_takes_a_face_parallel_to_the_plane() {
     let mut e = top_editor(Document::new());
@@ -674,7 +725,7 @@ fn escape_goes_back_one_step() {
     let esc = ToolInput::Key { key: Key::Escape, mods: Modifiers::default() };
     e.input(esc.clone());
     let key = crate::tools::copy_key();
-    assert_eq!(e.status(), t!("tool.cuboid.hint.base", copy_key = key.clone()));
+    assert_eq!(e.status(), t!("tool.cuboid.hint.base", copy_key = key.clone(), list = crate::tools::list_separator()));
     e.input(esc.clone());
     assert_eq!(e.status(), t!("tool.cuboid.hint.first", copy_key = key.clone(), alt_key = crate::tools::alt_key()));
     // At the first step, Esc does nothing: the tool stays.
@@ -683,6 +734,24 @@ fn escape_goes_back_one_step() {
         (e.tool_kind(), e.status()),
         (ToolKind::Cuboid, t!("tool.cuboid.hint.first", copy_key = key, alt_key = crate::tools::alt_key()))
     );
+}
+
+/// The hints write lists with the separator the measurements box shows them with: `;`, or
+/// `,` on a system writing `12.5` (issue #41).
+#[test]
+fn hints_take_the_list_separator() {
+    let base = |decimal| {
+        skraft_i18n::with_separators(decimal, None, || {
+            let mut e = top_editor(Document::new());
+            e.set_tool(ToolKind::Cuboid);
+            click(&mut e, DVec3::ZERO);
+            e.status()
+        })
+    };
+    let (comma, point) = (base(','), base('.'));
+    assert!(!comma.contains("%{") && !point.contains("%{"), "{comma} / {point}");
+    assert!(comma.contains("(;") && !comma.contains("(,"), "{comma}");
+    assert!(point.contains("(,") && !point.contains("(;"), "{point}");
 }
 
 #[test]
@@ -845,6 +914,37 @@ fn ungroup_is_one_action_by_what_is_selected() {
 }
 
 #[test]
+fn a_composition_the_model_refuses_to_ungroup_is_greyed_with_why() {
+    let mut e = top_editor(Document::new());
+    let board = draw_box(&mut e, DVec3::ZERO, DVec3::new(200.0, 50.0, 0.0), "18");
+    let root = e.document().root();
+    let mut add = |origin, size| {
+        let primitive = Primitive::Box { origin, size };
+        let op = Operation::AddPrimitive { context: root, primitive, placement: glam::DAffine3::IDENTITY, material: None };
+        e.apply(op).unwrap().unwrap().created[0]
+    };
+    let pocket = add(DVec3::new(50.0, 10.0, 10.0), DVec3::new(40.0, 30.0, 20.0));
+    let island = add(DVec3::new(65.0, 20.0, 0.0), DVec3::new(10.0, 10.0, 40.0));
+    // A tool sparing material (a pocket around an island), subtracted: a negative composition
+    // holding a negative.
+    e.apply(Operation::boolean(EntityPath::root(pocket), EntityPath::root(island), Boolean::Difference, Default::default())).unwrap();
+    e.apply(Operation::boolean(EntityPath::root(board), EntityPath::root(pocket), Boolean::Difference, Default::default())).unwrap();
+    e.take_notices();
+    e.enter(board);
+    let (_, part, _) = e.document().resolve_part(&EntityPath::root(board)).unwrap();
+    let tool = part.negatives().next().unwrap().id;
+    let blank = part.positives().next().unwrap().id;
+    e.select(vec![tool]);
+    assert!(!e.can_ungroup());
+    assert_eq!(e.ungroup_refusal(), Some(skraft_model::Refusal::UngroupNegative.to_string()));
+    // Refused whole, with another body selected too; nothing said for a body alone.
+    e.select(vec![tool, blank]);
+    assert!(!e.can_ungroup() && e.ungroup_refusal().is_some());
+    e.select(vec![blank]);
+    assert!(!e.can_ungroup() && e.ungroup_refusal().is_none());
+}
+
+#[test]
 fn hide_rest_of_model() {
     let mut e = top_editor(Document::new());
     let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(100.0, 100.0, 0.0), "50");
@@ -951,6 +1051,60 @@ fn navigator_hover_marks_in_view() {
     assert_eq!(marks(&e), [Mark::HoverFaded]);
     e.set_navigator_hover(Some(EntityPath::new(vec![g], a)));
     assert_eq!(marks(&e), [Mark::Hover]);
+}
+
+/// A body hovered in the navigator, its part closed (docs/render/look.md#a-body-hovered-in-the-navigator): its faces
+/// see-through over everything, under a key of their own, in the colour of what it is; its 12
+/// edges in the hover's ink with the drawing tools' pen, plain where seen, dashed where hidden;
+/// not while its part is hidden.
+#[test]
+fn navigator_body_hover_draws_its_lines() {
+    let mut e = top_editor(Document::new());
+    let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(100.0, 100.0, 0.0), "50");
+    let part = e.document().resolve(&EntityPath::root(a)).unwrap().component;
+    let body = e.document().part(part).unwrap().bodies[0].id;
+    let over = |e: &Editor| {
+        e.view().batches.into_iter().filter(|(k, _)| *k == crate::scene::HOVERED_BODY_KEY).map(|(_, p)| p.len()).sum::<usize>()
+    };
+    assert_eq!(over(&e), 0);
+    let hovered = Some((EntityPath::root(a), body, false));
+    assert!(e.set_navigator_body_hover(hovered.clone()));
+    assert!(!e.set_navigator_body_hover(hovered));
+    e.poll();
+    assert!(e.scene().definition_mesh(crate::scene::HOVERED_BODY_KEY).is_some(), "meshed");
+    let looks: Vec<(crate::Look, bool)> = e
+        .view()
+        .batches
+        .into_iter()
+        .filter(|(k, _)| *k == crate::scene::HOVERED_BODY_KEY)
+        .flat_map(|(_, p)| p)
+        .map(|p| (p.look, p.ghost))
+        .collect();
+    assert_eq!(looks, [(crate::Look::Blank, true)], "a blank's faces");
+    let hover = crate::draw::Color::Theme(crate::draw::ThemeColor::Hover);
+    // Over the edges they lie on, as the model's axes.
+    let hovered_lines = |e: &Editor| {
+        e.view()
+            .drawing
+            .lines
+            .iter()
+            .filter(|l| l.pen.color == hover && l.pen.hidden.is_some() && l.pen.layer == crate::draw::Layer::Lifted)
+            .count()
+    };
+    assert_eq!(hovered_lines(&e), 12, "its edges, x-ray");
+    // Its part hidden: not drawn.
+    e.set_hidden(&EntityPath::root(a), true);
+    assert_eq!(over(&e), 0);
+    e.set_hidden(&EntityPath::root(a), false);
+    assert_eq!(over(&e), 1);
+    // Its profile: its lines alone, no faces.
+    assert!(e.set_navigator_body_hover(Some((EntityPath::root(a), body, true))));
+    assert_eq!(over(&e), 0);
+    assert!(e.scene().definition_mesh(crate::scene::HOVERED_BODY_KEY).is_none());
+    assert!(hovered_lines(&e) >= 4, "its profile's outline");
+    assert!(e.set_navigator_body_hover(None));
+    assert_eq!(over(&e), 0);
+    assert_eq!(hovered_lines(&e), 0);
 }
 
 #[test]
@@ -2153,11 +2307,13 @@ fn an_open_part_shows_its_blank_as_a_ghost_and_its_tools() {
     // A tool placed in the world through the occurrence.
     let r = e.scene().recipe().unwrap();
     assert!(close(r.tools[1].placement.translation, DVec3::new(150.0, 100.0, -5.0)));
-    // Each body's bottom cap drawn bold: the board's rectangle at z 0, each hole's circle at z -5.
+    // Each body's outline drawn bold, on the plane it was drawn on — its primitive's XY, here
+    // z 0 for all: the board's rectangle, each hole's circle (from z -5 up through it).
     let bases: Vec<(DVec3, DVec3)> = bases_of(&e.view()).into_iter().map(|l| (l.a, l.b)).collect();
     let at_z = |z: f64| bases.iter().filter(|(a, b)| (a.z - z).abs() < 1e-6 && (b.z - z).abs() < 1e-6).collect::<Vec<_>>();
-    assert_eq!(at_z(0.0).len(), 4, "{bases:?}");
-    let holes = at_z(-5.0);
+    assert_eq!(at_z(0.0).len(), bases.len(), "{bases:?}");
+    let on_hole = |p: DVec3| [50.0, 150.0].iter().any(|x| ((p.truncate() - glam::DVec2::new(*x, 100.0)).length() - 4.0).abs() < 1e-6);
+    let holes: Vec<_> = at_z(0.0).into_iter().filter(|(a, b)| on_hole(*a) && on_hole(*b)).collect();
     assert_eq!(holes.len() + 4, bases.len());
     for x in [50.0, 150.0] {
         assert!(holes.iter().any(|(a, _)| ((a.truncate() - glam::DVec2::new(x, 100.0)).length() - 4.0).abs() < 1e-6));
@@ -2470,7 +2626,7 @@ fn the_tape_measures_and_draws_guides() {
     assert!(e.status().starts_with("Cliquer une arête pour un guide parallèle"), "{}", e.status());
     e.set_tool_option("guide", OptionValue::Choice("auto".into()));
 
-    // From a corner to the opposite one: the length, and nothing added.
+    // From a corner to the opposite one: the length; Esc, nothing added.
     click(&mut e, DVec3::new(0.0, 0.0, 100.0));
     hover(&mut e, DVec3::new(300.0, 200.0, 100.0));
     // √(300² + 200²) = 360,56: rounded.
@@ -2478,8 +2634,8 @@ fn the_tape_measures_and_draws_guides() {
     assert_eq!(e.labels("").len(), 1, "the length written on the segment");
     let l = &e.labels("2*@")[0];
     assert_eq!((l.text.as_str(), l.result.as_deref(), l.active), ("2*@", Some("~ 721"), true), "typed: shown in it");
-    click(&mut e, DVec3::new(300.0, 200.0, 100.0));
-    assert!(e.vcb().is_none(), "the second click ends the measure");
+    e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
+    assert!(e.vcb().is_none(), "Esc ends the measure");
     assert!(guides(&e).is_empty());
 
     // From an edge: a parallel guide through the point clicked next, the offset shown.
@@ -2536,17 +2692,12 @@ fn the_tape_measures_and_draws_guides() {
     e.undo();
     assert_eq!(guides(&e).len(), 2);
 
-    // The copy modifier sets no guide: an edge is then measured from.
+    // No "none" any more: one saved before reads Auto, and the copy modifier changes nothing.
+    e.set_tool_option("guide", OptionValue::Choice("none".into()));
+    let shape = |e: &Editor| e.tool_options().iter().find(|o| o.key == "guide").map(|o| o.value.clone());
+    assert_eq!(shape(&e), Some(OptionValue::Choice("auto".into())));
     e.input(ToolInput::Key { key: Key::Copy, mods: Modifiers::default() });
-    click(&mut e, DVec3::new(300.0, 50.0, 100.0));
-    assert_eq!(e.vcb().map(|v| v.0), Some("Longueur".into()));
-    e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
-    // Tapped again: back to the last kind chosen (Line here), an edge starts its guide.
-    e.set_tool_option("guide", OptionValue::Choice("line".into()));
-    e.input(ToolInput::Key { key: Key::Copy, mods: Modifiers::default() });
-    assert_eq!(e.tool_options().iter().find(|o| o.key == "guide").map(|o| o.value.clone()), Some(OptionValue::Choice("none".into())));
-    e.input(ToolInput::Key { key: Key::Copy, mods: Modifiers::default() });
-    assert_eq!(e.tool_options().iter().find(|o| o.key == "guide").map(|o| o.value.clone()), Some(OptionValue::Choice("line".into())));
+    assert_eq!(shape(&e), Some(OptionValue::Choice("auto".into())));
     click(&mut e, DVec3::new(300.0, 50.0, 100.0));
     assert_eq!(e.vcb().map(|v| v.0), Some("Décalage".into()), "{}", e.status());
 }
@@ -2625,6 +2776,80 @@ fn the_tape_draws_the_kind_of_guide_chosen() {
     assert_eq!(e.vcb().map(|v| v.0), Some("Longueur".into()), "{}", e.status());
     tab(&mut e);
     assert_eq!(e.vcb().map(|v| v.0), Some("Longueur".into()), "line through two points");
+}
+
+#[test]
+fn the_tape_lays_guide_points_from_a_point() {
+    use skraft_model::GuideShape;
+    let mut e = top_editor(Document::new());
+    let root = e.document().root();
+    draw_box(&mut e, DVec3::ZERO, DVec3::new(300.0, 200.0, 0.0), "100");
+    e.select(vec![]);
+    let guides = |e: &Editor| e.document().component(root).unwrap().guides.iter().map(|g| g.shape).collect::<Vec<_>>();
+    let corner = DVec3::new(0.0, 0.0, 100.0);
+    e.set_tool(ToolKind::Measure);
+
+    // Auto, from a corner: the second click lays a guide point there, drawn as it is hovered.
+    click(&mut e, corner);
+    hover(&mut e, DVec3::new(300.0, 200.0, 100.0));
+    assert!(e.status().starts_with("Point guide"), "{}", e.status());
+    assert_eq!(e.preview().drawing.lines.iter().filter(|l| close(l.a, DVec3::new(300.0, 200.0, 100.0))).count(), 4, "its cross");
+    click(&mut e, DVec3::new(300.0, 200.0, 100.0));
+    let [GuideShape::Point { at }] = guides(&e)[..] else { panic!("{:?}", guides(&e)) };
+    assert!(close(at, DVec3::new(300.0, 200.0, 100.0)), "{at}");
+    assert!(!guides_in(&e.view(), ThemeColor::Guide).is_empty(), "drawn");
+    // A length typed: the point that far, towards the cursor.
+    click(&mut e, corner);
+    hover(&mut e, DVec3::new(120.0, 90.0, 100.0));
+    e.input(ToolInput::Vcb("120".into()));
+    let GuideShape::Point { at } = guides(&e)[1] else { panic!("{:?}", guides(&e)) };
+    assert!(close(at, DVec3::new(96.0, 72.0, 100.0)), "{at}");
+    // On the point clicked: refused.
+    click(&mut e, corner);
+    click(&mut e, corner);
+    assert_eq!(e.last_notice(), "Points confondus : pas de guide");
+    assert_eq!(guides(&e).len(), 2);
+    e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
+
+    // Line, from a corner: a length typed lays the point alone, no line.
+    e.set_tool_option("guide", OptionValue::Choice("line".into()));
+    click(&mut e, corner);
+    hover(&mut e, DVec3::new(160.0, 120.0, 100.0));
+    e.input(ToolInput::Vcb("80".into()));
+    assert_eq!(guides(&e).len(), 3);
+    let GuideShape::Point { at } = guides(&e)[2] else { panic!("{:?}", guides(&e)) };
+    assert!(close(at, DVec3::new(64.0, 48.0, 100.0)), "{at}");
+
+    // Line, from a vertex, even just come along one of its edges: the line free to the
+    // cursor; the other modifier turns to its edges' parallels.
+    hover(&mut e, DVec3::new(150.0, 0.0, 100.0));
+    click(&mut e, corner);
+    hover(&mut e, DVec3::new(160.0, 120.0, 100.0));
+    assert!(e.status().starts_with("Guide par deux points"), "{}", e.status());
+    e.input(ToolInput::Key { key: Key::Alt, mods: Modifiers::default() });
+    assert!(e.status().starts_with("Guide parallèle"), "{}", e.status());
+    e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
+
+    // A guide point is inferred on, by every tool.
+    e.set_tool(ToolKind::Cuboid);
+    hover(&mut e, DVec3::new(97.0, 73.0, 100.0));
+    assert_eq!(e.inference().map(|i| i.1), Some(InferKind::GuidePoint));
+
+    // Selected like any guide: a click near it, a window around it; moved, erased.
+    e.set_tool(ToolKind::Select);
+    let ids: Vec<_> = e.document().component(root).unwrap().guides.iter().map(|g| g.id).collect();
+    click(&mut e, DVec3::new(97.0, 73.0, 100.0));
+    assert_eq!(e.selection(), &[ids[1]]);
+    drag(&mut e, DVec3::new(44.0, 28.0, 100.0), DVec3::new(84.0, 60.0, 100.0), Modifiers::default());
+    assert_eq!(e.selection(), &[ids[2]]);
+    e.set_tool(ToolKind::Move);
+    click(&mut e, DVec3::new(64.0, 48.0, 100.0));
+    hover(&mut e, DVec3::new(64.0, 148.0, 100.0));
+    e.input(ToolInput::Vcb("100".into()));
+    let GuideShape::Point { at } = guides(&e)[2] else { panic!("{:?}", guides(&e)) };
+    assert!(close(at, DVec3::new(64.0, 148.0, 100.0)), "{at}");
+    e.input(ToolInput::Key { key: Key::Delete, mods: Modifiers::default() });
+    assert_eq!(guides(&e).len(), 2);
 }
 
 #[test]
@@ -2713,14 +2938,22 @@ fn the_tape_draws_a_tangent_from_the_end_of_an_arc_and_marks_its_reference() {
     e.set_tool(ToolKind::Measure);
     e.input(ToolInput::Key { key: Key::Tab, mods: Modifiers::default() });
 
-    // Along the arc to its end: the end gives the arc's tangent there, marked before the click.
+    // Along the arc to its end: a vertex starts the line free to the cursor, nothing marked;
+    // the other modifier turns to the arc's tangent there.
     let a = 225f64.to_radians();
     hover(&mut e, DVec3::new(300.0, 200.0, 50.0) + DVec3::new(a.cos(), a.sin(), 0.0) * 100.0);
     let end = DVec3::new(200.0, 200.0, 50.0);
     hover(&mut e, end);
     assert_eq!(e.inference().map(|i| i.1), Some(crate::InferKind::Endpoint));
-    assert!(magenta(&e), "the arc it would refer to");
+    assert!(!magenta(&e));
     click(&mut e, end);
+    assert!(e.status().starts_with("Guide par deux points"), "{}", e.status());
+    for _ in 0..4 {
+        e.input(ToolInput::Key { key: Key::Alt, mods: Modifiers::default() });
+        if e.status().starts_with("Guide tangent") {
+            break;
+        }
+    }
     assert!(e.status().starts_with("Guide tangent"), "{}", e.status());
     assert!(magenta(&e), "the arc referred to");
     e.input(ToolInput::Vcb("0".into()));
@@ -3533,16 +3766,20 @@ fn stretch_tool_stretches_a_module() {
     click(&mut e, DVec3::new(100.0, 10.0, 40.0));
     assert!(e.status().contains("Cliquer une poignée"), "{}", e.status());
     // Its grip at the end of the frame pulled 200: the rails drawn stretched (one mesh, both
-    // occurrences), the far leg drawn moved, the near one as it is.
+    // occurrences), the far leg drawn moved, the near one where it is — all in wireframe, the
+    // legs one mesh (docs/decisions/0084-stretch-keeps-profile-arcs-circular.md).
     click(&mut e, DVec3::new(600.0, 160.0, 18.0));
     e.input(ToolInput::Hover { px: px(&e, DVec3::new(800.0, 160.0, 18.0)) });
     let key = crate::scene::PREVIEW_KEY;
     let batch = |e: &Editor, def: Id| e.view().batches.iter().filter(|(k, _)| *k == def).flat_map(|(_, ps)| ps.clone()).collect::<Vec<_>>();
     assert_eq!(batch(&e, key).len(), 2);
-    assert!(batch(&e, rail_part).is_empty());
-    let mut legs: Vec<i64> = batch(&e, leg_part).iter().map(|p| p.transform.translation.x.round() as i64).collect();
+    assert!(batch(&e, rail_part).is_empty() && batch(&e, leg_part).is_empty(), "nothing shaded");
+    let legs_key = crate::scene::preview_key(1);
+    let mut legs: Vec<i64> = batch(&e, legs_key).iter().map(|p| p.transform.translation.x.round() as i64).collect();
     legs.sort();
     assert_eq!(legs, vec![0, 750]);
+    let wired = e.scene().definition_mesh(legs_key).unwrap();
+    assert!(wired.parts.iter().all(|p| p.mesh.indices.is_empty() && !p.mesh.edges.is_empty()), "the legs in wireframe");
     // Not inferred where it was: the far leg, moved; the near one, in place, still.
     e.input(ToolInput::Hover { px: px(&e, DVec3::new(550.0, 0.0, 0.0)) });
     assert!(e.inference().is_none(), "{:?}", e.inference());
@@ -3557,6 +3794,32 @@ fn stretch_tool_stretches_a_module() {
     assert!((x(&e, leg2).0.x - 850.0).abs() < 1e-6 && (x(&e, leg).0.x).abs() < 1e-6);
     assert_eq!((part_of(&e, rail), part_of(&e, rail2), part_of(&e, leg2)), (rail_part, rail_part, leg_part));
     assert_eq!(batch(&e, key).len(), 0);
+}
+
+#[test]
+fn stretch_tool_offers_the_scope_on_a_module_placed_twice() {
+    // A module of one board, seen from the top: placed once, no scope to choose; copied, both
+    // choices, counted.
+    let doc = Document::new();
+    let root = doc.root();
+    let board = Primitive::Box { origin: DVec3::ZERO, size: DVec3::new(200.0, 50.0, 18.0) };
+    let (d, out) = doc
+        .apply(&Operation::AddPrimitive { context: root, primitive: board, placement: glam::DAffine3::IDENTITY, material: None })
+        .unwrap();
+    let (d, out) = d.apply(&Operation::Group { context: root, entities: vec![out.created[0]], name: None }).unwrap();
+    let module = out.created[0];
+    let mut e = top_editor(d);
+    e.set_tool(ToolKind::Stretch);
+    let scope = |e: &Editor| e.tool_options().into_iter().find(|o| o.key == "scope");
+    click(&mut e, DVec3::new(100.0, 25.0, 18.0));
+    assert!(e.status().contains("Cliquer une poignée"), "{}", e.status());
+    assert!(scope(&e).is_none());
+
+    let t = glam::DAffine3::from_translation(DVec3::Y * 300.0);
+    e.apply(Operation::Duplicate { context: root, entities: vec![module], transform: t }).unwrap().unwrap();
+    e.set_tool(ToolKind::Stretch);
+    click(&mut e, DVec3::new(100.0, 25.0, 18.0));
+    assert_eq!(scope(&e).expect("the scope on a module copied").choices[0].label, "Tous les exemplaires ×2");
 }
 
 /// Three boards of one part at the root, 0–200 along X, 100 apart along Y (seen from the top).
@@ -4312,6 +4575,21 @@ fn prism_by_clicks_closed_on_the_first_corner() {
 }
 
 #[test]
+fn prism_corner_on_its_plane_over_a_face() {
+    // The plane set by three corners on the ground, the cursor over a box standing there: the
+    // corner where the ray meets the ground, not under the box's face point.
+    let mut e = iso_editor(Document::new());
+    draw_box(&mut e, DVec3::new(200.0, 200.0, 0.0), DVec3::new(600.0, 600.0, 0.0), "100");
+    e.select(vec![]);
+    e.set_tool(ToolKind::Prism);
+    corners(&mut e, &[(0.0, 0.0), (800.0, 0.0), (800.0, 800.0)]);
+    let (last, q) = (DVec3::new(800.0, 800.0, 0.0), DVec3::new(300.0, 450.0, 0.0));
+    e.input(ToolInput::Hover { px: px(&e, q) });
+    let lines = e.preview().drawing.lines;
+    assert!(lines.iter().any(|l| close(l.a, last) && close(l.b, q)), "{lines:?}");
+}
+
+#[test]
 fn prism_marks_the_corner_it_aligns_on_as_a_tracked_point() {
     use crate::tools::PointMarker;
     let mut e = top_editor(Document::new());
@@ -4736,6 +5014,55 @@ fn prism_rounds_a_corner_next_to_a_side_it_bent() {
 }
 
 #[test]
+fn prism_round_grip_of_a_reduced_fillet_is_a_half_moon() {
+    // R400 typed on (600, 300) of a 600 × 300 outline: made 300, its grip a half moon, the
+    // radius asked written while held.
+    let mut e = top_editor(Document::new());
+    e.set_tool(ToolKind::Prism);
+    corners(&mut e, &[(0.0, 0.0), (600.0, 0.0), (600.0, 300.0), (0.0, 300.0)]);
+    let round = draw_grip(&mut e, DVec3::new(570.0, 270.0, 0.0), PointShape::Round);
+    click(&mut e, round);
+    e.input(ToolInput::Vcb("400".into()));
+    let at = e.overlay_points().into_iter().find(|g| g.shape == PointShape::Half).expect("a half moon").at;
+    click(&mut e, at);
+    assert!(
+        e.preview().drawing.lengths.iter().any(|l| l.text.contains("demandé 400") && l.slot == Some(0)),
+        "{:?}",
+        e.preview().drawing.lengths
+    );
+}
+
+#[test]
+fn prism_round_grip_snaps_where_it_meets_a_neighbour() {
+    use skraft_model::kernel::profile;
+    // Issue #45, while drawing: (600, 300) rounded R100, then (600, 0) dragged up to it.
+    let mut e = top_editor(Document::new());
+    e.set_tool(ToolKind::Prism);
+    corners(&mut e, &[(0.0, 0.0), (600.0, 0.0), (600.0, 300.0), (0.0, 300.0)]);
+    let round = draw_grip(&mut e, DVec3::new(570.0, 270.0, 0.0), PointShape::Round);
+    click(&mut e, round);
+    e.input(ToolInput::Vcb("100".into()));
+    let corner = DVec3::new(600.0, 0.0, 0.0);
+    let round = draw_grip(&mut e, DVec3::new(570.0, 30.0, 0.0), PointShape::Round);
+    click(&mut e, round);
+    let at = |r: f64| corner + DVec3::new(-1.0, 1.0, 0.0).normalize() * r * (2f64.sqrt() - 1.0);
+    e.input(ToolInput::Hover { px: px(&e, at(198.0)) });
+    assert!(e.preview().tip.is_some_and(|t| t.contains("congé voisin")), "{:?}", e.preview().tip);
+    assert!(
+        e.preview().drawing.markers.iter().any(|m| (m.at - DVec3::new(600.0, 200.0, 0.0)).length() < 1e-6),
+        "the point they touch at: {:?}",
+        e.preview().drawing.markers
+    );
+    click(&mut e, at(198.0));
+    key(&mut e, Key::Enter);
+    e.input(ToolInput::Vcb("18".into()));
+    let b = blank_profile(&e, drawn(&e));
+    let k = |x: f64, y: f64| b.profile.iter().position(|c| c.p.distance(glam::DVec2::new(x, y)) < 1e-3).unwrap();
+    assert!((b.profile[k(600.0, 0.0)].fillet - 200.0).abs() < 1e-6, "{b:?}");
+    assert!((profile::fillet_effective(&b.profile, k(600.0, 300.0)).unwrap() - 100.0).abs() < 1e-6, "not pushed");
+}
+
+#[test]
 fn prism_ogee_drawn_as_a_zigzag_rounded_by_its_grips_is_tangent() {
     use skraft_model::kernel::profile;
     let mut e = top_editor(Document::new());
@@ -4948,6 +5275,71 @@ fn profile_corner_keeps_its_sides_directions_while_shift_is_held() {
     assert!(has(&e, 700.0, 0.0) && has(&e, 0.0, 250.0) && has(&e, 750.0, 300.0), "{:?}", blank_profile(&e, id));
 }
 
+/// The corners of the profile of the part `id`'s profiled body, in the world (on its cap).
+fn profile_corners_in_world(e: &Editor, id: Id) -> Vec<DVec3> {
+    let (_, part, t) = e.document().resolve_part(&EntityPath::root(id)).unwrap();
+    let body = part.profiled().unwrap();
+    let b = part.profile_of(body).unwrap();
+    let z = b.extrusion().map_or(0.0, |(z0, _)| z0);
+    b.profile.iter().map(|c| (t * body.placement).transform_point3(c.p.extend(z))).collect()
+}
+
+#[test]
+fn profile_corner_stays_under_the_cursor_over_a_face() {
+    // Seen askew, the cursor over the board's top face: the corner goes where the ray meets
+    // the cap's plane, not under the face's point.
+    let (mut e, id) = board_profile_editor();
+    e.camera.set_standard_view(
+        StandardView::Iso,
+        glam::DMat3::IDENTITY,
+        Some((DVec3::splat(-1000.0), DVec3::splat(1000.0))),
+        crate::camera::ViewArea::full(e.viewport_size()),
+    );
+    click(&mut e, DVec3::new(600.0, 300.0, 0.0));
+    click(&mut e, DVec3::new(450.0, 200.0, 0.0));
+    let cs = profile_corners_in_world(&e, id);
+    assert!(cs.iter().any(|c| c.distance(DVec3::new(450.0, 200.0, 0.0)) < 1e-3), "{cs:?}");
+}
+
+#[test]
+fn profile_corner_dropped_on_a_neighbour_merges_into_it() {
+    let (mut e, id) = board_profile_editor();
+    let at = |e: &Editor, x: f64, y: f64| blank_profile(e, id).profile.iter().position(|c| c.p.distance(glam::DVec2::new(x, y)) < 1e-3);
+    let before = blank_profile(&e, id);
+    let (n, i, j) = (before.profile.len(), at(&e, 600.0, 300.0).unwrap(), at(&e, 600.0, 0.0).unwrap());
+    // The side between the two goes: its name is the one of the corner it leaves.
+    let gone = if (i + 1) % n == j { before.profile[i].id } else { before.profile[j].id };
+    // The far corner taken, the cursor a few pixels off its neighbour: on it, said at the cursor.
+    click(&mut e, DVec3::new(600.0, 300.0, 0.0));
+    let near = px(&e, DVec3::new(600.0, 0.0, 0.0)) + glam::DVec2::new(4.0, -3.0);
+    e.input(ToolInput::Hover { px: near });
+    assert!(e.preview().tip.is_some_and(|t| t.contains("Fusionner")), "{:?}", e.preview().tip);
+    e.input(ToolInput::Click { px: near, mods: Modifiers::default() });
+    // Dropped: merged, a triangle, the neighbour in place, the other names kept.
+    let b = blank_profile(&e, id);
+    assert_eq!(b.profile.len(), 3, "{b:?}");
+    assert!(at(&e, 600.0, 300.0).is_none() && at(&e, 600.0, 0.0).is_some(), "{b:?}");
+    let mut ids: Vec<u32> = b.profile.iter().map(|c| c.id).collect();
+    let mut kept: Vec<u32> = before.profile.iter().map(|c| c.id).filter(|&k| k != gone).collect();
+    ids.sort();
+    kept.sort();
+    assert_eq!(ids, kept);
+    let (_, part, _) = e.document().resolve_part(&EntityPath::root(id)).unwrap();
+    assert_eq!(part.shape().topology_counts(), (5, 9, 6));
+
+    // A triangle's corner on a neighbour: no outline left, refused, said.
+    click(&mut e, DVec3::new(0.0, 300.0, 0.0));
+    let near = px(&e, DVec3::new(0.0, 0.0, 0.0)) + glam::DVec2::new(3.0, 3.0);
+    e.input(ToolInput::Hover { px: near });
+    e.input(ToolInput::Click { px: near, mods: Modifiers::default() });
+    assert!(e.last_notice().contains("trois coins"), "{}", e.last_notice());
+    assert_eq!(blank_profile(&e, id), b);
+    key(&mut e, Key::Escape);
+    // One undo: the four corners again.
+    e.undo();
+    assert_eq!(blank_profile(&e, id), before);
+}
+
 #[test]
 fn profile_grips_say_how_they_move() {
     use crate::tools::PointShape;
@@ -5034,8 +5426,8 @@ fn profile_fillet_grip_rounds_a_corner_and_makes_it_sharp_again() {
     assert_eq!(blank_profile(&e, id).profile[2].fillet, 20.0);
     let (_, part, _) = e.document().resolve_part(&EntityPath::root(id)).unwrap();
     assert_eq!(part.shape().topology_counts(), (7, 15, 10));
-    // Too big for the sides: kept, made as big as the shorter side lets it (300), its grip in
-    // the pick colour.
+    // Too big for the sides: kept, made as big as the shorter side lets it (300), its grip a
+    // half moon.
     let m = profile::fillet_middle(&blank_profile(&e, id).profile, 2, 20.0).unwrap().extend(18.0);
     assert_eq!(fillet_grips(&e), 1, "a rounded corner's grip always shows");
     click(&mut e, m);
@@ -5043,12 +5435,16 @@ fn profile_fillet_grip_rounds_a_corner_and_makes_it_sharp_again() {
     assert_eq!(blank_profile(&e, id).profile[2].fillet, 400.0);
     assert!((profile::fillet_effective(&blank_profile(&e, id).profile, 2).unwrap() - 300.0).abs() < 1e-9);
     let m = profile::fillet_middle(&blank_profile(&e, id).profile, 2, 300.0).unwrap().extend(0.0);
-    assert!(
-        e.overlay_points().into_iter().any(|g| (g.at - m).length() < 1e-3 && g.stroke == Some(crate::tools::PICK)),
-        "reduced: the pick colour"
-    );
-    // Brought back onto the corner: sharp again.
+    assert!(e.overlay_points().into_iter().any(|g| (g.at - m).length() < 1e-3 && g.shape == PointShape::Half), "reduced: a half moon");
+    // Hovered, then taken: the radius made and the one asked, written on its radius.
+    let asked = |e: &Editor, slot: Option<usize>| {
+        e.preview().drawing.lengths.iter().any(|l| l.text.contains("300") && l.text.contains("demandé 400") && l.slot == slot)
+    };
+    e.input(ToolInput::Hover { px: px(&e, m) });
+    assert!(asked(&e, None), "{:?}", e.preview().drawing.lengths);
     click(&mut e, m);
+    assert!(asked(&e, Some(0)), "{:?}", e.preview().drawing.lengths);
+    // Brought back onto the corner: sharp again.
     click(&mut e, DVec3::new(600.0, 300.0, 18.0));
     assert_eq!(blank_profile(&e, id).profile[2].fillet, 0.0);
     // Dragged out along the bisector: the radius of the arc through the cursor.
@@ -5062,6 +5458,75 @@ fn profile_fillet_grip_rounds_a_corner_and_makes_it_sharp_again() {
     e.input(ToolInput::Hover { px: px(&e, m) });
     key(&mut e, Key::Delete);
     assert_eq!(blank_profile(&e, id).profile[2].fillet, 0.0);
+}
+
+#[test]
+fn profile_fillet_grip_snaps_where_it_meets_a_neighbour() {
+    use skraft_model::kernel::profile;
+    // Issue #45: the corner (600, 300) rounded R100, the corner (600, 0) below dragged up to
+    // it: it snaps to R200, the side between them used up, neither made smaller.
+    let (mut e, id) = board_profile_editor();
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(600.0, 300.0, 18.0)) });
+    let grip = e.overlay_points().into_iter().find(|p| p.radius == 4.0 && p.shape == PointShape::Round).unwrap().at;
+    click(&mut e, grip);
+    e.input(ToolInput::Vcb("100".into()));
+    let corner = DVec3::new(600.0, 0.0, 18.0);
+    e.input(ToolInput::Hover { px: px(&e, corner) });
+    let grip = e.overlay_points().into_iter().find(|p| p.radius == 4.0 && p.shape == PointShape::Round && p.at.y < 150.0).unwrap().at;
+    click(&mut e, grip);
+    // The bisector inwards; the middle of an R`r` fillet lies r(√2 − 1) along it.
+    let inwards = DVec3::new(-1.0, 1.0, 0.0).normalize();
+    let at = |r: f64| corner + inwards * r * (2f64.sqrt() - 1.0);
+    // Near it (a little short): snapped, said.
+    e.input(ToolInput::Hover { px: px(&e, at(198.0)) });
+    assert!(e.preview().tip.is_some_and(|t| t.contains("congé voisin")), "{:?}", e.preview().tip);
+    // The point they touch at marked, as an endpoint: 100 down the side from (600, 300).
+    let touch = |e: &Editor| e.preview().drawing.markers.iter().any(|m| (m.at.truncate() - glam::DVec2::new(600.0, 200.0)).length() < 1e-6);
+    assert!(touch(&e), "{:?}", e.preview().drawing.markers);
+    // Far from it (some 20 px): the radius through the cursor, no tip.
+    e.input(ToolInput::Hover { px: px(&e, at(40.0)) });
+    assert!(e.preview().tip.is_none(), "{:?}", e.preview().tip);
+    assert!(!touch(&e));
+    click(&mut e, at(198.0));
+    let b = blank_profile(&e, id);
+    assert!((b.profile[1].fillet - 200.0).abs() < 1e-6, "{b:?}");
+    assert!((profile::fillet_effective(&b.profile, 2).unwrap() - 100.0).abs() < 1e-6, "not pushed");
+}
+
+#[test]
+fn profile_fillet_grip_snaps_by_its_place_next_to_a_bent_side() {
+    use skraft_model::kernel::profile;
+    // The side from (600, 0) to (600, 300) bent 40 outwards, (600, 300) rounded R60: next to
+    // the arc the fillet's middle lies off the bisector the cursor is read along. The cursor
+    // where the grip of the radius meeting it would be read, its grip then on that one: snapped.
+    let (mut e, id) = board_profile_editor();
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(600.0, 150.0, 18.0)) });
+    let diamond = e.overlay_points().into_iter().find(|p| p.shape == PointShape::Diamond).unwrap().at;
+    click(&mut e, diamond);
+    e.input(ToolInput::Vcb("40".into()));
+    let p = blank_profile(&e, id).profile;
+    assert!(p[1].bulge != 0.0, "{p:?}");
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(600.0, 300.0, 18.0)) });
+    let grip = e.overlay_points().into_iter().find(|g| g.radius == 4.0 && g.shape == PointShape::Round).unwrap().at;
+    click(&mut e, grip);
+    e.input(ToolInput::Vcb("60".into()));
+    let p = blank_profile(&e, id).profile;
+    let (m, _) = profile::fillet_meet(&p, 1).expect("a radius meeting it");
+    let bisector = profile::fillet_bisector(&p, 1).unwrap();
+    let on_axis = |r: f64| p[1].p + bisector * (profile::fillet_middle(&p, 1, r).unwrap() - p[1].p).dot(bisector);
+    let corner = DVec3::new(600.0, 0.0, 18.0);
+    e.input(ToolInput::Hover { px: px(&e, corner) });
+    let grip = e.overlay_points().into_iter().find(|g| g.radius == 4.0 && g.shape == PointShape::Round && g.at.y < 150.0).unwrap().at;
+    click(&mut e, grip);
+    let cursor = on_axis(m * 0.99).extend(18.0);
+    let gap = px(&e, cursor).distance(px(&e, profile::fillet_middle(&p, 1, m).unwrap().extend(18.0)));
+    assert!(gap > 10.0, "the cursor itself out of reach: {gap} px");
+    e.input(ToolInput::Hover { px: px(&e, cursor) });
+    assert!(e.preview().tip.is_some_and(|t| t.contains("congé voisin")), "{:?}", e.preview().tip);
+    click(&mut e, cursor);
+    let b = blank_profile(&e, id);
+    assert!((b.profile[1].fillet - m).abs() < 1e-6, "{b:?}");
+    assert!((profile::fillet_effective(&b.profile, 2).unwrap() - 60.0).abs() < 1e-6, "not pushed");
 }
 
 #[test]
@@ -6283,7 +6748,7 @@ fn a_drag_is_click_move_click_in_the_shape_tools() {
 
     // Released near the press (10 mm, 3 px: under 20 px): only the first click.
     drag_tool(&mut e, DVec3::new(-500.0, -500.0, 0.0), DVec3::new(-490.0, -500.0, 0.0));
-    assert_eq!(e.status(), t!("tool.cuboid.hint.base", copy_key = copy_key.clone()));
+    assert_eq!(e.status(), t!("tool.cuboid.hint.base", copy_key = copy_key.clone(), list = crate::tools::list_separator()));
     // At a later step, a drag clicks where it is released.
     drag_tool(&mut e, DVec3::new(-300.0, -300.0, 0.0), DVec3::new(-400.0, -450.0, 0.0));
     assert_eq!(e.status(), t!("tool.shape.hint.height", copy_key = copy_key.clone()));
@@ -6741,7 +7206,7 @@ fn a_composition_opens_like_a_part_and_closes_onto_its_parent() {
 }
 
 #[test]
-fn machinings_inside_compositions_show_with_their_composition() {
+fn machinings_inside_compositions_are_not_drawn_at_the_level_above() {
     use skraft_model::{Scope, Sign};
     let mut e = top_editor(Document::new());
     let board = draw_box(&mut e, DVec3::ZERO, DVec3::new(200.0, 50.0, 0.0), "18");
@@ -6758,15 +7223,15 @@ fn machinings_inside_compositions_show_with_their_composition() {
     // The block and its drill: a positive composition; the counterbore: a negative one.
     e.select(vec![block, drill]);
     e.group_bodies();
-    let group = e.selection()[0];
     e.select(vec![a, b]);
     e.group_bodies();
-    let r = e.scene().recipe().unwrap();
-    // The drill shows, with its composition (not picked); nothing of the counterbore's inside.
-    assert_eq!(r.nested.len(), 1);
-    assert_eq!(r.nested[0].body, group);
-    assert!((r.nested[0].placement.translation - DVec3::new(65.0, 25.0, 20.0)).length() < 1e-9);
-    assert_eq!(r.bodies().count(), 3);
+    // The board, the block's composition and the counterbore, each as its result: nothing of their insides
+    // (docs/model/bodies.md#compositions), the drill no more than the counterbore's cylinders.
+    let v = e.view();
+    let mut looks: Vec<Look> = v.batches.iter().flat_map(|(_, p)| p.iter().map(|p| p.look)).filter(|l| *l != Look::Shape).collect();
+    looks.sort_by_key(|l| format!("{l:?}"));
+    assert_eq!(looks, [Look::Blank, Look::Blank, Look::Tool]);
+    assert_eq!(e.scene().recipe().unwrap().bodies().count(), 3);
 }
 
 #[test]
@@ -7276,6 +7741,20 @@ fn the_copy_modifier_held_over_a_part_lists_its_path_to_choose_a_parent() {
     assert_eq!(e.deep_selection(), [EntityPath::root(g)]);
     assert!(e.status().contains("point de départ"), "{}", e.status());
     // The key released: its tap is not the tool's (no copy toggled).
+    e.set_copy(false);
+    e.input(ToolInput::Key { key: Key::Copy, mods: Modifiers::default() });
+    assert!(!e.tool_copying());
+
+    // Held before a navigation's button (SketchUp's free orbit): the list closes as the view
+    // moves, and the release is no tap either.
+    e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
+    let at = px(&e, DVec3::new(50.0, 50.0, 50.0));
+    e.input(ToolInput::Hover { px: at });
+    e.set_copy(true);
+    assert!(e.tree().is_some());
+    e.nav_begin(at);
+    e.free_orbit(DVec2::new(30.0, 0.0));
+    assert!(e.tree().is_none());
     e.set_copy(false);
     e.input(ToolInput::Key { key: Key::Copy, mods: Modifiers::default() });
     assert!(!e.tool_copying());
@@ -8499,47 +8978,6 @@ fn round_tool_keeps_a_node_s_edges_between_children_when_one_is_added() {
     e.poll();
     let (_, part, _) = e.document().resolve_part(&path).unwrap();
     assert_eq!(part.def_of(&part.bodies[0]).op().unwrap().edges().len(), 3, "{}", e.status());
-}
-
-#[test]
-fn a_node_shows_no_machining_of_its_children_over_its_result() {
-    use skraft_model::{Scope, Sign};
-    let mut e = top_editor(Document::new());
-    let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(200.0, 100.0, 0.0), "20");
-    let path = EntityPath::root(a);
-    let board = e.document().resolve_part(&path).unwrap().1.bodies[0].id;
-    let drill = |e: &mut Editor, x: f64| {
-        let op = Operation::AddBody {
-            target: path.clone(),
-            primitive: Primitive::Cylinder { origin: DVec3::new(x, 50.0, -5.0), radius: 4.0, height: 30.0 },
-            placement: glam::DAffine3::IDENTITY,
-            sign: Sign::Negative,
-            scope: Scope::All,
-        };
-        e.apply(op).unwrap().unwrap().bodies[0]
-    };
-    let inside = drill(&mut e, 50.0);
-    let beside = drill(&mut e, 150.0);
-    let round = Operation::Blend {
-        target: path.clone(),
-        bodies: vec![board, inside],
-        blend: skraft_model::kernel::names::Blend::Round,
-        size: 3.0,
-        picks: vec![DVec3::new(100.0, 0.0, 20.0)],
-        scope: Scope::All,
-    };
-    let node = e.apply(round).unwrap().unwrap().bodies[0];
-    e.enter(a);
-    // The node at the part's first level: its drill not drawn over its result.
-    assert!(e.scene().recipe().unwrap().nested.is_empty());
-    // In a plain composition, beside another drill: that one shows, the node's still does not.
-    e.select(vec![node, beside]);
-    e.group_bodies();
-    let group = e.selection()[0];
-    let r = e.scene().recipe().unwrap();
-    assert_eq!(r.nested.len(), 1);
-    assert_eq!(r.nested[0].body, group);
-    assert!((r.nested[0].placement.translation - DVec3::new(150.0, 50.0, -5.0)).length() < 1e-9);
 }
 
 #[test]
@@ -10112,6 +10550,70 @@ fn a_generator_is_reached_from_an_object_s_menu() {
     assert!(e.document().source_through(&open).is_some_and(|(id, ..)| id == g.id), "{open:?}");
 }
 
+/// A part panelled on one face, in place, its panel panelled again on one face, in place too:
+/// one part standing for both panelings. The first reached from its generated body in the
+/// second's source (a navigator row's menu, « Modifier le panneautage »): opened on that part,
+/// its source where the part was (reported 2026-12-14: nothing happened).
+#[test]
+fn a_paneling_chained_in_place_is_edited_from_its_body() {
+    use skraft_model::{GeneratorKind, Paneling, kernel::paneling::Joint};
+    let mut e = top_editor(Document::new());
+    let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(600.0, 400.0, 0.0), "300");
+    e.set_tool(ToolKind::Select);
+    let panel = |e: &mut Editor| {
+        let path = EntityPath::root(a);
+        let d = e.document();
+        let tags = skraft_model::source_face_tags(d.part(d.resolve(&path).unwrap().component).unwrap());
+        let p = Paneling {
+            faces: vec![tags[0][0].clone()],
+            thickness: 18.0,
+            outward: false,
+            joint: Joint::Flat,
+            joints: Vec::new(),
+            reuse: false,
+            mirrored: false,
+        };
+        e.apply(Operation::Generate {
+            kept: Vec::new(),
+            removed: Vec::new(),
+            targets: vec![(path, GeneratorKind::Paneling(p))],
+            scope: Scope::All,
+        })
+        .unwrap();
+        e.poll();
+    };
+    panel(&mut e);
+    panel(&mut e);
+    let d = e.document();
+    let [g1, g2] = [d.generators()[0].clone(), d.generators()[1].clone()];
+    let part = d.resolve(&EntityPath::root(a)).unwrap().component;
+    assert_eq!(d.generator_of(part).map(|(g, _)| g.id), Some(g2.id), "in place: the part the second's");
+    assert_eq!(g1.outputs[0].part, g2.id, "the first's panel in the second's source");
+    // Its generated body in the second's source, as the navigator lists it.
+    let made = d.part(part).unwrap().bodies.iter().find(|b| b.def == g2.outputs[0].def).unwrap().id;
+    let inside = EntityPath::root(a).in_composition(vec![made]);
+    let body = g2.source.bodies.iter().find(|b| b.def == g1.outputs[0].def).unwrap().id;
+    let menu = e.node_menu_at(&inside, body).expect("its menu");
+    assert_eq!(menu.generator, Some(g1.id));
+    e.edit_node_at(&inside, body, true);
+    let open = e.open_generator().expect("the first paneling open").clone();
+    assert_eq!(open.generator, g1.id);
+    assert_eq!(open.source, EntityPath::root(a));
+    assert_eq!(e.tool_kind(), ToolKind::Paneling);
+    // Its source drawn where the box was drawn.
+    let r = g1.source.shape().record();
+    let (lo, hi) = r
+        .vertices
+        .iter()
+        .map(|v| open.source_world.transform_point3(DVec3::from_array(v.point)))
+        .fold((DVec3::splat(f64::MAX), DVec3::splat(f64::MIN)), |(lo, hi), p| (lo.min(p), hi.max(p)));
+    assert!(lo.abs_diff_eq(DVec3::ZERO, 1e-6) && hi.abs_diff_eq(DVec3::new(600.0, 400.0, 300.0), 1e-6), "{lo} {hi}");
+    // The part made hidden, its source shown in its stead.
+    let preview = e.preview();
+    assert!(preview.shows.contains(&EntityPath::root(a)), "{:?}", preview.shows);
+    assert!(preview.hides.contains(&EntityPath::root(a)), "{:?}", preview.hides);
+}
+
 /// Every panel of a paneling panelled again: its module holds modules only, standing where its
 /// panels were; its generator still reached from it — opened on one of them, its source
 /// entered through one of the second paneling's parts — and from its generated body deep in
@@ -10609,6 +11111,28 @@ fn paneling_takes_parts_alone() {
     }
 }
 
+/// The solid tools and « Empreindre » take whole parts too: a part opened while one is on, it
+/// gives way to Select (docs/model/opening-a-part.md#tools-taking-whole-parts).
+#[test]
+fn solid_tools_give_way_in_a_part_open() {
+    let mut e = top_editor(Document::new());
+    let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(600.0, 400.0, 0.0), "300");
+    let kinds = [
+        ToolKind::Boolean(Boolean::Union),
+        ToolKind::Boolean(Boolean::Difference),
+        ToolKind::Boolean(Boolean::Intersection),
+        ToolKind::Imprint,
+    ];
+    for kind in kinds {
+        assert!(kind.whole_parts(), "{kind:?}");
+        let mut e = iso_editor(e.document().clone());
+        e.set_tool(kind);
+        e.enter(a);
+        assert!(e.open_part().is_some());
+        assert_eq!(e.tool_kind(), ToolKind::Select, "{kind:?}");
+    }
+}
+
 #[test]
 fn a_dot_clicked_again_lets_its_face_go() {
     let (mut e, centre) = carcass_editor();
@@ -10777,7 +11301,7 @@ fn a_panel_the_kernel_fails_on_is_marked_on_its_dot() {
     // Its dot hovered: the tip says why.
     e.input(ToolInput::Hover { px: px(&e, top) });
     assert_eq!(e.preview().tip.as_deref(), Some(skraft_i18n::t!("tool.paneling.say.failed").as_str()));
-    assert!(e.preview().tip_error, "an error's look");
+    assert_eq!(e.preview().tip_kind, crate::tools::TipKind::Error, "an error's look");
     assert!(e.panel_job.is_none(), "asked again on hovering");
     // Enter: refused, nothing made.
     e.input(ToolInput::Key { key: Key::Enter, mods: Modifiers::default() });
@@ -10989,4 +11513,367 @@ fn a_source_of_other_axes_opened_stands_where_it_is() {
     // For the tools: the open container's axes.
     let b = crate::scene::transform_bounds(&e.axes_transform(), local);
     assert!(close(b.0, DVec3::ZERO) && close(b.1, DVec3::new(600.0, 400.0, 300.0)), "axes {b:?}");
+}
+
+/// A board, two holes grouped into a composition and a third hole beside them, the part open;
+/// a box far from it.
+fn board_with_composition() -> (Editor, Id, Id, Vec<Id>) {
+    use skraft_model::Sign;
+    let mut e = top_editor(Document::new());
+    draw_box(&mut e, DVec3::new(500.0, 0.0, 0.0), DVec3::new(600.0, 50.0, 0.0), "18");
+    let board = draw_box(&mut e, DVec3::ZERO, DVec3::new(200.0, 50.0, 0.0), "18");
+    let target = EntityPath::root(board);
+    let mut holes = Vec::new();
+    for x in [20.0, 40.0, 150.0] {
+        let drill = Primitive::Cylinder { origin: DVec3::new(x, 25.0, -5.0), radius: 4.0, height: 30.0 };
+        let op = Operation::AddBody {
+            target: target.clone(),
+            primitive: drill,
+            placement: glam::DAffine3::IDENTITY,
+            sign: Sign::Negative,
+            scope: Scope::All,
+        };
+        holes.push(e.apply(op).unwrap().unwrap().bodies[0]);
+    }
+    e.enter(board);
+    e.select(holes[..2].to_vec());
+    e.group_bodies();
+    let group = e.selection()[0];
+    e.select(Vec::new());
+    (e, board, group, holes)
+}
+
+fn set_display(e: &mut Editor, f: impl FnOnce(&mut skraft_model::Display)) {
+    let mut s = e.document().settings().clone();
+    f(&mut s.display);
+    e.apply(Operation::SetSettings(s)).unwrap();
+}
+
+#[test]
+fn hide_rest_of_part_around_a_profile_open() {
+    let (mut e, board, _, _) = board_with_composition();
+    let looks = |e: &Editor| {
+        let v = e.view();
+        // The part's bodies (the shapes are the other parts').
+        let mut l: Vec<(Look, bool)> =
+            v.batches.iter().flat_map(|(_, p)| p.iter().map(|p| (p.look, p.faded))).filter(|(look, _)| *look != Look::Shape).collect();
+        l.sort_by_key(|(look, faded)| (format!("{look:?}"), *faded));
+        l
+    };
+    // The hole beside the composition, seen from above through the board.
+    let ray = |e: &Editor| e.camera.ray(px(e, DVec3::new(150.0, 25.0, 18.0)), e.viewport_size());
+    e.input(ToolInput::DoubleClick { px: px(&e, DVec3::new(100.0, 10.0, 18.0)), mods: Modifiers::default() });
+    assert_eq!(e.tool_kind(), ToolKind::Profile);
+    let blank = e.profile_body().unwrap();
+    let piece = |e: &Editor| e.scene().pick_inferable(&ray(e), |_| true).map(|h| h.piece);
+    // Faded, the composition and the hole are drawn and inferred on: the hole's top first.
+    assert_eq!(looks(&e), vec![(Look::Blank, false), (Look::Tool, true), (Look::Tool, true)]);
+    assert!(matches!(piece(&e), Some(crate::scene::Piece::Tool(_))));
+    // Hidden: the profile alone, its outline — no body drawn nor inferred on, the open one
+    // neither.
+    set_display(&mut e, |d| d.hide_rest_of_part = true);
+    assert_eq!(e.profile_body(), Some(blank));
+    assert!(looks(&e).is_empty());
+    assert_eq!(piece(&e), None);
+    assert!(!bases_of(&e.view()).is_empty(), "its outline drawn");
+    // Zoom extents frames what is shown: the whole model while it is shown, the body alone
+    // with the rest of the model hidden too.
+    let framed = |e: &mut Editor| {
+        e.zoom_extents();
+        let (a, b) = (e.camera.project(DVec3::ZERO, e.viewport_size()), e.camera.project(DVec3::new(200.0, 50.0, 18.0), e.viewport_size()));
+        (b.unwrap() - a.unwrap()).length()
+    };
+    let wide = framed(&mut e);
+    set_display(&mut e, |d| d.hide_rest_of_model = true);
+    assert_eq!(e.open_part(), Some(board));
+    assert!(framed(&mut e) > 2.0 * wide, "{wide} {}", framed(&mut e));
+    // The body left, its part's bodies all shown again.
+    e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
+    assert_eq!(looks(&e), vec![(Look::Blank, false), (Look::Tool, false), (Look::Tool, false)]);
+    assert!(matches!(piece(&e), Some(crate::scene::Piece::Tool(_))));
+    // Opened again, the setting on: the rest hidden at once.
+    e.input(ToolInput::DoubleClick { px: px(&e, DVec3::new(100.0, 10.0, 18.0)), mods: Modifiers::default() });
+    assert_eq!(e.profile_body(), Some(blank));
+    assert!(looks(&e).is_empty());
+    assert_eq!(piece(&e), None);
+}
+
+#[test]
+fn hide_rest_of_part_around_a_composition_open() {
+    let (mut e, _, group, _) = board_with_composition();
+    e.enter(group);
+    // The shapes drawn, all faded: the far box's alone, the board's not drawn around the
+    // composition.
+    let shapes = |e: &Editor| {
+        let v = e.view();
+        let faded: Vec<bool> = v.batches.iter().flat_map(|(_, p)| p).filter(|p| p.look == Look::Shape).map(|p| p.faded).collect();
+        assert!(faded.iter().all(|f| *f));
+        faded.len()
+    };
+    // The bodies around it drawn, faded ghosts: the board's blank, the hole beside the composition.
+    let around = |e: &Editor| {
+        let v = e.view();
+        let mut l: Vec<Look> = v.batches.iter().flat_map(|(_, p)| p).filter(|p| p.faded && p.look != Look::Shape).map(|p| p.look).collect();
+        assert!(v.batches.iter().flat_map(|(_, p)| p).filter(|p| p.faded && p.look != Look::Shape).all(|p| p.ghost));
+        l.sort_by_key(|l| format!("{l:?}"));
+        l
+    };
+    // Those inferences see.
+    let inferred = |e: &Editor| e.scene().inferable().filter(|(_, _, piece)| matches!(piece, crate::scene::Piece::Around(_))).count();
+    assert_eq!(shapes(&e), 1);
+    assert_eq!(around(&e), vec![Look::Blank, Look::Tool]);
+    assert_eq!(inferred(&e), 2);
+    // The board's corner, a vertex of the blank around: inferred on.
+    e.set_tool(ToolKind::Measure);
+    hover(&mut e, DVec3::new(200.0, 50.0, 18.0));
+    assert_eq!(e.inference().map(|(_, k)| k), Some(InferKind::Endpoint));
+    e.set_tool(ToolKind::Select);
+    // The rest of the model hidden: the far box; the bodies around, the rest of the part, stay.
+    set_display(&mut e, |d| d.hide_rest_of_model = true);
+    assert_eq!(shapes(&e), 0);
+    assert_eq!(around(&e).len(), 2);
+    set_display(&mut e, |d| d.hide_rest_of_part = true);
+    assert!(around(&e).is_empty());
+    assert_eq!(inferred(&e), 0);
+    // The rest of the part alone hidden: the far box comes back.
+    set_display(&mut e, |d| d.hide_rest_of_model = false);
+    assert_eq!(shapes(&e), 1);
+    assert!(around(&e).is_empty());
+    // Framed: the composition's two holes.
+    set_display(&mut e, |d| d.hide_rest_of_model = true);
+    let (lo, hi) = e.scene().framed_bounds().unwrap();
+    assert!(lo.x > 10.0 && hi.x < 50.0, "{lo} {hi}");
+}
+
+#[test]
+fn show_result_draws_the_level_open_whole() {
+    // The result instead of the bodies, those marked over it (docs/model/opening-a-part.md).
+    let (mut e, _, group, holes) = board_with_composition();
+    let result = |e: &Editor| {
+        let v = e.view();
+        v.batches
+            .iter()
+            .filter(|(k, _)| *k == crate::scene::RESULT_KEY)
+            .flat_map(|(_, p)| p.iter().map(|p| (p.look, p.ghost)))
+            .collect::<Vec<_>>()
+    };
+    // The bodies drawn: the blank, the composition, the hole beside it; whether over the rest.
+    let bodies = |e: &Editor| {
+        let v = e.view();
+        v.batches.iter().flat_map(|(_, p)| p).filter(|p| p.look != Look::Shape).map(|p| (p.look, p.over)).collect::<Vec<_>>()
+    };
+    assert!(result(&e).is_empty());
+    assert_eq!(bodies(&e).len(), 3);
+    set_display(&mut e, |d| d.show_result = true);
+    assert_eq!(result(&e), vec![(Look::Shape, false)]);
+    assert!(bodies(&e).is_empty());
+    // A body selected: drawn over the result, see-through, not marked on it (its faces would
+    // lie on the result's).
+    e.select(vec![holes[2]]);
+    assert_eq!(bodies(&e), vec![(Look::Tool, true)]);
+    assert!(e.view().highlights.is_empty());
+    e.select(Vec::new());
+    // X-ray: the result see-through too.
+    e.set_xray(true);
+    assert_eq!(result(&e), vec![(Look::Shape, true)]);
+    e.set_xray(false);
+    // A body open, its profile edited: no result, its outline alone.
+    e.input(ToolInput::DoubleClick { px: px(&e, DVec3::new(100.0, 10.0, 18.0)), mods: Modifiers::default() });
+    assert!(e.profile_body().is_some());
+    assert!(result(&e).is_empty());
+    e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
+    assert_eq!(result(&e), vec![(Look::Shape, false)]);
+    // A composition of machinings open: its own solid, in the machinings' hue.
+    e.enter(group);
+    assert_eq!(result(&e), vec![(Look::Tool, false)]);
+}
+
+#[test]
+fn a_marked_body_draws_its_profile_in_the_mark_s_ink() {
+    // In the part open, a profiled body selected has its bottom cap in the selection's blue;
+    // hovered, it stays black (its edges are not lit); with the result drawn, over it with the
+    // body's edges, x-ray (docs/model/opening-a-part.md).
+    use crate::draw::{BOLD, Color, ThemeColor};
+    let (mut e, board, _, _) = board_with_composition();
+    let part = e.document().resolve(&EntityPath::root(board)).unwrap().component;
+    let blank = e.document().part(part).unwrap().bodies.iter().find(|b| b.sign == skraft_model::Sign::Positive).unwrap().id;
+    let lines = |e: &Editor, ink: ThemeColor, xray: bool| {
+        e.view()
+            .drawing
+            .lines
+            .iter()
+            .filter(|l| l.pen.color == Color::Theme(ink) && l.pen.hidden.is_some() == xray && (xray || l.pen.width == BOLD))
+            .count()
+    };
+    let caps = lines(&e, ThemeColor::Edge, false);
+    assert!(caps >= 4, "the bottom caps, black: {caps}");
+    assert_eq!(lines(&e, ThemeColor::Selected, false), 0);
+    // Hovered: its cap still black.
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(100.0, 10.0, 18.0)) });
+    assert_eq!(lines(&e, ThemeColor::Hover, false), 0);
+    assert_eq!(lines(&e, ThemeColor::Edge, false), caps);
+    // Selected (and still hovered): the selection's blue.
+    e.select(vec![blank]);
+    let selected = lines(&e, ThemeColor::Selected, false);
+    assert!(selected >= 4, "{selected}");
+    assert_eq!(lines(&e, ThemeColor::Edge, false), caps - selected);
+    // The result drawn: no caps, the body selected over it, its edges and its profile x-ray.
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(-800.0, -800.0, 0.0)) });
+    set_display(&mut e, |d| d.show_result = true);
+    assert_eq!(lines(&e, ThemeColor::Edge, false), 0);
+    assert_eq!(lines(&e, ThemeColor::Selected, true), 12 + selected, "its 12 edges and its profile");
+}
+
+#[test]
+fn the_axes_lie_under_the_tools_lifted_lines() {
+    // In the lifted lines' pass, drawn in order with no depth written: the axes first, so that a
+    // line drawn x-ray along an axis — a base drawn from the origin, a reference picked on an
+    // edge — lies over it (docs/render/display.md#depth-of-lines).
+    let mut e = top_editor(Document::new());
+    e.set_tool(ToolKind::Cuboid);
+    click(&mut e, DVec3::ZERO);
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(200.0, 100.0, 0.0)) });
+    let v = e.view();
+    let lifted: Vec<bool> = v.drawing.lines.iter().filter(|l| l.pen.layer == crate::draw::Layer::Lifted).map(|l| l.pen.blended).collect();
+    let (axes, tool) = (lifted.iter().rposition(|b| *b), lifted.iter().position(|b| !*b));
+    assert!(axes.is_some() && tool.is_some(), "{lifted:?}");
+    assert!(axes < tool, "the axes drawn after the tool's lines: {lifted:?}");
+}
+
+#[test]
+fn standard_views_face_the_profile_open() {
+    let (mut e, _) = turned_leg_editor();
+    // The half profile lies on the ground; the turned body's Z, its axis, along Y.
+    e.standard_view(crate::camera::StandardView::Top);
+    assert!(e.camera.forward().dot(DVec3::NEG_Z) > 0.999, "{}", e.camera.forward());
+    // The part open, its own axes: the top view looks down its axis.
+    e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
+    assert_eq!(e.tool_kind(), ToolKind::Select);
+    e.standard_view(crate::camera::StandardView::Top);
+    assert!(e.camera.forward().dot(DVec3::NEG_Z) < 0.5, "{}", e.camera.forward());
+}
+
+#[test]
+fn stretch_tool_warns_of_a_profile_lost() {
+    // A disc stretched across: its two half circles cannot stay arcs of circles, the body turns
+    // into a free shape — warned of at the cursor when its grip is hovered, before the stretch;
+    // along its axis, nothing lost (docs/decisions/0084-stretch-keeps-profile-arcs-circular.md).
+    let doc = Document::new();
+    let root = doc.root();
+    let cylinder = Primitive::Cylinder { origin: DVec3::ZERO, radius: 50.0, height: 100.0 };
+    let (d, out) = doc
+        .apply(&Operation::AddPrimitive { context: root, primitive: cylinder, placement: glam::DAffine3::IDENTITY, material: None })
+        .unwrap();
+    let a = out.created[0];
+    let mut e = top_editor(d);
+    e.select(vec![a]);
+    e.set_tool(ToolKind::Stretch);
+    assert!(e.inference_tip().is_none());
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(50.0, 0.0, 50.0)) });
+    let tip = e.inference_tip();
+    assert!(tip.as_deref().is_some_and(|t| t.contains('1')), "{tip:?} · {}", e.status());
+    assert_eq!(e.inference_tip_kind(), crate::tools::TipKind::Warning);
+    // Its top grip: along its axis, kept.
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(0.0, 0.0, 100.0)) });
+    assert!(e.inference_tip().is_none(), "{:?}", e.inference_tip());
+    // Pulled: the warning was before; the tooltip is the inferences' again.
+    click(&mut e, DVec3::new(50.0, 0.0, 50.0));
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(100.0, 0.0, 50.0)) });
+    assert_ne!(e.inference_tip_kind(), crate::tools::TipKind::Warning);
+}
+
+#[test]
+fn an_arched_rail_s_preview_is_its_stretched_profile_in_wireframe() {
+    // A rail 600 × 100, its top bent up by 40, stretched 30 up through its arc: drawn in
+    // wireframe, no faces, its edges those of the profile the stretch builds (sagitta 70), none
+    // of its old outline's, nor B′'s ellipse (docs/decisions/0084-stretch-keeps-profile-arcs-circular.md).
+    use skraft_kernel::profile::{Side, bulge_through, polygon, sides};
+    use skraft_model::kernel::Stretch;
+    let v = glam::DVec2::new;
+    let wire = |profile: skraft_model::BodyProfile, s: &Stretch| {
+        let solid = profile.primitive().build().unwrap();
+        let to = profile.stretched(s).unwrap();
+        assert!(profile.arcs_across(s));
+        let rebuilt = [skraft_model::ProfileRebuild { placement: glam::DAffine3::IDENTITY, from: profile, to: to.clone() }];
+        let mesh = solid.mesh().unwrap();
+        (crate::scene::stretched_wire(&mesh, s, &s.section_spans(&solid), s.mesh_moves(&solid).as_ref(), &rebuilt), to)
+    };
+    let mut rail = polygon(&[v(0.0, 0.0), v(600.0, 0.0), v(600.0, 100.0), v(0.0, 100.0)]);
+    rail[2].bulge = bulge_through(v(600.0, 100.0), v(300.0, 140.0), v(0.0, 100.0));
+    let (m, to) =
+        wire(skraft_model::BodyProfile::extruded(rail, 0.0, 18.0), &Stretch::new(DVec3::Y, vec![120.0], vec![0.0, 30.0]).unwrap());
+    assert!(m.indices.is_empty() && m.tri_face.is_empty(), "no faces");
+    assert!(m.edge_ids.iter().all(|id| *id == u32::MAX), "the old outline's edges left out");
+    let Some(Side::Arc { c, r, .. }) = sides(&to.outline()).into_iter().find(|s| matches!(s, Side::Arc { .. })) else { panic!() };
+    let points: Vec<DVec3> = m.edges.iter().flatten().map(|p| m.origin + DVec3::from_array(p.map(f64::from))).collect();
+    for w in points.iter().filter(|w| w.y > 100.0 + 1e-3) {
+        assert!((w.truncate().distance(c) - r).abs() < 1e-3, "{w} off the arc");
+    }
+    let top = points.iter().map(|w| w.y).fold(f64::MIN, f64::max);
+    assert!((top - 170.0).abs() < 1e-3, "{top}");
+
+    // A board 600 × 300 rounded 20, pushed in 15 through its fillets at x = 590: they shrink to
+    // the 5 left (docs/decisions/0076-profiles-as-corners-with-radii.md); the wire draws them so.
+    let mut board = polygon(&[v(0.0, 0.0), v(600.0, 0.0), v(600.0, 300.0), v(0.0, 300.0)]);
+    for c in &mut board {
+        c.fillet = 20.0;
+    }
+    let s = Stretch::new(DVec3::X, vec![590.0], vec![0.0, -15.0]).unwrap();
+    let (m, to) = wire(skraft_model::BodyProfile::extruded(board, 0.0, 18.0), &s);
+    assert!(m.edge_ids.iter().all(|id| *id == u32::MAX));
+    let right = m.edges.iter().flatten().map(|p| m.origin.x + f64::from(p[0])).fold(f64::MIN, f64::max);
+    assert!((right - 585.0).abs() < 1e-3, "{right}");
+    assert!(m.edges.iter().flatten().all(|p| to.on_outline(m.origin + DVec3::from_array(p.map(f64::from)), 1e-3)), "on the new outline");
+}
+
+#[test]
+fn stretch_tool_stops_where_a_profile_would_be_lost() {
+    // A rail 600 × 100, its top bent up by 40: pushed in along X, its arc keeps its sagitta
+    // until its chord is twice it (80); the pull stops there, said at the cursor, and a length
+    // typed past it is refused, saying why (docs/decisions/0084-stretch-keeps-profile-arcs-circular.md).
+    use skraft_kernel::profile::{bulge_through, polygon};
+    let v = glam::DVec2::new;
+    let mut rail = polygon(&[v(0.0, 0.0), v(600.0, 0.0), v(600.0, 100.0), v(0.0, 100.0)]);
+    rail[2].bulge = bulge_through(v(600.0, 100.0), v(300.0, 140.0), v(0.0, 100.0));
+    let doc = Document::new();
+    let root = doc.root();
+    let prism = Primitive::Prism { origin: DVec3::ZERO, profile: rail, height: 18.0 };
+    let (d, out) = doc
+        .apply(&Operation::AddPrimitive { context: root, primitive: prism, placement: glam::DAffine3::IDENTITY, material: None })
+        .unwrap();
+    let a = out.created[0];
+    let mut e = top_editor(d);
+    e.select(vec![a]);
+    e.set_tool(ToolKind::Stretch);
+    click(&mut e, DVec3::new(600.0, 70.0, 9.0));
+    // Pulled far in: held at 80 overall.
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(-200.0, 70.0, 9.0)) });
+    assert_eq!(e.inference_tip_kind(), crate::tools::TipKind::Warning, "{:?}", e.inference_tip());
+    let tip = e.inference_tip().unwrap_or_default();
+    assert!(tip.contains("80"), "{tip}");
+    // Typed past it: refused, the part as it was.
+    e.take_notices();
+    e.input(ToolInput::Vcb("60".into()));
+    let said = e.take_notices().into_iter().map(|n| n.title).collect::<Vec<_>>().join("\n");
+    assert!(said.contains("80"), "{said}");
+    let (_, p, _) = e.document().resolve_part(&EntityPath::root(a)).unwrap();
+    assert!(p.profiled().is_some());
+    // Within it: done, the profile kept.
+    e.input(ToolInput::Vcb("200".into()));
+    let (_, p, _) = e.document().resolve_part(&EntityPath::root(a)).unwrap();
+    assert!(p.profiled().is_some_and(|b| p.profile_of(b).is_some()));
+    assert!((p.shape().bounds().unwrap().1.x - 200.0).abs() < 1e-6);
+    // Pushed to its stop and validated, then taken again: its arc at its limit, it stops at
+    // once, said so — no compression further, no profile lost in silence.
+    let right = |e: &Editor| e.document().resolve_part(&EntityPath::root(a)).unwrap().1.shape().bounds().unwrap().1.x;
+    for _ in 0..2 {
+        let x = right(&e);
+        click(&mut e, DVec3::new(x, 70.0, 9.0));
+        e.input(ToolInput::Hover { px: px(&e, DVec3::new(-200.0, 70.0, 9.0)) });
+        assert_eq!(e.inference_tip_kind(), crate::tools::TipKind::Warning, "{:?}", e.inference_tip());
+        click(&mut e, DVec3::new(-200.0, 70.0, 9.0));
+        let (_, p, _) = e.document().resolve_part(&EntityPath::root(a)).unwrap();
+        assert!(p.profiled().is_some_and(|b| p.profile_of(b).is_some()), "the profile kept");
+        assert!((right(&e) - 80.0).abs() < 0.01, "{}", right(&e));
+    }
 }

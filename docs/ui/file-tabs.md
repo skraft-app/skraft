@@ -95,7 +95,8 @@ the entity info's —, the veil left to that box.
 Desktop: the saved documents open when the app quits are opened again at launch, the last
 active one selected — preference *Reopen documents at launch* (General tab), on by default
 (`reopen_documents`; `open_files` and `shown_file` in the preferences, kept up to date as tabs
-open and close). Unsaved documents are not kept.
+open and close). The modified documents are saved automatically apart, and offered back at the
+next launch after an app gone without closing them ([Autosave and recovery](../io/autosave.md)).
 
 ## Closing a modified document
 
@@ -105,7 +106,9 @@ dialogs' outcomes (`file::Outcome`) carry the `DocId` they belong to (the user m
 while a dialog is open). Close others / all and **quitting** (⌘Q, the window's close button:
 `close_requested` + `CancelClose`) ask for each modified document in turn, its tab selected;
 Cancel stops the whole batch (`app.rs`: `Closing`; `app/documents.rs`: `advance_closing`; `app/dialogs.rs`: `save_prompt`). Web: the
-page asks before it is left (`beforeunload`) while a document is modified.
+page asks before it is left (`beforeunload`) while a document is modified — no longer once the
+app has died ([When the app dies](loading.md#when-the-app-dies)); left anyway, its modified
+documents are offered back at the next visit ([Autosave and recovery](../io/autosave.md)).
 
 ## Start page
 

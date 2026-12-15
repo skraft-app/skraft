@@ -37,10 +37,10 @@ with 2 in the “Qty” column. The columns:
 What you set in the “Source” of a part or a module, in [its box](#editing-a-part) or in the
 “Entity Info”, changes what is counted:
 
-<!-- src: 125b534e25c3 -->
+<!-- src: 45ac623e0b64 -->
 - “Made”: the part is a row; a made module is not one, its parts are;
-- “Bought”: a single row, in “Bought items”, without detailing what it holds (a drawer slide is
-  one article); a bought part goes there too, out of its material's group and its cutting
+- “Bought”: a single row, in “Items to buy”, without detailing what it holds (a drawer slide is
+  one item); a bought part goes there too, out of its material's group and its cutting
   diagrams;
 - “Existing”: no row (a wall, an appliance already there).
 
@@ -58,45 +58,49 @@ The same goes for a bought item.
 <!-- src: 5c273eaac9a3 -->
 ## Groups
 
-<!-- src: 655f40a8a2aa -->
-The parts are sorted by material and by standard dimension, as they are bought: the 18 ones of a
-sheet together, the 22 ones apart. Each group has its own table, bordered on the left with its
+<!-- src: 0610a3f3aacf -->
+The parts are grouped by material and by standard dimension, as they are bought: the 18 ones of
+a sheet together, the 22 ones apart. Each group has its own table, bordered on the left with its
 category's colour. Its title gives the material and its dimension (Birch plywood / 18). Its
 columns are its category's: a sheet's thickness and a profile's section are in the title, a
-profile has its length only, a bought item its quantity only. The bought items, then the parts
-without material, come last.
+profile has its length only, a bought item its quantity only. The groups follow the order of the
+[sort](#sorting); the parts without material, then the items to buy, come last.
 
-<!-- src: 238f0a71315b -->
+<!-- src: 75a32be7c44f -->
 At the top of the list, the “Summary” gives each group on a line: its number of parts and what is
 to be bought, a sheet's area, solid wood's volume, a profile's length, allowances included. When
 its materials have a [price or a density](materials.md), it also gives each group's mass and
-cost, and their total. Each line starts with its material type's icon and its color. A click on
-the line, or on its arrow, brings you to its table. The pencil, on the line or in the cutting
-diagram's bar, opens the [material's box](materials.md) to change its formats, allowances or
-prices without leaving the list. The eye, beside the pencil or at the start of the table's title,
-hides the group; only its title is left, greyed, and a second click shows it again.
+cost, and their total. Each line is bordered with its category's colour, as its table is, and
+starts with its material type's icon, in its own column, then with its colour; each table's
+title repeats them after its eye. A click on the line, or on its arrow, brings you to its table,
+which lights up for a moment so you can spot it; a hidden group is shown again first. The
+pencil, on the line or in the cutting diagram's bar, opens the [material's box](materials.md) to
+change its formats, allowances or prices without leaving the list. The eye, beside the pencil or
+at the start of the table's title, hides the group; only its title is left, greyed, and a second
+click shows it again. The eye at the start of the “Summary”'s title hides it the same way.
 
-<!-- src: b37b6f2d23f7 -->
+<!-- src: 19247a1fe1e5 -->
 The standard dimension comes from the [material's category](materials.md): a sheet's thickness,
 a profile's section, solid wood's rough thickness (the smallest that covers the part and its
-allowance). A part whose dimension is not in the list makes its own group, marked with a
-triangle in the “Summary”. Its title writes the dimension in the warning colour, followed by
-“Non-standard thickness” or “Non-standard section”: the “Add” button adds that dimension to the
-material's standards.
+allowance). A part whose dimension is not in the list makes its own group, its dimension in
+orange followed by a triangle in the “Summary”. Its title writes the dimension in the warning
+colour, followed by “Non-standard thickness” or “Non-standard section”: the “+” at the end of
+that warning adds the dimension to the material's standards.
 
-<!-- src: 6195c0128210 -->
-![The top, 25 thick, off standard: “Add” adds it to the sheet's thicknesses](../images/en/parts-05-groups.png)
+<!-- src: bcde39c76a79 -->
+![The top, 25 thick, off standard: the “+” adds it to the sheet's thicknesses](../images/en/parts-05-groups.png)
 
-<!-- src: 22e01fa1afe9 -->
-A triangle before a part's name points out a thickness larger than its width: its axes probably
-need setting again with [Reorient](reorient.md).
+<!-- src: f98d281316c1 -->
+An orange triangle at the end of a part's name points out a thickness larger than its width: its
+axes probably need setting again with [Reorient](reorient.md), in the “Reshape” group of the
+ribbon: the table follows its new dimensions at once.
 
 <!-- src: 642864f7628f -->
 ## The cutting diagram
 
-<!-- src: 659c1a5f5581 -->
-The title of a sheet's or a profile's table has the “Cutting diagram” button, preceded by the
-icon of the group's cutting diagram type. It first opens the settings of that group's cutting
+<!-- src: 41c3fb92b009 -->
+The title of a sheet's or a profile's table carries, on the right, the “Cutting diagram” button,
+preceded by the cutting diagram's icon. It first opens the settings of that group's cutting
 diagram:
 
 <!-- src: 1e19631e40bd -->
@@ -202,24 +206,54 @@ up the last choice again, and its “Presets” keep others. “Print” opens t
 <!-- src: d7ef2542b049 -->
 ![The box before printing the cutting diagram](../images/en/parts-09-print.png)
 
-<!-- src: 4e26da32b520 -->
-Each page carries at its top the cutting diagram's title, the document's name and the date, and
-its number at the bottom. The first one takes up the “Summary”: the yield, then the “Stock”, the
-“Result” and the “Parts not placed” if there are any. Then come the panels or the bars, drawn as
-on screen, the identical ones once with their number, each followed by the table of its
-“Parts”. A panel takes a page; the bars follow one another as long as they fit. All are at the
-same scale.
+<!-- src: 0fae4b4118e1 -->
+The first page carries at its top the cutting diagram's title, the document's name, the date and
+the unit; each page recalls at its bottom the document and its number. The first page starts
+with a row of figures: the efficiency, the formats used, the offcuts kept, the cuts, the number of
+parts. The “Parts not placed” follow, if there are any, in red.
+
+<!-- src: 57353c7563c0 -->
+Then come the panels or the bars, each in a frame, drawn as on screen: the dimensions placed by
+the origin, the saw cuts, the first cuts in pink if the cutting diagram highlights them. At the
+top of the frame, its number among all (“3 / 4”); identical panels appear only once, numbered
+together (“1 … 2 / 4”) with their count in the corner (“× 2”). Beside the drawing in landscape,
+under it in portrait, the table of its parts; at the bottom of the frame, its efficiency. A panel
+takes a page; the bars follow one another as long as they fit. All are at the same scale.
+
+<!-- src: 48220dc13a58 -->
+The pages are made for the workshop: black ink on a white ground, no grey fill, 5 mm margins.
 
 <!-- src: 1abdbc9323f3 -->
 ## Sorting
 
-<!-- src: 1acc014a3092 -->
-A click on a column's title sorts the rows of each group by it, a second click the other way. A
-small arrow beside the title tells which. Names are sorted from A to Z, numbers from the largest
-to the smallest.
+<!-- src: 186dfe4d8c73 -->
+The gear wheel, at the end of the list's title bar, opens its “Options”. Their “Sort” tab sets
+the order of the groups and that of the parts of each group, as in OpenCutList:
 
-<!-- src: 2c2f4e6934db -->
-![Sorted by quantity: the shelves first](../images/en/parts-03-sorted.png)
+<!-- src: 1b97266455f8 -->
+- “Sort of the groups”: “Material type”, “Material name”, “Standard width”, “Standard
+  thickness”;
+- “Sort of the parts”: “Thickness”, “Length”, “Width”, “Quantity”, “Name”.
+
+<!-- src: 1ad2d10b341a -->
+The first property of the list sorts, the next ones break the ties. Dragging a property moves it;
+the button at the end of its box sorts it the other way, ascending or descending. At first, the
+groups go by type and by name, the thickest first, and the parts from the thickest, longest and
+widest to the thinnest. The dimensions are compared as they are shown: a thickness of 18.0004 is
+18 when the document shows whole millimetres. The parts without material, then the items to buy,
+stay last.
+
+<!-- src: 83f60d49972d -->
+The parts' letters follow this order: A is the first part of its group, in the list, in print
+and on the cutting diagrams. The columns' titles do not sort.
+
+<!-- src: e91c40db7606 -->
+“Apply” applies the sort to the document: it is saved with it, without counting as a change you
+undo. The “Presets” keep sorts to take them up again, and “My defaults” is the one of new
+documents.
+
+<!-- src: 241da4898a11 -->
+![The list's options: the sort of the groups and that of the parts](../images/en/parts-03-sort.png)
 
 <!-- src: b35549cdb125 -->
 ## The list of a selection
@@ -235,28 +269,94 @@ list. With nothing selected, the list counts the whole model.
 <!-- src: d77b22e23132 -->
 The other way, hovering a row with the pointer marks every copy of that part in the view.
 
+<!-- src: b4e3d9d5ccf2 -->
+## Finding a part
+
+<!-- src: 497bcb70bad3 -->
+The search field, at the top of the list, keeps only the parts whose name or material holds each
+word typed, ignoring capitals and accents: “oak stil” keeps the oak stiles. Like a selection, the
+search holds for the whole list: the “Summary”, the totals, the print and the cutting diagrams
+count only those parts. A line says so at the top of the list. Esc or the cross at the end of the
+field clears it.
+
+<!-- src: 5ae9d2d86fe7 -->
+With a selection or a search, each part keeps its letter, the one it has in the list of the
+whole model: its cutting diagrams carry the same letters as the full list.
+
+<!-- src: 972d55349bde -->
+![“Part#2” searched: the list keeps only it, with its letter B](../images/en/parts-11-search.png)
+
+
+<!-- src: d24356072132 -->
+## Checking parts
+
+<!-- src: b734f1c18387 -->
+At the end of each part's name, after the pencil, a box checks it (“Check the part”), without
+selecting it in the view. You check the parts of one group at a time: checking a part of another
+group unchecks those of the first. A double-click on a box checks or unchecks the whole group.
+
+<!-- src: 5d7363274576 -->
+The box at the end of the “Name” header checks all the group's parts (“Check all the group's
+parts”), or unchecks them when some already are. A dash in the box says that only part of the
+group is checked.
+
+<!-- src: 021575febcc2 -->
+Checked rows take the selection's colour. Hovering one of them with the pointer lights them all
+and marks all their copies in the view.
+
+<!-- src: 860f4e97388d -->
+![The stiles and the shelves checked: the box of the “Name” header is too, the icon of the “Cutting diagram” button checked](../images/en/parts-12-checked.png)
+
+<!-- src: 67e7932bf26d -->
+Clicking a checked row, or its pencil (“Edit the 2 checked parts”), opens a single box for all
+the checked parts, “Properties · 2 parts”. A banner says so at the top (“These changes apply to
+the 2 checked parts.”). The box shows the value the parts have in common, else “Several values”;
+what you choose or type applies to each, and a description or a URL you leave untouched keeps
+each part's own. “OK” applies it all in a single step, which one undo takes back at once. The
+name, the 3D view and the properties stay each part's own: you edit them one by one.
+
+<!-- src: 82e9097c78fc -->
+![The properties of the two checked parts: the banner, their common values](../images/en/parts-14-checked-box.png)
+
+<!-- src: b565000e665d -->
+When parts of a group are checked, the icon of its “Cutting diagram” button takes a check mark:
+the cutting diagram places only them. A banner says so at the top of each tab of its settings
+(“This cutting diagram is limited to the 2 checked parts.”), and its title says how many, on
+screen as in print (“Cutting diagram · Material 1 / 18 · 2 checked parts”).
+
+<!-- src: 49a3c9c1bc54 -->
+![The settings of the checked parts' cutting diagram: the banner above the settings](../images/en/parts-13-checked-cutting.png)
+
+<!-- src: b5e6d32b9c48 -->
+A new search or another selection in the view unchecks everything: you check among the parts
+the list shows.
+
 <!-- src: cce9cd385772 -->
 ## Printing the list
 
-<!-- src: 00dc628a1f9c -->
+<!-- src: 6af24bc35e8a -->
 In the “Parts list” title bar, the printer icon (“Print the parts list”) and the export icon
 (“Export the parts list as PDF”) open the same box as for the cutting diagram, with its own
-settings: A4 portrait by default, and the “One Group per Page” box.
+settings: A4 portrait by default, no “Colours”, and the “One Group per Page” box.
 
 <!-- src: e1949a277b60 -->
 ![The box before printing the parts list](../images/en/parts-10-print-list.png)
 
-<!-- src: 4a18518e7bfd -->
+<!-- src: f17201e83986 -->
 The list printed is the one on screen: only the parts of the selection when there is one,
-without the groups hidden by their eye, in the order of the sort. Each page carries at its top
-the title, the document's name and the date, and its number at the bottom. First comes the
-“Summary”, with the “Total” row when the materials have a mass or a price, then each group under
-its title, with the columns of the screen; a mirrored part is followed by “(mirrored)”.
+without the groups or the summary hidden by their eye, in the order of the sort. The first page
+carries at its top the title, the document's name, the date and the unit; each page recalls at
+its bottom the document and its number. First comes the “Summary”, with the “Total” row when the
+materials have a mass or a price, then each group in a framed table: as its title, the chip of
+the material's colour, its name and its thickness, and at the right its number of parts and its
+total; under it, the columns of the screen. A mirrored part carries at the end of its name the
+same icon as on screen.
 
-<!-- src: 4ad6d21d381b -->
-The groups follow one another; a group that fits on a page is not split. With “One Group per
-Page”, the summary is alone on the first page and each group starts its own: to give each one
-the list of its material or of its machine.
+<!-- src: a341e3086eec -->
+The groups follow one another; a group that fits on a page is not split, else it goes on to the
+next, its title followed by “(continued)”. With “One Group per Page”, the summary is alone on the
+first page and each group starts its own: to give each one the list of its material or of its
+machine.
 
 <!-- src: fa64e792be21 -->
 ## Editing a part

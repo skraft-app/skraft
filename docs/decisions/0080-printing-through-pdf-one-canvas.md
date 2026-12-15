@@ -16,8 +16,10 @@ egui's painter. The app runs on macOS, Windows, Linux and the web.
 
 - **Everything printed is a PDF first.** « Imprimer » makes the same PDF as « Exporter en PDF »
   and hands it to the system: PDFKit's print sheet on macOS, the browser's print dialog through
-  a hidden frame on the web, the shell's « print » verb on Windows, the PDF viewer on Linux. The
-  system's dialog gives the printer, the copies, the pages and its preview.
+  a hidden frame on the web, the system's modern print dialog on Windows (its preview and job
+  drawn by `Windows.Data.Pdf` with Direct2D; the classic dialog where it cannot open), the PDF
+  viewer on Linux. The system's dialog gives the printer, the copies and the pages. (Windows first used the shell's « print » verb,
+  which prints on the default printer without a dialog: issue #49.)
 - **What is printed is drawn once, on a canvas** (`kit::paper::Canvas`: rectangles, lines,
   dashes, texts laid out by egui's fonts), which the screen implements with egui's painter and
   the PDF with a `krilla` page. A diagram's drawing (`diagram/draw.rs`, `Bins::paint`) knows

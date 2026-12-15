@@ -115,6 +115,44 @@ fn a_file_is_a_zip_of_the_structure_and_its_b_reps() {
     assert_eq!(Document::from_file(&rezip(&entries)).unwrap(), *doc);
 }
 
+/// A save makes the entries of the solids it has not met only, and the file is the one written
+/// from none (docs/io/file-format.md#saving-again): after a change, read from a file, after the
+/// solids that made them are gone.
+#[test]
+fn a_save_makes_only_the_entries_of_new_solids() {
+    let fresh = |doc: &Document| {
+        let mut cold = doc.clone();
+        cold.saved = Default::default();
+        cold.to_file().unwrap()
+    };
+    let mut h = History::new(Document::new());
+    let a = add(&mut h, Primitive::Box { origin: DVec3::ZERO, size: DVec3::new(100.0, 50.0, 18.0) });
+    let b = add(&mut h, Primitive::Cylinder { origin: DVec3::new(50.0, 25.0, 10.0), radius: 4.0, height: 20.0 });
+    h.apply(Operation::boolean(EntityPath::root(a), EntityPath::root(b), Boolean::Difference, Scope::All)).unwrap();
+    let file = h.document().to_file().unwrap();
+    let kept = h.document().saved.len();
+    assert!(kept >= 2, "{kept}");
+    assert_eq!(fresh(h.document()), file);
+
+    // A solid more: one entry more, the others kept (the history's snapshots share them).
+    add(&mut h, Primitive::Sphere { center: DVec3::new(300.0, 0.0, 0.0), radius: 10.0 });
+    let changed = h.document().to_file().unwrap();
+    assert_eq!(h.document().saved.len(), kept + 1);
+    assert_eq!(fresh(h.document()), changed);
+
+    // Read, its entries kept from the file: saved again, the same bytes.
+    let read = Document::from_file(&changed).unwrap();
+    assert_eq!(read.saved.len(), kept + 1);
+    assert_eq!(read.to_file().unwrap(), changed);
+
+    // The solids gone (the documents dropped), their entries go at the next save.
+    let saved = read.saved.clone();
+    drop((read, h));
+    let empty = Document { saved: saved.clone(), ..Document::new() };
+    empty.to_file().unwrap();
+    assert_eq!(saved.len(), 0);
+}
+
 /// A ZIP of `entries`, deflated.
 fn deflated(entries: &[(&str, &[u8])]) -> Vec<u8> {
     use std::io::Write as _;
@@ -192,14 +230,27 @@ fn a_file_keeps_how_it_was_seen_beside_the_document() {
         eye: DVec3::new(1.5, -2.25, 3.0),
         yaw: 0.5,
         pitch: -0.25,
+        roll: 0.125,
         projection: SeenProjection::Parallel { height: 420.0 },
         focus: 12.0,
         frame: glam::DMat3::IDENTITY,
     };
     let board = SeenBoard { sheet: Some(Id(7)), presentation: Some(Id(3)), pan: glam::DVec2::new(10.0, -20.0), zoom: 1.5 };
-    let seen = FileView { workspace: Some("cut_list".into()), camera: Some(camera), board: Some(board) };
+    let sort = crate::cutlist::PartsSort::default();
+    let seen = FileView { workspace: Some("cut_list".into()), camera: Some(camera), board: Some(board), parts_sort: Some(sort) };
     let file = doc.to_file_seen(&seen).unwrap();
     assert_eq!(Document::file_view(&file), seen);
+    // A sort that does not read (a key of a later version) is left out alone.
+    let mut entries = unzip(&file);
+    let mut json: serde_json::Value = serde_json::from_slice(&entries["view.json"]).unwrap();
+    json["parts_sort"]["parts"][0]["key"] = "badges".into();
+    entries.insert("view.json".into(), serde_json::to_vec(&json).unwrap());
+    assert_eq!(Document::file_view(&rezip(&entries)), FileView { parts_sort: None, ..seen.clone() });
+    // A camera of a version without a roll has none.
+    let mut json: serde_json::Value = serde_json::from_slice(&unzip(&file)["view.json"]).unwrap();
+    json["camera"].as_object_mut().unwrap().remove("roll");
+    let read: FileView = serde_json::from_value(json).unwrap();
+    assert_eq!(read.camera, Some(SeenCamera { roll: 0.0, ..camera }));
     // The document reads as without it.
     assert_eq!(Document::from_file(&file).unwrap(), doc);
     // Unreadable or not a ZIP: the default, never an error.

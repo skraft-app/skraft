@@ -862,10 +862,11 @@ impl CuboidTool {
         if size.x < MIN || size.y < MIN {
             return vec![super::refuse(t!("tool.shape.say.offset_empty"))];
         }
+        // The plane drawn on, the primitive's XY: where its profile lies (docs/tools/prism.md).
         let (origin, placement) = if f.aligned() {
             // In the axes: corners as clicked, no rounding through a frame.
             let lo = f.o.min(p2);
-            (DVec3::new(lo.x - off, lo.y - off, f.o.z + z0), DAffine3::IDENTITY)
+            (DVec3::new(lo.x - off, lo.y - off, z0), DAffine3::from_translation(DVec3::Z * f.o.z))
         } else {
             (DVec3::new(d.x.min(0.0) - off, d.y.min(0.0) - off, z0), f.placement())
         };
@@ -1097,7 +1098,7 @@ impl Tool for CuboidTool {
     fn status(&self) -> String {
         match self.state {
             CuboidState::First => t!("tool.cuboid.hint.first", copy_key = copy_key(), alt_key = alt_key()),
-            CuboidState::Base { .. } => t!("tool.cuboid.hint.base", copy_key = copy_key()),
+            CuboidState::Base { .. } => t!("tool.cuboid.hint.base", copy_key = copy_key(), list = super::list_separator()),
             CuboidState::Height { .. } => t!("tool.shape.hint.height", copy_key = copy_key()),
         }
     }
@@ -1257,8 +1258,9 @@ impl CylinderTool {
         if r < MIN {
             return vec![super::refuse(t!("tool.shape.say.offset_empty"))];
         }
+        // The plane drawn on, the primitive's XY: where its profile lies (docs/tools/prism.md).
         let (origin, placement) = if f.aligned() {
-            (DVec3::new(f.o.x, f.o.y, f.o.z + z0), DAffine3::IDENTITY)
+            (DVec3::new(f.o.x, f.o.y, z0), DAffine3::from_translation(DVec3::Z * f.o.z))
         } else {
             (DVec3::new(0.0, 0.0, z0), f.placement())
         };
@@ -1434,8 +1436,8 @@ impl Tool for CylinderTool {
     fn status(&self) -> String {
         match self.state {
             CylState::Center => t!("tool.cylinder.hint.center", copy_key = copy_key(), alt_key = alt_key()),
-            CylState::Radius { .. } if self.diameter => t!("tool.cylinder.hint.diameter"),
-            CylState::Radius { .. } => t!("tool.cylinder.hint.radius"),
+            CylState::Radius { .. } if self.diameter => t!("tool.cylinder.hint.diameter", list = super::list_separator()),
+            CylState::Radius { .. } => t!("tool.cylinder.hint.radius", list = super::list_separator()),
             CylState::Height { .. } => t!("tool.shape.hint.height", copy_key = copy_key()),
         }
     }

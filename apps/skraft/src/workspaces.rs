@@ -125,19 +125,19 @@ pub const WORKSPACES: &[Workspace] = &[
                         &[
                             "tool.reorient",
                             "tool.stretch",
-                            "tool.slice",
-                            "tool.trim",
-                            "tool.paneling",
                             "tool.round",
                             "tool.chamfer",
                             "tool.taper",
+                            "tool.slice",
+                            "tool.trim",
+                            "tool.paneling",
                             "tool.union",
                             "tool.difference",
                             "tool.intersection",
                         ],
                         &["tool.stretch", "tool.round", "tool.chamfer", "tool.union", "tool.difference"],
                     )
-                    .breaks(&["tool.slice", "tool.round", "tool.union"]),
+                    .breaks(&["tool.round", "tool.slice", "tool.union"]),
                     group("appearance", || t!("ribbon.group.appearance"), &["tool.paint", "tool.sample"], &["tool.paint", "tool.sample"]),
                 ],
             },
@@ -179,7 +179,11 @@ pub const WORKSPACES: &[Workspace] = &[
         tabs: &[Tab {
             id: "list",
             label: || t!("ribbon.tab.list"),
-            groups: &[group("view", || t!("ribbon.group.view"), STANDARD_VIEWS, &["view.zoom_extents"]).breaks(&["view.top"])],
+            groups: &[
+                // A part's axes give its length, width and thickness in the table.
+                group("reshape", || t!("ribbon.group.reshape"), &["tool.reorient"], &["tool.reorient"]),
+                group("view", || t!("ribbon.group.view"), STANDARD_VIEWS, &["view.zoom_extents"]).breaks(&["view.top"]),
+            ],
         }],
     },
     Workspace {

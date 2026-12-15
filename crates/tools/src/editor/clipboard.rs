@@ -192,6 +192,7 @@ impl Editor {
         self.tool = Box::new(MoveTool::carrying(self.selection.clone(), from, op));
         self.clear_locks();
         self.reference = None;
+        self.sync_rest_of_part();
     }
 
     /// Is a paste carried at the cursor?
@@ -215,6 +216,7 @@ impl Editor {
         self.carry = None;
         self.tool = tools::make(previous);
         self.clear_locks();
+        self.sync_rest_of_part();
     }
 
     /// Nothing under way and the tool at its first step.
@@ -230,13 +232,14 @@ fn box_corners((lo, hi): (DVec3, DVec3)) -> [DVec3; 8] {
     })
 }
 
-/// A point of each guide (a line's origin, a circle's centre), placed by `t`.
+/// A point of each guide (a line's origin, a circle's centre, a point), placed by `t`.
 fn guide_points(guides: &[GuideShape], t: &DAffine3) -> Vec<DVec3> {
     guides
         .iter()
         .map(|g| match *g {
             GuideShape::Line { origin, .. } => t.transform_point3(origin),
             GuideShape::Circle { center, .. } => t.transform_point3(center),
+            GuideShape::Point { at } => t.transform_point3(at),
         })
         .collect()
 }

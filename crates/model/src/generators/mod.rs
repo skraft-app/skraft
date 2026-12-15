@@ -41,6 +41,10 @@ pub struct Generator {
     pub kind: GeneratorKind,
     /// The parts made, each by its key.
     pub outputs: Vec<GeneratorOutput>,
+    /// Made in the part it consumed (one part made, no module: `generate_in_place`): its parts
+    /// lie where that part was, in their own axes — no module stands for it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub in_place: bool,
 }
 
 /// Its source the same one, or equal (read back from a file): a source is compared by address
@@ -52,6 +56,7 @@ impl PartialEq for Generator {
             && self.named == o.named
             && self.kind == o.kind
             && self.outputs == o.outputs
+            && self.in_place == o.in_place
             && (Arc::ptr_eq(&self.source, &o.source) || self.source == o.source)
     }
 }
@@ -60,16 +65,22 @@ impl PartialEq for Generator {
 /// definition, whose solid is that part of the source as last computed. `part` names the part
 /// made — or, a part made consumed by another generator (generators chained), that generator,
 /// whose source holds the definition now. Several keys may share one part (equal panels): each
-/// its own `placement`.
+/// its own `frame`.
+///
+/// It keeps only what its generator computes, the frame; where the part's axes lie for its key
+/// is read from the part, by where it holds its generated body ([`Document::placement_of`]): what
+/// changes those axes (« Réorienter ») needs to know nothing of generators
+/// (docs/decisions/0085-generators-keep-their-frames.md).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct GeneratorOutput {
     pub key: OutputKey,
     pub part: Id,
     pub def: Id,
-    /// Where the part's axes lie in the source's for this key, as last computed: the
-    /// occurrences standing for it move by its change (docs/decisions/0078-generators-parts-made-from-a-source.md).
+    /// Where its generated body's own axes lie in the source's, as last computed: those the
+    /// generator built its solid in (a panel's, OpenCutList's; a slab's, the source's, or those
+    /// of the part whose place it took).
     #[serde(default = "identity", skip_serializing_if = "is_identity")]
-    pub placement: DAffine3,
+    pub frame: DAffine3,
 }
 
 fn identity() -> DAffine3 {
@@ -313,15 +324,47 @@ impl Document {
         self.generators.iter().find_map(|g| g.outputs.iter().find(|o| o.part == part).map(|o| (g, o.clone())))
     }
 
+    /// Where the axes of the part `o` names (the part made, or, chained, the source of the
+    /// generator it names) lie in its generator's source for `o`'s key: its frame, the part's
+    /// placement of its generated body undone — the frame itself until something gives the part
+    /// other axes (docs/decisions/0085-generators-keep-their-frames.md).
+    pub fn placement_of(&self, o: &GeneratorOutput) -> DAffine3 {
+        let content = match self.part(o.part) {
+            Ok(p) => Some(p),
+            Err(_) => self.generator(o.part).map(|g| &*g.source),
+        };
+        let held = content.and_then(|p| held_at(p, &p.bodies, o.def, DAffine3::IDENTITY)).unwrap_or(DAffine3::IDENTITY);
+        o.frame * held.inverse()
+    }
+
     /// Where the source of the generator that made the part `occurrence` places lies in that
-    /// part's axes, for the key it stands for: its placement undone — the identity for a part
-    /// made in its source's axes (a slab), a panel's own otherwise
+    /// part's axes, for the key it stands for: its placement undone ([`Document::placement_of`])
     /// (docs/decisions/0078-generators-parts-made-from-a-source.md).
     pub fn source_in_part(&self, occurrence: &Occurrence) -> DAffine3 {
-        let Some((g, first)) = self.standing_for(occurrence.component) else { return DAffine3::IDENTITY };
+        let Some((g, _)) = self.standing_for(occurrence.component) else { return DAffine3::IDENTITY };
+        self.source_for(occurrence, g.id).unwrap_or(DAffine3::IDENTITY)
+    }
+
+    /// Where the source of the generator `generator` lies in the axes of the part made (or the
+    /// module) `occurrence` places, when it stands for one of its keys: directly
+    /// ([`Document::standing_for`]), or through the generators made in place since on what it
+    /// made — a panel panelled again on one face, its part the same, the first generator's
+    /// generated body in the next one's source —, each placement undone in turn. Through a
+    /// generator whose parts a module holds too: that module stands for the earlier generator's
+    /// key, and is where to open it (docs/model/generators.md#in-the-editor).
+    pub fn source_for(&self, occurrence: &Occurrence, generator: Id) -> Option<DAffine3> {
+        let (g, first) = self.standing_for(occurrence.component)?;
         let key = occurrence.key.as_ref().unwrap_or(&first.key);
-        let placement = g.outputs.iter().find(|o| o.part == first.part && o.key == *key).map_or(first.placement, |o| o.placement);
-        placement.inverse()
+        let out = g.outputs.iter().find(|o| o.part == first.part && o.key == *key).unwrap_or(&first);
+        let mut at = self.placement_of(out).inverse();
+        let mut g = g.id;
+        while g != generator {
+            // Its part made consumed by `g`: its generated body in `g`'s source.
+            let (earlier, made) = self.generator_of(g)?;
+            at *= self.placement_of(&made).inverse();
+            g = earlier.id;
+        }
+        Some(at)
     }
 
     /// The generator whose key the component `component` stands for, and its first output it
@@ -469,4 +512,13 @@ pub fn frame_across(origin: DVec3, normal: DVec3) -> DAffine3 {
     let x = z.any_orthonormal_vector();
     let y = z.cross(x);
     DAffine3::from_cols(x, y, z, origin)
+}
+
+/// Where the body of definition `def` lies in the part `p` among `bodies` (placed by `placed`), in
+/// a composition too: the first found.
+fn held_at(p: &Part, bodies: &[crate::document::Body], def: Id, placed: DAffine3) -> Option<DAffine3> {
+    bodies.iter().find_map(|b| match b.def == def {
+        true => Some(placed * b.placement),
+        false => p.def(b.def).filter(|d| d.is_composition()).and_then(|d| held_at(p, d.children(), def, placed * b.placement)),
+    })
 }

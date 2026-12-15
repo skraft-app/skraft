@@ -407,7 +407,9 @@ impl Tool for BlendTool {
         }
         preview.blend = self.operation(cx);
         preview.tip = self.refused.clone();
-        preview.tip_error = preview.tip.is_some();
+        if preview.tip.is_some() {
+            preview.tip_kind = super::TipKind::Error;
+        }
         preview
     }
 

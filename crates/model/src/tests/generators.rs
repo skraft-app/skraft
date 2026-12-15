@@ -1,7 +1,7 @@
 //! Generators (docs/decisions/0078-generators-parts-made-from-a-source.md): « Trancher » makes
 //! parts of the slabs of a part, which follow it.
 
-use glam::{DAffine3, DVec3};
+use glam::{DAffine3, DMat3, DVec3};
 use skraft_kernel::Bound;
 
 use crate::*;
@@ -558,6 +558,72 @@ fn a_slicing_changed_keeps_the_slabs_still_there() {
     assert_eq!(sliced(&h, o).1, g);
 }
 
+/// A slab given other axes (« Réorienter », a quarter turn): its slicing opened draws its source
+/// where it is; the slicing changed, the slab cut elsewhere where it is, its axes as they were given — read from the part, which holds its
+/// generated body turned (docs/decisions/0085-generators-keep-their-frames.md).
+#[test]
+fn a_slab_given_other_axes_keeps_them_when_its_slicing_changes() {
+    let mut h = History::new(Document::new());
+    let o = board(&mut h);
+    slice(&mut h, o, along_x(vec![Bound::At(300.0)], vec![]), Scope::This).unwrap();
+    let (module, g) = sliced(&h, o);
+    let slab = g.outputs[1].part;
+    let quarter = DAffine3::from_mat3(DMat3::from_cols(DVec3::Y, -DVec3::X, DVec3::Z));
+    h.apply(Operation::ChangeAxes { component: slab, axes: quarter }).unwrap();
+    let placed = |h: &History| {
+        let d = h.document();
+        let at = d.resolve(&EntityPath::root(o)).unwrap().transform;
+        let x = d.module(module).unwrap().occurrences().iter().find(|x| x.component == slab).unwrap().transform;
+        let r = d.part(slab).unwrap().shape().record();
+        let (lo, hi) = r
+            .vertices
+            .iter()
+            .map(|v| (at * x).transform_point3(DVec3::from_array(v.point)))
+            .fold((DVec3::splat(f64::MAX), DVec3::splat(f64::MIN)), |(lo, hi), p| (lo.min(p), hi.max(p)));
+        (at * x, lo, hi)
+    };
+    let (turned, lo, hi) = placed(&h);
+    assert!(lo.abs_diff_eq(DVec3::new(300.0, 0.0, 0.0), 1e-6) && hi.abs_diff_eq(DVec3::new(LENGTH, 200.0, 20.0), 1e-6), "{lo} {hi}");
+    // Its slicing opened on it draws its source where it is, through it.
+    let source = |h: &History| {
+        let d = h.document();
+        let at = d.resolve(&EntityPath::root(o)).unwrap().transform;
+        let x = d.module(module).unwrap().occurrences().iter().find(|x| x.component == slab).unwrap().clone();
+        let r = d.generator_of(slab).unwrap().0.source.shape().record();
+        r.vertices
+            .iter()
+            .map(|v| (at * x.transform * d.source_in_part(&x)).transform_point3(DVec3::from_array(v.point)))
+            .fold((DVec3::splat(f64::MAX), DVec3::splat(f64::MIN)), |(lo, hi), p| (lo.min(p), hi.max(p)))
+    };
+    let (lo, hi) = source(&h);
+    assert!(lo.abs_diff_eq(DVec3::ZERO, 1e-6) && hi.abs_diff_eq(DVec3::new(LENGTH, 200.0, 20.0), 1e-6), "{lo} {hi}");
+    // « Éditer la pièce source » from it: the same.
+    let entered = |h: &History| {
+        let d = h.document();
+        let at = d.resolve(&EntityPath::root(o)).unwrap().transform;
+        let x = d.module(module).unwrap().occurrences().iter().find(|x| x.component == slab).unwrap().clone();
+        let (g, out) = d.generator_of(slab).unwrap();
+        let body = d.part(slab).unwrap().bodies.iter().find(|b| b.def == out.def).unwrap().id;
+        let (_, _, placed) = d.source_through(&EntityPath::new(vec![o], x.id).in_composition(vec![body])).unwrap();
+        g.source
+            .shape()
+            .record()
+            .vertices
+            .iter()
+            .map(|v| (at * x.transform * placed).transform_point3(DVec3::from_array(v.point)))
+            .fold((DVec3::splat(f64::MAX), DVec3::splat(f64::MIN)), |(lo, hi), p| (lo.min(p), hi.max(p)))
+    };
+    let (lo, hi) = entered(&h);
+    assert!(lo.abs_diff_eq(DVec3::ZERO, 1e-6) && hi.abs_diff_eq(DVec3::new(LENGTH, 200.0, 20.0), 1e-6), "{lo} {hi}");
+    let op = Operation::SetGenerator { generator: g.id, kind: GeneratorKind::Slice(along_x(vec![Bound::At(400.0)], vec![])) };
+    h.apply(op).unwrap();
+    let (now, lo, hi) = placed(&h);
+    assert!(lo.abs_diff_eq(DVec3::new(400.0, 0.0, 0.0), 1e-6) && hi.abs_diff_eq(DVec3::new(LENGTH, 200.0, 20.0), 1e-6), "{lo} {hi}");
+    assert!(now.matrix3.abs_diff_eq(turned.matrix3, 1e-9), "its axes as given");
+    let (lo, hi) = source(&h);
+    assert!(lo.abs_diff_eq(DVec3::ZERO, 1e-6) && hi.abs_diff_eq(DVec3::new(LENGTH, 200.0, 20.0), 1e-6), "{lo} {hi}");
+}
+
 fn lengths_of(h: &History, g: &Generator) -> Vec<f64> {
     lengths(h, g)
 }
@@ -994,6 +1060,34 @@ fn a_slicing_changed_groups_the_slabs_there_already() {
     let l = laid(&h, module);
     assert_eq!(l.len(), 4, "{l:?}");
     assert_eq!(parts(&l), 1, "{l:?}");
+}
+
+/// Issue #51: in four equal slabs, then the first made shorter and the others spread over the
+/// rest — the slabs that leave the shared part, equal to each other, share one again.
+#[test]
+fn slabs_leaving_a_shared_part_share_one_again() {
+    for (cuts, first) in [
+        (vec![Bound::At(100.0), Bound::At(400.0), Bound::At(700.0)], true),
+        (vec![Bound::At(300.0), Bound::At(600.0), Bound::At(900.0)], false),
+    ] {
+        let mut h = History::new(Document::new());
+        let o = board(&mut h);
+        slice(&mut h, o, reused(quarters()), Scope::This).unwrap();
+        let (module, g) = sliced(&h, o);
+        assert_eq!(parts(&laid(&h, module)), 1);
+        h.apply(Operation::SetGenerator { generator: g.id, kind: GeneratorKind::Slice(reused(cuts)) }).unwrap();
+        let l = laid(&h, module);
+        assert_eq!(parts(&l), 2, "{l:?}");
+        let (odd, rest) = if first { (0, [1, 2, 3]) } else { (3, [0, 1, 2]) };
+        assert!(rest.iter().all(|&i| l[i].1 == l[rest[0]].1) && l[odd].1 != l[rest[0]].1, "{l:?}");
+        assert!(rest.iter().all(|&i| (l[i].2 - 300.0).abs() < 1e-6) && (l[odd].2 - 100.0).abs() < 1e-6, "{l:?}");
+        // Back to four equal slabs: one part again.
+        h.apply(Operation::SetGenerator { generator: g.id, kind: GeneratorKind::Slice(reused(quarters())) }).unwrap();
+        assert_eq!(parts(&laid(&h, module)), 1);
+        assert!(Document::from_file(&h.document().to_file().unwrap()).is_ok());
+        h.undo();
+        assert_eq!(laid(&h, module), l);
+    }
 }
 
 #[test]

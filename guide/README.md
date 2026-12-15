@@ -144,14 +144,14 @@ page is in a part and every heading's French is its keys'.
 
 #### Construire › Remodeler · `ribbon.tab.build` › `ribbon.group.reshape`
 
-- [Étirer](fr/stretch.md) · [Stretch](en/stretch.md)
 - [Réorienter](fr/reorient.md) · [Reorient](en/reorient.md)
-- [Trancher](fr/slice.md) · [Slice](en/slice.md)
-- [Rogner](fr/trim.md) · [Trim](en/trim.md)
-- [Panneauter](fr/paneling.md) · [Paneling](en/paneling.md)
+- [Étirer](fr/stretch.md) · [Stretch](en/stretch.md)
 - [Arrondir](fr/round.md) · [Round](en/round.md)
 - [Chanfreiner](fr/chamfer.md) · [Chamfer](en/chamfer.md)
 - [Effiler](fr/taper.md) · [Taper](en/taper.md)
+- [Trancher](fr/slice.md) · [Slice](en/slice.md)
+- [Rogner](fr/trim.md) · [Trim](en/trim.md)
+- [Panneauter](fr/paneling.md) · [Paneling](en/paneling.md)
 - [Unir](fr/union.md) · [Unite](en/union.md)
 - [Soustraire](fr/difference.md) · [Subtract](en/difference.md)
 - [Intersecter](fr/intersection.md) · [Intersect](en/intersection.md)

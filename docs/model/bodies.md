@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/model/src/document/body.rs, crates/model/src/document/part.rs, crates/model/src/ops/bodies.rs, crates/model/src/weld.rs, crates/model/src/stretch.rs, crates/model/src/clipboard.rs, crates/kernel/src/engine.rs, crates/tools/src/editor/mod.rs, crates/tools/src/editor/selection.rs, crates/tools/src/scene.rs, crates/tools/src/tools/body_ghost.rs, apps/skraft/src/workspaces/common/cards.rs, apps/skraft/src/workspaces/common/cards/]
+code: [crates/model/src/document/body.rs, crates/model/src/document/part.rs, crates/model/src/ops/bodies.rs, crates/model/src/weld.rs, crates/model/src/stretch.rs, crates/model/src/clipboard.rs, crates/kernel/src/engine.rs, crates/tools/src/editor/mod.rs, crates/tools/src/editor/selection.rs, crates/tools/src/editor/view.rs, crates/tools/src/editor/navigation.rs, crates/tools/src/scene.rs, crates/tools/src/tools/body_ghost.rs, apps/skraft/src/workspaces/common/cards.rs, apps/skraft/src/workspaces/common/cards/]
 ---
 
 # Bodies: a part as positive and negative solids
@@ -211,7 +211,8 @@ Link     { id, source: path, receiver: path, body, seat: T }
 - **« Empreindre »** (`edit.imprint`, Composer › Composants; `ToolKind::Imprint`,
   `crates/tools/src/tools/imprint.rs`): a tool picking, as « Soustraire » does, **A the parts
   gone through, then B the sources** that go into them: a click takes one part and goes on,
-  Shift gathers several, Enter goes on. The selection is ignored: the tool always starts at A. A
+  Shift gathers several, Enter goes on. The selection is ignored: the tool always starts at A;
+  not offered in a part open ([Tools taking whole parts](opening-a-part.md#tools-taking-whole-parts)). A
   source is taken only when a part A lies within its box (`Document::may_imprint`). Each source is tried against each
   destination, and **every pair of copies placed as a pair pointed is** comes along (the rails of
   a table in their legs, every copy of a shelf with its dowels); the kernel says which share
@@ -453,7 +454,9 @@ Decision record: [Body definitions may be groups: a CSG tree without history](..
   Ungrouping a composition (its children brought up one level, their placements composed) widens
   the reach of its negatives to the parent's. A negative composition is a compound tool (a
   counterbore = two cylinders, a hinge drilling = cup ∪ screws); a negative inside a negative
-  composition spares material (`parent − (A − B)`).
+  composition spares material (`parent − (A − B)`): such a composition is not ungrouped, no flat
+  list of bodies giving that shape (`Document::check_ungroup_bodies`, « Dégrouper » greyed with
+  why).
 - **No order between siblings**: only nesting carries meaning; adding a body to a composition, in
   any order, gives the same result.
 - **Definitions stay local to their part** (groups included): a composition's copies in the part
@@ -537,14 +540,12 @@ Decision record: [Body definitions may be groups: a CSG tree without history](..
 
 ### Machinings inside compositions
 
-In an open part (or group), a positive composition is drawn as its result and, over it, the
-machinings inside it — at any depth through positive compositions — as faint red ghosts
-(`RecipeMeshes::nested`, each with the composition of the open level it lies in: hidden with it
-while it is carried, never picked — the click takes the composition, a double-click opens it). A
-negative composition is one machining, drawn as its result: what it spares inside is not shown in
-red. A [body node](#body-nodes) is drawn as its result too, nothing of its children over it:
-they are its past, their faces no longer those of the result (a rounded rim), and show by
-opening it. X-ray needs nothing more (the ghosts are see-through already).
+In an open part (or group), a composition is drawn as its result alone, a ghost of its sign as any
+body of the level: nothing of what it holds over it, the machinings inside it shown by opening it.
+A [body node](#body-nodes) the same: its children are its past, their faces no longer those of the
+result (a rounded rim). **Why** (decided 2026-12-14): the machinings inside, once drawn over their
+composition as faint red ghosts, at any depth, blurred where each one lies in the tree; a machining
+shows at its own level only.
 
 ## Body nodes
 
@@ -795,16 +796,54 @@ Decision record: [Automatic names are stored, numbered from #1](../decisions/003
 There is no « show the bodies » switch: a double-click goes one level down, as it enters a
 module, Esc (or a click off the level's grey box) one up:
 - **the part open shows its bodies**, always: blanks as ghosts, machinings as red ghosts, all
-  picked and selected ([The interface of bodies](#the-interface-of-bodies)). The shape alone is
-  seen once the part is closed;
+  picked and selected ([The interface of bodies](#the-interface-of-bodies)) — or, with « Voir le
+  résultat combiné », what they make in their stead, still picked
+  ([The combined result](opening-a-part.md#the-combined-result)). The shape alone is seen once
+  the part is closed;
 - **a composition of bodies opens** inside it ([Editing inside a composition](#editing-inside-a-composition));
 - **a body with a profile opens**: its profile edited (`Command::EditProfile`, the Profile
   tool on it). It is a level: the grey box is the body's (`Editor::context_bounds` →
   `body_bounds`), Esc at the tool's first step, `Editor::exit` or a click off the box leave it
   for its part (or composition), nothing selected (`Editor::leave_body`); another tool chosen
   leaves it too. The part's other bodies are faded, as what lies outside any context
-  (`ViewPlacement::faded`), their bottom caps not drawn. A body without a profile does not
+  (`ViewPlacement::faded`), their profiles' outlines not drawn. A body without a profile does not
   open. No shortcut for a part of one body: two double-clicks reach its profile, as for any
   part;
 - **the navigator stays as it is**: a double-click on a row renames it, its « Profil » row
   opens the body.
+
+**The rest of the part** — what lies in the open part outside the level open under it — is
+faded, as the rest of the model is outside the part; the document setting
+`display.hide_rest_of_part` (command `view.hide_rest_of_part`, « Masquer le reste de la
+pièce », ⇧W, off by default) hides it instead: neither drawn nor inferred on.
+- **A composition open**: around it, the bodies of each level above but those on the way to
+  it, faded ghosts in their sign's hue — the same paleness at every level —, each where it is;
+  the part's shape is not drawn (it holds the composition's result, which would show over its
+  bodies). They are inferred on, as the rest of the model faded is (`Piece::Around`), never
+  picked nor moved; hidden, neither drawn nor inferred on. With « Voir le résultat combiné »,
+  the level open alone shows its result: around it, the bodies as ever (the result above
+  holds the composition too). Not through a generator's source (its levels are not the part's).
+  **Why** (decided 2026-12-15): the part's shape, opaque and faded, matched nothing seen at the
+  level above, and was not inferred on.
+- **A body open** (its profile edited): no body is drawn nor inferred on, the open one
+  neither — its outline and grips alone, the profile seen as a drawing in 2D.
+- **The part open alone**: nothing to hide, every body being its level.
+- `display.hide_rest_of_model` stays the part's surroundings', the part's shape around a
+  composition no longer included. Both together, zoom extents and the standard views frame
+  what is left: the composition's bodies, the open body's box (`Editor::framed_bounds`,
+  `DisplayScene::framed_bounds`); `DisplayScene::bounds` stays the whole part's, which the
+  projection's depth needs.
+- **How**: the scene meshes every definition of the part with the recipe of a composition
+  open, and places the bodies around it with its own (`RecipeMeshes::around`, in the part's
+  axes); it knows the level whose surroundings are hidden (`scene::Level`,
+  `DisplayScene::set_rest_of_part_hidden`), the recipe's pieces inferred on following it;
+  it follows the active tool, a body being open while the Profile tool edits it
+  (`Editor::sync_rest_of_part`, at each scene sync and each change of tool). The plain
+  pick (`DisplayScene::pick`: navigation, paint) still sees the part's shape.
+- **Why**: two settings, not one hiding everything outside the level open: editing a profile
+  often wants the part's other bodies (a machining to snap to) without the rest of the model,
+  or the reverse.
+
+**The standard views face the profile open**: with a body open, they are taken in the frame
+its profile is edited in (`Tool::profile_frame`: the body's, a turned body's XZ plane made its
+XY), « Dessus » looking straight at the outline, whatever the body's placement in the part.

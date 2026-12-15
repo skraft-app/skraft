@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/tools/src/tools/paneling.rs, crates/kernel/src/paneling/mod.rs, crates/kernel/src/paneling/compute.rs, crates/kernel/src/paneling/engine.rs, crates/model/src/generators/, crates/model/src/ops/solver.rs]
+code: [crates/tools/src/tools/paneling.rs, crates/kernel/src/paneling/mod.rs, crates/kernel/src/paneling/compute.rs, crates/kernel/src/paneling/geom.rs, crates/kernel/src/paneling/engine.rs, crates/model/src/generators/, crates/model/src/ops/solver.rs]
 ---
 
 # Paneling
@@ -95,6 +95,21 @@ source's outline, a step on a ray at the end that overhangs. A neighbour met at 
 gives nothing: its side bounds the panel, the arc keeps the source's outline, carried on over
 that neighbour where the panel runs over it. Ellipses and splines keep their
 facets' chords. Panels found equal are equal along their arcs too.
+
+**In 2D, `i_overlay`**: the outlines are computed in each face's plane, in millimetres, with
+[`i_overlay`](https://crates.io/crates/i_overlay) (Apache-2.0), on a grid of a nanometre in
+64-bit integers (`paneling/geom.rs`, `clip`): booleans by fill rule, a clip grown by a micron
+(mitred) so that it cuts what it only touches, no collinear points kept; these are the calls
+OCL makes to Clipper2, giving the same panels. *Why*: overlays on integers, robust by design,
+pure Rust for the web, and the engine of georust's `geo`, which keeps it maintained; Clipper2
+was OCL's, but its Rust port is young and has one maintainer. Not SolidCore's exact region
+booleans (`solidcore_ops::prism::planar_regions_boolean`): they go through sheet bodies and the
+kernel's boolean, about 1.5 ms an operation against a few microseconds (a paneling makes some
+180), only in the kernel's worker on the web while the sections are computed on the
+interface's thread for the preview, and they refuse an outline that crosses itself, which the
+positive fill rule sorts out; they suit exact work on profiles with arcs, in the kernel. The
+faces a preview fills (an L is no fan) are triangulated apart, by `profile::triangle_indices`:
+`spade`, SolidCore's mesher's triangulator.
 
 Its **axes** are OCL's: blue on the face's outward normal, red along its longest outer edge; its
 thickness reads on blue in the parts list. **Its faces are named** by what they are — the face

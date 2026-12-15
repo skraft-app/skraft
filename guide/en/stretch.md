@@ -114,7 +114,7 @@ axis's end; clicking it unlocks it.
 <!-- src: af1b7967e28a -->
 ## Good to know
 
-<!-- src: 6c88f5aaaf8e -->
+<!-- src: a83d311b58e9 -->
 - The cutting planes are kept with the part: they are in the same place next time.
 - A section does not shrink past 1 mm before touching the next one.
 - “120 is less than the minimum length of 200”: the length typed would crush sections.
@@ -123,6 +123,34 @@ axis's end; clicking it unlocks it.
 - “Invalid length: -100”: with the “Measure” “Overall”, the length typed is negative.
 - “Locked: a turned body only stretches along its axis”.
 - “No material lies wholly between these two cutting planes: the handle has nothing to move”.
+- While stretching, everything the tool touches shows in lines, as the stretch will make it.
+- A body drawn in Skraft (“Cuboid”, “Cylinder”, “Prism”) keeps its profile when stretched:
+  “Profile” still edits it afterwards. A curved side crossed by a cutting plane stays a circular
+  arc: stretched along its chord, it keeps its rise; along its rise, it bulges as much. A fillet
+  keeps its radius.
+
+<!-- src: 95a38a117f67 -->
+  ![A shelf with a curved side stretched to 520, in lines: the arc lengthens and keeps its rise](../images/en/stretch-06-arc.png)
+
+<!-- src: c6ba86373bc0 -->
+- Compressing a curved side has a limit: its chord cannot become shorter than twice its rise,
+  nor its rise flatten. The handle stops there, and an orange bubble says why: “Beyond 60, 1 body
+  would lose its profile” (“Beyond 60, 2 bodies would lose their profile”). A length typed beyond
+  is refused.
+
+<!-- src: 0796ec5962b4 -->
+  ![The handle stopped: beyond, the curved side would no longer be an arc](../images/en/stretch-07-limit.png)
+
+<!-- src: 5c46c1797dd8 -->
+- A cutting plane crossing a half circle (the rounded end of a groove, a cylinder across), or a
+  slanted stretch, makes the body lose its profile, whatever the length. The orange bubble says
+  so as soon as the handle is hovered, before stretching: “1 body will lose its profile: it will
+  no longer be editable with the Profile tool” (“2 bodies will lose their profile: they will no
+  longer be editable with the Profile tool”). The body then stretches as a free shape: its arcs
+  become ellipses.
+
+<!-- src: c92a1c3ffcc8 -->
+  ![The red handle of a cylinder hovered: the bubble warns](../images/en/stretch-08-warning.png)
 
 <!-- src: 77c43a270dc4 -->
 ## See also

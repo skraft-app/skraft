@@ -74,7 +74,9 @@ height.
   the first corner the point lies in, an edge or a guide and the first corner, a face the
   first corner lies on, else the upright plane through both); with two, the plane through
   them and the cursor's point; from three on it is set, and the
-  cursor's point is brought onto it. A plane locked at the first point overrides all of this.
+  cursor's point is brought onto it (a feature along its normal, over a face where the
+  cursor's ray meets it: [Inferences](inferences.md)). A plane locked at the first point
+  overrides all of this.
   The placed corners are the inference's own points ([Inferences](inferences.md), `tool_points`):
   their axes are inferred from the start, so the cursor aligns on a corner along an axis (a
   locked one too), that corner ringed as a tracked point.
@@ -119,7 +121,10 @@ height.
   profile](#editing-the-profile), [A profile is drawn and edited as corners with
   radii](../decisions/0076-profiles-as-corners-with-radii.md)), live once the plane is set:
   - a **round** inside each corner between two placed sides sets its fillet's radius (the arc
-    through the cursor's point on the bisector; back within 10 px of the corner, sharp again);
+    through the cursor's point on the bisector; back within 10 px of the corner, sharp again;
+    held, its radius drawn and written as the Profile tool's, a half moon when made smaller;
+    snapping to where it meets a neighbour's fillet, as the Profile tool's, [Fillet
+    grip](#fillet-grip));
   - a **diamond** in each placed side's middle bends it (the arc through the cursor), snapping
     to the chord (straight again) and to the half circle within 10 px.
 
@@ -153,19 +158,38 @@ height.
 ## The profile in the part
 
 - **The recipe keeps it**: `BodyDef::profile: Option<BodyProfile { profile, sweep }>`, in the
-  body's axes; for a prism `Sweep::Extrusion { z0, height }` — the outline in the body's XY
-  plane, extruded from `z0` by `height` along its Z ([Turned bodies](turned-bodies.md) for
-  `Sweep::Revolution`). The body's solid is built from it (`BodyProfile::primitive`,
-  `Primitive::Prism`) and stays its cache ([Data model](../model/data-model.md),
-  [Bodies](../model/bodies.md)). Cuboid, Cylinder and Prism all record theirs (`BodyProfile::of`: a
-  rectangle; a disc as two half circles; the outline made, offset included, fillets as radii).
-  Imports, booleans' results and shapes stretched askew are free (none).
+  body's axes; for a prism `Sweep::Extrusion { z0, height, drawn }` — the outline in the body's
+  XY plane, extruded from `z0` by `height` along its Z, lying on the plane it was drawn on,
+  `drawn` above `z0` (`BodyProfile::plane`; saved only when not 0, the bottom cap) —
+  ([Turned bodies](turned-bodies.md) for `Sweep::Revolution`). The body's solid is built from it
+  (`BodyProfile::primitive`, `Primitive::Prism`) and stays its cache
+  ([Data model](../model/data-model.md), [Bodies](../model/bodies.md)). Cuboid, Cylinder and
+  Prism all record theirs (`BodyProfile::drawn`: a rectangle; a disc as two half circles; the
+  outline made, offset included, fillets as radii). Imports, booleans' results and shapes
+  stretched askew are free (none).
+- **Where it was drawn**: the drawing tools give the primitive in a frame whose XY is the plane
+  drawn on (the face or plane of the base, the axes' translated to it), whichever way the
+  height goes; the profile keeps that plane — the bottom cap pulled one way, the top one the
+  other, the middle with « Hauteur centrée », on a wall's face as on the ground. A primitive
+  given by an operation (`AddPrimitive`, `AddBody`, the control protocol) follows the same
+  rule: its own `z = 0`, the cap nearest it when it does not cross it (one built above it, as
+  before, on its bottom cap). Making the part (`axes::oriented`) moves the primitive across its
+  plane only, so that it keeps it. **Why:** the outline drawn on the top of a board, pulled down
+  into it, showed on its bottom, where it was not drawn. A cap flag (bottom or top) was
+  dropped: it said nothing of a centred height. The body's axes turned over or its origin moved
+  onto the plane were dropped too: the part's origin, its bodies' copies and their stretches
+  would have followed.
 - **Stretching keeps it when it can** ([Stretch](stretch.md), in the body's axes;
-  `BodyProfile::stretched`): along Z, `z0` and `height` follow their sections; along any axis in
-  its plane, each corner moves with its section (its fillet's radius kept), an arc — a fillet's
-  too — whole in one section rigidly; an arc across a cutter (it would not stay an arc), or an
-  axis neither in its plane nor along Z, drops it — the body becomes free. (The kernel refuses
-  these stretches anyway, an edge across a cutter having to run along the axis: a safeguard.)
+  `BodyProfile::stretched`, [0084](../decisions/0084-stretch-keeps-profile-arcs-circular.md)):
+  along Z, its caps and the plane drawn on follow their sections (that plane: the outline stays
+  on the face drawn on as it moves); along any axis in its plane, each corner
+  moves with its section, its fillet's radius kept, an arc whole in one section rigidly, and a
+  bent side across a cutter made again through its ends and its middle, each moved with its
+  section — an arc of a circle still, its sagitta kept along its chord, grown along itself; the
+  body is then built again from its profile. A half circle or more across a cutter, an arc
+  flattened or past a half circle, an outline folding, or an axis neither in its plane nor along
+  Z, drops it — the body becomes free. The Stretch tool warns of the first and last before the
+  stretch, and stops its pull short of the others.
 - **The other bodies stay where they are** in the part's axes, and so does the origin when the
   outline grows or shrinks.
 - **`Operation::SetProfile { target, body, profile, scope }`**: the body's definition gets the
@@ -178,7 +202,8 @@ height.
 
 The Profile tool (`ToolKind::Profile`, « Profil ») edits a body's profile: the body open, the
 deepest edit level ([Bodies](../model/bodies.md) « Edit levels »). The outline is drawn where the
-profile lies, on the bottom cap (its `z0`), whatever the view, with grips: its corners (squares),
+profile lies, on the plane it was drawn on (`BodyProfile::plane`), whatever the view, with
+grips — the caps and the sides drawn too while a grip moves: its corners (squares),
 its sides' middles (diamonds: an arc's always, a straight side's while the side is under the
 cursor), its fillets ([Fillet grip](#fillet-grip)); a side itself is taken anywhere along it
 (within 6 px, when no grip is nearer), drawn in magenta while under the cursor. The thickness is
@@ -189,11 +214,17 @@ gesture per grip, no free mode ([A profile is drawn and edited as corners with
 radii](../decisions/0076-profiles-as-corners-with-radii.md)):
 
 - a corner follows the cursor alone, its sides pivoting, inferred with the lines through where
-  it was and brought onto the cap's plane; Shift **held** (pressed or released during the
+  it was and brought onto the cap's plane (a feature along its normal, over a face where the
+  cursor's ray meets it: [Inferences](inferences.md)); Shift **held** (pressed or released during the
   gesture: the editor hovers again) keeps its two sides' directions instead ([Sides keep
   their direction](#sides-keep-their-direction)), the cursor carrying « Côtés gardés »; on a
   corner, Shift then holds no inferred line (on a side it does, as elsewhere). Typed: a
-  distance along the move, or a point;
+  distance along the move, or a point. Dropped on a neighbour (alone, the cursor snaps to it
+  within 10 px, when nearer it than where the corner was), it merges into it, said at the
+  cursor (« Fusionner les coins ») before the drop: the corner goes with the side between
+  them, the neighbour keeps its place, its fillet and its sides' ids (the names downstream
+  nodes hold). On a corner that is not a neighbour, the outline pinches: refused, as any
+  crossing;
 - a side, taken anywhere along it, straight or bent, moves across itself, its neighbours
   extended; a bent side moves whole, its sagitta kept. A double-click on a straight side
   inserts a corner where it was clicked;
@@ -211,7 +242,8 @@ radii](../decisions/0076-profiles-as-corners-with-radii.md)):
   or an arc); over a bent side's diamond, makes the side straight (over a straight side's,
   nothing, the selection not erased).
 
-An outline that would cross itself is refused, said in a toast.
+An outline that would cross itself is refused, said in a toast; one left with fewer than three
+corners, all its sides straight (a corner deleted or merged), too, with a message of its own.
 
 ## The shape kept while editing
 
@@ -297,11 +329,25 @@ inside; dragging it rounds the corner, the arc through the cursor's point on the
 the radius). On a fillet, the grip sits at the arc's middle, always shown; brought back onto the
 corner (10 px) it makes it sharp again, as Delete over it does. Dragged or typed too big for the
 sides, the radius asked is kept and the fillet made smaller ([Fillets are
-radii](#fillets-are-radii)): its grip at the arc made, in the pick colour, its radius drawn there
-in it while taken, the measurements box showing the one asked (`profile::{fillet_middle,
-fillet_through, fillet_effective}`; next to a bent side the radius through the cursor is found
-by halving). The pieces of the sides it cuts off run on to the sharp corner, dashed
+radii](#fillets-are-radii)): its grip at the arc made, a half moon (`PointShape::Half`, its
+lower half filled; hovered, it grows but keeps its white, where the other grips are filled
+with their own colour, [Drawer](../render/drawer.md#screen-overlays)), the Prism's alike. Hovered or taken, its radius is drawn from the arc
+to its centre, written « 300 · demandé 400 » (the radius made, then the one recorded), and the
+arc of the radius recorded dashed, however far past the sides it runs (`profile::fillet_arc`);
+the measurements box shows the one recorded (`profile::{fillet_middle, fillet_through,
+fillet_effective}`; next to a bent side the radius through the cursor is found by halving).
+*Why:* a fillet made smaller is often wanted (an ogee's two, rounded all alike), so it is told,
+not warned of: a shape apart from a colour, the pick colour first used having read as
+hovered. The pieces of the sides it cuts off run on to the sharp corner, dashed
 (`profile::fillet_stubs`). Where no fillet can round the corner, it is refused, said.
+Dragged towards a neighbour's fillet, it snaps to the radius at which the two meet, tangent,
+its grip within 10 px of that one's (the grip's place, not the cursor's, which lies off it
+next to a bent side): the point they touch at is marked as an endpoint, a green disc, and
+said at the cursor (« Tangent au congé voisin »). That neighbour is taken as it is made
+without this fillet (`profile::fillet_meet`). Past it the two share the side and are both
+made smaller; where the fillet runs out of its other side at a sharp corner first, there is
+no meeting and no snap. *Why:* the room is shared, whatever the order the fillets were set
+in, so nothing else shows the radius where they would just touch (issue #45).
 Shift held takes the last radius set, a double-click on the grip sets it — the last of any
 profile of the document, kept for its session, so that a fillet goes from one part to another
 (`Command::RememberFillet`, as the box's last height).

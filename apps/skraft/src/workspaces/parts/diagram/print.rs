@@ -1,47 +1,43 @@
-//! A cutting diagram on paper (docs/io/printing.md#cutting-diagrams): its summary first, then
-//! each layout, identical sheets or bars once with their count, drawn as on the screen
-//! ([`Bins::paint`] on a PDF page) with its parts listed under it. A sheet starts a page; bars
-//! follow one another while they fit. Every page headed by the diagram's title, the document
-//! and the date, numbered at its foot.
+//! A cutting diagram on paper (docs/io/printing.md#cutting-diagrams): its figures in a row of
+//! cells, the parts not placed, then each layout in its frame — identical sheets or bars once,
+//! numbered among all and counted in the frame's corner, drawn as on the screen ([`Bins::paint`]
+//! on a PDF page), their parts in the cell beside the drawing (under it on a portrait page),
+//! their efficiency at the frame's foot. A sheet on a page of its own; bars one after the other
+//! while they fit. The first page headed by the diagram's title, the document, the date and the
+//! unit; every page numbered at its foot.
 
-use egui::{Color32, FontId, Pos2, Rect, Stroke, Vec2, pos2, vec2};
+use egui::{Align, Color32, FontId, Rect, Stroke, Vec2, pos2, vec2};
 use skraft_i18n::{t, tp};
 use skraft_packing::Reason;
 
 use super::draw::{self, Frame, Look, mm};
 use super::{Bins, Ctx, Lit, Summary, alike, bin_group, bin_name, copies, dim, percent};
-use crate::kit::paper::{Canvas, Inks, PdfDocument, TABLE_ROW, Table, TableCell, text};
+use crate::kit::paper::{self, Canvas, Edges, Inks, Mark, PdfDocument, Run, Table, TableCell, Title};
 
 /// The pages' heading.
 pub struct Heading {
     pub title: String,
     pub document: String,
     pub date: String,
+    /// The document's unit (« Millimètres »).
+    pub unit: String,
 }
 
-/// The room around the page, its heading's and its foot's height (points).
-const MARGIN: f32 = 32.0;
-const HEAD: f32 = 40.0;
-const FOOT: f32 = 18.0;
-/// A section's title, a caption's height, the room between blocks.
-const SECTION: f32 = 22.0;
-const CAPTION: f32 = 20.0;
-const GAP: f32 = 12.0;
-/// A bar's height on paper.
+/// The room around a layout's drawing in its cell; a bar's height on paper.
+const PAD: f32 = 8.0;
 const BAR: f32 = 22.0;
-/// The share of the page's height a sheet may take, its parts' table under it.
-const SHEET_SHARE: f32 = 0.62;
+/// A frame's foot row; the share of a portrait page's height its parts may take.
+const FOOT_ROW: f32 = 13.0;
+const PARTS_SHARE: f32 = 0.4;
 
 /// What a page shows, from its top.
 enum Item {
-    /// A section's title, in the error's colour when `error`.
-    Section(String, bool),
-    /// The summary's efficiency and how many sheets or bars, large.
-    Headline,
-    /// Rows of a table.
-    Table(usize, std::ops::Range<usize>),
-    /// A layout: the identical bins `sets[i]`, their caption then their drawing.
-    Bin(usize),
+    /// The figures' row.
+    Figures,
+    /// Rows of the parts not placed, whether it goes on from a page before.
+    Unplaced(std::ops::Range<usize>, bool),
+    /// The layout `sets[i]` in its frame.
+    Layout(usize),
 }
 
 /// `bins` laid out on pages `page` large (points), drawn as a PDF.
@@ -50,113 +46,121 @@ pub fn pdf(egui_ctx: &egui::Context, bins: &dyn Bins, ctx: &Ctx, heading: &Headi
     let summary = Summary::of(bins, ctx);
     let sets = alike((0..bins.count()).map(|k| bins.signature(k)));
     let copy = copies((0..bins.count()).map(|k| bins.items(k).into_iter()));
-    let content = Rect::from_min_max(pos2(MARGIN, MARGIN + HEAD), pos2(page.x - MARGIN, page.y - MARGIN - FOOT));
+    let measure = egui::Painter::new(egui_ctx.clone(), egui::LayerId::background(), Rect::EVERYTHING);
+    let full = paper::content(page, false);
+    let landscape = page.x > page.y;
     let sheets = bins.stocks().first().is_some_and(|s| s.1.is_some());
-    // One scale for all, as on the screen: their sizes compare.
+
+    // Each layout's parts, and the width they take beside the drawing on a landscape page.
+    let parts: Vec<Table> = sets.iter().map(|set| parts_table(bins, ctx, set, &copy)).collect();
+    let parts_width = if landscape {
+        let widest = parts.iter().map(|t| t.natural(&measure).iter().sum::<f32>()).fold(0.0, f32::max);
+        widest.clamp(full.width() * 0.3, full.width() * 0.45)
+    } else {
+        full.width()
+    };
+    let drawing_width = if landscape { full.width() - parts_width } else { full.width() };
+    let parts_height = |i: usize| parts[i].height(parts[i].rows.len());
+
+    // One scale for all, as on the screen: their sizes compare. A sheet's drawing as large as a
+    // page's frame leaves room for, its parts beside or under it.
     let side = draw::STOCK_DIMS;
     let longest = (0..bins.count()).map(|k| bins.stock(k).0).max().unwrap_or(1).max(1);
     let widest = (0..bins.count()).filter_map(|k| bins.stock(k).1).max();
-    let mut scale = (content.width() - 2.0 * side) / mm(longest) as f32;
+    let mut scale = (drawing_width - 2.0 * PAD - 2.0 * side) / mm(longest) as f32;
     if let Some(w) = widest {
-        scale = scale.min((content.height() * SHEET_SHARE - 2.0 * side) / mm(w) as f32);
+        let under = if landscape { 0.0 } else { (0..sets.len()).map(parts_height).fold(0.0, f32::max).min(full.height() * PARTS_SHARE) };
+        let room = full.height() - paper::TITLE_ROW - FOOT_ROW - 2.0 * PAD - 2.0 * side - under;
+        scale = scale.min(room / mm(w) as f32);
     }
-    let bin_height = |k: usize| {
+    // A drawing's height: its stock's size outside it on the origin's side, a bar's pieces'
+    // lengths under it.
+    let drawing_height = |k: usize| {
         let (_, width, _) = bins.stock(k);
-        // Its size outside it on one side, its length's figures under a bar.
-        width.map_or(BAR + 14.0 + side, |w| mm(w) as f32 * scale + side + 4.0)
+        width.map_or(side + BAR + 14.0, |w| mm(w) as f32 * scale + side + 4.0) + 2.0 * PAD
+    };
+    let frame_height = |i: usize| {
+        let body = if landscape { drawing_height(sets[i][0]).max(parts_height(i)) } else { drawing_height(sets[i][0]) + parts_height(i) };
+        paper::TITLE_ROW + body + FOOT_ROW
     };
 
-    // The tables: the summary's, then each layout's parts.
-    let mut tables = summary_tables(&summary, ctx);
-    let first_parts = tables.len();
-    for set in &sets {
-        tables.push(parts_table(bins, ctx, &look, set, &copy));
-    }
-
-    // Laid out page by page.
-    let mut pages: Vec<Vec<(f32, Item)>> = vec![Vec::new()];
-    let mut y = content.top();
-    let new_page = |pages: &mut Vec<Vec<(f32, Item)>>, y: &mut f32| {
-        pages.push(Vec::new());
-        *y = content.top();
-    };
-    let put = |pages: &mut Vec<Vec<(f32, Item)>>, y: &mut f32, h: f32, item: Item| {
-        if *y + h > content.bottom() && !pages.last().is_some_and(Vec::is_empty) {
-            new_page(pages, y);
-        }
-        pages.last_mut().expect("a page").push((*y, item));
-        *y += h;
-    };
-    // A table under its section's title, broken across pages; the title kept with its first rows.
-    let put_table = |pages: &mut Vec<Vec<(f32, Item)>>, y: &mut f32, title: Option<(String, bool)>, i: usize, tables: &[Table]| {
-        let table = &tables[i];
-        let n = table.rows.len();
-        let least = n.min(3);
-        let head = title.as_ref().map_or(0.0, |_| SECTION);
-        if *y + head + table.height(least) > content.bottom() && !pages.last().is_some_and(Vec::is_empty) {
-            new_page(pages, y);
-        }
-        if let Some((t, error)) = title {
-            pages.last_mut().expect("a page").push((*y, Item::Section(t, error)));
-            *y += SECTION;
-        }
-        let mut from = 0;
-        while from < n {
-            let room = ((content.bottom() - *y) / TABLE_ROW).floor() as usize;
-            let mut fit = room.saturating_sub(1).min(n - from);
-            if fit == 0 {
-                if pages.last().is_some_and(Vec::is_empty) {
-                    // A page too short for a row: one anyway, never an endless break.
-                    fit = 1;
-                } else {
-                    new_page(pages, y);
-                    continue;
-                }
-            }
-            pages.last_mut().expect("a page").push((*y, Item::Table(i, from..from + fit)));
-            *y += table.height(fit);
-            from += fit;
-        }
-        *y += GAP;
-    };
-
-    // The summary.
-    put(&mut pages, &mut y, 44.0, Item::Headline);
-    put_table(&mut pages, &mut y, Some((t!("parts_list.diagram.stock"), false)), 0, &tables);
-    put_table(&mut pages, &mut y, Some((t!("parts_list.diagram.result"), false)), 1, &tables);
+    // Laid out page by page: the figures, the parts not placed, then the layouts.
+    let unplaced = unplaced_table(&summary, ctx);
+    let mut pages = paper::Pages::new(page);
+    pages.put(paper::FIGURES_ROW, Item::Figures);
     if !summary.unplaced.is_empty() {
-        put_table(&mut pages, &mut y, Some((t!("parts_list.diagram.unplaced"), true)), 2, &tables);
+        pages.put_table(&unplaced, true, Item::Unplaced);
     }
-    // Each layout: a sheet on a page of its own, bars one after the other.
-    for (i, set) in sets.iter().enumerate() {
-        let block = CAPTION + bin_height(set[0]) + GAP;
-        let keep = block + SECTION + tables[first_parts + i].height(tables[first_parts + i].rows.len().min(3));
-        if sheets || y + keep > content.bottom() {
-            new_page(&mut pages, &mut y);
+    for i in 0..sets.len() {
+        if sheets && i > 0 {
+            pages.new_page();
         }
-        put(&mut pages, &mut y, block, Item::Bin(i));
-        put_table(&mut pages, &mut y, Some((t!("parts_list.diagram.pieces"), false)), first_parts + i, &tables);
+        pages.put(frame_height(i), Item::Layout(i));
     }
-    pages.retain(|p| !p.is_empty());
+    let pages = pages.finish();
+
+    // Each layout's numbers among all the bins (« 1 … 2 / 4 »).
+    let total = bins.count();
+    let mut first = 1;
+    let numbers: Vec<String> = sets
+        .iter()
+        .map(|set| {
+            let (a, b) = (first, first + set.len() - 1);
+            first = b + 1;
+            if a == b { format!("{a} / {total}") } else { format!("{a} … {b} / {total}") }
+        })
+        .collect();
 
     let mut doc = PdfDocument::new(egui_ctx)?;
     let count = pages.len();
+    let meta = [heading.document.clone(), heading.date.clone(), heading.unit.clone()];
+    let foot = [heading.document.clone(), heading.title.clone(), heading.date.clone()];
     for (n, items) in pages.iter().enumerate() {
         doc.page(page, |c| {
-            head(c, heading, page, n + 1, count);
+            if n == 0 {
+                paper::heading(c, page, &heading.title, &meta);
+            }
+            paper::footer(c, page, &foot, n + 1, count);
+            let content = paper::content(page, n == 0);
             for (y, item) in items {
+                let at = pos2(content.left(), *y);
                 match item {
-                    Item::Section(title, error) => {
-                        let ink = if *error { look.error } else { Inks::PAPER.ink };
-                        text(c, pos2(content.left(), *y + 4.0), egui::Align2::LEFT_TOP, title, crate::kit::style::semibold(11.0), ink);
+                    Item::Figures => {
+                        paper::figures(c, at, content.width(), &figures(&summary, ctx));
                     }
-                    Item::Headline => headline(c, &summary, &look, pos2(content.left(), *y)),
-                    Item::Table(i, rows) => {
-                        let widths = tables[*i].layout(c, content.width());
-                        tables[*i].draw(c, pos2(content.left(), *y), &widths, rows.clone(), Inks::PAPER);
+                    Item::Unplaced(rows, on) => {
+                        let widths = unplaced.layout(c, content.width());
+                        unplaced.draw(c, at, &widths, rows.clone(), *on, Edges::Framed);
                     }
-                    Item::Bin(i) => {
-                        bin(c, bins, ctx, &look, &sets[*i], *i, scale, Rect::from_x_y_ranges(content.x_range(), *y..=content.bottom()))
+                    Item::Layout(i) => {
+                        let set = &sets[*i];
+                        let r = Rect::from_min_size(at, vec2(content.width(), frame_height(*i)));
+                        let body = Rect::from_min_max(pos2(r.left(), r.top() + paper::TITLE_ROW), pos2(r.right(), r.bottom() - FOOT_ROW));
+                        layout_frame(c, r, &numbers[*i], &bin_name(bins.stock(set[0]), ctx.units), set.len(), bins.efficiency(set[0]));
+                        let (drawing, list) = if landscape {
+                            let x = body.right() - parts_width;
+                            (
+                                Rect::from_x_y_ranges(body.left()..=x, body.y_range()),
+                                Rect::from_x_y_ranges(x..=body.right(), body.y_range()),
+                            )
+                        } else {
+                            let y = body.top() + drawing_height(set[0]);
+                            (
+                                Rect::from_x_y_ranges(body.x_range(), body.top()..=y),
+                                Rect::from_x_y_ranges(body.x_range(), y..=body.bottom()),
+                            )
+                        };
+                        let grid = Stroke::new(paper::GRID, Inks::PAPER.rule);
+                        if landscape {
+                            c.line(&[drawing.right_top(), drawing.right_bottom()], grid);
+                        } else {
+                            c.line(&[drawing.left_bottom(), drawing.right_bottom()], grid);
+                        }
+                        bin(c, bins, ctx, &look, set[0], scale, drawing.shrink(PAD));
+                        let table = &parts[*i];
+                        let widths = table.layout(c, list.width());
+                        let rows = 0..table.rows.len();
+                        table.draw(c, list.left_top(), &widths, rows, false, Edges::Within { bottom: landscape });
                     }
                 }
             }
@@ -165,61 +169,63 @@ pub fn pdf(egui_ctx: &egui::Context, bins: &dyn Bins, ctx: &Ctx, heading: &Headi
     doc.finish()
 }
 
-/// A page's heading — the diagram's title, the document and the date — and its number at its foot.
-fn head(c: &mut dyn Canvas, heading: &Heading, page: Vec2, n: usize, count: usize) {
+/// A layout's frame within `r`: its title row — its numbers among all, its name, its count in
+/// the corner from two on —, its foot row — its efficiency at the right —, its outline.
+fn layout_frame(c: &mut dyn Canvas, r: Rect, numbers: &str, name: &str, count: usize, efficiency: f64) {
     let ink = Inks::PAPER;
-    text(c, pos2(MARGIN, MARGIN), egui::Align2::LEFT_TOP, &heading.title, crate::kit::style::semibold(13.0), ink.ink);
-    let under = format!("{} · {}", heading.document, heading.date);
-    text(c, pos2(MARGIN, MARGIN + 18.0), egui::Align2::LEFT_TOP, under, FontId::proportional(9.0), ink.weak);
-    let rule = MARGIN + HEAD - 10.0;
-    c.line(&[pos2(MARGIN, rule), pos2(page.x - MARGIN, rule)], Stroke::new(0.8, ink.rule));
-    let foot = format!("{n} / {count}");
-    text(c, pos2(page.x - MARGIN, page.y - MARGIN), egui::Align2::RIGHT_BOTTOM, foot, FontId::proportional(8.0), ink.weak);
+    let title = Title {
+        text: format!("{numbers}{}{name}", paper::SEP),
+        strong_from: None,
+        badge: (count > 1).then(|| format!("× {count}")),
+        ..Title::default()
+    };
+    // The title as a table's without rows: its row and the rule under it.
+    let head = Table { title: Some(title), headers: Vec::new(), rows: Vec::new(), align: Vec::new(), fill: 0, total: false };
+    head.draw(c, r.left_top(), &[r.width()], 0..0, false, Edges::Within { bottom: false });
+    let foot = r.bottom() - FOOT_ROW;
+    c.line(&[pos2(r.left(), foot), pos2(r.right(), foot)], Stroke::new(paper::GRID, ink.rule));
+    let runs = [
+        Run::new(format!("{} ", t!("parts_list.diagram.efficiency")), FontId::proportional(8.0), ink.ink),
+        Run::new(percent(efficiency, 1), crate::kit::style::semibold(8.0), ink.ink),
+    ];
+    paper::runs(c, pos2(r.right() - 5.0, foot + FOOT_ROW / 2.0), egui::Align2::RIGHT_CENTER, &runs, ink.rule);
+    c.rect(r, Color32::TRANSPARENT, Stroke::new(paper::FRAME, ink.ink));
 }
 
-/// The summary's efficiency, large, and how many sheets or bars.
-fn headline(c: &mut dyn Canvas, summary: &Summary, look: &Look, at: Pos2) {
+/// The summary's figures: the efficiency first, each stock used (how many, of how many when
+/// counted), the diagram's figures, the parts (how many, how many not placed).
+fn figures(summary: &Summary, ctx: &Ctx) -> Vec<(String, String)> {
     let efficiency = summary.efficiency.map_or_else(|| "—".to_owned(), |e| percent(e, 1));
-    let r = text(c, at, egui::Align2::LEFT_TOP, efficiency, crate::kit::style::semibold(24.0), Color32::BLACK);
-    let count = if summary.sheets { tp!("parts_list.diagram.sheets", summary.bins) } else { tp!("parts_list.diagram.bars", summary.bins) };
-    let ink = if summary.unplaced.is_empty() { Inks::PAPER.weak } else { look.error };
-    text(c, pos2(r.right() + 10.0, r.bottom() - 4.0), egui::Align2::LEFT_BOTTOM, count, FontId::proportional(11.0), ink);
+    let mut out = vec![(t!("parts_list.diagram.efficiency"), efficiency)];
+    for (name, copies, used) in &summary.stock {
+        if *used > 0 || copies.is_some() {
+            let value = match copies {
+                Some(n) => format!("{used} / {n}"),
+                None => used.to_string(),
+            };
+            out.push((name.clone(), value));
+        }
+    }
+    let efficiency = t!("parts_list.diagram.efficiency");
+    out.extend(summary.figures.iter().filter(|(label, _)| *label != efficiency).cloned());
+    let parts: usize = ctx.group.rows.iter().map(|r| r.quantity()).sum();
+    let left: usize = summary.unplaced.iter().map(|(_, n, _)| n).sum();
+    let value =
+        if left > 0 { format!("{parts}{}{}", paper::SEP, tp!("parts_list.diagram.unplaced_count", left)) } else { parts.to_string() };
+    out.push((t!("parts_list.diagram.pieces"), value));
+    out
 }
 
-/// The summary's tables: the stock, the figures, the parts not placed.
-fn summary_tables(summary: &Summary, ctx: &Ctx) -> Vec<Table> {
-    let count = |c: Option<u32>, f: &dyn Fn(u32) -> String| c.map_or_else(|| "—".to_owned(), f);
-    let stock = Table {
+/// The parts not placed, in the error's colour: their letter, name, count and why.
+fn unplaced_table(summary: &Summary, ctx: &Ctx) -> Table {
+    Table {
+        title: Some(Title { error: true, ..Title::strong(t!("parts_list.diagram.unplaced")) }),
         headers: vec![
-            t!("parts_list.diagram.format"),
-            t!("parts_list.diagram.available"),
-            t!("parts_list.diagram.used"),
-            t!("parts_list.diagram.left"),
+            t!("parts_list.column.number"),
+            t!("parts_list.column.name"),
+            t!("parts_list.column.quantity"),
+            t!("parts_list.diagram.reason"),
         ],
-        rows: summary
-            .stock
-            .iter()
-            .map(|(name, copies, used)| {
-                let cell = |s: String| if *used == 0 { TableCell::weak(s) } else { TableCell::new(s) };
-                vec![
-                    cell(name.clone()),
-                    cell(count(*copies, &|c| c.to_string())),
-                    cell(used.to_string()),
-                    cell(count(*copies, &|c| (c as usize).saturating_sub(*used).to_string())),
-                ]
-            })
-            .collect(),
-        right: vec![false, true, true, true],
-        fill: 0,
-    };
-    let figures = Table {
-        headers: vec![String::new(), String::new()],
-        rows: summary.figures.iter().map(|(label, value)| vec![TableCell::weak(label.clone()), TableCell::new(value.clone())]).collect(),
-        right: vec![false, true],
-        fill: 0,
-    };
-    let unplaced = Table {
-        headers: vec![t!("parts_list.column.name"), t!("parts_list.column.quantity"), t!("parts_list.diagram.reason")],
         rows: summary
             .unplaced
             .iter()
@@ -229,23 +235,24 @@ fn summary_tables(summary: &Summary, ctx: &Ctx) -> Vec<Table> {
                     Reason::TooLarge => t!("parts_list.diagram.too_large"),
                     Reason::OutOfStock => t!("parts_list.diagram.out_of_stock"),
                 };
-                vec![TableCell::new(format!("{} · {}", row.letter(), row.name)), TableCell::new(n.to_string()), TableCell::weak(why)]
+                vec![TableCell::strong(row.letter()), TableCell::new(row.name.clone()), TableCell::new(n.to_string()), TableCell::weak(why)]
             })
             .collect(),
-        right: vec![false, true, false],
-        fill: 0,
-    };
-    vec![stock, figures, unplaced]
+        align: vec![Align::Center, Align::Min, Align::Max, Align::Min],
+        fill: 1,
+        total: false,
+    }
 }
 
 /// The parts of the bins `set`, a row per part, its quantity on one of them, in their letters'
-/// order; the list's columns, the letter on its colour.
-fn parts_table(bins: &dyn Bins, ctx: &Ctx, look: &Look, set: &[usize], copy: &[Vec<usize>]) -> Table {
+/// order; the list's columns, a mirrored part's mark at its name's end.
+fn parts_table(bins: &dyn Bins, ctx: &Ctx, set: &[usize], copy: &[Vec<usize>]) -> Table {
     use crate::workspaces::parts::table::{Column, columns};
     let (mut group, _) = bin_group(bins, ctx, set, copy);
     group.rows.sort_by_key(|r| r.number);
     let cols = columns(&group);
     Table {
+        title: None,
         headers: cols.iter().map(|c| c.header(ctx.units)).collect(),
         rows: group
             .rows
@@ -253,38 +260,37 @@ fn parts_table(bins: &dyn Bins, ctx: &Ctx, look: &Look, set: &[usize], copy: &[V
             .map(|r| {
                 cols.iter()
                     .map(|c| {
-                        let mut cell = TableCell::new(c.cell(r, group.cut, ctx.units));
-                        if *c == Column::Number {
-                            cell.chip = Some(look.part(r.number));
+                        let text = c.cell(r, group.cut, ctx.units);
+                        match c {
+                            Column::Number => TableCell::strong(text),
+                            Column::Name if r.mirrored => TableCell { marks: vec![Mark::Mirror], ..TableCell::new(text) },
+                            _ => TableCell::new(text),
                         }
-                        cell
                     })
                     .collect()
             })
             .collect(),
-        right: cols.iter().map(|c| c.numeric()).collect(),
+        align: cols
+            .iter()
+            .map(|c| match c {
+                Column::Number => Align::Center,
+                _ if c.numeric() => Align::Max,
+                _ => Align::Min,
+            })
+            .collect(),
         fill: cols.iter().position(|c| *c == Column::Name).unwrap_or(0),
+        total: false,
     }
 }
 
-/// The `i`-th layout, the bins `set`, at `scale` within `room` (its top): its caption — its
-/// number, name and count at the left, its efficiency at the right —, then its drawing centred,
-/// its size outside it on the origin's sides.
-#[allow(clippy::too_many_arguments)]
-fn bin(c: &mut dyn Canvas, bins: &dyn Bins, ctx: &Ctx, look: &Look, set: &[usize], i: usize, scale: f32, room: Rect) {
-    let k = set[0];
-    let stock = bins.stock(k);
-    let (length, width, _) = stock;
-    let name = bin_name(stock, ctx.units);
-    let name = if set.len() > 1 { format!("{} · {name} · × {}", i + 1, set.len()) } else { format!("{} · {name}", i + 1) };
-    let ink = Inks::PAPER;
-    text(c, room.left_top(), egui::Align2::LEFT_TOP, name, crate::kit::style::semibold(11.0), ink.ink);
-    let efficiency = format!("{} {}", t!("parts_list.diagram.efficiency"), percent(bins.efficiency(k), 1));
-    text(c, room.right_top(), egui::Align2::RIGHT_TOP, efficiency, FontId::proportional(10.0), ink.weak);
+/// The bin `k`, at `scale`, centred across `room` from its top: drawn as on the screen, its size
+/// outside it on the origin's sides, the origin's cross.
+fn bin(c: &mut dyn Canvas, bins: &dyn Bins, ctx: &Ctx, look: &Look, k: usize, scale: f32, room: Rect) {
+    let (length, width, _) = bins.stock(k);
     let size = vec2(mm(length) as f32 * scale, width.map_or(BAR, |w| mm(w) as f32 * scale));
     let side = draw::STOCK_DIMS;
     let below = width.is_some() && ctx.settings.origin.bottom();
-    let top = room.top() + CAPTION + if below { 4.0 } else { side };
+    let top = room.top() + if below { 4.0 } else { side };
     let rect = Rect::from_min_size(pos2(room.center().x - size.x / 2.0, top), size);
     let frame = Frame { rect, scale, length, width, origin: ctx.settings.origin };
     c.rect(rect, look.ground, Stroke::NONE);
@@ -335,8 +341,12 @@ mod tests {
         let units = Units::default();
         let settings = CuttingSettings::origin(&units);
         let ctx = Ctx { group: g, units: &units, settings: &settings, currency: "€", lit: None };
-        let heading =
-            super::Heading { title: "Calepinage · CP Bouleau / 18".into(), document: "Buffet.skraft".into(), date: "11/12/2026".into() };
+        let heading = super::Heading {
+            title: "Calepinage · CP Bouleau / 18".into(),
+            document: "Buffet.skraft".into(),
+            date: "11/12/2026".into(),
+            unit: "Millimètres".into(),
+        };
         let egui_ctx = crate::kit::paper::tests::context();
         let bins = bins_of(solved).unwrap();
         let bytes = super::pdf(&egui_ctx, bins.as_ref(), &ctx, &heading, page, colours).unwrap();
@@ -348,7 +358,7 @@ mod tests {
     }
 
     #[test]
-    fn a_sheets_diagram_prints_its_summary_then_a_page_per_layout() {
+    fn a_sheets_diagram_prints_a_page_per_layout_its_figures_first() {
         let g = group(&[(720.0, 560.0, 4), (1200.0, 400.0, 3), (560.0, 380.0, 6), (2000.0, 600.0, 2)]);
         let instance = skraft_packing::Instance {
             stock: vec![SheetStock::format(25000, 12500)],
@@ -375,7 +385,7 @@ mod tests {
         };
         let a4 = crate::kit::paper::Paper::A4;
         let pages = printed(&g, &solved, "sheets.pdf", a4.points(true), true);
-        assert!(pages > layouts, "the summary, then at least a page per layout: {pages} pages, {layouts} layouts");
+        assert_eq!(pages, layouts, "a page per layout, the figures over the first");
         printed(&g, &solved, "sheets-portrait-mono.pdf", a4.points(false), false);
     }
 

@@ -33,7 +33,8 @@ pendant le tracé, de deux poignées qui apparaissent sur la partie déjà posé
 troisième point, quand le pointeur s'en approche :
 
 - **le rond**, à l'intérieur d'un coin, règle son congé : le tirer arrondit le coin, le ramener
-  sur le coin le rend vif ;
+  sur le coin le rend vif ; tiré vers un congé voisin, il s'accroche là où les deux se
+  rejoignent, un point vert à l'endroit où ils se touchent ;
 - **le losange**, au milieu d'un côté, règle son bombé : le tirer cintre le côté, le ramener
   sur le côté le redresse.
 
@@ -81,7 +82,8 @@ Elles s'affichent dans la carte de l'outil, sous le ruban.
    négatif vers l'intérieur. Le contour tracé reste en pointillés, le contour fait apparaît en
    trait plein.
 2. **« Congé »** : arrondit d'un rayon tous les coins, après le décalage. Un coin arrondi par
-   son rond garde son propre rayon. Un congé trop grand pour ses côtés est réduit.
+   son rond garde son propre rayon. Un congé trop grand pour ses côtés est réduit, et son rond
+   devient une demi-lune.
 3. **« Inversé »** : les nouveaux points s'ajoutent avant le premier au lieu d'après le
    dernier : le contour peut grandir par ses deux bouts.
 4. **« Hauteur centrée »** : l'épaisseur s'étend autant de part et d'autre du contour.

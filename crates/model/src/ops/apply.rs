@@ -389,8 +389,9 @@ impl Document {
                 };
                 let (local, at) = primitive.at_origin();
                 let solid = solver.primitive(&local)?;
-                // The shapes drawn keep their profile (docs/tools/prism.md, step 3).
-                let def = BodyDef { profile: crate::BodyProfile::of(&local), ..BodyDef::new(self.fresh_id(), solid) };
+                // The shapes drawn keep their profile, on the plane they were drawn on: the
+                // primitive's own XY (docs/tools/prism.md, step 3).
+                let def = BodyDef { profile: crate::BodyProfile::drawn(primitive), ..BodyDef::new(self.fresh_id(), solid) };
                 let body = Body::new(self.fresh_id(), def.id, Sign::Positive, DAffine3::IDENTITY);
                 let mut part = Part::of_body(def, body);
                 if let Some(slot) = layer.and_then(|l| part.slot_mut(l)) {
@@ -686,8 +687,8 @@ impl Document {
                 let solid = solver.primitive(&local)?;
                 let id = self.fresh_id();
                 let placement = *placement * DAffine3::from_translation(at);
-                // Drawn, it keeps its profile (docs/tools/prism.md).
-                let def = BodyDef { profile: crate::BodyProfile::of(&local), ..BodyDef::new(self.fresh_id(), solid) };
+                // Drawn, it keeps its profile, on the plane it was drawn on (docs/tools/prism.md).
+                let def = BodyDef { profile: crate::BodyProfile::drawn(primitive), ..BodyDef::new(self.fresh_id(), solid) };
                 let p = self.part_mut(part)?;
                 p.bodies.push(Body::new(id, def.id, *sign, placement));
                 p.defs.push(def);
@@ -902,6 +903,9 @@ impl Document {
                 let made = self.parts_made_reached(&occs, &stretch);
                 let stretched = self
                     .stretch_tree(context, occurrences, frame, &stretch, *scope, &mut |doc, part, s| doc.stretch_part(part, s, solver))?;
+                if *scope == Scope::This {
+                    self.own_generators(context, &made)?;
+                }
                 self.stretch_sources(context, &made, solver)?;
                 if let (Some(cutters), [o]) = (cutters, &occurrences[..]) {
                     let component = self.module(self.context_of(context)?)?.occurrence(*o).ok_or(Error::NotFound(*o))?.component;

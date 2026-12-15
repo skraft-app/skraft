@@ -80,7 +80,41 @@ libc = "0.2"
 
 [target.'cfg(windows)'.dependencies]
 # The system's decimal and list separators (src/system/separators.rs).
-windows-sys = { version = "0.101", features = ["Win32_Globalization", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.101", features = ["Win32_Globalization", "Win32_UI_WindowsAndMessaging"] }
+# « Imprimer » (src/system/print.rs): the system's print dialog and its preview, the PDF's pages
+# drawn by Windows.Data.Pdf with Direct2D, printed as vectors. The version wgpu already builds.
+windows = { version = "0.62", features = [
+    "Data_Pdf",
+    "Foundation",
+    "Graphics_Printing",
+    "Storage_Streams",
+    "Win32_Foundation",
+    "Win32_Graphics_Direct2D",
+    "Win32_Graphics_Direct2D_Common",
+    "Win32_Graphics_Direct3D",
+    "Win32_Graphics_Direct3D11",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_Graphics_Gdi",
+    "Win32_Graphics_Imaging",
+    "Win32_Graphics_Printing",
+    "Win32_Graphics_Printing_PrintTicket",
+    "Win32_Storage_Xps",
+    "Win32_Storage_Xps_Printing",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Memory",
+    "Win32_System_WinRT",
+    "Win32_System_WinRT_Pdf",
+    "Win32_System_WinRT_Printing",
+    "Win32_UI_Controls",
+    "Win32_UI_Controls_Dialogs",
+    "Win32_UI_Shell",
+] }
+windows-numerics = "0.3"
+# `#[implement]` (the print preview's document source) names it from the crate's root.
+windows-core = "0.62"
+raw-window-handle = "0.6"
 
 [target.'cfg(windows)'.build-dependencies]
 # The executable's icon and version in the Explorer (build.rs).

@@ -29,3 +29,22 @@ sur le corps dans le « Navigateur » et choisir « Sortir de la composition ».
 niveau de la pièce.
 
 ![Un trou sorti de la composition](../images/fr/bodies-04-moved-out.png)
+
+Un usinage composé qui contient lui-même un usinage ne se dégroupe pas : une poche creusée
+autour d'un îlot, par exemple. L'usinage intérieur épargne de la matière à la pièce ; dégroupé,
+il en enlèverait comme la poche, et la forme changerait. « Dégrouper » est alors grisé, et son
+infobulle dit pourquoi.
+
+![« Dégrouper » grisé sur une poche qui épargne un îlot](../images/fr/bodies-06-ungroup-refused.png)
+
+## Voir un corps depuis le « Navigateur »
+
+Pièce fermée, déplier sa ligne dans le « Navigateur » liste ses corps. Survoler l'un d'eux le
+dessine dans la vue, à travers la pièce : rempli de la couleur de ce qu'il est, rouge pour un
+usinage, la matière de la pièce pour un brut ; ses arêtes en trait plein là où elles se voient,
+en tirets là où la matière les cache. Une composition montre ce qu'elle donne, un « Profil »
+seulement son contour.
+
+![Un trou survolé dans le « Navigateur », dessiné à travers la traverse](../images/fr/bodies-05-hover.png)
+
+Pièce ouverte, ses corps sont déjà dessinés : le survol d'une ligne marque le corps dans la vue.

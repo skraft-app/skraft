@@ -69,7 +69,7 @@ decision replaced. What is not built yet is not described here.
 **Rendering** — [Display](render/display.md) · [Rendering and look](render/look.md) ·
 [Drawing helpers](render/drawer.md)
 
-**Files and driving** — [File format](io/file-format.md) ·
+**Files and driving** — [File format](io/file-format.md) · [Autosave and recovery](io/autosave.md) ·
 [SketchUp import](io/skp-import.md) · [STEP import](io/step-import.md) ·
 [Export](io/export.md) · [Printing](io/printing.md) ·
 [Control protocol](control-protocol.md) · [User guide](guide.md) · [Tests](tests.md)

@@ -37,6 +37,16 @@ impl SkraftApp {
         }
     }
 
+    /// Why `id` cannot run, when what is selected is what it acts on but the model refuses it
+    /// (docs/ui/commands.md#registry): said on the greyed command.
+    pub(super) fn refusal(&self, id: &str) -> Option<String> {
+        let e = &self.docs.active()?.editor;
+        match id {
+            "edit.ungroup" => e.ungroup_refusal(),
+            _ => None,
+        }
+    }
+
     /// Can `id` run now?
     pub(super) fn enabled(&self, id: &str) -> bool {
         // Without a document (the start page): only what opens one, and the app's own.
@@ -51,7 +61,7 @@ impl SkraftApp {
                 | "app.guide"
                 | "view.render_stats" => true,
                 "app.journal" => true,
-                "debug.kit_gallery" => self.debug_menu,
+                "debug.kit_gallery" | "debug.crash_app" => self.debug_menu,
                 "view.next_tab" | "view.previous_tab" => self.docs.len() > 0,
                 "app.quit" | "app.remote_control" | "app.updates" => !cfg!(target_arch = "wasm32"),
                 _ if let Some(k) = commands::recent_slot(id) => self.recent_openable(k),
@@ -93,6 +103,10 @@ impl SkraftApp {
                 self.clipboard.as_ref().is_some_and(|c| matches!(&c.content, Copied::Model(clip) if e.can_paste(clip)))
             }
             "view.section" | "view.section_clear" => section,
+            // Only where they act (docs/ui/view-bar.md#the-levels-group).
+            "view.hide_rest_of_model" => !e.context().is_empty() || e.open_part().is_some(),
+            "view.hide_rest_of_part" => e.open_part().is_some() && (!e.open_composition().is_empty() || e.profile_body().is_some()),
+            "view.show_result" => e.open_part().is_some() && e.profile_body().is_none(),
             "view.show_all" => e.has_hidden(),
             // The 3D selection; a sheet has its own (docs/ui/navigation-styles.md#zoom-selection).
             "view.zoom_selection" => d.workspace.stage != Stage::Sheet && e.anything_selected(),
@@ -107,11 +121,11 @@ impl SkraftApp {
             id if crate::workspaces::drawing::sheet::style_of(id).is_some() => {
                 !crate::workspaces::drawing::sheet::selected_views(e, &d.sheet).is_empty()
             }
-            "debug.crash_kernel" | "debug.kit_gallery" => self.debug_menu,
+            "debug.crash_kernel" | "debug.crash_app" | "debug.kit_gallery" => self.debug_menu,
             "view.next_tab" | "view.previous_tab" => self.docs.len() > 1,
             "view.home" => true,
-            // A tool consuming whole parts: none in a part open, whose bodies tools take there
-            // (docs/model/generators.md).
+            // A tool taking whole parts: none in a part open, whose bodies tools take there
+            // (docs/model/opening-a-part.md#tools-taking-whole-parts).
             id if crate::app::tool_of(id).is_some_and(|k| k.whole_parts()) => e.open_part().is_none(),
             // Listed by this build (an unfinished one in debug builds only).
             id if let Some(w) = commands::workspace_of(id) => crate::workspaces::listed().any(|l| l.id == w),
@@ -171,6 +185,8 @@ impl SkraftApp {
             "view.silhouettes" => Some(d.silhouettes),
             "view.xray" => Some(editor.xray()),
             "view.hide_rest_of_model" => Some(d.hide_rest_of_model),
+            "view.hide_rest_of_part" => Some(d.hide_rest_of_part),
+            "view.show_result" => Some(d.show_result),
             "view.show_hidden" => Some(d.show_hidden),
             "view.section" => Some(d.section_active),
             // A tool, though started as a command of its own (the selection its sources).
@@ -221,6 +237,7 @@ impl SkraftApp {
                 waiting: self.waiting(c.id),
                 // Not under a finger: the one place that decides it (docs/ui/touch.md#keyboard-shortcuts).
                 shortcut: self.probe.shows_shortcuts().then(|| self.keymap.get(c.id)).flatten().map(|s| s.display(mac)),
+                refusal: self.refusal(c.id),
             })
             .collect()
     }
@@ -231,7 +248,7 @@ impl SkraftApp {
             return Err(Note::info(t!("toast.command_unknown", id = id)));
         }
         if !self.workspace().has(id) || !self.enabled(id) {
-            return Err(Note::info(t!("toast.command_unavailable", id = id)));
+            return Err(Note::info(self.refusal(id).unwrap_or_else(|| t!("toast.command_unavailable", id = id))));
         }
         if let Some(k) = commands::recent_slot(id) {
             return self.open_recent(k);
@@ -300,6 +317,7 @@ impl SkraftApp {
                 };
                 true
             }
+            "debug.crash_app" => panic!("{}", t!("status.debug.crash_message")),
             "debug.kit_gallery" => {
                 self.kit_gallery = match self.kit_gallery {
                     Some(_) => None,
@@ -491,6 +509,8 @@ impl SkraftApp {
             | "view.guides"
             | "view.silhouettes"
             | "view.hide_rest_of_model"
+            | "view.hide_rest_of_part"
+            | "view.show_result"
             | "view.show_hidden"
             | "view.section"
             | "view.section_clear" => {
@@ -501,6 +521,8 @@ impl SkraftApp {
                     "view.axes" => d.axes = !d.axes,
                     "view.silhouettes" => d.silhouettes = !d.silhouettes,
                     "view.hide_rest_of_model" => d.hide_rest_of_model = !d.hide_rest_of_model,
+                    "view.hide_rest_of_part" => d.hide_rest_of_part = !d.hide_rest_of_part,
+                    "view.show_result" => d.show_result = !d.show_result,
                     "view.show_hidden" => d.show_hidden = !d.show_hidden,
                     "view.section" => d.section_active = !d.section_active,
                     _ => {
@@ -627,8 +649,10 @@ impl SkraftApp {
             Action::OpenCutting(material, dim) => return self.open_cutting(material, dim),
             Action::PrintCutting(output) => return self.open_print(output, false),
             Action::PrintList(output) => return self.open_print(output, true),
+            Action::PartsOptions => return self.open_parts_options(),
             Action::EditMaterial(m) => return self.open_material(m),
             Action::EditComponent(c) => return self.open_component(c),
+            Action::EditComponents(cs) => return self.open_components(&cs),
             Action::NewMaterial(family) => return self.new_material(family),
             _ => {}
         }
@@ -648,8 +672,10 @@ impl SkraftApp {
             | Action::OpenCutting(..)
             | Action::PrintCutting(_)
             | Action::PrintList(_)
+            | Action::PartsOptions
             | Action::EditMaterial(_)
             | Action::EditComponent(_)
+            | Action::EditComponents(_)
             | Action::NewMaterial(_)
             | Action::ForgetRecent(_)
             | Action::QuickMove(..)
@@ -704,6 +730,11 @@ impl SkraftApp {
             // The view is drawn before the panels: again, for the hover to show this frame.
             Action::HoverNavigator(p) => {
                 if e.set_navigator_hover(p) {
+                    self.ctx.request_repaint();
+                }
+            }
+            Action::HoverNavigatorBody(b) => {
+                if e.set_navigator_body_hover(b) {
                     self.ctx.request_repaint();
                 }
             }

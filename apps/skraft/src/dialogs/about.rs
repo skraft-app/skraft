@@ -4,7 +4,7 @@
 use skraft_i18n::t;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
-const REPOSITORY: &str = "https://github.com/skraft-app/skraft";
+use crate::REPOSITORY;
 
 /// The source of this very version: its release tag.
 fn source_url() -> String {

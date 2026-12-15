@@ -31,7 +31,7 @@ boîte](#modifier-une-pièce) ou dans les « Infos sur l'entité », change ce q
 
 - « Fabriqué » : la pièce est une ligne ; un module fabriqué n'en est pas une, ses pièces le
   sont ;
-- « Acheté » : une seule ligne, dans « Articles achetés », sans détailler ce qu'il contient (une
+- « Acheté » : une seule ligne, dans « Articles à acheter », sans détailler ce qu'il contient (une
   coulisse de tiroir est un article) ; une pièce achetée y va aussi, hors du groupe de sa
   matière et de ses calepinages ;
 - « Existant » : aucune ligne (un mur, un appareil déjà là).
@@ -52,34 +52,40 @@ d'un panneau ensemble, celles de 22 à part. Chaque groupe a son propre tableau,
 la couleur de sa catégorie. Son titre donne la matière et sa dimension (CP Bouleau / 18). Ses
 colonnes sont celles de sa catégorie : l'épaisseur d'un panneau et la
 section d'un profilé sont dans le titre, un profilé n'a que sa longueur, un article acheté que sa
-quantité. Les articles achetés, puis les pièces sans matière, viennent à la fin.
+quantité. Ils se suivent dans l'ordre du [tri](#trier) ; les pièces sans matériau, puis les
+articles à acheter, viennent à la fin.
 
 En tête de liste, le « Récapitulatif » reprend chaque groupe sur une ligne : son nombre de pièces
 et ce qu'il faut acheter, la surface d'un panneau, le volume d'un bois massif, la longueur d'un
 profilé, surcotes comprises. Quand ses matières ont un [prix ou une masse
 volumique](materials.md), il donne aussi la masse et le coût de chaque groupe, et leur total.
-Chaque ligne commence par l'icône du type de sa matière et sa couleur. Un clic sur la ligne, ou
-sur sa flèche, amène à son tableau. Le crayon, sur la ligne ou dans la barre du calepinage,
+Chaque ligne est bordée de la couleur de sa catégorie, comme son tableau, et commence par
+l'icône du type de sa matière, dans sa colonne, puis par sa couleur ;
+le titre de chaque tableau les reprend après son œil. Un clic sur la ligne, ou
+sur sa flèche, amène à son tableau, qui s'éclaire un instant pour qu'on le repère ; un groupe
+masqué est d'abord montré de nouveau. Le crayon, sur la ligne ou dans la barre du calepinage,
 ouvre la [boîte de la matière](materials.md) pour en changer les formats, les surcotes ou les
 prix sans quitter la liste. L'œil, à côté du crayon ou au début du titre du tableau, masque le
-groupe ; il n'en reste que le titre, grisé, et un second clic le montre de nouveau.
+groupe ; il n'en reste que le titre, grisé, et un second clic le montre de nouveau. L'œil au
+début du titre du « Récapitulatif » le masque de même.
 
 La dimension standard vient de la [catégorie de la matière](materials.md) : l'épaisseur d'un
 panneau, la section d'un profilé, l'épaisseur brute d'un bois massif (la plus petite qui couvre la
 pièce et sa surcote). Une pièce dont la dimension n'est pas dans la liste forme son propre groupe,
-marqué d'un triangle dans le « Récapitulatif ». Son titre écrit la dimension en couleur
-d'alerte, suivie d'« Épaisseur non standard » ou de « Section non standard » : le bouton
-« Ajouter » ajoute cette dimension aux standards de la matière.
+sa dimension en orange suivie d'un triangle dans le « Récapitulatif ». Son titre écrit la dimension en couleur
+d'alerte, suivie d'« Épaisseur non standard » ou de « Section non standard » : le « + » au bout
+de cette alerte ajoute la dimension aux standards de la matière.
 
-![Le dessus, de 25, hors standard : « Ajouter » l'ajoute aux épaisseurs du panneau](../images/fr/parts-05-groups.png)
+![Le dessus, de 25, hors standard : le « + » l'ajoute aux épaisseurs du panneau](../images/fr/parts-05-groups.png)
 
-Un triangle devant le nom d'une pièce signale une épaisseur plus grande que sa largeur : ses axes
-sont sans doute à reprendre avec [Réorienter](reorient.md).
+Un triangle orange au bout du nom d'une pièce signale une épaisseur plus grande que sa largeur :
+ses axes sont sans doute à reprendre avec [Réorienter](reorient.md), dans le groupe « Remodeler »
+du ruban : le tableau suit aussitôt ses nouvelles dimensions.
 
 ## Le calepinage
 
-Le titre du tableau d'un panneau ou d'un profilé porte le bouton « Calepinage », précédé de
-l'icône du type de calepinage du groupe. Il ouvre d'abord les réglages du calepinage de ce groupe :
+Le titre du tableau d'un panneau ou d'un profilé porte, à droite, le bouton « Calepinage »,
+précédé de l'icône du calepinage. Il ouvre d'abord les réglages du calepinage de ce groupe :
 
 - le type : « Guillotine », des pièces débitées dans un panneau par des coupes qui le traversent,
   « Rectangle », des pièces posées librement sur le panneau, découpées sans le traverser (une
@@ -172,20 +178,47 @@ fenêtre d'impression du système ; « Exporter » demande où enregistrer le fi
 
 ![La boîte avant d'imprimer le calepinage](../images/fr/parts-09-print.png)
 
-Chaque page porte en tête le titre du calepinage, le nom du document et la date, et son numéro en
-bas. La première reprend le « Récapitulatif » : le rendement, puis le « Stock », le « Résultat »
-et les « Pièces non placées » s'il y en a. Viennent ensuite les panneaux ou les barres, dessinés
-comme à l'écran, les identiques une seule fois avec leur nombre, chacun suivi du tableau de ses
-« Pièces ». Un panneau occupe une page ; les barres se suivent tant qu'elles tiennent. Tous sont à
-la même échelle.
+La première page porte en tête le titre du calepinage, le nom du document, la date et l'unité ;
+chaque page rappelle en bas le document et son numéro. La première page commence par une ligne
+de chiffres : le rendement, les formats utilisés, les chutes gardées, les coupes, le nombre de
+pièces. Les « Pièces non placées » suivent, s'il y en a, en rouge.
+
+Viennent ensuite les panneaux ou les barres, chacun dans un cadre, dessinés comme à l'écran :
+les cotes placées selon l'origine, les traits de scie, les premières coupes en rose si le
+calepinage les met en évidence. En haut du cadre, son numéro parmi tous (« 3 / 4 ») ; des
+panneaux identiques n'apparaissent qu'une fois, numérotés ensemble (« 1 … 2 / 4 ») avec leur
+nombre dans le coin (« × 2 »). À côté du dessin en paysage, dessous en portrait, le tableau de
+ses pièces ; en bas du cadre, son rendement. Un panneau occupe une page ; les barres se suivent
+tant qu'elles tiennent. Tous sont à la même échelle.
+
+Les pages sont faites pour l'atelier : encre noire sur fond blanc, sans aplat gris, des marges
+de 5 mm.
 
 ## Trier
 
-Un clic sur le titre d'une colonne trie les lignes de chaque groupe par elle, un second clic dans
-l'autre sens. Une petite flèche à côté du titre dit lequel. Les noms se rangent de A à Z, les
-nombres du plus grand au plus petit.
+La roue dentée, au bout de la barre de titre de la liste, ouvre ses « Options ». Leur onglet
+« Tri » règle l'ordre des groupes et celui des pièces de chaque groupe, comme dans
+OpenCutList :
 
-![Trié par quantité : les tablettes en tête](../images/fr/parts-03-sorted.png)
+- « Tri des groupes » : « Type de la matière », « Nom de la matière », « Largeur standard »,
+  « Épaisseur standard » ;
+- « Tri des pièces » : « Épaisseur », « Longueur », « Largeur », « Quantité », « Nom ».
+
+La première propriété de la liste range, les suivantes départagent les égales. Glisser une
+propriété la déplace ; le bouton au bout de sa case la trie dans l'autre sens, croissant ou
+décroissant. Au départ, les groupes vont par type et par nom, les plus épais d'abord, et les
+pièces des plus épaisses, longues et larges aux plus fines. Les dimensions se comparent telles
+qu'elles s'affichent : une épaisseur de 18,0004 vaut 18 quand le document montre les millimètres
+entiers. Les pièces sans matériau, puis les articles à acheter, restent en dernier.
+
+Les lettres des pièces suivent cet ordre : A est la première pièce de son groupe, dans la liste,
+à l'impression et sur les calepinages. Les titres des colonnes ne trient pas.
+
+« Valider » applique le tri au document : il est enregistré avec lui, sans compter comme une
+modification qu'on annule. Les « Préréglages » gardent des tris pour les reprendre, et « Mes
+valeurs par défaut » est celui des nouveaux documents.
+
+![Les options de la liste : le tri des groupes et celui des pièces](../images/fr/parts-03-sort.png)
 
 ## La liste d'une sélection
 
@@ -198,24 +231,77 @@ rappelle en tête de liste. Rien de sélectionné, la liste compte tout le modè
 Dans l'autre sens, passer le pointeur sur une ligne marque dans la vue tous les exemplaires de
 cette pièce.
 
+## Chercher une pièce
+
+Le champ de recherche, en haut de la liste, ne garde que les pièces dont le nom ou la matière
+contient chaque mot tapé, sans tenir compte des majuscules ni des accents : « chene mont » garde
+les montants en chêne. Comme une sélection, la recherche vaut pour toute la liste : le
+« Récapitulatif », les totaux, l'impression et les calepinages ne comptent que ces pièces. Une
+ligne le rappelle en tête de liste. Échap ou la croix au bout du champ l'effacent.
+
+Avec une sélection ou une recherche, chaque pièce garde sa lettre, celle qu'elle a dans la liste
+de tout le modèle : ses calepinages portent les mêmes lettres que la liste complète.
+
+![« Pièce#2 » cherchée : la liste ne garde qu'elle, avec sa lettre B](../images/fr/parts-11-search.png)
+
+## Cocher des pièces
+
+Au bout du nom de chaque pièce, après le crayon, une case la coche (« Cocher la pièce »), sans
+la sélectionner dans la vue. On coche les pièces d'un seul groupe à la fois : cocher une pièce
+d'un autre groupe décoche celles du premier. Un double-clic sur une case coche ou décoche tout
+le groupe.
+
+La case au bout de l'en-tête « Nom » coche toutes les pièces du groupe (« Cocher toutes les
+pièces du groupe »), ou les décoche quand certaines le sont déjà. Un tiret dans la case dit
+qu'une partie seulement du groupe est cochée.
+
+Les lignes cochées prennent la couleur de la sélection. Passer le pointeur sur l'une d'elles les
+éclaire toutes et marque dans la vue tous leurs exemplaires.
+
+![Les montants et les tablettes cochés : la case de l'en-tête « Nom » l'est aussi, l'icône du bouton « Calepinage » cochée](../images/fr/parts-12-checked.png)
+
+Cliquer une ligne cochée, ou son crayon (« Modifier les 2 pièces cochées »), ouvre une seule
+boîte pour toutes les pièces cochées, « Propriétés · 2 pièces ». Un bandeau le rappelle en haut
+(« Ces modifications s'appliquent aux 2 pièces cochées. »). La boîte montre la valeur que les
+pièces ont en commun, sinon « Plusieurs valeurs » ; ce qu'on choisit ou tape s'applique à
+chacune, et une description ou une URL qu'on ne touche pas garde celle de chaque pièce.
+« Valider » applique le tout en une seule étape, qu'une annulation défait d'un coup. Le nom, la
+vue 3D et les propriétés restent propres à chaque pièce : on les modifie une par une.
+
+![Les propriétés des deux pièces cochées : le bandeau, leurs valeurs communes](../images/fr/parts-14-checked-box.png)
+
+Quand des pièces d'un groupe sont cochées, l'icône de son bouton « Calepinage » prend une coche :
+le calepinage ne place qu'elles. Un bandeau le rappelle en haut de chaque onglet de ses réglages
+(« Ce calepinage se limite aux 2 pièces cochées. »), et son titre dit combien, à l'écran comme à
+l'impression (« Calepinage · Matériau 1 / 18 · 2 pièces cochées »).
+
+![Les réglages du calepinage des pièces cochées : le bandeau au-dessus des réglages](../images/fr/parts-13-checked-cutting.png)
+
+Une nouvelle recherche ou une autre sélection dans la vue décoche tout : on coche parmi les
+pièces que la liste montre.
+
 ## Imprimer la liste
 
 Dans la barre de titre « Liste des pièces », l'icône d'imprimante (« Imprimer la liste des
 pièces ») et l'icône d'export (« Exporter la liste des pièces en PDF ») ouvrent la même boîte que
-pour le calepinage, avec ses propres réglages : A4 portrait par défaut, et la case « Un groupe par
-page ».
+pour le calepinage, avec ses propres réglages : A4 portrait par défaut, sans « Couleurs », et la
+case « Un groupe par page ».
 
 ![La boîte avant d'imprimer la liste des pièces](../images/fr/parts-10-print-list.png)
 
 La liste imprimée est celle de l'écran : seules les pièces de la sélection quand il y en a une,
-sans les groupes masqués par leur œil, dans l'ordre du tri. Chaque page porte en tête le titre,
-le nom du document et la date, et son numéro en bas. Viennent d'abord le « Récapitulatif », avec
-la ligne « Total » quand les matières ont une masse ou un prix, puis chaque groupe sous son titre,
-avec les colonnes de l'écran ; une pièce en miroir est suivie de « (miroir) ».
+sans les groupes ni le récapitulatif masqués par leur œil, dans l'ordre du tri. La première page
+porte en tête le titre, le nom du document, la date et l'unité ; chaque page rappelle en bas le
+document et son numéro. Viennent d'abord le « Récapitulatif », avec la ligne « Total » quand les
+matières ont une masse ou un prix, puis chaque groupe dans un tableau encadré : en titre, la
+pastille de couleur du matériau, son nom et son épaisseur, et à droite son nombre de pièces et
+son total ; dessous, les colonnes de l'écran. Une pièce en miroir porte au bout de son nom la
+même icône qu'à l'écran.
 
-Les groupes se suivent ; un groupe qui tient sur une page n'est pas coupé. Avec « Un groupe par
-page », le récapitulatif est seul sur la première page et chaque groupe commence la sienne : pour
-donner à chacun la liste de son matériau ou de sa machine.
+Les groupes se suivent ; un groupe qui tient sur une page n'est pas coupé, sinon il continue sur
+la suivante, son titre suivi de « (suite) ». Avec « Un groupe par page », le récapitulatif est
+seul sur la première page et chaque groupe commence la sienne : pour donner à chacun la liste de
+son matériau ou de sa machine.
 
 ## Modifier une pièce
 

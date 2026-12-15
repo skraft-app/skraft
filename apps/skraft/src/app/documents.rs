@@ -77,6 +77,8 @@ impl SkraftApp {
                     if let Some(board) = &view.board {
                         d.sheet.restore(d.editor.document().drawing(), board);
                     }
+                    // Its parts list's sort strategy; none: the user's defaults (decision 0081).
+                    d.parts_list.strategy = view.parts_sort.clone().map(skraft_model::cutlist::PartsSort::complete);
                 }
             }
             Err(_) => self.toasts.push(Note::info(t!("toast.too_many_documents", max = crate::docs::MAX_OPEN))),
@@ -365,7 +367,7 @@ impl SkraftApp {
     /// (docs/io/printing.md), else saved where the user says (a download on the web).
     pub(super) fn deliver_pdf(&mut self, bytes: Vec<u8>, name: &str, print: bool, frame: &eframe::Frame) {
         if print {
-            if let Err(e) = crate::system::print::print_pdf(bytes, name, frame) {
+            if let Err(e) = crate::system::print::print_pdf(bytes, name, frame, &self.inbox, &self.ctx) {
                 self.toasts.push(Note::error(t!("toast.print_failed"), e));
             }
         } else {
@@ -421,9 +423,19 @@ impl SkraftApp {
         // The name offered: its tab's (its file's, else « Sans titre »), without the extension.
         let name = d.name();
         let name = name.strip_suffix(&format!(".{}", file::EXTENSION)).unwrap_or(&name).to_owned();
-        let view = FileView { workspace: Some(d.workspace.id.to_owned()), camera: Some(d.editor.camera.seen()), board: d.sheet.seen() };
+        let view = Self::file_view_of(d);
         let saved = file::Saved { document: d.editor.document(), view: &view, thumbnail: d.thumbnail.as_deref() };
         file::save(id, saved, d.editor.history().revision(), path.as_deref(), &name, &self.inbox, &self.ctx);
+    }
+
+    /// How document `d` is seen, which its file keeps (docs/io/file-format.md).
+    pub(super) fn file_view_of(d: &crate::docs::Doc) -> FileView {
+        FileView {
+            workspace: Some(d.workspace.id.to_owned()),
+            camera: Some(d.editor.camera.seen()),
+            board: d.sheet.seen(),
+            parts_sort: d.parts_list.strategy.clone(),
+        }
     }
 
     /// Draws document `id`'s picture of its model for its file (docs/io/file-format.md), in the

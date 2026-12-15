@@ -38,12 +38,15 @@ model.skraft
   model.skraft document.json`.
 - **`view.json`** (`FileView`): how the file was last seen, not part of the document — the
   workspace it was shown in ([Workspaces](../ui/workspaces.md#the-documents-workspace)), the 3D
-  camera, and the drawing's active sheet and board camera ([Drawing](../ui/drawing.md)). Written
+  camera (its `roll` only when a free orbit left one, [Interaction](../tools/interaction.md#navigation);
+  without it, none), the drawing's active sheet and board camera ([Drawing](../ui/drawing.md)), and the
+  parts list's sort strategy ([Parts list](../ui/parts-list.md#sorting)). Written
   at each save, beside the document, never in its history: changing it neither modifies the
   document nor is undone, so a view changed and closed without saving is not kept. Absent when
   it holds nothing (`Document::to_file` writes none); missing or unreadable, it never fails an
   opening (`Document::file_view`: the defaults). A camera that cannot be one is ignored, the
-  model or the board then framed whole; a sheet that is gone is left out.
+  model or the board then framed whole; a sheet that is gone is left out; a sort strategy that
+  does not read (a key of a later version) is left out alone, the user's defaults then followed.
 - **The B-reps**: one entry each, SolidCore's record as JSON (its own `version`: the geometry
   schema). An entry's name is 128 bits of the BLAKE3 hash of that JSON: a solid used twice is
   stored once. `breps/` holds those the document is made of — the solids of the leaf bodies
@@ -76,6 +79,26 @@ model.skraft
 Opening reads every entry, then the document; then `Document::check` checks its invariants
 (ids, the shapes in step with their bodies, known materials). In the browser: download and
 file upload.
+
+### Saving again
+
+A save serialises, hashes and deflates only the solids it has not met. The document keeps
+each solid's entry as a one-entry ZIP, its record's JSON deflated, by the solid's identity
+(`Document::saved`, `io::file::SavedEntries`: the `Arc`'s address, checked by a `Weak`,
+which keeps that address the solid's while the entry lives): made at a save, or taken as it is
+from the file read. A save copies the entries it keeps into the file as they are
+(`raw_copy_file_rename`), and makes the others; those of the solids gone are dropped at the
+next save. A solid never changes behind its `Arc`, so an entry kept is the one a save would make:
+the file is the same, byte for byte, as one written with none kept (tested). The history's
+snapshots share the document's entries; a paste's fragment has its own.
+
+Measured (`bench_save` in `io/file.rs`, dev profile): `ZeBigApparment.skraft` (778 B-reps, 62 MB
+of JSON) saved in 870 ms with nothing kept, of which Deflate 70 %, and in 25 ms once opened;
+`ZeRotor.skraft` 200 ms → 1 ms. The memory is the entries' compressed size (8.5 MB there).
+
+**Why:** a save froze the web app — the whole interface, on its one thread — for a second
+on a large model; an autosave saving every few seconds needs it to cost little. Keeping the
+JSON rather than the deflated entry would have kept 7 times more memory and still deflated it.
 
 ### Untrusted files
 
@@ -192,6 +215,8 @@ The steps so far:
 | 4 | 2026-12-07 | Assemblies are modules ([decision 0074](../decisions/0074-modules.md)): every key `assembly` → `module` (a component's kind, a link's source), a property definition's `applies_to` value `assembly` → `module` |
 | 5 | 2026-12-11 | Draft is Taper ([Tapers](../tools/taper.md)): a body node's operation `{"draft": …}` → `{"taper": …}` |
 | 6 | 2026-12-11 | A generated body is named after what its generator makes ([Generators](../model/generators.md#the-parts-made)): a body definition whose `source` is `generated` loses its `named` |
+| 7 | 2026-12-14 | A generator made in the part it consumed says so ([Generators](../model/generators.md#making-and-changing-them)): `in_place` set on a generator whose parts no module but the root holds alone, nor, chained, modules standing for them |
+| 8 | 2026-12-14 | A generator keeps its frames, its parts' axes read from them ([decision 0085](../decisions/0085-generators-keep-their-frames.md)): an output's `placement` → `frame`, its value the same |
  **Why:** a counter tells apart what the content cannot (a field keeping its name and
 changing its meaning); steps on the JSON keep the older shapes out of the model.
 

@@ -136,6 +136,8 @@ impl Document {
         for TwinGroup { key, occurrences, first } in &groups {
             let (part, kind) = (key.0, &targets[*first].1);
             let in_place = twins.in_place(part, key);
+            // A part made whose keys these twins alone stand for: they take them along.
+            let taken = if in_place { Vec::new() } else { self.keys_of_twins(part, occurrences) };
             let point = |d: &mut Document, to: Id| -> Result<()> {
                 for (holder, occurrence) in occurrences {
                     if let Some(o) = d.module_mut(*holder)?.occurrence_mut(*occurrence) {
@@ -147,11 +149,12 @@ impl Document {
             // One part made: the part makes it itself, or its copy for these twins.
             if let [k] = &kind.keys()[..] {
                 let made = if in_place { part } else { self.copy_component(part)? };
+                self.take_keys(part, &taken, made);
                 point(self, made)?;
                 self.generate_in_place(made, kind, k.clone())?;
                 continue;
             }
-            let module = self.generated_module(part, kind, in_place)?;
+            let module = self.generated_module(part, kind, in_place, &taken)?;
             if in_place {
                 // Every occurrence of the part left: they follow the change most take.
                 self.change_occurrences(|o| o.component == part, |o| o.component = module);
@@ -173,6 +176,41 @@ impl Document {
         }
     }
 
+    /// The keys of the part made `part` that the occurrences `twins` (each by the module holding
+    /// it) stand for, when no other occurrence stands for them and the part keeps one at least:
+    /// a change of those twins alone takes them along, its copy still made by the generator —
+    /// as « Rendre unique » separates a part made ([`Document::made_unique`]). None otherwise (a
+    /// key is one part, or is placed elsewhere too): the copy's generated body is frozen
+    /// (docs/model/twins.md#what-a-generators-change-is).
+    fn keys_of_twins(&self, part: Id, twins: &[(Id, Id)]) -> Vec<OutputKey> {
+        let Some((g, first)) = self.generator_of(part) else { return Vec::new() };
+        let (mut keys, mut others) = (Vec::new(), Vec::new());
+        for (holder, c) in &self.components {
+            let ComponentKind::Module(m) = &c.kind else { continue };
+            for o in m.occurrences().iter().filter(|o| o.component == part) {
+                let key = o.key.clone().unwrap_or_else(|| first.key.clone());
+                let to = if twins.contains(&(*holder, o.id)) { &mut keys } else { &mut others };
+                if !to.contains(&key) {
+                    to.push(key);
+                }
+            }
+        }
+        let shared = g.outputs.iter().filter(|o| o.part == part).count();
+        if keys.iter().any(|k| others.contains(k)) || keys.len() >= shared {
+            return Vec::new();
+        }
+        keys
+    }
+
+    /// The keys `keys` of the part made `part` made into `to` now.
+    fn take_keys(&mut self, part: Id, keys: &[OutputKey], to: Id) {
+        for g in &mut self.generators {
+            for o in g.outputs.iter_mut().filter(|o| o.part == part && keys.contains(&o.key)) {
+                o.part = to;
+            }
+        }
+    }
+
     /// The generator of kind `kind` making one part, its key `key`, from the part `part`, which
     /// it makes itself: its content the generator's source, its root a generated body — its id,
     /// name, occurrences, material and finish kept; the part count unchanged
@@ -186,18 +224,20 @@ impl Document {
         let piece = Part { material: content.material, finish: content.finish, ..piece };
         let source = Arc::new(self.own_source(content, id));
         *self.part_mut(part)? = piece;
-        let outputs = vec![GeneratorOutput { key, part, def, placement: DAffine3::IDENTITY }];
-        self.generators.push(Generator { id, name: consumed.name.clone(), named: consumed.named, source, kind: kind.clone(), outputs });
+        let outputs = vec![GeneratorOutput { key, part, def, frame: DAffine3::IDENTITY }];
+        let (name, named) = (consumed.name.clone(), consumed.named);
+        self.generators.push(Generator { id, name, named, source, kind: kind.clone(), outputs, in_place: true });
         Ok(())
     }
 
     /// The generator of kind `kind` made from the part `part` — `goes`: the part goes, a part
-    /// made going into this one's source —, added to the document, and the module made to place
+    /// made going into this one's source; else the keys `taken` of a part made go into it —,
+    /// added to the document, and the module made to place
     /// what it makes: a part per key — its generated body still empty, made by
     /// [`Document::update_generators`] —, named after the part (« Plateau#1 », « Plateau#2 »,
     /// automatic for a part named so); the module a plain one, named after what it is
     /// (« Tranchage#1 »), which may be ungrouped without the generator.
-    fn generated_module(&mut self, part: Id, kind: &GeneratorKind, goes: bool) -> Result<Id> {
+    fn generated_module(&mut self, part: Id, kind: &GeneratorKind, goes: bool, taken: &[OutputKey]) -> Result<Id> {
         let consumed = self.component(part)?.clone();
         let ComponentKind::Part(content) = &consumed.kind else { return Err(Error::NotAPart(part)) };
         let base = crate::name_base(&consumed.name).to_owned();
@@ -211,10 +251,12 @@ impl Document {
         let id = self.fresh_id();
         if goes {
             self.consumed_by(part, id);
+        } else {
+            self.take_keys(part, taken, id);
         }
         let source = Arc::new(self.own_source(content, id));
         let name = (consumed.name.clone(), consumed.named);
-        self.generators.push(Generator { id, name: name.0, named: name.1, source, kind: kind.clone(), outputs });
+        self.generators.push(Generator { id, name: name.0, named: name.1, source, kind: kind.clone(), outputs, in_place: false });
         Ok(self.insert_component(&kind.module_name(), false, ComponentKind::Module(Module::new(occurrences))))
     }
 
@@ -236,7 +278,7 @@ impl Document {
         let (def, piece) = self.generated_piece(kind);
         let name = numbered_name(base, 1, |n| self.components.values().any(|c| c.name == n));
         let part = self.piece_of(from, &name, piece)?;
-        Ok(GeneratorOutput { key, part, def, placement: DAffine3::IDENTITY })
+        Ok(GeneratorOutput { key, part, def, frame: DAffine3::IDENTITY })
     }
 
     /// The content of a part a generator of kind `kind` makes: its generated body alone, still
@@ -291,12 +333,13 @@ impl Document {
             .filter(|(_, o)| !keys.contains(&o.key))
             .map(|(i, o)| (o.part, o.key.clone(), renamed[..i].iter().all(|x| x.part != o.part)))
             .collect();
-        // A new part placed where the first is, from where that one's key places it.
-        let first_placement = g.outputs.iter().find(|o| Some(o.part) == first).map_or(DAffine3::IDENTITY, |o| o.placement);
+        // A new part placed where the first is, from where that one's key places it: its frame
+        // those axes, the part holding its generated body as it is made.
+        let first_placement = g.outputs.iter().find(|o| Some(o.part) == first).map_or(DAffine3::IDENTITY, |o| self.placement_of(o));
         let mut created = Vec::new();
         for key in keys.iter().filter(|k| !renamed.iter().any(|o| o.key == **k)) {
             let mut out = self.new_output(&from, kind, &base, key.clone())?;
-            out.placement = first_placement;
+            out.frame = first_placement;
             for (module, at) in &beside {
                 let o = Occurrence { transform: *at, ..self.placed(out.part) };
                 created.push(o.id);

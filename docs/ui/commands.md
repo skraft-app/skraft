@@ -20,6 +20,12 @@ has its own page ([Control protocol](../control-protocol.md)).
   ([Workspaces and ribbon](ribbon.md)), the view bar ([View bar](view-bar.md)) and the keyboard
   come from it (the active tool's own keys — Esc, arrows, Tab, Delete, typed values — stay apart:
   the editor reads them).
+- **A refusal**: a command the selection reaches but the model refuses (« Dégrouper » on a
+  machining that spares material, [Bodies](../model/bodies.md)) is disabled with why
+  (`App::refusal`, `CommandView::refusal`): under its name in the ribbon's tip, beside its row
+  in a menu, the right-click menu's entry alike (`MenuEntry::refused`); `run` answers it. The
+  macOS menu bar has no tips: greyed only. **Why:** a command left enabled to fail on a click
+  told the reason only in the journal.
 - **Menus**: only File is shown as a menu; Edit, View, Tools, Solids group the commands (the
   shortcut preferences), Debug only with the debug menu (a dev build; in a release build `?debug`, `SKRAFT_DEBUG`).
 

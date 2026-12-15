@@ -215,7 +215,7 @@ fn open_part_texture(editor: &Editor) -> Option<(std::collections::HashSet<u64>,
     let path = editor.open_part_path()?.part_path();
     let (_, _, to_world) = editor.document().resolve_part(&path).ok()?;
     let origin = scene.definition_mesh(recipe.part).and_then(|d| d.parts.first()).map_or(glam::DVec3::ZERO, |p| p.mesh.origin);
-    let keys = recipe.blanks.iter().chain(&recipe.tools).chain(&recipe.nested).map(|b| b.key.0).collect();
+    let keys = recipe.blanks.iter().chain(&recipe.tools).map(|b| b.key.0).collect();
     Some((keys, DMat4::from_translation(-origin) * DMat4::from(to_world.inverse())))
 }
 
@@ -438,7 +438,7 @@ impl Viewport {
         let mut shown = None;
         if response.hovered() {
             let navigating = match self.gesture.as_ref().map(|g| g.action) {
-                Some(Some(NavAction::Orbit | NavAction::Pan)) => Some(egui::CursorIcon::Grabbing),
+                Some(Some(NavAction::Orbit | NavAction::FreeOrbit | NavAction::Pan)) => Some(egui::CursorIcon::Grabbing),
                 Some(Some(NavAction::ZoomDrag | NavAction::ZoomWindow)) => Some(egui::CursorIcon::ZoomIn),
                 _ => None,
             };
@@ -663,6 +663,7 @@ impl Viewport {
                 let d = DVec2::new(d.x as f64, d.y as f64);
                 match action {
                     Some(NavAction::Orbit) => editor.orbit(d * mouse_orbit),
+                    Some(NavAction::FreeOrbit) => editor.free_orbit(d * mouse_orbit),
                     Some(NavAction::Pan) => editor.pan(d),
                     Some(NavAction::ZoomDrag) => editor.zoom(zoom_at(g.from), -d.y / ZOOM_DRAG_PX * zoom_steps),
                     _ => {}
@@ -795,9 +796,9 @@ impl Viewport {
                     }
                     self.last_trackpad = time;
                     let d = DVec2::new(-delta.x as f64, -delta.y as f64);
-                    let action = if modifiers.shift { style.trackpad.shift_scroll } else { style.trackpad.scroll };
-                    match action {
+                    match style.trackpad.resolve(modifiers.shift, modifiers.alt) {
                         NavAction::Pan => editor.pan(-d),
+                        NavAction::FreeOrbit => editor.free_orbit(d * trackpad_orbit),
                         _ => editor.orbit(d * trackpad_orbit),
                     }
                 }
@@ -1216,6 +1217,9 @@ impl Viewport {
                 dashed_edges: places.iter().any(|p| matches!(p.look, Look::LinkedTool | Look::LinkedBlank) && !p.faint_edges),
                 // The body a drawing tool makes: its faces, the tool drawing its lines.
                 faces_only: *def == skraft_tools::scene::BODY_GHOST_KEY,
+                // The body hovered in the navigator, its part closed, or the body a drawing tool
+                // makes inside the result drawn whole: its faces over everything.
+                over: places.iter().any(|p| p.over),
             })
             .collect();
         let highlights: Vec<render::Highlight> = view
@@ -1255,7 +1259,7 @@ impl Viewport {
             boxes: &mut boxes,
             fills: &mut fills,
         };
-        out.push(&view.drawing, |c| theme_color(theme, c));
+        out.push(&view.drawing, background, |c| theme_color(theme, c));
         // The section's cut lines, bold in the edges' ink (docs/render/look.md): a highlighted part's in
         // its mark's edge colour, a faded part's faded. A mark with no edge colour (hovered) leaves
         // them as drawn under it, as its edges.
@@ -1799,8 +1803,9 @@ struct Translated<'a> {
 
 impl Translated<'_> {
     /// `drawing`'s lines, boxes and fills, each to the list of its layer; `color` resolves the
-    /// theme's colours. (Its grips, marks and lengths are drawn by the app over the view.)
-    fn push(self, drawing: &draw::Drawing, color: impl Fn(draw::Color) -> Rgba) {
+    /// theme's colours, `background` the view's (a lifted line not blended is mixed with it, as a
+    /// scene line). (Its grips, marks and lengths are drawn by the app over the view.)
+    fn push(self, drawing: &draw::Drawing, background: [f32; 3], color: impl Fn(draw::Color) -> Rgba) {
         let dash = |stipple: draw::Stipple, lay: draw::Lay, phase: f64| {
             let lay = match lay {
                 draw::Lay::Model => render::Lay::Model(phase),
@@ -1814,11 +1819,18 @@ impl Translated<'_> {
             let line = render::Line { a: l.a, b: l.b, color: color(p.color), dash: dash(p.stipple, p.lay, l.phase), width: p.width };
             match (p.layer, p.blended) {
                 (draw::Layer::Over, _) => self.overlay.push(line),
-                (draw::Layer::Axis, _) => self.axis_lines.push(line),
+                (draw::Layer::Lifted, true) => self.axis_lines.push(line),
+                // Drawn blended in its pass: mixed with the background first, opaque.
+                (draw::Layer::Lifted, false) => {
+                    let [r, g, b, a] = line.color;
+                    let mix = |bg: f32, c: f32| bg + (c - bg) * a;
+                    let color = [mix(background[0], r), mix(background[1], g), mix(background[2], b), 1.0];
+                    self.axis_lines.push(render::Line { color, ..line })
+                }
                 (draw::Layer::Scene, true) => self.faint_lines.push(line),
                 (draw::Layer::Scene, false) => self.lines.push(line),
             }
-            if let (draw::Layer::Scene, Some(h)) = (p.layer, p.hidden) {
+            if let (draw::Layer::Scene | draw::Layer::Lifted, Some(h)) = (p.layer, p.hidden) {
                 let [r, g, b, a] = h.color.map_or(line.color, &color);
                 // Its dashes those of the part seen when they are the same (anchored on the
                 // whole segment: they run on through what hides them).
@@ -1891,6 +1903,7 @@ fn paint_overlay_points(painter: &egui::Painter, rect: egui::Rect, editor: &Edit
         let stroke = p.stroke.map_or(egui::Stroke::NONE, |c| egui::Stroke::new(1.5, color(c)));
         let grip = match p.shape {
             PointShape::Round => Grip::Round,
+            PointShape::Half => Grip::Half,
             PointShape::Square => Grip::Square,
             // The direction on the screen: from the point to a little further along.
             PointShape::Bar { along } => {
@@ -2057,7 +2070,7 @@ fn paint_inference(
     let Some((point, kind)) = inference else {
         // A tool's tooltip of its own (the pipette's material).
         if let Some(tip) = editor.inference_tip() {
-            drawn.push(cursor_tip(painter, rect, cursor, footprint, tip, editor.inference_tip_error(), theme));
+            drawn.push(cursor_tip(painter, rect, cursor, footprint, tip, editor.inference_tip_kind(), theme));
         }
         return drawn;
     };
@@ -2077,6 +2090,7 @@ fn paint_inference(
         InferKind::BoxCorner => Some(Marker::Point(color(theme.endpoint))),
         InferKind::Center => Some(Marker::Center(color(theme.center))),
         InferKind::Origin => Some(Marker::Point(color(theme.origin))),
+        InferKind::GuidePoint => Some(Marker::Point(guide)),
         // Where two cross: a line's colour when one is there (the first of two, the start
         // point's), else a guide circle's, else the edges'.
         InferKind::OnTwoLines(..) | InferKind::OnEdgeAndLine(_) | InferKind::OnGuideAndLine(_) | InferKind::OnFaceAndLine(_) => {
@@ -2100,28 +2114,32 @@ fn paint_inference(
     if label.is_empty() {
         return drawn;
     }
-    drawn.push(cursor_tip(painter, rect, cursor, footprint, label, editor.inference_tip_error(), theme));
+    drawn.push(cursor_tip(painter, rect, cursor, footprint, label, editor.inference_tip_kind(), theme));
     drawn
 }
 
-/// The tooltip `label` by the cursor, off its drawing (`footprint`, about the pointer), in an
-/// error toast's colours when it says why the tool refuses (`error`); its frame (screen).
+/// The tooltip `label` by the cursor, off its drawing (`footprint`, about the pointer), in the
+/// colours of a toast of its `kind` when it warns or says why the tool refuses; its frame
+/// (screen).
 fn cursor_tip(
     painter: &egui::Painter,
     view: egui::Rect,
     cursor: egui::Pos2,
     footprint: egui::Rect,
     label: String,
-    error: bool,
+    kind: skraft_tools::TipKind,
     theme: &Theme,
 ) -> egui::Rect {
+    use crate::window::toasts::Level;
     use egui::{Stroke, vec2};
+    use skraft_tools::TipKind;
     const PAD: egui::Vec2 = vec2(5.0, 2.0);
-    let (text, fill, border) = if error {
-        let style = painter.ctx().global_style();
-        crate::window::toasts::colors(&style.visuals, crate::window::toasts::Level::Error, style.visuals.dark_mode)
-    } else {
-        (color(theme.tooltip_text), color(theme.tooltip_fill), color(theme.tooltip_border))
+    let style = painter.ctx().global_style();
+    let toast = |level| crate::window::toasts::colors(&style.visuals, level, style.visuals.dark_mode);
+    let (text, fill, border) = match kind {
+        TipKind::Note => (color(theme.tooltip_text), color(theme.tooltip_fill), color(theme.tooltip_border)),
+        TipKind::Warning => toast(Level::Warning),
+        TipKind::Error => toast(Level::Error),
     };
     let galley = painter.layout_no_wrap(label, egui::FontId::proportional(12.0), text);
     let bg = tip_place(view, cursor, footprint, galley.size() + 2.0 * PAD);

@@ -14,8 +14,8 @@ mod print;
 use egui::{Sense, vec2};
 use skraft_i18n::t;
 use skraft_model::cutlist::{Group, GroupKind, Row, RowKey};
-use skraft_model::cutting::{CuttingSettings, Instance, NoDiagram, Problem, instance};
-use skraft_model::{FastMap, Spec, Units};
+use skraft_model::cutting::{CuttingSettings, Instance, NoDiagram, instance};
+use skraft_model::{FastMap, Units};
 use skraft_packing::linear::{self, Linear};
 use skraft_packing::sheet::guillotine::{self, Guillotine, Offcut, SawCut};
 use skraft_packing::sheet::rectangle::Rectangle;
@@ -23,7 +23,7 @@ use skraft_packing::sheet::{Placement, RectItem, SheetStock};
 use skraft_packing::{Reason, Solution, Unplaced};
 use skraft_tools::Editor;
 
-use super::table::{Cell, Sort};
+use super::table::Cell;
 use crate::commands::Action;
 use crate::kit::paper::Canvas;
 use crate::kit::style::Tip;
@@ -180,30 +180,16 @@ pub fn part_colors(ui: &egui::Ui, number: usize) -> (egui::Color32, egui::Color3
     Look::of(ui).part(number)
 }
 
-/// A part's colours on paper (its fill, its outline), by its number in its group: the light
-/// theme's, or white outlined in the ink in black and white (docs/io/printing.md).
-pub fn paper_part_colors(number: usize, colours: bool) -> (egui::Color32, egui::Color32) {
-    Look::paper(colours).part(number)
-}
-
-/// The icon of the problem type `group` is cut by (its settings', else the user's defaults,
-/// its material's when they ask one it cannot take): the cutting box's type bar's.
-pub fn problem_icon(doc: &skraft_model::Document, group: &Group, defaults: &CuttingSettings) -> Option<egui::ImageSource<'static>> {
-    let GroupKind::Material { material, dim, .. } = &group.kind else { return None };
-    let Spec::Material { kind, .. } = &doc.material(*material).ok()?.spec else { return None };
-    let asked = doc.cutting(*material, *dim).map_or(defaults.problem, |s| s.problem);
-    Some(match skraft_model::cutting::problem_of(kind, asked)? {
-        Problem::Bars => crate::kit::icons::CUTTING_BARS,
-        Problem::Guillotine => crate::kit::icons::CUTTING_GUILLOTINE,
-        Problem::Rectangle => crate::kit::icons::CUTTING_RECTANGLE,
-    })
-}
-
 /// The title of the diagram of `group`, in its face's title bar (« Calepinage · CP Bouleau / 18 »).
-pub fn title(group: &Group, units: &Units) -> String {
+pub fn title(group: &Group, units: &Units, checked: usize) -> String {
     let GroupKind::Material { name, dim, .. } = &group.kind else { return String::new() };
     let shown = super::table::dim_text(*dim, units).map_or(String::new(), |d| format!(" / {d}"));
-    t!("parts_list.diagram.title", group = format!("{name}{shown}"))
+    let group = format!("{name}{shown}");
+    if checked > 0 {
+        skraft_i18n::tp!("parts_list.diagram.title_checked", checked, group = group)
+    } else {
+        t!("parts_list.diagram.title", group = group)
+    }
 }
 
 /// The tools of the diagram's title bar, laid from its right end: « Fermer », then « Calepinage »
@@ -215,6 +201,7 @@ pub fn tools(ui: &mut egui::Ui, group: &Group, actions: &mut Vec<Action>) -> boo
     // Computed again: its box, on the settings it was computed with (decision 0067).
     if let GroupKind::Material { material, dim, .. } = &group.kind {
         let r = crate::kit::widgets::TextButton::new(format!("{}…", t!("parts_list.diagram.open")))
+            .icon(crate::kit::icons::CUTTING_DIAGRAM)
             .small()
             .show(ui)
             .tip(t!("parts_list.diagram.again_tip"));
@@ -239,7 +226,6 @@ pub fn show(
     solutions: &mut Solutions,
     units: &Units,
     defaults: &CuttingSettings,
-    sort: &mut Sort,
     hovered: &mut Option<Vec<skraft_model::EntityPath>>,
     actions: &mut Vec<Action>,
 ) {
@@ -270,7 +256,7 @@ pub fn show(
     let currency = doc.settings().currency.symbol().to_owned();
     let ctx = Ctx { group: &ordered, units, settings: &settings, currency: &currency, lit: None };
     match bins_of(&solved) {
-        Ok(bins) => browse(ui, bins.as_ref(), ctx, sort, hovered, actions),
+        Ok(bins) => browse(ui, bins.as_ref(), ctx, hovered, actions),
         Err(e) => {
             ui.weak(t!("parts_list.diagram.failed", error = e));
         }
@@ -322,6 +308,7 @@ pub fn pdf(
     document: &str,
     page: egui::Vec2,
     colours: bool,
+    checked: usize,
 ) -> Result<Vec<u8>, String> {
     let doc = editor.document();
     let units = &doc.settings().units;
@@ -335,7 +322,12 @@ pub fn pdf(
     let bins = bins_of(&solved).map_err(|e| t!("parts_list.diagram.failed", error = e))?;
     let currency = doc.settings().currency.symbol().to_owned();
     let ctx = Ctx { group: &ordered, units, settings: &settings, currency: &currency, lit: None };
-    let heading = print::Heading { title: title(group, units), document: document.to_owned(), date: crate::system::dates::today() };
+    let heading = print::Heading {
+        title: title(group, units, checked),
+        document: document.to_owned(),
+        date: crate::system::dates::today(),
+        unit: units.length.name(),
+    };
     print::pdf(egui_ctx, bins.as_ref(), &ctx, &heading, page, colours)
 }
 
@@ -517,7 +509,6 @@ fn browse(
     ui: &mut egui::Ui,
     bins: &dyn Bins,
     mut ctx: Ctx,
-    sort: &mut Sort,
     hovered: &mut Option<Vec<skraft_model::EntityPath>>,
     actions: &mut Vec<Action>,
 ) {
@@ -525,7 +516,7 @@ fn browse(
     let copy = copies((0..bins.count()).map(|k| bins.items(k).into_iter()));
     // What is chosen, per group, kept while the diagram is computed again: 0 the summary, then
     // the bins; the summary when there are fewer.
-    let id = egui::Id::unique(("parts_list_diagram_bin", title(ctx.group, ctx.units)));
+    let id = egui::Id::unique(("parts_list_diagram_bin", title(ctx.group, ctx.units, 0)));
     let lit_id = id.with("lit");
     let mut chosen = ui.data(|d| d.get_temp::<usize>(id)).unwrap_or(0);
     if chosen > sets.len() {
@@ -625,7 +616,7 @@ fn browse(
                 summary.show(ui, &ctx);
                 None
             }
-            i => detail(ui, bins, &ctx, &look, &sets[i - 1], &copy, large, sort, hovered, actions),
+            i => detail(ui, bins, &ctx, &look, &sets[i - 1], &copy, large, hovered, actions),
         })
         .inner;
     ui.data_mut(|d| d.insert_temp(lit_id, lit));
@@ -849,7 +840,6 @@ fn detail(
     set: &[usize],
     copy: &[Vec<usize>],
     scale: f32,
-    sort: &mut Sort,
     hovered: &mut Option<Vec<skraft_model::EntityPath>>,
     actions: &mut Vec<Action>,
 ) -> Option<RowKey> {
@@ -909,7 +899,7 @@ fn detail(
     }
     ui.add_space(12.0);
     let margin = egui::Margin::symmetric(TABLE_PAD as i8, 0);
-    egui::Frame::NONE.inner_margin(margin).show(ui, |ui| pieces(ui, bins, ctx, set, copy, sort, hovered, actions)).inner
+    egui::Frame::NONE.inner_margin(margin).show(ui, |ui| pieces(ui, bins, ctx, set, copy, hovered, actions)).inner
 }
 
 /// The parts of the bins `set`, a row per part, its quantity on one of them; hovered, its pieces
@@ -921,14 +911,14 @@ fn pieces(
     ctx: &Ctx,
     set: &[usize],
     copy: &[Vec<usize>],
-    sort: &mut Sort,
     hovered: &mut Option<Vec<skraft_model::EntityPath>>,
     actions: &mut Vec<Action>,
 ) -> Option<RowKey> {
     let (mut group, marks) = bin_group(bins, ctx, set, copy);
-    super::table::sort(&mut group.rows, *sort);
+    // In the strategy's order: its letters' (decision 0081).
+    group.rows.sort_by_key(|r| r.number);
     let marks = |r: &Row| marks.iter().find(|(k, _)| *k == r.key()).map(|(_, m)| m.clone()).unwrap_or_default();
-    super::table::pieces_block(ui, &group, &t!("parts_list.diagram.pieces"), ctx.units, sort, &marks, hovered, actions)
+    super::table::pieces_block(ui, &group, &t!("parts_list.diagram.pieces"), ctx.units, &marks, hovered, actions)
 }
 
 /// The parts of the bins `set` as a group of their own, a row per part, its quantity on one of
@@ -1099,13 +1089,13 @@ impl Bins for Sheets<'_> {
             out.push((t!("parts_list.diagram.efficiency"), percent(parts_area / stock_area, 1)));
         }
         if let Some(kept) = &self.kept {
-            let kept_area: f64 = kept.iter().map(|o| area(o.length, o.width)).sum::<f64>() / 1e6;
+            let kept_area: f64 = kept.iter().map(|o| area(o.length, o.width)).fold(0.0, |a, b| a + b) / 1e6;
             out.push((t!("parts_list.diagram.kept"), format!("{} · {} m²", kept.len(), skraft_i18n::number(&format!("{kept_area:.2}")))));
         }
         // Counted as drawn: the origin's trims, the tree's cuts.
         if self.saw.is_some() {
             let kerfs: Vec<Kerf> = (0..self.count()).flat_map(|k| self.kerfs(k, ctx.settings).unwrap_or_default()).collect();
-            let metres = kerfs.iter().map(|c| mm(c.length)).sum::<f64>() / 1000.0;
+            let metres = kerfs.iter().map(|c| mm(c.length)).fold(0.0, |a, b| a + b) / 1000.0;
             out.push((t!("parts_list.diagram.cuts"), format!("{} · {} m", kerfs.len(), skraft_i18n::number(&format!("{metres:.2}")))));
         }
         // An offcut of the shelf is free; a format without a price, no cost at all.
@@ -1148,7 +1138,7 @@ impl Bins for Sheets<'_> {
         // The kept offcuts, hatched, their sizes.
         for o in self.kept.iter().flatten().filter(|o| o.sheet == k) {
             let r = frame.rect(o.x, o.y, o.length, o.width);
-            draw::hatch(c, r, look.weak);
+            draw::hatch(c, r, look.weak, look.line);
             let (l, w) = (dim(units, o.length), dim(units, o.width));
             draw::dimensions(c, look, r, [(&l, false), (&w, false)], None, look.weak, origin);
         }
@@ -1159,7 +1149,7 @@ impl Bins for Sheets<'_> {
             let row = &ctx.group.rows[self.rows[p.item]];
             let (fill, outline) = look.part(row.number);
             let fill = if lit.piece == Some(j) || ctx.lit == Some(row.key()) { look.hover } else { fill };
-            c.rect(r.shrink(0.5), fill, egui::Stroke::new(1.0, outline));
+            c.rect(r.shrink(look.line / 2.0), fill, egui::Stroke::new(look.line, outline));
             let at = draw::label(c, look, r, &row.letter());
             // Along the screen's x, its length, or its width when turned.
             let (x_cut, y_cut) = if p.turned { (cut[1] != 0.0, cut[0] != 0.0) } else { (cut[0] != 0.0, cut[1] != 0.0) };
@@ -1254,7 +1244,7 @@ impl Bins for Bars<'_> {
         if stock_length > 0.0 {
             out.push((t!("parts_list.diagram.efficiency"), percent(parts_length / stock_length, 1)));
         }
-        let kept_length: f64 = self.kept.iter().map(|o| mm(o.length)).sum::<f64>() / 1000.0;
+        let kept_length: f64 = self.kept.iter().map(|o| mm(o.length)).fold(0.0, |a, b| a + b) / 1000.0;
         out.push((t!("parts_list.diagram.kept"), format!("{} · {} m", self.kept.len(), skraft_i18n::number(&format!("{kept_length:.2}")))));
         let cuts: usize = (0..self.count()).map(|k| self.kerfs(k).len()).sum();
         out.push((t!("parts_list.diagram.cuts"), cuts.to_string()));
@@ -1294,14 +1284,14 @@ impl Bins for Bars<'_> {
         draw::trim_frame(c, look, frame, self.instance.margin);
         // A length under its rectangle, when it fits.
         let under = |c: &mut dyn Canvas, r: egui::Rect, text: String, color: egui::Color32| {
-            let galley = c.layout(text, egui::FontId::proportional(10.0), color);
+            let galley = c.layout(text, egui::FontId::proportional(10.0 * look.dims), color);
             if galley.size().x <= r.width() {
                 c.galley(egui::pos2(r.center().x - galley.size().x / 2.0, rect.bottom() + 2.0), galley, color, 0.0);
             }
         };
         for o in self.kept.iter().filter(|o| o.bar == k) {
             let r = frame.rect(o.offset, 0, o.length, 0);
-            draw::hatch(c, r, look.weak);
+            draw::hatch(c, r, look.weak, look.line);
             under(c, r, dim(units, o.length), look.weak);
         }
         for (j, p) in self.solution.bins[k].layout.iter().enumerate() {
@@ -1310,7 +1300,7 @@ impl Bins for Bars<'_> {
             let row = &ctx.group.rows[self.rows[p.item]];
             let (fill, outline) = look.part(row.number);
             let fill = if lit.piece == Some(j) || ctx.lit == Some(row.key()) { look.hover } else { fill };
-            c.rect(r.shrink(0.5), fill, egui::Stroke::new(1.0, outline));
+            c.rect(r.shrink(look.line / 2.0), fill, egui::Stroke::new(look.line, outline));
             draw::label(c, look, r, &row.letter());
             under(c, r, dim(units, length), if cut[0] != 0.0 { look.error } else { look.ink });
         }

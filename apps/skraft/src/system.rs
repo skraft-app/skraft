@@ -3,6 +3,7 @@
 //! language and separators, dates, images and cutting diagrams off the interface's thread, thumbnails, the
 //! clipboard, printing, the control channel and its driving.
 
+pub(crate) mod autosave;
 pub(crate) mod clipboard;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod control;
@@ -23,5 +24,7 @@ pub(crate) mod separators;
 pub(crate) mod thumbnails;
 #[cfg(target_arch = "wasm32")]
 pub(crate) mod web;
+#[cfg(target_arch = "wasm32")]
+pub(crate) mod web_crash;
 #[cfg(target_arch = "wasm32")]
 pub(crate) mod worker;

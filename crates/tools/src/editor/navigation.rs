@@ -22,8 +22,12 @@ impl Editor {
 
     /// Starts an orbit or a pan at `px`, about `pivot` as the style has it: the camera's view
     /// so far is kept for « previous view ».
+    /// The tree drop-up closes: the key that opened it (the copy modifier) is also the free
+    /// orbit's, held before the button (docs/tools/selection.md#the-tree-drop-up).
     pub fn nav_begin_about(&mut self, px: DVec2, pivot: Pivot) {
+        self.close_tree();
         self.view_changing();
+        self.upside_down = self.camera.upside_down();
         let target = self.camera.eye + self.camera.forward() * self.camera.focus;
         let aimed = || {
             let ray = self.camera.ray(px, self.size);
@@ -73,9 +77,17 @@ impl Editor {
         self.pivot.unwrap_or_else(|| self.camera.eye + self.camera.forward() * self.camera.focus)
     }
 
+    /// Orbits about the frame's Z, the view levelled as it turns (SketchUp's gravity).
     pub fn orbit(&mut self, delta: DVec2) {
         let p = self.pivot();
-        self.camera.orbit(delta, p);
+        self.camera.orbit(delta, p, self.upside_down);
+    }
+
+    /// Orbits freely, about the camera's own axes: the view rolls (SketchUp's orbit with Ctrl,
+    /// ⌥ on macOS).
+    pub fn free_orbit(&mut self, delta: DVec2) {
+        let p = self.pivot();
+        self.camera.free_orbit(delta, p);
     }
 
     pub fn pan(&mut self, delta: DVec2) {
@@ -113,7 +125,7 @@ impl Editor {
 
     pub fn zoom_extents(&mut self) {
         self.view_changing();
-        let b = self.scene.bounds().unwrap_or((DVec3::splat(-1000.0), DVec3::splat(1000.0)));
+        let b = self.framed_bounds().unwrap_or((DVec3::splat(-1000.0), DVec3::splat(1000.0)));
         self.camera.zoom_extents(b, self.view_area());
     }
 
@@ -131,9 +143,22 @@ impl Editor {
 
     pub fn standard_view(&mut self, v: StandardView) {
         self.view_changing();
-        let b = self.scene.bounds().or(Some((DVec3::splat(-1000.0), DVec3::splat(1000.0))));
-        // In the active frame (docs/model/data-model.md): the open part's axes, else the context's.
-        self.camera.set_standard_view(v, self.axes_transform().matrix3, b, self.view_area());
+        let b = self.framed_bounds().or(Some((DVec3::splat(-1000.0), DVec3::splat(1000.0))));
+        // In the active frame (docs/model/data-model.md): the open part's axes, else the
+        // context's; a profile open, its own, the top view facing it (docs/model/bodies.md#edit-levels).
+        let profile = self.tool.profile_frame(&self.cx()).unwrap_or(DAffine3::IDENTITY);
+        self.camera.set_standard_view(v, (self.axes_transform() * profile).matrix3, b, self.view_area());
+    }
+
+    /// What zoom extents and the standard views frame: what is shown — a profile open alone,
+    /// its body's box (docs/model/bodies.md#edit-levels).
+    fn framed_bounds(&self) -> Option<(DVec3, DVec3)> {
+        let alone = self.profile_alone() && self.document().settings().display.hide_rest_of_model;
+        let body = alone.then(|| self.profile_body().and_then(|id| self.body_bounds(id, 0.0))).flatten();
+        match body {
+            Some(b) => b.corners().into_iter().map(|c| (c, c)).reduce(|(l, h), (c, _)| (l.min(c), h.max(c))),
+            None => self.scene.framed_bounds(),
+        }
     }
 
     pub fn set_parallel(&mut self, parallel: bool) {

@@ -44,6 +44,8 @@ common:
   guides: "Guides"
   silhouettes: "Silhouettes"
   hide_rest_of_model: "Masquer le reste du modèle"
+  hide_rest_of_part: "Masquer le reste de la pièce"
+  show_result: "Voir le résultat combiné"
   hide: "Masquer"
   show: "Afficher"
   show_all: "Tout afficher"
@@ -170,6 +172,8 @@ menu:
     # the session).
     xray: "Rayon X"
     hide_rest_of_model: "$t(common.hide_rest_of_model)"
+    hide_rest_of_part: "$t(common.hide_rest_of_part)"
+    show_result: "$t(common.show_result)"
     # Draws what the user hid, faded (and lets it be picked).
     show_hidden: "Voir les éléments masqués"
     show_all: "$t(common.show_all)"
@@ -202,6 +206,7 @@ menu:
   debug:
     title: "Débogage"
     crash_kernel: "Faire planter le noyau"
+    crash_app: "Faire planter l'interface"
     # The kit's gallery (docs/ui/interface.md#the-kits-gallery).
     kit_gallery: "Galerie du kit"
 
@@ -267,6 +272,89 @@ quick_tools:
   unpin: "Retirer des outils rapides"
   menu_note: "La punaise montre l'outil dans les outils rapides, proposés après chaque création, ou l'en retire."
 # The view bar, over the left edge of the view (docs/ui/view-bar.md).
+# What each command does: said in a pin menu's note while its row is hovered (docs/ui/interface.md#widgets).
+command_about:
+  tool:
+    select: "Prendre des pièces et des modules dans la vue, pour agir dessus ensuite."
+    erase: "Effacer d'un clic ce qui est sous le pointeur, ou tout ce que la souris survole en glissant. Maj : masquer au lieu d'effacer."
+    cuboid: "Dessiner une pièce rectangulaire : sa base sur le sol ou sur une face, puis sa hauteur."
+    cylinder: "Dessiner une pièce ronde : le centre de sa base, son rayon, puis sa hauteur."
+    prism: "Dessiner une pièce d'un contour libre, tracé point par point, puis épaissi."
+    turn: "Dessiner une pièce de révolution : son axe, puis la moitié de son profil, tourné d'un tour complet."
+    move: "Déplacer une pièce ou un module d'un point à un autre, ou en poser une copie."
+    rotate: "Tourner une pièce ou un module autour d'un axe, ou en poser une copie tournée."
+    flip: "Retourner une pièce ou un module sur place, en miroir."
+    copy_line: "Aligner des copies le long d'une direction, à intervalles réguliers."
+    copy_grid: "Poser des copies en lignes et en colonnes, dans un plan."
+    distribute: "Espacer régulièrement des copies entre deux points."
+    reorient: "Changer les axes d'une pièce sans la bouger : sa longueur, sa largeur et son épaisseur dans la liste des pièces."
+    stretch: "Allonger ou raccourcir une pièce le long d'un de ses axes, sans déformer ce qui doit garder sa taille."
+    slice: "Couper des pièces par des plans parallèles et garder tous les morceaux."
+    trim: "Couper des pièces par un plan et n'en garder qu'un côté."
+    paneling: "Doubler les faces d'une pièce de panneaux d'une épaisseur : un volume devient un caisson."
+    round: "Casser les arêtes d'une pièce en quart de cercle."
+    chamfer: "Couper les arêtes d'une pièce en biais, la même distance sur chaque face."
+    taper: "Incliner des faces d'une pièce d'un petit angle, en gardant le contour d'une face fixe."
+    union: "Faire une seule pièce de plusieurs : la pièce B devient un brut de A."
+    difference: "Enlever une pièce d'une autre : la pièce B devient un usinage de A."
+    intersection: "Ne garder de la pièce A que ce qui est aussi dans la pièce B."
+    paint: "Poser sur les pièces la matière choisie dans le panneau « Matières »."
+    sample: "Prendre la matière d'une pièce ou d'une face, puis la peindre ailleurs."
+    measure: "Mesurer la distance entre deux points, et tracer des lignes et des points guides."
+    section: "Couper la vue d'un plan pour voir l'intérieur des pièces ; les pièces ne changent pas."
+    capture: "Enregistrer une image de la vue, à la taille voulue."
+  edit:
+    erase: "Effacer la sélection."
+    group: "Réunir la sélection : des pièces en un module, des corps en une composition."
+    ungroup: "Défaire un module ou une composition : ce qu'il réunissait revient à sa place."
+    make_unique: "Séparer l'exemplaire sélectionné : il devient une pièce à part, qui change seule."
+    imprint: "Creuser dans une pièce la forme d'une autre qui la traverse, en gardant le lien : l'empreinte suit."
+    delete_guides: "Effacer tous les guides d'un coup."
+  view:
+    section_clear: "Retirer le plan de coupe : la vue est de nouveau entière."
+    section: "Afficher ou masquer le plan de coupe placé, sans le perdre."
+    zoom_extents: "Cadrer tout le modèle dans la vue."
+    zoom_selection: "Cadrer la sélection dans la vue."
+    top: "Regarder le modèle de dessus."
+    front: "Regarder le modèle de face."
+    right: "Regarder le modèle de droite."
+    back: "Regarder le modèle de l'arrière."
+    left: "Regarder le modèle de gauche."
+    iso: "Regarder le modèle en vue isométrique, de biais et d'en haut."
+    views: "Regarder le modèle de dessus, de face, de droite, de l'arrière, de gauche ou en vue isométrique."
+    parallel: "Vue en perspective, ou en projection parallèle : les longueurs ne fuient pas avec la profondeur."
+    xray: "Les pièces dessinées transparentes : toutes les arêtes se voient, même derrière les faces."
+    grid: "La grille sur le sol."
+    axes: "Les axes rouge, vert et bleu du modèle."
+    guides: "Les lignes et points guides : on ne s'y accroche que lorsqu'ils sont affichés."
+    silhouettes: "Le contour apparent des faces courbes."
+    show_hidden: "Les éléments masqués dessinés estompés, pour les retrouver et les sélectionner."
+    hide_rest_of_model: "Masquer, plutôt qu'estomper, ce qui est autour de la pièce ouverte ou du module édité."
+    hide_rest_of_part: "Masquer, plutôt qu'estomper, le reste de la pièce autour de la composition ou du profil ouvert."
+    show_result: "Voir le résultat que forment les corps combinés, dessiné plein à leur place. Les corps restent sélectionnables."
+  drawing:
+    new_presentation: "Créer une présentation, avec une feuille A4 en paysage."
+    new_sheet: "Ajouter une feuille à la présentation affichée, du format de sa dernière."
+    export_pdf: "Écrire la présentation affichée dans un fichier PDF, une page par feuille."
+    print: "Imprimer la présentation affichée."
+    add_view: "Poser sur la feuille une vue du modèle entier ou de pièces choisies."
+    project_view: "Poser une vue projetée de la vue sélectionnée, alignée sur elle."
+    frame_view: "Montrer ce que la vue voit derrière son cadre, pour la cadrer ou la tourner."
+    tool_text: "Écrire un texte sur la feuille."
+    tool_rect: "Tracer un rectangle sur la feuille."
+    tool_circle: "Tracer un cercle sur la feuille."
+    tool_line: "Tracer un trait sur la feuille."
+    group: "Réunir des éléments de la feuille en une composition, à reposer ailleurs."
+    ungroup: "Remettre les éléments d'une composition sur la feuille."
+    make_unique: "Donner à un exemplaire sa propre copie de la composition, à modifier seule."
+    dim_linear: "Coter une longueur entre deux points d'une vue."
+    dim_radius: "Coter le rayon d'un arc ou d'un cercle d'une vue."
+    dim_diameter: "Coter le diamètre d'un cercle d'une vue."
+    dim_angle: "Coter l'angle entre deux arêtes d'une vue."
+    dim_chamfer: "Coter un chanfrein d'une vue."
+    style_lines: "La vue sélectionnée en traits : les arêtes seules, les cachées en pointillés."
+    style_rendered: "La vue sélectionnée en rendu : une image des pièces, comme dans la vue 3D."
+    style_hybrid: "La vue sélectionnée en hybride : l'image, ses arêtes par-dessus."
 view_bar:
   views: "Vues standard"
   choose: "Choisir les commandes de la barre de vue"
@@ -274,6 +362,10 @@ view_bar:
   unpin: "Retirer de la barre de vue"
   menu_note: "La punaise montre la commande dans la barre de vue, ou l'en retire."
   grip: "Glisser pour placer la barre à gauche ou à droite"
+  # Where a command of the level's group acts, said under what it does while it does nothing.
+  in_level: "Agit dans une pièce ouverte ou un module édité."
+  in_part_level: "Agit dans une composition ou un profil ouvert dans une pièce."
+  in_part: "Agit dans une pièce ou une composition ouverte."
 titlebar:
   modified: "Modifié depuis le dernier enregistrement"
   search: "Commande"
@@ -396,6 +488,10 @@ print:
   mono_tip: "Les pièces en contours noirs, sans remplissage : économe en encre"
   per_group: "Un groupe par page"
   per_group_tip: "Chaque groupe commence une page : à distribuer par matériau ou par machine"
+  # On paper: a table going on from a page before, after its title; a group's count of parts.
+  continued: "(suite)"
+  parts: "%{count} pièce"
+  parts_plural: "%{count} pièces"
 
 material_box:
   # A material's box (docs/decisions/0069-resource-editors-in-modal-boxes.md): its family, its name.
@@ -439,6 +535,13 @@ component_box:
   # A part's or a module's box (docs/decisions/0069-resource-editors-in-modal-boxes.md):
   # what it is, its name.
   title: "%{kind} · %{name}"
+  # Several parts at once, the parts checked (decision 0083).
+  title_many: "Propriétés · %{count} pièce"
+  title_many_plural: "Propriétés · %{count} pièces"
+  scope: "Ces modifications s'appliquent %{parts}."
+  scope_parts: "à la pièce cochée"
+  scope_parts_plural: "aux %{count} pièces cochées"
+  mixed: "Plusieurs valeurs"
   bad_name: "Le nom est vide ou déjà pris par un autre composant"
   view:
     iso: "Vue isométrique"
@@ -731,6 +834,10 @@ prefs:
     silhouettes_tip: "Le contour apparent des faces courbes"
     hide_rest_of_model: "$t(common.hide_rest_of_model)"
     hide_rest_of_model_tip: "En éditant une pièce ou un module, le reste du modèle est masqué plutôt qu'estompé"
+    hide_rest_of_part: "$t(common.hide_rest_of_part)"
+    hide_rest_of_part_tip: "En éditant un profil ou une composition, le reste de la pièce est masqué plutôt qu'estompé"
+    show_result: "$t(common.show_result)"
+    show_result_tip: "En éditant les corps d'une pièce ou d'une composition, leur résultat combiné est dessiné plein à leur place"
     units: "Unités"
     lengths: "Longueurs"
     decimals: "Décimales"
@@ -766,6 +873,8 @@ prefs:
       scroll: "Deux doigts"
       # {shift}: ⇧ on macOS, the key's name elsewhere.
       shift_scroll: "%{shift} + deux doigts"
+      # {alt}: ⌥ on macOS, the key's name elsewhere.
+      alt_scroll: "%{alt} + deux doigts"
       pinch: "Pincer"
       orbit: "Orbite"
     speeds:
@@ -794,6 +903,7 @@ prefs:
       forward: "Bouton 5"
     action:
       orbit: "Orbite"
+      free_orbit: "Orbite libre"
       pan: "Panoramique"
       zoom_drag: "Zoom"
       zoom_window: "Zoom fenêtre"
@@ -993,7 +1103,15 @@ parts_list:
   empty: "Aucune pièce dans le modèle"
   # The 3D selection filters the list, as OpenCutList's (decision 0069).
   selection_only: "Pièces de la sélection seulement : rien de sélectionné, tout le modèle"
+  search_only: "Pièces de la recherche seulement : l'effacer pour tout le modèle"
+  search_empty: "Aucune pièce ne correspond à la recherche"
   row_edit_tip: "Modifier la pièce « %{part} »"
+  row_edit_many_tip: "Modifier la pièce cochée"
+  row_edit_many_tip_plural: "Modifier les %{count} pièces cochées"
+  row_check_tip: "Cocher la pièce « %{part} »"
+  row_uncheck_tip: "Décocher la pièce « %{part} »"
+  group_check_tip: "Cocher toutes les pièces du groupe"
+  group_uncheck_tip: "Décocher les pièces du groupe"
   summary: "Récapitulatif"
   diagram:
     again_tip: "Calculer le calepinage de nouveau, ses réglages d'abord"
@@ -1002,9 +1120,13 @@ parts_list:
     none: "Aucun calepinage affiché"
     open: "Calepinage"
     open_tip: "Le calepinage de ce groupe"
+    open_checked_tip: "Le calepinage de la pièce cochée de ce groupe"
+    open_checked_tip_plural: "Le calepinage des %{count} pièces cochées de ce groupe"
     close: "Fermer"
     close_tip: "Revenir à la liste des pièces"
     title: "Calepinage · %{group}"
+    title_checked: "Calepinage · %{group} · %{count} pièce cochée"
+    title_checked_plural: "Calepinage · %{group} · %{count} pièces cochées"
     computing: "Calcul du calepinage"
     no_stock: "Aucun format ni chute à débiter : donner des formats au matériau"
     pending: "Les dimensions des pièces sont en cours de calcul"
@@ -1025,6 +1147,8 @@ parts_list:
     left: "Restants"
     result: "Résultat"
     unplaced: "Pièces non placées"
+    unplaced_count: "%{count} non placée"
+    unplaced_count_plural: "%{count} non placées"
     reason: "Raison"
     too_large: "Plus grande que tous les formats"
     out_of_stock: "Stock épuisé"
@@ -1051,9 +1175,9 @@ parts_list:
   suspect_tip: "Son épaisseur dépasse sa largeur : vérifier les axes de la pièce (Réorienter)"
   # A row of occurrences placed mirrored (OpenCutList's flipped part).
   mirrored_tip: "Cette pièce est en miroir par rapport à sa définition"
-  mirrored_print: "%{name} (miroir)"
   print_tip: "Imprimer la liste des pièces"
   pdf_tip: "Exporter la liste des pièces en PDF"
+  options_tip: "Options de la liste des pièces"
   group:
     title: "%{material} / %{dim}"
     hide_tip: "Masquer le groupe"
@@ -1061,10 +1185,10 @@ parts_list:
     edit_tip: "Modifier la matière « %{material} »"
     show_tip: "Afficher le groupe"
     off_tip: "Dimension non standard"
-    bought: "Articles achetés"
+    bought: "Articles à acheter"
+    no_material: "Sans matériau"
     off_thickness: "Épaisseur non standard"
     off_section: "Section non standard"
-    add: "Ajouter"
     add_thickness_tip: "Ajouter l'épaisseur %{dim} aux standards de « %{material} »"
     add_section_tip: "Ajouter la section %{dim} aux standards de « %{material} »"
 
@@ -1135,6 +1259,7 @@ panel:
     shape: "Forme"
     guide_line: "Ligne"
     guide_circle: "Cercle · rayon %{radius}"
+    guide_point: "Point"
     name: "Nom"
     occurrence: "Exemplaire"
     # A body: blank (adds material) or machining (takes it away), toggled in the navigator.
@@ -1655,7 +1780,7 @@ tool:
     name: "Cuboïde"
     hint:
       first: "Cliquer le premier coin de la base · flèches : plan rouge, vert, bleu · ↓ : plan de la face · %{copy_key} maintenu : centre de la face, + Maj : face entière · %{alt_key} : depuis un coin"
-      base: "Cliquer le coin opposé, ou taper longueur;largeur (;hauteur) · flèches : bloquer le plan · %{copy_key} : centré · Échap : revenir"
+      base: "Cliquer le coin opposé, ou taper longueur%{list}largeur (%{list}hauteur) · flèches : bloquer le plan · %{copy_key} : centré · Échap : revenir"
     vcb:
       dimensions: "$t(common.dimensions)"
       height: "$t(common.height)"
@@ -1671,8 +1796,8 @@ tool:
     name: "Cylindre"
     hint:
       center: "Cliquer le centre de la base · flèches : plan rouge, vert, bleu · ↓ : plan de la face · %{copy_key} maintenu : centre de la face, + Maj : disque entier · %{alt_key} : depuis un coin"
-      radius: "Cliquer le rayon, ou taper rayon (;hauteur)"
-      diameter: "Cliquer le bord, ou taper diamètre (;hauteur)"
+      radius: "Cliquer le rayon, ou taper rayon (%{list}hauteur)"
+      diameter: "Cliquer le bord, ou taper diamètre (%{list}hauteur)"
     vcb:
       radius: "Rayon"
       diameter: "Diamètre"
@@ -1867,15 +1992,14 @@ tool:
   measure:
     name: "Mesurer"
     hint:
-      first: "Cliquer un point pour mesurer, ou une arête ou un arc pour tracer un guide parallèle ou concentrique · %{copy_key} : sans guide"
-      first_line: "Cliquer une arête pour un guide parallèle, un arc pour un guide tangent, ou un point pour un guide passant par deux points · %{copy_key} : sans guide"
-      first_circle: "Cliquer un arc pour un guide concentrique, ou un point pour un cercle centré dessus · %{copy_key} : sans guide"
-      first_measure_only: "Cliquer un point pour mesurer · %{copy_key} : tracer aussi des guides"
-      measure: "Cliquer pour finir la mesure · Échap : recommencer"
+      first: "Cliquer un point pour mesurer et poser un point guide, ou une arête ou un arc pour tracer un guide parallèle ou concentrique"
+      first_line: "Cliquer une arête pour un guide parallèle, un arc pour un guide tangent, ou un point pour un guide passant par deux points"
+      first_circle: "Cliquer un arc pour un guide concentrique, ou un point pour un cercle centré dessus"
+      point: "Point guide : cliquer pour le poser, ou taper la distance · Échap : revenir"
       parallel: "Guide parallèle : cliquer pour le poser, ou taper le décalage · Échap : revenir"
       tangent: "Guide tangent : cliquer pour le poser, ou taper le décalage · Échap : revenir"
       concentric: "Guide concentrique : cliquer pour le poser, ou taper le décalage · Échap : revenir"
-      through: "Guide par deux points : cliquer le second point · Échap : revenir"
+      through: "Guide par deux points : cliquer le second point, ou taper une distance pour un point guide · Échap : revenir"
       centered: "Cercle centré : cliquer pour le poser, ou taper son rayon · Échap : revenir"
       other: "%{alt_key} : autre guide"
     vcb:
@@ -1884,13 +2008,11 @@ tool:
       radius: "Rayon"
     option:
       shape: "Guide"
-      shape_tip: "Le type de guide tracé en partant d'une arête, d'un arc ou d'un point (Tab pour changer, %{copy_key} : aucun ou le dernier choisi)"
-      none: "Aucun"
-      none_tip: "Mesurer seulement, d'où que l'on parte"
+      shape_tip: "Le type de guide tracé en partant d'une arête, d'un arc ou d'un point (Tab pour changer)"
       auto: "Auto"
-      auto_tip: "Selon ce qui est cliqué : parallèle à une arête, concentrique à un arc ; ailleurs, une mesure"
+      auto_tip: "Selon ce qui est cliqué : parallèle à une arête, concentrique à un arc ; ailleurs, une mesure et un point guide"
       line: "Ligne"
-      line_tip: "Parallèle à une arête, tangente à un arc, ou passant par deux points"
+      line_tip: "Parallèle à une arête, tangente à un arc, ou passant par deux points (une distance tapée : un point guide)"
       circle: "Cercle"
       circle_tip: "Concentrique à un arc, ou centré sur le point cliqué"
     # The edge hovered, under the inference's tooltip.
@@ -1900,6 +2022,7 @@ tool:
     say:
       no_side: "Pointer le côté où décaler le guide"
       no_line: "Points confondus : pas de guide"
+      no_direction: "Pointer la direction où poser le point guide"
       no_radius: "Le cercle n'aurait plus de rayon : pas de guide"
   # Rounds edges of a body or a part (docs/tools/rounds.md).
   round:
@@ -1963,8 +2086,15 @@ tool:
       folded: "Un coin n'aurait plus d'angle, son arc tangent au côté voisin : non appliqué"
       no_fillet: "Ce coin ne peut pas être arrondi : ses côtés s'y suivent déjà sans angle"
       radius_too_small: "Rayon trop petit pour ce côté : au moins %{min}"
+      too_few: "Il faut au moins trois coins, ou un côté cintré : non appliqué"
     # Shift held while a corner moves: its sides keep their direction (docs/tools/prism.md).
     kept: "Côtés gardés"
+    # A corner dropped on a neighbour merges into it (docs/tools/prism.md).
+    merged: "Fusionner les coins"
+    # A fillet made smaller than its radius: the radius made, then the one asked (docs/tools/prism.md).
+    asked: "%{made} · demandé %{asked}"
+    # A fillet dragged to where it meets a neighbour's fillet, tangent (docs/tools/prism.md).
+    met: "Tangent au congé voisin"
   stretch:
     name: "Étirer"
     hint:
@@ -1989,6 +2119,10 @@ tool:
     say:
       turned: "Bloqué : un corps tourné ne s'étire que le long de son axe"
       interior_empty: "Aucune matière n'est entièrement entre ces deux plans de coupe : la poignée n'a rien à déplacer"
+      profile_dropped: "%{count} corps perdra son profil : il ne pourra plus être modifié avec l'outil Profil"
+      profile_limit: "Au-delà de %{max}, %{count} corps perdrait son profil"
+      profile_limit_plural: "Au-delà de %{max}, %{count} corps perdraient leur profil"
+      profile_dropped_plural: "%{count} corps perdront leur profil : ils ne pourront plus être modifiés avec l'outil Profil"
       invalid_length: "Longueur invalide : %{value}"
       min_length: "%{value} est inférieure à la longueur minimale de %{min}"
       max_compression: "%{value} dépasse la compression maximale de %{max}"
@@ -2092,7 +2226,7 @@ tool:
     hint:
       pick: "Cliquer une pièce ou un module à trancher · Maj : sélection multiple · Glisser : rectangle (→ contenu, ← touché)"
       reference: "Cliquer la face de référence, n'importe où dans le modèle · ←↑→ : trancher perpendiculairement à un axe depuis l'extrémité de la sélection"
-      slice: "Cliquer pour trancher les pièces, ou taper une distance · 5x : 5 plans, /5 : 5 morceaux, 600; : espacements · Maj + / − : un plan de plus ou de moins · ←↑→ : changer d'axe, ↓ : revenir au plan choisi · %{alt_key} : cette pièce ou toutes"
+      slice: "Cliquer pour trancher les pièces, ou taper une distance · 5x : 5 plans, /5 : 5 morceaux, 600%{list} : espacements · Maj + / − : un plan de plus ou de moins · ←↑→ : changer d'axe, ↓ : revenir au plan choisi · %{alt_key} : cette pièce ou toutes"
       # The generator open (decision 0078), at rest.
       rest: "Cliquer le plan pour le déplacer, ou une face de la pièce pour une autre référence · taper une distance, 5x, /5 ou des espacements · Maj + / − : un plan de plus ou de moins · ←↑→ : depuis le bout le long d'un axe · cliquer hors de la pièce ou Échap pour sortir"
       distribute: "Cliquer pour trancher les pièces en %{count} morceaux, ou taper des espacements · Maj + / − : un plan de plus ou de moins"
@@ -2174,9 +2308,9 @@ tool:
     name: "Copier en grille"
     hint:
       pick: "Cliquer la pièce ou le module à copier · Maj : sélection multiple · Glisser : rectangle (→ contenu, ← touché)"
-      place: "Cliquer pour placer les copies, ou taper deux distances (x;y) · 3x;/4 : nombre de copies par côté · Maj + / − : une copie de plus ou de moins par côté · flèches : bloquer la normale du plan · %{copy_key} : copie symétrique"
+      place: "Cliquer pour placer les copies, ou taper deux distances (x%{list}y) · 3x%{list}/4 : nombre de copies par côté · Maj + / − : une copie de plus ou de moins par côté · flèches : bloquer la normale du plan · %{copy_key} : copie symétrique"
       # The copies made: values typed redo them.
-      again: "Taper deux distances (x;y) ou deux nombres (3x;/4) pour refaire les copies · ou cliquer une autre pièce ou un autre module à copier"
+      again: "Taper deux distances (x%{list}y) ou deux nombres (3x%{list}/4) pour refaire les copies · ou cliquer une autre pièce ou un autre module à copier"
     vcb:
       size: "Dimensions"
   distribute:
@@ -2184,9 +2318,9 @@ tool:
     hint:
       pick: "Cliquer la pièce ou le module à répartir · Maj : sélection multiple · Glisser : rectangle (→ contenu, ← touché)"
       start: "Cliquer le premier point de mesure · double-clic : répéter la dernière répartition"
-      end: "Cliquer le second point de mesure, ou taper une distance · 5x : 5 pièces, /5 : 5 intervalles · Maj + / − : une pièce de plus ou de moins · 30;50 : espacements · flèches : bloquer un axe · %{copy_key} maintenu : jusqu'à l'obstacle suivant"
+      end: "Cliquer le second point de mesure, ou taper une distance · 5x : 5 pièces, /5 : 5 intervalles · Maj + / − : une pièce de plus ou de moins · 30%{list}50 : espacements · flèches : bloquer un axe · %{copy_key} maintenu : jusqu'à l'obstacle suivant"
       # The pieces placed: a value typed places them again.
-      again: "Taper un nombre (5x, /5), des espacements (30;50) ou une distance pour refaire la répartition · ou cliquer une autre pièce ou un autre module à répartir"
+      again: "Taper un nombre (5x, /5), des espacements (30%{list}50) ou une distance pour refaire la répartition · ou cliquer une autre pièce ou un autre module à répartir"
     vcb:
       distance: "Distance"
     say:
@@ -2215,6 +2349,7 @@ infer:
   # A guide circle inside a crossing: « Guide × axe rouge ».
   guide: "Guide"
   on_guide: "Sur le guide"
+  guide_point: "Point guide"
   axis:
     red: "rouge"
     green: "vert"
@@ -2392,11 +2527,54 @@ default_name:
   # The material made for a colour of an imported STEP file (hex like #CC9966).
   step_color: "Couleur %{hex}"
 
+# The question at launch about the documents an app gone left unsaved (docs/io/autosave.md).
+recovery:
+  title: "Récupérer le travail non enregistré"
+  # After a crash: its cause (the error's message, below it), then the documents.
+  crashed: "Skraft s'est arrêté sur une erreur :"
+  unsaved: "Ces documents n'étaient pas enregistrés :"
+  # Closed without a crash (a page left with documents modified).
+  closed: "Skraft s'est fermé avant que ces documents soient enregistrés :"
+  ask: "Les récupérer ?"
+  recover: "Récupérer"
+  ignore: "Ignorer"
+  report: "Signaler l'erreur"
+  report_hint: "Copie le rapport et ouvre un signalement prérempli sur GitHub, à compléter et envoyer vous-même"
+  # The prefilled GitHub issue: its title, then what the user is asked to say above the report.
+  issue_title: "Plantage : %{error}"
+  issue_intro: "Ce que je faisais quand c'est arrivé :"
+  # When each was last saved automatically.
+  just_now: "à l'instant"
+  minutes_ago: "il y a %{n} min"
+  hours_ago: "il y a %{n} h"
+  days_ago: "il y a %{n} j"
+
 # The dialog of a crash (the app ends), or of the window that cannot open.
 crash:
   title: "Skraft s'est arrêté"
   message: "Skraft a rencontré une erreur et doit se fermer.\n\n%{error}"
   message_logged: "Skraft a rencontré une erreur et doit se fermer.\n\n%{error}\n\nLe détail est dans %{path}"
+  # Added when documents were saved automatically (docs/io/autosave.md).
+  recoverable: "Vos documents modifiés ont été sauvegardés automatiquement : au prochain lancement, Skraft vous proposera de les récupérer."
+  # The page's overlay when the web app dies (docs/ui/loading.md#when-the-app-dies).
+  web:
+    title: "Skraft s'est arrêté"
+    message: "Une erreur a arrêté l'application."
+    gpu_title: "La carte graphique ne répond plus"
+    gpu_message: "Le navigateur a retiré à Skraft l'accès à la carte graphique (pilote réinitialisé, mémoire épuisée)."
+    # Then what to do: documents saved automatically, none, or no autosave in this browser.
+    then_saved: "Vos documents modifiés ont été sauvegardés automatiquement : rechargez la page, Skraft vous proposera de les récupérer (les toutes dernières secondes de travail peuvent manquer)."
+    then_reload: "Rechargez la page pour repartir."
+    then_lost: "Ce qui n'était pas enregistré dans cette page est perdu : rechargez-la pour repartir."
+    details: "Détails"
+    copy: "Copier le rapport"
+    copied: "Rapport copié"
+    report: "Signaler"
+    report_hint: "Ouvre un signalement prérempli sur GitHub, à compléter et envoyer vous-même"
+    reload: "Recharger"
+    # The prefilled GitHub issue: its title, then what the user is asked to say above the report.
+    issue_title: "Plantage (web) : %{error}"
+    issue_intro: "Ce que je faisais quand c'est arrivé :"
 
 # What an operation done has to say (shown as a notice).
 # Typed properties (docs/model/properties.md): a yes/no value as shown and typed.
@@ -2488,7 +2666,8 @@ error:
     bad_material_spec: "une dimension standard doit être positive, une surcote ne peut pas être négative"
     finish_texture: "une finition n'a pas de texture, seulement une couleur"
     no_bodies: "aucun corps désigné"
-    ungroup_negative: "un usinage composé qui épargne de la matière ne se dégroupe pas"
+    # Ungrouping a negative composition holding a negative (`parent − (A − B)`): B would cut too.
+    ungroup_negative: "cet usinage contient un usinage, qui épargne de la matière : dégroupés, tous deux l'enlèveraient et la forme changerait"
     flatten_failed: "une forme en échec ou vide ne s'aplatit pas : à corriger d'abord"
     # Grouping several intersections, or ungrouping an intersection composition of several bodies: the shape would change.
     intersects_regrouped: "des intersections ne se groupent ni ne se dégroupent ensemble : chacune limite la pièce, la forme changerait"
@@ -2503,7 +2682,7 @@ error:
     bad_generator: "générateur impossible : ses réglages ne vont pas, ou la pièce est déjà une source"
     not_generated: "cette pièce n'a pas été produite par un générateur"
     not_at_path: "seule une opération sur des exemplaires s'applique en profondeur"
-    turned_across: "un corps tourné ne s'étire que le long de son axe, sans couper un arc de son profil"
+    turned_across: "un corps tourné ne s'étire que le long de son axe, sans couper un demi-cercle de son profil"
     bad_guide: "guide sans direction ou sans rayon"
     nothing_stretched: "aucun exemplaire à étirer"
     bad_behavior: "plans de coupe ou axes bloqués invalides"
@@ -2611,6 +2790,28 @@ error:
 
 # The kit's gallery (docs/ui/interface.md#the-kits-gallery): every widget of the kit in its
 # states, under the call drawing it. The samples are what the widgets show.
+parts_options:
+  title: "Options"
+  ok: "Valider"
+  tab_sort: "Tri"
+  groups: "Tri des groupes"
+  groups_note: "Les propriétés départagent les groupes dans cet ordre ; les glisser pour le changer"
+  parts: "Tri des pièces"
+  parts_note: "Les propriétés départagent les pièces de chaque groupe dans cet ordre, et en donnent les lettres ; les glisser pour le changer"
+  ascending_tip: "Croissant : cliquer pour trier de façon décroissante"
+  descending_tip: "Décroissant : cliquer pour trier de façon croissante"
+  group_key:
+    type: "Type de la matière"
+    name: "Nom de la matière"
+    width: "Largeur standard"
+    thickness: "Épaisseur standard"
+  part_key:
+    thickness: "Épaisseur"
+    length: "Longueur"
+    width: "Largeur"
+    quantity: "Quantité"
+    name: "Nom"
+
 gallery:
   title: "$t(menu.debug.kit_gallery)"
   tab:
@@ -2711,6 +2912,10 @@ action_box:
 cutting:
   title: "Calepinage"
   bad_value: "Une valeur ne peut pas être lue"
+  # Some of the group's parts checked (decision 0083): the diagram theirs alone.
+  scope: "Ce calepinage se limite %{parts}."
+  scope_parts: "à la pièce cochée"
+  scope_parts_plural: "aux %{count} pièces cochées"
   tab:
     material: "Matériau"
     config: "Configuration"

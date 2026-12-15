@@ -1,7 +1,7 @@
 //! Profile: edits the profile of a body of the open part (docs/tools/prism.md,
 //! docs/model/bodies.md), in that body's axes: the one double-clicked (in Select or here, while the bodies
 //! show), else its first profiled positive body.
-//! The outline is drawn where the profile lies — an extrusion's bottom cap (its `z0`), a turned
+//! The outline is drawn where the profile lies — the plane an extrusion was drawn on, a turned
 //! body's XZ plane — whatever the view, with grips — its corners, its arcs' middles,
 //! its straight sides' middles (to insert a corner). The thickness is the Stretch tool's (along
 //! the body's Z, docs/model/bodies.md). A grip is taken by a click and dropped by another (SketchUp's Move; a drag works too), Esc
@@ -25,8 +25,9 @@
 //!   bisector, just inside; dragged, it rounds the corner (typed: the radius). A rounded corner's
 //!   grip sits at its arc's middle, always shown; brought back onto the corner (10 px) it makes
 //!   it sharp again, as Delete over it does. A radius too big for the sides is kept, made
-//!   smaller ([`profile::fillet_effective`]) and drawn so. Shift held, or a double-click, takes
-//!   the last radius set (in any profile of the document).
+//!   smaller ([`profile::fillet_effective`]) and drawn so. Dragged, it snaps within 10 px to the
+//!   radius meeting a neighbour's fillet, tangent ([`profile::fillet_meet`]). Shift held, or a
+//!   double-click, takes the last radius set (in any profile of the document).
 //! - A side's middle (a diamond; a straight side's shows under the cursor) sets its bulge (the
 //!   arc through the cursor), snapping to the half circle and to straight within 10 px. Its
 //!   measure is drawn dashed: the chord and the sagitta, or the radius from the centre. The
@@ -37,6 +38,8 @@
 //!   shown, sagitta or radius, on the side it was (outwards or in). Delete over a bent side's
 //!   diamond makes it straight again.
 //! - Delete over a corner takes it away.
+//! - A corner dropped on a neighbour (alone, it snaps to it within 10 px) merges into it: it
+//!   goes with the side between them, the neighbour keeping its place, fillet and sides' names.
 //!
 //! An outline that would cross itself is refused, said in the status bar.
 //!
@@ -51,7 +54,9 @@ use skraft_i18n::t;
 use skraft_model::kernel::profile::{self, Corner, Side};
 use skraft_model::{BodyProfile, EntityPath, Id, Operation};
 
-use super::{Bend, Command, Cx, INK, Key, MAGENTA, PICK, PointShape, Preview, Tool, ToolInput, ToolKind, WHITE, copy_key};
+use super::{
+    Bend, Command, Cx, INK, Key, MAGENTA, PointMarker, PointShape, Preview, SELECTION, Tool, ToolInput, ToolKind, WHITE, copy_key,
+};
 use crate::draw::{Drawer, Drawing, Pen};
 use crate::infer::Inference;
 use crate::vcb::{PointRef, Vcb, VcbKind, VcbValue};
@@ -110,7 +115,7 @@ enum State {
     /// A grip taken: the profile as it was, the grip, where it was taken (axes: a side's, the
     /// point on it), the profile now, whether it is dragged (dropped on release), where the grip
     /// went (world, typed points) and the cursor's last place.
-    Moving { grip: Grip, from: DVec3, base: BodyProfile, now: BodyProfile, drag: bool, world: (DVec3, DVec3), px: Option<DVec2> },
+    Moving { grip: Grip, from: DVec3, base: Box<BodyProfile>, now: BodyProfile, drag: bool, world: (DVec3, DVec3), px: Option<DVec2> },
 }
 
 /// The open part's path, the body `body` (none: its first profiled positive one), its
@@ -146,9 +151,10 @@ fn framed<'a>(cx: &Cx<'a>, t: DAffine3) -> Cx<'a> {
     Cx { axes_in_context: cx.axes_in_context * t, ..cx.clone() }
 }
 
-/// The height the profile lies at: an extrusion's bottom cap (0 in a turned body's frame).
+/// The height the profile lies at: the plane an extrusion was drawn on (0 in a turned body's
+/// frame).
 fn base_z(b: &BodyProfile) -> f64 {
-    b.extrusion().map_or(0.0, |(z0, _)| z0)
+    b.plane().unwrap_or(0.0)
 }
 
 /// Is the fillet of the corner `i` made (a radius, on a corner a fillet rounds)?
@@ -156,10 +162,59 @@ fn rounded_at(b: &BodyProfile, i: usize) -> bool {
     b.profile[i].fillet > 0.0 && profile::fillet_effective(&b.profile, i).is_some()
 }
 
+/// The radius `r` dragged on the fillet of the corner `i` of `p`, snapped to the one meeting a
+/// neighbour's fillet (`profile::fillet_meet`) when their arcs' middles are `near` each other
+/// on screen (within [`SNAP_PX`]): past it the two would share their side, both made smaller.
+/// The grip's place, not the cursor's, which lies off it next to an arc (the cursor is read
+/// along the corner's bisector).
+pub(crate) fn fillet_snapped(p: &[Corner], i: usize, r: f64, near: impl Fn(DVec2, DVec2) -> bool) -> f64 {
+    let Some(at) = profile::fillet_middle(p, i, r) else { return r };
+    profile::fillet_meet(p, i).map(|(m, _)| m).filter(|&m| profile::fillet_middle(p, i, m).is_some_and(|w| near(at, w))).unwrap_or(r)
+}
+
+/// Where the fillet of the corner `i` of `p` meets a neighbour's, tangent, when it does
+/// ([`fillet_snapped`]): marked as an endpoint is (docs/tools/inferences.md).
+pub(crate) fn fillet_met(p: &[Corner], i: usize) -> Option<DVec2> {
+    let (m, touch) = profile::fillet_meet(p, i)?;
+    (p[i].fillet > 0.0 && (p[i].fillet - m).abs() <= 1e-9 * m.max(1.0)).then_some(touch)
+}
+
+/// The colour of an endpoint's marker, the point where two fillets meet taking it.
+pub(crate) fn endpoint_ink() -> [f32; 4] {
+    skraft_theme::Theme::default().endpoint
+}
+
+/// The radius of the fillet of the corner `i` of `p` (laid by `at` where the drawer draws),
+/// from its arc's middle to its centre, as the value `slot` of the measurements box if any: the
+/// radius made; smaller than asked (docs/tools/prism.md#fillet-grip), written « made · demandé
+/// asked », the arc asked dashed.
+pub(crate) fn asked(cx: &Cx<'_>, d: &mut Drawer<'_>, p: &[Corner], i: usize, slot: Option<usize>, at: impl Fn(DVec2) -> DVec3) {
+    let r = profile::fillet_effective(p, i).unwrap_or(p[i].fillet);
+    let m = profile::fillet_middle(p, i, r).unwrap_or(p[i].p);
+    let u = profile::fillet_bisector(p, i).unwrap_or_default();
+    let (from, to) = (at(m), at(m + u * r));
+    if !reduced(p, i) {
+        d.length_always(from, to, MAGENTA, slot);
+        return;
+    }
+    let f = |v: f64| crate::vcb::format(v, cx.units());
+    d.label(from, to, t!("tool.profile.asked", made = f(r), asked = f(p[i].fillet)), MAGENTA, slot, false);
+    if let Some(arc) = profile::fillet_arc(p, i, p[i].fillet) {
+        let points: Vec<DVec3> = (0..=32).map(|k| at(arc.at(k as f64 / 32.0))).collect();
+        d.pen(Pen::dimension(MAGENTA)).curve(&points, false);
+    }
+}
+
+/// Is the fillet of the corner `i` of `p` made smaller than its radius (its sides too short,
+/// an arc too small)?
+pub(crate) fn reduced(p: &[Corner], i: usize) -> bool {
+    profile::fillet_effective(p, i).is_some_and(|r| r < p[i].fillet - 1e-9)
+}
+
 /// Is the fillet of the corner `i` made smaller than its radius (its sides too short, an arc
 /// too small)?
 fn reduced_at(b: &BodyProfile, i: usize) -> bool {
-    profile::fillet_effective(&b.profile, i).is_some_and(|r| r < b.profile[i].fillet - 1e-9)
+    reduced(&b.profile, i)
 }
 
 /// The middle of the side `i`'s chord.
@@ -261,6 +316,29 @@ fn bent_by_radius(cx: &Cx<'_>, base: &BodyProfile, now: &BodyProfile, i: usize, 
     Ok(bent(base, now, i, h))
 }
 
+/// The profile with its corner `i` merged into a neighbour it lies on (a side of no length
+/// between them): `i` goes with the side between, the neighbour keeps its place, its fillet and
+/// its sides' names; none when it lies on neither.
+fn merged(b: &BodyProfile, i: usize) -> Option<BodyProfile> {
+    let n = b.profile.len();
+    if n < 3 {
+        return None;
+    }
+    let (before, next) = ((i + n - 1) % n, (i + 1) % n);
+    let mut p = b.profile.clone();
+    if p[i].p.distance(p[next].p) <= MIN {
+        // The side leaving `i` goes: the one before runs on to the next corner.
+    } else if p[i].p.distance(p[before].p) <= MIN {
+        // The side coming into `i` goes: the corner before takes the side leaving `i`.
+        p[before].bulge = p[i].bulge;
+        p[before].id = p[i].id;
+    } else {
+        return None;
+    }
+    p.remove(i);
+    Some(BodyProfile { profile: p, ..b.clone() })
+}
+
 /// The profile without its corner `i`, the side before it running on straight to the next one.
 fn removed(b: &BodyProfile, i: usize) -> BodyProfile {
     let n = b.profile.len();
@@ -272,6 +350,22 @@ fn removed(b: &BodyProfile, i: usize) -> BodyProfile {
         c.bulge = 0.0;
     }
     BodyProfile { profile: p, ..b.clone() }
+}
+
+/// The neighbour of the corner `i` of `b` (axes) the cursor at `px` is on, within [`SNAP_PX`]
+/// and nearer it than where `i` was.
+fn neighbour_under(cx: &Cx<'_>, b: &BodyProfile, i: usize, px: DVec2) -> Option<DVec2> {
+    let (p, z) = (&b.profile, base_z(b));
+    let n = p.len();
+    let screen = |q: DVec2| cx.camera.project(cx.to_world(q.extend(z)), cx.size).map(|w| w.distance(px));
+    let own = screen(p[i].p)?;
+    [(i + n - 1) % n, (i + 1) % n]
+        .into_iter()
+        .filter(|&j| j != i)
+        .filter_map(|j| Some((p[j].p, screen(p[j].p)?)))
+        .filter(|&(_, d)| d <= SNAP_PX && d < own)
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .map(|(q, _)| q)
 }
 
 /// How far inside a sharp corner its fillet grip shows, at this zoom (axes).
@@ -393,15 +487,9 @@ impl ProfileTool {
                     }
                 }
             }
-            // From the fillet's middle to its centre, on the bisector: the radius made, in the
-            // pick colour when smaller than asked.
-            Grip::Fillet(i) => {
-                let r = profile::fillet_effective(p, i).unwrap_or(p[i].fillet);
-                let m = profile::fillet_middle(p, i, r).unwrap_or(p[i].p);
-                let u = profile::fillet_bisector(p, i).unwrap_or_default();
-                let color = if reduced_at(b, i) { PICK } else { MAGENTA };
-                d.length_always(m.extend(z), (m + u * r).extend(z), color, Some(0));
-            }
+            // From the fillet's middle to its centre, on the bisector: the radius made; smaller
+            // than asked, the one asked too, and its arc.
+            Grip::Fillet(i) => asked(cx, d, p, i, Some(0), |q| q.extend(z)),
             // From the centre towards the cursor, the radius long, dashed.
             Grip::Radius => {
                 let Some((c, r)) = profile::circle(p) else { return };
@@ -477,9 +565,13 @@ impl ProfileTool {
                 let plane = (cx.to_world(DVec3::new(0.0, 0.0, z)), cx.axis(2));
                 // A corner: Shift keeps its sides, it holds no inferred line.
                 let lock = if matches!(grip, Grip::Corner(_)) { Cx { shift_lock: None, ..cx.clone() }.lock() } else { cx.lock() };
+                // A corner alone dropped on a neighbour: on it, merged when dropped.
+                if let Some(q) = self.lone(grip).and_then(|i| neighbour_under(cx, base, i, px)) {
+                    return Some((self.placed(grip, from, base, q)?, None));
+                }
                 let inf = cx.infer_from(px, |_| true, Some(plane), cx.to_world(from), lock)?;
-                let q = cx.to_axes(inf.point).truncate();
-                Some((self.placed(grip, from, base, q)?, Some(inf)))
+                let (q, inf) = cx.onto_plane(px, inf, DVec3::new(0.0, 0.0, z), DVec3::Z);
+                Some((self.placed(grip, from, base, q.truncate())?, inf))
             }
             Grip::Bulge(i) => {
                 let (a, c) = (base.profile[i].p, base.profile[(i + 1) % n].p);
@@ -512,7 +604,9 @@ impl ProfileTool {
                     0.0
                 } else {
                     let d = (q - corner).dot(profile::fillet_bisector(p, i)?);
-                    profile::fillet_through(p, i, d)?
+                    let screen = |m: DVec2| cx.camera.project(cx.to_world(m.extend(z)), cx.size);
+                    let near = |a: DVec2, b: DVec2| screen(a).zip(screen(b)).is_some_and(|(a, b)| a.distance(b) <= SNAP_PX);
+                    fillet_snapped(p, i, profile::fillet_through(p, i, d)?, near)
                 };
                 let mut b = base.clone();
                 b.profile[i].fillet = if r < MIN { 0.0 } else { r };
@@ -527,6 +621,16 @@ impl ProfileTool {
             self.state = State::Idle;
             return vec![];
         };
+        // A corner dropped on a neighbour: merged into it.
+        let now = match self.state {
+            State::Moving { grip: Grip::Corner(i), .. } => merged(&now, i).unwrap_or(now),
+            _ => now,
+        };
+        // Fewer than three corners, all sides straight: no outline left (a corner deleted or
+        // merged).
+        if now.profile.len() < 3 && now.profile.iter().all(|c| c.bulge == 0.0) {
+            return vec![super::refuse(t!("tool.profile.say.too_few"))];
+        }
         if !now.is_valid() {
             return vec![super::refuse(if now.is_folded() { t!("tool.profile.say.folded") } else { t!("tool.profile.say.crossed") })];
         }
@@ -567,7 +671,8 @@ impl ProfileTool {
             Some(q) => q.extend(base_z(b)),
             None => grip_at(b, grip, self.inset),
         };
-        self.state = State::Moving { grip, from, now: b.clone(), base: b.clone(), drag, world: (DVec3::ZERO, DVec3::ZERO), px: None };
+        self.state =
+            State::Moving { grip, from, now: b.clone(), base: Box::new(b.clone()), drag, world: (DVec3::ZERO, DVec3::ZERO), px: None };
     }
 
     /// Follows the cursor at `px` with the grip taken.
@@ -678,7 +783,7 @@ impl ProfileTool {
                     }
                     (Grip::Corner(_) | Grip::Side(_), VcbValue::Point(w)) => self.placed(grip, from, &base, cx.to_axes(*w).truncate()),
                     (Grip::Radius, VcbValue::Lengths(v)) if v[0].abs() >= MIN => {
-                        profile::with_radius(&base.profile, v[0].abs()).map(|profile| BodyProfile { profile, ..base.clone() })
+                        profile::with_radius(&base.profile, v[0].abs()).map(|profile| BodyProfile { profile, ..(*base).clone() })
                     }
                     (Grip::Bulge(i), VcbValue::Lengths(v)) if !self.by_radius => Some(bent(&base, &now, i, v[0])),
                     // A radius: the shorter arc of it on the chord, none under half the chord.
@@ -710,18 +815,21 @@ impl ProfileTool {
         };
         let mut drawing = Drawing::default();
         let d = &mut cx.axes_drawer(&mut drawing);
-        // The outline where it lies (its fillets made arcs), and on the top cap with the sides
+        // The outline where it lies (its fillets made arcs), and on the caps with the sides
         // while moving.
         let outline = b.outline();
         let ring = |z: f64| profile::sample(&outline, STEP).into_iter().map(|p| p.extend(z)).collect::<Vec<_>>();
         let z = base_z(&b);
-        let pick = Pen::new(PICK).over();
-        d.pen(pick.bold()).curve(&ring(z), true);
-        // While moving, an extrusion's top cap and sides too.
+        let outline_pen = Pen::new(SELECTION).over();
+        d.pen(outline_pen.bold()).curve(&ring(z), true);
+        // While moving, an extrusion's caps and sides too.
         if let (Some(_), Some((z0, height))) = (grip, b.extrusion()) {
-            let other = z0 + height;
-            d.pen(pick).curve(&ring(other), true);
-            d.segments(outline.iter().map(|c| (c.p.extend(z), c.p.extend(other))));
+            let top = z0 + height;
+            d.pen(outline_pen);
+            for cap in [z0, top].into_iter().filter(|c| (c - z).abs() > 1e-9) {
+                d.curve(&ring(cap), true);
+            }
+            d.segments(outline.iter().map(|c| (c.p.extend(z0), c.p.extend(top))));
         }
         // While moving, where it was: the outline as it is, dashed.
         let dashed = Pen::new(INK).over().dashed();
@@ -750,16 +858,33 @@ impl ProfileTool {
                 Grip::Corner(_) | Grip::Side(_) => (4.0, PointShape::Square, INK),
                 Grip::Bulge(_) => (5.0, PointShape::Diamond, MAGENTA),
                 Grip::Radius => (5.0, PointShape::Diamond, INK),
-                // Made smaller than asked: the pick colour.
-                Grip::Fillet(i) if reduced_at(&b, i) => (4.0, PointShape::Round, PICK),
+                // Made smaller than asked: a half moon.
+                Grip::Fillet(i) if reduced_at(&b, i) => (4.0, PointShape::Half, MAGENTA),
                 Grip::Fillet(_) => (4.0, PointShape::Round, MAGENTA),
             };
             let radius = if hot { radius + 2.0 } else { radius };
-            d.grip(at, radius, Some(if hot { PICK } else { WHITE }), Some(stroke), shape);
+            // Hovered, filled with its own colour, as the Stretch's (docs/render/drawer.md); a
+            // half moon keeps its white, its halves told apart.
+            let fill = if hot && shape != PointShape::Half { stroke } else { WHITE };
+            d.grip(at, radius, Some(fill), Some(stroke), shape);
         }
         self.lengths(cx, d, &b, inset);
-        let kept = self.keep && matches!(self.state, State::Moving { grip: Grip::Corner(_), .. });
-        let tip = kept.then(|| t!("tool.profile.kept"));
+        // A reduced fillet's grip hovered: the radius asked and its arc.
+        if let State::Over(Grip::Fillet(i)) = self.state
+            && reduced_at(&b, i)
+        {
+            asked(cx, d, &b.profile, i, None, |q| q.extend(z));
+        }
+        // A fillet held where it meets a neighbour's: the point they touch at, marked.
+        if let Some(touch) = grip.and_then(|g| if let Grip::Fillet(i) = g { fillet_met(&b.profile, i) } else { None }) {
+            d.marker(touch.extend(z), PointMarker::Point(endpoint_ink()));
+        }
+        let tip = match &self.state {
+            State::Moving { grip: Grip::Corner(i), now, .. } if merged(now, *i).is_some() => Some(t!("tool.profile.merged")),
+            State::Moving { grip: Grip::Corner(_), .. } if self.keep => Some(t!("tool.profile.kept")),
+            State::Moving { grip: Grip::Fillet(i), now, .. } if fillet_met(&now.profile, *i).is_some() => Some(t!("tool.profile.met")),
+            _ => None,
+        };
         Preview { drawing, inference: self.snap.clone(), tip, hide_selection: true, ..Default::default() }
     }
 }
@@ -771,6 +896,10 @@ impl Tool for ProfileTool {
 
     fn profile_body(&self, cx: &Cx<'_>) -> Option<Id> {
         open(cx, self.body).map(|(_, id, ..)| id)
+    }
+
+    fn profile_frame(&self, cx: &Cx<'_>) -> Option<DAffine3> {
+        open(cx, self.body).map(|(_, _, b, t)| edit_frame(&b, t))
     }
 
     fn input(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {

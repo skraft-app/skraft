@@ -2,7 +2,9 @@
 //! OpenCutList's « Propriétés de la pièce »: its name, a part's material and finish picked in
 //! their lists, where it comes from, its description and URL; its properties on a page of
 //! their own. Edited on a draft of the document: « Valider » applies what was done there in one
-//! step, « Annuler » nothing.
+//! step, « Annuler » nothing. On several components at once (the parts checked in the parts
+//! list, docs/decisions/0083-parts-list-checked-parts.md): a notice says so, the values they
+//! share shown, the others « Plusieurs valeurs », a change applied to each; no name nor view.
 
 use skraft_i18n::t;
 use skraft_model::{Component, ComponentKind, Document, Family, Id, Operation, Prepared, PropTarget, Source};
@@ -11,7 +13,7 @@ use crate::commands::Action;
 use crate::docs::DocId;
 use crate::kit::style::Tip;
 use crate::kit::widgets::{Confirm, FieldLook, ModalBox, confirm_buttons, form, live_area, live_field, live_link};
-use crate::workspaces::common::cards::{material_choice, props};
+use crate::workspaces::common::cards::{material_choice, material_choice_mixed, props};
 
 /// The description's height, in lines.
 const DESCRIPTION_ROWS: usize = 3;
@@ -33,11 +35,18 @@ const TURN_PER_POINT: f64 = 0.006;
 const ZOOM_STEP: f64 = 1.0 / 0.85;
 /// The handles' prefix (docs/control-protocol.md).
 const ID: &str = "component_box";
+/// Where the count goes in the notice of several components, set in bold.
+const SCOPE_MARK: &str = "\u{1}";
 
 /// The box open on a component of a document.
 pub struct Dialog {
     pub doc: DocId,
     pub component: Id,
+    /// The other components edited with it (decision 0083): their values shown when they
+    /// share one, a change applied to each.
+    others: Vec<Id>,
+    /// The description and URL as the box opened: left so, each component keeps its own.
+    notes: (String, String),
     /// The document as the box has changed it.
     draft: Document,
     /// What was applied to the draft, in order.
@@ -121,6 +130,8 @@ impl Dialog {
         Some(Dialog {
             doc,
             component,
+            others: Vec::new(),
+            notes: (texts.description.clone(), texts.url.clone()),
             draft: document.clone(),
             ops: Vec::new(),
             texts,
@@ -136,8 +147,34 @@ impl Dialog {
         })
     }
 
+    /// The box on several `components` of `document` at once (decision 0083): the model and
+    /// unknown ones left out, each once; one alone, its own box.
+    pub fn edit_many(doc: DocId, document: &Document, components: &[Id]) -> Option<Dialog> {
+        let mut ids: Vec<Id> = Vec::new();
+        for id in components {
+            if *id != document.root() && document.component(*id).is_ok() && !ids.contains(id) {
+                ids.push(*id);
+            }
+        }
+        let mut d = Dialog::edit(doc, document, *ids.first()?)?;
+        if ids.len() == 1 {
+            return Some(d);
+        }
+        let all: Vec<&Component> = ids.iter().filter_map(|id| document.component(*id).ok()).collect();
+        let shared = |f: fn(&Component) -> &String| common(&all, f).cloned().unwrap_or_default();
+        d.texts = Texts { name: String::new(), description: shared(|c| &c.description), url: shared(|c| &c.url) };
+        d.notes = (d.texts.description.clone(), d.texts.url.clone());
+        d.others = ids[1..].to_vec();
+        Some(d)
+    }
+
+    /// Every component it edits: its own, then the others.
+    fn all(&self) -> Vec<Id> {
+        std::iter::once(self.component).chain(self.others.iter().copied()).collect()
+    }
+
     /// Applies `op` to the draft and keeps it, unless refused. Changes in a row to the same
-    /// values are one: the last replaces the one before.
+    /// values of the same component are one: the last replaces the one before.
     pub fn apply(&mut self, op: Operation) {
         // Its operations need no kernel.
         let Ok(Prepared::Done(applied)) = self.draft.prepare(&op) else { return };
@@ -151,6 +188,16 @@ impl Dialog {
             (Operation::PaintPart { layer: x, .. }, Operation::PaintPart { layer: y, .. }) => x == y,
             _ => false,
         };
+        // Several components edited: each its own operations.
+        let target = |o: &Operation| match o {
+            Operation::RenameComponent { component, .. }
+            | Operation::SetComponentNotes { component, .. }
+            | Operation::SetSource { component, .. }
+            | Operation::SetSymmetric { component, .. } => Some(*component),
+            Operation::PaintPart { part, .. } => Some(*part),
+            _ => None,
+        };
+        let same = |a: &Operation, b: &Operation| same(a, b) && target(a) == target(b);
         if self.ops.last().is_some_and(|last| same(last, &op)) {
             self.ops.pop();
         }
@@ -168,6 +215,9 @@ impl Dialog {
 
     /// Its name, unless empty or another component's.
     fn bad_name(&self) -> bool {
+        if !self.others.is_empty() {
+            return false;
+        }
         let name = self.texts.name.trim();
         name.is_empty() || self.draft.components().any(|c| c.id != self.component && c.name == name)
     }
@@ -185,9 +235,16 @@ impl Dialog {
         let mut actions = Vec::new();
         let Ok(c) = self.draft.component(self.component) else { return (Answer::Cancel, actions) };
         let kind = if c.is_part() { t!("panel.entity_info.type_part") } else { t!("panel.entity_info.type_module") };
-        let title = t!("component_box.title", kind = kind, name = c.name);
+        let many = 1 + self.others.len();
+        let title = if many > 1 {
+            skraft_i18n::tp!("component_box.title_many", many)
+        } else {
+            t!("component_box.title", kind = kind, name = c.name)
+        };
         let target = PropTarget::Component(self.component);
-        let pages: Vec<Page> = if props::any(&self.draft, &target) { vec![Page::General, Page::Properties] } else { vec![Page::General] };
+        // The properties are each component's own: not edited at once.
+        let pages: Vec<Page> =
+            if many == 1 && props::any(&self.draft, &target) { vec![Page::General, Page::Properties] } else { vec![Page::General] };
         if !pages.contains(&self.page) {
             self.page = Page::General;
         }
@@ -201,6 +258,13 @@ impl Dialog {
                 picked = parts.tabs(&labels, shown, &[bad, false], |k| format!("{ID}:page:{}", handles[k]));
             }
             match self.page {
+                Page::General if many > 1 => parts.body(|ui| {
+                    let count = skraft_i18n::tp!("component_box.scope_parts", many);
+                    let text = t!("component_box.scope", parts = SCOPE_MARK);
+                    crate::kit::widgets::notice(ui, &crate::kit::widgets::notice_parts(&text, SCOPE_MARK, &count));
+                    ui.add_space(12.0);
+                    self.general_many(ui, &mut actions);
+                }),
                 Page::General => parts.body(|ui| {
                     self.view(ui, thumbnails, editor, nav);
                     ui.add_space(12.0);
@@ -306,7 +370,7 @@ impl Dialog {
         let (mods, events, pinch) = ui.input(|i| (i.modifiers, i.events.clone(), i.zoom_delta()));
         let nav_mods = Mods { shift: mods.shift, ctrl: mods.ctrl, alt: mods.alt, cmd: mac && mods.mac_cmd };
         let drag = |this: &mut Self, action: NavAction, d: egui::Vec2, rate: glam::DVec2| match action {
-            NavAction::Orbit => this.turn(glam::DVec2::new(f64::from(d.x), f64::from(d.y)) * rate),
+            NavAction::Orbit | NavAction::FreeOrbit => this.turn(glam::DVec2::new(f64::from(d.x), f64::from(d.y)) * rate),
             NavAction::Pan => this.pan += glam::DVec2::new(f64::from(d.x / rect.width()), f64::from(d.y / rect.height())),
             NavAction::ZoomDrag => this.zoom_by(-f64::from(d.y) / 20.0 * nav.zoom_rate()),
             _ => {}
@@ -334,7 +398,7 @@ impl Dialog {
             }
             match unit {
                 egui::MouseWheelUnit::Point => {
-                    let action = if modifiers.shift { nav.style.trackpad.shift_scroll } else { nav.style.trackpad.scroll };
+                    let action = nav.style.trackpad.resolve(modifiers.shift, modifiers.alt);
                     // As the 3D view's: a pan follows the fingers, an orbit goes against them.
                     match action {
                         NavAction::Pan => drag(self, NavAction::Pan, *delta, trackpad),
@@ -420,9 +484,106 @@ impl Dialog {
         });
     }
 
+    /// « Générales » of several components: what they share, else « Plusieurs valeurs »; a
+    /// value picked set on each. Their materials and finishes when all are parts.
+    fn general_many(&mut self, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
+        let ids = self.all();
+        let doc = &self.draft;
+        let all: Vec<&Component> = ids.iter().filter_map(|id| doc.component(*id).ok()).collect();
+        let parts: Vec<(Id, &skraft_model::Part)> = all
+            .iter()
+            .filter_map(|c| match &c.kind {
+                ComponentKind::Part(p) => Some((c.id, p)),
+                _ => None,
+            })
+            .collect();
+        let mixed = t!("component_box.mixed");
+        let texts = &mut self.texts;
+        let id = self.component;
+        form(ui, |f| {
+            if parts.len() == all.len() {
+                for (layer, label, none, salt) in [
+                    (Family::Material, t!("panel.entity_info.material"), t!("panel.materials.none_material"), "component_box_material"),
+                    (Family::Finish, t!("panel.entity_info.finish"), t!("panel.materials.none"), "component_box_finish"),
+                ] {
+                    let of = |p: &skraft_model::Part| if layer == Family::Material { p.material } else { p.finish };
+                    let current = common_by(&parts, |(_, p)| of(p));
+                    f.row(&label, false, |ui| {
+                        let keep = |m: &skraft_model::Material| m.family() == layer;
+                        let width = ui.available_width();
+                        if let Some(m) = material_choice_mixed(ui, doc, (salt, id), current, width, keep, (none, mixed.clone())) {
+                            for (part, _) in &parts {
+                                actions.push(Action::Apply(Operation::PaintPart { part: *part, layer, material: m }));
+                            }
+                        }
+                    });
+                }
+            }
+            // Where they come from.
+            let values: Vec<crate::kit::widgets::FormValue> = Source::ALL
+                .iter()
+                .map(|s| crate::kit::widgets::FormValue { label: source_label(*s), help: String::new(), enabled: true })
+                .collect();
+            let at = common_by(&all, |c| c.source).and_then(|s| Source::ALL.iter().position(|x| *x == s));
+            if let Some(k) = f.list_mixed(&t!("panel.entity_info.source"), &values, at, &mixed, &format!("{ID}:source")) {
+                for c in all.iter().filter(|c| c.source != Source::ALL[k]) {
+                    actions.push(Action::Apply(Operation::SetSource { component: c.id, source: Source::ALL[k] }));
+                }
+            }
+            // Symmetric: all, none, or some (egui's mixed mark); clicked, all once not all are.
+            let (clicked, _) = f.row(&t!("panel.entity_info.symmetric"), false, |ui| {
+                let tick = match common_by(&all, |c| c.symmetric) {
+                    Some(true) => crate::kit::widgets::Tick::Yes,
+                    Some(false) => crate::kit::widgets::Tick::No,
+                    None => crate::kit::widgets::Tick::Covered,
+                };
+                let r = crate::kit::widgets::tick(ui, tick).tip(t!("panel.entity_info.symmetric_tip"));
+                crate::kit::handles::publish(|| format!("{ID}:symmetric"), r.rect);
+                r.clicked()
+            });
+            if clicked {
+                let on = !all.iter().all(|c| c.symmetric);
+                for c in all.iter().filter(|c| c.symmetric != on) {
+                    actions.push(Action::Apply(Operation::SetSymmetric { component: c.id, symmetric: on }));
+                }
+            }
+            // Typed, set on each; left as it opened, each keeps its own: « Plusieurs valeurs » in
+            // the empty field when they differ.
+            let differ = (common(&all, |c| &c.description).is_none(), common(&all, |c| &c.url).is_none());
+            f.block(&t!("material_box.description"), |ui| {
+                let hint = differ.0.then_some(mixed.as_str());
+                let look = field_look(ui.available_width() - TOOLS_ROOM, false, "description", egui::Align2::LEFT_TOP, hint);
+                live_area(ui, egui::Id::unique("component_box.description"), &mut texts.description, look, DESCRIPTION_ROWS);
+            });
+            f.row(&t!("material_box.url"), false, |ui| {
+                let hint = if differ.1 { mixed.as_str() } else { "https://" };
+                let look = field_look(ui.available_width(), false, "url", egui::Align2::LEFT_CENTER, Some(hint));
+                live_link(ui, egui::Id::unique("component_box.url"), &mut texts.url, look);
+            });
+        });
+    }
+
     /// What the texts read as, applied to the draft where they change it: its name, its
-    /// description and URL. An empty name or another's is left (the box says so).
+    /// description and URL. An empty name or another's is left (the box says so). Several
+    /// components: a note typed set on each, one left as it opened each keeping its own.
     fn read(&mut self) {
+        if !self.others.is_empty() {
+            let (description, url) = (self.texts.description.trim().to_owned(), self.texts.url.trim().to_owned());
+            let typed = (description != self.notes.0.trim(), url != self.notes.1.trim());
+            let mut ops = Vec::new();
+            for id in self.all() {
+                let Ok(c) = self.draft.component(id) else { continue };
+                let d = if typed.0 { description.clone() } else { c.description.clone() };
+                let u = if typed.1 { url.clone() } else { c.url.clone() };
+                if d != c.description || u != c.url {
+                    ops.push(Operation::SetComponentNotes { component: id, description: d, url: u });
+                }
+            }
+            for op in ops {
+                self.apply(op);
+            }
+            return;
+        }
         let Ok(c) = self.draft.component(self.component) else { return };
         let mut ops = Vec::new();
         let name = self.texts.name.trim();
@@ -441,36 +602,99 @@ impl Dialog {
 }
 
 /// A field's look in the box, published as `component_box:<handle>`.
-fn field_look(width: f32, bad: bool, handle: &str, align: egui::Align2, hint: Option<&'static str>) -> FieldLook<'static> {
+fn field_look<'a>(width: f32, bad: bool, handle: &str, align: egui::Align2, hint: Option<&'a str>) -> FieldLook<'a> {
     FieldLook { hint, tip: None, width, align, lit: false, bad, addon: None, unit: "", handle: Some(format!("{ID}:{handle}")), reset: None }
 }
 
 /// Whether it is its own mirror image: the parts list then counts its mirrored occurrences
 /// with the others (OpenCutList's « symmetrical », docs/ui/parts-list.md#rows).
 fn symmetric_row(f: &mut crate::kit::widgets::Form, c: &Component, actions: &mut Vec<Action>) {
-    let (clicked, rect) = f.row(&t!("panel.entity_info.symmetric"), false, |ui| {
+    // The handle on the box ticked, not the row's label.
+    let (clicked, _) = f.row(&t!("panel.entity_info.symmetric"), false, |ui| {
         let tick = if c.symmetric { crate::kit::widgets::Tick::Yes } else { crate::kit::widgets::Tick::No };
-        crate::kit::widgets::tick(ui, tick).tip(t!("panel.entity_info.symmetric_tip")).clicked()
+        let r = crate::kit::widgets::tick(ui, tick).tip(t!("panel.entity_info.symmetric_tip"));
+        crate::kit::handles::publish(|| format!("{ID}:symmetric"), r.rect);
+        r.clicked()
     });
-    crate::kit::handles::publish(|| format!("{ID}:symmetric"), rect);
     if clicked {
         actions.push(Action::Apply(Operation::SetSymmetric { component: c.id, symmetric: !c.symmetric }));
     }
 }
 
-/// Where it comes from: made, bought or there already (docs/ui/parts-list.md#rows).
-fn source_row(f: &mut crate::kit::widgets::Form, c: &Component, actions: &mut Vec<Action>) {
-    let label = |s: Source| match s {
+/// The value all of `items` share, if they do.
+fn common_by<T, V: PartialEq>(items: &[T], f: impl Fn(&T) -> V) -> Option<V> {
+    let mut values = items.iter().map(f);
+    let first = values.next()?;
+    values.all(|v| v == first).then_some(first)
+}
+
+/// The text all `components` share, if they do.
+fn common<'a>(components: &[&'a Component], f: fn(&Component) -> &String) -> Option<&'a String> {
+    common_by(components, |c| f(c)).filter(|_| !components.is_empty())
+}
+
+/// A source's name in the list.
+fn source_label(s: Source) -> String {
+    match s {
         Source::Made => t!("panel.entity_info.source_made"),
         Source::Bought => t!("panel.entity_info.source_bought"),
         Source::Existing => t!("panel.entity_info.source_existing"),
-    };
-    let values: Vec<crate::kit::widgets::FormValue> =
-        Source::ALL.iter().map(|s| crate::kit::widgets::FormValue { label: label(*s), help: String::new(), enabled: true }).collect();
+    }
+}
+
+/// Where it comes from: made, bought or there already (docs/ui/parts-list.md#rows).
+fn source_row(f: &mut crate::kit::widgets::Form, c: &Component, actions: &mut Vec<Action>) {
+    let values: Vec<crate::kit::widgets::FormValue> = Source::ALL
+        .iter()
+        .map(|s| crate::kit::widgets::FormValue { label: source_label(*s), help: String::new(), enabled: true })
+        .collect();
     let at = Source::ALL.iter().position(|s| *s == c.source).unwrap_or(0);
     if let Some(k) = f.list(&t!("panel.entity_info.source"), &values, at, &format!("{ID}:source"))
         && Source::ALL[k] != c.source
     {
         actions.push(Action::Apply(Operation::SetSource { component: c.id, source: Source::ALL[k] }));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use glam::{DAffine3, DVec3};
+    use skraft_model::{EntityPath, History, Primitive};
+
+    /// A board placed at `x`: its part.
+    fn part(h: &mut History, x: f64) -> Id {
+        let root = h.document().root();
+        let primitive = Primitive::Box { origin: DVec3::ZERO, size: DVec3::new(100.0, 50.0, 18.0) };
+        let placement = DAffine3::from_translation(DVec3::X * x);
+        let occurrence = h.apply(Operation::AddPrimitive { context: root, primitive, placement, material: None }).unwrap().created[0];
+        h.document().resolve(&EntityPath::root(occurrence)).unwrap().component
+    }
+
+    #[test]
+    fn several_parts_take_each_change_and_keep_the_notes_left_alone() {
+        let mut h = History::new(Document::new());
+        let (a, b) = (part(&mut h, 0.0), part(&mut h, 200.0));
+        h.apply(Operation::SetComponentNotes { component: a, description: "Chant".into(), url: "https://a".into() }).unwrap();
+        // Each once; their notes differ: none shown.
+        let mut d = Dialog::edit_many(DocId::default(), h.document(), &[a, b, a]).unwrap();
+        assert_eq!(d.all(), vec![a, b]);
+        assert!(d.texts.description.is_empty() && d.texts.url.is_empty());
+        assert!(!d.bad_name(), "no name edited");
+        // One change per part, none replacing the other's.
+        for c in [a, b] {
+            d.apply(Operation::SetSource { component: c, source: Source::Bought });
+        }
+        // The URL typed: set on each; the description left: each keeps its own.
+        d.texts.url = "https://x".into();
+        d.read();
+        h.apply(d.operation().unwrap()).unwrap();
+        let doc = h.document();
+        let (ca, cb) = (doc.component(a).unwrap(), doc.component(b).unwrap());
+        assert_eq!((ca.source, cb.source), (Source::Bought, Source::Bought));
+        assert_eq!((ca.description.as_str(), cb.description.as_str()), ("Chant", ""));
+        assert_eq!((ca.url.as_str(), cb.url.as_str()), ("https://x", "https://x"));
+        // One alone: its own box.
+        assert!(Dialog::edit_many(DocId::default(), doc, &[a]).unwrap().others.is_empty());
     }
 }

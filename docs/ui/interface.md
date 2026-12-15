@@ -72,6 +72,10 @@ On a phone's screen the window takes the compact arrangement instead: [Touch scr
   « Effacer ». Separators set these groups apart. Opening it changes nothing; its row stays
   highlighted while it is open. Its commands act on the whole selection when the row is in it,
   else on the row alone, chosen as a click would.
+- **A body row hovered while its part is closed** (a body, a composition, a node, its
+  « Profil ») draws what it computes in the view, through its part
+  ([A body hovered in the navigator](../render/look.md#a-body-hovered-in-the-navigator)); its
+  part open, it marks its body as the view's hover does.
 - **The navigator** (« Navigateur », `PanelId::Navigator`; `outliner` read in layouts saved
   before) shows the workspace's tree: the model's here, the drawing's on a sheet. Its rows span the whole list
   (`tree_row`): the hover and the selection fill the line edge to edge, indent and buttons
@@ -290,19 +294,33 @@ In `apps/skraft/src/kit/widgets.rs`:
   height and side margins its own, the same in a card and in a modal box. Its label painted by
   the kit, 1 pt above egui's place (`TEXT_RISE`: egui's sets the letters low, under the
   button's middle and its icon's), in its state's ink (on a band, the band's buttons').
+- **`notice`**: a box's body saying its action is limited to some of what it could act on
+  (OpenCutList's info alert: « Ce calepinage se limite aux 2 pièces cochées. »), across the
+  body, its text centred and wrapped, on the selection's ground in its colour as the rows checked,
+  a part in semibold (`notice_parts` cuts a catalog's text at a mark for it).
+- **`warning_flag`**: a warning and the action that clears it, one rounded zone
+  (OpenCutList's « Épaisseur non standard | + »): the warning's icon and text in the warning's
+  colour on a faint ground of it, a mini button high, then, after a thin line, the action's
+  icon, a veil of that colour when hovered; without an action, the warning alone.
 - **`bar_menu`**, a bar's menu button (the title bar's « Fichier », its remote control mark):
   frameless, lit while its menu is open (`menu_open`), its menu in the app's style.
 - **`pin_menu`**, the menus choosing what a bar shows (the ribbon's groups, the ▾ of the view
   bar and of the quick tools; `pin_list` in a submenu): each command's row and its pin, all
-  rows one width so the pins line up, a line above a row starting a section (`separated`); a row run closes the menu, a pin clicked leaves it open;
+  rows one width so the pins line up (the widest row's as drawn the frame before, at least
+  240 points: a menu's first frame is a sizing pass), a line above a row starting a section (`separated`); a row run closes the menu, a pin clicked leaves it open;
   a checked row is lit, or a check box column shows the toggles' states (the view bar's); no
   tip on a row (it would say its label again); the note under them wraps within the rows'
-  width, never widening the menu. Handles: `pin_menu:<command>` a row's, `pin_menu` the open
+  width, never widening the menu, and says **what the row hovered does** in its stead
+  (`PinItem::about`, `commands::about`: every command of the ribbon's groups and of the view
+  bar has its sentence, catalog `command_about`, a test says so), a row disabled adding where
+  it acts (`PinItem::off_tip`); its height the tallest of these, so that a menu opened upwards,
+  hanging from its foot, does not jump as the rows are hovered. **Why:** a tip over the next
+  rows hid them. Handles: `pin_menu:<command>` a row's, `pin_menu` the open
   menu's whole list.
 - **`MenuEntry`**, an entry of a menu that is not a command's (a row's right click, a card's
   item, the view bar's views): drawn as `command_item` draws a command's (`style::menu_item`),
   enabled or not, its icon, shortcut, handle (`navigator:menu:rename`) and tip when it has
-  them. A menu never adds egui's
+  them; `refused(why)` disables it, why in a tip beside it (`Tip::tip_off`). A menu never adds egui's
   `ui.button`.
 - **`drop_up`**, a menu opened at a point of the view rather than under a button (OCL's tree
   drop-up, a body node's menu, an object's right-click menu): a corner on the cursor, kept
@@ -335,17 +353,24 @@ option whose value the kernel refuses: a taper too steep, a round too large, why
   notes ([Forms](#forms)), a number's unit in its field's frame (`FieldLook::unit`). Its lists of
   rows share one mould (`size.rs`, `list_frame`): **`size_list`**, sizes and their quantities
   (or none: a material's standards), and **`size_input`**, a size alone; **`std_attributes`**
-  (`attributes.rs`), values at standards, OpenCutList's editor; `move_row`, a row dragged applied
-  to the values behind the rows. **`choice_bar`**, the choice
-  that commands a whole box, in its band: blocks of one width, each its icon and its label, the
+  (`attributes.rs`), values at standards, OpenCutList's editor; **`sort_list`** (`sort.rs`), a
+  sort's keys in their order, OpenCutList's sort strategy: each key one box across the list, its
+  grip, its name, its direction's button at its right end (`icons::SORT_ASCENDING`,
+  `SORT_DESCENDING`), the box dragged anywhere but on its button, none added nor taken out (no
+  « − » nor « + »: the rows the list's whole width); `move_row`, a row dragged applied to the
+  values behind the rows. **`choice_bar`**, the choice
+  that commands a whole box, in its band: blocks of one width (the widest value's, at least
+  132 pt), each its icon and its label, the
   chosen one on the theme's dark (its text's ink in the dark theme), the others on the ground of
   a band's buttons (`style::on_band`), the blocks centred across the box, its label before them;
   their labels raised as a `TextButton`'s.
 - **A card's title bar** (`card.rs`): **`card_title`**, the band of a side panel's or the parts
   list's header, the title semibold at its left, cut with « … » before the tools laid from its
-  right end (framed buttons on a band's ground, as a block's title's). **`card_slide`**, a
-  card's face sliding over another from the right, its title bar included (`Face::Under`,
-  `Face::Over`; decision 0068): the parts list's diagram. **`style::card_scroll_bar`**, a card's body scrolled: the floating
+  right end (framed buttons on a band's ground, as a block's title's). **`card_slides`**, a
+  card's content as a stack of faces, each sliding in from the right over the one under it, its
+  title bar included (decision 0068); it gives the deepest level still drawn, its caller keeping
+  what a level shows until it has slid out. **`card_slide`**, one face over the card's own
+  (`Face::Under`, `Face::Over`): the parts list's diagram. **`style::card_scroll_bar`**, a card's body scrolled: the floating
   scroll bar out in the card's right margin, a pixel short of its border, never over the rows'
   right end (the side cards, the parts list and its diagram); the scroll style it replaces is given
   back for the areas within the body (a block scrolled sideways keeps its bar in it).
@@ -363,9 +388,10 @@ option whose value the kernel refuses: a taper too steep, a round too large, why
   lens). A segment can be disabled (`Segment::enabled`): dimmed, its tip saying why.
 - **A block of a list of groups** (`block.rs`): **`band_block`**, square cornered, framed on the cards' ground, a
   band of a colour, if any, down its left edge (a group's category), its title row on a fainter ground
-  closed by a line in the outline's colour, then its body; its `BlockLook`: `Plain`, `Dimmed` (a group hidden: half opaque, its title
-  alone), `Strong` (its title row on the theme's dark, the title bar's ground and text, `style::title_bar_colors`: the block heading the others); the band against the title and the body, no gap; its title's right margin its top's and bottom's (a button at its right end as far from all three edges); a button in a title on the outlines' colour, a tone deeper than the band in the theme's hue, a little deeper hovered, the band's being a button's at rest (`style::buttons_on_band` and `style::on_band`, a modal box's band and a card's title too); the parts
-  list's groups and summary ([Parts list](parts-list.md)).
+  closed by a line in the outline's colour, then its body, as wide as the frame (a table in it keeps its cell margin on its edges, `edge_margin`, so that its rows' hover and selection fills reach the frame: `egui_extras` paints none outside the table); its `BlockLook`: `Plain`, `Dimmed` (a group hidden: half opaque, its title
+  alone), `Strong` (its title row on the theme's dark, the title bar's ground and text, `style::title_bar_colors`: the block heading the others), `StrongDimmed` (a `Strong` block hidden: half opaque, its title alone); the band against the title and the body, no gap; its title's right margin its top's and bottom's (a button at its right end as far from all three edges); a button in a title on the outlines' colour, a tone deeper than the band in the theme's hue, a little deeper hovered, the band's being a button's at rest (`style::buttons_on_band` and `style::on_band`, a modal box's band and a card's title too); the parts
+  list's groups and summary ([Parts list](parts-list.md)). **`row_band`**, the band down a row
+  of its own in a block without one (the summary's rows, each its group's).
 - **The choices among values listed** (`choice.rs`): **`ChoiceList`**, the one drop-down list,
   framed as the fields (their ground, their outline telling hovered and open, their height),
   the value shown in it (« — » for none), the kit's chevron at its right end; its values in a
@@ -375,8 +401,8 @@ option whose value the kernel refuses: a taper too steep, a round too large, why
   laid out in parts of their own weights and inks, a standard « **18 mm** | 2500 mm x 1250 mm »),
   added by `item`,
   `item_lead`, `item_marks` (an icon, its room kept when none, then a mark: a part's materials,
-  their types' icons and swatches), `value`, `option` (greyed or not, its label laid out or not; what it does in a note under the values, the value pointed at's, else the chosen one's, wrapped within the list's width as the ribbon's menus' note: no tip over the next values), `check` and `separator`; `handle`, the list published as a named handle, its values as `<handle>:<k>` in their order (checks and separators not counted); `choice_field`, a
-  `ChoiceList` among texts (`choice_field_handled`: with a handle). **`choice_item`**, a value's row, lit when chosen, in those lists
+  their types' icons and swatches), `value`, `option` (greyed or not, its label laid out or not; what it does in a note under the values, the value pointed at's, else the chosen one's, wrapped within the list's width as the ribbon's menus' note: no tip over the next values), `option_icon` (an `option` with an icon where the check boxes go: a material's types), `check` and `separator`; `handle`, the list published as a named handle, its values as `<handle>:<k>` in their order (checks and separators not counted); `choice_field`, a
+  `ChoiceList` among texts. **`choice_item`**, a value's row, lit when chosen, in those lists
   and in a menu (the tabs' ⋯).
   **Why:** in a card or a box a list is read as a value, like the fields beside it; egui's
   combo box drew a button, a second look for the same thing.
@@ -385,8 +411,8 @@ option whose value the kernel refuses: a taper too steep, a round too large, why
   then drawn where its caller lays it out.
 - **An action's box and its presets** (`preset.rs`, [Presets and action boxes](presets.md)):
   **`ActionBox`**, the box asking an action's settings before it runs — title and subject, the
-  « Préréglages » menu and « Aide » at the title's right end, tabs, a side button, « Annuler » and
-  the action's —; **`PresetMenu`**, that menu (restore, save into, new, rename, delete), the
+  « Préréglages » menu and « Aide » at the title's right end, tabs, its `scope` (a `notice` atop
+  every tab), a side button, « Annuler » and the action's —; **`PresetMenu`**, that menu (restore, save into, new, rename, delete), the
   name or confirmation it needs asked in a box over the action's.
 - **`ModalBox`** (`modal.rs`), the frame of every modal box ([Modal boxes](#modal-boxes)):
   shown at once, its backdrop alone fading in (0.15 s; a form fading in showed its fields'
@@ -464,7 +490,9 @@ Elsewhere:
   rectangle, the capture frame, grips, the markers of the points inferred ([Screen
   overlays](../render/drawer.md#screen-overlays)).
 - **`paper.rs`**: what is drawn for the screen and for paper alike — the `Canvas` egui's painter
-  and a PDF page implement, the printed table, the papers ([Printing](../io/printing.md#the-canvas)).
+  and a PDF page implement, the papers ([Printing](../io/printing.md#the-canvas)) —, and the printed
+  page the parts list and the cutting diagrams share: its margins, heading and foot, its framed
+  tables, its row of figures, its pages ([Printing](../io/printing.md#the-page)).
 
 *Why:* each screen had grown its own copy, and the copies drifted apart (the code cleanliness
 review of 2026-11-23 found five icon buttons, three menu rows, two selection rectangles).
@@ -549,7 +577,7 @@ the caller adds none (`add_space`).
   their own labels.
 - **What depends on a value** (`under`) comes right under it, shown for that value only, its
   label faint.
-- **A choice among values** is a list (`list`, their help in its note). A check box goes in the
+- **A choice among values** is a list (`list`, their help in its note; `list_icons`, each value its icon, the chosen one's in the field: a material's types; `list_mixed`, several things whose values differ: « Plusieurs valeurs » in the field, none marked). A check box goes in the
   fields' column (`row`). A list's menu is as wide as its field, its frame included
   (`style::menu_under`).
 - **What the values make** (`note`): a small faint line in the fields' column.
@@ -744,6 +772,14 @@ not a cube.
 could not be told apart; a fill reads where a shape does not. Three shaded faces, not one,
 because the extrusion and round icons already fill a face.
 
+The material types (`icons::KIND_*`: generic, solid wood, sheet, profile) form a family of their
+own: one cube in cavalier projection — its front face square, its depth at 45° up to the right —,
+each type a variation of it: the cube dotted as concrete (generic), its front face's end grain
+(solid wood), two boards (sheet), an L (profile). A part bought (`icons::BOUGHT`) is a shopping
+basket, drawn flat: not a material. *Why:* the front face drawn square shows what tells the
+types apart, their section, still legible at 14 px; one projection and one angle make them read
+as a set (they mixed an isometric cube, layers, a bar and a tag).
+
 The actions « Grouper » and « Dégrouper » (`icons::MAKE_GROUP`, `icons::UNGROUP`), the model's
 and the drawing's alike, are flat: three squares in an L, touching, then the same squares
 apart. *Why:* the pair reads as one the converse of the other; drawn with the cubes, the
@@ -760,7 +796,9 @@ are a command's name and shortcut alone: its options and steps are the option ba
 500), a description on a few short lines. It comes after 0.15 s, the next ones at once while
 the pointer goes from widget to widget. The tips egui shows by itself (a label cut short, whole
 in its tip) keep egui's place; the view's tip by the pointer keeps off the cursor
-([Cursors](cursors.md)).
+([Cursors](cursors.md)). egui shows none on a disabled widget: `.tip_off(text)` does, saying why
+it is, beside it (a menu's row, not over the next ones) — a command the model refuses
+([Command registry](commands.md#registry)). The tip shown is the handle `tip`.
 
 ## Shortcuts
 

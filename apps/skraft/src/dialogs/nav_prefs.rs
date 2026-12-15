@@ -99,6 +99,9 @@ fn settings(ui: &mut egui::Ui, nav: &mut Navigation) {
         ui.label(t!("prefs.navigation.trackpad.shift_scroll", shift = if mac { "⇧".to_owned() } else { t!("key.shift") }));
         trackpad_combo(ui, "nav_shift_scroll", &mut nav.style.trackpad.shift_scroll);
         ui.end_row();
+        ui.label(t!("prefs.navigation.trackpad.alt_scroll", alt = if mac { "⌥".to_owned() } else { t!("key.alt") }));
+        trackpad_combo(ui, "nav_alt_scroll", &mut nav.style.trackpad.alt_scroll);
+        ui.end_row();
         ui.label(t!("prefs.navigation.trackpad.pinch"));
         ui.label(egui::RichText::new(action_name(NavAction::ZoomDrag)).weak());
         ui.end_row();
@@ -384,7 +387,7 @@ fn button_gestures(ui: &mut egui::Ui, style: &mut NavStyle, picked: &mut Button,
                 ui.add_space(4.0);
                 ui.label("→");
                 ui.add_space(4.0);
-                let actions = if b.trigger.is_drag() { NavAction::DRAG } else { NavAction::CLICK };
+                let actions: &[NavAction] = if b.trigger.is_drag() { &NavAction::DRAG } else { &NavAction::CLICK };
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     let x = crate::kit::widgets::IconButton::new(crate::kit::icons::CLOSE, h, 12.0).look(crate::kit::widgets::Look::Veil);
                     if x.show(ui).tip(t!("prefs.navigation.gestures.delete_tip")).clicked() {
@@ -393,7 +396,7 @@ fn button_gestures(ui: &mut egui::Ui, style: &mut NavStyle, picked: &mut Button,
                     ui.add_space(6.0);
                     let width = ui.available_width();
                     crate::kit::widgets::ChoiceList::new(("nav_action", i), action_name(b.action)).width(width).show(ui, |list| {
-                        for a in actions {
+                        for &a in actions {
                             list.value(&mut b.action, a, action_name(a));
                         }
                     });
@@ -464,7 +467,7 @@ fn error_text(e: BindingError) -> String {
 
 fn trackpad_combo(ui: &mut egui::Ui, id: &str, action: &mut NavAction) {
     crate::kit::widgets::ChoiceList::new(id, action_name(*action)).width(200.0).show(ui, |list| {
-        for a in [NavAction::Orbit, NavAction::Pan] {
+        for a in NavAction::SCROLL {
             list.value(action, a, action_name(a));
         }
     });
@@ -490,6 +493,7 @@ fn button_name(b: Button) -> String {
 fn action_name(a: NavAction) -> String {
     match a {
         NavAction::Orbit => t!("prefs.navigation.action.orbit"),
+        NavAction::FreeOrbit => t!("prefs.navigation.action.free_orbit"),
         NavAction::Pan => t!("prefs.navigation.action.pan"),
         NavAction::ZoomDrag => t!("prefs.navigation.action.zoom_drag"),
         NavAction::ZoomWindow => t!("prefs.navigation.action.zoom_window"),

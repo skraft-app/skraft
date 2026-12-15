@@ -33,6 +33,9 @@ Chaque poignée a un seul geste. Elle se prend d'un clic et se pose d'un autre, 
 - **Un coin** (carré) se déplace seul : ses deux côtés pivotent pour le suivre. Avec Maj
   maintenue, ses deux côtés gardent leur direction et se décalent avec lui : un rectangle reste
   un rectangle. Le pointeur l'indique : « Côtés gardés ».
+  Posé sur un coin voisin, il fusionne avec lui : le pointeur s'y accroche et affiche
+  « Fusionner les coins ». Au clic, le coin déplacé disparaît avec le côté qui les reliait ;
+  le voisin reste à sa place et garde son congé.
 - **Un côté**, pris n'importe où le long de lui, se décale parallèlement à lui-même ; ses voisins
   s'allongent ou raccourcissent. Un côté cintré garde son bombé.
 - **Le losange** au milieu d'un côté règle son bombé : le côté passe par le pointeur. Ramené sur
@@ -41,6 +44,8 @@ Chaque poignée a un seul geste. Elle se prend d'un clic et se pose d'un autre, 
   appui bref, passe de l'une à l'autre. Un double-clic sur le losange reprend le dernier bombé
   donné, dans la mesure affichée (la flèche, ou le rayon) et du même côté.
 - **Le rond** à l'intérieur d'un coin règle son congé. Ramené sur le coin, il le rend vif.
+  Tiré vers un congé voisin, il s'accroche au rayon où les deux se rejoignent, tangents : un
+  point vert marque l'endroit où ils se touchent, et « Tangent au congé voisin » s'affiche.
 - **Un double-clic sur un côté droit** y ajoute un coin.
 - **Suppr** sur un coin le retire ; sur un rond, rend le coin vif ; sur un losange, redresse
   le côté.
@@ -48,6 +53,24 @@ Chaque poignée a un seul geste. Elle se prend d'un clic et se pose d'un autre, 
 Les arrondis restent tangents quoi qu'on tire : un congé est un rayon porté par son coin, pas
 un arc posé une fois pour toutes. Une courbe en S, une doucine, est un zigzag de coins arrondis :
 tirer un de ses coins la garde lisse.
+
+## Voir le profil seul
+
+Le profil s'affiche là où il a été dessiné, les autres solides de la pièce estompés autour :
+sur le dessous d'une pièce tirée vers le haut, sur le dessus d'une pièce tirée vers le bas, au
+milieu avec « Hauteur centrée », sur la face d'un mur quand on y a dessiné. Pour le voir seul,
+à plat :
+
+- « Masquer le reste de la pièce » (Maj+W), au pied de la barre de vue, ne laisse que le
+  contour et ses poignées : ni le solide, ni les autres solides de la pièce ;
+- « Dessus », dans les « Vues standard », se place face au profil, quelle que soit la façon
+  dont la pièce est posée ; avec la « Projection parallèle », on le voit comme un dessin.
+
+![Le profil seul, vu de dessus](../images/fr/profile-03-alone.png)
+
+Avec « Masquer le reste du modèle » en plus, le « Zoom étendu » cadre le solide seul. Le
+réglage reste actif pour les profils suivants ; Maj+W de nouveau rend le reste.
+Voir [La vue](view.md#masquer-le-reste).
 
 ## Taper les cotes
 
@@ -72,6 +95,7 @@ Sur Mac, la touche de copie est Option ; ailleurs, Ctrl.
 | Coin | Maj maintenue | Garder la direction de ses côtés |
 | Coin | → ← ↑ | Bloquer le déplacement sur l'axe rouge, vert ou bleu |
 | Coin | Suppr | Retirer le coin |
+| Coin | posé sur un voisin | Fusionner les deux coins |
 | Côté droit | double-clic | Ajouter un coin |
 | Losange | Option, appui bref | Mesurer et taper la flèche ou le rayon |
 | Losange | double-clic | Reprendre le dernier bombé |
@@ -82,14 +106,20 @@ Sur Mac, la touche de copie est Option ; ailleurs, Ctrl.
 
 ## Bon à savoir
 
-- Un congé trop grand pour ses côtés est réduit, et son rond s'affiche alors dans une autre
-  couleur ; le rayon demandé est gardé et revient quand on redonne de la place.
+- Un congé trop grand pour ses côtés est réduit, et son rond devient une demi-lune. Au survol,
+  sa cote dit les deux rayons, « 300 · demandé 400 », et l'arc demandé s'affiche en
+  pointillés. Le rayon demandé est gardé et revient quand on redonne de la place.
 - Deux congés qui se partagent un côté trop court sont réduits ensemble, jusqu'à se rejoindre
-  sans cassure.
+  sans cassure. Pour que l'un touche l'autre sans le réduire, tirer son rond jusqu'à ce qu'il
+  s'accroche.
 - Le profil d'une pièce tournée se modifie de la même façon. Un coin ou un côté s'arrête sur
   l'axe sans le traverser, et un coin posé sur l'axe glisse le long de lui.
-- L'épaisseur ne se règle pas ici : elle s'étire avec [Étirer](stretch.md).
-- « Le contour se croiserait, ou n'aurait plus d'aire : non appliqué ».
+- L'épaisseur ne se règle pas ici : elle s'étire avec [Étirer](stretch.md). Étirée du côté où
+  le profil a été dessiné, la face l'emporte avec elle ; de l'autre côté, il reste où il est.
+- « Le contour se croiserait, ou n'aurait plus d'aire : non appliqué ». C'est aussi le cas
+  d'un coin posé sur un autre coin qui n'est pas son voisin.
+- « Il faut au moins trois coins, ou un côté cintré : non appliqué » : en retirant ou en
+  fusionnant un coin d'un triangle, par exemple.
 - « Un coin n'aurait plus d'angle, son arc tangent au côté voisin : non appliqué » : la
   flèche atteint sa limite, celle d'un demi-cercle sur le côté (la moitié du côté) quand ses
   voisins lui sont d'équerre. Juste en dessous, elle passe.

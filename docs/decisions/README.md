@@ -87,3 +87,10 @@ state and link the records behind it.
 | 0078 | [Generators: parts made from a source, kept with their parameters](0078-generators-parts-made-from-a-source.md) | accepted (2026-12-09; built) |
 | 0079 | [A panel's edges along a circular arc are exact](0079-paneling-exact-curved-edges.md) | accepted (2026-12-10) |
 | 0080 | [Printing goes through a PDF, drawn on one canvas with the screen](0080-printing-through-pdf-one-canvas.md) | accepted (2026-12-11; built) |
+| 0081 | [The parts list is sorted by a strategy kept with the file](0081-parts-list-sort-strategy.md) | accepted (2026-12-13; built) |
+| 0082 | [The parts list is filtered by a search, its letters the whole model's](0082-parts-list-filter.md) | accepted (2026-12-13; built) |
+| 0083 | [Parts are checked in the parts list, apart from the 3D selection](0083-parts-list-checked-parts.md) | accepted (2026-12-14; built) |
+| 0084 | [Stretch keeps a profile's arcs circular, and never loses a profile in silence](0084-stretch-keeps-profile-arcs-circular.md) | accepted (2026-12-14; built) |
+| 0085 | [A generator keeps its frames, and reads its parts' axes from the parts](0085-generators-keep-their-frames.md) | accepted (2026-12-14; built) |
+| 0086 | [The orbit has no bound at the poles; a free orbit rolls the view, the orbit levels it again](0086-free-orbit-and-gravity.md) | accepted (2026-12-14; built) |
+| 0087 | [Modified documents are saved automatically, and offered back at launch](0087-autosave-and-recovery.md) | accepted (2026-12-15; built) |

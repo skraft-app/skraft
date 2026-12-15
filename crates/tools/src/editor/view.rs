@@ -66,6 +66,9 @@ pub struct ViewPlacement {
     pub ghost: bool,
     /// Its edges see-through too: what the eraser would take (the blank keeps its edges).
     pub faint_edges: bool,
+    /// Its faces over everything, see-through: the body hovered in the navigator; the body a
+    /// drawing tool makes, inside the result drawn whole (docs/model/opening-a-part.md).
+    pub over: bool,
 }
 
 /// One solid of one occurrence drawn again, marked.
@@ -92,7 +95,7 @@ pub struct View {
     pub highlights: Vec<ViewHighlight>,
     /// What the tool and the editor draw through a [`crate::draw::Drawer`] (docs/render/drawer.md). The
     /// editor's, in the scene but where said:
-    /// - the open part's profiled bodies' bottom caps, the cap the profile is drawn on, bold in
+    /// - the open part's profiled bodies' outlines, on the plane each was drawn on, bold in
     ///   the edges' colour, so that a see-through body shows which way it stands (docs/model/bodies.md); its
     ///   turned bodies' axes along their half profiles, dashed (docs/tools/turned-bodies.md);
     /// - the bounding boxes of the selected occurrences (parts and modules), in their own
@@ -396,37 +399,53 @@ impl Editor {
         SelectionDrawing { key, marks, boxes, owners, set, deep }
     }
 
-    /// What to draw now.
-    /// When a body node lies on the way to the composition open (docs/tools/rounds.md): the bodies of
-    /// each level above it but those on the way — their meshes (the recipe's), placed in the
-    /// world, and signs —, drawn faded instead of the part's shape.
-    fn around_open_node(&self) -> Option<Vec<(Id, DAffine3, skraft_model::Sign)>> {
-        let open = self.open_part_path()?;
-        let doc = self.document();
-        let mut out = Vec::new();
-        let mut node = false;
-        for (level, &next) in open.composition.iter().enumerate() {
-            let path = open.part_path().in_composition(open.composition[..level].to_vec());
-            let (_, p, t) = doc.resolve_container(&path).ok()?;
-            node |= p.body(next).is_some_and(|b| p.def_of(b).op().is_some());
-            out.extend(p.bodies.iter().filter(|b| b.id != next).map(|b| (crate::scene::recipe_key(b.def), t * b.placement, b.sign)));
-        }
-        node.then_some(out)
+    /// Is the result of the level open drawn instead of its bodies (docs/model/opening-a-part.md)?
+    /// Not around a body open (its profile edited).
+    fn result_drawn(&self) -> bool {
+        self.document().settings().display.show_result
+            && self.showing_machinings()
+            && self.profile_body().is_none()
+            && self.scene.definition_mesh(crate::scene::RESULT_KEY).is_some()
     }
 
+    /// The material the part open is seen in, which its blanks take.
+    fn open_part_material(&self, open: &EntityPath) -> Seen {
+        self.scene
+            .placements()
+            .filter(|(def, _)| self.scene.recipe().is_some_and(|r| r.part == *def))
+            .flat_map(|(_, places)| places)
+            .find(|p| p.entity_path() == open.part_path())
+            .map(|p| p.material)
+            .unwrap_or_default()
+    }
+
+    /// What to draw now.
     pub fn view(&self) -> View {
         let mut v = View::default();
         let doc = self.document();
         let preview = self.preview();
         let left_out = preview.left_out;
+        // The axes, across the view, when shown (an open part always shows its axes, docs/model/opening-a-part.md):
+        // their negative halves fainter. Drawn first: the lifted lines of the editor and of the
+        // tool (x-ray), drawn after them in their pass, lie over them — a reference picked on an
+        // edge along an axis (docs/render/display.md#depth-of-lines).
+        if (doc.settings().display.axes || self.open_part.is_some()) && !left_out.axes {
+            let frame = self.axes_transform();
+            let d = &mut Drawer::new(&self.camera, self.size, &doc.settings().units, &mut v.drawing);
+            for (k, [r, g, b, _]) in [tools::RED, tools::GREEN, tools::BLUE].into_iter().enumerate() {
+                let dir = frame.matrix3.col(k);
+                for (range, alpha) in [((0.0, f64::INFINITY), 1.0), ((f64::NEG_INFINITY, 0.0), AXIS_NEGATIVE_ALPHA)] {
+                    if let Some((p, q)) = crate::guides::visible_line(&self.camera, self.size, frame.translation, dir, range) {
+                        d.pen(Pen::new([r, g, b, alpha]).lifted().blended()).line(p, q);
+                    }
+                }
+            }
+        }
         // Moved or turned without copying, the selection is only drawn where it goes: the
         // original stays in place only when a copy is left behind.
         let hide_original = (preview.ghost.is_some() || preview.away) && !self.tool_copying();
         let depth = self.context.len();
         let open = self.open_part_path();
-        // A body node on the way to the composition open (docs/tools/rounds.md): the part's shape is its
-        // result, not drawn over its children shown raw; the bodies around the way, faded.
-        let around_node = self.around_open_node();
         // A generator's source open through a part made: that part's shape, all the source
         // made there, not drawn over the source's bodies (docs/model/generators.md#in-the-editor).
         let source_open = open.as_ref().is_some_and(|o| !o.composition.is_empty() && doc.source_through(o).is_some());
@@ -474,6 +493,9 @@ impl Editor {
         };
         // Outside the context being edited: faded, or hidden with the rest of the model.
         let hide_rest_of_model = doc.settings().display.hide_rest_of_model;
+        // Inside the part, outside the level open in it — a composition, a body —: faded, or
+        // hidden with the rest of the part (docs/model/bodies.md#edit-levels).
+        let hide_rest_of_part = doc.settings().display.hide_rest_of_part;
         let opened_source = self.generator_edit.as_ref().map(|e| e.source.clone());
         let outside = |p: &crate::scene::Placement| match (&opened_source, &open) {
             // The generator open: all but its source (docs/decisions/0078).
@@ -481,6 +503,11 @@ impl Editor {
             (None, Some(o)) => p.entity_path() != *o,
             (None, None) => !p.path.starts_with(&self.context),
         };
+        // The part's shape around a composition open: not drawn, the bodies of the levels above
+        // drawn faded instead (docs/model/bodies.md#edit-levels) — it holds the composition's
+        // result, which would show over its bodies.
+        let around_composition =
+            |p: &crate::scene::Placement| open.as_ref().is_some_and(|o| !o.composition.is_empty() && p.entity_path() == o.part_path());
         // Hidden by the user: not drawn, or faded and see-through with the hidden shown
         // (docs/tools/interaction.md#hiding).
         let show_hidden = doc.settings().display.show_hidden;
@@ -500,7 +527,7 @@ impl Editor {
                 || (hide_original && p.path.starts_with(&self.context) && p.path.get(depth).is_some_and(|id| selected.contains(id)))
                 || (hide_original && under_any(&drawing.deep, &p.path, depth))
                 || (recipe.is_some() && open.as_ref().is_some_and(|o| p.entity_path() == *o))
-                || ((around_node.is_some() || source_open) && open.as_ref().is_some_and(|o| p.entity_path() == o.part_path()))
+                || ((recipe.is_some() || source_open) && around_composition(p))
         };
         // What the eraser would take: the context's occurrences (and the solids under them)
         // or the open part's machinings, drawn as ghosts, in batches of their own.
@@ -539,6 +566,7 @@ impl Editor {
                     look: Look::Shape,
                     ghost: self.xray() || veiled,
                     faint_edges: false,
+                    over: false,
                 };
                 if erased(p) && preview.erasing_shows {
                     // To be shown again (Shift+eraser on the hidden): drawn as it will be.
@@ -566,6 +594,9 @@ impl Editor {
         v.batches.extend(swapped);
         v.batches.extend(ghosts);
         v.batches.extend(acting_ghosts);
+        // The profiled bodies whose outlines are drawn (body, mesh, where), once their marks
+        // are known: in their mark's ink.
+        let mut caps: Vec<(Id, Id, DAffine3)> = Vec::new();
         if let (Some(r), Some(o)) = (recipe, &open)
             && let Ok((_, part, t)) = doc.resolve_container(o)
         {
@@ -582,8 +613,30 @@ impl Editor {
             // context (docs/model/bodies.md#edit-levels).
             let open_body = self.profile_body();
             let faded = |id: Id| open_body.is_some_and(|o| o != id);
+            // With the rest of the part hidden: none around a body open, its outline alone.
+            let shown = |_: Id| !(hide_rest_of_part && open_body.is_some());
+            // The result shown instead of the bodies (docs/model/opening-a-part.md): the part's
+            // shape in its material, a composition's solid in its sign's hue; none around a body
+            // open.
+            let result_drawn = self.result_drawn();
+            if result_drawn {
+                let look = match open_sign(doc, o) {
+                    skraft_model::Sign::Positive => Look::Shape,
+                    skraft_model::Sign::Negative => Look::Tool,
+                    skraft_model::Sign::Intersect => Look::Intersect,
+                };
+                let material = if look == Look::Shape { material } else { Seen::NONE };
+                let p = ViewPlacement { transform: t, faded: false, material, look, ghost: self.xray(), faint_edges: false, over: false };
+                v.batches.push((crate::scene::RESULT_KEY, vec![p]));
+            }
+            let stretched = |id: Id| body_swaps.is_some_and(|s| s.contains_key(&id));
+            // With the result drawn, a body only while a tool shows it (stretched, about to be
+            // erased) or when it failed; picked all the same.
+            let body_drawn = |id: Id, failed: bool| !result_drawn || failed || stretched(id) || erasing.contains(&id);
             // A positive body moved without a copy is drawn only where it goes, as a tool.
-            for b in r.blanks.iter().filter(|b| !(hide_original && selected.contains(&b.body))) {
+            for b in
+                r.blanks.iter().filter(|b| !(hide_original && selected.contains(&b.body)) && shown(b.body) && body_drawn(b.body, false))
+            {
                 let (key, placement) = drawn(b);
                 let p = ViewPlacement {
                     transform: t * placement,
@@ -592,12 +645,17 @@ impl Editor {
                     look: if b.linked { Look::LinkedBlank } else { Look::Blank },
                     ghost: true,
                     faint_edges: erasing.contains(&b.body),
+                    over: false,
                 };
                 v.batches.push((key, vec![p]));
             }
             let (mut tools, mut tool_ghosts, mut tool_faint): (Batches, Batches, Batches) = (Vec::new(), Vec::new(), Vec::new());
             // A tool moved without a copy is drawn only where it goes.
-            for tool in r.tools.iter().filter(|tool| !(hide_original && selected.contains(&tool.body))) {
+            for tool in r
+                .tools
+                .iter()
+                .filter(|tool| !(hide_original && selected.contains(&tool.body)) && shown(tool.body) && body_drawn(tool.body, tool.failed))
+            {
                 // A ghost, a little more opaque than a blank; one that failed opaque (docs/model/bodies.md).
                 let look = match (tool.failed, tool.intersect, tool.linked) {
                     (true, ..) => Look::FailedTool,
@@ -615,6 +673,7 @@ impl Editor {
                     look,
                     ghost,
                     faint_edges: faint,
+                    over: false,
                 };
                 // Batches of one kind: a batch's edges are faint, or not, as a whole.
                 let out = match (ghost, faint) {
@@ -624,66 +683,33 @@ impl Editor {
                 };
                 push_to(out, key, p);
             }
-            // The machinings inside compositions: faint ghosts, with their composition (docs/model/bodies.md#compositions).
-            for tool in r
-                .nested
-                .iter()
-                .filter(|n| !(hide_original && selected.contains(&n.body)) && !body_swaps.is_some_and(|s| s.contains_key(&n.body)))
-            {
-                let look = match (tool.failed, tool.intersect) {
-                    (true, _) => Look::FailedTool,
-                    (false, true) => Look::Intersect,
-                    (false, false) => Look::Tool,
-                };
-                let p = ViewPlacement {
-                    transform: t * tool.placement,
-                    faded: faded(tool.body),
-                    material: Seen::NONE,
-                    look,
-                    ghost: true,
-                    faint_edges: true,
-                };
-                push_to(&mut tool_faint, tool.key, p);
-            }
             v.batches.extend(tools);
             v.batches.extend(tool_ghosts);
             v.batches.extend(tool_faint);
-            // Around a node open: the bodies of the levels above, faded, each where it is.
-            for (key, transform, sign) in around_node.iter().flatten() {
-                let look = match sign {
+            // Around a composition open: the bodies of the levels above, faded ghosts in their
+            // sign's hue, each where it is — hidden with the rest of the part
+            // (docs/model/bodies.md#edit-levels).
+            let part_to_world = t * r.within.inverse();
+            for a in r.around.iter().filter(|_| !hide_rest_of_part) {
+                let look = match a.sign {
                     skraft_model::Sign::Positive => Look::Blank,
                     skraft_model::Sign::Negative => Look::Tool,
                     skraft_model::Sign::Intersect => Look::Intersect,
                 };
-                let p = ViewPlacement { transform: *transform, faded: true, material, look, ghost: true, faint_edges: false };
-                v.batches.push((*key, vec![p]));
+                let material = if look == Look::Blank { material } else { Seen::NONE };
+                let transform = part_to_world * a.placement;
+                let p = ViewPlacement { transform, faded: true, material, look, ghost: true, faint_edges: false, over: false };
+                v.batches.push((a.key, vec![p]));
             }
-            // Each profiled body's bottom cap, where it is drawn: not one stretched (its
+            // Each profiled body's outline, where it is drawn: not one stretched (its
             // preview mesh no longer matches its profile), nor one moved (drawn elsewhere), nor
-            // one faded.
-            let stretched = |id: Id| body_swaps.is_some_and(|s| s.contains_key(&id));
-            for rb in r.bodies().filter(|b| !stretched(b.body) && !(hide_original && selected.contains(&b.body)) && !faded(b.body)) {
-                let Some(profile) = part.body(rb.body).and_then(|b| part.profile_of(b)) else { continue };
-                let outline = profile.outline();
-                let pts = skraft_model::kernel::profile::sample(&outline, BASE_STEP);
-                let place = t * rb.placement;
-                // An extrusion's bottom cap; a turned body's half profile in its XZ plane, and
-                // its axis along it.
-                let at = |q: glam::DVec2| match profile.extrusion() {
-                    Some((z0, _)) => place.transform_point3(q.extend(z0)),
-                    None => place.transform_point3(DVec3::new(q.x, 0.0, q.y)),
-                };
-                let edge = Pen::new(Color::Theme(ThemeColor::Edge));
-                let d = &mut Drawer::new(&self.camera, self.size, &doc.settings().units, &mut v.drawing);
-                d.pen(edge.bold()).curve(&pts.iter().map(|q| at(*q)).collect::<Vec<_>>(), true);
-                if profile.is_turned()
-                    && let Some((lo, hi)) = skraft_model::kernel::profile::bounds(&outline)
-                {
-                    let over = (hi.y - lo.y) * 0.1;
-                    let (a, b) = (place.transform_point3(DVec3::Z * (lo.y - over)), place.transform_point3(DVec3::Z * (hi.y + over)));
-                    d.pen(edge.stipple(Stipple::LongDashes)).line(a, b);
-                }
-            }
+            // one faded, nor under the result drawn. Drawn once the marks are known.
+            caps.extend(
+                r.bodies()
+                    .filter(|b| !result_drawn && !stretched(b.body) && !(hide_original && selected.contains(&b.body)) && !faded(b.body))
+                    .filter(|b| part.body(b.body).and_then(|x| part.profile_of(x)).is_some())
+                    .map(|b| (b.body, b.key, t * b.placement)),
+            );
         }
         // The body a drawing tool makes in the open part: a ghost in its sign's hue, as it will
         // show (docs/model/bodies.md#the-interface-of-bodies) — once meshed for it.
@@ -697,19 +723,48 @@ impl Editor {
                 skraft_model::Sign::Intersect => Look::Intersect,
             };
             // A blank in the part's material, as its other blanks.
-            let material = match look {
-                Look::Blank => self
+            let material = if look == Look::Blank { self.open_part_material(o) } else { Seen::NONE };
+            // Inside the result drawn, seen through it.
+            let over = self.result_drawn();
+            let p = ViewPlacement { transform: g.placement, faded: false, material, look, ghost: true, faint_edges: false, over };
+            v.batches.push((crate::scene::BODY_GHOST_KEY, vec![p]));
+        }
+        // The body hovered in the navigator, its part closed: its faces see-through over
+        // everything in the colour of what it is (a blank in its part's material), its edges in
+        // the hover's ink, plain where seen and dashed where hidden — as the shape a drawing tool
+        // draws —, over the edges they lie on as the model's axes are; once meshed for the solid
+        // it has now. Its profile hovered: that profile's lines alone. Neither when its part is
+        // hidden, unless the hidden are shown (docs/render/look.md#a-body-hovered-in-the-navigator).
+        let hovered = self.navigator_body_now().filter(|h| {
+            let active = self.context.iter().copied().chain(self.open_part).collect::<Vec<Id>>();
+            show_hidden || !crate::scene::is_chain_hidden(doc, &h.chain, &active)
+        });
+        let hover_pen = Pen::new(Color::Theme(ThemeColor::Hover)).x_ray();
+        if let Some(h) = &hovered
+            && let Some(profile) = &h.profile
+        {
+            let d = &mut Drawer::new(&self.camera, self.size, &doc.settings().units, &mut v.drawing);
+            draw_profile(d, profile, &h.transform, hover_pen, hover_pen.stipple(Stipple::LongDashes));
+        } else if let Some(h) = hovered
+            && self.scene.hovered_body().is_some_and(|s| std::sync::Arc::ptr_eq(s, &h.solid))
+        {
+            let material = match h.look {
+                Look::Blank | Look::LinkedBlank => self
                     .scene
                     .placements()
-                    .filter(|(def, _)| self.scene.recipe().is_some_and(|r| r.part == *def))
                     .flat_map(|(_, places)| places)
-                    .find(|p| p.entity_path() == o.part_path())
-                    .map(|p| p.material)
-                    .unwrap_or_default(),
+                    .find(|p| p.path == h.chain && !p.stand_in)
+                    .map_or(Seen::NONE, |p| p.material),
                 _ => Seen::NONE,
             };
-            let p = ViewPlacement { transform: g.placement, faded: false, material, look, ghost: true, faint_edges: false };
-            v.batches.push((crate::scene::BODY_GHOST_KEY, vec![p]));
+            let faces =
+                ViewPlacement { transform: h.transform, faded: false, material, look: h.look, ghost: true, faint_edges: false, over: true };
+            v.batches.push((crate::scene::HOVERED_BODY_KEY, vec![faces]));
+            if let Some(mesh) = self.scene.definition_mesh(crate::scene::HOVERED_BODY_KEY).and_then(|m| m.parts.first()) {
+                let d = &mut Drawer::new(&self.camera, self.size, &doc.settings().units, &mut v.drawing);
+                d.pen(hover_pen);
+                draw_edges(d, &mesh.snaps.edges, &h.transform);
+            }
         }
         // While an open part's machinings show, the selection and hover are its machinings.
         let tool_at = |id: Id| {
@@ -1002,21 +1057,62 @@ impl Editor {
                 (h.definition, h.solid, h.transform) = (*key, *key, *t);
             }
         }
-        v.drawing.append(preview.drawing);
-        // The axes, across the view, when shown (an open part always shows its axes, docs/model/opening-a-part.md):
-        // their negative halves fainter.
-        if (doc.settings().display.axes || self.open_part.is_some()) && !left_out.axes {
-            let frame = self.axes_transform();
+        // The outlines, a body selected's in the selection's blue, the others in the edges'
+        // black — a body hovered's too: its edges are not lit either
+        // (docs/model/opening-a-part.md).
+        if let Some(o) = open.as_ref().filter(|_| !caps.is_empty())
+            && let Ok((_, part, _)) = doc.resolve_container(o)
+        {
             let d = &mut Drawer::new(&self.camera, self.size, &doc.settings().units, &mut v.drawing);
-            for (k, [r, g, b, _]) in [tools::RED, tools::GREEN, tools::BLUE].into_iter().enumerate() {
-                let dir = frame.matrix3.col(k);
-                for (range, alpha) in [((0.0, f64::INFINITY), 1.0), ((f64::NEG_INFINITY, 0.0), AXIS_NEGATIVE_ALPHA)] {
-                    if let Some((p, q)) = crate::guides::visible_line(&self.camera, self.size, frame.translation, dir, range) {
-                        d.pen(Pen::new([r, g, b, alpha]).axis()).line(p, q);
-                    }
-                }
+            for (body, key, at) in &caps {
+                let Some(profile) = part.body(*body).and_then(|b| part.profile_of(b)) else { continue };
+                let selected = v
+                    .highlights
+                    .iter()
+                    .any(|h| h.definition == *key && h.transform.abs_diff_eq(*at, 1e-9) && matches!(h.mark, Mark::Selected | Mark::Picked));
+                let ink = if selected { ThemeColor::Selected } else { ThemeColor::Edge };
+                let pen = Pen::new(Color::Theme(ink));
+                draw_profile(d, profile, at, pen.bold(), pen.stipple(Stipple::LongDashes));
             }
         }
+        // With the result drawn instead of the bodies, a body hovered or selected shows over it
+        // as a body hovered in the navigator: its faces see-through over everything, its edges
+        // and its profile in the mark's ink, dashed where hidden (docs/model/opening-a-part.md).
+        if let (Some(r), Some(o)) = (recipe.filter(|_| self.result_drawn()), &open) {
+            let material = self.open_part_material(o);
+            let part = doc.resolve_container(o).ok().map(|(_, p, _)| p);
+            let mut drawn: Vec<(Id, DAffine3)> = Vec::new();
+            v.highlights.retain(|h| {
+                let ink = match h.mark {
+                    Mark::Hover => ThemeColor::Hover,
+                    Mark::Selected | Mark::Picked | Mark::Related => ThemeColor::Selected,
+                    _ => return true,
+                };
+                let Some(b) = r.bodies().find(|b| b.key == h.definition) else { return true };
+                if !drawn.iter().any(|(k, at)| *k == h.definition && at.abs_diff_eq(h.transform, 1e-9)) {
+                    drawn.push((h.definition, h.transform));
+                    let (look, material) = if r.blanks.iter().any(|x| x.key == b.key) {
+                        (Look::Blank, material)
+                    } else {
+                        (if b.intersect { Look::Intersect } else { Look::Tool }, Seen::NONE)
+                    };
+                    let p =
+                        ViewPlacement { transform: h.transform, faded: false, material, look, ghost: true, faint_edges: false, over: true };
+                    v.batches.push((h.definition, vec![p]));
+                }
+                let d = &mut Drawer::new(&self.camera, self.size, &doc.settings().units, &mut v.drawing);
+                let pen = Pen::new(Color::Theme(ink)).x_ray();
+                if let Some(mesh) = self.scene.definition_mesh(h.definition).and_then(|m| m.parts.first()) {
+                    d.pen(pen);
+                    draw_edges(d, &mesh.snaps.edges, &h.transform);
+                }
+                if let Some(profile) = part.as_ref().and_then(|p| p.body(b.body).and_then(|x| p.profile_of(x))) {
+                    draw_profile(d, profile, &h.transform, pen, pen.stipple(Stipple::LongDashes));
+                }
+                false
+            });
+        }
+        v.drawing.append(preview.drawing);
         // Guides from tracked points, dashed over the scene (the tools draw those from their
         // start point).
         if let Some(i) = &preview.inference {
@@ -1136,4 +1232,51 @@ fn push_to(batches: &mut Batches, key: Id, p: ViewPlacement) {
         Some((_, ps)) => ps.push(p),
         None => batches.push((key, vec![p])),
     }
+}
+
+/// The edges `edges` (in their solid's axes) placed by `t`, with the drawer's pen.
+fn draw_edges(d: &mut Drawer<'_>, edges: &[skraft_model::kernel::SnapEdge], t: &DAffine3) {
+    use skraft_model::kernel::SnapCurve;
+    for e in edges {
+        match &e.curve {
+            SnapCurve::Segment { a, b } => {
+                d.line(t.transform_point3(*a), t.transform_point3(*b));
+            }
+            SnapCurve::Arc { center, x, y, radius, sweep } => {
+                let (x, y) = (t.transform_vector3(*x), t.transform_vector3(*y));
+                d.arc(t.transform_point3(*center), x.cross(y), x * *radius, *sweep, std::f64::consts::TAU / 96.0);
+            }
+            SnapCurve::Polyline { points, .. } => {
+                d.curve(&points.iter().map(|p| t.transform_point3(*p)).collect::<Vec<_>>(), false);
+            }
+        }
+    }
+}
+
+/// The profile of a profiled body placed by `place` (the body's axes to the world's), with
+/// `outline`: an extrusion's outline on the plane it was drawn on; a turned body's half
+/// profile in its XZ plane, then its axis along it with `axis` (docs/model/bodies.md).
+fn draw_profile(d: &mut Drawer<'_>, profile: &skraft_model::BodyProfile, place: &DAffine3, outline: Pen, axis: Pen) {
+    let shape = profile.outline();
+    let pts = skraft_model::kernel::profile::sample(&shape, BASE_STEP);
+    let at = |q: glam::DVec2| match profile.plane() {
+        Some(z) => place.transform_point3(q.extend(z)),
+        None => place.transform_point3(DVec3::new(q.x, 0.0, q.y)),
+    };
+    d.pen(outline).curve(&pts.iter().map(|q| at(*q)).collect::<Vec<_>>(), true);
+    if profile.is_turned()
+        && let Some((lo, hi)) = skraft_model::kernel::profile::bounds(&shape)
+    {
+        let over = (hi.y - lo.y) * 0.1;
+        let (a, b) = (place.transform_point3(DVec3::Z * (lo.y - over)), place.transform_point3(DVec3::Z * (hi.y + over)));
+        d.pen(axis).line(a, b);
+    }
+}
+
+/// The sign of the composition `open` leads into, in the level above it; the part's own:
+/// positive.
+fn open_sign(doc: &skraft_model::Document, open: &EntityPath) -> skraft_model::Sign {
+    let Some((&last, above)) = open.composition.split_last() else { return skraft_model::Sign::Positive };
+    let parent = open.part_path().in_composition(above.to_vec());
+    doc.resolve_container(&parent).ok().and_then(|(_, p, _)| p.body(last).map(|b| b.sign)).unwrap_or(skraft_model::Sign::Positive)
 }

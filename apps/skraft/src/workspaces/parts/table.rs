@@ -13,38 +13,94 @@ use std::cmp::Ordering;
 use egui::{Align, Layout, Sense, vec2};
 use egui_extras::{Column as TableColumn, TableBuilder};
 use skraft_i18n::t;
-use skraft_model::{EntityPath, FastSet, Fit, Operation, Spec, StdDim, TypeSpec, Units};
+use skraft_model::{EntityPath, FastMap, FastSet, Fit, Operation, Spec, StdDim, TypeSpec, Units};
 use skraft_tools::Editor;
 
 use crate::commands::Action;
 use crate::kit::style::Tip;
 
-use skraft_model::cutlist::{Category, Group, GroupKind, Row, RowKey, Total, dim_key, groups, rows, tolerance};
+use skraft_model::cutlist::{
+    Category, Group, GroupKey, GroupKind, PartKey, PartsSort, Row, RowKey, Total, dim_key, groups, rows, tolerance,
+};
 
 mod print;
+
+/// The summary's key in the groups hidden: hidden, its title alone.
+fn summary_key() -> egui::Id {
+    egui::Id::unique("parts_list_summary")
+}
 
 /// A group's key among its document's groups: what it gathers.
 fn group_key(g: &Group) -> egui::Id {
     egui::Id::unique("parts_list_group").with(format!("{:?}", g.kind))
 }
 
-/// The groups as the list shows them: the materials by name, each by its dimension; then the
-/// components bought, then the parts without material.
-fn sort_groups(out: &mut [Group]) {
+/// Sorts the groups and their rows by the strategy `s`, then letters the rows in that order
+/// (docs/decisions/0081-parts-list-sort-strategy.md): the materials' groups by its keys, then
+/// the parts without material, then the components bought, last; equal on every key, as they
+/// came.
+/// Lengths compared as shown, rounded to `step` (mm, the document's last decimal): 18 and
+/// 18.0004 are one thickness.
+pub fn arrange(groups: &mut [Group], s: &PartsSort, step: f64) {
+    let shown = |x: f64| if step > 0.0 && x.is_finite() { (x / step).round() } else { x };
     let text = skraft_tools::search::NameKey::new;
     let rank = |g: &Group| match &g.kind {
         GroupKind::Material { .. } => 0,
-        GroupKind::Bought => 1,
-        GroupKind::None => 2,
+        GroupKind::None => 1,
+        GroupKind::Bought => 2,
     };
-    out.sort_by(|a, b| {
-        rank(a).cmp(&rank(b)).then_with(|| match (&a.kind, &b.kind) {
-            (GroupKind::Material { name: x, dim: d, .. }, GroupKind::Material { name: y, dim: e, .. }) => {
-                text(x).cmp(&text(y)).then_with(|| dim_key(*d).partial_cmp(&dim_key(*e)).unwrap_or(Ordering::Equal))
-            }
+    // A material's type in OpenCutList's order; a standard's width and thickness (a profile's
+    // section both, a sheet's or solid wood's a thickness only).
+    let kind = |g: &Group| match g.category {
+        Category::Solid => 0,
+        Category::Sheet => 1,
+        Category::Profile => 2,
+        Category::Generic => 3,
+        Category::Bought => 4,
+    };
+    let std = |g: &Group| match &g.kind {
+        GroupKind::Material { dim: StdDim::Section([w, t]), .. } => (*w, *t),
+        GroupKind::Material { dim, .. } => (0.0, dim_key(*dim)[0]),
+        _ => (0.0, 0.0),
+    };
+    let by_group = |a: &Group, b: &Group, k: GroupKey| match k {
+        GroupKey::Type => kind(a).cmp(&kind(b)),
+        GroupKey::Name => match (&a.kind, &b.kind) {
+            (GroupKind::Material { name: x, .. }, GroupKind::Material { name: y, .. }) => text(x).cmp(&text(y)),
             _ => Ordering::Equal,
+        },
+        GroupKey::Width => shown(std(a).0).total_cmp(&shown(std(b).0)),
+        GroupKey::Thickness => shown(std(a).1).total_cmp(&shown(std(b).1)),
+    };
+    groups.sort_by(|a, b| {
+        s.groups.iter().fold(rank(a).cmp(&rank(b)), |o, k| {
+            o.then_with(|| {
+                let o = by_group(a, b, k.key);
+                if k.ascending { o } else { o.reverse() }
+            })
         })
     });
+    let dim = |r: &Row, i: usize| r.dims.map_or(f64::NEG_INFINITY, |d| shown(d[i]));
+    let by_part = |a: &Row, b: &Row, k: PartKey| match k {
+        PartKey::Thickness => dim(a, 2).total_cmp(&dim(b, 2)),
+        PartKey::Length => dim(a, 0).total_cmp(&dim(b, 0)),
+        PartKey::Width => dim(a, 1).total_cmp(&dim(b, 1)),
+        PartKey::Quantity => a.quantity().cmp(&b.quantity()),
+        PartKey::Name => text(&a.name).cmp(&text(&b.name)),
+    };
+    for g in groups {
+        g.rows.sort_by(|a, b| {
+            s.parts.iter().fold(Ordering::Equal, |o, k| {
+                o.then_with(|| {
+                    let o = by_part(a, b, k.key);
+                    if k.ascending { o } else { o.reverse() }
+                })
+            })
+        });
+        for (k, r) in g.rows.iter_mut().enumerate() {
+            r.number = k;
+        }
+    }
 }
 
 /// A group's columns, as OpenCutList's per type: a sheet's thickness and a profile's section are
@@ -173,22 +229,6 @@ impl Column {
         }
     }
 
-    /// `a` before `b` by this column, ascending; equal ones by name, then as placed (a cutting
-    /// dimension as the part's: one allowance for the block).
-    fn order(self, a: &Row, b: &Row) -> Ordering {
-        let dim = |r: &Row, k: usize| r.dims.map_or(f64::NEG_INFINITY, |d| d[k]);
-        // As the navigator sorts names (docs/ui/interface.md#sorting): case and accents ignored,
-        // numbers as numbers.
-        let text = skraft_tools::search::NameKey::new;
-        let by = match self.dim() {
-            Some((k, _)) => dim(a, k).total_cmp(&dim(b, k)),
-            None if self == Column::Quantity => a.quantity().cmp(&b.quantity()),
-            None if self == Column::Number => a.number.cmp(&b.number),
-            None => Ordering::Equal,
-        };
-        by.then_with(|| text(&a.name).cmp(&text(&b.name)))
-    }
-
     /// A row's cell, the group's allowances `cut` added for a cutting dimension.
     pub(super) fn cell(self, row: &Row, cut: Option<[f64; 2]>, units: &Units) -> String {
         match self.dim() {
@@ -202,39 +242,121 @@ impl Column {
     }
 }
 
-/// How the rows are sorted.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Sort {
-    pub column: Column,
-    pub ascending: bool,
+/// A document's groups as built: at a revision, a strategy, a selection ([`selection_key`]) and
+/// a filter.
+struct Built {
+    revision: u64,
+    strategy: PartsSort,
+    selected: u64,
+    filter: Filter,
+    groups: Vec<Group>,
 }
 
-impl Default for Sort {
-    fn default() -> Self {
-        Sort { column: Column::Name, ascending: true }
+/// What the list keeps of the model's parts, beside the selection
+/// (docs/decisions/0082-parts-list-filter.md): for the session, never in the file. The text
+/// typed now; edges, badges and attributes join it with their features.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Filter {
+    /// The words a part's name or its material's must each hold (case and accents ignored).
+    pub text: String,
+}
+
+impl Filter {
+    /// Does it leave anything out?
+    pub fn is_active(&self) -> bool {
+        !self.text.trim().is_empty()
+    }
+
+    /// Does it keep `row`?
+    fn keeps(&self, row: &Row) -> bool {
+        let names = std::iter::once(row.name.as_str()).chain(row.material_name.as_deref());
+        skraft_tools::search::Matcher::new(&self.text).words(names)
     }
 }
 
-/// Sorts `rows` (stable: equal rows keep their order).
-pub fn sort(rows: &mut [Row], s: Sort) {
-    rows.sort_by(|a, b| {
-        let o = s.column.order(a, b);
-        if s.ascending { o } else { o.reverse() }
-    });
+/// The parts checked in the list (docs/ui/parts-list.md#checked-parts), OpenCutList's selection
+/// of parts: in one group at a time, for the session; unchecked when the selection or the search
+/// changes, a part gone from its group dropped.
+#[derive(Default)]
+struct Checked {
+    group: Option<egui::Id>,
+    rows: Vec<RowKey>,
+    /// A row checked hovered, this frame and the last: every row checked lit with it.
+    hot: bool,
+    lit: bool,
 }
 
-/// A document's parts list as shown: its sort, its groups hidden, the block to scroll to, and
-/// its groups kept for the history's revision (built again while a shape is not known yet: the
-/// kernel is computing it).
+impl Checked {
+    fn has(&self, group: egui::Id, row: RowKey) -> bool {
+        self.group == Some(group) && self.rows.contains(&row)
+    }
+
+    /// How many rows of `group` are checked.
+    fn count(&self, group: egui::Id) -> usize {
+        if self.group == Some(group) { self.rows.len() } else { 0 }
+    }
+
+    /// Checks `row` of `g`, or unchecks it; another group's rows unchecked first.
+    fn toggle(&mut self, g: &Group, row: RowKey) {
+        let key = group_key(g);
+        if self.group != Some(key) {
+            self.rows.clear();
+            self.group = Some(key);
+        }
+        if self.rows.contains(&row) {
+            self.rows.retain(|r| *r != row);
+        } else {
+            self.rows.push(row);
+        }
+        if self.rows.is_empty() {
+            self.group = None;
+        }
+    }
+
+    /// Checks every row of `g`, or unchecks them when some are (OpenCutList's).
+    fn toggle_group(&mut self, g: &Group) {
+        let key = group_key(g);
+        if self.count(key) == 0 {
+            self.group = Some(key);
+            self.rows = g.rows.iter().map(Row::key).collect();
+        } else {
+            *self = Checked::default();
+        }
+    }
+
+    /// Keeps the rows still in their group among `groups`.
+    fn prune(&mut self, groups: &[Group]) {
+        match self.group.and_then(|k| groups.iter().find(|g| group_key(g) == k)) {
+            Some(g) => self.rows.retain(|r| g.rows.iter().any(|x| x.key() == *r)),
+            None => self.rows.clear(),
+        }
+        if self.rows.is_empty() {
+            self.group = None;
+        }
+    }
+}
+
+/// A document's parts list as shown: its sort strategy, its groups hidden,
+/// the block to scroll to, and its groups kept for the history's revision (built again while a
+/// shape is not known yet: the kernel is computing it).
 #[derive(Default)]
 pub struct PartsListState {
-    pub sort: Sort,
+    /// The document's sort strategy, kept beside it (`FileView::parts_sort`); none: the user's
+    /// defaults.
+    pub strategy: Option<PartsSort>,
+    /// The user's defaults (« Mes valeurs par défaut » of the options' box), for a document
+    /// without a strategy: given by the app each frame.
+    pub defaults: PartsSort,
     hidden: FastSet<egui::Id>,
     scroll_to: Option<egui::Id>,
-    /// The groups at a revision, a sort and a selection ([`selection_key`]), and whether they
-    /// are the selection's only.
-    groups: Option<(u64, Sort, u64, Vec<Group>)>,
+    /// The block last scrolled to and when (`egui`'s time): lit a moment, to be found at once.
+    flash: Option<(egui::Id, f64)>,
+    /// The groups built, and whether they are the selection's only.
+    groups: Option<Built>,
     filtered: bool,
+    /// The search over the list, for the session (decision 0082).
+    pub filter: Filter,
+    checked: Checked,
     /// The group whose cutting diagram slides over the list, and the solutions computed
     /// (docs/decisions/0066-cutting-plans-in-the-parts-list.md).
     slide: Option<egui::Id>,
@@ -259,19 +381,33 @@ impl PartsListState {
         self.groups(editor).iter().find(same).map(group_key)
     }
 
+    /// The sort strategy the list follows: the document's, else the user's defaults.
+    pub fn strategy(&self) -> PartsSort {
+        self.strategy.clone().unwrap_or_else(|| self.defaults.clone())
+    }
+
     fn groups(&mut self, editor: &Editor) -> &[Group] {
         let revision = editor.history().revision();
         let selected = selection_key(editor);
-        let fresh = self.groups.as_ref().is_some_and(|(r, s, k, groups)| {
-            *r == revision && *s == self.sort && *k == selected && groups.iter().flat_map(|g| &g.rows).all(|r| r.dims.is_some())
+        let strategy = self.strategy();
+        let fresh = self.groups.as_ref().is_some_and(|b| {
+            b.revision == revision
+                && b.strategy == strategy
+                && b.selected == selected
+                && b.filter == self.filter
+                && b.groups.iter().flat_map(|g| &g.rows).all(|r| r.dims.is_some())
         });
         if !fresh {
             let scene = editor.scene();
             let doc = editor.document();
-            let mut rows = rows(doc, |shape| scene.bounds_of(shape).or_else(|| shape.vertex_bounds()));
+            let tolerance = tolerance(&doc.settings().units);
+            let all = rows(doc, |shape| scene.bounds_of(shape).or_else(|| shape.vertex_bounds()));
+            // The whole model's groups, in the strategy's order, lettered (decision 0081).
+            let mut whole = groups(doc, all.clone(), tolerance);
+            arrange(&mut whole, &strategy, 2.0 * tolerance);
             // The selection's parts only, as OpenCutList's list of a selection: each row its
             // occurrences selected; a selection holding none, the whole model.
-            let chosen: Vec<Row> = rows
+            let chosen: Vec<Row> = all
                 .iter()
                 .filter_map(|r| {
                     let paths: Vec<EntityPath> = r.paths.iter().filter(|p| selected_path(editor, p)).cloned().collect();
@@ -279,17 +415,27 @@ impl PartsListState {
                 })
                 .collect();
             self.filtered = !chosen.is_empty();
-            if self.filtered {
-                rows = chosen;
+            let groups = if self.filtered || self.filter.is_active() {
+                // What the selection and the search leave, each part its whole model's letter
+                // (decision 0082).
+                let kept = if self.filtered { chosen } else { all };
+                let kept: Vec<Row> = kept.into_iter().filter(|r| self.filter.keeps(r)).collect();
+                let mut groups = groups(doc, kept, tolerance);
+                arrange(&mut groups, &strategy, 2.0 * tolerance);
+                keep_letters(&mut groups, &whole);
+                groups
+            } else {
+                whole
+            };
+            // Another selection or search unchecks every part, as OpenCutList's « Générer ».
+            if self.groups.as_ref().is_some_and(|b| b.selected != selected || b.filter != self.filter) {
+                self.checked = Checked::default();
+            } else {
+                self.checked.prune(&groups);
             }
-            let mut groups = groups(doc, rows, tolerance(&doc.settings().units));
-            sort_groups(&mut groups);
-            for g in &mut groups {
-                sort(&mut g.rows, self.sort);
-            }
-            self.groups = Some((revision, self.sort, selected, groups));
+            self.groups = Some(Built { revision, strategy, selected, filter: self.filter.clone(), groups });
         }
-        self.groups.as_ref().map_or(&[], |(_, _, _, groups)| groups)
+        self.groups.as_ref().map_or(&[], |b| &b.groups)
     }
 }
 
@@ -332,22 +478,42 @@ const GAP: f32 = 10.0;
 const QUANTITY_WIDTH: f32 = 56.0;
 /// The « N° » column: a letter or two.
 const NUMBER_WIDTH: f32 = 40.0;
+/// The side of a summary row's type mark, its icon's square (points).
+const KIND_SIDE: f32 = 20.0;
+/// A group's type's icon's side (points), in the summary and in its block's title.
+const KIND_ICON: f32 = 16.0;
+/// The summary's type column's width (points): its mark's, no header text widening it.
+const TYPE_WIDTH: f32 = KIND_SIDE + 4.0;
 const NAME_WIDTH: f32 = 120.0;
 /// The room of a summary row's mini-tools: to its block, its material's box, its eye.
 const MINI_TOOLS: f32 = 3.0 * MINI_SIDE + 2.0 * MINI_GAP + 8.0;
 /// The room between a number and its column's right border (points).
 const CELL_PAD: f32 = 4.0;
 /// The room in a cell around its contents (`egui_extras`' cell margin): across only, the rows
-/// as high as asked, the borders on their edges ([`grid`]); none on the table's outer edges,
-/// whose borders reach the block's frame.
+/// as high as asked, the borders on their edges ([`grid`]); on the table's outer edges too, the
+/// block's body having none, so that a row's hover and selection fills reach its frame.
 const CELL_MARGIN: egui::Margin = egui::Margin::symmetric(4, 0);
+
+/// A group's title's text in the catalog's order (« %{material} / %{dim} »), and where its
+/// dimension starts, after the slash: the part set in bold, on the screen and on paper. Without a
+/// dimension, its name alone, nothing bold.
+pub(super) fn title_text(name: &str, dim: Option<&str>) -> (String, usize) {
+    match dim {
+        Some(d) => {
+            let full = t!("parts_list.group.title", material = name, dim = d);
+            let at = full.rfind(d).unwrap_or(full.len());
+            (full, at)
+        }
+        None => (name.to_owned(), name.len()),
+    }
+}
 
 /// A group's title: its material and dimension (« CP Bouleau / 18 »), else what it gathers.
 fn title(g: &Group, units: &Units) -> (String, Option<String>) {
     match &g.kind {
         GroupKind::Material { name, dim, .. } => (name.clone(), dim_text(*dim, units)),
         GroupKind::Bought => (t!("parts_list.group.bought"), None),
-        GroupKind::None => (t!("panel.materials.none_material"), None),
+        GroupKind::None => (t!("parts_list.group.no_material"), None),
     }
 }
 
@@ -421,38 +587,56 @@ impl PartsListState {
         self.shown = None;
     }
 
-    /// The group whose diagram is drawn; None when it is gone (its parts changed): back to the
-    /// list.
+    /// The group whose diagram is drawn, its parts checked only when some are (decision 0083);
+    /// None when it is gone (its parts changed): back to the list.
     fn shown_group(&mut self, editor: &Editor) -> Option<Group> {
         let key = self.shown?;
         let group = self.groups(editor).iter().find(|g| group_key(g) == key).cloned();
         if group.is_none() {
             (self.slide, self.shown) = (None, None);
         }
-        group
+        group.map(|mut g| {
+            if self.checked.count(key) > 0 {
+                g.rows.retain(|r| self.checked.has(key, r.key()));
+            }
+            g
+        })
     }
 
-    /// The tools of the list's title bar, from its right end: the printer's and the export's icons
-    /// (docs/io/printing.md#the-parts-list).
+    /// How many parts of the group of `material` at `dim` are checked: its diagram theirs alone
+    /// (decision 0083).
+    pub fn checked_in(&mut self, editor: &Editor, material: skraft_model::Id, dim: skraft_model::StdDim) -> usize {
+        self.group_of(editor, material, dim).map_or(0, |k| self.checked.count(k))
+    }
+
+    /// The tools of the list's title bar, from its right end: its options' (decision 0081), then
+    /// the printer's and the export's icons (docs/io/printing.md#the-parts-list).
     pub fn list_tools(&self, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
+        let r = crate::kit::widgets::IconButton::new(crate::kit::icons::SETTINGS, 18.0, 14.0)
+            .show(ui)
+            .tip(format!("{}…", t!("parts_list.options_tip")));
+        crate::kit::handles::publish(|| "parts_list:options".to_owned(), r.rect);
+        if r.clicked() {
+            actions.push(Action::PartsOptions);
+        }
         let tips = [t!("parts_list.print_tip"), t!("parts_list.pdf_tip")];
         super::dialogs::print::buttons(ui, tips, "parts_list", Action::PrintList, actions);
     }
 
-    /// The list as shown — the selection's parts when it holds some, the groups not hidden, in
-    /// their order — as a PDF of pages `page` large (docs/io/printing.md#the-parts-list).
+    /// The list as shown — the selection's parts when it holds some, the summary and the groups
+    /// not hidden, in their order — as a PDF of pages `page` large (docs/io/printing.md#the-parts-list).
     pub fn list_pdf(
         &mut self,
         ctx: &egui::Context,
         editor: &Editor,
         document: &str,
         page: egui::Vec2,
-        colours: bool,
         per_group: bool,
     ) -> Result<Vec<u8>, String> {
         let hidden = self.hidden.clone();
         let shown: Vec<Group> = self.groups(editor).iter().filter(|g| !hidden.contains(&group_key(g))).cloned().collect();
-        print::pdf(ctx, editor, &shown, document, &crate::system::dates::today(), page, colours, per_group)
+        let summary = !hidden.contains(&summary_key());
+        print::pdf(ctx, editor, &shown, document, &crate::system::dates::today(), page, per_group, summary)
     }
 
     /// The diagram shown as a PDF of pages `page` large (docs/io/printing.md#cutting-diagrams):
@@ -467,13 +651,16 @@ impl PartsListState {
         colours: bool,
     ) -> Result<Vec<u8>, String> {
         let g = self.shown_group(editor).ok_or_else(|| t!("parts_list.diagram.none"))?;
-        super::diagram::pdf(ctx, editor, &g, &mut self.solutions, defaults, document, page, colours)
+        let checked = self.shown.map_or(0, |k| self.checked.count(k));
+        super::diagram::pdf(ctx, editor, &g, &mut self.solutions, defaults, document, page, colours, checked)
     }
 
-    /// The title of the diagram's face (« Calepinage · CP Bouleau / 18 »).
+    /// The title of the diagram's face (« Calepinage · CP Bouleau / 18 »), and how many parts are
+    /// checked when it lays out theirs alone.
     pub fn diagram_title(&mut self, editor: &Editor) -> String {
         let units = &editor.document().settings().units;
-        self.shown_group(editor).map_or_else(String::new, |g| super::diagram::title(&g, units))
+        let checked = self.shown.map_or(0, |k| self.checked.count(k));
+        self.shown_group(editor).map_or_else(String::new, |g| super::diagram::title(&g, units, checked))
     }
 
     /// The tools of the diagram's title bar, from its right end; « Fermer » closes it (it then
@@ -498,7 +685,7 @@ impl PartsListState {
         // A part hovered in the diagram: its occurrences marked in the view, as a row's.
         let mut hovered = None;
         if let Some(g) = self.shown_group(editor) {
-            super::diagram::show(ui, editor, &g, &mut self.solutions, &units, defaults, &mut self.sort, &mut hovered, actions);
+            super::diagram::show(ui, editor, &g, &mut self.solutions, &units, defaults, &mut hovered, actions);
         }
         actions.push(Action::HoverParts(hovered.unwrap_or_default()));
     }
@@ -508,26 +695,26 @@ impl PartsListState {
 /// per group, one narrower than its columns scrolled sideways on its own. With `sideways` (a
 /// phone's) or under a finger (docs/ui/touch.md#lists), the whole list as wide as its widest
 /// block, scrolled both ways.
-pub fn list(
-    ui: &mut egui::Ui,
-    editor: &Editor,
-    state: &mut PartsListState,
-    sideways: bool,
-    defaults: &skraft_model::cutting::CuttingSettings,
-    actions: &mut Vec<Action>,
-) {
+pub fn list(ui: &mut egui::Ui, editor: &Editor, state: &mut PartsListState, sideways: bool, actions: &mut Vec<Action>) {
     let units = editor.document().settings().units.clone();
-    let mut sort = state.sort;
     let mut hidden = std::mem::take(&mut state.hidden);
     let mut scroll_to = state.scroll_to.take();
+    let mut flash = state.flash.take();
+    // The search over the list, above it, not scrolled (decision 0082).
+    crate::kit::search::field(ui, egui::Id::unique("parts_list_search"), "parts_list", &mut state.filter.text, |_, _| {});
+    ui.add_space(GAP / 2.0);
     let groups = state.groups(editor).to_vec();
-    let filtered = state.filtered;
+    let mut checked = std::mem::take(&mut state.checked);
+    checked.lit = std::mem::take(&mut checked.hot);
+    let (filtered, searched) = (state.filtered, state.filter.is_active());
     let mut opened = None;
     let mut hovered: Option<Vec<EntityPath>> = None;
     let groups = groups.as_slice();
     if groups.is_empty() {
-        ui.centered_and_justified(|ui| ui.weak(t!("parts_list.empty")));
+        let empty = if searched { t!("parts_list.search_empty") } else { t!("parts_list.empty") };
+        ui.centered_and_justified(|ui| ui.weak(empty));
         state.hidden = hidden;
+        state.checked = checked;
         return;
     }
     let dim_width_of = header_width(ui, &units);
@@ -554,9 +741,15 @@ pub fn list(
         if sideways {
             ui.set_width(widest.max(ui.available_width()));
         }
-        // The selection's parts only: said first, as OpenCutList's list of a selection.
+        // The selection's parts only, the search's: said first, as OpenCutList's list of a
+        // selection.
         if filtered {
             ui.label(crate::kit::style::caption(t!("parts_list.selection_only")));
+        }
+        if searched {
+            ui.label(crate::kit::style::caption(t!("parts_list.search_only")));
+        }
+        if filtered || searched {
             ui.add_space(GAP / 2.0);
         }
         summary(ui, editor, groups, &units, &dim_width_of, &mut hidden, &mut scroll_to, actions);
@@ -565,13 +758,14 @@ pub fn list(
             ui.add_space(GAP);
             let key = group_key(g);
             let dimmed = hidden.contains(&key);
+            let checked_here = checked.count(key);
             // The title's actions apart: both closures cannot hold `actions`.
             let mut added = Vec::new();
             let r = crate::kit::widgets::band_block(
                 ui,
                 Some(band(g.category)),
                 if dimmed { crate::kit::widgets::BlockLook::Dimmed } else { crate::kit::widgets::BlockLook::Plain },
-                |ui| block_title(ui, editor, g, k, &units, defaults, &mut hidden, &mut opened, &mut added),
+                |ui| block_title(ui, editor, g, k, &units, checked_here, &mut hidden, &mut opened, &mut added),
                 |ui| {
                     let least = least(g);
                     if ui.available_width() < least {
@@ -587,9 +781,9 @@ pub fn list(
                                     Some((k, first == Some(k))),
                                     &units,
                                     &dim_width,
-                                    &mut sort,
                                     &|r| r.paths.clone(),
                                     &mut hovered,
+                                    Some(&mut checked),
                                     actions,
                                 );
                             });
@@ -601,9 +795,9 @@ pub fn list(
                             Some((k, first == Some(k))),
                             &units,
                             &dim_width,
-                            &mut sort,
                             &|r| r.paths.clone(),
                             &mut hovered,
+                            Some(&mut checked),
                             actions,
                         );
                     }
@@ -614,13 +808,21 @@ pub fn list(
             if scroll_to == Some(key) {
                 r.scroll_to_me(Some(Align::TOP));
                 scroll_to = None;
+                flash = Some((key, ui.input(|i| i.time)));
+            }
+            if let Some((lit, since)) = flash
+                && lit == key
+                && !light_up(ui, r.rect, since)
+            {
+                flash = None;
             }
         }
         ui.add_space(GAP);
     });
-    state.sort = sort;
     state.hidden = hidden;
+    state.checked = checked;
     state.scroll_to = scroll_to;
+    state.flash = flash;
     actions.push(Action::HoverParts(hovered.unwrap_or_default()));
     // « Calepinage »: its box first (decision 0067), the diagram once it is run.
     if let Some(key) = opened
@@ -631,14 +833,14 @@ pub fn list(
 }
 
 /// A column's width for its `header`: the widest number at the document's decimals, else the
-/// header's text and the sort's chevron.
+/// header's text.
 fn header_width(ui: &egui::Ui, units: &Units) -> impl Fn(String) -> f32 + use<> {
     let font = egui::TextStyle::Body.resolve(ui.style());
     let painter = ui.painter().clone();
     let width = move |text: String| painter.layout_no_wrap(text, font.clone(), egui::Color32::WHITE).size().x;
     // The widest number at these decimals, rounded; not measured on the rows, at every frame.
     let numbers = width(format!("{}00000,{}", skraft_model::APPROX, "0".repeat(units.decimals.max(1) as usize)));
-    move |header: String| numbers.max(width(header) + 14.0).max(56.0) + 4.0 + CELL_PAD
+    move |header: String| numbers.max(width(header)).max(56.0) + 4.0 + CELL_PAD
 }
 
 /// The summary's columns after the group's and the quantity: the totals the groups need, each
@@ -676,11 +878,12 @@ fn summary_columns(editor: &Editor, groups: &[Group], units: &Units) -> (Vec<(us
 
 /// The summary's least width: its columns', the margins.
 fn summary_least(spacing: f32, kinds: &[(usize, String)], extra: &[String], width_of: &dyn Fn(String) -> f32) -> f32 {
-    NAME_WIDTH
+    TYPE_WIDTH
+        + NAME_WIDTH
         + MINI_TOOLS
         + QUANTITY_WIDTH
         + kinds.iter().map(|(_, h)| h).chain(extra).map(|h| width_of(h.clone())).sum::<f32>()
-        + (kinds.len() + extra.len() + 2) as f32 * spacing
+        + (kinds.len() + extra.len() + 3) as f32 * spacing
         + 16.0
 }
 
@@ -689,6 +892,36 @@ fn least_width(spacing: f32, g: &Group, dim_width: &dyn Fn(Column) -> f32) -> f3
     let columns = columns(g);
     let dims: f32 = columns.iter().filter(|c| c.dim().is_some()).map(|c| dim_width(*c)).sum();
     NUMBER_WIDTH + NAME_WIDTH + QUANTITY_WIDTH + dims + (columns.len() as f32 + 1.0) * spacing + 16.0
+}
+
+/// Gives the rows of `groups` (what a selection or a search leaves) their letters in `whole`
+/// (the whole model's groups): a part keeps its letter whatever is left (decision 0082).
+fn keep_letters(groups: &mut [Group], whole: &[Group]) {
+    let letters: FastMap<RowKey, usize> = whole.iter().flat_map(|g| &g.rows).map(|r| (r.key(), r.number)).collect();
+    for r in groups.iter_mut().flat_map(|g| &mut g.rows) {
+        r.number = letters.get(&r.key()).copied().unwrap_or(r.number);
+    }
+}
+
+/// How long a block scrolled to stays lit, then fades out (seconds).
+const FLASH_HOLD: f64 = 0.6;
+const FLASH_FADE: f64 = 0.9;
+
+/// Lights `rect` (a block scrolled to `since`, `egui`'s time) in the selection's colour: its
+/// outline and a faint fill, held a moment then fading out, so that the eye finds it. Whether
+/// it is still lit.
+fn light_up(ui: &egui::Ui, rect: egui::Rect, since: f64) -> bool {
+    let age = ui.input(|i| i.time) - since;
+    if age >= FLASH_HOLD + FLASH_FADE {
+        return false;
+    }
+    let alpha = if age < FLASH_HOLD { 1.0 } else { 1.0 - ((age - FLASH_HOLD) / FLASH_FADE) as f32 };
+    let accent = ui.visuals().selection.stroke.color;
+    let painter = ui.painter();
+    painter.rect_filled(rect, 0.0, ui.visuals().selection.bg_fill.gamma_multiply(0.15 * alpha));
+    painter.rect_stroke(rect, 0.0, egui::Stroke::new(2.0, accent.gamma_multiply(alpha)), egui::StrokeKind::Inside);
+    ui.ctx().request_repaint();
+    true
 }
 
 /// A cutting diagram's sheet or bar's parts (docs/ui/parts-list.md#a-groups-cutting-diagram):
@@ -700,7 +933,6 @@ pub(super) fn pieces_block(
     g: &Group,
     title: &str,
     units: &Units,
-    sort: &mut Sort,
     marks: &dyn Fn(&Row) -> Vec<EntityPath>,
     hovered: &mut Option<Vec<EntityPath>>,
     actions: &mut Vec<Action>,
@@ -726,10 +958,10 @@ pub(super) fn pieces_block(
                 .scroll_source(crate::kit::touch::nested_scroll(ui.ctx()))
                 .show(ui, |ui| {
                     ui.set_width(least);
-                    lit = block_table(ui, g, handles, None, units, &dim_width, sort, marks, hovered, actions);
+                    lit = block_table(ui, g, handles, None, units, &dim_width, marks, hovered, None, actions);
                 });
         } else {
-            lit = block_table(ui, g, handles, None, units, &dim_width, sort, marks, hovered, actions);
+            lit = block_table(ui, g, handles, None, units, &dim_width, marks, hovered, None, actions);
         }
     };
     // No category's band: the diagram's group says it.
@@ -759,7 +991,6 @@ pub(super) fn text_table(ui: &mut egui::Ui, salt: &str, units: &Units, headers: 
         .vscroll(false)
         .striped(false)
         .cell_margin(CELL_MARGIN)
-        .edge_margin(false)
         .resizable(false)
         .cell_layout(Layout::left_to_right(Align::Center))
         .column(TableColumn::remainder().at_least(NAME_WIDTH).clip(true));
@@ -799,7 +1030,7 @@ pub(super) fn text_table(ui: &mut egui::Ui, salt: &str, units: &Units, headers: 
                     grid(ui, clip, i == last, false);
                     ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                         if i > 0 {
-                            centre(ui, h, 0.0);
+                            centre(ui, h);
                         }
                         ui.add(egui::Label::new(egui::RichText::new(h).strong()).selectable(false));
                     });
@@ -823,7 +1054,13 @@ fn summary(
     scroll_to: &mut Option<egui::Id>,
     actions: &mut Vec<Action>,
 ) {
+    // Its eye in its title, as a group's: hidden, its title alone. Its own set: the title and
+    // the rows' eyes cannot both hold `hidden`.
+    let key = summary_key();
+    let mut own: FastSet<egui::Id> = hidden.iter().copied().filter(|k| *k == key).collect();
+    let dimmed = own.contains(&key);
     let heading = |ui: &mut egui::Ui| {
+        eye(ui, key, &mut own, "parts_list_summary_hide".to_owned(), None);
         ui.label(bold(ui, &t!("parts_list.summary")));
     };
     let (kinds, extra) = summary_columns(editor, groups, units);
@@ -832,7 +1069,7 @@ fn summary(
     let totals_row = has_mass || has_cost;
     let rows = groups.len() + usize::from(totals_row);
     let money = |x: f64| skraft_i18n::number(&format!("{x:.2}"));
-    let last_col = kinds.len() + extra.len() + 1;
+    let last_col = kinds.len() + extra.len() + 2;
     // Its least width: its columns'; narrower, it scrolls sideways on its own, as a block.
     let least = summary_least(ui.spacing().item_spacing.x, &kinds, &extra, width_of);
     let mut table =
@@ -843,10 +1080,10 @@ fn summary(
                 .vscroll(false)
                 .striped(false)
                 .cell_margin(CELL_MARGIN)
-                .edge_margin(false)
                 .resizable(false)
                 .sense(Sense::click())
                 .cell_layout(Layout::left_to_right(Align::Center))
+                .column(TableColumn::exact(TYPE_WIDTH))
                 .column(TableColumn::remainder().at_least(NAME_WIDTH + MINI_TOOLS).clip(true))
                 .column(TableColumn::exact(QUANTITY_WIDTH));
             for header in kinds.iter().map(|(_, h)| h).chain(&extra) {
@@ -854,7 +1091,8 @@ fn summary(
             }
             table
                 .header(HEADER_HEIGHT, |mut header| {
-                    let mut titles = vec![t!("parts_list.summary_column.group"), t!("parts_list.column.quantity")];
+                    // The type's column untitled: its marks say it.
+                    let mut titles = vec![String::new(), t!("parts_list.summary_column.group"), t!("parts_list.column.quantity")];
                     titles.extend(kinds.iter().map(|(_, h)| h.clone()));
                     titles.extend(extra.iter().cloned());
                     for (i, text) in titles.into_iter().enumerate() {
@@ -862,8 +1100,8 @@ fn summary(
                             grid(ui, clip, i == last_col, false);
                             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                                 // Centred but the groups' column, as the blocks' headers.
-                                if i > 0 {
-                                    centre(ui, &text, 0.0);
+                                if i != 1 {
+                                    centre(ui, &text);
                                 }
                                 ui.add(egui::Label::new(egui::RichText::new(text).strong()).selectable(false));
                             });
@@ -877,7 +1115,7 @@ fn summary(
                         // The totals' row: the mass and the cost summed, in bold.
                         if k == groups.len() {
                             let total = |f: fn(&Group) -> Option<f64>| groups.iter().filter_map(f).sum::<f64>();
-                            let mut cells = vec![(t!("parts_list.summary_total"), false), (String::new(), true)];
+                            let mut cells = vec![(String::new(), false), (t!("parts_list.summary_total"), false), (String::new(), true)];
                             cells.extend(kinds.iter().map(|_| (String::new(), true)));
                             if has_mass {
                                 cells.push((money(total(|g| g.mass)), true));
@@ -903,6 +1141,18 @@ fn summary(
                         let key = group_key(g);
                         let shown = !hidden.contains(&key);
                         let ink = |text: String| if shown { egui::RichText::new(text) } else { egui::RichText::new(text).weak() };
+                        // Its type's icon in a column of its own (OpenCutList's), its category's
+                        // band down its left edge, as its block's; faint while it is hidden.
+                        row.col(|ui| {
+                            grid(ui, clip, false, bottom);
+                            let fade = if shown { 1.0 } else { 0.5 };
+                            let cell = ui.max_rect() + ui.visuals().table.cell_margin;
+                            crate::kit::widgets::row_band(ui, cell, band(g.category).gamma_multiply(fade));
+                            ui.with_layout(Layout::top_down(Align::Center), |ui| {
+                                ui.add_space(((ui.available_height() - KIND_SIDE) / 2.0).max(0.0));
+                                kind_mark(ui, editor, g, shown);
+                            });
+                        });
                         row.col(|ui| {
                             grid(ui, clip, false, bottom);
                             // Its mini-tools at the cell's right end: to its block — lit
@@ -919,22 +1169,33 @@ fn summary(
                                     .show(ui)
                                     .tip(t!("parts_list.group.go_tip"));
                                 crate::kit::handles::publish(|| format!("parts_list_go:{k}"), go.rect);
+                                // A group hidden is shown again: there would be nothing to go to.
                                 if go.clicked() {
+                                    hidden.remove(&key);
                                     *scroll_to = Some(key);
                                 }
                                 ui.add_space(spacing - MINI_GAP);
                                 ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                                     ui.spacing_mut().item_spacing.x = spacing;
-                                    kind_mark(ui, editor, g);
+                                    // The bought items' swatch is empty, their titles lined up.
                                     swatch(ui, editor, g);
-                                    // Before the title, which may be cut: never over the tools.
-                                    if matches!(g.kind, GroupKind::Material { fit: Fit::Off, .. }) {
+                                    // As its block's title: off standard, the dimension in the
+                                    // warning's colour, its mark after it — its room kept, the
+                                    // title cut before it rather than over the tools.
+                                    let off = matches!(g.kind, GroupKind::Material { fit: Fit::Off, .. });
+                                    let (name, dim) = title(g, units);
+                                    let job = group_title(ui, &name, dim.as_deref(), off, shown);
+                                    let room = if off { 14.0 + ui.spacing().item_spacing.x } else { 0.0 };
+                                    let width = (ui.available_width() - room).max(0.0);
+                                    let r = ui
+                                        .allocate_ui(vec2(width, ui.available_height()), |ui| {
+                                            ui.add(egui::Label::new(job).selectable(false).truncate())
+                                        })
+                                        .inner;
+                                    crate::kit::handles::publish(|| format!("parts_list_summary:{k}"), r.rect);
+                                    if off {
                                         warning(ui, t!("parts_list.group.off_tip"));
                                     }
-                                    let (name, dim) = title(g, units);
-                                    let text = dim.map_or(name.clone(), |d| t!("parts_list.group.title", material = name, dim = d));
-                                    let r = ui.add(egui::Label::new(ink(text)).selectable(false).truncate());
-                                    crate::kit::handles::publish(|| format!("parts_list_summary:{k}"), r.rect);
                                 });
                             });
                         });
@@ -961,6 +1222,7 @@ fn summary(
                         // A click on the row, but on a mini-tool: to its block, the default tool.
                         let response = row.response().on_hover_cursor(egui::CursorIcon::PointingHand);
                         if response.clicked() {
+                            hidden.remove(&key);
                             *scroll_to = Some(key);
                         }
                     });
@@ -979,8 +1241,14 @@ fn summary(
             table(ui)
         }
     };
-    let r = crate::kit::widgets::band_block(ui, None, crate::kit::widgets::BlockLook::Strong, heading, body);
+    let look = if dimmed { crate::kit::widgets::BlockLook::StrongDimmed } else { crate::kit::widgets::BlockLook::Strong };
+    let r = crate::kit::widgets::band_block(ui, None, look, heading, body);
     crate::kit::handles::publish(|| "parts_list_summary".to_owned(), r.rect);
+    if own.contains(&key) {
+        hidden.insert(key);
+    } else {
+        hidden.remove(&key);
+    }
 }
 
 /// A cell's borders, as OpenCutList's tables, rather than striped rows: a line under it but
@@ -1000,11 +1268,10 @@ fn grid(ui: &egui::Ui, clip: egui::Rect, last: bool, bottom: bool) {
     }
 }
 
-/// The room before a header's `text` and what follows it (`extra` wide: the sort's chevron)
-/// that centres them in the cell.
-fn centre(ui: &mut egui::Ui, text: &str, extra: f32) {
+/// The room before a header's `text` that centres it in the cell.
+fn centre(ui: &mut egui::Ui, text: &str) {
     let font = egui::TextStyle::Body.resolve(ui.style());
-    let width = ui.painter().layout_no_wrap(text.to_owned(), font, egui::Color32::WHITE).size().x + extra;
+    let width = ui.painter().layout_no_wrap(text.to_owned(), font, egui::Color32::WHITE).size().x;
     ui.add_space(((ui.available_width() - width) / 2.0).max(0.0));
 }
 
@@ -1014,17 +1281,35 @@ fn bold(ui: &egui::Ui, text: &str) -> egui::RichText {
     egui::RichText::new(text).font(crate::kit::style::semibold(size))
 }
 
+/// A group's title (« CP Bouleau / 25 »), in a summary row and its block's title: the material
+/// and the slash in the regular weight, the dimension in bold — off standard, in the warning's
+/// colour; faint while the group is hidden. Without a dimension (no material, the bought
+/// items), its name alone, regular.
+fn group_title(ui: &egui::Ui, name: &str, dim: Option<&str>, off: bool, shown: bool) -> egui::text::LayoutJob {
+    let v = ui.visuals();
+    let (ink, warn) = if shown { (v.text_color(), v.warn_fg_color) } else { (v.weak_text_color(), v.warn_fg_color.gamma_multiply(0.5)) };
+    let regular = egui::TextStyle::Body.resolve(ui.style());
+    let bold = crate::kit::style::semibold(regular.size);
+    let format = |font_id: &egui::FontId, color| egui::TextFormat { font_id: font_id.clone(), color, ..Default::default() };
+    let (full, at) = title_text(name, dim);
+    let mut job = egui::text::LayoutJob::default();
+    job.append(&full[..at], 0.0, format(&regular, ink));
+    if at < full.len() {
+        job.append(&full[at..], 0.0, format(&bold, if off { warn } else { ink }));
+    }
+    job
+}
+
 /// A group's mark before its title, its texts lined up: its material's swatch; the « Aucune »
-/// swatch without material, the bought mark for the bought items.
+/// swatch without material, its room empty for the bought items (their type's mark says them).
 fn swatch(ui: &mut egui::Ui, editor: &Editor, g: &Group) {
     let (rect, _) = ui.allocate_exact_size(vec2(12.0, 12.0), Sense::hover());
     let materials = crate::workspaces::common::cards::materials::paint_material;
     match &g.kind {
         GroupKind::Material { material, .. } => materials(ui, editor.document(), rect, *material, 2.0),
         GroupKind::None => crate::workspaces::common::cards::materials::paint_none(ui, rect, ui.visuals().weak_text_color(), 2.0),
-        GroupKind::Bought => {
-            egui::Image::new(crate::kit::icons::BOUGHT).tint(ui.visuals().text_color()).paint_at(ui, rect.expand(1.0));
-        }
+        // No material: its type's mark says it ([`kind_of`]).
+        GroupKind::Bought => {}
     }
 }
 
@@ -1035,14 +1320,26 @@ fn row_hovered(ui: &egui::Ui, clip: egui::Rect) -> bool {
     ui.ctx().pointer_hover_pos().is_some_and(|p| row.contains(p) && ui.ctx().layer_id_at(p) == Some(ui.layer_id()))
 }
 
-/// A summary row's mark before its swatch: its material's type's icon (OpenCutList's); its room
-/// kept for the others, the titles lined up.
-fn kind_mark(ui: &mut egui::Ui, editor: &Editor, g: &Group) {
-    let (rect, _) = ui.allocate_exact_size(vec2(14.0, 14.0), Sense::hover());
-    let GroupKind::Material { material, .. } = &g.kind else { return };
-    let Ok(m) = editor.document().material(*material) else { return };
-    if let Some(icon) = crate::workspaces::common::cards::kind_icon(m.kind()) {
-        egui::Image::new(icon).tint(ui.visuals().text_color()).paint_at(ui, rect);
+/// A summary row's type, in its column (OpenCutList's): its material's type's icon, the bought
+/// mark for the bought items, none without material; in the text's ink, faint while the group
+/// is hidden.
+fn kind_mark(ui: &mut egui::Ui, editor: &Editor, g: &Group, shown: bool) {
+    let (rect, _) = ui.allocate_exact_size(vec2(KIND_SIDE, KIND_SIDE), Sense::hover());
+    let Some(icon) = kind_of(editor, g) else { return };
+    let ink = if shown { ui.visuals().text_color() } else { ui.visuals().weak_text_color() };
+    let glyph = egui::Rect::from_center_size(rect.center(), egui::Vec2::splat(KIND_ICON));
+    egui::Image::new(icon).tint(ink).paint_at(ui, glyph);
+}
+
+/// A group's type's icon: its material's type's, the bought mark for the bought items, none
+/// without material.
+fn kind_of(editor: &Editor, g: &Group) -> Option<egui::ImageSource<'static>> {
+    match &g.kind {
+        GroupKind::Material { material, .. } => {
+            editor.document().material(*material).ok().and_then(|m| crate::workspaces::common::cards::kind_icon(m.kind()))
+        }
+        GroupKind::Bought => Some(crate::kit::icons::BOUGHT),
+        GroupKind::None => None,
     }
 }
 
@@ -1066,8 +1363,8 @@ fn warning(ui: &mut egui::Ui, tip: String) {
     mark.on_hover_text(tip);
 }
 
-/// A block's title: its eye first, its swatch, its material and dimension in bold (off
-/// standard: the dimension in the warning's colour, « non standard » and « Ajouter »); its count
+/// A block's title: its eye first, its swatch, its material and its dimension in bold
+/// ([`group_title`]; off standard: « non standard » and « Ajouter »); its count
 /// and total are the summary's.
 #[allow(clippy::too_many_arguments)]
 fn block_title(
@@ -1076,21 +1373,25 @@ fn block_title(
     g: &Group,
     k: usize,
     units: &Units,
-    defaults: &skraft_model::cutting::CuttingSettings,
+    checked: usize,
     hidden: &mut FastSet<egui::Id>,
     opened: &mut Option<egui::Id>,
     actions: &mut Vec<Action>,
 ) {
     eye(ui, group_key(g), hidden, format!("parts_list_hide:{k}"), None);
-    swatch(ui, editor, g);
-    let (name, dim) = title(g, units);
-    let r = ui.add(egui::Label::new(bold(ui, &name)).selectable(false));
-    crate::kit::handles::publish(|| format!("parts_list_group:{k}"), r.rect);
-    let off = matches!(g.kind, GroupKind::Material { fit: Fit::Off, .. });
-    if let Some(d) = &dim {
-        let text = bold(ui, &format!("/ {d}"));
-        ui.label(if off { text.color(ui.visuals().warn_fg_color) } else { text });
+    // Its type's icon between its eye and its swatch, as its summary row's.
+    if let Some(icon) = kind_of(editor, g) {
+        let (rect, _) = ui.allocate_exact_size(vec2(KIND_ICON, KIND_ICON), Sense::hover());
+        egui::Image::new(icon).tint(ui.visuals().text_color()).paint_at(ui, rect);
     }
+    if g.kind != GroupKind::Bought {
+        swatch(ui, editor, g);
+    }
+    let (name, dim) = title(g, units);
+    let off = matches!(g.kind, GroupKind::Material { fit: Fit::Off, .. });
+    let job = group_title(ui, &name, dim.as_deref(), off, true);
+    let r = ui.add(egui::Label::new(job).selectable(false));
+    crate::kit::handles::publish(|| format!("parts_list_group:{k}"), r.rect);
     if let GroupKind::Material { material, dim: std, fit: Fit::Off, name } = &g.kind {
         let (flag, tip) = match std {
             StdDim::Section(_) => (
@@ -1102,29 +1403,31 @@ fn block_title(
                 t!("parts_list.group.add_thickness_tip", dim = dim.clone().unwrap_or_default(), material = name),
             ),
         };
-        ui.label(egui::RichText::new(flag).color(ui.visuals().warn_fg_color).small());
+        // The warning and its « + », one zone (OpenCutList's).
         let spec = editor.document().material(*material).ok().and_then(|m| match &m.spec {
             Spec::Material { kind, .. } => Some(kind.with_standard(*std)),
             _ => None,
         });
-        if let Some(spec) = spec {
-            let add =
-                crate::kit::widgets::TextButton::new(t!("parts_list.group.add")).icon(crate::kit::icons::ADD).small().show(ui).tip(tip);
+        let add = crate::kit::widgets::warning_flag(ui, &flag, spec.is_some().then_some((crate::kit::icons::ADD, tip)));
+        if let (Some(add), Some(spec)) = (add, spec) {
             crate::kit::handles::publish(|| format!("parts_list_add:{k}"), add.rect);
             if add.clicked() {
                 actions.push(Action::Apply(Operation::SetMaterialSpec { material: *material, spec: TypeSpec::Material(spec) }));
             }
         }
     }
-    // A sheet's or a profile's group: its cutting diagram, at the title's right end, the icon of
-    // the type it is cut by.
+    // A sheet's or a profile's group: its cutting diagram, at the title's right end; its icon
+    // checked while some of its parts are, theirs alone (decision 0083).
     if matches!(g.category, Category::Sheet | Category::Profile) {
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            let mut button = crate::kit::widgets::TextButton::new(format!("{}…", t!("parts_list.diagram.open"))).small();
-            if let Some(icon) = super::diagram::problem_icon(editor.document(), g, defaults) {
-                button = button.icon(icon);
-            }
-            let r = button.show(ui).tip(t!("parts_list.diagram.open_tip"));
+            let tip = if checked > 0 {
+                skraft_i18n::tp!("parts_list.diagram.open_checked_tip", checked)
+            } else {
+                t!("parts_list.diagram.open_tip")
+            };
+            let icon = if checked > 0 { crate::kit::icons::CUTTING_DIAGRAM_CHECKED } else { crate::kit::icons::CUTTING_DIAGRAM };
+            let r =
+                crate::kit::widgets::TextButton::new(format!("{}…", t!("parts_list.diagram.open"))).icon(icon).small().show(ui).tip(tip);
             crate::kit::handles::publish(|| format!("parts_list_diagram:{k}"), r.rect);
             if r.clicked() {
                 *opened = Some(group_key(g));
@@ -1133,11 +1436,13 @@ fn block_title(
     }
 }
 
-/// A block's table: its columns (its category's), the sort shared by every block (a header
-/// clicked sorts them all), its rows, a cutting dimension in bold; a row hovered marking
+/// A block's table: its columns (its category's), its rows in the strategy's order (decision
+/// 0081: its headers sort nothing), a cutting dimension in bold; a row hovered marking
 /// `marks` of it in the view. Its handles `<handles>_header:…`, `<handles>_row:…`; `block`, the
 /// list's block it is, its headers' handles numbered, the first's (`Some((k, true))`) also
-/// published without. The component of the row hovered.
+/// published without. In the list, `checked`: each row's check box, a mini-tool at its name's
+/// right end, the group's in the name's header; a row checked hovered marks every row checked.
+/// The component of the row hovered.
 #[allow(clippy::too_many_arguments)]
 fn block_table(
     ui: &mut egui::Ui,
@@ -1146,12 +1451,13 @@ fn block_table(
     block: Option<(usize, bool)>,
     units: &Units,
     dim_width: &dyn Fn(Column) -> f32,
-    sort: &mut Sort,
     marks: &dyn Fn(&Row) -> Vec<EntityPath>,
     hovered: &mut Option<Vec<EntityPath>>,
+    mut checked: Option<&mut Checked>,
     actions: &mut Vec<Action>,
 ) -> Option<RowKey> {
     let mut lit = None;
+    let gk = group_key(g);
     let columns = columns(g);
     let clip = ui.clip_rect();
     let last = columns.len() - 1;
@@ -1160,7 +1466,6 @@ fn block_table(
         .vscroll(false)
         .striped(false)
         .cell_margin(CELL_MARGIN)
-        .edge_margin(false)
         .resizable(false)
         .sense(Sense::click())
         .cell_layout(Layout::left_to_right(Align::Center));
@@ -1179,17 +1484,34 @@ fn block_table(
                 header.col(|ui| {
                     grid(ui, clip, i == last, false);
                     ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                        let shown = sort.column == c;
-                        // Centred but the name, the sort's chevron with it.
+                        // Centred but the name.
                         if c.numeric() {
-                            centre(ui, &c.header(units), if shown { 12.0 + ui.spacing().item_spacing.x } else { 0.0 });
+                            centre(ui, &c.header(units));
                         }
-                        let ink = if shown { ui.visuals().strong_text_color() } else { ui.visuals().text_color() };
-                        let label = egui::Label::new(egui::RichText::new(c.header(units)).color(ink).strong())
-                            .sense(Sense::click())
-                            .selectable(false);
+                        let label = egui::Label::new(egui::RichText::new(c.header(units)).strong()).selectable(false);
                         let response = ui.add(label);
                         let name = format!("{c:?}").to_lowercase();
+                        // The group's check box above its rows' (OpenCutList's).
+                        if c == Column::Name
+                            && let (Some(checked), Some((k, _))) = (checked.as_deref_mut(), block)
+                        {
+                            let count = checked.count(gk);
+                            let (icon, tip) = match count {
+                                0 => (crate::kit::icons::CHECK_BOX, t!("parts_list.group_check_tip")),
+                                n if n == g.rows.len() => (crate::kit::icons::CHECK_BOX_CHECKED, t!("parts_list.group_uncheck_tip")),
+                                _ => (crate::kit::icons::CHECK_BOX_MIXED, t!("parts_list.group_uncheck_tip")),
+                            };
+                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                let r = crate::kit::widgets::IconButton::new(icon, MINI_SIDE, 14.0)
+                                    .look(crate::kit::widgets::Look::Mini { hot: count > 0 })
+                                    .show(ui)
+                                    .tip(tip);
+                                crate::kit::handles::publish(|| format!("{handles}_check:{k}"), r.rect);
+                                if r.clicked() {
+                                    checked.toggle_group(g);
+                                }
+                            });
+                        }
                         match block {
                             Some((k, first)) => {
                                 crate::kit::handles::publish(|| format!("{handles}_header:{k}:{name}"), response.rect);
@@ -1199,19 +1521,6 @@ fn block_table(
                             }
                             None => crate::kit::handles::publish(|| format!("{handles}_header:{name}"), response.rect),
                         }
-                        if shown {
-                            let (rect, _) = ui.allocate_exact_size(vec2(12.0, 12.0), Sense::hover());
-                            // Up: ascending.
-                            let angle = if sort.ascending { std::f32::consts::PI } else { 0.0 };
-                            crate::kit::icons::chevron(ui, rect.center(), 10.0, ink, angle);
-                        }
-                        if response.clicked() {
-                            *sort = if shown {
-                                Sort { ascending: !sort.ascending, ..*sort }
-                            } else {
-                                Sort { column: c, ascending: !c.numeric() }
-                            };
-                        }
                     });
                 });
             }
@@ -1220,12 +1529,41 @@ fn block_table(
             body.rows(ROW_HEIGHT, g.rows.len(), |mut row| {
                 let bottom = row.index() + 1 == g.rows.len();
                 let r = &g.rows[row.index()];
+                // Checked, the selection's fill; lit with the row checked hovered.
+                let on = checked.as_deref().is_some_and(|c| c.has(gk, r.key()));
+                // Checked with others: its box edits them all (decision 0083).
+                let many: Option<Vec<skraft_model::Id>> = match checked.as_deref() {
+                    Some(c) if on && c.count(gk) > 1 => {
+                        let mut ids: Vec<skraft_model::Id> = Vec::new();
+                        for x in g.rows.iter().filter(|x| c.has(gk, x.key())) {
+                            if !ids.contains(&x.component) {
+                                ids.push(x.component);
+                            }
+                        }
+                        (ids.len() > 1).then_some(ids)
+                    }
+                    _ => None,
+                };
+                let edit = || match &many {
+                    Some(ids) => Action::EditComponents(ids.clone()),
+                    None => Action::EditComponent(r.component),
+                };
+                row.set_selected(on);
+                if on && checked.as_deref().is_some_and(|c| c.lit && c.count(gk) > 1) {
+                    row.set_hovered(true);
+                }
                 for (i, c) in columns.iter().enumerate() {
                     let c = *c;
                     row.col(|ui| {
                         grid(ui, clip, i == last, bottom);
+                        // In the list, its letter alone; on a diagram's list, on its colour there,
+                        // as a chip: the colours are the diagram's.
+                        if c == Column::Number && block.is_some() {
+                            let text = c.cell(r, g.cut, units);
+                            ui.centered_and_justified(|ui| ui.add(egui::Label::new(text).selectable(false)));
+                            return;
+                        }
                         if c == Column::Number {
-                            // Its letter on its colour on the diagrams, as a chip.
                             let (fill, outline) = super::diagram::part_colors(ui, r.number);
                             let text = c.cell(r, g.cut, units);
                             let galley = ui.painter().layout_no_wrap(
@@ -1245,24 +1583,50 @@ fn block_table(
                             // while the row is hovered, a click on it opening the box too.
                             let hot = row_hovered(ui, clip);
                             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                // Its check box last, OpenCutList's: a double click checks
+                                // or unchecks the whole group.
+                                if let Some(checked) = checked.as_deref_mut() {
+                                    let (icon, tip) = if on {
+                                        (crate::kit::icons::CHECK_BOX_CHECKED, t!("parts_list.row_uncheck_tip", part = r.name))
+                                    } else {
+                                        (crate::kit::icons::CHECK_BOX, t!("parts_list.row_check_tip", part = r.name))
+                                    };
+                                    let r_check = crate::kit::widgets::IconButton::new(icon, MINI_SIDE, 14.0)
+                                        .look(crate::kit::widgets::Look::Mini { hot: on })
+                                        .show(ui)
+                                        .tip(tip);
+                                    crate::kit::handles::publish(|| format!("{handles}_row_check:{}", row_handle(r)), r_check.rect);
+                                    if r_check.double_clicked() {
+                                        checked.toggle_group(g);
+                                    } else if r_check.clicked() {
+                                        checked.toggle(g, r.key());
+                                    }
+                                }
+                                let tip = match &many {
+                                    Some(ids) => skraft_i18n::tp!("parts_list.row_edit_many_tip", ids.len()),
+                                    None => t!("parts_list.row_edit_tip", part = r.name),
+                                };
                                 let r_edit = crate::kit::widgets::IconButton::new(crate::kit::icons::EDIT, MINI_SIDE, 14.0)
                                     .look(crate::kit::widgets::Look::Mini { hot })
                                     .show(ui)
-                                    .tip(format!("{}…", t!("parts_list.row_edit_tip", part = r.name)));
+                                    .tip(format!("{tip}…"));
                                 crate::kit::handles::publish(|| format!("{handles}_row_edit:{}", row_handle(r)), r_edit.rect);
                                 if r_edit.clicked() {
-                                    actions.push(Action::EditComponent(r.component));
+                                    actions.push(edit());
                                 }
                                 // What it is, at the right end before the actions, a small
-                                // separator between (OpenCutList's).
-                                if r.mirrored {
+                                // separator between (OpenCutList's): mirrored, and a warning
+                                // in its colour (its axes to check).
+                                if r.mirrored || r.suspect {
                                     crate::kit::widgets::info_separator(ui);
+                                }
+                                if r.mirrored {
                                     mirrored(ui);
                                 }
+                                if r.suspect {
+                                    warning(ui, t!("parts_list.suspect_tip"));
+                                }
                                 ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                                    if r.suspect {
-                                        warning(ui, t!("parts_list.suspect_tip"));
-                                    }
                                     ui.add(egui::Label::new(&r.name).selectable(false).truncate());
                                 });
                             });
@@ -1277,15 +1641,24 @@ fn block_table(
                     });
                 }
                 // A click opens its box, as OpenCutList's (decision 0069): the 3D selection
-                // filters the list, the list selects nothing.
+                // filters the list, the list selects nothing; checked with others, theirs all.
                 let response = row.response().on_hover_cursor(egui::CursorIcon::PointingHand);
                 crate::kit::handles::publish(|| format!("{handles}_row:{}", row_handle(r)), response.rect);
                 if response.clicked() {
-                    actions.push(Action::EditComponent(r.component));
+                    actions.push(edit());
                 }
                 // Hovered: its parts marked in the view, as the navigator's rows.
                 if response.hovered() {
-                    *hovered = Some(marks(r));
+                    // Checked, with others: theirs too, as OpenCutList's.
+                    let many = checked.as_deref().is_some_and(|c| on && c.count(gk) > 1);
+                    *hovered = Some(if many {
+                        g.rows.iter().filter(|x| checked.as_deref().is_some_and(|c| c.has(gk, x.key()))).flat_map(marks).collect()
+                    } else {
+                        marks(r)
+                    });
+                    if let Some(c) = checked.as_deref_mut() {
+                        c.hot |= many;
+                    }
                     lit = Some(r.key());
                 }
             });
@@ -1324,34 +1697,148 @@ mod tests {
     }
 
     #[test]
-    fn rows_sort_by_a_column_then_by_name() {
-        let row = |name: &str, dims: [f64; 3], n: usize, material: Option<&str>| Row {
+    fn parts_are_checked_in_one_group_and_dropped_when_they_leave_it() {
+        let row = |c: u64, mirrored: bool| Row {
+            component: Id(c),
+            material: None,
+            name: format!("p{c}"),
+            material_name: None,
+            article: false,
+            dims: Some([100.0, 50.0, 18.0]),
+            paths: vec![],
+            suspect: false,
+            mirrored,
+            number: 0,
+        };
+        let group = |thickness: f64, rows: Vec<Row>| Group {
+            kind: GroupKind::Material { material: Id(1), name: "CP".into(), dim: StdDim::Thickness(thickness), fit: Fit::Standard },
+            category: Category::Sheet,
+            cut: None,
+            rows,
+            total: None,
+            mass: None,
+            cost: None,
+        };
+        let a = group(18.0, vec![row(1, false), row(1, true), row(2, false)]);
+        let b = group(22.0, vec![row(3, false)]);
+        let (ka, kb) = (group_key(&a), group_key(&b));
+        let mut c = Checked::default();
+        // A row and its mirrored hand apart; clicked again, unchecked.
+        c.toggle(&a, row(1, true).key());
+        c.toggle(&a, row(2, false).key());
+        assert!(c.has(ka, row(1, true).key()) && !c.has(ka, row(1, false).key()));
+        assert_eq!(c.count(ka), 2);
+        c.toggle(&a, row(2, false).key());
+        assert_eq!(c.count(ka), 1);
+        // Another group's row unchecks the first's.
+        c.toggle(&b, row(3, false).key());
+        assert_eq!((c.count(ka), c.count(kb)), (0, 1));
+        // The header's: all, then none once some are.
+        c.toggle_group(&a);
+        assert_eq!((c.count(ka), c.count(kb)), (3, 0));
+        c.toggle(&a, row(2, false).key());
+        c.toggle_group(&a);
+        assert_eq!(c.count(ka), 0);
+        assert_eq!(c.group, None);
+        // A part leaving its group dropped; the group gone, none left.
+        c.toggle_group(&a);
+        c.prune(&[group(18.0, vec![row(1, false), row(2, false)]), b.clone()]);
+        assert_eq!(c.count(ka), 2);
+        assert!(!c.has(ka, row(1, true).key()));
+        c.prune(std::slice::from_ref(&b));
+        assert_eq!((c.count(ka), c.group), (0, None));
+    }
+
+    #[test]
+    fn the_strategy_orders_the_groups_and_letters_the_rows() {
+        use skraft_model::cutlist::{GroupKey, PartKey, PartsSort, SortKey};
+        let row = |name: &str, dims: [f64; 3], n: usize| Row {
             component: Id(0),
             material: None,
             name: name.into(),
-            material_name: material.map(str::to_owned),
+            material_name: None,
             article: false,
             dims: Some(dims),
             paths: vec![EntityPath::new(Vec::new(), Id(1)); n],
             suspect: false,
             mirrored: false,
+            number: 9,
+        };
+        let group = |name: &str, dim: StdDim, category: Category, rows: Vec<Row>| Group {
+            kind: GroupKind::Material { material: Id(1), name: name.into(), dim, fit: Fit::Standard },
+            category,
+            cut: None,
+            rows,
+            total: None,
+            mass: None,
+            cost: None,
+        };
+        let bought =
+            Group { kind: GroupKind::Bought, category: Category::Bought, cut: None, rows: vec![], total: None, mass: None, cost: None };
+        // Thicknesses equal as shown, at 0.1: the length decides.
+        let parts = vec![row("b", [100.0, 50.0, 18.0004], 1), row("a", [300.0, 50.0, 17.9998], 4), row("c", [300.0, 60.0, 18.0], 2)];
+        let mut groups = vec![
+            bought.clone(),
+            group("Pin", StdDim::Thickness(27.0), Category::Solid, vec![]),
+            group("CP", StdDim::Thickness(18.0), Category::Sheet, parts),
+            group("CP", StdDim::Thickness(22.0), Category::Sheet, vec![]),
+        ];
+        let title = |g: &Group| match &g.kind {
+            GroupKind::Material { name, dim, .. } => format!("{name} {}", dim_key(*dim)[0]),
+            _ => "bought".to_owned(),
+        };
+        // OpenCutList's: by type, name, then the thickest first; the bought items last.
+        arrange(&mut groups, &PartsSort::default(), 0.1);
+        assert_eq!(groups.iter().map(title).collect::<Vec<_>>(), ["Pin 27", "CP 22", "CP 18", "bought"]);
+        // Its rows the longest first, then the widest; lettered in that order.
+        let rows = &groups[2].rows;
+        assert_eq!(
+            rows.iter().map(|r| (r.name.as_str(), r.letter())).collect::<Vec<_>>(),
+            [("c", "A".to_owned()), ("a", "B".into()), ("b", "C".into())]
+        );
+        // Another: names first, the thinnest groups first.
+        let s =
+            PartsSort { groups: vec![SortKey::new(GroupKey::Thickness, true)], parts: vec![SortKey::new(PartKey::Name, true)] }.complete();
+        arrange(&mut groups, &s, 0.1);
+        assert_eq!(groups.iter().map(title).collect::<Vec<_>>(), ["CP 18", "CP 22", "Pin 27", "bought"]);
+        assert_eq!(groups[0].rows.iter().map(|r| r.name.as_str()).collect::<Vec<_>>(), ["a", "b", "c"]);
+        assert_eq!(groups[0].rows[0].letter(), "A");
+    }
+
+    #[test]
+    fn a_part_keeps_its_whole_model_letter_when_filtered() {
+        let row = |c: u64, name: &str, length: f64| Row {
+            component: Id(c),
+            material: None,
+            name: name.into(),
+            material_name: Some("Chêne".into()),
+            article: false,
+            dims: Some([length, 50.0, 18.0]),
+            paths: vec![EntityPath::new(Vec::new(), Id(1))],
+            suspect: false,
+            mirrored: false,
             number: 0,
         };
-        let mut rows = vec![
-            row("b", [100.0, 50.0, 18.0], 1, Some("Pin")),
-            row("A", [300.0, 50.0, 18.0], 4, None),
-            row("c", [200.0, 60.0, 22.0], 2, Some("Chêne")),
-        ];
-        let names = |rows: &[Row]| rows.iter().map(|r| r.name.clone()).collect::<Vec<_>>();
-        sort(&mut rows, Sort::default());
-        assert_eq!(names(&rows), ["A", "b", "c"], "case ignored");
-        sort(&mut rows, Sort { column: Column::Length, ascending: false });
-        assert_eq!(names(&rows), ["A", "c", "b"]);
-        sort(&mut rows, Sort { column: Column::Quantity, ascending: true });
-        assert_eq!(names(&rows), ["b", "c", "A"]);
-        // Accents ignored, numbers as numbers (docs/ui/interface.md#sorting).
-        let mut rows = vec![row("Pièce#10", [1.0; 3], 1, None), row("Étagère", [1.0; 3], 1, None), row("piece#2", [1.0; 3], 1, None)];
-        sort(&mut rows, Sort::default());
-        assert_eq!(names(&rows), ["Étagère", "piece#2", "Pièce#10"]);
+        let group = |rows: Vec<Row>| Group {
+            kind: GroupKind::Material { material: Id(1), name: "Chêne".into(), dim: StdDim::Thickness(18.0), fit: Fit::Standard },
+            category: Category::Solid,
+            cut: None,
+            rows,
+            total: None,
+            mass: None,
+            cost: None,
+        };
+        let s = PartsSort::default();
+        let mut whole = vec![group(vec![row(1, "Montant", 800.0), row(2, "Tablette", 600.0), row(3, "Pied", 400.0)])];
+        arrange(&mut whole, &s, 0.1);
+        // « Tablette » alone: still B, not A.
+        let filter = Filter { text: "TABLE".into() };
+        let kept: Vec<Row> = whole[0].rows.iter().filter(|r| filter.keeps(r)).cloned().collect();
+        let mut left = vec![group(kept)];
+        arrange(&mut left, &s, 0.1);
+        keep_letters(&mut left, &whole);
+        assert_eq!(left[0].rows.iter().map(|r| (r.name.as_str(), r.letter())).collect::<Vec<_>>(), [("Tablette", "B".to_owned())]);
+        // The material's name is searched too.
+        assert!(Filter { text: "chene mont".into() }.keeps(&whole[0].rows[0]));
     }
 }
