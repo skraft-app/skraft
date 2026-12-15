@@ -1,0 +1,69 @@
+<!doctype html>
+<!--
+  Repro of a Chrome bug on macOS, worked around in web/index.html (docs/ui/title-bar.md): in full
+  screen with the toolbar hidden (View → Always Show Toolbar in Full Screen unchecked), a press
+  in the screen's top strip is followed at once by a pointermove far below, before the release
+  comes back at the press. Not shipped (scripts/build-web.sh does not copy it): open it in
+  Chrome, enter full screen with the window's green button, click in the top band.
+  Seen on Chrome 158, macOS 26, 2026-12-15.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ghost pointermove after a press at the top of a full-screen window</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; font: 14px/1.4 -apple-system, system-ui, sans-serif;
+                 user-select: none; -webkit-user-select: none; }
+    #band { height: 34px; background: #3a342e; color: #fff; display: flex; align-items: center;
+            padding: 0 12px; }
+    #verdict { font-weight: 600; margin: 12px; }
+    #verdict.ghost { color: #c8352b; }
+    #verdict.clean { color: #2e8b3e; }
+    p { margin: 12px; max-width: 70ch; }
+    pre { margin: 12px; font: 12px/1.4 ui-monospace, monospace; }
+  </style>
+</head>
+<body>
+  <div id="band">Click in this band (top 34 px of the page)</div>
+  <p>Enter full screen with the window's green button, with View → Always Show Toolbar in Full Screen
+    unchecked, so that this band touches the top edge of the screen. Then click in the band, below
+    the zone that reveals the menu bar (about 12 px). A click shows the pointer events received
+    between the press and the release. Expected: none, or moves next to the press. Bug: a move
+    hundreds of pixels lower, which the release then contradicts.</p>
+  <div id="verdict">No click yet.</div>
+  <pre id="log"></pre>
+  <script>
+    const verdict = document.getElementById("verdict");
+    const log = document.getElementById("log");
+    const lines = [];
+    let press = null;
+    let worst = 0;
+    const show = (e) => lines.push(`${e.type.padEnd(12)} client (${e.clientX}, ${e.clientY})  screen (${e.screenX}, ${e.screenY})` +
+      `  movement (${e.movementX}, ${e.movementY})  buttons ${e.buttons}  t ${e.timeStamp.toFixed(1)}`);
+    addEventListener("pointerdown", (e) => {
+      press = e;
+      worst = 0;
+      lines.length = 0;
+      show(e);
+    });
+    addEventListener("pointermove", (e) => {
+      if (!press || !e.buttons) return;
+      worst = Math.max(worst, Math.abs(e.clientY - press.clientY));
+      show(e);
+    });
+    addEventListener("pointerup", (e) => {
+      if (!press) return;
+      show(e);
+      const ghost = worst > innerHeight / 2 && Math.abs(e.clientY - press.clientY) < 4;
+      verdict.className = ghost ? "ghost" : "clean";
+      verdict.textContent = ghost
+        ? `Bug: a move ${worst} px away from the press, the release back at it.`
+        : `No ghost move (largest move away from the press: ${worst} px).`;
+      verdict.textContent += `  ${navigator.userAgent}  screen ${screen.width}×${screen.height}, window ${innerWidth}×${innerHeight}, press at screen y ${press.screenY}`;
+      log.textContent = lines.join("\n");
+      press = null;
+    });
+  </script>
+</body>
+</html>
