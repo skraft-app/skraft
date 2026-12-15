@@ -816,8 +816,15 @@ module, Esc (or a click off the level's grey box) one up:
 faded, as the rest of the model is outside the part; the document setting
 `display.hide_rest_of_part` (command `view.hide_rest_of_part`, « Masquer le reste de la
 pièce », ⇧W, off by default) hides it instead: neither drawn nor inferred on.
-- **A composition open**: the part's shape around it is hidden; its bodies stay, drawn and
-  inferred on.
+- **A composition open**: around it, the bodies of each level above but those on the way to
+  it, faded ghosts in their sign's hue — the same paleness at every level —, each where it is;
+  the part's shape is not drawn (it holds the composition's result, which would show over its
+  bodies). They are inferred on, as the rest of the model faded is (`Piece::Around`), never
+  picked nor moved; hidden, neither drawn nor inferred on. With « Voir le résultat combiné »,
+  the level open alone shows its result: around it, the bodies as ever (the result above
+  holds the composition too). Not through a generator's source (its levels are not the part's).
+  **Why** (decided 2026-12-15): the part's shape, opaque and faded, matched nothing seen at the
+  level above, and was not inferred on.
 - **A body open** (its profile edited): no body is drawn nor inferred on, the open one
   neither — its outline and grips alone, the profile seen as a drawing in 2D.
 - **The part open alone**: nothing to hide, every body being its level.
@@ -826,7 +833,9 @@ pièce », ⇧W, off by default) hides it instead: neither drawn nor inferred on
   what is left: the composition's bodies, the open body's box (`Editor::framed_bounds`,
   `DisplayScene::framed_bounds`); `DisplayScene::bounds` stays the whole part's, which the
   projection's depth needs.
-- **How**: the scene knows the level whose surroundings are hidden (`scene::Level`,
+- **How**: the scene meshes every definition of the part with the recipe of a composition
+  open, and places the bodies around it with its own (`RecipeMeshes::around`, in the part's
+  axes); it knows the level whose surroundings are hidden (`scene::Level`,
   `DisplayScene::set_rest_of_part_hidden`), the recipe's pieces inferred on following it;
   it follows the active tool, a body being open while the Profile tool edits it
   (`Editor::sync_rest_of_part`, at each scene sync and each change of tool). The plain

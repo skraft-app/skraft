@@ -11549,22 +11549,43 @@ fn hide_rest_of_part_around_a_profile_open() {
 fn hide_rest_of_part_around_a_composition_open() {
     let (mut e, _, group, _) = board_with_composition();
     e.enter(group);
-    // The shapes drawn, all faded: the board's around the composition, the far box's.
+    // The shapes drawn, all faded: the far box's alone, the board's not drawn around the
+    // composition.
     let shapes = |e: &Editor| {
         let v = e.view();
         let faded: Vec<bool> = v.batches.iter().flat_map(|(_, p)| p).filter(|p| p.look == Look::Shape).map(|p| p.faded).collect();
         assert!(faded.iter().all(|f| *f));
         faded.len()
     };
-    assert_eq!(shapes(&e), 2);
-    // The rest of the model hidden: the far box; the board's shape, the rest of the part, stays.
-    set_display(&mut e, |d| d.hide_rest_of_model = true);
+    // The bodies around it drawn, faded ghosts: the board's blank, the hole beside the composition.
+    let around = |e: &Editor| {
+        let v = e.view();
+        let mut l: Vec<Look> = v.batches.iter().flat_map(|(_, p)| p).filter(|p| p.faded && p.look != Look::Shape).map(|p| p.look).collect();
+        assert!(v.batches.iter().flat_map(|(_, p)| p).filter(|p| p.faded && p.look != Look::Shape).all(|p| p.ghost));
+        l.sort_by_key(|l| format!("{l:?}"));
+        l
+    };
+    // Those inferences see.
+    let inferred = |e: &Editor| e.scene().inferable().filter(|(_, _, piece)| matches!(piece, crate::scene::Piece::Around(_))).count();
     assert_eq!(shapes(&e), 1);
-    set_display(&mut e, |d| d.hide_rest_of_part = true);
+    assert_eq!(around(&e), vec![Look::Blank, Look::Tool]);
+    assert_eq!(inferred(&e), 2);
+    // The board's corner, a vertex of the blank around: inferred on.
+    e.set_tool(ToolKind::Measure);
+    hover(&mut e, DVec3::new(200.0, 50.0, 18.0));
+    assert_eq!(e.inference().map(|(_, k)| k), Some(InferKind::Endpoint));
+    e.set_tool(ToolKind::Select);
+    // The rest of the model hidden: the far box; the bodies around, the rest of the part, stay.
+    set_display(&mut e, |d| d.hide_rest_of_model = true);
     assert_eq!(shapes(&e), 0);
+    assert_eq!(around(&e).len(), 2);
+    set_display(&mut e, |d| d.hide_rest_of_part = true);
+    assert!(around(&e).is_empty());
+    assert_eq!(inferred(&e), 0);
     // The rest of the part alone hidden: the far box comes back.
     set_display(&mut e, |d| d.hide_rest_of_model = false);
     assert_eq!(shapes(&e), 1);
+    assert!(around(&e).is_empty());
     // Framed: the composition's two holes.
     set_display(&mut e, |d| d.hide_rest_of_model = true);
     let (lo, hi) = e.scene().framed_bounds().unwrap();

@@ -399,24 +399,6 @@ impl Editor {
         SelectionDrawing { key, marks, boxes, owners, set, deep }
     }
 
-    /// What to draw now.
-    /// When a body node lies on the way to the composition open (docs/tools/rounds.md): the bodies of
-    /// each level above it but those on the way — their meshes (the recipe's), placed in the
-    /// world, and signs —, drawn faded instead of the part's shape.
-    fn around_open_node(&self) -> Option<Vec<(Id, DAffine3, skraft_model::Sign)>> {
-        let open = self.open_part_path()?;
-        let doc = self.document();
-        let mut out = Vec::new();
-        let mut node = false;
-        for (level, &next) in open.composition.iter().enumerate() {
-            let path = open.part_path().in_composition(open.composition[..level].to_vec());
-            let (_, p, t) = doc.resolve_container(&path).ok()?;
-            node |= p.body(next).is_some_and(|b| p.def_of(b).op().is_some());
-            out.extend(p.bodies.iter().filter(|b| b.id != next).map(|b| (crate::scene::recipe_key(b.def), t * b.placement, b.sign)));
-        }
-        node.then_some(out)
-    }
-
     /// Is the result of the level open drawn instead of its bodies (docs/model/opening-a-part.md)?
     /// Not around a body open (its profile edited).
     fn result_drawn(&self) -> bool {
@@ -437,6 +419,7 @@ impl Editor {
             .unwrap_or_default()
     }
 
+    /// What to draw now.
     pub fn view(&self) -> View {
         let mut v = View::default();
         let doc = self.document();
@@ -463,9 +446,6 @@ impl Editor {
         let hide_original = (preview.ghost.is_some() || preview.away) && !self.tool_copying();
         let depth = self.context.len();
         let open = self.open_part_path();
-        // A body node on the way to the composition open (docs/tools/rounds.md): the part's shape is its
-        // result, not drawn over its children shown raw; the bodies around the way, faded.
-        let around_node = self.around_open_node();
         // A generator's source open through a part made: that part's shape, all the source
         // made there, not drawn over the source's bodies (docs/model/generators.md#in-the-editor).
         let source_open = open.as_ref().is_some_and(|o| !o.composition.is_empty() && doc.source_through(o).is_some());
@@ -523,10 +503,11 @@ impl Editor {
             (None, Some(o)) => p.entity_path() != *o,
             (None, None) => !p.path.starts_with(&self.context),
         };
-        // The part's shape around a composition open: the rest of the part, not of the model.
-        let rest_of_part = |p: &crate::scene::Placement| {
-            opened_source.is_none() && open.as_ref().is_some_and(|o| !o.composition.is_empty() && p.entity_path() == o.part_path())
-        };
+        // The part's shape around a composition open: not drawn, the bodies of the levels above
+        // drawn faded instead (docs/model/bodies.md#edit-levels) — it holds the composition's
+        // result, which would show over its bodies.
+        let around_composition =
+            |p: &crate::scene::Placement| open.as_ref().is_some_and(|o| !o.composition.is_empty() && p.entity_path() == o.part_path());
         // Hidden by the user: not drawn, or faded and see-through with the hidden shown
         // (docs/tools/interaction.md#hiding).
         let show_hidden = doc.settings().display.show_hidden;
@@ -539,15 +520,14 @@ impl Editor {
             if p.stand_in { preview.hide_stand_in } else { !preview.hides.is_empty() && preview.hides.contains(&p.entity_path()) }
         };
         let hidden = |p: &&crate::scene::Placement| {
-            (hide_rest_of_model && outside(p) && !rest_of_part(p))
-                || (hide_rest_of_part && rest_of_part(p))
+            (hide_rest_of_model && outside(p))
                 || (p.hidden && !show_hidden && !shown_now(p))
                 || hidden_now(p)
                 || under_any(&hidden_deep, &p.path, 0)
                 || (hide_original && p.path.starts_with(&self.context) && p.path.get(depth).is_some_and(|id| selected.contains(id)))
                 || (hide_original && under_any(&drawing.deep, &p.path, depth))
                 || (recipe.is_some() && open.as_ref().is_some_and(|o| p.entity_path() == *o))
-                || ((around_node.is_some() || source_open) && open.as_ref().is_some_and(|o| p.entity_path() == o.part_path()))
+                || ((recipe.is_some() || source_open) && around_composition(p))
         };
         // What the eraser would take: the context's occurrences (and the solids under them)
         // or the open part's machinings, drawn as ghosts, in batches of their own.
@@ -703,16 +683,20 @@ impl Editor {
             v.batches.extend(tools);
             v.batches.extend(tool_ghosts);
             v.batches.extend(tool_faint);
-            // Around a node open: the bodies of the levels above, faded, each where it is —
-            // hidden with the rest of the part.
-            for (key, transform, sign) in around_node.iter().flatten().filter(|_| !hide_rest_of_part) {
-                let look = match sign {
+            // Around a composition open: the bodies of the levels above, faded ghosts in their
+            // sign's hue, each where it is — hidden with the rest of the part
+            // (docs/model/bodies.md#edit-levels).
+            let part_to_world = t * r.within.inverse();
+            for a in r.around.iter().filter(|_| !hide_rest_of_part) {
+                let look = match a.sign {
                     skraft_model::Sign::Positive => Look::Blank,
                     skraft_model::Sign::Negative => Look::Tool,
                     skraft_model::Sign::Intersect => Look::Intersect,
                 };
-                let p = ViewPlacement { transform: *transform, faded: true, material, look, ghost: true, faint_edges: false, over: false };
-                v.batches.push((*key, vec![p]));
+                let material = if look == Look::Blank { material } else { Seen::NONE };
+                let transform = part_to_world * a.placement;
+                let p = ViewPlacement { transform, faded: true, material, look, ghost: true, faint_edges: false, over: false };
+                v.batches.push((a.key, vec![p]));
             }
             // Each profiled body's bottom cap, where it is drawn: not one stretched (its
             // preview mesh no longer matches its profile), nor one moved (drawn elsewhere), nor
