@@ -49,7 +49,7 @@
 //! reversed (no offset).
 
 use super::*;
-use crate::tools::profile::{asked, endpoint_ink, fillet_met, fillet_snapped, reduced};
+use crate::tools::profile::{asked, fillet_met, fillet_snapped, guide_marks, reduced, stop_marker, stop_tip};
 use crate::tools::{Lock, PointMarker, PointShape};
 use crate::vcb::PointRef;
 use skraft_model::{GuideShape, Operation};
@@ -333,6 +333,12 @@ impl Corners {
 /// `p` in the plane of `f`.
 fn local2(f: &Frame, p: DVec3) -> DVec2 {
     f.local(p).truncate()
+}
+
+/// The guides as the plane of `f` cuts them, in its coordinates.
+fn marks(cx: &Cx<'_>, f: &Frame) -> Vec<profile::Mark> {
+    let o = at3(f, DVec2::ZERO);
+    guide_marks(cx, o, at3(f, DVec2::X) - o, at3(f, DVec2::Y) - o)
 }
 
 /// The point `p` of the plane of `f`.
@@ -947,7 +953,7 @@ impl PrismTool {
                 } else {
                     let r = profile::fillet_through(&p, i, (local2(&f, q) - p[i].p).dot(bisector))?;
                     let screen = |m: DVec2| cx.camera.project(cx.to_world(at3(&f, m)), cx.size);
-                    fillet_snapped(&p, i, r, |a, b| screen(a).zip(screen(b)).is_some_and(|(a, b)| a.distance(b) <= SNAP_PX))
+                    fillet_snapped(&p, i, r, &marks(cx, &f), |a, b| screen(a).zip(screen(b)).map(|(a, b)| a.distance(b)))
                 };
                 c.fillets[i] = Some(if r < MIN { 0.0 } else { r });
             }
@@ -1461,18 +1467,18 @@ impl Tool for PrismTool {
             }
             self.preview_axis(cx, d, &drawn);
         }
-        // A fillet held where it meets a neighbour's: the point they touch at marked, said.
+        // A fillet held at a stop: where it touches its side marked, said.
         let met = match (&self.state, self.held.as_ref().map(|h| h.grip)) {
             (State::Corners(c), Some(DrawGrip::Round(i))) if c.plane_set() => {
                 let f = c.frame();
-                fillet_met(&c.drawn(&f, cx.length(FILLET)), i).map(|t| at3(&f, t))
+                fillet_met(&c.drawn(&f, cx.length(FILLET)), i, &marks(cx, &f)).map(|(t, stop)| (at3(&f, t), stop))
             }
             _ => None,
         };
-        if let Some(touch) = met {
-            cx.axes_drawer(&mut drawing).marker(touch, PointMarker::Point(endpoint_ink()));
+        if let Some((touch, stop)) = met {
+            cx.axes_drawer(&mut drawing).marker(touch, stop_marker(stop));
         }
-        let tip = met.map(|_| t!("tool.profile.met"));
+        let tip = met.map(|(_, stop)| stop_tip(stop));
         Preview { drawing, inference, body, tip, ..Default::default() }
     }
 

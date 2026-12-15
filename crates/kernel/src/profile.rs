@@ -937,8 +937,24 @@ fn fillet_cut(a: &Side, b: &Side, r: f64) -> Option<Cut> {
         }
         Side::Arc { c, r: big, .. } => c + (q - c).normalize() * big,
     };
-    // How much of `x` lies between the point `t` on it and its end (`at_end`) or its start.
-    let share = |x: &Side, t: DVec2, at_end: bool| match *x {
+    centres
+        .into_iter()
+        .filter_map(|centre| {
+            let (from, to) = (foot(a, centre), foot(b, centre));
+            let (take_in, take_out) = (side_share(a, from, true), side_share(b, to, false));
+            if take_in < -1e-9 || take_out < -1e-9 {
+                return None;
+            }
+            let sweep = (((to - centre).to_angle() - (from - centre).to_angle()) * s).rem_euclid(TAU) * s;
+            Some(Cut { from, to, take_in: take_in.max(0.0), take_out: take_out.max(0.0), centre, sweep })
+        })
+        .min_by(|x, y| x.centre.distance(corner).total_cmp(&y.centre.distance(corner)))
+}
+
+/// How much of `x` lies between the point `t` on it and its end (`at_end`) or its start: a
+/// fraction of its length for a line, of its sweep for an arc.
+fn side_share(x: &Side, t: DVec2, at_end: bool) -> f64 {
+    match *x {
         Side::Line { a, b } => {
             let u = b - a;
             let along = (t - a).dot(u) / u.length_squared();
@@ -948,19 +964,7 @@ fn fillet_cut(a: &Side, b: &Side, r: f64) -> Option<Cut> {
             let (from, to) = if at_end { (t, b) } else { (a, t) };
             wrapped(((to - c).to_angle() - (from - c).to_angle()) * sweep.signum()) / sweep.abs()
         }
-    };
-    centres
-        .into_iter()
-        .filter_map(|centre| {
-            let (from, to) = (foot(a, centre), foot(b, centre));
-            let (take_in, take_out) = (share(a, from, true), share(b, to, false));
-            if take_in < -1e-9 || take_out < -1e-9 {
-                return None;
-            }
-            let sweep = (((to - centre).to_angle() - (from - centre).to_angle()) * s).rem_euclid(TAU) * s;
-            Some(Cut { from, to, take_in: take_in.max(0.0), take_out: take_out.max(0.0), centre, sweep })
-        })
-        .min_by(|x, y| x.centre.distance(corner).total_cmp(&y.centre.distance(corner)))
+    }
 }
 
 /// The largest `r` in (0, `hi`] for which `ok` holds, `ok` holding for the small ones and not
@@ -1022,14 +1026,41 @@ pub fn fillet_bisector(p: &[Corner], i: usize) -> Option<DVec2> {
     (b.tangents().0 - a.tangents().1).try_normalize()
 }
 
-/// The radius at which the fillet of the corner `i` meets a neighbour's fillet, tangent to it,
-/// and the point where they touch,
-/// that neighbour made as it is without this one: the largest that fits in what the fillets at
-/// its sides' other ends leave of them, where the side it runs out of first ends in a fillet;
-/// none where it runs out of a side at a sharp corner first, or where the corner takes no
-/// larger fillet. Past it the two share the side, both made smaller
+/// What a fillet's grip snaps to ([`fillet_stops`]): where it touches its side there.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stop {
+    /// A neighbour's fillet, tangent: past it the two share the side, both made smaller.
+    Fillet,
+    /// The sharp corner at its side's other end: past it, it is made smaller.
+    Corner,
+    /// A guide crossing one of its sides ([`Mark`]).
+    Mark,
+}
+
+/// A guide as the profile's plane cuts it, in the profile's frame: a line or a circle lying in
+/// it, a point (a guide point on it, or where a guide line or circle pierces it).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Mark {
+    Point(DVec2),
+    /// The line through `a` along `u`.
+    Line {
+        a: DVec2,
+        u: DVec2,
+    },
+    Circle {
+        c: DVec2,
+        r: f64,
+    },
+}
+
+/// The radius at which the fillet of the corner `i` runs out of one of its sides, and the
+/// point where it then touches it, the end of what is left of that side: tangent to a
+/// neighbour's fillet ([`Stop::Fillet`]), that neighbour made as it is without this one, or on
+/// the sharp corner at its other end ([`Stop::Corner`]); the side it runs out of first. None
+/// where the corner takes no larger fillet before (inside an arc). Past it the fillet is made
+/// smaller, or both are where they meet
 /// (docs/decisions/0076-profiles-as-corners-with-radii.md): the grip snaps to it.
-pub fn fillet_meet(p: &[Corner], i: usize) -> Option<(f64, DVec2)> {
+pub fn fillet_meet(p: &[Corner], i: usize) -> Option<(f64, DVec2, Stop)> {
     let n = p.len();
     let (a, b) = corner_sides(p, i)?;
     let (before, next) = ((i + n - 1) % n, (i + 1) % n);
@@ -1037,9 +1068,6 @@ pub fn fillet_meet(p: &[Corner], i: usize) -> Option<(f64, DVec2)> {
     alone[i].fillet = 0.0;
     let cuts = fillet_cuts(&alone);
     let (used_in, used_out) = (cuts[before].map(|c| c.1.take_out), cuts[next].map(|c| c.1.take_in));
-    if used_in.is_none() && used_out.is_none() {
-        return None;
-    }
     let (room_in, room_out) = (1.0 - used_in.unwrap_or(0.0), 1.0 - used_out.unwrap_or(0.0));
     let fits = |r: f64| fillet_cut(&a, &b, r).is_some_and(|c| c.take_in <= room_in && c.take_out <= room_out);
     let mut hi = 1.0;
@@ -1047,17 +1075,80 @@ pub fn fillet_meet(p: &[Corner], i: usize) -> Option<(f64, DVec2)> {
         hi *= 2.0;
     }
     let r = largest(hi, fits)?;
-    // Stopped by the room on a side ending in a fillet, not by a sharp corner or the corner's
-    // own limit (inside an arc).
+    // Stopped by the room on a side, not by the corner's own limit (inside an arc).
     let cut = fillet_cut(&a, &b, r)?;
     let at = |take: f64, room: f64| (take - room).abs() < 1e-6;
-    if used_in.is_some() && at(cut.take_in, room_in) {
-        Some((r, cut.from))
-    } else if used_out.is_some() && at(cut.take_out, room_out) {
-        Some((r, cut.to))
+    let stop = |used: Option<f64>| if used.is_some() { Stop::Fillet } else { Stop::Corner };
+    if at(cut.take_in, room_in) {
+        Some((r, cut.from, stop(used_in)))
+    } else if at(cut.take_out, room_out) {
+        Some((r, cut.to, stop(used_out)))
     } else {
         None
     }
+}
+
+/// Where `mark` crosses the side `x`.
+fn mark_crossings(x: &Side, mark: &Mark) -> Vec<DVec2> {
+    let tol = SAME * 10.0;
+    let all = match (*mark, *x) {
+        (Mark::Point(q), _) => vec![q],
+        (Mark::Line { a, u }, Side::Line { a: c, b: d }) => lines_meet(a, u, c, d - c).into_iter().collect(),
+        (Mark::Line { a, u }, Side::Arc { c, r, .. }) => line_circle(a, u, c, r),
+        (Mark::Circle { c, r }, Side::Line { a, b }) => line_circle(a, b - a, c, r),
+        (Mark::Circle { c, r }, Side::Arc { c: c2, r: r2, .. }) => circle_circle(c, r, c2, r2),
+    };
+    all.into_iter().filter(|&q| x.holds(q, tol)).collect()
+}
+
+/// The radii at which the fillet of the corner `i` touches one of its sides where a mark
+/// crosses it, and that point: those it is made with as asked (not stopped before by a
+/// neighbour, a sharp corner or the corner's own limit).
+pub fn fillet_marks(p: &[Corner], i: usize, marks: &[Mark]) -> Vec<(f64, DVec2)> {
+    let Some((a, b)) = corner_sides(p, i) else { return Vec::new() };
+    if fillet_bisector(p, i).is_none() {
+        return Vec::new();
+    }
+    let mut out: Vec<(f64, DVec2)> = Vec::new();
+    for (side, into) in [(&a, true), (&b, false)] {
+        for q in marks.iter().flat_map(|m| mark_crossings(side, m)) {
+            let want = side_share(side, q, into);
+            if want <= 1e-9 {
+                continue;
+            }
+            let take = |c: &Cut| if into { c.take_in } else { c.take_out };
+            let fits = |r: f64| fillet_cut(&a, &b, r).is_some_and(|c| take(&c) <= want);
+            let mut hi = 1.0;
+            while fits(hi) && hi < 1e12 {
+                hi *= 2.0;
+            }
+            let Some(r) = largest(hi, fits) else { continue };
+            let Some(cut) = fillet_cut(&a, &b, r) else { continue };
+            if (take(&cut) - want).abs() > 1e-6 {
+                continue;
+            }
+            let mut set = p.to_vec();
+            set[i].fillet = r;
+            let made = fillet_effective(&set, i).is_some_and(|m| (m - r).abs() <= 1e-9 * r.max(1.0));
+            if made && !out.iter().any(|(s, _)| (s - r).abs() <= 1e-9 * r.max(1.0)) {
+                out.push((r, if into { cut.from } else { cut.to }));
+            }
+        }
+    }
+    out
+}
+
+/// The radii the grip of the fillet of the corner `i` snaps to, where it touches its side and
+/// why: where it runs out of a side ([`fillet_meet`]), where a mark crosses one
+/// ([`fillet_marks`]).
+pub fn fillet_stops(p: &[Corner], i: usize, marks: &[Mark]) -> Vec<(f64, DVec2, Stop)> {
+    let mut out: Vec<(f64, DVec2, Stop)> = fillet_meet(p, i).into_iter().collect();
+    for (r, at) in fillet_marks(p, i, marks) {
+        if !out.iter().any(|(s, ..)| (s - r).abs() <= 1e-9 * r.max(1.0)) {
+            out.push((r, at, Stop::Mark));
+        }
+    }
+    out
 }
 
 /// `p` with a fillet of radius `r` on every corner a fillet can round (0: none), the others
@@ -1633,14 +1724,17 @@ mod tests {
     #[test]
     fn a_fillet_meets_its_neighbours() {
         let square = poly(&[(0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0)]);
-        // No fillet around: nothing to meet.
-        assert!(fillet_meet(&square, 2).is_none());
+        // No fillet around: the sharp corners, 10 along both sides.
+        let (r, at, stop) = fillet_meet(&square, 2).unwrap();
+        assert!((r - 10.0).abs() < 1e-9 && stop == Stop::Corner, "{r} {stop:?}");
+        assert!(at.distance(v(10.0, 0.0)) < 1e-9 || at.distance(v(0.0, 10.0)) < 1e-9, "{at}");
         // R3 on the corner before: met at 7, the other side ending at a sharp corner further.
         let mut p = square.clone();
         p[1].fillet = 3.0;
         assert!((fillet_meet(&p, 2).unwrap().0 - 7.0).abs() < 1e-9);
         // Where they touch: the end of the R3 fillet, 3 up the side from (10, 0).
         assert!(fillet_meet(&p, 2).unwrap().1.distance(v(10.0, 3.0)) < 1e-9);
+        assert_eq!(fillet_meet(&p, 2).unwrap().2, Stop::Fillet);
         // Its own radius does not count, nor whether it already pushes the neighbour.
         p[2].fillet = 9.0;
         assert!((fillet_meet(&p, 2).unwrap().0 - 7.0).abs() < 1e-9);
@@ -1648,10 +1742,13 @@ mod tests {
         p[2].fillet = 7.0;
         assert!((fillet_effective(&p, 1).unwrap() - 3.0).abs() < 1e-9 && (fillet_effective(&p, 2).unwrap() - 7.0).abs() < 1e-9);
         assert_eq!(rounded(&p).len(), 5);
-        // A side to a sharp corner runs out first: no meeting.
+        // A side to a sharp corner runs out first: stopped there, on that corner.
         let mut thin = poly(&[(0.0, 0.0), (30.0, 0.0), (30.0, 4.0), (0.0, 4.0)]);
         thin[0].fillet = 2.0;
-        assert!(fillet_meet(&thin, 1).is_none());
+        let (r, at, stop) = fillet_meet(&thin, 1).unwrap();
+        assert!((r - 4.0).abs() < 1e-9 && stop == Stop::Corner && at.distance(v(30.0, 4.0)) < 1e-9, "{r} {at} {stop:?}");
+        thin[1].fillet = r;
+        assert!((fillet_effective(&thin, 1).unwrap() - 4.0).abs() < 1e-9, "made as asked");
         // The neighbour as it is made (25 asked, 20 made on its short side), not as asked.
         let mut wide = poly(&[(0.0, 0.0), (30.0, 0.0), (30.0, 20.0), (0.0, 20.0)]);
         wide[3].fillet = 25.0;
@@ -1660,7 +1757,7 @@ mod tests {
         let mut bent = square.clone();
         bent[1].bulge = 0.2;
         bent[1].fillet = 2.0;
-        let (m, touch) = fillet_meet(&bent, 2).unwrap();
+        let (m, touch, _) = fillet_meet(&bent, 2).unwrap();
         bent[2].fillet = m;
         assert!((fillet_effective(&bent, 1).unwrap() - 2.0).abs() < 1e-9);
         let arcs: Vec<Side> = sides(&rounded(&bent)).into_iter().filter(|s| matches!(s, Side::Arc { .. })).collect();
@@ -1668,6 +1765,48 @@ mod tests {
         assert!((fillet_effective(&bent, 2).unwrap() - m).abs() < 1e-6 * m, "{m}");
         bent[2].fillet = m * 1.01;
         assert!(fillet_effective(&bent, 1).unwrap() < 2.0 - 1e-6, "past it, the neighbour is pushed");
+    }
+
+    #[test]
+    fn a_fillet_touches_the_guides_crossing_its_sides() {
+        let square = poly(&[(0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0)]);
+        let radii = |p: &[Corner], marks: &[Mark]| -> Vec<f64> {
+            let mut r: Vec<f64> = fillet_marks(p, 2, marks).into_iter().map(|(r, _)| r).collect();
+            r.sort_by(f64::total_cmp);
+            r
+        };
+        let near = |a: &[f64], b: &[f64]| a.len() == b.len() && a.iter().zip(b).all(|(x, y)| (x - y).abs() < 1e-9);
+        // A line across each side, a circle about the corner crossing both, a point on a side:
+        // at right angles the radius is how far along the side it lies.
+        let marks = [
+            Mark::Line { a: v(6.0, -5.0), u: v(0.0, 1.0) },
+            Mark::Line { a: v(0.0, 7.0), u: v(1.0, 0.0) },
+            Mark::Circle { c: v(10.0, 10.0), r: 5.0 },
+            Mark::Point(v(10.0, 2.0)),
+            Mark::Point(v(5.0, 5.0)),
+        ];
+        let got = radii(&square, &marks);
+        assert!(near(&got, &[3.0, 4.0, 5.0, 8.0]), "{got:?}");
+        let (r, at) = fillet_marks(&square, 2, &marks[..1])[0];
+        assert!((r - 4.0).abs() < 1e-9 && at.distance(v(6.0, 10.0)) < 1e-9, "{r} {at}");
+        // Past what a neighbour's R3 leaves of the side (7), it would be made smaller: not offered.
+        let mut p = square.clone();
+        p[1].fillet = 3.0;
+        let got = radii(&p, &marks);
+        assert!(near(&got, &[3.0, 4.0, 5.0]), "{got:?}");
+        // All the stops together: the neighbour met at 7, the marks.
+        let stops = fillet_stops(&p, 2, &marks);
+        assert!(stops.iter().any(|s| (s.0 - 7.0).abs() < 1e-9 && s.2 == Stop::Fillet), "{stops:?}");
+        assert_eq!(stops.iter().filter(|s| s.2 == Stop::Mark).count(), 3);
+        // Next to an arc: the fillet's end on the bent side where the guide crosses it.
+        let mut bent = square.clone();
+        bent[1].bulge = 0.2;
+        let cross = Mark::Line { a: v(0.0, 6.0), u: v(1.0, 0.0) };
+        let (r, at) = fillet_marks(&bent, 2, &[cross])[0];
+        assert!((at.y - 6.0).abs() < 1e-6, "{at}");
+        bent[2].fillet = r;
+        let arcs = sides(&rounded(&bent));
+        assert!(arcs.iter().any(|s| s.a().distance(at) < 1e-6 || s.b().distance(at) < 1e-6), "{at}");
     }
 
     #[test]

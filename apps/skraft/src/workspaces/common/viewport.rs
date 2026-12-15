@@ -1925,6 +1925,7 @@ fn paint_tool_markers(painter: &egui::Painter, rect: egui::Rect, editor: &Editor
         let Some(at) = screen(m.at) else { continue };
         let marker = match m.marker {
             PointMarker::Point(c) => Marker::Point(color(theme.ink(c))),
+            PointMarker::Cross(c) => Marker::Cross(color(theme.ink(c))),
             PointMarker::Tracked { to } => {
                 if let Some(to) = to.and_then(screen) {
                     tracked_dash(painter, at, to, theme);

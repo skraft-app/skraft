@@ -5494,6 +5494,89 @@ fn profile_fillet_grip_snaps_where_it_meets_a_neighbour() {
 }
 
 #[test]
+fn profile_fillet_grip_snaps_where_it_reaches_a_corner() {
+    use crate::tools::PointMarker;
+    // The corner (600, 300) of the board, its sides 300 and 600 long, both ending at sharp
+    // corners: dragged out, it snaps to R300, the shorter side used up to (600, 0).
+    let (mut e, id) = board_profile_editor();
+    let corner = DVec3::new(600.0, 300.0, 18.0);
+    e.input(ToolInput::Hover { px: px(&e, corner) });
+    let grip = e.overlay_points().into_iter().find(|p| p.radius == 4.0 && p.shape == PointShape::Round).unwrap().at;
+    click(&mut e, grip);
+    let inwards = DVec3::new(-1.0, -1.0, 0.0).normalize();
+    let at = |r: f64| corner + inwards * r * (2f64.sqrt() - 1.0);
+    e.input(ToolInput::Hover { px: px(&e, at(297.0)) });
+    assert!(e.preview().tip.is_some_and(|t| t.contains("coin")), "{:?}", e.preview().tip);
+    let touch =
+        e.preview().drawing.markers.iter().find(|m| (m.at.truncate() - glam::DVec2::new(600.0, 0.0)).length() < 1e-6).map(|m| m.marker);
+    assert!(matches!(touch, Some(PointMarker::Point(_))), "{:?}", e.preview().drawing.markers);
+    click(&mut e, at(297.0));
+    let b = blank_profile(&e, id);
+    assert!((b.profile[2].fillet - 300.0).abs() < 1e-6, "{b:?}");
+}
+
+#[test]
+fn profile_fillet_grip_snaps_where_a_guide_crosses_a_side() {
+    use crate::tools::PointMarker;
+    use skraft_model::GuideShape;
+    // A guide along green through x = 450 drawn on the board's top: the corner (600, 300)
+    // dragged out snaps to R150, its fillet ending on the guide, an × there.
+    let (mut e, id) = board_profile_editor();
+    let root = e.document().root();
+    let guide = GuideShape::Line { origin: DVec3::new(450.0, 0.0, 18.0), dir: DVec3::Y };
+    e.apply(Operation::AddGuide { component: root, shape: guide }).unwrap();
+    let corner = DVec3::new(600.0, 300.0, 18.0);
+    e.input(ToolInput::Hover { px: px(&e, corner) });
+    let grip = e.overlay_points().into_iter().find(|p| p.radius == 4.0 && p.shape == PointShape::Round).unwrap().at;
+    click(&mut e, grip);
+    let inwards = DVec3::new(-1.0, -1.0, 0.0).normalize();
+    let at = |r: f64| corner + inwards * r * (2f64.sqrt() - 1.0);
+    e.input(ToolInput::Hover { px: px(&e, at(153.0)) });
+    assert!(e.preview().tip.is_some_and(|t| t.contains("guide")), "{:?}", e.preview().tip);
+    let touch =
+        e.preview().drawing.markers.iter().find(|m| (m.at.truncate() - glam::DVec2::new(450.0, 300.0)).length() < 1e-6).map(|m| m.marker);
+    assert!(matches!(touch, Some(PointMarker::Cross(_))), "{:?}", e.preview().drawing.markers);
+    // Far from it: the radius through the cursor.
+    e.input(ToolInput::Hover { px: px(&e, at(60.0)) });
+    assert!(e.preview().tip.is_none(), "{:?}", e.preview().tip);
+    click(&mut e, at(153.0));
+    let b = blank_profile(&e, id);
+    assert!((b.profile[2].fillet - 150.0).abs() < 1e-6, "{b:?}");
+}
+
+#[test]
+fn prism_round_grip_snaps_where_a_guide_crosses_a_side() {
+    use crate::tools::PointMarker;
+    use skraft_model::GuideShape;
+    // While drawing: a guide circle about (600, 300) crossing both its sides 100 from it, the
+    // corner's grip dragged out snaps to R100, an × where its fillet ends.
+    let mut e = top_editor(Document::new());
+    let root = e.document().root();
+    let circle = GuideShape::Circle { center: DVec3::new(600.0, 300.0, 0.0), normal: DVec3::Z, radius: 100.0 };
+    e.apply(Operation::AddGuide { component: root, shape: circle }).unwrap();
+    e.set_tool(ToolKind::Prism);
+    corners(&mut e, &[(0.0, 0.0), (600.0, 0.0), (600.0, 300.0), (0.0, 300.0)]);
+    let corner = DVec3::new(600.0, 300.0, 0.0);
+    let round = draw_grip(&mut e, DVec3::new(570.0, 270.0, 0.0), PointShape::Round);
+    click(&mut e, round);
+    let at = |r: f64| corner + DVec3::new(-1.0, -1.0, 0.0).normalize() * r * (2f64.sqrt() - 1.0);
+    e.input(ToolInput::Hover { px: px(&e, at(103.0)) });
+    assert!(e.preview().tip.is_some_and(|t| t.contains("guide")), "{:?}", e.preview().tip);
+    assert!(
+        e.preview().drawing.markers.iter().any(|m| matches!(m.marker, PointMarker::Cross(_))
+            && ((m.at - DVec3::new(600.0, 200.0, 0.0)).length() < 1e-6 || (m.at - DVec3::new(500.0, 300.0, 0.0)).length() < 1e-6)),
+        "{:?}",
+        e.preview().drawing.markers
+    );
+    click(&mut e, at(103.0));
+    key(&mut e, Key::Enter);
+    e.input(ToolInput::Vcb("18".into()));
+    let b = blank_profile(&e, drawn(&e));
+    let k = b.profile.iter().position(|c| c.p.distance(glam::DVec2::new(600.0, 300.0)) < 1e-3).unwrap();
+    assert!((b.profile[k].fillet - 100.0).abs() < 1e-6, "{b:?}");
+}
+
+#[test]
 fn profile_fillet_grip_snaps_by_its_place_next_to_a_bent_side() {
     use skraft_model::kernel::profile;
     // The side from (600, 0) to (600, 300) bent 40 outwards, (600, 300) rounded R60: next to
@@ -5511,7 +5594,7 @@ fn profile_fillet_grip_snaps_by_its_place_next_to_a_bent_side() {
     click(&mut e, grip);
     e.input(ToolInput::Vcb("60".into()));
     let p = blank_profile(&e, id).profile;
-    let (m, _) = profile::fillet_meet(&p, 1).expect("a radius meeting it");
+    let (m, _, _) = profile::fillet_meet(&p, 1).expect("a radius meeting it");
     let bisector = profile::fillet_bisector(&p, 1).unwrap();
     let on_axis = |r: f64| p[1].p + bisector * (profile::fillet_middle(&p, 1, r).unwrap() - p[1].p).dot(bisector);
     let corner = DVec3::new(600.0, 0.0, 18.0);

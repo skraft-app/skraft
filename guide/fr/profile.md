@@ -44,8 +44,17 @@ Chaque poignée a un seul geste. Elle se prend d'un clic et se pose d'un autre, 
   appui bref, passe de l'une à l'autre. Un double-clic sur le losange reprend le dernier bombé
   donné, dans la mesure affichée (la flèche, ou le rayon) et du même côté.
 - **Le rond** à l'intérieur d'un coin règle son congé. Ramené sur le coin, il le rend vif.
-  Tiré vers un congé voisin, il s'accroche au rayon où les deux se rejoignent, tangents : un
-  point vert marque l'endroit où ils se touchent, et « Tangent au congé voisin » s'affiche.
+  En le tirant, il s'accroche à trois sortes de rayons :
+  - vers un congé voisin, là où les deux se rejoignent, tangents : un point vert marque
+    l'endroit où ils se touchent, et « Tangent au congé voisin » s'affiche ;
+  - là où le congé occupe tout un côté jusqu'au coin vif suivant : un point vert sur ce coin,
+    et « Jusqu'au coin » ;
+  - là où le congé se termine sur un guide (ligne, cercle ou point) qui coupe l'un des deux
+    côtés : une croix rouge à cet endroit, et « Sur le guide ». Un guide tracé sur le dessus
+    de la pièce compte aussi : vu de dessus, il coupe le côté.
+
+  ![Le congé d'un coin accroché au point guide posé sur le côté du bas](../images/fr/profile-04-guide-snap.png)
+
 - **Un double-clic sur un côté droit** y ajoute un coin.
 - **Suppr** sur un coin le retire ; sur un rond, rend le coin vif ; sur un losange, redresse
   le côté.
