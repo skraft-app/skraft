@@ -408,7 +408,9 @@ where it lies in its part (`Editor::set_navigator_body_hover`, `Editor::navigato
 the path of what holds it, a composition or a source as `Document::resolve_container` gives it):
 
 - **Its faces**, see-through over everything, the part around included: the batch drawn
-  `render::Batch::over`, its faces as a ghost's (`fs_face_ghost`) with no depth test
+  `render::Batch::over` (a placement's `ViewPlacement::over`: also a body marked over a part's
+  combined result, and the body a drawing tool makes inside it,
+  [Opening a part](../model/opening-a-part.md#the-combined-result)), its faces as a ghost's (`fs_face_ghost`) with no depth test
   (`faces_over`), after the ghosts' faces and before the lines, which they would wash out. In
   the colour of what it is, the `Look` its part open would give it
   ([Opening a part](../model/opening-a-part.md)): a blank in its part's material, a machining

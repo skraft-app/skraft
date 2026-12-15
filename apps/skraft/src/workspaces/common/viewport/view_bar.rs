@@ -16,25 +16,56 @@ pub const VIEWS: &str = "view.views";
 /// The standard views, in its menu.
 const STANDARD_VIEWS: [&str; 6] = ["view.top", "view.front", "view.right", "view.back", "view.left", "view.iso"];
 
-/// The commands the bar can show, in its order.
+/// The commands the bar can show, in its order (its ▾ menu's).
 pub const COMMANDS: &[&str] = &[
     VIEWS,
     "view.zoom_extents",
     "view.zoom_selection",
     "view.parallel",
     "view.xray",
-    "view.hide_rest_of_model",
-    "view.hide_rest_of_part",
     "view.section",
     "view.grid",
     "view.axes",
     "view.guides",
     "view.silhouettes",
     "view.show_hidden",
+    // The level's group, last.
+    "view.hide_rest_of_model",
+    "view.hide_rest_of_part",
+    "view.show_result",
 ];
 
+/// The level's group: what acts only inside a level open (a module edited, a part, a
+/// composition, a profile open), shown only there, in a group of its own at the bar's foot
+/// (docs/ui/view-bar.md#the-levels-group); each with where it acts, said in the ▾ menu's note
+/// elsewhere.
+const LEVEL: [&str; 3] = ["view.hide_rest_of_model", "view.hide_rest_of_part", "view.show_result"];
+
+/// Where a command of the level's group acts.
+fn acts_in(id: &str) -> String {
+    match id {
+        "view.hide_rest_of_model" => t!("view_bar.in_level"),
+        "view.hide_rest_of_part" => t!("view_bar.in_part_level"),
+        _ => t!("view_bar.in_part"),
+    }
+}
+
+/// Of the level's group?
+fn of_level(id: &str) -> bool {
+    LEVEL.contains(&id)
+}
+
 /// Pinned by default.
-pub const DEFAULT: &[&str] = &[VIEWS, "view.zoom_extents", "view.parallel", "view.xray", "view.hide_rest_of_model", "view.section"];
+pub const DEFAULT: &[&str] = &[
+    VIEWS,
+    "view.zoom_extents",
+    "view.parallel",
+    "view.xray",
+    "view.section",
+    "view.hide_rest_of_model",
+    "view.hide_rest_of_part",
+    "view.show_result",
+];
 
 /// A button's side and its icon's: the floating bars' (the option bar's, the quick tools' card's).
 pub const BUTTON: f32 = crate::kit::style::BAR_BUTTON;
@@ -111,8 +142,9 @@ pub fn bar(
     let grab_id = egui::Id::unique("view_bar_grab");
     let grab = ctx.data(|d| d.get_temp::<egui::Vec2>(grab_id));
     let pointer = ctx.pointer_latest_pos();
-    // Its size as last drawn: centered before this frame's is known (a frame whose height
-    // changed is discarded below).
+    // Its size as last drawn, with the level's buttons it leaves out: centered before this
+    // frame's is known (a frame whose height changed is discarded below), as if they were all
+    // shown — the bar stays still as they come and go, they fill its foot.
     let size_id = grab_id.with("size");
     let size = ctx.data(|d| d.get_temp::<egui::Vec2>(size_id));
     let home = place.slot(place.side, size.map_or(0.0, |s| s.y));
@@ -136,6 +168,7 @@ pub fn bar(
     let hovered_id = egui::Id::unique("view_bar_hovered");
     let hovered = ctx.data(|d| d.get_temp::<bool>(hovered_id)).unwrap_or(false);
     let mut menu_open = false;
+    let mut left_out = 0;
     let response = egui::Area::new(egui::Id::unique("view_bar")).fixed_pos(at).constrain_to(view).show(ctx, |ui| {
         crate::kit::style::translucent(frame(ui.style()), hovered).show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 2.0;
@@ -153,7 +186,7 @@ pub fn bar(
                     }
                 }
                 let mut items = Vec::new();
-                for &id in &pinned {
+                for &id in pinned.iter().filter(|id| !of_level(id)) {
                     if id == VIEWS {
                         let (item, open) = views_button(ui, side, views, actions);
                         menu_open |= open;
@@ -168,13 +201,29 @@ pub fn bar(
                 {
                     actions.push(Action::ViewMove(id, before));
                 }
+                // The level's group, those that act here, after a line.
+                let level: Vec<&CommandView> =
+                    pinned.iter().filter(|id| of_level(id)).filter_map(|id| views.iter().find(|v| v.id == *id)).collect();
+                let shown: Vec<&&CommandView> = level.iter().filter(|c| c.enabled).collect();
+                left_out = level.len() - shown.len();
+                if !shown.is_empty() {
+                    ui.separator();
+                    for c in shown {
+                        button(ui, c, actions);
+                    }
+                }
                 menu_open |= more(ui, side, &pinned, views, actions);
             });
         });
     });
     let drawn = response.response.rect.size();
-    if size != Some(drawn) {
-        ctx.data_mut(|d| d.insert_temp(size_id, drawn));
+    // The level's buttons left out, and their line when none is shown.
+    let spacing = 2.0;
+    let missing =
+        left_out as f32 * (BUTTON + spacing) + if left_out > 0 && left_out == level_pinned(&pinned) { 6.0 + spacing } else { 0.0 };
+    let full = drawn + vec2(0.0, missing);
+    if size != Some(full) {
+        ctx.data_mut(|d| d.insert_temp(size_id, full));
         // Placed for another height: drawn again (past egui's passes, at the next frame).
         ctx.request_discard("view bar resized");
         ctx.request_repaint();
@@ -185,6 +234,11 @@ pub fn bar(
         ctx.request_repaint();
     }
     Rect::from_min_size(home, drawn)
+}
+
+/// How many of the level's group are pinned.
+fn level_pinned(pinned: &[&str]) -> usize {
+    pinned.iter().filter(|id| of_level(id)).count()
 }
 
 /// A button's rect and response, its background when hovered or `lit`, its icon.
@@ -291,6 +345,9 @@ fn more(ui: &mut egui::Ui, side: Dock, pinned: &[&'static str], views: &[Command
     // Its toggles in a column of check boxes, as in the View menu.
     let menu = PinMenu { id, align: Some(inward(side)), checks: true, texts: PIN_TEXTS };
     let views_label = t!("view_bar.views");
+    // The level's group after a line, at the list's foot, each saying where it acts.
+    let off_tips: Vec<(&str, String)> = LEVEL.iter().map(|id| (*id, acts_in(id))).collect();
+    let level_first = COMMANDS.iter().find(|id| of_level(id));
     let items = || {
         COMMANDS
             .iter()
@@ -307,9 +364,15 @@ fn more(ui: &mut egui::Ui, side: Dock, pinned: &[&'static str], views: &[Command
                         pinned: pinned.contains(&id),
                         runs: false,
                         separated: false,
+                        about: crate::commands::about(VIEWS),
+                        off_tip: None,
                     });
                 }
-                views.iter().find(|v| v.id == id).map(|c| PinItem::command(c, pinned.contains(&id)))
+                views.iter().find(|v| v.id == id).map(|c| PinItem {
+                    separated: level_first == Some(&id),
+                    off_tip: off_tips.iter().find(|(l, _)| *l == id).map(|(_, tip)| tip.as_str()),
+                    ..PinItem::command(c, pinned.contains(&id))
+                })
             })
             .collect()
     };
@@ -336,6 +399,7 @@ mod tests {
             assert!(commands::find(id).is_some(), "{id}");
         }
         assert!(DEFAULT.iter().all(|d| COMMANDS.contains(d)));
+        assert!(COMMANDS.iter().all(|id| commands::about(id).is_some()), "each says what it does");
     }
 
     #[test]

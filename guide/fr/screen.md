@@ -22,7 +22,8 @@ Toutes les pages du guide renvoient aux zones de cette fenêtre. On les voit ici
    du nom du fichier jusqu'à l'endroit où l'on travaille (le module où l'on est entré, la pièce
    ouverte).
 6. **La barre de vue.** Les vues standard, le « Zoom étendu » qui montre tout le modèle, la
-   « Projection parallèle », le « Rayon X » qui laisse voir l'intérieur des pièces et « Masquer le
+   « Projection parallèle », le « Rayon X » qui laisse voir l'intérieur des pièces et « Afficher la
+   coupe » ; à son pied, dans une pièce ouverte, les réglages de ce niveau, comme « Masquer le
    reste du modèle ».
 7. **La barre d'état.** À gauche, ce que l'outil en cours attend : quoi cliquer, quelles
    touches l'aident. À droite, les « Mesures » : la valeur qu'on tape au clavier s'y écrit,

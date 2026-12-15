@@ -168,6 +168,10 @@ pub(crate) struct PinItem<'a> {
     pub(crate) runs: bool,
     /// It starts a section: a line above it.
     pub(crate) separated: bool,
+    /// What it does, said in the note's stead while it is hovered.
+    pub(crate) about: Option<String>,
+    /// While disabled, where it acts: said after `about`.
+    pub(crate) off_tip: Option<&'a str>,
 }
 
 impl<'a> PinItem<'a> {
@@ -183,6 +187,8 @@ impl<'a> PinItem<'a> {
             pinned,
             runs: true,
             separated: false,
+            about: crate::commands::about(c.id),
+            off_tip: None,
         }
     }
 }
@@ -232,12 +238,22 @@ pub(crate) fn pin_list(ui: &mut egui::Ui, items: &[PinItem], checks: bool, texts
     let key = ui.scope_id().with("pin_row_width");
     let width = ui.ctx().data(|d| d.get_temp::<f32>(key)).unwrap_or(PIN_ROW_WIDTH).max(PIN_ROW_WIDTH);
     let mut widest = PIN_ROW_WIDTH;
+    // The row hovered says what it does in the note's place (disabled, where it acts), not in
+    // a tip over the next rows.
+    let mut said: Option<String> = None;
     for item in items {
         if item.separated {
             ui.separator();
         }
         let (run, pin) = pin_row(ui, item, checks, texts, width);
         widest = widest.max(run.rect.width());
+        if run.contains_pointer() {
+            let off = item.off_tip.filter(|_| !item.enabled);
+            said = match (&item.about, off) {
+                (Some(a), Some(o)) => Some(format!("{a}\n{o}")),
+                (a, o) => a.clone().or(o.map(str::to_owned)),
+            };
+        }
         if run.clicked() && item.runs {
             event = Some(PinEvent::Run(item.id));
             ui.close();
@@ -251,7 +267,23 @@ pub(crate) fn pin_list(ui: &mut egui::Ui, items: &[PinItem], checks: bool, texts
     let width = ui.min_rect().width();
     ui.separator();
     ui.set_max_width(width);
-    ui.add(egui::Label::new(crate::kit::style::caption((texts.note)())).wrap());
+    // As tall as the longest it may say: a menu opened upwards hangs from its foot, and would
+    // jump as the rows are hovered.
+    let tallest = items
+        .iter()
+        .flat_map(|i| [i.about.clone(), i.about.as_ref().zip(i.off_tip).map(|(a, o)| format!("{a}\n{o}"))])
+        .flatten()
+        .chain([(texts.note)()])
+        .map(|text| {
+            let text = egui::WidgetText::from(crate::kit::style::caption(text));
+            text.into_galley(ui, Some(egui::TextWrapMode::Wrap), width, egui::TextStyle::Small).size().y
+        })
+        .fold(0.0, f32::max);
+    let note = said.unwrap_or_else(texts.note);
+    ui.allocate_ui_with_layout(egui::vec2(width, tallest), egui::Layout::top_down(egui::Align::Min), |ui| {
+        ui.set_min_height(tallest);
+        ui.add(egui::Label::new(crate::kit::style::caption(note)).wrap());
+    });
     // The whole list, pins and note included, for an image framing the menu.
     crate::kit::handles::publish(|| "pin_menu".into(), ui.min_rect());
     event

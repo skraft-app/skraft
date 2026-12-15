@@ -59,7 +59,7 @@ tirer un de ses coins la garde lisse.
 Le profil s'affiche sur le dessous de la pièce, les autres solides de la pièce estompés autour.
 Pour le voir seul, à plat :
 
-- « Masquer le reste de la pièce » (Maj+W), dans le ▾ de la barre de vue, ne laisse que le
+- « Masquer le reste de la pièce » (Maj+W), au pied de la barre de vue, ne laisse que le
   contour et ses poignées : ni le solide, ni les autres solides de la pièce ;
 - « Dessus », dans les « Vues standard », se place face au profil, quelle que soit la façon
   dont la pièce est posée ; avec la « Projection parallèle », on le voit comme un dessin.

@@ -794,8 +794,10 @@ Decision record: [Automatic names are stored, numbered from #1](../decisions/003
 There is no « show the bodies » switch: a double-click goes one level down, as it enters a
 module, Esc (or a click off the level's grey box) one up:
 - **the part open shows its bodies**, always: blanks as ghosts, machinings as red ghosts, all
-  picked and selected ([The interface of bodies](#the-interface-of-bodies)). The shape alone is
-  seen once the part is closed;
+  picked and selected ([The interface of bodies](#the-interface-of-bodies)) — or, with « Voir le
+  résultat combiné », what they make in their stead, still picked
+  ([The combined result](opening-a-part.md#the-combined-result)). The shape alone is seen once
+  the part is closed;
 - **a composition of bodies opens** inside it ([Editing inside a composition](#editing-inside-a-composition));
 - **a body with a profile opens**: its profile edited (`Command::EditProfile`, the Profile
   tool on it). It is a level: the grey box is the body's (`Editor::context_bounds` →

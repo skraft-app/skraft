@@ -1217,8 +1217,9 @@ impl Viewport {
                 dashed_edges: places.iter().any(|p| matches!(p.look, Look::LinkedTool | Look::LinkedBlank) && !p.faint_edges),
                 // The body a drawing tool makes: its faces, the tool drawing its lines.
                 faces_only: *def == skraft_tools::scene::BODY_GHOST_KEY,
-                // The body hovered in the navigator, its part closed: its faces over everything.
-                over: *def == skraft_tools::scene::HOVERED_BODY_KEY,
+                // The body hovered in the navigator, its part closed, or the body a drawing tool
+                // makes inside the result drawn whole: its faces over everything.
+                over: places.iter().any(|p| p.over),
             })
             .collect();
         let highlights: Vec<render::Highlight> = view

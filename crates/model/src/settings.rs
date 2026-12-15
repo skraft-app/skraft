@@ -63,6 +63,9 @@ pub struct Display {
     /// While a composition of bodies or a body (its profile) is open, the rest of the part is
     /// hidden (neither drawn, inferred on nor framed) instead of faded.
     pub hide_rest_of_part: bool,
+    /// While a part or a composition of bodies is open, its result is drawn whole under its
+    /// bodies, instead of its bodies alone (docs/model/opening-a-part.md).
+    pub show_result: bool,
     /// The occurrences hidden by the user are drawn faded, picked and inferred on, as if
     /// shown (to find them, show them again).
     pub show_hidden: bool,
@@ -82,6 +85,7 @@ impl Default for Display {
             guides: true,
             hide_rest_of_model: false,
             hide_rest_of_part: false,
+            show_result: false,
             show_hidden: false,
             xray: false,
         }

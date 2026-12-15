@@ -227,6 +227,11 @@ pub struct RecipeMeshes {
     pub tools: Vec<RecipeTool>,
 }
 
+/// The key of the mesh of the result of what is open — the part's shape, a composition's
+/// solid —, in the composition's axes: drawn under its bodies when the result is shown
+/// (docs/model/opening-a-part.md).
+pub const RESULT_KEY: Id = Id(1 << 57);
+
 impl RecipeMeshes {
     /// Every body: the positive ones, then the negative ones.
     pub fn bodies(&self) -> impl Iterator<Item = &RecipeTool> {
@@ -420,6 +425,11 @@ impl DisplayScene {
             // One mesh per definition (its copies share it), keyed by it.
             for d in &p.defs {
                 self.define(&d.solid, Id(RECIPE_KEY | TOOL_KEY | d.id.0), &BTreeMap::new(), &mut seen);
+            }
+            // Its result: most often a solid meshed already (the part's, the composition's
+            // definition's).
+            if !p.bodies.is_empty() {
+                self.define(p.shape(), RESULT_KEY, &BTreeMap::new(), &mut seen);
             }
             let (mut blanks, mut tools) = (Vec::new(), Vec::with_capacity(p.bodies.len()));
             for b in &p.bodies {

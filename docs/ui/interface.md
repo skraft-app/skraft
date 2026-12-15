@@ -310,7 +310,12 @@ In `apps/skraft/src/kit/widgets.rs`:
   240 points: a menu's first frame is a sizing pass), a line above a row starting a section (`separated`); a row run closes the menu, a pin clicked leaves it open;
   a checked row is lit, or a check box column shows the toggles' states (the view bar's); no
   tip on a row (it would say its label again); the note under them wraps within the rows'
-  width, never widening the menu. Handles: `pin_menu:<command>` a row's, `pin_menu` the open
+  width, never widening the menu, and says **what the row hovered does** in its stead
+  (`PinItem::about`, `commands::about`: every command of the ribbon's groups and of the view
+  bar has its sentence, catalog `command_about`, a test says so), a row disabled adding where
+  it acts (`PinItem::off_tip`); its height the tallest of these, so that a menu opened upwards,
+  hanging from its foot, does not jump as the rows are hovered. **Why:** a tip over the next
+  rows hid them. Handles: `pin_menu:<command>` a row's, `pin_menu` the open
   menu's whole list.
 - **`MenuEntry`**, an entry of a menu that is not a command's (a row's right click, a card's
   item, the view bar's views): drawn as `command_item` draws a command's (`style::menu_item`),

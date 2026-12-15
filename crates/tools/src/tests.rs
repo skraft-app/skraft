@@ -11541,6 +11541,49 @@ fn hide_rest_of_part_around_a_composition_open() {
 }
 
 #[test]
+fn show_result_draws_the_level_open_whole() {
+    // The result instead of the bodies, those marked over it (docs/model/opening-a-part.md).
+    let (mut e, _, group, holes) = board_with_composition();
+    let result = |e: &Editor| {
+        let v = e.view();
+        v.batches
+            .iter()
+            .filter(|(k, _)| *k == crate::scene::RESULT_KEY)
+            .flat_map(|(_, p)| p.iter().map(|p| (p.look, p.ghost)))
+            .collect::<Vec<_>>()
+    };
+    // The bodies drawn: the blank, the composition, the hole beside it; whether over the rest.
+    let bodies = |e: &Editor| {
+        let v = e.view();
+        v.batches.iter().flat_map(|(_, p)| p).filter(|p| p.look != Look::Shape).map(|p| (p.look, p.over)).collect::<Vec<_>>()
+    };
+    assert!(result(&e).is_empty());
+    assert_eq!(bodies(&e).len(), 3);
+    set_display(&mut e, |d| d.show_result = true);
+    assert_eq!(result(&e), vec![(Look::Shape, false)]);
+    assert!(bodies(&e).is_empty());
+    // A body selected: drawn over the result, see-through, not marked on it (its faces would
+    // lie on the result's).
+    e.select(vec![holes[2]]);
+    assert_eq!(bodies(&e), vec![(Look::Tool, true)]);
+    assert!(e.view().highlights.is_empty());
+    e.select(Vec::new());
+    // X-ray: the result see-through too.
+    e.set_xray(true);
+    assert_eq!(result(&e), vec![(Look::Shape, true)]);
+    e.set_xray(false);
+    // A body open, its profile edited: no result, its outline alone.
+    e.input(ToolInput::DoubleClick { px: px(&e, DVec3::new(100.0, 10.0, 18.0)), mods: Modifiers::default() });
+    assert!(e.profile_body().is_some());
+    assert!(result(&e).is_empty());
+    e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
+    assert_eq!(result(&e), vec![(Look::Shape, false)]);
+    // A composition of machinings open: its own solid, in the machinings' hue.
+    e.enter(group);
+    assert_eq!(result(&e), vec![(Look::Tool, false)]);
+}
+
+#[test]
 fn standard_views_face_the_profile_open() {
     let (mut e, _) = turned_leg_editor();
     // The half profile lies on the ground; the turned body's Z, its axis, along Y.
