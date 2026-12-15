@@ -2334,7 +2334,9 @@ recovery:
   report: "Report the Error"
   report_hint: "Copies the report and opens a prefilled issue on GitHub, for you to complete and send"
   issue_title: "Crash: %{error}"
+  issue_public: "This issue will be public: read the report before sending it. Your name and your files' names were removed from it."
   issue_intro: "What I was doing when it happened:"
+  issue_cut: "(report cut: the whole report is in the clipboard, paste it here)"
   just_now: "just now"
   minutes_ago: "%{n} min ago"
   hours_ago: "%{n} h ago"
@@ -2357,10 +2359,12 @@ crash:
     copy: "Copy the Report"
     copied: "Report Copied"
     report: "Report"
-    report_hint: "Opens a prefilled issue on GitHub, for you to complete and send"
+    report_hint: "Copies the report and opens a prefilled issue on GitHub, for you to complete and send"
     reload: "Reload"
     issue_title: "Crash (web): %{error}"
+    issue_public: "This issue will be public: read the report before sending it. Your files' names were removed from it."
     issue_intro: "What I was doing when it happened:"
+    issue_cut: "(report cut: the whole report is in the clipboard, paste it here)"
 
 # What an operation done has to say (shown as a notice).
 # Typed properties (docs/model/properties.md): a yes/no value as shown and typed.

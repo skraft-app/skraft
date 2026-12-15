@@ -61,7 +61,9 @@ fn recovered(session: &str, files: Vec<(String, Vec<u8>)>) -> Vec<Recovered> {
     let mut crash = None;
     for (name, bytes) in files {
         if name == CRASH {
-            crash = Some(String::from_utf8_lossy(&bytes).into_owned());
+            // Cleaned again: a report kept by an older version, or by the web page (a trap,
+            // the GPU lost) as it was.
+            crash = Some(crate::system::report::cleaned(&String::from_utf8_lossy(&bytes)));
         } else if let Some(stem) = name.strip_suffix(".json") {
             if let Ok(meta) = serde_json::from_slice::<Meta>(&bytes) {
                 metas.insert(stem.to_owned(), meta);

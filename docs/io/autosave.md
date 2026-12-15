@@ -82,6 +82,33 @@ automatiquement… » when it holds documents; the web's overlay says to reload 
 or only to reload, or — without autosave in that browser — that what was not saved is lost
 ([When the app dies](../ui/loading.md#when-the-app-dies)).
 
+### Sent as a public issue
+
+« Signaler » posts the report on GitHub, where anyone reads it, so it leaves nothing of the user
+nor of the machine that built the app (`system/report.rs`):
+
+- **Cleaned where it is made** — the desktop's panic hook before `crash.log` and the session, the
+  web's before the page gets the message and the stack — and again when a session's report is
+  read (one kept by an older version, or by the page alone: a trap, the GPU lost): the user's
+  folder as `~`, their account's name as `<user>`, the names of documents, models and exports
+  (`.skraft`, `.skp`, `.step`, `.stl`, `.3mf`, `.pdf`, images) as `<file>.skraft` — folder and
+  extension kept; web addresses as their file's name; the build's paths cut to their crate
+  (`egui-0.33.0/src/ui.rs`, `library/core/…`).
+- **The build's paths left out at compile time** for what is shipped: the CI's release builds,
+  desktop and web, remap the cargo, rustup and workspace folders (`scripts/remap-paths.sh`,
+  `--remap-path-prefix`); a developer's builds do not (flags of their own rebuild everything),
+  their reports cut at runtime.
+- **The issue** (`issue_url`): titled by the error; above the report, a note — an HTML comment,
+  gone once sent — that it will be public and what was removed, then « Ce que je faisais quand
+  c'est arrivé : ». The report keeps only the backtrace's frames of the app's code, each run of
+  others as `…`, and is cut to keep the address under 2.5 KB: GitHub errs (500, 414) from some
+  7 KB, and signed out, its sign-in page carries the address again encoded (`return_to`), about
+  twice as long. A cut report ends by saying the whole one is in the clipboard, where the button
+  copied it.
+
+What no rule finds — a part's or a material's name in a message — stays: the user reads the
+issue before sending it.
+
 ## Limits
 
 - A hidden browser tab gets no frames: its last changes are written when it is shown again.

@@ -52,7 +52,9 @@ non enregistré » : la liste des documents et le moment de leur dernière sauve
 - Un clic à côté de la boîte remet la question au lancement suivant.
 
 Après un arrêt sur une erreur, la boîte en donne la cause, et « Signaler l'erreur » copie son
-rapport et ouvre un signalement prérempli sur GitHub, à compléter et envoyer vous-même. Les
+rapport et ouvre un signalement prérempli sur GitHub, à compléter et envoyer vous-même. Ce
+signalement est public : votre nom et ceux de vos fichiers sont retirés du rapport, mais
+relisez-le avant de l'envoyer. Les
 toutes dernières secondes de travail avant l'arrêt peuvent manquer.
 
 ## Exporter

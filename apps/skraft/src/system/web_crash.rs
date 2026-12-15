@@ -27,7 +27,9 @@ pub fn install() {
     std::panic::set_hook(Box::new(move |info| {
         previous(info);
         let stack = js_sys::Reflect::get(&js_sys::Error::new(""), &"stack".into()).ok().and_then(|s| s.as_string()).unwrap_or_default();
-        tell("panic", &info.to_string(), &stack);
+        // Cleaned, as it may be posted (`system::report`).
+        let cleaned = crate::system::report::cleaned;
+        tell("panic", &cleaned(&info.to_string()), &cleaned(&stack));
     }));
 }
 
@@ -50,6 +52,8 @@ pub fn set_texts() {
         ("reload", t!("crash.web.reload")),
         ("issue_title", t!("crash.web.issue_title", error = "%{error}")),
         ("issue_intro", t!("crash.web.issue_intro")),
+        ("issue_public", t!("crash.web.issue_public")),
+        ("issue_cut", t!("crash.web.issue_cut")),
     ] {
         let _ = js_sys::Reflect::set(&texts, &key.into(), &JsValue::from_str(&text));
     }
@@ -59,7 +63,7 @@ pub fn set_texts() {
 }
 
 /// Hands the page what a report says of this app: its version (and build, a dev build's), the
-/// backend it draws with, where an issue is opened. The GPU's description is the page's to read
+/// backend it draws with, where an issue is opened and how long its address may be. The GPU's description is the page's to read
 /// (`GPUAdapter.info`): wgpu leaves its own empty in a browser.
 pub fn set_context(gpu: Option<&wgpu::AdapterInfo>) {
     let mut version = env!("CARGO_PKG_VERSION").to_owned();
@@ -69,6 +73,7 @@ pub fn set_context(gpu: Option<&wgpu::AdapterInfo>) {
     let context = js_sys::Object::new();
     let _ = js_sys::Reflect::set(&context, &"version".into(), &version.into());
     let _ = js_sys::Reflect::set(&context, &"issues".into(), &format!("{}/issues/new", crate::REPOSITORY).into());
+    let _ = js_sys::Reflect::set(&context, &"maxIssueUrl".into(), &(crate::system::report::MAX_ISSUE_URL as f64).into());
     if let Some(info) = gpu {
         let _ = js_sys::Reflect::set(&context, &"backend".into(), &format!("{:?}", info.backend).into());
     }
