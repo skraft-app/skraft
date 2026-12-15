@@ -206,6 +206,7 @@ menu:
   debug:
     title: "Débogage"
     crash_kernel: "Faire planter le noyau"
+    crash_app: "Faire planter l'interface"
     # The kit's gallery (docs/ui/interface.md#the-kits-gallery).
     kit_gallery: "Galerie du kit"
 
@@ -2531,6 +2532,21 @@ crash:
   title: "Skraft s'est arrêté"
   message: "Skraft a rencontré une erreur et doit se fermer.\n\n%{error}"
   message_logged: "Skraft a rencontré une erreur et doit se fermer.\n\n%{error}\n\nLe détail est dans %{path}"
+  # The page's overlay when the web app dies (docs/ui/loading.md#when-the-app-dies).
+  web:
+    title: "Skraft s'est arrêté"
+    message: "Une erreur a arrêté l'application. Ce qui n'était pas enregistré dans cette page est perdu : rechargez-la pour repartir."
+    gpu_title: "La carte graphique ne répond plus"
+    gpu_message: "Le navigateur a retiré à Skraft l'accès à la carte graphique (pilote réinitialisé, mémoire épuisée). Rechargez la page pour repartir."
+    details: "Détails"
+    copy: "Copier le rapport"
+    copied: "Rapport copié"
+    report: "Signaler"
+    report_hint: "Ouvre un signalement prérempli sur GitHub, à compléter et envoyer vous-même"
+    reload: "Recharger"
+    # The prefilled GitHub issue: its title, then what the user is asked to say above the report.
+    issue_title: "Plantage (web) : %{error}"
+    issue_intro: "Ce que je faisais quand c'est arrivé :"
 
 # What an operation done has to say (shown as a notice).
 # Typed properties (docs/model/properties.md): a yes/no value as shown and typed.

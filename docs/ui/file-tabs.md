@@ -105,7 +105,8 @@ dialogs' outcomes (`file::Outcome`) carry the `DocId` they belong to (the user m
 while a dialog is open). Close others / all and **quitting** (⌘Q, the window's close button:
 `close_requested` + `CancelClose`) ask for each modified document in turn, its tab selected;
 Cancel stops the whole batch (`app.rs`: `Closing`; `app/documents.rs`: `advance_closing`; `app/dialogs.rs`: `save_prompt`). Web: the
-page asks before it is left (`beforeunload`) while a document is modified.
+page asks before it is left (`beforeunload`) while a document is modified — no longer once the
+app has died ([When the app dies](loading.md#when-the-app-dies)).
 
 ## Start page
 

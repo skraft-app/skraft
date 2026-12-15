@@ -104,6 +104,10 @@ pub fn start() {
     use wasm_bindgen::JsCast;
     console_error_panic_hook::set_once();
     eframe::WebLogger::init(log::LevelFilter::Info).ok();
+    // The texts and the context of the page's overlay when the app dies, ready from now on: the
+    // system's language until the preferences are read.
+    system::language::apply(None);
+    system::web_crash::set_context(None);
     wasm_bindgen_futures::spawn_local(async {
         let canvas = web_sys::window()
             .and_then(|w| w.document())
@@ -111,10 +115,9 @@ pub fn start() {
             .and_then(|e| e.dyn_into::<web_sys::HtmlCanvasElement>().ok())
             .expect("no <canvas id=\"skraft\">");
         // WebGPU only, no WebGL (docs/render/display.md#web): without it, a message in place
-        // of the app. The preferences are not read yet: the texts in the system's language.
+        // of the app, in the system's language (applied above: the preferences are not read).
         let support = webgpu_support().await;
         if !matches!(support, WebGpuSupport::Ready) {
-            system::language::apply(None);
             let text = if matches!(support, WebGpuSupport::Missing) {
                 log::error!("Skraft needs WebGPU: navigator.gpu is missing");
                 skraft_i18n::t!("error.web.webgpu").to_string()
@@ -127,7 +130,10 @@ pub fn start() {
             return;
         }
         let options = eframe::WebOptions { wgpu_options: wgpu_options(), ..Default::default() };
-        let result = eframe::WebRunner::new().start(canvas.clone(), options, Box::new(|cc| Ok(Box::new(SkraftApp::new(cc))))).await;
+        let runner = eframe::WebRunner::new();
+        // After eframe's panic hook, which `new` installs: the page shows that the app died.
+        system::web_crash::install();
+        let result = runner.start(canvas.clone(), options, Box::new(|cc| Ok(Box::new(SkraftApp::new(cc))))).await;
         if let Err(e) = result {
             log::error!("Skraft failed to start: {e:?}");
             system::language::apply(None);

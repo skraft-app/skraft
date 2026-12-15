@@ -18,4 +18,7 @@ pub fn system() -> &'static str {
 /// Sets the texts' locale to `chosen` (the preferences'), or to the system's for none.
 pub fn apply(chosen: Option<&str>) {
     skraft_i18n::set_locale(chosen.unwrap_or_else(|| system()));
+    // The page's overlay when the app dies speaks it too (docs/ui/loading.md#when-the-app-dies).
+    #[cfg(target_arch = "wasm32")]
+    crate::system::web_crash::set_texts();
 }

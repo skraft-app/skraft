@@ -110,6 +110,29 @@
     /* The app's own words for why it cannot run (the browser lacks WebGPU…), from its catalogs. */
     #loader p.said { max-width: 320px; font: 15px/1.5 system-ui, sans-serif; color: var(--skraft-ink, #111);
                      overflow-wrap: normal; }
+    /* The app died (skraftCrashed): over its frozen canvas, and over the loading screen. */
+    #crash { position: fixed; inset: 0; z-index: 3; display: flex; align-items: center; justify-content: center;
+             padding: 24px; box-sizing: border-box; background: rgb(0 0 0 / 45%);
+             font: 14px/1.5 system-ui, sans-serif; color: var(--skraft-ink, #111); }
+    #crash > div { display: flex; flex-direction: column; gap: 12px; width: 440px; max-width: 100%;
+                   max-height: 100%; overflow: auto; box-sizing: border-box; padding: 20px 22px;
+                   border-radius: 10px; background: var(--skraft-bottom, #fbfaf6);
+                   box-shadow: 0 10px 40px rgb(0 0 0 / 35%); }
+    #crash h1 { margin: 0; font-size: 17px; font-weight: 600; }
+    #crash h1::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 8px;
+                        border-radius: 50%; background: #c8352b; vertical-align: 1px; }
+    #crash p { margin: 0; }
+    #crash summary { cursor: pointer;
+                     color: color-mix(in srgb, var(--skraft-ink, #111) 60%, var(--skraft-bottom, #fbfaf6)); }
+    #crash pre { margin: 8px 0 0; max-height: 180px; overflow: auto; padding: 8px; border-radius: 6px;
+                 font: 11px/1.4 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere;
+                 background: color-mix(in srgb, var(--skraft-ink, #111) 6%, var(--skraft-bottom, #fbfaf6));
+                 user-select: text; -webkit-user-select: text; }
+    #crash nav { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+    #crash button { padding: 6px 14px; border-radius: 6px; font: inherit; cursor: pointer; color: inherit;
+                    border: 1px solid color-mix(in srgb, var(--skraft-ink, #111) 25%, var(--skraft-bottom, #fbfaf6));
+                    background: transparent; }
+    #crash button.main { border-color: #ee7a12; background: #ee7a12; color: #fff; }
   </style>
 </head>
 <body>
@@ -151,6 +174,97 @@
     // e.g. `await skraft.call("model.geometry", { selection: true })`, a promise of the
     // result (an Uint8Array of PNG for a screenshot), rejected with an Error.
     window.skraft = { call: (method, params) => skraftCall(method, params ?? null) };
+
+    // The app died (docs/ui/loading.md#when-the-app-dies): a panic of its wasm (its hook,
+    // apps/skraft/src/system/web_crash.rs), a trap with none (memory exhausted, its call stack
+    // overflowed: caught below), or the GPU the browser took away (`gpu`). Its canvas stays
+    // frozen: the page lays its overlay over it, with the texts and the context the app handed
+    // beforehand (skraftCrashTexts, skraftCrashContext). The first death only — an abort follows
+    // a panic — and the page then leaves without asking: staying gives nothing back.
+    let crashed = false;
+    // The GPU's description, for the report: asked once, while it still answers.
+    let gpu = "";
+    navigator.gpu?.requestAdapter().then((adapter) => {
+      const info = adapter?.info;
+      if (info) gpu = [info.vendor, info.architecture, info.device, info.description].filter(Boolean).join(" ");
+    }).catch(() => {});
+    window.skraftCrashed = (kind, message, stack) => {
+      if (crashed) return;
+      crashed = true;
+      window.onbeforeunload = null;
+      const texts = window.skraftCrashTexts ?? {};
+      const context = window.skraftCrashContext ?? {};
+      const report = [
+        `Skraft ${context.version ?? ""}`.trim(),
+        new Date().toISOString(),
+        navigator.userAgent,
+        `GPU: ${gpu || "?"}${context.backend ? ` (${context.backend})` : ""}`,
+        "",
+        `${kind}: ${message}`,
+        stack ? `\n${stack}` : null,
+      ].filter((line) => line !== null).join("\n");
+      // Kept, the last five, for a later look (the recovery at the next launch).
+      try {
+        const kept = JSON.parse(localStorage.getItem("skraft.crashes") ?? "[]");
+        kept.push(report.slice(0, 20000));
+        localStorage.setItem("skraft.crashes", JSON.stringify(kept.slice(-5)));
+      } catch {}
+      const gpuLost = kind === "gpu";
+      const box = document.createElement("div");
+      box.id = "crash";
+      box.setAttribute("role", "alertdialog");
+      const card = document.createElement("div");
+      const element = (tag, text, parent = card) => {
+        const e = document.createElement(tag);
+        if (text !== undefined) e.textContent = text;
+        parent.append(e);
+        return e;
+      };
+      element("h1", gpuLost ? texts.gpu_title : texts.title);
+      element("p", gpuLost ? texts.gpu_message : texts.message);
+      const details = element("details");
+      element("summary", texts.details, details);
+      element("pre", report, details);
+      const nav = element("nav");
+      const button = (text, act, main = false) => {
+        const b = element("button", text, nav);
+        if (main) b.className = "main";
+        b.addEventListener("click", act);
+        return b;
+      };
+      const copy = button(texts.copy, async () => {
+        try {
+          await navigator.clipboard.writeText(report);
+          copy.textContent = texts.copied;
+        } catch {
+          // No clipboard (an insecure page): the report shown and selected, to copy by hand.
+          details.open = true;
+          getSelection().selectAllChildren(details.querySelector("pre"));
+        }
+      });
+      // A prefilled issue the user completes and sends: GitHub takes an address of some 8 KB.
+      const report_button = button(texts.report, () => {
+        const firstLine = message.split("\n")[0].slice(0, 80);
+        const title = (texts.issue_title ?? "%{error}").replace("%{error}", firstLine);
+        const body = `${texts.issue_intro ?? ""}\n\n\n\n\`\`\`\n${report.slice(0, 5000)}\n\`\`\``;
+        const url = `${context.issues}?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
+        window.open(url, "_blank", "noopener");
+      });
+      report_button.title = texts.report_hint ?? "";
+      if (!context.issues) report_button.remove();
+      button(texts.reload, () => location.reload(), true);
+      box.append(card);
+      document.body.append(box);
+    };
+    // A trap without a panic (memory exhausted, the call stack overflowed) throws out of the
+    // wasm into the page's event handlers: the app is dead all the same. The workers' traps are
+    // theirs, reported and restarted.
+    const trapped = (error) => {
+      if (error instanceof WebAssembly.RuntimeError)
+        window.skraftCrashed("trap", String(error.message ?? error), String(error.stack ?? ""));
+    };
+    addEventListener("error", (e) => trapped(e.error));
+    addEventListener("unhandledrejection", (e) => trapped(e.reason));
 
     // Safari reads its bars' colours from the edges only as they appear (see .edge): out and
     // back, once the loading screen — which it read first, the edges hidden under it — is gone,
