@@ -10,11 +10,15 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 profile="${1:-release}"
 if [ "$profile" = "dev" ]; then flag="--dev"; cargo_flag=""; dir="debug"; else flag="--release"; cargo_flag="--release"; dir="release"; fi
+# The CI's build leaves its paths out of the wasm (SKRAFT_REMAP_PATHS, scripts/remap-paths.sh):
+# a crash's report is posted publicly. Not on a developer's machine: another build of everything.
+remap=()
+if [ -n "${SKRAFT_REMAP_PATHS:-}" ]; then remap=(--config "$(scripts/remap-paths.sh)"); fi
 
 # package, its folder, the artefact cargo writes, where wasm-pack puts it, the name of its files
 package() {
   local name="$1" crate="$2" artefact="$3" out="$4" files="$5"
-  cargo build --lib --target wasm32-unknown-unknown $cargo_flag -p "$name"
+  cargo build --lib --target wasm32-unknown-unknown $cargo_flag -p "$name" ${remap[@]+"${remap[@]}"}
   local wasm="target/wasm32-unknown-unknown/$dir/$artefact.wasm"
   local stamp="dist/web/$out/.built-from"
   local source
@@ -23,7 +27,7 @@ package() {
     echo "$out/ à jour : wasm-pack sauté"
     return
   fi
-  wasm-pack build "$crate" --target web $flag --no-typescript --no-pack --out-dir "../../dist/web/$out" --out-name "$files"
+  wasm-pack build "$crate" --target web $flag --no-typescript --no-pack --out-dir "../../dist/web/$out" --out-name "$files" ${remap[@]+-- "${remap[@]}"}
   echo "$source" > "$stamp"
 }
 
