@@ -97,5 +97,5 @@ menus' check column), pinned or not. `Action::ViewPin(id)` → preference `view_
 `view_bar:<command>`, `view_bar:more` ([Control protocol](../control-protocol.md)). Icon
 `hide_rest` (a cube, another dashed behind it), `hide_rest_part` (a small block inside a dashed
 one), `show_result` (a block with a pocket cut in its top); `icons::command` knows the view
-toggles. Texts
+toggles. The ▾ menu's rows say what they do (`commands::about`). Texts
 `view_bar.*`.

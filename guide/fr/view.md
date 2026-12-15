@@ -37,7 +37,8 @@ La barre de vue, contre le bord gauche de la vue, rassemble ses réglages ; on l
 droit en la tirant par sa poignée. Le premier bouton
 ouvre les « Vues standard » : « Dessus », « Face », « Droite », « Arrière », « Gauche » et
 « Iso ». Les suivants : le « Zoom étendu », la « Projection parallèle », le « Rayon X » et
-« Afficher la coupe ». Le dernier bouton ▾ en ajoute d'autres, à épingler dans la barre.
+« Afficher la coupe ». Le dernier bouton ▾ en ajoute d'autres, à épingler dans la barre ; une
+ligne survolée dit, en bas de sa liste, ce que fait la commande.
 
 Au pied de la barre, sous un trait, n'apparaissent que les réglages du niveau ouvert :
 « Masquer le reste du modèle » dans une pièce ouverte ou un module, « Masquer le reste de la

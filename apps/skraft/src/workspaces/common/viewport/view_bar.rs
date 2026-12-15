@@ -364,6 +364,7 @@ fn more(ui: &mut egui::Ui, side: Dock, pinned: &[&'static str], views: &[Command
                         pinned: pinned.contains(&id),
                         runs: false,
                         separated: false,
+                        about: crate::commands::about(VIEWS),
                         off_tip: None,
                     });
                 }
@@ -398,6 +399,7 @@ mod tests {
             assert!(commands::find(id).is_some(), "{id}");
         }
         assert!(DEFAULT.iter().all(|d| COMMANDS.contains(d)));
+        assert!(COMMANDS.iter().all(|id| commands::about(id).is_some()), "each says what it does");
     }
 
     #[test]

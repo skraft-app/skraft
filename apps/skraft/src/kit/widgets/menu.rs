@@ -168,7 +168,9 @@ pub(crate) struct PinItem<'a> {
     pub(crate) runs: bool,
     /// It starts a section: a line above it.
     pub(crate) separated: bool,
-    /// While disabled, where it acts: said in the note's stead while it is hovered.
+    /// What it does, said in the note's stead while it is hovered.
+    pub(crate) about: Option<String>,
+    /// While disabled, where it acts: said after `about`.
     pub(crate) off_tip: Option<&'a str>,
 }
 
@@ -185,6 +187,7 @@ impl<'a> PinItem<'a> {
             pinned,
             runs: true,
             separated: false,
+            about: crate::commands::about(c.id),
             off_tip: None,
         }
     }
@@ -235,8 +238,8 @@ pub(crate) fn pin_list(ui: &mut egui::Ui, items: &[PinItem], checks: bool, texts
     let key = ui.scope_id().with("pin_row_width");
     let width = ui.ctx().data(|d| d.get_temp::<f32>(key)).unwrap_or(PIN_ROW_WIDTH).max(PIN_ROW_WIDTH);
     let mut widest = PIN_ROW_WIDTH;
-    // A disabled row hovered says where it acts in the note's place, not in a tip over the
-    // next rows.
+    // The row hovered says what it does in the note's place (disabled, where it acts), not in
+    // a tip over the next rows.
     let mut said: Option<String> = None;
     for item in items {
         if item.separated {
@@ -245,7 +248,11 @@ pub(crate) fn pin_list(ui: &mut egui::Ui, items: &[PinItem], checks: bool, texts
         let (run, pin) = pin_row(ui, item, checks, texts, width);
         widest = widest.max(run.rect.width());
         if run.contains_pointer() {
-            said = item.off_tip.filter(|_| !item.enabled).map(str::to_owned);
+            let off = item.off_tip.filter(|_| !item.enabled);
+            said = match (&item.about, off) {
+                (Some(a), Some(o)) => Some(format!("{a}\n{o}")),
+                (a, o) => a.clone().or(o.map(str::to_owned)),
+            };
         }
         if run.clicked() && item.runs {
             event = Some(PinEvent::Run(item.id));
@@ -264,7 +271,8 @@ pub(crate) fn pin_list(ui: &mut egui::Ui, items: &[PinItem], checks: bool, texts
     // jump as the rows are hovered.
     let tallest = items
         .iter()
-        .filter_map(|i| i.off_tip.map(str::to_owned))
+        .flat_map(|i| [i.about.clone(), i.about.as_ref().zip(i.off_tip).map(|(a, o)| format!("{a}\n{o}"))])
+        .flatten()
         .chain([(texts.note)()])
         .map(|text| {
             let text = egui::WidgetText::from(crate::kit::style::caption(text));

@@ -862,6 +862,8 @@ mod tests {
             for id in g.commands {
                 assert!(commands::find(id).is_some(), "{key}: {id} is not a command");
                 assert!(icons::command(id).is_some(), "{key}: {id} has no icon");
+                // Its menu's note says what it does.
+                assert!(commands::about(id).is_some(), "{key}: {id} says not what it does");
             }
             for id in g.pinned {
                 assert!(g.commands.contains(id), "{key}: {id} pinned but not in the group");
