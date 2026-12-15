@@ -2543,7 +2543,7 @@ recovery:
   recover: "Récupérer"
   ignore: "Ignorer"
   report: "Signaler l'erreur"
-  report_hint: "Copie le rapport et ouvre un signalement prérempli sur GitHub, à compléter et envoyer vous-même"
+  report_hint: "Copie le rapport et ouvre un signalement prérempli sur GitHub, à compléter et envoyer vous-même (un compte GitHub sera demandé)"
   # The prefilled GitHub issue: its title; a note to the user (an HTML comment, not shown once
   # sent); what they are asked to say above the report; the end of a report cut to fit.
   issue_title: "Plantage : %{error}"
@@ -2577,7 +2577,7 @@ crash:
     copy: "Copier le rapport"
     copied: "Rapport copié"
     report: "Signaler"
-    report_hint: "Copie le rapport et ouvre un signalement prérempli sur GitHub, à compléter et envoyer vous-même"
+    report_hint: "Copie le rapport et ouvre un signalement prérempli sur GitHub, à compléter et envoyer vous-même (un compte GitHub sera demandé)"
     reload: "Recharger"
     # The prefilled GitHub issue: its title; a note to the user (an HTML comment, not shown once
     # sent); what they are asked to say above the report; the end of a report cut to fit.
