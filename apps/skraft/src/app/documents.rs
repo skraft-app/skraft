@@ -423,14 +423,19 @@ impl SkraftApp {
         // The name offered: its tab's (its file's, else « Sans titre »), without the extension.
         let name = d.name();
         let name = name.strip_suffix(&format!(".{}", file::EXTENSION)).unwrap_or(&name).to_owned();
-        let view = FileView {
+        let view = Self::file_view_of(d);
+        let saved = file::Saved { document: d.editor.document(), view: &view, thumbnail: d.thumbnail.as_deref() };
+        file::save(id, saved, d.editor.history().revision(), path.as_deref(), &name, &self.inbox, &self.ctx);
+    }
+
+    /// How document `d` is seen, which its file keeps (docs/io/file-format.md).
+    pub(super) fn file_view_of(d: &crate::docs::Doc) -> FileView {
+        FileView {
             workspace: Some(d.workspace.id.to_owned()),
             camera: Some(d.editor.camera.seen()),
             board: d.sheet.seen(),
             parts_sort: d.parts_list.strategy.clone(),
-        };
-        let saved = file::Saved { document: d.editor.document(), view: &view, thumbnail: d.thumbnail.as_deref() };
-        file::save(id, saved, d.editor.history().revision(), path.as_deref(), &name, &self.inbox, &self.ctx);
+        }
     }
 
     /// Draws document `id`'s picture of its model for its file (docs/io/file-format.md), in the

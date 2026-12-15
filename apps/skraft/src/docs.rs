@@ -54,9 +54,14 @@ impl Doc {
         self.path.as_deref().map(file_name).map(str::to_owned).unwrap_or_else(|| t!("window.untitled"))
     }
 
-    /// Never changed nor saved, nothing computing: a file opened takes its place.
+    /// Never changed nor saved, nothing computing: a file opened takes its place. Not a
+    /// document recovered (docs/io/autosave.md), modified from the start.
     pub fn blank(&self) -> bool {
-        self.path.is_none() && self.editor.history().revision() == 0 && !self.editor.busy() && !self.editor.is_importing()
+        self.path.is_none()
+            && self.saved_at == 0
+            && self.editor.history().revision() == 0
+            && !self.editor.busy()
+            && !self.editor.is_importing()
     }
 }
 
