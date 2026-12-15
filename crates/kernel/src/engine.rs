@@ -268,8 +268,8 @@ impl Solid {
         self.display_at(Quality::Final)
     }
 
-    /// [`Solid::display`] at `quality`: a preview is meshed at a hundredth of the body
-    /// (`solidcore_tess::preview`), in a fraction of the time. Its bounds are its mesh's, widened
+    /// [`Solid::display`] at `quality`: the final mesh at [`display_tolerance`], a preview at
+    /// a hundredth of the body (`solidcore_tess::preview`), in a fraction of the time. Its bounds are its mesh's, widened
     /// by that tolerance within the loose box: the exact box took most of a curved body's time.
     pub fn display_at(&self, quality: Quality) -> Result<Display> {
         // Nothing to draw nor to infer on (an empty part, docs/model/bodies.md).
@@ -284,7 +284,7 @@ impl Solid {
         guarded("mesh", || {
             let tol = match quality {
                 Quality::Preview => solidcore_tess::preview::tolerance(size, 1),
-                Quality::Final => solidcore_tess::MeshTolerance::display_of(size),
+                Quality::Final => display_tolerance(),
             };
             let (plan, _) = solidcore_tess::plan(&self.record, &tol, size).map_err(|e| Error::Mesh(e.to_string()))?;
             let (m, _refused) = plan.evaluate();
@@ -297,6 +297,17 @@ impl Solid {
             Ok(Display { mesh: Mesh::from_tess(&m, &visible), snaps: Snaps::build(&self.record, &polylines, &visible), bounds })
         })
     }
+}
+
+/// How far the display mesh may stand off the exact surfaces, mm: the same for every solid,
+/// whatever its size, so a body drawn alone (a combined part's body being edited) and the part
+/// it ends in are faceted alike (docs/render/display.md#tessellation).
+pub(crate) const DISPLAY_CHORD: f64 = 0.1;
+
+/// The display mesh's tolerance: [`DISPLAY_CHORD`], and no facet turning more than
+/// `solidcore_tess::DISPLAY_ANGLE` (20°), so small radii look round too.
+pub(crate) fn display_tolerance() -> solidcore_tess::MeshTolerance {
+    solidcore_tess::MeshTolerance::display(DISPLAY_CHORD)
 }
 
 /// A preview's box: its mesh's, widened by the mesh's tolerance (the faces lie that far from it
