@@ -98,6 +98,8 @@ pub(crate) mod write {
                         .collect(),
                     // No presentation layers: a body's folder is its product.
                     layer: String::new(),
+                    // No physical material: Skraft's materials state no density yet.
+                    material: None,
                 });
             }
             let children = p.children.iter().map(|(c, t, name)| (*c, row_major(t), name.clone())).collect();
