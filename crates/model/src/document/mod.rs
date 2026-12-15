@@ -100,6 +100,10 @@ pub struct Document {
     /// (generators chained, docs/model/generators.md#reaching-the-source).
     #[serde(skip)]
     pub(crate) standing: Vec<(Id, Id)>,
+    /// Its solids' entries in a file, made at a save or kept from the file read: a save makes
+    /// only those of the solids it has not met (docs/io/file-format.md#saving-again).
+    #[serde(skip)]
+    pub(crate) saved: crate::io::file::SavedEntries,
 }
 
 impl Default for Document {
@@ -144,6 +148,7 @@ impl Document {
             generators: Vec::new(),
             deferred: None,
             standing: Vec::new(),
+            saved: Default::default(),
         }
     }
 

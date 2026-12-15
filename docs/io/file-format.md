@@ -80,6 +80,26 @@ Opening reads every entry, then the document; then `Document::check` checks its 
 (ids, the shapes in step with their bodies, known materials). In the browser: download and
 file upload.
 
+### Saving again
+
+A save serialises, hashes and deflates only the solids it has not met. The document keeps
+each solid's entry as a one-entry ZIP, its record's JSON deflated, by the solid's identity
+(`Document::saved`, `io::file::SavedEntries`: the `Arc`'s address, checked by a `Weak`,
+which keeps that address the solid's while the entry lives): made at a save, or taken as it is
+from the file read. A save copies the entries it keeps into the file as they are
+(`raw_copy_file_rename`), and makes the others; those of the solids gone are dropped at the
+next save. A solid never changes behind its `Arc`, so an entry kept is the one a save would make:
+the file is the same, byte for byte, as one written with none kept (tested). The history's
+snapshots share the document's entries; a paste's fragment has its own.
+
+Measured (`bench_save` in `io/file.rs`, dev profile): `ZeBigApparment.skraft` (778 B-reps, 62 MB
+of JSON) saved in 870 ms with nothing kept, of which Deflate 70 %, and in 25 ms once opened;
+`ZeRotor.skraft` 200 ms → 1 ms. The memory is the entries' compressed size (8.5 MB there).
+
+**Why:** a save froze the web app — the whole interface, on its one thread — for a second
+on a large model; an autosave saving every few seconds needs it to cost little. Keeping the
+JSON rather than the deflated entry would have kept 7 times more memory and still deflated it.
+
 ### Untrusted files
 
 A file may come from anyone. The size its ZIP declares for an entry only sizes a first

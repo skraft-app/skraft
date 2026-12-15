@@ -115,6 +115,44 @@ fn a_file_is_a_zip_of_the_structure_and_its_b_reps() {
     assert_eq!(Document::from_file(&rezip(&entries)).unwrap(), *doc);
 }
 
+/// A save makes the entries of the solids it has not met only, and the file is the one written
+/// from none (docs/io/file-format.md#saving-again): after a change, read from a file, after the
+/// solids that made them are gone.
+#[test]
+fn a_save_makes_only_the_entries_of_new_solids() {
+    let fresh = |doc: &Document| {
+        let mut cold = doc.clone();
+        cold.saved = Default::default();
+        cold.to_file().unwrap()
+    };
+    let mut h = History::new(Document::new());
+    let a = add(&mut h, Primitive::Box { origin: DVec3::ZERO, size: DVec3::new(100.0, 50.0, 18.0) });
+    let b = add(&mut h, Primitive::Cylinder { origin: DVec3::new(50.0, 25.0, 10.0), radius: 4.0, height: 20.0 });
+    h.apply(Operation::boolean(EntityPath::root(a), EntityPath::root(b), Boolean::Difference, Scope::All)).unwrap();
+    let file = h.document().to_file().unwrap();
+    let kept = h.document().saved.len();
+    assert!(kept >= 2, "{kept}");
+    assert_eq!(fresh(h.document()), file);
+
+    // A solid more: one entry more, the others kept (the history's snapshots share them).
+    add(&mut h, Primitive::Sphere { center: DVec3::new(300.0, 0.0, 0.0), radius: 10.0 });
+    let changed = h.document().to_file().unwrap();
+    assert_eq!(h.document().saved.len(), kept + 1);
+    assert_eq!(fresh(h.document()), changed);
+
+    // Read, its entries kept from the file: saved again, the same bytes.
+    let read = Document::from_file(&changed).unwrap();
+    assert_eq!(read.saved.len(), kept + 1);
+    assert_eq!(read.to_file().unwrap(), changed);
+
+    // The solids gone (the documents dropped), their entries go at the next save.
+    let saved = read.saved.clone();
+    drop((read, h));
+    let empty = Document { saved: saved.clone(), ..Document::new() };
+    empty.to_file().unwrap();
+    assert_eq!(saved.len(), 0);
+}
+
 /// A ZIP of `entries`, deflated.
 fn deflated(entries: &[(&str, &[u8])]) -> Vec<u8> {
     use std::io::Write as _;
