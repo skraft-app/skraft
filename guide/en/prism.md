@@ -44,10 +44,11 @@ The “Prism” draws straight sides only: you place the corners. The curves com
 drawing, from two grips that show on the part already placed, from the third point on, when the
 pointer comes near them:
 
-<!-- src: 8ad89b933c6c -->
+<!-- src: 0584f5bd7a22 -->
 - **the round**, inside a corner, sets its fillet: pulling it rounds the corner, bringing it back
-  onto the corner makes it sharp; pulled towards a neighbouring fillet, it snaps where the two
-  meet, a green dot where they touch;
+  onto the corner makes it sharp; pulled, it snaps where it meets a neighbouring fillet or
+  reaches the next corner (a green dot) and where it ends on a guide crossing a side (a red
+  cross), as in the Profile tool;
 - **the diamond**, in the middle of a side, sets its bulge: pulling it bends the side, bringing it
   back onto the side straightens it.
 

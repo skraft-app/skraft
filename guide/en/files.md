@@ -47,6 +47,26 @@ Their shortcuts (⌘ on Mac, Ctrl elsewhere):
 | “Save As” | ⇧⌘S |
 | “Close Tab” | ⌘W |
 
+<!-- src: 7da33bfa7958 -->
+## Automatic saving
+
+<!-- src: 0505b1b61304 -->
+Skraft saves the modified documents by itself, a few seconds after each change, aside: the
+document's file is written only by “Save”. If Skraft closes while these documents are not saved —
+a stop on an error, the computer turned off, the browser tab closed —, it offers them at the next
+launch, in “Recover Unsaved Work”: the list of the documents and the time they were last saved.
+
+<!-- src: b834c26cbdc3 -->
+- “Recover” opens them again, with their unsaved changes, to be saved afterwards.
+- “Ignore” drops them.
+- A click beside the box puts the question off to the next launch.
+
+<!-- src: c5d00f13308f -->
+After a stop on an error, the box gives its cause, and “Report the Error” copies its report and
+opens a prefilled report on GitHub, for you to complete and send yourself (a GitHub account is
+needed). This report is public: your name and those of your files are taken out of it, but read
+it again before sending it. The very last seconds of work before the stop may be missing.
+
 <!-- src: 546e3a1bbf9c -->
 ## Exporting
 
