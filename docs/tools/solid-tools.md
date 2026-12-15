@@ -27,6 +27,8 @@ bodies, a free shape) is the model's: [Booleans between parts](../model/bodies.m
 - A part of A is not taken as a tool (not hovered, a click on it does nothing).
 - **Esc**: the tools let go, then back to A with none kept, then the targets let go.
 - **The selection is ignored** ([Selection](selection.md)): the tool always starts at A.
+- **Not offered in a part open**, where tools take bodies: the commands greyed, the tool on
+  giving way to Select when a part opens ([Tools taking whole parts](../model/opening-a-part.md#tools-taking-whole-parts)).
 - A drag from a part to another is a click on each (`DragClicks`).
 - **Marks** (`Preview::picked_solids`, `picked_tools`, `picked_sign`, `badges`): the parts that
   receive the change and those that make it, told apart by their role:

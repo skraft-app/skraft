@@ -316,7 +316,7 @@ impl Editor {
         self.clear_selection();
         self.listed_hover = None;
         self.sync_scene();
-        // A tool consuming whole parts has nothing to take among bodies: Select instead.
+        // A tool taking whole parts has nothing to take among bodies: Select instead.
         if self.open_part.is_some() && self.tool.kind().whole_parts() {
             self.set_tool(ToolKind::Select);
         }

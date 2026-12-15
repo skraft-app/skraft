@@ -256,10 +256,9 @@ module holding the occurrence that stands for it.
 
 ## In the editor
 
-- **Its tools take whole parts** (`ToolKind::whole_parts`: « Trancher », « Rogner »,
-  « Panneauter »): not offered in a part open, where tools take bodies — the command greyed,
-  the tool on giving way to Select when a part opens. *Why*: a generator consumes a part whole;
-  its scope there would also stand beside the part open's own.
+- **Its tools take whole parts** (« Trancher », « Rogner », « Panneauter »): not offered in a
+  part open, where tools take bodies ([Tools taking whole parts](opening-a-part.md#tools-taking-whole-parts)).
+  *Why*: a generator consumes a part whole, never some of its bodies.
 - **The menu**: a double-click on a part made opens it as any part; in it, a double-click on
   its generated body opens a menu as a body node's (`NodeMenu::generated`): « Modifier le
   tranchage » (its kind's words) and « Éditer la pièce source <its name> » — the name said only

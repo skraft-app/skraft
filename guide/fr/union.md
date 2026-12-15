@@ -62,6 +62,8 @@ l'autre.
 - « Valider (Entrée) pour appliquer l'opération » : plusieurs pièces B sont choisies ; Entrée
   fait l'union.
 - La sélection en cours ne compte pas : l'outil fait toujours choisir A, puis B.
+- L'outil prend des pièces entières : il n'est pas disponible dans une pièce ouverte, dont on
+  ne prend que les corps.
 
 ## Voir aussi
 

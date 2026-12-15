@@ -31,3 +31,8 @@ rendre indépendant, « Rompre le lien » dans le menu de sa ligne du « Navigat
 
 Pour creuser une forme une fois pour toutes, sans lien, utiliser plutôt
 [Soustraire](difference.md) avec « Conserver B ».
+
+## Bon à savoir
+
+- « Empreindre » prend des pièces entières : l'outil n'est pas disponible dans une pièce
+  ouverte, dont on ne prend que les corps.
