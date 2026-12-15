@@ -110,8 +110,8 @@ impl SkraftApp {
             "debug.crash_kernel" | "debug.kit_gallery" => self.debug_menu,
             "view.next_tab" | "view.previous_tab" => self.docs.len() > 1,
             "view.home" => true,
-            // A tool consuming whole parts: none in a part open, whose bodies tools take there
-            // (docs/model/generators.md).
+            // A tool taking whole parts: none in a part open, whose bodies tools take there
+            // (docs/model/opening-a-part.md#tools-taking-whole-parts).
             id if crate::app::tool_of(id).is_some_and(|k| k.whole_parts()) => e.open_part().is_none(),
             // Listed by this build (an unfinished one in debug builds only).
             id if let Some(w) = commands::workspace_of(id) => crate::workspaces::listed().any(|l| l.id == w),

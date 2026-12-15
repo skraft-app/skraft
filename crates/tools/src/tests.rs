@@ -11027,6 +11027,28 @@ fn paneling_takes_parts_alone() {
     }
 }
 
+/// The solid tools and « Empreindre » take whole parts too: a part opened while one is on, it
+/// gives way to Select (docs/model/opening-a-part.md#tools-taking-whole-parts).
+#[test]
+fn solid_tools_give_way_in_a_part_open() {
+    let mut e = top_editor(Document::new());
+    let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(600.0, 400.0, 0.0), "300");
+    let kinds = [
+        ToolKind::Boolean(Boolean::Union),
+        ToolKind::Boolean(Boolean::Difference),
+        ToolKind::Boolean(Boolean::Intersection),
+        ToolKind::Imprint,
+    ];
+    for kind in kinds {
+        assert!(kind.whole_parts(), "{kind:?}");
+        let mut e = iso_editor(e.document().clone());
+        e.set_tool(kind);
+        e.enter(a);
+        assert!(e.open_part().is_some());
+        assert_eq!(e.tool_kind(), ToolKind::Select, "{kind:?}");
+    }
+}
+
 #[test]
 fn a_dot_clicked_again_lets_its_face_go() {
     let (mut e, centre) = carcass_editor();

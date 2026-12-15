@@ -90,3 +90,17 @@ and [Compositions](bodies.md#compositions).
   [Selecting in a list](../ui/interface.md#selecting-in-a-list)). The entity info shows what is
   selected, a body too ([Bodies](bodies.md)).
 - Not yet: marquee selection of bodies (the marquee takes occurrences).
+
+## Tools taking whole parts
+
+The tools whose steps take whole parts (`ToolKind::whole_parts`) are not offered in a part
+open: the generators' (« Trancher », « Rogner », « Panneauter »,
+[Generators](generators.md#in-the-editor)), the solid tools (« Unir », « Soustraire »,
+« Intersecter », [Solid tools](../tools/solid-tools.md)) and « Empreindre »
+([Links](bodies.md#links)). Their commands are greyed; one on when a part opens gives way to
+Select (`Editor::enter`).
+
+**Why:** in a part open the tools take its bodies, and nothing outside it is selectable; these
+would take the open part's shape or the faded parts around it. Their own « Portée » would also
+stand beside the part open's (the context card). Combining bodies is what their signs do
+([Bodies](bodies.md)).

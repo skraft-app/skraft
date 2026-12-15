@@ -211,7 +211,8 @@ Link     { id, source: path, receiver: path, body, seat: T }
 - **« Empreindre »** (`edit.imprint`, Composer › Composants; `ToolKind::Imprint`,
   `crates/tools/src/tools/imprint.rs`): a tool picking, as « Soustraire » does, **A the parts
   gone through, then B the sources** that go into them: a click takes one part and goes on,
-  Shift gathers several, Enter goes on. The selection is ignored: the tool always starts at A. A
+  Shift gathers several, Enter goes on. The selection is ignored: the tool always starts at A;
+  not offered in a part open ([Tools taking whole parts](opening-a-part.md#tools-taking-whole-parts)). A
   source is taken only when a part A lies within its box (`Document::may_imprint`). Each source is tried against each
   destination, and **every pair of copies placed as a pair pointed is** comes along (the rails of
   a table in their legs, every copy of a shelf with its dowels); the kernel says which share
