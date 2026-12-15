@@ -15,7 +15,7 @@ use crate::window::toasts::{Act, Note};
 mod notes;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
-const REPOSITORY: &str = "https://github.com/skraft-app/skraft";
+use crate::REPOSITORY;
 /// A static file of the latest release: no API, so no rate limit per address.
 const MANIFEST: &str = "https://github.com/skraft-app/skraft/releases/latest/download/latest.json";
 /// At most one automatic check per this many seconds.

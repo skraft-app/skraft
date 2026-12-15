@@ -51,7 +51,7 @@ impl SkraftApp {
                 | "app.guide"
                 | "view.render_stats" => true,
                 "app.journal" => true,
-                "debug.kit_gallery" => self.debug_menu,
+                "debug.kit_gallery" | "debug.crash_app" => self.debug_menu,
                 "view.next_tab" | "view.previous_tab" => self.docs.len() > 0,
                 "app.quit" | "app.remote_control" | "app.updates" => !cfg!(target_arch = "wasm32"),
                 _ if let Some(k) = commands::recent_slot(id) => self.recent_openable(k),
@@ -111,7 +111,7 @@ impl SkraftApp {
             id if crate::workspaces::drawing::sheet::style_of(id).is_some() => {
                 !crate::workspaces::drawing::sheet::selected_views(e, &d.sheet).is_empty()
             }
-            "debug.crash_kernel" | "debug.kit_gallery" => self.debug_menu,
+            "debug.crash_kernel" | "debug.crash_app" | "debug.kit_gallery" => self.debug_menu,
             "view.next_tab" | "view.previous_tab" => self.docs.len() > 1,
             "view.home" => true,
             // A tool taking whole parts: none in a part open, whose bodies tools take there
@@ -306,6 +306,7 @@ impl SkraftApp {
                 };
                 true
             }
+            "debug.crash_app" => panic!("{}", t!("status.debug.crash_message")),
             "debug.kit_gallery" => {
                 self.kit_gallery = match self.kit_gallery {
                     Some(_) => None,

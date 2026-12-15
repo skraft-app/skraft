@@ -24,4 +24,6 @@ pub(crate) mod thumbnails;
 #[cfg(target_arch = "wasm32")]
 pub(crate) mod web;
 #[cfg(target_arch = "wasm32")]
+pub(crate) mod web_crash;
+#[cfg(target_arch = "wasm32")]
 pub(crate) mod worker;

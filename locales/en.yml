@@ -176,6 +176,7 @@ menu:
   debug:
     title: "Debug"
     crash_kernel: "Crash the Kernel"
+    crash_app: "Crash the Interface"
     kit_gallery: "Kit Gallery"
 
 toolbar:
@@ -2326,6 +2327,19 @@ crash:
   title: "Skraft Quit Unexpectedly"
   message: "Skraft ran into an error and must close.\n\n%{error}"
   message_logged: "Skraft ran into an error and must close.\n\n%{error}\n\nThe details are in %{path}"
+  web:
+    title: "Skraft Stopped"
+    message: "An error stopped the app. What was not saved in this page is lost: reload it to start again."
+    gpu_title: "The Graphics Card No Longer Responds"
+    gpu_message: "The browser took the graphics card away from Skraft (a driver reset, its memory exhausted). Reload the page to start again."
+    details: "Details"
+    copy: "Copy the Report"
+    copied: "Report Copied"
+    report: "Report"
+    report_hint: "Opens a prefilled issue on GitHub, for you to complete and send"
+    reload: "Reload"
+    issue_title: "Crash (web): %{error}"
+    issue_intro: "What I was doing when it happened:"
 
 # What an operation done has to say (shown as a notice).
 # Typed properties (docs/model/properties.md): a yes/no value as shown and typed.

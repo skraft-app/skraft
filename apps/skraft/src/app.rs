@@ -319,6 +319,11 @@ impl SkraftApp {
         // The page's command API asks for a frame when called (docs/control-protocol.md).
         #[cfg(target_arch = "wasm32")]
         crate::system::web::set_context(cc.egui_ctx.clone());
+        // A GPU the browser takes away shows the page's overlay (docs/ui/loading.md#when-the-app-dies).
+        #[cfg(target_arch = "wasm32")]
+        if let Some(state) = &cc.wgpu_render_state {
+            crate::system::web_crash::watch_gpu(state);
+        }
         // The texts name keys as the platform does (in the browser too), and the navigation
         // presets take its keys: before the preferences are read.
         skraft_i18n::set_mac(cc.egui_ctx.os() == egui::os::OperatingSystem::Mac);

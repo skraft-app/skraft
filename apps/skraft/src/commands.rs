@@ -213,6 +213,9 @@ pub const COMMANDS: &[Command] = &[
     c("tool.chamfer", || t!("tool.chamfer.name"), M::Solids, None),
     c("tool.taper", || t!("tool.taper.name"), M::Solids, None),
     c("debug.crash_kernel", || t!("menu.debug.crash_kernel"), M::Debug, None),
+    // The interface's thread panics: the app's death, as its users see it (crash box, or the
+    // web page's overlay).
+    c("debug.crash_app", || t!("menu.debug.crash_app"), M::Debug, None),
     // Every widget of the kit in its states (docs/ui/interface.md#the-kits-gallery).
     c("debug.kit_gallery", || t!("menu.debug.kit_gallery"), M::Debug, None),
 ];
