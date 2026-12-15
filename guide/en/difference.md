@@ -83,12 +83,14 @@ They show in the tool's card, under the ribbon, and are kept from one time to th
 <!-- src: af1b7967e28a -->
 ## Good to know
 
-<!-- src: ece35b381354 -->
+<!-- src: e099111f7e49 -->
 - “Confirm (Enter) to proceed to the selection of B”: several parts A are chosen; Enter goes on
   to the parts B.
 - “Confirm (Enter) to apply the operation”: several parts B are chosen; Enter makes the
   subtraction.
 - The current selection does not count: the tool always has you choose A, then B.
+- The tool takes whole parts: it is not available in an open part, where only bodies are
+  taken.
 
 <!-- src: 77c43a270dc4 -->
 ## See also

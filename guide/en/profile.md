@@ -74,8 +74,8 @@ of its corners keeps it smooth.
 The profile shows on the underside of the part, the part's other solids faded around it. To see
 it alone, flat:
 
-<!-- src: 20e2be533c38 -->
-- “Hide Rest of Part” (Shift+W), in the view bar's ▾, leaves only the outline and its grips:
+<!-- src: 0860f8908b5b -->
+- “Hide Rest of Part” (Shift+W), at the foot of the view bar, leaves only the outline and its grips:
   neither the solid nor the part's other solids;
 - “Top”, in the “Standard Views”, faces the profile, however the part lies; with “Parallel
   Projection”, you see it as a drawing.
