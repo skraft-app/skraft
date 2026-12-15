@@ -36,6 +36,13 @@ Chaque poignée a un seul geste. Elle se prend d'un clic et se pose d'un autre, 
   Posé sur un coin voisin, il fusionne avec lui : le pointeur s'y accroche et affiche
   « Fusionner les coins ». Au clic, le coin déplacé disparaît avec le côté qui les reliait ;
   le voisin reste à sa place et garde son congé.
+  Il s'accroche aussi aux guides : là où un guide (ligne, cercle ou point) coupe un côté, ou
+  le prolongement d'un des côtés du coin, une croix l'indique avec « Guide × arête ». Un guide
+  tracé vu de dessus, sur le dessus de la pièce, compte aussi, même avec « Masquer le reste
+  de la pièce ».
+
+  ![Le coin glissé le long du côté du bas, accroché au point guide](../images/fr/profile-05-corner-guide.png)
+
 - **Un côté**, pris n'importe où le long de lui, se décale parallèlement à lui-même ; ses voisins
   s'allongent ou raccourcissent. Un côté cintré garde son bombé.
 - **Le losange** au milieu d'un côté règle son bombé : le côté passe par le pointeur. Ramené sur

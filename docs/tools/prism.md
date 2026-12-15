@@ -224,7 +224,15 @@ radii](../decisions/0076-profiles-as-corners-with-radii.md)):
   cursor (« Fusionner les coins ») before the drop: the corner goes with the side between
   them, the neighbour keeps its place, its fillet and its sides' ids (the names downstream
   nodes hold). On a corner that is not a neighbour, the outline pinches: refused, as any
-  crossing;
+  crossing. Unless the cursor is on a point already inferred (an endpoint, a middle…), the
+  corner snaps within 10 px onto a **guide** where it crosses a side of the outline as it
+  was, one of the corner's two sides run on, or the line the corner is held on — or onto a
+  guide point —, the guides taken as the fillet grip takes them, parallel to the plane brought
+  onto it whatever their height ([Fillet grip](#fillet-grip)): shown as the inference
+  `OnGuideAndEdge` (an × in the guide's colour, « Guide × arête »; `ProfileTool::on_guide`).
+  *Why:* a guide is drawn seen from above, on the cap or over the part, off the profile's
+  plane, where the inferences, strictly in 3D, never cross it with a side; « Masquer le
+  reste de la pièce » hides the edges they would take (issue #53);
 - a side, taken anywhere along it, straight or bent, moves across itself, its neighbours
   extended; a bent side moves whole, its sagitta kept. A double-click on a straight side
   inserts a corner where it was clicked;
