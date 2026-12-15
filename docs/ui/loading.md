@@ -92,7 +92,9 @@ is started again ([Kernel](../model/kernel.md)). The interface's are.
 - **Desktop** (`system/crash.rs`): the main thread's panic, or a window that cannot open, is
   appended to `crash.log` in the user's local data folder (`%LOCALAPPDATA%\Skraft`,
   `~/Library/Application Support/Skraft`, `~/.local/share/Skraft`; started over beyond 1 MB),
-  and shown in a dialog naming that file; then the app ends.
+  and shown in a dialog naming that file — and, when its session of autosaves holds documents,
+  saying they will be offered back at the next launch, the report kept with them
+  ([Autosave and recovery](../io/autosave.md#the-crashs-report)); then the app ends.
 - **Web** (`system/web_crash.rs`, `web/index.html`): the page outlives its app, whose canvas
   stays frozen — eframe unhooks the page's events at a panic. Three deaths are caught: a
   **panic** (a hook chained after eframe's, which calls the page's `skraftCrashed`), a **trap**
@@ -101,7 +103,11 @@ is started again ([Kernel](../model/kernel.md)). The interface's are.
   lost** (the device's lost callback, not for a device the app destroys: a driver reset, the
   GPU's memory exhausted). The page then lays an overlay over the canvas, in plain HTML since
   egui is gone: « Skraft s'est arrêté » (« La carte graphique ne répond plus » for the GPU), what
-  happened, the report folded under « Détails », and **Copier le rapport** (the clipboard, else
+  happened, then what to do, by what its session of autosaves holds
+  ([Autosave and recovery](../io/autosave.md#the-crashs-report), its report kept there: its
+  `skraftStore.crashed`): documents, « rechargez la page, Skraft vous proposera de les
+  récupérer »; none, « Rechargez la page pour repartir »; no autosave in that browser, what was
+  not saved is lost. Then the report folded under « Détails », and **Copier le rapport** (the clipboard, else
   the report selected), **Signaler** (a GitHub issue prefilled with the report, which the user
   completes and sends: no account, no sending by the app) and **Recharger**. The first death
   only (an abort follows a panic), and the page no longer asks before it is left

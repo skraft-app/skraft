@@ -41,7 +41,7 @@ if [[ "$stamp" != *+* ]] && git tag --points-at HEAD | grep -qx "v$version"; the
 package skraft apps/skraft skraft_app pkg skraft
 package skraft-kernel-worker apps/kernel-worker skraft_kernel_worker worker skraft_kernel_worker
 package skraft-packing-worker apps/packing-worker skraft_packing_worker packing skraft_packing_worker
-cp web/kernel-worker.js web/packing-worker.js web/image-worker.js web/wheel.js web/favicon.svg web/apple-touch-icon.png dist/web/
+cp web/kernel-worker.js web/packing-worker.js web/image-worker.js web/wheel.js web/store.js web/favicon.svg web/apple-touch-icon.png dist/web/
 # The loading screen's progress needs the decompressed sizes.
 sed -e "s/__UI_WASM_BYTES__/$(wc -c < dist/web/pkg/skraft_bg.wasm | tr -d ' ')/" \
     -e "s/__KERNEL_WASM_BYTES__/$(wc -c < dist/web/worker/skraft_kernel_worker_bg.wasm | tr -d ' ')/" \

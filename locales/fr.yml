@@ -2527,17 +2527,45 @@ default_name:
   # The material made for a colour of an imported STEP file (hex like #CC9966).
   step_color: "Couleur %{hex}"
 
+# The question at launch about the documents an app gone left unsaved (docs/io/autosave.md).
+recovery:
+  title: "Récupérer le travail non enregistré"
+  # After a crash: its cause (the error's message, below it), then the documents.
+  crashed: "Skraft s'est arrêté sur une erreur :"
+  unsaved: "Ces documents n'étaient pas enregistrés :"
+  # Closed without a crash (a page left with documents modified).
+  closed: "Skraft s'est fermé avant que ces documents soient enregistrés :"
+  ask: "Les récupérer ?"
+  recover: "Récupérer"
+  ignore: "Ignorer"
+  report: "Signaler l'erreur"
+  report_hint: "Copie le rapport et ouvre un signalement prérempli sur GitHub, à compléter et envoyer vous-même"
+  # The prefilled GitHub issue: its title, then what the user is asked to say above the report.
+  issue_title: "Plantage : %{error}"
+  issue_intro: "Ce que je faisais quand c'est arrivé :"
+  # When each was last saved automatically.
+  just_now: "à l'instant"
+  minutes_ago: "il y a %{n} min"
+  hours_ago: "il y a %{n} h"
+  days_ago: "il y a %{n} j"
+
 # The dialog of a crash (the app ends), or of the window that cannot open.
 crash:
   title: "Skraft s'est arrêté"
   message: "Skraft a rencontré une erreur et doit se fermer.\n\n%{error}"
   message_logged: "Skraft a rencontré une erreur et doit se fermer.\n\n%{error}\n\nLe détail est dans %{path}"
+  # Added when documents were saved automatically (docs/io/autosave.md).
+  recoverable: "Vos documents modifiés ont été sauvegardés automatiquement : au prochain lancement, Skraft vous proposera de les récupérer."
   # The page's overlay when the web app dies (docs/ui/loading.md#when-the-app-dies).
   web:
     title: "Skraft s'est arrêté"
-    message: "Une erreur a arrêté l'application. Ce qui n'était pas enregistré dans cette page est perdu : rechargez-la pour repartir."
+    message: "Une erreur a arrêté l'application."
     gpu_title: "La carte graphique ne répond plus"
-    gpu_message: "Le navigateur a retiré à Skraft l'accès à la carte graphique (pilote réinitialisé, mémoire épuisée). Rechargez la page pour repartir."
+    gpu_message: "Le navigateur a retiré à Skraft l'accès à la carte graphique (pilote réinitialisé, mémoire épuisée)."
+    # Then what to do: documents saved automatically, none, or no autosave in this browser.
+    then_saved: "Vos documents modifiés ont été sauvegardés automatiquement : rechargez la page, Skraft vous proposera de les récupérer (les toutes dernières secondes de travail peuvent manquer)."
+    then_reload: "Rechargez la page pour repartir."
+    then_lost: "Ce qui n'était pas enregistré dans cette page est perdu : rechargez-la pour repartir."
     details: "Détails"
     copy: "Copier le rapport"
     copied: "Rapport copié"

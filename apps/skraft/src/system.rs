@@ -3,6 +3,7 @@
 //! language and separators, dates, images and cutting diagrams off the interface's thread, thumbnails, the
 //! clipboard, printing, the control channel and its driving.
 
+pub(crate) mod autosave;
 pub(crate) mod clipboard;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod control;

@@ -55,10 +55,15 @@ pub fn fatal(error: &dyn std::fmt::Display) {
 fn report(details: &str, summary: &str) {
     let logged =
         log_path().and_then(|path| append(&path, details).inspect_err(|e| eprintln!("{}: {e}", path.display())).ok().map(|()| path));
-    let description = match &logged {
+    let mut description = match &logged {
         Some(path) => t!("crash.message_logged", error = summary, path = path.display()),
         None => t!("crash.message", error = summary),
     };
+    // The documents saved automatically, offered back at the next launch with this report
+    // (docs/io/autosave.md).
+    if crate::system::autosave::keep_crash(&format!("{}\n{details}", heading())) > 0 {
+        description = format!("{description}\n\n{}", t!("crash.recoverable"));
+    }
     rfd::MessageDialog::new()
         .set_level(rfd::MessageLevel::Error)
         .set_title(t!("crash.title"))
@@ -73,14 +78,12 @@ fn append(path: &std::path::Path, details: &str) -> std::io::Result<()> {
     }
     let fresh = std::fs::metadata(path).is_ok_and(|m| m.len() > MAX_LOG_BYTES);
     let mut file = std::fs::OpenOptions::new().create(true).write(true).append(!fresh).truncate(fresh).open(path)?;
-    writeln!(
-        file,
-        "=== Skraft {} ({}-{}) — {}\n{details}\n",
-        env!("CARGO_PKG_VERSION"),
-        std::env::consts::OS,
-        std::env::consts::ARCH,
-        utc_now()
-    )
+    writeln!(file, "=== {}\n{details}\n", heading())
+}
+
+/// What a report says first: the app, its version and platform, when.
+fn heading() -> String {
+    format!("Skraft {} ({}-{}) — {}", env!("CARGO_PKG_VERSION"), std::env::consts::OS, std::env::consts::ARCH, utc_now())
 }
 
 /// Now, `YYYY-MM-DD HH:MM:SS UTC`.

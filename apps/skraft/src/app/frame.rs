@@ -288,6 +288,7 @@ impl SkraftApp {
         crate::dialogs::kit_gallery::show(ctx, &mut self.kit_gallery, views, &self.theme, doc);
         self.palette_window(ctx, views, actions);
         self.save_prompt(ctx);
+        self.recovery_prompt(ctx);
         self.delete_coat_prompt(ctx);
         self.loading_window(ctx);
     }

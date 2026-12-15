@@ -87,6 +87,9 @@ pub struct SkraftApp {
     /// A coat to delete that sequences lay, waiting for its confirmation: its document, its id,
     /// how many sequences (decision 0057).
     deleting_coat: Option<(u64, skraft_model::Id, usize)>,
+    /// The modified documents saved automatically, offered back after an app gone
+    /// (docs/io/autosave.md).
+    autosave: autosave::Autosave,
     prefs: Preferences,
     /// The preferences as last stored: they are written again when they differ.
     stored_prefs: Preferences,
@@ -383,6 +386,7 @@ impl SkraftApp {
             component_box: None,
             imprint: None,
             deleting_coat: None,
+            autosave: autosave::Autosave::start(&cc.egui_ctx),
             quit_ok: false,
             #[cfg(target_arch = "wasm32")]
             unsaved: Default::default(),
@@ -509,8 +513,10 @@ const ZOOM_MIN: f32 = 0.2;
 const ZOOM_MAX: f32 = 5.0;
 
 impl eframe::App for SkraftApp {
-    /// The control channel stops with the app: its token and discovery files go.
+    /// The app quits: its autosaves go (its documents answered for), the control channel stops,
+    /// its token and discovery files go.
     fn on_exit(&mut self) {
+        self.autosave.close();
         #[cfg(not(target_arch = "wasm32"))]
         {
             let _ = self.remote.set(false);
@@ -666,6 +672,7 @@ impl eframe::App for SkraftApp {
         // What the frame's actions made the editors say: shown at the next frame.
         self.take_notices(&ctx);
         self.follow_documents();
+        self.autosave_documents(&ctx);
         self.store_preferences(&ctx);
         // Last: every widget has said its cursor (docs/ui/cursors.md).
         crate::kit::cursors::apply(&ctx);
@@ -823,6 +830,7 @@ mod tests {
     }
 }
 
+mod autosave;
 mod command_run;
 mod compact;
 mod dialogs;

@@ -39,6 +39,22 @@ Leurs raccourcis (⌘ sur Mac, Ctrl ailleurs) :
 | « Enregistrer sous » | ⇧⌘S |
 | « Fermer l'onglet » | ⌘W |
 
+## La sauvegarde automatique
+
+Skraft sauvegarde de lui-même les documents modifiés, quelques secondes après chaque
+changement, à part : le fichier du document n'est écrit que par « Enregistrer ». Si Skraft se
+ferme sans que ces documents soient enregistrés — un arrêt sur une erreur, l'ordinateur éteint,
+l'onglet du navigateur fermé —, il les propose au lancement suivant, dans « Récupérer le travail
+non enregistré » : la liste des documents et le moment de leur dernière sauvegarde.
+
+- « Récupérer » les rouvre, avec leurs changements non enregistrés, à enregistrer ensuite.
+- « Ignorer » les abandonne.
+- Un clic à côté de la boîte remet la question au lancement suivant.
+
+Après un arrêt sur une erreur, la boîte en donne la cause, et « Signaler l'erreur » copie son
+rapport et ouvre un signalement prérempli sur GitHub, à compléter et envoyer vous-même. Les
+toutes dernières secondes de travail avant l'arrêt peuvent manquer.
+
 ## Exporter
 
 « Exporter » écrit le modèle, ou une partie, pour un autre logiciel : en STEP, avec les solides

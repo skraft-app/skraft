@@ -144,6 +144,8 @@
   <script type="module">
     import init, { skraftCall } from "./pkg/skraft.js";
     import { wheelLines } from "./wheel.js";
+    // The documents saved automatically (window.skraftStore), before the app runs.
+    import "./store.js";
 
     // A mouse wheel's events are re-dispatched in lines, as winit gives them natively, so the
     // viewport zooms; a trackpad's go through (web/wheel.js).
@@ -221,7 +223,18 @@
         return e;
       };
       element("h1", gpuLost ? texts.gpu_title : texts.title);
-      element("p", gpuLost ? texts.gpu_message : texts.message);
+      // What happened, then what to do: the documents saved automatically are offered back
+      // on reloading (docs/io/autosave.md); the report goes with them.
+      const said = gpuLost ? texts.gpu_message : texts.message;
+      const what = element("p", said);
+      const store = window.skraftStore;
+      if (store?.available()) {
+        store.crashed(report).then((documents) => {
+          what.textContent = `${said} ${documents > 0 ? texts.then_saved : texts.then_reload}`;
+        });
+      } else {
+        what.textContent = `${said} ${texts.then_lost}`;
+      }
       const details = element("details");
       element("summary", texts.details, details);
       element("pre", report, details);
