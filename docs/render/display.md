@@ -36,6 +36,24 @@ Drawing                1 instanced draw per definition, with the N world matrice
 
 Decision record: [Render a part's final B-rep as one instanced mesh](../decisions/0004-part-mesh-as-instanced-rendering-unit.md).
 
+### Tessellation
+
+A solid's display mesh (`Solid::display`, in the kernel's worker) stands **0.1 mm at most off
+the exact surfaces** (`DISPLAY_CHORD`), no facet turning more than **20°**
+(`solidcore_tess::DISPLAY_ANGLE`: a full circle has 18 facets at least, small radii look
+round). The same tolerance for every solid, whatever its size: a body drawn alone (one of a
+combined part's bodies being edited, its ghost) and the part it ends in are faceted alike. The
+SketchUp and mesh exports' « Normales » facets are these.
+
+While a document loads, a coarser preview comes first, at a hundredth of each solid's box
+diagonal ([Loading](../ui/loading.md)).
+
+**Why:** a chord in proportion to the solid (a thousandth of its diagonal, before) faceted one
+arc twice as coarsely in a 2 m part as in its 100 mm body alone. Measured on real models
+(`bench_mesh_chord`, model tests, ignored): furniture as many triangles or up to half as many
+more where large parts are curved, mechanical STEP assemblies (small bodies) as many or fewer;
+a 10° turn would double them everywhere. A tolerance following the zoom is not built.
+
 ## Highlight and boxes
 
 A selected solid is selected along a path (a single occurrence); it is drawn again on top with

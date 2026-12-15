@@ -79,7 +79,7 @@ skpwright (`crates/kernel/src/skp_export.rs`), the same way.
   **soft and smooth** (SketchUp draws them as one surface); the edges between two faces stay
   drawn. Then a vertex lying straight between its neighbours in every ring holding it (the
   rows along a strip's sides) leaves them all (`drop_collinear`): no edge is cut for nothing.
-- **Facets** (`Facets`): « Normales » as Skraft displays them (`MeshTolerance::display_of`),
+- **Facets** (`Facets`): « Normales » as Skraft displays them ([Display](../render/display.md#tessellation)),
   « Grossières » a chord four times larger and facets turning twice as much, « Fines » a
   quarter of the chord and half the turn.
 - **Paint**: a SketchUp material per colour (`Material::Solid`, named after it). A **part's

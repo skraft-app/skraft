@@ -32,3 +32,4 @@ web-time = "1.1"
 
 [dev-dependencies]
 skraft-kernel = { workspace = true, features = ["engine"] }
+solidcore-tess.workspace = true

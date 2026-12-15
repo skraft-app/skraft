@@ -316,7 +316,7 @@ pub(crate) mod write {
         }
         let size = solid.vertex_bounds().map(|(lo, hi)| (hi - lo).length()).filter(|s| *s > 1e-6).unwrap_or(100.0);
         let tess = crate::engine::guarded("mesh", || {
-            let (plan, _) = solidcore_tess::plan(record, &facets.tolerance(size), size).map_err(|e| Error::Mesh(e.to_string()))?;
+            let (plan, _) = solidcore_tess::plan(record, &facets.tolerance(), size).map_err(|e| Error::Mesh(e.to_string()))?;
             Ok(plan.evaluate().0)
         })?;
 

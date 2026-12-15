@@ -78,10 +78,10 @@ pub enum Facets {
 
 #[cfg(feature = "engine")]
 impl Facets {
-    /// The tolerance a body `size` across is meshed at.
-    pub(crate) fn tolerance(self, size: f64) -> solidcore_tess::MeshTolerance {
+    /// The tolerance bodies are meshed at.
+    pub(crate) fn tolerance(self) -> solidcore_tess::MeshTolerance {
         use solidcore_tess::{DISPLAY_ANGLE, MeshTolerance};
-        let normal = MeshTolerance::display_of(size);
+        let normal = crate::engine::display_tolerance();
         match self {
             Facets::Coarse => MeshTolerance { chord: normal.chord * 4.0, angle: Some(DISPLAY_ANGLE * 2.0) },
             Facets::Normal => normal,

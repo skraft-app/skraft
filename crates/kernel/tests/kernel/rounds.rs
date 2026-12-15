@@ -82,12 +82,13 @@ fn mesh_volume(s: &Solid) -> f64 {
 }
 
 /// `s` is a sound solid: read back, its volume `expected` (when given), its mesh closed and
-/// outward, its volume the solid's within its sag (1 %, small curved pieces).
+/// outward, its volume the solid's within its sag (2.5 %: small curved pieces, a few mm in radius,
+/// faceted at the display's 20° turn, docs/render/display.md#tessellation).
 fn sound(s: &Solid, expected: Option<f64>, what: &str) -> f64 {
     let back = s.transformed(&DAffine3::IDENTITY).unwrap_or_else(|e| panic!("{what}: not read back: {e:?}"));
     let v = back.volume().unwrap_or_else(|e| panic!("{what}: no volume: {e:?}"));
     let m = mesh_volume(&back);
-    assert!(v > 0.0 && (v - m).abs() <= 1e-2 * v, "{what}: volume {v} vs its mesh's {m}");
+    assert!(v > 0.0 && (v - m).abs() <= 2.5e-2 * v, "{what}: volume {v} vs its mesh's {m}");
     if let Some(e) = expected {
         assert!((v - e).abs() <= 1e-4 * e, "{what}: volume {v} vs {e}");
     }

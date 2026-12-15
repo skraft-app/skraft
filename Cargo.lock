@@ -3583,6 +3583,7 @@ dependencies = [
  "skraft-kernel",
  "skraft-packing",
  "skraft-theme",
+ "solidcore-tess",
  "web-time",
  "zip",
 ]
