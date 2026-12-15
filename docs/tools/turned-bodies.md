@@ -77,7 +77,9 @@ side lying on the axis stays on it (it cannot be taken), a move across the axis 
 The bold outline of an open part's profiled bodies (their bottom cap for an extrusion) is the
 half profile for a turned body, in its XZ plane, with its axis in long dashes, 10 % past the
 profile at each end — drawn by the editor through the Drawer into `View::drawing`
-(`editor/view.rs`, [Drawer](../render/drawer.md)).
+(`editor/view.rs`, [Drawer](../render/drawer.md)). Black as the edges; a body selected's in
+the selection's blue, as its edges. A body hovered keeps it black: its edges are not lit
+either ([Rendering and look](../render/look.md)).
 
 ## Stretch
 

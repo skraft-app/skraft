@@ -11636,6 +11636,42 @@ fn show_result_draws_the_level_open_whole() {
 }
 
 #[test]
+fn a_marked_body_draws_its_profile_in_the_mark_s_ink() {
+    // In the part open, a profiled body selected has its bottom cap in the selection's blue;
+    // hovered, it stays black (its edges are not lit); with the result drawn, over it with the
+    // body's edges, x-ray (docs/model/opening-a-part.md).
+    use crate::draw::{BOLD, Color, ThemeColor};
+    let (mut e, board, _, _) = board_with_composition();
+    let part = e.document().resolve(&EntityPath::root(board)).unwrap().component;
+    let blank = e.document().part(part).unwrap().bodies.iter().find(|b| b.sign == skraft_model::Sign::Positive).unwrap().id;
+    let lines = |e: &Editor, ink: ThemeColor, xray: bool| {
+        e.view()
+            .drawing
+            .lines
+            .iter()
+            .filter(|l| l.pen.color == Color::Theme(ink) && l.pen.hidden.is_some() == xray && (xray || l.pen.width == BOLD))
+            .count()
+    };
+    let caps = lines(&e, ThemeColor::Edge, false);
+    assert!(caps >= 4, "the bottom caps, black: {caps}");
+    assert_eq!(lines(&e, ThemeColor::Selected, false), 0);
+    // Hovered: its cap still black.
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(100.0, 10.0, 18.0)) });
+    assert_eq!(lines(&e, ThemeColor::Hover, false), 0);
+    assert_eq!(lines(&e, ThemeColor::Edge, false), caps);
+    // Selected (and still hovered): the selection's blue.
+    e.select(vec![blank]);
+    let selected = lines(&e, ThemeColor::Selected, false);
+    assert!(selected >= 4, "{selected}");
+    assert_eq!(lines(&e, ThemeColor::Edge, false), caps - selected);
+    // The result drawn: no caps, the body selected over it, its edges and its profile x-ray.
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(-800.0, -800.0, 0.0)) });
+    set_display(&mut e, |d| d.show_result = true);
+    assert_eq!(lines(&e, ThemeColor::Edge, false), 0);
+    assert_eq!(lines(&e, ThemeColor::Selected, true), 12 + selected, "its 12 edges and its profile");
+}
+
+#[test]
 fn the_axes_lie_under_the_tools_lifted_lines() {
     // In the lifted lines' pass, drawn in order with no depth written: the axes first, so that a
     // line drawn x-ray along an axis — a base drawn from the origin, a reference picked on an
