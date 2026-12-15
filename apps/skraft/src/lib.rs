@@ -16,6 +16,9 @@ mod workspaces;
 
 pub use app::SkraftApp;
 
+/// The app's repository: its sources, releases and issues.
+pub(crate) const REPOSITORY: &str = "https://github.com/skraft-app/skraft";
+
 /// The bar is the window's title bar: on the macOS desktop (docs/ui/title-bar.md).
 pub(crate) const INTEGRATED_TITLEBAR: bool = cfg!(all(target_os = "macos", not(target_arch = "wasm32")));
 
