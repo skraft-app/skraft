@@ -2638,7 +2638,8 @@ error:
     bad_material_spec: "une dimension standard doit être positive, une surcote ne peut pas être négative"
     finish_texture: "une finition n'a pas de texture, seulement une couleur"
     no_bodies: "aucun corps désigné"
-    ungroup_negative: "un usinage composé qui épargne de la matière ne se dégroupe pas"
+    # Ungrouping a negative composition holding a negative (`parent − (A − B)`): B would cut too.
+    ungroup_negative: "cet usinage contient un usinage, qui épargne de la matière : dégroupés, tous deux l'enlèveraient et la forme changerait"
     flatten_failed: "une forme en échec ou vide ne s'aplatit pas : à corriger d'abord"
     # Grouping several intersections, or ungrouping an intersection composition of several bodies: the shape would change.
     intersects_regrouped: "des intersections ne se groupent ni ne se dégroupent ensemble : chacune limite la pièce, la forme changerait"

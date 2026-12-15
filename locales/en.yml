@@ -2428,7 +2428,8 @@ error:
     bad_material_spec: "a standard dimension must be positive, an allowance cannot be negative"
     finish_texture: "a finish has no texture, only a colour"
     no_bodies: "no bodies given"
-    ungroup_negative: "a compound machining that spares material cannot be ungrouped"
+    # Ungrouping a negative composition holding a negative (`parent − (A − B)`): B would cut too.
+    ungroup_negative: "this machining holds a machining, which spares material: ungrouped, both would remove it and the shape would change"
     flatten_failed: "a failed or empty shape cannot be flattened: correct it first"
     # Grouping several intersections, or ungrouping an intersection group of several bodies: the shape would change.
     intersects_regrouped: "intersections are not grouped or ungrouped together: each one limits the part, the shape would change"

@@ -262,6 +262,17 @@ impl Document {
         Ok((created, relocated))
     }
 
+    /// Can the compositions among the bodies `ids` of the level `target` names be ungrouped? Refused
+    /// whole, as [`Operation::UngroupBodies`] is: the first refusal said.
+    pub fn check_ungroup_bodies(&self, target: &EntityPath, ids: &[Id]) -> Result<()> {
+        let (_, p, _) = self.resolve_container(target)?;
+        let refusal = ids.iter().filter_map(|id| p.body(*id)).filter(|b| p.def_of(b).is_composition()).find_map(|b| ungroup_refusal(&p, b));
+        match refusal {
+            Some(r) => Err(Error::Invalid(r)),
+            None => Ok(()),
+        }
+    }
+
     /// Can the node `body` of the level `target` names be undone, every copy of it in the part?
     pub fn check_dissolve_node(&self, target: &EntityPath, body: Id) -> Result<()> {
         let def = self.resolve_container(target)?.1.body(body).ok_or(Error::NotFound(body))?.def;

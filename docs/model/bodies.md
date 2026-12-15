@@ -454,7 +454,9 @@ Decision record: [Body definitions may be groups: a CSG tree without history](..
   Ungrouping a composition (its children brought up one level, their placements composed) widens
   the reach of its negatives to the parent's. A negative composition is a compound tool (a
   counterbore = two cylinders, a hinge drilling = cup ∪ screws); a negative inside a negative
-  composition spares material (`parent − (A − B)`).
+  composition spares material (`parent − (A − B)`): such a composition is not ungrouped, no flat
+  list of bodies giving that shape (`Document::check_ungroup_bodies`, « Dégrouper » greyed with
+  why).
 - **No order between siblings**: only nesting carries meaning; adding a body to a composition, in
   any order, gives the same result.
 - **Definitions stay local to their part** (groups included): a composition's copies in the part

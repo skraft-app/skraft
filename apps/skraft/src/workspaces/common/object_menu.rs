@@ -245,7 +245,8 @@ pub(crate) fn entries(ui: &mut egui::Ui, editor: &Editor, target: &MenuTarget, p
         };
         actions.push(Action::Apply(op));
     }
-    if facts.ungroups && entry(ui, "ungroup", t!("menu.edit.ungroup")) {
+    // Refused by the model, greyed with why (docs/model/bodies.md).
+    if facts.ungroups && laid_out(ui, "ungroup", MenuEntry::new(t!("menu.edit.ungroup")).refused(facts.ungroup_refusal.clone())) {
         actions.extend(select.take());
         actions.push(Action::Command("edit.ungroup"));
     }
@@ -272,6 +273,8 @@ struct Facts {
     flattens: bool,
     /// « Dégrouper »: a module, a composition.
     ungroups: bool,
+    /// Why the model refuses to ungroup it (a negative composition sparing material).
+    ungroup_refusal: Option<String>,
     /// A part a generator made: « Détacher »; a generated body: never out of its part.
     generated: bool,
 }
@@ -292,6 +295,7 @@ impl Facts {
                     off,
                     flattens: doc.part(o.component).is_ok_and(|p| p.has_tree()),
                     ungroups: doc.module(o.component).is_ok(),
+                    ungroup_refusal: None,
                     generated: doc.generator_of(o.component).is_some(),
                 })
             }
@@ -304,6 +308,7 @@ impl Facts {
                     true => editor.selection().iter().copied().filter(|id| p.body(*id).is_some()).collect(),
                     false => vec![*body],
                 };
+                let ungroup_refusal = doc.check_ungroup_bodies(path, &bodies).err().map(|e| e.to_string());
                 Some(Facts {
                     own_name: !linked && !b.name.is_empty(),
                     linked,
@@ -312,6 +317,7 @@ impl Facts {
                     off: None,
                     flattens: def.is_composition(),
                     ungroups: def.is_composition(),
+                    ungroup_refusal,
                     generated: def.is_generated(),
                 })
             }

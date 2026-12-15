@@ -618,6 +618,9 @@ pub struct CommandView {
     pub waiting: bool,
     /// As shown on this platform.
     pub shortcut: Option<String>,
+    /// While disabled, why, when the selection is what it would act on but the model refuses
+    /// it (« Dégrouper » on a composition that spares material): said under its tip.
+    pub refusal: Option<String>,
 }
 
 impl CommandView {
@@ -627,6 +630,11 @@ impl CommandView {
             Some(s) => t!("toolbar.with_shortcut", label = self.label, shortcut = s),
             None => self.label.clone(),
         }
+    }
+
+    /// Why it is disabled, if known: its tip's second line, as a sentence.
+    pub fn why_off(&self) -> Option<String> {
+        self.refusal.as_deref().filter(|_| !self.enabled).map(crate::kit::style::upper_first)
     }
 }
 
