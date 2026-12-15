@@ -8,7 +8,7 @@ Every page of the guide refers to the regions of this window. They are shown her
 <!-- src: 334881b2ac47 -->
 ![The Skraft window and its numbered regions](../images/en/screen-01-window.png)
 
-<!-- src: 676e53e417ba -->
+<!-- src: 42989c8bf1b7 -->
 1. **The ribbon.** On the left, the workspace: “Modeling” to draw, “Parts list” to count the
    parts, “Drawing” for sheets to print. On the right, the “Build”, “Compose” and “Inspect”
    tabs, each with its tools in groups: “Draw”, “Manipulate”, “Reshape”… A lit tool is the
@@ -23,7 +23,8 @@ Every page of the guide refers to the regions of this window. They are shown her
    selects what it names in the view. A coloured line runs down the left edge, from the file's
    name to where you are working (the module you entered, the part open).
 6. **The view bar.** The standard views, “Zoom Extents” which shows the whole model, “Parallel
-   Projection”, “X-Ray” which lets you see inside the parts, and “Hide Rest of Model”.
+   Projection”, “X-Ray” which lets you see inside the parts, and “Show Section Cut”; at its foot,
+   in an open part, the settings of that level, such as “Hide Rest of Model”.
 7. **The status bar.** On the left, what the current tool waits for: what to click, which keys
    help. On the right, the “Measurements”: a value typed on the keyboard goes there, without
    clicking in it first.

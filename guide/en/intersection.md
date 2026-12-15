@@ -73,11 +73,13 @@ They show in the tool's card, under the ribbon, and are kept from one time to th
 <!-- src: af1b7967e28a -->
 ## Good to know
 
-<!-- src: aae8eba75ba1 -->
+<!-- src: c5bb759794b5 -->
 - “Confirm (Enter) to proceed to the selection of B”: several parts A are chosen; Enter goes on
   to the parts B.
 - “Confirm (Enter) to apply the operation”: several parts B are chosen; Enter makes the intersection.
 - The current selection does not count: the tool always has you choose A, then B.
+- The tool takes whole parts: it is not available in an open part, where only bodies are
+  taken.
 
 <!-- src: 77c43a270dc4 -->
 ## See also

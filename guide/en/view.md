@@ -5,14 +5,59 @@
 The view shows the model in 3D. You orbit, zoom and pan in it with the mouse or the trackpad,
 according to the navigation style chosen in the “Preferences”.
 
+<!-- src: 3100d593f6b8 -->
+## Orbit, zoom, pan
+
+<!-- src: 494b3ba3e818 -->
+With the default navigation style, SketchUp's:
+
+<!-- src: 209cddff5a5e -->
+| Gesture | Effect |
+|---|---|
+| Drag with the middle button | Turn around the point aimed at (orbit) |
+| ⌥ + drag with the middle button (Ctrl off the Mac) | Turn freely (free orbit) |
+| Shift + drag with the middle button | Move (pan) |
+| Wheel | Zoom towards the cursor |
+| Double-click with the middle button | Centre on the point aimed at |
+| Two fingers on the trackpad | Orbit; with Shift, pan; with ⌥ (Alt), free orbit |
+| Pinch on the trackpad | Zoom |
+
+<!-- src: 4cfe947e5eb5 -->
+The orbit keeps the model's vertical upright on the screen. It has no stop: going on past the
+top, you pass over the model and the view ends up upside down.
+
+<!-- src: 6146abc0f6b7 -->
+The free orbit turns the view about its own axes: it tilts, for instance to look squarely at a
+part set at a slant. You can press ⌥ or let it go during the gesture to switch from one to the
+other. Afterwards, the ordinary orbit levels the view back little by little as it turns; a
+standard view levels it at once.
+
+<!-- src: 6532194137fd -->
+![The view tilted by the free orbit](../images/en/view-08-free-orbit.png)
+
+<!-- src: 54c1f3d507a6 -->
+In the “Preferences”, “Navigation” tab, other styles follow the habits of Fusion 360,
+SolidWorks, Onshape, Rhino or Blender, and every gesture can be changed. Onshape's turns freely
+with the right button, and keeps the vertical with Alt (⌥).
+
 <!-- src: 6ed5507bf8bd -->
 ## The view bar
 
-<!-- src: 33a47df4b0a4 -->
+<!-- src: 2000620efdea -->
 The view bar, against the view's left edge, gathers its settings; it moves to the right edge
 when dragged by its grip. The first button opens the “Standard Views”: “Top”, “Front”, “Right”,
-“Back”, “Left” and “Iso”. The next ones: “Zoom Extents”, “Parallel Projection”, “X-Ray”, “Hide
-Rest of Model” and “Show Section Cut”. The last button ▾ adds others, to pin in the bar.
+“Back”, “Left” and “Iso”. The next ones: “Zoom Extents”, “Parallel Projection”, “X-Ray” and
+“Show Section Cut”. The last button ▾ adds others, to pin in the bar; a row hovered says, at
+the bottom of its list, what the command does.
+
+<!-- src: dccd19126cce -->
+At the foot of the bar, under a line, only the settings of the level open show: “Hide Rest of
+Model” in an open part or a module, “Hide Rest of Part” in a composition or a profile, “Show
+Combined Result” in a part or a composition. Elsewhere, they are greyed out in the ▾'s list,
+which says where they act.
+
+<!-- src: 87980cb97171 -->
+![The foot of the bar in an open part](../images/en/view-11-bar-level.png)
 
 <!-- src: e91071f57e4d -->
 The standard views and the framings are also in the “Inspect” tab, “View” group, of the
@@ -63,13 +108,38 @@ that row if it is not selected already. With nothing selected, it is greyed out.
 When you edit a part or a module, the rest of the model fades. “Hide Rest of Model” (W) makes it
 disappear.
 
-<!-- src: b165e7e1cfb3 -->
+<!-- src: 21df7042d39d -->
 In an open part, you go down one level more by opening a [composition](bodies.md) or a
-[profile](profile.md): the rest of the part fades in turn. “Hide Rest of Part” (Shift+W), in the
-view bar's ▾, makes it disappear. Around an open profile, only its outline is then left.
+[profile](profile.md): the rest of the part fades in turn. “Hide Rest of Part” (Shift+W), at the
+foot of the view bar, makes it disappear. Around an open profile, only its outline is then left.
 
 <!-- src: 18f2531bb9fd -->
 Both settings are saved with the document. Together, “Zoom Extents” frames what is still shown.
+
+<!-- src: 2d44fa87c923 -->
+## Show Combined Result
+
+<!-- src: 132bacbc9e03 -->
+An open part shows its [bodies](bodies.md) see-through: the blanks very light, the machinings in
+red. That is what choosing them needs, but the part they make is hard to see. Here, a board with
+a pocket and a groove.
+
+<!-- src: 7dcb542ae75f -->
+![The bodies of the open board](../images/en/view-09-bodies.png)
+
+<!-- src: 58b0d5e192d5 -->
+“Show Combined Result”, at the foot of the view bar, shows in their place the part they make,
+solid, in its material, without leaving the part: you go on drawing bodies in it, selecting
+them, moving them. The body under the pointer, or selected, shows over it see-through, its hidden
+edges dashed; so does the one being drawn, through the material. A machining that fails stays
+drawn, in solid red.
+
+<!-- src: 0556f1f87525 -->
+![The board as its combined result, the pocket under the pointer](../images/en/view-10-combined.png)
+
+<!-- src: 832728d76bf6 -->
+In an open [composition](bodies.md), the composition's own result is shown. The setting is saved
+with the document.
 
 <!-- src: b099260c122a -->
 ## What the view shows
