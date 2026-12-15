@@ -811,9 +811,11 @@ impl PrismTool {
             Err(e) => return vec![crate::tools::refuse(offset_refused(e))],
         };
         self.state = State::First;
+        // The plane drawn on, the primitive's XY: where its profile lies (docs/tools/prism.md).
         let (primitive, placement) = if f.aligned() {
             // In the axes: the corners as clicked, no rounding through a frame.
-            (Primitive::Prism { origin: f.o + DVec3::Z * z0, profile: outline, height: z1 - z0 }, DAffine3::IDENTITY)
+            let origin = DVec3::new(f.o.x, f.o.y, z0);
+            (Primitive::Prism { origin, profile: outline, height: z1 - z0 }, DAffine3::from_translation(DVec3::Z * f.o.z))
         } else {
             (Primitive::Prism { origin: DVec3::new(0.0, 0.0, z0), profile: outline, height: z1 - z0 }, f.placement())
         };

@@ -179,7 +179,7 @@ magenta of their rings stood too close to.
   going or being added, bold when picked, their centre), the measure (`Pen::dimension`), its grips and its length
   (`label`, the tool's own formatting).
 - **Section plane tool**: the plane's outline and normal.
-- **The editor** (`View.drawing`): the open part's profiled bodies' bottom caps (bold, as
+- **The editor** (`View.drawing`): the open part's profiled bodies' outlines (bold, as
   curves) and its turned bodies' axes (long dashes) in the theme's edge colour
   (`ThemeColor::Edge`); the dashed line from a tracked point to the inference; the selection's
   boxes (`ThemeColor::Selected`, dashed, wholly in the scene: `Drawer::oriented_boxes`, `place`d

@@ -14,14 +14,14 @@ outline is, and stretched along its axis only. SolidCore turns a planar profile 
 ## The profile
 
 A body's profile ([Prism tool and profiled blanks](prism.md#the-profile-in-the-part)) is either an
-extrusion (outline in the body's XY plane, `z0`, `height`) or a **revolution**: a half profile in
+extrusion (outline in the body's XY plane, `z0`, `height`, on the plane `drawn` above `z0`) or a **revolution**: a half profile in
 the body's XZ plane — its points `(x, z)` with `x`, the radius, never negative —, turned a
 **whole turn about the body's Z**. The axis is the body's, so its placement
 ([Bodies](../model/bodies.md)) says where the axis is; no axis of its own stored, no partial
 angle. Same corners as an extrusion's (`{ p, bulge, fillet }`): arcs and fillets alike. A
 profile that does not touch the axis gives a ring or a bowl.
 
-- `BodyProfile { profile, sweep }` with `Sweep::Extrusion { z0, height }` or
+- `BodyProfile { profile, sweep }` with `Sweep::Extrusion { z0, height, drawn }` or
   `Sweep::Revolution { revolution: Turn::Whole }` (saved `"revolution": "whole"`);
   `BodyProfile::turned`, `is_turned`.
 - `Primitive::Revolution { origin, profile }`, built by `Solid::new_revolution` (SolidCore's
@@ -67,14 +67,14 @@ a separate tool for the user, the Prism's code in a turning mode (`PrismTool::tu
 
 The Profile tool ([Editing the profile](prism.md#editing-the-profile)) works in the frame of
 the profile (`edit_frame`): a turned body's XZ plane, where the half profile lies, not turned to
-face the eye (an extrusion's outline likewise on its bottom cap, whatever the view). Same grips
+face the eye (an extrusion's outline likewise on the plane it was drawn on, whatever the view). Same grips
 (corners, sides, middles, fillets), plus these rules: a corner on the axis slides along it, a
 side lying on the axis stays on it (it cannot be taken), a move across the axis stops on it
 (bisection along the move), never beyond; an arc bulging across the axis is refused at the drop.
 
 ## Display
 
-The bold outline of an open part's profiled bodies (their bottom cap for an extrusion) is the
+The bold outline of an open part's profiled bodies (for an extrusion, on the plane it was drawn on) is the
 half profile for a turned body, in its XZ plane, with its axis in long dashes, 10 % past the
 profile at each end — drawn by the editor through the Drawer into `View::drawing`
 (`editor/view.rs`, [Drawer](../render/drawer.md)). Black as the edges; a body selected's in

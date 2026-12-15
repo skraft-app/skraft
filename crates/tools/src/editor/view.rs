@@ -95,7 +95,7 @@ pub struct View {
     pub highlights: Vec<ViewHighlight>,
     /// What the tool and the editor draw through a [`crate::draw::Drawer`] (docs/render/drawer.md). The
     /// editor's, in the scene but where said:
-    /// - the open part's profiled bodies' bottom caps, the cap the profile is drawn on, bold in
+    /// - the open part's profiled bodies' outlines, on the plane each was drawn on, bold in
     ///   the edges' colour, so that a see-through body shows which way it stands (docs/model/bodies.md); its
     ///   turned bodies' axes along their half profiles, dashed (docs/tools/turned-bodies.md);
     /// - the bounding boxes of the selected occurrences (parts and modules), in their own
@@ -594,7 +594,7 @@ impl Editor {
         v.batches.extend(swapped);
         v.batches.extend(ghosts);
         v.batches.extend(acting_ghosts);
-        // The profiled bodies whose bottom caps are drawn (body, mesh, where), once their marks
+        // The profiled bodies whose outlines are drawn (body, mesh, where), once their marks
         // are known: in their mark's ink.
         let mut caps: Vec<(Id, Id, DAffine3)> = Vec::new();
         if let (Some(r), Some(o)) = (recipe, &open)
@@ -701,7 +701,7 @@ impl Editor {
                 let p = ViewPlacement { transform, faded: true, material, look, ghost: true, faint_edges: false, over: false };
                 v.batches.push((a.key, vec![p]));
             }
-            // Each profiled body's bottom cap, where it is drawn: not one stretched (its
+            // Each profiled body's outline, where it is drawn: not one stretched (its
             // preview mesh no longer matches its profile), nor one moved (drawn elsewhere), nor
             // one faded, nor under the result drawn. Drawn once the marks are known.
             caps.extend(
@@ -1057,7 +1057,7 @@ impl Editor {
                 (h.definition, h.solid, h.transform) = (*key, *key, *t);
             }
         }
-        // The bottom caps, a body selected's in the selection's blue, the others in the edges'
+        // The outlines, a body selected's in the selection's blue, the others in the edges'
         // black — a body hovered's too: its edges are not lit either
         // (docs/model/opening-a-part.md).
         if let Some(o) = open.as_ref().filter(|_| !caps.is_empty())
@@ -1254,13 +1254,13 @@ fn draw_edges(d: &mut Drawer<'_>, edges: &[skraft_model::kernel::SnapEdge], t: &
 }
 
 /// The profile of a profiled body placed by `place` (the body's axes to the world's), with
-/// `outline`: an extrusion's bottom cap, the cap the profile is drawn on; a turned body's half
+/// `outline`: an extrusion's outline on the plane it was drawn on; a turned body's half
 /// profile in its XZ plane, then its axis along it with `axis` (docs/model/bodies.md).
 fn draw_profile(d: &mut Drawer<'_>, profile: &skraft_model::BodyProfile, place: &DAffine3, outline: Pen, axis: Pen) {
     let shape = profile.outline();
     let pts = skraft_model::kernel::profile::sample(&shape, BASE_STEP);
-    let at = |q: glam::DVec2| match profile.extrusion() {
-        Some((z0, _)) => place.transform_point3(q.extend(z0)),
+    let at = |q: glam::DVec2| match profile.plane() {
+        Some(z) => place.transform_point3(q.extend(z)),
         None => place.transform_point3(DVec3::new(q.x, 0.0, q.y)),
     };
     d.pen(outline).curve(&pts.iter().map(|q| at(*q)).collect::<Vec<_>>(), true);

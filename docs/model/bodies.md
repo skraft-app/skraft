@@ -806,7 +806,7 @@ module, Esc (or a click off the level's grey box) one up:
   `body_bounds`), Esc at the tool's first step, `Editor::exit` or a click off the box leave it
   for its part (or composition), nothing selected (`Editor::leave_body`); another tool chosen
   leaves it too. The part's other bodies are faded, as what lies outside any context
-  (`ViewPlacement::faded`), their bottom caps not drawn. A body without a profile does not
+  (`ViewPlacement::faded`), their profiles' outlines not drawn. A body without a profile does not
   open. No shortcut for a part of one body: two double-clicks reach its profile, as for any
   part;
 - **the navigator stays as it is**: a double-click on a row renames it, its « Profil » row
