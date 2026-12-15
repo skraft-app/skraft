@@ -170,6 +170,26 @@
       }));
     }, { capture: true, passive: false });
 
+    // Chrome on macOS, in full screen with its toolbar hidden: a press in the screen's top strip
+    // is followed at once by a move far below (the press's y + 1136 px on a 1260 pt screen), the
+    // release coming back at the press. egui saw the pointer leave the button, so no click: the
+    // title bar's buttons did not answer. That move is dropped (docs/ui/title-bar.md#web-windows-linux).
+    // Seen on Chrome 158, macOS 26 (2026-12-15), repro web/repro/chrome-fullscreen-ghost-move.html,
+    // checked again at each Chrome version (docs/REVIEW.md). Not filed with Chromium; close to
+    // https://issues.chromium.org/issues/426181629 (Windows, clientY stuck at the top edge).
+    const TOP_STRIP = 40;
+    let topPress = null;
+    window.addEventListener("pointerdown", (e) => {
+      topPress = e.isTrusted && e.screenY < TOP_STRIP ? { at: e.timeStamp, y: e.clientY } : null;
+    }, { capture: true });
+    const dropGhost = (e) => {
+      if (topPress && e.buttons && e.timeStamp - topPress.at < 100 && Math.abs(e.clientY - topPress.y) > innerHeight / 2) {
+        e.stopImmediatePropagation();
+      }
+    };
+    window.addEventListener("pointermove", dropGhost, { capture: true });
+    window.addEventListener("mousemove", dropGhost, { capture: true });
+
     // The control protocol from the page (docs/control-protocol.md): the app's methods,
     // e.g. `await skraft.call("model.geometry", { selection: true })`, a promise of the
     // result (an Uint8Array of PNG for a screenshot), rejected with an Error.

@@ -65,3 +65,11 @@ The OS frame is kept (no caption buttons of our own: resizing, snapping and the 
 the OS's). No menu bar beyond File: the other menus' commands are
 reached through the ribbon, the view bar, the command search (every enabled command, the debug
 ones with the debug menu) and the shortcuts.
+
+On the web, Chrome on macOS in full screen with its toolbar hidden puts the bar at the screen's
+top edge, where it follows a press with a move about 1100 px lower before the release: egui
+would see the pointer leave the button and no click. `web/index.html` drops that move — one,
+with a button down, within 100 ms of a press in the screen's top 40 px, more than half the page
+away. Above about 12 px, macOS's own menu bar takes the press: nothing reaches the page. A
+Chrome bug (seen on Chrome 158), reproduced without Skraft by
+`web/repro/chrome-fullscreen-ghost-move.html`: the filter goes once Chrome no longer does it.
