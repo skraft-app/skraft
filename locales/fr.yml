@@ -278,6 +278,10 @@ view_bar:
   unpin: "Retirer de la barre de vue"
   menu_note: "La punaise montre la commande dans la barre de vue, ou l'en retire."
   grip: "Glisser pour placer la barre à gauche ou à droite"
+  # Where a command of the level's group acts, said in the ▾ menu's note while it does nothing.
+  in_level: "Agit dans une pièce ouverte ou un module édité."
+  in_part_level: "Agit dans une composition ou un profil ouvert dans une pièce."
+  in_part: "Agit dans une pièce ou une composition ouverte."
 titlebar:
   modified: "Modifié depuis le dernier enregistrement"
   search: "Commande"

@@ -23,10 +23,9 @@ pointer, as the quick tools' card
 ## The commands
 
 The standard views (one button opening their menu), zoom extents, perspective / parallel (lit in
-perspective), X-ray, hide the rest of the model, hide the rest of the part, the combined result
-([Opening a part](../model/opening-a-part.md#the-combined-result)), section, grid, axes,
-guides, silhouettes, show hidden. Pinned by default: views, zoom extents, perspective, X-ray, hide the rest of the model,
-section. The Materials panel is not in it: a panel, not a view setting (`view.materials`, from
+perspective), X-ray, section, grid, axes, guides, silhouettes, show hidden; then the level's
+group: hide the rest of the model, hide the rest of the part, the combined result. Pinned by
+default: views, zoom extents, perspective, X-ray, section and the level's group. The Materials panel is not in it: a panel, not a view setting (`view.materials`, from
 the command palette or a shortcut, shows it).
 
 ## Choosing them
@@ -37,6 +36,24 @@ tools' card too): a button dragged along the column — past egui's threshold, s
 click — follows the pointer, faded, a line where it will go; a command pinned goes at the end.
 Preference `view_bar: Option<Vec<String>>`, the pinned ids **in the user's order** (absent = the
 defaults, unknown ids and repeats ignored; back to the defaults, absent again).
+
+## The level's group
+
+What acts only inside a level open — a module edited, a part, a composition or a profile open
+in it — shows only there: hide the rest of the model (a part open or a module edited), hide the
+rest of the part (a composition or a profile open), « Voir le résultat combiné » (a part or a
+composition open, [The combined result](../model/opening-a-part.md#the-combined-result)).
+**Why:** a button that does nothing where the user is cannot be understood; seen as one enters
+a level, the group says what that level offers.
+
+- **Where they act** is the commands' enabled state (`App::enabled`): elsewhere they are
+  disabled, their shortcuts (W, ⇧W) and the palette too.
+- **The bar**: those pinned, in a group at its foot after a line, whatever the user's order —
+  shown where they act only; the drag reorders the others.
+- **The bar stays still**: it is centred as if the whole group were shown (`view_bar::bar`
+  adds the buttons left out to the height it keeps), the group filling its foot as it comes.
+- **The ▾ menu** lists them last, after a line; disabled where they do not act, its note
+  saying where they do when hovered ([Widgets](interface.md#widgets), `pin_menu`).
 
 ## Left or right
 

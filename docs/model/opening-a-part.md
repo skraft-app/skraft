@@ -66,7 +66,8 @@ and [Compositions](bodies.md#compositions).
 ## The combined result
 
 The document setting `display.show_result` (command `view.show_result`, « Voir le résultat
-combiné », a toggle of the view bar, [View bar](../ui/view-bar.md); off by default) draws, at the part's or a composition's level, **what its bodies make instead of its
+combiné », in the view bar's level group, [View bar](../ui/view-bar.md#the-levels-group); off by
+default) draws, at the part's or a composition's level, **what its bodies make instead of its
 bodies**, without leaving the level: drawing adds bodies to it, a click picks them, the tools
 move and erase them as ever. **Why:** the ghosts are what picking a body needs, but they hide
 the piece they make; the user wanted the piece seen while its bodies are being worked.

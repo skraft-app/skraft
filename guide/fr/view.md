@@ -36,9 +36,15 @@ tourne librement au bouton droit, et garde la verticale avec Alt (⌥).
 La barre de vue, contre le bord gauche de la vue, rassemble ses réglages ; on la passe au bord
 droit en la tirant par sa poignée. Le premier bouton
 ouvre les « Vues standard » : « Dessus », « Face », « Droite », « Arrière », « Gauche » et
-« Iso ». Les suivants : le « Zoom étendu », la « Projection parallèle », le « Rayon X »,
-« Masquer le reste du modèle » et « Afficher la coupe ». Le dernier bouton ▾ en ajoute
-d'autres, à épingler dans la barre.
+« Iso ». Les suivants : le « Zoom étendu », la « Projection parallèle », le « Rayon X » et
+« Afficher la coupe ». Le dernier bouton ▾ en ajoute d'autres, à épingler dans la barre.
+
+Au pied de la barre, sous un trait, n'apparaissent que les réglages du niveau ouvert :
+« Masquer le reste du modèle » dans une pièce ouverte ou un module, « Masquer le reste de la
+pièce » dans une composition ou un profil, « Voir le résultat combiné » dans une pièce ou une
+composition. Ailleurs, ils sont grisés dans la liste du ▾, qui dit où ils agissent.
+
+![Le pied de la barre dans une pièce ouverte](../images/fr/view-11-bar-level.png)
 
 Les vues standard et les cadrages sont aussi dans l'onglet « Inspecter », groupe « Vue », du
 ruban, avec leurs raccourcis (⌘ sur Mac, Ctrl ailleurs) :
@@ -81,7 +87,7 @@ modèle » (W) le fait disparaître.
 
 Dans une pièce ouverte, on descend encore d'un niveau en ouvrant une
 [composition](bodies.md) ou un [profil](profile.md) : le reste de la pièce s'estompe à son
-tour. « Masquer le reste de la pièce » (Maj+W), dans le ▾ de la barre de vue, le fait
+tour. « Masquer le reste de la pièce » (Maj+W), au pied de la barre de vue, le fait
 disparaître. Autour d'un profil ouvert, il ne reste alors que son contour.
 
 Les deux réglages sont enregistrés avec le document. Ensemble, le « Zoom étendu » cadre ce qui
@@ -95,7 +101,7 @@ Ici, une planche avec une poche et une rainure.
 
 ![Les corps de la planche ouverte](../images/fr/view-09-bodies.png)
 
-« Voir le résultat combiné », dans le ▾ de la barre de vue, montre à leur place la pièce qu'ils
+« Voir le résultat combiné », au pied de la barre de vue, montre à leur place la pièce qu'ils
 forment, pleine, dans sa matière, sans sortir de la pièce : on continue d'y dessiner des corps,
 de les sélectionner, de les déplacer. Le corps sous le pointeur, ou sélectionné, apparaît
 par-dessus en transparence, ses arêtes cachées en pointillés ; celui qu'on dessine aussi, à

@@ -241,6 +241,9 @@ view_bar:
   unpin: "Remove from View Bar"
   menu_note: "The pin shows the command in the view bar, or removes it."
   grip: "Drag to dock the bar on the left or the right"
+  in_level: "Acts in an open part or an edited module."
+  in_part_level: "Acts in a composition or a profile open in a part."
+  in_part: "Acts in an open part or composition."
 titlebar:
   modified: "Modified since last saved"
   search: "Command"

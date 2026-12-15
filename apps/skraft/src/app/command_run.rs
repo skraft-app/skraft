@@ -93,6 +93,10 @@ impl SkraftApp {
                 self.clipboard.as_ref().is_some_and(|c| matches!(&c.content, Copied::Model(clip) if e.can_paste(clip)))
             }
             "view.section" | "view.section_clear" => section,
+            // Only where they act (docs/ui/view-bar.md#the-levels-group).
+            "view.hide_rest_of_model" => !e.context().is_empty() || e.open_part().is_some(),
+            "view.hide_rest_of_part" => e.open_part().is_some() && (!e.open_composition().is_empty() || e.profile_body().is_some()),
+            "view.show_result" => e.open_part().is_some() && e.profile_body().is_none(),
             "view.show_all" => e.has_hidden(),
             // The 3D selection; a sheet has its own (docs/ui/navigation-styles.md#zoom-selection).
             "view.zoom_selection" => d.workspace.stage != Stage::Sheet && e.anything_selected(),
