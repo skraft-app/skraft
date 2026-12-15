@@ -115,8 +115,8 @@ kernel gives the part its new shape (`Editor::held`, as a stretch's).
 - **Its children**, by opening it as a composition: they are edited as in a composition, and the node
   applied again by its names. Opened, the part's shape is not drawn (it holds the node's
   result, which would show over its children raw): the bodies of the levels above it, but those
-  on the way to it, are drawn faded instead, each where it is (`Editor::around_open_node`); a
-  plain group opened keeps the part's shape faded around it. A name that no longer matches an
+  on the way to it, are drawn faded instead, each where it is, as around any composition open
+  ([Edit levels](../model/bodies.md#edit-levels)). A name that no longer matches an
   edge leaves the node in error (⚠ in the navigator, its tooltip and the entity info saying
   why, its children's result shown as it is). An edit changes only the bodies it is applied
   to: a cutter flush with a face stretched does not follow it, and when that takes the edge

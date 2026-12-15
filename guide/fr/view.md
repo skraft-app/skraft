@@ -88,8 +88,9 @@ modèle » (W) le fait disparaître.
 
 Dans une pièce ouverte, on descend encore d'un niveau en ouvrant une
 [composition](bodies.md) ou un [profil](profile.md) : le reste de la pièce s'estompe à son
-tour. « Masquer le reste de la pièce » (Maj+W), au pied de la barre de vue, le fait
-disparaître. Autour d'un profil ouvert, il ne reste alors que son contour.
+tour. Autour d'une composition, les autres corps de la pièce restent visibles en transparence,
+plus pâles, et les outils s'accrochent toujours à leurs points et à leurs arêtes. « Masquer le
+reste de la pièce » (Maj+W), au pied de la barre de vue, le fait disparaître. Autour d'un profil ouvert, il ne reste alors que son contour.
 
 Les deux réglages sont enregistrés avec le document. Ensemble, le « Zoom étendu » cadre ce qui
 reste affiché.

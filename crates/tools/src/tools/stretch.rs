@@ -1196,6 +1196,8 @@ impl StretchTool {
         let keep = |w: &crate::scene::Owner<'_>| match (&target.bodies, w.piece) {
             // Bodies stretched: those only.
             (Some(ids), crate::scene::Piece::Blank(id) | crate::scene::Piece::Tool(id)) => !ids.contains(&id),
+            // The bodies around the composition open: not stretched from inside it.
+            (Some(_), crate::scene::Piece::Around(_)) => true,
             (Some(_), _) => !cx.previewed.contains_key(w.path) || cx.in_place.contains(w.path),
             (None, _) => !paths.contains(w.path) && (!cx.previewed.contains_key(w.path) || cx.in_place.contains(w.path)),
         };

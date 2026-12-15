@@ -1311,6 +1311,8 @@ impl Cx<'_> {
             Piece::Tool(id) | Piece::Blank(id) => moving.contains(&id),
             Piece::Shape => self.selectable(o.path).is_some_and(|id| moving.contains(&id)),
             Piece::Guide(id) => moving.contains(&id) && o.path.occurrences == self.guide_path(),
+            // Around the composition open: never moved from inside it.
+            Piece::Around(_) => false,
         }
     }
 

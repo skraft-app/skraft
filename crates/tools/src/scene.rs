@@ -141,6 +141,27 @@ pub fn recipe_key(def: Id) -> Id {
     Id(RECIPE_KEY | TOOL_KEY | def.0)
 }
 
+/// Around the composition `path` opens: the bodies of each level above it but those on the way,
+/// in the part's axes (docs/model/bodies.md#edit-levels). None for the part itself, nor through a
+/// generator's source (its levels are not the part's).
+fn around_bodies(doc: &Document, path: &EntityPath) -> Vec<AroundBody> {
+    if path.composition.is_empty() || doc.source_through(path).is_some() {
+        return Vec::new();
+    }
+    let mut out = Vec::new();
+    for (level, &next) in path.composition.iter().enumerate() {
+        let at = path.part_path().in_composition(path.composition[..level].to_vec());
+        let (Ok((_, p, _)), Ok(within)) = (doc.resolve_container(&at), doc.container_in_part(&at)) else { return Vec::new() };
+        out.extend(p.bodies.iter().filter(|b| b.id != next).map(|b| AroundBody {
+            body: b.id,
+            key: recipe_key(b.def),
+            placement: within * b.placement,
+            sign: b.sign,
+        }));
+    }
+    out
+}
+
 /// The key of the mesh of the open body node's children's result, never placed: its edges are
 /// what the node's are picked on (docs/tools/rounds.md).
 const NODE_RAW_KEY: Id = Id(RECIPE_KEY);
@@ -189,6 +210,9 @@ pub enum Piece {
     /// A guide (docs/tools/tape-measure.md); its owner's path names its component's occurrences then the
     /// guide's id.
     Guide(Id),
+    /// A body of a level above the composition open, around it (docs/model/bodies.md#edit-levels):
+    /// inferred on, never picked nor edited.
+    Around(Id),
 }
 
 /// Whose geometry an inference is asked to consider (a tool's filter).
@@ -225,6 +249,20 @@ pub struct RecipeMeshes {
     pub within: DAffine3,
     pub blanks: Vec<RecipeTool>,
     pub tools: Vec<RecipeTool>,
+    /// Around a composition open: the bodies of each level above it but those on the way, in
+    /// the part's axes (docs/model/bodies.md#edit-levels).
+    pub around: Vec<AroundBody>,
+}
+
+/// A body of a level above the composition open ([`RecipeMeshes::around`]).
+#[derive(Clone, Debug, PartialEq)]
+pub struct AroundBody {
+    pub body: Id,
+    /// The mesh of its solid.
+    pub key: Id,
+    /// Its solid in the part's axes.
+    pub placement: DAffine3,
+    pub sign: Sign,
 }
 
 /// The key of the mesh of the result of what is open — the part's shape, a composition's
@@ -422,6 +460,7 @@ impl DisplayScene {
         if let Some(((part, p, _), path)) = shown {
             // Its composition's placement in the part — a generator's source's through a part made.
             let within = doc.container_in_part(path).unwrap_or(DAffine3::IDENTITY);
+            let around = around_bodies(doc, path);
             // One mesh per definition (its copies share it), keyed by it.
             for d in &p.defs {
                 self.define(&d.solid, Id(RECIPE_KEY | TOOL_KEY | d.id.0), &BTreeMap::new(), &mut seen);
@@ -445,7 +484,7 @@ impl DisplayScene {
                 };
                 if b.sign == Sign::Positive { blanks.push(t) } else { tools.push(t) }
             }
-            self.recipe = Some(RecipeMeshes { part, within, blanks, tools });
+            self.recipe = Some(RecipeMeshes { part, within, blanks, tools, around });
         }
         if let Some(raw) = self.node_raw.clone() {
             self.define(&raw.solid, NODE_RAW_KEY, &BTreeMap::new(), &mut seen);
@@ -500,6 +539,11 @@ impl DisplayScene {
                 for t in &r.tools {
                     let place = Placement { transform: open.transform * r.within * t.placement, material: Seen::NONE, ..open.clone() };
                     self.recipe_places.push((place, t.key, Piece::Tool(t.body)));
+                }
+                for a in &r.around {
+                    let material = if a.sign == Sign::Positive { open.material } else { Seen::NONE };
+                    let place = Placement { transform: open.transform * a.placement, material, ..open.clone() };
+                    self.recipe_places.push((place, a.key, Piece::Around(a.body)));
                 }
             }
         }
@@ -567,12 +611,16 @@ impl DisplayScene {
     }
 
     /// The recipe's pieces placed, with their meshes: none around a profile open, the rest of
-    /// the part hidden.
+    /// the part hidden; the bodies around a composition open, unless the rest of the part is
+    /// hidden.
     fn recipe_pieces(&self) -> impl Iterator<Item = (&Placement, &PartMesh, Piece)> {
-        let shown = self.rest_of_part_hidden != Some(Level::Profile);
+        let hidden = self.rest_of_part_hidden;
         self.recipe_places
             .iter()
-            .filter(move |_| shown)
+            .filter(move |(_, _, piece)| match piece {
+                Piece::Around(_) => hidden.is_none(),
+                _ => hidden != Some(Level::Profile),
+            })
             .filter_map(|(p, key, piece)| self.definitions.get(key).and_then(|d| d.parts.first()).map(|m| (p, m, *piece)))
     }
 
@@ -1064,7 +1112,7 @@ impl DisplayScene {
     pub fn see_through(&self, piece: Piece) -> bool {
         match (piece, &self.recipe) {
             _ if self.xray => true,
-            (Piece::Blank(_), Some(_)) => true,
+            (Piece::Blank(_) | Piece::Around(_), Some(_)) => true,
             (Piece::Tool(id), Some(r)) => r.tools.iter().any(|t| t.body == id && !t.failed),
             _ => false,
         }

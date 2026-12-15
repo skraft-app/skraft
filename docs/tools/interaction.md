@@ -100,7 +100,8 @@ drag.
   modèle », off by default): while a module is entered or a part open, what lies outside it
   (its parts, its guides, the open part's other occurrences and their `Related` marks) is
   neither drawn, picked nor inferred on, and zoom extents frames the context alone. Inside the
-  open part, outside a composition or a body open in it, the rest of the part is faded too — or
+  open part, outside a composition or a body open in it, the rest of the part is faded too
+  (around a composition, its bodies as pale ghosts, inferred on) — or
   hidden, with `display.hide_rest_of_part` (« Masquer le reste de la pièce »,
   [Edit levels](../model/bodies.md#edit-levels)).
 - The selection scope « Parts » (parts at any depth) and the tools' picking phase:

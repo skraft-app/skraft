@@ -94,8 +94,9 @@ the piece they make; the user wanted the piece seen while its bodies are being w
 - **Picking and inferences** stay on the bodies (`recipe_places`), as without the result.
 - **Inferences see what is drawn**: the bodies stand in for the open occurrence's shape
   (`DisplayScene::inferable`, `pick_inferable`), with their snaps — a tool's axis, the centre
-  of its end, its edges out of the blank. Each piece says what it is (`Piece`: shape, blank,
-  tool of a machining, guide); a tool's filter sees it (`Owner`), so a move or a rotation
+  of its end, its edges out of the blank; around a composition open, the bodies of the levels
+  above too ([Edit levels](bodies.md#edit-levels)). Each piece says what it is (`Piece`: shape,
+  blank, tool of a machining, a body around, guide); a tool's filter sees it (`Owner`), so a move or a rotation
   leaves the bodies it moves out (`Cx::is_moving`). Picking for the other tools (paint,
   booleans, section, navigation) stays on the shapes.
 
