@@ -1088,8 +1088,20 @@ pub fn fillet_meet(p: &[Corner], i: usize) -> Option<(f64, DVec2, Stop)> {
     }
 }
 
+/// Where `mark` crosses the line through `a` along `u`.
+pub fn mark_line_crossings(a: DVec2, u: DVec2, mark: &Mark) -> Vec<DVec2> {
+    match *mark {
+        Mark::Point(q) => {
+            let Some(u) = u.try_normalize() else { return Vec::new() };
+            if (q - a).perp_dot(u).abs() <= SAME * 10.0 { vec![q] } else { Vec::new() }
+        }
+        Mark::Line { a: b, u: v } => lines_meet(a, u, b, v).into_iter().collect(),
+        Mark::Circle { c, r } => line_circle(a, u, c, r),
+    }
+}
+
 /// Where `mark` crosses the side `x`.
-fn mark_crossings(x: &Side, mark: &Mark) -> Vec<DVec2> {
+pub fn mark_crossings(x: &Side, mark: &Mark) -> Vec<DVec2> {
     let tol = SAME * 10.0;
     let all = match (*mark, *x) {
         (Mark::Point(q), _) => vec![q],

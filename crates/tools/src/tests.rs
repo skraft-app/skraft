@@ -5494,6 +5494,32 @@ fn profile_fillet_grip_snaps_where_it_meets_a_neighbour() {
 }
 
 #[test]
+fn profile_corner_snaps_where_a_guide_off_its_plane_crosses_a_side() {
+    use crate::infer::InferKind;
+    use skraft_model::GuideShape;
+    // Issue #53: a guide along green through x = 450, above the board (no edge crosses it),
+    // off the profile's plane: the corner (600, 0) slid along the bottom side stops on it.
+    let (mut e, id) = board_profile_editor();
+    let root = e.document().root();
+    let guide = GuideShape::Line { origin: DVec3::new(450.0, 0.0, 40.0), dir: DVec3::Y };
+    e.apply(Operation::AddGuide { component: root, shape: guide }).unwrap();
+    click(&mut e, DVec3::new(600.0, 0.0, 0.0));
+    // A few pixels off: on the guide, said.
+    let near = DVec3::new(454.0, 2.0, 0.0);
+    e.input(ToolInput::Hover { px: px(&e, near) });
+    assert_eq!(e.inference().map(|(_, k)| k), Some(InferKind::OnGuideAndEdge));
+    click(&mut e, near);
+    let b = blank_profile(&e, id);
+    assert!(b.profile.iter().any(|c| c.p.distance(glam::DVec2::new(450.0, 0.0)) < 1e-6), "{b:?}");
+    // Far from it: where the cursor is.
+    click(&mut e, DVec3::new(450.0, 0.0, 0.0));
+    let far = DVec3::new(300.0, -40.0, 0.0);
+    click(&mut e, far);
+    let b = blank_profile(&e, id);
+    assert!(b.profile.iter().any(|c| c.p.distance(glam::DVec2::new(300.0, -40.0)) < 1e-6), "{b:?}");
+}
+
+#[test]
 fn profile_fillet_grip_snaps_where_it_reaches_a_corner() {
     use crate::tools::PointMarker;
     // The corner (600, 300) of the board, its sides 300 and 600 long, both ending at sharp

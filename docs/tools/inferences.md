@@ -260,7 +260,10 @@ the Prism's corner it aligns on is ringed as a tracked point, with the dashed li
 cursor; « Tournage »'s axis origin is a point, a disc in the axis's colour; where a fillet's
 round grip snaps to meet a neighbour's fillet or to reach a sharp corner, the point it touches
 its side at is an endpoint, a green disc, and where it snaps to end on a guide, a crossing, an
-× in the on-edge marker's colour (`PointMarker::Cross`, [Fillet grip](prism.md#fillet-grip)). What a click takes and moves is a grip
+× in the on-edge marker's colour (`PointMarker::Cross`, [Fillet grip](prism.md#fillet-grip)).
+The Profile tool's corner gives an inference of its own where it snaps onto a guide crossing
+a side, the guide off the profile's plane as well: `OnGuideAndEdge`
+([Editing the profile](prism.md#editing-the-profile)). What a click takes and moves is a grip
 instead ([Drawing helpers](../render/drawer.md#screen-overlays)).
 
 ## Lines seen through the model

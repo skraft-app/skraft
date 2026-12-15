@@ -60,7 +60,7 @@ use super::{
     Bend, Command, Cx, INK, Key, MAGENTA, PointMarker, PointShape, Preview, SELECTION, Tool, ToolInput, ToolKind, WHITE, copy_key,
 };
 use crate::draw::{Drawer, Drawing, Pen};
-use crate::infer::Inference;
+use crate::infer::{InferKind, Inference};
 use crate::vcb::{PointRef, Vcb, VcbKind, VcbValue};
 
 /// How near a grip (pixels) the cursor takes it.
@@ -650,6 +650,27 @@ impl ProfileTool {
                 }
                 let inf = cx.infer_from(px, |_| true, Some(plane), cx.to_world(from), lock)?;
                 let (q, inf) = cx.onto_plane(px, inf, DVec3::new(0.0, 0.0, z), DVec3::Z);
+                // A corner on a guide where it crosses a side or the line it is held on, the
+                // guide off the profile's plane as well.
+                if let Grip::Corner(i) = grip
+                    && !inf.as_ref().is_some_and(|f| f.kind.is_point())
+                    && let Some(g) = self.on_guide(cx, base, i, from, z, inf.as_ref(), px)
+                {
+                    let at = cx.to_world(g.extend(z));
+                    let hit = inf.and_then(|f| f.hit);
+                    let inf = Inference {
+                        point: at,
+                        kind: InferKind::OnGuideAndEdge,
+                        path: None,
+                        hit,
+                        line: None,
+                        line2: None,
+                        edge: None,
+                        curve: None,
+                        crossed: Vec::new(),
+                    };
+                    return Some((self.placed(grip, from, base, g)?, Some(inf)));
+                }
                 Some((self.placed(grip, from, base, q.truncate())?, inf))
             }
             Grip::Bulge(i) => {
@@ -884,6 +905,62 @@ impl ProfileTool {
             _ => {}
         }
         vec![]
+    }
+
+    /// Where the corner `i` of `base`, taken at `from`, snaps onto a guide (`cx` in the body's
+    /// axes, the profile at height `z`): where a guide ([`guide_marks`]) crosses a side of the
+    /// profile as it was, one of the corner's two sides run on past their ends (the corner slid
+    /// along them), or the line `inf` holds it on; a guide point itself. The nearest to the
+    /// cursor at `px`, within [`SNAP_PX`] on screen.
+    #[allow(clippy::too_many_arguments)]
+    fn on_guide(
+        &self,
+        cx: &Cx<'_>,
+        base: &BodyProfile,
+        i: usize,
+        from: DVec3,
+        z: f64,
+        inf: Option<&Inference>,
+        px: DVec2,
+    ) -> Option<DVec2> {
+        let marks = self.marks(cx, z);
+        if marks.is_empty() {
+            return None;
+        }
+        let p = &base.profile;
+        let n = p.len();
+        let mut lines: Vec<(DVec2, DVec2)> = Vec::new();
+        let o = from.truncate();
+        for k in [(i + n - 1) % n, (i + 1) % n] {
+            if let Some(u) = (p[k].p - o).try_normalize() {
+                lines.push((o, u));
+            }
+        }
+        if let Some((a, u)) = inf.and_then(|f| f.line) {
+            let (a, u) = (cx.to_axes(a), (cx.to_axes(a + u) - cx.to_axes(a)));
+            if u.z.abs() < 1e-9 && u.truncate().length() > 1e-9 {
+                lines.push((a.truncate(), u.truncate()));
+            }
+        }
+        let mut points: Vec<DVec2> = Vec::new();
+        for m in &marks {
+            if let Mark::Point(q) = *m {
+                points.push(q);
+            }
+            for (a, u) in &lines {
+                points.extend(profile::mark_line_crossings(*a, *u, m));
+            }
+            for s in profile::sides(p) {
+                points.extend(profile::mark_crossings(&s, m));
+            }
+        }
+        let screen = |q: DVec2| cx.camera.project(cx.to_world(q.extend(z)), cx.size).map(|w| w.distance(px));
+        points
+            .into_iter()
+            .filter_map(|q| Some((q, screen(q)?)))
+            .filter(|&(_, d)| d <= SNAP_PX)
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(q, _)| q)
     }
 
     /// The guides as the profile's plane, at height `z`, cuts them (`cx` in the body's axes).
