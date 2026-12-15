@@ -320,7 +320,7 @@ In `apps/skraft/src/kit/widgets.rs`:
 - **`MenuEntry`**, an entry of a menu that is not a command's (a row's right click, a card's
   item, the view bar's views): drawn as `command_item` draws a command's (`style::menu_item`),
   enabled or not, its icon, shortcut, handle (`navigator:menu:rename`) and tip when it has
-  them. A menu never adds egui's
+  them; `refused(why)` disables it, why in a tip beside it (`Tip::tip_off`). A menu never adds egui's
   `ui.button`.
 - **`drop_up`**, a menu opened at a point of the view rather than under a button (OCL's tree
   drop-up, a body node's menu, an object's right-click menu): a corner on the cursor, kept
@@ -796,7 +796,9 @@ are a command's name and shortcut alone: its options and steps are the option ba
 500), a description on a few short lines. It comes after 0.15 s, the next ones at once while
 the pointer goes from widget to widget. The tips egui shows by itself (a label cut short, whole
 in its tip) keep egui's place; the view's tip by the pointer keeps off the cursor
-([Cursors](cursors.md)).
+([Cursors](cursors.md)). egui shows none on a disabled widget: `.tip_off(text)` does, saying why
+it is, beside it (a menu's row, not over the next ones) — a command the model refuses
+([Command registry](commands.md#registry)). The tip shown is the handle `tip`.
 
 ## Shortcuts
 

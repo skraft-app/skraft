@@ -37,6 +37,16 @@ impl SkraftApp {
         }
     }
 
+    /// Why `id` cannot run, when what is selected is what it acts on but the model refuses it
+    /// (docs/ui/commands.md#registry): said on the greyed command.
+    pub(super) fn refusal(&self, id: &str) -> Option<String> {
+        let e = &self.docs.active()?.editor;
+        match id {
+            "edit.ungroup" => e.ungroup_refusal(),
+            _ => None,
+        }
+    }
+
     /// Can `id` run now?
     pub(super) fn enabled(&self, id: &str) -> bool {
         // Without a document (the start page): only what opens one, and the app's own.
@@ -227,6 +237,7 @@ impl SkraftApp {
                 waiting: self.waiting(c.id),
                 // Not under a finger: the one place that decides it (docs/ui/touch.md#keyboard-shortcuts).
                 shortcut: self.probe.shows_shortcuts().then(|| self.keymap.get(c.id)).flatten().map(|s| s.display(mac)),
+                refusal: self.refusal(c.id),
             })
             .collect()
     }
@@ -237,7 +248,7 @@ impl SkraftApp {
             return Err(Note::info(t!("toast.command_unknown", id = id)));
         }
         if !self.workspace().has(id) || !self.enabled(id) {
-            return Err(Note::info(t!("toast.command_unavailable", id = id)));
+            return Err(Note::info(self.refusal(id).unwrap_or_else(|| t!("toast.command_unavailable", id = id))));
         }
         if let Some(k) = commands::recent_slot(id) {
             return self.open_recent(k);

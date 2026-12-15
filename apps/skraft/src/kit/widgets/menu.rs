@@ -9,8 +9,9 @@ pub fn is_toggle(v: &CommandView) -> bool {
     v.checked.is_some() && v.id.starts_with("view.")
 }
 
-/// A menu item: a check box for a toggle, else a button with its shortcut; no hover text.
-/// `column` when the menu has check boxes: the label after their column. True when clicked.
+/// A menu item: a check box for a toggle, else a button with its shortcut; no hover text but,
+/// disabled, why when it is known (`CommandView::why_off`). `column` when the menu has check
+/// boxes: the label after their column. True when clicked.
 pub fn command_item(ui: &mut egui::Ui, v: &CommandView, column: bool) -> bool {
     let mut button = if is_toggle(v) {
         crate::kit::style::menu_item(&v.label, v.checked, column)
@@ -20,8 +21,11 @@ pub fn command_item(ui: &mut egui::Ui, v: &CommandView, column: bool) -> bool {
     if let Some(s) = &v.shortcut {
         button = button.shortcut_text(s);
     }
-    let r = ui.add_enabled(v.enabled, button);
+    let mut r = ui.add_enabled(v.enabled, button);
     crate::kit::handles::publish_enabled(|| format!("menu:{}", v.id), r.rect, v.enabled);
+    if let Some(why) = v.why_off() {
+        r = r.tip_off(&why);
+    }
     r.clicked()
 }
 
@@ -37,11 +41,20 @@ pub(crate) struct MenuEntry {
     enabled: bool,
     handle: Option<String>,
     tip: Option<String>,
+    /// While disabled, why: beside it.
+    off_tip: Option<String>,
 }
 
 impl MenuEntry {
     pub(crate) fn new(label: impl Into<String>) -> Self {
-        MenuEntry { label: label.into(), job: None, icon: None, shortcut: None, enabled: true, handle: None, tip: None }
+        MenuEntry { label: label.into(), job: None, icon: None, shortcut: None, enabled: true, handle: None, tip: None, off_tip: None }
+    }
+
+    /// Disabled when there is a reason, said beside it (« Dégrouper » refused by the model).
+    pub(crate) fn refused(mut self, why: Option<String>) -> Self {
+        self.enabled &= why.is_none();
+        self.off_tip = why.as_deref().map(crate::kit::style::upper_first);
+        self
     }
 
     /// An entry whose label is laid out already (the tree drop-up's names, their inks and
@@ -99,6 +112,10 @@ impl MenuEntry {
         if let Some(handle) = self.handle {
             crate::kit::handles::publish_enabled(|| handle, r.rect, self.enabled);
         }
+        let r = match self.off_tip.filter(|_| !self.enabled) {
+            Some(why) => r.tip_off(&why),
+            None => r,
+        };
         match self.tip {
             Some(tip) => r.tip(tip),
             None => r,
