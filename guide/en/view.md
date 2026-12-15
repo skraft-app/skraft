@@ -108,10 +108,12 @@ that row if it is not selected already. With nothing selected, it is greyed out.
 When you edit a part or a module, the rest of the model fades. “Hide Rest of Model” (W) makes it
 disappear.
 
-<!-- src: 21df7042d39d -->
+<!-- src: 67e30cec4392 -->
 In an open part, you go down one level more by opening a [composition](bodies.md) or a
-[profile](profile.md): the rest of the part fades in turn. “Hide Rest of Part” (Shift+W), at the
-foot of the view bar, makes it disappear. Around an open profile, only its outline is then left.
+[profile](profile.md): the rest of the part fades in turn. Around a composition, the part's other
+bodies stay visible, see-through and paler, and the tools still snap to their points and edges.
+“Hide Rest of Part” (Shift+W), at the foot of the view bar, makes it disappear. Around an open
+profile, only its outline is then left.
 
 <!-- src: 18f2531bb9fd -->
 Both settings are saved with the document. Together, “Zoom Extents” frames what is still shown.

@@ -40,6 +40,15 @@ level.
 <!-- src: 29b98740359c -->
 ![A hole taken out of the composition](../images/en/bodies-04-moved-out.png)
 
+<!-- src: 5773854c29a6 -->
+A composed machining that holds a machining of its own cannot be ungrouped: a pocket dug around
+an island, for example. The inner machining spares material for the part; ungrouped, it would
+remove some as the pocket does, and the shape would change. “Ungroup” is then greyed, and its
+tooltip says why.
+
+<!-- src: ba0c47ee2863 -->
+![“Ungroup” greyed on a pocket that spares an island](../images/en/bodies-06-ungroup-refused.png)
+
 <!-- src: 67afc8caedac -->
 ## Seeing a body from the “Navigator”
 

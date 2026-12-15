@@ -41,13 +41,21 @@ Here, a shelf 400 by 150, 18 thick, seen from above.
 Each grip has a single gesture. It is taken by a click and dropped by another, or dragged;
 Escape cancels the gesture under way. Each gesture is then undone in one go.
 
-<!-- src: 873cc604e5a2 -->
+<!-- src: 7d0506e2f6f0 -->
 - **A corner** (square) moves alone: its two sides pivot to follow it. With Shift held, its two
   sides keep their direction and move with it: a rectangle stays a rectangle. The pointer says
   so: “Sides kept”.
   Dropped on a neighbouring corner, it merges with it: the pointer snaps to it and shows
   “Merge the corners”. On the click, the corner moved goes away with the side that joined them;
   the neighbour stays in its place and keeps its fillet.
+  It also snaps to the guides: where a guide (line, circle or point) crosses a side, or one of
+  the corner's sides run on, a cross says so with “Guide × edge”. A guide drawn seen from above,
+  on the part's top, counts too, even with “Hide Rest of Part”.
+
+<!-- src: bc67e09b0c23 -->
+  ![The corner slid along the bottom side, snapped to the guide point](../images/en/profile-05-corner-guide.png)
+
+<!-- src: 4eed5dcbfdc2 -->
 - **A side**, taken anywhere along it, moves parallel to itself; its neighbours get longer or
   shorter. A bent side keeps its bulge.
 - **The diamond** in the middle of a side sets its bulge: the side goes through the pointer.
@@ -56,8 +64,19 @@ Escape cancels the gesture under way. Each gesture is then undone in one go.
   short press, goes from one to the other. A double click on the diamond takes the last bulge
   given again, in the measure shown (the bulge, or the radius) and on the same side.
 - **The round** inside a corner sets its fillet. Brought back onto the corner, it makes it
-  sharp. Pulled towards a neighbouring fillet, it snaps to the radius where the two meet,
-  tangent: a green dot marks where they touch, and “Tangent to the next fillet” shows.
+  sharp. Pulled, it snaps to three kinds of radii:
+  - towards a neighbouring fillet, where the two meet, tangent: a green dot marks where they
+    touch, and “Tangent to the next fillet” shows;
+  - where the fillet takes a whole side up to the next sharp corner: a green dot on that
+    corner, and “Up to the corner”;
+  - where the fillet ends on a guide (line, circle or point) crossing one of its two sides: a red
+    cross there, and “On the guide”. A guide drawn on the part's top counts too: seen from
+    above, it crosses the side.
+
+<!-- src: 473fdd20857f -->
+  ![A corner's fillet snapped to the guide point on the bottom side](../images/en/profile-04-guide-snap.png)
+
+<!-- src: 79410f8b21a3 -->
 - **A double-click on a straight side** adds a corner there.
 - **Delete** on a corner removes it; on a round, makes the corner sharp; on a diamond,
   straightens the side.
@@ -70,9 +89,10 @@ of its corners keeps it smooth.
 <!-- src: 5754bea605cc -->
 ## Seeing the profile alone
 
-<!-- src: 4fafcdb45e2e -->
-The profile shows on the underside of the part, the part's other solids faded around it. To see
-it alone, flat:
+<!-- src: 9fa6ff96190e -->
+The profile shows where it was drawn, the part's other solids faded around it: on the underside
+of a part pulled upwards, on the top of a part pulled downwards, in the middle with “Centered
+Height”, on a wall's face when it was drawn there. To see it alone, flat:
 
 <!-- src: 0860f8908b5b -->
 - “Hide Rest of Part” (Shift+W), at the foot of the view bar, leaves only the outline and its grips:
@@ -128,7 +148,7 @@ On Mac, the copy key is Option; elsewhere, Ctrl.
 <!-- src: af1b7967e28a -->
 ## Good to know
 
-<!-- src: 121db1b31c48 -->
+<!-- src: 3d80735d9c32 -->
 - A fillet too large for its sides is reduced, and its round becomes a half moon. On hover, its
   dimension gives both radii, “300 · asked 400”, and the arc asked shows dashed. The radius asked
   is kept and comes back when there is room again.
@@ -136,7 +156,9 @@ On Mac, the copy key is Option; elsewhere, Ctrl.
   one to touch the other without reducing it, pull its round until it snaps.
 - A turned part's profile is edited the same way. A corner or a side stops on the axis without
   crossing it, and a corner lying on the axis slides along it.
-- The thickness is not set here: it is stretched with [Stretch](stretch.md).
+- The thickness is not set here: it is stretched with [Stretch](stretch.md). Stretched on the
+  side where the profile was drawn, the face carries it along; on the other side, it stays where
+  it is.
 - “The outline would cross itself, or have no area: not applied”. So does a corner dropped on
   another corner that is not its neighbour.
 - “At least three corners are needed, or a bent side: not applied”: when removing or merging a
