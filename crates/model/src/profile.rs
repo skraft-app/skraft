@@ -1,5 +1,6 @@
 //! A body's profile, kept in the part's recipe (docs/tools/prism.md, docs/model/bodies.md): the
-//! outline in the body's XY plane, extruded from `z0` by `height` along its Z — or a half
+//! outline in the body's XY plane, extruded from `z0` by `height` along its Z, drawn on the plane
+//! `drawn` above `z0` — or a half
 //! profile in its XZ plane turned a whole turn about its Z (docs/tools/turned-bodies.md). The body's solid is
 //! built from it and stays its cache. Its fillets are radii on its sharp corners
 //! ([`profile::rounded`] makes them arcs).
@@ -40,10 +41,20 @@ impl From<Stored> for BodyProfile {
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum Sweep {
-    /// Along the body's Z, from `z0` by `height`.
-    Extrusion { z0: f64, height: f64 },
+    /// Along the body's Z, from `z0` by `height`; the outline lies on the plane it was drawn
+    /// on, `drawn` above `z0` (0: the bottom cap; `height`: the top one; between: within).
+    Extrusion {
+        z0: f64,
+        height: f64,
+        #[serde(default, skip_serializing_if = "is_zero")]
+        drawn: f64,
+    },
     /// About the body's Z, `revolution` the turn (a whole one).
     Revolution { revolution: Turn },
+}
+
+fn is_zero(x: &f64) -> bool {
+    *x == 0.0
 }
 
 /// How far a revolution turns.
@@ -59,10 +70,23 @@ const SQUARE: f64 = 1e-9;
 const HALF: f64 = 1e-9;
 
 impl BodyProfile {
+    /// The profile of `primitive` drawn on its XY plane, as built at its own origin
+    /// ([`Primitive::at_origin`]): [`BodyProfile::of`] the primitive moved there, the outline on
+    /// the plane it was drawn on (its own `z = 0`, within the extrusion: on the nearest cap
+    /// otherwise).
+    pub fn drawn(primitive: &Primitive) -> Option<BodyProfile> {
+        let (local, at) = primitive.at_origin();
+        let b = BodyProfile::of(&local)?;
+        match b.sweep {
+            Sweep::Extrusion { z0, .. } => Some(b.drawn_at(z0 - at.z)),
+            Sweep::Revolution { .. } => Some(b),
+        }
+    }
+
     /// The profile of a primitive built at its own origin ([`Primitive::at_origin`]): a box's
     /// rectangle, a cylinder's disc (two half circles), a prism's outline (its arcs tangent at both
     /// ends recorded as fillets, chains of them included, [`profile::recognized`]); none for the
-    /// others.
+    /// others. An extrusion's outline on its bottom cap.
     pub fn of(primitive: &Primitive) -> Option<BodyProfile> {
         match *primitive {
             Primitive::Box { origin, size } => {
@@ -88,9 +112,26 @@ impl BodyProfile {
         }
     }
 
-    /// The outline `profile` extruded from `z0` by `height`.
+    /// The outline `profile` extruded from `z0` by `height`, drawn on the bottom cap.
     pub fn extruded(profile: Vec<Corner>, z0: f64, height: f64) -> BodyProfile {
-        BodyProfile { profile, sweep: Sweep::Extrusion { z0, height } }.settled()
+        BodyProfile { profile, sweep: Sweep::Extrusion { z0, height, drawn: 0.0 } }.settled()
+    }
+
+    /// The same, an extrusion's outline on the plane `z` (in the body's axes), within it: on
+    /// the nearest cap when outside.
+    pub fn drawn_at(mut self, z: f64) -> BodyProfile {
+        if let Sweep::Extrusion { z0, height, ref mut drawn } = self.sweep {
+            *drawn = (z - z0).clamp(0.0, height.max(0.0));
+        }
+        self
+    }
+
+    /// The plane an extrusion's outline lies on, along the body's Z: the one it was drawn on.
+    pub fn plane(&self) -> Option<f64> {
+        match self.sweep {
+            Sweep::Extrusion { z0, drawn, .. } => Some(z0 + drawn),
+            Sweep::Revolution { .. } => None,
+        }
     }
 
     /// The half profile `profile` turned a whole turn.
@@ -108,7 +149,7 @@ impl BodyProfile {
     /// An extrusion's base and height; none for a revolution.
     pub fn extrusion(&self) -> Option<(f64, f64)> {
         match self.sweep {
-            Sweep::Extrusion { z0, height } => Some((z0, height)),
+            Sweep::Extrusion { z0, height, .. } => Some((z0, height)),
             Sweep::Revolution { .. } => None,
         }
     }
@@ -121,7 +162,9 @@ impl BodyProfile {
     /// The primitive the body is built from.
     pub fn primitive(&self) -> Primitive {
         match self.sweep {
-            Sweep::Extrusion { z0, height } => Primitive::Prism { origin: DVec3::new(0.0, 0.0, z0), profile: self.profile.clone(), height },
+            Sweep::Extrusion { z0, height, .. } => {
+                Primitive::Prism { origin: DVec3::new(0.0, 0.0, z0), profile: self.profile.clone(), height }
+            }
             Sweep::Revolution { .. } => Primitive::Revolution { origin: DVec3::ZERO, profile: self.profile.clone() },
         }
     }
@@ -136,7 +179,7 @@ impl BodyProfile {
     pub fn is_valid(&self) -> bool {
         let simple = profile::is_simple(&profile::cleaned(&self.profile)) && profile::is_simple(&self.outline());
         match self.sweep {
-            Sweep::Extrusion { z0, height } => height.is_finite() && height > 0.0 && z0.is_finite() && simple,
+            Sweep::Extrusion { z0, height, .. } => height.is_finite() && height > 0.0 && z0.is_finite() && simple,
             Sweep::Revolution { .. } => simple && profile::is_turnable(&self.profile),
         }
     }
@@ -148,7 +191,8 @@ impl BodyProfile {
     }
 
     /// The profile stretched as its body is (docs/tools/stretch.md, in the body's axes), when it stays one.
-    /// An extrusion: along Z, its caps follow their sections; along an axis in its plane, each
+    /// An extrusion: along Z, its caps follow their sections, and the plane it was drawn on its
+    /// own; along an axis in its plane, each
     /// corner moves with its section, its fillet's radius kept, and an arc across a cutter stays
     /// an arc of a circle, through its ends and its middle each moved with its section (its
     /// sagitta kept along its chord, grown along itself). A revolution: along Z (its profile's
@@ -158,11 +202,12 @@ impl BodyProfile {
     pub fn stretched(&self, s: &Stretch) -> Option<BodyProfile> {
         let a = s.axis();
         match self.sweep {
-            Sweep::Extrusion { z0, height } if a.z.abs() > 1.0 - SQUARE => {
-                // The caps' positions along the axis, each moved by its section.
-                let (lo, hi) = (z0, z0 + height);
-                let (mlo, mhi) = (s.move_at(a.z * lo) * a.z, s.move_at(a.z * hi) * a.z);
-                let b = BodyProfile::extruded(self.profile.clone(), lo + mlo, hi + mhi - lo - mlo);
+            Sweep::Extrusion { z0, height, drawn } if a.z.abs() > 1.0 - SQUARE => {
+                // The caps' positions along the axis, and the plane drawn on, each moved by its
+                // section.
+                let moved = |z: f64| z + s.move_at(a.z * z) * a.z;
+                let (lo, hi) = (moved(z0), moved(z0 + height));
+                let b = BodyProfile::extruded(self.profile.clone(), lo, hi - lo).drawn_at(moved(z0 + drawn));
                 b.is_valid().then_some(b)
             }
             Sweep::Extrusion { .. } if a.z.abs() > SQUARE => None,
@@ -228,7 +273,7 @@ impl BodyProfile {
         let ring: Vec<DVec2> = sides.iter().flat_map(|s| side_points(s).into_iter().skip(1)).collect();
         let closed = |pts: &[DVec2], at: &dyn Fn(DVec2) -> DVec3| -> Vec<DVec3> { pts.iter().chain(pts.first()).map(|p| at(*p)).collect() };
         match self.sweep {
-            Sweep::Extrusion { z0, height } => {
+            Sweep::Extrusion { z0, height, .. } => {
                 let mut out: Vec<Vec<DVec3>> = [z0, z0 + height].iter().map(|z| closed(&ring, &|p| p.extend(*z))).collect();
                 out.extend(sides.iter().map(|s| vec![s.a().extend(z0), s.a().extend(z0 + height)]));
                 out
@@ -251,7 +296,7 @@ impl BodyProfile {
     /// extrusion's sides between its levels, or on its caps' rims; on a revolution's surfaces.
     pub fn on_outline(&self, p: DVec3, tol: f64) -> bool {
         let q = match self.sweep {
-            Sweep::Extrusion { z0, height } if p.z < z0 - tol || p.z > z0 + height + tol => return false,
+            Sweep::Extrusion { z0, height, .. } if p.z < z0 - tol || p.z > z0 + height + tol => return false,
             Sweep::Extrusion { .. } => p.truncate(),
             Sweep::Revolution { .. } => DVec2::new(p.truncate().length(), p.z),
         };
@@ -313,6 +358,50 @@ fn arc_holds(side: &Side, q: DVec2) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_extrusion_lies_on_the_plane_it_was_drawn_on() {
+        // The primitive's own XY: pulled up, the bottom cap; down, the top one; centred, the
+        // middle; a primitive off it, the nearest cap.
+        let board = |z: f64, h: f64| Primitive::Box { origin: DVec3::new(0.0, 0.0, z), size: DVec3::new(60.0, 30.0, h) };
+        let plane = |p: &Primitive| BodyProfile::drawn(p).and_then(|b| b.plane()).unwrap();
+        assert_eq!(plane(&board(0.0, 18.0)), 0.0);
+        assert_eq!(plane(&board(0.0, -18.0)), 18.0);
+        assert_eq!(plane(&board(-9.0, 18.0)), 9.0);
+        assert_eq!(plane(&board(5.0, 18.0)), 0.0);
+        assert_eq!(plane(&board(-30.0, 18.0)), 18.0);
+        let disc = Primitive::Cylinder { origin: DVec3::new(10.0, 0.0, -40.0), radius: 5.0, height: 40.0 };
+        let b = BodyProfile::drawn(&disc).unwrap();
+        assert_eq!((b.extrusion(), b.plane()), (Some((0.0, 40.0)), Some(40.0)));
+        // Kept in the file only when off the bottom cap; read back so, and as before without it.
+        let json = serde_json::to_string(&b).unwrap();
+        assert!(json.contains("\"drawn\":40"), "{json}");
+        assert_eq!(serde_json::from_str::<BodyProfile>(&json).unwrap(), b);
+        let base = BodyProfile::drawn(&board(0.0, 18.0)).unwrap();
+        let json = serde_json::to_string(&base).unwrap();
+        assert!(!json.contains("drawn"), "{json}");
+        assert_eq!(serde_json::from_str::<BodyProfile>(&json).unwrap().plane(), Some(0.0));
+    }
+
+    #[test]
+    fn the_plane_drawn_on_follows_its_section() {
+        // A board 18 thick drawn on its top cap, a cutter in its middle.
+        let b = BodyProfile::drawn(&Primitive::Box { origin: DVec3::ZERO, size: DVec3::new(60.0, 30.0, -18.0) }).unwrap();
+        assert_eq!(b.plane(), Some(18.0));
+        let along_z = |moves: [f64; 2]| b.stretched(&Stretch::new(DVec3::Z, vec![9.0], moves.to_vec()).unwrap()).unwrap();
+        // The top moved: the outline with it.
+        let up = along_z([0.0, 10.0]);
+        assert_eq!((up.extrusion(), up.plane()), (Some((0.0, 28.0)), Some(28.0)));
+        // The bottom moved: the outline stays on the top cap.
+        let down = along_z([-10.0, 0.0]);
+        assert_eq!((down.extrusion(), down.plane()), (Some((-10.0, 28.0)), Some(18.0)));
+        // Along -Z, the top's section moved 10 down that way: the outline with it.
+        let flipped = b.stretched(&Stretch::new(DVec3::NEG_Z, vec![-9.0], vec![10.0, 0.0]).unwrap()).unwrap();
+        assert_eq!((flipped.extrusion(), flipped.plane()), (Some((0.0, 8.0)), Some(8.0)));
+        // In its plane: where it was.
+        let wide = b.stretched(&Stretch::new(DVec3::X, vec![30.0], vec![0.0, 10.0]).unwrap()).unwrap();
+        assert_eq!(wide.plane(), Some(18.0));
+    }
 
     #[test]
     fn of_the_shapes() {

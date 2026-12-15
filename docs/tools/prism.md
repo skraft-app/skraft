@@ -158,16 +158,31 @@ height.
 ## The profile in the part
 
 - **The recipe keeps it**: `BodyDef::profile: Option<BodyProfile { profile, sweep }>`, in the
-  body's axes; for a prism `Sweep::Extrusion { z0, height }` — the outline in the body's XY
-  plane, extruded from `z0` by `height` along its Z ([Turned bodies](turned-bodies.md) for
-  `Sweep::Revolution`). The body's solid is built from it (`BodyProfile::primitive`,
-  `Primitive::Prism`) and stays its cache ([Data model](../model/data-model.md),
-  [Bodies](../model/bodies.md)). Cuboid, Cylinder and Prism all record theirs (`BodyProfile::of`: a
-  rectangle; a disc as two half circles; the outline made, offset included, fillets as radii).
-  Imports, booleans' results and shapes stretched askew are free (none).
+  body's axes; for a prism `Sweep::Extrusion { z0, height, drawn }` — the outline in the body's
+  XY plane, extruded from `z0` by `height` along its Z, lying on the plane it was drawn on,
+  `drawn` above `z0` (`BodyProfile::plane`; saved only when not 0, the bottom cap) —
+  ([Turned bodies](turned-bodies.md) for `Sweep::Revolution`). The body's solid is built from it
+  (`BodyProfile::primitive`, `Primitive::Prism`) and stays its cache
+  ([Data model](../model/data-model.md), [Bodies](../model/bodies.md)). Cuboid, Cylinder and
+  Prism all record theirs (`BodyProfile::drawn`: a rectangle; a disc as two half circles; the
+  outline made, offset included, fillets as radii). Imports, booleans' results and shapes
+  stretched askew are free (none).
+- **Where it was drawn**: the drawing tools give the primitive in a frame whose XY is the plane
+  drawn on (the face or plane of the base, the axes' translated to it), whichever way the
+  height goes; the profile keeps that plane — the bottom cap pulled one way, the top one the
+  other, the middle with « Hauteur centrée », on a wall's face as on the ground. A primitive
+  given by an operation (`AddPrimitive`, `AddBody`, the control protocol) follows the same
+  rule: its own `z = 0`, the cap nearest it when it does not cross it (one built above it, as
+  before, on its bottom cap). Making the part (`axes::oriented`) moves the primitive across its
+  plane only, so that it keeps it. **Why:** the outline drawn on the top of a board, pulled down
+  into it, showed on its bottom, where it was not drawn. A cap flag (bottom or top) was
+  dropped: it said nothing of a centred height. The body's axes turned over or its origin moved
+  onto the plane were dropped too: the part's origin, its bodies' copies and their stretches
+  would have followed.
 - **Stretching keeps it when it can** ([Stretch](stretch.md), in the body's axes;
   `BodyProfile::stretched`, [0084](../decisions/0084-stretch-keeps-profile-arcs-circular.md)):
-  along Z, `z0` and `height` follow their sections; along any axis in its plane, each corner
+  along Z, its caps and the plane drawn on follow their sections (that plane: the outline stays
+  on the face drawn on as it moves); along any axis in its plane, each corner
   moves with its section, its fillet's radius kept, an arc whole in one section rigidly, and a
   bent side across a cutter made again through its ends and its middle, each moved with its
   section — an arc of a circle still, its sagitta kept along its chord, grown along itself; the
@@ -187,7 +202,8 @@ height.
 
 The Profile tool (`ToolKind::Profile`, « Profil ») edits a body's profile: the body open, the
 deepest edit level ([Bodies](../model/bodies.md) « Edit levels »). The outline is drawn where the
-profile lies, on the bottom cap (its `z0`), whatever the view, with grips: its corners (squares),
+profile lies, on the plane it was drawn on (`BodyProfile::plane`), whatever the view, with
+grips — the caps and the sides drawn too while a grip moves: its corners (squares),
 its sides' middles (diamonds: an arc's always, a straight side's while the side is under the
 cursor), its fillets ([Fillet grip](#fillet-grip)); a side itself is taken anywhere along it
 (within 6 px, when no grip is nearer), drawn in magenta while under the cursor. The thickness is

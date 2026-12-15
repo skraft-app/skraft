@@ -420,7 +420,8 @@ the path of what holds it, a composition or a source as `Document::resolve_conta
   over the edges they lie on ([Depth of lines](display.md#depth-of-lines)). No silhouette: a
   cylinder shows its two circles, its faces its shape.
 - **Its « Profil » row**: the profile's lines alone, as its part open draws them (`draw_profile`:
-  an extrusion's bottom cap, a revolution's half profile and its axis), with the same pen.
+  an extrusion's outline on the plane it was drawn on, a revolution's half profile and its
+  axis), with the same pen.
 
 Its solid is meshed under a key of its own (`HOVERED_BODY_KEY`, `DisplayScene::set_hovered_body`),
 asked of the kernel when it has no mesh yet: a body not drawn before shows once meshed. Not

@@ -1,7 +1,7 @@
 //! Profile: edits the profile of a body of the open part (docs/tools/prism.md,
 //! docs/model/bodies.md), in that body's axes: the one double-clicked (in Select or here, while the bodies
 //! show), else its first profiled positive body.
-//! The outline is drawn where the profile lies — an extrusion's bottom cap (its `z0`), a turned
+//! The outline is drawn where the profile lies — the plane an extrusion was drawn on, a turned
 //! body's XZ plane — whatever the view, with grips — its corners, its arcs' middles,
 //! its straight sides' middles (to insert a corner). The thickness is the Stretch tool's (along
 //! the body's Z, docs/model/bodies.md). A grip is taken by a click and dropped by another (SketchUp's Move; a drag works too), Esc
@@ -115,7 +115,7 @@ enum State {
     /// A grip taken: the profile as it was, the grip, where it was taken (axes: a side's, the
     /// point on it), the profile now, whether it is dragged (dropped on release), where the grip
     /// went (world, typed points) and the cursor's last place.
-    Moving { grip: Grip, from: DVec3, base: BodyProfile, now: BodyProfile, drag: bool, world: (DVec3, DVec3), px: Option<DVec2> },
+    Moving { grip: Grip, from: DVec3, base: Box<BodyProfile>, now: BodyProfile, drag: bool, world: (DVec3, DVec3), px: Option<DVec2> },
 }
 
 /// The open part's path, the body `body` (none: its first profiled positive one), its
@@ -151,9 +151,10 @@ fn framed<'a>(cx: &Cx<'a>, t: DAffine3) -> Cx<'a> {
     Cx { axes_in_context: cx.axes_in_context * t, ..cx.clone() }
 }
 
-/// The height the profile lies at: an extrusion's bottom cap (0 in a turned body's frame).
+/// The height the profile lies at: the plane an extrusion was drawn on (0 in a turned body's
+/// frame).
 fn base_z(b: &BodyProfile) -> f64 {
-    b.extrusion().map_or(0.0, |(z0, _)| z0)
+    b.plane().unwrap_or(0.0)
 }
 
 /// Is the fillet of the corner `i` made (a radius, on a corner a fillet rounds)?
@@ -670,7 +671,8 @@ impl ProfileTool {
             Some(q) => q.extend(base_z(b)),
             None => grip_at(b, grip, self.inset),
         };
-        self.state = State::Moving { grip, from, now: b.clone(), base: b.clone(), drag, world: (DVec3::ZERO, DVec3::ZERO), px: None };
+        self.state =
+            State::Moving { grip, from, now: b.clone(), base: Box::new(b.clone()), drag, world: (DVec3::ZERO, DVec3::ZERO), px: None };
     }
 
     /// Follows the cursor at `px` with the grip taken.
@@ -781,7 +783,7 @@ impl ProfileTool {
                     }
                     (Grip::Corner(_) | Grip::Side(_), VcbValue::Point(w)) => self.placed(grip, from, &base, cx.to_axes(*w).truncate()),
                     (Grip::Radius, VcbValue::Lengths(v)) if v[0].abs() >= MIN => {
-                        profile::with_radius(&base.profile, v[0].abs()).map(|profile| BodyProfile { profile, ..base.clone() })
+                        profile::with_radius(&base.profile, v[0].abs()).map(|profile| BodyProfile { profile, ..(*base).clone() })
                     }
                     (Grip::Bulge(i), VcbValue::Lengths(v)) if !self.by_radius => Some(bent(&base, &now, i, v[0])),
                     // A radius: the shorter arc of it on the chord, none under half the chord.
@@ -813,18 +815,21 @@ impl ProfileTool {
         };
         let mut drawing = Drawing::default();
         let d = &mut cx.axes_drawer(&mut drawing);
-        // The outline where it lies (its fillets made arcs), and on the top cap with the sides
+        // The outline where it lies (its fillets made arcs), and on the caps with the sides
         // while moving.
         let outline = b.outline();
         let ring = |z: f64| profile::sample(&outline, STEP).into_iter().map(|p| p.extend(z)).collect::<Vec<_>>();
         let z = base_z(&b);
         let outline_pen = Pen::new(SELECTION).over();
         d.pen(outline_pen.bold()).curve(&ring(z), true);
-        // While moving, an extrusion's top cap and sides too.
+        // While moving, an extrusion's caps and sides too.
         if let (Some(_), Some((z0, height))) = (grip, b.extrusion()) {
-            let other = z0 + height;
-            d.pen(outline_pen).curve(&ring(other), true);
-            d.segments(outline.iter().map(|c| (c.p.extend(z), c.p.extend(other))));
+            let top = z0 + height;
+            d.pen(outline_pen);
+            for cap in [z0, top].into_iter().filter(|c| (c - z).abs() > 1e-9) {
+                d.curve(&ring(cap), true);
+            }
+            d.segments(outline.iter().map(|c| (c.p.extend(z0), c.p.extend(top))));
         }
         // While moving, where it was: the outline as it is, dashed.
         let dashed = Pen::new(INK).over().dashed();

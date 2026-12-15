@@ -584,6 +584,57 @@ fn the_height_takes_the_last_one_the_next_face_or_both_sides() {
     assert!(close(lo, DVec3::new(-800.0, 500.0, -20.0)) && close(hi, DVec3::new(-700.0, 600.0, 20.0)), "{lo} {hi}");
 }
 
+/// The corners of the profile of the part `id`'s body, in the world, on the plane it lies on.
+fn profile_in_world(e: &Editor, id: Id) -> Vec<DVec3> {
+    let doc = e.document();
+    let part = doc.part(doc.resolve(&EntityPath::root(id)).unwrap().component).unwrap();
+    let body = &part.bodies[0];
+    let profile = part.profile_of(body).unwrap();
+    let t = doc.transform_of(&[id]).unwrap() * body.placement;
+    profile.profile.iter().map(|c| t.transform_point3(c.p.extend(profile.plane().unwrap()))).collect()
+}
+
+#[test]
+fn a_shape_keeps_its_profile_on_the_plane_it_was_drawn_on() {
+    // Whichever way it is pulled, and on any plane (docs/tools/prism.md).
+    let mut e = top_editor(Document::new());
+    let on = |pts: Vec<DVec3>, f: &dyn Fn(DVec3) -> f64, at: f64| pts.iter().all(|p| (f(*p) - at).abs() < 1e-6);
+    // A cylinder pulled down from the ground: its disc on the ground, on its top.
+    e.set_tool(ToolKind::Cylinder);
+    click(&mut e, DVec3::new(100.0, 100.0, 0.0));
+    e.input(ToolInput::Vcb("50".into()));
+    e.input(ToolInput::Vcb("-30".into()));
+    let pts = profile_in_world(&e, drawn(&e));
+    assert!(on(pts.clone(), &|p| p.z, 0.0), "{pts:?}");
+    // A board, then a block drawn on its top, pulled down into it: on the board's top.
+    let board = draw_box(&mut e, DVec3::new(300.0, 0.0, 0.0), DVec3::new(700.0, 300.0, 0.0), "18");
+    assert!(on(profile_in_world(&e, board), &|p| p.z, 0.0));
+    e.set_tool(ToolKind::Cuboid);
+    click(&mut e, DVec3::new(350.0, 50.0, 18.0));
+    click(&mut e, DVec3::new(450.0, 150.0, 18.0));
+    e.input(ToolInput::Vcb("-10".into()));
+    let block = drawn(&e);
+    let (lo, hi) = bounds_of(&e, &EntityPath::root(block));
+    assert!((lo.z - 8.0).abs() < 1e-6 && (hi.z - 18.0).abs() < 1e-6, "{lo} {hi}");
+    assert!(on(profile_in_world(&e, block), &|p| p.z, 18.0));
+    // Centred: in its middle.
+    e.set_tool(ToolKind::Select);
+    e.set_tool_option("pull_centered", OptionValue::Toggle(true));
+    let mid = draw_box(&mut e, DVec3::new(-800.0, 500.0, 0.0), DVec3::new(-700.0, 600.0, 0.0), "40");
+    assert!(on(profile_in_world(&e, mid), &|p| p.z, 0.0));
+    e.set_tool_option("pull_centered", OptionValue::Toggle(false));
+    // On the board's front face, pulled into it: on that face.
+    e.set_tool(ToolKind::Cuboid);
+    click(&mut e, DVec3::new(400.0, 0.0, 4.0));
+    click(&mut e, DVec3::new(500.0, 0.0, 14.0));
+    e.input(ToolInput::Vcb("-20".into()));
+    let slot = drawn(&e);
+    let (lo, hi) = bounds_of(&e, &EntityPath::root(slot));
+    assert!(lo.y.abs() < 1e-6 && (hi.y - 20.0).abs() < 1e-6, "{lo} {hi}");
+    let pts = profile_in_world(&e, slot);
+    assert!(on(pts.clone(), &|p| p.y, 0.0), "{pts:?}");
+}
+
 #[test]
 fn the_height_takes_a_face_parallel_to_the_plane() {
     let mut e = top_editor(Document::new());
@@ -2256,11 +2307,13 @@ fn an_open_part_shows_its_blank_as_a_ghost_and_its_tools() {
     // A tool placed in the world through the occurrence.
     let r = e.scene().recipe().unwrap();
     assert!(close(r.tools[1].placement.translation, DVec3::new(150.0, 100.0, -5.0)));
-    // Each body's bottom cap drawn bold: the board's rectangle at z 0, each hole's circle at z -5.
+    // Each body's outline drawn bold, on the plane it was drawn on — its primitive's XY, here
+    // z 0 for all: the board's rectangle, each hole's circle (from z -5 up through it).
     let bases: Vec<(DVec3, DVec3)> = bases_of(&e.view()).into_iter().map(|l| (l.a, l.b)).collect();
     let at_z = |z: f64| bases.iter().filter(|(a, b)| (a.z - z).abs() < 1e-6 && (b.z - z).abs() < 1e-6).collect::<Vec<_>>();
-    assert_eq!(at_z(0.0).len(), 4, "{bases:?}");
-    let holes = at_z(-5.0);
+    assert_eq!(at_z(0.0).len(), bases.len(), "{bases:?}");
+    let on_hole = |p: DVec3| [50.0, 150.0].iter().any(|x| ((p.truncate() - glam::DVec2::new(*x, 100.0)).length() - 4.0).abs() < 1e-6);
+    let holes: Vec<_> = at_z(0.0).into_iter().filter(|(a, b)| on_hole(*a) && on_hole(*b)).collect();
     assert_eq!(holes.len() + 4, bases.len());
     for x in [50.0, 150.0] {
         assert!(holes.iter().any(|(a, _)| ((a.truncate() - glam::DVec2::new(x, 100.0)).length() - 4.0).abs() < 1e-6));

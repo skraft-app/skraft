@@ -56,8 +56,10 @@ tirer un de ses coins la garde lisse.
 
 ## Voir le profil seul
 
-Le profil s'affiche sur le dessous de la pièce, les autres solides de la pièce estompés autour.
-Pour le voir seul, à plat :
+Le profil s'affiche là où il a été dessiné, les autres solides de la pièce estompés autour :
+sur le dessous d'une pièce tirée vers le haut, sur le dessus d'une pièce tirée vers le bas, au
+milieu avec « Hauteur centrée », sur la face d'un mur quand on y a dessiné. Pour le voir seul,
+à plat :
 
 - « Masquer le reste de la pièce » (Maj+W), au pied de la barre de vue, ne laisse que le
   contour et ses poignées : ni le solide, ni les autres solides de la pièce ;
@@ -112,7 +114,8 @@ Sur Mac, la touche de copie est Option ; ailleurs, Ctrl.
   s'accroche.
 - Le profil d'une pièce tournée se modifie de la même façon. Un coin ou un côté s'arrête sur
   l'axe sans le traverser, et un coin posé sur l'axe glisse le long de lui.
-- L'épaisseur ne se règle pas ici : elle s'étire avec [Étirer](stretch.md).
+- L'épaisseur ne se règle pas ici : elle s'étire avec [Étirer](stretch.md). Étirée du côté où
+  le profil a été dessiné, la face l'emporte avec elle ; de l'autre côté, il reste où il est.
 - « Le contour se croiserait, ou n'aurait plus d'aire : non appliqué ». C'est aussi le cas
   d'un coin posé sur un autre coin qui n'est pas son voisin.
 - « Il faut au moins trois coins, ou un côté cintré : non appliqué » : en retirant ou en

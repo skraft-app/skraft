@@ -79,7 +79,7 @@ the piece they make; the user wanted the piece seen while its bodies are being w
   meshed already) and the view places it where the level is; X-ray draws it see-through. Not
   around a body open (its profile edited): the profile alone, as before.
 - **No body drawn over it**: neither the blanks' edges nor the machinings' ghosts, nor the
-  profiled bodies' bottom caps. Some still are, while a tool shows them: a body stretched or
+  profiled bodies' outlines. Some still are, while a tool shows them: a body stretched or
   about to be erased; and a machining that failed, opaque, its error in sight.
 - **A body hovered or selected** shows over the result as a body hovered in the navigator
   ([Rendering and look](../render/look.md#a-body-hovered-in-the-navigator)): its faces
