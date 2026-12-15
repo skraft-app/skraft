@@ -594,6 +594,9 @@ impl Editor {
         v.batches.extend(swapped);
         v.batches.extend(ghosts);
         v.batches.extend(acting_ghosts);
+        // The profiled bodies whose bottom caps are drawn (body, mesh, where), once their marks
+        // are known: in their mark's ink.
+        let mut caps: Vec<(Id, Id, DAffine3)> = Vec::new();
         if let (Some(r), Some(o)) = (recipe, &open)
             && let Ok((_, part, t)) = doc.resolve_container(o)
         {
@@ -700,16 +703,13 @@ impl Editor {
             }
             // Each profiled body's bottom cap, where it is drawn: not one stretched (its
             // preview mesh no longer matches its profile), nor one moved (drawn elsewhere), nor
-            // one faded, nor under the result drawn.
-            for rb in r
-                .bodies()
-                .filter(|b| !result_drawn && !stretched(b.body) && !(hide_original && selected.contains(&b.body)) && !faded(b.body))
-            {
-                let Some(profile) = part.body(rb.body).and_then(|b| part.profile_of(b)) else { continue };
-                let edge = Pen::new(Color::Theme(ThemeColor::Edge));
-                let d = &mut Drawer::new(&self.camera, self.size, &doc.settings().units, &mut v.drawing);
-                draw_profile(d, profile, &(t * rb.placement), edge.bold(), edge.stipple(Stipple::LongDashes));
-            }
+            // one faded, nor under the result drawn. Drawn once the marks are known.
+            caps.extend(
+                r.bodies()
+                    .filter(|b| !result_drawn && !stretched(b.body) && !(hide_original && selected.contains(&b.body)) && !faded(b.body))
+                    .filter(|b| part.body(b.body).and_then(|x| part.profile_of(x)).is_some())
+                    .map(|b| (b.body, b.key, t * b.placement)),
+            );
         }
         // The body a drawing tool makes in the open part: a ghost in its sign's hue, as it will
         // show (docs/model/bodies.md#the-interface-of-bodies) — once meshed for it.
@@ -1057,11 +1057,30 @@ impl Editor {
                 (h.definition, h.solid, h.transform) = (*key, *key, *t);
             }
         }
+        // The bottom caps, a body selected's in the selection's blue, the others in the edges'
+        // black — a body hovered's too: its edges are not lit either
+        // (docs/model/opening-a-part.md).
+        if let Some(o) = open.as_ref().filter(|_| !caps.is_empty())
+            && let Ok((_, part, _)) = doc.resolve_container(o)
+        {
+            let d = &mut Drawer::new(&self.camera, self.size, &doc.settings().units, &mut v.drawing);
+            for (body, key, at) in &caps {
+                let Some(profile) = part.body(*body).and_then(|b| part.profile_of(b)) else { continue };
+                let selected = v
+                    .highlights
+                    .iter()
+                    .any(|h| h.definition == *key && h.transform.abs_diff_eq(*at, 1e-9) && matches!(h.mark, Mark::Selected | Mark::Picked));
+                let ink = if selected { ThemeColor::Selected } else { ThemeColor::Edge };
+                let pen = Pen::new(Color::Theme(ink));
+                draw_profile(d, profile, at, pen.bold(), pen.stipple(Stipple::LongDashes));
+            }
+        }
         // With the result drawn instead of the bodies, a body hovered or selected shows over it
         // as a body hovered in the navigator: its faces see-through over everything, its edges
-        // in the mark's ink, dashed where hidden (docs/model/opening-a-part.md).
+        // and its profile in the mark's ink, dashed where hidden (docs/model/opening-a-part.md).
         if let (Some(r), Some(o)) = (recipe.filter(|_| self.result_drawn()), &open) {
             let material = self.open_part_material(o);
+            let part = doc.resolve_container(o).ok().map(|(_, p, _)| p);
             let mut drawn: Vec<(Id, DAffine3)> = Vec::new();
             v.highlights.retain(|h| {
                 let ink = match h.mark {
@@ -1081,10 +1100,14 @@ impl Editor {
                         ViewPlacement { transform: h.transform, faded: false, material, look, ghost: true, faint_edges: false, over: true };
                     v.batches.push((h.definition, vec![p]));
                 }
+                let d = &mut Drawer::new(&self.camera, self.size, &doc.settings().units, &mut v.drawing);
+                let pen = Pen::new(Color::Theme(ink)).x_ray();
                 if let Some(mesh) = self.scene.definition_mesh(h.definition).and_then(|m| m.parts.first()) {
-                    let d = &mut Drawer::new(&self.camera, self.size, &doc.settings().units, &mut v.drawing);
-                    d.pen(Pen::new(Color::Theme(ink)).x_ray());
+                    d.pen(pen);
                     draw_edges(d, &mesh.snaps.edges, &h.transform);
+                }
+                if let Some(profile) = part.as_ref().and_then(|p| p.body(b.body).and_then(|x| p.profile_of(x))) {
+                    draw_profile(d, profile, &h.transform, pen, pen.stipple(Stipple::LongDashes));
                 }
                 false
             });

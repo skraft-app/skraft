@@ -84,7 +84,8 @@ the piece they make; the user wanted the piece seen while its bodies are being w
 - **A body hovered or selected** shows over the result as a body hovered in the navigator
   ([Rendering and look](../render/look.md#a-body-hovered-in-the-navigator)): its faces
   see-through over everything (`ViewPlacement::over`), its edges in the hover's or the
-  selection's ink, plain where seen, dashed where hidden; its own marks are dropped. **Why:**
+  selection's ink, plain where seen, dashed where hidden, a profiled body's profile with them
+  (as its part open draws it, in the same pen); its own marks are dropped. **Why:**
   marks drawn on the body's mesh lay on the result's faces and edges and fought them on the
   depth buffer (faces flickering, edges black and blue by turns); marking the result's faces
   that come from the body (their face names) was tried and dropped: it showed what the body
