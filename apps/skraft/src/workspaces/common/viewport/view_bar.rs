@@ -25,6 +25,7 @@ pub const COMMANDS: &[&str] = &[
     "view.xray",
     "view.hide_rest_of_model",
     "view.hide_rest_of_part",
+    "view.show_result",
     "view.section",
     "view.grid",
     "view.axes",

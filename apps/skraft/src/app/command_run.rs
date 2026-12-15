@@ -172,6 +172,7 @@ impl SkraftApp {
             "view.xray" => Some(editor.xray()),
             "view.hide_rest_of_model" => Some(d.hide_rest_of_model),
             "view.hide_rest_of_part" => Some(d.hide_rest_of_part),
+            "view.show_result" => Some(d.show_result),
             "view.show_hidden" => Some(d.show_hidden),
             "view.section" => Some(d.section_active),
             // A tool, though started as a command of its own (the selection its sources).
@@ -493,6 +494,7 @@ impl SkraftApp {
             | "view.silhouettes"
             | "view.hide_rest_of_model"
             | "view.hide_rest_of_part"
+            | "view.show_result"
             | "view.show_hidden"
             | "view.section"
             | "view.section_clear" => {
@@ -504,6 +506,7 @@ impl SkraftApp {
                     "view.silhouettes" => d.silhouettes = !d.silhouettes,
                     "view.hide_rest_of_model" => d.hide_rest_of_model = !d.hide_rest_of_model,
                     "view.hide_rest_of_part" => d.hide_rest_of_part = !d.hide_rest_of_part,
+                    "view.show_result" => d.show_result = !d.show_result,
                     "view.show_hidden" => d.show_hidden = !d.show_hidden,
                     "view.section" => d.section_active = !d.section_active,
                     _ => {

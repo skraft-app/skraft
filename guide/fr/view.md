@@ -87,6 +87,25 @@ disparaître. Autour d'un profil ouvert, il ne reste alors que son contour.
 Les deux réglages sont enregistrés avec le document. Ensemble, le « Zoom étendu » cadre ce qui
 reste affiché.
 
+## Voir le résultat combiné
+
+Une pièce ouverte montre ses [corps](bodies.md) en transparence : les bruts très clairs, les
+usinages en rouge. C'est ce qu'il faut pour les choisir, mais on voit mal la pièce qu'ils font.
+Ici, une planche avec une poche et une rainure.
+
+![Les corps de la planche ouverte](../images/fr/view-09-bodies.png)
+
+« Voir le résultat combiné », dans le ▾ de la barre de vue, montre à leur place la pièce qu'ils
+forment, pleine, dans sa matière, sans sortir de la pièce : on continue d'y dessiner des corps,
+de les sélectionner, de les déplacer. Le corps sous le pointeur, ou sélectionné, apparaît
+par-dessus en transparence, ses arêtes cachées en pointillés ; celui qu'on dessine aussi, à
+travers la matière. Un usinage qui échoue reste dessiné, en rouge plein.
+
+![La planche en résultat combiné, la poche sous le pointeur](../images/fr/view-10-combined.png)
+
+Dans une [composition](bodies.md) ouverte, c'est le résultat de la composition seule qui est
+montré. Le réglage est enregistré avec le document.
+
 ## Ce que la vue montre
 
 Dans le ▾ de la barre de vue ou la [« Palette de commandes »](palette.md) :
