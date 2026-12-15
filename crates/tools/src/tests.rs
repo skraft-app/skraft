@@ -863,6 +863,37 @@ fn ungroup_is_one_action_by_what_is_selected() {
 }
 
 #[test]
+fn a_composition_the_model_refuses_to_ungroup_is_greyed_with_why() {
+    let mut e = top_editor(Document::new());
+    let board = draw_box(&mut e, DVec3::ZERO, DVec3::new(200.0, 50.0, 0.0), "18");
+    let root = e.document().root();
+    let mut add = |origin, size| {
+        let primitive = Primitive::Box { origin, size };
+        let op = Operation::AddPrimitive { context: root, primitive, placement: glam::DAffine3::IDENTITY, material: None };
+        e.apply(op).unwrap().unwrap().created[0]
+    };
+    let pocket = add(DVec3::new(50.0, 10.0, 10.0), DVec3::new(40.0, 30.0, 20.0));
+    let island = add(DVec3::new(65.0, 20.0, 0.0), DVec3::new(10.0, 10.0, 40.0));
+    // A tool sparing material (a pocket around an island), subtracted: a negative composition
+    // holding a negative.
+    e.apply(Operation::boolean(EntityPath::root(pocket), EntityPath::root(island), Boolean::Difference, Default::default())).unwrap();
+    e.apply(Operation::boolean(EntityPath::root(board), EntityPath::root(pocket), Boolean::Difference, Default::default())).unwrap();
+    e.take_notices();
+    e.enter(board);
+    let (_, part, _) = e.document().resolve_part(&EntityPath::root(board)).unwrap();
+    let tool = part.negatives().next().unwrap().id;
+    let blank = part.positives().next().unwrap().id;
+    e.select(vec![tool]);
+    assert!(!e.can_ungroup());
+    assert_eq!(e.ungroup_refusal(), Some(skraft_model::Refusal::UngroupNegative.to_string()));
+    // Refused whole, with another body selected too; nothing said for a body alone.
+    e.select(vec![tool, blank]);
+    assert!(!e.can_ungroup() && e.ungroup_refusal().is_some());
+    e.select(vec![blank]);
+    assert!(!e.can_ungroup() && e.ungroup_refusal().is_none());
+}
+
+#[test]
 fn hide_rest_of_model() {
     let mut e = top_editor(Document::new());
     let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(100.0, 100.0, 0.0), "50");
