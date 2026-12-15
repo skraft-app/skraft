@@ -20,6 +20,7 @@ pub mod opened;
 #[cfg(target_arch = "wasm32")]
 pub(crate) mod packing;
 pub(crate) mod print;
+pub(crate) mod report;
 pub(crate) mod separators;
 pub(crate) mod thumbnails;
 #[cfg(target_arch = "wasm32")]

@@ -63,23 +63,18 @@ fn crash_summary(report: &str) -> String {
     }
 }
 
-/// `text` in an address: its bytes but the unreserved ones in `%XX`.
-fn url_encoded(text: &str) -> String {
-    text.bytes()
-        .map(|b| match b {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => char::from(b).to_string(),
-            _ => format!("%{b:02X}"),
-        })
-        .collect()
-}
-
-/// A GitHub issue prefilled with `report`, for the user to complete and send: GitHub takes an
-/// address of some 8 KB, the report cut to fit.
+/// A GitHub issue prefilled with `report` (cleaned when read), for the user to complete and
+/// send; its whole report goes to the clipboard (`system::report::issue_url`).
 fn issue_url(report: &str) -> String {
     let title = t!("recovery.issue_title", error = crash_summary(report).chars().take(80).collect::<String>());
-    let cut: String = report.chars().take(5000).collect();
-    let body = format!("{}\n\n\n\n```\n{cut}\n```", t!("recovery.issue_intro"));
-    format!("{}/issues/new?title={}&body={}", crate::REPOSITORY, url_encoded(&title), url_encoded(&body))
+    crate::system::report::issue_url(
+        &format!("{}/issues/new", crate::REPOSITORY),
+        &title,
+        &t!("recovery.issue_public"),
+        &t!("recovery.issue_intro"),
+        report,
+        &t!("recovery.issue_cut"),
+    )
 }
 
 /// A document as listed: its file's name; one never saved, its tab's name as a file's
@@ -270,6 +265,5 @@ mod tests {
         let web = "Skraft 0.0.16\n2026-12-15T10:13:27Z\nMozilla\nGPU: apple\n\npanic: panicked at a.rs:1:2:\nboom\n\nError\n    at …";
         assert_eq!(crash_summary(web), "boom");
         assert_eq!(crash_summary("gpu: Device lost"), "Device lost");
-        assert_eq!(url_encoded("a b&é"), "a%20b%26%C3%A9");
     }
 }

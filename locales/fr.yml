@@ -2540,9 +2540,12 @@ recovery:
   ignore: "Ignorer"
   report: "Signaler l'erreur"
   report_hint: "Copie le rapport et ouvre un signalement prérempli sur GitHub, à compléter et envoyer vous-même"
-  # The prefilled GitHub issue: its title, then what the user is asked to say above the report.
+  # The prefilled GitHub issue: its title; a note to the user (an HTML comment, not shown once
+  # sent); what they are asked to say above the report; the end of a report cut to fit.
   issue_title: "Plantage : %{error}"
+  issue_public: "Ce signalement sera public : relisez le rapport avant de l'envoyer. Votre nom et ceux de vos fichiers en ont été retirés."
   issue_intro: "Ce que je faisais quand c'est arrivé :"
+  issue_cut: "(rapport coupé : le rapport entier est dans le presse-papiers, collez-le ici)"
   # When each was last saved automatically.
   just_now: "à l'instant"
   minutes_ago: "il y a %{n} min"
@@ -2570,11 +2573,14 @@ crash:
     copy: "Copier le rapport"
     copied: "Rapport copié"
     report: "Signaler"
-    report_hint: "Ouvre un signalement prérempli sur GitHub, à compléter et envoyer vous-même"
+    report_hint: "Copie le rapport et ouvre un signalement prérempli sur GitHub, à compléter et envoyer vous-même"
     reload: "Recharger"
-    # The prefilled GitHub issue: its title, then what the user is asked to say above the report.
+    # The prefilled GitHub issue: its title; a note to the user (an HTML comment, not shown once
+    # sent); what they are asked to say above the report; the end of a report cut to fit.
     issue_title: "Plantage (web) : %{error}"
+    issue_public: "Ce signalement sera public : relisez le rapport avant de l'envoyer. Les noms de vos fichiers en ont été retirés."
     issue_intro: "Ce que je faisais quand c'est arrivé :"
+    issue_cut: "(rapport coupé : le rapport entier est dans le presse-papiers, collez-le ici)"
 
 # What an operation done has to say (shown as a notice).
 # Typed properties (docs/model/properties.md): a yes/no value as shown and typed.

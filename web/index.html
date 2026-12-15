@@ -275,13 +275,28 @@
           getSelection().selectAllChildren(details.querySelector("pre"));
         }
       });
-      // A prefilled issue the user completes and sends: GitHub takes an address of some 8 KB.
+      // A prefilled issue the user completes and sends, the report copied: GitHub answers an
+      // error past some 7 KB of address, and signed out its sign-in page wraps the address
+      // again, about twice as long. So the report is cut to fit context.maxIssueUrl
+      // (apps/skraft/src/system/report.rs, which cleaned the panic's message and stack).
       const report_button = button(texts.report, () => {
-        const firstLine = message.split("\n")[0].slice(0, 80);
-        const title = (texts.issue_title ?? "%{error}").replace("%{error}", firstLine);
-        const body = `${texts.issue_intro ?? ""}\n\n\n\n\`\`\`\n${report.slice(0, 5000)}\n\`\`\``;
-        const url = `${context.issues}?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
-        window.open(url, "_blank", "noopener");
+        navigator.clipboard?.writeText(report).catch(() => {});
+        const firstLine = message.split("\n").find((line) => line && !line.endsWith(":")) ?? "";
+        const title = (texts.issue_title ?? "%{error}").replace("%{error}", firstLine.slice(0, 80));
+        const url = (shown) => {
+          const body = `<!-- ${texts.issue_public ?? ""} -->\n\n${texts.issue_intro ?? ""}\n\n\n\n\`\`\`\n${shown}\n\`\`\``;
+          return `${context.issues}?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
+        };
+        const max = context.maxIssueUrl ?? 2500;
+        let address = url(report);
+        const lines = report.split("\n");
+        for (let keep = lines.length - 1; address.length > max && keep > 0; keep--) {
+          address = url(`${lines.slice(0, keep).join("\n")}\n${texts.issue_cut ?? ""}`);
+        }
+        for (let keep = lines[0].length; address.length > max && keep > 0; keep = Math.floor(keep * 3 / 4)) {
+          address = url(`${lines[0].slice(0, keep)}…\n${texts.issue_cut ?? ""}`);
+        }
+        window.open(address, "_blank", "noopener");
       });
       report_button.title = texts.report_hint ?? "";
       if (!context.issues) report_button.remove();

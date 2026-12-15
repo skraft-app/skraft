@@ -143,8 +143,10 @@ jobs:
         with:
           tool: cargo-about@0.9.3
 
+      # Without the CI's paths (scripts/remap-paths.sh): a crash's report is posted publicly.
       - name: Build
-        run: cargo build --release --locked -p skraft --target ${{ matrix.target }}
+        shell: bash
+        run: cargo build --release --locked -p skraft --target ${{ matrix.target }} --config "$(scripts/remap-paths.sh)"
 
       - name: Package
         run: ${{ matrix.package }} ${{ matrix.target }}

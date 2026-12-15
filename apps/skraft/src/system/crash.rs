@@ -51,8 +51,11 @@ pub fn fatal(error: &dyn std::fmt::Display) {
     report(&format!("error: {error}"), &error);
 }
 
-/// Appends `details` to the log and shows `summary` in a dialog, with where the log is.
+/// Appends `details` to the log and shows `summary` in a dialog, with where the log is: both
+/// cleaned first, as they may be posted (`system::report`).
 fn report(details: &str, summary: &str) {
+    let details = &crate::system::report::cleaned(details);
+    let summary = &crate::system::report::cleaned(summary);
     let logged =
         log_path().and_then(|path| append(&path, details).inspect_err(|e| eprintln!("{}: {e}", path.display())).ok().map(|()| path));
     let mut description = match &logged {
