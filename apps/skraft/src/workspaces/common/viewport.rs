@@ -435,6 +435,7 @@ impl Viewport {
         let response = ui.allocate_rect(rect, egui::Sense::click_and_drag());
         crate::kit::handles::publish(|| "viewport".into(), rect);
         editor.set_viewport_size(DVec2::new(rect.width() as f64, rect.height() as f64));
+        editor.set_pixels_per_point(f64::from(ui.ctx().pixels_per_point()));
         self.input(ui, &response, rect, editor, nav);
 
         // The tool's own cursor at its step (docs/ui/cursors.md); the system's while the kernel
@@ -474,6 +475,11 @@ impl Viewport {
         };
         let start = web_time::Instant::now();
         self.render(state, size, ppp, editor, theme);
+        // A frame once the view stands still, for a display tier to change: what it draws
+        // was just seen (docs/decisions/0088-display-meshes-refined-by-the-view.md).
+        if let Some(wait) = editor.display_wake() {
+            ui.ctx().request_repaint_after(wait);
+        }
         if self.unsupported {
             let width = (rect.width() - 64.0).clamp(1.0, 480.0);
             // No picture paints the view's ground: the theme's, and its text's colour on it.
@@ -1113,7 +1119,7 @@ impl Viewport {
         renderer.set_document(document);
         for (dm, paint) in &uploads {
             let parts: Vec<render::Part<'_>> =
-                dm.parts.iter().map(|p| render::Part { id: p.solid.0, mesh: &p.mesh, face_paint: paint }).collect();
+                dm.parts.iter().map(|p| render::Part { id: p.solid.0, mesh: p.drawn(), face_paint: paint }).collect();
             renderer.set_mesh(device, dm.definition.0, dm.revision, &parts);
         }
         let colours = self.colours(doc, theme);

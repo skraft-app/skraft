@@ -1132,6 +1132,12 @@ impl Editor {
         if let Some(s) = v.section {
             v.section_cuts = self.section_cuts_of(&v, &s);
         }
+        // What is drawn, for the display tiers (docs/decisions/0088).
+        if let Ok(mut lod) = self.display_lod.try_borrow_mut() {
+            let transforms: Vec<(Id, Vec<DAffine3>)> =
+                v.batches.iter().map(|(key, ps)| (*key, ps.iter().map(|p| p.transform).collect())).collect();
+            lod.observe(transforms.iter().map(|(k, t)| (*k, t.as_slice())), &self.scene, &self.camera, self.size, self.pixels_per_point);
+        }
         v
     }
 
@@ -1220,9 +1226,6 @@ impl Editor {
 /// The opacity of the axes' negative halves.
 const AXIS_NEGATIVE_ALPHA: f32 = 0.35;
 
-/// How far an arc of a body's bottom cap turns between two points (radians).
-const BASE_STEP: f64 = 0.06;
-
 /// Placements by the mesh they draw.
 type Batches = Vec<(Id, Vec<ViewPlacement>)>;
 
@@ -1258,12 +1261,12 @@ fn draw_edges(d: &mut Drawer<'_>, edges: &[skraft_model::kernel::SnapEdge], t: &
 /// profile in its XZ plane, then its axis along it with `axis` (docs/model/bodies.md).
 fn draw_profile(d: &mut Drawer<'_>, profile: &skraft_model::BodyProfile, place: &DAffine3, outline: Pen, axis: Pen) {
     let shape = profile.outline();
-    let pts = skraft_model::kernel::profile::sample(&shape, BASE_STEP);
     let at = |q: glam::DVec2| match profile.plane() {
         Some(z) => place.transform_point3(q.extend(z)),
         None => place.transform_point3(DVec3::new(q.x, 0.0, q.y)),
     };
-    d.pen(outline).curve(&pts.iter().map(|q| at(*q)).collect::<Vec<_>>(), true);
+    let pts = d.outline_points(&shape, at);
+    d.pen(outline).curve(&pts, true);
     if profile.is_turned()
         && let Some((lo, hi)) = skraft_model::kernel::profile::bounds(&shape)
     {

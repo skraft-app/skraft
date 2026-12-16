@@ -629,15 +629,18 @@ fn bench_render_step() {
         pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor { required_features, ..Default::default() })).unwrap();
     eprintln!("adapter: {}", adapter.get_info().name);
 
-    // The model, meshed on every core.
+    // The model (a STEP file, or a `.skraft` one), meshed on every core.
     let bytes = std::fs::read(&path).unwrap();
-    let job = Job { inputs: Vec::new(), tasks: vec![Task::ImportStep { bytes }] };
-    let step = time("STEP read", || match skraft_kernel::run(&job).unwrap().pop() {
-        Some(Output::Step(s)) => *s,
-        _ => panic!("no STEP output"),
-    });
-    let (doc, _) = Document::from_step(&step, "model");
-    drop(step);
+    let doc = if path.ends_with(".skraft") {
+        Document::from_file(&bytes).unwrap()
+    } else {
+        let job = Job { inputs: Vec::new(), tasks: vec![Task::ImportStep { bytes }] };
+        let step = time("STEP read", || match skraft_kernel::run(&job).unwrap().pop() {
+            Some(Output::Step(s)) => *s,
+            _ => panic!("no STEP output"),
+        });
+        Document::from_step(&step, "model").0
+    };
     let kernel = Hold::default();
     let mut e = Editor::new(doc, Box::new(kernel.clone()));
     let size = [3024u32, 1964];
@@ -685,6 +688,50 @@ fn bench_render_step() {
     let instances: usize = batches.iter().map(|b| b.placements.len()).sum();
     eprintln!("{} batches, {instances} placements", batches.len());
     let pivot = (bounds.0 + bounds.1) * 0.5;
+    // BENCH_ZOOM: that many wheel steps closer to the model's centre (a close view).
+    if let Some(steps) = std::env::var("BENCH_ZOOM").ok().and_then(|s| s.parse::<f64>().ok()) {
+        let area = e.viewport_size();
+        e.camera.zoom(steps, area * 0.5, area, Some(pivot));
+    }
+    // The display tiers this view asks for (docs/decisions/0088), meshed on every core and
+    // uploaded; BENCH_NO_TIERS: the reference meshes alone.
+    if std::env::var("BENCH_NO_TIERS").is_err() {
+        e.set_pixels_per_point(ppp as f64);
+        e.set_display_tiers_still(std::time::Duration::ZERO);
+        let t = Instant::now();
+        let mut asked = 0;
+        loop {
+            e.view();
+            e.poll();
+            let jobs: Vec<(JobId, Job)> = std::mem::take(&mut *kernel.jobs.borrow_mut());
+            if jobs.is_empty() {
+                break;
+            }
+            asked += jobs.len();
+            let results = skraft_kernel::parallel_map(&jobs, |(id, job)| (*id, skraft_kernel::run(job)));
+            kernel.ready.borrow_mut().extend(results);
+            e.poll();
+        }
+        let (refined, tier_tris): (usize, usize) = e
+            .scene()
+            .definition_meshes()
+            .filter(|d| e.scene().shown_tier(d.definition) > 0)
+            .flat_map(|d| &d.parts)
+            .map(|p| (1, p.drawn().indices.len() / 3))
+            .fold((0, 0), |(n, t), (a, b)| (n + a, t + b));
+        eprintln!(
+            "display tiers: {asked} meshed in {:.2} s (two at a time in the app), {refined} parts refined, {:.2} M triangles in them",
+            t.elapsed().as_secs_f64(),
+            tier_tris as f64 / 1e6
+        );
+        for dm in e.scene().definition_meshes() {
+            let parts: Vec<skraft_render::Part<'_>> =
+                dm.parts.iter().map(|p| skraft_render::Part { id: p.solid.0, mesh: p.drawn(), face_paint: &[] }).collect();
+            r.set_mesh(&device, dm.definition.0, dm.revision, &parts);
+        }
+        let (_, bytes) = r.mesh_memory();
+        eprintln!("with the tiers: {:.1} MB on the GPU", bytes as f64 / 1e6);
+    }
     let mut times = Vec::with_capacity(frames);
     let mut stats = None;
     for k in 0..frames + 3 {

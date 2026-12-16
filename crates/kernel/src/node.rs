@@ -303,11 +303,11 @@ fn apply(
 }
 
 /// How far from a shape a point picked on its display mesh may lie, mm: the mesh's chord
-/// tolerance (`engine::DISPLAY_CHORD`, its triangles that far inside a curved face at most)
+/// tolerance ([`crate::DISPLAY_CHORD`], its triangles that far inside a curved face at most)
 /// twice over, 0.5 at least. The nearest face or edge is taken, so a wider reach takes no
 /// neighbour.
 fn pick_reach() -> f64 {
-    (2.0 * crate::engine::DISPLAY_CHORD).max(0.5)
+    (2.0 * crate::DISPLAY_CHORD).max(0.5)
 }
 
 /// [`apply`] for a taper (docs/tools/taper.md): with `picks`, the first on the fixed face, the

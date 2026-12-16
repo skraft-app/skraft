@@ -21,6 +21,20 @@ use skraft_i18n::t;
 use solidcore_record::brep::Brep as Record;
 
 mod congruent;
+
+/// How far a solid's reference display mesh may stand off its exact surfaces, mm: the same for
+/// every solid, whatever its size, so a body drawn alone (a combined part's body being edited)
+/// and the part it ends in are faceted alike (docs/render/display.md#tessellation).
+pub const DISPLAY_CHORD: f64 = 0.1;
+
+/// The display tiers past the reference mesh, for a solid seen closely ([`Quality::Tier`],
+/// docs/decisions/0088-display-meshes-refined-by-the-view.md): each halves the chord.
+pub const DISPLAY_TIERS: u8 = 4;
+
+/// The chord of display tier `k` (0: the reference mesh's, [`DISPLAY_CHORD`]), mm.
+pub fn tier_chord(k: u8) -> f64 {
+    DISPLAY_CHORD / f64::from(1u32 << k.min(DISPLAY_TIERS))
+}
 #[cfg(feature = "engine")]
 pub mod drawing;
 #[cfg(feature = "engine")]

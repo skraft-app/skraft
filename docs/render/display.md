@@ -38,8 +38,8 @@ Decision record: [Render a part's final B-rep as one instanced mesh](../decision
 
 ### Tessellation
 
-A solid's display mesh (`Solid::display`, in the kernel's worker) stands **0.1 mm at most off
-the exact surfaces** (`DISPLAY_CHORD`), no facet turning more than **20°**
+A solid's reference display mesh (`Solid::display`, in the kernel's worker) stands **0.1 mm at
+most off the exact surfaces** (`DISPLAY_CHORD`), no facet turning more than **20°**
 (`solidcore_tess::DISPLAY_ANGLE`: a full circle has 18 facets at least, small radii look
 round). The same tolerance for every solid, whatever its size: a body drawn alone (one of a
 combined part's bodies being edited, its ghost) and the part it ends in are faceted alike. The
@@ -52,7 +52,46 @@ diagonal ([Loading](../ui/loading.md)).
 arc twice as coarsely in a 2 m part as in its 100 mm body alone. Measured on real models
 (`bench_mesh_chord`, model tests, ignored): furniture as many triangles or up to half as many
 more where large parts are curved, mechanical STEP assemblies (small bodies) as many or fewer;
-a 10° turn would double them everywhere. A tolerance following the zoom is not built.
+a 10° turn would double them everywhere.
+
+### Display tiers
+
+Seen closely, a part is drawn from a finer mesh, a **display tier**
+([0088](../decisions/0088-display-meshes-refined-by-the-view.md)): tier `k` (1 to 4,
+`DISPLAY_TIERS`) halves the reference's chord `k` times and divides its angle by √2 `k` times
+(0.05 to 0.006 mm), its mesh alone (`Quality::Tier`, no snaps). **Display only**: the
+reference mesh stays what is picked, inferred on and measured, what the drawing's hidden lines,
+the section cuts, the exports and the stretch previews read; a tier is drawn instead
+(`PartMesh::drawn`), about the reference's origin, its edges and silhouettes its own.
+
+- **The tier of a part** (`display_lod.rs`, after SolidCraft's): `Editor::view` tells what is
+  drawn; each part's error is the reference's chord in physical pixels where its occurrences
+  come nearest the eye (0 off screen, or under 32 px across). Refined past 1 px, to the first
+  tier under 0.75 px; stepped back under 0.175 px, to the coarsest tier under 0.35 px: an orbit
+  or a zoom by up to 2× flips no tier. One tier per part, for all its occurrences (the part is
+  one instanced mesh).
+- **Once the view stands still** (200 ms; the viewport asks for that frame): the scene's tiers
+  are drawn (the part's revision changes, the renderer uploads it again), the others asked of
+  the kernel as display jobs (its background queue), the parts that need it most first: two at
+  a time, one on the web (whose worker runs its jobs in order), none while an operation, a
+  preview or a document's meshes are computed.
+- **Bounded**: the triangles the tiers add to a frame, every occurrence of a refined part
+  counted, stay under 4 M (1.5 M on the web): a part past it takes a coarser tier. The tiers
+  kept (by solid, as the reference meshes) stay under 768 MB, the least recently shown dropped.
+- **Lines drawn exactly follow the view**: a profile's arcs (a body's, the Profile tool's, the
+  shapes' previews) are sampled each frame so that their chords stand 0.5 px off them at most
+  (`Drawer::outline_points`, `OUTLINE_SAG_PX`); between two tiers the faces stand under 1 px
+  off them.
+
+Measured (`bench_render_step`, `BENCH_ZOOM=12` for a close view, `BENCH_NO_TIERS` without, M1,
+3024×1964): seen whole, Cruise and ZeRotor refine nothing (frames as before); seen closely,
+ZeRotor 3.9 → 4.7 ms (8 parts refined, meshed in 0.13 s), Cruise 17.6 → 21.7 ms (55 parts,
++2.2 M triangles a frame, 55 → 91 MB on the GPU, meshed in 1.8 s on every core).
+
+**Why:** facets show when seen closely, and a line drawn exactly runs off them; the lines alone
+following the zoom (arcs drawn on their circles in the shader) left them off the faceted
+faces, more so the closer; a finer mesh everywhere cost up to ×2.7 the triangles of curved
+models for a gap only put further (decision 0088's alternatives).
 
 ## Highlight and boxes
 

@@ -285,6 +285,8 @@ impl Editor {
                 moved = true;
             }
         }
+        // The display tiers the view asks for, once it stands still (docs/decisions/0088).
+        moved |= self.refine_display();
         let results = self.kernel.poll();
         if results.is_empty() {
             return moved;
@@ -317,6 +319,7 @@ impl Editor {
                     match quality {
                         Quality::Preview => load.view.previews.0 += 1,
                         Quality::Final => load.view.finals.0 += 1,
+                        Quality::Tier(_) => {}
                     }
                 }
                 if matches!(result, Err(KernelError::Cancelled)) {
@@ -329,6 +332,11 @@ impl Editor {
                     },
                     Err(e) => Err(e.to_string()),
                 };
+                // A display tier: kept for when the view shows it (a refused one stays unasked).
+                if let Quality::Tier(k) = quality {
+                    self.scene.insert_tier(&solid, k, display);
+                    continue;
+                }
                 if let Err(e) = &display {
                     let job = Job { inputs: vec![solid.clone()], tasks: vec![Task::Display { solid: 0, quality }] };
                     self.journal.log(Event::Job { what: JobKind::Mesh, ms: 0.0, error: Some(e.clone()) });
@@ -394,6 +402,8 @@ impl Editor {
             self.scene.refresh_meshes();
             self.request_meshes();
         }
+        // A display tier come is drawn now, the next asked.
+        self.refine_display();
         self.settle_load();
         true
     }
@@ -640,6 +650,32 @@ impl Editor {
             || self.overlap_ask.is_some()
     }
 
+    /// Draws the display tiers the view asks for that the scene has, and asks the kernel for
+    /// the others (docs/decisions/0088-display-meshes-refined-by-the-view.md). Whether a part
+    /// changed tier.
+    fn refine_display(&mut self) -> bool {
+        // None asked while an operation or a preview is computed, nor a document's meshes: the
+        // kernel takes them first (the web's worker runs its jobs one at a time, in order).
+        let held = self.busy() || self.previewing() || self.load.is_some();
+        let in_flight =
+            if held { crate::display_lod::MAX_JOBS } else { self.meshing.values().filter(|(_, q)| matches!(q, Quality::Tier(_))).count() };
+        let mut asks = Vec::new();
+        let lod = self.display_lod.get_mut();
+        if !lod.enabled {
+            // Off: the parts refined go back to their reference.
+            let keys: Vec<skraft_model::Id> = self.scene.definition_meshes().map(|d| d.definition).collect();
+            return keys.into_iter().fold(false, |changed, k| self.scene.show_tier(k, 0) | changed);
+        }
+        let changed = lod.refine(&mut self.scene, in_flight, &mut asks);
+        for (solid, k) in asks {
+            let id = self.job_id();
+            let quality = Quality::Tier(k);
+            self.meshing.insert(id, (solid.clone(), quality));
+            self.kernel.submit(id, Job { inputs: vec![solid], tasks: vec![Task::Display { solid: 0, quality }] });
+        }
+        changed
+    }
+
     /// Asks the kernel for the meshes the scene lacks, one job per solid. During a load, a
     /// preview of each first (all the previews asked before the final meshes: the kernel takes
     /// them in that order), counted in the load.
@@ -658,6 +694,7 @@ impl Editor {
                     match quality {
                         Quality::Preview => load.view.previews.1 += 1,
                         Quality::Final => load.view.finals.1 += 1,
+                        Quality::Tier(_) => {}
                     }
                 }
                 self.kernel.submit(id, Job { inputs: vec![solid.clone()], tasks: vec![Task::Display { solid: 0, quality }] });

@@ -77,7 +77,7 @@ const SNAP_PX: f64 = 10.0;
 const FILLET_INSET_PX: f64 = 18.0;
 /// The smallest length or thickness (mm).
 const MIN: f64 = 1e-3;
-/// How far an arc turns between two points of its preview (radians).
+/// How far an arc turns between two points of what is picked on it (radians).
 const STEP: f64 = 0.06;
 
 /// A grip of the outline.
@@ -326,9 +326,12 @@ fn grip_at(b: &BodyProfile, g: Grip, inset: f64) -> DVec3 {
 }
 
 /// From each corner a fillet rounds, the stretches of its two sides the fillet cuts off, as
-/// segments ([`profile::fillet_stubs`]).
-fn fillet_stubs(b: &BodyProfile) -> Vec<(DVec2, DVec2)> {
-    profile::fillet_stubs(&b.profile).iter().flat_map(|s| s.points(STEP).windows(2).map(|w| (w[0], w[1])).collect::<Vec<_>>()).collect()
+/// segments at the height `z`, as fine as `d`'s view sees them ([`profile::fillet_stubs`]).
+fn fillet_stubs(d: &Drawer<'_>, b: &BodyProfile, z: f64) -> Vec<(DVec3, DVec3)> {
+    profile::fillet_stubs(&b.profile)
+        .iter()
+        .flat_map(|s| d.side_points(s, |q| q.extend(z)).windows(2).map(|w| (w[0], w[1])).collect::<Vec<_>>())
+        .collect()
 }
 
 /// Every grip of the outline (the sides are taken along themselves, [`ProfileTool::side_under`]):
@@ -1003,16 +1006,18 @@ impl ProfileTool {
         // The outline where it lies (its fillets made arcs), and on the caps with the sides
         // while moving.
         let outline = b.outline();
-        let ring = |z: f64| profile::sample(&outline, STEP).into_iter().map(|p| p.extend(z)).collect::<Vec<_>>();
+        let ring = |d: &Drawer<'_>, z: f64| d.outline_points(&outline, |p| p.extend(z));
         let z = base_z(&b);
         let outline_pen = Pen::new(SELECTION).over();
-        d.pen(outline_pen.bold()).curve(&ring(z), true);
+        let r = ring(d, z);
+        d.pen(outline_pen.bold()).curve(&r, true);
         // While moving, an extrusion's caps and sides too.
         if let (Some(_), Some((z0, height))) = (grip, b.extrusion()) {
             let top = z0 + height;
             d.pen(outline_pen);
             for cap in [z0, top].into_iter().filter(|c| (c - z).abs() > 1e-9) {
-                d.curve(&ring(cap), true);
+                let r = ring(d, cap);
+                d.curve(&r, true);
             }
             d.segments(outline.iter().map(|c| (c.p.extend(z0), c.p.extend(top))));
         }
@@ -1020,11 +1025,12 @@ impl ProfileTool {
         let dashed = Pen::new(INK).over().dashed();
         if grip.is_some() {
             let zp = base_z(&part);
-            let was: Vec<DVec3> = profile::sample(&part.outline(), STEP).into_iter().map(|p| p.extend(zp)).collect();
+            let was = d.outline_points(&part.outline(), |p| p.extend(zp));
             d.pen(dashed).curve(&was, true);
         }
         // A rounded corner's grip is off the outline: its sides run on to it, dashed.
-        d.pen(dashed).segments(fillet_stubs(&b).into_iter().map(|(a, c)| (a.extend(z), c.extend(z))));
+        let stubs = fillet_stubs(d, &b, z);
+        d.pen(dashed).segments(stubs);
         let over = match &self.state {
             State::Over(g) | State::Moving { grip: g, .. } => Some(*g),
             State::Idle => None,
@@ -1033,7 +1039,8 @@ impl ProfileTool {
         if let Some(Grip::Side(i)) = over {
             let n = b.profile.len();
             let s = Side::new(b.profile[i].p, b.profile[(i + 1) % n].p, b.profile[i].bulge);
-            d.pen(Pen::new(MAGENTA).over().bold()).curve(&s.points(STEP).into_iter().map(|p| p.extend(z)).collect::<Vec<_>>(), false);
+            let pts = d.side_points(&s, |p| p.extend(z));
+            d.pen(Pen::new(MAGENTA).over().bold()).curve(&pts, false);
         }
         let inset = inset(cx, &b);
         for g in self.grips_of(&b) {

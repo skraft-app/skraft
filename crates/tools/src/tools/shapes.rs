@@ -583,7 +583,7 @@ const OFFSET: &str = "offset";
 /// The corners rounded by this radius (saved for each tool: the cuboid's,
 /// the prism's).
 const FILLET: &str = "fillet";
-/// How far an arc turns between two points of its preview (radians).
+/// How far an arc of a body's ghost turns between two points (radians).
 const STEP: f64 = 0.06;
 
 /// The fillet option, after the offset.
@@ -600,10 +600,10 @@ fn fillet_option(cx: &Cx<'_>) -> ToolOption {
     }
 }
 
-/// The points along the closed outline `p` (in the plane of `f`, at the height `z`): a curve
-/// to draw closed.
-fn ring(f: &Frame, p: &[Corner], z: f64) -> Vec<DVec3> {
-    profile::sample(p, STEP).into_iter().map(|q| f.at(q.extend(z))).collect()
+/// The points along the closed outline `p` (in the plane of `f`, at the height `z`), as fine as
+/// `d`'s view sees them: a curve to draw closed.
+fn ring(d: &Drawer<'_>, f: &Frame, p: &[Corner], z: f64) -> Vec<DVec3> {
+    d.outline_points(p, |q| f.at(q.extend(z)))
 }
 
 /// The ghost of the body made on the outline `p` in the plane of `f`, pulled over `span` (none:
@@ -647,10 +647,12 @@ fn gauge(d: &mut Drawer<'_>, f: &Frame, drawn: &[DVec2], off: f64, fillet: f64, 
     let drawn = profile::polygon(drawn);
     let changed = off != 0.0 || fillet > 0.0;
     // A polygon: each side dashed from its corners.
-    d.pen(pen(color, changed)).polygon(&ring(f, &drawn, 0.0));
+    let r = ring(d, f, &drawn, 0.0);
+    d.pen(pen(color, changed)).polygon(&r);
     if changed {
         let made = profile::offset(&drawn, off).unwrap_or(drawn);
-        d.pen(pen(color, false)).curve(&ring(f, &profile::rounded(&profile::with_fillets(&made, fillet)), 0.0), true);
+        let r = ring(d, f, &profile::rounded(&profile::with_fillets(&made, fillet)), 0.0);
+        d.pen(pen(color, false)).curve(&r, true);
     }
 }
 
@@ -1047,7 +1049,8 @@ impl Tool for CuboidTool {
                 let c = corners(&g, v.x, v.y, 0.0);
                 rect(d, c, color, changed);
                 if changed && let Some((o, outline)) = made(&g, v.x, v.y) {
-                    d.pen(pen(color, false)).curve(&ring(&o, &outline, 0.0), true);
+                    let r = ring(d, &o, &outline, 0.0);
+                    d.pen(pen(color, false)).curve(&r, true);
                 }
                 if v.x.abs() >= MIN && v.y.abs() >= MIN {
                     body = made(&g, v.x, v.y).and_then(|(o, outline)| body_ghost(cx, &o, &outline, None));
@@ -1080,7 +1083,8 @@ impl Tool for CuboidTool {
                     body = made(&f, v.x, v.y).and_then(|(o, outline)| body_ghost(cx, &o, &outline, span));
                 }
                 if changed && let Some((o, outline)) = made(&f, v.x, v.y) {
-                    d.pen(pen(color, false)).curve(&ring(&o, &outline, z0), true).curve(&ring(&o, &outline, z1), true);
+                    let (r0, r1) = (ring(d, &o, &outline, z0), ring(d, &o, &outline, z1));
+                    d.pen(pen(color, false)).curve(&r0, true).curve(&r1, true);
                     d.segments(outline.iter().map(|c| (o.at(c.p.extend(z0)), o.at(c.p.extend(z1)))));
                 }
                 let (bottom, top) = (corners(&f, v.x, v.y, z0), corners(&f, v.x, v.y, z1));

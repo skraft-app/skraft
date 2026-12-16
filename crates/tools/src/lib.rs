@@ -5,6 +5,7 @@
 
 mod bvh;
 pub mod camera;
+pub mod display_lod;
 pub mod draw;
 mod editor;
 pub mod guides;

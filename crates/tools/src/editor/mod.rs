@@ -145,6 +145,11 @@ pub struct Editor {
     scene: DisplayScene,
     pub camera: Camera,
     size: DVec2,
+    /// Physical pixels a point of `size` covers.
+    pixels_per_point: f64,
+    /// The display tiers the view asks for (docs/decisions/0088-display-meshes-refined-by-the-view.md):
+    /// what [`Editor::view`] sees, acted on by [`Editor::poll`].
+    display_lod: std::cell::RefCell<crate::display_lod::DisplayLod>,
     /// Occurrence path of the context being edited.
     context: Vec<Id>,
     /// The part open in the context, by its occurrence there (docs/model/opening-a-part.md).
@@ -394,6 +399,8 @@ impl Editor {
             scene: DisplayScene::new(),
             camera: Camera::default(),
             size: DVec2::new(800.0, 600.0),
+            pixels_per_point: 1.0,
+            display_lod: Default::default(),
             context: Vec::new(),
             open_part: None,
             open_composition: Vec::new(),
@@ -1006,6 +1013,29 @@ impl Editor {
 
     pub fn set_viewport_size(&mut self, size: DVec2) {
         self.size = size.max(DVec2::ONE);
+    }
+
+    /// The physical pixels a point of the viewport covers (what display tiers are chosen by).
+    pub fn set_pixels_per_point(&mut self, ppp: f64) {
+        self.pixels_per_point = ppp.max(0.1);
+    }
+
+    /// Display tiers on (the default) or off: every part drawn from its reference mesh
+    /// (docs/decisions/0088-display-meshes-refined-by-the-view.md); off, the parts refined go
+    /// back to it.
+    pub fn set_display_tiers(&mut self, on: bool) {
+        self.display_lod.get_mut().enabled = on;
+    }
+
+    /// How long the camera stands still before display tiers change (tests: none).
+    pub fn set_display_tiers_still(&mut self, still: std::time::Duration) {
+        self.display_lod.get_mut().still = still;
+    }
+
+    /// When to draw a frame for a display tier to change once the view stands still (none:
+    /// nothing to change, or a mesh on its way wakes the app).
+    pub fn display_wake(&self) -> Option<std::time::Duration> {
+        self.display_lod.borrow().wake_in()
     }
 
     /// The world points a pilot meant at the pixels it gives (`tool.input` at world points,
@@ -1865,6 +1895,7 @@ impl Editor {
                             mesh: Arc::new(crate::scene::stretched_wire(&p.mesh, local, &spans, moves.as_ref(), &rebuilt)),
                             snaps: Arc::default(),
                             bounds: None,
+                            drawn: None,
                         })
                         .collect();
                     self.preview_revision += 1;
@@ -1902,6 +1933,7 @@ impl Editor {
                             mesh: Arc::new(crate::scene::stretched_wire(&p.mesh, &sp.stretch, &spans, moves.as_ref(), &rebuilt)),
                             snaps: Arc::default(),
                             bounds: None,
+                            drawn: None,
                         })
                         .collect();
                     self.preview_revision += 1;
@@ -1997,7 +2029,7 @@ impl Editor {
         let key = crate::scene::BODY_GHOST_KEY;
         let mesh = wanted.as_ref().and_then(tools::BodyGhost::mesh).map(|m| {
             self.preview_revision += 1;
-            let part = crate::scene::PartMesh { solid: key, mesh: Arc::new(m), snaps: Arc::default(), bounds: None };
+            let part = crate::scene::PartMesh { solid: key, mesh: Arc::new(m), snaps: Arc::default(), bounds: None, drawn: None };
             crate::scene::DefinitionMesh { definition: key, revision: self.preview_revision, parts: vec![part], faces: Default::default() }
         });
         self.scene.set_body_ghost(mesh);
@@ -2065,7 +2097,7 @@ impl Editor {
         let Ok(d) = display else { return };
         let key = crate::scene::preview_key(0);
         self.preview_revision += 1;
-        let part = crate::scene::PartMesh { solid: key, mesh: Arc::new(d.mesh), snaps: Arc::new(d.snaps), bounds: d.bounds };
+        let part = crate::scene::PartMesh { solid: key, mesh: Arc::new(d.mesh), snaps: Arc::new(d.snaps), bounds: d.bounds, drawn: None };
         let mesh =
             crate::scene::DefinitionMesh { definition: key, revision: self.preview_revision, parts: vec![part], faces: Default::default() };
         self.scene.set_preview(vec![mesh]);
@@ -2269,6 +2301,7 @@ impl Editor {
                     mesh: Arc::new(d.mesh),
                     snaps: Arc::new(d.snaps),
                     bounds: d.bounds,
+                    drawn: None,
                 };
                 self.slab_known.retain(|(k, _)| *k != key);
                 self.slab_known.push((key, mesh));

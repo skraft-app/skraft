@@ -12027,3 +12027,59 @@ fn stretch_tool_stops_where_a_profile_would_be_lost() {
         assert!((right(&e) - 80.0).abs() < 0.01, "{}", right(&e));
     }
 }
+
+/// A part seen closely is drawn from a finer display tier once the view stands still, its
+/// reference mesh still what is picked and inferred on; seen from afar, or the tiers turned
+/// off, it is drawn from its reference again
+/// (docs/decisions/0088-display-meshes-refined-by-the-view.md).
+#[test]
+fn a_part_seen_closely_is_drawn_from_a_finer_mesh() {
+    let mut e = Editor::new(Document::new(), Box::new(skraft_kernel::Inline::default()));
+    e.set_viewport_size(DVec2::new(1000.0, 800.0));
+    e.set_pixels_per_point(2.0);
+    e.set_display_tiers_still(std::time::Duration::ZERO);
+    let root = e.document().root();
+    e.apply(Operation::AddPrimitive {
+        context: root,
+        primitive: Primitive::Cylinder { origin: DVec3::ZERO, radius: 50.0, height: 30.0 },
+        placement: glam::DAffine3::IDENTITY,
+        material: None,
+    })
+    .unwrap()
+    .expect("an inline kernel answers at once");
+    let key = e.scene().definition_meshes().next().unwrap().definition;
+    let reference = e.scene().definition_mesh(key).unwrap().parts[0].mesh.clone();
+    let revision = e.scene().definition_mesh(key).unwrap().revision;
+    let look = |e: &mut Editor, eye: DVec3| {
+        e.camera.eye = eye;
+        e.camera.yaw = std::f64::consts::FRAC_PI_2;
+        e.camera.pitch = 0.0;
+        e.view();
+        e.poll();
+    };
+    // From 5 m: the reference.
+    look(&mut e, DVec3::new(0.0, -5000.0, 15.0));
+    assert_eq!(e.scene().shown_tier(key), 0);
+    // A few centimetres from its side: a finer tier, asked and drawn.
+    look(&mut e, DVec3::new(0.0, -80.0, 15.0));
+    let dm = e.scene().definition_mesh(key).unwrap();
+    let tier = e.scene().shown_tier(key);
+    assert!(tier > 0, "no tier drawn");
+    assert!(dm.parts[0].drawn().indices.len() > 2 * reference.indices.len(), "tier {tier} not finer");
+    assert!(std::sync::Arc::ptr_eq(&dm.parts[0].mesh, &reference), "the reference stays what is picked");
+    assert_ne!(dm.revision, revision, "the renderer uploads it again");
+    // The tier lies about the reference's origin (the part's mesh placed, its texture projected).
+    assert_eq!(dm.parts[0].drawn().origin, reference.origin);
+    // From afar again: the reference, its tier kept for when it is seen closely again.
+    look(&mut e, DVec3::new(0.0, -5000.0, 15.0));
+    assert_eq!(e.scene().shown_tier(key), 0);
+    assert!(e.scene().definition_mesh(key).unwrap().parts[0].drawn.is_none());
+    assert!(e.scene().tier_bytes() > 0);
+    // Close again: at once, from the cache; the tiers off, the reference.
+    look(&mut e, DVec3::new(0.0, -80.0, 15.0));
+    assert_eq!(e.scene().shown_tier(key), tier);
+    e.set_display_tiers(false);
+    e.view();
+    e.poll();
+    assert_eq!(e.scene().shown_tier(key), 0);
+}
