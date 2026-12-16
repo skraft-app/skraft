@@ -108,9 +108,9 @@ as the tape's measure does. The shape does not hide its own back lines (it has n
 
 ## Boxes
 
-`BoxEdges { bounds, pen, corners, shell_on_top, grow }`, drawn instanced by the renderer, dashed from
-their corners, each half edge anchored (the pen's anchoring and hidden style ignored;
-`Layer::Over`: drawn wholly over the scene). `BoxStyle` defaults to whole edges with
+`BoxEdges { bounds, pen, corners, shell_on_top, grow }`, drawn instanced by the renderer,
+dashed from their corners, each half edge anchored, its dashes even on screen (the pen's
+anchoring and hidden style ignored; `Layer::Over`: drawn wholly over the scene). `BoxStyle` defaults to whole edges with
 `shell_on_top`, as Kuix: the copy tools', the handles', « Dessiner dans »'s container — the
 edges of the faces turned to the eye drawn over the scene, the back ones hidden. Off for the
 selection and context boxes (they wrap what they mark; a large selection's would cover the

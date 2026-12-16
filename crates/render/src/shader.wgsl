@@ -684,6 +684,10 @@ struct LineOut {
 const LAY_MODEL: f32 = 0.0;
 const LAY_ANCHORED: f32 = 1.0;
 const LAY_SCREEN: f32 = 2.0;
+// Anchored as `LAY_ANCHORED`, the dashes spread evenly on screen rather than on the segment: as
+// long on screen all along it, sliding a little along it as the view orbits (a box's half
+// edges, docs/render/display.md#dashes).
+const LAY_ANCHORED_SCREEN: f32 = 3.0;
 
 @vertex
 fn vs_line(
@@ -817,7 +821,7 @@ fn box_edge(in: BoxIn) -> LineOut {
     let model = mat4x4<f32>(in.m0, in.m1, in.m2, in.m3);
     let a = grown_corner(model, e.x, in.grow.x);
     let b = (a + grown_corner(model, e.y, in.grow.x)) * 0.5;
-    return line_out(a, b, vec3<f32>(quad[in.vi % 6u], in.params.x), in.color, in.pattern, vec4<f32>(LAY_ANCHORED, 0.5, 0.0, 0.0), in.params.y);
+    return line_out(a, b, vec3<f32>(quad[in.vi % 6u], in.params.x), in.color, in.pattern, vec4<f32>(LAY_ANCHORED_SCREEN, 0.5, 0.0, 0.0), in.params.y);
 }
 
 // The unit cube's corner `i` placed by `model` (camera space), pushed out along the box's axes
@@ -899,7 +903,8 @@ fn line_out(a: vec3<f32>, b: vec3<f32>, corner_in: vec3<f32>, color: vec4<f32>, 
     // instead on screen from its end in front, unstretched, that end anchored as it is: the
     // segment taken from that end (the quad the same, `along` measured from it). Not drawn
     // only so far from its start (`reach`, a box's corners): that start stays `a`.
-    let behind = dash.x == LAY_ANCHORED && reach <= 0.0 && min(ca.w, cb.w) < 1e-4 && max(ca.w, cb.w) >= 1e-4;
+    let anchored = dash.x == LAY_ANCHORED || dash.x == LAY_ANCHORED_SCREEN;
+    let behind = anchored && reach <= 0.0 && min(ca.w, cb.w) < 1e-4 && max(ca.w, cb.w) >= 1e-4;
     let flipped = behind && ca.w < 1e-4;
     if (flipped) {
         let c = ca;
@@ -921,7 +926,7 @@ fn line_out(a: vec3<f32>, b: vec3<f32>, corner_in: vec3<f32>, color: vec4<f32>, 
     if (behind) {
         // A dash at `a`; the end in front being `b`, `dash.y` of a dash there.
         out.lay = vec3<f32>(select(0.0, pattern.x * (1.0 - dash.y), flipped), 0.0, LAY_SCREEN);
-    } else if (dash.x == LAY_ANCHORED) {
+    } else if (anchored) {
         // Whole periods and the tail: as long as the line (its number of periods set on
         // screen, so it changes only as the line grows or shrinks there by a period).
         let len = screen_length(ca, cb);
@@ -993,7 +998,13 @@ fn ink(in: LineOut, per_px: f32) -> f32 {
             fade = smoothstep(3.0, 6.0, period / per_px);
         }
     } else {
-        let at = select(in.laid, in.lay.x + in.along, in.lay.z == LAY_SCREEN);
+        var at = in.laid;
+        if (in.lay.z == LAY_SCREEN) {
+            at = in.lay.x + in.along;
+        } else if (in.lay.z == LAY_ANCHORED_SCREEN) {
+            // On screen from `a` (the end's half width past it in the gap before).
+            at = in.along;
+        }
         t = at - floor(at / period) * period;
     }
     let on = t < p.x || (t >= p.x + p.y && t < p.x + p.y + p.z);

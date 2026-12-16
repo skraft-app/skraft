@@ -112,7 +112,7 @@ laid at an angle). The bounds under an occurrence (zoom to it) are read alike.
 What is drawn or listed per occurrence costs one GPU instance, never draw calls or CPU-built
 geometry. Runs of highlights of the same part are drawn in one instanced call; a box outline is
 one instance of the unit cube (`Frame::boxes`), its edges dashed by the shader from every corner
-(each half edge anchored, its dashes laid on it); the navigator only lays out the rows in view.
+(each half edge anchored, its dashes even on screen); the navigator only lays out the rows in view.
 Lookups over a selection or a module go through sets or an index (`ContextIndex`), never a
 search per occurrence. The renderer keeps every buffer within the device's limit (what does not
 fit is dropped, the device is not lost).
@@ -313,7 +313,10 @@ perspective-correct interpolation (`LineOut::laid`). Three ways:
 - **Anchored** (`Lay::Anchored`: a tool's dashed lines; a box's half edges, always): a dash at
   both ends, the number of periods set by the length on screen, the pattern stretched to fit;
   dashes evenly spread on the segment, shorter on screen as it runs away; they jump when the
-  count of periods changes, a period's worth of zoom apart. A segment running behind the eye,
+  count of periods changes, a period's worth of zoom apart. A box's half edges spread theirs
+  evenly on screen instead (`LAY_ANCHORED_SCREEN`): as long on screen all along, sliding a little
+  along the edge as the view orbits, held at the corners — a frame, not geometry, its dashes
+  no longer shrinking to dots as an edge runs away (ADR 0032). A segment running behind the eye,
   cut next to it, would have its cut end millions of pixels away and its dashes spread over
   that length, too small to see: its dashes are laid on screen from its end in front instead,
   unstretched, that end anchored as it is (`line_out`).
