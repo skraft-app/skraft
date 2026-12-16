@@ -195,6 +195,28 @@ and its error speaks of backends not compiled in.
 does not have, so the app could not draw there anyway; the backend only weighed on the UI's
 wasm (naga's WGSL → GLSL translation, wgpu-core, the GLES hal: ~1.7 MB of code).
 
+## GPU memory
+
+What the renderer holds on the GPU, by kind (`Renderer::gpu_memory`, `GpuMemory`): the
+viewport's **target** (its multisampled colour and depth, its resolved picture), the
+multisampled colour and depth kept for **pictures**, the **textures**' array, the **meshes**,
+every document's, and the **buffers** rewritten each frame. Each is computed from its
+resources' size, format, samples, layers and mip levels (`texture_bytes`): what they need at
+least, the driver's padding, egui's textures and the surface apart. The app adds the pictures it
+keeps (the drawing's views, `Picture::bytes`; the thumbnails, `Thumbnails::gpu_bytes`). The
+render statistics show the total and its parts ([Look](look.md#render-statistics)); on the web,
+each frame redrawn notes it for the report of a GPU out of memory
+([When the app dies](../ui/loading.md#when-the-app-dies)).
+
+Measured (desktop, dev build): `ZeBigApparment.skraft`, 121.8 MB — the target 64.1 MB
+(1264 × 1476 pixels), the textures 48.0 MB, the meshes 9.2 MB; `ZeBiblio.skraft`, 48.9 MB —
+32.4, 16.0 and 0.25 MB. The target takes 36 bytes a pixel (colour and depth four times over,
+then the resolved picture): some 60 MB at 1920 × 1080 whatever the model; a texture 5.6 MB
+(1024² and its mip levels). The meshes weigh little.
+
+**Why:** an integrated GPU sharing a few GB of memory (an Intel UHD 620 beside 4 GB, in Firefox)
+refused an allocation at that scale; knowing what takes what comes before cutting it.
+
 ## Precision
 
 The GPU only has `f32`; neither WebGPU, WebGL2 nor Metal offer `f64`.

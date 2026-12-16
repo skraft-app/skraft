@@ -6,6 +6,8 @@
 //! (`skraftCrashed` in `web/index.html`, plain HTML: egui is gone), with the texts and the
 //! report's context the app handed it beforehand — nothing is looked up once it has died.
 
+use std::sync::atomic::{AtomicU64, Ordering};
+
 use wasm_bindgen::{JsCast, JsValue};
 
 use skraft_i18n::t;
@@ -41,6 +43,8 @@ pub fn set_texts() {
         ("message", t!("crash.web.message")),
         ("gpu_title", t!("crash.web.gpu_title")),
         ("gpu_message", t!("crash.web.gpu_message")),
+        ("memory_title", t!("crash.web.memory_title")),
+        ("memory_message", t!("crash.web.memory_message")),
         ("then_saved", t!("crash.web.then_saved")),
         ("then_reload", t!("crash.web.then_reload")),
         ("then_lost", t!("crash.web.then_lost")),
@@ -82,10 +86,29 @@ pub fn set_context(gpu: Option<&wgpu::AdapterInfo>) {
     }
 }
 
-/// Watches the device the app draws with: lost (not destroyed by the app), the page shows its
-/// overlay.
+/// The GPU memory the app held at its last frame (`Renderer::gpu_memory` and the pictures
+/// kept), for the report of a GPU out of memory.
+static GPU_BYTES: AtomicU64 = AtomicU64::new(0);
+
+/// Notes the GPU memory the app holds now.
+pub fn note_gpu_bytes(bytes: u64) {
+    GPU_BYTES.store(bytes, Ordering::Relaxed);
+}
+
+/// Watches the device the app draws with: lost (not destroyed by the app), or out of memory —
+/// an allocation refused leaves its resource invalid and the picture frozen, without a panic
+/// nor a loss: the browser would only log « Uncaptured WebGPU error » —, the page shows its
+/// overlay. The other errors the device reports are logged.
 pub fn watch_gpu(state: &egui_wgpu::RenderState) {
     set_context(Some(&state.adapter.get_info()));
+    state.device.on_uncaptured_error(std::sync::Arc::new(|error: wgpu::Error| match error {
+        wgpu::Error::OutOfMemory { .. } => {
+            let held = GPU_BYTES.load(Ordering::Relaxed) as f64 / f64::from(1u32 << 20);
+            log::error!("WebGPU out of memory, Skraft holding {held:.1} MiB");
+            tell("gpu_memory", &format!("{error} (Skraft held {held:.1} MiB)"), "");
+        }
+        other => log::error!("WebGPU error: {other}"),
+    }));
     state.device.set_device_lost_callback(|reason, message| {
         if reason == wgpu::DeviceLostReason::Unknown {
             log::error!("WebGPU device lost: {message}");

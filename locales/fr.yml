@@ -747,6 +747,12 @@ render_stats:
   boxes: "Boîtes"
   upload: "Envoi / image"
   meshes: "Maillages GPU"
+  # The GPU memory the app holds, then its main parts.
+  gpu_total: "Mémoire GPU"
+  gpu_target: "· vue (MSAA)"
+  gpu_textures: "· textures"
+  gpu_pictures: "· images"
+  gpu_frame: "· tampons"
   occurrences: "Occurrences"
   selection: "Sélection"
   size: "Taille"
@@ -2569,6 +2575,9 @@ crash:
     message: "Une erreur a arrêté l'application."
     gpu_title: "La carte graphique ne répond plus"
     gpu_message: "Le navigateur a retiré à Skraft l'accès à la carte graphique (pilote réinitialisé, mémoire épuisée)."
+    # A GPU allocation refused: the picture can no longer be drawn.
+    memory_title: "La carte graphique manque de mémoire"
+    memory_message: "La carte graphique de cet appareil n'a plus assez de mémoire pour afficher ce modèle."
     # Then what to do: documents saved automatically, none, or no autosave in this browser.
     then_saved: "Vos documents modifiés ont été sauvegardés automatiquement : rechargez la page, Skraft vous proposera de les récupérer (les toutes dernières secondes de travail peuvent manquer)."
     then_reload: "Rechargez la page pour repartir."

@@ -587,6 +587,10 @@ impl Viewport {
         let Some(renderer) = &self.renderer else { return };
         let r = renderer.stats();
         let (meshes, mesh_bytes) = renderer.mesh_memory();
+        // What the GPU holds (docs/render/display.md#gpu-memory): the renderer's, and the
+        // pictures kept here (the drawing's views, the thumbnails).
+        let gpu = renderer.gpu_memory();
+        let kept = self.sheet.values().map(|s| s.picture.bytes()).sum::<u64>() + self.thumbnails.gpu_bytes();
         let tm = &self.timing;
         let occurrences: usize = editor.scene().placements().map(|(_, p)| p.len()).sum();
         let rows = [
@@ -602,6 +606,11 @@ impl Viewport {
             (t!("render_stats.boxes"), count(r.boxes as u64)),
             (t!("render_stats.upload"), bytes(r.upload_bytes)),
             (t!("render_stats.meshes"), format!("{} · {}", count(meshes as u64), bytes(mesh_bytes))),
+            (t!("render_stats.gpu_total"), bytes(gpu.total() + kept)),
+            (t!("render_stats.gpu_target"), bytes(gpu.target)),
+            (t!("render_stats.gpu_textures"), bytes(gpu.textures)),
+            (t!("render_stats.gpu_pictures"), bytes(gpu.pictures + kept)),
+            (t!("render_stats.gpu_frame"), bytes(gpu.frame_buffers)),
             (t!("render_stats.occurrences"), count(occurrences as u64)),
             (t!("render_stats.selection"), count(editor.selection().len() as u64)),
             (t!("render_stats.size"), format!("{} × {}", self.size[0], self.size[1])),
@@ -1117,6 +1126,12 @@ impl Viewport {
             redrawn
         });
         let (Some(redrawn), Some(renderer)) = (drawn, self.renderer.as_ref()) else { return };
+        // What the GPU holds, for the report of a GPU out of memory (docs/ui/loading.md).
+        #[cfg(target_arch = "wasm32")]
+        if redrawn {
+            let kept = self.sheet.values().map(|s| s.picture.bytes()).sum::<u64>() + self.thumbnails.gpu_bytes();
+            crate::system::web_crash::note_gpu_bytes(renderer.gpu_memory().total() + kept);
+        }
         self.timing.redrawn = redrawn;
         self.size = size;
 

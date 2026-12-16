@@ -27,7 +27,8 @@ returns `false`. A still view costs no GPU work.
 top right corner — frames painted over the last second (egui repaints on demand: a still view
 paints none), the interval between the last two, the CPU time of the editor's view and of the
 picture's preparation, whether the picture was redrawn, and `Renderer::stats` (draw calls,
-triangles, instances, lines, boxes, bytes uploaded) with the meshes' GPU memory.
+triangles, instances, lines, boxes, bytes uploaded) with the meshes' GPU memory, then the GPU
+memory held and its parts ([GPU memory](display.md#gpu-memory)).
 
 ## Theme
 

@@ -138,6 +138,12 @@ pub struct PreviewWant {
 }
 
 impl Thumbnails {
+    /// What its pictures take on the GPU (the render statistics).
+    pub fn gpu_bytes(&self) -> u64 {
+        let shown: u64 = self.shown.values().map(|t| t.picture.bytes()).sum();
+        shown + self.preview.shown.as_ref().map_or(0, |(p, _, _)| p.bytes())
+    }
+
     /// The theme the thumbnails are drawn in: any colour of it changed (a palette, not only
     /// light / dark), each is drawn again.
     pub fn set_theme(&mut self, theme: &skraft_theme::Theme) {
