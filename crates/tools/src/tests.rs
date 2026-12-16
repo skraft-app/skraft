@@ -5544,6 +5544,26 @@ fn profile_fillet_grip_rounds_a_corner_and_makes_it_sharp_again() {
 }
 
 #[test]
+fn profile_fillet_grip_stays_near_its_corner_zoomed_in_close() {
+    let (mut e, _) = board_profile_editor();
+    // In perspective, close above the far corner, the profile's middle far behind it.
+    let corner = DVec3::new(600.0, 300.0, 0.0);
+    e.camera.set_parallel(false);
+    e.camera.frame = glam::DMat3::IDENTITY;
+    e.camera.eye = corner + DVec3::new(30.0, 30.0, 40.0);
+    let dir = (corner - e.camera.eye).normalize();
+    (e.camera.yaw, e.camera.pitch, e.camera.roll) = (dir.y.atan2(dir.x), dir.z.asin(), 0.0);
+    e.input(ToolInput::Hover { px: px(&e, corner) });
+    let grip = e.overlay_points().into_iter().find(|p| p.radius == 4.0 && p.shape == PointShape::Round).expect("a fillet grip").at;
+    // No more pixels inside it than from afar (fewer, the bisector seen aslant): within reach
+    // of the corner's grip, the cursor goes from one to the other without letting go of it.
+    let d = px(&e, grip).distance(px(&e, corner));
+    assert!(d > 6.0 && d < 18.5, "{d} px");
+    e.input(ToolInput::Hover { px: px(&e, grip) });
+    assert!(e.overlay_points().into_iter().any(|p| p.radius == 6.0 && p.shape == PointShape::Round), "the fillet grip hovered");
+}
+
+#[test]
 fn profile_fillet_grip_snaps_where_it_meets_a_neighbour() {
     use skraft_model::kernel::profile;
     // Issue #45: the corner (600, 300) rounded R100, the corner (600, 0) below dragged up to
