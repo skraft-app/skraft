@@ -356,9 +356,9 @@ fn side_in(f: &Frame, a: DVec3, mid: Option<DVec3>, b: DVec3) -> profile::Side {
     profile::Side::new(local2(f, a), local2(f, b), bulge_in(f, a, mid, b))
 }
 
-/// Points along the side from `a` to `b` through `mid` (axes).
-fn side_points(f: &Frame, a: DVec3, mid: Option<DVec3>, b: DVec3) -> Vec<DVec3> {
-    side_in(f, a, mid, b).points(STEP).into_iter().map(|p| at3(f, p)).collect()
+/// Points along the side from `a` to `b` through `mid` (axes), as fine as `d`'s view sees it.
+fn side_points(d: &Drawer<'_>, f: &Frame, a: DVec3, mid: Option<DVec3>, b: DVec3) -> Vec<DVec3> {
+    d.side_points(&side_in(f, a, mid, b), |p| at3(f, p))
 }
 
 /// A face's outline: each corner, with the middle of the side leaving it when an arc.
@@ -1302,7 +1302,8 @@ impl Tool for PrismTool {
                     }
                 }
                 for i in 0..k - 1 {
-                    side(d, side_points(&f, c.along[i], c.mids[i], c.along[i + 1]), color, dash);
+                    let pts = side_points(d, &f, c.along[i], c.mids[i], c.along[i + 1]);
+                    side(d, pts, color, dash);
                 }
                 for p in &c.along {
                     corner(d, *p, 4.0);
@@ -1312,7 +1313,8 @@ impl Tool for PrismTool {
                     && dash
                     && let Ok(o) = made(cx, &c.outline(&f))
                 {
-                    d.pen(pen(color, false)).curve(&ring(&f, &profile::rounded(&o), 0.0), true);
+                    let r = ring(d, &f, &profile::rounded(&o), 0.0);
+                    d.pen(pen(color, false)).curve(&r, true);
                 }
                 // A round held: its radius, the one asked too when made smaller, as the Profile
                 // tool's.
@@ -1387,7 +1389,8 @@ impl Tool for PrismTool {
                         let from = if cur.on_corner.is_some() { a } else { cur.p };
                         // Solid as the other sides (dashed with them, under an offset or a fillet).
                         if from.distance(to) >= MIN {
-                            side(d, side_points(&f, from, None, to), color, dash);
+                            let pts = side_points(d, &f, from, None, to);
+                            side(d, pts, color, dash);
                         }
                     }
                     // The outline made, as it would close with the cursor.
@@ -1400,7 +1403,8 @@ impl Tool for PrismTool {
                         if drawn.len() >= 3
                             && let Ok(o) = made(cx, &drawn)
                         {
-                            d.pen(pen(color, false)).curve(&ring(&f, &profile::rounded(&o), 0.0), true);
+                            let r = ring(d, &f, &profile::rounded(&o), 0.0);
+                            d.pen(pen(color, false)).curve(&r, true);
                         }
                     }
                     if let Some(i) = cur.on_corner {
@@ -1426,7 +1430,8 @@ impl Tool for PrismTool {
                 let color = plane_color(cx, f);
                 let (z0, z1) = span(*h, self.pull_centered);
                 let prism = |d: &mut Drawer<'_>, p: &[Corner], dash: bool| {
-                    d.pen(pen(color, dash)).curve(&ring(f, p, z0), true).curve(&ring(f, p, z1), true);
+                    let (r0, r1) = (ring(d, f, p, z0), ring(d, f, p, z1));
+                    d.pen(pen(color, dash)).curve(&r0, true).curve(&r1, true);
                     d.segments(p.iter().map(|c| (f.at(c.p.extend(z0)), f.at(c.p.extend(z1)))));
                 };
                 // With an offset or a fillet, the outline drawn dashed and the prism made solid.
@@ -1448,22 +1453,22 @@ impl Tool for PrismTool {
         {
             let f = c.frame();
             let k = c.along.len();
-            let mut drawn: Vec<Vec<DVec3>> = (0..k - 1).map(|i| side_points(&f, c.along[i], c.mids[i], c.along[i + 1])).collect();
+            let mut drawn: Vec<Vec<DVec3>> = (0..k - 1).map(|i| side_points(d, &f, c.along[i], c.mids[i], c.along[i + 1])).collect();
             // The side to the cursor and the closing one, as drawn above: the mirror closed.
             if let Some(cur) = self.cursor {
                 let (a, to) = (c.anchor(self.reversed), c.other_end(self.reversed));
                 let from = match cur.on_corner {
                     Some(_) => a,
                     None => {
-                        drawn.push(side_points(&f, a, None, cur.p));
+                        drawn.push(side_points(d, &f, a, None, cur.p));
                         cur.p
                     }
                 };
                 if from.distance(to) >= MIN {
-                    drawn.push(side_points(&f, from, None, to));
+                    drawn.push(side_points(d, &f, from, None, to));
                 }
             } else if k >= 2 {
-                drawn.push(side_points(&f, c.along[k - 1], None, c.along[0]));
+                drawn.push(side_points(d, &f, c.along[k - 1], None, c.along[0]));
             }
             self.preview_axis(cx, d, &drawn);
         }

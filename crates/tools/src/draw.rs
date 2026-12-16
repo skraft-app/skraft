@@ -23,6 +23,9 @@ pub const BOLD: f32 = 3.0;
 /// How long an arrow's head is on screen (pixels), and how far its strokes spread, a share of
 /// that length on each side.
 pub const ARROW_PX: f64 = 10.0;
+/// How far an arc drawn exactly (a profile's) may stand off its chords on screen, pixels: its
+/// points follow the view ([`Drawer::outline_points`]), as SolidCraft's sketch curves.
+pub const OUTLINE_SAG_PX: f64 = 0.5;
 const ARROW_SPREAD: f64 = 0.45;
 
 /// A curved arrow's chords (radians each), its heads' length on screen (pixels), their half width
@@ -457,6 +460,25 @@ impl<'a> Drawer<'a> {
     /// The length of `n` pixels at `p` (current axes).
     pub fn px(&self, p: DVec3, n: f64) -> f64 {
         self.camera.world_per_pixel(self.size, self.world(p)) * n
+    }
+
+    /// Points along the closed outline `p`, placed by `at` (current axes), each arc as fine as
+    /// it is seen: its chords within [`OUTLINE_SAG_PX`] of it where it comes nearest the eye
+    /// (docs/render/display.md#tessellation). A curve to draw closed.
+    pub fn outline_points(&self, p: &[skraft_model::kernel::profile::Corner], at: impl Fn(DVec2) -> DVec3) -> Vec<DVec3> {
+        skraft_model::kernel::profile::sample_within(p, |s| self.side_sag(s, &at)).into_iter().map(&at).collect()
+    }
+
+    /// Points along the side `s` from its start to its end, placed by `at` (current axes), as
+    /// fine as it is seen ([`Drawer::outline_points`]).
+    pub fn side_points(&self, s: &skraft_model::kernel::profile::Side, at: impl Fn(DVec2) -> DVec3) -> Vec<DVec3> {
+        s.points_within(self.side_sag(s, &at)).into_iter().map(&at).collect()
+    }
+
+    /// How far `s`'s chords may stand off it (model units): [`OUTLINE_SAG_PX`] where it comes
+    /// nearest the eye (its ends, its middle).
+    fn side_sag(&self, s: &skraft_model::kernel::profile::Side, at: &impl Fn(DVec2) -> DVec3) -> f64 {
+        [s.a(), s.at(0.5), s.b()].into_iter().map(|q| self.px(at(q), OUTLINE_SAG_PX)).fold(f64::INFINITY, f64::min)
     }
 
     // ---- lines --------------------------------------------------------------------------------

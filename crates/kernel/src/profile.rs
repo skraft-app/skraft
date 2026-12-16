@@ -247,6 +247,29 @@ impl Side {
         out
     }
 
+    /// Points along it from `a` to `b`, both included, an arc's chords within `sag` of it.
+    pub fn points_within(&self, sag: f64) -> Vec<DVec2> {
+        let mut out = Vec::new();
+        self.sample_within(sag, &mut out);
+        out.push(self.b());
+        out
+    }
+
+    /// Points along it, `a` first, `b` not: one for a line, enough for an arc's chords to
+    /// stand within `sag` of it (at most 4096).
+    fn sample_within(&self, sag: f64, out: &mut Vec<DVec2>) {
+        match *self {
+            Side::Line { a, .. } => out.push(a),
+            Side::Arc { a, r, sweep, .. } => {
+                // A chord turning θ stands r·(1 − cos θ/2) off its arc.
+                let turn = if sag > 0.0 && r > 0.0 { 2.0 * (1.0 - (sag / r).min(1.0)).acos() } else { 0.0 };
+                let n = if turn > 0.0 { (sweep.abs() / turn).ceil().clamp(1.0, 4096.0) as usize } else { 4096 };
+                out.push(a);
+                out.extend((1..n).map(|k| self.at(k as f64 / n as f64)));
+            }
+        }
+    }
+
     /// Points along it, `a` first, `b` not: one for a line, enough for an arc to turn by
     /// `step` radians at most between two.
     fn sample(&self, step: f64, out: &mut Vec<DVec2>) {
@@ -530,6 +553,17 @@ pub fn sample(p: &[Corner], step: f64) -> Vec<DVec2> {
     let mut out = Vec::new();
     for s in sides(p) {
         s.sample(step.max(1e-3), &mut out);
+    }
+    out
+}
+
+/// Points along the outline, each arc's chords within `sag(side)` of it (mm: what a fraction
+/// of a pixel covers where it is seen), each corner among them, closing back to the first
+/// implicitly: an outline as fine as the view asks (docs/render/display.md#tessellation).
+pub fn sample_within(p: &[Corner], sag: impl Fn(&Side) -> f64) -> Vec<DVec2> {
+    let mut out = Vec::new();
+    for s in sides(p) {
+        s.sample_within(sag(&s), &mut out);
     }
     out
 }
