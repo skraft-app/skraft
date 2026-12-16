@@ -103,8 +103,8 @@ pub struct ProfileTool {
     /// A side's bulge is measured and typed by its radius (the copy modifier tapped), else by
     /// its sagitta.
     by_radius: bool,
-    /// How far inside a sharp corner its fillet grip shows (axes, [`FILLET_INSET_PX`]).
-    inset: f64,
+    /// How far inside each sharp corner its fillet grip shows (axes, [`FILLET_INSET_PX`]).
+    inset: Vec<f64>,
     /// The body whose profile is edited; none: the open part's first profiled positive body.
     body: Option<Id>,
 }
@@ -305,8 +305,8 @@ fn chord_middle(b: &BodyProfile, i: usize) -> DVec2 {
     (b.profile[i].p + b.profile[(i + 1) % b.profile.len()].p) / 2.0
 }
 
-/// Where a grip is (axes); a sharp corner's fillet grip `inset` inside it.
-fn grip_at(b: &BodyProfile, g: Grip, inset: f64) -> DVec3 {
+/// Where a grip is (axes); a sharp corner `i`'s fillet grip `inset[i]` inside it.
+fn grip_at(b: &BodyProfile, g: Grip, inset: &[f64]) -> DVec3 {
     let z = base_z(b);
     let n = b.profile.len();
     match g {
@@ -318,6 +318,8 @@ fn grip_at(b: &BodyProfile, g: Grip, inset: f64) -> DVec3 {
             let at = if let Some(r) = profile::fillet_effective(p, i).filter(|_| rounded_at(b, i)) {
                 profile::fillet_middle(p, i, r)
             } else {
+                // A corner the gesture added: the last one's.
+                let inset = inset.get(i).or(inset.last()).copied().unwrap_or_default();
                 profile::fillet_bisector(p, i).map(|u| p[i].p + u * inset)
             };
             at.unwrap_or(p[i].p).extend(z)
@@ -463,10 +465,12 @@ fn removed(b: &BodyProfile, i: usize) -> BodyProfile {
     BodyProfile { profile: p, ..b.clone() }
 }
 
-/// How far inside a sharp corner its fillet grip shows, at this zoom (axes).
-fn inset(cx: &Cx<'_>, b: &BodyProfile) -> f64 {
-    let (lo, hi) = profile::bounds(&b.outline()).unwrap_or_default();
-    cx.camera.world_per_pixel(cx.size, cx.to_world(((lo + hi) / 2.0).extend(base_z(b)))) * FILLET_INSET_PX
+/// How far inside each sharp corner its fillet grip shows, at this zoom (axes): a pixel's size
+/// at the corner's own depth, so that zoomed in close, in perspective, the grip stays as near its
+/// corner on screen as from afar.
+fn inset(cx: &Cx<'_>, b: &BodyProfile) -> Vec<f64> {
+    let z = base_z(b);
+    b.profile.iter().map(|c| cx.camera.world_per_pixel(cx.size, cx.to_world(c.p.extend(z))) * FILLET_INSET_PX).collect()
 }
 
 impl ProfileTool {
@@ -565,7 +569,7 @@ impl ProfileTool {
     /// The length the grip taken changes, as the measurements box takes it ([`Tool::vcb`]):
     /// the way a corner or a side went (dashed), an arc's bulge, a fillet's or a circle's
     /// radius. `b` is the profile now.
-    fn lengths(&self, cx: &Cx<'_>, d: &mut Drawer<'_>, b: &BodyProfile, inset: f64) {
+    fn lengths(&self, cx: &Cx<'_>, d: &mut Drawer<'_>, b: &BodyProfile, inset: &[f64]) {
         let State::Moving { grip, from, base, px, .. } = &self.state else { return };
         let px = *px;
         let (p, z) = (&b.profile, base_z(b));
@@ -620,7 +624,7 @@ impl ProfileTool {
                 let normal = (base.profile[(i + 1) % n].p - base.profile[i].p).try_normalize().map_or(DVec2::ZERO, |u| u.perp());
                 from + (normal * normal.dot(chord_middle(now, i) - chord_middle(base, i))).extend(0.0)
             }
-            (g, None) => grip_at(now, g, self.inset),
+            (g, None) => grip_at(now, g, &self.inset),
         }
     }
 
@@ -656,7 +660,7 @@ impl ProfileTool {
     fn grip_under(&self, cx: &Cx<'_>, b: &BodyProfile, px: DVec2) -> Option<(Grip, Option<DVec2>)> {
         self.grips_of(b)
             .into_iter()
-            .filter_map(|g| Some((g, cx.camera.project(cx.to_world(grip_at(b, g, self.inset)), cx.size)?.distance(px))))
+            .filter_map(|g| Some((g, cx.camera.project(cx.to_world(grip_at(b, g, &self.inset)), cx.size)?.distance(px))))
             .filter(|(_, d)| *d <= GRIP_PX)
             .min_by(|a, b| a.1.total_cmp(&b.1))
             .map(|(g, _)| (g, None))
@@ -796,7 +800,7 @@ impl ProfileTool {
     fn take(&mut self, b: &BodyProfile, (grip, at): (Grip, Option<DVec2>), drag: bool) {
         let from = match at {
             Some(q) => q.extend(base_z(b)),
-            None => grip_at(b, grip, self.inset),
+            None => grip_at(b, grip, &self.inset),
         };
         self.state =
             State::Moving { grip, from, now: b.clone(), base: Box::new(b.clone()), drag, world: (DVec3::ZERO, DVec3::ZERO), px: None };
@@ -1046,7 +1050,7 @@ impl ProfileTool {
         }
         let inset = inset(cx, &b);
         for g in self.grips_of(&b) {
-            let at = grip_at(&b, g, inset);
+            let at = grip_at(&b, g, &inset);
             let hot = over == Some(g);
             let (radius, shape, stroke) = match g {
                 Grip::Corner(_) | Grip::Side(_) => (4.0, PointShape::Square, INK),
@@ -1062,7 +1066,7 @@ impl ProfileTool {
             let fill = if hot && shape != PointShape::Half { stroke } else { WHITE };
             d.grip(at, radius, Some(fill), Some(stroke), shape);
         }
-        self.lengths(cx, d, &b, inset);
+        self.lengths(cx, d, &b, &inset);
         // A reduced fillet's grip hovered: the radius asked and its arc.
         if let State::Over(Grip::Fillet(i)) = self.state
             && reduced_at(&b, i)
