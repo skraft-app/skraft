@@ -24,6 +24,9 @@ A simple, intuitive 3D modeller on real solids: exact B-reps computed by the Sol
 - One worktree per piece of work: `scripts/new-worktree.sh <name> [--build]` makes
   `../skraft-<name>` with main's build cache; `scripts/drop-worktree.sh <name> [--unmerged]`
   removes it, its cache and its branch.
+- Code quality: `/sk-audit [all | <rev> | <path>]` reports duplicates, look-alikes of the kit,
+  dead code, costs and drift from the docs, ranked, without fixing them (since the last tag by
+  default).
 
 ## Crates
 
