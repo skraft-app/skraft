@@ -214,6 +214,9 @@ Measured (desktop, dev build): `ZeBigApparment.skraft`, 121.8 MB — the target 
 then the resolved picture): some 60 MB at 1920 × 1080 whatever the model; a texture 5.6 MB
 (1024² and its mip levels). The meshes weigh little.
 
+The textures' array holds one texel when no material has a texture: a binding needs one, and a
+full layer took 5.6 MB for nothing.
+
 **Why:** an integrated GPU sharing a few GB of memory (an Intel UHD 620 beside 4 GB, in Firefox)
 refused an allocation at that scale; knowing what takes what comes before cutting it.
 

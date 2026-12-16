@@ -847,12 +847,13 @@ struct TextureLayers {
 }
 
 impl TextureLayers {
-    /// An array of `count` layers (one at least: a binding needs a texture), every mip level.
-    fn create(device: &wgpu::Device, count: u32) -> (wgpu::Texture, wgpu::TextureView) {
+    /// An array of `count` layers (one at least: a binding needs a texture) of `side`² texels,
+    /// every mip level down to one texel.
+    fn create(device: &wgpu::Device, count: u32, side: u32) -> (wgpu::Texture, wgpu::TextureView) {
         let texture = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("texture layers"),
-            size: wgpu::Extent3d { width: TEXTURE_SIZE, height: TEXTURE_SIZE, depth_or_array_layers: count.max(1) },
-            mip_level_count: TEXTURE_MIPS,
+            size: wgpu::Extent3d { width: side, height: side, depth_or_array_layers: count.max(1) },
+            mip_level_count: side.ilog2() + 1,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
             format: wgpu::TextureFormat::Rgba8UnormSrgb,
@@ -864,8 +865,9 @@ impl TextureLayers {
         (texture, view)
     }
 
+    /// None: one texel, only for the binding (a full layer took 5.6 MB for nothing).
     fn empty(device: &wgpu::Device) -> Self {
-        let (texture, view) = TextureLayers::create(device, 1);
+        let (texture, view) = TextureLayers::create(device, 1, 1);
         TextureLayers { keys: Vec::new(), bytes: texture_bytes(&texture), view }
     }
 }
@@ -1687,7 +1689,13 @@ impl Renderer {
         if keys == self.layers.keys {
             return;
         }
-        let (texture, view) = TextureLayers::create(device, layers.len() as u32);
+        if layers.is_empty() {
+            self.layers = TextureLayers { keys, ..TextureLayers::empty(device) };
+            self.bind_group = None;
+            self.generation += 1;
+            return;
+        }
+        let (texture, view) = TextureLayers::create(device, layers.len() as u32, TEXTURE_SIZE);
         for (layer, (_, levels)) in layers.iter().enumerate() {
             if levels.len() != TEXTURE_MIPS as usize || levels[0].len() != (TEXTURE_SIZE * TEXTURE_SIZE * 4) as usize {
                 continue;
