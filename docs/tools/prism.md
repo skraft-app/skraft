@@ -124,7 +124,8 @@ height.
     through the cursor's point on the bisector; back within 10 px of the corner, sharp again;
     held, its radius drawn and written as the Profile tool's, a half moon when made smaller;
     snapping where it meets a neighbour's fillet, reaches a sharp corner or ends on a guide,
-    as the Profile tool's, [Fillet grip](#fillet-grip));
+    as the Profile tool's, [Fillet grip](#fillet-grip)), but without the last radius: Shift
+    stays the Prism's, tapped a guide, held the line inferred;
   - a **diamond** in each placed side's middle bends it (the arc through the cursor), snapping
     to the chord (straight again) and to the half circle within 10 px.
 
@@ -379,6 +380,8 @@ growing, so dragged past it the radius asked would only be made smaller; a guide
 place measured beforehand, the usual way to set where a fillet ends. A guide drawn on an
 extrusion's cap counts though the profile lies on its other end: seen from above, it crosses
 the sides.
-Shift held takes the last radius set, a double-click on the grip sets it — the last of any
-profile of the document, kept for its session, so that a fillet goes from one part to another
-(`Command::RememberFillet`, as the box's last height).
+In the Profile tool, Shift held takes the last radius set, a double-click on the grip sets it
+— the last of any profile of the document, kept for its session, so that a fillet goes from
+one part to another (`Command::RememberFillet`, as the box's last height). Not in the Prism,
+where Shift tapped adds a guide and held keeps the line inferred, and a double-click closes
+the outline.
