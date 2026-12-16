@@ -1251,6 +1251,11 @@ impl DisplayScene {
         true
     }
 
+    /// How many definitions are drawn from a display tier, and the finest tier drawn (0: none).
+    pub fn refined(&self) -> (usize, u8) {
+        (self.tiers_shown.len(), self.tiers_shown.values().copied().max().unwrap_or(0))
+    }
+
     /// The display tier the definition `key` is drawn at (0: the reference).
     pub fn shown_tier(&self, key: Id) -> u8 {
         self.tiers_shown.get(&key).copied().unwrap_or(0)

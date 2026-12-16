@@ -743,6 +743,12 @@ render_stats:
   draw_calls: "Appels de dessin"
   triangles: "Triangles"
   instances: "Instances"
+  # The occurrences left out of the picture, off the view (docs/render/display.md#in-view).
+  culled: "Hors champ"
+  # The parts drawn from a finer mesh, seen closely, and the finest of those meshes
+  # (docs/render/display.md#display-tiers).
+  refined: "Pièces affinées"
+  refined_value: "%{n} · palier %{k}"
   lines: "Lignes"
   boxes: "Boîtes"
   upload: "Envoi / image"

@@ -9,6 +9,11 @@ signaler un problème, mesurer une lenteur, ou laisser un programme piloter l'ap
 d'images par seconde, le temps de chaque image, les triangles et les traits dessinés. Utile pour
 dire, en signalant une lenteur, où elle se trouve. La même commande les cache.
 
+« Instances » compte les pièces dessinées dans l'image, « Hors champ » celles laissées de côté
+parce qu'elles sont hors de la vue : en zoomant sur une partie du modèle, la première baisse, la
+seconde monte. « Pièces affinées » compte les pièces vues de près, dessinées avec des facettes
+plus fines, et le palier le plus fin employé (de 1 à 4).
+
 ![Les statistiques de rendu](../images/fr/advanced-01-stats.png)
 
 ## Le journal
