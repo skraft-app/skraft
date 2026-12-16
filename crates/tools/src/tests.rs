@@ -5887,6 +5887,21 @@ fn profile_shows_where_it_lies_whatever_the_view() {
     assert!(!lines.is_empty() && lines.iter().all(|l| l.a.z.abs() < 1e-9), "{:?}", lines.first());
 }
 
+#[test]
+fn profile_moved_alone_with_the_rest_of_the_part_hidden() {
+    let (mut e, _) = board_profile_editor();
+    let off_plane = |e: &mut Editor| {
+        e.input(ToolInput::Hover { px: px(e, DVec3::new(650.0, 350.0, 0.0)) });
+        e.preview().drawing.lines.iter().filter(|l| l.a.z.abs() > 1e-9 || l.b.z.abs() > 1e-9).count()
+    };
+    // A corner taken: the extrusion's top cap and sides drawn with the outline.
+    click(&mut e, DVec3::new(600.0, 300.0, 0.0));
+    assert!(off_plane(&mut e) > 0);
+    // The rest of the part hidden: the outline alone, on its plane.
+    set_display(&mut e, |d| d.hide_rest_of_part = true);
+    assert_eq!(off_plane(&mut e), 0);
+}
+
 // ---- copy and paste (docs/tools/copy-paste.md) ---------------------------------------------------------
 
 #[test]
