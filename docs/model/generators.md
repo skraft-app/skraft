@@ -90,7 +90,13 @@ it, chained — is `Document::settle_key`'s, the same for every kind.
   placed beside the first part made, at each of its occurrences (`placements_of`, OpenCutList
   laying its pieces beside the part), a key gone takes its part out of the modules placing it.
 - **`Operation::Detach`** (« Détacher », the part made's right-click menu): the generated body
-  becomes a plain body, its link gone — OpenCutList's one-shot result.
+  becomes a plain body, its link gone — OpenCutList's one-shot result. Its key stays in the
+  generator's kind, listed **detached** (`Generator::detached`): it still shapes the others (a
+  panel's face their joints, a slab's planes theirs), but is made no more, even when the
+  generator is changed and validated again; « Panneauter » open on it does not draw its panel.
+  A key taken out of the kind leaves the list, and is made again when put back. *Why*: a key
+  merely dropped from the outputs was made again over the part detached at the next
+  validation, and taken out of the kind it would change the others' joints.
 - **A part made made unique** (« Rendre unique ») is separated, not detached, when it is shared
   by several keys and no other occurrence stands for the key its occurrence does: the copy takes
   that key, still made (`made_unique`), as a panel no longer equal gets a part of its own. Else
@@ -202,28 +208,55 @@ each output's solid computed (`GeneratorKind::solid`) and given to its generated
   ([Automatic names](bodies.md#automatic-names)): a slicing that drops a side or no longer
   does renames it. *Why*: the body is not the source, which lies under it in the navigator,
   named as the part consumed was; it is the share of it that part got.
-- **Stretched, they stretch their source**: a stretch reaching parts made leaves them where they
-  are (`make_occurrences` passes them by) and stretches each generator's source once, by the
-  stretch the first of its parts reached sees (`parts_made_reached`, `stretch_sources`); the
-  parts follow, as the generator's planes decide. That stretch is the one the walk hands down
-  (`make_occurrences`): none within a module moved whole — it carries its parts, their source
-  unchanged —, relative to its origin's move within one stretched. A module standing for a
-  part made consumed by another generator (generators chained) counts as that part: passed
-  by, never moved, only the outermost source stretched — its generator makes the generated
-  body of the next source again, which carries that module where it goes. *Why*: stretching
-  the inner source, a generated body, or moving the module would move its panels twice.
-- **Stretched alone, they get a generator of their own**: under « Celle-ci » (`Scope::This`), a
-  generator reached whose parts are placed elsewhere too — a module copied, made its own by the
-  stretch — is copied first (`own_generators`, `copy_generator`), the occurrences reached
-  placing the copy's parts (a module on the way still shared copied onto them,
-  `copy_module_onto`): its source stretched, the other copies keep theirs. *Why*: the module
-  made its own would else still share its panels' source, and the other copies follow.
-- **Its preview shows the source stretched**: in wireframe where it lies, once per generator
-  reached (`Document::sources_stretched`, the editor's `stretched_sources`), all the parts it
-  made beside those reached hidden (`Preview::hides_deep`), since they all follow: neither
-  drawn nor marked (the selection's mark would draw them as they were). They come
-  back once the kernel has made them again, the preview held until then: never their old size
-  in between.
+- **Stretched, they stretch their source, image by image**: the parts of one generator a
+  stretch reaches side by side — at most one occurrence of each of its keys among the
+  occurrences of one module — are an **image** of it (`made_images`, `MadeImage`): a module of
+  slabs is one, a trimmed leg placed four times four. An image a cutter crosses is left where
+  it is (`make_occurrences` passes its members by) and its source is stretched, by the stretch
+  the first of its members crossed sees (`parts_made_reached`, `stretch_made`); its parts
+  follow, as the generator's planes decide — a slab no cutter crosses beside one crossed too.
+  An image no cutter crosses keeps its source, its members moved as any occurrence. That
+  stretch is the one the walk hands down (`make_occurrences`): none within a module moved
+  whole — it carries its parts, their source unchanged —, relative to its origin's move
+  within one stretched. A module standing for a part made consumed by another generator
+  (generators chained) counts as that part: passed by when crossed, only the outermost source
+  stretched — its generator makes the generated body of the next source again, which carries
+  that module where it goes. *Why*: stretching the inner source, a generated body, or moving
+  the module would move its panels twice; and a part placed away from its source (copies of a
+  trimmed leg) passed by would stay behind its section.
+- **One source per change, as a component's**: the images taking the same change of the
+  source (the same stretch in its axes, the axis taken the canonical way) share one; where
+  each change goes is the rule of [Twins](twins.md), at the generator: under « all
+  occurrences » the change most images take is made in place, the others on copies of the
+  generator — every change on a copy when an image is only moved, which keeps the source as
+  it was; under « Celle-ci » (`Scope::This`) in place only when it is the generator's one
+  change and its parts are placed nowhere else (a module copied, made its own by the
+  stretch). A copy (`copy_generator`) has the images taking it place its parts (a module on
+  the way still shared copied onto them, `copy_module_onto`), its source stretched. *Why*:
+  a table's legs crossed by a cutter on one side only must not lengthen those on the other;
+  a module made its own would else still share its panels' source.
+- **Stretched alone, a part of an image is detached**: an image is partial when another
+  occurrence of the module holding it stands for a key of its generator it lacks — one panel
+  of a carcass picked alone, one slab of four (`ImageAt::partial`, only among the occurrences
+  picked: below, a module reached holds all its parts). Its members a cutter crosses are
+  detached as « Détacher » does (`detached_by_stretch`; in place: `detach`, its generator no
+  longer making it; a copy: its generated body made its own, standing for no key) and stretched
+  as any part, along every axis; the source, its other parts and the generator stay as they
+  were. Its members no cutter crosses are moved. The tool says so at the grip hovered
+  (`Document::parts_detached`, `tool.stretch.say.detached`). A module standing for a part made
+  (generators chained) is never detached: its image follows its source. *Why*: the source
+  makes every part of the image, so stretching it for one changes the others (the top widens
+  as a side is stretched) and does what the generator fixes, not what is shown (a panel pulled
+  across its thickness only moves); a generator copied for some of its parts leaves the
+  others made by it placed nowhere.
+- **Its preview shows the source stretched**: in dashed wireframe (its shape only, not the
+  parts it makes; the box where they were dotted) where each image a cutter crosses
+  lies (`Document::sources_stretched`, the editor's `stretched_sources`), its members and the
+  parts its generator made beside them the stretch does not reach hidden
+  (`Preview::hides_deep`), since they all follow: neither drawn nor marked (the selection's
+  mark would draw them as they were); the images only moved drawn moved. They come back once
+  the kernel has made them again, the preview held until then: never their old size in
+  between.
 
 ## Reaching the source
 

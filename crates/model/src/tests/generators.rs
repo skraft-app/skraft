@@ -400,12 +400,14 @@ fn a_stretch_reaching_parts_made_stretches_their_source() {
     h.apply(stretch(vec![], vec![o], 600.0)).unwrap();
     let l = lengths(&h, &sliced(&h, o).1);
     assert!(close(l[0], 300.0) && close(l[1], 800.0), "{l:?}");
-    // A slab alone, in its module: its source stretched as well.
+    // A slab alone, in its module: detached, stretched as any part, its source kept.
     let (module, g) = sliced(&h, o);
     let second = h.document().module(module).unwrap().occurrences().iter().find(|x| x.component == g.outputs[1].part).unwrap().id;
     h.apply(stretch(vec![o], vec![second], 700.0)).unwrap();
-    let l = lengths(&h, &sliced(&h, o).1);
-    assert!(close(l[0], 300.0) && close(l[1], 900.0), "{l:?}");
+    let after = sliced(&h, o).1;
+    assert_eq!(after.outputs.len(), 1, "the second slab no longer made");
+    assert!(close(lengths(&h, &after)[0], 300.0));
+    assert!(close(volume(&h, g.outputs[1].part) / SECTION, 900.0));
     // Halves: they stay halves of the source stretched.
     let mut h = History::new(Document::new());
     let o = board(&mut h);
@@ -1177,4 +1179,118 @@ fn a_shared_slab_sliced_again_splits_when_no_longer_equal() {
     let mut lengths = lengths;
     lengths.sort_by(f64::total_cmp);
     assert!(lengths.len() == 2 && (lengths[0] - 200.0).abs() < 1e-6 && (lengths[1] - 300.0).abs() < 1e-6, "{lengths:?}");
+}
+
+/// A trimmed part 1000 long (its first 100 dropped), placed four times as a table's legs (two
+/// turned half round), in a module: the module's occurrence, the module, the part.
+fn table(h: &mut History) -> (Id, Id, Id) {
+    let legs = [
+        DAffine3::from_cols_array(&[0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0]),
+        DAffine3::from_cols_array(&[0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, -1.0, 0.0, 0.0, 1700.0, 0.0]),
+        DAffine3::from_cols_array(&[0.0, 0.0, 1.0, -1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 2000.0, 0.0, 0.0]),
+        DAffine3::from_cols_array(&[0.0, 0.0, 1.0, -1.0, 0.0, 0.0, 0.0, -1.0, 0.0, 2000.0, 1700.0, 0.0]),
+    ];
+    let root = h.document().root();
+    let primitive = Primitive::Box { origin: DVec3::ZERO, size: DVec3::new(1000.0, 500.0, 500.0) };
+    let o =
+        h.apply(Operation::AddPrimitive { context: root, primitive, placement: DAffine3::IDENTITY, material: None }).unwrap().created[0];
+    slice(h, o, along_x(vec![Bound::At(100.0)], vec![0]), Scope::This).unwrap();
+    let part = h.document().resolve(&EntityPath::root(o)).unwrap().component;
+    let m = h.apply(Operation::Group { context: root, entities: vec![o], name: None }).unwrap().created[0];
+    let module = h.document().resolve(&EntityPath::root(m)).unwrap().component;
+    h.apply(Operation::Delete { context: module, entities: vec![o] }).unwrap();
+    for t in legs {
+        h.apply(Operation::PlaceOccurrence { context: module, component: part, transform: t }).unwrap();
+    }
+    (m, module, part)
+}
+
+/// The table's module stretched along X, a cutter at `cut`.
+fn stretch_table(h: &mut History, m: Id, cut: f64, moves: [f64; 2], scope: Scope) {
+    h.apply(Operation::Stretch {
+        context: vec![],
+        occurrences: vec![m],
+        frame: DAffine3::IDENTITY,
+        axis: DVec3::X,
+        cuts: vec![cut],
+        moves: moves.to_vec(),
+        scope,
+        cutters: None,
+    })
+    .unwrap();
+}
+
+#[test]
+fn parts_made_no_cutter_crosses_move_with_their_section() {
+    // The cutter between the legs: each pair moves as its section, the source kept.
+    for moves in [[0.0, 100.0], [-100.0, 0.0]] {
+        let mut h = History::new(Document::new());
+        let (m, module, part) = table(&mut h);
+        let root = h.document().root();
+        // Each leg's lowest x in the model.
+        let xs = |h: &History| -> Vec<f64> {
+            let d = h.document();
+            let at = d.module(root).unwrap().occurrence(m).unwrap().transform;
+            let (lo, hi) = d.part(part).unwrap().shape().bounds().unwrap();
+            d.module(module)
+                .unwrap()
+                .occurrences()
+                .iter()
+                .map(|x| {
+                    let t = at * x.transform;
+                    t.transform_point3(lo).x.min(t.transform_point3(hi).x)
+                })
+                .collect()
+        };
+        let before = xs(&h);
+        let shape = volume(&h, part);
+        stretch_table(&mut h, m, 1500.0, moves, Scope::All);
+        let after = xs(&h);
+        let want = [moves[0], moves[0], moves[1], moves[1]];
+        for k in 0..4 {
+            assert!(close(after[k] - before[k], want[k]), "{moves:?}: {before:?} → {after:?}");
+        }
+        assert!(close(volume(&h, part), shape), "the source kept");
+        assert_eq!(h.document().generators().len(), 1);
+    }
+}
+
+#[test]
+fn parts_made_a_cutter_crosses_get_a_source_of_their_own() {
+    // The cutter across the far legs (x 1550..2000): they take one change, on a copy of the
+    // generator, the near ones only moved keeping the part and its source.
+    for scope in [Scope::All, Scope::This] {
+        let mut h = History::new(Document::new());
+        let (m, module, part) = table(&mut h);
+        let shape = volume(&h, part);
+        stretch_table(&mut h, m, 1800.0, [0.0, 100.0], scope);
+        let d = h.document();
+        let parts: Vec<Id> = d.module(module).unwrap().occurrences().iter().map(|o| o.component).collect();
+        assert_eq!(parts[0], part, "{scope:?}");
+        assert_eq!(parts[1], part, "{scope:?}");
+        assert_ne!(parts[2], part, "{scope:?}");
+        assert_eq!(parts[2], parts[3], "{scope:?}: the far legs share their copy");
+        assert_eq!(d.generators().len(), 2, "{scope:?}");
+        assert!(d.generator_of(parts[2]).is_some(), "{scope:?}: the copy is made");
+        assert!(close(volume(&h, part), shape), "{scope:?}: the near legs as they were");
+        assert!(volume(&h, parts[2]) > shape + 1.0, "{scope:?}: the far legs longer");
+    }
+    // Across all four (a cutter along the legs' length, x 0..500 and 1500..2000 crossed at
+    // their middles alike, mirrored): one change, made in place.
+    let mut h = History::new(Document::new());
+    let (m, module, part) = table(&mut h);
+    h.apply(Operation::Stretch {
+        context: vec![],
+        occurrences: vec![m],
+        frame: DAffine3::IDENTITY,
+        axis: DVec3::Z,
+        cuts: vec![500.0],
+        moves: vec![0.0, 100.0],
+        scope: Scope::All,
+        cutters: None,
+    })
+    .unwrap();
+    let d = h.document();
+    assert!(d.module(module).unwrap().occurrences().iter().all(|o| o.component == part));
+    assert_eq!(d.generators().len(), 1);
 }

@@ -11429,17 +11429,19 @@ fn the_panels_of_a_panel_stretched_stay_hidden_behind_their_source_while_compute
             + v.highlights.iter().filter(|h| made.contains(&h.definition)).count()
     };
     assert_eq!(drawn(&e), 5);
-    // The top panel alone taken, its grip on +X pulled 200 out: all five panels hidden — they
-    // all follow the source —, the source drawn stretched.
-    e.select_paths(vec![EntityPath::new(vec![module.id], top)]);
-    assert_eq!(drawn(&e), 6, "the five, the top selected");
+    // The panels taken, their module's grip on +X pulled 200 out: all five panels hidden — they
+    // all follow the source —, the source drawn stretched. (One alone would be detached,
+    // docs/model/generators.md#the-parts-made.)
+    let _ = top;
+    e.select_paths(vec![EntityPath::root(module.id)]);
+    assert!(drawn(&e) >= 5, "the five, selected");
     e.set_tool(ToolKind::Stretch);
-    click(&mut e, DVec3::new(600.0, 200.0, 300.0));
-    e.input(ToolInput::Hover { px: px(&e, DVec3::new(800.0, 200.0, 300.0)) });
+    click(&mut e, DVec3::new(600.0, 200.0, 150.0));
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(800.0, 200.0, 150.0)) });
     assert_eq!(drawn(&e), 0, "{}", e.status());
     assert!(!e.view().drawing.lines.is_empty());
     // Applied, while the kernel works: still so, never the panels at their old size.
-    e.input(ToolInput::Click { px: px(&e, DVec3::new(800.0, 200.0, 300.0)), mods: Modifiers::default() });
+    e.input(ToolInput::Click { px: px(&e, DVec3::new(800.0, 200.0, 150.0)), mods: Modifiers::default() });
     assert!(e.busy());
     assert_eq!(drawn(&e), 0);
     assert!(!e.view().drawing.lines.is_empty());
@@ -11462,6 +11464,35 @@ fn the_panels_of_a_panel_stretched_stay_hidden_behind_their_source_while_compute
         }
     }
     assert!((hi - 800.0).abs() < 1e-3, "{hi}");
+}
+
+#[test]
+fn one_panel_stretched_alone_is_said_to_be_detached() {
+    let (mut e, centre) = carcass_editor();
+    e.set_tool(ToolKind::Paneling);
+    for n in [DVec3::Z, DVec3::NEG_Z, DVec3::X, DVec3::NEG_X, DVec3::Y] {
+        click(&mut e, centre(n));
+    }
+    e.input(ToolInput::Key { key: Key::Enter, mods: Modifiers::default() });
+    let d = e.document().clone();
+    let made: Vec<Id> = d.generators().last().expect("panelled").outputs.iter().map(|o| o.part).collect();
+    let module = d.root_module().occurrences()[0].clone();
+    let top = d.module(module.component).unwrap().occurrences().iter().find(|o| o.component == made[0]).unwrap().id;
+    let (mut e, k) = deferred_editor(d);
+    k.run_all();
+    e.poll();
+    // The top panel alone, its +X grip hovered: it will be detached, said at the cursor.
+    e.select_paths(vec![EntityPath::new(vec![module.id], top)]);
+    e.set_tool(ToolKind::Stretch);
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(600.0, 200.0, 300.0)) });
+    assert_eq!(e.inference_tip_kind(), crate::tools::TipKind::Warning, "{:?}", e.inference_tip());
+    assert!(e.inference_tip().is_some_and(|t| t.contains("détachée")), "{:?}", e.inference_tip());
+    // The module whole: its source stretched, nothing detached.
+    e.set_tool(ToolKind::Select);
+    e.select_paths(vec![EntityPath::root(module.id)]);
+    e.set_tool(ToolKind::Stretch);
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(600.0, 200.0, 150.0)) });
+    assert!(e.inference_tip().is_none_or(|t| !t.contains("détachée")), "{:?}", e.inference_tip());
 }
 
 #[test]

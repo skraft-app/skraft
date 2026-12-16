@@ -1968,6 +1968,8 @@ tool:
       turned: "Locked: a turned body only stretches along its axis"
       interior_empty: "No material lies wholly between these two cutting planes: the handle has nothing to move"
       profile_dropped: "%{count} body will lose its profile: it will no longer be editable with the Profile tool"
+      detached: "%{count} part will be detached from its generator: it will no longer follow its source"
+      detached_plural: "%{count} parts will be detached from their generator: they will no longer follow their source"
       profile_limit: "Beyond %{max}, %{count} body would lose its profile"
       profile_limit_plural: "Beyond %{max}, %{count} bodies would lose their profile"
       profile_dropped_plural: "%{count} bodies will lose their profile: they will no longer be editable with the Profile tool"

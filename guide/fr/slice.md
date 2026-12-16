@@ -47,8 +47,8 @@ reprend « Trancher » sur la source entière, ses plans affichés : on les dép
 nombre ou la face de référence ; un clic hors du cadre pointillé, ou Entrée, applique les
 changements, Échap les abandonne, Annuler aussi (un second Annuler défait ce qui précédait).
 Le second ouvre la source pour la modifier comme une pièce, avec tous les outils : un usinage, un étirement, un arrondi ; les morceaux, masqués pendant
-qu'elle est ouverte pour ne pas la recouvrir, suivent. Étirer un
-morceau, ou le module, étire de même la source. Un arrondi ou un chanfrein posé sur un morceau
+qu'elle est ouverte pour ne pas la recouvrir, suivent. Étirer le module étire de même la
+source ; étirer un morceau seul le détache d'abord, et l'outil le signale sur la poignée. Un arrondi ou un chanfrein posé sur un morceau
 tient quand la source change. « Détacher », dans le menu du clic droit sur un morceau, le rend
 indépendant de sa source.
 

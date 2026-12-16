@@ -16,61 +16,200 @@ pub struct SourceStretched {
     pub made: Vec<EntityPath>,
 }
 
+/// The parts one generator made a stretch reaches side by side — at most one occurrence of each
+/// of its keys, among the occurrences of one module ([`Document::made_images`]): what one
+/// stretch of its source changes together. A part made placed four times (a table's legs) is
+/// four images; a module of slabs, one.
+#[derive(Clone, Debug)]
+pub(crate) struct MadeImage {
+    pub generator: Id,
+    /// Its occurrences' paths from the occurrences stretched.
+    pub members: Vec<Vec<Id>>,
+    /// The stretch its source takes, in the source's axes, as the first of its members a cutter
+    /// crosses sees it (`members[first]`); `None` when the cutters cross none: each is moved as
+    /// any occurrence, its source kept.
+    pub stretch: Option<(usize, Stretch)>,
+    /// How far, along the stretch's axis, the modules on the way moved their origins.
+    pub shift: f64,
+}
+
+/// The parts made one image holds among the occurrences of one module
+/// ([`Document::made_images`]): indices into them.
+pub(crate) struct ImageAt {
+    pub generator: Id,
+    keys: Vec<OutputKey>,
+    pub members: Vec<usize>,
+    /// Those a cutter crosses, in order.
+    pub crossed: Vec<usize>,
+    /// Others of its generator's parts beside them, in the module, are not reached (one panel
+    /// of a carcass picked alone): its members crossed are detached, then stretched as any part.
+    pub partial: bool,
+}
+
+impl ImageAt {
+    /// Its source stretched: a cutter crosses it, and it is whole.
+    pub fn follows(&self) -> bool {
+        !self.crossed.is_empty() && !self.partial
+    }
+}
+
+/// The same change of a source: two stretches deforming it alike, the axis taken the canonical
+/// way (its first component not negative), as a component's change is signed.
+fn same_change(a: &Stretch, b: &Stretch) -> bool {
+    fn canonical(s: &Stretch) -> (DVec3, Vec<f64>, Vec<f64>) {
+        let a = s.axis();
+        let flip = [a.x, a.y, a.z].into_iter().find(|x| x.abs() > 1e-6).is_some_and(|x| x < 0.0);
+        if flip {
+            (-a, s.cuts().iter().rev().map(|c| -c).collect(), s.moves().iter().rev().map(|m| -m).collect())
+        } else {
+            (a, s.cuts().to_vec(), s.moves().to_vec())
+        }
+    }
+    let (a, b) = (canonical(a), canonical(b));
+    let close = |x: &[f64], y: &[f64]| x.len() == y.len() && x.iter().zip(y).all(|(x, y)| (x - y).abs() < 1e-6);
+    a.0.abs_diff_eq(b.0, 1e-9) && close(&a.1, &b.1) && close(&a.2, &b.2)
+}
+
 impl Document {
-    /// The parts generators made under the occurrences `occs` (each placed in a stretch's frame),
-    /// by their paths of occurrences from there, each with the stretch `s` in its source's axes
-    /// (its own undone by its key's placement): a stretch reaching them stretches their sources
-    /// ([`Document::stretch_sources`]). A module standing for a part made consumed by another
-    /// generator (generators chained) counts as that part: its parts follow their source, which
-    /// that part's generator makes, so only the outermost source is stretched — never a
-    /// generated body, which its generator would make again as it was. The stretch each sees is
-    /// the one [`Document::stretch_tree`] hands down: none within a module only moved, relative
-    /// to its origin's move within one stretched — how far, along the stretch's axis, the
-    /// modules on the way moved their origins given with it.
-    pub(crate) fn parts_made_reached(&self, occs: &[(Occurrence, DAffine3)], s: &Stretch) -> Vec<(Vec<Id>, Stretch, f64)> {
+    /// The parts made among the occurrences `occs` of one module (each placed in the axes of `s`)
+    /// sorted into images ([`MadeImage`]): each its generator, its members (indices into
+    /// `occs`, in order), those a cutter crosses (`crossed`), as
+    /// [`Document::make_occurrences`] would stretch them, and whether it is partial — another
+    /// occurrence of the module, `holder` (all of them when `occs` are not), stands for a key of
+    /// its generator it lacks. A module standing for a part made consumed by another generator
+    /// (generators chained) counts as that part.
+    pub(crate) fn made_images(
+        &self,
+        occs: &[(Occurrence, DAffine3)],
+        s: &Stretch,
+        depth: usize,
+        holder: Option<&[Occurrence]>,
+    ) -> Vec<ImageAt> {
+        let mut images: Vec<ImageAt> = Vec::new();
+        for (k, (o, t)) in occs.iter().enumerate() {
+            let Some((g, first)) = self.standing_for(o.component) else { continue };
+            let key = o.key.clone().unwrap_or(first.key);
+            let local = s.in_frame(t);
+            let crossed = self
+                .extent_along(o.component, &local, depth)
+                .is_some_and(|(lo, hi)| self.whole_move(o.component, &local, lo, hi).is_none());
+            let at = match images.iter().position(|x| x.generator == g.id && !x.keys.contains(&key)) {
+                Some(at) => at,
+                None => {
+                    images.push(ImageAt { generator: g.id, keys: Vec::new(), members: Vec::new(), crossed: Vec::new(), partial: false });
+                    images.len() - 1
+                }
+            };
+            let image = &mut images[at];
+            image.keys.push(key);
+            image.members.push(k);
+            if crossed {
+                image.crossed.push(k);
+            }
+        }
+        if let Some(holder) = holder {
+            let reached: BTreeSet<Id> = occs.iter().map(|(o, _)| o.id).collect();
+            for o in holder.iter().filter(|o| !reached.contains(&o.id)) {
+                let Some((g, first)) = self.standing_for(o.component) else { continue };
+                let key = o.key.clone().unwrap_or(first.key);
+                for image in images.iter_mut().filter(|x| x.generator == g.id && !x.keys.contains(&key)) {
+                    image.partial = true;
+                }
+            }
+            // A module standing for a part made (generators chained) is not detached: its image
+            // follows its source still.
+            for image in &mut images {
+                image.partial &= image.crossed.iter().all(|&k| self.module(occs[k].0.component).is_err());
+            }
+        }
+        images
+    }
+
+    /// The images of parts generators made under the occurrences `occs` (each placed in a
+    /// stretch's frame), by their paths of occurrences from there ([`MadeImage`]): an image a
+    /// cutter crosses stretches its source ([`Document::stretch_made`]), its members neither
+    /// moved nor stretched; one it does not cross is moved, member by member, as any occurrence
+    /// ([`Document::make_occurrences`]). Only the outermost source is stretched: a module
+    /// standing for a part made consumed by another generator (generators chained) counts as
+    /// that part — never a generated body, which its generator would make again as it was. The
+    /// stretch each sees is the one [`Document::stretch_tree`] hands down: none within a module
+    /// only moved, relative to its origin's move within one stretched — how far, along the
+    /// stretch's axis, the modules on the way moved their origins given with it.
+    pub(crate) fn parts_made_reached(&self, occs: &[(Occurrence, DAffine3)], s: &Stretch, holder: &[Occurrence]) -> Vec<MadeImage> {
+        #[allow(clippy::too_many_arguments)]
         fn walk(
             d: &Document,
             occs: &[(Occurrence, DAffine3)],
             s: &Stretch,
             shift: f64,
             depth: usize,
+            holder: Option<&[Occurrence]>,
             at: &mut Vec<Id>,
-            out: &mut Vec<(Vec<Id>, Stretch, f64)>,
+            out: &mut Vec<MadeImage>,
         ) {
             if depth > crate::MAX_DEPTH {
                 return;
             }
-            for (o, t) in occs {
-                at.push(o.id);
-                if d.standing_for(o.component).is_some() {
-                    // In its source's axes: the part's own undone by its key's placement.
-                    out.push((at.clone(), s.in_frame(&(*t * d.source_in_part(o))), shift));
-                } else if let Ok(m) = d.module(o.component) {
-                    // As `make_occurrences` does: a module moved whole carries its parts made,
-                    // their sources unchanged; one stretched moves its origin with its anchor,
-                    // what it holds stretched relative to it.
-                    let local = s.in_frame(t);
-                    if let Some((lo, hi)) = d.extent_along(o.component, &local, depth)
-                        && d.whole_move(o.component, &local, lo, hi).is_none()
-                    {
-                        let local = crate::stretch::within(&local, lo, hi);
-                        let anchor = crate::stretch::anchor_move(&local, lo, hi);
-                        let inner = crate::stretch::relative(&local, anchor);
-                        let occs: Vec<(Occurrence, DAffine3)> = m.occurrences().iter().map(|c| (c.clone(), c.transform)).collect();
-                        walk(d, &occs, &inner, shift + anchor, depth + 1, at, out);
-                    }
+            let path = |at: &Vec<Id>, k: usize| at.iter().copied().chain([occs[k].0.id]).collect::<Vec<Id>>();
+            for image in d.made_images(occs, s, depth, holder) {
+                // A partial image crossed is detached: its parts no longer made
+                // ([`Document::detached_by_stretch`]).
+                if image.partial && !image.crossed.is_empty() {
+                    continue;
                 }
-                at.pop();
+                let ImageAt { generator, members, crossed, .. } = image;
+                // In its source's axes: the part's own undone by its key's placement.
+                let stretch = crossed.first().map(|&k| {
+                    let (o, t) = &occs[k];
+                    (members.iter().position(|m| *m == k).unwrap_or(0), s.in_frame(&(*t * d.source_in_part(o))))
+                });
+                out.push(MadeImage { generator, members: members.iter().map(|k| path(at, *k)).collect(), stretch, shift });
+            }
+            for (o, t) in occs {
+                if d.standing_for(o.component).is_some() {
+                    continue;
+                }
+                let Ok(m) = d.module(o.component) else { continue };
+                // As `make_occurrences` does: a module moved whole carries its parts made, their
+                // sources unchanged; one stretched moves its origin with its anchor, what it
+                // holds stretched relative to it.
+                let local = s.in_frame(t);
+                if let Some((lo, hi)) = d.extent_along(o.component, &local, depth)
+                    && d.whole_move(o.component, &local, lo, hi).is_none()
+                {
+                    let local = crate::stretch::within(&local, lo, hi);
+                    let anchor = crate::stretch::anchor_move(&local, lo, hi);
+                    let inner = crate::stretch::relative(&local, anchor);
+                    let occs: Vec<(Occurrence, DAffine3)> = m.occurrences().iter().map(|c| (c.clone(), c.transform)).collect();
+                    at.push(o.id);
+                    walk(d, &occs, &inner, shift + anchor, depth + 1, None, at, out);
+                    at.pop();
+                }
             }
         }
         let mut out = Vec::new();
-        walk(self, occs, s, 0.0, 0, &mut Vec::new(), &mut out);
+        walk(self, occs, s, 0.0, 0, Some(holder), &mut Vec::new(), &mut out);
         out
     }
 
+    /// The parts made a stretch of the occurrences `occs` of a module (its occurrences
+    /// `holder`) detaches before stretching them as any part: those a cutter crosses in a
+    /// partial image ([`ImageAt::partial`]) — one panel of a carcass, its source not stretched
+    /// for it (docs/model/generators.md#the-parts-made). Only among `occs`: below, a module
+    /// reached holds every part it places.
+    pub(crate) fn detached_by_stretch(&self, occs: &[(Occurrence, DAffine3)], s: &Stretch, holder: &[Occurrence]) -> BTreeSet<Id> {
+        self.made_images(occs, s, 0, Some(holder))
+            .into_iter()
+            .filter(|i| i.partial)
+            .flat_map(|i| i.crossed)
+            .filter(|&k| self.generator_of(occs[k].0.component).is_some())
+            .map(|k| occs[k].0.component)
+            .collect()
+    }
+
     /// The sources a stretch of the occurrences `occurrences` of the module `context` leads to
-    /// (`frame` its axes there) reaches through parts made, each once, as
-    /// [`Document::stretch_sources`] stretches them: what its preview draws.
+    /// (`frame` its axes there) reaches through parts made, one per image a cutter crosses, as
+    /// [`Document::stretch_made`] stretches them: what its preview draws.
     pub fn sources_stretched(
         &self,
         context: &[Id],
@@ -84,77 +223,98 @@ impl Document {
         let occs = self.stretched_occurrences(context, occurrences, frame)?;
         // The stretch's axis in the world: the modules on the way move their origins along it.
         let along = (self.transform_of(context)? * *frame).transform_vector3(axis.normalize());
+        let holder = self.module(self.context_of(context)?)?.occurrences().to_vec();
+        let images = self.parts_made_reached(&occs, &stretch, &holder);
+        let path_of = |path: &[Id]| {
+            let (&entity, inner) = path.split_last()?;
+            Some(EntityPath::new(context.iter().chain(inner).copied().collect(), entity))
+        };
+        let reached: Vec<EntityPath> = images.iter().flat_map(|i| i.members.iter().filter_map(|m| path_of(m))).collect();
         let mut out: Vec<SourceStretched> = Vec::new();
-        for (path, local, shift) in self.parts_made_reached(&occs, &stretch) {
-            let Some((&entity, inner)) = path.split_last() else { continue };
-            let p = EntityPath::new(context.iter().chain(inner).copied().collect(), entity);
+        for image in &images {
+            let Some((first, local)) = &image.stretch else { continue };
+            let Some(p) = path_of(&image.members[*first]) else { continue };
             let Ok(o) = self.resolve(&p) else { continue };
-            let Some(generator) = self.standing_for(o.component).map(|(g, _)| g.id) else { continue };
-            match out.iter_mut().find(|s| s.generator == generator) {
-                Some(s) if !s.made.contains(&p) => s.made.push(p),
-                Some(_) => {}
-                None => {
-                    let to_world = DAffine3::from_translation(along * shift)
-                        * self.transform_of(&p.occurrences)?
-                        * o.transform
-                        * self.source_in_part(o);
-                    // All its parts follow, not only those reached: each beside it.
-                    let mut made: Vec<EntityPath> = self
-                        .context_of(&p.occurrences)
-                        .and_then(|c| self.module(c))
-                        .map(|m| {
-                            m.occurrences()
-                                .iter()
-                                .filter(|o| self.standing_for(o.component).is_some_and(|(g, _)| g.id == generator))
-                                .map(|o| EntityPath::new(p.occurrences.clone(), o.id))
-                                .collect()
-                        })
-                        .unwrap_or_default();
-                    if !made.contains(&p) {
-                        made.push(p);
-                    }
-                    out.push(SourceStretched { generator, to_world, stretch: local, made });
-                }
+            let to_world =
+                DAffine3::from_translation(along * image.shift) * self.transform_of(&p.occurrences)? * o.transform * self.source_in_part(o);
+            let mut made: Vec<EntityPath> = image.members.iter().filter_map(|m| path_of(m)).collect();
+            // Its generator's parts beside them the stretch does not reach follow too.
+            if let Ok(m) = self.context_of(&p.occurrences).and_then(|c| self.module(c)) {
+                let beside: Vec<EntityPath> = m
+                    .occurrences()
+                    .iter()
+                    .filter(|x| self.standing_for(x.component).is_some_and(|(g, _)| g.id == image.generator))
+                    .map(|x| EntityPath::new(p.occurrences.clone(), x.id))
+                    .filter(|x| !reached.contains(x))
+                    .collect();
+                made.extend(beside);
             }
+            out.push(SourceStretched { generator: image.generator, to_world, stretch: local.clone(), made });
         }
         Ok(out)
     }
 
-    /// Under « Celle-ci », the generators of the parts made `made` reaches (paths from the
-    /// module `context` leads into, after [`Document::stretch_tree`] made the modules on the way
-    /// their own) whose parts are placed elsewhere too: each copied (`copy_generator`), the
-    /// occurrences reached placing the copy's parts — a module on the way still shared copied
-    /// onto them (`copy_module_onto`) —, so that stretching its source changes only these
-    /// (docs/model/generators.md#the-parts-made).
-    pub(crate) fn own_generators(&mut self, context: &[Id], made: &[(Vec<Id>, Stretch, f64)]) -> Result<()> {
+    /// The sources of the images `images` (paths from the module `context` leads into, after
+    /// [`Document::stretch_tree`]: its modules maybe made unique) a cutter crosses stretched,
+    /// the images taking one change of a generator sharing one source, chosen as a component's
+    /// change is (docs/model/twins.md): under « all occurrences » the change most of
+    /// its images take made in place, the others on copies of the generator — every change on a
+    /// copy when an image is only moved, keeping its source; under « Celle-ci » in place only
+    /// when it is the generator's one change and its parts are placed nowhere else. A copy
+    /// (`copy_generator`) has the images taking it place its parts — a module on the way still
+    /// shared copied onto them (`copy_module_onto`) (docs/model/generators.md#the-parts-made).
+    pub(crate) fn stretch_made(&mut self, context: &[Id], images: &[MadeImage], scope: Scope, solver: &mut dyn Solver) -> Result<()> {
         let counts = self.counts_in_model();
-        // Each generator reached, with the paths of the parts made reaching it.
-        let mut reached: BTreeMap<Id, Vec<Vec<Id>>> = BTreeMap::new();
-        for (path, _, _) in made {
-            let Some((&entity, inner)) = path.split_last() else { continue };
-            let at: Vec<Id> = context.iter().chain(inner).copied().collect();
-            let Ok(o) = self.resolve(&EntityPath::new(at, entity)) else { continue };
-            let Some((g, _)) = self.standing_for(o.component) else { continue };
-            reached.entry(g.id).or_default().push(path.clone());
-        }
-        for (generator, paths) in reached {
-            let g = self.generator(generator).ok_or(Error::NotFound(generator))?;
-            let parts: BTreeSet<Id> = g.outputs.iter().map(|o| o.part).filter(|p| self.part(*p).is_ok()).collect();
-            let placed: u64 = parts.iter().map(|p| counts.get(p).copied().unwrap_or(0)).sum();
-            let here = paths
-                .iter()
-                .filter(|p| {
-                    let (&entity, inner) = p.split_last().expect("a path is not empty");
-                    let at: Vec<Id> = context.iter().chain(inner).copied().collect();
-                    self.resolve(&EntityPath::new(at, entity)).is_ok_and(|o| parts.contains(&o.component))
-                })
-                .count() as u64;
-            if placed <= here {
+        let generators: BTreeSet<Id> = images.iter().map(|i| i.generator).collect();
+        for generator in generators {
+            let mine: Vec<&MadeImage> = images.iter().filter(|i| i.generator == generator).collect();
+            // Its changes, each with the images taking it.
+            let mut changes: Vec<(&Stretch, Vec<&MadeImage>)> = Vec::new();
+            for image in &mine {
+                let Some((_, s)) = &image.stretch else { continue };
+                match changes.iter_mut().find(|(x, _)| same_change(x, s)) {
+                    Some((_, with)) => with.push(image),
+                    None => changes.push((s, vec![image])),
+                }
+            }
+            if changes.is_empty() {
                 continue;
             }
-            let (_, copies) = self.copy_generator(generator)?;
-            for path in &paths {
-                self.place_copies(context, path, &copies)?;
+            let moved = mine.iter().any(|i| i.stretch.is_none());
+            let size = |with: &[&MadeImage]| with.iter().map(|i| i.members.len()).sum::<usize>();
+            let in_place = match scope {
+                Scope::All if !moved => changes.iter().enumerate().max_by_key(|(_, (_, with))| size(with)).map(|(k, _)| k),
+                Scope::All => None,
+                Scope::This => {
+                    let g = self.generator(generator).ok_or(Error::NotFound(generator))?;
+                    let parts: BTreeSet<Id> = g.outputs.iter().map(|o| o.part).filter(|p| self.part(*p).is_ok()).collect();
+                    let placed: u64 = parts.iter().map(|p| counts.get(p).copied().unwrap_or(0)).sum();
+                    let here = changes[0]
+                        .1
+                        .iter()
+                        .flat_map(|i| &i.members)
+                        .filter(|path| {
+                            let (&entity, inner) = path.split_last().expect("a path is not empty");
+                            let at: Vec<Id> = context.iter().chain(inner).copied().collect();
+                            self.resolve(&EntityPath::new(at, entity)).is_ok_and(|o| parts.contains(&o.component))
+                        })
+                        .count() as u64;
+                    (!moved && changes.len() == 1 && placed <= here).then_some(0)
+                }
+            };
+            // The copies first, from the source as it was.
+            for (k, (s, with)) in changes.iter().enumerate() {
+                if Some(k) == in_place {
+                    continue;
+                }
+                let (copy, parts) = self.copy_generator(generator)?;
+                for path in with.iter().flat_map(|i| &i.members) {
+                    self.place_copies(context, path, &parts)?;
+                }
+                self.on_source(copy, |d, id| d.stretch_part(id, s, solver))?;
+            }
+            if let Some(k) = in_place {
+                self.on_source(generator, |d, id| d.stretch_part(id, changes[k].0, solver))?;
             }
         }
         Ok(())
@@ -183,24 +343,6 @@ impl Document {
                 return Ok(());
             }
             at = component;
-        }
-        Ok(())
-    }
-
-    /// The sources of the generators of the parts made `made` (paths from the module `context`
-    /// leads into, as after the stretch: its modules maybe made unique) stretched, each once, by
-    /// the stretch the first of its parts saw; its parts then follow it.
-    pub(crate) fn stretch_sources(&mut self, context: &[Id], made: &[(Vec<Id>, Stretch, f64)], solver: &mut dyn Solver) -> Result<()> {
-        let mut done: BTreeSet<Id> = BTreeSet::new();
-        for (path, local, _) in made {
-            let Some((&entity, inner)) = path.split_last() else { continue };
-            let at: Vec<Id> = context.iter().chain(inner).copied().collect();
-            let Ok(o) = self.resolve(&EntityPath::new(at, entity)) else { continue };
-            let Some(generator) = self.standing_for(o.component).map(|(g, _)| g.id) else { continue };
-            if !done.insert(generator) {
-                continue;
-            }
-            self.on_source(generator, |d, id| d.stretch_part(id, local, solver))?;
         }
         Ok(())
     }
