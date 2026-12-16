@@ -13,6 +13,12 @@ problem, measure a slowness, or let a program drive the app.
 second, the time of each frame, the triangles and lines drawn. Useful to say, when reporting a
 slowness, where it lies. The same command hides them.
 
+<!-- src: 11563a286fc8 -->
+“Instances” counts the parts drawn in the frame, “Off the view” those left out because they lie
+outside the view: zooming in on a part of the model, the first goes down, the second up.
+“Refined parts” counts the parts seen closely, drawn with finer facets, and the finest tier used
+(from 1 to 4).
+
 <!-- src: cb1c96a19cb1 -->
 ![The render statistics](../images/en/advanced-01-stats.png)
 
