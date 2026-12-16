@@ -612,6 +612,11 @@ impl Viewport {
         let kept = self.sheet.values().map(|s| s.picture.bytes()).sum::<u64>() + self.thumbnails.gpu_bytes();
         let tm = &self.timing;
         let occurrences: usize = editor.scene().placements().map(|(_, p)| p.len()).sum();
+        // The parts drawn from a finer mesh (docs/render/display.md#display-tiers).
+        let refined = match editor.scene().refined() {
+            (0, _) => count(0),
+            (n, finest) => t!("render_stats.refined_value", n = count(n as u64), k = finest),
+        };
         let rows = [
             (t!("render_stats.fps"), format!("{}", tm.frames.len())),
             (t!("render_stats.interval"), format!("{:.1} ms", tm.interval * 1e3)),
@@ -621,6 +626,8 @@ impl Viewport {
             (t!("render_stats.draw_calls"), count(r.draw_calls as u64)),
             (t!("render_stats.triangles"), count(r.triangles)),
             (t!("render_stats.instances"), count(r.instances as u64)),
+            (t!("render_stats.culled"), count(r.culled as u64)),
+            (t!("render_stats.refined"), refined),
             (t!("render_stats.lines"), count(r.lines as u64)),
             (t!("render_stats.boxes"), count(r.boxes as u64)),
             (t!("render_stats.upload"), bytes(r.upload_bytes)),
