@@ -2521,7 +2521,8 @@ impl Editor {
         }
         let units = &self.document().settings().units;
         let mut draw = crate::draw::Drawer::new(&self.camera, self.viewport_size(), units, &mut p.drawing);
-        draw.pen(crate::draw::Pen::new(STRETCHED_SOURCE));
+        // Dashed: the source's shape, not the parts it makes (the box where they were dotted).
+        draw.pen(crate::draw::Pen::new(STRETCHED_SOURCE).dashed());
         for (wire, made) in &self.stretched_sources {
             for line in wire {
                 draw.polyline(line);
@@ -2656,7 +2657,7 @@ fn slab_source(
     Some((part.shape().clone(), Some(skraft_model::slab_names(part, false))))
 }
 
-/// A stretched source's edges' ink (a wireframe, as « Panneauter » draws its source).
+/// A stretched source's edges' ink (a dashed wireframe).
 const STRETCHED_SOURCE: [f32; 4] = [0.1, 0.1, 0.1, 1.0];
 
 /// The edges of `solid` (its axes), stretched by `s` there, in the world (`to_world`): each a

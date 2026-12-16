@@ -229,7 +229,8 @@ each output's solid computed (`GeneratorKind::solid`) and given to its generated
   the way still shared copied onto them, `copy_module_onto`), its source stretched. *Why*:
   a table's legs crossed by a cutter on one side only must not lengthen those on the other;
   a module made its own would else still share its panels' source.
-- **Its preview shows the source stretched**: in wireframe where each image a cutter crosses
+- **Its preview shows the source stretched**: in dashed wireframe (its shape only, not the
+  parts it makes; the box where they were dotted) where each image a cutter crosses
   lies (`Document::sources_stretched`, the editor's `stretched_sources`), its members and the
   parts its generator made beside them the stretch does not reach hidden
   (`Preview::hides_deep`), since they all follow: neither drawn nor marked (the selection's

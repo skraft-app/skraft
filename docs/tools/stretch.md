@@ -150,7 +150,7 @@ first crossed of the image sees it, the images taking another change on a copy o
 generator as a component's would be —, the parts then made again by their generator's planes;
 an image none is crossed in moves with its section as any occurrence, the source kept
 ([Generators](../model/generators.md#the-parts-made)). The preview draws each image crossed as
-its source stretched, in wireframe.
+its source stretched, in dashed wireframe.
 
 ### Blocks and refusals
 
