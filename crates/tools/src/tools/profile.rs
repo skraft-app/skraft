@@ -1050,8 +1050,8 @@ impl ProfileTool {
     /// [`Tool::preview`], `cx` in the body's axes.
     fn preview_in(&self, cx: &Cx<'_>, part: BodyProfile) -> Preview {
         let (b, grip) = match &self.state {
-            State::Moving { now, grip, .. } => (now.clone(), Some(*grip)),
-            _ => (part.clone(), None),
+            State::Moving { now, grip, .. } => (now, Some(*grip)),
+            _ => (&part, None),
         };
         let mut drawing = Drawing::default();
         let d = &mut cx.axes_drawer(&mut drawing);
@@ -1059,7 +1059,7 @@ impl ProfileTool {
         // while moving.
         let outline = b.outline();
         let ring = |d: &Drawer<'_>, z: f64| d.outline_points(&outline, |p| p.extend(z));
-        let z = base_z(&b);
+        let z = base_z(b);
         let outline_pen = Pen::new(SELECTION).over();
         let r = ring(d, z);
         d.pen(outline_pen.bold()).curve(&r, true);
@@ -1083,7 +1083,7 @@ impl ProfileTool {
             d.pen(dashed).curve(&was, true);
         }
         // A rounded corner's grip is off the outline: its sides run on to it, dashed.
-        let stubs = fillet_stubs(d, &b, z);
+        let stubs = fillet_stubs(d, b, z);
         d.pen(dashed).segments(stubs);
         let over = match &self.state {
             State::Over(g) | State::Moving { grip: g, .. } => Some(*g),
@@ -1096,21 +1096,21 @@ impl ProfileTool {
             let pts = d.side_points(&s, |p| p.extend(z));
             d.pen(Pen::new(MAGENTA).over().bold()).curve(&pts, false);
         }
-        let per_px = per_px(cx, &b);
-        for g in self.grips_of(&b) {
-            let at = grip_at(&b, g, &per_px);
+        let per_px = per_px(cx, b);
+        for g in self.grips_of(b) {
+            let at = grip_at(b, g, &per_px);
             let hot = over == Some(g);
             match g {
                 Grip::Corner(_) | Grip::Side(_) => lit_grip(d, at, 4.0, PointShape::Square, INK, hot),
                 Grip::Bulge(_) => lit_grip(d, at, 5.0, PointShape::Diamond, MAGENTA, hot),
                 Grip::Radius => lit_grip(d, at, 5.0, PointShape::Diamond, INK, hot),
-                Grip::Fillet(i) => fillet_grip_drawn(d, at, reduced_at(&b, i), hot),
+                Grip::Fillet(i) => fillet_grip_drawn(d, at, reduced_at(b, i), hot),
             }
         }
-        self.lengths(cx, d, &b, &per_px);
+        self.lengths(cx, d, b, &per_px);
         // A reduced fillet's grip hovered: the radius asked and its arc.
         if let State::Over(Grip::Fillet(i)) = self.state
-            && reduced_at(&b, i)
+            && reduced_at(b, i)
         {
             asked(cx, d, &b.profile, i, None, |q| q.extend(z));
         }
