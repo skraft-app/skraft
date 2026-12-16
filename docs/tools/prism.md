@@ -128,6 +128,9 @@ height.
   - a **diamond** in each placed side's middle bends it (the arc through the cursor), snapping
     to the chord (straight again) and to the half circle within 10 px.
 
+  The gestures are the Profile tool's own code (`tools::profile::{fillet_dragged,
+  sagitta_snapped}`), so that the two grips never drift apart.
+
   A grip shows when it is set (its fillet or its bend made), or near the cursor (40 px). Taken
   by a click (dropped by another) or a drag, it takes the measurements box while held: a
   round's radius (« Congé »); a diamond's sagitta (« Flèche », a straight side bent outwards,
