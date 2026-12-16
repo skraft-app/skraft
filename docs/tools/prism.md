@@ -219,9 +219,12 @@ radii](../decisions/0076-profiles-as-corners-with-radii.md)):
   gesture: the editor hovers again) keeps its two sides' directions instead ([Sides keep
   their direction](#sides-keep-their-direction)), the cursor carrying « Côtés gardés »; on a
   corner, Shift then holds no inferred line (on a side it does, as elsewhere). Typed: a
-  distance along the move, or a point. Dropped on a neighbour (alone, the cursor snaps to it
-  within 10 px, when nearer it than where the corner was), it merges into it, said at the
-  cursor (« Fusionner les coins ») before the drop: the corner goes with the side between
+  distance along the move, or a point. The corners and sides of the profile that stay (all
+  but the corner moved and its two sides; with Shift, its neighbours too) are inferred on, the
+  rest of the part shown or hidden: their ends, middles, thirds, centres, as a solid's, their
+  corners tracked when hovered a while (`staying`, `Cx::infer_from_geometry`,
+  [Inferences](inferences.md)). Dropped on a neighbour (an endpoint so inferred), it merges
+  into it, said at the cursor (« Fusionner les coins ») before the drop: the corner goes with the side between
   them, the neighbour keeps its place, its fillet and its sides' ids (the names downstream
   nodes hold). On a corner that is not a neighbour, the outline pinches: refused, as any
   crossing. Unless the cursor is on a point already inferred (an endpoint, a middle…), the
@@ -234,7 +237,8 @@ radii](../decisions/0076-profiles-as-corners-with-radii.md)):
   plane, where the inferences, strictly in 3D, never cross it with a side; « Masquer le
   reste de la pièce » hides the edges they would take (issue #53);
 - a side, taken anywhere along it, straight or bent, moves across itself, its neighbours
-  extended; a bent side moves whole, its sagitta kept. A double-click on a straight side
+  extended; a bent side moves whole, its sagitta kept, inferred on the corners and sides that
+  stay (all but its two corners and the sides they end); a double-click on a straight side
   inserts a corner where it was clicked;
 - a side's middle sets its bulge (the arc through the cursor), snapping to the half circle
   and to straight (the chord) within 10 px: a straight side bent, a bent one straightened.

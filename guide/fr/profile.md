@@ -33,8 +33,11 @@ Chaque poignée a un seul geste. Elle se prend d'un clic et se pose d'un autre, 
 - **Un coin** (carré) se déplace seul : ses deux côtés pivotent pour le suivre. Avec Maj
   maintenue, ses deux côtés gardent leur direction et se décalent avec lui : un rectangle reste
   un rectangle. Le pointeur l'indique : « Côtés gardés ».
-  Posé sur un coin voisin, il fusionne avec lui : le pointeur s'y accroche et affiche
-  « Fusionner les coins ». Au clic, le coin déplacé disparaît avec le côté qui les reliait ;
+  Il s'accroche aux autres coins du profil, au milieu et aux tiers de ses côtés droits ou
+  cintrés, au centre de ses arcs, même avec « Masquer le reste de la pièce » ; un coin survolé
+  un instant est suivi, pour s'aligner ensuite sur lui.
+  Posé sur un coin voisin, il fusionne avec lui : le pointeur affiche « Fusionner les
+  coins ». Au clic, le coin déplacé disparaît avec le côté qui les reliait ;
   le voisin reste à sa place et garde son congé.
   Il s'accroche aussi aux guides : là où un guide (ligne, cercle ou point) coupe un côté, ou
   le prolongement d'un des côtés du coin, une croix l'indique avec « Guide × arête ». Un guide

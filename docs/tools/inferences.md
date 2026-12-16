@@ -27,7 +27,8 @@ every tool. A tool calls `cx.infer(px, keep, plane)`, `cx.infer_from(…)` or
   itself, the « Tournage » axis: inferred on as the axes as drawn, its origin as an endpoint,
   [Turned bodies](turned-bodies.md)), `box_corners`, `tool_points` (the points the tool
   placed itself, not geometry yet — the Prism's corners: endpoints, their axes tracked from
-  the start).
+  the start), `tool_snaps` (the geometry the tool draws itself — a profile edited: inferred on
+  as a solid's, on no solid).
 - `Inference`: `point` (world), `kind` (`InferKind`), `path` (the solid it belongs to, if
   any), `hit` (what the ray hits, whatever was inferred: tools orient themselves on its
   face), `line` / `line2` (the line(s) the point is on: origin and unit direction; the app
@@ -175,6 +176,15 @@ start, as many as there are, their axes `TrackedAxis` too, and offered as endpoi
 rings the one an inferred line starts from, with its dashed line to the cursor. *Why:* they
 are what the next point aligns on (a rectangle's fourth corner), and they are not geometry
 the cursor could rest on.
+
+A tool's **own geometry** (`Query::tool_snaps`, a `Snaps` in the world; `Cx::infer_from_geometry`)
+is inferred on as a solid's features: endpoints, middles, thirds, centres and points on its
+edges, an edge hovered the next reference; its points are tracked only when hovered a while,
+as the geometry's. The Profile tool offers the corners and sides of the profile that stay
+while a corner or a side moves ([Editing the profile](prism.md#editing-the-profile)). *Why:*
+the profile is what its corners align on, with the rest of the part hidden as well (its body
+is then neither drawn nor inferred on); tracked from the start, every corner's axes would
+crowd a profile of many corners.
 
 ## Thirds
 

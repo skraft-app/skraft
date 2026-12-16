@@ -11,7 +11,8 @@
 //! A point hovered a while is **tracked**: its axes are inferred too, and where two lines of
 //! different origins cross. The middle of two tracked points is a point to infer. The points
 //! a tool has placed itself (the Prism's corners, not geometry yet) are endpoints, tracked
-//! from the start.
+//! from the start. The geometry a tool draws itself (a profile's corners and sides while it is
+//! edited) is inferred on as a solid's, its points tracked only when hovered a while.
 //!
 //! A **lock** (an arrow key, or Shift held on a line) keeps the point on one line: a feature
 //! hovered is then projected onto it ("aligned with that corner"), an edge it crosses gives
@@ -27,7 +28,7 @@ mod tests;
 
 use glam::{DAffine3, DVec2, DVec3};
 use skraft_i18n::t;
-use skraft_kernel::Plane;
+use skraft_kernel::{Plane, Snaps};
 use skraft_model::{EntityPath, GuideShape};
 
 use crate::camera::{Camera, Projector, Ray};
@@ -389,6 +390,9 @@ pub struct Query<'a> {
     /// The points the tool has placed itself (world; the Prism's corners): offered as
     /// endpoints, their axes inferred as a tracked point's.
     pub tool_points: &'a [DVec3],
+    /// The geometry the tool draws itself (world): inferred on as a solid's features (its
+    /// points tracked only when hovered a while), on no solid.
+    pub tool_snaps: Option<&'a Snaps>,
 }
 
 /// Where an axis of a tracked point (or of a point the tool placed) crosses the locked line
