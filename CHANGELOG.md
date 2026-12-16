@@ -7,6 +7,37 @@ What changes in Skraft from one release to the next, for its users. The format f
 An entry is written when a version is tagged (`/changelog` in Claude Code, from
 `scripts/changelog.sh`); the release workflow publishes it as the GitHub Release's text.
 
+## [0.0.17] - 2026-12-16
+
+### Added
+- Unsaved work is no longer lost: modified documents are saved automatically a few seconds after each change, and after a crash, a forced quit or a closed page, the next launch offers to **Recover** them, with the cause of the crash and a way to report it.
+- Free orbit: the camera turns about its own axes and the view may roll, levelled back by the next ordinary orbit. With SketchUp's navigation, Option (macOS) or Ctrl with the middle button; with Onshape's, the right button; on a trackpad, Option (Alt) with two fingers. The ordinary orbit now goes past the top and bottom, upside down, instead of stopping there.
+- **Show Combined Result**: in an open part or composition, draws what its bodies make once combined, solid in their place, while they stay selectable and editable.
+- Preferences › **Rendering**: a **Light** quality for a modest graphics card, using far less graphics memory at the cost of unsmoothed edges and coarser textures.
+- Web: when the app stops on an error or the graphics card runs out of memory, the page says so instead of freezing, with the report to copy, an issue to send and a reload (in **Light** quality for the memory).
+- **Profile**: a moved corner snaps where a guide crosses a side, or onto a guide point, even when the guides were drawn above the profile's plane; a fillet's grip also snaps where the fillet uses up a side to the next corner and where it meets a guide.
+- **Profile**: while a corner or a side moves, the profile's other corners and sides are snapped to, also with the rest of the part hidden.
+
+### Changed
+- Curved surfaces are faceted alike on every solid, and a part seen closely is drawn from a finer mesh, so lines stay on the faces; large models draw faster when zoomed in.
+- A greyed command says why: in its tooltip, beside its row in menus and in the right-click menu. **Ungroup** is greyed on a machining that holds another one, which spares material, instead of failing on a click.
+- The solid tools and **Imprint** are greyed in an open part, and give way to Select when a part opens.
+- Around an open composition, the bodies of the levels above are drawn as pale ghosts instead of the part's shape, and can be snapped to.
+- View bar: **Hide Rest of Model**, **Hide Rest of Part** and **Show Combined Result** form a group shown only where they act.
+- Ribbon and view bar menus: the hovered row says what its command does in the note under the rows.
+- **Reshape** menu: **Round**, **Chamfer** and **Taper** come right after **Reorient** and **Stretch**, before the generators.
+- An extrusion's profile is drawn on the plane it was drawn on, rather than on its bottom cap, and follows it when the thickness is stretched.
+- A selected body's profile is drawn in the selection blue.
+- The grey box around an open part keeps the same distance from it at any zoom, its dashes evenly spread on screen.
+- Saving, and the automatic save, are much faster on large models.
+
+### Fixed
+- **Report the Error** opened an error page for most users: the issue is now short enough for GitHub, with the full report in the clipboard, cleaned of the user's folder, account and document names. It says a GitHub account is needed.
+- Web, Chrome full screen on macOS: buttons of the title bar can be clicked again.
+- **Profile** with the rest of the part hidden: moving a grip no longer draws the extrusion's caps and sides.
+- The axes no longer cover a tool's highlighted lines running along them.
+- The selection's tree list closes when the view starts moving.
+
 ## [0.0.16] - 2026-12-14
 
 ### Added
