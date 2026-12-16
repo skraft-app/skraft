@@ -115,7 +115,8 @@ is started again ([Kernel](../model/kernel.md)). The interface's are.
   not saved is lost. Then the report folded under « Détails », and **Copier le rapport** (the clipboard, else
   the report selected), **Signaler** (the report copied, a GitHub issue prefilled with it, which the
   user completes and sends: no sending by the app; the report cleaned and cut to fit,
-  [Autosave and recovery](../io/autosave.md#the-crashs-report)) and **Recharger**. The first death
+  [Autosave and recovery](../io/autosave.md#the-crashs-report)) and **Recharger** — out of GPU memory, **Recharger en mode léger** its main button, the preference « Légère » set first
+  ([Light mode](../render/display.md#light-mode)). The first death
   only (an abort follows a panic), and the page no longer asks before it is left
   ([File tabs](file-tabs.md)): staying gives nothing back. The report — version (and a dev
   build's branch and commit), date, user agent, GPU (`GPUAdapter.info`, asked at load: wgpu

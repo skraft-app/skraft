@@ -52,13 +52,43 @@ fn depth_format(device: &wgpu::Device) -> wgpu::TextureFormat {
         wgpu::TextureFormat::Depth24PlusStencil8
     }
 }
-const SAMPLES: u32 = 4;
+
+/// How finely the renderer draws, against the GPU memory it takes
+/// (docs/render/display.md#light-mode).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Quality {
+    /// Edges smoothed by four samples a pixel, textures of [`TEXTURE_SIZE`]².
+    #[default]
+    Full,
+    /// For a modest GPU: one sample a pixel (the target 8 bytes a pixel, not 36), textures of
+    /// half that side (their first mip level left out: a quarter of the memory).
+    Light,
+}
+
+impl Quality {
+    /// The samples a pixel of the multisampled target.
+    pub fn samples(self) -> u32 {
+        match self {
+            Quality::Full => 4,
+            Quality::Light => 1,
+        }
+    }
+
+    /// The texture mip levels left out: the first ones, the largest.
+    fn skipped_mips(self) -> u32 {
+        match self {
+            Quality::Full => 0,
+            Quality::Light => 1,
+        }
+    }
+}
 
 /// No palette entry: the colour comes from the next level (placement, then the default).
 pub const NO_MATERIAL: u32 = u32::MAX;
 
 /// A texture layer's side (texels): the caller gives every image at this size
-/// ([`Renderer::set_textures`]). The shader's `TEXTURE_SIZE`.
+/// ([`Renderer::set_textures`]); half of it in the light quality ([`Quality`]), which the
+/// shader reads from the texture.
 pub const TEXTURE_SIZE: u32 = 1024;
 /// The mip levels of a layer, down to one texel.
 const TEXTURE_MIPS: u32 = TEXTURE_SIZE.ilog2() + 1;
@@ -790,7 +820,8 @@ struct Target {
     size: [u32; 2],
     /// What its textures take ([`texture_bytes`]); a picture's: its resolved one only.
     bytes: u64,
-    msaa: wgpu::TextureView,
+    /// None at one sample a pixel ([`Quality::Light`]): drawn straight into the resolved one.
+    msaa: Option<wgpu::TextureView>,
     depth: wgpu::TextureView,
     resolved: wgpu::Texture,
     resolved_view: wgpu::TextureView,
@@ -835,7 +866,7 @@ impl Picture {
 struct PictureScratch {
     size: [u32; 2],
     bytes: u64,
-    msaa: wgpu::TextureView,
+    msaa: Option<wgpu::TextureView>,
     depth: wgpu::TextureView,
 }
 
@@ -847,12 +878,13 @@ struct TextureLayers {
 }
 
 impl TextureLayers {
-    /// An array of `count` layers (one at least: a binding needs a texture), every mip level.
-    fn create(device: &wgpu::Device, count: u32) -> (wgpu::Texture, wgpu::TextureView) {
+    /// An array of `count` layers (one at least: a binding needs a texture) of `side`² texels,
+    /// every mip level down to one texel.
+    fn create(device: &wgpu::Device, count: u32, side: u32) -> (wgpu::Texture, wgpu::TextureView) {
         let texture = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("texture layers"),
-            size: wgpu::Extent3d { width: TEXTURE_SIZE, height: TEXTURE_SIZE, depth_or_array_layers: count.max(1) },
-            mip_level_count: TEXTURE_MIPS,
+            size: wgpu::Extent3d { width: side, height: side, depth_or_array_layers: count.max(1) },
+            mip_level_count: side.ilog2() + 1,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
             format: wgpu::TextureFormat::Rgba8UnormSrgb,
@@ -864,8 +896,9 @@ impl TextureLayers {
         (texture, view)
     }
 
+    /// None: one texel, only for the binding (a full layer took 5.6 MB for nothing).
     fn empty(device: &wgpu::Device) -> Self {
-        let (texture, view) = TextureLayers::create(device, 1);
+        let (texture, view) = TextureLayers::create(device, 1, 1);
         TextureLayers { keys: Vec::new(), bytes: texture_bytes(&texture), view }
     }
 }
@@ -979,6 +1012,7 @@ fn create_pipeline(
     device: &wgpu::Device,
     layout: &wgpu::PipelineLayout,
     shader: &wgpu::ShaderModule,
+    samples: u32,
     d: PipelineDesc<'_>,
 ) -> wgpu::RenderPipeline {
     device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
@@ -992,7 +1026,7 @@ fn create_pipeline(
             ..Default::default()
         },
         depth_stencil: Some(d.depth),
-        multisample: wgpu::MultisampleState { count: SAMPLES, ..Default::default() },
+        multisample: wgpu::MultisampleState { count: samples, ..Default::default() },
         fragment: Some(wgpu::FragmentState {
             module: shader,
             entry_point: Some(d.fs),
@@ -1048,7 +1082,13 @@ struct FacePipelines {
 }
 
 impl FacePipelines {
-    fn new(device: &wgpu::Device, layout: &wgpu::PipelineLayout, shader: &wgpu::ShaderModule, depth_format: wgpu::TextureFormat) -> Self {
+    fn new(
+        device: &wgpu::Device,
+        layout: &wgpu::PipelineLayout,
+        shader: &wgpu::ShaderModule,
+        depth_format: wgpu::TextureFormat,
+        samples: u32,
+    ) -> Self {
         // Reversed depth: nearer is greater, pushed back is towards 0.
         let depth = |write: bool| wgpu::DepthStencilState {
             format: depth_format,
@@ -1063,6 +1103,7 @@ impl FacePipelines {
                 device,
                 layout,
                 shader,
+                samples,
                 PipelineDesc {
                     label,
                     vs: "vs_face",
@@ -1094,6 +1135,8 @@ impl FacePipelines {
 
 /// The viewport renderer.
 pub struct Renderer {
+    /// How finely it draws ([`Quality`]).
+    quality: Quality,
     faces: FacePipelines,
     /// Then the caps marked in the stencil (the parity of the faces left along each ray), and
     /// drawn there from the back faces, just behind the plane.
@@ -1164,6 +1207,12 @@ pub struct Renderer {
 
 impl Renderer {
     pub fn new(device: &wgpu::Device) -> Self {
+        Self::with_quality(device, Quality::Full)
+    }
+
+    /// A renderer drawing at `quality` (its pipelines' samples, its textures' size).
+    pub fn with_quality(device: &wgpu::Device, quality: Quality) -> Self {
+        let samples = quality.samples();
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("skraft shader"),
             source: wgpu::ShaderSource::Wgsl(include_str!("shader.wgsl").into()),
@@ -1269,6 +1318,7 @@ impl Renderer {
                 device,
                 &edge_pipeline_layout,
                 &shader,
+                samples,
                 PipelineDesc {
                     label,
                     vs,
@@ -1310,6 +1360,7 @@ impl Renderer {
                 device,
                 &layout,
                 &shader,
+                samples,
                 PipelineDesc { label, vs, fs, buffers, depth, write_mask, blend, unclipped_depth, cull_mode },
             )
         };
@@ -1480,7 +1531,7 @@ impl Renderer {
         });
 
         Renderer {
-            faces: FacePipelines::new(device, &layout, &shader, depth_format),
+            faces: FacePipelines::new(device, &layout, &shader, depth_format, quality.samples()),
             cap_mark,
             caps,
             depth_format,
@@ -1531,6 +1582,7 @@ impl Renderer {
             stats: Stats::default(),
             picture_scratch: None,
             clear_ground: false,
+            quality,
         }
     }
 
@@ -1687,13 +1739,22 @@ impl Renderer {
         if keys == self.layers.keys {
             return;
         }
-        let (texture, view) = TextureLayers::create(device, layers.len() as u32);
+        // The light quality leaves the largest levels out: the layers are smaller.
+        let skipped = self.quality.skipped_mips();
+        if layers.is_empty() {
+            self.layers = TextureLayers { keys, ..TextureLayers::empty(device) };
+            self.bind_group = None;
+            self.generation += 1;
+            return;
+        }
+        let (texture, view) = TextureLayers::create(device, layers.len() as u32, TEXTURE_SIZE >> skipped);
         for (layer, (_, levels)) in layers.iter().enumerate() {
             if levels.len() != TEXTURE_MIPS as usize || levels[0].len() != (TEXTURE_SIZE * TEXTURE_SIZE * 4) as usize {
                 continue;
             }
-            for (mip, level) in levels.iter().enumerate() {
+            for (mip, level) in levels.iter().enumerate().skip(skipped as usize) {
                 let side = TEXTURE_SIZE >> mip;
+                let mip = mip - skipped as usize;
                 queue.write_texture(
                     wgpu::TexelCopyTextureInfo {
                         texture: &texture,
@@ -1942,16 +2003,18 @@ impl Renderer {
             pass: encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("viewport"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &target.msaa,
+                    view: target.msaa.as_ref().unwrap_or(&target.resolved_view),
                     depth_slice: None,
-                    resolve_target: Some(&target.resolved_view),
+                    resolve_target: target.msaa.as_ref().map(|_| &target.resolved_view),
                     ops: wgpu::Operations {
                         load: wgpu::LoadOp::Clear(if self.clear_ground {
                             wgpu::Color::TRANSPARENT
                         } else {
                             wgpu::Color { r: bg[0] as f64, g: bg[1] as f64, b: bg[2] as f64, a: 1.0 }
                         }),
-                        store: wgpu::StoreOp::Discard,
+                        // The multisampled picture goes once resolved; drawn straight into
+                        // the resolved one, it is the picture.
+                        store: if target.msaa.is_some() { wgpu::StoreOp::Discard } else { wgpu::StoreOp::Store },
                     },
                 })],
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
@@ -2335,18 +2398,19 @@ impl Renderer {
                     label: Some(label),
                     size: wgpu::Extent3d { width: size[0], height: size[1], depth_or_array_layers: 1 },
                     mip_level_count: 1,
-                    sample_count: SAMPLES,
+                    sample_count: self.quality.samples(),
                     dimension: wgpu::TextureDimension::D2,
                     format,
                     usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
                     view_formats: &[],
                 })
             };
-            let (msaa, depth) = (texture("picture msaa", TARGET_FORMAT), texture("picture depth", self.depth_format));
+            let msaa = (self.quality.samples() > 1).then(|| texture("picture msaa", TARGET_FORMAT));
+            let depth = texture("picture depth", self.depth_format);
             self.picture_scratch = Some(PictureScratch {
                 size,
-                bytes: texture_bytes(&msaa) + texture_bytes(&depth),
-                msaa: msaa.create_view(&Default::default()),
+                bytes: msaa.as_ref().map_or(0, texture_bytes) + texture_bytes(&depth),
+                msaa: msaa.map(|t| t.create_view(&Default::default())),
                 depth: depth.create_view(&Default::default()),
             });
         }
@@ -2384,8 +2448,9 @@ impl Renderer {
                 view_formats,
             })
         };
-        let msaa = texture("viewport msaa", TARGET_FORMAT, SAMPLES, wgpu::TextureUsages::RENDER_ATTACHMENT, &[]);
-        let depth = texture("viewport depth", self.depth_format, SAMPLES, wgpu::TextureUsages::RENDER_ATTACHMENT, &[]);
+        let samples = self.quality.samples();
+        let msaa = (samples > 1).then(|| texture("viewport msaa", TARGET_FORMAT, samples, wgpu::TextureUsages::RENDER_ATTACHMENT, &[]));
+        let depth = texture("viewport depth", self.depth_format, samples, wgpu::TextureUsages::RENDER_ATTACHMENT, &[]);
         let resolved = texture(
             "viewport",
             TARGET_FORMAT,
@@ -2396,8 +2461,8 @@ impl Renderer {
         let view = |t: &wgpu::Texture| t.create_view(&Default::default());
         self.target = Some(Target {
             size,
-            bytes: texture_bytes(&msaa) + texture_bytes(&depth) + texture_bytes(&resolved),
-            msaa: view(&msaa),
+            bytes: msaa.as_ref().map_or(0, texture_bytes) + texture_bytes(&depth) + texture_bytes(&resolved),
+            msaa: msaa.as_ref().map(view),
             depth: view(&depth),
             resolved_view: view(&resolved),
             display_view: resolved.create_view(&wgpu::TextureViewDescriptor { format: Some(DISPLAY_FORMAT), ..Default::default() }),

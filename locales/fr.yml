@@ -749,7 +749,7 @@ render_stats:
   meshes: "Maillages GPU"
   # The GPU memory the app holds, then its main parts.
   gpu_total: "Mémoire GPU"
-  gpu_target: "· vue (MSAA)"
+  gpu_target: "· vue"
   gpu_textures: "· textures"
   gpu_pictures: "· images"
   gpu_frame: "· tampons"
@@ -808,7 +808,16 @@ prefs:
     model: "$t(common.model)"
     navigation: "Navigation"
     interface: "Interface"
+    render: "Rendu"
     shortcuts: "Raccourcis"
+  # The « Rendu » tab (docs/render/display.md#light-mode): the quality, what it means under it.
+  render:
+    quality: "Qualité"
+    smooth: "Lissée"
+    light: "Légère"
+    smooth_help: "Arêtes lissées et textures fines."
+    light_help: "Pour une carte graphique modeste : bien moins de mémoire graphique, au prix d'arêtes non lissées et de textures moins fines."
+    stats: "$t(menu.view.render_stats)"
   general:
     check_updates: "Vérifier les mises à jour"
     check_updates_tip: "Au lancement, au plus une fois par jour, Skraft demande à GitHub le numéro de la dernière version. Aucune donnée personnelle ni document n'est envoyé."
@@ -2578,6 +2587,9 @@ crash:
     # A GPU allocation refused: the picture can no longer be drawn.
     memory_title: "La carte graphique manque de mémoire"
     memory_message: "La carte graphique de cet appareil n'a plus assez de mémoire pour afficher ce modèle."
+    # The overlay's main button then: the quality « Légère » set (Preferences, « Rendu »), the page reloaded.
+    reload_light: "Recharger en mode léger"
+    reload_light_hint: "Moins de mémoire graphique : arêtes non lissées, textures moins fines. Se change dans les Préférences, onglet Rendu."
     # Then what to do: documents saved automatically, none, or no autosave in this browser.
     then_saved: "Vos documents modifiés ont été sauvegardés automatiquement : rechargez la page, Skraft vous proposera de les récupérer (les toutes dernières secondes de travail peuvent manquer)."
     then_reload: "Rechargez la page pour repartir."

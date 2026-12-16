@@ -121,6 +121,8 @@ const LOUPE_GAP: f32 = 40.0;
 #[derive(Default)]
 pub struct Viewport {
     renderer: Option<render::Renderer>,
+    /// How finely its renderer draws: the preference's ([`Viewport::set_quality`]).
+    quality: render::Quality,
     /// The device cannot draw with the renderer ([`render::missing`]): the view says so in
     /// place of its picture, and no renderer is made (docs/render/display.md#desktop).
     unsupported: bool,
@@ -228,6 +230,17 @@ pub fn modifiers(ctx: &egui::Context, m: egui::Modifiers) -> Modifiers {
 impl Viewport {
     pub fn new() -> Self {
         Viewport::default()
+    }
+
+    /// Draws at `quality` from now on (docs/render/display.md#light-mode): a quality changed, its
+    /// renderer goes, and the next frame's sends the meshes and the textures again (it has none
+    /// of them); the view's texture is pointed at the new target.
+    pub fn set_quality(&mut self, quality: render::Quality) {
+        if quality != self.quality {
+            self.quality = quality;
+            self.renderer = None;
+            self.texture = self.texture.map(|(id, _)| (id, u64::MAX));
+        }
     }
 
     /// Shows document `doc` (docs/ui/file-tabs.md): its palette entries and its
@@ -1095,7 +1108,8 @@ impl Viewport {
         if self.unsupported {
             return self.colours(doc, theme);
         }
-        let renderer = self.renderer.get_or_insert_with(|| render::Renderer::new(device));
+        let quality = self.quality;
+        let renderer = self.renderer.get_or_insert_with(|| render::Renderer::with_quality(device, quality));
         renderer.set_document(document);
         for (dm, paint) in &uploads {
             let parts: Vec<render::Part<'_>> =

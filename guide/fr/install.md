@@ -12,6 +12,11 @@ Safari récents. Si le navigateur ne le connaît pas, la page de chargement le d
 
 Les fichiers s'ouvrent depuis l'ordinateur ; enregistrer un document le télécharge.
 
+Sur une carte graphique modeste, souvent intégrée au processeur, Skraft peut manquer de mémoire
+graphique : il le dit et propose « Recharger en mode léger ». Ce mode prend bien moins de
+mémoire, au prix d'arêtes non lissées et de textures moins fines ; il se règle aussi dans les
+« Préférences », onglet « Rendu », « Qualité » : « Lissée » ou « Légère », appliquée aussitôt.
+
 ## Sur l'ordinateur
 
 Chaque version de Skraft est publiée sur la
