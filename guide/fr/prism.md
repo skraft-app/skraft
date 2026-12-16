@@ -112,7 +112,7 @@ Sur Mac, la touche de copie est Option et l'autre touche Cmd ; ailleurs, Ctrl et
 | Premier point | Cmd | Basculer « Depuis un coin » |
 | Points | → ← ↑ | Bloquer le côté sur l'axe rouge, vert ou bleu ; ↓ le libère |
 | Points | Maj maintenue | Garder la direction proposée |
-| Points | Maj, appui bref | Poser un guide du dernier point vers le pointeur |
+| Points | Maj, appui bref | Poser un guide du dernier point vers le pointeur (sans poignée tenue) |
 | Points | Option | Basculer « Inversé » (sans losange tenu) |
 | Points | clic ou glisser sur un rond | Arrondir le coin |
 | Points | clic ou glisser sur un losange | Cintrer le côté |

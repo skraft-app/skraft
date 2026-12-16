@@ -1116,7 +1116,8 @@ impl PrismTool {
                 self.state = State::Corners(c);
                 return vec![Command::SetOption { key: REVERSED, value: OptionValue::Toggle(!self.reversed) }];
             }
-            (ToolInput::Key { key: Key::Shift, .. }, State::Corners(c)) => {
+            // Shift tapped: a guide from the last corner, not while a grip is held.
+            (ToolInput::Key { key: Key::Shift, .. }, State::Corners(c)) if self.held.is_none() => {
                 let commands = self.guide(cx, &c);
                 self.state = State::Corners(c);
                 return commands;

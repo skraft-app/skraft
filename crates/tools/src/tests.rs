@@ -5007,7 +5007,7 @@ fn prism_rounds_and_bends_the_part_placed_with_its_grips() {
 }
 
 #[test]
-fn prism_grip_hovered_draws_no_side_to_the_cursor() {
+fn prism_grip_hovered_or_held_draws_no_side_to_the_cursor_nor_takes_shift() {
     let mut e = top_editor(Document::new());
     e.set_tool(ToolKind::Prism);
     corners(&mut e, &[(0.0, 0.0), (600.0, 0.0), (600.0, 300.0), (0.0, 300.0)]);
@@ -5019,6 +5019,11 @@ fn prism_grip_hovered_draws_no_side_to_the_cursor() {
     // On a round: a click takes it, so no corner is shown at the cursor.
     let round = draw_grip(&mut e, DVec3::new(570.0, 30.0, 0.0), PointShape::Round);
     assert!(!to(&e, round), "no side to a grip hovered");
+    // Held, Shift tapped adds no guide.
+    click(&mut e, round);
+    key(&mut e, Key::Shift);
+    let root = e.document().root();
+    assert!(e.document().component(root).unwrap().guides.is_empty());
 }
 
 #[test]
