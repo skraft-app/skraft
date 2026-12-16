@@ -12,7 +12,7 @@
 # - Before building: every dependency's license must be allowed by deny.toml (Skraft is
 #   GPL-3.0-or-later); each installer ships LICENSE and THIRD-PARTY-LICENSES.txt (cargo-about).
 # - The Release's text is the version's CHANGELOG.md entry (scripts/release-notes.sh, written
-#   with `/changelog` in Claude Code): a release without one stops at the Plan job, before the
+#   with `/sk-changelog` in Claude Code): a release without one stops at the Plan job, before the
 #   builds.
 # - The Release also carries SHA256SUMS, the files' SHA-256, and each file has a build
 #   provenance attestation of this workflow (`gh attestation verify <file> -R skraft-app/skraft`).
@@ -67,7 +67,7 @@ jobs:
         if: github.event_name != 'workflow_dispatch' || inputs.release
         run: |
           if ! notes="$(scripts/release-notes.sh)"; then
-            echo "::error::CHANGELOG.md has no entry for $(scripts/version.sh): write it (/changelog) before releasing"
+            echo "::error::CHANGELOG.md has no entry for $(scripts/version.sh): write it (/sk-changelog) before releasing"
             exit 1
           fi
           printf '%s\n' "$notes"

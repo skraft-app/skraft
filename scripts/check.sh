@@ -116,7 +116,7 @@ if [ "$scope" = "guide" ] || [ "$scope" = "full" ]; then
     pages="$(grep -c '^TODO' <<< "$status" || true)"
     if [ "$pages" -gt 0 ]; then
       segments="$(grep -cE '^  (to translate|stale|no mark)' <<< "$status" || true)"
-      echo "check: guide/$language lags behind the French (pages: $pages, segments: $segments — skraft-guide status $language), translated before the next tag (/translate-guide $language)"
+      echo "check: guide/$language lags behind the French (pages: $pages, segments: $segments — skraft-guide status $language), translated before the next tag (/sk-translate-guide $language)"
     fi
   done
 fi
