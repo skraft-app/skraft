@@ -39,8 +39,9 @@ troisième point, quand le pointeur s'en approche :
 - **le losange**, au milieu d'un côté, règle son bombé : le tirer cintre le côté, le ramener
   sur le côté le redresse.
 
-Une poignée se prend d'un clic et se pose d'un autre, ou se tire. Tant qu'on la tient, sa valeur
-se tape. Échap la lâche sans rien changer, et le tracé reprend où il en était. Un losange tenu
+Une poignée se prend d'un clic et se pose d'un autre, ou se tire. Sous le pointeur, elle cache
+le côté qui suivrait le pointeur : un clic la prendra, il ne posera pas de point. Tant qu'on la
+tient, sa valeur se tape. Échap la lâche sans rien changer, et le tracé reprend où il en était. Un losange tenu
 montre sa mesure en pointillés : la corde et la flèche, ou le rayon depuis le centre de l'arc ;
 la touche de copie, appui bref, passe de l'une à l'autre.
 

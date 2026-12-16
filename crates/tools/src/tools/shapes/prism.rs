@@ -1128,7 +1128,12 @@ impl PrismTool {
             (ToolInput::Hover { px }, State::Corners(mut c)) => {
                 self.hover_px = Some(*px);
                 self.over = self.grip_under(cx, *px, &c);
-                if let Some((cur, snap)) = self.cursor_at(cx, *px, &c) {
+                if self.over.is_some() {
+                    // A grip under the cursor: a click takes it, no corner to place there, the
+                    // side to the cursor gone as while it is held.
+                    self.cursor = None;
+                    self.snap = None;
+                } else if let Some((cur, snap)) = self.cursor_at(cx, *px, &c) {
                     // Turning, no plane yet: the cursor's.
                     if c.free {
                         c.n = cur.n;
