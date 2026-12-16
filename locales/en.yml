@@ -2361,6 +2361,8 @@ crash:
     message: "An error stopped the app."
     gpu_title: "The Graphics Card No Longer Responds"
     gpu_message: "The browser took the graphics card away from Skraft (a driver reset, its memory exhausted)."
+    memory_title: "The Graphics Card Is Out of Memory"
+    memory_message: "This device's graphics card no longer has enough memory to display this model."
     then_saved: "Your modified documents were saved automatically: reload the page, Skraft will offer to recover them (the very last seconds of work may be missing)."
     then_reload: "Reload the page to start again."
     then_lost: "What was not saved in this page is lost: reload it to start again."

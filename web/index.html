@@ -199,7 +199,8 @@
 
     // The app died (docs/ui/loading.md#when-the-app-dies): a panic of its wasm (its hook,
     // apps/skraft/src/system/web_crash.rs), a trap with none (memory exhausted, its call stack
-    // overflowed: caught below), or the GPU the browser took away (`gpu`). Its canvas stays
+    // overflowed: caught below), the GPU the browser took away (`gpu`) or out of memory
+    // (`gpu_memory`). Its canvas stays
     // frozen: the page lays its overlay over it, with the texts and the context the app handed
     // beforehand (skraftCrashTexts, skraftCrashContext). The first death only — an abort follows
     // a panic — and the page then leaves without asking: staying gives nothing back.
@@ -232,6 +233,7 @@
         localStorage.setItem("skraft.crashes", JSON.stringify(kept.slice(-5)));
       } catch {}
       const gpuLost = kind === "gpu";
+      const outOfMemory = kind === "gpu_memory";
       const box = document.createElement("div");
       box.id = "crash";
       box.setAttribute("role", "alertdialog");
@@ -242,10 +244,10 @@
         parent.append(e);
         return e;
       };
-      element("h1", gpuLost ? texts.gpu_title : texts.title);
+      element("h1", outOfMemory ? texts.memory_title : gpuLost ? texts.gpu_title : texts.title);
       // What happened, then what to do: the documents saved automatically are offered back
       // on reloading (docs/io/autosave.md); the report goes with them.
-      const said = gpuLost ? texts.gpu_message : texts.message;
+      const said = outOfMemory ? texts.memory_message : gpuLost ? texts.gpu_message : texts.message;
       const what = element("p", said);
       const store = window.skraftStore;
       if (store?.available()) {

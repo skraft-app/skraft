@@ -1126,6 +1126,12 @@ impl Viewport {
             redrawn
         });
         let (Some(redrawn), Some(renderer)) = (drawn, self.renderer.as_ref()) else { return };
+        // What the GPU holds, for the report of a GPU out of memory (docs/ui/loading.md).
+        #[cfg(target_arch = "wasm32")]
+        if redrawn {
+            let kept = self.sheet.values().map(|s| s.picture.bytes()).sum::<u64>() + self.thumbnails.gpu_bytes();
+            crate::system::web_crash::note_gpu_bytes(renderer.gpu_memory().total() + kept);
+        }
         self.timing.redrawn = redrawn;
         self.size = size;
 

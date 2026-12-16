@@ -99,10 +99,15 @@ is started again ([Kernel](../model/kernel.md)). The interface's are.
   stays frozen — eframe unhooks the page's events at a panic. Three deaths are caught: a
   **panic** (a hook chained after eframe's, which calls the page's `skraftCrashed`), a **trap**
   without a panic (memory exhausted, the call stack overflowed: a `WebAssembly.RuntimeError`
-  reaching the page's `error` or `unhandledrejection`; the workers' are theirs), and the **GPU
+  reaching the page's `error` or `unhandledrejection`; the workers' are theirs), the **GPU
   lost** (the device's lost callback, not for a device the app destroys: a driver reset, the
-  GPU's memory exhausted). The page then lays an overlay over the canvas, in plain HTML since
-  egui is gone: « Skraft s'est arrêté » (« La carte graphique ne répond plus » for the GPU), what
+  GPU's memory exhausted), and the **GPU out of memory** (the device's uncaptured errors, which
+  wgpu leaves to the browser's log on the web: an allocation refused leaves its resource
+  invalid and the picture frozen, the app running; its report says the GPU memory the app held,
+  [GPU memory](../render/display.md#gpu-memory); the other errors only logged). The page then
+  lays an overlay over the canvas, in plain HTML since egui is gone: « Skraft s'est arrêté »
+  (« La carte graphique ne répond plus » for the GPU lost, « La carte graphique manque de
+  mémoire » for its memory), what
   happened, then what to do, by what its session of autosaves holds
   ([Autosave and recovery](../io/autosave.md#the-crashs-report), its report kept there: its
   `skraftStore.crashed`): documents, « rechargez la page, Skraft vous proposera de les
