@@ -5007,6 +5007,26 @@ fn prism_rounds_and_bends_the_part_placed_with_its_grips() {
 }
 
 #[test]
+fn prism_grip_hovered_or_held_draws_no_side_to_the_cursor_nor_takes_shift() {
+    let mut e = top_editor(Document::new());
+    e.set_tool(ToolKind::Prism);
+    corners(&mut e, &[(0.0, 0.0), (600.0, 0.0), (600.0, 300.0), (0.0, 300.0)]);
+    let to = |e: &Editor, p: DVec3| e.preview().drawing.lines.iter().any(|l| (l.b - p).length() < 1.0 || (l.a - p).length() < 1.0);
+    // Off the grips, the side runs from the last corner to the cursor.
+    let off = DVec3::new(300.0, 150.0, 0.0);
+    e.input(ToolInput::Hover { px: px(&e, off) });
+    assert!(to(&e, off), "the side to the cursor");
+    // On a round: a click takes it, so no corner is shown at the cursor.
+    let round = draw_grip(&mut e, DVec3::new(570.0, 30.0, 0.0), PointShape::Round);
+    assert!(!to(&e, round), "no side to a grip hovered");
+    // Held, Shift tapped adds no guide.
+    click(&mut e, round);
+    key(&mut e, Key::Shift);
+    let root = e.document().root();
+    assert!(e.document().component(root).unwrap().guides.is_empty());
+}
+
+#[test]
 fn prism_diamond_measured_by_its_radius_once_the_copy_modifier_is_tapped() {
     use skraft_model::kernel::profile::Side;
     let mut e = top_editor(Document::new());

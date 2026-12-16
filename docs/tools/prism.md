@@ -132,7 +132,9 @@ height.
   The gestures are the Profile tool's own code (`tools::profile::{fillet_dragged,
   sagitta_snapped}`), so that the two grips never drift apart.
 
-  A grip shows when it is set (its fillet or its bend made), or near the cursor (40 px). Taken
+  A grip shows when it is set (its fillet or its bend made), or near the cursor (40 px). Under
+  the cursor, it hides the side to the cursor and its guide, as while held: a click takes it,
+  it places no corner. Shift tapped while one is held adds no guide. Taken
   by a click (dropped by another) or a drag, it takes the measurements box while held: a
   round's radius (« Congé »); a diamond's sagitta (« Flèche », a straight side bent outwards,
   negative the other way) or its radius with `r` (`40r`, the shorter arc; under half the
