@@ -1,6 +1,6 @@
 ---
 status: under way
-code: [apps/guide/src/lib.rs, apps/guide/src/scenario.rs, apps/guide/src/app.rs, apps/guide/src/frame.rs, apps/guide/src/pages.rs, apps/guide/tests/guide/pages.rs, apps/skraft/src/guide_coverage.rs, guide/undocumented.txt, apps/guide/src/segments.rs, apps/guide/tests/guide/translations.rs, .claude/skills/translate-guide/SKILL.md, apps/guide-site/src/main.rs, scripts/build-web.sh, apps/skraft/src/app/command_run.rs, crates/i18n/src/lib.rs, apps/guide/src/main.rs, apps/guide/tests/guide/scenarios.rs, scripts/guide-shots.sh, apps/skraft/src/prefs.rs]
+code: [apps/guide/src/lib.rs, apps/guide/src/scenario.rs, apps/guide/src/app.rs, apps/guide/src/frame.rs, apps/guide/src/pages.rs, apps/guide/tests/guide/pages.rs, apps/skraft/src/guide_coverage.rs, guide/undocumented.txt, apps/guide/src/segments.rs, apps/guide/tests/guide/translations.rs, .claude/skills/sk-translate-guide/SKILL.md, apps/guide-site/src/main.rs, scripts/build-web.sh, apps/skraft/src/app/command_run.rs, crates/i18n/src/lib.rs, apps/guide/src/main.rs, apps/guide/tests/guide/scenarios.rs, scripts/guide-shots.sh, apps/skraft/src/prefs.rs]
 ---
 
 # The user guide
@@ -179,7 +179,7 @@ A part is made of solids that add and take away.
 
 `apps/guide/tests/guide/translations.rs` holds every language whole and up to date: each French
 page translated, each French segment's mark there, in the French order, no mark of a French
-segment changed or gone, no segment without a mark. `/translate-guide <language>` (the
+segment changed or gone, no segment without a mark. `/sk-translate-guide <language>` (the
 project's skill) translates only the segments `skraft-guide status <language>` lists, the
 interface's words given by `skraft-guide labels <language>` (each French label's key and its
 text there), then makes that language's images again.
@@ -187,7 +187,7 @@ text there), then makes that language's images again.
 **The translations catch up at a version's tag**, not at each change of the French. Between two
 tags they may lag: the tests hold them, and the other languages' pages to their catalog and
 images ([Checks](#checks)), only under `SKRAFT_GUIDE_STRICT` (`pages::checked_languages`), set
-by `scripts/check.sh --release`, which the `/changelog` skill runs before a version's entry;
+by `scripts/check.sh --release`, which the `/sk-changelog` skill runs before a version's entry;
 `scripts/check.sh` says by how much they lag. The checks of a page's structure (an image after
 the steps) hold in every language always.
 

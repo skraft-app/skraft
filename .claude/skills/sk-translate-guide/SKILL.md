@@ -1,6 +1,6 @@
 ---
-name: translate-guide
-description: Translate the Skraft user guide (guide/fr, the French reference) into another language, segment by segment — only the segments missing or gone stale — with the interface's words taken from that language's catalog, then make its images. Use before a version's tag (the `/changelog` skill's check says the translations lag), when the user asks to translate the guide or to bring a translation up to date, or when `scripts/check.sh --release` fails on the translations.
+name: sk-translate-guide
+description: Translate the Skraft user guide (guide/fr, the French reference) into another language, segment by segment — only the segments missing or gone stale — with the interface's words taken from that language's catalog, then make its images. Use before a version's tag (the `/sk-changelog` skill's check says the translations lag), when the user asks to translate the guide or to bring a translation up to date, or when `scripts/check.sh --release` fails on the translations.
 argument-hint: "<language, e.g. en>"
 ---
 

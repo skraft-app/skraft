@@ -3,7 +3,7 @@
 How to use Skraft, for its users — not how it is built (that is [docs/](../docs/README.md)).
 Read here, or on the web: [try.skraft.app/guide](https://try.skraft.app/guide/).
 French is the reference (`fr/`); the other languages are translated from it, segment by
-segment, with `/translate-guide <language>` (`en/`). How the guide is checked and its images
+segment, with `/sk-translate-guide <language>` (`en/`). How the guide is checked and its images
 made: [docs/guide.md](../docs/guide.md).
 
 ```
@@ -99,7 +99,7 @@ theme, your preferences untouched); commit them with the page.
 ## Translating
 
 Change the French only: the translations catch up before a version's tag, when
-`/translate-guide en` translates what changed since (the tests hold them then only,
+`/sk-translate-guide en` translates what changed since (the tests hold them then only,
 `scripts/check.sh --release`). Never edit a translation's `<!-- src: … -->` marks by hand.
 
 ## Pages

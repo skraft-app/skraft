@@ -76,8 +76,11 @@ workspaces' (`workspaces/common/`, then one folder per workspace, each with `car
   ([docs/guide.md](docs/guide.md#coverage)); its files (page, scenario, shots) named in
   English, the French being the text only, its images made again for the scenarios it
   touches only. French is written; the other languages (`guide/en/`) catch up before a
-  version's tag, with `/translate-guide <language>` and their images: between two tags they
+  version's tag, with `/sk-translate-guide <language>` and their images: between two tags they
   may lag, `scripts/check.sh --release` refusing a tag while they do
   ([docs/guide.md](docs/guide.md#translations)).
-- `CHANGELOG.md`: one entry per `v*` tag, for users, written with the `/changelog` skill,
+- `CHANGELOG.md`: one entry per `v*` tag, for users, written with the `/sk-changelog` skill,
   which runs `scripts/check.sh --release` first.
+- **The project's Claude Code skills** (`.claude/skills/`, shared with every contributor) are
+  named `sk-<name>` (`/sk-changelog`), apart from Claude Code's own commands. They rely only on
+  what the repository holds, never on the private `docs/REVIEW.md` unless it exists.

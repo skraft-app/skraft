@@ -1,5 +1,5 @@
 ---
-name: changelog
+name: sk-changelog
 description: Write the CHANGELOG.md entry of the next Skraft release from the commits since the last v* tag, for users, in English. Use when the user prepares a release / a version tag, or asks for the changelog or release notes.
 argument-hint: "[version]"
 ---
@@ -14,7 +14,7 @@ differently, what was broken and works now. Not how it was done.
 0. **The guide's translations.** `scripts/check.sh --release`: every check, the guide's
    translations held too (between two tags they may lag behind the French,
    `docs/guide.md#translations`). When they lag, tell the user and offer
-   `/translate-guide <language>` before the tag; any other failure, report it. The entry can
+   `/sk-translate-guide <language>` before the tag; any other failure, report it. The entry can
    be written meanwhile, but no tag while it fails.
 1. **Version.** The argument if given, else ask (patch / minor / major from the current
    `scripts/version.sh`). The tag will be `v<version>`; the workflow refuses a tag that
