@@ -226,7 +226,7 @@ impl Document {
         *self.part_mut(part)? = piece;
         let outputs = vec![GeneratorOutput { key, part, def, frame: DAffine3::IDENTITY }];
         let (name, named) = (consumed.name.clone(), consumed.named);
-        self.generators.push(Generator { id, name, named, source, kind: kind.clone(), outputs, in_place: true });
+        self.generators.push(Generator { id, name, named, source, kind: kind.clone(), outputs, in_place: true, detached: Vec::new() });
         Ok(())
     }
 
@@ -256,7 +256,16 @@ impl Document {
         }
         let source = Arc::new(self.own_source(content, id));
         let name = (consumed.name.clone(), consumed.named);
-        self.generators.push(Generator { id, name: name.0, named: name.1, source, kind: kind.clone(), outputs, in_place: false });
+        self.generators.push(Generator {
+            id,
+            name: name.0,
+            named: name.1,
+            source,
+            kind: kind.clone(),
+            outputs,
+            in_place: false,
+            detached: Vec::new(),
+        });
         Ok(self.insert_component(&kind.module_name(), false, ComponentKind::Module(Module::new(occurrences))))
     }
 
@@ -318,7 +327,9 @@ impl Document {
         };
         let from = Component { name: g.name.clone(), named: g.named, ..from };
         let base = crate::name_base(&g.name).to_owned();
-        let keys = kind.keys();
+        // The keys detached still in the kind are made no more; one taken out leaves the list.
+        let detached: Vec<OutputKey> = g.detached.iter().filter(|k| kind.keys().contains(k)).cloned().collect();
+        let keys: Vec<OutputKey> = kind.keys().into_iter().filter(|k| !detached.contains(k)).collect();
         // One part made before and after (« Couper », the other side kept): still that part.
         let renamed: Vec<GeneratorOutput> = match (&g.outputs[..], &keys[..]) {
             ([o], [key]) => vec![GeneratorOutput { key: key.clone(), ..o.clone() }],
@@ -360,6 +371,7 @@ impl Document {
         let g = self.generator_mut(generator)?;
         g.kind = kind.clone();
         g.outputs = outputs;
+        g.detached = detached;
         Ok(Outcome { created, ..Outcome::default() })
     }
 
@@ -402,6 +414,12 @@ impl Document {
             return Err(Error::Invalid(Refusal::NotGenerated));
         }
         for g in &mut self.generators {
+            // Their keys stay in its kind, made no more.
+            for o in g.outputs.iter().filter(|o| parts.contains(&o.part)) {
+                if !g.detached.contains(&o.key) {
+                    g.detached.push(o.key.clone());
+                }
+            }
             g.outputs.retain(|o| !parts.contains(&o.part));
         }
         self.generators.retain(|g| !g.outputs.is_empty());

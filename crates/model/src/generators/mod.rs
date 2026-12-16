@@ -45,6 +45,12 @@ pub struct Generator {
     /// lie where that part was, in their own axes — no module stands for it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub in_place: bool,
+    /// The keys of its kind whose parts were detached (« Détacher », a stretch of one alone):
+    /// still in its kind — a detached panel's face shapes the others' joints, a slab's planes
+    /// the others —, but made no more, even when it is changed; a key taken out of its kind
+    /// leaves the list, and is made again when put back (docs/model/generators.md).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub detached: Vec<OutputKey>,
 }
 
 /// Its source the same one, or equal (read back from a file): a source is compared by address
@@ -57,6 +63,7 @@ impl PartialEq for Generator {
             && self.kind == o.kind
             && self.outputs == o.outputs
             && self.in_place == o.in_place
+            && self.detached == o.detached
             && (Arc::ptr_eq(&self.source, &o.source) || self.source == o.source)
     }
 }

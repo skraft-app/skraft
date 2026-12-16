@@ -90,7 +90,13 @@ it, chained — is `Document::settle_key`'s, the same for every kind.
   placed beside the first part made, at each of its occurrences (`placements_of`, OpenCutList
   laying its pieces beside the part), a key gone takes its part out of the modules placing it.
 - **`Operation::Detach`** (« Détacher », the part made's right-click menu): the generated body
-  becomes a plain body, its link gone — OpenCutList's one-shot result.
+  becomes a plain body, its link gone — OpenCutList's one-shot result. Its key stays in the
+  generator's kind, listed **detached** (`Generator::detached`): it still shapes the others (a
+  panel's face their joints, a slab's planes theirs), but is made no more, even when the
+  generator is changed and validated again; « Panneauter » open on it does not draw its panel.
+  A key taken out of the kind leaves the list, and is made again when put back. *Why*: a key
+  merely dropped from the outputs was made again over the part detached at the next
+  validation, and taken out of the kind it would change the others' joints.
 - **A part made made unique** (« Rendre unique ») is separated, not detached, when it is shared
   by several keys and no other occurrence stands for the key its occurrence does: the copy takes
   that key, still made (`made_unique`), as a panel no longer equal gets a part of its own. Else

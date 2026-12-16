@@ -837,7 +837,14 @@ impl PanelingTool {
         // Each panel's triangles and lines.
         type Drawn = (Vec<DVec3>, Vec<(DVec3, DVec3)>);
         let mut made: Vec<Drawn> = Vec::new();
+        // The faces whose panels were detached: lined still for the others' joints, made no more
+        // (docs/model/generators.md#the-parts-made).
+        let detached: Vec<skraft_model::OutputKey> =
+            cx.generator_edit.and_then(|e| cx.doc.generator(e.generator)).map(|g| g.detached.clone()).unwrap_or_default();
         for panel in &self.made {
+            if s.name(panel.face).is_some_and(|f| detached.contains(&skraft_model::OutputKey::Face(f))) {
+                continue;
+            }
             if panel.cuts.is_empty() {
                 let tris: Vec<DVec3> = panel.triangles().into_iter().flatten().collect();
                 let lines = panel.faces.iter().flat_map(|(f, _)| (0..f.len()).map(|i| (f[i], f[(i + 1) % f.len()]))).collect();

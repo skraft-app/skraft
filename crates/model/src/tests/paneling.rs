@@ -1237,3 +1237,47 @@ fn one_of_two_equal_panels_stretched_alone() {
         no_orphan(&h);
     }
 }
+
+#[test]
+fn a_panel_detached_is_not_made_again() {
+    let mut h = History::new(Document::new());
+    let (o, module, side) = side_and_top(&mut h);
+    let g = h.document().generators()[0].clone();
+    let Some(GeneratorKind::Paneling(p)) = Some(g.kind.clone()) else { panic!("a paneling") };
+    // The side stretched alone: detached, its face kept in the paneling, made no more.
+    h.apply(Operation::Stretch {
+        context: vec![o],
+        occurrences: vec![side],
+        frame: DAffine3::IDENTITY,
+        axis: DVec3::Y,
+        cuts: vec![200.0],
+        moves: vec![0.0, 100.0],
+        scope: Scope::All,
+        cutters: None,
+    })
+    .unwrap();
+    let count = |h: &History| h.document().module(module).unwrap().occurrences().len();
+    let detached = |h: &History| h.document().generator(g.id).unwrap().detached.len();
+    assert_eq!((count(&h), detached(&h)), (2, 1));
+    // Validated again, unchanged: nothing made over it.
+    h.apply(Operation::SetGenerator { generator: g.id, kind: GeneratorKind::Paneling(p.clone()) }).unwrap();
+    assert_eq!((count(&h), detached(&h), h.document().generator(g.id).unwrap().outputs.len()), (2, 1, 1));
+    // Kept by a file.
+    let d = Document::from_file(&h.document().to_file().unwrap()).unwrap();
+    assert_eq!(d.generator(g.id).unwrap().detached.len(), 1);
+    // Its face taken out, then put back: a panel made again.
+    let without = Paneling {
+        faces: p
+            .faces
+            .iter()
+            .filter(|f| !h.document().generator(g.id).unwrap().detached.contains(&OutputKey::Face((*f).clone())))
+            .cloned()
+            .collect(),
+        ..p.clone()
+    };
+    h.apply(Operation::SetGenerator { generator: g.id, kind: GeneratorKind::Paneling(without) }).unwrap();
+    assert_eq!(detached(&h), 0);
+    h.apply(Operation::SetGenerator { generator: g.id, kind: GeneratorKind::Paneling(p) }).unwrap();
+    assert_eq!((count(&h), h.document().generator(g.id).unwrap().outputs.len()), (3, 2));
+    no_orphan(&h);
+}
