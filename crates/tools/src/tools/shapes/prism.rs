@@ -49,7 +49,9 @@
 //! reversed (no offset).
 
 use super::*;
-use crate::tools::profile::{asked, fillet_met, fillet_snapped, guide_marks, reduced, stop_marker, stop_tip};
+use crate::tools::profile::{
+    asked, fillet_grip, fillet_grip_drawn, fillet_met, fillet_snapped, guide_marks, lit_grip, reduced, stop_marker, stop_tip,
+};
 use crate::tools::{Lock, PointMarker, PointShape};
 use crate::vcb::PointRef;
 use skraft_model::{GuideShape, Operation};
@@ -78,8 +80,6 @@ const GRIP_SIDE_PX: f64 = 60.0;
 /// How near a grip's place (pixels) the cursor shows a grip not set yet (a sharp corner's
 /// round, a straight side's diamond).
 const NEAR_PX: f64 = 40.0;
-/// How far inside a sharp corner (pixels) its round grip shows.
-const FILLET_INSET_PX: f64 = 18.0;
 /// How near the chord or the half circle (pixels) a side's diamond snaps to it.
 const SNAP_PX: f64 = 10.0;
 /// A placed corner's radius not set by its grip: the « Fillet » option's, applied when the
@@ -905,13 +905,9 @@ impl PrismTool {
             if !(long(i - 1) && long(i)) && c.fillets[i].is_none_or(|r| r <= 0.0) {
                 continue;
             }
-            let Some(bisector) = profile::fillet_bisector(&p, i) else { continue };
-            match profile::fillet_effective(&p, i).and_then(|r| profile::fillet_middle(&p, i, r)) {
-                Some(m) => out.push((DrawGrip::Round(i), at3(&f, m), true)),
-                None => {
-                    let inset = cx.camera.world_per_pixel(cx.size, cx.to_world(c.along[i])) * FILLET_INSET_PX;
-                    out.push((DrawGrip::Round(i), at3(&f, p[i].p + bisector * inset), false));
-                }
+            let per_px = cx.camera.world_per_pixel(cx.size, cx.to_world(c.along[i]));
+            if let Some((at, rounded)) = fillet_grip(&p, i, per_px) {
+                out.push((DrawGrip::Round(i), at3(&f, at), rounded));
             }
         }
         for i in (0..k - 1).filter(|&i| long(i) || c.mids[i].is_some()) {
@@ -1353,17 +1349,10 @@ impl Tool for PrismTool {
                     if !(set || hot || near) {
                         continue;
                     }
-                    let (radius, shape) = match g {
-                        // Made smaller than asked: a half moon.
-                        DrawGrip::Round(i) if reduced(&p, i) => (4.0, PointShape::Half),
-                        DrawGrip::Round(_) => (4.0, PointShape::Round),
-                        DrawGrip::Bend(_) => (5.0, PointShape::Diamond),
-                    };
-                    let radius = if hot { radius + 2.0 } else { radius };
-                    // Hovered, filled with its own colour, as the Profile tool's; a half moon keeps
-                    // its white.
-                    let fill = if hot && shape != PointShape::Half { MAGENTA } else { crate::tools::WHITE };
-                    d.grip(at, radius, Some(fill), Some(MAGENTA), shape);
+                    match g {
+                        DrawGrip::Round(i) => fillet_grip_drawn(d, at, reduced(&p, i), hot),
+                        DrawGrip::Bend(_) => lit_grip(d, at, 5.0, PointShape::Diamond, MAGENTA, hot),
+                    }
                 }
                 if let Some(cur) = self.cursor.filter(|_| self.held.is_none()) {
                     let a = c.anchor(self.reversed);
