@@ -75,8 +75,9 @@ the section cuts, the exports and the stretch previews read; a tier is drawn ins
   the kernel as display jobs (its background queue), the parts that need it most first: two at
   a time, one on the web (whose worker runs its jobs in order), none while an operation, a
   preview or a document's meshes are computed.
-- **Bounded**: the triangles the tiers add to a frame, every occurrence of a refined part
-  counted, stay under 4 M (1.5 M on the web): a part past it takes a coarser tier. The tiers
+- **Bounded**: the triangles the tiers add to a frame, every occurrence of a refined part in
+  view counted ([In view](#in-view)), stay under 4 M (1.5 M on the web): a part past it takes a
+  coarser tier. The tiers
   kept (by solid, as the reference meshes) stay under 768 MB, the least recently shown dropped.
 - **Lines drawn exactly follow the view**: a profile's arcs (a body's, the Profile tool's, the
   shapes' previews) are sampled each frame so that their chords stand 0.5 px off them at most
@@ -85,13 +86,29 @@ the section cuts, the exports and the stretch previews read; a tier is drawn ins
 
 Measured (`bench_render_step`, `BENCH_ZOOM=12` for a close view, `BENCH_NO_TIERS` without, M1,
 3024×1964): seen whole, Cruise and ZeRotor refine nothing (frames as before); seen closely,
-ZeRotor 3.9 → 4.7 ms (8 parts refined, meshed in 0.13 s), Cruise 17.6 → 21.7 ms (55 parts,
-+2.2 M triangles a frame, 55 → 91 MB on the GPU, meshed in 1.8 s on every core).
+before the placements off the view were left out, ZeRotor 3.9 → 4.7 ms (8 parts refined,
+meshed in 0.13 s), Cruise 17.6 → 21.7 ms (55 parts, +2.2 M triangles a frame, 55 → 91 MB on
+the GPU, meshed in 1.8 s on every core).
 
 **Why:** facets show when seen closely, and a line drawn exactly runs off them; the lines alone
 following the zoom (arcs drawn on their circles in the shader) left them off the faceted
 faces, more so the closer; a finer mesh everywhere cost up to ×2.7 the triangles of curved
 models for a gap only put further (decision 0088's alternatives).
+
+### In view
+
+A placement whose mesh's box lies off the view is not drawn (`in_view`, in the renderer, for
+every picture: the viewport, a capture, a thumbnail): its eight corners taken to clip
+coordinates, it is left out when they all lie outside one plane of the view — the sides
+widened by 8 px (`IN_VIEW_MARGIN_PX`: its edges are widened on screen), the near and far
+planes. Conservative: a box across a corner of the view is kept. Each test is linear in the
+corner, so a box around the eye or behind it is judged right. The highlights are drawn as they
+are (a few parts). The render statistics count the placements left out (`Stats::culled`).
+
+Measured (`bench_render_step`, M1, 3024×1964, the display tiers on): seen whole, nothing left
+out, frames as before; seen closely (`BENCH_ZOOM=12`), Cruise 21.5 → 12.5 ms a frame (1 069
+placements drawn of 2 791, 9.8 → 2.7 M triangles; 60 parts refined instead of 55, the budget
+counting those in view), ZeRotor 4.2 → 3.9 ms (44 of 93).
 
 ## Highlight and boxes
 

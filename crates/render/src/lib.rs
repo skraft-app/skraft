@@ -211,8 +211,10 @@ pub struct Stats {
     pub draw_calls: u32,
     /// Triangles submitted (lines are quads of two).
     pub triangles: u64,
-    /// Placements and highlights.
+    /// Placements and highlights drawn.
     pub instances: u32,
+    /// Placements left out, off the view ([`in_view`]).
+    pub culled: u32,
     pub lines: u32,
     pub boxes: u32,
     /// Bytes written to the GPU for the picture (instances, lines, boxes, fills), meshes
@@ -587,6 +589,33 @@ struct Segment {
     n2: [f32; 4],
 }
 
+/// How far off the view (pixels) an occurrence's box may lie and still be drawn: its edges are
+/// widened on screen, its silhouettes too ([`in_view`]).
+const IN_VIEW_MARGIN_PX: f64 = 8.0;
+
+/// Is any of the box `lo..hi` within the view, `clip` taking it to clip coordinates (reversed
+/// depth: `z` from `w` at the near plane to 0 at the far one), the view widened by `margin` (its
+/// fraction across, on each side)? False only when its eight corners lie outside the same plane
+/// of the view: conservative, a box across a corner of the view is kept. Each test is linear in
+/// the corner, so a corner behind the eye (`w` < 0) is judged right too.
+fn in_view(clip: &DMat4, (lo, hi): (Vec3, Vec3), [mx, my]: [f64; 2]) -> bool {
+    let corners: [glam::DVec4; 8] = std::array::from_fn(|i| {
+        let p = glam::DVec3::new(
+            f64::from(if i & 1 == 0 { lo.x } else { hi.x }),
+            f64::from(if i & 2 == 0 { lo.y } else { hi.y }),
+            f64::from(if i & 4 == 0 { lo.z } else { hi.z }),
+        );
+        *clip * p.extend(1.0)
+    });
+    let outside = |f: &dyn Fn(&glam::DVec4) -> bool| corners.iter().all(f);
+    !(outside(&|c| c.x < -c.w * (1.0 + mx))
+        || outside(&|c| c.x > c.w * (1.0 + mx))
+        || outside(&|c| c.y < -c.w * (1.0 + my))
+        || outside(&|c| c.y > c.w * (1.0 + my))
+        || outside(&|c| c.z < 0.0)
+        || outside(&|c| c.z > c.w))
+}
+
 /// A segment's quad: 4 corners (each end, on each side), 6 indices (`band` in shader.wgsl).
 const SEGMENT_CORNERS: u32 = 4;
 const SEGMENT_INDICES: [u32; 6] = [0, 1, 3, 0, 3, 2];
@@ -814,6 +843,9 @@ struct GpuMesh {
     edges: Option<Segments>,
     silhouettes: Option<Segments>,
     parts: Vec<PartRange>,
+    /// The box holding its vertices and edges, relative to `origin`: an occurrence whose box
+    /// lies off the view is not drawn ([`in_view`]). None: nothing to draw.
+    bounds: Option<(Vec3, Vec3)>,
 }
 
 struct Target {
@@ -1199,6 +1231,8 @@ pub struct Renderer {
     drawn: Option<u64>,
     /// What the picture in the target cost.
     stats: Stats,
+    /// Placements off the view left out ([`in_view`]); off in tests, to compare.
+    cull: bool,
     /// The multisampled colour and depth [`Picture`]s are drawn with.
     picture_scratch: Option<PictureScratch>,
     /// The picture being drawn starts clear, not on `Frame::background` ([`Renderer::render_picture_clear`]).
@@ -1580,6 +1614,7 @@ impl Renderer {
             target_generation: 0,
             drawn: None,
             stats: Stats::default(),
+            cull: true,
             picture_scratch: None,
             clear_ground: false,
             quality,
@@ -1702,7 +1737,13 @@ impl Renderer {
                 .then(|| device.create_buffer_init(&wgpu::util::BufferInitDescriptor { label: Some(label), contents: bytes, usage }))
         };
         self.segment_indices.reserve(device, edges.len().max(silhouettes.len()) as u32);
+        let bounds = vertices
+            .iter()
+            .map(|v| Vec3::from_array(v.pos))
+            .chain(edges.iter().flat_map(|s| [Vec3::from_slice(&s.a[..3]), Vec3::from_slice(&s.b[..3])]))
+            .fold(None, |b: Option<(Vec3, Vec3)>, p| Some(b.map_or((p, p), |(lo, hi)| (lo.min(p), hi.max(p)))));
         let mesh = GpuMesh {
+            bounds,
             revision,
             origin,
             vertices: buffer("vertices", bytemuck::cast_slice(&vertices), wgpu::BufferUsages::VERTEX),
@@ -1875,12 +1916,25 @@ impl Renderer {
         let origin = |key: u64| self.meshes.get(&key).map_or(DVec3::ZERO, |m| m.origin);
         let model_view = |t: &DMat4, key: u64| frame.view * *t * DMat4::from_translation(origin(key));
 
-        // Instances: every batch's placements, then two per highlight (faces, edges).
+        // Instances: every batch's placements in view, then two per highlight (faces, edges).
+        // A placement whose mesh's box lies off the view, past its edges' width, is left out:
+        // most of a large model's when seen closely (docs/render/display.md#in-view).
+        let proj = frame.proj.as_dmat4();
+        let margin = [IN_VIEW_MARGIN_PX * 2.0 / f64::from(size[0]), IN_VIEW_MARGIN_PX * 2.0 / f64::from(size[1])];
+        let mut culled = 0u32;
         let mut raw = Vec::new();
         let mut batch_ranges = Vec::with_capacity(frame.batches.len());
         for b in frame.batches {
             let start = raw.len() as u32;
-            raw.extend(b.placements.iter().map(|p| {
+            let bounds = self.meshes.get(&b.key).and_then(|m| m.bounds);
+            let shown = |p: &&Placement| {
+                let kept = !self.cull || bounds.is_none_or(|bx| in_view(&(proj * model_view(&p.transform, b.key)), bx, margin));
+                if !kept {
+                    culled += 1;
+                }
+                kept
+            };
+            raw.extend(b.placements.iter().filter(shown).map(|p| {
                 InstanceRaw::new(
                     &model_view(&p.transform, b.key),
                     p.tint,
@@ -2297,6 +2351,7 @@ impl Renderer {
             draw_calls: pass.calls,
             triangles: pass.vertices / 3,
             instances: raw.len() as u32,
+            culled,
             lines: (lv.len() / QUAD.len()) as u32,
             boxes: bx.len() as u32,
             upload_bytes: (std::mem::size_of_val(raw.as_slice())
