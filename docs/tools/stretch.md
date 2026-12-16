@@ -144,11 +144,13 @@ A **linked body** is its source's: Stretch neither moves nor stretches it and le
 its measures. It is then built again from its source ([Links](../model/bodies.md#links)).
 
 A **part a generator made** follows its source when the cutters cross its image (its
-generator's parts reached beside it, one occurrence per key): the walk passes them by, neither
-moved nor stretched, and the stretch goes to the source instead — once per change, as the
-first crossed of the image sees it, the images taking another change on a copy of the
-generator as a component's would be —, the parts then made again by their generator's planes;
-an image none is crossed in moves with its section as any occurrence, the source kept
+generator's parts reached beside it, one occurrence per key) and the image is whole: the walk
+passes them by, neither moved nor stretched, and the stretch goes to the source instead — once
+per change, as the first crossed of the image sees it, the images taking another change on a
+copy of the generator as a component's would be —, the parts then made again by their
+generator's planes; an image none is crossed in moves with its section as any occurrence, the
+source kept. A part of an image picked without the rest (one panel of a carcass) and crossed is
+detached, then stretched as any part, said at the grip
 ([Generators](../model/generators.md#the-parts-made)). The preview draws each image crossed as
 its source stretched, in dashed wireframe.
 

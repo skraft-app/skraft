@@ -229,6 +229,20 @@ each output's solid computed (`GeneratorKind::solid`) and given to its generated
   the way still shared copied onto them, `copy_module_onto`), its source stretched. *Why*:
   a table's legs crossed by a cutter on one side only must not lengthen those on the other;
   a module made its own would else still share its panels' source.
+- **Stretched alone, a part of an image is detached**: an image is partial when another
+  occurrence of the module holding it stands for a key of its generator it lacks — one panel
+  of a carcass picked alone, one slab of four (`ImageAt::partial`, only among the occurrences
+  picked: below, a module reached holds all its parts). Its members a cutter crosses are
+  detached as « Détacher » does (`detached_by_stretch`; in place: `detach`, its generator no
+  longer making it; a copy: its generated body made its own, standing for no key) and stretched
+  as any part, along every axis; the source, its other parts and the generator stay as they
+  were. Its members no cutter crosses are moved. The tool says so at the grip hovered
+  (`Document::parts_detached`, `tool.stretch.say.detached`). A module standing for a part made
+  (generators chained) is never detached: its image follows its source. *Why*: the source
+  makes every part of the image, so stretching it for one changes the others (the top widens
+  as a side is stretched) and does what the generator fixes, not what is shown (a panel pulled
+  across its thickness only moves); a generator copied for some of its parts leaves the
+  others made by it placed nowhere.
 - **Its preview shows the source stretched**: in dashed wireframe (its shape only, not the
   parts it makes; the box where they were dotted) where each image a cutter crosses
   lies (`Document::sources_stretched`, the editor's `stretched_sources`), its members and the

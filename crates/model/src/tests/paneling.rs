@@ -1141,3 +1141,99 @@ fn a_shared_panel_holding_more_than_its_panel_follows_its_paneling() {
     .unwrap();
     assert_eq!(placed(&h, o, sides).len(), 2, "still shared");
 }
+
+/// A carcass lined on its right side (+X) and its top, 150 thick: its occurrence, the module of
+/// its panels, the side's occurrence.
+fn side_and_top(h: &mut History) -> (Id, Id, Id) {
+    let o = carcass(h);
+    let part = h.document().resolve(&EntityPath::root(o)).unwrap().component;
+    let all = faces(h, part);
+    let faces = [DVec3::X, DVec3::Z].map(|n| face(&all, n)).to_vec();
+    panel(h, o, Paneling { faces, thickness: 150.0, outward: false, joint: Joint::Flat, joints: Vec::new(), reuse: true, mirrored: true })
+        .unwrap();
+    let module = h.document().resolve(&EntityPath::root(o)).unwrap().component;
+    let side = panels(h, o)
+        .iter()
+        .zip(h.document().module(module).unwrap().occurrences())
+        .find(|((_, b), _)| b.0.x > 300.0)
+        .map(|(_, x)| x.id)
+        .unwrap();
+    (o, module, side)
+}
+
+/// Every part a generator makes is placed somewhere.
+fn no_orphan(h: &History) {
+    let d = h.document();
+    let counts = d.counts_in_model();
+    for g in d.generators() {
+        for out in &g.outputs {
+            assert!(counts.get(&out.part).copied().unwrap_or(0) > 0, "{:?} makes {:?}, placed nowhere", g.id, out.part);
+        }
+    }
+}
+
+#[test]
+fn one_panel_stretched_alone_is_detached_and_stretched() {
+    for (axis, scope) in [(DVec3::X, Scope::All), (DVec3::X, Scope::This), (DVec3::Y, Scope::All), (DVec3::Y, Scope::This)] {
+        let mut h = History::new(Document::new());
+        let (o, module, side) = side_and_top(&mut h);
+        let before = panels(&h, o);
+        let (lo, hi) = before.iter().find(|(_, b)| b.0.x > 300.0).unwrap().1;
+        let mid = (lo + hi).dot(axis) / 2.0;
+        h.apply(Operation::Stretch {
+            context: vec![o],
+            occurrences: vec![side],
+            frame: DAffine3::IDENTITY,
+            axis,
+            cuts: vec![mid],
+            moves: vec![0.0, 100.0],
+            scope,
+            cutters: None,
+        })
+        .unwrap();
+        let after = panels(&h, o);
+        let d = h.document();
+        let (k, _) = before.iter().enumerate().find(|(_, (_, b))| b.0.x > 300.0).unwrap();
+        // The side stretched, the top as it was.
+        assert!(near(after[k].1, lo.to_array(), (hi + axis * 100.0).to_array()), "{axis} {scope:?}: {:?}", after[k].1);
+        assert!(near(after[1 - k].1, before[1 - k].1.0.to_array(), before[1 - k].1.1.to_array()), "{axis} {scope:?}: the top moved");
+        // The side no longer made, the top still: one generator, nothing it makes left unplaced.
+        let placed = d.module(module).unwrap().occurrence(side).unwrap().clone();
+        assert!(d.generator_of(placed.component).is_none() && placed.key.is_none(), "{axis} {scope:?}: the side detached");
+        assert!(d.part(placed.component).unwrap().defs.iter().all(|x| !x.is_generated()));
+        assert_eq!(d.generators().len(), 1, "{axis} {scope:?}");
+        no_orphan(&h);
+    }
+}
+
+#[test]
+fn one_of_two_equal_panels_stretched_alone() {
+    // The sides share a part: « Celle-ci » detaches a copy, the other side still made; « toutes
+    // les occurrences » the part itself, both sides detached.
+    for scope in [Scope::This, Scope::All] {
+        let mut h = History::new(Document::new());
+        let (o, module, _) = two_sides(&mut h, &[DVec3::Z]);
+        let occs = h.document().module(module).unwrap().occurrences().to_vec();
+        let shares = |x: &Occurrence| occs.iter().filter(|y| y.component == x.component).count() == 2;
+        let (first, other) = {
+            let sides: Vec<Id> = occs.iter().filter(|x| shares(x)).map(|x| x.id).collect();
+            (sides[0], sides[1])
+        };
+        h.apply(Operation::Stretch {
+            context: vec![o],
+            occurrences: vec![first],
+            frame: DAffine3::IDENTITY,
+            axis: DVec3::Y,
+            cuts: vec![200.0],
+            moves: vec![0.0, 100.0],
+            scope,
+            cutters: None,
+        })
+        .unwrap();
+        let d = h.document();
+        let made = |id: Id| d.generator_of(d.module(module).unwrap().occurrence(id).unwrap().component).is_some();
+        assert!(!made(first), "{scope:?}: the side stretched detached");
+        assert_eq!(made(other), scope == Scope::This, "{scope:?}: the other side");
+        no_orphan(&h);
+    }
+}

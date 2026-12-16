@@ -669,8 +669,10 @@ pub struct StretchTool {
     /// The grip or handle hovered, and how many bodies its stretch turns into free shapes,
     /// their profile lost (a cutter across a half circle, a stretch askew): warned of at the
     /// cursor before the stretch starts (docs/decisions/0084-stretch-keeps-profile-arcs-circular.md).
-    /// Counted again when another grip, handle or set of cutters is hovered.
-    warned: Option<(Warned, usize)>,
+    /// Counted again when another grip, handle or set of cutters is hovered. With them, how many
+    /// parts made it detaches (one panel of a carcass stretched alone,
+    /// docs/model/generators.md#the-parts-made).
+    warned: Option<(Warned, usize, usize)>,
     /// The pull held at an end of its range by the profiles past it: how many bodies would lose
     /// theirs, said at the cursor while it is held.
     held: usize,
@@ -970,15 +972,15 @@ impl StretchTool {
     fn hover_grips(&mut self, cx: &Cx<'_>, target: &Target, px: DVec2) {
         self.hover_grips_at(cx, target, px);
         let Some(w) = self.hovered(cx, target) else { return };
-        if self.warned.as_ref().is_some_and(|(seen, _)| *seen == w) {
+        if self.warned.as_ref().is_some_and(|(seen, _, _)| *seen == w) {
             return;
         }
         let (side, handle) = match self.over {
             Over::Handle(h) => (1.0, Some(h)),
             _ => (w.side, None),
         };
-        let n = cx.doc.profiles_lost(&self.operation(cx, target, w.k, side, handle, 1.0));
-        self.warned = Some((w, n));
+        let op = self.operation(cx, target, w.k, side, handle, 1.0);
+        self.warned = Some((w, cx.doc.profiles_lost(&op), cx.doc.parts_detached(&op)));
     }
 
     /// The grip or interior handle hovered, with the cutters of its axis.
@@ -1588,11 +1590,13 @@ impl Tool for StretchTool {
             p.tip = Some(self.profile_limit(cx, &target, *k, *d, self.held));
             p.tip_kind = super::TipKind::Warning;
         }
-        if let (State::Grips, Some((w, n))) = (&self.state, &self.warned)
-            && *n > 0
+        if let (State::Grips, Some((w, n, m))) = (&self.state, &self.warned)
+            && *n + *m > 0
             && self.hovered(cx, &target).as_ref() == Some(w)
         {
-            p.tip = Some(tp!("tool.stretch.say.profile_dropped", *n));
+            let said =
+                [(*m > 0).then(|| tp!("tool.stretch.say.detached", *m)), (*n > 0).then(|| tp!("tool.stretch.say.profile_dropped", *n))];
+            p.tip = Some(said.into_iter().flatten().collect::<Vec<_>>().join("\n"));
             p.tip_kind = super::TipKind::Warning;
         }
         p.propagate = target.single().filter(|_| scope(cx) == Scope::All);

@@ -164,6 +164,21 @@ impl Document {
         self.stretched_profiles(op).iter().filter(|l| !l.0.is_turned() && lost_anyway(l)).count()
     }
 
+    /// How many parts made the stretch `op` detaches before stretching them, each a part of an
+    /// image it reaches only partly (one panel of a carcass, [`Document::detached_by_stretch`]):
+    /// what the tool warns of before the stretch (docs/model/generators.md#the-parts-made).
+    pub fn parts_detached(&self, op: &crate::Operation) -> usize {
+        let crate::Operation::Stretch { context, occurrences, frame, axis, cuts, moves, .. } = op else { return 0 };
+        let (Ok(s), Ok(occs), Ok(holder)) = (
+            Stretch::new(*axis, cuts.clone(), moves.clone()),
+            self.stretched_occurrences(context, occurrences, frame),
+            self.context_of(context).and_then(|c| self.module(c)),
+        ) else {
+            return 0;
+        };
+        self.detached_by_stretch(&occs, &s, holder.occurrences()).len()
+    }
+
     /// The profiles of the bodies the stretch `op` reaches, each with the stretch in its axes.
     fn stretched_profiles(&self, op: &crate::Operation) -> Vec<(crate::BodyProfile, Stretch)> {
         let mut out = Vec::new();

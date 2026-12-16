@@ -100,6 +100,9 @@ struct Walk<'a> {
     /// Per component changed in place, how far its origin moved in its axes: its occurrences
     /// the walk did not reach move as much (OCL's back translation of extern instances).
     anchored: FastMap<Id, DVec3>,
+    /// The parts made detached before being stretched as any part
+    /// ([`Document::detached_by_stretch`]).
+    detaching: std::collections::BTreeSet<Id>,
 }
 
 impl Document {
@@ -339,6 +342,7 @@ impl Document {
         let at = self.context_of(context)?;
         let before = self.clone();
         let occs = before.stretched_occurrences(context, occurrences, frame)?;
+        let detaching = before.detached_by_stretch(&occs, stretch, before.module(at)?.occurrences());
         let mut placed = FastMap::default();
         before.count_placed(before.root, &mut placed);
         let mut walk = Walk {
@@ -348,6 +352,7 @@ impl Document {
             stretched: Vec::new(),
             walked: FastSet::default(),
             anchored: FastMap::default(),
+            detaching,
         };
         walk.count_occurrences(&occs, stretch, 0);
         self.make_occurrences(&mut walk, at, &occs, stretch, frame, stretch_part, 0)?;
@@ -542,6 +547,17 @@ impl Document {
         }
         match &walk.before.component(c)?.kind {
             ComponentKind::Part(_) => {
+                // A part made detached first: its generated body a body of its own, stretched;
+                // in place, its generator no longer makes it (« Détacher »).
+                if walk.detaching.contains(&c) {
+                    if in_place {
+                        self.detach(&[id])?;
+                    } else {
+                        for d in self.part_mut(id)?.defs.iter_mut().filter(|d| d.is_generated()) {
+                            d.source = crate::BodySource::Local;
+                        }
+                    }
+                }
                 // Below the target, the refusal names the part.
                 // Below the top, or with several stretched, the refusal names the part.
                 stretch_part(self, id, s).map_err(|e| match depth {
@@ -579,8 +595,15 @@ impl Document {
         // nor stretched itself; a module standing for one (generators chained) likewise, moved
         // with it when its generator makes it again. Otherwise, its source kept, it moves as any
         // occurrence (docs/model/generators.md#the-parts-made).
-        let following: FastSet<usize> =
-            walk.before.made_images(occs, s, depth).into_iter().filter(|i| i.crossed.is_some()).flat_map(|i| i.members).collect();
+        let holder: Option<Vec<Occurrence>> =
+            (depth == 0).then(|| walk.before.module(id).map(|m| m.occurrences().to_vec()).unwrap_or_default());
+        let following: FastSet<usize> = walk
+            .before
+            .made_images(occs, s, depth, holder.as_deref())
+            .into_iter()
+            .filter(|i| i.follows())
+            .flat_map(|i| i.members)
+            .collect();
         for (k, (o, t)) in occs.iter().enumerate() {
             if following.contains(&k) {
                 walk.walked.insert((id, o.id));
@@ -599,8 +622,13 @@ impl Document {
                 }
             };
             walk.walked.insert((id, o.id));
+            let detached = component != o.component && walk.detaching.contains(&o.component);
             if let Some(occ) = self.module_mut(id)?.occurrence_mut(o.id) {
                 (occ.transform, occ.component) = (transform, component);
+                // A copy detached stands for no key.
+                if detached {
+                    occ.key = None;
+                }
             }
         }
         Ok(())

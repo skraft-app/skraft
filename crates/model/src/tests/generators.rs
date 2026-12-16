@@ -400,12 +400,14 @@ fn a_stretch_reaching_parts_made_stretches_their_source() {
     h.apply(stretch(vec![], vec![o], 600.0)).unwrap();
     let l = lengths(&h, &sliced(&h, o).1);
     assert!(close(l[0], 300.0) && close(l[1], 800.0), "{l:?}");
-    // A slab alone, in its module: its source stretched as well.
+    // A slab alone, in its module: detached, stretched as any part, its source kept.
     let (module, g) = sliced(&h, o);
     let second = h.document().module(module).unwrap().occurrences().iter().find(|x| x.component == g.outputs[1].part).unwrap().id;
     h.apply(stretch(vec![o], vec![second], 700.0)).unwrap();
-    let l = lengths(&h, &sliced(&h, o).1);
-    assert!(close(l[0], 300.0) && close(l[1], 900.0), "{l:?}");
+    let after = sliced(&h, o).1;
+    assert_eq!(after.outputs.len(), 1, "the second slab no longer made");
+    assert!(close(lengths(&h, &after)[0], 300.0));
+    assert!(close(volume(&h, g.outputs[1].part) / SECTION, 900.0));
     // Halves: they stay halves of the source stretched.
     let mut h = History::new(Document::new());
     let o = board(&mut h);

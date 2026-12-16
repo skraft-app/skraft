@@ -49,8 +49,10 @@ premier reprend « Panneauter » sur la source, ses points et ses panneaux affic
 laisse des faces, on change l'épaisseur, la direction ou les assemblages ; un clic hors du
 cadre pointillé, ou Entrée, applique les changements, Échap les abandonne, Annuler aussi (un
 second Annuler défait ce qui précédait). Le second ouvre la source pour la modifier comme une pièce, avec tous les outils ; les panneaux, masqués pendant
-qu'elle est ouverte, suivent, avec leurs assemblages. Étirer un panneau, ou le module, étire de même la source : pendant le geste,
-la source étirée s'affiche en filaire. « Détacher », dans le menu du clic droit sur un panneau,
+qu'elle est ouverte, suivent, avec leurs assemblages. Étirer le module étire de même la source : pendant le geste,
+la source étirée s'affiche en tirets. Étirer un panneau seul le détache d'abord, puis l'étire
+comme une pièce, dans tous les sens, épaisseur comprise ; l'outil le signale sur la poignée.
+« Détacher », dans le menu du clic droit sur un panneau,
 le rend indépendant de sa source.
 
 ## Taper les cotes
@@ -139,5 +141,5 @@ Sur Mac, la touche de copie est Option et l'autre touche Cmd ; ailleurs, Ctrl et
 
 - [Trancher](slice.md) : couper une pièce en morceaux, tous liés à leur source.
 - [Rogner](trim.md) : couper une pièce et n'en garder qu'un côté.
-- [Étirer](stretch.md) : allonger un panneau, et toute sa source avec lui.
+- [Étirer](stretch.md) : allonger le module et toute sa source, ou un panneau seul, détaché.
 - [Le principe de modélisation](modelling.md) : les pièces et leurs corps.

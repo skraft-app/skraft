@@ -900,7 +900,8 @@ impl Document {
                 // The parts generators made a cutter crosses follow their sources, stretched
                 // instead, one per change (docs/model/generators.md#the-parts-made).
                 let occs = self.stretched_occurrences(context, occurrences, frame)?;
-                let made = self.parts_made_reached(&occs, &stretch);
+                let holder = self.module(self.context_of(context)?)?.occurrences().to_vec();
+                let made = self.parts_made_reached(&occs, &stretch, &holder);
                 let stretched = self
                     .stretch_tree(context, occurrences, frame, &stretch, *scope, &mut |doc, part, s| doc.stretch_part(part, s, solver))?;
                 self.stretch_made(context, &made, *scope, solver)?;

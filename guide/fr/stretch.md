@@ -128,6 +128,15 @@ s'affiche au bout de l'axe ; le cliquer le débloque.
 
   ![La poignée rouge d'un cylindre survolée : la bulle prévient](../images/fr/stretch-08-warning.png)
 
+- Les pièces faites par un générateur ([Trancher](slice.md), [Rogner](trim.md),
+  [Panneauter](paneling.md)) suivent leur source : étirer le module des panneaux, ou une pièce
+  rognée, étire la source, et les pièces sont refaites. Un plan de coupe qui ne les traverse pas
+  les déplace seulement. Mais étirer un panneau seul, ou un morceau seul, sans les autres pièces
+  de la même source, le détache d'abord de son générateur, puis l'étire comme une pièce. La
+  bulle orange le dit dès le survol de la poignée : « 1 pièce sera détachée de son générateur :
+  elle ne suivra plus sa source » (« 2 pièces seront détachées de leur générateur : elles ne
+  suivront plus leur source »).
+
 ## Voir aussi
 
 - [Réorienter](reorient.md) : changer les axes d'une pièce, donc ce que « Étirer » allonge.
