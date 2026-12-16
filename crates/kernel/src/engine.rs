@@ -269,7 +269,8 @@ impl Solid {
     }
 
     /// [`Solid::display`] at `quality`: the final mesh at [`display_tolerance`], a preview at
-    /// a hundredth of the body (`solidcore_tess::preview`), in a fraction of the time. Its bounds are its mesh's, widened
+    /// a hundredth of the body (`solidcore_tess::preview`), in a fraction of the time; a tier
+    /// finer than the final ([`tier_tolerance`]), its mesh alone. Its bounds are its mesh's, widened
     /// by that tolerance within the loose box: the exact box took most of a curved body's time.
     pub fn display_at(&self, quality: Quality) -> Result<Display> {
         // Nothing to draw nor to infer on (an empty part, docs/model/bodies.md).
@@ -277,7 +278,7 @@ impl Solid {
             return Ok(Display::default());
         }
         let bounds = match quality {
-            Quality::Preview => self.loose_bounds().ok(),
+            Quality::Preview | Quality::Tier(_) => self.loose_bounds().ok(),
             Quality::Final => self.bounds().ok(),
         };
         let size = bounds.or_else(|| self.vertex_bounds()).map(|(lo, hi)| (hi - lo).length()).filter(|s| *s > 1e-6).unwrap_or(100.0);
@@ -285,29 +286,39 @@ impl Solid {
             let tol = match quality {
                 Quality::Preview => solidcore_tess::preview::tolerance(size, 1),
                 Quality::Final => display_tolerance(),
+                Quality::Tier(k) => tier_tolerance(k),
             };
             let (plan, _) = solidcore_tess::plan(&self.record, &tol, size).map_err(|e| Error::Mesh(e.to_string()))?;
             let (m, _refused) = plan.evaluate();
             let visible: Vec<bool> = (0..m.edges.len()).map(|i| edge_drawn(&self.record, &m, i)).collect();
+            if let Quality::Tier(_) = quality {
+                return Ok(Display { mesh: Mesh::from_tess(&m, &visible), snaps: Snaps::default(), bounds: None });
+            }
             let polylines: Vec<Vec<DVec3>> = m.edges.iter().map(|e| e.iter().map(|p| DVec3::new(p.x, p.y, p.z)).collect()).collect();
             let bounds = match quality {
                 Quality::Preview => preview_bounds(m.positions.iter().map(|p| DVec3::new(p.x, p.y, p.z)), tol.chord, bounds),
-                Quality::Final => bounds,
+                Quality::Final | Quality::Tier(_) => bounds,
             };
             Ok(Display { mesh: Mesh::from_tess(&m, &visible), snaps: Snaps::build(&self.record, &polylines, &visible), bounds })
         })
     }
 }
 
-/// How far the display mesh may stand off the exact surfaces, mm: the same for every solid,
-/// whatever its size, so a body drawn alone (a combined part's body being edited) and the part
-/// it ends in are faceted alike (docs/render/display.md#tessellation).
-pub(crate) const DISPLAY_CHORD: f64 = 0.1;
-
-/// The display mesh's tolerance: [`DISPLAY_CHORD`], and no facet turning more than
+/// The display mesh's tolerance: [`crate::DISPLAY_CHORD`], and no facet turning more than
 /// `solidcore_tess::DISPLAY_ANGLE` (20°), so small radii look round too.
 pub(crate) fn display_tolerance() -> solidcore_tess::MeshTolerance {
-    solidcore_tess::MeshTolerance::display(DISPLAY_CHORD)
+    solidcore_tess::MeshTolerance::display(crate::DISPLAY_CHORD)
+}
+
+/// Display tier `k`'s tolerance: the chord halved `k` times ([`crate::tier_chord`]), the facet
+/// angle divided by √2 `k` times — a facet's sag goes with the square of its angle, so both
+/// keep pace (as SolidCraft's `refined_angle`).
+pub(crate) fn tier_tolerance(k: u8) -> solidcore_tess::MeshTolerance {
+    let k = k.min(crate::DISPLAY_TIERS);
+    solidcore_tess::MeshTolerance {
+        chord: crate::tier_chord(k),
+        angle: Some(solidcore_tess::DISPLAY_ANGLE / std::f64::consts::SQRT_2.powi(i32::from(k))),
+    }
 }
 
 /// A preview's box: its mesh's, widened by the mesh's tolerance (the faces lie that far from it

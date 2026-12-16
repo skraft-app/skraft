@@ -1132,6 +1132,12 @@ impl Editor {
         if let Some(s) = v.section {
             v.section_cuts = self.section_cuts_of(&v, &s);
         }
+        // What is drawn, for the display tiers (docs/decisions/0088).
+        if let Ok(mut lod) = self.display_lod.try_borrow_mut() {
+            let transforms: Vec<(Id, Vec<DAffine3>)> =
+                v.batches.iter().map(|(key, ps)| (*key, ps.iter().map(|p| p.transform).collect())).collect();
+            lod.observe(transforms.iter().map(|(k, t)| (*k, t.as_slice())), &self.scene, &self.camera, self.size, self.pixels_per_point);
+        }
         v
     }
 

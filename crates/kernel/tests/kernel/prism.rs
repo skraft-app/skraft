@@ -71,3 +71,32 @@ fn a_prism_with_an_ogee_of_two_fillets_meeting_is_built() {
     let (lo, hi) = s.vertex_bounds().unwrap();
     assert!((lo - DVec3::ZERO).length() < 1e-6 && (hi - DVec3::new(96.0, 38.0, 20.0)).length() < 1e-6, "{lo} {hi}");
 }
+
+/// A display tier halves the chord the reference mesh is made to, each tier finer than the one
+/// before: its mesh alone, no snaps (docs/decisions/0088-display-meshes-refined-by-the-view.md).
+#[test]
+fn display_tiers_are_finer_and_within_their_chord() {
+    use skraft_kernel::{DISPLAY_TIERS, Quality, tier_chord};
+    let disc = [Corner::arc(DVec2::new(-150.0, 0.0), 1.0), Corner::arc(DVec2::new(150.0, 0.0), 1.0)];
+    let s = Solid::new_prism(DVec3::ZERO, &disc, 18.0).unwrap();
+    let reference = s.display().unwrap();
+    let mut before = reference.mesh.indices.len();
+    for k in 1..=DISPLAY_TIERS {
+        let d = s.display_at(Quality::Tier(k)).unwrap();
+        assert!(d.mesh.indices.len() > before, "tier {k}: {} triangles, not more than {before}", d.mesh.indices.len() / 3);
+        before = d.mesh.indices.len();
+        // Every vertex on the cylinder's side within the tier's chord of the circle, inside it.
+        let worst = d
+            .mesh
+            .edges
+            .iter()
+            .flat_map(|e| e.windows(2))
+            .map(|w| {
+                let m = (DVec3::from_array(w[0].map(f64::from)) + DVec3::from_array(w[1].map(f64::from))) * 0.5 + d.mesh.origin;
+                150.0 - DVec2::new(m.x, m.y).length()
+            })
+            .fold(0.0, f64::max);
+        assert!(worst <= tier_chord(k) * 1.01, "tier {k}: a chord {worst} mm off, past {}", tier_chord(k));
+        assert!(d.snaps.edges.is_empty() && d.snaps.vertices.is_empty() && d.bounds.is_none(), "tier {k}: the mesh alone");
+    }
+}

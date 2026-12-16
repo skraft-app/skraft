@@ -150,12 +150,17 @@ pub enum Task {
 }
 
 /// How fine a display mesh is: a coarse one first, to show a model being opened at once (a
-/// hundredth of the body, `solidcore_tess::preview`), then the one to work with.
+/// hundredth of the body, `solidcore_tess::preview`), then the one to work with (the reference
+/// mesh); finer ones drawn instead where the solid is seen closely.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Quality {
     Preview,
     #[default]
     Final,
+    /// Display tier `k` (1 to [`crate::DISPLAY_TIERS`]): the reference's chord halved `k`
+    /// times, its facet angle divided by √2 `k` times — the mesh alone, no snaps nor exact box
+    /// (docs/decisions/0088-display-meshes-refined-by-the-view.md).
+    Tier(u8),
 }
 
 /// How far a long task is (docs/ui/loading.md), reported while it runs.

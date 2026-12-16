@@ -36,10 +36,22 @@ use crate::camera::Ray;
 pub struct PartMesh {
     /// The part.
     pub solid: Id,
+    /// The reference mesh: what is picked and inferred on, what the drawing and the exports
+    /// read (docs/decisions/0088-display-meshes-refined-by-the-view.md).
     pub mesh: Arc<Mesh>,
     /// What tools infer on (docs/tools/inferences.md), from the same tessellation.
     pub snaps: Arc<Snaps>,
     pub bounds: Option<(DVec3, DVec3)>,
+    /// A finer mesh drawn instead, the part being seen closely (a display tier); none: the
+    /// reference.
+    pub drawn: Option<Arc<Mesh>>,
+}
+
+impl PartMesh {
+    /// The mesh the viewport draws: its display tier's, else the reference.
+    pub fn drawn(&self) -> &Arc<Mesh> {
+        self.drawn.as_ref().unwrap_or(&self.mesh)
+    }
 }
 
 /// A part's mesh, as the renderer uploads it (one entry in `parts`).
@@ -114,9 +126,87 @@ struct Cached {
     solid: Arc<Solid>,
     part: PartMesh,
     state: State,
+    /// Its display tiers, 1 to `DISPLAY_TIERS` (docs/decisions/0088).
+    tiers: [Tier; skraft_kernel::DISPLAY_TIERS as usize],
+}
+
+/// A display tier of a solid, as far as it is known.
+#[derive(Clone, Debug, Default)]
+enum Tier {
+    #[default]
+    Missing,
+    /// Asked for of the kernel.
+    Asked,
+    /// Meshed; `used`: the scene's clock when it was last shown (the least recently shown go
+    /// first past the cache's budget).
+    Ready { mesh: Arc<Mesh>, bytes: usize, used: u64 },
+    /// The mesher refused it: the coarser tiers stand in.
+    Failed,
+}
+
+/// Where a solid's display tier is ([`DisplayScene::tier_state`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TierState {
+    Missing,
+    Asked,
+    Ready,
+    Failed,
+}
+
+/// The bytes the display tiers kept may take (docs/decisions/0088): past it, the least
+/// recently shown are dropped.
+pub const TIER_CACHE_BYTES: usize = 768 << 20;
+
+/// `m` with its positions relative to `origin` instead of its own.
+fn rebased(mut m: Mesh, origin: DVec3) -> Mesh {
+    let shift = (m.origin - origin).as_vec3();
+    if shift == glam::Vec3::ZERO {
+        return m;
+    }
+    let moved = |p: &mut [f32; 3]| *p = (glam::Vec3::from_array(*p) + shift).to_array();
+    m.positions.iter_mut().for_each(moved);
+    m.edges.iter_mut().flatten().for_each(moved);
+    m.origin = origin;
+    m
+}
+
+/// What a mesh takes in memory, about.
+fn mesh_bytes(m: &Mesh) -> usize {
+    m.positions.len() * 24 + m.indices.len() * 4 + m.tri_face.len() * 4 + m.edges.iter().map(|e| e.len() * 12).sum::<usize>()
+}
+
+/// What the display tiers need of a definition drawn ([`DisplayScene::tier_candidate`]).
+#[derive(Clone, Debug)]
+pub struct TierCandidate {
+    pub solid: Arc<Solid>,
+    /// The tier drawn now (0: the reference).
+    pub shown: u8,
+    /// The reference mesh's triangles (a tier `k` has about `2^k` times as many).
+    pub triangles: usize,
+    /// In the definition's axes.
+    pub bounds: Option<(DVec3, DVec3)>,
 }
 
 impl Cached {
+    /// Its display tier `k`'s mesh, if it has it (none for the reference, `k` = 0).
+    fn tier_mesh(&self, k: u8) -> Option<Arc<Mesh>> {
+        match self.tiers.get(usize::from(k).checked_sub(1)?)? {
+            Tier::Ready { mesh, .. } => Some(mesh.clone()),
+            _ => None,
+        }
+    }
+
+    /// [`Cached::tier_mesh`], stamped as shown at `clock`.
+    fn drawn_at(&mut self, k: u8, clock: u64) -> Option<Arc<Mesh>> {
+        match self.tiers.get_mut(usize::from(k).checked_sub(1)?)? {
+            Tier::Ready { mesh, used, .. } => {
+                *used = clock;
+                Some(mesh.clone())
+            }
+            _ => None,
+        }
+    }
+
     fn pending(solid: Arc<Solid>) -> Self {
         let mesh = solid.vertex_bounds().map(|(lo, hi)| Mesh::outline(lo, hi)).unwrap_or_default();
         Cached::new(solid, mesh, Snaps::default(), None, State::Pending { asked: false })
@@ -126,8 +216,8 @@ impl Cached {
     fn new(solid: Arc<Solid>, mesh: Mesh, snaps: Snaps, exact: Option<(DVec3, DVec3)>, state: State) -> Self {
         let bounds = exact.or_else(|| mesh_bounds(&mesh));
         // `part.solid` is set by each part showing it.
-        let part = PartMesh { solid: Id(0), mesh: Arc::new(mesh), snaps: Arc::new(snaps), bounds };
-        Cached { solid, part, state }
+        let part = PartMesh { solid: Id(0), mesh: Arc::new(mesh), snaps: Arc::new(snaps), bounds, drawn: None };
+        Cached { solid, part, state, tiers: Default::default() }
     }
 }
 
@@ -311,6 +401,14 @@ pub struct DisplayScene {
     /// Level 1: by `Arc<Solid>` address.
     solids: FastMap<usize, Cached>,
     definitions: BTreeMap<Id, DefinitionMesh>,
+    /// The solid (its address) each definition draws.
+    definition_solids: FastMap<Id, usize>,
+    /// The display tier each definition is drawn at, when not the reference
+    /// (docs/decisions/0088-display-meshes-refined-by-the-view.md); kept across syncs.
+    tiers_shown: FastMap<Id, u8>,
+    /// What the display tiers kept take, and the clock their use is stamped with.
+    tier_bytes: usize,
+    tier_clock: u64,
     /// The meshes a tool previews, under [`preview_key`]s.
     preview: Vec<DefinitionMesh>,
     /// The body a drawing tool makes, under [`BODY_GHOST_KEY`].
@@ -448,6 +546,7 @@ impl DisplayScene {
         self.generation += 1;
         let mut seen = FastSet::default();
         self.definitions.clear();
+        self.definition_solids.clear();
         self.users.clear();
         self.arrived.clear();
         self.missing.clear();
@@ -687,6 +786,9 @@ impl DisplayScene {
     /// stand-in asked for once.
     fn mesh_of(&mut self, solid: &Arc<Solid>, key: Id, faces: &BTreeMap<u32, Seen>, seen: &mut FastSet<usize>) -> DefinitionMesh {
         let at = Arc::as_ptr(solid) as usize;
+        let tier = self.tiers_shown.get(&key).copied().unwrap_or(0);
+        self.tier_clock += 1;
+        let clock = self.tier_clock;
         let entry = self.solids.entry(at).or_insert_with(|| Cached::pending(solid.clone()));
         // A part made unique shares its shape until it changes: ask for it once.
         if seen.insert(at) && entry.state == (State::Pending { asked: false }) {
@@ -694,7 +796,15 @@ impl DisplayScene {
         }
         let mut part = entry.part.clone();
         part.solid = key;
-        DefinitionMesh { definition: key, revision: revision(at, entry.state, faces), parts: vec![part], faces: faces.clone() }
+        // Its tier, if its solid (perhaps a new one) has it; else the reference.
+        part.drawn = entry.drawn_at(tier, clock);
+        let tier = if part.drawn.is_some() { tier } else { 0 };
+        let dm =
+            DefinitionMesh { definition: key, revision: revision(at, entry.state, faces, tier), parts: vec![part], faces: faces.clone() };
+        if tier == 0 {
+            self.tiers_shown.remove(&key);
+        }
+        dm
     }
 
     /// The definition `key` drawn from `solid` ([`DisplayScene::mesh_of`]), recorded as one
@@ -702,6 +812,7 @@ impl DisplayScene {
     fn define(&mut self, solid: &Arc<Solid>, key: Id, faces: &BTreeMap<u32, Seen>, seen: &mut FastSet<usize>) {
         let dm = self.mesh_of(solid, key, faces, seen);
         self.users.entry(Arc::as_ptr(solid) as usize).or_default().push(key);
+        self.definition_solids.insert(key, Arc::as_ptr(solid) as usize);
         self.definitions.insert(key, dm);
     }
 
@@ -718,7 +829,10 @@ impl DisplayScene {
                 let Some(old) = self.definitions.get_mut(&key) else { continue };
                 let mut part = c.part.clone();
                 part.solid = key;
-                old.revision = revision(at, c.state, &old.faces);
+                let tier = self.tiers_shown.get(&key).copied().unwrap_or(0);
+                part.drawn = c.tier_mesh(tier);
+                let tier = if part.drawn.is_some() { tier } else { 0 };
+                old.revision = revision(at, c.state, &old.faces, tier);
                 old.parts = vec![part];
                 changed.push(key);
             }
@@ -1005,15 +1119,146 @@ impl DisplayScene {
             self.arrived.push(key);
             return;
         }
-        let cached = match display {
+        let mut cached = match display {
             Ok(d) => {
                 let state = if quality == Quality::Preview { State::Preview } else { State::Ready };
                 Cached::new(solid.clone(), d.mesh, d.snaps, d.bounds, state)
             }
             Err(_) => Cached { state: State::Failed, ..Cached::pending(solid.clone()) },
         };
+        // Its display tiers stay: the same solid.
+        if let Some(old) = self.solids.remove(&key) {
+            cached.tiers = old.tiers;
+        }
         self.solids.insert(key, cached);
         self.arrived.push(key);
+    }
+
+    // ---- display tiers (docs/decisions/0088-display-meshes-refined-by-the-view.md) -------------
+
+    /// What the display tiers need of the definition `key` drawn: its solid meshed (none for a
+    /// stand-in, a mesh refused, or what is not a definition of the scene's).
+    pub fn tier_candidate(&self, key: Id) -> Option<TierCandidate> {
+        let at = self.definition_solids.get(&key)?;
+        let c = self.solids.get(at).filter(|c| c.state == State::Ready)?;
+        Some(TierCandidate {
+            solid: c.solid.clone(),
+            shown: self.tiers_shown.get(&key).copied().unwrap_or(0),
+            triangles: c.part.mesh.indices.len() / 3,
+            bounds: c.part.bounds,
+        })
+    }
+
+    /// Where `solid`'s display tier `k` (1 to `DISPLAY_TIERS`) is.
+    pub fn tier_state(&self, solid: &Arc<Solid>, k: u8) -> TierState {
+        let tier = usize::from(k).checked_sub(1).and_then(|i| self.solids.get(&(Arc::as_ptr(solid) as usize))?.tiers.get(i));
+        match tier {
+            None | Some(Tier::Missing) => TierState::Missing,
+            Some(Tier::Asked) => TierState::Asked,
+            Some(Tier::Ready { .. }) => TierState::Ready,
+            Some(Tier::Failed) => TierState::Failed,
+        }
+    }
+
+    /// `solid`'s display tier `k` asked for of the kernel.
+    pub fn tier_asked(&mut self, solid: &Arc<Solid>, k: u8) {
+        if let Some(t) = usize::from(k).checked_sub(1).and_then(|i| self.solids.get_mut(&(Arc::as_ptr(solid) as usize))?.tiers.get_mut(i)) {
+            *t = Tier::Asked;
+        }
+    }
+
+    /// The kernel's display tier `k` of `solid`: kept for when it is shown
+    /// ([`DisplayScene::show_tier`]); a refused one is not asked again. The least recently shown
+    /// tiers go past [`TIER_CACHE_BYTES`].
+    pub fn insert_tier(&mut self, solid: &Arc<Solid>, k: u8, display: Result<Display, String>) {
+        let Some(i) = usize::from(k).checked_sub(1) else { return };
+        let Some(c) = self.solids.get_mut(&(Arc::as_ptr(solid) as usize)) else { return };
+        let origin = c.part.mesh.origin;
+        let Some(t) = c.tiers.get_mut(i) else { return };
+        if let Tier::Ready { bytes, .. } = t {
+            self.tier_bytes -= *bytes;
+        }
+        *t = match display {
+            Ok(d) => {
+                // About the reference's origin, as the part's mesh is placed and its texture
+                // projected (docs/render/look.md#textures).
+                let mesh = rebased(d.mesh, origin);
+                let bytes = mesh_bytes(&mesh);
+                self.tier_bytes += bytes;
+                Tier::Ready { mesh: Arc::new(mesh), bytes, used: self.tier_clock }
+            }
+            Err(_) => Tier::Failed,
+        };
+        self.trim_tiers();
+    }
+
+    /// Drops the least recently shown display tiers past [`TIER_CACHE_BYTES`], none shown now.
+    fn trim_tiers(&mut self) {
+        if self.tier_bytes <= TIER_CACHE_BYTES {
+            return;
+        }
+        let shown: FastSet<(usize, u8)> =
+            self.tiers_shown.iter().filter_map(|(key, k)| Some((*self.definition_solids.get(key)?, *k))).collect();
+        let mut kept: Vec<(u64, usize, u8)> = self
+            .solids
+            .iter()
+            .flat_map(|(at, c)| {
+                c.tiers.iter().enumerate().filter_map(move |(i, t)| match t {
+                    Tier::Ready { used, .. } => Some((*used, *at, i as u8 + 1)),
+                    _ => None,
+                })
+            })
+            .filter(|(_, at, k)| !shown.contains(&(*at, *k)))
+            .collect();
+        kept.sort_unstable();
+        for (_, at, k) in kept {
+            if self.tier_bytes <= TIER_CACHE_BYTES {
+                break;
+            }
+            if let Some(t) = self.solids.get_mut(&at).and_then(|c| c.tiers.get_mut(usize::from(k) - 1))
+                && let Tier::Ready { bytes, .. } = t
+            {
+                self.tier_bytes -= *bytes;
+                *t = Tier::Missing;
+            }
+        }
+    }
+
+    /// Draws the definition `key` at display tier `k` (0: the reference), its solid having it.
+    /// Its revision changes, so the renderer uploads it again. Whether anything changed.
+    pub fn show_tier(&mut self, key: Id, k: u8) -> bool {
+        let Some(&at) = self.definition_solids.get(&key) else { return false };
+        let shown = self.tiers_shown.get(&key).copied().unwrap_or(0);
+        if k == shown {
+            return false;
+        }
+        self.tier_clock += 1;
+        let clock = self.tier_clock;
+        let (Some(c), Some(dm)) = (self.solids.get_mut(&at), self.definitions.get_mut(&key)) else { return false };
+        let drawn = c.drawn_at(k, clock);
+        if k > 0 && drawn.is_none() {
+            return false;
+        }
+        for p in &mut dm.parts {
+            p.drawn = drawn.clone();
+        }
+        dm.revision = revision(at, c.state, &dm.faces, k);
+        if k == 0 {
+            self.tiers_shown.remove(&key);
+        } else {
+            self.tiers_shown.insert(key, k);
+        }
+        true
+    }
+
+    /// The display tier the definition `key` is drawn at (0: the reference).
+    pub fn shown_tier(&self, key: Id) -> u8 {
+        self.tiers_shown.get(&key).copied().unwrap_or(0)
+    }
+
+    /// What the display tiers kept take (bytes, about).
+    pub fn tier_bytes(&self) -> usize {
+        self.tier_bytes
     }
 
     /// Is `solid`'s mesh still on its way?
@@ -1355,10 +1600,10 @@ impl<'d> ContextIndex<'d> {
 type Painted = Option<(skraft_model::Family, Option<Id>)>;
 
 /// A definition's revision: changes with its solid, its state (a stand-in, then the real
-/// mesh) and its faces' materials.
-fn revision(at: usize, state: State, faces: &BTreeMap<u32, Seen>) -> u64 {
+/// mesh), its faces' materials and the display tier drawn.
+fn revision(at: usize, state: State, faces: &BTreeMap<u32, Seen>, tier: u8) -> u64 {
     let mut h = std::collections::hash_map::DefaultHasher::new();
-    (at, matches!(state, State::Pending { .. } | State::Failed), state == State::Ready, faces).hash(&mut h);
+    (at, matches!(state, State::Pending { .. } | State::Failed), state == State::Ready, faces, tier).hash(&mut h);
     h.finish()
 }
 
@@ -1598,6 +1843,7 @@ pub fn wire_definition(dm: &DefinitionMesh, key: Id, revision: u64) -> Definitio
             mesh: Arc::new(Mesh { indices: Vec::new(), tri_face: Vec::new(), ..(*p.mesh).clone() }),
             snaps: Arc::default(),
             bounds: None,
+            drawn: None,
         })
         .collect();
     DefinitionMesh { definition: key, revision, parts, faces: dm.faces.clone() }
