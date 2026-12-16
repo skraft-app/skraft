@@ -66,7 +66,7 @@ impl Editor {
             let mut hull = guide_points(&root.guides.iter().map(|g| g.shape).collect::<Vec<_>>(), &DAffine3::IDENTITY);
             for p in &self.deep {
                 let Some(ctx) = ContextIndex::new(doc, &p.occurrences) else { continue };
-                let b = self.content_bounds(&ctx, p.entity, DAffine3::IDENTITY, 0.0);
+                let b = self.content_bounds(&ctx, p.entity, DAffine3::IDENTITY);
                 hull.extend(b.map(|b| b.corners()).into_iter().flatten());
             }
             return Some(Clip { content: Content::Entities(Arc::new(f)), hull });
@@ -89,7 +89,7 @@ impl Editor {
                 let mut hull = guide_points(&root.guides.iter().map(|g| g.shape).collect::<Vec<_>>(), &DAffine3::IDENTITY);
                 if let Some(ctx) = ContextIndex::new(doc, &self.context) {
                     for o in f.root_module().occurrences() {
-                        let b = self.content_bounds(&ctx, o.id, DAffine3::IDENTITY, 0.0);
+                        let b = self.content_bounds(&ctx, o.id, DAffine3::IDENTITY);
                         hull.extend(b.map(|b| b.corners()).into_iter().flatten());
                     }
                 }

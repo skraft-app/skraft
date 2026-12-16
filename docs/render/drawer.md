@@ -108,15 +108,28 @@ as the tape's measure does. The shape does not hide its own back lines (it has n
 
 ## Boxes
 
-`BoxEdges { bounds, pen, corners, shell_on_top }`, drawn instanced by the renderer, dashed from
-their corners, each half edge anchored (the pen's anchoring and hidden style ignored;
-`Layer::Over`: drawn wholly over the scene). `BoxStyle` defaults to whole edges with
+`BoxEdges { bounds, pen, corners, shell_on_top, grow }`, drawn instanced by the renderer,
+dashed from their corners, each half edge anchored, its dashes even on screen (the pen's
+anchoring and hidden style ignored; `Layer::Over`: drawn wholly over the scene). `BoxStyle` defaults to whole edges with
 `shell_on_top`, as Kuix: the copy tools', the handles', « Dessiner dans »'s container — the
 edges of the faces turned to the eye drawn over the scene, the back ones hidden. Off for the
 selection and context boxes (they wrap what they mark; a large selection's would cover the
 view). Which faces face the eye is decided by the instanced boxes' shader (normal against the
 ray through the face's centre, edge-on not exposed: `vs_box_front`, `face_exposed`), no CPU
 cost.
+
+`grow` draws a box so many points off its bounds on screen at every depth: the shader pushes
+each corner out along the box's axes by as many pixels at its own depth (`grown_corner`), and
+a pixel's size growing linearly with the depth, the edge between two corners so pushed stays as
+far off all along — near the eye as far away, as the view zooms or orbits. The context box
+(the part, body or module open) is drawn on its content's exact bounds grown 8 points
+(`CONTEXT_BOX_OFFSET_PX`): a silhouette edge, its two faces pushed, stands 8 to about 8√2
+points off. A click off it is tested against the box so grown (`OrientedBox::hit_by_grown`: each
+face a plane still, its offset linear in the depth).
+
+*Why*: grown by one length in model units, the box stood off its content by as many pixels at
+one depth only — at its centre's, or at the view's focus —, closer in on screen nearer the eye,
+and coming in as the view zoomed towards it.
 
 ## Renderer side
 

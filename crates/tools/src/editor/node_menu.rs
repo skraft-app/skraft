@@ -328,7 +328,7 @@ impl Editor {
     /// Select on.
     pub(super) fn leave_node(&mut self, px: DVec2) {
         let Some(&node) = self.open_composition.last() else { return };
-        if self.context_bounds().is_none_or(|b| b.hit_by(&self.camera.ray(px, self.size))) {
+        if self.in_context_box(px).is_none_or(|hit| hit) {
             return;
         }
         let mut tool = std::mem::replace(&mut self.tool, crate::tools::make(ToolKind::Select));

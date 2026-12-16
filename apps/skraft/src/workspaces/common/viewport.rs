@@ -1898,6 +1898,7 @@ impl Translated<'_> {
                 corners: b.corners,
                 shell_on_top: b.shell_on_top,
                 over: b.pen.layer == draw::Layer::Over,
+                grow: b.grow,
             });
         }
         for f in &drawing.fills {

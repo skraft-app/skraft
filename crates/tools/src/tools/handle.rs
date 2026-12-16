@@ -377,7 +377,7 @@ pub(super) fn draw_box(d: &mut Drawer<'_>, target: &Target, to_world: DAffine3) 
 /// stretch's, docs/tools/copy-array.md « Preview »).
 pub(super) fn dotted_box(d: &mut Drawer<'_>, lo: DVec3, hi: DVec3, to_world: DAffine3) {
     d.in_frame(to_world, |d| {
-        d.pen(Pen::new(super::INK).dotted()).box_styled(lo, hi, BoxStyle { corners: None, shell_on_top: false });
+        d.pen(Pen::new(super::INK).dotted()).box_styled(lo, hi, BoxStyle { shell_on_top: false, ..Default::default() });
     });
 }
 

@@ -17,12 +17,23 @@ Since 2026-11-18, dashes are laid on the segment itself: the vertex shader passe
 along it with perspective-correct interpolation. Three ways (`render::Lay`):
 
 - **anchored** (a tool's dashed lines, a box's half edges): a dash at both ends, the number of
-  periods set by the length on screen, the pattern stretched to fit;
+  periods set by the length on screen, the pattern stretched to fit; a box's half edges have
+  theirs spread evenly on screen rather than on the edge (since 2026-12-16, see below);
 - **in model units** (curves, hidden parts, every other dashed line): one period for the whole
   picture, the power of two (model units) nearest to the pattern's length at the view's focus;
   dashes fade into a line where they would be a few pixels long;
 - **on screen** (the guides): as long on screen everywhere, held still as the view pans,
   sliding along the guide as it orbits.
+
+### Boxes' dashes even on screen (2026-12-16)
+
+A box's dashes laid on its edges shrank to dots along an edge running away from the eye — a
+selection or context box seen close up, its far end small, its near end in long dashes. A box
+frames what it marks, it is not geometry: its half edges keep their anchoring (a dash at every
+corner, one across the middle) but spread their dashes evenly on screen, as long all along
+(`LAY_ANCHORED_SCREEN`). They slide a little along the edge as the view orbits, held at the
+corners. Tried before (the user's choice): every box's dashes in model units, held still on the
+edges — refused, less regular than the anchored ones.
 
 ## Alternatives considered
 

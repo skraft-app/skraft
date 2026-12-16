@@ -1,7 +1,7 @@
 //! What the viewport draws this frame: the parts' placements, the highlights, the tools'
 //! lines and the inferred point.
 
-use glam::{DAffine3, DVec3};
+use glam::{DAffine3, DVec2, DVec3};
 use skraft_model::{EntityPath, Id, Section, Seen};
 
 use super::Editor;
@@ -166,8 +166,9 @@ fn under_any(chains: &skraft_model::FastSet<Vec<Id>>, path: &[Id], depth: usize)
     !chains.is_empty() && (depth + 1..=path.len()).any(|k| chains.contains(&path[..k]))
 }
 
-/// How far the box of the module being edited stands off its content, in pixels.
-const CONTEXT_BOX_OFFSET_PX: f64 = 8.0;
+/// How far the box of the module being edited stands off its content on screen, in points, at
+/// every depth (docs/render/drawer.md#boxes).
+pub(crate) const CONTEXT_BOX_OFFSET_PX: f64 = 8.0;
 
 /// A box in its own axes: `frame` (rigid) maps them to the world.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -207,38 +208,72 @@ impl OrientedBox {
         }
         true
     }
+
+    /// Does `ray` pass through the box grown by `grow` (each face pushed out by as much as it
+    /// says at each point: a plane still, its offset linear in the depth)?
+    pub fn hit_by_grown(&self, ray: &crate::camera::Ray, grow: &Growth) -> bool {
+        let inv = self.frame.inverse();
+        let (o, d) = (inv.transform_point3(ray.origin), inv.transform_vector3(ray.dir));
+        // The growth along the ray: `g0 + t g1`.
+        let g0 = grow.constant + grow.per_depth * (ray.origin - grow.eye).dot(grow.forward);
+        let g1 = grow.per_depth * ray.dir.dot(grow.forward);
+        let (mut t0, mut t1) = (ray.t_min, f64::INFINITY);
+        // Each side `a + b t <= 0`: under the top, over the bottom.
+        let sides = (0..3).flat_map(|k| [(o[k] - self.hi[k] - g0, d[k] - g1), (self.lo[k] - o[k] - g0, -d[k] - g1)]);
+        for (a, b) in sides {
+            if b.abs() < 1e-12 {
+                if a > 0.0 {
+                    return false;
+                }
+            } else if b > 0.0 {
+                t1 = t1.min(-a / b);
+            } else {
+                t0 = t0.max(-a / b);
+            }
+            if t0 > t1 {
+                return false;
+            }
+        }
+        true
+    }
+}
+
+/// How far a box drawn grown stands off its bounds in the world, at a point:
+/// `constant + per_depth ×` its depth along `forward` from `eye` — so many pixels at every depth
+/// (perspective: `per_depth`; parallel: `constant`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Growth {
+    pub eye: DVec3,
+    pub forward: DVec3,
+    pub constant: f64,
+    pub per_depth: f64,
 }
 
 impl Editor {
     // ---- drawing -------------------------------------------------------------------------------
 
     /// The box bounding what the occurrence `id` of the context `ctx_path` holds, in its own
-    /// axes, moved by `extra` and grown by `offset_px` pixels on every side: its frame (to
-    /// world) and its bounds in it (a part's recipe shown: its blank's).
-    pub(super) fn content_bounds(&self, ctx: &ContextIndex<'_>, id: Id, extra: DAffine3, offset_px: f64) -> Option<OrientedBox> {
+    /// axes, moved by `extra`: its frame (to world) and its bounds in it (a part's recipe shown:
+    /// its blank's).
+    pub(super) fn content_bounds(&self, ctx: &ContextIndex<'_>, id: Id, extra: DAffine3) -> Option<OrientedBox> {
         let o = ctx.occurrence(id)?;
-        self.content_box(extra * ctx.transform() * o.transform, extra, &ctx.solids_under(id), offset_px)
+        self.content_box(extra * ctx.transform() * o.transform, extra, &ctx.solids_under(id))
     }
 
-    /// The box bounding the body `id` of the open part (its recipe shown), in the body's axes,
-    /// grown by `offset_px` pixels on every side.
-    pub(super) fn body_bounds(&self, id: Id, offset_px: f64) -> Option<OrientedBox> {
+    /// The box bounding the body `id` of the open part (its recipe shown), in the body's axes.
+    pub(super) fn body_bounds(&self, id: Id) -> Option<OrientedBox> {
         let r = self.scene.recipe()?;
         let body = r.body(id)?;
         let (_, _, at) = self.document().resolve_container(&self.open_part_path()?).ok()?;
         let frame = at * body.placement;
         let dm = self.scene.definition_mesh(body.key)?;
-        let (mut lo, mut hi) = dm.parts.iter().filter_map(|p| p.bounds).reduce(|(l, h), (lo, hi)| (l.min(lo), h.max(hi)))?;
-        if offset_px > 0.0 {
-            let d = self.camera.world_per_pixel(self.size, frame.transform_point3((lo + hi) * 0.5)) * offset_px;
-            (lo, hi) = (lo - DVec3::splat(d), hi + DVec3::splat(d));
-        }
+        let (lo, hi) = dm.parts.iter().filter_map(|p| p.bounds).reduce(|(l, h), (lo, hi)| (l.min(lo), h.max(hi)))?;
         Some(OrientedBox { frame, lo, hi })
     }
 
     /// [`Editor::content_bounds`] for the parts `under` the occurrence (placed by
     /// [`ContextIndex::solids_under`]), its axes to world being `frame` (`extra` included).
-    fn content_box(&self, frame: DAffine3, extra: DAffine3, under: &[crate::scene::Under], offset_px: f64) -> Option<OrientedBox> {
+    fn content_box(&self, frame: DAffine3, extra: DAffine3, under: &[crate::scene::Under]) -> Option<OrientedBox> {
         let to_local = frame.inverse();
         let mut bounds: Option<(DVec3, DVec3)> = None;
         for u in under {
@@ -255,17 +290,32 @@ impl Editor {
                 }
             }
         }
-        let (mut lo, mut hi) = bounds?;
-        if offset_px > 0.0 {
-            // Pixels measured at the box's centre (the frame is rigid: no scale).
-            let d = self.camera.world_per_pixel(self.size, frame.transform_point3((lo + hi) * 0.5)) * offset_px;
-            (lo, hi) = (lo - DVec3::splat(d), hi + DVec3::splat(d));
-        }
+        let (lo, hi) = bounds?;
         Some(OrientedBox { frame, lo, hi })
     }
 
-    /// The grey box drawn around the body open (its profile edited), else the part open, else
-    /// the module being edited (`None` at the model's level).
+    /// Does the pixel `px` fall in the grey box drawn around the body open, the part open or the
+    /// module being edited ([`Editor::context_bounds`], grown as it is drawn)? `None` at the
+    /// model's level.
+    pub(crate) fn in_context_box(&self, px: DVec2) -> Option<bool> {
+        let b = self.context_bounds()?;
+        let per_px = self.camera.world_per_pixel(self.size, self.camera.eye + self.camera.forward());
+        let (constant, per_depth) = match self.camera.projection {
+            crate::camera::Projection::Perspective { .. } => (0.0, per_px),
+            crate::camera::Projection::Parallel { .. } => (per_px, 0.0),
+        };
+        let grow = Growth {
+            eye: self.camera.eye,
+            forward: self.camera.forward(),
+            constant: constant * CONTEXT_BOX_OFFSET_PX,
+            per_depth: per_depth * CONTEXT_BOX_OFFSET_PX,
+        };
+        Some(b.hit_by_grown(&self.camera.ray(px, self.size), &grow))
+    }
+
+    /// The box bounding what the grey box is drawn around: the body open (its profile edited),
+    /// else the part open, else the module being edited (`None` at the model's level). Drawn
+    /// [`CONTEXT_BOX_OFFSET_PX`] off it on screen.
     pub(super) fn context_bounds(&self) -> Option<OrientedBox> {
         // The generator open: its source's, standing in the stead of the part made
         // (docs/decisions/0078).
@@ -273,21 +323,17 @@ impl Editor {
             let chain: Vec<Id> = e.source.occurrences.iter().copied().chain([e.source.entity]).collect();
             if self.scene.stand_in_at(&chain).is_some() {
                 let u = crate::scene::Under { part: crate::scene::SOURCE_KEY, transform: e.source_world, material: Default::default() };
-                return self.content_box(e.source_world, DAffine3::IDENTITY, &[u], CONTEXT_BOX_OFFSET_PX);
+                return self.content_box(e.source_world, DAffine3::IDENTITY, &[u]);
             }
             let index = ContextIndex::new(self.document(), &e.source.occurrences)?;
-            return self.content_bounds(&index, e.source.entity, DAffine3::IDENTITY, CONTEXT_BOX_OFFSET_PX);
+            return self.content_bounds(&index, e.source.entity, DAffine3::IDENTITY);
         }
-        if let Some(b) = self.profile_body().and_then(|id| self.body_bounds(id, CONTEXT_BOX_OFFSET_PX)) {
+        if let Some(b) = self.profile_body().and_then(|id| self.body_bounds(id)) {
             return Some(b);
         }
         match (self.open_part, self.context.split_last()) {
-            (Some(id), _) => {
-                self.content_bounds(&ContextIndex::new(self.document(), &self.context)?, id, DAffine3::IDENTITY, CONTEXT_BOX_OFFSET_PX)
-            }
-            (None, Some((&id, parent))) => {
-                self.content_bounds(&ContextIndex::new(self.document(), parent)?, id, DAffine3::IDENTITY, CONTEXT_BOX_OFFSET_PX)
-            }
+            (Some(id), _) => self.content_bounds(&ContextIndex::new(self.document(), &self.context)?, id, DAffine3::IDENTITY),
+            (None, Some((&id, parent))) => self.content_bounds(&ContextIndex::new(self.document(), parent)?, id, DAffine3::IDENTITY),
             (None, None) => None,
         }
     }
@@ -352,7 +398,7 @@ impl Editor {
                     Some((c, b)) if c == o.component => b,
                     _ => *component_bounds
                         .entry(o.component)
-                        .or_insert_with(|| self.content_box(frame, DAffine3::IDENTITY, &under, 0.0).map(|b| (b.lo, b.hi))),
+                        .or_insert_with(|| self.content_box(frame, DAffine3::IDENTITY, &under).map(|b| (b.lo, b.hi))),
                 };
                 last = Some((o.component, bounds));
                 boxes.extend(bounds.map(|(lo, hi)| OrientedBox { frame, lo, hi }));
@@ -380,7 +426,7 @@ impl Editor {
             let frame = index.transform() * o.transform;
             let bounds = *component_bounds
                 .entry(o.component)
-                .or_insert_with(|| self.content_box(frame, DAffine3::IDENTITY, &under, 0.0).map(|b| (b.lo, b.hi)));
+                .or_insert_with(|| self.content_box(frame, DAffine3::IDENTITY, &under).map(|b| (b.lo, b.hi)));
             boxes.extend(bounds.map(|(lo, hi)| OrientedBox { frame, lo, hi }));
             marks.extend(under.iter().map(|u| ViewHighlight {
                 definition: u.part,
@@ -841,7 +887,7 @@ impl Editor {
         let d = &mut Drawer::new(&self.camera, self.size, units, &mut v.drawing);
         // Wholly in the scene: they wrap what they mark (a large selection's would cover the
         // view).
-        let in_scene = BoxStyle { corners: None, shell_on_top: false };
+        let in_scene = BoxStyle { shell_on_top: false, ..Default::default() };
         d.pen(Pen::new(Color::Theme(ThemeColor::Selected)).dashed());
         if let Some(g) = box_at {
             if dropped.is_empty() {
@@ -852,9 +898,10 @@ impl Editor {
                 d.oriented_boxes(boxes.into_iter(), g, in_scene);
             }
         }
-        // The part open, else the module being edited: its content's box, a little larger.
+        // The part open, else the module being edited: its content's box, a few pixels off it.
         if let Some(b) = self.context_bounds().filter(|_| !left_out.selection) {
-            d.pen(Pen::new(Color::Theme(ThemeColor::ContextBox)).dashed()).oriented_box(&b, in_scene);
+            let grown = BoxStyle { grow: CONTEXT_BOX_OFFSET_PX as f32, ..in_scene };
+            d.pen(Pen::new(Color::Theme(ThemeColor::ContextBox)).dashed()).oriented_box(&b, grown);
         }
         // The guides: the active context's (the open part's occurrence, else the context) —
         // selected, hovered or not —, and the others faded.

@@ -1427,10 +1427,10 @@ fn on_picture(proj: Mat4, size: [u32; 2], p: DVec3) -> [f64; 2] {
 
 /// The segment `a`..`b` (camera space) dashed `dash` / `gap` pixels, anchored with `tail` of a
 /// dash at `b` (a whole one for a line, half for a box's half edge): its dashes and gaps laid
-/// evenly on the segment itself — in perspective, shorter on screen as it runs away — their
-/// count set by its length on screen.
+/// evenly on the segment itself — in perspective, shorter on screen as it runs away —, or
+/// evenly on screen (`on_screen`), their count set by its length on screen.
 #[allow(clippy::too_many_arguments)]
-fn assert_dashes_on_segment(px: &[u8], size: [u32; 2], proj: Mat4, a: DVec3, b: DVec3, dash: f64, gap: f64, tail: f64) {
+fn assert_dashes_on_segment(px: &[u8], size: [u32; 2], proj: Mat4, a: DVec3, b: DVec3, dash: f64, gap: f64, tail: f64, on_screen: bool) {
     let dist = |p: [f64; 2], q: [f64; 2]| ((p[0] - q[0]).powi(2) + (p[1] - q[1]).powi(2)).sqrt();
     let len = dist(on_picture(proj, size, a), on_picture(proj, size, b));
     let period = dash + gap;
@@ -1442,7 +1442,13 @@ fn assert_dashes_on_segment(px: &[u8], size: [u32; 2], proj: Mat4, a: DVec3, b: 
     let (mut u, mut on, mut checked) = (0.0, true, [0, 0]);
     while u < span - 1e-9 {
         let end = (u + if on { dash } else { gap }).min(span);
-        let at = |u: f64| on_picture(proj, size, a.lerp(b, u / span));
+        let at = |u: f64| match on_screen {
+            true => {
+                let (p, q) = (on_picture(proj, size, a), on_picture(proj, size, b));
+                [p[0] + (q[0] - p[0]) * u / span, p[1] + (q[1] - p[1]) * u / span]
+            }
+            false => on_picture(proj, size, a.lerp(b, u / span)),
+        };
         // Long enough on screen to look into its middle.
         if dist(at(u), at(end)) >= 8.0 {
             let mid = at((u + end) / 2.0);
@@ -1459,8 +1465,9 @@ fn assert_dashes_on_segment(px: &[u8], size: [u32; 2], proj: Mat4, a: DVec3, b: 
     assert!(checked[0] >= 2 && checked[1] >= 2, "{checked:?} gaps and dashes checked, {len:.0} px");
 }
 
-/// Seen in perspective, a line running away and a box's edge running away keep their dashes on
-/// themselves (not evenly on screen): they hold still on them as the view orbits.
+/// Seen in perspective, a line running away keeps its dashes on itself (not evenly on screen):
+/// they hold still on it as the view orbits. A box's edge running away has its dashes evenly on
+/// screen, as long all along it.
 #[test]
 fn anchored_dashes_lie_on_the_line_in_perspective() {
     let Some((device, queue)) = device() else {
@@ -1483,7 +1490,7 @@ fn anchored_dashes_lie_on_the_line_in_perspective() {
     };
     let px = draw(&mut r, &device, &queue, size, &frame(proj, &[line], &[]));
     save(&px, size, "anchored_perspective");
-    assert_dashes_on_segment(&px, size, proj, line.a, line.b, 12.0, 12.0, 12.0);
+    assert_dashes_on_segment(&px, size, proj, line.a, line.b, 12.0, 12.0, 12.0, false);
 
     // A box 2 × 2 × 32 running away: its near half edge from (-1, -1, -4).
     let outline = BoxOutline {
@@ -1496,7 +1503,56 @@ fn anchored_dashes_lie_on_the_line_in_perspective() {
     };
     let px = draw(&mut r, &device, &queue, size, &frame(proj, &[], &[outline]));
     save(&px, size, "box_perspective");
-    assert_dashes_on_segment(&px, size, proj, DVec3::new(-1.0, -1.0, -4.0), DVec3::new(-1.0, -1.0, -20.0), 12.0, 12.0, 6.0);
+    assert_dashes_on_segment(&px, size, proj, DVec3::new(-1.0, -1.0, -4.0), DVec3::new(-1.0, -1.0, -20.0), 12.0, 12.0, 6.0, true);
+}
+
+/// A box running behind the eye, its edges cut next to it: anchored dashes laid on screen from
+/// the corner in front, a dash there, as long as they say (not spread over the length the cut end
+/// lands at, millions of pixels away, too small to see).
+#[test]
+fn anchored_dashes_of_an_edge_running_behind_the_eye() {
+    let Some((device, queue)) = device() else {
+        eprintln!("no GPU adapter: skipped");
+        return;
+    };
+    let mut r = Renderer::new(&device);
+    let size = [400, 400];
+    let proj = glam::camera::rh::proj::directx::perspective_infinite_reverse(0.8, 1.0, 0.1);
+    // A box 2 × 2 × 40 from z = -20 to z = 20, the eye at the origin looking down -Z.
+    let outline = BoxOutline {
+        dash: Some(Dash::even(12.0, Lay::Anchored)),
+        ..BoxOutline::new(
+            DMat4::from_translation(DVec3::new(-1.0, -1.0, -20.0)) * DMat4::from_scale(DVec3::new(2.0, 2.0, 40.0)),
+            [0.0, 0.0, 0.0, 1.0],
+            LINE_WIDTH,
+        )
+    };
+    let frame = Frame { view: DMat4::IDENTITY, proj, ..flat_frame(&[], &[], std::slice::from_ref(&outline), &[]) };
+    let px = draw(&mut r, &device, &queue, size, &frame);
+    save(&px, size, "box_behind_the_eye");
+    // The edge from the corner (-1, -1, -20) towards the eye, on screen.
+    let corner = on_picture(proj, size, DVec3::new(-1.0, -1.0, -20.0));
+    let toward = on_picture(proj, size, DVec3::new(-1.0, -1.0, -2.0));
+    let dir = [toward[0] - corner[0], toward[1] - corner[1]];
+    let n = (dir[0] * dir[0] + dir[1] * dir[1]).sqrt();
+    let px = &px;
+    let ink = |u: f64| {
+        let (x, y) = ((corner[0] + dir[0] / n * u) as i64, (corner[1] + dir[1] / n * u) as i64);
+        (x - 1..=x + 1).flat_map(|x| (y - 1..=y + 1).map(move |y| pixel(px, size[0], x as u32, y as u32)[0])).min().unwrap()
+    };
+    let mut checked = 0;
+    // 12 px dashes and gaps from the corner, to the picture's edge.
+    for k in 0..8 {
+        let mid = k as f64 * 12.0 + 6.0;
+        let v = ink(mid);
+        if k % 2 == 0 {
+            assert!(v < 200, "no dash at {mid} px from the corner: {v}");
+        } else {
+            assert!(v > 230, "no gap at {mid} px from the corner: {v}");
+        }
+        checked += 1;
+    }
+    assert_eq!(checked, 8);
 }
 
 /// A line dashed in model units, running away in perspective, seen from two views (an orbit):

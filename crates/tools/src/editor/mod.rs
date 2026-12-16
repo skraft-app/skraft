@@ -2452,7 +2452,7 @@ impl Editor {
             }
             Command::Exit => self.exit(),
             Command::LeaveGenerator(px) => {
-                let off = |px| self.context_bounds().is_none_or(|b| !b.hit_by(&self.camera.ray(px, self.size)));
+                let off = |px| self.in_context_box(px).is_none_or(|hit| !hit);
                 if px.is_none_or(off) {
                     self.leave_generator(true);
                 }
@@ -2463,8 +2463,8 @@ impl Editor {
                 }
             }
             Command::LeaveNode(px) => self.leave_node(px),
-            Command::ClickOff(px) => match self.context_bounds() {
-                Some(b) if !b.hit_by(&self.camera.ray(px, self.size)) => self.exit(),
+            Command::ClickOff(px) => match self.in_context_box(px) {
+                Some(false) => self.exit(),
                 _ => self.clear_selection(),
             },
             Command::Notify(kind, s) => self.notify(kind, s, None),

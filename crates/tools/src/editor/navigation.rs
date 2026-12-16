@@ -62,8 +62,8 @@ impl Editor {
         }
         for &id in &self.selection {
             let b = match self.open_part {
-                Some(_) => self.body_bounds(id, 0.0),
-                None => self.content_bounds(&ctx, id, DAffine3::IDENTITY, 0.0),
+                Some(_) => self.body_bounds(id),
+                None => self.content_bounds(&ctx, id, DAffine3::IDENTITY),
             };
             let Some(b) = b else { continue };
             for c in b.corners() {
@@ -154,7 +154,7 @@ impl Editor {
     /// its body's box (docs/model/bodies.md#edit-levels).
     fn framed_bounds(&self) -> Option<(DVec3, DVec3)> {
         let alone = self.profile_alone() && self.document().settings().display.hide_rest_of_model;
-        let body = alone.then(|| self.profile_body().and_then(|id| self.body_bounds(id, 0.0))).flatten();
+        let body = alone.then(|| self.profile_body().and_then(|id| self.body_bounds(id))).flatten();
         match body {
             Some(b) => b.corners().into_iter().map(|c| (c, c)).reduce(|(l, h), (c, _)| (l.min(c), h.max(c))),
             None => self.scene.framed_bounds(),
