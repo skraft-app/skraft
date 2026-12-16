@@ -1019,8 +1019,16 @@ impl PrismTool {
             self.closed_at = None;
         }
         let state = std::mem::take(&mut self.state);
+        match state {
+            State::First => self.input_first(input, cx, state),
+            State::Corners(_) => self.input_corners(input, cx, state),
+            State::Height { .. } => self.input_height(input, cx, state),
+        }
+    }
+
+    /// [`Tool::input`] at the first point.
+    fn input_first(&mut self, input: &ToolInput, cx: &Cx<'_>, state: State) -> Vec<Command> {
         match (input, state) {
-            // ---- the first point
             (ToolInput::Key { key: Key::Shift, .. }, State::First) if cx.copy_down => {
                 // The whole face (its outer outline) as the profile, the height next.
                 let face = self.first.at.as_ref().and_then(|s| s.face.as_ref());
@@ -1055,7 +1063,14 @@ impl PrismTool {
                     return vec![Command::ClearLocks];
                 }
             }
+            (_, state) => self.state = state,
+        }
+        vec![]
+    }
 
+    /// [`Tool::input`] while placing the corners, a grip of the outline drawn held or not.
+    fn input_corners(&mut self, input: &ToolInput, cx: &Cx<'_>, state: State) -> Vec<Command> {
+        match (input, state) {
             // ---- a grip of the outline drawn (§ module doc)
             (ToolInput::Hover { px } | ToolInput::Drag { px }, State::Corners(c)) if self.held.is_some() => {
                 self.hover_px = Some(*px);
@@ -1142,8 +1157,14 @@ impl PrismTool {
                 return self.close_now(c);
             }
             (ToolInput::Value(v), State::Corners(c)) => return self.typed(cx, c, v),
+            (_, state) => self.state = state,
+        }
+        vec![]
+    }
 
-            // ---- the height
+    /// [`Tool::input`] while pulling the height.
+    fn input_height(&mut self, input: &ToolInput, cx: &Cx<'_>, state: State) -> Vec<Command> {
+        match (input, state) {
             (ToolInput::Key { key: Key::Copy, .. }, state @ State::Height { .. }) => {
                 self.state = state;
                 return vec![Command::SetOption { key: PULL_CENTERED, value: OptionValue::Toggle(!self.pull_centered) }];
