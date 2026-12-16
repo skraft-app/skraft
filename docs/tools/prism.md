@@ -203,7 +203,8 @@ height.
 The Profile tool (`ToolKind::Profile`, « Profil ») edits a body's profile: the body open, the
 deepest edit level ([Bodies](../model/bodies.md) « Edit levels »). The outline is drawn where the
 profile lies, on the plane it was drawn on (`BodyProfile::plane`), whatever the view, with
-grips — the caps and the sides drawn too while a grip moves: its corners (squares),
+grips — the caps and the sides drawn too while a grip moves, unless « Masquer le reste de la
+pièce » shows the outline alone: its corners (squares),
 its sides' middles (diamonds: an arc's always, a straight side's while the side is under the
 cursor), its fillets ([Fillet grip](#fillet-grip)); a side itself is taken anywhere along it
 (within 6 px, when no grip is nearer), drawn in magenta while under the cursor. The thickness is

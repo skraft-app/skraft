@@ -1011,8 +1011,10 @@ impl ProfileTool {
         let outline_pen = Pen::new(SELECTION).over();
         let r = ring(d, z);
         d.pen(outline_pen.bold()).curve(&r, true);
-        // While moving, an extrusion's caps and sides too.
-        if let (Some(_), Some((z0, height))) = (grip, b.extrusion()) {
+        // While moving, an extrusion's caps and sides too — not with the rest of the part hidden:
+        // the outline alone then (docs/tools/prism.md#editing-the-profile).
+        let alone = cx.doc.settings().display.hide_rest_of_part;
+        if let (Some(_), Some((z0, height)), false) = (grip, b.extrusion(), alone) {
             let top = z0 + height;
             d.pen(outline_pen);
             for cap in [z0, top].into_iter().filter(|c| (c - z).abs() > 1e-9) {
