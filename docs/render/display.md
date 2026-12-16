@@ -313,7 +313,10 @@ perspective-correct interpolation (`LineOut::laid`). Three ways:
 - **Anchored** (`Lay::Anchored`: a tool's dashed lines; a box's half edges, always): a dash at
   both ends, the number of periods set by the length on screen, the pattern stretched to fit;
   dashes evenly spread on the segment, shorter on screen as it runs away; they jump when the
-  count of periods changes, a period's worth of zoom apart.
+  count of periods changes, a period's worth of zoom apart. A segment running behind the eye,
+  cut next to it, would have its cut end millions of pixels away and its dashes spread over
+  that length, too small to see: its dashes are laid on screen from its end in front instead,
+  unstretched, that end anchored as it is (`line_out`).
 - **In model units** (`Lay::Model(phase)`: curves, hidden parts but an anchored line's in its
   own stipple, every other dashed line): the
   pattern at `phase` model units at `a`, its period the power of two (model units) nearest to

@@ -1499,6 +1499,55 @@ fn anchored_dashes_lie_on_the_line_in_perspective() {
     assert_dashes_on_segment(&px, size, proj, DVec3::new(-1.0, -1.0, -4.0), DVec3::new(-1.0, -1.0, -20.0), 12.0, 12.0, 6.0);
 }
 
+/// A box running behind the eye, its edges cut next to it: anchored dashes laid on screen from
+/// the corner in front, a dash there, as long as they say (not spread over the length the cut end
+/// lands at, millions of pixels away, too small to see).
+#[test]
+fn anchored_dashes_of_an_edge_running_behind_the_eye() {
+    let Some((device, queue)) = device() else {
+        eprintln!("no GPU adapter: skipped");
+        return;
+    };
+    let mut r = Renderer::new(&device);
+    let size = [400, 400];
+    let proj = glam::camera::rh::proj::directx::perspective_infinite_reverse(0.8, 1.0, 0.1);
+    // A box 2 × 2 × 40 from z = -20 to z = 20, the eye at the origin looking down -Z.
+    let outline = BoxOutline {
+        dash: Some(Dash::even(12.0, Lay::Anchored)),
+        ..BoxOutline::new(
+            DMat4::from_translation(DVec3::new(-1.0, -1.0, -20.0)) * DMat4::from_scale(DVec3::new(2.0, 2.0, 40.0)),
+            [0.0, 0.0, 0.0, 1.0],
+            LINE_WIDTH,
+        )
+    };
+    let frame = Frame { view: DMat4::IDENTITY, proj, ..flat_frame(&[], &[], std::slice::from_ref(&outline), &[]) };
+    let px = draw(&mut r, &device, &queue, size, &frame);
+    save(&px, size, "box_behind_the_eye");
+    // The edge from the corner (-1, -1, -20) towards the eye, on screen.
+    let corner = on_picture(proj, size, DVec3::new(-1.0, -1.0, -20.0));
+    let toward = on_picture(proj, size, DVec3::new(-1.0, -1.0, -2.0));
+    let dir = [toward[0] - corner[0], toward[1] - corner[1]];
+    let n = (dir[0] * dir[0] + dir[1] * dir[1]).sqrt();
+    let px = &px;
+    let ink = |u: f64| {
+        let (x, y) = ((corner[0] + dir[0] / n * u) as i64, (corner[1] + dir[1] / n * u) as i64);
+        (x - 1..=x + 1).flat_map(|x| (y - 1..=y + 1).map(move |y| pixel(px, size[0], x as u32, y as u32)[0])).min().unwrap()
+    };
+    let mut checked = 0;
+    // 12 px dashes and gaps from the corner, to the picture's edge.
+    for k in 0..8 {
+        let mid = k as f64 * 12.0 + 6.0;
+        let v = ink(mid);
+        if k % 2 == 0 {
+            assert!(v < 200, "no dash at {mid} px from the corner: {v}");
+        } else {
+            assert!(v > 230, "no gap at {mid} px from the corner: {v}");
+        }
+        checked += 1;
+    }
+    assert_eq!(checked, 8);
+}
+
 /// A line dashed in model units, running away in perspective, seen from two views (an orbit):
 /// one period all along it (the power of two nearest to the pattern's length at the focus), at
 /// every point of it dash or gap as its phase there says — the same points of the line inked in

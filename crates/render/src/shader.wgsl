@@ -859,10 +859,24 @@ fn face_exposed(model: mat4x4<f32>, k: u32, side: u32) -> bool {
 //   stretched a little so that a whole number of periods fits the line on screen;
 // - on screen (`pattern` in px), at `dash.y` px at `a`: dashes as long on screen everywhere,
 //   held still as the view pans, sliding along the line as it orbits (the guides').
-fn line_out(a: vec3<f32>, b: vec3<f32>, corner: vec3<f32>, color: vec4<f32>, pattern: vec4<f32>, dash: vec4<f32>, reach: f32) -> LineOut {
+fn line_out(a: vec3<f32>, b: vec3<f32>, corner_in: vec3<f32>, color: vec4<f32>, pattern: vec4<f32>, dash: vec4<f32>, reach: f32) -> LineOut {
     var out: LineOut;
-    let ca = g.proj * lifted(vec4<f32>(a, 1.0), corner.z);
-    let cb = g.proj * lifted(vec4<f32>(b, 1.0), corner.z);
+    var ca = g.proj * lifted(vec4<f32>(a, 1.0), corner_in.z);
+    var cb = g.proj * lifted(vec4<f32>(b, 1.0), corner_in.z);
+    var corner = corner_in;
+    // An anchored line running behind the eye: cut next to the eye, its far end would land
+    // millions of pixels away, the dashes spread over that length too small to see. Laid
+    // instead on screen from its end in front, unstretched, that end anchored as it is: the
+    // segment taken from that end (the quad the same, `along` measured from it). Not drawn
+    // only so far from its start (`reach`, a box's corners): that start stays `a`.
+    let behind = dash.x == LAY_ANCHORED && reach <= 0.0 && min(ca.w, cb.w) < 1e-4 && max(ca.w, cb.w) >= 1e-4;
+    let flipped = behind && ca.w < 1e-4;
+    if (flipped) {
+        let c = ca;
+        ca = cb;
+        cb = c;
+        corner.x = 1.0 - corner.x;
+    }
     out.clip = wide(ca, cb, corner.xy, corner.z, false);
     out.color = color;
     out.pattern = pattern;
@@ -874,7 +888,10 @@ fn line_out(a: vec3<f32>, b: vec3<f32>, corner: vec3<f32>, color: vec4<f32>, pat
     if (period <= 0.0) {
         return out;
     }
-    if (dash.x == LAY_ANCHORED) {
+    if (behind) {
+        // A dash at `a`; the end in front being `b`, `dash.y` of a dash there.
+        out.lay = vec3<f32>(select(0.0, pattern.x * (1.0 - dash.y), flipped), 0.0, LAY_SCREEN);
+    } else if (dash.x == LAY_ANCHORED) {
         // Whole periods and the tail: as long as the line (its number of periods set on
         // screen, so it changes only as the line grows or shrinks there by a period).
         let len = screen_length(ca, cb);
