@@ -53,7 +53,7 @@ use crate::tools::profile::{
     SNAP_PX, asked, fillet_dragged, fillet_grip, fillet_grip_drawn, fillet_met, guide_marks, lit_grip, reduced, sagitta_snapped,
     stop_marker, stop_tip,
 };
-use crate::tools::{Lock, PointMarker, PointShape};
+use crate::tools::{BodyGhost, Lock, PointMarker, PointShape};
 use crate::vcb::PointRef;
 use skraft_model::{GuideShape, Operation};
 
@@ -1183,6 +1183,257 @@ impl PrismTool {
     }
 }
 
+/// A placed corner's grip.
+fn corner_dot(d: &mut Drawer<'_>, p: DVec3, radius: f32) {
+    d.grip(p, radius, Some(INK), None, PointShape::Round);
+}
+
+/// A side's line, its curve sampled (an arc's).
+fn side_line(d: &mut Drawer<'_>, pts: Vec<DVec3>, color: [f32; 4], dash: bool) {
+    d.pen(pen(color, dash)).curve(&pts, false);
+}
+
+/// [`Tool::preview`], step by step.
+impl PrismTool {
+    /// Turning, before the outline: the axis, and the profile's first point — its radius from
+    /// the axis, dashed and measured, and the circle it turns along, faint.
+    fn preview_aim(&self, cx: &Cx<'_>, d: &mut Drawer<'_>) {
+        self.preview_axis(cx, d, &[]);
+        if let (Some(ax), Some(p)) = (self.axis, self.aim) {
+            let foot = ax.a + ax.d * (p - ax.a).dot(ax.d);
+            d.pen(Pen::dimension(INK)).line(foot, p).length(foot, p, INK, None);
+            let (c, w) = (cx.to_world(foot), cx.to_world(p));
+            if let Some(normal) = (cx.to_world(foot + ax.d) - c).try_normalize().filter(|_| c.distance(w) >= MIN) {
+                let faint = [INK[0], INK[1], INK[2], INK[3] * RADIUS_CIRCLE_ALPHA];
+                let circle = GuideShape::Circle { center: c, normal, radius: c.distance(w) };
+                d.pen(Pen::guide(faint)).guide(&circle);
+            }
+        }
+    }
+
+    /// The first point: the plane it would take, and its inference.
+    fn preview_start(&self, cx: &Cx<'_>, d: &mut Drawer<'_>) {
+        if let Some(s) = &self.first.at {
+            // OCL's small trapezoid at the cursor, in the plane it would take: its first
+            // corner on the cursor, 40 × 20 px along the plane's red and green sides.
+            // With an offset or a fillet, the one drawn dashed and the one made solid,
+            // offset out or in and rounded (their signs, not their sizes; after OCL's
+            // `_preview_shape_start`).
+            let f = s.f;
+            let w = d.px(f.o, GAUGE_PX);
+            let trapezoid = [(0.0, 0.0), (w, 0.0), (w / 2.0, w / 2.0), (0.0, w / 2.0)].map(|(x, y)| DVec2::new(x, y));
+            let fillet = if cx.length(FILLET) > 0.0 { GAUGE_FILLET * w } else { 0.0 };
+            gauge(d, &f, &trapezoid, gauge_offset(cx, w), fillet, plane_color(cx, &f));
+        }
+        self.first.preview(d);
+    }
+
+    /// The corners placed: their sides, the outline as it would close, the grips, the cursor's
+    /// side. The body's ghost, flat, when the outline closes.
+    fn preview_corners(&self, cx: &Cx<'_>, d: &mut Drawer<'_>, c: &Corners) -> Option<BodyGhost> {
+        let mut body = None;
+        let n = self.cursor.map_or(c.n, |cur| cur.n);
+        let f = if c.plane_set() { c.frame() } else { Frame::new(c.along[0], n, None) };
+        let color = if c.plane_set() || c.along.len() >= 2 { plane_color(cx, &f) } else { INK };
+        // With an offset or a fillet, the outline drawn is dashed and the one made solid.
+        let dash = changed(cx, &c.outline(&f));
+        let k = c.along.len();
+        // The outline as it would close with the cursor (as placed, a grip held): its
+        // body's ghost, flat — turned, its half profile (no offset).
+        let mut closed = c.clone();
+        if let Some(cur) = self.cursor.filter(|cur| self.held.is_none() && cur.on_corner.is_none()) {
+            closed.add(cur.p, c.n, None, self.reversed);
+        }
+        let g = if closed.plane_set() { closed.frame() } else { f };
+        let drawn = closed.outline(&g);
+        if drawn.len() >= 3 {
+            let outline = if self.turning { Ok(resolved(&drawn, cx.length(FILLET))) } else { made(cx, &drawn) };
+            if let Ok(o) = outline {
+                body = super::body_ghost(cx, &g, &profile::rounded(&o), None);
+            }
+        }
+        for i in 0..k - 1 {
+            let pts = side_points(d, &f, c.along[i], c.mids[i], c.along[i + 1]);
+            side_line(d, pts, color, dash);
+        }
+        for p in &c.along {
+            corner_dot(d, *p, 4.0);
+        }
+        // A grip held: the outline made as it would close now, no side to the cursor.
+        if self.held.is_some()
+            && dash
+            && let Ok(o) = made(cx, &c.outline(&f))
+        {
+            let r = ring(d, &f, &profile::rounded(&o), 0.0);
+            d.pen(pen(color, false)).curve(&r, true);
+        }
+        self.preview_held(cx, d, c, &f);
+        self.preview_grips(cx, d, c);
+        self.preview_cursor(cx, d, c, &f, color, dash);
+        body
+    }
+
+    /// A grip held: a round's radius, a diamond's measure.
+    fn preview_held(&self, cx: &Cx<'_>, d: &mut Drawer<'_>, c: &Corners, f: &Frame) {
+        // A round held: its radius, the one asked too when made smaller, as the Profile
+        // tool's.
+        if let Some(DrawGrip::Round(i)) = self.held.as_ref().map(|h| h.grip) {
+            let f = c.frame();
+            asked(cx, d, &c.drawn(&f, cx.length(FILLET)), i, Some(0), |q| at3(&f, q));
+        }
+        // A diamond held: its measure dashed, the chord and the sagitta, or the radius
+        // from the centre.
+        if let Some(DrawGrip::Bend(i)) = self.held.as_ref().map(|h| h.grip) {
+            let (a, b) = (c.along[i], c.along[i + 1]);
+            let dim = Pen::dimension(INK);
+            match c.mids[i] {
+                Some(top) if self.by_radius => {
+                    if let profile::Side::Arc { c: centre, .. } = side_in(f, a, Some(top), b) {
+                        let centre = at3(f, centre);
+                        d.pen(dim).line(centre, top).length_always(centre, top, INK, Some(0));
+                    }
+                }
+                top => {
+                    let mid = (a + b) / 2.0;
+                    d.pen(dim).line(a, b);
+                    if let Some(top) = top {
+                        d.pen(dim).line(mid, top).length_always(mid, top, INK, Some(0));
+                    }
+                }
+            }
+        }
+    }
+
+    /// The grips of the part placed: set, under the cursor, held, or near it.
+    fn preview_grips(&self, cx: &Cx<'_>, d: &mut Drawer<'_>, c: &Corners) {
+        let p = c.drawn(&c.frame(), cx.length(FILLET));
+        for (g, at, set) in self.grips(cx, c) {
+            let hot = self.over == Some(g) || self.held.as_ref().is_some_and(|h| h.grip == g);
+            let near = self.hover_px.is_some_and(|h| cx.camera.project(cx.to_world(at), cx.size).is_some_and(|q| q.distance(h) <= NEAR_PX));
+            if !(set || hot || near) {
+                continue;
+            }
+            match g {
+                DrawGrip::Round(i) => fillet_grip_drawn(d, at, reduced(&p, i), hot),
+                DrawGrip::Bend(_) => lit_grip(d, at, 5.0, PointShape::Diamond, MAGENTA, hot),
+            }
+        }
+    }
+
+    /// The side from the last corner to the cursor, its guide, where the outline would close;
+    /// none while a grip is held.
+    fn preview_cursor(&self, cx: &Cx<'_>, d: &mut Drawer<'_>, c: &Corners, f: &Frame, color: [f32; 4], dash: bool) {
+        let Some(cur) = self.cursor.filter(|_| self.held.is_none()) else { return };
+        let k = c.along.len();
+        let a = c.anchor(self.reversed);
+        let to = c.other_end(self.reversed);
+        // OCL's: the endless guide from the last corner towards the cursor takes
+        // the axis colour when it runs along one (faint ink otherwise); the side keeps the plane's,
+        // bold in the colour of the line it is held on (an axis's, else magenta).
+        let along = axis_color(cur.p - a);
+        let held = side_lock(cx, c).map(|l| axis_color(dir_to_axes(cx, l.dir)).unwrap_or(MAGENTA));
+        let guide = |d: &mut Drawer<'_>| {
+            let (o, q) = (cx.to_world(a), cx.to_world(cur.p));
+            if let Some(dir) = (q - o).try_normalize().filter(|_| o.distance(q) >= MIN) {
+                d.pen(Pen::guide(along.unwrap_or([INK[0], INK[1], INK[2], INK[3] * GUIDE_ALPHA])))
+                    .guide(&GuideShape::Line { origin: o, dir });
+            }
+        };
+        guide(d);
+        d.pen(pen(held.unwrap_or(color), dash).bold_if(held.is_some())).line(a, cur.p).length(a, cur.p, color, Some(0));
+        // Where the outline would close: from the cursor, or, on a placed corner (a
+        // click there closes it; right after a click, the corner just placed), the
+        // closing side itself.
+        if k >= 2 {
+            let from = if cur.on_corner.is_some() { a } else { cur.p };
+            // Solid as the other sides (dashed with them, under an offset or a fillet).
+            if from.distance(to) >= MIN {
+                let pts = side_points(d, f, from, None, to);
+                side_line(d, pts, color, dash);
+            }
+        }
+        // The outline made, as it would close with the cursor.
+        if dash {
+            let mut closed = c.clone();
+            if cur.on_corner.is_none() {
+                closed.add(cur.p, c.n, None, self.reversed);
+            }
+            let drawn = closed.outline(f);
+            if drawn.len() >= 3
+                && let Ok(o) = made(cx, &drawn)
+            {
+                let r = ring(d, f, &profile::rounded(&o), 0.0);
+                d.pen(pen(color, false)).curve(&r, true);
+            }
+        }
+        if let Some(i) = cur.on_corner {
+            corner_dot(d, c.along[i], 6.0);
+        }
+        // Aligned on a corner: where the tracked dash ends (no inference marks it).
+        if let Some(q) = cur.aligned {
+            d.marker(q, PointMarker::Tracked { to: Some(cur.p) });
+            d.mark(cur.p);
+        }
+        // On the axis of a placed corner: that corner ringed as a tracked point,
+        // the dashed line from it to the cursor.
+        if let Some(i) = &self.snap {
+            for (origin, _) in [i.line, i.line2].into_iter().flatten() {
+                if let Some(q) = c.along.iter().find(|q| **q != a && cx.to_world(**q).distance(origin) < 1e-9) {
+                    d.marker(*q, PointMarker::Tracked { to: Some(cur.p) });
+                }
+            }
+        }
+    }
+
+    /// The height pulled: the prism drawn, and the body's ghost.
+    fn preview_height(&self, cx: &Cx<'_>, d: &mut Drawer<'_>, f: &Frame, profile: &[Corner], end: DVec3, h: f64) -> Option<BodyGhost> {
+        let mut body = None;
+        let color = plane_color(cx, f);
+        let (z0, z1) = span(h, self.pull_centered);
+        let prism = |d: &mut Drawer<'_>, p: &[Corner], dash: bool| {
+            let (r0, r1) = (ring(d, f, p, z0), ring(d, f, p, z1));
+            d.pen(pen(color, dash)).curve(&r0, true).curve(&r1, true);
+            d.segments(p.iter().map(|c| (f.at(c.p.extend(z0)), f.at(c.p.extend(z1)))));
+        };
+        // With an offset or a fillet, the outline drawn dashed and the prism made solid.
+        let dash = changed(cx, profile);
+        prism(d, profile, dash);
+        if dash && let Ok(o) = made(cx, profile) {
+            prism(d, &profile::rounded(&o), false);
+        }
+        if let Ok(o) = made(cx, profile) {
+            body = super::body_ghost(cx, f, &profile::rounded(&o), (h.abs() >= MIN).then_some((z0, z1)));
+        }
+        let e = local2(f, end);
+        d.length(f.at(e.extend(z0)), f.at(e.extend(z1)), BLUE, Some(0));
+        body
+    }
+
+    /// Turning: the axis, and the outline's mirror (its sides, and the side to the cursor).
+    fn preview_mirror(&self, cx: &Cx<'_>, d: &mut Drawer<'_>, c: &Corners) {
+        let f = c.frame();
+        let k = c.along.len();
+        let mut drawn: Vec<Vec<DVec3>> = (0..k - 1).map(|i| side_points(d, &f, c.along[i], c.mids[i], c.along[i + 1])).collect();
+        // The side to the cursor and the closing one, as drawn above: the mirror closed.
+        if let Some(cur) = self.cursor {
+            let (a, to) = (c.anchor(self.reversed), c.other_end(self.reversed));
+            let from = match cur.on_corner {
+                Some(_) => a,
+                None => {
+                    drawn.push(side_points(d, &f, a, None, cur.p));
+                    cur.p
+                }
+            };
+            if from.distance(to) >= MIN {
+                drawn.push(side_points(d, &f, from, None, to));
+            }
+        } else if k >= 2 {
+            drawn.push(side_points(d, &f, c.along[k - 1], None, c.along[0]));
+        }
+        self.preview_axis(cx, d, &drawn);
+    }
+}
+
 impl Tool for PrismTool {
     /// Turning: the axis, once set — the profile's points infer on it and on its origin.
     fn infer_line(&self) -> Option<(DVec3, DVec3)> {
@@ -1225,230 +1476,19 @@ impl Tool for PrismTool {
         self.first.container_preview(cx, d);
         let mut inference = self.snap.clone();
         let mut body = None;
-        // A placed corner's grip.
-        let corner = |d: &mut Drawer<'_>, p: DVec3, radius: f32| {
-            d.grip(p, radius, Some(INK), None, PointShape::Round);
-        };
-        // A side's line, its curve sampled (an arc's).
-        let side = |d: &mut Drawer<'_>, pts: Vec<DVec3>, color: [f32; 4], dash: bool| {
-            d.pen(pen(color, dash)).curve(&pts, false);
-        };
         match &self.state {
-            State::First if self.turning => {
-                self.preview_axis(cx, d, &[]);
-                // The profile's first point: its radius from the axis, dashed and measured, and
-                // the circle it turns along, faint.
-                if let (Some(ax), Some(p)) = (self.axis, self.aim) {
-                    let foot = ax.a + ax.d * (p - ax.a).dot(ax.d);
-                    d.pen(Pen::dimension(INK)).line(foot, p).length(foot, p, INK, None);
-                    let (c, w) = (cx.to_world(foot), cx.to_world(p));
-                    if let Some(normal) = (cx.to_world(foot + ax.d) - c).try_normalize().filter(|_| c.distance(w) >= MIN) {
-                        let faint = [INK[0], INK[1], INK[2], INK[3] * RADIUS_CIRCLE_ALPHA];
-                        let circle = GuideShape::Circle { center: c, normal, radius: c.distance(w) };
-                        d.pen(Pen::guide(faint)).guide(&circle);
-                    }
-                }
-            }
+            State::First if self.turning => self.preview_aim(cx, d),
             State::First => {
                 inference = self.first.inference();
-                if let Some(s) = &self.first.at {
-                    // OCL's small trapezoid at the cursor, in the plane it would take: its first
-                    // corner on the cursor, 40 × 20 px along the plane's red and green sides.
-                    // With an offset or a fillet, the one drawn dashed and the one made solid,
-                    // offset out or in and rounded (their signs, not their sizes; after OCL's
-                    // `_preview_shape_start`).
-                    let f = s.f;
-                    let w = d.px(f.o, GAUGE_PX);
-                    let trapezoid = [(0.0, 0.0), (w, 0.0), (w / 2.0, w / 2.0), (0.0, w / 2.0)].map(|(x, y)| DVec2::new(x, y));
-                    let fillet = if cx.length(FILLET) > 0.0 { GAUGE_FILLET * w } else { 0.0 };
-                    gauge(d, &f, &trapezoid, gauge_offset(cx, w), fillet, plane_color(cx, &f));
-                }
-                self.first.preview(d);
+                self.preview_start(cx, d);
             }
-            State::Corners(c) => {
-                let n = self.cursor.map_or(c.n, |cur| cur.n);
-                let f = if c.plane_set() { c.frame() } else { Frame::new(c.along[0], n, None) };
-                let color = if c.plane_set() || c.along.len() >= 2 { plane_color(cx, &f) } else { INK };
-                // With an offset or a fillet, the outline drawn is dashed and the one made solid.
-                let dash = changed(cx, &c.outline(&f));
-                let k = c.along.len();
-                // The outline as it would close with the cursor (as placed, a grip held): its
-                // body's ghost, flat — turned, its half profile (no offset).
-                let mut closed = c.clone();
-                if let Some(cur) = self.cursor.filter(|cur| self.held.is_none() && cur.on_corner.is_none()) {
-                    closed.add(cur.p, c.n, None, self.reversed);
-                }
-                let g = if closed.plane_set() { closed.frame() } else { f };
-                let drawn = closed.outline(&g);
-                if drawn.len() >= 3 {
-                    let outline = if self.turning { Ok(resolved(&drawn, cx.length(FILLET))) } else { made(cx, &drawn) };
-                    if let Ok(o) = outline {
-                        body = super::body_ghost(cx, &g, &profile::rounded(&o), None);
-                    }
-                }
-                for i in 0..k - 1 {
-                    let pts = side_points(d, &f, c.along[i], c.mids[i], c.along[i + 1]);
-                    side(d, pts, color, dash);
-                }
-                for p in &c.along {
-                    corner(d, *p, 4.0);
-                }
-                // A grip held: the outline made as it would close now, no side to the cursor.
-                if self.held.is_some()
-                    && dash
-                    && let Ok(o) = made(cx, &c.outline(&f))
-                {
-                    let r = ring(d, &f, &profile::rounded(&o), 0.0);
-                    d.pen(pen(color, false)).curve(&r, true);
-                }
-                // A round held: its radius, the one asked too when made smaller, as the Profile
-                // tool's.
-                if let Some(DrawGrip::Round(i)) = self.held.as_ref().map(|h| h.grip) {
-                    let f = c.frame();
-                    asked(cx, d, &c.drawn(&f, cx.length(FILLET)), i, Some(0), |q| at3(&f, q));
-                }
-                // A diamond held: its measure dashed, the chord and the sagitta, or the radius
-                // from the centre.
-                if let Some(DrawGrip::Bend(i)) = self.held.as_ref().map(|h| h.grip) {
-                    let (a, b) = (c.along[i], c.along[i + 1]);
-                    let dim = Pen::dimension(INK);
-                    match c.mids[i] {
-                        Some(top) if self.by_radius => {
-                            if let profile::Side::Arc { c: centre, .. } = side_in(&f, a, Some(top), b) {
-                                let centre = at3(&f, centre);
-                                d.pen(dim).line(centre, top).length_always(centre, top, INK, Some(0));
-                            }
-                        }
-                        top => {
-                            let mid = (a + b) / 2.0;
-                            d.pen(dim).line(a, b);
-                            if let Some(top) = top {
-                                d.pen(dim).line(mid, top).length_always(mid, top, INK, Some(0));
-                            }
-                        }
-                    }
-                }
-                // The grips of the part placed: set, under the cursor, held, or near it.
-                let p = c.drawn(&c.frame(), cx.length(FILLET));
-                for (g, at, set) in self.grips(cx, c) {
-                    let hot = self.over == Some(g) || self.held.as_ref().is_some_and(|h| h.grip == g);
-                    let near = self
-                        .hover_px
-                        .is_some_and(|h| cx.camera.project(cx.to_world(at), cx.size).is_some_and(|q| q.distance(h) <= NEAR_PX));
-                    if !(set || hot || near) {
-                        continue;
-                    }
-                    match g {
-                        DrawGrip::Round(i) => fillet_grip_drawn(d, at, reduced(&p, i), hot),
-                        DrawGrip::Bend(_) => lit_grip(d, at, 5.0, PointShape::Diamond, MAGENTA, hot),
-                    }
-                }
-                if let Some(cur) = self.cursor.filter(|_| self.held.is_none()) {
-                    let a = c.anchor(self.reversed);
-                    let to = c.other_end(self.reversed);
-                    // OCL's: the endless guide from the last corner towards the cursor takes
-                    // the axis colour when it runs along one (faint ink otherwise); the side keeps the plane's,
-                    // bold in the colour of the line it is held on (an axis's, else magenta).
-                    let along = axis_color(cur.p - a);
-                    let held = side_lock(cx, c).map(|l| axis_color(dir_to_axes(cx, l.dir)).unwrap_or(MAGENTA));
-                    let guide = |d: &mut Drawer<'_>| {
-                        let (o, q) = (cx.to_world(a), cx.to_world(cur.p));
-                        if let Some(dir) = (q - o).try_normalize().filter(|_| o.distance(q) >= MIN) {
-                            d.pen(Pen::guide(along.unwrap_or([INK[0], INK[1], INK[2], INK[3] * GUIDE_ALPHA])))
-                                .guide(&GuideShape::Line { origin: o, dir });
-                        }
-                    };
-                    guide(d);
-                    d.pen(pen(held.unwrap_or(color), dash).bold_if(held.is_some())).line(a, cur.p).length(a, cur.p, color, Some(0));
-                    // Where the outline would close: from the cursor, or, on a placed corner (a
-                    // click there closes it; right after a click, the corner just placed), the
-                    // closing side itself.
-                    if k >= 2 {
-                        let from = if cur.on_corner.is_some() { a } else { cur.p };
-                        // Solid as the other sides (dashed with them, under an offset or a fillet).
-                        if from.distance(to) >= MIN {
-                            let pts = side_points(d, &f, from, None, to);
-                            side(d, pts, color, dash);
-                        }
-                    }
-                    // The outline made, as it would close with the cursor.
-                    if dash {
-                        let mut closed = c.clone();
-                        if cur.on_corner.is_none() {
-                            closed.add(cur.p, c.n, None, self.reversed);
-                        }
-                        let drawn = closed.outline(&f);
-                        if drawn.len() >= 3
-                            && let Ok(o) = made(cx, &drawn)
-                        {
-                            let r = ring(d, &f, &profile::rounded(&o), 0.0);
-                            d.pen(pen(color, false)).curve(&r, true);
-                        }
-                    }
-                    if let Some(i) = cur.on_corner {
-                        corner(d, c.along[i], 6.0);
-                    }
-                    // Aligned on a corner: where the tracked dash ends (no inference marks it).
-                    if let Some(q) = cur.aligned {
-                        d.marker(q, PointMarker::Tracked { to: Some(cur.p) });
-                        d.mark(cur.p);
-                    }
-                    // On the axis of a placed corner: that corner ringed as a tracked point,
-                    // the dashed line from it to the cursor.
-                    if let Some(i) = &self.snap {
-                        for (origin, _) in [i.line, i.line2].into_iter().flatten() {
-                            if let Some(q) = c.along.iter().find(|q| **q != a && cx.to_world(**q).distance(origin) < 1e-9) {
-                                d.marker(*q, PointMarker::Tracked { to: Some(cur.p) });
-                            }
-                        }
-                    }
-                }
-            }
-            State::Height { f, profile, end, h, .. } => {
-                let color = plane_color(cx, f);
-                let (z0, z1) = span(*h, self.pull_centered);
-                let prism = |d: &mut Drawer<'_>, p: &[Corner], dash: bool| {
-                    let (r0, r1) = (ring(d, f, p, z0), ring(d, f, p, z1));
-                    d.pen(pen(color, dash)).curve(&r0, true).curve(&r1, true);
-                    d.segments(p.iter().map(|c| (f.at(c.p.extend(z0)), f.at(c.p.extend(z1)))));
-                };
-                // With an offset or a fillet, the outline drawn dashed and the prism made solid.
-                let dash = changed(cx, profile);
-                prism(d, profile, dash);
-                if dash && let Ok(o) = made(cx, profile) {
-                    prism(d, &profile::rounded(&o), false);
-                }
-                if let Ok(o) = made(cx, profile) {
-                    body = super::body_ghost(cx, f, &profile::rounded(&o), (h.abs() >= MIN).then_some((z0, z1)));
-                }
-                let e = local2(f, *end);
-                d.length(f.at(e.extend(z0)), f.at(e.extend(z1)), BLUE, Some(0));
-            }
+            State::Corners(c) => body = self.preview_corners(cx, d, c),
+            State::Height { f, profile, end, h, .. } => body = self.preview_height(cx, d, f, profile, *end, *h),
         }
-        // Turning: the axis, and the outline's mirror (its sides, and the side to the cursor).
         if self.turning
             && let State::Corners(c) = &self.state
         {
-            let f = c.frame();
-            let k = c.along.len();
-            let mut drawn: Vec<Vec<DVec3>> = (0..k - 1).map(|i| side_points(d, &f, c.along[i], c.mids[i], c.along[i + 1])).collect();
-            // The side to the cursor and the closing one, as drawn above: the mirror closed.
-            if let Some(cur) = self.cursor {
-                let (a, to) = (c.anchor(self.reversed), c.other_end(self.reversed));
-                let from = match cur.on_corner {
-                    Some(_) => a,
-                    None => {
-                        drawn.push(side_points(d, &f, a, None, cur.p));
-                        cur.p
-                    }
-                };
-                if from.distance(to) >= MIN {
-                    drawn.push(side_points(d, &f, from, None, to));
-                }
-            } else if k >= 2 {
-                drawn.push(side_points(d, &f, c.along[k - 1], None, c.along[0]));
-            }
-            self.preview_axis(cx, d, &drawn);
+            self.preview_mirror(cx, d, c);
         }
         // A fillet held at a stop: where it touches its side marked, said.
         let met = match (&self.state, self.held.as_ref().map(|h| h.grip)) {
