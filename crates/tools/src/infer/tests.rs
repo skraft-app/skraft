@@ -55,6 +55,7 @@ fn at_px_from(e: &Editor, px: DVec2, from: DVec3, reference: Option<EdgeRef>, lo
         tool_line: None,
         box_corners: &[],
         tool_points: &[],
+        tool_snaps: None,
     };
     infer(e.scene(), &e.camera, e.viewport_size(), px, &q).unwrap()
 }
@@ -95,6 +96,7 @@ fn at_px(e: &Editor, px: DVec2) -> Inference {
         tool_line: None,
         box_corners: &[],
         tool_points: &[],
+        tool_snaps: None,
     };
     infer(e.scene(), &e.camera, e.viewport_size(), px, &q).unwrap()
 }
@@ -574,6 +576,7 @@ fn tracking(e: &Editor, p: DVec3, from: Option<DVec3>, tracked: &[DVec3]) -> Inf
         tool_line: None,
         box_corners: &[],
         tool_points: &[],
+        tool_snaps: None,
     };
     infer(e.scene(), &e.camera, e.viewport_size(), px(e, p), &q).unwrap()
 }
@@ -776,6 +779,7 @@ fn infer_timing() {
                 tool_line: None,
                 box_corners: &[],
                 tool_points: &[],
+                tool_snaps: None,
             };
             // Only the hovers over the geometry: elsewhere there is next to nothing to do.
             let mut times = Vec::new();
@@ -888,6 +892,7 @@ fn the_axes_as_drawn_are_lines() {
         tool_line: None,
         box_corners: &[],
         tool_points: &[],
+        tool_snaps: None,
     };
     let px = px(&e, DVec3::new(-300.0, 6.0, 0.0));
     let i = infer(e.scene(), &e.camera, e.viewport_size(), px, &q(true)).unwrap();
@@ -922,6 +927,7 @@ fn a_guide_drawn_from_an_axis_crosses_it_where_it_starts() {
             tool_line: None,
             box_corners: &[],
             tool_points: &[],
+            tool_snaps: None,
         };
         for d in [DVec3::new(3.0, 4.0, 0.0), DVec3::new(-6.0, 5.0, 0.0), DVec3::new(10.0, -8.0, 0.0)] {
             let px = px(&e, DVec3::new(0.0, 400.0, 0.0) + d);
@@ -1048,6 +1054,7 @@ fn at_tracked(e: &Editor, p: DVec3, tracked: &[DVec3]) -> Inference {
         tool_line: None,
         box_corners: &[],
         tool_points: &[],
+        tool_snaps: None,
     };
     infer(e.scene(), &e.camera, e.viewport_size(), px(e, p), &q).unwrap()
 }

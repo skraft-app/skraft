@@ -67,6 +67,7 @@ use std::collections::BTreeMap;
 use glam::{DAffine3, DVec2, DVec3};
 use serde::{Deserialize, Serialize};
 use skraft_i18n::t;
+use skraft_kernel::Snaps;
 use skraft_model::{Boolean, Document, EntityPath, GuidePath, Id, Operation, Primitive, Scope, Section, Sign, Units};
 
 use crate::camera::{Camera, Ray};
@@ -1387,13 +1388,13 @@ impl Cx<'_> {
     /// The point inferred under `px` (docs/tools/inferences.md), on the solids `keep` accepts; `plane` (world
     /// point and normal) when nothing is under the cursor, by default the context's ground.
     pub fn infer(&self, px: DVec2, keep: impl Fn(&Owner<'_>) -> bool, plane: Option<(DVec3, DVec3)>) -> Option<Inference> {
-        self.query(px, &keep, plane, None, false, None, &[], &[])
+        self.query(px, &keep, plane, None, false, None, &[], &[], None)
     }
 
     /// The same on everything, the `corners` of the box of what the tool takes among the
     /// points (docs/tools/inferences.md#selection-box).
     pub fn infer_on_box(&self, px: DVec2, corners: &[DVec3]) -> Option<Inference> {
-        self.query(px, &|_| true, None, None, false, None, corners, &[])
+        self.query(px, &|_| true, None, None, false, None, corners, &[], None)
     }
 
     /// The same, with lines inferred through the start point `from` (world), kept on `lock`.
@@ -1405,7 +1406,7 @@ impl Cx<'_> {
         from: DVec3,
         lock: Option<Lock>,
     ) -> Option<Inference> {
-        self.query(px, &keep, plane, Some(from), false, lock, &[], &[])
+        self.query(px, &keep, plane, Some(from), false, lock, &[], &[], None)
     }
 
     /// `inf`, inferred under `px`, on the plane through `o` of normal `n` (axes' coordinates):
@@ -1433,12 +1434,26 @@ impl Cx<'_> {
         lock: Option<Lock>,
         points: &[DVec3],
     ) -> Option<Inference> {
-        self.query(px, &keep, plane, Some(from), false, lock, &[], points)
+        self.query(px, &keep, plane, Some(from), false, lock, &[], points, None)
+    }
+
+    /// The same, with `snaps` the geometry the tool draws itself (world) inferred on as a
+    /// solid's, its points tracked only when hovered a while (a profile edited).
+    pub fn infer_from_geometry(
+        &self,
+        px: DVec2,
+        keep: impl Fn(&Owner<'_>) -> bool,
+        plane: Option<(DVec3, DVec3)>,
+        from: DVec3,
+        lock: Option<Lock>,
+        snaps: &Snaps,
+    ) -> Option<Inference> {
+        self.query(px, &keep, plane, Some(from), false, lock, &[], &[], Some(snaps))
     }
 
     /// Lines through `from` that lie in `plane` only (a protractor's), never locked.
     pub fn infer_in_plane(&self, px: DVec2, keep: impl Fn(&Owner<'_>) -> bool, plane: (DVec3, DVec3), from: DVec3) -> Option<Inference> {
-        self.query(px, &keep, Some(plane), Some(from), true, None, &[], &[])
+        self.query(px, &keep, Some(plane), Some(from), true, None, &[], &[], None)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -1452,6 +1467,7 @@ impl Cx<'_> {
         lock: Option<Lock>,
         box_corners: &[DVec3],
         tool_points: &[DVec3],
+        tool_snaps: Option<&Snaps>,
     ) -> Option<Inference> {
         let q = Query {
             keep,
@@ -1468,6 +1484,7 @@ impl Cx<'_> {
             tool_line: self.tool_line.map(|(o, d)| (self.to_world(o), self.axes().matrix3.mul_vec3(d).normalize())),
             box_corners,
             tool_points,
+            tool_snaps,
         };
         let mut inferred = infer::infer(self.scene, self.camera, self.size, px, &q)?;
         if let Some(&(_, at)) = self.pilot_points.iter().find(|(p, _)| *p == px)

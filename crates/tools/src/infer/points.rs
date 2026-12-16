@@ -156,6 +156,9 @@ pub(super) fn infer_points(scene: &DisplayScene, camera: &Camera, size: DVec2, p
     for &c in q.tool_points {
         offer(c, InferKind::Endpoint, None, None, Vec::new());
     }
+    if let Some(s) = q.tool_snaps {
+        features(s, &DAffine3::IDENTITY, &ray, &screen, px, &mut |p, k, e, x| offer(p, k, None, e, x), &mut |_| {});
+    }
     // The middle of the two tracked points, offered last: a feature at the same place keeps
     // its edge.
     if let [a, b] = q.tracked {
