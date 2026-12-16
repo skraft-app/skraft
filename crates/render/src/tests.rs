@@ -2128,3 +2128,75 @@ fn a_batch_over_draws_its_faces_through_everything() {
     assert_eq!(reds(&over), 0, "no line");
     assert!(reddened(&over) > 1000, "its faces over the box: {}", reddened(&over));
 }
+
+/// An occurrence is drawn while any of its box is in view: in front, across the view's edge
+/// or around the eye; left out beside the view or behind the eye
+/// (docs/render/display.md#in-view).
+#[test]
+fn a_box_off_the_view_is_left_out() {
+    let proj = glam::camera::rh::proj::directx::perspective_infinite_reverse(0.8, 1.5, 1.0).as_dmat4();
+    // The eye at the origin, looking down −Z; a 10 mm box placed at `at`.
+    let seen = |at: DVec3| in_view(&(proj * DMat4::from_translation(at)), (Vec3::splat(-5.0), Vec3::splat(5.0)), [0.01, 0.01]);
+    assert!(seen(DVec3::new(0.0, 0.0, -500.0)), "in front");
+    assert!(seen(DVec3::ZERO), "around the eye");
+    assert!(!seen(DVec3::new(0.0, 0.0, 500.0)), "behind the eye");
+    assert!(!seen(DVec3::new(2000.0, 0.0, -500.0)), "beside the view");
+    assert!(!seen(DVec3::new(0.0, -2000.0, -500.0)), "under the view");
+    // Across the view's right edge (tan 0.4 × 1.5 × 500 ≈ 317 mm away at that depth).
+    assert!(seen(DVec3::new(318.0, 0.0, -500.0)), "across the edge");
+    assert!(!seen(DVec3::new(340.0, 0.0, -500.0)), "just past it");
+}
+
+/// Placements off the view are left out, and only those: the picture is the same as with all of
+/// them drawn — placements across the view's edges included —, far from the origin too
+/// (docs/render/display.md#in-view).
+#[test]
+fn placements_off_the_view_are_left_out_and_only_those() {
+    let Some((device, queue)) = device() else {
+        eprintln!("no GPU adapter: skipped");
+        return;
+    };
+    for offset in [DVec3::ZERO, DVec3::new(1e5, -2e5, 3e4)] {
+        let cube = Solid::new_box(offset, DVec3::splat(10.0)).unwrap().mesh().unwrap();
+        let eye = offset + DVec3::new(0.0, -80.0, 5.0);
+        let view = glam::dcamera::rh::view::look_at_mat4(eye, offset + DVec3::new(0.0, 0.0, 5.0), DVec3::Z);
+        let proj = glam::camera::rh::proj::directx::perspective_infinite_reverse(0.8, SIZE[0] as f32 / SIZE[1] as f32, 1.0);
+        // In view; across the left and the right edges; off to the side, behind the eye.
+        let at = [(-5.0, 0.0), (-62.0, 0.0), (52.0, 0.0), (-400.0, 0.0), (0.0, -200.0)];
+        let placements = at.iter().map(|(x, y)| Placement::new(DMat4::from_translation(DVec3::new(*x, *y, 0.0)))).collect();
+        let batches = [Batch::new(9, placements)];
+        let frame = Frame {
+            view,
+            proj,
+            background: [1.0, 1.0, 1.0],
+            style: Style::default(),
+            batches: &batches,
+            highlights: &[],
+            lines: &[],
+            axis_lines: &[],
+            faint_lines: &[],
+            boxes: &[],
+            overlay: &[],
+            hidden_lines: &[],
+            fills: &[],
+            grid: None,
+            axes: false,
+            axes_frame: DMat4::IDENTITY,
+            pixels_per_point: 1.0,
+            model_per_point: 1.0,
+        };
+        let mut pictures = Vec::new();
+        for cull in [false, true] {
+            let mut r = Renderer::new(&device);
+            r.cull = cull;
+            r.set_mesh(&device, 9, 1, &[Part { id: 1, mesh: &cube, face_paint: &[] }]);
+            pictures.push(draw(&mut r, &device, &queue, SIZE, &frame));
+            assert_eq!(r.stats().culled, if cull { 2 } else { 0 }, "at {offset}: culled with culling {cull}");
+        }
+        save(&pictures[1], SIZE, "culled");
+        // The two placements across the edges show at the picture's sides.
+        assert_ne!(pixel(&pictures[1], SIZE[0], 2, SIZE[1] / 2), [255, 255, 255, 255], "at {offset}: the left one");
+        assert_ne!(pixel(&pictures[1], SIZE[0], SIZE[0] - 3, SIZE[1] / 2), [255, 255, 255, 255], "at {offset}: the right one");
+        assert!(pictures[0] == pictures[1], "at {offset}: the pictures differ");
+    }
+}

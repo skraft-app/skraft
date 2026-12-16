@@ -34,9 +34,10 @@ pub const TARGET_PX: f64 = 0.75;
 pub const COARSEN_PX: f64 = 0.175;
 /// A part smaller than this on screen (physical pixels, its box's larger side) is not refined.
 pub const MIN_PX: f64 = 32.0;
-/// The most triangles the tiers may add to a frame, every occurrence of a refined part counted:
-/// a part is drawn from one mesh at all its occurrences (docs/decisions/0004), so a screw
-/// refined for the one seen closely is refined forty times over. Lower on the web.
+/// The most triangles the tiers may add to a frame, every occurrence of a refined part in view
+/// counted: a part is drawn from one mesh at all its occurrences (docs/decisions/0004), so a
+/// screw refined for the one seen closely is refined at each of the others in view too (the
+/// renderer leaves those off it out, docs/render/display.md#in-view). Lower on the web.
 #[cfg(not(target_arch = "wasm32"))]
 pub const TRIANGLE_BUDGET: usize = 4_000_000;
 #[cfg(target_arch = "wasm32")]
@@ -117,11 +118,14 @@ impl DisplayLod {
         for (key, transforms) in batches {
             let Some(c) = scene.tier_candidate(key) else { continue };
             let Some(bounds) = c.bounds else { continue };
-            let err = transforms.iter().map(|t| error_px(camera, size, ppp, bounds, t)).fold(0.0, f64::max);
+            // The occurrences in view: those drawn (the renderer leaves the others out), what a
+            // tier costs.
+            let errors: Vec<f64> = transforms.iter().filter_map(|t| error_px(camera, size, ppp, bounds, t)).collect();
+            let err = errors.iter().copied().fold(0.0, f64::max);
             if refinement_for(err, c.shown, DISPLAY_TIERS) != c.shown {
                 self.wanting = true;
             }
-            self.seen.push((key, err, transforms.len()));
+            self.seen.push((key, err, errors.len()));
         }
     }
 
@@ -145,7 +149,7 @@ impl DisplayLod {
                 k -= 1;
             }
             // What tier `k` adds to a frame: about twice the triangles a tier, at every
-            // occurrence.
+            // occurrence in view.
             let cost = |k: u8| c.triangles.saturating_mul((1 << k) - 1).saturating_mul(count);
             while k > 0 && cost(k) > remaining {
                 k -= 1;
@@ -181,8 +185,8 @@ impl DisplayLod {
 
 /// The screen-space error (physical pixels) of the reference mesh of a part of box `bounds` (in
 /// its axes) placed by `t`: its chord in pixels where the box comes nearest the eye; 0 when the
-/// box is off screen or smaller than [`MIN_PX`].
-fn error_px(camera: &Camera, size: DVec2, ppp: f64, (lo, hi): (DVec3, DVec3), t: &DAffine3) -> f64 {
+/// box is smaller than [`MIN_PX`] on screen; none when it is off it.
+fn error_px(camera: &Camera, size: DVec2, ppp: f64, (lo, hi): (DVec3, DVec3), t: &DAffine3) -> Option<f64> {
     let corners: Vec<DVec3> = (0..8)
         .map(|i| {
             t.transform_point3(DVec3::new(
@@ -196,7 +200,7 @@ fn error_px(camera: &Camera, size: DVec2, ppp: f64, (lo, hi): (DVec3, DVec3), t:
     let depths: Vec<f64> = corners.iter().map(|p| (*p - camera.eye).dot(forward)).collect();
     let perspective = matches!(camera.projection, Projection::Perspective { .. });
     if perspective && depths.iter().all(|d| *d <= 0.0) {
-        return 0.0;
+        return None;
     }
     // Its extent on screen: from the corners in front; one behind the eye, the box wraps it.
     let shown: Vec<DVec2> = corners.iter().filter_map(|p| camera.project(*p, size)).collect();
@@ -205,18 +209,18 @@ fn error_px(camera: &Camera, size: DVec2, ppp: f64, (lo, hi): (DVec3, DVec3), t:
         let (a, b) = shown.iter().fold((DVec2::INFINITY, DVec2::NEG_INFINITY), |(a, b), p| (a.min(*p), b.max(*p)));
         let (a, b) = (a.max(DVec2::ZERO), b.min(size));
         if a.x >= b.x || a.y >= b.y {
-            return 0.0;
+            return None;
         }
         let across = (b - a).max_element().max((b - a).min_element());
         if across * ppp < MIN_PX {
-            return 0.0;
+            return Some(0.0);
         }
     }
     // The model units a point covers where the box comes nearest; its scale by `t` too.
     let nearest = depths.iter().copied().fold(f64::INFINITY, f64::min).max(1e-3);
     let per_point = camera.world_per_pixel(size, camera.eye + forward * nearest);
     let scale = t.matrix3.x_axis.length().max(t.matrix3.y_axis.length()).max(t.matrix3.z_axis.length());
-    DISPLAY_CHORD * scale / per_point.max(1e-12) * ppp
+    Some(DISPLAY_CHORD * scale / per_point.max(1e-12) * ppp)
 }
 
 #[cfg(test)]
@@ -247,14 +251,14 @@ mod tests {
         let camera = Camera { eye: DVec3::new(0.0, -1000.0, 0.0), yaw: std::f64::consts::FRAC_PI_2, pitch: 0.0, ..Default::default() };
         let size = DVec2::new(1000.0, 800.0);
         let part = (DVec3::splat(-50.0), DVec3::splat(50.0));
-        let far = error_px(&camera, size, 2.0, part, &DAffine3::IDENTITY);
-        let near = error_px(&camera, size, 2.0, part, &DAffine3::from_translation(DVec3::new(0.0, -800.0, 0.0)));
+        let far = error_px(&camera, size, 2.0, part, &DAffine3::IDENTITY).unwrap();
+        let near = error_px(&camera, size, 2.0, part, &DAffine3::from_translation(DVec3::new(0.0, -800.0, 0.0))).unwrap();
         assert!(far > 0.0 && near > 4.0 * far, "{far} {near}");
-        // Behind the eye, or beside the view.
-        assert_eq!(error_px(&camera, size, 2.0, part, &DAffine3::from_translation(DVec3::new(0.0, -2000.0, 0.0))), 0.0);
-        assert_eq!(error_px(&camera, size, 2.0, part, &DAffine3::from_translation(DVec3::new(5000.0, 0.0, 0.0))), 0.0);
-        // Too small on screen.
+        // Behind the eye, or beside the view: not drawn.
+        assert_eq!(error_px(&camera, size, 2.0, part, &DAffine3::from_translation(DVec3::new(0.0, -2000.0, 0.0))), None);
+        assert_eq!(error_px(&camera, size, 2.0, part, &DAffine3::from_translation(DVec3::new(5000.0, 0.0, 0.0))), None);
+        // Too small on screen: drawn, never refined.
         let tiny = (DVec3::splat(-0.5), DVec3::splat(0.5));
-        assert_eq!(error_px(&camera, size, 2.0, tiny, &DAffine3::IDENTITY), 0.0);
+        assert_eq!(error_px(&camera, size, 2.0, tiny, &DAffine3::IDENTITY), Some(0.0));
     }
 }

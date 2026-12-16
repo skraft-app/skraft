@@ -781,7 +781,13 @@ fn bench_render_step() {
         times[times.len() - 1]
     );
     if let Some(s) = stats {
-        eprintln!("per frame: {} draw calls, {:.2} M triangles, {} instances", s.draw_calls, s.triangles as f64 / 1e6, s.instances);
+        eprintln!(
+            "per frame: {} draw calls, {:.2} M triangles, {} instances, {} placements off the view left out",
+            s.draw_calls,
+            s.triangles as f64 / 1e6,
+            s.instances,
+            s.culled
+        );
     }
 }
 
