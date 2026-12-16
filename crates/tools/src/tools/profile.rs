@@ -71,8 +71,9 @@ use crate::vcb::{PointRef, Vcb, VcbKind, VcbValue};
 const GRIP_PX: f64 = 10.0;
 /// How near a side (pixels) the cursor takes it, when no grip is nearer.
 const SIDE_PX: f64 = 6.0;
-/// How near the half circle or the chord (pixels) an arc's middle snaps to it.
-const SNAP_PX: f64 = 10.0;
+/// How near (pixels) a grip dragged snaps: an arc's middle to the chord or the half circle, a
+/// fillet to its stops or back onto its corner (the Prism's too).
+pub(crate) const SNAP_PX: f64 = 10.0;
 /// How far inside a sharp corner (pixels) its fillet grip shows (the Prism's too).
 pub(crate) const FILLET_INSET_PX: f64 = 18.0;
 /// The smallest length or thickness (mm).
@@ -175,7 +176,7 @@ fn rounded_at(b: &BodyProfile, i: usize) -> bool {
 /// neighbour's fillet met, tangent, or the sharp corner at its other end), where it touches a
 /// side a guide crosses. The grip's place, not the cursor's, which lies off it next to an arc
 /// (the cursor is read along the corner's bisector).
-pub(crate) fn fillet_snapped(p: &[Corner], i: usize, r: f64, marks: &[Mark], near: impl Fn(DVec2, DVec2) -> Option<f64>) -> f64 {
+fn fillet_snapped(p: &[Corner], i: usize, r: f64, marks: &[Mark], near: impl Fn(DVec2, DVec2) -> Option<f64>) -> f64 {
     let Some(at) = profile::fillet_middle(p, i, r) else { return r };
     profile::fillet_stops(p, i, marks)
         .into_iter()
@@ -293,6 +294,40 @@ pub(crate) fn asked(cx: &Cx<'_>, d: &mut Drawer<'_>, p: &[Corner], i: usize, slo
 /// an arc too small)?
 pub(crate) fn reduced(p: &[Corner], i: usize) -> bool {
     profile::fillet_effective(p, i).is_some_and(|r| r < p[i].fillet - 1e-9)
+}
+
+/// The radius of the fillet of the corner `i` of `p` whose grip is dragged to `q` (its plane):
+/// none back onto the corner (`at_corner`, within [`SNAP_PX`] on screen), else through `q` read
+/// along the corner's bisector, snapped to its stops ([`fillet_snapped`]). The Prism's grip
+/// too; the Profile adds the last radius with Shift, the Prism keeping Shift for its guides
+/// (docs/tools/prism.md#fillet-grip).
+pub(crate) fn fillet_dragged(
+    p: &[Corner],
+    i: usize,
+    q: DVec2,
+    at_corner: bool,
+    marks: &[Mark],
+    near: impl Fn(DVec2, DVec2) -> Option<f64>,
+) -> Option<f64> {
+    if at_corner {
+        return Some(0.0);
+    }
+    let r = profile::fillet_through(p, i, (q - p[i].p).dot(profile::fillet_bisector(p, i)?))?;
+    Some(fillet_snapped(p, i, r, marks, near))
+}
+
+/// The sagitta `h` of a side whose chord is `chord` long (signed, along the chord's left),
+/// snapped to straight or to the half circle when the point it gives is `near` the cursor on
+/// screen ([`SNAP_PX`]): `near(h)` for the point `h` off the chord's middle. The Prism's too.
+pub(crate) fn sagitta_snapped(h: f64, chord: f64, near: impl Fn(f64) -> bool) -> f64 {
+    let half = chord / 2.0 * h.signum();
+    if near(0.0) {
+        0.0
+    } else if near(half) {
+        half
+    } else {
+        h
+    }
 }
 
 /// Is the fillet of the corner `i` made smaller than its radius (its sides too short, an arc
@@ -731,15 +766,10 @@ impl ProfileTool {
                 let l = a.distance(c);
                 let u = (c - a).try_normalize()?;
                 let left = u.perp();
-                let mut s = (q - a).dot(left);
-                // Near straight, or the half circle: that.
-                let on_screen = |p: DVec2| cx.camera.project(cx.to_world(p.extend(z)), cx.size).map(|w| w.distance(px));
                 let mid = (a + c) / 2.0;
-                if on_screen(mid).is_some_and(|d| d <= SNAP_PX) {
-                    s = 0.0;
-                } else if on_screen(mid + left * (l / 2.0) * s.signum()).is_some_and(|d| d <= SNAP_PX) {
-                    s = (l / 2.0) * s.signum();
-                }
+                let near =
+                    |h: f64| cx.camera.project(cx.to_world((mid + left * h).extend(z)), cx.size).is_some_and(|w| w.distance(px) <= SNAP_PX);
+                let s = sagitta_snapped((q - a).dot(left), l, near);
                 let mut b = base.clone();
                 b.profile[i].bulge = if s.abs() < MIN { 0.0 } else { profile::bulge_through(a, mid + left * s, c) };
                 Some((b, None))
@@ -752,13 +782,10 @@ impl ProfileTool {
                 // The radius asked, kept when too big for the sides (made smaller, drawn so).
                 let r = if let Some(last) = cx.last_fillet.filter(|_| cx.shift_down) {
                     last
-                } else if near_corner {
-                    0.0
                 } else {
-                    let d = (q - corner).dot(profile::fillet_bisector(p, i)?);
                     let screen = |m: DVec2| cx.camera.project(cx.to_world(m.extend(z)), cx.size);
                     let near = |a: DVec2, b: DVec2| screen(a).zip(screen(b)).map(|(a, b)| a.distance(b));
-                    fillet_snapped(p, i, profile::fillet_through(p, i, d)?, &self.marks(cx, z), near)
+                    fillet_dragged(p, i, q, near_corner, &self.marks(cx, z), near)?
                 };
                 let mut b = base.clone();
                 b.profile[i].fillet = if r < MIN { 0.0 } else { r };

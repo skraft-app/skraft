@@ -50,7 +50,8 @@
 
 use super::*;
 use crate::tools::profile::{
-    asked, fillet_grip, fillet_grip_drawn, fillet_met, fillet_snapped, guide_marks, lit_grip, reduced, stop_marker, stop_tip,
+    SNAP_PX, asked, fillet_dragged, fillet_grip, fillet_grip_drawn, fillet_met, guide_marks, lit_grip, reduced, sagitta_snapped,
+    stop_marker, stop_tip,
 };
 use crate::tools::{Lock, PointMarker, PointShape};
 use crate::vcb::PointRef;
@@ -80,8 +81,6 @@ const GRIP_SIDE_PX: f64 = 60.0;
 /// How near a grip's place (pixels) the cursor shows a grip not set yet (a sharp corner's
 /// round, a straight side's diamond).
 const NEAR_PX: f64 = 40.0;
-/// How near the chord or the half circle (pixels) a side's diamond snaps to it.
-const SNAP_PX: f64 = 10.0;
 /// A placed corner's radius not set by its grip: the « Fillet » option's, applied when the
 /// outline is made ([`resolved`]). Never leaves the tool.
 const UNSET: f64 = -1.0;
@@ -943,14 +942,9 @@ impl PrismTool {
         match held.grip {
             DrawGrip::Round(i) => {
                 let p = held.base.drawn(&f, cx.length(FILLET));
-                let bisector = profile::fillet_bisector(&p, i)?;
-                let r = if near(c.along[i]) {
-                    0.0
-                } else {
-                    let r = profile::fillet_through(&p, i, (local2(&f, q) - p[i].p).dot(bisector))?;
-                    let screen = |m: DVec2| cx.camera.project(cx.to_world(at3(&f, m)), cx.size);
-                    fillet_snapped(&p, i, r, &marks(cx, &f), |a, b| screen(a).zip(screen(b)).map(|(a, b)| a.distance(b)))
-                };
+                let screen = |m: DVec2| cx.camera.project(cx.to_world(at3(&f, m)), cx.size);
+                let near_screen = |a: DVec2, b: DVec2| screen(a).zip(screen(b)).map(|(a, b)| a.distance(b));
+                let r = fillet_dragged(&p, i, local2(&f, q), near(c.along[i]), &marks(cx, &f), near_screen)?;
                 c.fillets[i] = Some(if r < MIN { 0.0 } else { r });
             }
             DrawGrip::Bend(i) => {
@@ -958,12 +952,7 @@ impl PrismTool {
                 let chord = b - a;
                 let left = c.n.cross(chord.try_normalize()?);
                 let mid = a + chord / 2.0;
-                let mut h = (q - a).dot(left);
-                if near(mid) {
-                    h = 0.0;
-                } else if near(mid + left * (chord.length() / 2.0) * h.signum()) {
-                    h = chord.length() / 2.0 * h.signum();
-                }
+                let h = sagitta_snapped((q - a).dot(left), chord.length(), |h| near(mid + left * h));
                 c.mids[i] = (h.abs() >= MIN).then(|| mid + left * h);
             }
         }
