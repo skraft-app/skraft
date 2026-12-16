@@ -8,6 +8,7 @@ pub(super) enum PrefsTab {
     Model,
     Navigation,
     Interface,
+    Render,
     Shortcuts,
 }
 
@@ -31,6 +32,7 @@ impl SkraftApp {
                 (PrefsTab::Model, t!("prefs.tab.model")),
                 (PrefsTab::Navigation, t!("prefs.tab.navigation")),
                 (PrefsTab::Interface, t!("prefs.tab.interface")),
+                (PrefsTab::Render, t!("prefs.tab.render")),
                 (PrefsTab::Shortcuts, t!("prefs.tab.shortcuts")),
             ];
             let labels: Vec<String> = tabs.iter().map(|(_, l)| l.clone()).collect();
@@ -57,6 +59,7 @@ impl SkraftApp {
                 PrefsTab::Model => self.model_settings(ui),
                 PrefsTab::Navigation => crate::dialogs::nav_prefs::navigation_settings(ui, &mut self.prefs.navigation),
                 PrefsTab::Interface => interface_settings(ui, &mut self.prefs, workspace),
+                PrefsTab::Render => render_settings(ui, &mut self.prefs),
                 PrefsTab::Shortcuts => self.shortcut_settings(ui),
             });
             if fits && overflow > 0.5 {
@@ -516,6 +519,28 @@ fn palette_name(palette: UiPalette) -> String {
 /// `workspace`: the shown document's, whose panels it shows or closes.
 /// The interface's zooms offered in the Preferences; ⌘+ / ⌘− may set others.
 const ZOOMS: [f32; 8] = [0.75, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0];
+
+/// The rendering: its quality, smooth or light for a modest graphics card, taken at once
+/// (docs/render/display.md#light-mode), what each means said under it; the render statistics.
+fn render_settings(ui: &mut egui::Ui, prefs: &mut Preferences) {
+    egui::Grid::new("render").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
+        ui.label(t!("prefs.render.quality"));
+        let name = |light: bool| if light { t!("prefs.render.light") } else { t!("prefs.render.smooth") };
+        crate::kit::widgets::ChoiceList::new("render_quality", name(prefs.light_mode)).show(ui, |list| {
+            for light in [false, true] {
+                list.value(&mut prefs.light_mode, light, name(light));
+            }
+        });
+        ui.end_row();
+        ui.label("");
+        let said = if prefs.light_mode { t!("prefs.render.light_help") } else { t!("prefs.render.smooth_help") };
+        ui.add(egui::Label::new(egui::RichText::new(said).weak()).wrap());
+        ui.end_row();
+        ui.label(t!("prefs.render.stats"));
+        ui.checkbox(&mut prefs.show_render_stats, "");
+        ui.end_row();
+    });
+}
 
 fn interface_settings(ui: &mut egui::Ui, prefs: &mut Preferences, workspace: &str) {
     egui::Grid::new("interface").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {

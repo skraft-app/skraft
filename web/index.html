@@ -302,7 +302,22 @@
       });
       report_button.title = texts.report_hint ?? "";
       if (!context.issues) report_button.remove();
-      button(texts.reload, () => location.reload(), true);
+      // Out of memory, its main button reloads in light mode: the preference set where the
+      // app reads it (prefs.rs, `light_mode`), its other values kept (docs/render/display.md#light-mode).
+      if (outOfMemory) {
+        button(texts.reload, () => location.reload());
+        const light = button(texts.reload_light, () => {
+          try {
+            const prefs = JSON.parse(localStorage.getItem("skraft.preferences") ?? "{}");
+            prefs.light_mode = true;
+            localStorage.setItem("skraft.preferences", JSON.stringify(prefs));
+          } catch {}
+          location.reload();
+        }, true);
+        light.title = texts.reload_light_hint ?? "";
+      } else {
+        button(texts.reload, () => location.reload(), true);
+      }
       box.append(card);
       document.body.append(box);
     };

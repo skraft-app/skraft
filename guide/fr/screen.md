@@ -33,7 +33,7 @@ Toutes les pages du guide renvoient aux zones de cette fenêtre. On les voit ici
    le met en route pour un script ou un [assistant d'IA](ai-assistant.md) ([Le pilotage
    distant](advanced.md#le-pilotage-distant)).
 10. **Les « Préférences ».** Les réglages de l'application, rangés en onglets : « Général »,
-    « Modèle », « Navigation », « Interface » et « Raccourcis ».
+    « Modèle », « Navigation », « Interface », « Rendu » et « Raccourcis ».
 
 Au centre, la **vue** montre le modèle en 3D, avec ses trois axes : rouge, vert et bleu (la
 verticale). Les panneaux des zones 3 à 5 se replient d'un clic sur leur titre et se déplacent

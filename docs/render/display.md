@@ -220,6 +220,27 @@ full layer took 5.6 MB for nothing.
 **Why:** an integrated GPU sharing a few GB of memory (an Intel UHD 620 beside 4 GB, in Firefox)
 refused an allocation at that scale; knowing what takes what comes before cutting it.
 
+### Light mode
+
+For a modest GPU, the renderer draws at `Quality::Light` (`Renderer::with_quality`): **one
+sample a pixel** — drawn straight into the resolved picture, no multisampled colour, a depth of
+one sample: the target 8 bytes a pixel, not 36 — and **textures of half the side**, their
+largest mip level left out (a quarter of the memory; the images still decoded at
+`TEXTURE_SIZE`, the shader reading the layers' side from the texture). Edges are not smoothed.
+`ZeBigApparment.skraft`: 121.8 → 36.0 MB (target 64.1 → 14.2, textures 48 → 12).
+
+The Preferences' **Rendu** tab sets it: *Qualité*, « Lissée » or « Légère » (`light_mode`), what
+each means written under it, and the render statistics. It is taken at once
+(`Viewport::set_quality`): the renderer goes, the next one sends the meshes and the textures
+again — it has none of them — and the view's texture is pointed at its target. On the web, after a GPU out of memory, the
+page's overlay offers **Recharger en mode léger**, which sets that preference in the stored ones
+and reloads ([When the app dies](../ui/loading.md#when-the-app-dies)). Never on its own: the
+browser does not say whether a GPU is integrated (`GPUAdapter.info` names a vendor only), and
+an integrated GPU that copes would lose its smoothing for nothing.
+
+**Why:** the multisampled target is most of what a view takes whatever the model, and
+textures come next; meshes weigh little.
+
 ## Precision
 
 The GPU only has `f32`; neither WebGPU, WebGL2 nor Metal offer `f64`.

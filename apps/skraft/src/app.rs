@@ -672,6 +672,8 @@ impl eframe::App for SkraftApp {
         // What the frame's actions made the editors say: shown at the next frame.
         self.take_notices(&ctx);
         self.follow_documents();
+        // The rendering's quality, the preference's, changed at once (docs/render/display.md#light-mode).
+        self.viewport.set_quality(if self.prefs.light_mode { skraft_render::Quality::Light } else { skraft_render::Quality::Full });
         self.autosave_documents(&ctx);
         self.store_preferences(&ctx);
         // Last: every widget has said its cursor (docs/ui/cursors.md).

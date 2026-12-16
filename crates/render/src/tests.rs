@@ -126,6 +126,30 @@ fn draws_instanced_definition_and_highlight() {
     assert!(h[2] > h[0] + 30, "highlighted pixel {h:?} is not blue (was {c:?})");
 }
 
+/// The light quality (docs/render/display.md#light-mode) draws the same scene, at one sample a
+/// pixel: its target takes 8 bytes a pixel, not 36.
+#[test]
+fn the_light_quality_draws_with_less_memory() {
+    let Some((device, queue)) = device() else {
+        eprintln!("no GPU adapter: skipped");
+        return;
+    };
+    let mut full = Renderer::new(&device);
+    let mut light = Renderer::with_quality(&device, Quality::Light);
+    let (a, b) =
+        (scene(&mut full, &device, &queue, DVec3::ZERO, false, true), scene(&mut light, &device, &queue, DVec3::ZERO, false, true));
+    save(&b, SIZE, "light");
+    assert_ne!(pixel(&b, SIZE[0], 160, 115), [255, 255, 255, 255], "centre is background");
+    assert_eq!(pixel(&a, SIZE[0], 160, 115), pixel(&b, SIZE[0], 160, 115), "the same colour inside a face");
+    let pixels = u64::from(SIZE[0] * SIZE[1]);
+    assert_eq!((full.gpu_memory().target, light.gpu_memory().target), (36 * pixels, 8 * pixels));
+    // A texture: its largest level left out, a quarter of the memory (the last texel's apart).
+    let levels = texture_levels(vec![128; (TEXTURE_SIZE * TEXTURE_SIZE * 4) as usize]);
+    full.set_textures(&device, &queue, &[(1, &levels)]);
+    light.set_textures(&device, &queue, &[(1, &levels)]);
+    assert_eq!(full.gpu_memory().textures - 4 * light.gpu_memory().textures, 4);
+}
+
 #[test]
 fn far_from_the_origin_looks_the_same() {
     let Some((device, queue)) = device() else {

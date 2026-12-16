@@ -52,6 +52,10 @@ pub struct Preferences {
     pub shortcuts: BTreeMap<String, String>,
     /// The render statistics overlay, in a corner of the view.
     pub show_render_stats: bool,
+    /// The light rendering, for a modest GPU (docs/render/display.md#light-mode): taken at
+    /// once. Set by the page too (web/index.html, after a GPU out of memory): the name is
+    /// the page's.
+    pub light_mode: bool,
     /// The library's components as a list, not a grid of thumbnails (docs/ui/components-library.md).
     pub components_list: bool,
     /// The library's compositions as a list.
@@ -123,6 +127,7 @@ impl Default for Preferences {
             zoom: 1.0,
             shortcuts: BTreeMap::new(),
             show_render_stats: false,
+            light_mode: false,
             components_list: false,
             compositions_list: false,
             materials_list: false,

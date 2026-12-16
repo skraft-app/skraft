@@ -29,8 +29,6 @@ struct Globals {
 // Each palette entry's finish (docs/render/look.md#palette-and-materials): `A` at 2i, `B` at
 // 2i + 1, what is under shown as A·x + B.
 @group(0) @binding(5) var<storage, read> overlays: array<vec4<f32>>;
-// A layer's side (texels), lib.rs's `TEXTURE_SIZE`.
-const TEXTURE_SIZE: f32 = 1024.0;
 
 const NO_MATERIAL: u32 = 0xffffffffu;
 // Set in an instance's palette entry: it wins over its faces' own paint (lib.rs's `FORCED`).
@@ -145,7 +143,9 @@ fn textured(in: FaceOut, base: vec3<f32>) -> vec3<f32> {
         size = length(in.world) * pixel;
     }
     let slant = max(abs(dot(normalize(in.normal), normalize(-in.world))), 0.2);
-    let texels = size / slant * max(t.y, t.z) * TEXTURE_SIZE;
+    // A layer's side (texels): lib.rs's `TEXTURE_SIZE`, or less at the light quality.
+    let side = f32(textureDimensions(texture_layers).x);
+    let texels = size / slant * max(t.y, t.z) * side;
     let lod = max(log2(max(texels, 1e-6)), 0.0);
     return textureSampleLevel(texture_layers, texture_sampler, uv, i32(t.x), lod).rgb;
 }
