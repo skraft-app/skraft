@@ -41,12 +41,15 @@ Here, a shelf 400 by 150, 18 thick, seen from above.
 Each grip has a single gesture. It is taken by a click and dropped by another, or dragged;
 Escape cancels the gesture under way. Each gesture is then undone in one go.
 
-<!-- src: 7d0506e2f6f0 -->
+<!-- src: bf27bcdef203 -->
 - **A corner** (square) moves alone: its two sides pivot to follow it. With Shift held, its two
   sides keep their direction and move with it: a rectangle stays a rectangle. The pointer says
   so: “Sides kept”.
-  Dropped on a neighbouring corner, it merges with it: the pointer snaps to it and shows
-  “Merge the corners”. On the click, the corner moved goes away with the side that joined them;
+  It snaps to the profile's other corners, to the middle and thirds of its straight or bent
+  sides, to the centre of its arcs, even with “Hide Rest of Part”; a corner hovered a moment is
+  tracked, to line up with it afterwards.
+  Dropped on a neighbouring corner, it merges with it: the pointer shows “Merge the
+  corners”. On the click, the corner moved goes away with the side that joined them;
   the neighbour stays in its place and keeps its fillet.
   It also snaps to the guides: where a guide (line, circle or point) crosses a side, or one of
   the corner's sides run on, a cross says so with “Guide × edge”. A guide drawn seen from above,
