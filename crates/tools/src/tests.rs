@@ -2247,10 +2247,11 @@ fn a_part_opens_with_its_axes_the_rest_faded() {
     assert_eq!((faded.len(), faded.iter().filter(|f| **f).count()), (3, 2), "{faded:?}");
     let related: Vec<_> = v.highlights.iter().filter(|h| h.mark == Mark::Related).collect();
     assert_eq!(related.len(), 1);
-    // A dashed box around it, a few pixels off its faces (its top is at z = 50).
+    // A dashed box around it, on its bounds (its top is at z = 50), drawn a few pixels off them.
     assert!(!boxes_in(&v, ThemeColor::ContextBox).is_empty());
     let top = boxes_in(&v, ThemeColor::ContextBox).iter().flat_map(|b| b.corners().map(|c| c.z)).fold(f64::MIN, f64::max);
-    assert!(top > 50.0 && top < 80.0, "{top}");
+    assert!((top - 50.0).abs() < 1e-9, "{top}");
+    assert!(v.drawing.boxes.iter().any(|b| b.pen.color == crate::draw::Color::Theme(ThemeColor::ContextBox) && b.grow > 0.0));
     assert!(related[0].transform.abs_diff_eq(e.document().resolve(&EntityPath::root(a)).unwrap().transform, 1e-9));
     // A click on something else, off its box, closes it, nothing selected.
     click(&mut e, DVec3::new(-650.0, 50.0, 50.0));
