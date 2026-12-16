@@ -1281,7 +1281,7 @@ fn a_selection_shows_its_content_box() {
     e.select(vec![]);
     assert!(boxes_in(&e.view(), ThemeColor::Selected).is_empty());
     assert!(boxes_in(&e.view(), ThemeColor::ContextBox).is_empty());
-    // Inside the module: its box stays, a little larger than the content.
+    // Inside the module: its box stays, on the content's bounds, drawn a few pixels off them.
     let g = {
         e.select_all();
         e.selection()[0]
@@ -1293,9 +1293,50 @@ fn a_selection_shows_its_content_box() {
         .iter()
         .flat_map(|b| b.corners())
         .fold((DVec3::MAX, DVec3::MIN), |(l, h), p| (l.min(p), h.max(p)));
-    let d = lo - DVec3::ZERO;
-    assert!(d.x < 0.0 && (d.x - d.y).abs() < 1e-3 && (d.x - d.z).abs() < 1e-3, "{lo}");
-    assert!(close(hi - DVec3::new(400.0, 200.0, 80.0), -d), "{lo} {hi}");
+    assert!(close(lo, DVec3::ZERO) && close(hi, DVec3::new(400.0, 200.0, 80.0)), "{lo} {hi}");
+    assert!(v.drawing.boxes.iter().any(|b| b.pen.color == crate::draw::Color::Theme(ThemeColor::ContextBox) && b.grow > 0.0));
+}
+
+#[test]
+fn context_box_stands_as_many_pixels_off_near_and_far() {
+    let mut e = top_editor(Document::new());
+    let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(600.0, 300.0, 0.0), "18");
+    e.enter(a);
+    // In perspective, close above the board's front edge, its back edge three times as far.
+    e.camera.set_parallel(false);
+    e.camera.frame = glam::DMat3::IDENTITY;
+    e.camera.eye = DVec3::new(300.0, -300.0, 350.0);
+    let dir = (DVec3::new(300.0, 150.0, 9.0) - e.camera.eye).normalize();
+    (e.camera.yaw, e.camera.pitch, e.camera.roll) = (dir.y.atan2(dir.x), dir.z.asin(), 0.0);
+    // Drawn on the board's bounds, grown on screen by the renderer.
+    let v = e.view();
+    let b: Vec<_> = v.drawing.boxes.iter().filter(|b| b.pen.color == crate::draw::Color::Theme(ThemeColor::ContextBox)).collect();
+    assert_eq!(b.len(), 1);
+    assert!(close(b[0].bounds.lo, DVec3::ZERO) && close(b[0].bounds.hi, DVec3::new(600.0, 300.0, 18.0)), "{:?}", b[0].bounds);
+    assert_eq!(b[0].grow, 8.0);
+    // A click off the board, across its front bottom edge and across its back top edge on
+    // screen, both the outline's, one half as far again as the other: the box's edge stands as
+    // far off each — each of its two faces there pushed 8 px off, so 8 to 8√2 px, a little
+    // more off the view's axis —, where one offset in model units would stand half as far again
+    // off the near one.
+    let centre = px(&e, DVec3::new(300.0, 150.0, 9.0));
+    let mut off = Vec::new();
+    for (y, z) in [(0.0, 0.0), (300.0, 18.0)] {
+        let (a, b) = (px(&e, DVec3::new(250.0, y, z)), px(&e, DVec3::new(350.0, y, z)));
+        let mid = (a + b) / 2.0;
+        assert!(mid.y > 0.0 && mid.y < e.viewport_size().y, "{mid}");
+        let across = (b - a).perp().normalize();
+        let out = if across.dot(mid - centre) > 0.0 { across } else { -across };
+        // Where a click leaves the box, across the edge.
+        let (mut lo, mut hi) = (0.0, 100.0);
+        for _ in 0..40 {
+            let m = (lo + hi) / 2.0;
+            if e.in_context_box(mid + out * m) == Some(true) { lo = m } else { hi = m }
+        }
+        assert!((8.0..12.5).contains(&lo), "edge ({y}, {z}): {lo} px");
+        off.push(lo);
+    }
+    assert!((off[0] - off[1]).abs() < 1.0, "{off:?}");
 }
 
 #[test]
@@ -10964,7 +11005,7 @@ fn a_generator_open_measures_its_source_not_the_part_made() {
         .filter(|b| b.pen.color == grey)
         .map(|b| (b.bounds.frame.transform_point3(b.bounds.hi) - b.bounds.frame.transform_point3(b.bounds.lo)).x.abs())
         .collect();
-    assert!(matches!(lens[..], [l] if l > 1000.0 && l < 1100.0), "{lens:?}");
+    assert!(matches!(lens[..], [l] if (l - 1000.0).abs() < 1e-6), "{lens:?}");
     // Its axis taken again by the arrow, near the source's start (the slab starts at 300).
     e.input(ToolInput::Hover { px: px(&e, DVec3::new(50.0, 100.0, 20.0)) });
     e.input(ToolInput::Key { key: Key::Right, mods: Modifiers::default() });

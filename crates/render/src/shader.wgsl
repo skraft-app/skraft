@@ -730,7 +730,8 @@ fn vs_axis_line(
 // A box's outline (instanced): the edges of the unit cube placed by `m0..m3` (to camera
 // space), its dash `pattern` (px), `params`: half its width (px), how far from its corners its
 // edges are drawn (px, 0: whole), whether the edges of its faces turned to the eye are drawn
-// again over the scene, whether it is drawn wholly over the scene. 24 quads of 6 corners: each
+// again over the scene, whether it is drawn wholly over the scene; `grow.x`, how far off its
+// bounds (px, `grown_corner`). 24 quads of 6 corners: each
 // edge as two halves run from its ends to its middle, each anchored with a dash at its corner
 // and half a dash at the middle, so a dash starts at every corner and one lies across the
 // middle.
@@ -743,6 +744,7 @@ struct BoxIn {
     @location(4) color: vec4<f32>,
     @location(5) pattern: vec4<f32>,
     @location(6) params: vec4<f32>,
+    @location(7) grow: vec4<f32>,
 };
 
 // In the scene: every edge, depth tested; none for a box drawn over the scene.
@@ -812,12 +814,40 @@ fn box_edge(in: BoxIn) -> LineOut {
         vec2<f32>(1.0, -1.0), vec2<f32>(0.0, 1.0), vec2<f32>(1.0, 1.0),
     );
     let e = box_edge_corners(in.vi);
-    let pa = cube_corner(e.x);
-    let pb = (pa + cube_corner(e.y)) * 0.5;
     let model = mat4x4<f32>(in.m0, in.m1, in.m2, in.m3);
-    let a = (model * vec4<f32>(pa, 1.0)).xyz;
-    let b = (model * vec4<f32>(pb, 1.0)).xyz;
+    let a = grown_corner(model, e.x, in.grow.x);
+    let b = (a + grown_corner(model, e.y, in.grow.x)) * 0.5;
     return line_out(a, b, vec3<f32>(quad[in.vi % 6u], in.params.x), in.color, in.pattern, vec4<f32>(LAY_ANCHORED, 0.5, 0.0, 0.0), in.params.y);
+}
+
+// The unit cube's corner `i` placed by `model` (camera space), pushed out along the box's axes
+// by `grow` px at its own depth: a pixel's size grows with the depth, linearly, so the edge
+// between two corners so pushed stays `grow` px off the box's own all along. A corner behind
+// the eye is not pushed.
+fn grown_corner(model: mat4x4<f32>, i: u32, grow: f32) -> vec3<f32> {
+    let p = (model * vec4<f32>(cube_corner(i), 1.0)).xyz;
+    if (grow <= 0.0) {
+        return p;
+    }
+    // A pixel's size: at unit depth in perspective (times the depth), anywhere in parallel.
+    var pixel = 2.0 / (g.proj[1][1] * g.viewport.y);
+    if (g.proj[3][3] == 0.0) {
+        pixel = pixel * max(-p.z, 0.0);
+    }
+    let d = grow * pixel;
+    // Outwards along each axis: towards the side the corner is on. Written out rather than
+    // looped over (DX12's FXC, as `vs_box_front`).
+    return p + outward(model[0].xyz, i & 1u) * d + outward(model[1].xyz, (i >> 1u) & 1u) * d + outward(model[2].xyz, (i >> 2u) & 1u) * d;
+}
+
+// The unit direction of the box's axis `axis` (a column of its placement, scaled by its size)
+// towards its side `side` (0: its start, 1: its end); none for a flat axis.
+fn outward(axis: vec3<f32>, side: u32) -> vec3<f32> {
+    let l = length(axis);
+    if (l <= 0.0) {
+        return vec3<f32>(0.0, 0.0, 0.0);
+    }
+    return axis / l * select(-1.0, 1.0, side == 1u);
 }
 
 fn cube_corner(i: u32) -> vec3<f32> {

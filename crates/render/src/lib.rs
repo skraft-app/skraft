@@ -306,12 +306,16 @@ pub struct BoxOutline {
     pub shell_on_top: bool,
     /// Drawn wholly over the scene (OpenCutList's `on_top`).
     pub over: bool,
+    /// Drawn this far (points) off its bounds on screen, at every depth: each corner pushed out
+    /// along the box's axes by as many pixels at its own depth — a pixel's size growing with
+    /// the depth, the edges between them stay as far all along (`box_edge`).
+    pub grow: f32,
 }
 
 impl BoxOutline {
-    /// Plain, depth-tested, `width` points wide.
+    /// Plain, depth-tested, `width` points wide, on its bounds.
     pub fn new(transform: DMat4, color: [f32; 4], width: f32) -> Self {
-        BoxOutline { transform, color, width, dash: None, corners: None, shell_on_top: false, over: false }
+        BoxOutline { transform, color, width, dash: None, corners: None, shell_on_top: false, over: false, grow: 0.0 }
     }
 }
 
@@ -648,7 +652,8 @@ struct LineVertex {
 
 /// A [`BoxOutline`] as the GPU takes it: the unit cube to camera space, its colour, its dash
 /// pattern (pixels, zeros when plain), then half its width, its corners' length (pixels, 0:
-/// whole edges), `shell_on_top` and `over` (1 or 0).
+/// whole edges), `shell_on_top` and `over` (1 or 0), then how far off its bounds (pixels; the
+/// rest unused).
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 struct BoxRaw {
@@ -656,6 +661,7 @@ struct BoxRaw {
     color: [f32; 4],
     pattern: [f32; 4],
     params: [f32; 4],
+    grow: [f32; 4],
 }
 
 /// A corner of a fill's triangle, in camera coordinates.
@@ -1340,7 +1346,7 @@ impl Renderer {
             attributes: &line_attrs,
         };
 
-        let box_attrs = wgpu::vertex_attr_array![0 => Float32x4, 1 => Float32x4, 2 => Float32x4, 3 => Float32x4, 4 => Float32x4, 5 => Float32x4, 6 => Float32x4];
+        let box_attrs = wgpu::vertex_attr_array![0 => Float32x4, 1 => Float32x4, 2 => Float32x4, 3 => Float32x4, 4 => Float32x4, 5 => Float32x4, 6 => Float32x4, 7 => Float32x4];
         let box_layout = wgpu::VertexBufferLayout {
             array_stride: size_of::<BoxRaw>() as u64,
             step_mode: wgpu::VertexStepMode::Instance,
@@ -1970,6 +1976,7 @@ impl Renderer {
                     if b.shell_on_top { 1.0 } else { 0.0 },
                     if b.over { 1.0 } else { 0.0 },
                 ],
+                grow: [b.grow * ppp, 0.0, 0.0, 0.0],
             })
             .collect();
         let fronts = frame.boxes.iter().any(|b| b.shell_on_top || b.over);

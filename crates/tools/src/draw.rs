@@ -323,6 +323,9 @@ pub struct BoxEdges {
     /// The edges of its faces turned to the eye drawn again over the scene (Kuix's
     /// `shell_on_top`).
     pub shell_on_top: bool,
+    /// Drawn this far (points) off its bounds on screen, at every depth: each corner pushed out
+    /// along its axes by as many pixels at its own depth (the renderer's `grow`).
+    pub grow: f32,
 }
 
 /// How a box is drawn, besides its pen.
@@ -330,12 +333,14 @@ pub struct BoxEdges {
 pub struct BoxStyle {
     pub corners: Option<f32>,
     pub shell_on_top: bool,
+    /// [`BoxEdges::grow`].
+    pub grow: f32,
 }
 
 impl Default for BoxStyle {
-    /// Whole edges, its front over the scene (Kuix's default).
+    /// Whole edges, its front over the scene (Kuix's default), on its bounds.
     fn default() -> Self {
-        BoxStyle { corners: None, shell_on_top: true }
+        BoxStyle { corners: None, shell_on_top: true, grow: 0.0 }
     }
 }
 
@@ -679,6 +684,7 @@ impl<'a> Drawer<'a> {
             pen: self.pen,
             corners: style.corners,
             shell_on_top: style.shell_on_top,
+            grow: style.grow,
         });
         self
     }
@@ -686,7 +692,13 @@ impl<'a> Drawer<'a> {
     /// The box `b` (world, whatever the current axes), as `style` says: the selection's, by the
     /// ten thousand.
     pub fn oriented_box(&mut self, b: &OrientedBox, style: BoxStyle) -> &mut Self {
-        self.out.boxes.push(BoxEdges { bounds: *b, pen: self.pen, corners: style.corners, shell_on_top: style.shell_on_top });
+        self.out.boxes.push(BoxEdges {
+            bounds: *b,
+            pen: self.pen,
+            corners: style.corners,
+            shell_on_top: style.shell_on_top,
+            grow: style.grow,
+        });
         self
     }
 
@@ -706,6 +718,7 @@ impl<'a> Drawer<'a> {
             pen,
             corners: style.corners,
             shell_on_top: style.shell_on_top,
+            grow: style.grow,
         }));
         self
     }
