@@ -40,8 +40,11 @@
 //!   shown, sagitta or radius, on the side it was (outwards or in). Delete over a bent side's
 //!   diamond makes it straight again.
 //! - Delete over a corner takes it away.
-//! - A corner dropped on a neighbour (alone, it snaps to it within 10 px) merges into it: it
-//!   goes with the side between them, the neighbour keeping its place, fillet and sides' names.
+//! - A corner dropped on a neighbour merges into it: it goes with the side between them, the
+//!   neighbour keeping its place, fillet and sides' names.
+//!
+//! The corners and sides that stay are inferred on while a corner or a side moves, the rest of
+//! the part shown or not: their ends, middles, thirds and centres, as a solid's.
 //!
 //! An outline that would cross itself is refused, said in the status bar.
 //!
@@ -53,6 +56,7 @@
 
 use glam::{DAffine3, DVec2, DVec3};
 use skraft_i18n::t;
+use skraft_kernel::{SnapCurve, SnapEdge, Snaps};
 use skraft_model::kernel::profile::{self, Corner, Mark, Side, Stop};
 use skraft_model::{BodyProfile, EntityPath, Id, Operation};
 
@@ -418,6 +422,31 @@ fn merged(b: &BodyProfile, i: usize) -> Option<BodyProfile> {
     Some(BodyProfile { profile: p, ..b.clone() })
 }
 
+/// The corners of `b` but `moving`, and its sides that touch none of them, in the world (on
+/// the plane at `z`): what a corner or a side moved is inferred on.
+fn staying(cx: &Cx<'_>, b: &BodyProfile, moving: &[usize], z: f64) -> Snaps {
+    let p = &b.profile;
+    let n = p.len();
+    let w = |q: DVec2| cx.to_world(q.extend(z));
+    let dir = |c: DVec2, u: DVec2| (w(c + u) - w(c)).normalize();
+    let vertices = (0..n).filter(|i| !moving.contains(i)).map(|i| w(p[i].p)).collect();
+    let edges = (0..n)
+        .filter(|&i| n > 1 && !moving.contains(&i) && !moving.contains(&((i + 1) % n)))
+        .map(|i| {
+            let curve = match Side::new(p[i].p, p[(i + 1) % n].p, p[i].bulge) {
+                Side::Line { a, b } => SnapCurve::Segment { a: w(a), b: w(b) },
+                // From its start, the way it turns.
+                Side::Arc { c, r, start, sweep, .. } => {
+                    let x = DVec2::from_angle(start);
+                    SnapCurve::Arc { center: w(c), x: dir(c, x), y: dir(c, x.perp() * sweep.signum()), radius: r, sweep: sweep.abs() }
+                }
+            };
+            SnapEdge { id: i as u32, curve }
+        })
+        .collect();
+    Snaps { vertices, edges, planes: Vec::new() }
+}
+
 /// The profile without its corner `i`, the side before it running on straight to the next one.
 fn removed(b: &BodyProfile, i: usize) -> BodyProfile {
     let n = b.profile.len();
@@ -429,22 +458,6 @@ fn removed(b: &BodyProfile, i: usize) -> BodyProfile {
         c.bulge = 0.0;
     }
     BodyProfile { profile: p, ..b.clone() }
-}
-
-/// The neighbour of the corner `i` of `b` (axes) the cursor at `px` is on, within [`SNAP_PX`]
-/// and nearer it than where `i` was.
-fn neighbour_under(cx: &Cx<'_>, b: &BodyProfile, i: usize, px: DVec2) -> Option<DVec2> {
-    let (p, z) = (&b.profile, base_z(b));
-    let n = p.len();
-    let screen = |q: DVec2| cx.camera.project(cx.to_world(q.extend(z)), cx.size).map(|w| w.distance(px));
-    let own = screen(p[i].p)?;
-    [(i + n - 1) % n, (i + 1) % n]
-        .into_iter()
-        .filter(|&j| j != i)
-        .filter_map(|j| Some((p[j].p, screen(p[j].p)?)))
-        .filter(|&(_, d)| d <= SNAP_PX && d < own)
-        .min_by(|a, b| a.1.total_cmp(&b.1))
-        .map(|(q, _)| q)
 }
 
 /// How far inside a sharp corner its fillet grip shows, at this zoom (axes).
@@ -472,6 +485,18 @@ impl ProfileTool {
         match self.state {
             State::Over(Grip::Side(i) | Grip::Bulge(i)) | State::Moving { grip: Grip::Bulge(i), .. } => Some(i),
             _ => None,
+        }
+    }
+
+    /// The corners the grip `grip` moves, of `n`: a corner alone, or with its neighbours as its
+    /// sides keep their directions (Shift held); a side's two; a circle's all.
+    fn moving(&self, grip: Grip, n: usize) -> Vec<usize> {
+        match grip {
+            Grip::Corner(i) if self.lone(grip).is_some() => vec![i],
+            Grip::Corner(i) => vec![(i + n - 1) % n, i, (i + 1) % n],
+            Grip::Side(i) => vec![i, (i + 1) % n],
+            Grip::Radius => (0..n).collect(),
+            Grip::Bulge(_) | Grip::Fillet(_) => Vec::new(),
         }
     }
 
@@ -644,11 +669,10 @@ impl ProfileTool {
                 let plane = (cx.to_world(DVec3::new(0.0, 0.0, z)), cx.axis(2));
                 // A corner: Shift keeps its sides, it holds no inferred line.
                 let lock = if matches!(grip, Grip::Corner(_)) { Cx { shift_lock: None, ..cx.clone() }.lock() } else { cx.lock() };
-                // A corner alone dropped on a neighbour: on it, merged when dropped.
-                if let Some(q) = self.lone(grip).and_then(|i| neighbour_under(cx, base, i, px)) {
-                    return Some((self.placed(grip, from, base, q)?, None));
-                }
-                let inf = cx.infer_from(px, |_| true, Some(plane), cx.to_world(from), lock)?;
+                // The corners and sides that stay, inferred on (a neighbour's corner too: the
+                // corner dropped on it merges).
+                let own = staying(cx, base, &self.moving(grip, n), z);
+                let inf = cx.infer_from_geometry(px, |_| true, Some(plane), cx.to_world(from), lock, &own)?;
                 let (q, inf) = cx.onto_plane(px, inf, DVec3::new(0.0, 0.0, z), DVec3::Z);
                 // A corner on a guide where it crosses a side or the line it is held on, the
                 // guide off the profile's plane as well.

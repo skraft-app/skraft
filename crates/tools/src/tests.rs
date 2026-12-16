@@ -5341,6 +5341,47 @@ fn profile_corner_dropped_on_a_neighbour_merges_into_it() {
 }
 
 #[test]
+fn profile_corner_tracks_a_neighbour_it_snaps_to() {
+    // The far corner taken, its neighbour hovered a while (snapped on it, to merge): tracked
+    // (the board's top corner over it, nearer the eye, as well), its axes inferred once the
+    // cursor leaves it.
+    let (mut e, _) = board_profile_editor();
+    click(&mut e, DVec3::new(600.0, 300.0, 0.0));
+    let neighbour = DVec3::new(600.0, 0.0, 0.0);
+    let near = px(&e, neighbour) + glam::DVec2::new(4.0, -3.0);
+    e.tick(10.0);
+    e.input(ToolInput::Hover { px: near });
+    e.tick(10.6);
+    e.input(ToolInput::Hover { px: near });
+    let over = |t: &DVec3| t.truncate().distance(neighbour.truncate()) < 1e-6;
+    assert!(e.tracked().iter().any(over), "{:?}", e.tracked());
+}
+
+#[test]
+fn profile_corner_infers_on_the_profile_with_the_rest_of_the_part_hidden() {
+    // The board's body hidden: the corner moved still snaps to the profile's other corners,
+    // to its sides' middles and thirds, on its plane.
+    let (mut e, _) = board_profile_editor();
+    set_display(&mut e, |d| d.hide_rest_of_part = true);
+    click(&mut e, DVec3::new(600.0, 300.0, 0.0));
+    let snapped = |e: &mut Editor, at: DVec3| {
+        e.input(ToolInput::Hover { px: px(e, at) + glam::DVec2::new(2.0, -1.0) });
+        e.preview().inference.map(|i| (i.kind, i.point))
+    };
+    let is = |got: Option<(InferKind, DVec3)>, kind: InferKind, at: DVec3| got.is_some_and(|(k, p)| k == kind && close(p, at));
+    // The opposite corner, the bottom side's middle, the left side's first third.
+    let got = snapped(&mut e, DVec3::ZERO);
+    assert!(is(got, InferKind::Endpoint, DVec3::ZERO), "{got:?}");
+    let got = snapped(&mut e, DVec3::new(300.0, 0.0, 0.0));
+    assert!(is(got, InferKind::Midpoint, DVec3::new(300.0, 0.0, 0.0)), "{got:?}");
+    let got = snapped(&mut e, DVec3::new(0.0, 100.0, 0.0));
+    assert!(is(got, InferKind::Third, DVec3::new(0.0, 100.0, 0.0)), "{got:?}");
+    // Its own sides, moving with it, give nothing: the top side's middle is on no point.
+    let got = snapped(&mut e, DVec3::new(300.0, 300.0, 0.0));
+    assert!(!got.is_some_and(|(k, _)| k.is_point()), "{got:?}");
+}
+
+#[test]
 fn profile_grips_say_how_they_move() {
     use crate::tools::PointShape;
     let (mut e, _) = board_profile_editor();
