@@ -747,6 +747,12 @@ render_stats:
   boxes: "Boîtes"
   upload: "Envoi / image"
   meshes: "Maillages GPU"
+  # The GPU memory the app holds, then its main parts.
+  gpu_total: "Mémoire GPU"
+  gpu_target: "· vue (MSAA)"
+  gpu_textures: "· textures"
+  gpu_pictures: "· images"
+  gpu_frame: "· tampons"
   occurrences: "Occurrences"
   selection: "Sélection"
   size: "Taille"

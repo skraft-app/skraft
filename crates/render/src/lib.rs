@@ -190,6 +190,40 @@ pub struct Stats {
     pub upload_bytes: u64,
 }
 
+/// What the renderer holds on the GPU, by kind, in bytes (the render statistics; low-end GPUs,
+/// docs/render/display.md#gpu-memory): computed from each resource's size, format, samples,
+/// layers and mip levels — what it needs at least, the driver's padding apart.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct GpuMemory {
+    /// The viewport's target: its multisampled colour and depth, its resolved picture.
+    pub target: u64,
+    /// The multisampled colour and depth kept for pictures (thumbnails, captures).
+    pub pictures: u64,
+    /// The textures' images, all their layers and mip levels.
+    pub textures: u64,
+    /// The meshes uploaded, every document's.
+    pub meshes: u64,
+    /// The buffers rewritten each frame (instances, lines, boxes, fills, palette).
+    pub frame_buffers: u64,
+}
+
+impl GpuMemory {
+    pub fn total(&self) -> u64 {
+        self.target + self.pictures + self.textures + self.meshes + self.frame_buffers
+    }
+}
+
+/// What `texture` takes on the GPU, at least: its texels, every sample, layer and mip level
+/// (a depth format's size taken as 4 bytes).
+pub fn texture_bytes(texture: &wgpu::Texture) -> u64 {
+    let texel = u64::from(texture.format().block_copy_size(None).unwrap_or(4));
+    let size = texture.size();
+    let texels: u64 = (0..texture.mip_level_count())
+        .map(|level| u64::from((size.width >> level).max(1)) * u64::from((size.height >> level).max(1)))
+        .sum();
+    texels * u64::from(size.depth_or_array_layers) * u64::from(texture.sample_count()) * texel
+}
+
 /// A render pass counting what it draws.
 struct Counted<'p> {
     pass: wgpu::RenderPass<'p>,
@@ -754,6 +788,8 @@ struct GpuMesh {
 
 struct Target {
     size: [u32; 2],
+    /// What its textures take ([`texture_bytes`]); a picture's: its resolved one only.
+    bytes: u64,
     msaa: wgpu::TextureView,
     depth: wgpu::TextureView,
     resolved: wgpu::Texture,
@@ -788,11 +824,17 @@ impl Picture {
     pub fn texture(&self) -> &wgpu::Texture {
         &self.resolved
     }
+
+    /// What it takes on the GPU ([`texture_bytes`]).
+    pub fn bytes(&self) -> u64 {
+        texture_bytes(&self.resolved)
+    }
 }
 
 /// The multisampled colour and depth pictures of one size are drawn with.
 struct PictureScratch {
     size: [u32; 2],
+    bytes: u64,
     msaa: wgpu::TextureView,
     depth: wgpu::TextureView,
 }
@@ -800,6 +842,7 @@ struct PictureScratch {
 /// The textures' images, a layer each in one array ([`Renderer::set_textures`]).
 struct TextureLayers {
     keys: Vec<u64>,
+    bytes: u64,
     view: wgpu::TextureView,
 }
 
@@ -822,7 +865,8 @@ impl TextureLayers {
     }
 
     fn empty(device: &wgpu::Device) -> Self {
-        TextureLayers { keys: Vec::new(), view: TextureLayers::create(device, 1).1 }
+        let (texture, view) = TextureLayers::create(device, 1);
+        TextureLayers { keys: Vec::new(), bytes: texture_bytes(&texture), view }
     }
 }
 
@@ -1663,7 +1707,7 @@ impl Renderer {
                 );
             }
         }
-        self.layers = TextureLayers { keys, view };
+        self.layers = TextureLayers { keys, bytes: texture_bytes(&texture), view };
         self.bind_group = None;
         self.generation += 1;
     }
@@ -2221,6 +2265,27 @@ impl Renderer {
         (all().count(), bytes)
     }
 
+    /// What the renderer holds on the GPU, by kind ([`GpuMemory`]): the pictures' own resolved
+    /// textures apart, their holders' (`Picture::bytes`).
+    pub fn gpu_memory(&self) -> GpuMemory {
+        let frame = [
+            &self.palette,
+            &self.texture_entries,
+            &self.overlays,
+            &self.instances,
+            &self.line_vertices,
+            &self.box_instances,
+            &self.fill_vertices,
+        ];
+        GpuMemory {
+            target: self.target.as_ref().map_or(0, |t| t.bytes),
+            pictures: self.picture_scratch.as_ref().map_or(0, |s| s.bytes),
+            textures: self.layers.bytes,
+            meshes: self.mesh_memory().1,
+            frame_buffers: frame.iter().map(|d| d.buffer.as_ref().map_or(0, wgpu::Buffer::size)).sum(),
+        }
+    }
+
     /// A new [`Picture`] of `size` pixels, to draw with [`Self::render_picture`].
     pub fn new_picture(&self, device: &wgpu::Device, size: [u32; 2]) -> Picture {
         let size = [size[0].max(1), size[1].max(1)];
@@ -2266,28 +2331,29 @@ impl Renderer {
         let size = picture.size;
         if self.picture_scratch.as_ref().is_none_or(|s| s.size != size) {
             let texture = |label: &str, format| {
-                device
-                    .create_texture(&wgpu::TextureDescriptor {
-                        label: Some(label),
-                        size: wgpu::Extent3d { width: size[0], height: size[1], depth_or_array_layers: 1 },
-                        mip_level_count: 1,
-                        sample_count: SAMPLES,
-                        dimension: wgpu::TextureDimension::D2,
-                        format,
-                        usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-                        view_formats: &[],
-                    })
-                    .create_view(&Default::default())
+                device.create_texture(&wgpu::TextureDescriptor {
+                    label: Some(label),
+                    size: wgpu::Extent3d { width: size[0], height: size[1], depth_or_array_layers: 1 },
+                    mip_level_count: 1,
+                    sample_count: SAMPLES,
+                    dimension: wgpu::TextureDimension::D2,
+                    format,
+                    usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+                    view_formats: &[],
+                })
             };
+            let (msaa, depth) = (texture("picture msaa", TARGET_FORMAT), texture("picture depth", self.depth_format));
             self.picture_scratch = Some(PictureScratch {
                 size,
-                msaa: texture("picture msaa", TARGET_FORMAT),
-                depth: texture("picture depth", self.depth_format),
+                bytes: texture_bytes(&msaa) + texture_bytes(&depth),
+                msaa: msaa.create_view(&Default::default()),
+                depth: depth.create_view(&Default::default()),
             });
         }
         let Some(scratch) = &self.picture_scratch else { return };
         let target = Target {
             size,
+            bytes: texture_bytes(&picture.resolved),
             msaa: scratch.msaa.clone(),
             depth: scratch.depth.clone(),
             resolved: picture.resolved.clone(),
@@ -2330,6 +2396,7 @@ impl Renderer {
         let view = |t: &wgpu::Texture| t.create_view(&Default::default());
         self.target = Some(Target {
             size,
+            bytes: texture_bytes(&msaa) + texture_bytes(&depth) + texture_bytes(&resolved),
             msaa: view(&msaa),
             depth: view(&depth),
             resolved_view: view(&resolved),
