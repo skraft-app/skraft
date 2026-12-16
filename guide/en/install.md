@@ -17,6 +17,12 @@ If the browser does not know it, the loading page says so.
 <!-- src: 4a94bd25a95c -->
 Files are opened from the computer; saving a document downloads it.
 
+<!-- src: 5800f9f93e10 -->
+On a modest graphics card, often built into the processor, Skraft may run out of graphics
+memory: it says so and offers “Reload in Light Mode”. This mode takes far less memory, at the
+cost of unsmoothed edges and coarser textures; it is also set in the “Preferences”, “Rendering”
+tab, “Quality”: “Smooth” or “Light”, applied at once.
+
 <!-- src: 42e9108be016 -->
 ## On the computer
 
