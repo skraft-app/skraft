@@ -143,11 +143,14 @@ Where each change goes is the rule Stretch shares with the generators ([Twins](.
 A **linked body** is its source's: Stretch neither moves nor stretches it and leaves it out of
 its measures. It is then built again from its source ([Links](../model/bodies.md#links)).
 
-A **part a generator made** follows its source: the walk passes it by, neither moved nor
-stretched, and the stretch goes to the source instead — each generator's once, as the first of
-its parts reached sees it —, the parts then made again by their generator's planes
-([Generators](../model/generators.md#the-parts-made)). Not yet: the preview draws them as they
-were until the stretch is applied.
+A **part a generator made** follows its source when the cutters cross its image (its
+generator's parts reached beside it, one occurrence per key): the walk passes them by, neither
+moved nor stretched, and the stretch goes to the source instead — once per change, as the
+first crossed of the image sees it, the images taking another change on a copy of the
+generator as a component's would be —, the parts then made again by their generator's planes;
+an image none is crossed in moves with its section as any occurrence, the source kept
+([Generators](../model/generators.md#the-parts-made)). The preview draws each image crossed as
+its source stretched, in wireframe.
 
 ### Blocks and refusals
 

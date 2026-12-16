@@ -897,16 +897,13 @@ impl Document {
             }
             Operation::Stretch { context, occurrences, frame, axis, cuts, moves, scope, cutters } => {
                 let stretch = Stretch::new(*axis, cuts.clone(), moves.clone()).map_err(skraft_kernel::Error::from)?;
-                // The parts generators made follow their sources, stretched instead, once each, as
-                // the first part made reached sees the stretch (docs/decisions/0078).
+                // The parts generators made a cutter crosses follow their sources, stretched
+                // instead, one per change (docs/model/generators.md#the-parts-made).
                 let occs = self.stretched_occurrences(context, occurrences, frame)?;
                 let made = self.parts_made_reached(&occs, &stretch);
                 let stretched = self
                     .stretch_tree(context, occurrences, frame, &stretch, *scope, &mut |doc, part, s| doc.stretch_part(part, s, solver))?;
-                if *scope == Scope::This {
-                    self.own_generators(context, &made)?;
-                }
-                self.stretch_sources(context, &made, solver)?;
+                self.stretch_made(context, &made, *scope, solver)?;
                 if let (Some(cutters), [o]) = (cutters, &occurrences[..]) {
                     let component = self.module(self.context_of(context)?)?.occurrence(*o).ok_or(Error::NotFound(*o))?.component;
                     let mut behavior = self.component(component)?.behavior.clone();

@@ -573,12 +573,16 @@ impl Document {
         stretch_part: &mut dyn FnMut(&mut Document, Id, &Stretch) -> Result<()>,
         depth: usize,
     ) -> Result<()> {
-        for (o, t) in occs {
-            // A part a generator made follows its source, which is stretched instead
-            // (docs/decisions/0078-generators-parts-made-from-a-source.md): neither moved nor
-            // stretched itself; a module standing for one (generators chained) likewise, moved
-            // with it when its generator makes it again.
-            if walk.before.standing_for(o.component).is_some() {
+        // A part a generator made follows its source when a cutter crosses its image (the parts
+        // of its generator beside it, `made_images`): the source is stretched instead
+        // (docs/decisions/0078-generators-parts-made-from-a-source.md), the part neither moved
+        // nor stretched itself; a module standing for one (generators chained) likewise, moved
+        // with it when its generator makes it again. Otherwise, its source kept, it moves as any
+        // occurrence (docs/model/generators.md#the-parts-made).
+        let following: FastSet<usize> =
+            walk.before.made_images(occs, s, depth).into_iter().filter(|i| i.crossed.is_some()).flat_map(|i| i.members).collect();
+        for (k, (o, t)) in occs.iter().enumerate() {
+            if following.contains(&k) {
                 walk.walked.insert((id, o.id));
                 continue;
             }
