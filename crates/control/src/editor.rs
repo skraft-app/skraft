@@ -187,6 +187,7 @@ pub fn stamp(e: &Editor, document: impl serde::Serialize) -> Value {
 
 /// An editor without a window on `doc`: the kernel inline, a viewport of 1280 × 800, framed, its
 /// changes `origin`'s (a pilot's, in the journal). What a session without the app plays on.
+#[cfg(feature = "engine")]
 pub fn headless(doc: skraft_model::Document, origin: &str) -> Editor {
     let mut editor = Editor::new(doc, Box::new(skraft_kernel::Inline::default()));
     editor.set_origin(skraft_tools::journal::Origin::control(Some(origin)));
