@@ -273,6 +273,8 @@ pub struct Editor {
     /// Is anything hidden, at the history's revision ([`Editor::has_hidden`]: asked at every
     /// frame, found by a pass over every module).
     has_hidden: std::cell::Cell<Option<(u64, bool)>>,
+    /// Is any component unused, at a revision ([`Editor::can_purge_unused`]).
+    any_unused: std::cell::Cell<Option<(u64, bool)>>,
     selection: Vec<Id>,
     tool: Box<dyn Tool>,
     pivot: Option<DVec3>,
@@ -457,6 +459,7 @@ impl Editor {
             selection_drawing: std::cell::RefCell::new(None),
             section_cuts: Default::default(),
             has_hidden: std::cell::Cell::new(None),
+            any_unused: std::cell::Cell::new(None),
             selection: Vec::new(),
             tool: tools::make(ToolKind::Select),
             pivot: None,
