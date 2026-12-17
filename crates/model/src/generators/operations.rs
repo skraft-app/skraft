@@ -327,8 +327,15 @@ impl Document {
         };
         let from = Component { name: g.name.clone(), named: g.named, ..from };
         let base = crate::name_base(&g.name).to_owned();
-        // The keys detached still in the kind are made no more; one taken out leaves the list.
-        let detached: Vec<OutputKey> = g.detached.iter().filter(|k| kind.keys().contains(k)).cloned().collect();
+        // The keys detached still in the kind are made no more; one taken out leaves the list. A
+        // slicing's slabs are keyed by rank, which planes added or taken shift: there, by where
+        // they lie.
+        let detached: Vec<OutputKey> = match (&g.kind, kind) {
+            (GeneratorKind::Slice(old), GeneratorKind::Slice(new)) if old != new && !g.detached.is_empty() => {
+                detached_slabs(&g.source, &g.detached, old, new)
+            }
+            _ => g.detached.iter().filter(|k| kind.keys().contains(k)).cloned().collect(),
+        };
         let keys: Vec<OutputKey> = kind.keys().into_iter().filter(|k| !detached.contains(k)).collect();
         // One part made before and after (« Couper », the other side kept): still that part.
         let renamed: Vec<GeneratorOutput> = match (&g.outputs[..], &keys[..]) {
@@ -475,4 +482,29 @@ impl Document {
             }
         }
     }
+}
+
+/// The slabs of the slicing `new` lying wholly within the slabs `detached` of the slicing `old`
+/// (both of the source `source`): detached still, their part detached covering them — the
+/// others made, a slab once detached cut in two by a plane added, say, staying detached
+/// (docs/model/generators.md#the-parts-made). Their planes compared on the source as it is; a
+/// slicing turned (another frame) keeps none.
+fn detached_slabs(source: &Part, detached: &[OutputKey], old: &Slice, new: &Slice) -> Vec<OutputKey> {
+    if !old.frame.abs_diff_eq(new.frame, 1e-9) {
+        return Vec::new();
+    }
+    let Ok((low, high)) = source.shape().extent_along_z(&new.frame) else { return Vec::new() };
+    let span = |s: &Slice, k: u32| {
+        let (lower, upper) = s.bounds(k);
+        (lower.resolve(low, high, f64::NEG_INFINITY), upper.resolve(low, high, f64::INFINITY))
+    };
+    let gone: Vec<(f64, f64)> =
+        detached.iter().filter_map(|k| if let OutputKey::Rank(r) = k { Some(span(old, *r)) } else { None }).collect();
+    new.kept()
+        .filter(|&r| {
+            let (lo, hi) = span(new, r);
+            gone.iter().any(|(a, b)| lo >= a - 1e-6 && hi <= b + 1e-6)
+        })
+        .map(OutputKey::Rank)
+        .collect()
 }
