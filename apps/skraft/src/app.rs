@@ -556,9 +556,9 @@ impl eframe::App for SkraftApp {
         // a frame comes while a finger is down though nothing moves, to see it.
         if self.probe.coarse {
             ctx.options_mut(|o| {
-                o.input_options.max_click_duration = crate::window::form::LONG_PRESS;
-                o.input_options.max_click_dist = crate::window::form::TAP_SLOP;
-                o.input_options.max_double_click_delay = crate::window::form::DOUBLE_TAP;
+                o.input_options.max_click_duration = crate::kit::touch::LONG_PRESS;
+                o.input_options.max_click_dist = crate::kit::touch::TAP_SLOP;
+                o.input_options.max_double_click_delay = crate::kit::touch::DOUBLE_TAP;
             });
         }
         if matches!(self.driving.origin(), skraft_tools::journal::Origin::User) {

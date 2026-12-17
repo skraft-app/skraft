@@ -902,7 +902,7 @@ impl Viewport {
         }
         if let Some(from) = self.touch.long_press {
             match at.filter(|_| down) {
-                Some(at) if at.distance(from) > crate::window::form::TAP_SLOP => {
+                Some(at) if at.distance(from) > crate::kit::touch::TAP_SLOP => {
                     self.touch.long_press = None;
                     if editor.tool_kind() == skraft_tools::ToolKind::Select {
                         self.touch.marquee = Some(from);
